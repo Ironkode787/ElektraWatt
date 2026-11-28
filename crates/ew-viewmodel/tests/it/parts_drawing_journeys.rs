@@ -815,6 +815,37 @@ fn his_own_symbol_of_the_supply_s_function_is_offered_beside_the_starter_s() {
     );
 }
 
+/// His own symbol draws a part of a function no starter symbol draws on the page, the first time and the next: the
+/// valve terminal's overview function, which the starter draws only on an overview page, drawn in Parts as his own,
+/// draws EW-GEN-VTM-1 on the wiring page with his symbol, where it was the Black box tool's.
+#[test]
+fn his_own_symbol_of_a_function_no_starter_symbol_draws_here_draws_the_part() {
+    let tmp = Tmp::new("own-overview-symbol");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.new_symbol", json!({}));
+    for (field, value) in [("symbol.what", "ew.fn.overview"), ("symbol.name", "Own valve terminal")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(
+        &mut s,
+        "symbol.draw",
+        json!({"tool": "rectangle", "x": 0, "y": 0, "x2": 24, "y2": 12}),
+    );
+    let key = s.symbol_editor().unwrap().draft.key.clone();
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({"discard": true}));
+    done(&mut s, "parts.back", json!({}));
+    for at in [(10, 10), (40, 10)] {
+        done(&mut s, "tool.place", json!({}));
+        done(&mut s, "place.pick", json!({"part": "EW-GEN-VTM-1"}));
+        assert_eq!(s.tool().name(), "place", "his symbol, not the Black box tool");
+        click(&mut s, at);
+    }
+    let drawn = placed(&s).iter().filter(|k| **k == key).count();
+    assert_eq!(drawn, 2, "both valve terminals drawn with his symbol: {:?}", placed(&s));
+}
+
 /// A symbol's short sheet keeps what the old editor offered: its Version (given on Save, read), its Licence and
 /// Source (typed for his own, kept from the source by Make my own from it), and the Drawing tab sets its
 /// cross-reference point at the drawing's centre.
