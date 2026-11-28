@@ -979,9 +979,13 @@ fn the_project_merges_typed_through_its_strategies() {
     let mut project: Value = serde_json::from_str(line).expect("JSON");
     // The edit date a strategy merges must be in the base; the sample's script sets none.
     project["master"]["edited"] = json!("2025-04-14");
+    // The base holds no checker, whichever parties the sample's script names: one side adds one.
+    project["parties"]
+        .as_array_mut()
+        .expect("parties")
+        .retain(|p| p["role"] != json!("checker"));
     let mut a = project.clone();
     a["master"]["edited"] = json!("2025-06-01");
-    // A party of a role the sample has none of.
     a["parties"]
         .as_array_mut()
         .expect("parties")
