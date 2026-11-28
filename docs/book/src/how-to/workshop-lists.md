@@ -56,8 +56,8 @@ the Output tab.
 10. A line counts the work, then one row per thing the fitter does, in the order he does it: Pull, Replace, Move end,
     Re-make end, Check length, Re-mark, Re-label, Remove device, Mount device, Add and the others, each with what
     changes. Mount device and Remove device say where the device goes or stood, in the words of the assembly lists. A
-    row that follows from another change says why under **Because**, such as "its twin ferrule's partner 104.8
-    at -104A1:L+ changed size". "Not listed: wires that only moved on a page or took another route, and a new wire
+    row that follows from another change says why under **Because**, such as "its twin ferrule's partner 101.15
+    at -101G1:+#1 changed size". "Not listed: wires that only moved on a page or took another route, and a new wire
     number."
 11. **Export…** writes the rework list as an Excel file or a CSV; **Labels for these changes…** opens Labels… on the
     labels the list names. A project without a release says "This project has no released revision yet: the rework

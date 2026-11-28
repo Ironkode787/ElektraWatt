@@ -70,7 +70,7 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
     follows the pointer until you let go. A gland goes in a side, the top or the bottom; the door and the plate refuse
     it.
 14. Select the cable: in Properties, under its part, **Gland** names the gland part with the chip "proposed for
-    10.5 mm", and **Gland hole** names its hole, "H2" with "on page 905", or says "not placed". Type another gland part
+    10.5 mm", and **Gland hole** names its hole, such as "H7" with "on page 905", or says "not placed". Type another gland part
     of the project into Gland to choose it; an empty Gland takes the proposal back. Select a placed gland itself: its
     Properties are a hole's, and **Made** says "For the gland of -101W1" with **Select the cable**.
 15. Check project names a gland that waits (**Cable gland**, EW-LAY-018, an error when you release) with **Place on

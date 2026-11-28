@@ -59,7 +59,7 @@ holes of the cabinet's surfaces ([Place devices in the door, and make holes and 
     devices, its button mends it, and **Open Messages** shows them all. A fix with a preview of its own, such as
     **Mark not used**, shows it in front of the dialog; apply it, and the dialog is back with the finding mended.
 12. A wire without a length stops nothing. The right pane and the package's contents name the wires without a length
-    and say why, such as "3 wires have no length: one end of each is made on site", or that Route gives a wire of the
+    and say why, such as "2 wires have no length: one end of each is made on site", or that Route gives a wire of the
     cabinet one.
 13. Below, the revision decides draft or release. While a revision is open, such as "V1.0 is open, not released.",
     the package is a draft: "The package is a draft: every page of the drawings says "Draft V1.0: not released", and

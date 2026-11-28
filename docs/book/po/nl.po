@@ -4278,21 +4278,23 @@ msgid ""
 msgstr ""
 "Open `out/cables.csv` in een teksteditor of een spreadsheet. Het begint zo:"
 
-#: src/how-to/headless-workflow.md:135
+#: src/how-to/headless-workflow.md:136
 msgid ""
 "The supply cable `-101W1` comes in from outside the cabinet, so it has no "
 "From end; the motor cable `-103W1` runs from the strip `-X1031` to the "
-"motor, and the bus cable `-105W1` from the PLC to the valve terminal. Each "
+"motor, the field cable `-104W1` from the strip `-X1041` to the position "
+"switch, and the bus cable `-105W1` from the PLC to the valve terminal. Each "
 "has the length typed in its Properties. Below these rows come the cores of "
 "each cable, one row per core."
 msgstr ""
 "De voedingskabel `-101W1` komt van buiten de kast, dus hij heeft geen "
 "Van-einde; de motorkabel `-103W1` loopt van de strook `-X1031` naar de "
-"motor, en de buskabel `-105W1` van de PLC naar het ventieleiland. Elke kabel "
-"heeft de lengte die in zijn Eigenschappen is getypt. Onder deze regels "
-"volgen de aders van elke kabel, één regel per ader."
+"motor, de veldkabel `-104W1` van de strook `-X1041` naar de "
+"positieschakelaar, en de buskabel `-105W1` van de PLC naar het "
+"ventieleiland. Elke kabel heeft de lengte die in zijn Eigenschappen is "
+"getypt. Onder deze regels volgen de aders van elke kabel, één regel per ader."
 
-#: src/how-to/headless-workflow.md:139
+#: src/how-to/headless-workflow.md:140
 msgid ""
 "`--mode` of `ew export bom` is `parts` (the default; every component part) "
 "or `assembly`, which replaces the parts a configured product covers by one "
@@ -4311,11 +4313,11 @@ msgstr ""
 "de rijen van het hele project schrijft, zoals `ew export report --kind "
 "cable_overview_diagrams`."
 
-#: src/how-to/headless-workflow.md:145
+#: src/how-to/headless-workflow.md:146
 msgid "Step 4: ask the project questions with SQL"
 msgstr "Stap 4: het project vragen stellen met SQL"
 
-#: src/how-to/headless-workflow.md:147
+#: src/how-to/headless-workflow.md:148
 msgid ""
 "`ew sql` runs one read-only `SELECT` over the project's SQL views, which are "
 "named `api_v1_...`:"
@@ -4323,23 +4325,23 @@ msgstr ""
 "`ew sql` voert één alleen-lezen `SELECT` uit op de SQL-views van het "
 "project, die `api_v1_...` heten:"
 
-#: src/how-to/headless-workflow.md:149
+#: src/how-to/headless-workflow.md:150
 msgid ""
 "```console\n"
 "$ ew sql fixtures/sample/sample.ew \"SELECT count(*) FROM api_v1_terminal\"\n"
 "count(*)\n"
-"18\n"
+"20\n"
 "1 rows\n"
 "```"
 msgstr ""
 "```console\n"
 "$ ew sql fixtures/sample/sample.ew \"SELECT count(*) FROM api_v1_terminal\"\n"
 "count(*)\n"
-"18\n"
+"20\n"
 "1 rows\n"
 "```"
 
-#: src/how-to/headless-workflow.md:156
+#: src/how-to/headless-workflow.md:157
 msgid ""
 "The result is CSV with a header line, on the standard output; the row count "
 "goes to the standard error stream. Ask for the cables and where their "
@@ -4349,7 +4351,7 @@ msgstr ""
 "rijen gaat naar de standaardfoutuitvoer. Vraag naar de kabels en waar hun "
 "lengtes vandaan komen:"
 
-#: src/how-to/headless-workflow.md:159
+#: src/how-to/headless-workflow.md:160
 msgid ""
 "```console\n"
 "$ ew sql fixtures/sample/sample.ew \"SELECT tag, cores, length_source FROM "
@@ -4357,8 +4359,9 @@ msgid ""
 "tag,cores,length_source\n"
 "-101W1,5,manual\n"
 "-103W1,5,manual\n"
+"-104W1,4,manual\n"
 "-105W1,3,manual\n"
-"3 rows\n"
+"4 rows\n"
 "```"
 msgstr ""
 "```console\n"
@@ -4367,11 +4370,12 @@ msgstr ""
 "tag,cores,length_source\n"
 "-101W1,5,manual\n"
 "-103W1,5,manual\n"
+"-104W1,4,manual\n"
 "-105W1,3,manual\n"
-"3 rows\n"
+"4 rows\n"
 "```"
 
-#: src/how-to/headless-workflow.md:168
+#: src/how-to/headless-workflow.md:170
 msgid ""
 "`ew sql schema` prints every view with its columns. Only `SELECT`, `WITH` "
 "and `VALUES` statements run; anything else, such as `ATTACH`, is refused and "
@@ -4381,11 +4385,11 @@ msgstr ""
 "`SELECT`, `WITH` en `VALUES` worden uitgevoerd; al het andere, zoals "
 "`ATTACH`, wordt geweigerd en de afsluitcode is 2."
 
-#: src/how-to/headless-workflow.md:171
+#: src/how-to/headless-workflow.md:173
 msgid "Step 5: route the cabinet and export the wire list"
 msgstr "Stap 5: de kast routeren en de draadlijst exporteren"
 
-#: src/how-to/headless-workflow.md:173
+#: src/how-to/headless-workflow.md:175
 msgid ""
 "`ew route` on the cabinet's panel layout page runs the window's Route on the "
 "cabinet: it lays every wire through the ducts and gives it its length. "
@@ -4395,7 +4399,7 @@ msgstr ""
 "venster uit op de kast: het legt elke draad door de kabelgoten en geeft hem "
 "zijn lengte. `--dry-run` drukt het plan af en slaat niets op:"
 
-#: src/how-to/headless-workflow.md:181
+#: src/how-to/headless-workflow.md:183
 msgid ""
 "The sample is routed already, so nothing is planned. In a cabinet with wires "
 "to lay, the plan lists them, and without `--dry-run` it is saved. `ew export "
@@ -4406,40 +4410,45 @@ msgstr ""
 "`--dry-run` wordt het opgeslagen. `ew export wires` schrijft de draadlijst "
 "met elke kolom:"
 
-#: src/how-to/headless-workflow.md:189
+#: src/how-to/headless-workflow.md:191
 msgid ""
 "Open `out/wires.csv` in a text editor or a spreadsheet. It starts like this:"
 msgstr ""
 "Open `out/wires.csv` in een teksteditor of een spreadsheet. Het begint zo:"
 
-#: src/how-to/headless-workflow.md:202
+#: src/how-to/headless-workflow.md:204
 msgid ""
 "The cores of the supply cable `-101W1` come first: each is cut with its "
 "cable, so its length says `cable`, and the end that comes in from outside "
-"(`ext. L1`) gets nothing in the cabinet. The wire 101.1 has a length typed "
-"by hand, 101.2 the length Route gave it. Each end has its treatment, its "
-"ferrule part and its strip length, and the marker the fitter puts on it "
-"names the far end. A wire with an end outside the cabinet prints `—` with "
-"Length from `site`. `--format xlsx` writes the same rows as an Excel file. "
-"The window's wire list page prints the fitter's columns only; see [Print the "
-"workshop's lists](workshop-lists.md)."
+"(`ext. L1`) gets nothing in the cabinet. The wires 101.1 and 101.2 have the "
+"lengths Route gave them; their size, 2.5 mm², is set on them (`cdp`) over "
+"the rule's. A wire to a device that has no place on the layout, such as "
+"103.8 to the plate's earth stud, keeps the length typed for it (`typed`). "
+"Each end has its treatment, its ferrule part and its strip length, and the "
+"marker the fitter puts on it names the far end. A wire with an end outside "
+"the cabinet prints `—` with Length from `site`. `--format xlsx` writes the "
+"same rows as an Excel file. The window's wire list page prints the fitter's "
+"columns only; see [Print the workshop's lists](workshop-lists.md)."
 msgstr ""
 "De aders van de voedingskabel `-101W1` komen eerst: elke ader wordt met zijn "
 "kabel op lengte gezaagd, dus zijn lengte zegt `cable`, en het einde dat van "
-"buiten binnenkomt (`ext. L1`) krijgt niets in de kast. De draad 101.1 heeft "
-"een met de hand getypte lengte, 101.2 de lengte die Routeren hem gaf. Elk "
-"einde heeft zijn afwerking, het artikel van zijn adereindhuls en zijn "
-"striplengte, en de merker die de monteur erop zet, noemt het andere einde. "
-"Een draad met een einde buiten de kast drukt `—` af, met `site` in Length "
-"from. `--format xlsx` schrijft dezelfde rijen als Excel-bestand. De "
-"draadlijstpagina van het venster drukt alleen de kolommen van de monteur af; "
-"zie [De lijsten voor de werkplaats afdrukken](workshop-lists.md)."
+"buiten binnenkomt (`ext. L1`) krijgt niets in de kast. De draden 101.1 en "
+"101.2 hebben de lengtes die Routeren hun gaf; hun doorsnede, 2,5 mm², is op "
+"hen gezet (`cdp`) boven die van de regel. Een draad naar een apparaat dat "
+"geen plaats op de opbouw heeft, zoals 103.8 naar de aardbout van de "
+"montageplaat, houdt de lengte die ervoor getypt is (`typed`). Elk einde "
+"heeft zijn afwerking, het artikel van zijn adereindhuls en zijn striplengte, "
+"en de merker die de monteur erop zet, noemt het andere einde. Een draad met "
+"een einde buiten de kast drukt `—` af, met `site` in Length from. `--format "
+"xlsx` schrijft dezelfde rijen als Excel-bestand. De draadlijstpagina van het "
+"venster drukt alleen de kolommen van de monteur af; zie [De lijsten voor de "
+"werkplaats afdrukken](workshop-lists.md)."
 
-#: src/how-to/headless-workflow.md:209
+#: src/how-to/headless-workflow.md:212
 msgid "Step 6: export the workshop's lists"
 msgstr "Stap 6: de lijsten voor de werkplaats exporteren"
 
-#: src/how-to/headless-workflow.md:211
+#: src/how-to/headless-workflow.md:214
 msgid ""
 "The other lists of the workshop are report pages of the project: the "
 "assembly lists from page 912, the cut list from 913, the consumables from "
@@ -4451,11 +4460,11 @@ msgstr ""
 "verbruiksmaterialen vanaf 914 en de gatentabel op 925. `ew export report "
 "--block` neemt een lijst bij haar eerste folio en schrijft haar rijen:"
 
-#: src/how-to/headless-workflow.md:222
+#: src/how-to/headless-workflow.md:225
 msgid "Open `out/holes.csv` in a text editor. It starts like this:"
 msgstr "Open `out/holes.csv` in een teksteditor. Het begint zo:"
 
-#: src/how-to/headless-workflow.md:224
+#: src/how-to/headless-workflow.md:227
 msgid ""
 "```text\n"
 "row,Surface,No.,X mm,Y mm,Hole,What,For\n"
@@ -4471,7 +4480,7 @@ msgstr ""
 "data,Mounting plate,H1,50,440,\"Ø 3.3, tap M4\",Fixing M4,Duct 1\n"
 "```"
 
-#: src/how-to/headless-workflow.md:230
+#: src/how-to/headless-workflow.md:233
 msgid ""
 "Each surface starts with a heading row that names its page, the side it is "
 "seen from and the corner its holes are measured from; each hole has its "
@@ -4486,7 +4495,7 @@ msgstr ""
 "opdracht in plaats daarvan de pagina's van de lijst als PDF, klaar om af te "
 "drukken."
 
-#: src/how-to/headless-workflow.md:234
+#: src/how-to/headless-workflow.md:237
 msgid ""
 "The rework list compares the project with a release. The sample has none "
 "yet, so it is refused:"
@@ -4494,7 +4503,7 @@ msgstr ""
 "De wijzigingslijst vergelijkt het project met een vrijgave. Het voorbeeld "
 "heeft er nog geen, dus de opdracht wordt geweigerd:"
 
-#: src/how-to/headless-workflow.md:243
+#: src/how-to/headless-workflow.md:246
 msgid ""
 "After a release, `--since <revision>` names the release to compare with, and "
 "`--archive <file>` an archive file."
@@ -4502,11 +4511,11 @@ msgstr ""
 "Na een vrijgave noemt `--since <revision>` de vrijgave om mee te "
 "vergelijken, en `--archive <file>` een archiefbestand."
 
-#: src/how-to/headless-workflow.md:245
+#: src/how-to/headless-workflow.md:248
 msgid "Step 7: write the label files and the drawings for drilling"
 msgstr "Stap 7: de labelbestanden en de boortekeningen schrijven"
 
-#: src/how-to/headless-workflow.md:247
+#: src/how-to/headless-workflow.md:250
 msgid ""
 "`ew export labels` writes one file per label set and marker part into a "
 "folder, which it makes when it is missing:"
@@ -4514,7 +4523,7 @@ msgstr ""
 "`ew export labels` schrijft één bestand per labelset en merkerartikel in een "
 "map, die het maakt als ze ontbreekt:"
 
-#: src/how-to/headless-workflow.md:253
+#: src/how-to/headless-workflow.md:256
 msgid ""
 "It prints one line per file with the number of labels to print, its copies "
 "counted, such as `SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx`, and then the "
@@ -4530,7 +4539,7 @@ msgstr ""
 "1, Text 2, Text 3, Copies en For; `--format csv` schrijft CSV-bestanden, en "
 "`--since <revision>` alleen de labels die sinds een vrijgave zijn gewijzigd."
 
-#: src/how-to/headless-workflow.md:258
+#: src/how-to/headless-workflow.md:261
 msgid ""
 "`ew export drilling` writes, for each surface with holes, a template to "
 "print at full size and a DXF for a machine:"
@@ -4538,7 +4547,7 @@ msgstr ""
 "`ew export drilling` schrijft voor elk vlak met gaten een boormal om op ware "
 "grootte af te drukken en een DXF voor een machine:"
 
-#: src/how-to/headless-workflow.md:267
+#: src/how-to/headless-workflow.md:270
 msgid ""
 "The door's and the bottom's files follow, and the last line counts the "
 "files. `--surface Door` takes one surface, `--template a3` prints the "
@@ -4548,11 +4557,11 @@ msgstr ""
 "bestanden. `--surface Door` neemt één vlak, `--template a3` drukt de "
 "boormallen af op A3, en `--no-dxf` of `--no-template` laat één soort weg."
 
-#: src/how-to/headless-workflow.md:270
+#: src/how-to/headless-workflow.md:273
 msgid "Step 8: write the package"
 msgstr "Stap 8: het pakket schrijven"
 
-#: src/how-to/headless-workflow.md:272
+#: src/how-to/headless-workflow.md:275
 msgid ""
 "`ew export package` writes the package for the workshop: one ZIP file with "
 "the drawings, the lists, the label files and the drawings for drilling."
@@ -4560,7 +4569,7 @@ msgstr ""
 "`ew export package` schrijft het pakket voor de werkplaats: één ZIP-bestand "
 "met de tekeningen, de lijsten, de labelbestanden en de boortekeningen."
 
-#: src/how-to/headless-workflow.md:281
+#: src/how-to/headless-workflow.md:284
 msgid ""
 "It prints each finding of the release check (the sample has none) and then a "
 "line that says it wrote a draft package, with its number of files: the "
@@ -4595,11 +4604,11 @@ msgstr ""
 "geweigerd, met afsluitcode 2, zolang er een fout van de vrijgavecontrole "
 "staat."
 
-#: src/how-to/headless-workflow.md:291
+#: src/how-to/headless-workflow.md:294
 msgid "What you have done"
 msgstr "Wat u hebt gedaan"
 
-#: src/how-to/headless-workflow.md:293
+#: src/how-to/headless-workflow.md:296
 msgid ""
 "You checked a project and read the exit code, wrote its pages as PDF and "
 "SVG, exported a cable list and a bill of materials, queried the project in "
@@ -4616,11 +4625,11 @@ msgstr ""
 "het project lezen zonder het te vergrendelen en nooit een beeldscherm nodig "
 "hebben."
 
-#: src/how-to/headless-workflow.md:298
+#: src/how-to/headless-workflow.md:301
 msgid "Where to go next"
 msgstr "Waar u verder kunt"
 
-#: src/how-to/headless-workflow.md:300
+#: src/how-to/headless-workflow.md:303
 msgid ""
 "The [command reference](../reference/commands/index.md) lists the commands "
 "that change a project, and the [rule reference](../reference/rules/index.md) "
@@ -4630,7 +4639,7 @@ msgstr ""
 "een project veranderen, en de [regelnaslag](../reference/rules/index.md) de "
 "regels die `ew check` uitvoert."
 
-#: src/how-to/headless-workflow.md:302
+#: src/how-to/headless-workflow.md:305
 msgid ""
 "More [how-to guides](index.md) for single tasks, such as checking a project "
 "in a CI job, will follow this one."
@@ -4638,7 +4647,7 @@ msgstr ""
 "Meer [instructies](index.md) voor losse taken, zoals een project controleren "
 "in een CI-taak, volgen na deze."
 
-#: src/how-to/headless-workflow.md:303
+#: src/how-to/headless-workflow.md:306
 msgid ""
 "The [explanation](../explanation/index.md) section links the design of the "
 "model and of the check engine."
@@ -5445,18 +5454,19 @@ msgstr ""
 msgid ""
 "Select the cable: in Properties, under its part, **Gland** names the gland "
 "part with the chip \"proposed for 10.5 mm\", and **Gland hole** names its "
-"hole, \"H2\" with \"on page 905\", or says \"not placed\". Type another "
-"gland part of the project into Gland to choose it; an empty Gland takes the "
-"proposal back. Select a placed gland itself: its Properties are a hole's, "
-"and **Made** says \"For the gland of -101W1\" with **Select the cable**."
+"hole, such as \"H7\" with \"on page 905\", or says \"not placed\". Type "
+"another gland part of the project into Gland to choose it; an empty Gland "
+"takes the proposal back. Select a placed gland itself: its Properties are a "
+"hole's, and **Made** says \"For the gland of -101W1\" with **Select the "
+"cable**."
 msgstr ""
 "Selecteer de kabel: in Eigenschappen, onder zijn artikel, noemt **Wartel** "
 "het wartelartikel met de chip \"voorgesteld voor 10.5 mm\", en **Wartelgat** "
-"noemt zijn gat, \"H2\" met \"op pagina 905\", of zegt \"niet geplaatst\". "
-"Typ een ander wartelartikel van het project in Wartel om het te kiezen; een "
-"lege Wartel neemt het voorstel terug. Selecteer een geplaatste wartel zelf: "
-"zijn Eigenschappen zijn die van een gat, en **Gemaakt** zegt \"Voor de "
-"wartel van -101W1\" met **Selecteer de kabel**."
+"noemt zijn gat, zoals \"H7\" met \"op pagina 905\", of zegt \"niet "
+"geplaatst\". Typ een ander wartelartikel van het project in Wartel om het te "
+"kiezen; een lege Wartel neemt het voorstel terug. Selecteer een geplaatste "
+"wartel zelf: zijn Eigenschappen zijn die van een gat, en **Gemaakt** zegt "
+"\"Voor de wartel van -101W1\" met **Selecteer de kabel**."
 
 #: src/how-to/cabinet-surfaces.md:76
 msgid ""
@@ -5561,17 +5571,18 @@ msgid ""
 "Nothing changes yet. The page shows the whole cabinet with each planned way, "
 "the wires to the door as one arrow to the hinge side (\"… wires to the "
 "door\") and on each duct a chip with its fill. The card says, under its "
-"lead, such as \"Route: cabinet +CAB. 41 wires get a way through the ducts; 3 "
-"are made on site. Nothing has changed yet.\":"
+"lead, such as \"Route: cabinet +CAB. 44 wires get a way through the ducts. "
+"Nothing has changed yet.\" (with the count of the wires made on site, where "
+"there are any):"
 msgstr ""
 "Er verandert nog niets. De pagina toont de hele kast met elke geplande loop, "
 "de draden naar de deur als één pijl naar de kant van het scharnier (\"… "
 "draden naar de deur\") en op elke kabelgoot een chip met haar vulgraad. De "
-"kaart zegt, onder haar aanhef, zoals \"Routeren: kast +CAB. 41 draden "
-"krijgen een loop door de kabelgoot; 3 worden ter plaatse gemaakt. Er is nog "
-"niets veranderd.\":"
+"kaart zegt, onder haar aanhef, zoals \"Routeren: kast +CAB. 44 draden "
+"krijgen een loop door de kabelgoot. Er is nog niets veranderd.\" (met het "
+"aantal draden dat ter plaatse wordt gemaakt, als die er zijn):"
 
-#: src/how-to/route-wires.md:21
+#: src/how-to/route-wires.md:22
 msgid ""
 "**Ducts**: each duct with its wires, its fullest piece and the fill limit "
 "(\"limit 60 %\");"
@@ -5579,19 +5590,19 @@ msgstr ""
 "**Per kabelgoot**: elke kabelgoot met haar draden, haar volste stuk en de "
 "maximale vulgraad (\"maximale vulgraad 60 %\");"
 
-#: src/how-to/route-wires.md:22
+#: src/how-to/route-wires.md:23
 msgid "**Lengths**: each wire with its ends and its length;"
 msgstr "**Lengtes**: elke draad met zijn einden en zijn lengte;"
 
-#: src/how-to/route-wires.md:23
+#: src/how-to/route-wires.md:24
 msgid ""
-"**Typed by hand**: each wire that keeps the length typed for it, such as "
-"101.1 with \"keeps 400 mm; Route gives …\";"
+"**Typed by hand**: each wire that keeps the length typed for it, with the "
+"length Route would give it (\"keeps 400 mm; Route gives …\"), or, such as "
+"103.8 to the earth stud -103W2, which mounts on no surface of its own, "
+"\"keeps 750 mm; Route lays it no way\";"
 msgstr ""
-"**Met de hand getypt**: elke draad die de voor hem getypte lengte houdt, "
-"zoals 101.1 met \"houdt 400 mm; Routeren geeft …\";"
 
-#: src/how-to/route-wires.md:25
+#: src/how-to/route-wires.md:27
 msgid ""
 "**Made on site**: each wire with an end outside the cabinet, in the field or "
 "in another cabinet, such as \"its end … is in +FLD\";"
@@ -5599,7 +5610,7 @@ msgstr ""
 "**Ter plaatse gemaakt**: elke draad met een einde buiten de kast, in het "
 "veld of in een andere kast, zoals \"het eind … zit in +FLD\";"
 
-#: src/how-to/route-wires.md:27
+#: src/how-to/route-wires.md:29
 msgid ""
 "**Without a way**: each wire Route cannot lay, with what to do, such as "
 "\"-102S1 is not placed: place it, then route again\" or \"… meets no duct: "
@@ -5616,7 +5627,7 @@ msgstr ""
 "einde bij een onderbrekingspunt, of een einde op een apparaat zonder "
 "locatie, elk met wat u doet;"
 
-#: src/how-to/route-wires.md:31
+#: src/how-to/route-wires.md:33
 msgid ""
 "the tick **Route every wire again**, which plans the wires whose ways hold "
 "as well."
@@ -5624,7 +5635,7 @@ msgstr ""
 "het vinkje **Alle draden opnieuw routeren**, dat ook de draden plant waarvan "
 "de lopen kloppen."
 
-#: src/how-to/route-wires.md:33
+#: src/how-to/route-wires.md:35
 msgid ""
 "Point at a row, or select it, to see that wire's way alone. Where the "
 "cabinet holds stored ways of wires it no longer lays (a wire deleted, or no "
@@ -5636,7 +5647,7 @@ msgstr ""
 "verwijderd, of niet meer van deze kast), dan noemt de kaart ze voordat u "
 "toepast."
 
-#: src/how-to/route-wires.md:36
+#: src/how-to/route-wires.md:38
 msgid ""
 "Choose **Apply**: every way is stored in one step of Undo, and the toast "
 "says \"Routed 41 wires of +CAB.\". **Cancel** leaves the project as it was. "
@@ -5649,11 +5660,11 @@ msgstr ""
 "heeft, zegt Routeren \"Elke draad van +CAB heeft zijn loop.\" en plant zijn "
 "kaart ze allemaal opnieuw."
 
-#: src/how-to/route-wires.md:40
+#: src/how-to/route-wires.md:42
 msgid "See a wire's way and its length"
 msgstr "De loop en de lengte van een draad zien"
 
-#: src/how-to/route-wires.md:42
+#: src/how-to/route-wires.md:44
 msgid ""
 "Show **View ▸ Panels ▸ Navigators ▸ Connections** and choose its **Table** "
 "button. The Length column holds each wire's length, and Length from says "
@@ -5665,7 +5676,7 @@ msgstr ""
 "zegt waar die vandaan komt: gerouteerd, getypt, kabel (een ader van een "
 "kabel, met zijn kabel gezaagd), verouderd, ontbreekt, of ter plaatse."
 
-#: src/how-to/route-wires.md:45
+#: src/how-to/route-wires.md:47
 msgid ""
 "Select a wire's row: the plate's page shows its way, a line from pin to pin "
 "with a chip of its number and length, and for a wire into the door, such as "
@@ -5676,7 +5687,7 @@ msgstr ""
 "lengte, en voor een draad naar de deur, zoals 104.3, \"naar -104E1 in de "
 "deur\"."
 
-#: src/how-to/route-wires.md:47
+#: src/how-to/route-wires.md:49
 msgid ""
 "The wire's Properties show **Length** with the words of where it comes from, "
 "such as \"Routed: … of way, 50 mm reserve at each end and a 300 mm door "
@@ -5690,11 +5701,11 @@ msgstr ""
 "kabelgoten waarlangs hij loopt, \"deur\" waar hij naar de deur oversteekt, "
 "of \"direct\" over de fronten, met **Toon op 902**."
 
-#: src/how-to/route-wires.md:51
+#: src/how-to/route-wires.md:53
 msgid "The duct fill"
 msgstr "De vulgraad van de kabelgoot"
 
-#: src/how-to/route-wires.md:53
+#: src/how-to/route-wires.md:55
 msgid ""
 "Select a duct: its Properties show its **Fill**, such as \"8 % where fullest "
 "· the limit is 60 %\", with \"with default diameters (unverified)\" where "
@@ -5706,7 +5717,7 @@ msgstr ""
 "standaarddiameters (niet geverifieerd)\" waar de artikelen van de draden "
 "geen buitendiameter geven, en haar draden met **Selecteer ze**."
 
-#: src/how-to/route-wires.md:56
+#: src/how-to/route-wires.md:58
 msgid ""
 "Route lays a wire another way where a duct is full, if there is one. A duct "
 "over the limit is reported by **Check ▸ Check project** (EW-LAY-008), such "
@@ -5719,11 +5730,11 @@ msgstr ""
 "van 72 % waar ze het volst is; de maximale vulgraad is 60 %: neem een "
 "bredere of voeg een kabelgoot toe\"."
 
-#: src/how-to/route-wires.md:60
+#: src/how-to/route-wires.md:62
 msgid "The reserve, the door loop and the fill limit"
 msgstr "De reserve, de deurlus en de maximale vulgraad"
 
-#: src/how-to/route-wires.md:62
+#: src/how-to/route-wires.md:64
 msgid ""
 "Choose **Output ▸ Workshop ▸ Workshop settings**. Among the Workshop rows "
 "are **Reserve per end** (50 mm when empty), **Door loop** (300 mm), **Duct "
@@ -5738,44 +5749,50 @@ msgstr ""
 "gerouteerde lengte en elke vulgraad volgt haar, en u hoeft niet opnieuw te "
 "routeren."
 
-#: src/how-to/route-wires.md:66
+#: src/how-to/route-wires.md:68
 msgid "A wire made on site, and a length typed by hand"
 msgstr ""
 "Een draad die ter plaatse wordt gemaakt, en een met de hand getypte lengte"
 
-#: src/how-to/route-wires.md:68
+#: src/how-to/route-wires.md:70
 msgid ""
-"A wire with an end outside the cabinet, such as 104.4 to the sensor "
-"+FLD-104B1, or a wire between two cabinets, is made on site: Route gives it "
-"no way, the wire list prints \"—\" with Length from \"site\", and the fitter "
-"makes the end in this cabinet."
+"A wire with an end outside the cabinet, such as a wire drawn to a lamp in "
+"+FLD without a cable, or a wire between two cabinets, is made on site: Route "
+"gives it no way, the wire list prints \"—\" with Length from \"site\", and "
+"the fitter makes the end in this cabinet."
 msgstr ""
-"Een draad met een einde buiten de kast, zoals 104.4 naar de sensor "
-"+FLD-104B1, of een draad tussen twee kasten, wordt ter plaatse gemaakt: "
-"Routeren geeft hem geen loop, de draadlijst drukt \"—\" af met Lengte uit "
-"\"ter plaatse\", en de monteur maakt het einde in deze kast."
+"Een draad met een einde buiten de kast, zoals een draad die zonder kabel "
+"naar een lamp in +FLD is getekend, of een draad tussen twee kasten, wordt "
+"ter plaatse gemaakt: Routeren geeft hem geen loop, de draadlijst drukt \"—\" "
+"af met Lengte uit \"ter plaatse\", en de monteur maakt het einde in deze "
+"kast."
 
-#: src/how-to/route-wires.md:71
+#: src/how-to/route-wires.md:73
 msgid ""
 "To give a wire a length of your own, type it into its Length cell in the "
 "Connections table, or into the Length row of its Properties, in millimetres "
 "or with its unit (\"2 m\"). Length from then says \"typed\". Route still "
 "lays the wire, so that its duct counts it, and its Properties say \"Typed by "
 "hand. Route gives it …: clear the length to take it.\" Clear the cell to "
-"take Route's length."
+"take Route's length. A wire to a device that mounts on no surface of its "
+"own, such as the sample's earth stud, has no way to lay: its length is the "
+"one you type."
 msgstr ""
 "Om een draad een eigen lengte te geven, typt u die in zijn cel Lengte in de "
 "tabel Verbindingen, of in de rij Lengte van zijn eigenschappen, in "
 "millimeters of met de eenheid (\"2 m\"). Lengte uit zegt dan \"getypt\". "
 "Routeren legt de draad nog steeds, zodat zijn kabelgoot hem meetelt, en zijn "
 "eigenschappen zeggen \"Met de hand getypt. Routeren geeft …: maak de lengte "
-"leeg om die te nemen.\" Maak de cel leeg om de lengte van Routeren te nemen."
+"leeg om die te nemen.\" Maak de cel leeg om de lengte van Routeren te nemen. "
+"Een draad naar een apparaat dat op geen eigen vlak wordt gemonteerd, zoals "
+"de aardbout van het voorbeeld, heeft geen loop om te leggen: zijn lengte is "
+"die u typt."
 
-#: src/how-to/route-wires.md:76
+#: src/how-to/route-wires.md:79
 msgid "After a device moves"
 msgstr "Nadat een apparaat is verplaatst"
 
-#: src/how-to/route-wires.md:78
+#: src/how-to/route-wires.md:81
 msgid ""
 "Move or turn a device on the plate, or change a duct: the ways of its wires "
 "no longer hold. The toast says so, such as \"Moved -X1031. The ways of 5 "
@@ -5790,7 +5807,7 @@ msgstr ""
 "meer: Routeren geeft nieuwe\"; en Project controleren meldt het (EW-LAY-011, "
 "een fout bij de vrijgave)."
 
-#: src/how-to/route-wires.md:82
+#: src/how-to/route-wires.md:85
 msgid ""
 "A way that no longer holds is **stale**. Its wire keeps its length, which "
 "the lists print after \"≈\", and Length from says \"stale\". Choose "
@@ -5802,7 +5819,7 @@ msgstr ""
 "Kies **Routeren**: zonder selectie plant het alleen die draden. "
 "**Toepassen** maakt hun lengtes weer actueel."
 
-#: src/how-to/route-wires.md:86
+#: src/how-to/route-wires.md:89
 msgid ""
 "The rules are in the [rule reference](../reference/rules/ew-layout.md): "
 "EW-LAY-008, EW-LAY-011 and, for the wires without a length, "
@@ -6015,8 +6032,8 @@ msgid ""
 "Re-label, Remove device, Mount device, Add and the others, each with what "
 "changes. Mount device and Remove device say where the device goes or stood, "
 "in the words of the assembly lists. A row that follows from another change "
-"says why under **Because**, such as \"its twin ferrule's partner 104.8 at "
-"-104A1:L+ changed size\". \"Not listed: wires that only moved on a page or "
+"says why under **Because**, such as \"its twin ferrule's partner 101.15 at "
+"-101G1:+#1 changed size\". \"Not listed: wires that only moved on a page or "
 "took another route, and a new wire number.\""
 msgstr ""
 "Een regel telt het werk, daarna volgt één rij per handeling van de monteur, "
@@ -6026,9 +6043,9 @@ msgstr ""
 "er verandert. Apparaat monteren en Apparaat verwijderen zeggen waar het "
 "apparaat komt of stond, in de woorden van de montagelijsten. Een rij die "
 "volgt uit een andere wijziging, zegt onder **Omdat** waarom, zoals \"de "
-"partner van zijn twinhuls, 104.8 op -104A1:L+, heeft een andere doorsnede\". "
-"\"Niet vermeld: draden die alleen op een pagina verschoven of een andere "
-"route kregen, en een nieuw draadnummer.\""
+"partner van zijn twinhuls, 101.15 op -101G1:+#1, heeft een andere "
+"doorsnede\". \"Niet vermeld: draden die alleen op een pagina verschoven of "
+"een andere route kregen, en een nieuw draadnummer.\""
 
 #: src/how-to/workshop-lists.md:62
 msgid ""
@@ -6307,12 +6324,12 @@ msgstr ""
 #: src/how-to/workshop-package.md:61
 msgid ""
 "A wire without a length stops nothing. The right pane and the package's "
-"contents name the wires without a length and say why, such as \"3 wires have "
+"contents name the wires without a length and say why, such as \"2 wires have "
 "no length: one end of each is made on site\", or that Route gives a wire of "
 "the cabinet one."
 msgstr ""
 "Een draad zonder lengte houdt niets tegen. Het rechterdeel en de inhoud van "
-"het pakket noemen de draden zonder lengte en zeggen waarom, zoals \"3 draden "
+"het pakket noemen de draden zonder lengte en zeggen waarom, zoals \"2 draden "
 "hebben geen lengte: van elk wordt één einde ter plaatse gemaakt\", of dat "
 "Routeren een draad van de kast er een geeft."
 
@@ -13045,6 +13062,13 @@ msgid ""
 "model, so it cannot go stale. **In the window:** **Page ▸ Go ▸ Follow "
 "cross-reference**."
 msgstr ""
+
+#~ msgid ""
+#~ "**Typed by hand**: each wire that keeps the length typed for it, such as "
+#~ "101.1 with \"keeps 400 mm; Route gives …\";"
+#~ msgstr ""
+#~ "**Met de hand getypt**: elke draad die de voor hem getypte lengte houdt, "
+#~ "zoals 101.1 met \"houdt 400 mm; Routeren geeft …\";"
 
 #~ msgid ""
 #~ "Choose **Output ▸ Workshop ▸ Open assembly lists**. Each strip starts with a "

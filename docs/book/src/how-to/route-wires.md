@@ -17,11 +17,13 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
    them.
 2. Nothing changes yet. The page shows the whole cabinet with each planned way, the wires to the door as one arrow to
    the hinge side ("… wires to the door") and on each duct a chip with its fill. The card says, under its lead, such
-   as "Route: cabinet +CAB. 41 wires get a way through the ducts; 3 are made on site. Nothing has changed yet.":
+   as "Route: cabinet +CAB. 44 wires get a way through the ducts. Nothing has changed yet." (with the count of the
+   wires made on site, where there are any):
    - **Ducts**: each duct with its wires, its fullest piece and the fill limit ("limit 60 %");
    - **Lengths**: each wire with its ends and its length;
-   - **Typed by hand**: each wire that keeps the length typed for it, such as 101.1 with "keeps 400 mm; Route gives
-     …";
+   - **Typed by hand**: each wire that keeps the length typed for it, with the length Route would give it ("keeps
+     400 mm; Route gives …"), or, such as 103.8 to the earth stud -103W2, which mounts on no surface of its own,
+     "keeps 750 mm; Route lays it no way";
    - **Made on site**: each wire with an end outside the cabinet, in the field or in another cabinet, such as "its
      end … is in +FLD";
    - **Without a way**: each wire Route cannot lay, with what to do, such as "-102S1 is not placed: place it, then
@@ -65,13 +67,14 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
 
 ## A wire made on site, and a length typed by hand
 
-10. A wire with an end outside the cabinet, such as 104.4 to the sensor +FLD-104B1, or a wire between two cabinets,
-    is made on site: Route gives it no way, the wire list prints "—" with Length from "site", and the fitter makes the
+10. A wire with an end outside the cabinet, such as a wire drawn to a lamp in +FLD without a cable, or a wire between
+    two cabinets, is made on site: Route gives it no way, the wire list prints "—" with Length from "site", and the fitter makes the
     end in this cabinet.
 11. To give a wire a length of your own, type it into its Length cell in the Connections table, or into the Length
     row of its Properties, in millimetres or with its unit ("2 m"). Length from then says "typed". Route still lays
     the wire, so that its duct counts it, and its Properties say "Typed by hand. Route gives it …: clear the length
-    to take it." Clear the cell to take Route's length.
+    to take it." Clear the cell to take Route's length. A wire to a device that mounts on no surface of its own, such
+    as the sample's earth stud, has no way to lay: its length is the one you type.
 
 ## After a device moves
 
