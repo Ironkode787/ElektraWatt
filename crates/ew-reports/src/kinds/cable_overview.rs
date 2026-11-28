@@ -228,8 +228,12 @@ fn cable_row(q: &Q, cable: Id<Device>, by_core: &BTreeMap<Id<Conductor>, &WireRe
                         .unwrap_or(d)
                 })
             };
-            a.extend(dev(0));
-            b.extend(dev(1));
+            // A core whose wire runs the other way (a switch's return beside its feed) counts at the cable's same ends.
+            let (d0, d1) = (dev(0), dev(1));
+            let turned = d1.is_some_and(|d| a.contains(&d)) || d0.is_some_and(|d| b.contains(&d));
+            let (x, y) = if turned { (d1, d0) } else { (d0, d1) };
+            a.extend(x);
+            b.extend(y);
         }
     }
     let part = part_number(q, cable);
