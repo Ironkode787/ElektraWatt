@@ -1201,3 +1201,6 @@ change here.
   leaves a pin on the side its symbol draws it: choose another side under Wired at where the wire must leave there"
 - behaviour-change: in the list of Parts a part opened lately is one row, under Lately opened, and not again under its
   kind
+- behaviour-change: the Workshop stock tab of Parts hides the list's search and filters, which do not narrow the stock;
+  each row's number and its Up and Down are its place in the stock itself, and the search typed before stands again on
+  the other scopes

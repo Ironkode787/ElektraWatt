@@ -777,18 +777,22 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                 });
             });
             ui.add_space(t.space_2);
-            let mut query = place.query.clone();
-            let r = ui.add(
-                TextEdit::singleline(&mut query)
-                    .hint_text(strings::text(key!("parts-search-hint")))
-                    .desired_width(f32::INFINITY),
-            );
-            let search_name = strings::text(key!("parts-search-name"));
-            r.widget_info(|| named_edit(&place.query, &query, search_name));
-            if r.changed() {
-                events.push(Event::Action("parts.find", json!({ "text": query })));
+            // The Workshop stock shows the stock as it is: no search and no filter narrows it, so none is shown there.
+            let stock = place.scope == PartScope::Stock && !place.shelf_symbols;
+            if !stock {
+                let mut query = place.query.clone();
+                let r = ui.add(
+                    TextEdit::singleline(&mut query)
+                        .hint_text(strings::text(key!("parts-search-hint")))
+                        .desired_width(f32::INFINITY),
+                );
+                let search_name = strings::text(key!("parts-search-name"));
+                r.widget_info(|| named_edit(&place.query, &query, search_name));
+                if r.changed() {
+                    events.push(Event::Action("parts.find", json!({ "text": query })));
+                }
+                ui.add_space(t.space_2);
             }
-            ui.add_space(t.space_2);
             ui.horizontal_wrapped(|ui| {
                 for (scope, key) in [
                     (PartScope::All, key!("parts-scope-all")),
@@ -831,6 +835,10 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
             });
             if place.shelf_symbols {
                 symbol_shelf(ui, place, events);
+                return;
+            }
+            if stock {
+                stock::list(ui, shell, place, events);
                 return;
             }
             // The filters, wrapped where a language's words take more room than the list has.
@@ -909,10 +917,6 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                     events.push(Event::Action("parts.find", json!({ "lacking": !place.lacking })));
                 }
             });
-            if place.scope == PartScope::Stock {
-                stock::list(ui, shell, place, events);
-                return;
-            }
             if let (PartScope::Import, Some(shown)) = (place.scope, place.set.as_deref()) {
                 set::list(ui, place, shown, events);
                 return;

@@ -71,10 +71,11 @@ where a field is meant, the field:
 | a list's row, a navigator's row (Parts, Libraries, Devices) | Open part in the row's context menu, and Enter; the Parts and the Libraries panels open with a line that says parts are made and kept here, with Open Parts |
 | a form that needs a part that is not there (a cable's type, a bus cable, a plug, a station's card) | New part… in the form, which opens Parts with the kind given |
 
-**A command of the project's window run while Parts shows** (from the command search or a key) that opens a pane,
-arms a tool or goes to a page, which Parts would hide, brings the window back, where it shows what it did; while the
-open part has changes not saved, Back asks first as it always does. A command of the place (Edit stock…, Import…)
-stays in Parts and shows there.
+**A command of the project's window run while Parts shows** (from the command search, a key, a script) that changes
+what the window shows, which Parts would hide (a pane in front, the tool, the page; not the order of tabs behind),
+brings the window back, where it shows what it did; while the open part has changes not saved, Back asks first as it
+always does. The place's own commands, by their namespace (`parts.*`, and `preview.*` of the card beside the sheet:
+Save, Edit stock…, Import…, Apply), stay in Parts and show there whatever they change in the window.
 
 **A strip over the sheet says where the person came from** whenever he came with a purpose, and holds the way back:
 "You are choosing a part for -102Q1" with Back without choosing; "Opened from a finding on page 904 Door" with Back
@@ -392,7 +393,8 @@ My parts since this project took it. See changes…"); nothing changes in the pr
 
 The stock of the open project (§2.5) is shown and changed in one place, the Workshop stock tab of the list: In this
 project, narrowed to Workshop stock (the scope `stock` of `parts.find`, a chip beside the scopes), the stock as it is,
-whatever the list showed before (a search, a kind, a maker or Lacks something does not narrow it): a heading per kind the
+whatever the list showed before (the list's search, Kind, Maker and Lacks something do not narrow it and are not shown
+there; they stand as they were for the other scopes): a heading per kind the
 stock holds that says the rule ("Ferrules · the first that fits"), each row numbered among its kind, with Up, Down and
 Take out at its right, and under each kind **Add…**, a picker of his parts and the libraries' of that kind that the
 stock does not hold, his own first (`ShellModel::stock_offers`, of the kinds `PartKind::in_stock` names). A part added

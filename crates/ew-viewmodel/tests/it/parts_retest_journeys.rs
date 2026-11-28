@@ -135,8 +135,8 @@ fn a_shop_keeps_his_wire_ferrule_and_marker_before_the_generic_ones() {
     done(&mut s, "parts.stock", json!({}));
     let place = s.parts_place().expect("Parts");
     assert_eq!(place.scope, PartScope::Stock);
-    assert_eq!(
-        place.kind, None,
+    assert!(
+        place.found.iter().any(|f| f.offer.kind == "wire"),
         "the stock shows whole, not narrowed to terminals"
     );
     assert!(
@@ -437,4 +437,91 @@ fn a_part_opened_lately_is_one_row_of_the_list() {
         .map(|(g, _, _)| g.id().to_owned())
         .collect();
     assert_eq!(shown, ["recent"], "once, under Lately opened");
+}
+
+/// Save of three terminals while the bottom dock holds Messages and History, Messages in front: the card opens beside
+/// the sheet and Parts stays, asking nothing (Save and the card's Apply are the place's own). A command of the
+/// project's window that changes what is in front (History) brings the window back.
+#[test]
+fn a_save_with_two_bottom_tabs_stays_in_parts() {
+    use ew_viewmodel::layout::PaneKind;
+    use ew_viewmodel::navigators::NavKind;
+    let tmp = Tmp::new("retest-two-tabs");
+    let mut s = with_my_parts(&tmp);
+    new_project(&mut s, &tmp, "p.ew");
+    let messages = PaneKind::Navigator(NavKind::Messages);
+    done(&mut s, "messages.show", json!({"on": true}));
+    done(&mut s, "history.show", json!({}));
+    done(&mut s, "messages.show", json!({"on": true}));
+    assert_eq!(
+        s.layout().shown_in_place_of(messages),
+        Some(messages),
+        "Messages in front"
+    );
+    assert!(
+        s.layout().panes().contains(&PaneKind::History),
+        "History behind it"
+    );
+    done(&mut s, "parts.open", json!({}));
+    for n in ["T-1", "T-2", "T-3"] {
+        make(&mut s, "terminal", n, &[]);
+    }
+    done(&mut s, "parts.find", json!({"scope": "mine", "kind": "terminal"}));
+    let rows: Vec<String> = ["T-1", "T-2", "T-3"].iter().map(|n| param(&s, n)).collect();
+    done(&mut s, "parts.open", json!({"part": rows[0]}));
+    done(&mut s, "parts.open", json!({"part": rows[1], "add": true}));
+    done(&mut s, "parts.open", json!({"part": rows[2], "add": true}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "mech.mount_kind", "value": "ts35x7_5"}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    assert!(s.dialog().is_none(), "nothing asks to leave: {:?}", s.dialog());
+    assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Parts);
+    assert!(s.properties().card().is_some(), "the card waits beside the sheet");
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Parts, "Apply stays too");
+    done(&mut s, "history.show", json!({}));
+    assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Project, "History shows");
+}
+
+/// The Workshop stock tab is not narrowed by the list's search, Kind, Maker or Lacks something, and a part moved up
+/// goes to its place in the stock itself: the third marker moved up stands second.
+#[test]
+fn the_stock_tab_is_not_narrowed_and_moves_by_the_stock() {
+    let tmp = Tmp::new("retest-stock-filters");
+    let mut s = with_my_parts(&tmp);
+    new_project(&mut s, &tmp, "p.ew");
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.stock", json!({}));
+    let markers = stock_of(&s, "marker");
+    assert!(markers.len() >= 3, "the generic stock's markers: {markers:?}");
+    for filter in [
+        json!({"text": "line"}),
+        json!({"kind": "ferrule"}),
+        json!({"maker": "Nobody"}),
+        json!({"lacking": true}),
+    ] {
+        done(&mut s, "parts.find", filter.clone());
+        assert_eq!(stock_of(&s, "marker"), markers, "{filter} narrows nothing");
+    }
+    // Up on the third marker, by its place in the stock.
+    let third = (s.parts_place().unwrap().found.iter())
+        .find(|f| f.offer.part_number == markers[2])
+        .map(|f| (f.param(), f.copy))
+        .expect("the third marker");
+    let (place, of) = s.stock_place_of(third.1).expect("in the stock");
+    assert_eq!((place, of), (3, markers.len()));
+    done(
+        &mut s,
+        "parts.stock",
+        json!({"op": "move", "part": third.0, "to": place - 1}),
+    );
+    let mut moved = markers.clone();
+    moved.swap(1, 2);
+    assert_eq!(stock_of(&s, "marker"), moved);
+    // Back on In this project, the search typed stands as it was.
+    done(&mut s, "parts.find", json!({"scope": "project"}));
+    assert_eq!(s.parts_place().unwrap().query, "line");
 }

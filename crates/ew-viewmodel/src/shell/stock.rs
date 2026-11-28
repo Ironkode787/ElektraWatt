@@ -78,6 +78,13 @@ impl ShellModel {
         })
     }
 
+    /// Where the project's copy `copy` stands in the workshop stock, read from the stock itself and never from the rows
+    /// a list shows: its place among the stock's parts of its kind (from 1) and how many of its kind there are; `None`
+    /// without a project or where it is not in the stock. The Workshop stock tab numbers its rows and moves them by it.
+    pub fn stock_place_of(&self, copy: ew_api::output::Uuid) -> Option<(usize, usize)> {
+        self.project.as_ref()?.session.stock_place(copy)
+    }
+
     /// What the Workshop stock tab offers to add under kind `kind` (as the file spells it): his parts and the
     /// libraries' of that kind that the stock does not hold, his own first; empty without a project or for a kind the
     /// stock does not hold.

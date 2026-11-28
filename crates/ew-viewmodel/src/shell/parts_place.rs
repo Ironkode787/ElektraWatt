@@ -741,14 +741,28 @@ impl ShellModel {
             return;
         };
         let session = &*session;
-        let mut found = session.parts_find(
-            &place.query,
-            place.scope,
-            place.kind.as_deref(),
-            place.lacking,
-            Some(strings::rule_language().to_owned()),
-            usize::MAX,
-        );
+        // The Workshop stock shows the stock as it is, every kind in its order: the list's search, Kind, Maker and Lacks
+        // something do not narrow it (they stay for the other scopes, and the window does not show them here).
+        let stock = place.scope == PartScope::Stock;
+        let mut found = if stock {
+            session.parts_find(
+                "",
+                place.scope,
+                None,
+                false,
+                Some(strings::rule_language().to_owned()),
+                usize::MAX,
+            )
+        } else {
+            session.parts_find(
+                &place.query,
+                place.scope,
+                place.kind.as_deref(),
+                place.lacking,
+                Some(strings::rule_language().to_owned()),
+                usize::MAX,
+            )
+        };
         // The set's makers on This import, whose rows are the set's.
         let set_makers = (place.scope == PartScope::Import)
             .then(|| place.set.as_deref().and_then(|s| s.set.as_ref()))
@@ -766,7 +780,7 @@ impl ShellModel {
         makers.sort_by_key(|m| m.to_lowercase());
         makers.dedup();
         place.makers = makers;
-        if let Some(m) = &place.maker {
+        if let Some(m) = place.maker.as_ref().filter(|_| !stock) {
             found.retain(|f| &f.offer.manufacturer == m);
         }
         place.counts = ListCounts {
@@ -1119,14 +1133,6 @@ impl ShellModel {
                 }
                 place.sheet = None;
                 place.shelf_symbols = false;
-            }
-            // The Workshop stock shows the stock as it is, every kind in its order: a search or a filter of the list
-            // before it does not narrow it.
-            if s == PartScope::Stock && place.scope != PartScope::Stock {
-                place.query.clear();
-                place.kind = None;
-                place.maker = None;
-                place.lacking = false;
             }
             place.scope = s;
         }

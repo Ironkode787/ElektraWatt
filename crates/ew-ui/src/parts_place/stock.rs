@@ -73,10 +73,13 @@ pub(super) fn list(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
                     ],
                 );
                 let _ = super::list_group(ui, &word, rows.len(), false);
-                let of = rows.len();
-                for (i, row) in rows.into_iter().enumerate() {
+                for row in rows {
+                    // Its place and its kind's count from the stock itself, never from the rows on show.
+                    let Some(at) = shell.stock_place_of(row.copy) else {
+                        continue;
+                    };
                     let param = row.param();
-                    let r = super::list_row(ui, row, open == Some(row.copy), Some(i + 1));
+                    let r = super::list_row(ui, row, open == Some(row.copy), Some(at.0));
                     // The row is dragged to another place and clicked to open its part: one widget over it senses
                     // both, as one laid over it for the drag alone took the row's click.
                     let drag = ui.interact(r.rect, r.id.with("stock-drag"), egui::Sense::click_and_drag());
@@ -100,10 +103,10 @@ pub(super) fn list(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
                     {
                         events.push(Event::Action(
                             "parts.stock",
-                            json!({ "op": "move", "part": d.part, "to": i + 1 }),
+                            json!({ "op": "move", "part": d.part, "to": at.0 }),
                         ));
                     }
-                    row_buttons(ui, &t, r.rect, (i + 1, of), &param, refusal, events);
+                    row_buttons(ui, &t, r.rect, at, &param, refusal, events);
                 }
                 add_picker(ui, shell, kind, &word, refusal, events);
                 ui.add_space(t.space_2);
