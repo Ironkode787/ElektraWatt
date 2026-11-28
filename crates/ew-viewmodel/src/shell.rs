@@ -971,6 +971,13 @@ pub struct DispatchEntry {
 #[cfg(debug_assertions)]
 pub type IdSourceFactory = fn() -> Box<dyn IdSource + Send>;
 
+/// Whether the action `id` is one of the Parts place's own, by its namespace: the place's (`parts.*`) and its card's
+/// (`preview.*`, the card of a Save stands beside the sheet). Such a command stays in Parts whatever it changes in the
+/// project's window ([`ShellModel::dispatch`]).
+fn belongs_to_parts(id: &str) -> bool {
+    id.starts_with("parts.") || id.starts_with("preview.")
+}
+
 /// The directory's own name, never its path.
 fn dir_name(dir: &Path) -> String {
     dir.file_name()
@@ -1854,11 +1861,12 @@ impl ShellModel {
         });
         let page_toasts = self.symbol_editor().is_none().then(|| self.notes.newest_serial());
         let (epoch, rev, released) = (self.project_epoch(), self.revision(), self.released_label());
-        let behind = self.behind_parts();
+        // A command of the project's window (any but the place's own, `parts.*`, and its card's, `preview.*`) run while
+        // Parts shows over it (from the command search, a key, a script): where it changed what the window shows (a
+        // pane in front, the tool, the page), which Parts hides, Parts gives way and the window shows what it did; with
+        // changes not saved, Back asks first.
+        let behind = (!belongs_to_parts(action)).then(|| self.behind_parts()).flatten();
         let outcome = self.dispatch_unlogged(action, params);
-        // A command of the project's window run while Parts shows over it (from the command search, a key): it opened
-        // a pane, armed a tool or went to a page that Parts hides, so Parts gives way and the window shows what it did;
-        // with changes not saved, Back asks first.
         if outcome == Outcome::Done
             && let Some(before) = behind
             && self.behind_parts().is_some_and(|now| now != before)
@@ -1904,16 +1912,17 @@ impl ShellModel {
         outcome
     }
 
-    /// What of the project's window Parts hides while it shows its list and sheet: the panes (the Preview tab aside,
-    /// which a Save's card opens and Parts shows beside the sheet), the tool and the page; `None` while Parts does not
-    /// show, or shows a drawing (which refuses the window's other commands itself).
-    fn behind_parts(&self) -> Option<(Layout, &'static str, usize)> {
+    /// What the project's window shows that Parts hides while it shows its list and sheet: the panes in front (each
+    /// pane the layout holds that is shown in its place, not the tabs behind it nor their order), the tool and the
+    /// page; `None` while Parts does not show, or shows a drawing (which refuses the window's other commands itself).
+    fn behind_parts(&self) -> Option<(Vec<PaneKind>, &'static str, usize)> {
         (self.screen() == Screen::Parts && self.symbol_editor().is_none()).then(|| {
-            (
-                self.panes.layout.without(PaneKind::Preview),
-                self.tool().name(),
-                self.page_index(),
-            )
+            let layout = &self.panes.layout;
+            let mut shown: Vec<PaneKind> = (layout.panes().into_iter())
+                .filter(|p| layout.shown_in_place_of(*p) == Some(*p))
+                .collect();
+            shown.sort_by_key(|p| p.key());
+            (shown, self.tool().name(), self.page_index())
         })
     }
 
