@@ -831,14 +831,12 @@
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
 {"action":"select.set","params":{"refs":["wire:-104A1:A -> -201K1:A"]}}
-{"action":"bus.cable","params":{"part":"EW-GEN-CBL-2 · PROFIBUS cable, 2 cores green and red, shielded","length":"8"}}
+{"action":"bus.cable","params":{"part":"EW-GEN-CBL-2 · PROFIBUS cable, 2 cores green and red, shielded","length":"0.8","plug_a":"EW-GEN-PLG-1","termination_a":true,"plug_b":"EW-GEN-PLG-1","termination_b":true}}
 {"action":"navigator.show","params":{"kind":"bus"}}
 {"action":"navigator.select","params":{"kind":"bus","keys":["-104A1 DP"]}}
 {"action":"props.set","params":{"row":"function@DP/bus_port.address","value":"2"}}
-{"action":"props.set","params":{"row":"function@DP/bus_port.termination","value":"on"}}
 {"action":"navigator.select","params":{"kind":"bus","keys":["-201K1 DP"]}}
 {"action":"props.set","params":{"row":"function/bus_port.address","value":"3"}}
-{"action":"props.set","params":{"row":"function/bus_port.termination","value":"on"}}
 {"action":"navigator.select","params":{"kind":"bus","keys":["-104A1 X1"]}}
 {"action":"props.set","params":{"row":"function@X1/bus_port.address","value":"192.168.0.10"}}
 {"action":"page.new","params":{"folio":"902","title":"Panel layout","type":"panel_layout","section":"9"}}
