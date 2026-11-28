@@ -856,7 +856,8 @@ meta!(
 );
 
 /// EW-FL-014 (FR-FLU-032): a tube whose two ends lie in different locations, with no transition device between them
-/// (a bulkhead device ends the tube); target the tube. Off by default (`pre-delivery` and `migration` switch it off).
+/// (a bulkhead device, in the wall between the two, ends the tube: a tube with an end at one crosses through it); target
+/// the tube. Off by default (`pre-delivery` and `migration` switch it off).
 #[derive(Clone, Copy, Debug)]
 pub struct LocationCrossing;
 
@@ -871,7 +872,7 @@ impl Rule for LocationCrossing {
         }
         q.get::<TubeRows>(())
             .iter()
-            .filter(|r| r.location_change())
+            .filter(|r| r.location_change() && !at_bulkhead(q, r.from.at) && !at_bulkhead(q, r.to.at))
             .map(|r| {
                 let (text, text_nl) = tube_text(r);
                 let (from, to) = (r.from.location.clone(), r.to.location.clone());
@@ -887,4 +888,16 @@ impl Rule for LocationCrossing {
             })
             .collect()
     }
+}
+
+/// Whether `end` is a port of a bulkhead: a function whose FnDef's category is a bulkhead (`FluidFitting / Bulkhead`),
+/// the starter part's or one a person made.
+fn at_bulkhead(q: &Q, end: EndpointKey) -> bool {
+    let EndpointKey::Cp(f, _) = end else {
+        return false;
+    };
+    q.functions()
+        .get(f)
+        .and_then(|f| q.fndefs().get(f.def))
+        .is_some_and(|d| d.item.category.1.as_str() == "Bulkhead")
 }

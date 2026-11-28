@@ -490,3 +490,51 @@ fn the_working_lines_are_routed_clear_of_the_cylinder_bodies() {
         s.execute(&cmd).unwrap_or_else(|e| panic!("{id}: {e}"));
     }
 }
+
+/// A tube that leaves the cabinet by a bulkhead fitting still leads to the cylinder behind it (doc 11 §4.2): the
+/// sample's -201K1-Q1 drives -201M1 through the fittings -201X4 and -201X5, its link made as its tubes were drawn, and
+/// the cylinder, not a fitting, is the device its working ports reach.
+#[test]
+fn a_valve_drives_the_cylinder_behind_a_bulkhead_fitting() {
+    let s = common::sample();
+    let (valve, cylinder) = (device(&s, "-201K1-Q1"), device(&s, "-201M1"));
+    let q = s.query();
+    assert_eq!(ew_derive::driven_device(&q, valve), Some(cylinder));
+    assert_eq!(ew_derive::reached_device(&q, valve), Some(cylinder));
+}
+
+/// EW-FL-014 names a tube that leaves its location without a bulkhead, not one that leaves it by one (doc 11 §8.3):
+/// the sample's tubes to the cylinders in +FLD end at the bulkheads -201X4 to -201X7 and raise none; its silencer
+/// -201X2 moved to +FLD takes a tube out of +CAB that no bulkhead ends.
+#[test]
+fn a_tube_through_a_bulkhead_raises_no_crossing_and_one_without_does() {
+    let mut s = common::sample();
+    let crossings = |s: &Session| -> Vec<String> {
+        s.check(s.online_scheme(), ew_api::checks::CheckMode::Online)
+            .findings
+            .iter()
+            .filter(|f| f.rule == "EW-FL-014")
+            .map(|f| ew_api::checks::messages::render(f, "en-GB"))
+            .collect()
+    };
+    assert_eq!(crossings(&s), Vec::<String>::new());
+    let silencer = device(&s, "-201X2");
+    let field = s
+        .query()
+        .structure_nodes()
+        .iter()
+        .find(|(_, n)| n.code.as_str() == "FLD")
+        .map(|(id, _)| id)
+        .expect("+FLD");
+    s.execute(&AnyCommand {
+        name: "fields.set".into(),
+        params: json!({"kind": "device", "targets": [silencer.to_string()], "path": "structure.location",
+            "value": field.to_string()}),
+    })
+    .expect("moved");
+    let named = crossings(&s);
+    assert!(
+        named.len() == 1 && named[0].contains("-201X2:1") && named[0].contains("from +CAB to +FLD"),
+        "{named:?}"
+    );
+}

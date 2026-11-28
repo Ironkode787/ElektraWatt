@@ -445,7 +445,8 @@ fn passive(q: &Q, f: Id<Function>) -> bool {
 /// `reached_device(valve)` (doc 11 §3.3): the single device, other than the valve and its parent chain,
 /// with a CP in a fluid net of one of the valve's working ports (`working2`, `working4`), crossing passive in-line
 /// components ([`passive`]: a throttle does not end the path to the cylinder behind it) along the paths of their
-/// models to a port that is no exhaust; `None` when there is no such device or more than one. Cold.
+/// models to a port that is no exhaust, and in-line fittings ([`is_fitting`]: a bulkhead), whose net goes on through
+/// their `short`; `None` when there is no such device or more than one. Cold.
 pub fn reached_device(q: &Q, valve: Id<Device>) -> Option<Id<Device>> {
     let chain = parent_chain(q, valve);
     let functions = q.functions();
@@ -478,6 +479,14 @@ pub fn reached_device(q: &Q, valve: Id<Device>) -> Option<Id<Device>> {
             if chain.contains(&d) {
                 continue;
             }
+            // An in-line fitting (a bulkhead in the cabinet's wall) is no driven device: its `short` joins the net on its
+            // far side to this one ([`FluidNets`]), so the device behind it is reached.
+            let fitting = || {
+                functions
+                    .get(g)
+                    .and_then(|x| q.fndefs().get(x.def))
+                    .is_some_and(|x| is_fitting(&x.item))
+            };
             if passive(q, g) {
                 // Onward, never into an exhaust (a quick-exhaust valve's silencer is no driven device).
                 let cps = q.get::<FunctionCps>(g);
@@ -501,7 +510,7 @@ pub fn reached_device(q: &Q, valve: Id<Device>) -> Option<Id<Device>> {
                         .filter(|to| !exhaust(*to))
                         .map(|to| EndpointKey::Cp(g, to)),
                 );
-            } else if !reached.contains(&d) {
+            } else if !fitting() && !reached.contains(&d) {
                 reached.push(d);
             }
         }

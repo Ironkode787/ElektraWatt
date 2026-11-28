@@ -5,8 +5,8 @@
 //! valve's working port to an actuator links the valve to the device it drives.
 //!
 //! - **Trigger.** A `fluid` connection new in the transaction.
-//! - **The net.** The fluid net of that line in the transaction's state: the CPs reached through `fluid` connections and
-//!   their junctions. A CP's port role is its FnDef CP's (the CP of the same index, the rule of `function_cps`).
+//! - **The net.** The fluid net of that line in the transaction's state: the CPs reached through `fluid` connections, their
+//!   junctions and the `short` internal links of the functions on it (a bulkhead fitting in the cabinet's wall). A CP's port role is its FnDef CP's (the CP of the same index, the rule of `function_cps`).
 //! - **Effect.** For each valve with a working port (`working2`, `working4`) of a function on a FnDef of contact kind
 //!   `valve` in the net, and no `drives` link of its own: when the net holds a `consumer` port of exactly one device
 //!   outside the valve and its parent chain, it adds `DeviceLink {from: valve, to: that device, kind: drives}` with the
@@ -21,7 +21,7 @@ use ew_ids::{Id, v5};
 use ew_model::EndpointKey;
 use ew_schema::{
     Connection, ConnectionKind, ContactKind, Device, DeviceLink, DeviceLinkKind, Extra, FluidPortRole, FnDef,
-    Function, Kind, LibCopy,
+    Function, InternalKind, Kind, LibCopy,
 };
 
 use crate::error::CmdError;
@@ -33,7 +33,9 @@ use crate::words;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DrivesLink;
 
-/// The CPs of the fluid net of `line` in the transaction: breadth first through `fluid` connections and junctions.
+/// The CPs of the fluid net of `line` in the transaction: breadth first through `fluid` connections and junctions, and
+/// through the `short` internal links of the functions it reaches (an in-line fitting: the bulkhead a tube leaves the
+/// cabinet by).
 fn net_cps(tx: &TxBuilder<'_>, line: &Connection) -> BTreeSet<(Id<Function>, u16)> {
     let mut seen: BTreeSet<EndpointKey> = BTreeSet::new();
     let mut queue: Vec<EndpointKey> = [&line.a, &line.b]
@@ -43,6 +45,17 @@ fn net_cps(tx: &TxBuilder<'_>, line: &Connection) -> BTreeSet<(Id<Function>, u16
     while let Some(node) = queue.pop() {
         if !seen.insert(node) {
             continue;
+        }
+        if let EndpointKey::Cp(f, idx) = node {
+            let def = tx
+                .get::<Function>(f)
+                .and_then(|function| tx.get::<LibCopy<FnDef>>(function.def));
+            for link in def.iter().flat_map(|d| d.item.internal.iter()) {
+                if link.kind == InternalKind::Short && (link.a == idx || link.b == idx) {
+                    let other = if link.a == idx { link.b } else { link.a };
+                    queue.push(EndpointKey::Cp(f, other));
+                }
+            }
         }
         for c in tx.connections_at(node) {
             let Some(c) = tx.get::<Connection>(c) else {

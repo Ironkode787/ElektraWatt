@@ -483,7 +483,8 @@ The ghost shows it before commit.
 1. the target of its `Drives` link, if one exists;
 2. else the single device other than the valve terminal that its working-port nets reach; a passive in-line
    component (a throttle, a check valve, a quick-exhaust valve: no valve, but a switching model) does not end the
-   path, which goes on along its model's paths to a port that is no exhaust;
+   path, which goes on along its model's paths to a port that is no exhaust, and an in-line fitting (a bulkhead in the
+   cabinet's wall: two generic ports joined by a short) is no device it reaches, its net going on to the far side;
 3. else none.
 
 **Tracked process tag:** the tracked target's `process_tag`, else the valve's own (the import case, §9.2). A valve
@@ -553,7 +554,8 @@ new device or one whose parts changed, with a valve part, it adds the valve func
 missing and each template coil function (ID `v5(device, template_index)`), removes a coil function that the current
 part's template lacks and unbinds its channel (notice T20), and never replaces or removes the valve function (notice
 T21); a new coil whose ID the old part's valve function holds is not built. **N-FL-4** is `drives_link`,
-after `bus_ports`: a new `fluid` line whose net joins a valve's working port to the `consumer` port of exactly one
+after `bus_ports`: a new `fluid` line whose net (through the `short` of an in-line fitting too) joins a valve's working
+port to the `consumer` port of exactly one
 other device outside the valve's parent chain adds `DeviceLink {kind: drives}` unless the valve has one (T22); two or
 more such devices give T23 and no link.
 
