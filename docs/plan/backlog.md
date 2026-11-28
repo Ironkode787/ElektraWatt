@@ -25,6 +25,12 @@ what the owner's test of 0.3.5 finds is added here.
 #### The page's drawing
 
 - FT-2357 `ew-scene, content`: A symbol cannot list more than ten text slots in its "full" arrangement: the starter symbols' test `text_slots_and_arrangements` compares a symbol's slots in numeric order, while a set is stored in the order of its JSON text ("10" before "2"). Seen while giving the power supply its symbol (FT-2206); no starter symbol has more than ten now.
+- FT-2354 `content, ew-api`: A contactor's three main contacts are one piece on its data sheet, and EPLAN draws them as
+  one three-pole symbol; the starter holds no such function or symbol, so What it is of a part's Drawn as offers the
+  single contacts alone (changeover, normally closed, normally open, and the manual three-pole switch, which draws a
+  hand), and a person adds three pieces that the page draws as three contacts (a persona run of M4, 2026-11-28). A
+  three-pole main contact in the starter, a function with its symbol of three normally open poles (IEC 60617), which
+  What it is then offers; the starter contactor EW-GEN-CON-1 keeps its four single contacts.
 
 
 #### A command's words
