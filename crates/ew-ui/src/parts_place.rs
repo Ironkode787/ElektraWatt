@@ -951,7 +951,8 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                                 ew_viewmodel::shell::part_dialog::part_kind_plural(k)
                             }
                         };
-                        if list_group(ui, &word, rows.len(), shut).clicked() {
+                        let count = place.group_count(&group, rows.len());
+                        if list_group(ui, &word, count, shut).clicked() {
                             events.push(Event::Action("parts.find", json!({ "fold": group.id() })));
                         }
                         if shut {

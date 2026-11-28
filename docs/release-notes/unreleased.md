@@ -1204,3 +1204,4 @@ change here.
 - behaviour-change: the Workshop stock tab of Parts hides the list's search and filters, which do not narrow the stock;
   each row's number and its Up and Down are its place in the stock itself, and the search typed before stands again on
   the other scopes
+  kind, whose heading still counts it

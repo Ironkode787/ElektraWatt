@@ -437,6 +437,20 @@ fn a_part_opened_lately_is_one_row_of_the_list() {
         .map(|(g, _, _)| g.id().to_owned())
         .collect();
     assert_eq!(shown, ["recent"], "once, under Lately opened");
+    // Among the starter's accessories, his end plate is left out of their rows and counted at their heading.
+    done(&mut s, "parts.find", json!({"scope": "all"}));
+    let place = s.parts_place().expect("Parts");
+    let group = ew_viewmodel::shell::parts_place::ListGroup::Kind("accessory".to_owned());
+    let (_, rows, _) = (place.list_groups().into_iter())
+        .find(|(g, _, _)| *g == group)
+        .expect("the accessories");
+    let kind = place.found.iter().filter(|f| f.offer.kind == "accessory").count();
+    assert_eq!(rows.len() + 1, kind, "his end plate stands under Lately opened");
+    assert_eq!(
+        place.group_count(&group, rows.len()),
+        kind,
+        "the heading counts the whole kind"
+    );
 }
 
 /// Save of three terminals while the bottom dock holds Messages and History, Messages in front: the card opens beside

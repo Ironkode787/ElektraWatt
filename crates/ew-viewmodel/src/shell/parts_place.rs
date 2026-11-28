@@ -448,6 +448,15 @@ pub struct SymbolFound {
 }
 
 impl PartsPlace {
+    /// The count at the heading of group `group` of the list, which shows `rows` rows: Lately opened its rows; a kind
+    /// the whole kind, a part of it that stands under Lately opened too, as the Kind filter counts it.
+    pub fn group_count(&self, group: &ListGroup, rows: usize) -> usize {
+        match group {
+            ListGroup::Recent => rows,
+            ListGroup::Kind(k) => self.found.iter().filter(|f| f.offer.kind == *k).count(),
+        }
+    }
+
     /// The list's groups as the window shows them, each with its rows as indices into [`PartsPlace::found`] and whether
     /// it is folded: Lately opened, then a group per kind in the kinds' order, a part of Lately opened not again in its
     /// kind's group: each part is one row.
