@@ -1175,9 +1175,11 @@ change here.
   nothing typed into it gives way to it; the stock's card stands beside a selection too
 - text-change: a wire, ferrule, marker or gland not in the stock says on its sheet where Add to the stock puts it
   ("first of its kind, before the 10 there")
-- behaviour-change: a command of the project's window run from the command search while Parts shows (a panel, a tool,
-  a page) brings the project's window back to show it, asking first where a part has changes not saved; before, it
-  acted behind Parts and nothing could be seen
+- behaviour-change: a command of the project's window run while Parts shows (a panel, a tool, a page), from the
+  command search, a key, a script or a `ui` step of the command line, brings the project's window back to show it,
+  asking first in the window where a part has changes not saved; before, it acted behind Parts and nothing could be
+  seen. A script's command now leaves Parts the same way, so its next `parts.*` step is refused ("Parts is not open")
+  until it opens Parts again; where a part has changes not saved, Parts stays and the command still acts behind it
 - behaviour-change: the card of a Save of your own parts that the project holds is headed by what it saves ("3
   parts", or the part's number) and says that nothing is saved yet, naming every part Apply saves to My parts and the
   copies of this project that change with them; it lists no records by their members. The status bar says "3 parts
