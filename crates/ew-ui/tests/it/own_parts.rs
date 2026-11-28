@@ -913,3 +913,42 @@ fn a_part_made_in_one_project_is_offered_in_the_next() {
     );
     d.shell_mut().shutdown();
 }
+
+/// A cabinet's Mounting plate has Choose a plate… in its own cell, under its value (doc 07 §5.4: Choose… beside the
+/// field), not under the grid at the other column, at 1920 × 1080 and at 2560 × 1440.
+#[test]
+fn choose_a_plate_stands_at_the_mounting_plate_field() {
+    use crate::support::{Scripted, dispatch, harness_with, settle};
+    use egui_kittest::kittest::Queryable;
+    use ew_viewmodel::shell::{Mode, ShellModel};
+    let tmp = Tmp::new();
+    let tiers = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut shell = ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(tiers)));
+    let project = json!({"dir": tmp.0.join("p.ew"), "template": "builtin"});
+    assert_eq!(shell.dispatch("file.new", &project), Outcome::Done);
+    let mut h = harness_with(shell, Scripted::default(), None);
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new", json!({"start": "enclosure"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "EX-CAB-8")] {
+        dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
+    }
+    for size in [egui::Vec2::new(1920.0, 1080.0), egui::Vec2::new(2560.0, 1440.0)] {
+        h.set_size(size);
+        settle(&mut h);
+        let field = h
+            .get_by_role_and_label(egui::Role::TextInput, "Mounting plate")
+            .rect();
+        let choose = h
+            .get_by_role_and_label(egui::Role::ComboBox, "Choose a part for Mounting plate")
+            .rect();
+        assert!(
+            choose.left() >= field.left() - 1.0 && choose.left() < field.right(),
+            "at {size:?} Choose a plate… {choose:?} stands under the field {field:?}"
+        );
+        assert!(
+            choose.top() >= field.bottom() && choose.top() - field.bottom() < 60.0,
+            "at {size:?} Choose a plate… {choose:?} follows the field {field:?}"
+        );
+    }
+    h.state_mut().shell_mut().shutdown();
+}

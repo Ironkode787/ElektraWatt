@@ -666,31 +666,21 @@ fn group_fields(
                 .rows
                 .iter()
                 .filter(|r| r.group == group && d.shows(r.path))
-                .map(|row| row_cell(Some(open), (row, None), editable, None))
+                .map(|row| {
+                    let cell = row_cell(Some(open), (row, None), editable, None);
+                    if row.path == PLATE && editable {
+                        let cell: crate::parts_sheet::Cell<'_> = Box::new(move |ui, ev| {
+                            let enter = cell(ui, ev);
+                            plate_buttons(ui, open, ev);
+                            enter
+                        });
+                        cell
+                    } else {
+                        cell
+                    }
+                })
                 .collect();
             save |= crate::parts_sheet::grid(ui, cells, events);
-            // A cabinet's mounting plate chosen among the plates there are, or made in passing (doc 07 §5.5): Save
-            // returns here with it chosen.
-            if group == Group::Enclosure && editable {
-                ui.horizontal(|ui| {
-                    let plate = "sections.enclosure.plate";
-                    let word = ew_viewmodel::shell::part_dialog::field_label(plate);
-                    part_picker(
-                        ui,
-                        open,
-                        (plate, &word),
-                        strings::text(key!("parts-choose-plate")),
-                        events,
-                    );
-                    if ui.button(strings::text(key!("parts-new-plate"))).clicked() {
-                        events.push(Event::Action(
-                            "parts.new",
-                            json!({ "start": "plate", "for_field": plate }),
-                        ));
-                    }
-                });
-                ui.add_space(t.space_2);
-            }
             for table in d.tables.iter().filter(|x| x.group == group && d.shows(x.path)) {
                 if let Some(text) = table_hint(table.path) {
                     ui.add(egui::Label::new(components::small_secondary(&t, text)).wrap());
@@ -707,6 +697,32 @@ fn group_fields(
         }
     }
     save
+}
+
+/// A cabinet's mounting plate, the field that names it.
+const PLATE: &str = "sections.enclosure.plate";
+
+/// Under the value of a cabinet's mounting plate, in its cell: Choose a plate… among the plates there are, and New
+/// plate…, made in passing (doc 07 §5.5), whose Save returns here with it chosen.
+fn plate_buttons(ui: &mut Ui, open: &OpenSheet, events: &mut Vec<Event>) {
+    let t = theme::current(ui.ctx());
+    ui.horizontal(|ui| {
+        ui.add_space(crate::parts_sheet::LABEL + t.space_3);
+        let word = ew_viewmodel::shell::part_dialog::field_label(PLATE);
+        part_picker(
+            ui,
+            open,
+            (PLATE, &word),
+            strings::text(key!("parts-choose-plate")),
+            events,
+        );
+        if ui.button(strings::text(key!("parts-new-plate"))).clicked() {
+            events.push(Event::Action(
+                "parts.new",
+                json!({ "start": "plate", "for_field": PLATE }),
+            ));
+        }
+    });
 }
 
 /// Choose… beside a field of the open part that names another part (`field`, named `word`): the parts it can name
