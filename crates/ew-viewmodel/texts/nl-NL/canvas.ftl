@@ -662,6 +662,10 @@ cabinet-route-lead = { $p0 ->
         [one] Routeren: kast { $p1 }. 1 draad krijgt een loop door de kabelgoot; { $p2 } worden ter plaatse gemaakt. Er is nog niets veranderd.
        *[other] Routeren: kast { $p1 }. { $p0 } draden krijgen een loop door de kabelgoot; { $p2 } worden ter plaatse gemaakt. Er is nog niets veranderd.
     }
+cabinet-route-lead-no-site = { $p0 ->
+        [one] Routeren: kast { $p1 }. 1 draad krijgt een loop door de kabelgoot. Er is nog niets veranderd.
+       *[other] Routeren: kast { $p1 }. { $p0 } draden krijgen een loop door de kabelgoot. Er is nog niets veranderd.
+    }
 cabinet-route-lead-one-site = { $p0 ->
         [one] Routeren: kast { $p1 }. 1 draad krijgt een loop door de kabelgoot; 1 wordt ter plaatse gemaakt. Er is nog niets veranderd.
        *[other] Routeren: kast { $p1 }. { $p0 } draden krijgen een loop door de kabelgoot; 1 wordt ter plaatse gemaakt. Er is nog niets veranderd.

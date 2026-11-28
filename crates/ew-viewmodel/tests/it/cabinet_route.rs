@@ -211,6 +211,13 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     done(&mut shell, "layout.route", json!({}));
     let card = cabinet_card(&shell).expect("the cabinet's card");
     assert!(card.lead.starts_with("Route: cabinet +CAB. "), "{}", card.lead);
+    // The sample's field devices are wired by cables: the lead names no wire made on site.
+    assert!(
+        card.lead
+            .ends_with(" a way through the ducts. Nothing has changed yet."),
+        "{}",
+        card.lead
+    );
     assert!(
         card.columns()
             .groups()

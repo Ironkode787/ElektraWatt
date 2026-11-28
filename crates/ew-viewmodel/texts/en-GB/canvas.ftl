@@ -710,6 +710,10 @@ cabinet-route-lead = { $p0 ->
         [one] Route: cabinet { $p1 }. 1 wire gets a way through the ducts; { $p2 } are made on site. Nothing has changed yet.
        *[other] Route: cabinet { $p1 }. { $p0 } wires get a way through the ducts; { $p2 } are made on site. Nothing has changed yet.
     }
+cabinet-route-lead-no-site = { $p0 ->
+        [one] Route: cabinet { $p1 }. 1 wire gets a way through the ducts. Nothing has changed yet.
+       *[other] Route: cabinet { $p1 }. { $p0 } wires get a way through the ducts. Nothing has changed yet.
+    }
 cabinet-route-lead-one-site = { $p0 ->
         [one] Route: cabinet { $p1 }. 1 wire gets a way through the ducts; 1 is made on site. Nothing has changed yet.
        *[other] Route: cabinet { $p1 }. { $p0 } wires get a way through the ducts; 1 is made on site. Nothing has changed yet.

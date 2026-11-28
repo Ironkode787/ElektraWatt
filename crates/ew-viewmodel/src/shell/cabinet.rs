@@ -232,11 +232,11 @@ impl ShellModel {
             self.notify(text, false);
             return self.cabinet_route_card(folio, true);
         }
-        // One text with its arguments; the words for one wire made on site are a text of their own.
-        let lead_key = if route.site.len() == 1 {
-            count_key!("cabinet-route-lead-one-site")
-        } else {
-            count_key!("cabinet-route-lead")
+        // One text with its arguments; the words for none or one wire made on site are texts of their own.
+        let lead_key = match route.site.len() {
+            0 => count_key!("cabinet-route-lead-no-site"),
+            1 => count_key!("cabinet-route-lead-one-site"),
+            _ => count_key!("cabinet-route-lead"),
         };
         let lead = if lays == 0 && route.gone > 0 {
             strings::format_counted(
