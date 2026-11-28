@@ -1,23 +1,24 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The workshop stock in Parts (doc 07 §5.10, picture v11): In this project narrowed to Workshop stock, its parts in
-//! its order under a heading per kind that says the rule, each numbered and dragged to another place among its kind;
-//! on a stock part's sheet the line that says where it stands with Up, Down and Take out, or Add to the stock; beside
-//! the sheet the card with Add from my parts…, Add the generic stock and Use this stock for new projects.
+//! The workshop stock in Parts (doc 07 §5.10, picture v11): the Workshop stock tab shows the stock as it is and is
+//! where it is changed: its parts in its order under a heading per kind that says the rule, each numbered with Up,
+//! Down and Take out at its right and dragged to another place among its kind, and under each kind Add…, a picker of
+//! his parts and the libraries' of that kind; beside the list the card with Add the generic stock and Use this stock
+//! for new projects; on a stock part's sheet the line that says where it stands, or where Add to the stock puts it.
 
-use egui::{RichText, ScrollArea, Ui};
+use egui::{RichText, ScrollArea, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::ew_api::parts::{PartFound, PartScope};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::parts_place::PartsPlace;
 use ew_viewmodel::shell::stock::{StockPlace, stock_rule};
-use ew_viewmodel::{key, strings};
-use serde_json::json;
+use ew_viewmodel::{count_key, key, strings};
+use serde_json::{Value, json};
 
 use crate::app::Event;
 use crate::components;
 use crate::icons::IconId;
-use crate::theme;
+use crate::theme::{self, Tokens};
 
 /// A stock row being dragged: its part, as `parts.open` names it, and its kind.
 #[derive(Clone)]
@@ -26,8 +27,7 @@ struct StockDrag {
     kind: String,
 }
 
-/// The chip Workshop stock of the filter row: In this project narrowed to the stock, and back; its hint says where the
-/// stock is changed (it is a view, not an editor).
+/// The chip Workshop stock of the filter row: the stock, where it is changed, and back to In this project.
 pub(super) fn chip(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Event>) {
     let on = place.scope == PartScope::Stock;
     if ui
@@ -40,16 +40,23 @@ pub(super) fn chip(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Event>) {
     }
 }
 
-/// The list of the stock: the count line, then a group per kind with its rule, each row numbered in the stock's order
-/// and dragged to another place among its kind (`parts.stock {op: move}`).
-pub(super) fn list(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Event>) {
+/// The width a stock row keeps at the right of its second line for Up, Down and Take out.
+pub(super) fn buttons_width(t: &Tokens) -> f32 {
+    3.0 * t.size_control_inline + 2.0 * t.space_1 + t.space_2
+}
+
+/// The list of the stock: the count line, then a group per kind the stock holds with its rule, each row numbered in
+/// the stock's order with Up, Down and Take out (`parts.stock {op, part}`) and dragged to another place among its kind,
+/// and under each kind Add….
+pub(super) fn list(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());
-    let all = strings::format_count(ew_viewmodel::count_key!("parts-count"), place.found.len());
+    let all = strings::format_count(count_key!("parts-count"), place.found.len());
     ui.label(components::small_secondary(
         &t,
         strings::format(key!("parts-stock-count"), &[&all]),
     ));
     ui.add_space(t.space_2);
+    let refusal = (!shell.is_writable()).then(|| strings::text(key!("reason-read-only")));
     let open = place.sheet.as_ref().map(|o| o.sheet.copy);
     ScrollArea::vertical()
         .id_salt("parts-stock-list")
@@ -58,9 +65,6 @@ pub(super) fn list(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Event>) {
             for kind in ew_viewmodel::ew_api::stock::stock_kind_words() {
                 let kind = kind.as_str();
                 let rows: Vec<&PartFound> = place.found.iter().filter(|f| f.offer.kind == kind).collect();
-                if rows.is_empty() {
-                    continue;
-                }
                 let word = strings::format(
                     key!("parts-stock-group"),
                     &[
@@ -69,6 +73,7 @@ pub(super) fn list(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Event>) {
                     ],
                 );
                 let _ = super::list_group(ui, &word, rows.len(), false);
+                let of = rows.len();
                 for (i, row) in rows.into_iter().enumerate() {
                     let param = row.param();
                     let r = super::list_row(ui, row, open == Some(row.copy), Some(i + 1));
@@ -98,13 +103,117 @@ pub(super) fn list(ui: &mut Ui, place: &PartsPlace, events: &mut Vec<Event>) {
                             json!({ "op": "move", "part": d.part, "to": i + 1 }),
                         ));
                     }
+                    row_buttons(ui, &t, r.rect, (i + 1, of), &param, refusal, events);
                 }
+                add_picker(ui, shell, kind, &word, refusal, events);
+                ui.add_space(t.space_2);
             }
         });
 }
 
+/// Up, Down and Take out at the right of the second line of the stock row at `rect`, the part `param` at `place` of
+/// the `of` parts of its kind; each greyed with why where it cannot go.
+fn row_buttons(
+    ui: &mut Ui,
+    t: &Tokens,
+    rect: egui::Rect,
+    (place, of): (usize, usize),
+    param: &str,
+    refusal: Option<&str>,
+    events: &mut Vec<Event>,
+) {
+    let size = t.size_control_inline;
+    let y = rect.top() + t.size_row + (t.size_row - size) / 2.0;
+    let mut x = rect.right() - t.space_2 - size;
+    // Right to left: Take out at the right edge.
+    let buttons = [
+        (
+            IconId::x,
+            key!("parts-stock-take-out"),
+            refusal,
+            json!({ "op": "remove", "part": param }),
+        ),
+        (
+            IconId::arrow_down,
+            key!("parts-stock-down"),
+            refusal.or((place >= of).then(|| strings::text(key!("parts-stock-last")))),
+            json!({ "op": "move", "part": param, "to": place + 1 }),
+        ),
+        (
+            IconId::arrow_up,
+            key!("parts-stock-up"),
+            refusal.or((place <= 1).then(|| strings::text(key!("parts-stock-first")))),
+            json!({ "op": "move", "part": param, "to": place.saturating_sub(1).max(1) }),
+        ),
+    ];
+    for (icon, words, off, params) in buttons {
+        let at = egui::Rect::from_min_size(pos2(x, y), vec2(size, size));
+        let clicked = ui
+            .scope_builder(UiBuilder::new().max_rect(at), |ui| {
+                components::icon_toggle(ui, icon, strings::text(words), off, None).clicked()
+            })
+            .inner;
+        if clicked {
+            events.push(Event::Action("parts.stock", params));
+        }
+        x -= size + t.space_1;
+    }
+}
+
+/// Add… under the stock's kind `kind` (its group named `word`): a picker of his parts and the libraries' of that kind
+/// that the stock does not hold, his own first; a part chosen stands first of its kind (`parts.stock {op: add}`).
+fn add_picker(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    kind: &str,
+    word: &str,
+    refusal: Option<&str>,
+    events: &mut Vec<Event>,
+) {
+    let mut picked: Option<String> = None;
+    let name = strings::format(key!("parts-stock-add-name"), &[word]);
+    ui.add_enabled_ui(refusal.is_none(), |ui| {
+        let r = components::choice(
+            ui,
+            egui::ComboBox::from_id_salt(("parts-stock-add", kind))
+                .selected_text(strings::text(key!("parts-stock-add-one")))
+                .width(ui.available_width()),
+            |ui| {
+                // Read when the picker opens, not every frame.
+                let offers = shell.stock_offers(kind);
+                if offers.is_empty() {
+                    ui.label(strings::text(key!("parts-stock-add-none")));
+                }
+                for o in &offers {
+                    let words = format!(
+                        "{} {} \u{b7} {}",
+                        o.offer.part_number,
+                        o.offer.manufacturer,
+                        ew_viewmodel::shell::parts_place::lives_word(&o.lives)
+                    );
+                    if ui.selectable_label(false, words).clicked() {
+                        picked = Some(o.param());
+                    }
+                }
+            },
+        );
+        r.response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
+        if let Some(why) = refusal {
+            r.response.on_disabled_hover_text(why);
+        }
+    });
+    if let Some(part) = picked {
+        events.push(Event::Action(
+            "parts.stock",
+            json!({ "op": "add", "part": part }),
+        ));
+    }
+}
+
 /// The line under the heading of a stock part's sheet: where it stands in the stock, with Up, Down and Take out; or
-/// that it is not in it, with Add to the stock. Nothing for a part the stock does not hold.
+/// that it is not in it and where Add to the stock puts it, with Add to the stock. Nothing for a part the stock does
+/// not hold.
 pub(super) fn strip(ui: &mut Ui, shell: &ShellModel, read_only: bool, events: &mut Vec<Event>) {
     let Some(at) = shell.open_stock_place() else {
         return;
@@ -122,18 +231,16 @@ pub(super) fn strip(ui: &mut Ui, shell: &ShellModel, read_only: bool, events: &m
                 StockPlace::In { place, of } => {
                     strings::format(key!("parts-stock-in"), &[&place.to_string(), &of.to_string()])
                 }
-                StockPlace::Out { .. } => strings::text(key!("parts-stock-out")).to_owned(),
+                StockPlace::Out { of } => strings::format_count(count_key!("parts-stock-out"), of),
             };
             // The buttons at the right, the line in the room they leave, wrapped.
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let mut button =
-                        |ui: &mut Ui, words: &str, off: Option<&str>, params: serde_json::Value| {
-                            if components::button(ui, components::Kind::Secondary, words, off, 0.0).clicked()
-                            {
-                                events.push(Event::Action("parts.stock", params));
-                            }
-                        };
+                    let mut button = |ui: &mut Ui, words: &str, off: Option<&str>, params: Value| {
+                        if components::button(ui, components::Kind::Secondary, words, off, 0.0).clicked() {
+                            events.push(Event::Action("parts.stock", params));
+                        }
+                    };
                     match at {
                         StockPlace::In { place, of } => {
                             // Right to left: Take out at the right edge.
@@ -171,8 +278,8 @@ pub(super) fn strip(ui: &mut Ui, shell: &ShellModel, read_only: bool, events: &m
         });
 }
 
-/// The card beside the sheet in the Workshop stock view: what the stock is, Add from my parts…, Add the generic stock,
-/// Use this stock for new projects, and where Cut to is set.
+/// The card beside the sheet in the Workshop stock view: what the stock is and how it is changed in the list, Add the
+/// generic stock, Use this stock for new projects, and where Cut to is set.
 pub(super) fn card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());
     let read_only = (!shell.is_writable()).then(|| strings::text(key!("reason-read-only")));
@@ -195,32 +302,20 @@ pub(super) fn card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 .wrap(),
             );
             ui.add_space(t.space_2);
-            let mut row =
-                |ui: &mut Ui, icon: Option<IconId>, words: &str, off: Option<&str>, event: Event| {
-                    if components::button_with_icon(ui, components::Kind::Secondary, icon, words, off, 0.0)
-                        .clicked()
-                    {
-                        events.push(event);
-                    }
-                    ui.add_space(t.space_1);
-                };
+            let mut row = |ui: &mut Ui, words: &str, off: Option<&str>, event: Event| {
+                if components::button(ui, components::Kind::Secondary, words, off, 0.0).clicked() {
+                    events.push(event);
+                }
+                ui.add_space(t.space_1);
+            };
             row(
                 ui,
-                Some(IconId::plus),
-                strings::text(key!("parts-stock-add-mine")),
-                None,
-                Event::Action("parts.find", json!({ "scope": PartScope::Mine.word() })),
-            );
-            row(
-                ui,
-                None,
                 strings::text(key!("action-workshop-add-generic")),
                 read_only,
                 Event::Action("parts.stock", json!({ "op": "generic" })),
             );
             row(
                 ui,
-                None,
                 strings::text(key!("parts-stock-default")),
                 None,
                 Event::Action("parts.stock", json!({ "op": "default" })),

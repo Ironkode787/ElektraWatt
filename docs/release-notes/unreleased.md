@@ -1167,3 +1167,14 @@ change here.
   the Parts place, with Open Parts; the command search finds Parts, the place, before the Parts panel
 - behaviour-change: the Device browser (the right rail, Draw ▸ Device) on a page that takes no devices, a title page
   among them, says where devices go and that a part is seen and made in Project ▸ Parts
+- behaviour-change: the Workshop stock tab of Parts is where the stock is changed: under each kind Add… lists your
+  parts and the starter parts of that kind that the stock does not hold, yours first, and the one chosen stands first
+  of its kind; each row has Up, Down and Take out at its right. Add from my parts… is gone
+- behaviour-change: Edit stock… (Project, Properties, the package dialog, the command search) shows the stock whole
+  from anywhere in Parts: a search, a kind or a maker of the list no longer narrows it, and a part or a selection with
+  nothing typed into it gives way to it; the stock's card stands beside a selection too
+- text-change: a wire, ferrule, marker or gland not in the stock says on its sheet where Add to the stock puts it
+  ("first of its kind, before the 10 there")
+- behaviour-change: a command of the project's window run from the command search while Parts shows (a panel, a tool,
+  a page) brings the project's window back to show it, asking first where a part has changes not saved; before, it
+  acted behind Parts and nothing could be seen

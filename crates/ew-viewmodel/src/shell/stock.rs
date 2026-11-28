@@ -125,6 +125,17 @@ impl ShellModel {
                     self.dialog = None;
                 }
                 self.enter_place();
+                // The stock is what shows: a part or a selection with nothing typed into it gives way (one with
+                // changes stays, the stock's card beside it).
+                if let Some(place) = self.parts.as_deref_mut() {
+                    if place.sheet.as_ref().is_some_and(|o| !o.changed) {
+                        place.sheet = None;
+                    }
+                    if place.many.as_ref().is_some_and(|m| !m.changed) {
+                        place.many = None;
+                    }
+                    place.asking = None;
+                }
                 return self.dispatch("parts.find", &json!({ "scope": PartScope::Stock.word() }));
             }
             Some("generic") => {

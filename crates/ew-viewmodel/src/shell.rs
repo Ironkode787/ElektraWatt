@@ -22,7 +22,7 @@ use crate::area::CanvasArea;
 use crate::canvas::{CanvasBackend, HEADLESS_PANE};
 use crate::first_run::FirstRun;
 use crate::key;
-use crate::layout::Layout;
+use crate::layout::{Layout, PaneKind};
 use crate::navigator::PageNavigator;
 use crate::settings::{self, Settings, UI_SCALES, scale_index};
 use crate::status;
@@ -1854,7 +1854,17 @@ impl ShellModel {
         });
         let page_toasts = self.symbol_editor().is_none().then(|| self.notes.newest_serial());
         let (epoch, rev, released) = (self.project_epoch(), self.revision(), self.released_label());
+        let behind = self.behind_parts();
         let outcome = self.dispatch_unlogged(action, params);
+        // A command of the project's window run while Parts shows over it (from the command search, a key): it opened
+        // a pane, armed a tool or went to a page that Parts hides, so Parts gives way and the window shows what it did;
+        // with changes not saved, Back asks first.
+        if outcome == Outcome::Done
+            && let Some(before) = behind
+            && self.behind_parts().is_some_and(|now| now != before)
+        {
+            let _ = self.act_parts_back(&Map::new());
+        }
         // The first change after a release opens the next revision (doc 15 §5.3): said where the change is made, of
         // the same project (another project opened, or this one opened again, is a new epoch and says nothing).
         if let Some(last) = released
@@ -1892,6 +1902,19 @@ impl ShellModel {
             };
         }
         outcome
+    }
+
+    /// What of the project's window Parts hides while it shows its list and sheet: the panes (the Preview tab aside,
+    /// which a Save's card opens and Parts shows beside the sheet), the tool and the page; `None` while Parts does not
+    /// show, or shows a drawing (which refuses the window's other commands itself).
+    fn behind_parts(&self) -> Option<(Layout, &'static str, usize)> {
+        (self.screen() == Screen::Parts && self.symbol_editor().is_none()).then(|| {
+            (
+                self.panes.layout.without(PaneKind::Preview),
+                self.tool().name(),
+                self.page_index(),
+            )
+        })
     }
 
     /// Turns the dispatch log on (an empty log) or off (the visual driver).

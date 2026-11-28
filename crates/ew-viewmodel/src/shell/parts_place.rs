@@ -1054,6 +1054,14 @@ impl ShellModel {
                 place.sheet = None;
                 place.shelf_symbols = false;
             }
+            // The Workshop stock shows the stock as it is, every kind in its order: a search or a filter of the list
+            // before it does not narrow it.
+            if s == PartScope::Stock && place.scope != PartScope::Stock {
+                place.query.clear();
+                place.kind = None;
+                place.maker = None;
+                place.lacking = false;
+            }
             place.scope = s;
         }
         if let Some(k) = kind {

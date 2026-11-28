@@ -71,6 +71,11 @@ where a field is meant, the field:
 | a list's row, a navigator's row (Parts, Libraries, Devices) | Open part in the row's context menu, and Enter; the Parts and the Libraries panels open with a line that says parts are made and kept here, with Open Parts |
 | a form that needs a part that is not there (a cable's type, a bus cable, a plug, a station's card) | New part… in the form, which opens Parts with the kind given |
 
+**A command of the project's window run while Parts shows** (from the command search or a key) that opens a pane,
+arms a tool or goes to a page, which Parts would hide, brings the window back, where it shows what it did; while the
+open part has changes not saved, Back asks first as it always does. A command of the place (Edit stock…, Import…)
+stays in Parts and shows there.
+
 **A strip over the sheet says where the person came from** whenever he came with a purpose, and holds the way back:
 "You are choosing a part for -102Q1" with Back without choosing; "Opened from a finding on page 904 Door" with Back
 to Messages. Back on the bar returns to where he was, with the page, the selection and an open dialog as he left
@@ -366,18 +371,22 @@ My parts since this project took it. See changes…"); nothing changes in the pr
 
 ### 5.10 The workshop stock
 
-The stock of the open project (§2.5) is a view of the list: In this project, narrowed to Workshop stock (the scope
-`stock` of `parts.find`, a chip beside the scopes), in the shop's order of preference under a heading per kind that
-says the rule ("Ferrules · the first that fits"), each row numbered among its kind. A row is dragged to another place
-among its kind, and a click on it opens its part; the chip's hint says where the stock is changed. Add from my parts…
-(My parts: a part opened there is added from its sheet) and Add the generic stock add to it. The sheet of a wire, a
-ferrule, a marker or a gland says whether it is in the stock and where, with Up, Down and Take out, or Add to the stock,
-which puts it first of its kind: a shop adds a part because it prefers it (`parts.stock {op}`; each change one
-`workshop.stock`, one undo step). Project ▸ Edit
-stock…, the project's Properties and the package dialog's Workshop stock… open the view (`parts.stock`). **Use this
-stock for new projects** keeps the stock, in its order, as the window's setting `shop_stock`, which a new project from
-the built-in basic project starts with (an item no longer found is left out; none found: the generic stock). Cut to is
-the row `workshop.cut_increment` of Project properties ▸ Workshop.
+The stock of the open project (§2.5) is shown and changed in one place, the Workshop stock tab of the list: In this
+project, narrowed to Workshop stock (the scope `stock` of `parts.find`, a chip beside the scopes), the stock as it is,
+whatever the list showed before (a search, a kind, a maker or Lacks something does not narrow it): a heading per kind the
+stock holds that says the rule ("Ferrules · the first that fits"), each row numbered among its kind, with Up, Down and
+Take out at its right, and under each kind **Add…**, a picker of his parts and the libraries' of that kind that the
+stock does not hold, his own first (`ShellModel::stock_offers`, of the kinds `PartKind::in_stock` names). A part added
+stands first of its kind: a shop adds a part because it prefers it. A row is dragged to another place among its kind,
+and a click on it opens its part; while none is open the middle says that the stock is changed in the list. The card
+beside it holds Add the generic stock and **Use this stock for new projects**. The sheet of a wire, a ferrule, a marker
+or a gland says whether it is in the stock and where, with Up, Down and Take out, or where Add to the stock puts it
+("first of its kind, before the 10 there"). Each change is `parts.stock {op, part?}`, one `workshop.stock`, one undo
+step. Project ▸ Edit stock…, the project's Properties and the package dialog's Workshop stock… land on the tab
+(`parts.stock`) from anywhere: a part or a selection with nothing typed into it gives way to the stock, and the card
+stands beside one with changes. **Use this stock for new projects** keeps the stock, in its order, as the window's
+setting `shop_stock`, which a new project from the built-in basic project starts with (an item no longer found is left
+out; none found: the generic stock). Cut to is the row `workshop.cut_increment` of Project properties ▸ Workshop.
 
 ### 5.11 Choosing a part for a device
 

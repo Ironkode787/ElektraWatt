@@ -288,7 +288,7 @@ impl PlaceView {
             pos2(pictures.left(), full.bottom()),
         );
         ui.scope_builder(UiBuilder::new().max_rect(list), |ui| {
-            list_column(ui, place, shell.parts_without_project(), events)
+            list_column(ui, shell, place, events)
         });
         ui.scope_builder(
             UiBuilder::new().max_rect(middle.shrink2(vec2(t.space_4, t.space_3))),
@@ -340,11 +340,15 @@ impl PlaceView {
                 question(ui, asking, events);
                 return;
             }
+            // In the Workshop stock, where the stock is changed: in the list.
+            let none = if place.scope == PartScope::Stock {
+                key!("parts-stock-none-open")
+            } else {
+                key!("parts-none-open")
+            };
             ui.add_space(t.space_6);
             ui.vertical_centered(|ui| {
-                ui.label(
-                    RichText::new(strings::text(key!("parts-none-open"))).color(t.text_secondary.color32()),
-                );
+                ui.label(RichText::new(strings::text(none)).color(t.text_secondary.color32()));
             });
             return;
         };
@@ -692,7 +696,8 @@ fn group_fields(
 
 /// The list (doc 07 §5.3): the search, the scopes, the filters and the rows; with no project (`alone`) no scope or
 /// count of a project.
-fn list_column(ui: &mut Ui, place: &PartsPlace, alone: bool, events: &mut Vec<Event>) {
+fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut Vec<Event>) {
+    let alone = shell.parts_without_project();
     let t = theme::current(ui.ctx());
     let rect = ui.max_rect();
     ui.painter()
@@ -858,7 +863,7 @@ fn list_column(ui: &mut Ui, place: &PartsPlace, alone: bool, events: &mut Vec<Ev
                 }
             });
             if place.scope == PartScope::Stock {
-                stock::list(ui, place, events);
+                stock::list(ui, shell, place, events);
                 return;
             }
             if let (PartScope::Import, Some(shown)) = (place.scope, place.set.as_deref()) {
@@ -1039,7 +1044,8 @@ fn list_row(ui: &mut Ui, row: &PartFound, open: bool, place: Option<usize>) -> e
             t.warning.color32(),
         );
     }
-    let room = rect.width() - 2.0 * t.space_2;
+    // A stock row keeps the room of its Up, Down and Take out at the right of its second line.
+    let room = rect.width() - 2.0 * t.space_2 - place.map_or(0.0, |_| stock::buttons_width(&t));
     let description = elide_to(&row.offer.description, room, |s| {
         components::text_width(ui, s, small.clone())
     });
@@ -1078,6 +1084,8 @@ fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
             });
         return;
     }
+    // The Workshop stock: its card heads the column, the pictures give way (a stock part has neither).
+    let stock_view = place.scope == PartScope::Stock;
     if let Some(many) = place.many.as_deref() {
         ScrollArea::vertical()
             .id_salt("parts-pictures")
@@ -1088,12 +1096,14 @@ fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
                     crate::preview::show(ui, shell, events);
                     ui.add_space(t.space_4);
                 }
+                if stock_view {
+                    stock::card(ui, shell, events);
+                    ui.add_space(t.space_4);
+                }
                 many::parts(ui, many);
             });
         return;
     }
-    // The Workshop stock: its card heads the column, the pictures give way (a stock part has neither).
-    let stock_view = place.scope == PartScope::Stock;
     let Some(open) = &place.sheet else {
         if stock_view {
             stock::card(ui, shell, events);

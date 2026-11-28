@@ -42,8 +42,8 @@ the Output tab.
    markers per label set, to order beside the parts list.
 7. The wire parts, the ferrules, the markers and the glands these lists name come from the **workshop stock**, the
    parts your shop keeps, in the order you prefer them. Choose **Project ▸ Edit stock…**: Parts opens on the
-   project's stock, kind by kind. On a stock part's sheet, **Up**, **Down** and **Take out** change it; another wire,
-   ferrule, marker or gland part has **Add to the stock**. How, and how to keep the stock for new projects, is in
+   project's stock, kind by kind, where **Add…** under a kind adds a part and a row's arrows and cross move it or take
+   it out. How, and how to keep the stock for new projects, is in
    [Choose parts](choose-parts.md#the-workshop-stock).
 8. The rows of the workshop settings are under **Output ▸ Workshop ▸ Workshop settings**: Cut to, Marker text,
    Ferrules, Two wires in one clamp and the others. A change shows in the lists at once.

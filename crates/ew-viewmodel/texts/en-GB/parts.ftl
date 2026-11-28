@@ -133,7 +133,7 @@ part-bus-none = No bus interface yet: add one for a device on a bus.
 part-drawn-with = Drawn with
 stock-summary = Workshop stock: { $p0 } parts
 parts-stock-chip = Workshop stock
-parts-stock-chip-hint = Shows the workshop stock of this project in its order. It is changed here: drag a row to another place, or open a part and use Up, Down, Take out or Add to the stock.
+parts-stock-chip-hint = Shows the workshop stock of this project in its order, and is where it is changed: Add… under a kind, the arrows of a row to move it, its cross to take it out.
 parts-stock-count = { $p0 } in the stock of this project
 # A heading of the Workshop stock view: the kind's plural, then the rule by which a part of it is taken.
 parts-stock-group = { $p0 } · { $p1 }
@@ -142,7 +142,11 @@ parts-stock-rule-ferrule = the first that fits
 parts-stock-rule-marker = the first made for it
 parts-stock-rule-gland = the first that seals
 parts-stock-in = In this project's workshop stock: number { $p0 } of the { $p1 } of its kind, taken before those after it.
-parts-stock-out = Not in this project's workshop stock.
+parts-stock-out = { $p0 ->
+    [0] Not in this project's workshop stock: Add to the stock makes it the one of its kind there.
+    [one] Not in this project's workshop stock: Add to the stock puts it first of its kind, before the { $p0 } there.
+   *[other] Not in this project's workshop stock: Add to the stock puts it first of its kind, before the { $p0 } there.
+    }
 parts-stock-add = Add to the stock
 parts-stock-up = Up
 parts-stock-down = Down
@@ -150,8 +154,13 @@ parts-stock-first = It is the first of its kind already.
 parts-stock-last = It is the last of its kind already.
 parts-stock-take-out = Take out
 parts-stock-title = The workshop stock of this project
-parts-stock-text = The wire, ferrule, marker and gland parts the shop keeps, in the order it prefers them. Drag a row in the list to another place to change the order.
-parts-stock-add-mine = Add from my parts…
+parts-stock-text = The wire, ferrule, marker and gland parts the shop keeps, in the order it prefers them: the first that fits is taken. It is changed in the list: Add… under a kind takes one of your parts or a starter part, first of its kind; a row's arrows move it, its cross takes it out, and a row is dragged to another place.
+# Under each kind of the Workshop stock: the picker of the parts that kind may add.
+parts-stock-add-one = Add…
+parts-stock-add-name = Add a part to { $p0 }
+parts-stock-add-none = Every part of this kind is in the stock already.
+# The middle of the Workshop stock while no part is open.
+parts-stock-none-open = The stock is changed in the list on the left: Add… under a kind, a row's arrows and its cross. A click on a row opens its part.
 parts-stock-default = Use this stock for new projects
 parts-stock-cut = Cut to (the length a piece is rounded up to) is a setting of the project: Project properties ▸ Workshop.
 parts-stock-kept = { $p0 ->

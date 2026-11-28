@@ -181,6 +181,9 @@ fn a_shop_keeps_his_wire_ferrule_and_marker_before_the_generic_ones() {
     let marker = param(&s, "WM-12");
     done(&mut s, "parts.stock", json!({"op": "remove", "part": marker}));
     assert!(!stock_of(&s, "marker").contains(&"WM-12".to_owned()));
+    // A command of the project's window from the command search while Parts shows: the window comes back to show it.
+    done(&mut s, "messages.show", json!({"on": true}));
+    assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Project, "the Messages panel shows");
 }
 
 /// (b) Three terminals of his, one of which the project holds, given a rail at once: Save shows what changes before

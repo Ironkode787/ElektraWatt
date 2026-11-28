@@ -128,7 +128,7 @@ part-bus-none = Nog geen businterface: voeg er een toe voor een apparaat aan een
 part-drawn-with = Getekend met
 stock-summary = Werkplaatsvoorraad: { $p0 } artikelen
 parts-stock-chip = Werkplaatsvoorraad
-parts-stock-chip-hint = Toont de werkplaatsvoorraad van dit project in haar volgorde. Ze wordt hier gewijzigd: sleep een rij naar een andere plaats, of open een artikel en gebruik Omhoog, Omlaag, Eruit halen of Aan de voorraad toevoegen.
+parts-stock-chip-hint = Toont de werkplaatsvoorraad van dit project in haar volgorde, en is waar ze wordt gewijzigd: Toevoegen… onder een soort, de pijlen van een rij om die te verplaatsen, het kruisje om die eruit te halen.
 parts-stock-count = { $p0 } in de voorraad van dit project
 parts-stock-group = { $p0 } · { $p1 }
 parts-stock-rule-wire = de eerste van zijn maat en kleur
@@ -136,7 +136,11 @@ parts-stock-rule-ferrule = de eerste die past
 parts-stock-rule-marker = de eerste die ervoor gemaakt is
 parts-stock-rule-gland = de eerste die afdicht
 parts-stock-in = In de werkplaatsvoorraad van dit project: nummer { $p0 } van de { $p1 } van zijn soort, genomen vóór die erna.
-parts-stock-out = Niet in de werkplaatsvoorraad van dit project.
+parts-stock-out = { $p0 ->
+    [0] Niet in de werkplaatsvoorraad van dit project: Aan de voorraad toevoegen maakt het daar de enige van zijn soort.
+    [one] Niet in de werkplaatsvoorraad van dit project: Aan de voorraad toevoegen zet het als eerste van zijn soort, vóór de { $p0 } die er staat.
+   *[other] Niet in de werkplaatsvoorraad van dit project: Aan de voorraad toevoegen zet het als eerste van zijn soort, vóór de { $p0 } die er staan.
+    }
 parts-stock-add = Aan de voorraad toevoegen
 parts-stock-up = Omhoog
 parts-stock-down = Omlaag
@@ -144,8 +148,11 @@ parts-stock-first = Het is al de eerste van zijn soort.
 parts-stock-last = Het is al de laatste van zijn soort.
 parts-stock-take-out = Eruit halen
 parts-stock-title = De werkplaatsvoorraad van dit project
-parts-stock-text = De draad-, adereindhuls-, merker- en wartelartikelen die de werkplaats houdt, in de volgorde van voorkeur. Sleep een rij in de lijst naar een andere plaats om de volgorde te wijzigen.
-parts-stock-add-mine = Uit mijn artikelen toevoegen…
+parts-stock-text = De draad-, adereindhuls-, merker- en wartelartikelen die de werkplaats houdt, in de volgorde van voorkeur: de eerste die past wordt genomen. Ze wordt in de lijst gewijzigd: Toevoegen… onder een soort neemt een van uw artikelen of een startartikel op, als eerste van zijn soort; de pijlen van een rij verplaatsen die, het kruisje haalt die eruit, en een rij wordt naar een andere plaats gesleept.
+parts-stock-add-one = Toevoegen…
+parts-stock-add-name = Een artikel toevoegen aan { $p0 }
+parts-stock-add-none = Elk artikel van deze soort staat al in de voorraad.
+parts-stock-none-open = De voorraad wordt gewijzigd in de lijst links: Toevoegen… onder een soort, de pijlen van een rij en het kruisje. Een klik op een rij opent het artikel.
 parts-stock-default = Deze voorraad gebruiken voor nieuwe projecten
 parts-stock-cut = Afkorten op (de lengte waarop een stuk naar boven wordt afgerond) is een instelling van het project: Projecteigenschappen ▸ Werkplaats.
 parts-stock-kept = { $p0 ->
