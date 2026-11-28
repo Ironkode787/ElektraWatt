@@ -812,6 +812,7 @@
 {"action":"preview.apply","params":{}}
 {"action":"navigator.show","params":{"kind":"connections"}}
 {"action":"navigator.table","params":{"kind":"connections","on":true}}
+{"action":"table.set","params":{"kind":"connections","column":"cross_section","value":"2.5","rows":["101.1","101.2","101.3","101.5","101.7","101.8","101.9","101.10","101.11"]}}
 {"action":"table.set","params":{"kind":"connections","column":"length","value":"400","rows":["101.1"]}}
 {"action":"table.set","params":{"kind":"connections","column":"to_end","value":"ring lug","rows":["101.4"]}}
 {"action":"strip.edit","params":{"strip":"-X1021"}}
