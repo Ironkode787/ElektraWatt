@@ -593,3 +593,20 @@ fn a_cable_whose_cores_run_either_way_names_each_end_once() {
         "{row:?}"
     );
 }
+
+/// A core that no wire uses is said to be spare where the cable overview lists it: the field cable -104W1's grey and
+/// green-yellow cores, beside its brown and black ones that have their ends.
+#[test]
+fn a_cable_s_unused_cores_are_spare_in_the_cable_overview() {
+    let s = common::sample();
+    let q = s.query();
+    let out = export(&q, "cable_overview_diagrams");
+    let cores: Vec<(String, String)> = data(&out.csv)
+        .into_iter()
+        .filter(|r| r[1] == "-104W1" && r[2].is_empty())
+        .map(|r| (r[3].clone(), r[6].clone()))
+        .collect();
+    let from = |core: &str| cores.iter().find(|(c, _)| c == core).map(|(_, f)| f.as_str());
+    assert_eq!((from("GY"), from("GNYE")), (Some("spare"), Some("spare")), "{cores:?}");
+    assert!(from("BN").is_some_and(|f| f != "spare"), "{cores:?}");
+}

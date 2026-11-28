@@ -463,7 +463,8 @@ unverified (IEC 60364-5-52 informative), so the table ships with `verified = fal
 The cable diagram (FR-REP-012) and the cable overview (FR-REP-013) on folio 906 are one report kind,
 `cable_overview_diagrams` of `crates/ew-reports/src/kinds/cable_overview.rs`, whose head names its rows and columns:
 one row per cable (type, ends A and B, length), then per cable a heading and one row per core (colour,
-cross-section, the ends of its wire): 3 cables, 13 cores and 4 headings, 20 rows. A memo `cable_rows(cable)` shared
+cross-section, the ends of its wire; a core that no wire and no bus line uses says "spare" in its From cell). A memo
+`cable_rows(cable)` shared
 with other consumers is specified; not built.
 
 ---

@@ -11,7 +11,7 @@ use ew_ids::Id;
 use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{Conductor, Device, Function, LengthSource, ReportBlock, ReportKind};
 
-use super::conn::{Wires, colour_cell, csa_cell, end_text, text_cell};
+use super::conn::{Wires, colour_cell, csa_cell, end_text, text_cell, words_cell};
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, Row, RowId, RowKey, RowKind, RowSet};
 
@@ -287,6 +287,8 @@ fn core_row(
         Some(w) => end_text(q, &w.wire.ends[i]),
         None => bus[i].clone().unwrap_or_default(),
     };
+    // A core that no wire and no bus line uses is a spare core of the cable: its From cell says so.
+    let spare = wire.is_none() && bus.iter().all(Option::is_none);
     let mut r = Row::data(
         RowId::entity(cable).with(RowKey::Entity(core.as_uuid())),
         vec![
@@ -303,7 +305,11 @@ fn core_row(
             } else {
                 csa_cell(csa.as_ref())
             },
-            text_cell(end(0)),
+            if spare {
+                words_cell(&text!("cell-spare"))
+            } else {
+                text_cell(end(0))
+            },
             text_cell(end(1)),
             Cell::Empty,
         ],
