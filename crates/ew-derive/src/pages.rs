@@ -76,10 +76,10 @@ pub fn print_language(q: &Q) -> Option<LangTag> {
 /// (FR-PAG-010).
 ///
 /// - A drawn page: `Page.title`.
-/// - A section divider (FR-PAG-009): `"<structure> - Section <n> - Page <first> - <last> - <title>"` per
-///   language of the section title, where `<structure>` is the full structure (`=P01+J-E-2416`) shared by
-///   every drawn page of the section; when the section's pages disagree or none has a structure, the
-///   prefix and its separator are left out.
+/// - A section divider (FR-PAG-009): `"<structure> - Section <n> - Page <first> - <last> - <title>"` in every
+///   language the program has words for ("Sectie … Pagina …" in Dutch), the section's title in each as it has it,
+///   where `<structure>` is the full structure (`=P01+J-E-2416`) shared by every drawn page of the section; when
+///   the section's pages disagree or none has a structure, the prefix and its separator are left out.
 /// - A generated page: the title its block's pagination supplies ("Partlist 2", FR-PAG-011), as the page
 ///   order holds it.
 #[derive(Debug)]
@@ -98,13 +98,15 @@ impl Query for PageTitle {
                 let Some(section) = q.sections().get(s) else {
                     return Arc::new(MlText::new());
                 };
-                let prefix = section_structure(q, s);
-                let (a, b) = section.folio_range;
-                let n = section.number;
-                Arc::new(map_ml(&section.title, |t| match &prefix {
-                    Some(p) => format!("{p} - Section {n} - Page {a} - {b} - {t}"),
-                    None => format!("Section {n} - Page {a} - {b} - {t}"),
-                }))
+                let title = crate::text::in_languages(&crate::text::divider_title(
+                    section.number,
+                    section.folio_range,
+                    &section.title,
+                ));
+                Arc::new(match section_structure(q, s) {
+                    Some(p) => map_ml(&title, |t| format!("{p} - {t}")),
+                    None => title,
+                })
             }
             PageRef::Generated { .. } => Arc::new(
                 q.get::<PageOrder>(())

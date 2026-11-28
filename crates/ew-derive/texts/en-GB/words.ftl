@@ -37,6 +37,11 @@ medium-vacuum = vacuum (from { $p0 })
 medium-exhaust = exhaust
 medium-mixed = mixed
 
+## A section divider's title and a section as the PDF's outline names it
+
+divider-title = Section { $p0 } - Page { $p1 } - { $p2 } - { $p3 }
+section-title = Section { $p0 } - { $p1 }
+
 ## A page's scale after its title in its title block ("Panel layout · Scale 1:10")
 
 title-scale = Scale { $p0 }

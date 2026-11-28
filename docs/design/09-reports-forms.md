@@ -813,7 +813,9 @@ any row, link nowhere, and their row ID is their place in the list (`n:added/i:<
 **The language.** A Dutch project printed English headings because a column's heading was one English text and the
 page printed neutral text, as did the title block. Every kind's column has its heading as a text by key of the list
 texts (`ColumnDef::new` with `text!("column-…")`; `ew-reports/texts/<language>/lists.ftl`, in every language the
-program ships), the starter title blocks have Dutch labels, and a page prints in the
+program ships), the starter title blocks and the cover frame have Dutch labels, a section divider's own words
+("Section 1 - Page 100 - 199", "Sectie 1 - Pagina 100 - 199") and the PDF outline's section entries are the
+program's texts around the section's title, which is the project's data, and a page prints in the
 project's language (`languages.source`; `nl` and `nl-NL` alike, `ew_derive::text_in`): the headings, the caption, the
 legend, the rows' texts, the terminal states, the title block's labels and multi-language values, and quantities with
 the language's decimal sign unless the project sets its own separator. A project without a language prints English

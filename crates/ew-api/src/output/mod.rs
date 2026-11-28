@@ -923,10 +923,12 @@ pub fn outline_title(q: &Q, entry: &PageEntry) -> String {
     )
 }
 
-/// The outline section of a page: "Section 1 - Wiring Definition"; `None` for front matter.
+/// The outline section of a page: "Section 1 - Wiring Definition" in the language the project prints in; `None`
+/// for front matter.
 pub fn section_title(q: &Q, entry: &PageEntry) -> Option<String> {
     let s = q.sections().get(entry.section?)?;
-    Some(format!("Section {} - {}", s.number, view::neutral(&s.title)))
+    let title = ew_derive::text::in_languages(&ew_derive::text::section_title(s.number, &s.title));
+    Some(ew_derive::text_in(&title, ew_derive::print_language(q).as_ref()).to_owned())
 }
 
 /// One selected page after phase 1.

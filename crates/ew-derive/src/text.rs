@@ -606,6 +606,24 @@ pub fn length_source(source: &LengthSource) -> Text {
     }
 }
 
+/// A section divider's title (FR-PAG-009): "Section 1 - Page 100 - 199 - Wiring Definition", the section's own
+/// title in each language as it has it.
+pub fn divider_title(number: u16, (first, last): (u32, u32), title: &MlText) -> Text {
+    let (number, first, last, title): (TextArg, TextArg, TextArg, TextArg) = (
+        number.to_string().into(),
+        first.to_string().into(),
+        last.to_string().into(),
+        TextArg::Ml(title.clone()),
+    );
+    text!("divider-title", number, first, last, title)
+}
+
+/// A section as the PDF's outline names it: "Section 1 - Wiring Definition".
+pub fn section_title(number: u16, title: &MlText) -> Text {
+    let (number, title): (TextArg, TextArg) = (number.to_string().into(), TextArg::Ml(title.clone()));
+    text!("section-title", number, title)
+}
+
 /// A tube by its two ends (`-201U3-Q1:2 → -203Q1:A`).
 pub fn tube_ends(from: impl Into<TextArg>, to: impl Into<TextArg>) -> Text {
     let (from, to): (TextArg, TextArg) = (from.into(), to.into());

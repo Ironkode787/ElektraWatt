@@ -293,3 +293,39 @@ fn a_dutch_projects_boxes_print_their_titles_in_dutch() {
         "{nl:?}"
     );
 }
+
+/// A Dutch project's title page prints its form's labels in Dutch, and its dividers the program's words ("Sectie …
+/// Pagina …") with the section's own title as the project has it (the sample's are English: its data); the PDF's
+/// outline names a section in the same words.
+#[test]
+fn a_dutch_projects_title_page_and_dividers_print_the_programs_words_in_dutch() {
+    let ((english, _), (dutch, _)) = (sample(false), sample(true));
+    let (en, nl) = (
+        page_texts(&english, "1", &[Layer::Frame]),
+        page_texts(&dutch, "1", &[Layer::Frame]),
+    );
+    for (word, dutch_word) in [("Company / Customer", "Bedrijf / Klant"), ("Created On", "Aangemaakt op")] {
+        assert!(en.iter().any(|t| t == word) && !en.iter().any(|t| t == dutch_word), "{en:?}");
+        assert!(nl.iter().any(|t| t == dutch_word) && !nl.iter().any(|t| t == word), "{nl:?}");
+    }
+    let divider = |s: &Session| {
+        let q = s.query();
+        let order = q.get::<PageOrder>(());
+        let entry = order
+            .entries
+            .iter()
+            .find(|e| e.folio == "100" && matches!(e.page, PageRef::Divider(_)))
+            .expect("section 1's divider");
+        (
+            ew_api::output::outline_title(&q, entry),
+            ew_api::output::section_title(&q, entry).expect("its section"),
+        )
+    };
+    let ((en_title, en_section), (nl_title, nl_section)) = (divider(&english), divider(&dutch));
+    assert!(en_title.ends_with("Section 1 - Page 100 - 199 - Wiring Definition"), "{en_title}");
+    assert!(nl_title.ends_with("Sectie 1 - Pagina 100 - 199 - Wiring Definition"), "{nl_title}");
+    assert_eq!(
+        (en_section.as_str(), nl_section.as_str()),
+        ("Section 1 - Wiring Definition", "Sectie 1 - Wiring Definition")
+    );
+}

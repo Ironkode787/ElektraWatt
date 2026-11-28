@@ -54,6 +54,14 @@ fn ml(text: &str) -> MlText {
     MlText::with_lang("en".parse().expect("language tag"), text)
 }
 
+/// A divider's title in the program's words, en-GB and nl-NL, around the section's own (English) title.
+fn divider(en: &str, nl: &str) -> MlText {
+    MlText::from_langs([
+        ("en-GB".parse().expect("language tag"), en.to_owned()),
+        ("nl-NL".parse().expect("language tag"), nl.to_owned()),
+    ])
+}
+
 /// (device, expected full designation, page it is displayed on, expected displayed tag).
 fn tag_table() -> Vec<(u128, &'static str, u128, &'static str)> {
     vec![
@@ -182,26 +190,29 @@ fn toc_rows_match_the_specification() {
     );
 
     // Dividers print the structure shared by the section's pages (FR-PAG-009).
-    for (folio, section, text) in [
+    for (folio, section, en, nl) in [
         (
             "100",
             SEC_1,
             "=P01+J-E-2416 - Section 1 - Page 100 - 199 - Wiring Definition",
+            "=P01+J-E-2416 - Sectie 1 - Pagina 100 - 199 - Wiring Definition",
         ),
         (
             "200",
             SEC_2,
             "=P01+J-E-2416 - Section 2 - Page 200 - 299 - Pneumatics",
+            "=P01+J-E-2416 - Sectie 2 - Pagina 200 - 299 - Pneumatics",
         ),
         (
             "900",
             SEC_9,
             "=P01+J-E-2416 - Section 9 - Page 900 - 999 - Nomenclature",
+            "=P01+J-E-2416 - Sectie 9 - Pagina 900 - 999 - Nomenclature",
         ),
     ] {
         let r = row(&rows, folio);
         assert_eq!(r.page, PageRef::Divider(id(section)));
-        assert_eq!(r.title, ml(text), "divider {folio}");
+        assert_eq!(r.title, divider(en, nl), "divider {folio}");
         assert_eq!(r.function, "=P01");
         assert_eq!(r.location, "+J-E-2416");
     }
@@ -403,7 +414,10 @@ fn title_block_value_sets_match_the_specification() {
         ("page.next", text("101")),
         (
             "page.title",
-            ml_value("=P01+J-E-2416 - Section 1 - Page 100 - 199 - Wiring Definition"),
+            TbValue::Ml(divider(
+                "=P01+J-E-2416 - Section 1 - Page 100 - 199 - Wiring Definition",
+                "=P01+J-E-2416 - Sectie 1 - Pagina 100 - 199 - Wiring Definition",
+            )),
         ),
         ("page.description", ml_value("Expansion Control Cabinets")),
         ("page.function", text("=P01")),

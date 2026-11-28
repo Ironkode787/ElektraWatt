@@ -155,8 +155,8 @@ fn identities_hash_and_meta() {
         assert_eq!(copy.library_id.as_uuid(), BUILTIN_LIBRARY, "{key}");
         assert_eq!(copy.item_id.as_uuid(), item, "{key}");
         assert_eq!(copy.id, id, "{key}");
-        // The A4 title block took its Dutch labels in 1.1.0.
-        let version = if key == TITLE_BLOCK_KEY { "1.1.0" } else { "1.0.0" };
+        // The A4 title block took its Dutch labels in 1.1.0 (FT-1874), the cover frame its own in 1.1.0.
+        let version = if [TITLE_BLOCK_KEY, FRAME_COVER_KEY].contains(&key) { "1.1.0" } else { "1.0.0" };
         assert_eq!(copy.version, version, "{key}");
         let digest = sha2::Sha256::digest(serde_json::to_string(&copy.item).unwrap().as_bytes());
         assert_eq!(copy.sha256, Sha256(digest.into()), "{key}: stale sha256");
@@ -410,8 +410,8 @@ fn cover_graphics() -> Vec<Value> {
     g
 }
 
-/// The label of a cover row and the placeholder it prints; `None`: no placeholder path exists yet.
-type CoverRow = (&'static str, Option<&'static str>);
+/// The label of a cover row, en-GB and nl-NL, and the placeholder it prints; `None`: no placeholder path exists yet.
+type CoverRow = (&'static str, &'static str, Option<&'static str>);
 
 /// The rows of the project data box by group (the separators bound them). The reference prints 15
 /// properties; three have no placeholder path yet (the manufacturing year, the control current and the
@@ -419,30 +419,31 @@ type CoverRow = (&'static str, Option<&'static str>);
 /// slot and print nothing.
 const COVER_GROUPS: [&[CoverRow]; 4] = [
     &[
-        ("Company / Customer", Some("{party.customer.name}")),
-        ("Project Description", Some("{project.long_description}")),
-        ("Drawing Identification", Some("{project.drawing_id}")),
-        ("Project Reference", Some("{project.reference}")),
+        ("Company / Customer", "Bedrijf / Klant", Some("{party.customer.name}")),
+        ("Project Description", "Projectomschrijving", Some("{project.long_description}")),
+        ("Drawing Identification", "Tekeningnummer", Some("{project.drawing_id}")),
+        ("Project Reference", "Projectreferentie", Some("{project.reference}")),
     ],
     &[
-        ("End User", Some("{party.end_user.name}")),
-        ("Address", Some("{party.end_user.address.street}")),
+        ("End User", "Eindgebruiker", Some("{party.end_user.name}")),
+        ("Address", "Adres", Some("{party.end_user.address.street}")),
         (
             "Postcode / City",
+            "Postcode / Plaats",
             Some("{party.end_user.address.postcode} {party.end_user.address.city}"),
         ),
-        ("Country", Some("{party.end_user.address.country}")),
+        ("Country", "Land", Some("{party.end_user.address.country}")),
     ],
     &[
-        ("Manufacturing Year", None),
-        ("Supply", Some("{project.supply}")),
-        ("Control Current", None),
-        ("Consumption", None),
+        ("Manufacturing Year", "Bouwjaar", None),
+        ("Supply", "Voeding", Some("{project.supply}")),
+        ("Control Current", "Stuurstroom", None),
+        ("Consumption", "Verbruik", None),
     ],
     &[
-        ("Created On", Some("{project.created | date}")),
-        ("Edited On", Some("{project.edited | date}")),
-        ("Engineer", Some("{party.engineer.name}")),
+        ("Created On", "Aangemaakt op", Some("{project.created | date}")),
+        ("Edited On", "Bewerkt op", Some("{project.edited | date}")),
+        ("Engineer", "Ontwerper", Some("{party.engineer.name}")),
     ],
 ];
 
@@ -453,14 +454,14 @@ const VALUE_X: (f64, f64) = (55.00, 117.10);
 fn cover_cell(
     x: (f64, f64),
     y: (f64, f64),
-    label: Option<&str>,
+    label: Option<(&str, &str)>,
     value: Option<&str>,
     style: &str,
     align: &str,
 ) -> Value {
     let mut cell = json!({"rect": [pt(x.0, y.0), pt(x.1, y.1)]});
-    if let Some(l) = label {
-        cell["label"] = json!({"en-GB": l});
+    if let Some((en, nl)) = label {
+        cell["label"] = json!({"en-GB": en, "nl-NL": nl});
     }
     if let Some(v) = value {
         cell["value"] = json!(v);
@@ -496,13 +497,13 @@ fn cover_cells() -> Vec<Value> {
     for ((group, top), bottom) in COVER_GROUPS.iter().zip(tops).zip(bottoms) {
         // Every group is cut in one slot per listed row.
         let slot = (bottom - top) / group.len() as f64;
-        for (i, (label, value)) in group.iter().enumerate() {
+        for (i, (en, nl, value)) in group.iter().enumerate() {
             let Some(value) = value else { continue };
             let y = (top + slot * i as f64, top + slot * (i + 1) as f64);
             cells.push(cover_cell(
                 LABEL_X,
                 y,
-                Some(label),
+                Some((en, nl)),
                 None,
                 "data.small",
                 "middle_left",
@@ -527,6 +528,8 @@ fn cover_text() -> String {
     let (item, id) = identity(FRAME_COVER_KEY);
     doc["id"] = json!(id.to_string());
     doc["item_id"] = json!(item.to_string());
+    // Its labels took their Dutch in 1.1.0.
+    doc["version"] = json!("1.1.0");
     doc["graphics"] = Value::Array(cover_graphics());
     doc["cells"] = Value::Array(cover_cells());
     doc["meta"] = json!({

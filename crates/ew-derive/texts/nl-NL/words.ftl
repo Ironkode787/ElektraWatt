@@ -30,6 +30,11 @@ tube-ends = { $p0 } → { $p1 }
 tube-end-junction = T-stuk
 junction-in = de aftakking in { $p0 }
 
+## A section divider's title and a section as the PDF's outline names it
+
+divider-title = Sectie { $p0 } - Pagina { $p1 } - { $p2 } - { $p3 }
+section-title = Sectie { $p0 } - { $p1 }
+
 ## A medium the derivation names
 
 medium-vacuum = vacuüm (uit { $p0 })

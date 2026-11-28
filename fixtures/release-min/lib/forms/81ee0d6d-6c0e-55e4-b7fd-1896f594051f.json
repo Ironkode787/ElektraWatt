@@ -3,8 +3,8 @@
   "id": "81ee0d6d-6c0e-55e4-b7fd-1896f594051f",
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "29099ec6-0549-51c8-8ea4-c372b103111e",
-  "version": "1.0.0",
-  "sha256": "sha256:3d037b44dc0ef95225e9b574afcf63e55203f38f1a225c7d55370acad6443bd1",
+  "version": "1.1.0",
+  "sha256": "sha256:bacc08c72902b6c1edb84770b9f34a73b26c26430aad3b6fa26410ff7f6bfbd5",
   "kind": "frame",
   "sheet": {"width": 297000000, "height": 210000000},
   "page_to_sheet": {"scale_ppb": 986282578, "offset": [9790000, 9790000]},
@@ -47,7 +47,7 @@
     },
     {
       "rect": [[4978289, 38366287], [45838790, 47625803]],
-      "label": {"en-GB": "Company / Customer"},
+      "label": {"en-GB": "Company / Customer", "nl-NL": "Bedrijf / Klant"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
@@ -61,7 +61,7 @@
     },
     {
       "rect": [[4978289, 47625803], [45838790, 56885320]],
-      "label": {"en-GB": "Project Description"},
+      "label": {"en-GB": "Project Description", "nl-NL": "Projectomschrijving"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
@@ -75,7 +75,7 @@
     },
     {
       "rect": [[4978289, 56885320], [45838790, 66144837]],
-      "label": {"en-GB": "Drawing Identification"},
+      "label": {"en-GB": "Drawing Identification", "nl-NL": "Tekeningnummer"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
@@ -89,7 +89,7 @@
     },
     {
       "rect": [[4978289, 66144837], [45838790, 75404353]],
-      "label": {"en-GB": "Project Reference"},
+      "label": {"en-GB": "Project Reference", "nl-NL": "Projectreferentie"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
@@ -103,7 +103,7 @@
     },
     {
       "rect": [[4978289, 75404353], [45838790, 84666405]],
-      "label": {"en-GB": "End User"},
+      "label": {"en-GB": "End User", "nl-NL": "Eindgebruiker"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
@@ -117,7 +117,7 @@
     },
     {
       "rect": [[4978289, 84666405], [45838790, 93928456]],
-      "label": {"en-GB": "Address"},
+      "label": {"en-GB": "Address", "nl-NL": "Adres"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
@@ -131,7 +131,7 @@
     },
     {
       "rect": [[4978289, 93928456], [45838790, 103190508]],
-      "label": {"en-GB": "Postcode / City"},
+      "label": {"en-GB": "Postcode / City", "nl-NL": "Postcode / Plaats"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
@@ -145,7 +145,7 @@
     },
     {
       "rect": [[4978289, 103190508], [45838790, 112452559]],
-      "label": {"en-GB": "Country"},
+      "label": {"en-GB": "Country", "nl-NL": "Land"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
@@ -159,7 +159,7 @@
     },
     {
       "rect": [[4978289, 121050501], [45838790, 129648442]],
-      "label": {"en-GB": "Supply"},
+      "label": {"en-GB": "Supply", "nl-NL": "Voeding"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
@@ -173,7 +173,7 @@
     },
     {
       "rect": [[4978289, 146844326], [45838790, 153901127]],
-      "label": {"en-GB": "Created On"},
+      "label": {"en-GB": "Created On", "nl-NL": "Aangemaakt op"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
@@ -187,7 +187,7 @@
     },
     {
       "rect": [[4978289, 153901127], [45838790, 160957928]],
-      "label": {"en-GB": "Edited On"},
+      "label": {"en-GB": "Edited On", "nl-NL": "Bewerkt op"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
@@ -201,7 +201,7 @@
     },
     {
       "rect": [[4978289, 160957928], [45838790, 168014729]],
-      "label": {"en-GB": "Engineer"},
+      "label": {"en-GB": "Engineer", "nl-NL": "Ontwerper"},
       "style": "data.small",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
