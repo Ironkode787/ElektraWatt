@@ -129,26 +129,15 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
         ]
     );
     let groups: Vec<_> = card.columns().groups().cloned().collect();
+    // The wire to the earth stud, which mounts on no surface of its own, keeps its typed length; the sample's field
+    // devices are wired by cables, so no wire is made on site (the Made on site rows are `ew-api`'s cabinet_route tests).
     let typed = groups[2]
         .rows
         .iter()
-        .find(|r| r.cells[0] == "101.1")
-        .expect("101.1");
-    assert!(
-        typed.cells[1].starts_with("keeps 400 mm; Route gives "),
-        "{:?}",
-        typed.cells
-    );
-    let site = groups[3]
-        .rows
-        .iter()
-        .find(|r| r.cells[0] == "104.4")
-        .expect("104.4");
-    assert!(
-        site.cells[1].starts_with("its end ") && site.cells[1].ends_with(" is in +FLD"),
-        "{:?}",
-        site.cells
-    );
+        .find(|r| r.cells[0] == "103.8")
+        .expect("103.8");
+    assert_eq!(typed.cells[1], "keeps 750 mm; Route lays it no way");
+    assert!(groups[3].rows.is_empty(), "{:?}", groups[3].rows);
     let duct = &groups[0].rows[0];
     assert!(
         duct.cells[2].contains(" wires · fullest piece ")

@@ -441,7 +441,7 @@ fn prev_and_next_follow_the_page_order_with_the_report_pages() {
     // continuation, 902 is followed by its legend pages, then 903.
     let at = |f: &str| folios.iter().position(|x| *x == f).expect("the folio exists");
     assert_eq!(folios[at("1") + 1], "2");
-    assert_eq!(folios[at("100") - 1], "2.1");
+    assert_eq!(folios[at("100") - 1], "2.2");
     assert_eq!(folios[at("902") + 1], "902.1");
     assert_eq!(folios[at("902.2") + 1], "903");
     let mut ids: Vec<ew_dl::Destination> = pages.iter().map(|g| destination(g.entry.page)).collect();

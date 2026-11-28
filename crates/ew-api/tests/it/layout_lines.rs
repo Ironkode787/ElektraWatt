@@ -175,8 +175,13 @@ fn rails_and_ducts_come_from_the_carriers_and_print_902() {
             // The strips' end brackets print the panel page of their rails.
             (
                 part_of(&q, "EW-GEN-EB-1"),
-                m("6"),
-                vec![dev(&s, "-X1011"), dev(&s, "-X1021"), dev(&s, "-X1031")],
+                m("8"),
+                vec![
+                    dev(&s, "-X1011"),
+                    dev(&s, "-X1021"),
+                    dev(&s, "-X1031"),
+                    dev(&s, "-X1041")
+                ],
                 p902.clone()
             ),
         ]

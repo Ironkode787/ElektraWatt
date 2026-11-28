@@ -86,8 +86,8 @@ cross-reference links:
 
 ```console
 $ ew export pdf fixtures/sample/sample.ew --out out/sample.pdf
-PDF written to out/sample.pdf: 44 pages, 211 links
-233 page findings: 233 empty fields in a frame or title block
+PDF written to out/sample.pdf: 48 pages, 233 links
+254 page findings: 254 empty fields in a frame or title block
 ```
 
 The second line, on the standard error stream, counts remarks about the rendering of single pages and says what
@@ -129,12 +129,13 @@ row,Cable,Cable type,Core,Colour,mm²,From,To,Length m
 heading,Cable overview,,,,,,,
 data,-101W1,EW-GEN-CBL-17,,,,,-X1011,10
 data,-103W1,EW-GEN-CBL-25,,,,-X1031,-103M1,5
-data,-105W1,EW-GEN-CBL-2,,,,-104A1,-201K1,8
+data,-104W1,EW-GEN-CBL-6,,,,-X1041,-104B1,6
+data,-105W1,EW-GEN-CBL-2,,,,-104A1,-201K1,0.8
 ```
 
 The supply cable `-101W1` comes in from outside the cabinet, so it has no From end; the motor cable `-103W1` runs from
-the strip `-X1031` to the motor, and the bus cable `-105W1` from the PLC to the valve terminal. Each has the length
-typed in its Properties. Below these rows come the cores of each cable, one row per core.
+the strip `-X1031` to the motor, the field cable `-104W1` from the strip `-X1041` to the position switch, and the bus
+cable `-105W1` from the PLC to the valve terminal. Each has the length typed in its Properties. Below these rows come the cores of each cable, one row per core.
 
 `--mode` of `ew export bom` is `parts` (the default; every component part) or `assembly`, which replaces the parts a
 configured product covers by one row for the product. Both write the rows of the project's own report page, so the
@@ -149,7 +150,7 @@ them and names the command that writes the rows of the whole project instead, su
 ```console
 $ ew sql fixtures/sample/sample.ew "SELECT count(*) FROM api_v1_terminal"
 count(*)
-18
+20
 1 rows
 ```
 
@@ -161,8 +162,9 @@ $ ew sql fixtures/sample/sample.ew "SELECT tag, cores, length_source FROM api_v1
 tag,cores,length_source
 -101W1,5,manual
 -103W1,5,manual
+-104W1,4,manual
 -105W1,3,manual
-3 rows
+4 rows
 ```
 
 `ew sql schema` prints every view with its columns. Only `SELECT`, `WITH` and `VALUES` statements run; anything else, such
@@ -195,13 +197,14 @@ data,-101W1 BK,ext. L2,,-X1011:L2,b,L2,BK,2.5,core,,,101,cable,cable,—,ferrule
 data,-101W1 GY,ext. L3,,-X1011:L3,b,L3,GY,2.5,core,,,101,cable,cable,—,ferrule 2.5 BU,,EW-GEN-FER-2.5,,10,,
 data,-101W1 GNYE,ext. PE,,-X1011:PE,b,PE,GNYE,2.5,core,,,101,cable,cable,—,ferrule 2.5 BU,,EW-GEN-FER-2.5,,10,,
 data,-101W1 BU,ext. N,,-X1011:N,b,N,BU,2.5,core,,,101,cable,cable,—,ferrule 2.5 BU,,EW-GEN-FER-2.5,,10,,
-data,101.1,-X1011:L1,a,-101Q1,1,L1,BK,1.5,rule,,EW-GEN-WIRE-1.5-BK,101,400,typed,ferrule 1.5 BK,ferrule 1.5 BK,EW-GEN-FER-1.5,EW-GEN-FER-1.5,8,8,-101Q1:1,-X1011:L1
-data,101.2,-X1011:L2,a,-101Q1,3,L2,BK,1.5,rule,,EW-GEN-WIRE-1.5-BK,101,190,routed,ferrule 1.5 BK,ferrule 1.5 BK,EW-GEN-FER-1.5,EW-GEN-FER-1.5,8,8,-101Q1:3,-X1011:L2
+data,101.1,-X1011:L1,a,-101Q1,1,L1,BK,2.5,cdp/rule,,EW-GEN-WIRE-2.5-BK,101,180,routed,ferrule 2.5 BU,ferrule 2.5 BU,EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:1,-X1011:L1
+data,101.2,-X1011:L2,a,-101Q1,3,L2,BK,2.5,cdp/rule,,EW-GEN-WIRE-2.5-BK,101,190,routed,ferrule 2.5 BU,ferrule 2.5 BU,EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:3,-X1011:L2
 ```
 
 The cores of the supply cable `-101W1` come first: each is cut with its cable, so its length says `cable`, and the
-end that comes in from outside (`ext. L1`) gets nothing in the cabinet. The wire 101.1 has a length typed by hand,
-101.2 the length Route gave it. Each end has its treatment, its ferrule part and its strip length, and the marker the
+end that comes in from outside (`ext. L1`) gets nothing in the cabinet. The wires 101.1 and 101.2 have the lengths
+Route gave them; their size, 2.5 mm², is set on them (`cdp`) over the rule's. A wire to a device that has no place on
+the layout, such as 103.8 to the plate's earth stud, keeps the length typed for it (`typed`). Each end has its treatment, its ferrule part and its strip length, and the marker the
 fitter puts on it names the far end. A wire with an end outside the cabinet prints `—` with Length from `site`.
 `--format xlsx` writes the same rows as an Excel file. The window's wire list page prints the fitter's columns only;
 see [Print the workshop's lists](workshop-lists.md).

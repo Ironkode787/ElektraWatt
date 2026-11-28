@@ -27,7 +27,7 @@ fn sample_rows(kind: &str) -> Vec<String> {
 
 /// FR-BUS-008: the network address list has a row per station and logical net: the CPU -104A1 as the DP master
 /// (address 2) and on its Ethernet net (its IP address), the valve terminal -201K1 as a DP slave (address 3); the bus
-/// cable list has the DP cable -105W1 from the CPU's port to the valve terminal's.
+/// cable list has the DP cable -105W1 from the CPU's port to the valve terminal's, a plug at each end.
 #[test]
 fn the_network_address_and_bus_cable_lists() {
     let net = sample_rows("network_address_list");
@@ -46,7 +46,11 @@ fn the_network_address_and_bus_cable_lists() {
     let cables = sample_rows("bus_cable_list");
     assert_eq!(cables.len(), 1, "{cables:#?}");
     assert!(cables[0].starts_with("data,-105W1,PROFIBUS DP,"), "{}", cables[0]);
-    assert!(cables[0].contains(",-104A1:DP,-201K1:DP,"), "{}", cables[0]);
+    assert!(
+        cables[0].contains(",-104A1:DP · plug EW-GEN-PLG-1,-201K1:DP · plug EW-GEN-PLG-1,"),
+        "{}",
+        cables[0]
+    );
 }
 
 /// FR-REP-045: the PLC card list holds the input card -104A1-A1 (one used channel, seven spare), the output card

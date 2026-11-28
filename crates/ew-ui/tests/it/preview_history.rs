@@ -87,14 +87,15 @@ fn renumber_devices_through_the_dialog_and_the_preview_tab() {
     assert!(h.state().shell().dialog().is_none());
     assert!(group_named(&h, "Preview"), "the Preview tab");
     assert!(has_text(&h, "Preview: Renumber · as of rev 2"), "the header");
-    // The two breakers, and the push buttons of 102, which the sample's script placed the lower one first: in position
-    // order (column first) -102S2 stands above -102S1, so closing the gaps swaps them. Three pages.
-    assert!(has_text(&h, "4 items · 4 tags · 3 pages"));
+    // The two breakers, the push buttons of 102, which the sample's script placed the lower one first, and the cable
+    // -103W1 and earth stud -103W2 of 103, the stud placed later but first in position order (column first): -102S2
+    // stands above -102S1, so closing the gaps swaps each pair. Three pages.
+    assert!(has_text(&h, "6 items · 6 tags · 3 pages"));
     assert!(
         has_text(&h, "-101F9 → -101F1"),
         "the first tag change, virtualised rows"
     );
-    assert!(h.query_by_label("Tags (4)").is_some());
+    assert!(h.query_by_label("Tags (6)").is_some());
     let before = h.state().shell().can_undo();
     preview_apply(&h).click();
     settle(&mut h);
@@ -266,7 +267,7 @@ fn the_first_tag_change_is_on_show() {
     );
     let apply = preview_apply(&h).rect();
     assert!(apply.bottom() <= first.top(), "Apply {apply:?} above the lists");
-    assert!(h.query_by_label("Tags (4)").is_some());
+    assert!(h.query_by_label("Tags (6)").is_some());
     h.state_mut().shell_mut().shutdown();
 }
 

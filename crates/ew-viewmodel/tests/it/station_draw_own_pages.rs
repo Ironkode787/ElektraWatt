@@ -13,13 +13,14 @@ use serde_json::json;
 fn each_card_goes_on_a_page_of_its_own_the_head_on_the_first_in_one_undo_step() {
     let tmp = Tmp::new("station-draw-own-pages");
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
-    let pages_before: Vec<String> = s.page_rows().iter().map(|r| r.folio.clone()).collect();
     done(&mut s, "plc.new_station", json!({}));
     done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));
     done(&mut s, "plc.rack_create", json!({}));
     done(&mut s, "plc.rack_add", json!({"part": "EW-GEN-DI-1"}));
     done(&mut s, "plc.rack_add", json!({"part": "EW-GEN-DO-1"}));
     let station = s.station_tab().and_then(|t| t.station).expect("the station");
+    // The pages before the drawing (the new devices may have made a generated list one page longer already).
+    let pages_before: Vec<String> = s.page_rows().iter().map(|r| r.folio.clone()).collect();
     done(&mut s, "plc.rack_next", json!({"step": "draw"}));
     let new: Vec<_> = s
         .page_rows()

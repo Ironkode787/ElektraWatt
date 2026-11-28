@@ -28,19 +28,19 @@ fn cp<'a>(t: &'a PageTables, label: &str) -> &'a TableCp {
         .unwrap_or_else(|| panic!("{label} on 104"))
 }
 
-/// The sample's folio 104 with terminal 71 of strip -X1031 between the input card -104A1-A1 and its field device
-/// -104B1, wired the wrong way round: the card's channel pin 2, which faces up, to the terminal's upper pin, and
-/// the terminal's lower pin to the sensor above it. With the terminal's function.
+/// The sample's folio 104 with terminal 71 of strip -X1031 between the output card -104A1-A2 and the lamp -104E1 it
+/// drives, wired the wrong way round: the card's channel pin 2, which faces down, to the terminal's lower pin, and the
+/// terminal's upper pin to the lamp below it. With the terminal's function.
 fn wired_wrong() -> (Session, Uuid) {
     let mut s = common::sample();
     let t = s.page_tables("104").expect("folio 104");
     let page = t.page.to_string();
-    let (card, sensor) = (cp(&t, "-104A1-A1:2").clone(), cp(&t, "-104B1:14").clone());
+    let (card, lamp) = (cp(&t, "-104A1-A2:2").clone(), cp(&t, "-104E1:X1").clone());
     let wire = card
         .connections
         .iter()
-        .find(|c| sensor.connections.contains(c))
-        .expect("the sensor wired to the card");
+        .find(|c| lamp.connections.contains(c))
+        .expect("the lamp wired to the card");
     run(
         &mut s,
         "connection.delete",
@@ -55,12 +55,12 @@ fn wired_wrong() -> (Session, Uuid) {
         .expect("the starter terminal");
     let strip = s.resolve_reference("tag:-X1031").expect("strip -X1031");
     let before: Vec<Uuid> = s.query().functions().ids().map(|f| f.as_uuid()).collect();
-    // Between the sensor's lower pin (row 49 of the QET grid) and the card's channel pin (row 57), in their column.
-    let row53 = (53 * 7_937_500 + 1) / 3;
+    // Between the card's channel pin and the lamp's upper pin, in their column (row 20 of the QET grid).
+    let row20 = (20 * 7_937_500 + 1) / 3;
     run(
         &mut s,
         "device.place",
-        json!({"page": page, "symbol": symbol.to_string(), "pos": [card.at.0, row53],
+        json!({"page": page, "symbol": symbol.to_string(), "pos": [card.at.0, row20],
             "target": {"new_terminal": {"strip": strip.to_string(), "designation": "71"}}}),
     )
     .expect("placed");
@@ -73,7 +73,7 @@ fn wired_wrong() -> (Session, Uuid) {
         .expect("the terminal's function");
     let (upper, lower) = pins(&s, terminal);
     let end = |c: &TableCp| json!({"cp": {"function": c.function.to_string(), "idx": c.idx}});
-    for (a, b) in [(end(&card), end(&upper)), (end(&lower), end(&sensor))] {
+    for (a, b) in [(end(&card), end(&lower)), (end(&upper), end(&lamp))] {
         run(&mut s, "connection.draw", json!({"a": a, "b": b, "page": page})).expect("drawn");
     }
     (s, terminal)
@@ -88,12 +88,12 @@ fn pins(s: &Session, terminal: Uuid) -> (TableCp, TableCp) {
     (cps[0].clone(), cps[1].clone())
 }
 
-/// Whether the card's channel pin 2 is wired to the terminal's lower pin and the sensor to its upper pin.
+/// Whether the card's channel pin 2 is wired to the terminal's upper pin and the lamp to its lower pin.
 fn faces(s: &Session, terminal: Uuid) -> bool {
     let t = s.page_tables("104").expect("folio 104");
     let (upper, lower) = pins(s, terminal);
     let joined = |a: &TableCp, b: &TableCp| a.connections.iter().any(|c| b.connections.contains(c));
-    joined(cp(&t, "-104A1-A1:2"), &lower) && joined(cp(&t, "-104B1:14"), &upper)
+    joined(cp(&t, "-104A1-A2:2"), &upper) && joined(cp(&t, "-104E1:X1"), &lower)
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn the_card_s_wire_goes_to_the_terminal_s_pin_that_faces_the_card() {
         let (mut s, terminal) = wired_wrong();
         assert!(!faces(&s, terminal), "wired the wrong way round");
         let device = match target {
-            "card" => s.resolve_reference("tag:-104A1-A1"),
+            "card" => s.resolve_reference("tag:-104A1-A2"),
             _ => s.resolve_reference("tag:-X1031"),
         }
         .expect("the device");

@@ -25,8 +25,9 @@ data,22,-201X3,Generic,EW-GEN-SIL-1,Silencer G1/8,1,pc
 data,23,-X1011,,,,1,pc
 data,24,-X1021,,,,1,pc
 data,25,-X1031,,,,1,pc
-data,26,,Generic,EW-GEN-COV-40,"Duct cover, 40 mm wide",0.47 m,m
-data,27,,Generic,EW-GEN-EB-1,End bracket for TS 35,6,pc
+data,26,-X1041,,,,1,pc
+data,27,,Generic,EW-GEN-COV-40,"Duct cover, 40 mm wide",0.47 m,m
+data,28,,Generic,EW-GEN-EB-1,End bracket for TS 35,8,pc
 heading,Layout 904,,,,,,
 data,1,-101Q1,Generic,EW-GEN-HDL-1,Door coupling handle for a main switch,1,pc
 data,2,-102E1,Generic,EW-GEN-LMP-1,Pilot lamp,1,pc
@@ -35,5 +36,10 @@ data,4,-102S2,Generic,EW-GEN-PB-2,Pushbutton with one normally closed contact,1,
 data,5,-104E1,Generic,EW-GEN-LMP-3,"Signal lamp, green",1,pc
 data,6,-104E2,Generic,EW-GEN-LMP-2,"Signal lamp, red",1,pc
 heading,Layout 905,,,,,,
-data,1,-101W1,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide",1,pc
-data,2,-103W1,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide",1,pc
+data,1,-201X4,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
+data,2,-201X5,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
+data,3,-201X6,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
+data,4,-201X7,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,pc
+data,5,-101W1,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide",1,pc
+data,6,-103W1,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide",1,pc
+data,7,-104W1,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",1,pc

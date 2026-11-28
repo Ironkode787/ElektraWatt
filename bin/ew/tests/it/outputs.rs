@@ -5,7 +5,7 @@
 //! the `--json` rules are in `tests/conventions.rs`).
 //!
 //! The facts are the sample's, stated from its script: the 24 channel rows of folio 908, the 6 bridges of the wire
-//! list, the three strips of the terminal diagrams. The page and row outputs of a whole project are pinned by
+//! list, the four strips of the terminal diagrams. The page and row outputs of a whole project are pinned by
 //! `ew-api`'s tests (`page_output`, `report_kinds`); here one command's output is compared with another's.
 
 use std::collections::BTreeMap;
@@ -695,8 +695,8 @@ fn export_package_writes_the_draft_and_refuses_a_release_with_an_error() {
     assert!(!refused.exists(), "nothing is written");
 }
 
-/// Without `--strip` `ew export terminals` writes the sample's three strips -X1011, -X1021 and -X1031 one after
-/// the other, each after a heading row, with the rows `--strip` writes for it: 5, 8 and 5 terminals.
+/// Without `--strip` `ew export terminals` writes the sample's four strips -X1011, -X1021, -X1031 and -X1041 one after
+/// the other, each after a heading row, with the rows `--strip` writes for it: 5, 8, 5 and 2 terminals.
 #[test]
 fn export_terminals_writes_one_strip_or_every_strip() {
     let t = Tmp::new("ew-outputs");
@@ -705,7 +705,7 @@ fn export_terminals_writes_one_strip_or_every_strip() {
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
     let all = stdout(&o);
     let mut want = String::new();
-    for tag in ["-X1011", "-X1021", "-X1031"] {
+    for tag in ["-X1011", "-X1021", "-X1031", "-X1041"] {
         let o = t.ew(&args([&"export", &"terminals", &p, &"--strip", &tag]));
         assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
         let text = stdout(&o);
@@ -720,7 +720,7 @@ fn export_terminals_writes_one_strip_or_every_strip() {
     }
     assert_eq!(all, want);
     let counts: Vec<usize> = all.split("\nheading,").skip(1).map(data_rows).collect();
-    assert_eq!(counts, [5, 8, 5]);
+    assert_eq!(counts, [5, 8, 5, 2]);
 }
 
 /// A strip that is not there exits 2 naming it; a block of another kind exits 2 naming its kind.
@@ -732,7 +732,7 @@ fn row_exports_refuse_an_unknown_strip_and_a_block_of_another_kind() {
     assert_eq!(o.status.code(), Some(2));
     assert_eq!(
         stderr(&o),
-        "error: no terminal strip `-X9` in the terminal diagrams (they list -X1011, -X1021, -X1031)\n"
+        "error: no terminal strip `-X9` in the terminal diagrams (they list -X1011, -X1021, -X1031, -X1041)\n"
     );
     let o = t.ew(&args([&"export", &"wires", &p, &"--block", &"908"]));
     assert_eq!(o.status.code(), Some(2));
@@ -752,7 +752,7 @@ fn row_exports_refuse_an_unknown_strip_and_a_block_of_another_kind() {
     assert_eq!(o.status.code(), Some(2), "-X9 is not on folio 903's block");
     assert_eq!(
         stderr(&o),
-        "error: no terminal strip `-X9` in the terminal diagrams (they list -X1011, -X1021, -X1031)\n"
+        "error: no terminal strip `-X9` in the terminal diagrams (they list -X1011, -X1021, -X1031, -X1041)\n"
     );
 }
 

@@ -44,14 +44,14 @@ fn title(q: &Q, page: PageRef) -> String {
 }
 
 #[test]
-fn the_sample_page_order_includes_the_generated_pages_with_two_toc_pages() {
+fn the_sample_page_order_includes_the_generated_pages_with_three_toc_pages() {
     let s = common::sample();
     let q = s.query();
     let order = q.get::<PageOrder>(());
 
-    // Front matter 1, 2, 2.1; sections 1, 2 and 9 with their dividers; the generated folios of section 9 around 902.
+    // Front matter 1, 2, 2.1, 2.2; sections 1, 2 and 9 with their dividers; the generated folios of section 9 around 902.
     let labels = order.labels();
-    assert_eq!(&labels[..4], ["1", "2", "2.1", "100"]);
+    assert_eq!(&labels[..5], ["1", "2", "2.1", "2.2", "100"]);
     let at = |l: &str| {
         labels
             .iter()
@@ -64,7 +64,8 @@ fn the_sample_page_order_includes_the_generated_pages_with_two_toc_pages() {
     ] {
         assert!(labels.contains(&f), "folio {f} is missing");
     }
-    assert_eq!(labels.last(), Some(&"925"));
+    // The hole table of 25 holes runs on to 925.1.
+    assert_eq!(labels.last(), Some(&"925.1"));
 
     // A list of more than one page continues on the pages right after it (the parts list 901 on 901.1, the wire list
     // 907 on 907.1), and a layout's legend follows its layout (902.1 after 902).
@@ -72,26 +73,29 @@ fn the_sample_page_order_includes_the_generated_pages_with_two_toc_pages() {
         assert_eq!(at(next), at(list) + 1, "{next} follows {list}");
     }
 
-    // The TOC fixpoint (doc 09 §3.1): more pages than one TOC page of 23 rows holds need two; the count is stable.
-    assert!(order.len() > 23);
-    assert_eq!(order.toc_pages, 2);
+    // The TOC fixpoint (doc 09 §3.1): more pages than two TOC pages of 23 rows hold need three; the count is stable.
+    assert!(order.len() > 46);
+    assert_eq!(order.toc_pages, 3);
     assert!(order.fixpoint_reached);
 
     // Generated pages are `Report` pages after drawn ones, with titles from their blocks.
     let toc = toc_block();
     let toc1 = PageRef::Generated { block: toc, index: 0 };
     let toc2 = PageRef::Generated { block: toc, index: 1 };
+    let toc3 = PageRef::Generated { block: toc, index: 2 };
     assert_eq!(order.entry(toc1).map(|e| e.origin), Some(Origin::Generated));
     assert_eq!(title(&q, toc1), "Table of Contents 1");
     assert_eq!(title(&q, toc2), "Table of Contents 2");
+    assert_eq!(title(&q, toc3), "Table of Contents 3");
 
-    // The TOC's row ranges: 23 rows on 2, the rest on 2.1 (clamped to the page count).
+    // The TOC's row ranges: 23 rows on 2 and on 2.1, the rest on 2.2 (clamped to the page count).
     let n = u32::try_from(order.len()).unwrap();
     assert_eq!(order.generated(toc1).map(|g| g.rows.clone()), Some(0..23));
-    assert_eq!(order.generated(toc2).map(|g| g.rows.clone()), Some(23..n));
+    assert_eq!(order.generated(toc2).map(|g| g.rows.clone()), Some(23..46));
+    assert_eq!(order.generated(toc3).map(|g| g.rows.clone()), Some(46..n));
     let g = order.generated(toc1).unwrap();
     assert_eq!(g.id, v5::report_page_id(toc, 0));
-    assert_eq!(g.page_count, 2);
+    assert_eq!(g.page_count, 3);
 
     // Prev/Next run through the generated pages (FR-PAG-013): 1 has no Prev, the hole table 925 no Next.
     let first = order.entries[0].page;

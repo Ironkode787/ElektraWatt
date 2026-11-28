@@ -814,21 +814,22 @@ fn route_applies_at_once_names_the_wires_and_says_what_stands_in_the_way() {
         .map(|c| c.stored_route)
         .collect();
     assert_eq!(routed.iter().filter(|r| **r).count(), 1, "{routed:?}");
-    // Nothing changes, and it says the person's wire keeps its route, in both languages: on the sample's 103 the one
-    // the first Route found no way for (the sample's own wires are the route tool's).
+    // Nothing changes, and it says the person's wires keep their routes, in both languages: on the sample's 103 the one
+    // the first Route found no way for and the sample's wire to the earth stud, drawn with a corner (the sample's other
+    // wires are the route tool's).
     let rev = s.revision();
     done(&mut s, "layout.route", json!({}));
     assert_eq!(s.revision(), rev, "nothing committed");
     let said = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(
-        said.starts_with("Nothing changed: ") && said.contains("1 wire keeps the route it has."),
+        said.starts_with("Nothing changed: ") && said.contains("2 wires keep the routes they have."),
         "{said}"
     );
     done(&mut s, "view.language", json!({"value": "nl"}));
     done(&mut s, "layout.route", json!({}));
     let said = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(
-        said.starts_with("Niets veranderd: ") && said.contains("1 draad houdt de route die hij heeft."),
+        said.starts_with("Niets veranderd: ") && said.contains("2 draden houden de route die ze hebben."),
         "{said}"
     );
 }
@@ -1226,12 +1227,20 @@ fn a_stored_route_and_a_contact_inserted_split_the_wire() {
             .header
             .title
     };
-    // An override first, so the split shows it copied (FR-CON-008).
+    // An override first, so the split shows it copied (FR-CON-008), and a ring lug set by hand at -101G1:PE.
     done(
         &mut s,
         "command.run",
         json!({"cmd": "fields.set", "params": {
             "kind": "connection", "targets": [w13.id.to_string()], "path": "overrides.csa", "value": "1.5"
+        }}),
+    );
+    let end = if at_e55(&w13.a) { "overrides.end_a" } else { "overrides.end_b" };
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "fields.set", "params": {
+            "kind": "connection", "targets": [w13.id.to_string()], "path": end, "value": {"treatment": "ring_lug"}
         }}),
     );
     // The drawn polyline stored as the wire's route.
@@ -1308,11 +1317,10 @@ fn a_stored_route_and_a_contact_inserted_split_the_wire() {
         serde_json::to_value(&**c).unwrap()
     };
     let (kept, half) = (rec(&w13.id.to_string()), rec(&new[0].id.to_string()));
-    // The sample sets the wire's end at -101G1:PE by hand (a ring lug, `end_a`): it stays with the half that lands
-    // there.
+    // The wire's end set by hand at -101G1:PE stays with the half that lands there.
     let without_end = |o: &Value| {
         let mut o = o.clone();
-        o.as_object_mut().map(|m| m.remove("end_a"));
+        o.as_object_mut().map(|m| [m.remove("end_a"), m.remove("end_b")]);
         o
     };
     assert_eq!(without_end(&kept["overrides"]), json!({"csa": "1.5"}), "{kept}");
@@ -1321,9 +1329,9 @@ fn a_stored_route_and_a_contact_inserted_split_the_wire() {
         without_end(&kept["overrides"]),
         "the same overrides on both halves"
     );
-    let ends = [&kept, &half].map(|c| c["overrides"].get("end_a").is_some());
+    let ends = [&kept, &half].map(|c| c["overrides"].get(&end["overrides.".len()..]).is_some());
     assert_eq!(ends.iter().filter(|e| **e).count(), 1, "{kept} {half}");
-    // The wire that lands on -101G1:PE keeps its ring lug there, the project's one end set by hand.
+    // The wire that lands on -101G1:PE keeps its ring lug there, beside the sample's one at its earth stud.
     let t = session.navigator_table(ew_api::output::NavKind::Connections);
     let col = |k: &str| t.columns.iter().position(|c| c.key == k).expect("a column");
     let rings: Vec<(String, String)> = (t.nodes.iter().filter(|n| n.table_row))
@@ -1335,7 +1343,7 @@ fn a_stored_route_and_a_contact_inserted_split_the_wire() {
                 .collect::<Vec<_>>()
         })
         .collect();
-    assert_eq!(rings, [("-101G1".to_owned(), "PE".to_owned())]);
+    assert!(rings.contains(&("-101G1".to_owned(), "PE".to_owned())), "{rings:?}");
     assert_eq!(
         kept.get("number"),
         None,

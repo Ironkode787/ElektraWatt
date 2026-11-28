@@ -192,10 +192,11 @@ fn the_package_is_the_same_bytes_twice_and_its_manifest_names_each_entry() {
 /// Each list of the package is the list as Export list… writes it, for people: the wire list's file is the one
 /// `list_output` writes, byte for byte, with the columns its page prints (the ends' parts and strip lengths among them,
 /// not the engineering columns), no `id` column and no hidden sheet of the round trip; every strip of the sample has
-/// its rows in the assembly lists; Contents counts the field wires without a length, with their reason.
+/// its rows in the assembly lists; Contents counts the field wires without a length, with their reason (102.8 and 102.9
+/// with the lamp -102E1 moved to +FLD: the sample's own field devices are wired by cables).
 #[test]
 fn the_lists_are_the_lists_exports_and_contents_counts_the_wires_without_a_length() {
-    let s = common::sample();
+    let s = common::sample_with_field_wires(true);
     let (_, entries) = package(&s, &ask());
     let sheet = |bytes: &[u8]| workbook_dump(bytes).expect("a workbook");
     let q = s.query();
@@ -231,7 +232,7 @@ fn the_lists_are_the_lists_exports_and_contents_counts_the_wires_without_a_lengt
         "{header}"
     );
     let assembly = sheet(&one_of_kind(&entries, "assembly_list").data);
-    for strip in ["-X1011", "-X1021", "-X1031"] {
+    for strip in ["-X1011", "-X1021", "-X1031", "-X1041"] {
         assert!(assembly.contains(strip), "{strip}");
     }
     let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");

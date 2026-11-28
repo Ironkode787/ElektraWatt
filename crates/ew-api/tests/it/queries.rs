@@ -198,12 +198,12 @@ fn every_query_answers_on_the_sample() {
                 assert_eq!(out, json!({ "numbers": want }));
             }
             "wire_props_of" => {
-                // The wire list: 101.2, L2, BK, 1.5 mm², from the rules.
+                // The wire list: 101.2, L2, BK, 2.5 mm², set on the wire (before the breakers).
                 assert_eq!(out["potential"], "L2", "{out}");
                 let w = &out["wires"][0];
                 assert_eq!(
                     (&w["number"], &w["cross_section"]["value"], &w["colour"]["value"]),
-                    (&json!("101.2"), &json!("1.5"), &json!("BK")),
+                    (&json!("101.2"), &json!("2.5"), &json!("BK")),
                     "{out}"
                 );
             }

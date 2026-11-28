@@ -233,7 +233,7 @@ fn the_collision_dialog_holds_saves_until_a_side_is_chosen() {
     done(&mut s, "file.save", json!({}));
     assert_eq!(
         wire_overrides(&dir),
-        json!({"csa": "2.5", "colour": ["WH"], "length": 400_000_000})
+        json!({"csa": "2.5", "colour": ["WH"]})
     );
 }
 
@@ -715,7 +715,7 @@ fn a_second_change_while_held_rebuilds_the_dialog() {
     done(&mut s, "file.save", json!({}));
     assert_eq!(
         wire_overrides(&dir),
-        json!({"csa": "2.5", "colour": ["RD"], "length": 400_000_000})
+        json!({"csa": "2.5", "colour": ["RD"]})
     );
 }
 

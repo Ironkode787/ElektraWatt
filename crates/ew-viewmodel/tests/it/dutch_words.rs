@@ -340,6 +340,7 @@ fn every_navigator_column_and_badge_reads_in_both_locales() {
         ("Cabinet lamp ", "Kastlamp "),
         ("Coil ", "Spoel "),
         ("Double-acting cylinder ", "Dubbelwerkende cilinder "),
+        ("Earth connection ", "Aardverbinding "),
         ("Generic supplyplate ", "Algemene aansluitplaat "),
         ("NC pushbutton ", "NC-drukknop "),
         ("NO contact ", "NO-contact "),
@@ -348,6 +349,7 @@ fn every_navigator_column_and_badge_reads_in_both_locales() {
         ("Overview ", "Overzicht "),
         ("PROFIBUS port ", "PROFIBUS-poort "),
         ("Profinet busport ", "PROFINET-buspoort "),
+        ("Standard bulkhead ", "Schotdoorvoer "),
         ("Standard silencer ", "Geluiddemper "),
         ("Supply source ", "Luchtbron "),
         ("(none)", "(geen)"),
@@ -391,6 +393,7 @@ fn the_messages_rows_and_the_chip_read_in_dutch() {
         json!({"cmd": "fields.set", "params": {"kind": "device", "targets": [{"ref": "tag:-101W1"}],
             "path": "cable.length", "value": "missing"}}),
     );
+    crate::common::crossing_tubes(&mut shell);
     done(&mut shell, "file.save", json!({}));
     let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").unwrap();
     let report = session.check(session.online_scheme(), CheckMode::Online);
@@ -427,7 +430,7 @@ fn the_messages_rows_and_the_chip_read_in_dutch() {
         let title = messages::title(rule, "nl-NL").expect("a title");
         assert_eq!(*label, format!("{rule} {title}"));
     }
-    // The sample's tubes from the valve terminal in +CAB to the cylinders in +FLD, and the cable without its length.
+    // The silencers' tubes from +CAB to +FLD, and the cable without its length.
     for label in [
         "EW-FL-014 Slang verlaat een locatie",
         "EW-CORE-033 Kabel zonder lengte",
@@ -704,8 +707,8 @@ fn an_enumerated_row_reads_and_takes_its_words() {
     shell.shutdown();
 }
 
-/// The sample's tube from the valve -201K1-Q1 to the cylinder -201M1 on folio 201, as the page text names it.
-const TUBE: &str = "wire:-201K1-Q1:4 -> -201M1:A";
+/// The sample's tube from the valve -201K1-Q1 to the bulkhead fitting -201X4 on folio 201, as the page text names it.
+const TUBE: &str = "wire:-201K1-Q1:4 -> -201X4:1";
 
 /// In nl-NL a fluid line's Line kind choices are the Dutch words, filtered by them:
 /// typing "Stuur" finds the pilot line ("Stuurleiding").
@@ -772,7 +775,7 @@ fn a_fluid_line_sheet_shows_its_ends_in_words_and_its_route_under_advanced() {
     ] {
         done(&mut shell, "view.language", json!({ "value": language }));
         let main = rows(&shell, false);
-        for row in [kind, page, "A: -201K1-Q1:4", "B: -201M1:A"] {
+        for row in [kind, page, "A: -201K1-Q1:4", "B: -201X4:1"] {
             assert!(main.iter().any(|r| r == row), "{language}: {row} in {main:?}");
         }
         assert!(!main.iter().any(|r| r.starts_with(route)), "{language}: {main:?}");

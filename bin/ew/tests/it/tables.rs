@@ -233,7 +233,7 @@ fn the_wire_list_workbook_reads_back_as_the_wire_list() {
     assert!(workbook.contains("<sheet name=\"_ew\" sheetId=\"2\" state=\"hidden\" r:id=\"rId2\"/>"));
 }
 
-/// The bill of materials' Qty is a numeric cell (the sample's 14 grey feed-through terminals, its rails' 0.94 m and
+/// The bill of materials' Qty is a numeric cell (the sample's 16 grey feed-through terminals, its rails' 0.94 m and
 /// its duct's 0.47 m); the block of folio 908 has the rows of its CSV (FR-EXT-027); the terminal diagrams give one
 /// sheet per strip; `ew sql` writes the query's rows.
 #[test]
@@ -249,7 +249,7 @@ fn the_row_exports_and_sql_write_workbooks() {
     }
     let xml = part(&bom, "xl/worksheets/sheet1.xml");
     assert!(
-        xml.contains("<c r=\"C2\"><v>14</v></c>"),
+        xml.contains("<c r=\"C2\"><v>16</v></c>"),
         "row 2's quantity is a number"
     );
     assert!(xml.contains("<v>0.94</v>") && xml.contains("<v>0.47</v>"));
@@ -270,7 +270,7 @@ fn the_row_exports_and_sql_write_workbooks() {
     );
     assert_eq!(
         sheet_names(&terminals, &table_limits()).unwrap(),
-        ["-X1011", "-X1021", "-X1031", "_ew"]
+        ["-X1011", "-X1021", "-X1031", "-X1041", "_ew"]
     );
     let x1031 = sheet(&terminals, Some("-X1031"));
     let want = csv_table(&printed(
@@ -503,7 +503,7 @@ fn the_json_results_name_format_preset_and_revision() {
         (&v["format"], &v["preset"]),
         (&serde_json::json!("csv"), &serde_json::json!("rfc4180"))
     );
-    assert_eq!(v["strips"], serde_json::json!(["-X1011", "-X1021", "-X1031"]));
+    assert_eq!(v["strips"], serde_json::json!(["-X1011", "-X1021", "-X1031", "-X1041"]));
     assert!(v["csv"].as_str().unwrap().starts_with("id,Strip,Terminal,"));
     let v = json(args([&"export", &"wires", &p, &"--json"]));
     assert_eq!(

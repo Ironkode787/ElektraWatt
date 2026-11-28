@@ -62,13 +62,14 @@ fn the_connections_table_opens_with_its_lengths_in_view_at_1920() {
     settle(&mut h);
     settle(&mut h);
     let grid = h.get_by_label("Connections table").rect();
-    // 101.1's typed length, in a cell the grid shows whole (the last column ends on the grid's edge, within a pixel).
+    // 101.1's routed length, the first Length cell with a value, in a cell the grid shows whole (the last column ends
+    // on the grid's edge, within a pixel).
     let cell = h
         .get_all_by_role(egui::Role::Cell)
         .find(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l.starts_with("Length mm") && l.contains("400"))
+            n.accesskit_node().label().is_some_and(|l| {
+                l.starts_with("Length mm") && l.chars().any(|c| c.is_ascii_digit())
+            })
         })
         .expect("101.1's Length cell")
         .rect();

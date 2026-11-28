@@ -44,12 +44,13 @@ fn the_carriers_are_labelled_with_their_rail_data() {
     assert_eq!(t.carriers[0].kind, "rail");
     assert_eq!(t.carriers[2].kind, "duct");
     // The sample's strips take the end brackets their terminals' parts declare, two each where a strip stands alone:
-    // -X1011, -X1021 and -X1031 on rail 1.
+    // -X1011, -X1021 and -X1031 on rail 1, -X1041 on rail 2.
     let counts: Vec<usize> = t.carriers.iter().map(|c| c.brackets.len()).collect();
-    assert_eq!(counts, [6, 0, 0]);
+    assert_eq!(counts, [6, 2, 0]);
     // Auto-fill rail runs each rail's items edge to edge from its start, a bracket before and after each strip; the free
-    // length is what the run and its brackets leave.
-    for rail in &t.carriers[..2] {
+    // length is what the run and its brackets leave. Rail 1 is filled so; on rail 2 the script set -X1041 at the far end by
+    // hand.
+    for rail in &t.carriers[..1] {
         let mut spans: Vec<(i128, i128)> = rail.items.iter().map(|i| (i.s0, i.s1)).collect();
         spans.extend(rail.brackets.iter().copied());
         spans.sort();

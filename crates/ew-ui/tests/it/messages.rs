@@ -165,6 +165,7 @@ fn the_pane_in_the_window_named_rows_keyboard_detail_and_pending() {
     // window has no room left for a row below its header; 800 points (the height of the snapshots' window) does.
     h.set_size(egui::Vec2::new(1000.0, 800.0));
     a_cable_without_length(&mut h);
+    support::crossing_tubes(&mut h);
     dispatch(&mut h, "page.goto", json!({"folio": "101"}));
     dispatch(&mut h, "view.zoom_actual", json!({}));
     settle(&mut h);
@@ -364,6 +365,7 @@ fn waive_from_the_detail_takes_an_empty_reason_and_author() {
 fn the_selected_row_and_its_detail_are_both_on_show() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, Scripted::default());
+    support::crossing_tubes(&mut h);
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
     settle(&mut h);
     support::open_menu(&mut h, &["Check"]);
@@ -538,13 +540,14 @@ fn navigator_row_into_a_collapsed_group_expands_it_and_scrolls_the_row_into_view
 fn the_dock_tab_counts_the_findings_and_the_close_button_closes_the_dock() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, Scripted::default());
+    support::crossing_tubes(&mut h);
     h.set_size(egui::Vec2::new(1000.0, 800.0));
     dispatch(&mut h, "messages.show", json!({"on": true}));
     dispatch(&mut h, "history.show", json!({"on": true}));
     settle(&mut h);
     let c = h.state().shell().messages_counts().unwrap();
     let open = c.errors + c.warnings + c.infos;
-    assert!(open > 0, "the sample has open findings (its infos)");
+    assert!(open > 0, "open findings (the tubes' infos)");
     let tab = h
         .get_all_by_role(egui::Role::Button)
         .find(|n| {
@@ -937,6 +940,7 @@ fn a_group_rows_count_follows_its_name() {
     for size in [egui::Vec2::new(1920.0, 1080.0), egui::Vec2::new(2560.0, 1440.0)] {
         let tmp = Tmp::new();
         let mut h = on_sample(&tmp, Scripted::default());
+        support::crossing_tubes(&mut h);
         h.set_size(size);
         dispatch(&mut h, "navigator.show", json!({"kind": "messages"}));
         settle(&mut h);

@@ -412,17 +412,33 @@ fn the_ew_pot_pack_is_quiet_and_an_undersized_pe_wire_is_pot006() {
     );
 }
 
-/// D-21, MVP part: the sample with the PE wire of its power supply -101G1 (the star's branch from -X1011:PE, which the
-/// connections navigator numbers 101.6) deleted holds a PE potential that reaches neither the incoming PE nor an earth
-/// symbol: one EW-POT-008 warning naming it by its pin and its page.
+/// D-21, MVP part: the sample with the feed arm of its PE star at -X1011:PE (the connection 101.4, 101.5 and 101.6
+/// share) and the earth stud's wire 103.8 deleted holds a PE potential, that of the power supply -101G1, which reaches
+/// neither the incoming PE nor an earth symbol: one EW-POT-008 warning naming it by its pin and its page.
 #[test]
 fn a_pe_branch_deleted_leaves_one_pe_island() {
-    let pe_wire = wire("101.6");
     let mut s = common::sample();
+    let own: Vec<serde_json::Value> = {
+        let t = s.navigator_table(ew_api::output::NavKind::Connections);
+        let records = |no: &str| {
+            t.nodes
+                .iter()
+                .find(|n| n.table_row && n.label == no)
+                .map(|n| n.records.clone())
+                .unwrap_or_else(|| panic!("no wire {no}"))
+        };
+        let (psu, x1031, stud) = (records("101.4"), records("101.6"), records("103.8"));
+        psu.iter()
+            .filter(|r| x1031.contains(r))
+            .chain(stud.iter())
+            .map(|r| serde_json::json!({"kind": "connection", "id": r.to_string()}))
+            .collect()
+    };
+    assert!(own.len() >= 2, "the feed arm and the stud's wire");
     // The wire goes by the delete command, which keeps its junction's sequence whole.
     let cmd = AnyCommand {
         name: "edit.delete".into(),
-        params: serde_json::json!({"targets": [{"kind": "connection", "id": pe_wire}]}),
+        params: serde_json::json!({ "targets": own }),
     };
     match s.execute(&cmd) {
         Err(CmdError::NeedsPreview { .. }) => s.preview(&cmd).and_then(|p| s.commit(p)),

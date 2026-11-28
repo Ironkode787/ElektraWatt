@@ -755,6 +755,7 @@ fn f8_with_no_findings_on_show_refuses() {
 fn navigator_row_into_a_collapsed_group_expands_its_path() {
     let tmp = Tmp::new("msg-ft528");
     let mut shell = with_a_cable_without_length(&tmp, "102");
+    common::crossing_tubes(&mut shell);
     done(&mut shell, "messages.show", json!({"on": true}));
     let ef08 = finding(&shell, "EW-CORE-033", "-101W1");
     let rows = shell.shown_rows(NavKind::Messages);
@@ -867,9 +868,10 @@ fn a_finding_row_shows_its_subject_once() {
 #[test]
 fn the_detail_message_starts_with_a_capital() {
     let tmp = Tmp::new("msg-ft1140");
-    let mut shell = tmp.sample_shell("102");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
+    common::crossing_tubes(&mut shell);
     done(&mut shell, "messages.show", json!({"on": true}));
-    // EW-FL-014's message starts with a lowercase word: the sample's tubes leave +CAB for the cylinders in +FLD.
+    // EW-FL-014's message starts with a lowercase word.
     let row = table(&shell)
         .nodes
         .iter()

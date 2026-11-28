@@ -246,6 +246,8 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
 
     // The sample: the creation, renumber, macro and waiver forms, then the layout set-up forms on the panel page.
     let mut h = on_sample(&tmp, "102");
+    // A finding to waive.
+    support::crossing_tubes(&mut h);
     // Save as macro… of what is selected: the wires of folio 102.
     let tables = &h.state().shell().canvas().expect("folio 102").page().tables;
     let ids: Vec<String> = tables.connections.iter().map(|c| c.id.to_string()).collect();
@@ -261,7 +263,7 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
         .nav(NavKind::Messages)
         .and_then(|n| n.table())
         .and_then(|t| t.nodes.iter().find(|n| n.role == NavRole::Finding).cloned())
-        .expect("a finding of the sample");
+        .expect("a finding");
     dispatch(
         &mut h,
         "navigator.row",

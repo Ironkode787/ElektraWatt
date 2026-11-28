@@ -146,8 +146,9 @@ fn the_cpu_port_is_the_master_of_the_net() {
     assert_eq!(members.master, Some(NetMaster::Port(master)));
 }
 
-/// The derived half: a port prints its station address ("Node 3") and its termination switch; an open address
-/// prints "Node TBD"; a switch Off prints "Switch to "OFF"".
+/// The derived half: a port prints its station address ("Node 3") and its own termination switch (the sample's ports
+/// have none: the plugs at the line's ends carry it); an open address prints "Node TBD"; a switch Off prints "Switch to
+/// "OFF"".
 #[test]
 fn the_port_texts() {
     let mut s = common::sample();
@@ -160,10 +161,7 @@ fn the_port_texts() {
             bus_termination_text(&port),
         )
     };
-    assert_eq!(
-        text(&s),
-        (Some("Node 3".to_owned()), Some("Switch to \"ON\"".to_owned()))
-    );
+    assert_eq!(text(&s), (Some("Node 3".to_owned()), None));
     set_port(&mut s, station, "bus_port.address", "tbd");
     set_port(&mut s, station, "bus_port.termination", "off");
     assert_eq!(

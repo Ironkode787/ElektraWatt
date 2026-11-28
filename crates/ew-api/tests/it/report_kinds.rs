@@ -154,10 +154,10 @@ fn the_device_list_lists_the_devices_of_folio_910() {
     }
 }
 
-/// FR-REP-010: the three strips' rows whole, in `terminal_diagram`'s default strip order (the natural order of the
+/// FR-REP-010: the four strips' rows whole, in `terminal_diagram`'s default strip order (the natural order of the
 /// printed tag). Every terminal of the sample is wired: all used.
 #[test]
-fn the_terminal_overview_lists_the_three_strips() {
+fn the_terminal_overview_lists_the_four_strips() {
     let s = common::sample();
     let q = s.query();
     let out = export(&q, "terminal_overview");
@@ -207,11 +207,21 @@ fn the_terminal_overview_lists_the_three_strips() {
                 "3 \u{d7} EW-GEN-TRM-1, 2 \u{d7} EW-GEN-TRM-2",
                 "103-F4"
             ]),
+            want([
+                "data",
+                "-X1041",
+                "2",
+                "2",
+                "0",
+                "0",
+                "2 \u{d7} EW-GEN-TRM-1",
+                "104-F2"
+            ]),
         ]
     );
     // the location as `structure_overview` prints it for the strip devices' location
     let locations: Vec<String> = data(&out.csv).into_iter().map(|r| r[2].clone()).collect();
-    assert_eq!(locations, ["+CAB", "+CAB", "+CAB"]);
+    assert_eq!(locations, ["+CAB", "+CAB", "+CAB", "+CAB"]);
 }
 
 /// Per strip, used, spare and other equal the counts of its `terminal_diagram` rows' State column.
@@ -563,4 +573,19 @@ fn run_sizes(items: &[Item]) -> BTreeSet<i64> {
         }
     }
     out
+}
+
+/// A cable whose cores run either way (the sample's field cable -104W1: the feed to the switch -104B1 on its brown core,
+/// the switch's return on its black one) names each of its ends once in the cable overview: from -X1041 to -104B1, not
+/// both at each end.
+#[test]
+fn a_cable_whose_cores_run_either_way_names_each_end_once() {
+    let s = common::sample();
+    let q = s.query();
+    let out = export(&q, "cable_overview_diagrams");
+    let row = data(&out.csv)
+        .into_iter()
+        .find(|r| r[1] == "-104W1" && r[2] == "EW-GEN-CBL-6")
+        .expect("the field cable's row");
+    assert_eq!((row[6].as_str(), row[7].as_str()), ("-X1041", "-104B1"), "{row:?}");
 }

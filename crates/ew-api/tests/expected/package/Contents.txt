@@ -5,15 +5,10 @@ DRAFT: revision V1.0 is open, not released. Every page of the drawings says "Dra
 
 Before it went to the workshop the project was checked: the release check found no error, no warning and no info.
 
-3 wires have no length: one end of each is made on site (104.4, 104.5, 104.8).
-Every other wire has its length in the wire list; a cable core has its cable's.
-
-The check does not judge the workshop stock. What the files lack of the stock and of its parts' data:
-  No wire part of the workshop stock matches 0.75 mm² GNYE: the lists name no part for those wires.
+Every wire has its length in the wire list; a cable core has its cable's.
 
 How to read these papers
   Length mm is the length to cut: routed, the way along the ducts with 50 mm at each end and 300 mm across a door's hinge; typed, as typed.
-  A length of — is none: the fitter measures the wire.
   A wire's marker names its far end. Cable cores and wires with both ends on one device carry none.
   On a terminal Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.
   A wire with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
@@ -23,21 +18,21 @@ What is in it
 
   SAMPLE-E V1.0 drawings.pdf                     Every page of the drawings in page order, the list pages among them.
   Lists/                                         The workshop lists, each as the list's Excel export.
-    SAMPLE-E Wire list.xlsx                      54 wires, 2 bridges.
-    SAMPLE-E Assembly lists.xlsx                 Where each device goes: 2 rails, 3 strips.
+    SAMPLE-E Wire list.xlsx                      57 wires, 2 bridges.
+    SAMPLE-E Assembly lists.xlsx                 Where each device goes: 2 rails, 4 strips.
     SAMPLE-E Cut list.xlsx                       Rails, ducts, cables, wires and tubes.
     SAMPLE-E Consumables.xlsx                    Wire, ferrules and markers to order.
-    SAMPLE-E Hole table.xlsx                     3 surfaces, 20 holes.
-  Labels/                                        One file per kind of label and marker, for the label program: 149 labels.
-    SAMPLE-E Cable markers EW-GEN-MRK-4.xlsx     6 labels.
-    SAMPLE-E Device labels EW-GEN-MRK-3.xlsx     26 labels.
-    SAMPLE-E Strip markers EW-GEN-MRK-2.xlsx     3 labels.
-    SAMPLE-E Terminal markers EW-GEN-MRK-2.xlsx  18 labels.
-    SAMPLE-E Tube markers EW-GEN-MRK-1.xlsx      14 labels.
-    SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx      82 labels.
+    SAMPLE-E Hole table.xlsx                     3 surfaces, 25 holes.
+  Labels/                                        One file per kind of label and marker, for the label program: 169 labels.
+    SAMPLE-E Cable markers EW-GEN-MRK-4.xlsx     8 labels.
+    SAMPLE-E Device labels EW-GEN-MRK-3.xlsx     31 labels.
+    SAMPLE-E Strip markers EW-GEN-MRK-2.xlsx     4 labels.
+    SAMPLE-E Terminal markers EW-GEN-MRK-2.xlsx  20 labels.
+    SAMPLE-E Tube markers EW-GEN-MRK-1.xlsx      22 labels.
+    SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx      84 labels.
   Drilling/                                      Per surface with holes: a template to print at 100 % and lay on it, and a DXF for a machine.
-    +CAB Bottom template.pdf                     2 holes on 1 sheet of A4, to print at 100 %.
-    +CAB Bottom.dxf                              2 holes, for a machine; 0,0 at the surface's corner its holes are measured from.
+    +CAB Bottom template.pdf                     7 holes on 2 sheets of A4, to print at 100 %.
+    +CAB Bottom.dxf                              7 holes, for a machine; 0,0 at the surface's corner its holes are measured from.
     +CAB Door template.pdf                       8 holes on 7 sheets of A4, to print at 100 %.
     +CAB Door.dxf                                8 holes, for a machine; 0,0 at the surface's corner its holes are measured from.
     +CAB Mounting plate template.pdf             10 holes on 8 sheets of A4, to print at 100 %.

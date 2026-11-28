@@ -194,6 +194,37 @@ pub fn sample_without_ways() -> Session {
     session_of(project, records, lib)
 }
 
+/// The sample with its door lamp -102E1 moved to the field +FLD (`ways`: with its stored ways, else without any): its
+/// wires 102.8 and 102.9 run from the cabinet to the field, made on site, as single wires (the sample's own field
+/// devices are wired by cables), for the tests of a wire made on site.
+pub fn sample_with_field_wires(ways: bool) -> Session {
+    let probe = sample();
+    let q = probe.query();
+    let lamp = q
+        .devices()
+        .iter()
+        .find(|(d, _)| ew_derive::short_tag(&q, *d) == "-102E1")
+        .map(|(d, _)| d)
+        .expect("the sample's door lamp -102E1");
+    let field = q
+        .structure_nodes()
+        .iter()
+        .find(|(_, n)| n.code.as_str() == "FLD")
+        .map(|(id, _)| id)
+        .expect("+FLD");
+    drop(q);
+    let (project, mut records, lib) = sample_records();
+    records.retain(|r| ways || !matches!(r, Record::CommittedRoute(_)));
+    for r in &mut records {
+        if let Record::Device(d) = r
+            && d.id == lamp
+        {
+            d.structure.location = Some(ew_schema::Slot::Node(field));
+        }
+    }
+    session_of(project, records, lib)
+}
+
 /// The sample's records as a project made by 0.3.0 holds its layout (doc 12 §5.4): its legend a box beside the plate on
 /// 902 (`embedded`, the box the sample's script made then, the plate where that box left it room, the devices numbered),
 /// not a list page of its own; for the tests of embedded blocks and of a legend made before.

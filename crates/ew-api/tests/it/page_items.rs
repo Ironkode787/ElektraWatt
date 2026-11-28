@@ -481,11 +481,18 @@ fn a_ticked_wire_always_prints_a_marker() {
             .iter()
             .find(|c| {
                 let o = &c.connection.overrides;
+                // No deviation either: no size or colour set at the levels 3 to 7 (a breaker's rating sizes one).
+                let deviates = q.get::<ConnWireProps>(c.connection.id).first().is_some_and(|(_, e)| {
+                    let set = |level: u8| (3..=7).contains(&level);
+                    e.csa.as_ref().is_some_and(|p| set(p.level()))
+                        || e.colour.as_ref().is_some_and(|p| set(p.level()))
+                });
                 c.marker.is_none()
                     && !matches!(c.connection.kind, ConnectionKind::Core(_))
                     && !o.show_marker
                     && o.csa.is_none()
                     && o.colour.is_none()
+                    && !deviates
                     && !ew_derive::effective_marker_text(&q, c.connection.id).is_empty()
             })
             .map(|c| c.connection.id)
@@ -542,7 +549,8 @@ fn a_ticked_wire_always_prints_a_marker() {
 fn a_group_marker_prints_once_for_its_connections() {
     let mut s = sample();
     let p101 = page_id(&s, "101");
-    // 101.1 (L1, black, 1.5 mm²) and 101.4 (PE, green-yellow, 2.5 mm²: the breaker at -101G1 is rated 16 A); 101.3
+    // 101.1 (L1, black, 2.5 mm² before the breakers) and 101.4 (PE, green-yellow, 2.5 mm²: the breaker at -101G1 is
+    // rated 16 A); 101.3
     // stays as it is.
     let w4 = wire(&s, "101.1");
     let w5 = wire(&s, "101.4");
@@ -556,7 +564,7 @@ fn a_group_marker_prints_once_for_its_connections() {
     let q = s.query();
     let labels = texts(&q, p101, Layer::Labels);
     assert_eq!(
-        labels.iter().filter(|t| *t == "1.5/2.5 BK GNYE").count(),
+        labels.iter().filter(|t| *t == "2.5 BK GNYE").count(),
         1,
         "{labels:?}"
     );
@@ -630,11 +638,6 @@ fn the_marker_modes_select_the_wires() {
         );
         marked(s)
     };
-    assert_eq!(
-        mode(&mut s, "explicit"),
-        as_built,
-        "explicit prints the absent setting's wires"
-    );
     assert!(mode(&mut s, "none").is_empty());
     // The wires a group marker lists print through it, never on their own.
     let grouped: BTreeSet<Id<Connection>> = s
@@ -645,10 +648,11 @@ fn the_marker_modes_select_the_wires() {
         .map(Id::from_uuid)
         .collect();
     assert!(!grouped.is_empty(), "the sample's group markers");
-    let (wired, deviating) = {
+    let (wired, deviating, own) = {
         let q = s.query();
         let mut wired = BTreeSet::new();
         let mut deviating = BTreeSet::new();
+        let mut own = BTreeSet::new();
         for (cid, c) in q.connections().iter() {
             if c.page.is_none() || grouped.contains(&cid) {
                 continue;
@@ -656,6 +660,11 @@ fn the_marker_modes_select_the_wires() {
             let props = q.get::<ConnWireProps>(cid);
             let Some((_, e)) = props.first() else { continue };
             wired.insert(cid);
+            if (c.overrides.csa.is_some() || c.overrides.colour.is_some())
+                && !matches!(c.kind, ConnectionKind::Core(_))
+            {
+                own.insert(cid);
+            }
             let set = |level: u8| (3..=7).contains(&level);
             let dev = e.csa.as_ref().is_some_and(|p| set(p.level()))
                 || e.colour.as_ref().is_some_and(|p| set(p.level()));
@@ -663,8 +672,11 @@ fn the_marker_modes_select_the_wires() {
                 deviating.insert(cid);
             }
         }
-        (wired, deviating)
+        (wired, deviating, own)
     };
+    // Explicit: the wires with an override of their own (the sample's wires before the breakers, sized by hand).
+    assert!(!own.is_empty());
+    assert_eq!(mode(&mut s, "explicit"), own, "explicit: the overrides of their own");
     assert_eq!(mode(&mut s, "all"), wired, "one per wire");
     assert!(wired.len() > as_built.len());
     assert_eq!(mode(&mut s, "deviations"), deviating);
@@ -793,7 +805,7 @@ fn table_items_carry_the_printed_text_and_the_binding() {
     assert_eq!(row(&bound).text.as_deref(), Some(description.as_str()));
     assert_eq!(row(&bound).bind.as_deref(), Some("project.description"));
     assert_eq!(row(&marker).kind, "wire_marker");
-    assert_eq!(row(&marker).text.as_deref(), Some("1.5/2.5 BK GNYE"));
+    assert_eq!(row(&marker).text.as_deref(), Some("2.5 BK GNYE"));
     assert_eq!(row(&marker).bind, None);
 }
 

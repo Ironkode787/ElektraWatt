@@ -72,7 +72,7 @@ fn order_sort_pos_cells_accessory_rows_and_reasons() {
     let mut strips = strip_texts(&shell, "Strip");
     strips.dedup();
     // The as-built natural order of the tags (`ew_mltext::natural_cmp`): `-` sorts before a digit.
-    assert_eq!(strips, ["-X1011", "-X1021", "-X1031"]);
+    assert_eq!(strips, ["-X1011", "-X1021", "-X1031", "-X1041"]);
     let x1021: Vec<String> = strip_column(&shell, "Strip")
         .into_iter()
         .zip(strip_texts(&shell, "Pos"))

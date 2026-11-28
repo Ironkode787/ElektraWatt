@@ -1,3 +1,4 @@
 {"$k":"device","id":"019b76da-a907-7000-8000-000000000107","tag":{"letter":"Q","counter":2,"scheme":"child"},"parent":"019b76da-a900-7000-8000-000000000100","position":2,"parts":[{"part":{"copy":"6aa2035d-ea1d-5cd5-9222-36621f8760fb"},"qty":"1"}]}
 {"$k":"function","id":"10d1706f-a7c8-5e19-acc6-455954cdfa23","device":"019b76da-a907-7000-8000-000000000107","def":"ab4c7813-e809-503b-a0cb-8978f1c4ac3a","template_entry":0}
 {"$k":"function","id":"3555297e-e323-5ad3-bd50-52171ed55a24","device":"019b76da-a907-7000-8000-000000000107","def":"6390be2f-2232-5be9-a867-eb4be56aa823","role":"aux","template_entry":1}
+{"$k":"device_link","id":"205f40b2-3f73-5b06-b4cc-f7c0de261bfb","from":"019b76da-a907-7000-8000-000000000107","to":"019b76da-a910-7000-8000-000000000110","kind":"drives"}

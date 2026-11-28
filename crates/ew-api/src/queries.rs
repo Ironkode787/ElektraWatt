@@ -205,7 +205,7 @@ pub const REGISTRY: &[QueryDef] = &[
         key: "id:<uuid> (a fluid line)",
         description: "The effective tube values of a fluid line, each with where it comes from: the project's \
                       default tube, the medium of its net, its tube part, or the line's own override (doc 11 §5.4).",
-        example: "id:019b76da-a91c-7000-8000-00000000011c",
+        example: "id:019b76da-a928-7000-8000-000000000128",
         output_version: OUTPUT_VERSION,
         takes: "a fluid line (`id:<uuid>`)",
         output: schema_of::<TubePropsOutput>,

@@ -3,7 +3,9 @@ data,-101W1,10,m,Generic,EW-GEN-CBL-17,"Cable 5G2.5 mm², cores brown, black, gr
 data,-101W1,1,pc,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide"
 data,-103W1,5,m,Generic,EW-GEN-CBL-25,"Cable 4G2.5 mm², cores brown, black, grey and green-yellow, shielded"
 data,-103W1,1,pc,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide"
-data,-105W1,8,m,Generic,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded"
+data,-104W1,6,m,Generic,EW-GEN-CBL-6,"Cable 4G0.75 mm², cores brown, black, grey and green-yellow"
+data,-104W1,1,pc,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide"
+data,-105W1,0.8,m,Generic,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded"
 data,-101F1,1,pc,Generic,EW-GEN-MCB-4,"Miniature circuit breaker, 2 poles"
 data,-101G1,1,pc,Generic,EW-GEN-PSU-1,"Power supply unit, AC to DC"
 data,-101Q1,1,pc,Generic,EW-GEN-SW-3,"Main switch, 3 poles"
@@ -14,26 +16,37 @@ data,-102Q1,1,pc,Generic,EW-GEN-CON-1,Contactor with three main contacts and one
 data,-102S1,1,pc,Generic,EW-GEN-PB-1,Pushbutton with one normally open contact
 data,-102S2,1,pc,Generic,EW-GEN-PB-2,Pushbutton with one normally closed contact
 data,-103F1,1,pc,Generic,EW-GEN-MCB-3,"Miniature circuit breaker, 3 poles"
+data,-103W2,1,pc,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 with two nuts, two washers and a serrated lock washer"
 data,-104A1,1,pc,Generic,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O"
+data,-104A1,1,pc,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination"
 data,-104A1-A1,1,pc,Generic,EW-GEN-DI-1,"PLC digital input card, 8 channels"
 data,-104A1-A2,1,pc,Generic,EW-GEN-DO-1,"PLC digital output card, 8 channels"
 data,-104E1,1,pc,Generic,EW-GEN-LMP-3,"Signal lamp, green"
 data,-104E2,1,pc,Generic,EW-GEN-LMP-2,"Signal lamp, red"
 data,-201K1,1,pc,Generic,EW-GEN-VTM-1,"Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs"
-data,-201K1,0,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
-data,-201K1,0,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
+data,-201K1,0.1,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
+data,-201K1,0.1,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
+data,-201K1,1,pc,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination"
 data,-201K1-Q1,1,pc,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return"
-data,-201K1-Q1,0,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
-data,-201K1-Q1,0,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
+data,-201K1-Q1,0.5,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
+data,-201K1-Q1,0.5,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
 data,-201K1-Q2,1,pc,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return"
-data,-201K1-Q2,0,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
-data,-201K1-Q2,0,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
+data,-201K1-Q2,0.5,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
+data,-201K1-Q2,0.5,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
 data,-201K1-Q3,1,pc,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return"
 data,-201K1-Q4,1,pc,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return"
 data,-201X1,1,pc,Generic,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator
-data,-201X1,0,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
+data,-201X1,0.4,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
 data,-201X2,1,pc,Generic,EW-GEN-SIL-1,Silencer G1/8
 data,-201X3,1,pc,Generic,EW-GEN-SIL-1,Silencer G1/8
+data,-201X4,1,pc,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm
+data,-201X4,2.5,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
+data,-201X5,1,pc,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm
+data,-201X5,2.5,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
+data,-201X6,1,pc,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm
+data,-201X6,3,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
+data,-201X7,1,pc,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm
+data,-201X7,3,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue"
 data,-UC1,1,pc,Generic,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm
 data,-UC1,0.94,m,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5
 data,-UC1,0.47,m,Generic,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm
@@ -65,6 +78,10 @@ data,-X1031:SH,1,pc,Generic,EW-GEN-TRM-2,Protective earth terminal
 data,-X1031:U,1,pc,Generic,EW-GEN-TRM-1,Feed-through terminal
 data,-X1031:V,1,pc,Generic,EW-GEN-TRM-1,Feed-through terminal
 data,-X1031:W,1,pc,Generic,EW-GEN-TRM-1,Feed-through terminal
+data,-X1041,1,pc,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals
+data,-X1041,2,pc,Generic,EW-GEN-EB-1,End bracket for TS 35
+data,-X1041:1,1,pc,Generic,EW-GEN-TRM-1,Feed-through terminal
+data,-X1041:2,1,pc,Generic,EW-GEN-TRM-1,Feed-through terminal
 data,-103M1,1,pc,Generic,EW-GEN-MOT-1,Three-phase motor
 data,-104B1,1,pc,Generic,EW-GEN-POS-1,Position switch with one normally open contact
 data,-201M1,1,pc,Generic,EW-GEN-CYL-1,"Cylinder double-acting, bore 32 mm, stroke 100 mm"

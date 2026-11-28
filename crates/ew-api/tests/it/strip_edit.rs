@@ -517,7 +517,7 @@ fn the_provider_order_and_the_strip_facet() {
         .map(|n| n.label.as_str())
         .collect();
     // Natural tag order (the sign sorts before the digits).
-    assert_eq!(strips, ["-X1011", "-X1021", "-X1031"]);
+    assert_eq!(strips, ["-X1011", "-X1021", "-X1031", "-X1041"]);
     let x = strip_node(&t, "-X1021");
     let labels: Vec<String> = children(&t, x)
         .iter()

@@ -178,7 +178,8 @@ fn the_pending_chips_and_the_messages_header_say_what_they_count() {
 fn messages_rows_badges_and_header() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, false);
-    // The sample is clean but for infos: an unpaired point on 102, left for 101, is an open error.
+    // Infos (the tubes'), and an unpaired point on 102, left for 101, an open error.
+    support::crossing_tubes(&mut h);
     dispatch(&mut h, "page.goto", json!({"folio": "102"}));
     settle(&mut h);
     place_ip(&mut h, "K31OPEN");
@@ -197,7 +198,7 @@ fn messages_rows_badges_and_header() {
     );
     let shell = h.state().shell();
     let counts = shell.messages_counts().unwrap();
-    // The sample reports the one error and infos, no warning: the warning's icon and colour are proved by the
+    // The copy reports the one error and infos, no warning: the warning's icon and colour are proved by the
     // unit tests of `messages.rs`.
     assert!(counts.errors > 0 && counts.infos > 0, "{counts:?}");
     assert!(counts.pending > 0, "{counts:?}");

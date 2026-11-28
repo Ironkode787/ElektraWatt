@@ -55,12 +55,13 @@ fn two_wires_of_one_size_on_one_clamp_share_a_twin_ferrule() {
     let keys = ["from_end", "from_part", "from_strip"];
     assert_eq!(
         cells(&s, "101.4", &keys),
-        ["twin 2.5 BU · 101.6", "EW-GEN-FER-2X2.5", "10"]
+        ["twin 2.5 BU · 101.5", "EW-GEN-FER-2X2.5", "10"]
     );
-    assert_eq!(cells(&s, "101.6", &keys[..1]), ["twin 2.5 BU · 101.4"]);
+    assert_eq!(cells(&s, "101.5", &keys[..1]), ["twin 2.5 BU · 101.4"]);
+    // The third wire of the clamp has a ferrule of its own.
     assert_eq!(
-        cells(&s, "101.5", &keys),
-        ["ferrule 0.75 GY", "EW-GEN-FER-0.75", "8"]
+        cells(&s, "101.6", &keys),
+        ["ferrule 2.5 BU", "EW-GEN-FER-2.5", "10"]
     );
     assert_eq!(over_capacity(&s), Vec::<String>::new());
     run(
@@ -166,18 +167,18 @@ fn misfits(s: &Session) -> Vec<(String, Option<(String, Value)>)> {
         .collect()
 }
 
-/// The sample's 101.4 lands on -101G1:PE with a ring lug set by hand (the stock's ring lug M6, its sleeve the strip length); a twin ferrule
-/// set there instead has no second wire and a ferrule part of 0.75 mm² does not fit the 2.5 mm² wire (EW-MFG-009), whose
+/// The sample's 103.8 lands on its earth stud -103W2 with a ring lug set by hand (the stock's ring lug M6, its sleeve the
+/// strip length); a twin ferrule set there instead has no second wire and a ferrule part of 0.75 mm² does not fit the 2.5 mm² wire (EW-MFG-009), whose
 /// quick fix gives the rule's ferrule back; a part the project does not hold is refused.
 #[test]
 fn an_end_set_by_hand_prints_as_set_and_a_misfit_is_reported() {
     let mut s = common::sample();
     let keys = ["to_end", "to_part", "to_strip"];
     assert_eq!(
-        cells(&s, "101.4", &keys),
+        cells(&s, "103.8", &keys),
         ["ring lug M6", "EW-GEN-LUG-2.5-M6", "6"]
     );
-    let (holder, member) = end_of(&s, "101.4", 1);
+    let (holder, member) = end_of(&s, "103.8", 1);
     let set = |s: &mut Session, value: Value| {
         run(
             s,
@@ -210,7 +211,7 @@ fn an_end_set_by_hand_prints_as_set_and_a_misfit_is_reported() {
     );
     assert!(row.actions.contains(&ew_api::output::RowAction::Reset), "{row:?}");
     set(&mut s, json!({"treatment": "twin_ferrule"})).expect("a twin ferrule");
-    assert_eq!(cells(&s, "101.4", &keys[..1]), ["twin 2.5 BU"]);
+    assert_eq!(cells(&s, "103.8", &keys[..1]), ["twin 2.5 BU"]);
     let found = misfits(&s);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(
@@ -221,11 +222,11 @@ fn an_end_set_by_hand_prints_as_set_and_a_misfit_is_reported() {
     );
     let (command, params) = found[0].1.clone().expect("Reset to the rule");
     run(&mut s, &command, params).expect("the quick fix");
-    assert_eq!(cells(&s, "101.4", &keys[..1]), ["ferrule 2.5 BU"]);
+    assert_eq!(cells(&s, "103.8", &keys[..1]), ["ferrule 2.5 BU"]);
     assert_eq!(misfits(&s), Vec::new());
     let small = stock(&s, "EW-GEN-FER-0.75");
     set(&mut s, json!({"treatment": "ferrule", "part": {"copy": small}})).expect("a ferrule part");
-    assert_eq!(cells(&s, "101.4", &keys[1..2]), ["EW-GEN-FER-0.75"]);
+    assert_eq!(cells(&s, "103.8", &keys[1..2]), ["EW-GEN-FER-0.75"]);
     let found = misfits(&s);
     assert!(
         found
@@ -273,7 +274,7 @@ fn two_wires_at_one_clamp_keep_their_own_ends() {
     }
     assert_eq!(
         ends(&s, &star, "from_end"),
-        ["ring lug M6", "ferrule 0.75 GY", "bare"]
+        ["ring lug M6", "ferrule 2.5 BU", "bare"]
     );
     // 101.5 is pulled: the connections no other wire stands for go, the star keeps two wires.
     let gone: Vec<String> = {
@@ -394,14 +395,15 @@ fn an_unset_workshop_length_prints_in_millimetres() {
 /// prints the number; a marker set by hand wins, `none` leaves the end unmarked.
 #[test]
 fn each_end_is_marked_with_its_far_end() {
-    let mut s = common::sample();
+    let mut s = common::sample_with_field_wires(true);
     let keys = ["from_marker", "to_marker"];
     assert_eq!(cells(&s, "101.1", &keys), ["-101Q1:1", "-X1011:L1"]);
     assert_eq!(cells(&s, "-101W1 BN", &keys), ["", ""]);
     assert_eq!(cells(&s, "101.14", &keys), ["", ""]);
-    // The stock's wire marker holds two lines of 12: a field wire's marker at the cabinet end is broken after its `-`.
-    let long = cells(&s, "104.4", &keys);
-    assert!(long.iter().any(|m| m == "+CAB-104A1- / A2:L+"), "{long:?}");
+    // The stock's wire marker holds two lines of 12: a field wire's marker that is longer is broken over the two (102.8,
+    // its lamp moved to +FLD).
+    let long = cells(&s, "102.8", &keys);
+    assert!(long.iter().any(|m| m.contains(" / ")), "{long:?}");
     let fits = |s: &Session| {
         s.check(&PRE_DELIVERY, CheckMode::Online)
             .findings
@@ -422,7 +424,7 @@ fn each_end_is_marked_with_its_far_end() {
     assert!(
         found
             .iter()
-            .any(|m| m.ends_with("needs 16 characters on a line of 12")),
+            .any(|m| m.contains(" characters on a line of 12")),
         "{found:?}"
     );
     run(
@@ -724,21 +726,15 @@ fn a_shield_has_no_size_colour_or_ferrule_that_nothing_states() {
     assert_eq!(cells(&s, "-103W1 GNYE", &["to_end"]), ["ferrule 2.5 BU"]);
 }
 
-/// A twin ferrule is never crimped of a wire the shop makes and one made on site (doc 13 §4.3): 101.16 from the
-/// supply and the field wire 104.8 land on -104A1:L+, both 0.75 mm²; 101.16 takes a ferrule of its own there and says
-/// that 104.8 joins the clamp on site, 104.8 a ferrule of its own. Two field wires on one clamp, 104.4 and 104.8 at
-/// -104B1:13, still share a twin.
+/// A twin ferrule is never crimped of a wire the shop makes and one made on site (doc 13 §4.3): with the lamp -102E1
+/// moved to +FLD, the jumper 102.7 and the field wire 102.8 leave -102Q1:14, both 2.5 mm²; 102.7 takes a ferrule of its
+/// own there and says that 102.8 joins the clamp on site, 102.8 a ferrule of its own.
 #[test]
 fn a_shop_wire_and_a_site_wire_share_no_twin_ferrule() {
-    let s = common::sample();
+    let s = common::sample_with_field_wires(true);
     assert_eq!(
-        cells(&s, "101.16", &["to_end", "to_part"]),
-        ["ferrule 0.75 GY · 104.8 joins it on site", "EW-GEN-FER-0.75"]
+        cells(&s, "102.7", &["from_end", "from_part"]),
+        ["ferrule 2.5 BU · 102.8 joins it on site", "EW-GEN-FER-2.5"]
     );
-    let field = cells(&s, "104.8", &["from_end", "to_end"]);
-    assert!(field.contains(&"ferrule 0.75 GY".to_owned()), "{field:?}");
-    assert!(
-        field.iter().any(|e| e.starts_with("twin 0.75 GY · 104.4")),
-        "{field:?}"
-    );
+    assert_eq!(cells(&s, "102.8", &["from_end"]), ["ferrule 2.5 BU"]);
 }

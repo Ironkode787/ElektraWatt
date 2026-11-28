@@ -163,9 +163,9 @@ fn the_test_rail_has_four_brackets() {
             Some(Nm(10_000_000))
         );
     }
-    // Rails 1 and 2 hold no strips now.
+    // Rail 1 holds no strip now, rail 2 only -X1041 with its two brackets.
     assert!(q.get::<GroupAccessories>(r1).is_empty());
-    assert!(q.get::<GroupAccessories>(r2).is_empty());
+    assert_eq!(q.get::<GroupAccessories>(r2).len(), 2);
     drop(q);
     let x1031 = placement_of(&s, "-X1031");
     run(
@@ -186,9 +186,9 @@ fn the_test_rail_has_four_brackets() {
     );
 }
 
-/// The free lengths (`L − Σ items − Σ brackets`): rail 1 181 mm and rail 2 180 mm (470 mm less their devices,
-/// -102F1 being unplaced and the lamps and pushbuttons in the door), the test rail 336.4 mm (470 mm less the three
-/// strips, 93.6 mm, and four brackets).
+/// The free lengths (`L − Σ items − Σ brackets`): rail 1 181 mm and rail 2 149.6 mm (470 mm less their devices,
+/// -102F1 being unplaced and the lamps and pushbuttons in the door, and on rail 2 -X1041 with its brackets), the test
+/// rail 336.4 mm (470 mm less the three strips, 93.6 mm, and four brackets).
 #[test]
 fn free_lengths_of_the_rails() {
     let (s, r1, r2, rail) = session();
@@ -199,7 +199,7 @@ fn free_lengths_of_the_rails() {
         let items = rail_items(&q, rail);
         free_length(axis.length, &items, &brackets(&items)) * 10 / MM
     };
-    assert_eq!((free(r1), free(r2), free(rail)), (1810, 1800, 3364));
+    assert_eq!((free(r1), free(r2), free(rail)), (1810, 1496, 3364));
 }
 
 /// The sample's carriers are Rail 1, Rail 2 and Duct 1.

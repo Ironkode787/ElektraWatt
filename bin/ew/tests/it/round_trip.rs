@@ -838,7 +838,7 @@ fn every_table_navigator_exports_and_the_others_are_refused() {
     assert_eq!(o.status.code(), Some(2));
     assert_eq!(
         stderr(&o),
-        "error: no terminal strip `-X9` (the strips are: -X1011, -X1021, -X1031)\n"
+        "error: no terminal strip `-X9` (the strips are: -X1011, -X1021, -X1031, -X1041)\n"
     );
     let o = t.ew(&args([&"export", &"table", &"strips", &p, &"--format", &"xlsx"]));
     assert_eq!(o.status.code(), Some(2));

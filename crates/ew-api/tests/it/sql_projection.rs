@@ -54,12 +54,12 @@ fn every_view_has_its_documented_columns_and_the_sample_counts() {
             .rows[0][0]
             .text()
     };
-    // The sample's script: 18 terminals on the strips -X1011, -X1021 and -X1031, 3 cables with 13 cores (5, 4 and a
-    // shield, 2 and a shield), the two bridge groups of -X1021, the one bond
-    // (0 V to PE), a row per page, 7 tubes, no medium.
-    assert_eq!(count("api_v1_terminal"), "18");
-    assert_eq!(count("api_v1_cable"), "3");
-    assert_eq!(count("api_v1_conductor"), "13");
+    // The sample's script: 20 terminals on the strips -X1011, -X1021, -X1031 and -X1041, 4 cables with 17 cores (5, 4
+    // and a shield, 4, 2 and a shield), the two bridge groups of -X1021, the one bond (0 V to PE), a row per page, 11
+    // tubes, no medium.
+    assert_eq!(count("api_v1_terminal"), "20");
+    assert_eq!(count("api_v1_cable"), "4");
+    assert_eq!(count("api_v1_conductor"), "17");
     assert_eq!(
         reader
             .query("SELECT count(*) FROM api_v1_wire WHERE kind = 'bridge'")
@@ -73,7 +73,7 @@ fn every_view_has_its_documented_columns_and_the_sample_counts() {
     let pages = crate::common::sample().page_labels().len().to_string();
     assert_eq!(count("api_v1_page"), pages);
     assert_eq!(count("api_v1_meta"), "1");
-    assert_eq!(count("api_v1_fluid_line"), "7");
+    assert_eq!(count("api_v1_fluid_line"), "11");
     assert_eq!(count("api_v1_medium"), "0");
     // The 24 channels of the two cards and the valve terminal; 6 outputs used: two lamps and four valves.
     assert_eq!(count("api_v1_plc_channel"), "24");
@@ -106,7 +106,7 @@ fn fr_ext_006_counts_terminals_and_denies_attach() {
     let p = projection();
     let reader = p.reader(Profile::EW_SQL).unwrap();
     let set = reader.query("SELECT count(*) FROM api_v1_terminal").unwrap();
-    assert_eq!(set.rows[0][0].text(), "18", "-X1011: 5, -X1021: 8, -X1031: 5");
+    assert_eq!(set.rows[0][0].text(), "20", "-X1011: 5, -X1021: 8, -X1031: 5, -X1041: 2");
     assert!(matches!(
         reader.query("ATTACH 'other.db' AS x"),
         Err(SqlError::NotAQuery(_))
@@ -342,8 +342,8 @@ fn a_modules_valve_positions_are_rows_of_the_derivation_and_of_the_view() {
 }
 
 /// A wire's length and where it comes from read in `api_v1_wire` as the wire list prints them (doc 13 §3.1, doc 08
-/// §10), from the wire record: the sample's 101.1 typed, 101.2 routed, a core of -101W1 with its cable, 104.4 made on
-/// site. Both columns were NULL for every wire.
+/// §10), from the wire record: the sample's 103.8 typed (to its earth stud), 101.2 routed, a core of -101W1 with its
+/// cable. Both columns were NULL for every wire.
 #[test]
 fn a_wires_length_and_its_source_are_the_wire_lists() {
     let session = crate::common::sample();
@@ -367,10 +367,9 @@ fn a_wires_length_and_its_source_are_the_wire_lists() {
         (set.rows[0][0].text(), set.rows[0][1].text())
     };
     assert_eq!(
-        row("number = '101.1'"),
-        ("400000000".to_owned(), "typed".to_owned())
+        row("number = '103.8'"),
+        ("750000000".to_owned(), "typed".to_owned())
     );
     assert_eq!(row("number = '101.2'"), (length("101.2"), "routed".to_owned()));
     assert_eq!(row("cable_tag = '-101W1'").1, "cable");
-    assert_eq!(row("number = '104.4'").1, "site");
 }

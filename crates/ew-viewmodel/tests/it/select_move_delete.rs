@@ -563,7 +563,7 @@ fn page_describe_lists_items_and_boxes() {
     );
     assert!(
         text.lines()
-            .any(|l| l.starts_with("  item marker cell ") && l.ends_with(" \"1.5 BK BK\"")),
+            .any(|l| l.starts_with("  item marker cell ") && l.ends_with(" \"2.5 BK BK\"")),
         "{text}"
     );
     assert!(
@@ -578,7 +578,7 @@ fn page_describe_lists_items_and_boxes() {
     }
     let marker = text
         .lines()
-        .find(|l| l.starts_with("  item marker cell ") && l.ends_with(" \"1.5 BK BK\""))
+        .find(|l| l.starts_with("  item marker cell ") && l.ends_with(" \"2.5 BK BK\""))
         .expect("the marker line");
     let at: Vec<&str> = marker
         .split(" at ")

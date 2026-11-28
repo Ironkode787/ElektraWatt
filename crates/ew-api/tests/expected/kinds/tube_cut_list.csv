@@ -1,2 +1,6 @@
 row,Part number,Description,For,Pieces,Length mm,Total m
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",,7,length missing,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",,2,100,0.2
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",,1,400,0.4
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",,4,500,2
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",,2,2500,5
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",,2,3000,6

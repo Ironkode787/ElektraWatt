@@ -34,14 +34,23 @@ fn record_id(folio: u32, needles: &[&str]) -> String {
     panic!("no record {needles:?} on folio {folio}");
 }
 
-/// A plain wire on folio 103 (no cable core, no override): its cross-section and colour are overridden.
+/// A plain wire on folio 103 (no cable core, no override, no end at an interruption point, whose wire takes its
+/// cross-section from the wire it continues): its cross-section and colour are overridden.
 fn wire_103() -> String {
     let id = record_id(103, &["\"$k\":\"connection\""]);
     let text = page_text(103);
+    let ips: Vec<String> = text
+        .lines()
+        .filter(|l| l.contains("\"$k\":\"function\"") && l.contains("\"kind\":{\"ip\""))
+        .map(|l| serde_json::from_str::<Value>(l).unwrap()["id"].as_str().unwrap().to_owned())
+        .collect();
     let plain = text
         .lines()
         .find(|l| {
-            l.contains("\"$k\":\"connection\"") && !l.contains("\"kind\"") && !l.contains("\"overrides\"")
+            l.contains("\"$k\":\"connection\"")
+                && !l.contains("\"kind\"")
+                && !l.contains("\"overrides\"")
+                && !ips.iter().any(|ip| l.contains(ip.as_str()))
         })
         .map(|l| {
             serde_json::from_str::<Value>(l).unwrap()["id"]

@@ -211,6 +211,22 @@ pub fn dispatch(harness: &mut Harness<'_, App>, action: &str, params: serde_json
     );
 }
 
+/// Findings for the tests of the Messages pane, which the sample has none of: its air supply -201X1 and silencers
+/// -201X2 and -201X3 moved to +FLD, their tubes leave +CAB with no bulkhead (three EW-FL-014 infos). The harness holds
+/// a writable copy; the selection is left empty.
+#[track_caller]
+pub fn crossing_tubes(harness: &mut Harness<'_, App>) {
+    for tag in ["tag:-201X1", "tag:-201X2", "tag:-201X3"] {
+        dispatch(harness, "select.set", serde_json::json!({"refs": [tag]}));
+        dispatch(
+            harness,
+            "props.set",
+            serde_json::json!({"row": "device/derived.structure.location", "value": "+FLD"}),
+        );
+    }
+    dispatch(harness, "select.set", serde_json::json!({"ids": []}));
+}
+
 /// The project's numbering set to the page-based scheme (`{page}{letter}{counter}`), so that Renumber devices… has tags
 /// to change.
 #[track_caller]

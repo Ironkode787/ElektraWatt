@@ -96,7 +96,7 @@ fn folios_of(targets: &[Target]) -> Vec<&str> {
 
 /// On 901 the Folios cell of -101F1's row links "101" whole to -101F1's representation, which the window follows
 /// to 101-E8; the earth terminals' row with two folios links each over its own folio's text; the feed-through
-/// terminals' run "101–103" links its two ends; the layout objects' rows link page 902.
+/// terminals' run "101–104" links its two ends; the layout objects' rows link page 902.
 #[test]
 fn the_bom_folios_link_each_listed_folio() {
     const FOLIOS: usize = 7;
@@ -129,9 +129,9 @@ fn the_bom_folios_link_each_listed_folio() {
     assert_eq!(folios_of(&followed), ["101", "103"]);
     assert!(followed.iter().all(|(_, cell)| cell.is_some()), "{followed:?}");
 
-    // A run: its two ends, "–" counting 3 bytes; 102 has no link.
+    // A run: its two ends, "–" counting 3 bytes; 102 and 103 have no link.
     let run = row("EW-GEN-TRM-1");
-    assert_eq!(run.cells[FOLIOS], "101–103");
+    assert_eq!(run.cells[FOLIOS], "101–104");
     let links = links_of(run, FOLIOS);
     let spans: Vec<Option<Range<usize>>> = links.iter().map(|l| l.span.clone()).collect();
     assert_eq!(spans, [Some(0..3), Some(6..9)]);
@@ -139,8 +139,8 @@ fn the_bom_folios_link_each_listed_folio() {
         .iter()
         .map(|l| &run.cells[FOLIOS][l.span.clone().expect("a span")])
         .collect();
-    assert_eq!(printed, ["101", "103"]);
-    assert_eq!(folios_of(&targets(&s, &links)), ["101", "103"]);
+    assert_eq!(printed, ["101", "104"]);
+    assert_eq!(folios_of(&targets(&s, &links)), ["101", "104"]);
 
     // The layout objects: the panel-layout page.
     let p902 = page_destination(page(&q, "902"));
@@ -220,7 +220,7 @@ fn a_parts_list_links_each_device_to_its_main_representation() {
     }
     unlinked.sort_unstable();
     unlinked.dedup();
-    assert_eq!(unlinked, ["-101W1", "-103W1", "-105W1", "-UC1", "-UC1-U1"]);
+    assert_eq!(unlinked, ["-101W1", "-103W1", "-104W1", "-105W1", "-UC1", "-UC1-U1"]);
     let f1 = rows
         .iter()
         .find(|r| r.cells[0] == "-101F1")
@@ -280,7 +280,7 @@ fn the_toc_and_the_device_tag_overview_link_their_pages_and_devices() {
         .collect();
     assert_eq!(
         unlinked,
-        ["-101W1", "-103W1", "-105W1", "+CAB-UC1", "+CAB-UC1-U1"]
+        ["-101W1", "-103W1", "-104W1", "-105W1", "+CAB-UC1", "+CAB-UC1-U1"]
     );
     for r in devices.iter().filter(|r| !r.links.is_empty()) {
         let links = links_of(r, 0);
@@ -378,6 +378,7 @@ fn the_fixture_blocks_draw_their_links() {
             ("-X1011".to_owned(), vec![target("101", Some("101-B2"))]),
             ("-X1021".to_owned(), vec![target("102", Some("102-B4"))]),
             ("-X1031".to_owned(), vec![target("103", Some("103-F4"))]),
+            ("-X1041".to_owned(), vec![target("104", Some("104-F2"))]),
         ]
     );
 

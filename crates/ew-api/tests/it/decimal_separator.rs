@@ -36,9 +36,9 @@ fn the_project_decimal_separator_prints_in_the_tables_of_the_generated_pages() {
     let point = with_separator(Some(DecimalSeparator::Point));
     let none = with_separator(None);
     let comma = with_separator(Some(DecimalSeparator::Comma));
-    // The wire list prints the cross-sections "0.75" and "1.5" under mm², the parts list the lengths "0.94" and "0.47"
+    // The wire list prints the cross-sections "0.75" and "2.5" under mm², the parts list the lengths "0.94" and "0.47"
     // (metres of the plate's rails and duct).
-    for printed in ["0.75", "1.5", "0.94", "0.47"] {
+    for printed in ["0.75", "2.5", "0.94", "0.47"] {
         assert!(
             point.iter().any(|c| c == printed),
             "{printed} in the point output"
@@ -51,8 +51,8 @@ fn the_project_decimal_separator_prints_in_the_tables_of_the_generated_pages() {
     assert_eq!(point, none, "no setting prints as `point` does");
     // Only the decimals differ: the same cells, each equal or equal after the separator (a strip's heading in the
     // assembly list holds two measured lengths); a twin ferrule's partner after " · " is a wire number and keeps its
-    // point ("twin 2,5 BU · 101.6"), as does a wire that joins a clamp on site ("ferrule 0,75 GY · 104.8 joins it on
-    // site").
+    // point ("twin 2,5 BU · 101.5"), as does a wire that joins a clamp on site ("ferrule 2,5 BU · 102.8 joins it on
+    // site", in a project with a field wire).
     assert_eq!(comma.len(), point.len());
     let differing: Vec<(&String, &String)> = point.iter().zip(&comma).filter(|(a, b)| a != b).collect();
     assert!(!differing.is_empty());

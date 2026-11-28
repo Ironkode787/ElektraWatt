@@ -135,7 +135,14 @@ fn a_cable_between_two_cabinets_has_a_gland_in_each() {
     };
     assert_eq!(placed(&s, cab), Some(true), "placed in +CAB");
     assert_eq!(placed(&s, fld), Some(false), "waiting in +FLD");
-    let unplaced = gland_findings(&s, "unplaced");
+    // The cable's own finding (the sample's field cable -104W1 leaves for +FLD too).
+    let of_cable = |s: &Session| {
+        gland_findings(s, "unplaced")
+            .into_iter()
+            .filter(|f| f.targets.iter().any(|t| t.id.as_uuid() == cable))
+            .collect::<Vec<_>>()
+    };
+    let unplaced = of_cable(&s);
     assert_eq!(unplaced.len(), 1, "{unplaced:#?}");
     assert!(unplaced[0].discriminator.ends_with(&fld.as_uuid().to_string()));
 
@@ -157,7 +164,7 @@ fn a_cable_between_two_cabinets_has_a_gland_in_each() {
     assert_eq!(placed(&s, fld), Some(true));
     assert!(drawn_for(&s, cab_bottom, cable), "+CAB's bottom draws its hole");
     assert!(drawn_for(&s, fld_bottom, cable), "+FLD's bottom draws its own");
-    assert!(gland_findings(&s, "unplaced").is_empty());
+    assert!(of_cable(&s).is_empty());
 
     // The motor moves into +CAB: the cable runs inside +CAB only, and its hole there serves none.
     let motor = s.resolve_reference("tag:-103M1").expect("the motor");

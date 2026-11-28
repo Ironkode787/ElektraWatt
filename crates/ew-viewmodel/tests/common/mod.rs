@@ -94,6 +94,21 @@ impl Tmp {
     }
 }
 
+/// Findings for the tests of the Messages pane, which the sample has none of: its air supply -201X1 and silencers
+/// -201X2 and -201X3 moved to +FLD, their tubes leave +CAB with no bulkhead (three EW-FL-014 infos). The shell holds a
+/// writable copy; the selection is left empty.
+pub fn crossing_tubes(shell: &mut ShellModel) {
+    for tag in ["tag:-201X1", "tag:-201X2", "tag:-201X3"] {
+        done(shell, "select.set", json!({"refs": [tag]}));
+        done(
+            shell,
+            "props.set",
+            json!({"row": "device/derived.structure.location", "value": "+FLD"}),
+        );
+    }
+    done(shell, "select.set", json!({"ids": []}));
+}
+
 /// Gives the shell a job waker that signals the returned channel; set before a job starts, it lets a test block where
 /// the window would be woken.
 pub fn job_wakes(shell: &mut ShellModel) -> mpsc::Receiver<()> {

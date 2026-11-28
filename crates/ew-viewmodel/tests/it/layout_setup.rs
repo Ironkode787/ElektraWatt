@@ -249,15 +249,16 @@ fn select_drags_a_rail_on_the_grid_with_its_placements() {
     let r3 = carrier(&t, "Rail 2").clone();
     let on_r3 = t.placements.iter().filter(|p| p.carrier == Some(r3.id)).count();
     let a = r3.axis.expect("an axis");
-    // A point of the rail no placement covers.
+    // A point of the rail no placement covers, nor comes within 20 mm of (a press that near picks the placement or an
+    // end bracket beside it).
     let grab = (1..r3.length.expect("a length") / MM)
         .rev()
         .map(|s| a.point_at(s * MM))
         .find(|p| {
             !t.placements.iter().any(|x| {
-                let f = x.footprint;
-                (i128::from(f.min().x.0)..=i128::from(f.max().x.0)).contains(&p.0)
-                    && (i128::from(f.min().y.0)..=i128::from(f.max().y.0)).contains(&p.1)
+                let (f, near) = (x.footprint, 20 * MM);
+                (i128::from(f.min().x.0) - near..=i128::from(f.max().x.0) + near).contains(&p.0)
+                    && (i128::from(f.min().y.0) - near..=i128::from(f.max().y.0) + near).contains(&p.1)
             })
         })
         .expect("a free point of rail 2");

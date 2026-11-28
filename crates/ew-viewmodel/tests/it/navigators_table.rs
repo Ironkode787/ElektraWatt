@@ -719,7 +719,7 @@ fn a_fill_over_more_than_500_rows_opens_the_card() {
 const EXPECTED_X1031: &str = "\
 Strip\tPos\tTerminal\tFunction text\tGroup\tPart\tPotential\tSide 1 (clamp a)\tSide 2 (clamp b)\tBridge\tBridge part\tState\r\n\
 -X1031\t4\tPE\t\t\tEW-GEN-TRM-2\tPE\t-X1031:SH/a, -X1011:PE/a\t-103M1:PE via -103W1 GNYE\t\t\tused\r\n\
--X1031\t5\tSH\t\t\tEW-GEN-TRM-2\tPE\t-X1031:PE/a\t-103M1:PE via -103W1 SHIELD\t\t\tused\r\n\
+-X1031\t5\tSH\t\t\tEW-GEN-TRM-2\tPE\t-X1031:PE/a, -103W2:PE\t-103M1:PE via -103W1 SHIELD\t\t\tused\r\n\
 -X1031\t1\tU\t\t\tEW-GEN-TRM-1\t1L1/102Q1:2\t-102Q1:2\t-103M1:U1 via -103W1 BN\t\t\tused\r\n\
 -X1031\t2\tV\t\t\tEW-GEN-TRM-1\t1L2/102Q1:4\t-102Q1:4\t-103M1:V1 via -103W1 BK\t\t\tused\r\n\
 -X1031\t3\tW\t\t\tEW-GEN-TRM-1\t1L3/102Q1:6\t-102Q1:6\t-103M1:W1 via -103W1 GY\t\t\tused\r\n";

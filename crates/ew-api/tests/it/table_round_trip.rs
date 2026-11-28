@@ -154,7 +154,12 @@ fn the_round_trip_refuses_in_words() {
         session.navigator_table_key("strips", Some("-X9")).unwrap_err(),
         TableError::UnknownStrip(
             "-X9".to_owned(),
-            vec!["-X1011".to_owned(), "-X1021".to_owned(), "-X1031".to_owned()]
+            vec![
+                "-X1011".to_owned(),
+                "-X1021".to_owned(),
+                "-X1031".to_owned(),
+                "-X1041".to_owned()
+            ]
         )
     );
     assert_eq!(
@@ -162,7 +167,7 @@ fn the_round_trip_refuses_in_words() {
             .navigator_table_key("strips", Some("-X9"))
             .unwrap_err()
             .to_string(),
-        "no terminal strip `-X9` (the strips are: -X1011, -X1021, -X1031)"
+        "no terminal strip `-X9` (the strips are: -X1011, -X1021, -X1031, -X1041)"
     );
 }
 

@@ -75,9 +75,10 @@ fn finding_rows(d: &str) -> Vec<&str> {
         .collect()
 }
 
-/// The sample's copy in `dir` with two findings, made as a person makes them at the window: the shield wire of
-/// -103W1 set to 1.5 mm², below its 2.5 mm² line conductors (EW-POT-006, an error on 103), and -101W1 without its
-/// length (EW-CORE-033, a warning). The sample itself is clean.
+/// The sample's copy in `dir` with three findings, made as a person makes them at the window: the shield wire of
+/// -103W1 set to 1.5 mm², below its 2.5 mm² line conductors (EW-POT-006, an error on 103), -101W1 without its
+/// length (EW-CORE-033, a warning) and the silencer -201X2 moved to +FLD, its tube leaving +CAB with no bulkhead
+/// (EW-FL-014, an info) and it placed in the layout of +CAB (EW-LAY-004, a warning). The sample itself is clean.
 fn with_findings(dir: &Path) {
     // -101W1, the one cable of 10 m.
     let cable = {
@@ -119,10 +120,18 @@ fn with_findings(dir: &Path) {
         })
         .map(|(id, _)| id.to_string())
         .expect("the shield wire");
+    let field = q
+        .structure_nodes()
+        .iter()
+        .find(|(_, n)| n.code.as_str() == "FLD")
+        .map(|(id, _)| id.to_string())
+        .expect("+FLD");
     drop(q);
+    let silencer = s.resolve_reference("tag:-201X2").unwrap().to_string();
     for params in [
         json!({"kind": "connection", "targets": [shield], "path": "overrides.csa", "value": "1.5"}),
         json!({"kind": "device", "targets": [cable], "path": "cable.length", "value": null}),
+        json!({"kind": "device", "targets": [silencer], "path": "structure.location", "value": field}),
     ] {
         let cmd = ew_viewmodel::ew_api::AnyCommand {
             name: "fields.set".into(),
@@ -134,7 +143,7 @@ fn with_findings(dir: &Path) {
     s.close();
 }
 
-/// Runs `steps` once, or twice when `twice` (the deep nightly), each run on its own copy of the sample (with the two
+/// Runs `steps` once, or twice when `twice` (the deep nightly), each run on its own copy of the sample (with the three
 /// findings of [`with_findings`] when `findings`) at
 /// `<side>/g.ew`; checks every step is done, that the transcripts of two runs are byte-identical and that the `--record` log replayed onto a fresh copy gives the saved project's
 /// records (up to the IDs of records it created, when `new_records`); returns the steps of the first run and the number of recorded commands.
@@ -261,10 +270,10 @@ pub(crate) fn ms1_ms4_view_messages_f8_shift_f8_and_enter_on_a_finding_are_byte_
         ),
         "{d}"
     );
-    // The set-up's error and warning (`with_findings`) beside the sample's infos.
+    // The set-up's error, warnings and info (`with_findings`).
     let scheme = line(d, "  messages scheme ");
     assert!(
-        scheme.starts_with("  messages scheme \"Drafting\" errors 1 warnings 1 infos ")
+        scheme.starts_with("  messages scheme \"Drafting\" errors 1 warnings 2 infos ")
             && scheme.ends_with(" waived 0 pending 0"),
         "{scheme}"
     );

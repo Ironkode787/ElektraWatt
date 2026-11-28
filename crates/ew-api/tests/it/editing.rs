@@ -286,8 +286,8 @@ fn the_page_tables_of_folios_101_to_103_match_the_drawing_and_the_scene() {
     // The symbols the script draws: on 101 five incoming marks, the five supply terminals, the main switch, the
     // breaker, the power supply and six outgoing marks; on 102 three incoming marks, the breaker, eight terminals,
     // two push buttons, the contactor's contact and coil and the lamp; on 103 four incoming marks, the motor breaker,
-    // the contactor's three main contacts, five terminals and the motor.
-    for (folio, reps) in [("101", 19), ("102", 17), ("103", 14)] {
+    // the contactor's three main contacts, five terminals, the motor and the plate's earth stud.
+    for (folio, reps) in [("101", 19), ("102", 17), ("103", 15)] {
         let t = s.page_tables(folio).unwrap();
         assert_eq!(t.folio, folio);
         assert_eq!(t.grid, (7_937_500, 3));

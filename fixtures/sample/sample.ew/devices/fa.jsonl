@@ -1,2 +1,2 @@
-{"$k":"device","id":"019b76da-a8fa-7000-8000-0000000000fa","tag":{"letter":"X","counter":2},"parts":[{"part":{"copy":"c08774a1-2d84-54dd-81f8-80fd77adf448"},"qty":"1"}]}
+{"$k":"device","id":"019b76da-a8fa-7000-8000-0000000000fa","tag":{"letter":"W","counter":2},"parts":[{"part":{"copy":"c08774a1-2d84-54dd-81f8-80fd77adf448"},"qty":"1"}]}
 {"$k":"function","id":"019b76da-a8fb-7000-8000-0000000000fb","device":"019b76da-a8fa-7000-8000-0000000000fa","def":"42cda040-6e1c-59c9-a7a6-051633364977","template_entry":0}

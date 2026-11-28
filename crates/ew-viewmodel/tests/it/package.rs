@@ -85,6 +85,13 @@ fn the_dialog_lists_a_stale_way_first_and_its_fix_opens_route() {
     if s.properties().card().is_some() {
         done(&mut s, "preview.apply", json!({}));
     }
+    // The door lamp -102E1 moved to the field: its two wires are made on site at one end.
+    done(&mut s, "select.set", json!({"refs": ["tag:-102E1"]}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "device/derived.structure.location", "value": "+FLD"}),
+    );
     done(&mut s, "package.export", json!({}));
     let d = package(&s);
     assert!(d.draft);
@@ -197,6 +204,17 @@ fn a_missing_marker_part_offers_the_workshop_stock() {
         lacks.contains("Cable markers") && lacks.ends_with("offers parts.stock"),
         "{lacks}"
     );
+    let stock: Vec<&str> = package(&s)
+        .rows
+        .iter()
+        .flat_map(|r| &r.lacks)
+        .filter(|l| l.action.0 == "parts.stock")
+        .map(|l| l.offer.as_str())
+        .collect();
+    assert!(
+        !stock.is_empty() && stock.iter().all(|o| *o == "Workshop stock\u{2026}"),
+        "{stock:?}"
+    );
     done(&mut s, "parts.stock", json!({}));
     assert!(s.dialog().is_none(), "{:?}", s.dialog());
     let place = s.parts_place().expect("Parts");
@@ -206,8 +224,8 @@ fn a_missing_marker_part_offers_the_workshop_stock() {
 }
 
 /// A 0.75 mm² ferrule he makes in Parts without its sleeve length, first among the stock's ferrules: the wire list's line
-/// about it offers Edit part…, which closes the dialog and opens Parts on his ferrule at its sleeve length; a line about
-/// the stock keeps Workshop stock…. In the Dutch window the line and its offer are Dutch.
+/// about it offers Edit part…, which closes the dialog and opens Parts on his ferrule at its sleeve length. In the Dutch
+/// window the line and its offer are Dutch.
 #[test]
 fn a_part_without_a_field_the_package_reads_offers_edit_part_at_the_field() {
     let tmp = Tmp::new("package-lack-part");
@@ -246,17 +264,6 @@ fn a_part_without_a_field_the_package_reads_offers_edit_part_at_the_field() {
     );
     assert_eq!(lack.action.0, "parts.open");
     assert_eq!(lack.action.1["field"], "sections.ferrule.sleeve");
-    let stock: Vec<&str> = package(&s)
-        .rows
-        .iter()
-        .flat_map(|r| &r.lacks)
-        .filter(|l| l.action.0 == "parts.stock")
-        .map(|l| l.offer.as_str())
-        .collect();
-    assert!(
-        !stock.is_empty() && stock.iter().all(|o| *o == "Workshop stock\u{2026}"),
-        "{stock:?}"
-    );
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "view.language", json!({ "value": "nl" }));
     done(&mut s, "package.export", json!({}));

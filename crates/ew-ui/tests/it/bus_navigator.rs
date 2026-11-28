@@ -70,7 +70,7 @@ fn the_bus_navigator_lists_nets_ports_and_segments_and_edits_an_address() {
     }
     // Every member names itself.
     assert!(rows.iter().all(|r| !r.label.trim().is_empty()), "{texts:?}");
-    // The segment's ends carry their termination (the sample's script switches it on at both ports). A passive port
+    // The segment's ends carry their termination (the sample's script switches it on in the plug at each end). A passive port
     // under the net it passes through is `own_parts.rs`'s switch.
     let end = rows
         .iter()

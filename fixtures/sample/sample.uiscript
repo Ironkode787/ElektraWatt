@@ -544,7 +544,7 @@
 {"action":"cable.from_wires","params":{"tag":"-103W1","type":"4G2.5","cores":"SHIELD"}}
 {"action":"cursor.set","params":{"x_mm":103.734,"y_mm":140.267}}
 {"action":"tool.place","params":{}}
-{"action":"place.pick","params":{"part":"EW-GEN-EST-6","letter":"X"}}
+{"action":"place.pick","params":{"part":"EW-GEN-EST-6"}}
 {"action":"canvas.activate","params":{"alt":true}}
 {"action":"ui.dismiss","params":{}}
 {"action":"tool.wire","params":{}}
@@ -863,6 +863,10 @@
 {"action":"canvas.activate","params":{}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
+{"action":"tool.place_layout","params":{"device":"tag:-X1041"}}
+{"action":"canvas.pointer","params":{"x_mm":190.0,"y_mm":117.575}}
+{"action":"canvas.release","params":{"x_mm":190.0,"y_mm":117.575}}
+{"action":"ui.dismiss","params":{}}
 {"action":"layout.auto_fill_rail","params":{"order":"schematic","rail":"rail 1"}}
 {"action":"layout.auto_fill_rail","params":{"order":"schematic","rail":"rail 2"}}
 {"action":"select.set","params":{"refs":["tag:-101Q1"]}}
@@ -908,12 +912,12 @@
 {"action":"canvas.release","params":{"x_mm":186.096,"y_mm":94.569}}
 {"action":"ui.dismiss","params":{}}
 {"action":"report_block.new","params":{"kind":"hole_table","folio":"925"}}
-{"action":"page.goto","params":{"folio":"902"}}
-{"action":"layout.route","params":{}}
-{"action":"preview.apply","params":{}}
 {"action":"navigator.show","params":{"kind":"connections"}}
 {"action":"navigator.table","params":{"kind":"connections","on":true}}
 {"action":"table.set","params":{"kind":"connections","column":"cross_section","value":"2.5","rows":["101.1","101.2","101.3","101.5","101.7","101.8","101.9","101.10","101.11"]}}
+{"action":"page.goto","params":{"folio":"902"}}
+{"action":"layout.route","params":{}}
+{"action":"preview.apply","params":{}}
 {"action":"table.set","params":{"kind":"connections","column":"length","value":"750","rows":["103.8"]}}
 {"action":"table.set","params":{"kind":"connections","column":"to_end","value":"ring lug","rows":["103.8"]}}
 {"action":"strip.edit","params":{"strip":"-X1021"}}

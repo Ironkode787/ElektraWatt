@@ -89,19 +89,19 @@ fn save_as_is_refused_and_the_banner_names_the_device_and_the_copy() {
     for (locale, banner, save_as) in [
         (
             "en",
-            "This project is open read-only: the device -201K1-Q1 uses the library copy of part EW-GEN-VLV-3 from \
+            "This project is open read-only: the device -201K1 uses the library copy of part EW-GEN-VTM-1 from \
              ElektraWatt starter parts, which is damaged. Update the copy from its library first. 1 integrity \
              finding was found when the project was opened.",
-            "Save as is refused: the device -201K1-Q1 uses the library copy of part EW-GEN-VLV-3 from ElektraWatt \
+            "Save as is refused: the device -201K1 uses the library copy of part EW-GEN-VTM-1 from ElektraWatt \
              starter parts, which is damaged, and a copy of the project without it would not open. Update the copy \
              from its library first.",
         ),
         (
             "nl",
-            "Dit project is alleen-lezen geopend: het apparaat -201K1-Q1 gebruikt de bibliotheekkopie van artikel \
-             EW-GEN-VLV-3 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
+            "Dit project is alleen-lezen geopend: het apparaat -201K1 gebruikt de bibliotheekkopie van artikel \
+             EW-GEN-VTM-1 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
              bibliotheek. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
-            "Opslaan als is geweigerd: het apparaat -201K1-Q1 gebruikt de bibliotheekkopie van artikel EW-GEN-VLV-3 \
+            "Opslaan als is geweigerd: het apparaat -201K1 gebruikt de bibliotheekkopie van artikel EW-GEN-VTM-1 \
              uit ElektraWatt starter parts, die beschadigd is, en een projectkopie zonder deze bibliotheekkopie zou \
              niet openen. Werk de kopie eerst bij vanuit de bibliotheek.",
         ),
@@ -139,7 +139,7 @@ fn the_damaged_copy_banner_stays_while_its_state_holds() {
     assert_eq!(
         s.banner(),
         Some(
-            "This project is open read-only: the device -201K1-Q1 uses the library copy of part EW-GEN-VLV-3 from \
+            "This project is open read-only: the device -201K1 uses the library copy of part EW-GEN-VTM-1 from \
              ElektraWatt starter parts, which is damaged. Update the copy from its library first."
         )
     );
@@ -148,8 +148,8 @@ fn the_damaged_copy_banner_stays_while_its_state_holds() {
     assert_eq!(
         s.banner(),
         Some(
-            "Dit project is alleen-lezen geopend: het apparaat -201K1-Q1 gebruikt de bibliotheekkopie van artikel \
-             EW-GEN-VLV-3 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
+            "Dit project is alleen-lezen geopend: het apparaat -201K1 gebruikt de bibliotheekkopie van artikel \
+             EW-GEN-VTM-1 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
              bibliotheek."
         )
     );

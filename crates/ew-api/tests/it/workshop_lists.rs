@@ -170,7 +170,7 @@ fn a_bridge_without_a_part_is_ew_mfg_021_and_prints_tbd() {
 }
 
 /// Cut to 25 mm: the 470 mm rails are cut to 475 mm, in the cut list and in the assembly list's heading, and their
-/// total is the sum of the rounded pieces; a wire keeps the length the wire list prints.
+/// total is the sum of the rounded pieces; a wire keeps the length the wire list prints (103.8's typed 750 mm).
 #[test]
 fn the_cut_increment_rounds_each_piece_once() {
     let mut s = common::sample();
@@ -186,7 +186,7 @@ fn the_cut_increment_rounds_each_piece_once() {
             .any(|l| l.starts_with("data,EW-GEN-RAIL-1,") && l.ends_with(",2,475,0.95")),
         "{cut:#?}"
     );
-    assert!(cut.iter().any(|l| l.contains(",101.1,1,400,0.4")), "{cut:#?}");
+    assert!(cut.iter().any(|l| l.contains(",103.8,1,750,0.75")), "{cut:#?}");
     assert!(
         lines(&s, "assembly_list")
             .iter()
@@ -273,7 +273,7 @@ fn sample_with_old_tube_cut_list() -> (Session, String, String) {
 
 /// A `tube_cut_list` block of 0.3.5 reads its stored keys as the cut list's columns at one place: it prints Description
 /// (material, size and colour, once, as wide as they were), Part number under its own heading "Tube", Pieces and Total;
-/// it sorts by the pieces (the row of one's own, 2, before the 5 tubes without a length, the kind's order reversed); its
+/// it sorts by the pieces (the supply tube, 1, before the tubes of two pieces, the row of one's own last among them); its
 /// row of one's own keeps its texts; the row of the tube left out stays out; List columns… offers the new keys. The two
 /// tubes of 1001 mm are two pieces of 1005 mm, 2.01 m in the cut list: each piece rounded once.
 #[test]
@@ -285,8 +285,12 @@ fn an_old_tube_cut_list_block_reads_its_stored_keys_as_the_new_columns() {
     assert_eq!(
         rows,
         [
+            ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "1", "0.4"],
+            ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "2", "5"],
+            ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "2", "6"],
+            ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "2", "1"],
+            ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "2", "0.2"],
             ["PA 8×6", "EW-OWN-1", "2", "3"],
-            ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "5", ""],
         ],
         "sorted by the pieces; the row of the tube left out is out"
     );

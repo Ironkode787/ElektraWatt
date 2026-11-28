@@ -1274,6 +1274,10 @@ mod tests {
         };
         let toast = |shell: &ShellModel| shell.toast().expect("the check toast").text.clone();
         run(&mut shell, "file.open", json!({ "dir": dir.to_string_lossy() }));
+        // Findings: the silencer -201X2 moved to +FLD, its tube leaves +CAB with no bulkhead (EW-FL-014).
+        run(&mut shell, "select.set", json!({"refs": ["tag:-201X2"]}));
+        let row = json!({"row": "device/derived.structure.location", "value": "+FLD"});
+        run(&mut shell, "props.set", row);
         run(&mut shell, "messages.check", json!({}));
         let c = shell.status_counts().expect("the checked counts");
         // The last check counted one finding this one has not, in place of one it has: the counts are equal.

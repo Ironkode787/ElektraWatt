@@ -58,6 +58,14 @@ data,7,Device,-201K1-Q3,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, 
 data,8,Device,-201K1-Q4,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,width missing,centre at 260,,
 data,9,Device,-201X3,,EW-GEN-SIL-1,Silencer G1/8,,width missing,centre at 280,,
 data,,Gap,,,,,,,,,after -201X3: not known
+data,10,Strip,-X1041,,,,,32.6,435–467.6,,see -X1041 below
+data,,Gap,,,,,,2.4,467.6–470,,to the rail's end
+heading,-X1041 · on rail 2 from 435 to 467.6 mm · rail cut to 470 mm · 2 terminals · 32.6 mm with its end brackets,,,,,,,,,,
+data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
+data,2,Terminal,,1,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,1,
+data,3,Terminal,,2,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,2,
+data,4,End plate,,,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,,2.2,,,with EW-GEN-TRM-1
+data,5,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
 heading,"Door, page 904, seen from outside · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
 data,1,Device,-101Q1,,EW-GEN-HDL-1,Door coupling handle for a main switch,,65,"X 137.5, Y 622.5",,"in holes H1, H2, H8"
 data,2,Device,-102E1,,EW-GEN-LMP-1,Pilot lamp,,30,"X 240, Y 560",,in hole H7
@@ -65,3 +73,8 @@ data,3,Device,-102S1,,EW-GEN-PB-1,Pushbutton with one normally open contact,,30,
 data,4,Device,-102S2,,EW-GEN-PB-2,Pushbutton with one normally closed contact,,30,"X 330, Y 480",,in hole H4
 data,5,Device,-104E1,,EW-GEN-LMP-3,"Signal lamp, green",,30,"X 300, Y 560",,in hole H6
 data,6,Device,-104E2,,EW-GEN-LMP-2,"Signal lamp, red",,30,"X 360, Y 560",,in hole H5
+heading,"Bottom, page 905, seen from below; the door's edge at the top · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
+data,1,Device,-201X4,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 400, Y 125",,in hole H1
+data,2,Device,-201X5,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 430, Y 125",,in hole H2
+data,3,Device,-201X6,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 460, Y 125",,in hole H3
+data,4,Device,-201X7,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 490, Y 125",,in hole H4

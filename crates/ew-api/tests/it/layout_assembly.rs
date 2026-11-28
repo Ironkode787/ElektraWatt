@@ -137,13 +137,13 @@ fn as1_the_unplaced_member_goes_after_its_predecessor() {
     }
 }
 
-/// Rail 2 emptied of its 9 placements, `layout.place_assembly` of -104A1 at s = 20 mm lays the three members
+/// Rail 2 emptied of its 10 placements, `layout.place_assembly` of -104A1 at s = 20 mm lays the three members
 /// abutting in member order: -104A1 70 (100 mm wide), -104A1-A1 132.5, -104A1-A2 157.5 mm (25 mm each); EW-LAY-016
 /// reports nothing on the result.
 #[test]
 fn as2_the_assembly_as_one_block_on_an_empty_rail() {
     let (mut s, _, r2) = session();
-    assert_eq!(empty(&mut s, r2), 9);
+    assert_eq!(empty(&mut s, r2), 10);
     let station = dev(&s, "-104A1");
     let q = s.query();
     let order: Vec<String> = member_order(&q, station)

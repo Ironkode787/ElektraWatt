@@ -141,10 +141,15 @@ fn unplaced_lists_the_glands_a_drop_places_them_and_the_cable_names_its_gland() 
         "one Gland row: the stored reference stands behind it"
     );
     let (hole, _) = row_value(&s, "device/derived.gland_hole");
+    done(&mut s, "select.set", json!({"refs": ["tag:-101W1"]}));
+    let (first, _) = row_value(&s, "device/derived.gland_hole");
+    let number = |h: &str| h.strip_prefix('H').and_then(|n| n.parse::<u32>().ok());
     assert_eq!(
-        hole, "H2",
-        "the second of the bottom's row, 35 mm to the right of the first"
+        number(&hole),
+        number(&first).map(|n| n + 1),
+        "the second of the bottom's row, 35 mm to the right of the first, numbered after it"
     );
+    done(&mut s, "select.set", json!({"refs": ["tag:-103W1"]}));
     done(
         &mut s,
         "props.set",

@@ -382,7 +382,7 @@ fn every_reading_json_result_validates_round_trips_and_repeats() {
         results::ExportTerminalsResult::SCHEMA,
         0,
     );
-    assert_eq!(terminals.strips, ["-X1011", "-X1021", "-X1031"]);
+    assert_eq!(terminals.strips, ["-X1011", "-X1021", "-X1031", "-X1041"]);
     let report: results::ExportReportResult = json_twice(
         &t,
         &args([&"export", &"report", &p, &"--block", &"908", &"--json"]),

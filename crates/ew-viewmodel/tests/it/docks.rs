@@ -349,6 +349,7 @@ fn messages_shown(shell: &ShellModel) -> bool {
 fn messages_show_and_next_bring_a_hidden_messages_tab_to_front() {
     let tmp = Tmp::new("docks-ft916");
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    common::crossing_tubes(&mut shell);
     let messages = PaneKind::Navigator(NavKind::Messages);
     let in_front = |s: &ShellModel| s.layout().shown_in_place_of(messages) == Some(messages);
     done(&mut shell, "messages.show", json!({}));
@@ -466,6 +467,7 @@ fn the_messages_dock_closes_and_keeps_the_zoom() {
 fn the_findings_field_after_a_check_opens_messages() {
     let tmp = Tmp::new("docks-fx38d-badge");
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    common::crossing_tubes(&mut shell);
     let findings = |shell: &ShellModel| {
         bar(shell, false)
             .into_iter()

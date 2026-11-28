@@ -196,7 +196,7 @@ fn strips_are_the_terminal_diagrams() {
     assert_eq!(t.columns[0].key, "strip");
     assert!(t.columns[0].key_column && !t.columns[1].key_column);
     let strips: Vec<&NavNode> = t.nodes.iter().filter(|n| n.role == NavRole::Strip).collect();
-    assert_eq!(strips.len(), 3, "FR-UI-005: three strips");
+    assert_eq!(strips.len(), 4, "FR-UI-005: four strips");
     // `pos` after `strip`, `bridge_part` after `bridge`; the other columns are the diagram's.
     let keys: Vec<&str> = t.columns.iter().map(|c| c.key.as_str()).collect();
     let pos = keys.iter().position(|k| *k == "pos").expect("a pos column");
@@ -292,10 +292,10 @@ fn cables_plc_potentials_parts() {
     assert_eq!(extra("SHIELD", "-105W1"), ["", "yes", ""]);
     assert_eq!(all[0][width..], ["", "", ""]);
     let cables: Vec<&NavNode> = t.nodes.iter().filter(|n| n.role == NavRole::Cable).collect();
-    assert_eq!(cables.len(), 3);
+    assert_eq!(cables.len(), 4);
     assert_eq!(
         t.nodes.iter().filter(|n| n.role == NavRole::Conductor).count(),
-        13
+        17
     );
     let w1 = find(&t, NavRole::Cable, "-101W1");
     let cores = children(&t, w1);

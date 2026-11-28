@@ -1,2 +1,2 @@
 row,Cable,Bus system,Part,Length,From,To,Segment
-data,-105W1,PROFIBUS DP,EW-GEN-CBL-2,8 m,-104A1:DP,-201K1:DP,PROFIBUS DP
+data,-105W1,PROFIBUS DP,EW-GEN-CBL-2,0.8 m,-104A1:DP · plug EW-GEN-PLG-1,-201K1:DP · plug EW-GEN-PLG-1,PROFIBUS DP

@@ -249,13 +249,14 @@ fn keys_are_stable_across_a_revision() {
     let c = s.navigator_table(NavKind::Connections);
     assert!(!c.nodes.is_empty());
     assert!(!c.columns.is_empty());
-    // Determinism: two builds of every kind are equal, and every kind has rows on the sample, except Macros and
-    // Media: no installed library holds a macro, and the sample holds no macro and defines no medium.
+    // Determinism: two builds of every kind are equal, and every kind has rows on the sample, except Macros, Media
+    // and Messages: no installed library holds a macro, and the sample holds no macro, defines no medium and has no
+    // finding.
 
     for k in NavKind::ALL {
         let a = s.navigator_table(k);
         assert_eq!(a, s.navigator_table(k), "{k:?}");
-        let empty = [NavKind::Macros, NavKind::Media].contains(&k);
+        let empty = [NavKind::Macros, NavKind::Media, NavKind::Messages].contains(&k);
         assert!(empty || !a.nodes.is_empty(), "{k:?} has rows");
     }
 }

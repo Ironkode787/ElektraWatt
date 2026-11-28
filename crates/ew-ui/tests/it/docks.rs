@@ -389,6 +389,7 @@ fn the_history_panel_from_the_keyboard() {
 fn the_badge_opens_messages_and_its_close_button_closes_it() {
     let tmp = Tmp::new();
     let mut h = window(&tmp);
+    support::crossing_tubes(&mut h);
     let messages = ew_viewmodel::navigators::NavKind::Messages;
     let view = |h: &Harness<'_, App>| {
         let c = h.state().shell().canvas().expect("a canvas");
@@ -459,12 +460,13 @@ fn a_jobs_entry_is_inset_from_the_panes_edge() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// At 1920 × 1080 the Messages dock grows with its list, so at least five rows of the
-/// sample's findings (its infos) are on show, and it stays within 40 % of the window's height.
+/// At 1920 × 1080 the Messages dock grows with its list, so at least five rows of
+/// findings (infos) are on show, and it stays within 40 % of the window's height.
 #[test]
 fn messages_shows_five_rows_at_the_floor() {
     let tmp = Tmp::new();
     let mut h = window(&tmp);
+    support::crossing_tubes(&mut h);
     dispatch(&mut h, "messages.show", json!({"on": true}));
     settle(&mut h);
     settle(&mut h);

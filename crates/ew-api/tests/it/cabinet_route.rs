@@ -52,12 +52,20 @@ fn wire_row(s: &Session, number: &str, name: &str) -> Option<(String, String)> {
     })
 }
 
-/// Route's card on 902 names a wire with its new length, keeps 101.1's typed 400 mm with what Route gives, makes the
-/// field wire 104.4 on site and shows duct 1's fill; Apply stores the plan in one step, after which Route finds nothing
-/// due and counts the ways that hold.
+/// Route's card on 902 names a wire with its new length, keeps a length typed for a wire with what Route gives (101.1
+/// given 400 mm), keeps 103.8's typed 750 mm while it lays it no way (its earth stud -103W2 mounts on no surface of its
+/// own, in words) and shows duct 1's fill; Apply stores the plan in one step, after which Route finds nothing due and
+/// counts the ways that hold.
 #[test]
 fn routes_card_on_902_and_its_apply() {
     let mut s = common::sample_without_ways();
+    let w101 = wire(&s, "101.1").to_string();
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "connection", "targets": [w101], "path": "overrides.length", "value": 400_000_000}),
+    )
+    .expect("101.1 given 400 mm");
     let (card, preview) = s
         .cabinet_route("902", false)
         .expect("902 shows a cabinet")
@@ -73,7 +81,11 @@ fn routes_card_on_902_and_its_apply() {
     let typed = row(&card.typed, "101.1").expect("101.1 keeps its typed length");
     assert_eq!(typed.typed, Some(ew_units::Nm::from_mm(400)));
     assert!(typed.length.is_some());
-    assert!(row(&card.site, "104.4").is_some(), "a field wire is made on site");
+    let stud = row(&card.typed, "103.8").expect("103.8 keeps its typed length");
+    assert_eq!((stud.typed, stud.length), (Some(ew_units::Nm::from_mm(750)), None));
+    let why = stud.reason.as_ref().map(|(_, t)| t.to_string()).unwrap_or_default();
+    assert!(why.starts_with("-103W2 mounts on no surface of its own"), "{why}");
+    assert!(card.laid().all(|w| w.number != "103.8"), "Route lays it no way");
     let duct = card.ducts.iter().find(|d| d.label == "Duct 1").expect("duct 1");
     assert!(duct.size == "40×60" && !duct.over && duct.limit == 60, "{duct:?}");
     assert!(card.ways.iter().any(|w| w.wire == wire(&s, "101.8")));
@@ -86,10 +98,7 @@ fn routes_card_on_902_and_its_apply() {
     s.commit(preview).expect("Apply");
     assert_eq!(s.history().cursor(), before + 1, "one undo step");
     let (again, _) = s.cabinet_route("902", false).unwrap().unwrap();
-    assert!(
-        again.lengths.is_empty() && again.typed.is_empty() && again.holding > 0,
-        "{again:?}"
-    );
+    assert!(again.laid().next().is_none() && again.holding > 0, "{again:?}");
     let (all, _) = s.cabinet_route("902", true).unwrap().unwrap();
     assert!(
         row(&all.lengths, "101.9").is_some(),
@@ -104,6 +113,13 @@ fn routes_card_on_902_and_its_apply() {
 #[test]
 fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     let mut s = common::sample_without_ways();
+    let w101 = wire(&s, "101.1").to_string();
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "connection", "targets": [w101], "path": "overrides.length", "value": 400_000_000}),
+    )
+    .expect("101.1 given 400 mm");
     let (_, chip) = wire_row(&s, "101.9", "length").expect("a Length row");
     assert!(
         chip.starts_with("No way yet: Route on page 902 gives it one"),
@@ -187,12 +203,13 @@ fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     );
 }
 
-/// `layout.route` refuses a space that does not exist and a wire Route does not lay (the field wire 104.4), in words;
+/// `layout.route` refuses a space that does not exist and a wire Route does not lay (a field wire: 102.9 with its lamp
+/// moved to +FLD), in words;
 /// `project.settings.set` refuses a reserve below nothing and a fill limit outside 1 … 100, and a reserve it takes
 /// changes a routed length at once.
 #[test]
 fn route_and_the_shops_numbers_refuse_in_words() {
-    let mut s = common::sample();
+    let mut s = common::sample_with_field_wires(true);
     let space = s.cabinet_of_folio("902").unwrap();
     let refusal = |r: Result<(), CmdError>| match r {
         Err(CmdError::InvalidParams { text, .. }) => text.to_string(),
@@ -200,7 +217,7 @@ fn route_and_the_shops_numbers_refuse_in_words() {
     };
     let gone = refusal(run(&mut s, "layout.route", json!({"space": Uuid::from_u128(7)})));
     assert_eq!(gone, "the layout space is not in the project");
-    let field = wire(&s, "104.4");
+    let field = wire(&s, "102.9");
     let not = refusal(run(
         &mut s,
         "layout.route",
@@ -335,10 +352,10 @@ fn findings(s: &Session, rule: &str) -> Vec<ew_checks::Finding> {
 }
 
 /// EW-MFG-001: before Route the sample's cabinet has wires without a length, one finding naming +CAB with them as its
-/// targets (101.9, not the field wire 104.4 nor a core of -101W1); after Route none.
+/// targets (101.9, not a field wire, 102.9 with its lamp moved to +FLD, nor a core of -101W1); after Route none.
 #[test]
 fn ew_mfg_001_counts_the_cabinets_wires_without_a_length() {
-    let mut s = common::sample_without_ways();
+    let mut s = common::sample_with_field_wires(false);
     let f = findings(&s, "EW-MFG-001");
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(
@@ -349,8 +366,8 @@ fn ew_mfg_001_counts_the_cabinets_wires_without_a_length() {
     );
     let has = |n: &str| f[0].targets.iter().any(|t| t.id.as_uuid() == wire(&s, n));
     assert!(
-        has("101.9") && !has("104.4"),
-        "the field wire 104.4 is the site's"
+        has("101.9") && !has("102.9"),
+        "the field wire 102.9 is the site's"
     );
     let q = s.query();
     let cores: Vec<_> = q
@@ -641,13 +658,13 @@ fn ew_lay_006_reports_what_the_closed_door_meets() {
     );
 }
 
-/// The field wire 104.4 runs from +CAB to +FLD; a layout space for +FLD (a second cabinet) leaves it made on site in
-/// every place that tells it (doc 13 §2.1): the wire list's Length from, the package's count, Route's card on 902 and
-/// EW-MFG-001, which does not count it.
+/// A field wire runs from +CAB to +FLD (102.9, its lamp moved to +FLD); a layout space for +FLD (a second cabinet)
+/// leaves it made on site in every place that tells it (doc 13 §2.1): the wire list's Length from, the package's count,
+/// Route's card on 902 and EW-MFG-001, which does not count it.
 #[test]
 fn a_wire_between_two_cabinets_is_made_on_site_in_every_place() {
     use ew_api::output::{RowExport, row_export};
-    let mut s = common::sample();
+    let mut s = common::sample_with_field_wires(true);
     let says = |s: &mut Session| {
         let q = s.query();
         let list = row_export(&q, &RowExport::Kind("wire_list".to_owned()), None)
@@ -656,20 +673,20 @@ fn a_wire_between_two_cabinets_is_made_on_site_in_every_place() {
         drop(q);
         let row = list
             .lines()
-            .find(|l| l.starts_with("data,104.4,"))
-            .expect("104.4's row")
+            .find(|l| l.starts_with("data,102.9,"))
+            .expect("102.9's row")
             .to_owned();
         let site = s
             .package_plan(&ew_api::PackageAsk::default())
             .without_length
             .into_iter()
             .find(|n| n.why == ew_api::NoLengthWhy::Site)
-            .is_some_and(|n| n.numbers.iter().any(|x| x == "104.4"));
+            .is_some_and(|n| n.numbers.iter().any(|x| x == "102.9"));
         let (card, _) = s.cabinet_route("902", false).unwrap().expect("a plan");
-        let on_card = card.site.iter().any(|w| w.number == "104.4");
+        let on_card = card.site.iter().any(|w| w.number == "102.9");
         let counted = findings(s, "EW-MFG-001")
             .iter()
-            .any(|f| f.targets.iter().any(|t| t.id.as_uuid() == wire(s, "104.4")));
+            .any(|f| f.targets.iter().any(|t| t.id.as_uuid() == wire(s, "102.9")));
         (row.contains(",site,"), site, on_card, counted)
     };
     assert_eq!(says(&mut s), (true, true, true, false), "one cabinet");

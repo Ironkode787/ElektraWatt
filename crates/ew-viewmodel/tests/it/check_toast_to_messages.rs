@@ -14,8 +14,9 @@ use serde_json::json;
 #[test]
 fn the_checks_toast_opens_the_messages_list() {
     let tmp = Tmp::new("check-toast");
-    // The sample's check finds infos (tubes crossing locations, frozen tags off their scheme).
-    let mut s = tmp.sample_in(Mode::Headless, false, "101");
+    // A check that finds infos: tubes crossing locations.
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    common::crossing_tubes(&mut s);
     done(&mut s, "messages.check", json!({}));
     let toast = s.toast().cloned().expect("the check's toast");
     assert_eq!(toast.actions(), ["show_messages"]);

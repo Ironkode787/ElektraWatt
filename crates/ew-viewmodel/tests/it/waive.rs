@@ -448,6 +448,8 @@ fn a_scripted_window_shows_the_waive_refusal_in_words() {
 fn a_findings_row_menu_offers_its_fix_and_waive() {
     let tmp = Tmp::new("waive-menu");
     let mut shell = tmp.sample_in(Mode::Gui, true, "101");
+    // Findings without a fix: tubes crossing locations.
+    common::crossing_tubes(&mut shell);
     // Folio 102's description overridden: EW-CORE-023, a finding with a quick fix.
     let page = shell
         .page_rows()

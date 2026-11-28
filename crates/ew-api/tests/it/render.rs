@@ -27,14 +27,14 @@ fn lang(s: &str) -> LangTag {
 }
 
 /// Tag-range compression (doc 09 §3.6): a run of one kind (the four valves), terminal runs of three strips that drop
-/// the strip prefix, a list of terminals and a list of two devices, and no devices.
+/// the strip prefix and a strip of two terminals listed, a list of terminals and a list of two devices, and no devices.
 #[test]
 fn tag_ranges_compress_runs_and_list_the_rest() {
     let s = common::sample();
     let q = s.query();
     for (part_number, want) in [
         ("EW-GEN-VLV-3", "-201K1-Q1 … -201K1-Q4"),
-        ("EW-GEN-TRM-1", "-X1011:L1 … L3, -X1021:1 … 8, -X1031:U … W"),
+        ("EW-GEN-TRM-1", "-X1011:L1 … L3, -X1021:1 … 8, -X1031:U … W, -X1041:1, -X1041:2"),
         ("EW-GEN-TRM-2", "-X1011:PE, -X1031:PE, -X1031:SH"),
         ("EW-GEN-CYL-1", "-201M1, -201M2"),
     ] {
@@ -44,14 +44,14 @@ fn tag_ranges_compress_runs_and_list_the_rest() {
     assert_eq!(compress_range(&q, &[]), "");
 }
 
-/// The feed-through terminals stand on 101, 102 and 103: a range; the earth terminals on 101 and 103: a list.
+/// The feed-through terminals stand on 101 to 104: a range; the earth terminals on 101 and 103: a list.
 #[test]
 fn folios_of_the_terminal_rows_print_as_a_range_and_a_list() {
     let s = common::sample();
     let q = s.query();
     let row = bom_row(&q, "EW-GEN-TRM-1");
     let opts = RenderOptions::default();
-    assert_eq!(render(&q, &Cell::Folios(row.pages.clone()), &opts), "101–103");
+    assert_eq!(render(&q, &Cell::Folios(row.pages.clone()), &opts), "101–104");
     let two = bom_row(&q, "EW-GEN-TRM-2");
     assert_eq!(render(&q, &Cell::Folios(two.pages.clone()), &opts), "101, 103");
 }
