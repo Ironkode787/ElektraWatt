@@ -25,7 +25,7 @@
 //! |---|---|
 //! | [`Layer::Surface`](ew_dl::Layer::Surface) | the enclosure outline ([`Pen::P052`]), the plate outline ([`Pen::P026`]), the usable polygon thin dashed ([`Pen::P013`], 4:2) |
 //! | [`Layer::Carriers`](ew_dl::Layer::Carriers) | per carrier by ID: its outline rectangles ([`Pen::P026`]); a rail's axis as a chain line ([`Pen::P013`], dash-dot); a duct's "W×H" label in mm, in the layout-label style, centred on its longest segment and turned to read bottom to top on a vertical one. The outlines and the axis are cut around every placement label's knockout box (see below) |
-//! | [`Layer::Features`](ew_dl::Layer::Features) | per hole of the surface ([`FeatureDraw`]): a round hole as its circle at true size, a rectangle as its outline, each with a centre cross ([`Pen::P013`]); dashed under a footprint (thin, in the dashes of [`Pen::P026`], so that they show at 1:5); a cable's gland with its nut's room thin dashed and its cable's tag under it |
+//! | [`Layer::Features`](ew_dl::Layer::Features) | per hole of the surface ([`FeatureDraw`]): a round hole as its circle at true size, a rectangle as its outline, each with a centre cross ([`Pen::P013`]); dashed under a footprint (thin, in the dashes of [`Pen::P026`], so that they show at 1:5); a cable's gland with its nut's room thin dashed; its cable's tag is a label of [`Layer::Labels`](ew_dl::Layer::Labels), under the room with a leader and crowded as the placements' labels are |
 //! | [`Layer::Placements`](ew_dl::Layer::Placements) | per placement by ID: its `front_2d` outline (FR-LAY-011), else its footprint rectangle ([`Pen::P026`]; an unknown footprint 4:2 dashed); then each derived end bracket ([`BracketDraw`]) as a rectangle in the footprints' pen ([`Pen::P026`]), by its strip's placement, then its rectangle |
 //! | [`Layer::Labels`](ew_dl::Layer::Labels) | per placement by ID: its label (see below), after the page items' texts |
 //!
@@ -932,7 +932,7 @@ impl Builder<'_> {
     }
 
     /// [`Layer::Features`](ew_dl::Layer::Features): every hole of the surface at true size with its centre cross,
-    /// dashed under a footprint; a cable's gland with its nut's room dashed and its cable's tag under it.
+    /// dashed under a footprint; a cable's gland with its nut's room dashed (its cable's tag is a label, `placed_labels`).
     pub(crate) fn panel_features(&mut self, view: &PageView) {
         let Some(panel) = &view.panel else { return };
         let p = panel.projection;
@@ -985,7 +985,7 @@ impl Builder<'_> {
                     None,
                 )));
             }
-            if let Some((tag, nut)) = &f.gland {
+            if let Some((_, nut)) = &f.gland {
                 let room = i64::try_from(p.length(i128::from(nut.0)) / 2)
                     .unwrap_or(hw)
                     .max(hw);
@@ -994,18 +994,6 @@ impl Builder<'_> {
                     Some(Stroke::pen(Pen::P013).dashed(DashPattern::Dash42)),
                     None,
                 )));
-                if let Some(under) = at(0, room.saturating_add(LABEL_PAD.0)) {
-                    self.text(&TextSpec {
-                        text: tag,
-                        at: under,
-                        angle: Angle2::ZERO,
-                        align: &Align::TopCentre,
-                        style_key: LAYOUT_LABEL_STYLE,
-                        entity: EntityRef(f.entity.unwrap_or_default()),
-                        link: None,
-                        items: &[],
-                    });
-                }
             }
         }
     }
@@ -1150,6 +1138,44 @@ impl Builder<'_> {
                 style,
             });
         }
+        // A cable's gland: its cable's tag under its nut's room, with a leader, crowded with the placements' labels by
+        // the same rule (a row of glands staggers its tags as a row of fittings does).
+        let placements = out.len();
+        for f in &panel.features {
+            let Some((tag, nut)) = &f.gland else { continue };
+            let (Some(c), Ok(room), Ok(hole)) = (
+                p.point(f.at),
+                i64::try_from(p.length(i128::from(nut.0)) / 2),
+                i64::try_from(p.length(i128::from(f.size.0.0)) / 2),
+            ) else {
+                continue;
+            };
+            let room = room.max(hole);
+            let fp = Rect::from_points(
+                Pt2::new(Nm(c.x.0 - room), Nm(c.y.0 - room)),
+                Pt2::new(Nm(c.x.0 + room), Nm(c.y.0 + room)),
+            );
+            let entity = EntityRef(f.entity.unwrap_or_default());
+            let style = if report {
+                self.style(LAYOUT_LABEL_STYLE, entity)
+            } else {
+                self.style_quiet(LAYOUT_LABEL_STYLE)
+            };
+            let shaped = Arc::new(self.fonts.shape(tag, &style, None));
+            let m = self.fonts.vertical_metrics(&style);
+            let desc = if has_descender(tag) { m.descent } else { Nm::ZERO };
+            let below = tag_outside(fp, LabelFit::Below, shaped.advance(), &m, desc);
+            let above = tag_outside(fp, LabelFit::Above, shaped.advance(), &m, desc);
+            outside.push((fp, Some([above, below.clone()])));
+            out.push(PlacedOnPage {
+                text: tag,
+                shaped,
+                number: None,
+                placed: below,
+                entity,
+                style,
+            });
+        }
         // Crowded labels move apart: each label placed outside its footprint, left to right, takes the first place
         // that overlaps no label placed before it: its first side, the other side, then the same one stack level
         // further out on either side, and so on; a place other than the first must stay on the surface. Labels
@@ -1195,7 +1221,8 @@ impl Builder<'_> {
             taken.push(out[i].placed.knockout);
         }
         if report {
-            for o in &out {
+            // A placement's label is one a person moves; a gland's tag is not.
+            for o in out.iter().take(placements) {
                 self.out.panel_labels.insert(o.entity.0, o.placed.knockout);
             }
         }

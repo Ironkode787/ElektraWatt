@@ -246,8 +246,10 @@ impl ViewParts {
                 valve_cells: true,
                 plug_notes: true,
                 bridges: true,
+                // The glands' tags are labels too (the holes of the surface).
                 panel: Parts {
                     labels: true,
+                    features: true,
                     ..Parts::NONE
                 },
                 ..drawn
@@ -263,10 +265,10 @@ impl ViewParts {
                         surface: layer == Layer::Surface,
                         carriers: layer == Layer::Carriers,
                         placements: layer == Layer::Placements,
-                        // The carriers are cut around the labels' knockout boxes.
+                        // The carriers are cut around the labels' knockout boxes, the glands' tags among them.
                         labels: layer == Layer::Carriers,
                         behind: layer == Layer::Highlights,
-                        features: layer == Layer::Features,
+                        features: matches!(layer, Layer::Features | Layer::Carriers),
                     },
                     needs_panel: true,
                     ..drawn

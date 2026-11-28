@@ -234,3 +234,41 @@ fn a_gland_of_a_cable_without_an_outer_diameter_is_refused_with_the_lack() {
     assert_eq!(lack.copy, part.copy, "the cable's part");
     assert_eq!(lack.field, "sections.cable.outer_diameter");
 }
+
+/// The bottom's glands print their cables' tags as the fittings print theirs: each under its gland with a leader, and
+/// tags that would overlap stand apart (the sample's three glands at 32 mm and 30 mm centres).
+#[test]
+fn the_tags_of_a_row_of_glands_stand_apart() {
+    let s = common::sample();
+    let q = s.query();
+    let page = q
+        .get::<ew_derive::PageOrder>(())
+        .entries
+        .iter()
+        .find(|e| e.folio == "905")
+        .map(|e| e.page)
+        .expect("the bottom's page 905");
+    let layer = ew_api::output::page_layer(&q, page, ew_dl::Layer::Labels);
+    let boxes: Vec<(String, ew_units::Rect)> = layer
+        .list
+        .items
+        .iter()
+        .filter_map(|i| match &i.kind {
+            ew_dl::ItemKind::Glyphs(run) if ["-101W1", "-103W1", "-104W1"].contains(&run.text.as_str()) => {
+                let q = run.layout_quad();
+                Some((run.text.clone(), ew_units::Rect::from_points(q[0], q[2])))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(boxes.len(), 3, "{boxes:?}");
+    for (n, (a, ra)) in boxes.iter().enumerate() {
+        for (b, rb) in &boxes[n + 1..] {
+            let apart = ra.max().x <= rb.min().x
+                || rb.max().x <= ra.min().x
+                || ra.max().y <= rb.min().y
+                || rb.max().y <= ra.min().y;
+            assert!(apart, "{a} {ra:?} and {b} {rb:?} overlap");
+        }
+    }
+}

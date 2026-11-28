@@ -155,8 +155,9 @@ fn a_front_s_tag_stands_outside_it_a_gland_names_its_cable_and_the_door_s_edge_i
         tag.max().y <= fp.min().y || tag.min().y >= fp.max().y,
         "above or below the front, never across its centre: {tag:?} {fp:?}"
     );
-    // The gland's tag under its nut's room: the centre 125 mm up is paper y 225 mm, the nut 2.4 mm across.
-    let cable = word(&texts(&v, Layer::Features), "-101W1");
+    // The gland's tag under its nut's room, a label with a leader: the centre 125 mm up is paper y 225 mm, the nut
+    // 2.4 mm across.
+    let cable = word(&texts(&v, Layer::Labels), "-101W1");
     assert!(cable.min().y >= Nm(226_200_000), "under the gland: {cable:?}");
     // The door's edge above the sheet's upper edge (paper y 90 mm).
     let edge = word(&texts(&v, Layer::Surface), "Door's edge");
