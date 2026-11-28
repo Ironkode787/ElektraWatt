@@ -269,7 +269,9 @@ impl ShellModel {
                 // it ("PLC" shows the PLC panel before PLC grid and PLC workspace); not over a command of that very
                 // name, which it is a view beside ("parts" shows Parts, the place, before the Parts panel).
                 let exact = button.label.to_lowercase() == query.trim().to_lowercase()
-                    && !ranked.iter().any(|r| r.entry.label.eq_ignore_ascii_case(&button.label));
+                    && !ranked
+                        .iter()
+                        .any(|r| r.entry.label.eq_ignore_ascii_case(&button.label));
                 let label = if exact { button.label.as_str() } else { "" };
                 let Some(rank) = rank(query, label, names, button.word, 0, state.is_ok()) else {
                     continue;

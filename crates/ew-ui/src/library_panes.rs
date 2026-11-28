@@ -84,7 +84,15 @@ fn parts_lead(ui: &mut Ui, lead: strings::Key<'static>, events: &mut Vec<Event>)
             ui.set_width(ui.available_width() - t.space_4);
             ui.add(egui::Label::new(components::small_secondary(&t, strings::text(lead))).wrap());
             ui.add_space(t.space_1);
-            if components::button(ui, Kind::Secondary, strings::text(key!("nav-open-parts")), None, 0.0).clicked() {
+            if components::button(
+                ui,
+                Kind::Secondary,
+                strings::text(key!("nav-open-parts")),
+                None,
+                0.0,
+            )
+            .clicked()
+            {
                 events.push(Event::Action("parts.open", json!({})));
             }
         });

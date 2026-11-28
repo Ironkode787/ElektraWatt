@@ -1060,19 +1060,18 @@ fn a_page_type_without_symbol_tools_refuses_the_editing_actions() {
     let mut s = shell(&tmp, "1");
     let kind = ew_viewmodel::ew_api::output::page_kind_name(&s.page_rows()[s.page_index()].kind);
     assert_eq!(kind, "title_page", "folio 1 is the title page");
-    for action in [
-        "tool.place",
-        "tool.place_part",
-        "strip.new",
-        "tool.move",
-        "edit.delete_selection",
-    ] {
+    for action in ["tool.place", "strip.new", "tool.move", "edit.delete_selection"] {
         assert_eq!(
             refused(&mut s, action, json!({})),
             "reason-page-type-no-symbols",
             "{action}"
         );
     }
+    // The device browser says where devices go and where a part is seen and made.
+    assert_eq!(
+        refused(&mut s, "tool.place_part", json!({})),
+        "reason-page-type-no-devices"
+    );
     assert_eq!(
         refused(&mut s, "place.pick", json!({"symbol": "ew.iec.mcb-1p@qet10"})),
         "reason-page-type-no-symbols"
