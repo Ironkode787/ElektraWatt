@@ -24,6 +24,7 @@ what the owner's test of 0.3.5 finds is added here.
 
 #### The page's drawing
 
+- FT-2357 `ew-scene, content`: A symbol cannot list more than ten text slots in its "full" arrangement: the starter symbols' test `text_slots_and_arrangements` compares a symbol's slots in numeric order, while a set is stored in the order of its JSON text ("10" before "2"). Seen while giving the power supply its symbol (FT-2206); no starter symbol has more than ten now.
 
 
 #### A command's words
@@ -45,6 +46,7 @@ only as part of a change that holds on every page (doc 06a, "What Arrange and ro
 - FT-2106 `ew-drafting`: On a fluid page a one-way flow control set against a valve terminal's outline, its inlet pin on the outline and facing into the terminal, leaves the tube from its valve without a way, and Arrange and route may leave it and the cylinder it feeds where they stand (the cylinder named as standing against rule F1); the same page with the flow control two steps off the outline arranges whole, every tube routed. **Page:** a terminal of three valves with a cylinder beside its free end, whose flow controls stand at the outline's right edge (built in the fix round's bundle J, 2026-11-22, after the persona runs' fluid jobs); whether Arrange moves the flow control depends on the order of the IDs.
 - FT-2107 `ew-drafting`: A part that stands level beside the part that feeds it stays there: where a wire runs from a symbol's lower pin to the upper pin of one of the same height standing level beside it, Arrange and route leaves the second where it stands and its wire goes down, across, up over it and down into its pin (four corners), against rule E1 (doc 06a §1.6); with the second two steps or more higher or lower, Arrange sets it in line under the first with a straight wire. The rest of FT-1896's "a wire goes round a part where the part could stand in line". **Page:** a small page built in the review before 0.3.5's second candidate (2026-11-22): an incoming mark feeding a contact (upright, two steps wide and four high, pins up and down), a lamp of the same shape level beside it 2 to 6 steps to either side, the contact's lower pin wired to the lamp's upper pin, with and without the lamp's lower pin wired on to an outgoing mark: all twelve placements kept the lamp beside the contact.
 - FT-2111 `ew-drafting, ew-commands`: A grid change draws every wire of the page anew (doc 06 §8 item 3), and the router's drawing replaces the person's: the rails move to two steps from the pins they tap, the return wire of a coil lying flat runs along the coils' row to the next circuit's drop where dropping to the rail at once is as long (the search takes right before down), the neighbour's data text steps aside for it, and four turn-backs come where the person drew none. Changing to 4 mm and back to the QElectroTech grid gives the same on the old grid, the parts where they stood, so the fit's places are not the cause and it is not FT-2105 (every wire is routed). It needs the grid change to carry each stored route onto the new grid where it stays free of faults, or the router to take, of equal least paths, the one that turns towards the rail at once. **Page:** a persona run's control page (2026-11-22): two rails, four coils and a lamp under five contacts and buttons, the first coil lying flat.
+- FT-2358 `ew-drafting`: A black box without pins on its bottom side is an obstacle to the router only as far as its body reaches. Seen on the sample's page 101 while the power supply was drawn as a black box; no page shows it since it has its symbol (FT-2206).
 
 ## What the rework of 0.3.5 left
 
@@ -72,6 +74,9 @@ behaviour only where it says so):
 Rows for M4, manufacturing and the 2D/3D panel ([ROADMAP.md](../../ROADMAP.md)).
 
 - FT-1905 `ew-model, ew-checks, ew-scene`: Three things a draughtsman's drawing shows and the model cannot hold: a wire that arrives at a pin and bends into the next one by a slanted corner (EW-CORE-068 allows a shared beginning only at a right angle); a text that reads downward (the program turns it to read upward); a length that is "about". Each is a format change; the first production job did without them (owner, 2026-11-20).
+- FT-2355 `ew-derive, content`: The bus cable's cores name the port, not the plug's clamp: the sample's -105W1 prints A, B and SHIELD each from "-104A1:DP" to "-201K1:DP" in the cable overview, as the plug EW-GEN-PLG-1 has no clamps in the model (its termination switch is data of its own). The plug's clamps A, B and the shield as the ends the cores land on, the switch beside them.
+- FT-2356 `ew-api, ew-derive`: The earth stud: the sample's door is bonded by no wire, as a wire from the door to the stud -103W2 on the plate gets a way through the hinge of 1450 mm or more; a draughtsman bonds the door to a stud on the body beside the hinge, which needs the side wall as a surface Route lays across. Placing a screwed part on the plate snaps it to X 489, Y 41 where the hole typed by hand stood at 490, 40: the placing grid does not reach a typed position.
+- FT-2359 `ew-derive`: The holes of a surface are numbered in the order they are made (FR-LAY-056), not as a fitter reads them: on the sample's bottom (page 905) the bulkhead fittings H1–H4 at X 400–490 come before the glands H5 at 141.5, H6 at 80 and H7 at 112. Numbering left to right, then top to bottom, changes the requirement first.
 
 ## M5
 
@@ -80,6 +85,7 @@ answers is deleted with a line in its report.
 
 - FT-1760 `ew-commands` (WP-S1.35): N-FL-4 makes a `drives` link from a valve's working port's own net only, so a cylinder behind a throttle gets none by itself (the checks follow the path through it since M3's review).
 - FT-1732 `content, ew-reports` (WP-S1.36): The tube cut list has no cut allowance and no order increment, and the tube labels no marker part: none has part data yet (WP-S1.25).
+- FT-2360 `ew-reports` (WP-S1.36): The cut list's tube rows leave For empty, where a cable's row names its cable: the sample's EW-GEN-TUB-6 rows (2 × 100, 400, 4 × 500 and 2 × 2500 mm) do not say which tube each piece is.
 - FT-1783 `ew-viewmodel, ew-ui` (WP-S1.36): A tube's size is chosen in the Tube tool's bar, beside its line kind; it takes the project's default now.
 - FT-1801 `ew-viewmodel` (WP-S1.36): A tube drawn in a project without a default tube stops for the project's fluid settings; offer the size where the tube is drawn.
 - FT-1769 `ew-api, ew-viewmodel` (WP-S2.21): A valve terminal part that comes in several sizes is not asked for its size when it is placed: the number of positions is the part's, and a part that names its sizes changes the part record, which the format grows only additively (decide how a part names them first).
