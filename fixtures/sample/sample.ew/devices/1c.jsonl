@@ -1,3 +1,5 @@
 {"$k":"device","id":"019b76da-a81c-7000-8000-00000000001c","tag":{"letter":"X","counter":3},"kind":"terminal","parts":[{"part":{"copy":"a6c45e26-ccfe-5015-b5a2-cca67d92f600"},"qty":"1"}],"terminal":{"strip":"019b76da-a815-7000-8000-000000000015","seq":3,"designation":"L3"}}
+{"$k":"device","id":"019b76da-a91c-7000-8000-00000000011c","tag":{"letter":"X","counter":4},"parts":[{"part":{"copy":"470bd50f-b778-5bf5-ad21-d98c797c63b4"},"qty":"1"}]}
 {"$k":"function","id":"019b76da-a81d-7000-8000-00000000001d","device":"019b76da-a81c-7000-8000-00000000001c","def":"4a2f9ef1-5675-5510-9b47-ca86a6a84cce"}
+{"$k":"function","id":"019b76da-a91d-7000-8000-00000000011d","device":"019b76da-a91c-7000-8000-00000000011c","def":"508ad053-eccb-5c17-82a8-cdaab270c20e","template_entry":0}
 {"$k":"potential_def","id":"019b76da-a859-7000-8000-000000000059","at":{"cp":["019b76da-a81d-7000-8000-00000000001d",1]},"name":"L3","ptype":"l3","voltage":"400","env":{"ac_dc":"ac"}}

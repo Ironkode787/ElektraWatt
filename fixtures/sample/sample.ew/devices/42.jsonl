@@ -1,0 +1,2 @@
+{"$k":"device","id":"019b76da-a942-7000-8000-000000000142","tag":{"letter":"E","counter":1},"parts":[{"part":{"copy":"84561b72-0ce8-595c-be21-8f336a7167ee"},"qty":"1"}]}
+{"$k":"function","id":"019b76da-a943-7000-8000-000000000143","device":"019b76da-a942-7000-8000-000000000142","def":"c15149e0-a49b-52a4-8e9b-dede426d0f22","template_entry":0}

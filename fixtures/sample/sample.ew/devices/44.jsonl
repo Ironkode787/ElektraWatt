@@ -1,2 +1,0 @@
-{"$k":"device","id":"019b76da-a944-7000-8000-000000000144","tag":{"letter":"B","counter":1},"structure":{"location":"019b76da-a805-7000-8000-000000000005"},"parts":[{"part":{"copy":"e537631b-9c30-5c31-b84d-2d6a6ed62ba0"},"qty":"1"}]}
-{"$k":"function","id":"019b76da-a945-7000-8000-000000000145","device":"019b76da-a944-7000-8000-000000000144","def":"d9fa054e-2d79-58ae-bf1a-fcc5c0e03e99","template_entry":0}

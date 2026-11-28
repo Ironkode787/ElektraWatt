@@ -542,6 +542,19 @@
 {"action":"ui.dismiss","params":{}}
 {"action":"select.set","params":{"refs":["wire:-X1031:SH/b -> -103M1:PE"]}}
 {"action":"cable.from_wires","params":{"tag":"-103W1","type":"4G2.5","cores":"SHIELD"}}
+{"action":"cursor.set","params":{"x_mm":103.734,"y_mm":140.267}}
+{"action":"tool.place","params":{}}
+{"action":"place.pick","params":{"part":"EW-GEN-EST-6","letter":"X"}}
+{"action":"canvas.activate","params":{"alt":true}}
+{"action":"ui.dismiss","params":{}}
+{"action":"tool.wire","params":{}}
+{"action":"cursor.set","params":{"x_mm":93.295,"y_mm":127.219}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":103.734,"y_mm":127.219}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":103.734,"y_mm":140.267}}
+{"action":"canvas.activate","params":{}}
+{"action":"ui.dismiss","params":{}}
 {"action":"page.new","params":{"folio":"201","title":"Pneumatics","type":"fluid","section":"2"}}
 {"action":"page.goto","params":{"folio":"201"}}
 {"action":"select.set","params":{"refs":["folio:201"]}}
@@ -903,8 +916,8 @@
 {"action":"navigator.show","params":{"kind":"connections"}}
 {"action":"navigator.table","params":{"kind":"connections","on":true}}
 {"action":"table.set","params":{"kind":"connections","column":"cross_section","value":"2.5","rows":["101.1","101.2","101.3","101.5","101.7","101.8","101.9","101.10","101.11"]}}
-{"action":"table.set","params":{"kind":"connections","column":"length","value":"400","rows":["101.1"]}}
-{"action":"table.set","params":{"kind":"connections","column":"to_end","value":"ring lug","rows":["101.4"]}}
+{"action":"table.set","params":{"kind":"connections","column":"length","value":"750","rows":["103.8"]}}
+{"action":"table.set","params":{"kind":"connections","column":"to_end","value":"ring lug","rows":["103.8"]}}
 {"action":"strip.edit","params":{"strip":"-X1021"}}
 {"action":"table.cell","params":{"kind":"strips","row":"-X1021:1","column":"bridge_part"}}
 {"action":"part.choose","params":{}}

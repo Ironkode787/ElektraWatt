@@ -1,2 +1,6 @@
 {"$k":"device","id":"019b76da-a880-7000-8000-000000000080","tag":{"letter":"X","counter":4},"kind":"terminal","parts":[{"part":{"copy":"a6c45e26-ccfe-5015-b5a2-cca67d92f600"},"qty":"1"}],"terminal":{"strip":"019b76da-a876-7000-8000-000000000076","seq":4,"designation":"4"}}
+{"$k":"device","id":"019b76da-a980-7000-8000-000000000180","tag":{"letter":"W","counter":1},"parts":[{"part":{"copy":"4cb8c611-ed4d-5697-be54-2ad1741e4fed"},"qty":"1"}],"cable":{"length":{"manual":8000000000}}}
 {"$k":"function","id":"019b76da-a881-7000-8000-000000000081","device":"019b76da-a880-7000-8000-000000000080","def":"4a2f9ef1-5675-5510-9b47-ca86a6a84cce"}
+{"$k":"conductor","id":"019b76da-a981-7000-8000-000000000181","cable":"019b76da-a980-7000-8000-000000000180","core":"A","colour":["GN"]}
+{"$k":"conductor","id":"019b76da-a982-7000-8000-000000000182","cable":"019b76da-a980-7000-8000-000000000180","core":"B","colour":["RD"]}
+{"$k":"conductor","id":"019b76da-a983-7000-8000-000000000183","cable":"019b76da-a980-7000-8000-000000000180","core":"SHIELD","shield":true}

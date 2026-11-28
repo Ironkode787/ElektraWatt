@@ -1589,6 +1589,31 @@ pub(crate) fn defs() -> Vec<Def> {
             sections: None,
             unit: None,
         },
+        // The earth stud of a mounting plate with its hardware, drawn as the protective earth point: it stands in the
+        // plate's hole for it (a hole the person adds), so it mounts on no surface of its own.
+        Def {
+            number: "EW-GEN-EST-6",
+            kind: None,
+            description: [
+                "Earth stud M6 × 20 with two nuts, two washers and a serrated lock washer",
+                "Aardbout M6 × 20 met twee moeren, twee onderlegringen en een tandveerring",
+            ],
+            cps: vec![("PE", Some("pe"))],
+            template: vec![("ew.fn.pe", true, vec![0])],
+            contacts: Vec::new(),
+            tech: Vec::new(),
+            plc: None,
+            mech: Some(Mech {
+                width: "12",
+                height: "12",
+                depth: Some("25"),
+                mount: Some("none"),
+                front: Some("round"),
+                holes: Vec::new(),
+            }),
+            sections: None,
+            unit: None,
+        },
         Def {
             number: "EW-GEN-DI-1",
             kind: None,

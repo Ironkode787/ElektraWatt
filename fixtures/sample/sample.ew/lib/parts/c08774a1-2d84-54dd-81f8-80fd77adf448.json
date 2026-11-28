@@ -1,0 +1,34 @@
+{
+  "$k": "part",
+  "id": "c08774a1-2d84-54dd-81f8-80fd77adf448",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "c7fe1581-5c68-5e10-97b3-77dd69e3575d",
+  "version": "0.1.1",
+  "sha256": "sha256:6c8f240255f6d5f80e34bd2b51be169af0eef420036520a8107e0b52fe44f7aa",
+  "meta": {"key": "EW-GEN-EST-6", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-EST-6",
+  "description": {
+    "en": "Earth stud M6 × 20 with two nuts, two washers and a serrated lock washer",
+    "nl": "Aardbout M6 × 20 met twee moeren, twee onderlegringen en een tandveerring"
+  },
+  "category": ["EarthingBar", "ProtectiveEarth", "Point"],
+  "cp_pattern": [{"idx": 0, "designation": "PE", "potential_role": "pe"}],
+  "function_template": [
+    {
+      "fndef": {
+        "library": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+        "item": "5577d486-8f2b-55ca-b96d-fc598876290f",
+        "version_req": "^0.1",
+        "key": "ew.fn.pe"
+      },
+      "main": true,
+      "cps": [0]
+    }
+  ],
+  "mech": {"width": 12000000, "height": 12000000, "depth": 25000000, "mount_kind": "none", "front_shape": "round"}
+}

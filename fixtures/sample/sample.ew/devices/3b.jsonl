@@ -1,0 +1,10 @@
+{"$k":"device","id":"019b76da-a93b-7000-8000-00000000013b","tag":{"letter":"A","counter":2,"scheme":"child"},"parent":"019b76da-a939-7000-8000-000000000139","position":2,"parts":[{"part":{"copy":"acd7031d-3da4-5a99-94d0-c980d673631c"},"qty":"1"}],"plc_module":{}}
+{"$k":"function","id":"019b76da-a940-7000-8000-000000000140","device":"019b76da-a93b-7000-8000-00000000013b","def":"3d012b01-31ef-5047-a43d-2b74f9049911","kind":"black_box","template_entry":0}
+{"$k":"channel","id":"73244f16-2506-5d19-85dd-234d45f0821a","module":"019b76da-a93b-7000-8000-00000000013b","number":0,"kind":"do","binding":{"cp":["019b76da-a940-7000-8000-000000000140",0]}}
+{"$k":"channel","id":"59eab6cd-9e52-5442-8901-e76ff5a1827b","module":"019b76da-a93b-7000-8000-00000000013b","number":3,"kind":"do","binding":{"cp":["019b76da-a940-7000-8000-000000000140",3]}}
+{"$k":"channel","id":"05607bf7-5b54-53e5-8996-940747695d4b","module":"019b76da-a93b-7000-8000-00000000013b","number":7,"kind":"do","binding":{"cp":["019b76da-a940-7000-8000-000000000140",7]}}
+{"$k":"channel","id":"83975ffe-0da6-5f6a-9340-457d554512df","module":"019b76da-a93b-7000-8000-00000000013b","number":6,"kind":"do","binding":{"cp":["019b76da-a940-7000-8000-000000000140",6]}}
+{"$k":"channel","id":"47d60913-1794-5816-9570-ce0d101d8570","module":"019b76da-a93b-7000-8000-00000000013b","number":4,"kind":"do","binding":{"cp":["019b76da-a940-7000-8000-000000000140",4]}}
+{"$k":"channel","id":"a5b48259-da48-5d41-9ad4-766833c66981","module":"019b76da-a93b-7000-8000-00000000013b","number":2,"kind":"do","binding":{"cp":["019b76da-a940-7000-8000-000000000140",2]}}
+{"$k":"channel","id":"e92d9226-b8e0-5b93-a34d-962c8282503e","module":"019b76da-a93b-7000-8000-00000000013b","number":1,"kind":"do","binding":{"cp":["019b76da-a940-7000-8000-000000000140",1]}}
+{"$k":"channel","id":"e86603be-c5c9-5ceb-aecb-1dc95abf77dc","module":"019b76da-a93b-7000-8000-00000000013b","number":5,"kind":"do","binding":{"cp":["019b76da-a940-7000-8000-000000000140",5]}}
