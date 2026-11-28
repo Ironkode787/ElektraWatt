@@ -127,7 +127,7 @@ pub(super) fn surface_words(q: &Q, surface: Option<Id<MountingSurface>>) -> ew_l
 }
 
 /// The mounting surface a placement sits on: its carrier's surface, or the surface itself.
-fn placement_surface(q: &Q, pl: &Placement) -> Option<Id<MountingSurface>> {
+pub(super) fn placement_surface(q: &Q, pl: &Placement) -> Option<Id<MountingSurface>> {
     match &pl.carrier {
         CarrierRef::Carrier(c) => q.table::<Carrier>().get(*c).map(|c| c.surface),
         CarrierRef::Surface(s) => Some(*s),

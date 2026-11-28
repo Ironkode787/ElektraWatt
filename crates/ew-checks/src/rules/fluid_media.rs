@@ -18,7 +18,8 @@ use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
 use ew_schema::{
-    AcDc, ContactKind, CpOverride, Device, DeviceState, FluidPortRole, Function, Kind, Medium, SupplyKind,
+    AcDc, ContactKind, CpOverride, Device, DeviceState, FluidPortRole, Function, Kind, Medium,
+    MountingSurface, Placement, SupplyKind, SurfaceKind,
 };
 use ew_units::Dec3;
 
@@ -872,7 +873,7 @@ impl Rule for LocationCrossing {
         }
         q.get::<TubeRows>(())
             .iter()
-            .filter(|r| r.location_change() && !at_bulkhead(q, r.from.at) && !at_bulkhead(q, r.to.at))
+            .filter(|r| r.location_change() && !in_a_wall(q, r.from.at) && !in_a_wall(q, r.to.at))
             .map(|r| {
                 let (text, text_nl) = tube_text(r);
                 let (from, to) = (r.from.location.clone(), r.to.location.clone());
@@ -890,14 +891,30 @@ impl Rule for LocationCrossing {
     }
 }
 
-/// Whether `end` is a port of a bulkhead: a function whose FnDef's category is a bulkhead (`FluidFitting / Bulkhead`),
-/// the starter part's or one a person made.
-fn at_bulkhead(q: &Q, end: EndpointKey) -> bool {
+/// Whether `end` is a port of a bulkhead in a wall: an in-line fitting ([`ew_derive::is_fitting`], whoever made its part)
+/// whose device is placed on a wall of its cabinet (a door, a side, the top or the bottom), so the tube ending there
+/// crosses its location's boundary through it. A fitting on the plate or placed nowhere is in no wall.
+fn in_a_wall(q: &Q, end: EndpointKey) -> bool {
     let EndpointKey::Cp(f, _) = end else {
         return false;
     };
-    q.functions()
-        .get(f)
-        .and_then(|f| q.fndefs().get(f.def))
-        .is_some_and(|d| d.item.category.1.as_str() == "Bulkhead")
+    let Some(function) = q.functions().get(f) else {
+        return false;
+    };
+    let fitting = q
+        .fndefs()
+        .get(function.def)
+        .is_some_and(|d| ew_derive::is_fitting(&d.item));
+    let surfaces = q.table::<MountingSurface>();
+    let placements = q.table::<Placement>();
+    fitting
+        && function.device.is_some_and(|d| {
+            q.idx().placements_of_device(d).any(|p| {
+                placements
+                    .get(p)
+                    .and_then(|pl| super::layout::placement_surface(q, pl))
+                    .and_then(|s| surfaces.get(s))
+                    .is_some_and(|s| s.kind != SurfaceKind::Plate)
+            })
+        })
 }

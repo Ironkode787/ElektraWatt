@@ -538,3 +538,28 @@ fn a_tube_through_a_bulkhead_raises_no_crossing_and_one_without_does() {
         "{named:?}"
     );
 }
+
+/// A fitting ends a location crossing only where it stands in a wall: the sample's -201X4 taken off the bottom (placed
+/// nowhere) is in no wall, so the tube from it to -201M1 in +FLD crosses without a bulkhead and EW-FL-014 names it;
+/// -201X5 to -201X7, on the bottom, still raise none.
+#[test]
+fn a_fitting_in_no_wall_ends_no_crossing() {
+    let s = common::sample();
+    let gone = device(&s, "-201X4");
+    let (project, mut records, lib) = common::sample_records();
+    let before = records.len();
+    records.retain(|r| !matches!(r, Record::Placement(p) if p.device == gone));
+    assert!(records.len() < before, "-201X4 was placed");
+    let s = common::session_of(project, records, lib);
+    let named: Vec<String> = s
+        .check(s.online_scheme(), ew_api::checks::CheckMode::Online)
+        .findings
+        .iter()
+        .filter(|f| f.rule == "EW-FL-014")
+        .map(|f| ew_api::checks::messages::render(f, "en-GB"))
+        .collect();
+    assert!(
+        named.len() == 1 && named[0].contains("-201X4:") && named[0].contains("from +CAB to +FLD"),
+        "{named:?}"
+    );
+}
