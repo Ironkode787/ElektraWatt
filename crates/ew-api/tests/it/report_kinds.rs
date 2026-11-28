@@ -587,5 +587,9 @@ fn a_cable_whose_cores_run_either_way_names_each_end_once() {
         .into_iter()
         .find(|r| r[1] == "-104W1" && r[2] == "EW-GEN-CBL-6")
         .expect("the field cable's row");
-    assert_eq!((row[6].as_str(), row[7].as_str()), ("-X1041", "-104B1"), "{row:?}");
+    assert_eq!(
+        (row[6].as_str(), row[7].as_str()),
+        ("-X1041", "-104B1"),
+        "{row:?}"
+    );
 }

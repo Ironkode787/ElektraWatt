@@ -185,7 +185,11 @@ fn the_bracket_row_counts_the_derived_brackets_and_prints_902() {
         .collect();
     assert_eq!(
         accessory_rows,
-        [Some("0.47".to_owned()), Some("2".to_owned()), Some("5".to_owned())]
+        [
+            Some("0.47".to_owned()),
+            Some("2".to_owned()),
+            Some("5".to_owned())
+        ]
     );
     assert!(
         matches!(

@@ -422,9 +422,7 @@ fn each_end_is_marked_with_its_far_end() {
     .expect("both-ends marking");
     let found = fits(&s);
     assert!(
-        found
-            .iter()
-            .any(|m| m.contains(" characters on a line of 12")),
+        found.iter().any(|m| m.contains(" characters on a line of 12")),
         "{found:?}"
     );
     run(

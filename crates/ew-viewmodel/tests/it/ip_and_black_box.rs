@@ -500,7 +500,10 @@ fn the_black_box_tool_with_a_card_part_gives_its_cps_that_report_its_device() {
         .clone();
     let b = rep.black_box.as_ref().unwrap();
     assert_eq!(b.outline.len(), 4);
-    assert!(index_of(&s, b.outline[1]).0 - index_of(&s, b.outline[0]).0 > 2, "it grew");
+    assert!(
+        index_of(&s, b.outline[1]).0 - index_of(&s, b.outline[0]).0 > 2,
+        "it grew"
+    );
     assert_eq!(b.cps.len(), 9);
     let device = rep.device.expect("a device");
     let _ = device;

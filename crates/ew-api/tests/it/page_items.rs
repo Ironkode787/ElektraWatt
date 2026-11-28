@@ -482,11 +482,14 @@ fn a_ticked_wire_always_prints_a_marker() {
             .find(|c| {
                 let o = &c.connection.overrides;
                 // No deviation either: no size or colour set at the levels 3 to 7 (a breaker's rating sizes one).
-                let deviates = q.get::<ConnWireProps>(c.connection.id).first().is_some_and(|(_, e)| {
-                    let set = |level: u8| (3..=7).contains(&level);
-                    e.csa.as_ref().is_some_and(|p| set(p.level()))
-                        || e.colour.as_ref().is_some_and(|p| set(p.level()))
-                });
+                let deviates = q
+                    .get::<ConnWireProps>(c.connection.id)
+                    .first()
+                    .is_some_and(|(_, e)| {
+                        let set = |level: u8| (3..=7).contains(&level);
+                        e.csa.as_ref().is_some_and(|p| set(p.level()))
+                            || e.colour.as_ref().is_some_and(|p| set(p.level()))
+                    });
                 c.marker.is_none()
                     && !matches!(c.connection.kind, ConnectionKind::Core(_))
                     && !o.show_marker
@@ -676,7 +679,11 @@ fn the_marker_modes_select_the_wires() {
     };
     // Explicit: the wires with an override of their own (the sample's wires before the breakers, sized by hand).
     assert!(!own.is_empty());
-    assert_eq!(mode(&mut s, "explicit"), own, "explicit: the overrides of their own");
+    assert_eq!(
+        mode(&mut s, "explicit"),
+        own,
+        "explicit: the overrides of their own"
+    );
     assert_eq!(mode(&mut s, "all"), wired, "one per wire");
     assert!(wired.len() > as_built.len());
     assert_eq!(mode(&mut s, "deviations"), deviating);

@@ -425,11 +425,7 @@ const DI_CARD: &str = r#"{"part": "EW-GEN-DI-1", "template": 0}"#;
 /// Draws a black box of `pick` with the grid corners `a` and `b` and returns the page rectangles `[x0, y0, x1, y1]`
 /// of its texts left of its outline (up to its edge): its caption.
 fn black_box_caption(s: &mut ShellModel, pick: &str, a: (i64, i64), b: (i64, i64)) -> Vec<[i64; 4]> {
-    done(
-        s,
-        "tool.black_box",
-        serde_json::from_str(pick).expect("a pick"),
-    );
+    done(s, "tool.black_box", serde_json::from_str(pick).expect("a pick"));
     for k in [a, b] {
         let p = grid_point(s, k);
         let q = s.canvas().unwrap().page().snapper.page_to_sheet(p);
@@ -604,11 +600,7 @@ fn a_wire_keeps_out_of_the_title_block() {
     // A coil left of the supply and one right of it, each found by its A2.
     let mut coil_a2 = |k: (i64, i64)| {
         let before = tables(&s);
-        place(
-            &mut s,
-            json!({"symbol": "ew.iec.coil@qet10", "letter": "K"}),
-            k,
-        );
+        place(&mut s, json!({"symbol": "ew.iec.coil@qet10", "letter": "K"}), k);
         tables(&s)
             .cps
             .iter()
@@ -621,10 +613,7 @@ fn a_wire_keeps_out_of_the_title_block() {
     done(&mut s, "tool.wire", json!({}));
     click(&mut s, a.at, false);
     click(&mut s, b.at, false);
-    assert_eq!(
-        new_ends(&before, &s),
-        [pair(a.label.as_str(), b.label.as_str())]
-    );
+    assert_eq!(new_ends(&before, &s), [pair(a.label.as_str(), b.label.as_str())]);
     let new = new_connections(&before, &tables(&s));
     let line = &new[0].polyline;
     assert!(

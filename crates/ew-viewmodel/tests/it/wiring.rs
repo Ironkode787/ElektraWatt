@@ -1235,7 +1235,11 @@ fn a_stored_route_and_a_contact_inserted_split_the_wire() {
             "kind": "connection", "targets": [w13.id.to_string()], "path": "overrides.csa", "value": "1.5"
         }}),
     );
-    let end = if at_e55(&w13.a) { "overrides.end_a" } else { "overrides.end_b" };
+    let end = if at_e55(&w13.a) {
+        "overrides.end_a"
+    } else {
+        "overrides.end_b"
+    };
     done(
         &mut s,
         "command.run",
@@ -1343,7 +1347,10 @@ fn a_stored_route_and_a_contact_inserted_split_the_wire() {
                 .collect::<Vec<_>>()
         })
         .collect();
-    assert!(rings.contains(&("-101G1".to_owned(), "PE".to_owned())), "{rings:?}");
+    assert!(
+        rings.contains(&("-101G1".to_owned(), "PE".to_owned())),
+        "{rings:?}"
+    );
     assert_eq!(
         kept.get("number"),
         None,

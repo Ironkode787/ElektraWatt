@@ -220,7 +220,10 @@ fn a_parts_list_links_each_device_to_its_main_representation() {
     }
     unlinked.sort_unstable();
     unlinked.dedup();
-    assert_eq!(unlinked, ["-101W1", "-103W1", "-104W1", "-105W1", "-UC1", "-UC1-U1"]);
+    assert_eq!(
+        unlinked,
+        ["-101W1", "-103W1", "-104W1", "-105W1", "-UC1", "-UC1-U1"]
+    );
     let f1 = rows
         .iter()
         .find(|r| r.cells[0] == "-101F1")

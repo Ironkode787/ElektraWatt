@@ -304,9 +304,18 @@ fn a_dutch_projects_title_page_and_dividers_print_the_programs_words_in_dutch() 
         page_texts(&english, "1", &[Layer::Frame]),
         page_texts(&dutch, "1", &[Layer::Frame]),
     );
-    for (word, dutch_word) in [("Company / Customer", "Bedrijf / Klant"), ("Created On", "Aangemaakt op")] {
-        assert!(en.iter().any(|t| t == word) && !en.iter().any(|t| t == dutch_word), "{en:?}");
-        assert!(nl.iter().any(|t| t == dutch_word) && !nl.iter().any(|t| t == word), "{nl:?}");
+    for (word, dutch_word) in [
+        ("Company / Customer", "Bedrijf / Klant"),
+        ("Created On", "Aangemaakt op"),
+    ] {
+        assert!(
+            en.iter().any(|t| t == word) && !en.iter().any(|t| t == dutch_word),
+            "{en:?}"
+        );
+        assert!(
+            nl.iter().any(|t| t == dutch_word) && !nl.iter().any(|t| t == word),
+            "{nl:?}"
+        );
     }
     let divider = |s: &Session| {
         let q = s.query();
@@ -322,8 +331,14 @@ fn a_dutch_projects_title_page_and_dividers_print_the_programs_words_in_dutch() 
         )
     };
     let ((en_title, en_section), (nl_title, nl_section)) = (divider(&english), divider(&dutch));
-    assert!(en_title.ends_with("Section 1 - Page 100 - 199 - Wiring Definition"), "{en_title}");
-    assert!(nl_title.ends_with("Sectie 1 - Pagina 100 - 199 - Wiring Definition"), "{nl_title}");
+    assert!(
+        en_title.ends_with("Section 1 - Page 100 - 199 - Wiring Definition"),
+        "{en_title}"
+    );
+    assert!(
+        nl_title.ends_with("Sectie 1 - Pagina 100 - 199 - Wiring Definition"),
+        "{nl_title}"
+    );
     assert_eq!(
         (en_section.as_str(), nl_section.as_str()),
         ("Section 1 - Wiring Definition", "Sectie 1 - Wiring Definition")

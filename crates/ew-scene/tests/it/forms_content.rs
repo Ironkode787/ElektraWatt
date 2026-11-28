@@ -156,7 +156,11 @@ fn identities_hash_and_meta() {
         assert_eq!(copy.item_id.as_uuid(), item, "{key}");
         assert_eq!(copy.id, id, "{key}");
         // The A4 title block took its Dutch labels in 1.1.0 (FT-1874), the cover frame its own in 1.1.0.
-        let version = if [TITLE_BLOCK_KEY, FRAME_COVER_KEY].contains(&key) { "1.1.0" } else { "1.0.0" };
+        let version = if [TITLE_BLOCK_KEY, FRAME_COVER_KEY].contains(&key) {
+            "1.1.0"
+        } else {
+            "1.0.0"
+        };
         assert_eq!(copy.version, version, "{key}");
         let digest = sha2::Sha256::digest(serde_json::to_string(&copy.item).unwrap().as_bytes());
         assert_eq!(copy.sha256, Sha256(digest.into()), "{key}: stale sha256");
@@ -419,10 +423,26 @@ type CoverRow = (&'static str, &'static str, Option<&'static str>);
 /// slot and print nothing.
 const COVER_GROUPS: [&[CoverRow]; 4] = [
     &[
-        ("Company / Customer", "Bedrijf / Klant", Some("{party.customer.name}")),
-        ("Project Description", "Projectomschrijving", Some("{project.long_description}")),
-        ("Drawing Identification", "Tekeningnummer", Some("{project.drawing_id}")),
-        ("Project Reference", "Projectreferentie", Some("{project.reference}")),
+        (
+            "Company / Customer",
+            "Bedrijf / Klant",
+            Some("{party.customer.name}"),
+        ),
+        (
+            "Project Description",
+            "Projectomschrijving",
+            Some("{project.long_description}"),
+        ),
+        (
+            "Drawing Identification",
+            "Tekeningnummer",
+            Some("{project.drawing_id}"),
+        ),
+        (
+            "Project Reference",
+            "Projectreferentie",
+            Some("{project.reference}"),
+        ),
     ],
     &[
         ("End User", "Eindgebruiker", Some("{party.end_user.name}")),

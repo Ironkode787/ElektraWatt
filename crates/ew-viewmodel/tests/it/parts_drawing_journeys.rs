@@ -796,14 +796,20 @@ fn his_own_symbol_of_the_supply_s_function_is_offered_beside_the_starter_s() {
     done(&mut s, "parts.back", json!({"discard": true}));
     done(&mut s, "parts.back", json!({}));
     done(&mut s, "tool.place", json!({}));
-    let offered = s.picker().expect("the browser").catalogue.symbols.iter().any(|r| {
-        r.fndef_key == "ew.fn.psu-ac-dc" && r.name.starts_with("Own supply")
-    });
+    let offered = s
+        .picker()
+        .expect("the browser")
+        .catalogue
+        .symbols
+        .iter()
+        .any(|r| r.fndef_key == "ew.fn.psu-ac-dc" && r.name.starts_with("Own supply"));
     assert!(offered, "his symbol offered for the supply's function");
     done(&mut s, "place.pick", json!({"part": "EW-GEN-PSU-1"}));
     click(&mut s, (10, 10));
     assert!(
-        placed(&s).iter().any(|k| k == "ew.iec.psu-ac-dc@qet10" || k == "ew.iec.psu-ac-dc"),
+        placed(&s)
+            .iter()
+            .any(|k| k == "ew.iec.psu-ac-dc@qet10" || k == "ew.iec.psu-ac-dc"),
         "{:?}",
         placed(&s)
     );

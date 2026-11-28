@@ -67,9 +67,9 @@ fn the_connections_table_opens_with_its_lengths_in_view_at_1920() {
     let cell = h
         .get_all_by_role(egui::Role::Cell)
         .find(|n| {
-            n.accesskit_node().label().is_some_and(|l| {
-                l.starts_with("Length mm") && l.chars().any(|c| c.is_ascii_digit())
-            })
+            n.accesskit_node()
+                .label()
+                .is_some_and(|l| l.starts_with("Length mm") && l.chars().any(|c| c.is_ascii_digit()))
         })
         .expect("101.1's Length cell")
         .rect();

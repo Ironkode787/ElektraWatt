@@ -106,7 +106,11 @@ fn fr_ext_006_counts_terminals_and_denies_attach() {
     let p = projection();
     let reader = p.reader(Profile::EW_SQL).unwrap();
     let set = reader.query("SELECT count(*) FROM api_v1_terminal").unwrap();
-    assert_eq!(set.rows[0][0].text(), "20", "-X1011: 5, -X1021: 8, -X1031: 5, -X1041: 2");
+    assert_eq!(
+        set.rows[0][0].text(),
+        "20",
+        "-X1011: 5, -X1021: 8, -X1031: 5, -X1041: 2"
+    );
     assert!(matches!(
         reader.query("ATTACH 'other.db' AS x"),
         Err(SqlError::NotAQuery(_))

@@ -82,8 +82,15 @@ fn routes_card_on_902_and_its_apply() {
     assert_eq!(typed.typed, Some(ew_units::Nm::from_mm(400)));
     assert!(typed.length.is_some());
     let stud = row(&card.typed, "103.8").expect("103.8 keeps its typed length");
-    assert_eq!((stud.typed, stud.length), (Some(ew_units::Nm::from_mm(750)), None));
-    let why = stud.reason.as_ref().map(|(_, t)| t.to_string()).unwrap_or_default();
+    assert_eq!(
+        (stud.typed, stud.length),
+        (Some(ew_units::Nm::from_mm(750)), None)
+    );
+    let why = stud
+        .reason
+        .as_ref()
+        .map(|(_, t)| t.to_string())
+        .unwrap_or_default();
     assert!(why.starts_with("-103W2 mounts on no surface of its own"), "{why}");
     assert!(card.laid().all(|w| w.number != "103.8"), "Route lays it no way");
     let duct = card.ducts.iter().find(|d| d.label == "Duct 1").expect("duct 1");

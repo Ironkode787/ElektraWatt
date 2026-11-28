@@ -42,7 +42,12 @@ fn wire_103() -> String {
     let ips: Vec<String> = text
         .lines()
         .filter(|l| l.contains("\"$k\":\"function\"") && l.contains("\"kind\":{\"ip\""))
-        .map(|l| serde_json::from_str::<Value>(l).unwrap()["id"].as_str().unwrap().to_owned())
+        .map(|l| {
+            serde_json::from_str::<Value>(l).unwrap()["id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
         .collect();
     let plain = text
         .lines()
