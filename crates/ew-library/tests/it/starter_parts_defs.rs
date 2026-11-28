@@ -648,18 +648,15 @@ pub(crate) fn defs() -> Vec<Def> {
         lamp("EW-GEN-LMP-3", ["Signal lamp, green", "Signaallamp, groen"], "GN"),
         lamp("EW-GEN-LMP-4", ["Signal lamp, yellow", "Signaallamp, geel"], "YE"),
         // The generic cables a panel builder reaches for, beside EW-GEN-CBL-1 (3G1.5).
-        with_diameter(
-            cable(
-                "EW-GEN-CBL-4",
-                [
-                    "Cable 2X0.75 mm², cores brown and blue",
-                    "Kabel 2X0,75 mm², aders bruin en blauw",
-                ],
-                "BN BU",
-                "0.75",
-                false,
-            ),
-            "5.5",
+        cable(
+            "EW-GEN-CBL-4",
+            [
+                "Cable 2X0.75 mm², cores brown and blue",
+                "Kabel 2X0,75 mm², aders bruin en blauw",
+            ],
+            "BN BU",
+            "0.75",
+            false,
         ),
         cable(
             "EW-GEN-CBL-5",
@@ -671,15 +668,18 @@ pub(crate) fn defs() -> Vec<Def> {
             "0.75",
             false,
         ),
-        cable(
-            "EW-GEN-CBL-6",
-            [
-                "Cable 4G0.75 mm², cores brown, black, grey and green-yellow",
-                "Kabel 4G0,75 mm², aders bruin, zwart, grijs en groen-geel",
-            ],
-            "BN BK GY GNYE",
-            "0.75",
-            false,
+        with_diameter(
+            cable(
+                "EW-GEN-CBL-6",
+                [
+                    "Cable 4G0.75 mm², cores brown, black, grey and green-yellow",
+                    "Kabel 4G0,75 mm², aders bruin, zwart, grijs en groen-geel",
+                ],
+                "BN BK GY GNYE",
+                "0.75",
+                false,
+            ),
+            "6.5",
         ),
         cable(
             "EW-GEN-CBL-7",

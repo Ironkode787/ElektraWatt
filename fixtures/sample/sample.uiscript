@@ -672,6 +672,18 @@
 {"action":"ui.dismiss","params":{}}
 {"action":"select.set","params":{"refs":["tag:-104B1"]}}
 {"action":"props.set","params":{"row":"device/derived.structure.location","value":"+FLD"}}
+{"action":"strip.new","params":{"letter":"X"}}
+{"action":"cursor.set","params":{"x_mm":56.762,"y_mm":119.39}}
+{"action":"tool.place","params":{}}
+{"action":"place.pick","params":{"designation":"1","strip":"-X??","part":"EW-GEN-TRM-1"}}
+{"action":"tool.mirror_y","params":{}}
+{"action":"canvas.activate","params":{"alt":true}}
+{"action":"ui.dismiss","params":{}}
+{"action":"cursor.set","params":{"x_mm":56.762,"y_mm":148.095}}
+{"action":"tool.place","params":{}}
+{"action":"place.pick","params":{"designation":"2","strip":"-X1041","part":"EW-GEN-TRM-1"}}
+{"action":"canvas.activate","params":{"alt":true}}
+{"action":"ui.dismiss","params":{}}
 {"action":"tool.wire","params":{}}
 {"action":"cursor.set","params":{"x_mm":22.838,"y_mm":88.076}}
 {"action":"canvas.activate","params":{}}
@@ -695,6 +707,10 @@
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":56.762,"y_mm":137.657}}
 {"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":56.762,"y_mm":145.486}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":56.762,"y_mm":150.705}}
+{"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":56.762,"y_mm":158.534}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
@@ -708,6 +724,10 @@
 {"action":"cursor.set","params":{"x_mm":77.638,"y_mm":88.076}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":56.762,"y_mm":129.829}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":56.762,"y_mm":121.999}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":56.762,"y_mm":116.781}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":56.762,"y_mm":108.952}}
 {"action":"canvas.activate","params":{}}
@@ -724,6 +744,11 @@
 {"action":"cursor.set","params":{"x_mm":38.495,"y_mm":88.076}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
+{"action":"select.set","params":{"refs":["wire:-X1041:1/b -> -104B1:13","wire:-104B1:14 -> -X1041:2/b"]}}
+{"action":"cable.new","params":{"part":"EW-GEN-CBL-6"}}
+{"action":"cable.from_wires","params":{"tag":"-W1","type":"4G0.75","cores":"BN BK"}}
+{"action":"select.set","params":{"refs":["tag:-104W1"]}}
+{"action":"props.set","params":{"row":"device/cable.length","value":"6"}}
 {"action":"page.new","params":{"folio":"105","title":"PROFIBUS DP","type":"bus_topology","section":"1"}}
 {"action":"page.goto","params":{"folio":"105"}}
 {"action":"select.set","params":{"refs":["folio:105"]}}
@@ -807,6 +832,7 @@
 {"action":"layout.feature_add","params":{"kind":"fixing","size":"M6","x":"490","y":"40","purpose":"Earth stud"}}
 {"action":"layout.surface_page","params":{"surface":"bottom"}}
 {"action":"layout.glands_place","params":{"cables":"tag:-101W1, tag:-103W1","x":"80","y":"125"}}
+{"action":"layout.glands_place","params":{"cables":"tag:-104W1","x":"141.5","y":"125"}}
 {"action":"report_block.new","params":{"kind":"hole_table","folio":"925"}}
 {"action":"page.goto","params":{"folio":"902"}}
 {"action":"layout.route","params":{}}

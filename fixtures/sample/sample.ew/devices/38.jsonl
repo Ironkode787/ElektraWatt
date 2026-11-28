@@ -1,0 +1,2 @@
+{"$k":"device","id":"019b76da-a938-7000-8000-000000000138","tag":{"letter":"X","counter":1},"kind":"terminal","parts":[{"part":{"copy":"a6c45e26-ccfe-5015-b5a2-cca67d92f600"},"qty":"1"}],"terminal":{"strip":"019b76da-a937-7000-8000-000000000137","seq":1,"designation":"1"}}
+{"$k":"function","id":"019b76da-a939-7000-8000-000000000139","device":"019b76da-a938-7000-8000-000000000138","def":"4a2f9ef1-5675-5510-9b47-ca86a6a84cce"}
