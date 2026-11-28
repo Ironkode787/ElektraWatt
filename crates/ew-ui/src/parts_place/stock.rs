@@ -122,7 +122,7 @@ pub(super) fn strip(ui: &mut Ui, shell: &ShellModel, read_only: bool, events: &m
                 StockPlace::In { place, of } => {
                     strings::format(key!("parts-stock-in"), &[&place.to_string(), &of.to_string()])
                 }
-                StockPlace::Out => strings::text(key!("parts-stock-out")).to_owned(),
+                StockPlace::Out { .. } => strings::text(key!("parts-stock-out")).to_owned(),
             };
             // The buttons at the right, the line in the room they leave, wrapped.
             ui.horizontal(|ui| {
@@ -156,7 +156,7 @@ pub(super) fn strip(ui: &mut Ui, shell: &ShellModel, read_only: bool, events: &m
                                 json!({ "op": "move", "to": place.saturating_sub(1).max(1) }),
                             );
                         }
-                        StockPlace::Out => button(
+                        StockPlace::Out { .. } => button(
                             ui,
                             strings::text(key!("parts-stock-add")),
                             refusal,

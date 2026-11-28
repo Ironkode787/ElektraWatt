@@ -1,0 +1,279 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The designer who brings his own parts in, as the re-test saw him (doc 07 §5.4, §5.9, §5.10), at the layer of the
+//! window's actions and with parts made in the test: (a) the workshop stock ordered from the Parts place, his wire, his
+//! ferrule and his marker before the generic ones; (b) three terminals given a rail at once and saved, the window
+//! saying how many are saved, what waits and for what; (c) a terminal's sheet naming the assembly list for its width,
+//! and a ferrule brought in by a table without its cross-sections said to lack them where it is read, saved and used.
+
+use crate::common::{Tmp, done};
+
+use ew_viewmodel::ew_api::library::LibraryTiers;
+use ew_viewmodel::ew_api::part_fields::Feature;
+use ew_viewmodel::ew_api::parts::PartScope;
+use ew_viewmodel::shell::{Mode, ShellModel};
+use serde_json::json;
+
+/// A shell in the window's mode whose person has his user folder (My parts) under `tmp`, no project open.
+fn with_my_parts(tmp: &Tmp) -> ShellModel {
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(mine)))
+}
+
+/// A new project at `name` under `tmp` from the built-in template.
+fn new_project(s: &mut ShellModel, tmp: &Tmp, name: &str) {
+    done(
+        s,
+        "file.new",
+        json!({"dir": tmp.0.join(name), "template": "builtin", "discard": true}),
+    );
+}
+
+/// Makes part `number` of maker Example from the card `start` with `fields`, and saves it.
+fn make(s: &mut ShellModel, start: &str, number: &str, fields: &[(&str, &str)]) {
+    done(s, "parts.new", json!({"start": start}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", number)]
+        .iter()
+        .chain(fields)
+    {
+        done(s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(s, "parts.save", json!({}));
+}
+
+/// The part as the list of Parts names it (`id:…`, `lib:…/…`), found by its number among the rows shown now.
+fn param(s: &ShellModel, number: &str) -> String {
+    s.parts_place()
+        .and_then(|p| p.found.iter().find(|f| f.offer.part_number == number))
+        .map(ew_viewmodel::ew_api::parts::PartFound::param)
+        .unwrap_or_else(|| panic!("{number} is not in the list"))
+}
+
+/// The stock's part numbers of kind `kind`, in its order, as the Workshop stock tab lists them.
+fn stock_of(s: &ShellModel, kind: &str) -> Vec<String> {
+    let place = s.parts_place().expect("Parts");
+    assert_eq!(place.scope, PartScope::Stock, "the Workshop stock shows");
+    place
+        .found
+        .iter()
+        .filter(|f| f.offer.kind == kind)
+        .map(|f| f.offer.part_number.clone())
+        .collect()
+}
+
+/// (a) From the Parts place he tells the program that the shop keeps his wire, his ferrule and his marker, before
+/// the generic ones. Edit stock… from the command search lands on the stock whatever the list showed (three terminals
+/// selected, the list narrowed to terminals); the tab offers his parts of each kind the stock holds; each added stands
+/// first of its kind, and his part's own banner says where Add to the stock puts it.
+#[test]
+fn a_shop_keeps_his_wire_ferrule_and_marker_before_the_generic_ones() {
+    let tmp = Tmp::new("retest-stock");
+    let mut s = with_my_parts(&tmp);
+    new_project(&mut s, &tmp, "p.ew");
+    done(&mut s, "parts.open", json!({}));
+    make(
+        &mut s,
+        "wire",
+        "H07-1.5-BU",
+        &[
+            ("sections.wire.csa", "1.5"),
+            ("sections.wire.colour", "BU"),
+        ],
+    );
+    make(
+        &mut s,
+        "ferrule",
+        "FER-1.5-BK",
+        &[
+            ("sections.ferrule.csa_min", "1.5"),
+            ("sections.ferrule.csa_max", "1.5"),
+        ],
+    );
+    make(&mut s, "marker", "WM-12", &[("sections.marker.marks", "wire")]);
+    for n in ["T-1", "T-2", "T-3"] {
+        make(&mut s, "terminal", n, &[]);
+    }
+    // Three terminals selected, the list narrowed to terminals, as he had it.
+    done(&mut s, "parts.find", json!({"scope": "mine", "kind": "terminal"}));
+    let rows: Vec<String> = ["T-1", "T-2", "T-3"].iter().map(|n| param(&s, n)).collect();
+    done(&mut s, "parts.open", json!({"part": rows[0]}));
+    done(&mut s, "parts.open", json!({"part": rows[1], "add": true}));
+    done(&mut s, "parts.open", json!({"part": rows[2], "add": true}));
+    assert!(s.many_sheet().is_some());
+    // Edit stock… from the command search, while Parts is open.
+    done(&mut s, "parts.stock", json!({}));
+    let place = s.parts_place().expect("Parts");
+    assert_eq!(place.scope, PartScope::Stock);
+    assert_eq!(place.kind, None, "the stock shows whole, not narrowed to terminals");
+    assert!(place.many.is_none() && place.sheet.is_none(), "the stock is what shows");
+    assert!(!place.found.is_empty(), "the generic stock of a new project");
+    // The tab offers his parts of each kind, and takes them there, each first of its kind.
+    for (kind, number) in [("wire", "H07-1.5-BU"), ("ferrule", "FER-1.5-BK"), ("marker", "WM-12")] {
+        let offers = s.stock_offers(kind);
+        let offer = offers
+            .iter()
+            .find(|o| o.offer.part_number == number)
+            .unwrap_or_else(|| panic!("the {kind}s offered hold {number}"));
+        assert!(
+            offers.iter().all(|o| o.offer.kind == kind),
+            "only {kind}s are offered for the {kind}s"
+        );
+        let part = offer.param();
+        // His part's own banner says where Add to the stock puts it.
+        if kind == "marker" {
+            done(&mut s, "parts.open", json!({"part": part}));
+            assert!(
+                matches!(
+                    s.open_stock_place(),
+                    Some(ew_viewmodel::shell::stock::StockPlace::Out { .. })
+                ),
+                "{number} is not in the stock yet"
+            );
+            done(&mut s, "parts.stock", json!({}));
+        }
+        done(&mut s, "parts.stock", json!({"op": "add", "part": part}));
+        assert_eq!(
+            stock_of(&s, kind).first().map(String::as_str),
+            Some(number),
+            "{number} stands first of its kind"
+        );
+        assert!(
+            s.parts_place().is_some_and(|p| p.sheet.is_none()),
+            "the stock stays in view"
+        );
+        assert!(
+            s.stock_offers(kind).iter().all(|o| o.offer.part_number != number),
+            "a part in the stock is offered no more"
+        );
+    }
+    // Moved down and back up, and taken out, from the tab.
+    let wire = param(&s, "H07-1.5-BU");
+    done(&mut s, "parts.stock", json!({"op": "move", "part": wire, "to": 2}));
+    assert_eq!(stock_of(&s, "wire")[1], "H07-1.5-BU");
+    done(&mut s, "parts.stock", json!({"op": "move", "part": wire, "to": 1}));
+    assert_eq!(stock_of(&s, "wire")[0], "H07-1.5-BU");
+    let marker = param(&s, "WM-12");
+    done(&mut s, "parts.stock", json!({"op": "remove", "part": marker}));
+    assert!(!stock_of(&s, "marker").contains(&"WM-12".to_owned()));
+}
+
+/// (b) Three terminals of his, one of which the project holds, given a rail at once: Save shows what changes before
+/// anything is written, naming every part it saves and the project's copy that changes; the status line says what
+/// waits and for what, and Save waits for the card; Apply saves them and says how many.
+#[test]
+fn three_terminals_given_a_rail_say_what_is_saved_and_what_waits() {
+    let tmp = Tmp::new("retest-many");
+    let mut s = with_my_parts(&tmp);
+    // Two made with no project open (My parts alone), the third in the project, which takes it.
+    done(&mut s, "parts.open", json!({}));
+    make(&mut s, "terminal", "DL-2.5", &[]);
+    make(&mut s, "terminal", "FT-4", &[]);
+    done(&mut s, "parts.back", json!({}));
+    new_project(&mut s, &tmp, "p.ew");
+    done(&mut s, "parts.open", json!({}));
+    make(&mut s, "terminal", "SM-TB-25-2L", &[]);
+    done(&mut s, "parts.find", json!({"scope": "mine", "kind": "terminal"}));
+    let rows: Vec<String> = ["SM-TB-25-2L", "DL-2.5", "FT-4"].iter().map(|n| param(&s, n)).collect();
+    done(&mut s, "parts.open", json!({"part": rows[0]}));
+    done(&mut s, "parts.open", json!({"part": rows[1], "add": true}));
+    done(&mut s, "parts.open", json!({"part": rows[2], "add": true}));
+    done(&mut s, "parts.field", json!({"field": "mech.mount_kind", "value": "ts35x7_5"}));
+    let save = || ew_viewmodel::actions::find("parts.save").expect("Save");
+    assert!(save().enabled_now(&s).is_ok(), "the typed rail can be saved");
+    assert_eq!(ew_viewmodel::status::waiting_text(&s), None);
+    done(&mut s, "parts.save", json!({}));
+    // The card waits: it names every part Save writes and the project's copy that changes, in words.
+    assert!(s.properties().card().is_some(), "the project holds one of them");
+    let summary = s.preview_summary().expect("the card's lead");
+    for n in ["SM-TB-25-2L", "DL-2.5", "FT-4"] {
+        assert!(summary.contains(n), "the card names {n}: {summary}");
+    }
+    assert_eq!(
+        ew_viewmodel::status::waiting_text(&s).as_deref(),
+        Some("3 parts wait for Apply")
+    );
+    assert!(
+        save().enabled_now(&s).is_err(),
+        "Save waits for the card: its Apply is the next step"
+    );
+    done(&mut s, "preview.apply", json!({}));
+    assert!(s.properties().card().is_none());
+    assert_eq!(ew_viewmodel::status::waiting_text(&s), None);
+    assert!(
+        crate::common::toast(&s).starts_with("3 parts saved to My parts."),
+        "{}",
+        crate::common::toast(&s)
+    );
+    assert!(s.many_sheet().is_some_and(|m| !m.changed), "nothing waits");
+    assert!(save().enabled_now(&s).is_err(), "nothing is left to save");
+}
+
+/// (c) A terminal made in the window without a width: its sheet names the assembly list among what it lacks, as the
+/// cabinet's sheet names the layout. A ferrule brought in by a table without the cross-sections it takes: What was
+/// read says that it lacks them as its sheet would; in the stock, first of its kind, the package names it as what the
+/// wire list cannot choose.
+#[test]
+fn a_terminal_and_a_ferrule_say_what_the_lists_need_of_them() {
+    let tmp = Tmp::new("retest-lists");
+    let mut s = with_my_parts(&tmp);
+    new_project(&mut s, &tmp, "p.ew");
+    done(&mut s, "parts.open", json!({}));
+    make(&mut s, "terminal", "SM-TB-25-2L", &[("mech.mount_kind", "ts35x7_5")]);
+    let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the saved terminal");
+    let width = open
+        .lacks
+        .iter()
+        .find(|l| l.feature == Feature::AssemblyList)
+        .expect("the assembly list is named among what it lacks");
+    assert!(
+        width.fields.iter().any(|f| f.path == "mech.width"),
+        "{:?}",
+        width.fields
+    );
+    // A ferrule brought in by a table without its cross-sections.
+    let table = tmp.0.join("ferrules.csv");
+    std::fs::write(
+        &table,
+        "Maker;Part number;Kind;Description\nExample;FER-1.5-BK;ferrule;Ferrule 1.5 mm2, black\n",
+    )
+    .unwrap();
+    done(&mut s, "parts.import", json!({"path": table.to_string_lossy()}));
+    let set = s
+        .parts_place()
+        .and_then(|p| p.set.as_deref())
+        .and_then(|s| s.set.as_ref())
+        .expect("the set");
+    let row = set.rows.iter().find(|r| r.number == "FER-1.5-BK").expect("the row");
+    let said = ew_viewmodel::shell::row_sentence(row).expect("What was read names the row");
+    assert!(
+        said.contains("A ferrule without the cross-sections it takes is chosen for no wire end."),
+        "{said}"
+    );
+    s.shutdown();
+    // The sample's wires, his ferrule first among the stock's ferrules.
+    let mut s = tmp.sample_in(Mode::Gui, true, "907");
+    done(&mut s, "parts.open", json!({}));
+    make(&mut s, "ferrule", "FER-1.5-BK", &[]);
+    done(&mut s, "parts.stock", json!({"op": "add"}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "package.export", json!({}));
+    let lines: Vec<String> = match s.dialog() {
+        Some(ew_viewmodel::shell::Dialog::Package(d)) => d
+            .rows
+            .iter()
+            .flat_map(|r| &r.lacks)
+            .filter(|l| l.text.starts_with("FER-1.5-BK: "))
+            .map(|l| format!("{} [{}]", l.text, l.action.1["field"]))
+            .collect(),
+        other => panic!("no Package… dialog: {other:?}"),
+    };
+    assert_eq!(
+        lines,
+        [
+            "FER-1.5-BK: A ferrule without the cross-sections it takes is chosen for no wire end. \
+             [\"sections.ferrule.csa_min\"]"
+        ]
+    );
+    s.shutdown();
+}

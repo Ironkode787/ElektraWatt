@@ -7,7 +7,7 @@
 //! the part is added, moved up or down or taken out (`parts.stock {op}`), each one `workshop.stock`, one undo step; Use
 //! this stock for new projects keeps it as the window's setting `shop_stock`.
 
-use ew_api::parts::PartScope;
+use ew_api::parts::{Lives, PartFound, PartScope};
 use ew_api::stock::StockChange;
 use serde_json::{Map, Value, json};
 
@@ -25,8 +25,12 @@ pub enum StockPlace {
         /// How many parts of its kind the stock holds.
         of: usize,
     },
-    /// It is of a kind the stock holds and is not in it.
-    Out,
+    /// It is of a kind the stock holds and is not in it: Add to the stock puts it first, before the `of` parts of its
+    /// kind the stock holds.
+    Out {
+        /// How many parts of its kind the stock holds.
+        of: usize,
+    },
 }
 
 /// The rule of the stock's kind `kind` (as the file spells it) in words, the heading's second half ("the first that
@@ -39,6 +43,13 @@ pub fn stock_rule(kind: &str) -> Option<&'static str> {
         "gland" => key!("parts-stock-rule-gland"),
         _ => return None,
     }))
+}
+
+/// How many parts of kind `kind` (as the file spells it) the project's workshop stock holds.
+fn stock_kind_count(session: &ew_api::Session, kind: &str) -> usize {
+    session
+        .parts_find("", PartScope::Stock, Some(kind), false, None, usize::MAX)
+        .len()
 }
 
 impl ShellModel {
@@ -61,8 +72,38 @@ impl ShellModel {
         }
         Some(match project.session.stock_place(open.sheet.copy) {
             Some((place, of)) => StockPlace::In { place, of },
-            None => StockPlace::Out,
+            None => StockPlace::Out {
+                of: stock_kind_count(&project.session, open.sheet.text("kind")),
+            },
         })
+    }
+
+    /// What the Workshop stock tab offers to add under kind `kind` (as the file spells it): his parts and the
+    /// libraries' of that kind that the stock does not hold, his own first; empty without a project or for a kind the
+    /// stock does not hold.
+    pub fn stock_offers(&self, kind: &str) -> Vec<PartFound> {
+        let Some(project) = &self.project else {
+            return Vec::new();
+        };
+        if stock_rule(kind).is_none() {
+            return Vec::new();
+        }
+        let session = &project.session;
+        let held = session.stock();
+        let mut found: Vec<PartFound> = session
+            .parts_find(
+                "",
+                PartScope::All,
+                Some(kind),
+                false,
+                Some(strings::rule_language().to_owned()),
+                usize::MAX,
+            )
+            .into_iter()
+            .filter(|f| !held.contains(&f.copy))
+            .collect();
+        found.sort_by_key(|f| f.lives != Lives::Mine);
+        found
     }
 
     /// `parts.stock {op?, part?, to?}` (Project ▸ Edit stock…, the Workshop stock view, module documentation): without

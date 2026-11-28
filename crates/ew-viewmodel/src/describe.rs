@@ -2283,7 +2283,7 @@ pub fn describe(model: &ShellModel) -> String {
             Some(crate::shell::stock::StockPlace::In { place, of }) => {
                 lines.push(format!("  stock {place} of {of}"))
             }
-            Some(crate::shell::stock::StockPlace::Out) => lines.push("  stock out".to_owned()),
+            Some(crate::shell::stock::StockPlace::Out { .. }) => lines.push("  stock out".to_owned()),
             None => {}
         }
         // The card of what Save changes stands beside the sheet.
