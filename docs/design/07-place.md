@@ -98,7 +98,8 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
   lack a datum a feature reads.
 - **A row** is two lines: the part number and the maker, then the description; at its right where the part lives
   (mine, starter, a library's name, only this project); a dot where it lacks something. With nothing searched the
-  list stands grouped by kind with counts, under Lately opened.
+  list stands grouped by kind with counts, under Lately opened; a part is one row, so one under Lately opened is not
+  listed again under its kind.
 - Enter or a click opens the row's part in the sheet. Several rows are selected with Shift and Ctrl (§5.9).
 
 The Symbols shelf lists symbols the same way: by name, what it is, its standard's number and keywords, with the

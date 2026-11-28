@@ -1199,3 +1199,5 @@ change here.
   pin under Connection points
 - text-change: a part's pins without Wired at say what follows and what to do: "Without where each pin is wired, a wire
   leaves a pin on the side its symbol draws it: choose another side under Wired at where the wire must leave there"
+- behaviour-change: in the list of Parts a part opened lately is one row, under Lately opened, and not again under its
+  kind

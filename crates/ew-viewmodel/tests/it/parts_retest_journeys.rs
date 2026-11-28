@@ -414,3 +414,27 @@ fn a_terminal_and_a_ferrule_say_what_the_lists_need_of_them() {
     );
     s.shutdown();
 }
+
+/// A part opened lately is one row of the list: under Lately opened, and not again under its kind.
+#[test]
+fn a_part_opened_lately_is_one_row_of_the_list() {
+    let tmp = Tmp::new("retest-recent");
+    let mut s = with_my_parts(&tmp);
+    new_project(&mut s, &tmp, "p.ew");
+    done(&mut s, "parts.open", json!({}));
+    make(&mut s, "accessory", "SM-EP-25", &[]);
+    done(&mut s, "parts.find", json!({"scope": "mine"}));
+    let place = s.parts_place().expect("Parts");
+    let at = place
+        .found
+        .iter()
+        .position(|f| f.offer.part_number == "SM-EP-25")
+        .expect("his end plate in the list");
+    let groups = place.list_groups();
+    let shown: Vec<_> = groups
+        .iter()
+        .filter(|(_, rows, _)| rows.contains(&at))
+        .map(|(g, _, _)| g.id().to_owned())
+        .collect();
+    assert_eq!(shown, ["recent"], "once, under Lately opened");
+}

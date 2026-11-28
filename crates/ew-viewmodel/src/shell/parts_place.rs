@@ -449,24 +449,32 @@ pub struct SymbolFound {
 
 impl PartsPlace {
     /// The list's groups as the window shows them, each with its rows as indices into [`PartsPlace::found`] and whether
-    /// it is folded: Lately opened, then a group per kind in the kinds' order.
+    /// it is folded: Lately opened, then a group per kind in the kinds' order, a part of Lately opened not again in its
+    /// kind's group: each part is one row.
     pub fn list_groups(&self) -> Vec<(ListGroup, Vec<usize>, bool)> {
         let mut out = Vec::new();
         let recent: Vec<usize> = (self.recent.iter())
             .filter_map(|c| self.found.iter().position(|f| f.copy == *c))
             .collect();
+        let mut kinds: Vec<&str> = (0..self.found.len())
+            .filter(|i| !recent.contains(i))
+            .map(|i| self.found[i].offer.kind.as_str())
+            .collect();
+        kinds.sort_unstable();
+        kinds.dedup();
+        let by_kind: Vec<(ListGroup, Vec<usize>)> = kinds
+            .into_iter()
+            .map(|k| {
+                let rows = (0..self.found.len())
+                    .filter(|i| self.found[*i].offer.kind == k && !recent.contains(i))
+                    .collect();
+                (ListGroup::Kind(k.to_owned()), rows)
+            })
+            .collect();
         if !recent.is_empty() {
             out.push((ListGroup::Recent, recent));
         }
-        let mut kinds: Vec<&str> = self.found.iter().map(|f| f.offer.kind.as_str()).collect();
-        kinds.sort_unstable();
-        kinds.dedup();
-        for k in kinds {
-            let rows = (0..self.found.len())
-                .filter(|i| self.found[*i].offer.kind == k)
-                .collect();
-            out.push((ListGroup::Kind(k.to_owned()), rows));
-        }
+        out.extend(by_kind);
         out.into_iter()
             .map(|(g, rows)| {
                 let shut = self.folded.contains(g.id());
@@ -476,21 +484,13 @@ impl PartsPlace {
     }
 
     /// The parts as the list shows them, from its top, as `parts.open` names them: the rows of the groups that are
-    /// open, a part that stands in two groups once, where it shows first.
+    /// open.
     pub fn shown_order(&self) -> Vec<String> {
-        let mut out: Vec<String> = Vec::new();
-        for (_, rows, shut) in self.list_groups() {
-            if shut {
-                continue;
-            }
-            for i in rows {
-                let p = self.found[i].param();
-                if !out.contains(&p) {
-                    out.push(p);
-                }
-            }
-        }
-        out
+        (self.list_groups().into_iter())
+            .filter(|(_, _, shut)| !shut)
+            .flat_map(|(_, rows, _)| rows)
+            .map(|i| self.found[i].param())
+            .collect()
     }
 
     /// The strip's sentence over the sheet: where the person came from with a purpose; `None` from the project's window.
