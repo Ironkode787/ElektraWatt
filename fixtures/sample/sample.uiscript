@@ -17,6 +17,7 @@
 {"action":"props.set","params":{"row":"project/people.customer","value":"Sample Customer"}}
 {"action":"props.set","params":{"row":"project/people.end_user","value":"Sample End User"}}
 {"action":"props.set","params":{"row":"project/people.author","value":"Sample Designer"}}
+{"action":"props.set","params":{"row":"project/people.checker","value":"Sample Checker"}}
 {"action":"page.goto","params":{"folio":"1"}}
 {"action":"select.set","params":{"refs":["folio:1"]}}
 {"action":"props.set","params":{"row":"page/kind","value":"Title page"}}
