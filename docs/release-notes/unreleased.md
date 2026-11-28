@@ -1121,3 +1121,44 @@ change here.
 - behaviour-change: in a window 1600 points wide or wider the left rail is 110 px wide and names each panel under its
   icon, a long name on two lines (a Dutch name breaks where its text marks it, "Onderbrekings-" / "punten"); a
   narrower window keeps the rail of icons with their tooltips. At 1920 × 1080 the canvas keeps 67 % of the width
+- behaviour-change: `table.set` that no cell takes is not done: without a table view it is refused ("No navigator
+  row"), and where every cell refuses the value it fails with the cell's own reason (read-only, or why the value does
+  not read); it answered Done where nothing changed
+- behaviour-change: the starter library 0.23.0 brings generic single-core wires (0.75, 1.5 and 2.5 mm² in black,
+  blue, dark blue and green-yellow), the ring lug EW-GEN-LUG-2.5-M6, the cable marker EW-GEN-MRK-4, the earth stud
+  EW-GEN-EST-6 (screwed into the tapped M6 hole it brings), the bulkhead fitting EW-GEN-BHF-6 and the outer diameters
+  of the cables EW-GEN-CBL-6, -17 and -25, from which their glands are sized; the silencer EW-GEN-SIL-1 mounts on its
+  parent, and the valve EW-GEN-VLV-3 (10 mm) and the service unit EW-GEN-AIR-1 (40 mm) have their widths, so the
+  assembly list measures them and the gaps beside them. A new project takes the wires, the ring lug and the cable
+  marker into its stock; a project made before keeps its own stock
+- behaviour-change: the starter power supply EW-GEN-PSU-1 draws with a symbol of its own, `ew.iec.psu-ac-dc`, not as a
+  black box; a symbol of one's own stays offered and draws every part whose piece names it, and a part whose maker
+  arranged its box still draws its box. Only a symbol without pins is taken for the black box's frame
+- behaviour-change: a copy of one's own of the starter power supply without a box its maker arranged places with the
+  starter's symbol; the pages already drawn do not change, the next placement does
+- text-change: in a Dutch project the starter title page's labels and the divider pages and PDF outline entries print
+  the program's words in Dutch ("Sectie 1 - Pagina 100 - 199 - …"), and a section title in a language the program
+  has no words for stays as typed; a project made before keeps the title page it holds until Update library
+- behaviour-change: a bulkhead fitting passes the drive link and ends a tube's crossing out of its location, so
+  EW-FL-014 no longer names a tube that leaves the cabinet by a bulkhead
+- behaviour-change: Route's card keeps a typed length for a wire to a device that mounts on no surface of its own
+  ("keeps … mm; Route lays it no way"), and its Without a way row says why in words ("… mounts on no surface of its
+  own, so Route has no place to lay a way to: type the length"); its lead names no wires made on site where there are
+  none
+- behaviour-change: a cable's core takes no wire part of the stock: it is cut with its cable
+- behaviour-change: a function's placement is its device's primary part's (a main switch's on the plate, not its door
+  coupling handle's), so a copied page lays the same ways; the cable overview names each end of a core once where the
+  cores run either way
+- behaviour-change: a bus port terminated in its plug reads as terminated everywhere: the Bus navigator's badge,
+  EW-BUS-004, the bus overview's Termination cell ("on") and the port's instruction on the page ("Switch to "ON"")
+  take the plug's switch where the port has none
+- text-change: a Dutch hole table writes a hole's size in its What cell with the decimal comma ("Gat Ø 5,0"), a
+  rectangle its two sizes as well
+- behaviour-change: the tags of the glands in a row stand apart by the labels' crowding rule, below or above their
+  gland, as the fittings' tags do, where they stood on top of each other
+- text-change: the cable overview says "spare" (Dutch "reserve") in From for a core that no wire and no bus line uses
+- behaviour-change: the sample is a job to build: its field switch wired through the strip -X1041 and the cable
+  -104W1 with a gland, the tubes to the cylinders leaving by bulkhead fittings, the PROFIBUS cable with a terminating
+  plug at each end, the earth stud -103W2 screwed to the plate in hole H10 with its wire 103.8, typed 800 mm for the
+  loop to the stud's ring lug, the potentials L1 to N and 1L1 to 1L3 sized 2.5 mm², its checker, its designer and its
+  description filled; its Contents say "Every wire has its length"
