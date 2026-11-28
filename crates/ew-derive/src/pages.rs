@@ -98,11 +98,7 @@ impl Query for PageTitle {
                 let Some(section) = q.sections().get(s) else {
                     return Arc::new(MlText::new());
                 };
-                let title = crate::text::in_languages(&crate::text::divider_title(
-                    section.number,
-                    section.folio_range,
-                    &section.title,
-                ));
+                let title = crate::text::divider_title(section.number, section.folio_range, &section.title);
                 Arc::new(match section_structure(q, s) {
                     Some(p) => map_ml(&title, |t| format!("{p} - {t}")),
                     None => title,

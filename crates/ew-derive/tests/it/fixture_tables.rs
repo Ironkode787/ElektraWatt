@@ -54,12 +54,36 @@ fn ml(text: &str) -> MlText {
     MlText::with_lang("en".parse().expect("language tag"), text)
 }
 
-/// A divider's title in the program's words, en-GB and nl-NL, around the section's own (English) title.
+/// A divider's title in the program's words, en-GB and nl-NL, around the section's own title, and in the title's own
+/// language `en`, the words English.
 fn divider(en: &str, nl: &str) -> MlText {
     MlText::from_langs([
         ("en-GB".parse().expect("language tag"), en.to_owned()),
         ("nl-NL".parse().expect("language tag"), nl.to_owned()),
+        ("en".parse().expect("language tag"), en.to_owned()),
     ])
+}
+
+/// A divider and an outline entry keep a section title in a language the program has no words for: the words in
+/// English, the title in its own language, printed in that language; a Dutch print takes the Dutch words.
+#[test]
+fn a_divider_keeps_a_title_in_a_third_language() {
+    let title = MlText::from_langs([
+        ("de-DE".parse().expect("language tag"), "Stromlaufplan".to_owned()),
+        ("en-GB".parse().expect("language tag"), "Schematic".to_owned()),
+    ]);
+    let tag = |t: &str| t.parse::<ew_mltext::LangTag>().expect("language tag");
+    let divider = ew_derive::text::divider_title(1, (100, 199), &title);
+    assert_eq!(
+        ew_derive::text_in(&divider, Some(&tag("de-DE"))),
+        "Section 1 - Page 100 - 199 - Stromlaufplan"
+    );
+    assert_eq!(
+        ew_derive::text_in(&divider, Some(&tag("nl-NL"))),
+        "Sectie 1 - Pagina 100 - 199 - Schematic"
+    );
+    let outline = ew_derive::text::section_title(1, &title);
+    assert_eq!(ew_derive::text_in(&outline, Some(&tag("de"))), "Section 1 - Stromlaufplan");
 }
 
 /// (device, expected full designation, page it is displayed on, expected displayed tag).

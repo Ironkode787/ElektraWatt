@@ -606,22 +606,47 @@ pub fn length_source(source: &LengthSource) -> Text {
     }
 }
 
-/// A section divider's title (FR-PAG-009): "Section 1 - Page 100 - 199 - Wiring Definition", the section's own
-/// title in each language as it has it.
-pub fn divider_title(number: u16, (first, last): (u32, u32), title: &MlText) -> Text {
-    let (number, first, last, title): (TextArg, TextArg, TextArg, TextArg) = (
-        number.to_string().into(),
-        first.to_string().into(),
-        last.to_string().into(),
-        TextArg::Ml(title.clone()),
-    );
-    text!("divider-title", number, first, last, title)
+/// A section divider's title (FR-PAG-009): "Section 1 - Page 100 - 199 - Wiring Definition", in every language of
+/// the program and of the section's title ([`around_title`]).
+pub fn divider_title(number: u16, (first, last): (u32, u32), title: &MlText) -> MlText {
+    around_title(title, |t| {
+        let (number, first, last, title): (TextArg, TextArg, TextArg, TextArg) = (
+            number.to_string().into(),
+            first.to_string().into(),
+            last.to_string().into(),
+            t.into(),
+        );
+        text!("divider-title", number, first, last, title)
+    })
 }
 
-/// A section as the PDF's outline names it: "Section 1 - Wiring Definition".
-pub fn section_title(number: u16, title: &MlText) -> Text {
-    let (number, title): (TextArg, TextArg) = (number.to_string().into(), TextArg::Ml(title.clone()));
-    text!("section-title", number, title)
+/// A section as the PDF's outline names it: "Section 1 - Wiring Definition", in every language of the program and of
+/// the section's title ([`around_title`]).
+pub fn section_title(number: u16, title: &MlText) -> MlText {
+    around_title(title, |t| {
+        let (number, title): (TextArg, TextArg) = (number.to_string().into(), t.into());
+        text!("section-title", number, title)
+    })
+}
+
+/// The program's words `words` around a title of the project's: one entry for each language the program has words for
+/// and each language of `title`, the words in that language (else English), the title in its own (as a page prints
+/// it, [`crate::text_in`]). A neutral title gives the program's languages.
+fn around_title(title: &MlText, words: impl Fn(&str) -> Text) -> MlText {
+    let catalogue = crate::catalogue();
+    let mut tags: Vec<ew_mltext::LangTag> = catalogue.tags().iter().filter_map(|t| t.parse().ok()).collect();
+    if title.as_neutral().is_none() {
+        for l in title.languages() {
+            if !tags.contains(l) {
+                tags.push(l.clone());
+            }
+        }
+    }
+    MlText::from_langs(tags.into_iter().map(|tag| {
+        let text = words(crate::text_in(title, Some(&tag)));
+        let printed = catalogue.text_or_english(&text, tag.as_str());
+        (tag, printed)
+    }))
 }
 
 /// A tube by its two ends (`-201U3-Q1:2 → -203Q1:A`).

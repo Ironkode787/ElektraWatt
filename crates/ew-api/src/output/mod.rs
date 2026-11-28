@@ -927,7 +927,7 @@ pub fn outline_title(q: &Q, entry: &PageEntry) -> String {
 /// for front matter.
 pub fn section_title(q: &Q, entry: &PageEntry) -> Option<String> {
     let s = q.sections().get(entry.section?)?;
-    let title = ew_derive::text::in_languages(&ew_derive::text::section_title(s.number, &s.title));
+    let title = ew_derive::text::section_title(s.number, &s.title);
     Some(ew_derive::text_in(&title, ew_derive::print_language(q).as_ref()).to_owned())
 }
 
