@@ -58,7 +58,13 @@ pub(super) fn declared_table(
                             // A cell that names another part: typed by its number, or chosen among those it names.
                             ui.horizontal(|ui| {
                                 table_cell(ui, &field, &name, ty, (text, None), events);
-                                super::part_picker(ui, open, &field, &name, events);
+                                super::part_picker(
+                                    ui,
+                                    open,
+                                    (&field, &name),
+                                    strings::text(key!("parts-choose")),
+                                    events,
+                                );
                             });
                         } else if editable {
                             table_cell(ui, &field, &name, ty, (text, None), events);

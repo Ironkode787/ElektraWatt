@@ -23,8 +23,8 @@ You need an open project.
    part.
 4. Type what the data sheet gives: a terminal's clamps and width, a cable's cores and outer diameter, a cabinet's size,
    plate and doors. A field that names another part, such as a cabinet's mounting plate or the end plate a terminal
-   comes with, takes its number, or **Choose…** beside it lists the parts it can name, yours first. One you have not
-   made yet is made in passing: **New plate…** under the cabinet's fields, **New part…** in a **Comes with** row;
+   comes with, takes its number, or **Choose…** beside it (**Choose a plate…** under the cabinet's fields) lists the
+   parts it can name, yours first. One you have not made yet is made in passing: **New plate…** under the cabinet's fields, **New part…** in a **Comes with** row;
    **Save** on that part brings you back with it named. A terminal's cross-sections and kind of clamp are given per pin
    under **Connection points**, as the line under **Technical data** says. In a long list such as **What it is**, type
    to narrow it. **Ready for** on the right says, per feature and per list, what the part still lacks and what follows

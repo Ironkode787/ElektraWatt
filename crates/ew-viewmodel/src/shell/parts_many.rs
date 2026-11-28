@@ -346,10 +346,22 @@ impl ShellModel {
             return Ok(Outcome::Failed { message });
         };
         let session = self.parts_session();
+        // Where several copies change, each field is named with its part ("DL-2.5 · Mounts on").
+        let several = plan.copies.len() > 1;
         let fields = plan
             .copies
             .iter()
-            .flat_map(|c| card_fields(session, &c.fields))
+            .flat_map(|c| {
+                let number = (sheets.iter())
+                    .find(|s| several && s.copy == c.copy)
+                    .map(|s| s.text("part_number").to_owned());
+                card_fields(session, &c.fields)
+                    .into_iter()
+                    .map(move |(word, old, new)| match &number {
+                        Some(n) => (format!("{n} \u{b7} {word}"), old, new),
+                        None => (word, old, new),
+                    })
+            })
             .collect();
         let devices = plan.devices.iter().map(|d| self.tag_of(d.as_uuid())).collect();
         let card = PartCard {

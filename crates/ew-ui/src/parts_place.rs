@@ -675,7 +675,7 @@ fn group_fields(
                 ui.horizontal(|ui| {
                     let plate = "sections.enclosure.plate";
                     let word = ew_viewmodel::shell::part_dialog::field_label(plate);
-                    part_picker(ui, open, plate, &word, events);
+                    part_picker(ui, open, (plate, &word), strings::text(key!("parts-choose-plate")), events);
                     if ui.button(strings::text(key!("parts-new-plate"))).clicked() {
                         events.push(Event::Action(
                             "parts.new",
@@ -705,13 +705,19 @@ fn group_fields(
 
 /// Choose… beside a field of the open part that names another part (`field`, named `word`): the parts it can name
 /// ([`OpenSheet::offers`]), his own first; the one chosen goes into the field by its number, as typing it does.
-pub(super) fn part_picker(ui: &mut Ui, open: &OpenSheet, field: &str, word: &str, events: &mut Vec<Event>) {
+pub(super) fn part_picker(
+    ui: &mut Ui,
+    open: &OpenSheet,
+    (field, word): (&str, &str),
+    label: &str,
+    events: &mut Vec<Event>,
+) {
     let mut picked = None;
     let name = strings::format(key!("parts-choose-name"), &[word]);
     let r = components::choice(
         ui,
         egui::ComboBox::from_id_salt(("parts-choose", field))
-            .selected_text(strings::text(key!("parts-choose"))),
+            .selected_text(label),
         |ui| {
             for (number, words) in open.offers(field) {
                 if ui.selectable_label(false, words).clicked() {
@@ -1080,8 +1086,9 @@ fn list_row(ui: &mut Ui, row: &PartFound, open: bool, place: Option<usize>) -> e
             t.warning.color32(),
         );
     }
-    // A stock row keeps the room of its Up, Down and Take out at the right of its second line.
-    let room = rect.width() - 2.0 * t.space_2 - place.map_or(0.0, |_| stock::buttons_width(&t));
+    // From where the description starts (after a stock row's place) to the row's right edge, less the room of a stock
+    // row's Up, Down and Take out at the right of its second line.
+    let room = rect.right() - t.space_2 - x - place.map_or(0.0, |_| stock::buttons_width(&t));
     let description = elide_to(&row.offer.description, room, |s| {
         components::text_width(ui, s, small.clone())
     });

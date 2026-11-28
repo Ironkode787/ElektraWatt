@@ -570,10 +570,9 @@ const SIZE: &[Reader] = &[
     ),
 ];
 /// The width, which the assembly list prints for every part it places on a rail or a surface and adds up for a strip
-/// (its terminals and their accessories): the size's readers and the assembly list's.
+/// (its terminals and their accessories): the assembly list's reader first, the paper the field's line names, then the
+/// size's.
 const WIDTH: &[Reader] = &[
-    SIZE[0],
-    SIZE[1],
     r_on(
         Ft::AssemblyList,
         Skipped,
@@ -587,6 +586,8 @@ const WIDTH: &[Reader] = &[
             PartKind::Configured,
         ]),
     ),
+    SIZE[0],
+    SIZE[1],
 ];
 const CLEARANCE: &[Reader] = &[r(Ft::Clearance, Printed, key!("part-says-clearance"))];
 const FRONT: &[Reader] = &[r(Ft::Surfaces, Printed, key!("part-says-front"))];
