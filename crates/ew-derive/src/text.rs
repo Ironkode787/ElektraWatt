@@ -1318,7 +1318,7 @@ pub fn hole_what(hole: &ew_schema::Hole) -> Text {
         Hole::Fixing(_) => text!("hole-what-fixing", hole.to_string()),
         Hole::Cutout(_) => text!("hole-what-cutout", hole.to_string()),
         Hole::Gland(_) => text!("hole-what-gland", hole.to_string()),
-        Hole::Rect { w, h, .. } => text!("hole-what-rect", format!("{} \u{d7} {}", mm(*w), mm(*h))),
+        Hole::Rect { w, h, .. } => text!("hole-what-rect", mm(*w), mm(*h)),
         Hole::Unknown(_) => Text::bare(TextArg::Plain(hole.to_string())),
     }
 }

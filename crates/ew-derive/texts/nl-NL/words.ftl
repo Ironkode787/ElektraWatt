@@ -368,11 +368,11 @@ hole-error-not-positive = Een maat moet groter zijn dan 0 mm.
 ## Hoe een gat gemaakt wordt en wat het is (doc 13 §9.2)
 
 made-tap = Ø { $p0 }, { $p1 } tappen
-hole-what-round = Gat Ø { $p0 }
+hole-what-round = Gat Ø { DECIMAL($p0) }
 hole-what-fixing = Bevestiging { $p0 }
 hole-what-cutout = Uitsparing { $p0 }
 hole-what-gland = Wartel { $p0 }
-hole-what-rect = Rechthoek { $p0 }
+hole-what-rect = Rechthoek { DECIMAL($p0) } × { DECIMAL($p1) }
 corner-in-sentence-bottom-left = linksonder
 corner-in-sentence-bottom-right = rechtsonder
 corner-in-sentence-top-left = linksboven

@@ -344,3 +344,14 @@ fn a_dutch_projects_title_page_and_dividers_print_the_programs_words_in_dutch() 
         ("Section 1 - Wiring Definition", "Sectie 1 - Wiring Definition")
     );
 }
+
+/// A Dutch project's hole table writes a round hole's size in its What cell with the decimal comma, as its Hole cell
+/// does: the bulkheads' holes "Gat Ø 12,5".
+#[test]
+fn a_dutch_projects_hole_table_writes_its_sizes_with_a_comma() {
+    let ((english, _), (dutch, _)) = (sample(false), sample(true));
+    let (en, nl) = (cells(&english, "hole_table"), cells(&dutch, "hole_table"));
+    assert!(en.iter().any(|c| c == "Hole Ø 12.5"), "{en:?}");
+    assert!(nl.iter().any(|c| c == "Gat Ø 12,5"), "{nl:?}");
+    assert!(!nl.iter().any(|c| c.starts_with("Gat Ø") && c.contains('.')), "{nl:?}");
+}
