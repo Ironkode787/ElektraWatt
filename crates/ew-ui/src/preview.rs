@@ -892,6 +892,13 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
         }
         ui.add_space(t.space_2);
         let [entities, tags, xrefs, wires, pages] = rows(&t, shell);
+        // A Save of his parts says what changes in his words above (each part, each field by its word): the records
+        // under it, named by their members, would say it again in identifiers.
+        let entities = if matches!(&card.origin, CardOrigin::Part(p) if !p.saves.is_empty()) {
+            Vec::new()
+        } else {
+            entities
+        };
         // The command's notices (a re-address's old and new addresses), first and open where it gives any.
         let notices: Vec<Vec<(String, Rgba)>> = shell
             .preview_pane()

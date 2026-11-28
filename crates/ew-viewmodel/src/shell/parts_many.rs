@@ -368,6 +368,11 @@ impl ShellModel {
             lost: plan.lost,
             kept: save.with.clone(),
             fork: false,
+            saves: sheets.iter().map(|s| s.text("part_number").to_owned()).collect(),
+            held: (sheets.iter())
+                .filter(|s| plan.copies.iter().any(|c| c.copy == s.copy))
+                .map(|s| s.text("part_number").to_owned())
+                .collect(),
         };
         self.parts_save = Some(Box::new(save));
         Ok(self.preview_host_card_as(
@@ -397,9 +402,18 @@ impl ShellModel {
             return draft_refusal(e);
         }
         self.libraries_changed();
+        // The toast says how many parts the Apply saved, as a Save without a card does.
+        let said = match &card.origin {
+            CardOrigin::Part(p) if p.saves.len() > 1 => Some(strings::format_count(
+                crate::count_key!("parts-many-saved"),
+                p.saves.len(),
+            )),
+            CardOrigin::Part(p) => (p.saves.first()).map(|n| strings::format(key!("parts-saved-mine"), &[n])),
+            _ => None,
+        };
         let out = self.apply_bulk_card(card);
         if out == Outcome::Done {
-            self.own_saved(&save, None);
+            self.own_saved(&save, said);
         }
         out
     }

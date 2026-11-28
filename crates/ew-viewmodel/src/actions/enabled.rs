@@ -1409,6 +1409,14 @@ pub(super) fn part_savable(m: &ShellModel) -> Result<(), Text> {
             None => Ok(()),
         };
     }
+    // The card of a Save waits beside the sheet: its Apply is the next step, not another Save.
+    if matches!(
+        m.properties().card().map(|c| &c.origin),
+        Some(crate::properties::CardOrigin::Part(_))
+    ) && m.parts_place().is_some()
+    {
+        return Err(key!("reason-parts-card-waits").into());
+    }
     // Several parts selected: Save saves what was typed into them.
     if let Some(many) = m.many_sheet() {
         many_editable(m)?;

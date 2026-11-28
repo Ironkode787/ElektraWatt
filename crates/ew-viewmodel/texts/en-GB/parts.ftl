@@ -81,6 +81,15 @@ part-edit-fork-note = Saving creates a project copy of this part; the library is
 
 # The part card in the Preview tab: the field diff, the devices and the parts list rows.
 part-card-field = { $p0 }: { $p1 } → { $p2 }
+# The lead of the card of a Save of his own parts that this project holds: nothing is saved before Apply.
+part-save-lead = { $p0 ->
+    [one] Nothing is saved yet: Apply saves { $p1 } to My parts, Cancel saves nothing.
+   *[other] Nothing is saved yet: Apply saves these { $p0 } parts to My parts, Cancel saves nothing: { $p1 }.
+    }
+part-save-held = { $p0 ->
+    [one] This project's copy of { $p1 } changes with it.
+   *[other] This project's copies of { $p1 } change with them.
+    }
 part-card-devices = Used by { $p0 }
 part-card-removed = Parts list row removed: { $p0 }
 part-card-added = Parts list row added: { $p0 }

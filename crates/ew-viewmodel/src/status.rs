@@ -444,6 +444,12 @@ pub fn findings_text(c: crate::navigators::messages::MessageCounts) -> Option<(S
 /// choice); `None` without a card. The status bar's field and the Preview tab's mark say it.
 pub fn waiting_text(model: &ShellModel) -> Option<String> {
     let card = model.properties().card()?;
+    // A Save of his parts waits by the parts it saves, in his words.
+    if let crate::properties::CardOrigin::Part(p) = &card.origin
+        && !p.saves.is_empty()
+    {
+        return Some(strings::format_count(count_key!("status-waiting-parts"), p.saves.len()));
+    }
     Some(match card.changes {
         0 => strings::text(key!("status-waiting-open")).to_owned(),
         n => strings::format_count(count_key!("status-waiting"), n),

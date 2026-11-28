@@ -105,6 +105,25 @@ pub(crate) fn counted(parts: &[(crate::strings::CountKey, usize)], sep: &str) ->
         .join(sep)
 }
 
+/// The lead of the card of a Save of his own parts that the project holds (doc 07 §5.9): that nothing is saved yet,
+/// what Apply saves to My parts, every part by its number, and the copies of this project that change with them.
+pub(crate) fn part_save_lead(p: &crate::properties::PartCard) -> String {
+    let saves = crate::strings::format_counted(
+        crate::count_key!("part-save-lead"),
+        p.saves.len(),
+        &[&p.saves.join(", ")],
+    );
+    if p.held.is_empty() {
+        return saves;
+    }
+    let held = crate::strings::format_counted(
+        crate::count_key!("part-save-held"),
+        p.held.len(),
+        &[&p.held.join(", ")],
+    );
+    format!("{saves} {held}")
+}
+
 /// What a card's count of items is made of, in the UI language: the count, then each kind's count in words, the
 /// largest first, then by kind ("43 items: 18 connections, 12 symbols, 1 page").
 pub(crate) fn records_made_of(entities: &[PreviewEntity]) -> String {

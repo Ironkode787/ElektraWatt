@@ -76,6 +76,14 @@ part-choose-empty = Geen artikel komt overeen met “{ $p0 }”
 part-choose-nothing = Geen artikel om te kiezen; wijzig de zoekopdracht.
 part-edit-fork-note = Opslaan maakt een projectkopie van dit artikel; de bibliotheek wordt niet gewijzigd
 part-card-field = { $p0 }: { $p1 } → { $p2 }
+part-save-lead = { $p0 ->
+    [one] Er is nog niets opgeslagen: Toepassen slaat { $p1 } op in Mijn artikelen, Annuleren slaat niets op.
+   *[other] Er is nog niets opgeslagen: Toepassen slaat deze { $p0 } artikelen op in Mijn artikelen, Annuleren slaat niets op: { $p1 }.
+    }
+part-save-held = { $p0 ->
+    [one] De kopie van { $p1 } in dit project verandert mee.
+   *[other] De kopieën van { $p1 } in dit project veranderen mee.
+    }
 part-card-devices = Gebruikt door { $p0 }
 part-card-removed = Stuklijstregel verwijderd: { $p0 }
 part-card-added = Stuklijstregel toegevoegd: { $p0 }

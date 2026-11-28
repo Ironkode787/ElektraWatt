@@ -526,6 +526,11 @@ pub struct PartCard {
     pub kept: Vec<String>,
     /// Whether saving forks the copy.
     pub fork: bool,
+    /// The parts of his own a Save writes into My parts at Apply, by number, in the order they were selected; empty
+    /// for a card that writes no part of his (a part only in this project corrected, a cabinet changed).
+    pub saves: Vec<String>,
+    /// Those of [`PartCard::saves`] whose copy in this project changes with them.
+    pub held: Vec<String>,
 }
 
 /// What a macro card inserts and the conflicts it lists.
@@ -670,6 +675,8 @@ impl Card {
             CardOrigin::Route { .. } => strings::text(key!("action-layout-route")),
             CardOrigin::Arrange(_) => strings::text(key!("action-layout-arrange")),
             CardOrigin::Cabinet(_) => strings::text(key!("action-layout-route")),
+            // A Save of his parts is headed by what it saves ("3 parts"), not by the command under it.
+            CardOrigin::Part(p) if !p.saves.is_empty() => &p.title,
             _ => strings::command_title(&self.preview.name),
         }
     }

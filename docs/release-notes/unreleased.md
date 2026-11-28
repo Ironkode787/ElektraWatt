@@ -1178,3 +1178,9 @@ change here.
 - behaviour-change: a command of the project's window run from the command search while Parts shows (a panel, a tool,
   a page) brings the project's window back to show it, asking first where a part has changes not saved; before, it
   acted behind Parts and nothing could be seen
+- behaviour-change: the card of a Save of your own parts that the project holds is headed by what it saves ("3
+  parts", or the part's number) and says that nothing is saved yet, naming every part Apply saves to My parts and the
+  copies of this project that change with them; it lists no records by their members. The status bar says "3 parts
+  wait for Apply", Save stands greyed while the card waits, and Apply's toast says how many parts it saved
+- behaviour-change: in Parts the toasts stand at the window's bottom right, above the status bar, so that none covers
+  the card's Apply or the sheet's heading

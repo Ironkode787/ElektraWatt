@@ -1,0 +1,52 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Where a toast stands in Parts (doc 16a §6.10): never over the button it speaks about. The card of a Save stands at
+//! the top of the pictures column with its Apply; a toast while it waits stands at the window's bottom right.
+
+use crate::support::{Scripted, Tmp, dispatch, harness_with, settle};
+
+use egui_kittest::kittest::{NodeT as _, Queryable};
+use ew_viewmodel::ew_api::library::LibraryTiers;
+use ew_viewmodel::shell::{Mode, ShellModel};
+use serde_json::json;
+
+/// A terminal of his own that the project holds, given a rail and saved: its card waits with Apply; Export writes the
+/// part and says so in a toast, which does not cover Apply.
+#[test]
+fn a_toast_in_parts_does_not_cover_the_cards_apply() {
+    let tmp = Tmp::new();
+    let tiers = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut shell = ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(tiers)));
+    let project = json!({"dir": tmp.0.join("p.ew"), "template": "builtin"});
+    assert_eq!(
+        shell.dispatch("file.new", &project),
+        ew_viewmodel::shell::Outcome::Done
+    );
+    let mut h = harness_with(shell, Scripted::default(), None);
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new", json!({"start": "terminal"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "SM-TB-25-2L")] {
+        dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
+    }
+    dispatch(&mut h, "parts.save", json!({}));
+    dispatch(&mut h, "parts.field", json!({"field": "mech.mount_kind", "value": "ts35x7_5"}));
+    dispatch(&mut h, "parts.save", json!({}));
+    assert!(h.state().shell().properties().card().is_some(), "the card waits");
+    let table = tmp.0.join("table.csv");
+    dispatch(&mut h, "parts.export", json!({"path": table.to_string_lossy()}));
+    settle(&mut h);
+    let apply = h.get_by_role_and_label(egui::Role::Button, "Apply").rect();
+    let toasts: Vec<egui::Rect> = h
+        .get_all_by_role(egui::Role::Group)
+        .filter(|n| n.accesskit_node().label().as_deref() == Some("Notification"))
+        .map(|n| n.rect())
+        .collect();
+    assert_eq!(toasts.len(), 1, "Export's toast");
+    assert!(
+        !toasts[0].intersects(apply),
+        "the toast {:?} covers Apply {apply:?}",
+        toasts[0]
+    );
+    h.state_mut().shell_mut().shutdown();
+}

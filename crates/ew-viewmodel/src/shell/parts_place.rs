@@ -1802,6 +1802,8 @@ impl ShellModel {
             .concat(),
             kept: Vec::new(),
             fork: plan.fork.is_some(),
+            saves: Vec::new(),
+            held: Vec::new(),
         };
         if let Some(open) = self.open_mut() {
             open.changed = false;

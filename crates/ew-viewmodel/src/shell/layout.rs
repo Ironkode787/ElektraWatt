@@ -1687,6 +1687,8 @@ impl ShellModel {
             boxes: lines,
             kept: Vec::new(),
             fork: false,
+            saves: Vec::new(),
+            held: Vec::new(),
         };
         self.preview_host_card_as(
             &plan.command.name,

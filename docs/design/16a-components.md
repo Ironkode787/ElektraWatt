@@ -209,6 +209,11 @@ fade in (`motion.base`) and leave after 8 s; hovering or focusing one pauses it;
 action depends on its time (NFR-A11Y-04). The **notifications log** is a popover from the status bar's bell: a list
 in tree-row style, newest first, each with its time, message and still-valid actions; "Clear" at its foot.
 
+**Where the stack stands, by one rule: never over a button it speaks about.** Over a page, at the canvas's top right;
+while a tool works there, at its bottom right above the zoom control; in a station's view, at the bottom right of the
+rack's lists; in Parts, whose top right holds the card of a Save with its Apply and the sheet's heading, at the
+window's bottom right above the status bar.
+
 The notification model has no severity and no secondary line, so **the toast's icon follows from whether it offers an action**, and the line row is not drawn. The log's foot has Close, not Clear.
 
 Deleting a device's last representation names the device left without a symbol in the delete toast, with "(now <new tag>)" after a re-tag. The check toast counts findings by the status bar's rule (§5.8). A check that found something offers Show messages, which opens the Messages list in the bottom dock.

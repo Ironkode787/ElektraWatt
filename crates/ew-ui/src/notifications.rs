@@ -380,13 +380,14 @@ pub(crate) fn show_toasts(
 const TOAST_SECONDS: f64 = 8.0;
 
 /// Where the toasts stand in a frame: the page pane and the station's pane on show, the command bar's bottom edge,
-/// the banner's rectangle and the symbol editor's toast corner.
+/// the banner's rectangle, the symbol editor's toast corner, and whether Parts shows its list and sheet.
 pub(crate) struct ToastPlace {
     pub(crate) page_pane: Option<Rect>,
     pub(crate) station_pane: Option<Rect>,
     pub(crate) bar_bottom: f32,
     pub(crate) banner: Option<Rect>,
     pub(crate) corner: Option<egui::Pos2>,
+    pub(crate) parts: bool,
 }
 
 /// The window's toasts over the frames (doc 16a §6.10): when each was first painted, its fade, whether a hover holds
@@ -461,6 +462,16 @@ impl ToastHost {
             (None, Some(pane)) => {
                 let lists = crate::station_view::lists_rect(pane);
                 anchor = egui::pos2(lists.right() - tokens.space_4, lists.bottom() - tokens.space_4);
+                egui::Align2::RIGHT_BOTTOM
+            }
+            // In Parts the top right holds the card of a Save with its Apply and the sheet's heading: the toasts stand
+            // at the window's bottom right, above the status bar, where the pictures column ends.
+            (None, None) if place.parts => {
+                let window = ctx.content_rect();
+                anchor = egui::pos2(
+                    window.right() - tokens.space_4,
+                    window.bottom() - tokens.size_status - tokens.space_4,
+                );
                 egui::Align2::RIGHT_BOTTOM
             }
             _ => egui::Align2::RIGHT_TOP,

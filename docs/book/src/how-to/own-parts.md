@@ -153,9 +153,12 @@ parts; a project takes a part when a device uses it. **Discard** drops the set.
 2. The sheet shows the fields the parts share: a value they all have, or **mixed** under a field they differ in. Where
    they have the same pins, the **Connections** table's cells are there too ("Pin 1 · Clamp").
 3. Type a value: it goes to all of them. A field you leave **mixed** stays as each part has it.
-4. **Save** saves each part as its next version in My parts. Where the open project uses them, the card beside the
-   sheet names how many parts and which fields change, with the devices; **Apply** brings the project's copies to them
-   in one step, which one **Undo** takes back in the project (My parts keeps what you saved).
+4. **Save** saves each part as its next version in My parts. Where the open project holds one of them, nothing is saved
+   yet: the card beside the sheet says so, names every part **Apply** saves and the copies of this project that change
+   with them, and which fields change, with the devices; the status bar says "3 parts wait for Apply", and **Save**
+   waits until you answer the card. **Apply** saves them and brings the project's copies to them in one step, which one
+   **Undo** takes back in the project (My parts keeps what you saved); **Cancel** saves nothing. A toast that comes
+   meanwhile stands at the window's bottom right, clear of the card.
 
 A starter part among them is not yours to change: a line names it, and **Make my own from** it starts a part of your
 own from it. Where parts only in this project are among them, **Save** reads **Keep in my parts and save**: they are

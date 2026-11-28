@@ -631,6 +631,7 @@ impl App {
             bar_bottom,
             banner,
             corner: self.symbol_editor_view.toast_corner,
+            parts: self.shell.screen() == Screen::Parts && self.shell.symbol_editor().is_none(),
         };
         self.toasts.show(ctx, &self.shell, tokens, &place, events);
         crate::notifications::show_log(ctx, &self.shell, events);

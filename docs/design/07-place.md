@@ -160,11 +160,15 @@ changed, where it is listed, and Also stored: what a file brought that the progr
 exists, each said at its field with the way on ("Example CON-18-24 is in My parts already. Open it"). Everything
 else may be missing: Ready for says what follows. Where the open project holds the part (its devices use it, or
 its workshop stock names it), Save shows first what changes there (the pins that go or change their names, the
-boxes that are drawn anew and why, the lines of the parts list that change), and Save and update makes the change
-in one undo step: until then the project's copy is as it was. The card names each field that changes by its word on
-the sheet, with its values as the sheet shows them ("Mounts on: TS 35 × 7.5", Comes with by the part's number), and
-never an identifier, a version requirement or a member's path. It names the parts kept in My parts with the part
-(§3.1), and its Apply writes My parts; its Cancel writes nothing. A part of kind wire, ferrule or
+boxes that are drawn anew and why, the lines of the parts list that change), and the card's Apply makes the change
+in one undo step: until then neither My parts nor the project's copy changes. The card is headed by what it saves (the
+part's number, or "3 parts") and leads with that nothing is saved yet, what Apply saves to My parts, every part by its
+number, and the copies of this project that change with them; the status bar says what waits ("3 parts wait for
+Apply"), and Save stands greyed while the card waits, its Apply being the next step. The card names each field that
+changes by its word on the sheet, with its values as the sheet shows them ("Mounts on: TS 35 × 7.5", Comes with by the
+part's number), and never an identifier, a version requirement or a member's path: the records under the change are
+not listed. It names the parts kept in My parts with the part (§3.1), and its Apply writes My parts; its Cancel writes
+nothing. A toast while it waits stands at the window's bottom right, never over Apply (doc 16a §6.10). A part of kind wire, ferrule or
 marker is refused as something another part comes with: the consumables count it (§2.5).
 
 **Remove…** takes a part out of My parts, or out of the project when it is only there. It stands greyed while
