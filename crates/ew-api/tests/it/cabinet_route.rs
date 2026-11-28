@@ -835,8 +835,8 @@ fn routes_card_names_an_unfinished_wire_without_a_way() {
 }
 
 /// A typed length moves a wire Route lays no way under Typed by hand only when its device mounts on no surface of its
-/// own (the sample's 103.8 to its earth stud); for any other reason it stays under Without a way with that reason, which
-/// `ew route` names: 101.8 typed 600 mm, its -103F1 without a location.
+/// own (`a_wire_to_a_device_without_a_surface_keeps_its_typed_length`); for any other reason it stays under Without a way
+/// with that reason, which `ew route` names: 101.8 typed 600 mm, its -103F1 without a location.
 #[test]
 fn a_typed_wire_without_a_way_for_a_reason_a_person_mends_stays_without_a_way() {
     use ew_schema::{Record, Slot};
@@ -878,12 +878,6 @@ fn a_typed_wire_without_a_way_for_a_reason_a_person_mends_stays_without_a_way() 
         !card.typed.iter().any(|x| x.number == "101.8"),
         "not under Typed by hand"
     );
-    let stud = card
-        .typed
-        .iter()
-        .find(|x| x.number == "103.8")
-        .expect("103.8 typed");
-    assert_eq!(stud.reason_key(), Some("not_mounted"));
 }
 
 /// A routed wire its cabinet no longer routes has no way read anywhere (doc 12-3d §8.5): re-wired to a field device, to
