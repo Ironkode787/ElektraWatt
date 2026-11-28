@@ -521,7 +521,7 @@ schematic symbol.
 - **Where he sees it.** The cable's Properties, under Part, have the row Gland: the gland part with its chip
   "proposed for 12.5 mm" (or none: chosen), typed over with another gland part of the project to choose it and emptied
   to take the proposal back; without one the chip says why ("no gland of the stock seals 23 mm"). The row Gland hole
-  names its hole, "H2" with "on page 905", or is empty with "not placed" (EW-LAY-018's Place on the bottom and the
+  names its hole, such as "H7" with "on page 905", or is empty with "not placed" (EW-LAY-018's Place on the bottom and the
   bar's Place cable glands place it). A cable that does not leave the cabinet has neither row. On the page
   a placed gland is drawn as its hole with its cable's tag as its label; the hole table's For column names the cable.
 

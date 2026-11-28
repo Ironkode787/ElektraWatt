@@ -528,11 +528,12 @@ for each CP with wires W (|W| ≥ 2), sorted by cross-section (largest first), t
 ```
 
 Each wire of a pair prints `twin 2.5 · 102.8`: the size and the partner's number (a core's cable and core), so the
-fitter cuts both wires before he crimps them. **On the sample:** at -X1011:PE clamp a, 101.4 and 101.6 (2.5 mm²) share
-a twin ferrule and 101.5 (0.75 mm²) takes its own (rules 1 and 4): the PE terminal's part takes a twin and two
-conductors, so its clamp holds the twin and the ferrule. At -103F1:1, 101.8 and 101.11 (1.5 mm²) take a ferrule each
-(rule 2): the circuit breaker's part names its screw clamps without a twin ferrule. At -104A1:L+, 101.16 takes its own
-ferrule and the field wire 104.8 joins it on site (rule 3); at -104B1:13 the field wires 104.4 and 104.8 share a twin.
+fitter cuts both wires before he crimps them. **On the sample:** at -X1011:PE clamp a, 101.4 and 101.5 (2.5 mm²) share
+a twin ferrule and 101.6 takes its own (rules 1 and 4): the PE terminal's part takes a twin and two conductors, so its
+clamp holds the twin and the ferrule. At -103F1:1, 101.8 and 101.11 (2.5 mm²) take a ferrule each (rule 2): the circuit
+breaker's part names its screw clamps without a twin ferrule. At -104A1:L+, 101.16 and 104.8 (0.75 mm²) share a twin,
+and at -X1041:1 clamp a 104.8 and 104.4 share another: the DO card's supply runs through the field strip's terminal.
+The sample's field devices are wired by cables, so none of its wires is joined on site (rule 3).
 ### 4.4 The part of an end
 
 A ferrule end takes the first ferrule of the workshop stock (`workshop.stock`, in its order;
