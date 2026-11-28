@@ -136,6 +136,32 @@ pub(crate) fn names_a_part(path: &str) -> bool {
     field_type(path).is_some_and(|t| is_part_ref(&t))
 }
 
+/// The kinds of part, as the file spells them, that the member at `path` names where it names another part (a row,
+/// or a cell as `accessories[2].part`): a cabinet's mounting plate a mounting plate; what a part comes with and a
+/// configured product's components any kind a wire does not consume, as the sheet takes them (a wire, a ferrule or a
+/// marker is counted from the wires). `None` for a member that names no part. The field offers the parts of these
+/// kinds to choose from.
+pub fn kinds_named(path: &str) -> Option<Vec<String>> {
+    let path = cell(path).map_or_else(
+        || path.to_owned(),
+        |(list, _, member)| format!("{list}[].{member}"),
+    );
+    if !names_a_part(&path) {
+        return None;
+    }
+    if path == "sections.enclosure.plate" {
+        return Some(vec![crate::part_editor::stored_word(&PartKind::MountingPlate)]);
+    }
+    Some(
+        crate::part_editor::part_kinds()
+            .into_iter()
+            .filter(|w| {
+                serde_json::from_value::<PartKind>(Value::String(w.clone())).is_ok_and(|k| !k.is_consumable())
+            })
+            .collect(),
+    )
+}
+
 /// A value's text in a row: a length in millimetres as the layout writes them (`6.2`), anything else as the grid
 /// shows it.
 fn display(ty: &FieldType, v: &Value) -> String {

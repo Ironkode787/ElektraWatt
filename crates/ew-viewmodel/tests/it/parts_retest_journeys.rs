@@ -69,12 +69,20 @@ fn a_person_who_looks_for_parts_finds_the_parts_place() {
     let tmp = Tmp::new("retest-rail");
     let mut s = tmp.sample_in(Mode::Gui, true, "1");
     let rail = ew_viewmodel::rail::rail(&s);
-    let parts = rail.left.iter().find(|b| b.word == "parts").expect("the rail's Parts");
+    let parts = rail
+        .left
+        .iter()
+        .find(|b| b.word == "parts")
+        .expect("the rail's Parts");
     assert_eq!(parts.label, "Parts");
     done(&mut s, "tools.palette", json!({}));
     s.set_palette_query("parts");
     let entries = s.palette_entries();
-    assert_eq!(entries.first().map(|e| e.id.as_str()), Some("parts.open"), "the place leads");
+    assert_eq!(
+        entries.first().map(|e| e.id.as_str()),
+        Some("parts.open"),
+        "the place leads"
+    );
     assert!(entries.iter().any(|e| e.id == "parts"), "the panel is found too");
     done(&mut s, "ui.dismiss", json!({}));
     let reason = match s.dispatch("tool.place_part", &json!({})) {
@@ -101,10 +109,7 @@ fn a_shop_keeps_his_wire_ferrule_and_marker_before_the_generic_ones() {
         &mut s,
         "wire",
         "H07-1.5-BU",
-        &[
-            ("sections.wire.csa", "1.5"),
-            ("sections.wire.colour", "BU"),
-        ],
+        &[("sections.wire.csa", "1.5"), ("sections.wire.colour", "BU")],
     );
     make(
         &mut s,
@@ -130,11 +135,21 @@ fn a_shop_keeps_his_wire_ferrule_and_marker_before_the_generic_ones() {
     done(&mut s, "parts.stock", json!({}));
     let place = s.parts_place().expect("Parts");
     assert_eq!(place.scope, PartScope::Stock);
-    assert_eq!(place.kind, None, "the stock shows whole, not narrowed to terminals");
-    assert!(place.many.is_none() && place.sheet.is_none(), "the stock is what shows");
+    assert_eq!(
+        place.kind, None,
+        "the stock shows whole, not narrowed to terminals"
+    );
+    assert!(
+        place.many.is_none() && place.sheet.is_none(),
+        "the stock is what shows"
+    );
     assert!(!place.found.is_empty(), "the generic stock of a new project");
     // The tab offers his parts of each kind, and takes them there, each first of its kind.
-    for (kind, number) in [("wire", "H07-1.5-BU"), ("ferrule", "FER-1.5-BK"), ("marker", "WM-12")] {
+    for (kind, number) in [
+        ("wire", "H07-1.5-BU"),
+        ("ferrule", "FER-1.5-BK"),
+        ("marker", "WM-12"),
+    ] {
         let offers = s.stock_offers(kind);
         let offer = offers
             .iter()
@@ -174,16 +189,28 @@ fn a_shop_keeps_his_wire_ferrule_and_marker_before_the_generic_ones() {
     }
     // Moved down and back up, and taken out, from the tab.
     let wire = param(&s, "H07-1.5-BU");
-    done(&mut s, "parts.stock", json!({"op": "move", "part": wire, "to": 2}));
+    done(
+        &mut s,
+        "parts.stock",
+        json!({"op": "move", "part": wire, "to": 2}),
+    );
     assert_eq!(stock_of(&s, "wire")[1], "H07-1.5-BU");
-    done(&mut s, "parts.stock", json!({"op": "move", "part": wire, "to": 1}));
+    done(
+        &mut s,
+        "parts.stock",
+        json!({"op": "move", "part": wire, "to": 1}),
+    );
     assert_eq!(stock_of(&s, "wire")[0], "H07-1.5-BU");
     let marker = param(&s, "WM-12");
     done(&mut s, "parts.stock", json!({"op": "remove", "part": marker}));
     assert!(!stock_of(&s, "marker").contains(&"WM-12".to_owned()));
     // A command of the project's window from the command search while Parts shows: the window comes back to show it.
     done(&mut s, "messages.show", json!({"on": true}));
-    assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Project, "the Messages panel shows");
+    assert_eq!(
+        s.screen(),
+        ew_viewmodel::shell::Screen::Project,
+        "the Messages panel shows"
+    );
 }
 
 /// (b) Three terminals of his, one of which the project holds, given a rail at once: Save shows what changes before
@@ -202,11 +229,18 @@ fn three_terminals_given_a_rail_say_what_is_saved_and_what_waits() {
     done(&mut s, "parts.open", json!({}));
     make(&mut s, "terminal", "SM-TB-25-2L", &[]);
     done(&mut s, "parts.find", json!({"scope": "mine", "kind": "terminal"}));
-    let rows: Vec<String> = ["SM-TB-25-2L", "DL-2.5", "FT-4"].iter().map(|n| param(&s, n)).collect();
+    let rows: Vec<String> = ["SM-TB-25-2L", "DL-2.5", "FT-4"]
+        .iter()
+        .map(|n| param(&s, n))
+        .collect();
     done(&mut s, "parts.open", json!({"part": rows[0]}));
     done(&mut s, "parts.open", json!({"part": rows[1], "add": true}));
     done(&mut s, "parts.open", json!({"part": rows[2], "add": true}));
-    done(&mut s, "parts.field", json!({"field": "mech.mount_kind", "value": "ts35x7_5"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "mech.mount_kind", "value": "ts35x7_5"}),
+    );
     let save = || ew_viewmodel::actions::find("parts.save").expect("Save");
     assert!(save().enabled_now(&s).is_ok(), "the typed rail can be saved");
     assert_eq!(ew_viewmodel::status::waiting_text(&s), None);
@@ -237,6 +271,69 @@ fn three_terminals_given_a_rail_say_what_is_saved_and_what_waits() {
     assert!(save().enabled_now(&s).is_err(), "nothing is left to save");
 }
 
+/// Every field that names another part offers the parts it can name: his cabinet's mounting plate offers his plate
+/// (and no terminal), his terminal's Comes with row his end plate; chosen, it goes into the field by its number. A
+/// terminal's sheet says under Technical data where its clamps' cross-sections are given.
+#[test]
+fn a_field_that_names_a_part_offers_the_parts_it_can_name() {
+    let tmp = Tmp::new("retest-pickers");
+    let mut s = with_my_parts(&tmp);
+    new_project(&mut s, &tmp, "p.ew");
+    done(&mut s, "parts.open", json!({}));
+    make(&mut s, "plate", "SM-MP-7090", &[]);
+    make(&mut s, "accessory", "SM-EP-25", &[]);
+    make(&mut s, "enclosure", "SM-WC-8010", &[]);
+    let open = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("the cabinet");
+    let plates: Vec<String> = open
+        .offers("sections.enclosure.plate")
+        .iter()
+        .map(|(n, _)| n.clone())
+        .collect();
+    assert_eq!(
+        plates.first().map(String::as_str),
+        Some("SM-MP-7090"),
+        "his plate first: {plates:?}"
+    );
+    assert!(!plates.iter().any(|p| p == "SM-EP-25"), "only plates: {plates:?}");
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "sections.enclosure.plate", "value": plates[0]}),
+    );
+    let open = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("the cabinet");
+    assert_eq!(open.sheet.text("sections.enclosure.plate"), "SM-MP-7090");
+    make(&mut s, "terminal", "SM-TB-25-2L", &[]);
+    done(&mut s, "parts.row", json!({"table": "accessories"}));
+    let open = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("the terminal");
+    let brought: Vec<&str> = open
+        .offers("accessories[0].part")
+        .iter()
+        .map(|(n, _)| n.as_str())
+        .collect();
+    assert_eq!(
+        brought.first(),
+        Some(&"SM-EP-25"),
+        "his end plate first: {brought:?}"
+    );
+    assert!(
+        ew_viewmodel::shell::parts_place::group_note(
+            ew_viewmodel::ew_api::part_fields::Group::Technical,
+            &open.sheet
+        )
+        .is_some_and(|n| n.contains("Connection points")),
+        "Technical data says where the clamps are given"
+    );
+}
+
 /// (c) A terminal made in the window without a width: its sheet names the assembly list among what it lacks, as the
 /// cabinet's sheet names the layout. A ferrule brought in by a table without the cross-sections it takes: What was
 /// read says that it lacks them as its sheet would; in the stock, first of its kind, the package names it as what the
@@ -247,8 +344,16 @@ fn a_terminal_and_a_ferrule_say_what_the_lists_need_of_them() {
     let mut s = with_my_parts(&tmp);
     new_project(&mut s, &tmp, "p.ew");
     done(&mut s, "parts.open", json!({}));
-    make(&mut s, "terminal", "SM-TB-25-2L", &[("mech.mount_kind", "ts35x7_5")]);
-    let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the saved terminal");
+    make(
+        &mut s,
+        "terminal",
+        "SM-TB-25-2L",
+        &[("mech.mount_kind", "ts35x7_5")],
+    );
+    let open = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("the saved terminal");
     let width = open
         .lacks
         .iter()
@@ -272,7 +377,11 @@ fn a_terminal_and_a_ferrule_say_what_the_lists_need_of_them() {
         .and_then(|p| p.set.as_deref())
         .and_then(|s| s.set.as_ref())
         .expect("the set");
-    let row = set.rows.iter().find(|r| r.number == "FER-1.5-BK").expect("the row");
+    let row = set
+        .rows
+        .iter()
+        .find(|r| r.number == "FER-1.5-BK")
+        .expect("the row");
     let said = ew_viewmodel::shell::row_sentence(row).expect("What was read names the row");
     assert!(
         said.contains("A ferrule without the cross-sections it takes is chosen for no wire end."),

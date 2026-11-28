@@ -338,7 +338,8 @@ fn counted2(key: &'static str, n: usize, m: usize) -> Text {
 
 /// What the wire list needs of the workshop stock and does not find (doc 13-package §8.5), each in the words
 /// `ew_derive::part_fields` declares for it: an end the stock has no ferrule or ring lug for, the wires no wire part of
-/// the stock matches, and a field that a ferrule, a ring lug or a wire part on the list lacks.
+/// the stock matches, a field that a ferrule, a ring lug or a wire part on the list lacks, and a part of the stock
+/// that the choice cannot take for a field it lacks.
 fn wire_list_lacks(q: &Q) -> Vec<PackageLack> {
     let c = ew_derive::consumable_rows(q);
     let mut out: Vec<PackageLack> = c
@@ -371,6 +372,14 @@ fn wire_list_lacks(q: &Q) -> Vec<PackageLack> {
         q,
         parts,
         &[PartFeature::WireEnds, PartFeature::StockMatch],
+    ));
+    // A part of the stock that the choice cannot take for a datum it lacks (a ferrule without the cross-sections it
+    // takes, a wire without its size): the list prints the next part of the stock, or none, and says nothing of it.
+    let stock = (q.project().settings.workshop.stock.iter()).map(|r| r.copy);
+    out.extend(part_lacks(
+        q,
+        stock,
+        &[PartFeature::FerruleChoice, PartFeature::StockMatch],
     ));
     out
 }

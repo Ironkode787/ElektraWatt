@@ -522,6 +522,7 @@ part-says-carries = De potentiaal die de aansluiting voert.
 part-says-levels = Het klemmenschema tekent elk niveau, elk met een eigen doorgang.
 part-says-box = Getekend als kader met zijn aansluitingen waar ze staan.
 part-says-footprint = Zonder { $p0 } staat het in de layout als een vierkant van 20 × 20 mm met onbekende maat.
+part-says-assembly-width = Zonder breedte meldt de montagelijst „breedte ontbreekt” voor het artikel, en krijgt een klemmenstrook waarvan het deel is geen lengte.
 part-says-duct-size = Zonder { $p0 } wordt de kabelgoot getekend op de maat die de velden van het tekenen van een kabelgoot geven.
 part-says-depth = Zonder diepte wordt niet getekend wat het achter een deur of een wand inneemt.
 part-says-mount = Zonder hoe het gemonteerd wordt, kan de layout niet zeggen of het op een rail past.

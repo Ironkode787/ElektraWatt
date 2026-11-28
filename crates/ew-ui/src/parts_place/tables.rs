@@ -13,16 +13,17 @@ use super::{field_message, table_cell};
 use crate::app::Event;
 use crate::theme;
 
-/// One declared table of the part: the item's members as columns (the key column first, read-only), a cell per
-/// member by its value type, a remove button per row and the Add button where rows are added here, and the table's
-/// first message under it.
+/// One declared table of the open part: the item's members as columns (the key column first, read-only), a cell per
+/// member by its value type, beside a cell that names another part the parts it can name to choose from, a remove
+/// button per row and the Add button where rows are added here, and the table's first message under it.
 pub(super) fn declared_table(
     ui: &mut Ui,
-    d: &ew_viewmodel::ew_api::PartSheet,
+    open: &ew_viewmodel::shell::parts_place::OpenSheet,
     table: &ew_viewmodel::ew_api::DraftTable,
     editable: bool,
     events: &mut Vec<Event>,
 ) {
+    let d = &open.sheet;
     let t = theme::current(ui.ctx());
     let header = |c: &str| ew_viewmodel::shell::part_dialog::field_label(&format!("{}[].{c}", table.path));
     let small_secondary = |text: String| {
@@ -53,7 +54,13 @@ pub(super) fn declared_table(
                     for ((member, ty), text) in table.columns.iter().zip(cells) {
                         let field = format!("{}[{i}].{member}", table.path);
                         let name = format!("{} {}", header(member), i + 1);
-                        if editable {
+                        if editable && !open.offers(&field).is_empty() {
+                            // A cell that names another part: typed by its number, or chosen among those it names.
+                            ui.horizontal(|ui| {
+                                table_cell(ui, &field, &name, ty, (text, None), events);
+                                super::part_picker(ui, open, &field, &name, events);
+                            });
+                        } else if editable {
                             table_cell(ui, &field, &name, ty, (text, None), events);
                         } else {
                             // A choice reads in its words.

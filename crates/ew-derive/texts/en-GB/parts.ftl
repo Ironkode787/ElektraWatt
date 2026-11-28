@@ -524,6 +524,7 @@ part-says-carries = The potential the pin carries.
 part-says-levels = The terminal diagram draws each level, each passing through on its own.
 part-says-box = Drawn as a box with its pins where they stand.
 part-says-footprint = Without { $p0 } it stands on the layout as a 20 × 20 mm square marked unknown size.
+part-says-assembly-width = Without a width the assembly list says “width missing” for it, and a strip it is part of gets no length.
 part-says-duct-size = Without { $p0 } the duct is drawn at the size the fields of Draw duct give.
 part-says-depth = Without a depth, what it takes behind a door or a wall is not drawn.
 part-says-mount = Without how it mounts, the layout cannot say whether it fits a rail.

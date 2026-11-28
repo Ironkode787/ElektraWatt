@@ -607,6 +607,9 @@ fn group_body(ui: &mut Ui, open: &OpenSheet, group: Group, anew: bool, events: &
     let t = theme::current(ui.ctx());
     let (line, tip) = (group_line(group), group_hint(group));
     crate::parts_sheet::group_heading(ui, strings::text(strings::Key::run_time(group.word())), line, tip);
+    if let Some(note) = ew_viewmodel::shell::parts_place::group_note(group, &open.sheet) {
+        ui.add(egui::Label::new(components::small_secondary(&t, note)).wrap());
+    }
     let editable = open.editable() && open.sheet.section_editable(group);
     let save = group_fields(ui, open, group, editable, anew, events);
     if save {
@@ -666,14 +669,20 @@ fn group_fields(
                 .map(|row| row_cell(Some(open), (row, None), editable, None))
                 .collect();
             save |= crate::parts_sheet::grid(ui, cells, events);
-            // A cabinet's mounting plate made in passing (doc 07 §5.5): Save returns here with it chosen.
+            // A cabinet's mounting plate chosen among the plates there are, or made in passing (doc 07 §5.5): Save
+            // returns here with it chosen.
             if group == Group::Enclosure && editable {
-                if ui.button(strings::text(key!("parts-new-plate"))).clicked() {
-                    events.push(Event::Action(
-                        "parts.new",
-                        json!({ "start": "plate", "for_field": "sections.enclosure.plate" }),
-                    ));
-                }
+                ui.horizontal(|ui| {
+                    let plate = "sections.enclosure.plate";
+                    let word = ew_viewmodel::shell::part_dialog::field_label(plate);
+                    part_picker(ui, open, plate, &word, events);
+                    if ui.button(strings::text(key!("parts-new-plate"))).clicked() {
+                        events.push(Event::Action(
+                            "parts.new",
+                            json!({ "start": "plate", "for_field": plate }),
+                        ));
+                    }
+                });
                 ui.add_space(t.space_2);
             }
             for table in d.tables.iter().filter(|x| x.group == group && d.shows(x.path)) {
@@ -684,7 +693,7 @@ fn group_fields(
                     pins::connections_table(ui, d, table, editable, events);
                 } else {
                     crate::parts_sheet::ringed(ui, ringed_at(open, table.path), |ui| {
-                        declared_table(ui, d, table, editable, events);
+                        declared_table(ui, open, table, editable, events);
                     });
                 }
                 ui.add_space(t.space_3);
@@ -692,6 +701,33 @@ fn group_fields(
         }
     }
     save
+}
+
+/// Choose… beside a field of the open part that names another part (`field`, named `word`): the parts it can name
+/// ([`OpenSheet::offers`]), his own first; the one chosen goes into the field by its number, as typing it does.
+pub(super) fn part_picker(ui: &mut Ui, open: &OpenSheet, field: &str, word: &str, events: &mut Vec<Event>) {
+    let mut picked = None;
+    let name = strings::format(key!("parts-choose-name"), &[word]);
+    let r = components::choice(
+        ui,
+        egui::ComboBox::from_id_salt(("parts-choose", field))
+            .selected_text(strings::text(key!("parts-choose"))),
+        |ui| {
+            for (number, words) in open.offers(field) {
+                if ui.selectable_label(false, words).clicked() {
+                    picked = Some(number.clone());
+                }
+            }
+        },
+    );
+    r.response
+        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
+    if let Some(number) = picked {
+        events.push(Event::Action(
+            "parts.field",
+            json!({ "field": field, "value": number }),
+        ));
+    }
 }
 
 /// The list (doc 07 §5.3): the search, the scopes, the filters and the rows; with no project (`alone`) no scope or
@@ -1893,7 +1929,7 @@ fn front_section(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Ev
     ui.add_space(t.space_3);
     if let Some(table) = d.table("mech.holes") {
         crate::parts_sheet::ringed(ui, ringed_at(e, table.path), |ui| {
-            declared_table(ui, d, table, editable, events);
+            declared_table(ui, e, table, editable, events);
         });
     }
     save

@@ -384,17 +384,44 @@ pub fn row_changes(row: &ew_api::parts_set::SetRow) -> Vec<(String, String, Stri
     super::part_dialog::card_fields(None, &row.changes)
 }
 
-/// What a row of the set is, in a sentence of What was read: refused with why, the same, a repeat; `None` for a new
-/// or a changed row.
+/// What a row of the set is, in a sentence of What was read: refused with why, the same, a repeat, changed with its
+/// fields, and what a new or a changed row lacks that a list or a check needs of it; `None` for a new row that lacks
+/// nothing of that.
 pub fn row_sentence(row: &ew_api::parts_set::SetRow) -> Option<String> {
     let line = row.line.to_string();
     let base = row_status_sentence(row, &line);
+    // A part brought in without what a list or a check needs of it, said as its sheet says it.
+    let base = match (base, row_lacks_sentence(row, &line)) {
+        (Some(b), Some(l)) => Some(format!("{b} {l}")),
+        (b, l) => b.or(l),
+    };
     // A Like the row does not use, said rather than dropped.
     if !row.like_unused {
         return base;
     }
     let like = strings::format(key!("parts-set-like-unused"), &[&line, &row.number]);
     Some(base.map_or_else(|| like.clone(), |b| format!("{b} {like}")))
+}
+
+/// What a new or a changed row's part lacks that a list or a check cannot do without (the declaration's readers that
+/// refuse the part or skip it, not those that take a default or only print), in its sheet's words; `None` where it
+/// lacks nothing of that.
+fn row_lacks_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<String> {
+    use ew_api::part_fields::Without;
+    if !matches!(row.status, SetStatus::New | SetStatus::Changed) {
+        return None;
+    }
+    let lacks: Vec<String> = ew_api::part_fields::lacks(row.part.as_ref()?)
+        .iter()
+        .filter(|l| matches!(l.without, Without::Refused | Without::Skipped))
+        .map(|l| strings::render(&l.text()))
+        .collect();
+    (!lacks.is_empty()).then(|| {
+        strings::format(
+            key!("parts-set-lacks-line"),
+            &[line, &row.number, &lacks.join(" ")],
+        )
+    })
 }
 
 /// The sentence of a row by what it is: refused with why, the same, a repeat, changed with the fields it changes.

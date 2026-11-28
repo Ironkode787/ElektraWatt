@@ -569,6 +569,25 @@ const SIZE: &[Reader] = &[
         Has::Kinds(&[PartKind::Duct]),
     ),
 ];
+/// The width, which the assembly list prints for every part it places on a rail or a surface and adds up for a strip
+/// (its terminals and their accessories): the size's readers and the assembly list's.
+const WIDTH: &[Reader] = &[
+    SIZE[0],
+    SIZE[1],
+    r_on(
+        Ft::AssemblyList,
+        Skipped,
+        key!("part-says-assembly-width"),
+        Has::Kinds(&[
+            PartKind::Device,
+            PartKind::Terminal,
+            PartKind::Busbar,
+            PartKind::EndBracket,
+            PartKind::Accessory,
+            PartKind::Configured,
+        ]),
+    ),
+];
 const CLEARANCE: &[Reader] = &[r(Ft::Clearance, Printed, key!("part-says-clearance"))];
 const FRONT: &[Reader] = &[r(Ft::Surfaces, Printed, key!("part-says-front"))];
 const HOLES: &[Reader] = &[r_on(Ft::HoleTable, Skipped, key!("part-says-holes"), Has::Cutout)];
@@ -868,7 +887,7 @@ pub static PART_FIELDS: &[PartField] = &[
         key!("part-field-mech-width"),
         G::Cabinet,
         Has::Mounted,
-        SIZE,
+        WIDTH,
     ),
     size(
         "mech.height",

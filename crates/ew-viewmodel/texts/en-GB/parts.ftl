@@ -415,6 +415,8 @@ part-line-ports = One row per interface of the data sheet
 part-line-plc = What it is in the PLC: a station with a rack, or a module in a slot
 part-line-technical = The values the program computes with
 part-line-goes-with = What it brings with it, and the forms it is sold in
+# Under Technical data of a part with clamps: where its cross-sections and kind of clamp are given.
+part-note-technical-clamps = The cross-sections a clamp takes and its kind (screw, spring, push-in) are given per pin under Connection points.
 parts-free = Keep free
 parts-free-top = above
 parts-free-bottom = below
@@ -455,6 +457,9 @@ parts-levels-note = Each level passes through on its own. The terminal diagram p
 parts-filter-maker-name = Filter by maker
 parts-strip-in-passing = A new part for { $p0 }, its { $p1 }.
 parts-new-plate = New plate…
+# Beside a field that names another part: the parts it can name, to choose from.
+parts-choose = Choose…
+parts-choose-name = Choose a part for { $p0 }
 parts-new-accessory = New part…
 parts-size-mm = { $p0 } mm
 parts-size-mount-depth = { $p0 } · { $p1 } mm deep
@@ -484,7 +489,7 @@ parts-set-columns-head = Which column is what
 parts-set-columns-line = Mapped once; change a row and the list on the left follows
 parts-set-saved-as-label = Saved as
 parts-set-saved-as = The next table of this source is read the same way.
-parts-set-sizes = Width, Height and Depth go to the field of that name the row's kind has: a cabinet's outer size, a plate's size, a device's size in the cabinet.
+parts-set-sizes = Width, Height and Depth go to the field of that name the row's kind has: a cabinet's outer size, a plate's size, a device's size in the cabinet. Map a column to each value the lists need where the table has one: a terminal's or a device's Width for the assembly list, a ferrule's Takes from and Takes up to for the wire list, a wire's Cross-section and Colour for the stock. A row without one comes in all the same, and What was read says what it lacks.
 parts-set-all-read = Every row makes a part.
 parts-set-new = { $p0 } new
 parts-set-changed = { $p0 } changed
@@ -507,6 +512,8 @@ parts-set-here = only in this project: keep it in My parts first, then read the 
 parts-set-changes = What changes
 parts-set-change = { $p0 } → { $p1 }
 parts-set-repeats-line = Row { $p0 }, { $p1 }, repeats row { $p2 }.
+# A row brought in without what a list or a check needs of it: the sheet's sentences, then the way.
+parts-set-lacks-line = Row { $p0 }, { $p1 }, comes in without what a list or a check needs of it: { $p2 } Give it in the file, or on its sheet once it is saved.
 parts-set-no-number = it has no part number. Give it one in the file and read it again, or leave it out.
 parts-set-no-maker = it has no maker. Give it one in the file and read it again, or leave it out.
 parts-set-error-cell = the cell of column { $p0 } holds the error { $p1 }.

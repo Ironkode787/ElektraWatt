@@ -146,13 +146,18 @@ contact data are in the record:
   no such group, and a line under the pictures says where it is chosen instead; Ready for reads its pins, where it
   has them (a plug, a bridge), for its clamps alone and says that the schematic does not draw it.
 
+**A field that names another part** (a cabinet's mounting plate, a Comes with row's part, a configured product's
+component) takes the part's number, and **Choose…** beside it lists the parts it can name, his first: of the kind it
+names (a plate's field plates), else any kind a wire does not consume (`ew_api::kinds_named`).
+
 **In the cabinet** holds the size, how it mounts, what is kept free round it and in front of it, its front (a
 rectangle, or round where the width equals the height, or an outline brought from a drawing, shown as "an outline
 of 4 lines" with Import outline… and Remove) and its holes (X and Y from the front's bottom-left corner, Kind and
 Size as two cells over one hole; a hole off the front is refused in words). **Connection points** holds, per pin, the kind
 of clamp, the cross-sections it takes, how many wires, whether a twin ferrule, and where a wire reaches it.
 **Technical data** holds the values the program computes with as fields of the part's kind, by their names (§2.5),
-and any other value as a free row of a name and a value. **Goes with it** holds what the part brings (Comes with)
+and any other value as a free row of a name and a value; on a part with clamps a line under it says that the
+cross-sections and the kind of clamp are given per pin under Connection points. **Goes with it** holds what the part brings (Comes with)
 and the forms it is also sold in (Also sold as), §2.5. **About** shows where the part came from, when it was last
 changed, where it is listed, and Also stored: what a file brought that the program does not ask for.
 
@@ -314,6 +319,12 @@ list three times, so that it cannot be missed and is never said in other words:
   part ("Footprint 45 × 85 mm on a rail 35 mm"); lacking, with the same sentence as at the field; or not needed, with
   why ("It mounts on a rail: it needs no holes"). A click on a lacking row goes to its field.
 
+The lists are features like the others and read a part through the same declaration, so the sheet names the paper
+that needs a value: a part's width says that without it the assembly list prints "width missing" for it and a strip it
+is part of has no length; a ferrule's cross-sections that without them the wire list's choice takes it for no wire end.
+Where the wire list takes the next part of the stock because one of the stock's own lacks what the choice reads, the
+package's dialog and its Contents name that part in the same sentence, with Edit part….
+
 The other way round, **a finding, a refusal or a toast that comes from a part's missing datum offers Edit part…**,
 which opens Parts on that part with the field in view, ringed, and the sentence under it. The outcome carries the
 part and the field as facts; the shell makes the offer for every outcome that carries them, in one place.
@@ -352,7 +363,10 @@ My parts since this project took it. See changes…"); nothing changes in the pr
 - **The set.** What a table or a parts file brings stands in the list as a scope of its own, This import, each row
   new, changed, the same or refused with its reason, and a dot where it lacks something; the sheet's What was read
   says each refusal and each row that is the same in a sentence. A row shows beside it as it will be: its kind, its
-  fields and Ready for. A row is laid over the part My parts holds of its maker and number; a row of a part he can read that is not his (a starter part, another library's, one only in this project) is the same where it repeats it, else refused with the way in (Make my own from it, Keep in my parts); only a row that names no part he can read is new. A changed row names the fields it changes. and its texts are read as
+  fields and Ready for. A row is laid over the part My parts holds of its maker and number; a row of a part he can read that is not his (a starter part, another library's, one only in this project) is the same where it repeats it, else refused with the way in (Make my own from it, Keep in my parts); only a row that names no part he can read is new. A changed row names the fields it changes. A new or changed row that lacks what a list or a check cannot do
+  without (the readers that refuse the part or pass it by) comes in all the same, and What was read says so in the
+  sheet's sentences; the column help names the values the lists need (a terminal's width, a ferrule's cross-sections,
+  a wire's size and colour). Its texts are read as
   the part's sheet reads them, so a text that does not read refuses its row in the sheet's words. Nothing is saved
   until **Save n to My parts**, which reads the file again against My parts as it is then and writes the new and the
   changed parts in one write; Discard drops the set. An EPLAN parts file's set also says how many of its parts the

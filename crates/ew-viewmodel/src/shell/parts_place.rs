@@ -74,6 +74,13 @@ pub fn group_line(group: Group) -> Option<&'static str> {
     Some(strings::text(key))
 }
 
+/// A line under a group of `sheet` that says where a value a person looks for there stands instead: under Technical
+/// data of a part with clamps, that its cross-sections and kind of clamp are given per pin under Connection points.
+pub fn group_note(group: Group, sheet: &PartSheet) -> Option<&'static str> {
+    (group == Group::Technical && sheet.sections().contains(&Group::Connections))
+        .then(|| strings::text(key!("part-note-technical-clamps")))
+}
+
 /// The hint of a group's heading on the sheet of Parts, where the group has one.
 pub fn group_hint(group: Group) -> Option<&'static str> {
     let key = match group {
@@ -119,6 +126,46 @@ fn piece_symbols_of(session: &ew_api::Session, sheet: &PartSheet) -> Vec<Vec<(St
         .pieces
         .iter()
         .map(|p| session.piece_symbols(&p.what, lang))
+        .collect()
+}
+
+/// What each field of `sheet`'s part that names another part offers ([`OpenSheet::named`]).
+fn named_offers(session: &ew_api::Session, sheet: &PartSheet) -> Vec<(&'static str, Vec<(String, String)>)> {
+    let part = session.sheet_part(sheet);
+    let fields: Vec<(&'static str, Vec<String>)> = ew_api::part_fields::fields_of(&part)
+        .into_iter()
+        .filter_map(|f| ew_api::kinds_named(f.path).map(|k| (f.path, k)))
+        .collect();
+    if fields.is_empty() {
+        return Vec::new();
+    }
+    let mut found = session.parts_find(
+        "",
+        PartScope::All,
+        None,
+        false,
+        Some(strings::rule_language().to_owned()),
+        usize::MAX,
+    );
+    found.retain(|f| f.copy != sheet.copy);
+    found.sort_by_key(|f| f.lives != Lives::Mine);
+    fields
+        .into_iter()
+        .map(|(path, kinds)| {
+            let offers = (found.iter())
+                .filter(|f| kinds.contains(&f.offer.kind))
+                .map(|f| {
+                    let words = format!(
+                        "{} {} \u{b7} {}",
+                        f.offer.part_number,
+                        f.offer.manufacturer,
+                        lives_word(&f.lives)
+                    );
+                    (f.offer.part_number.clone(), words)
+                })
+                .collect();
+            (path, offers)
+        })
         .collect()
 }
 
@@ -189,9 +236,26 @@ pub struct OpenSheet {
     pub opened: u64,
     /// Whether the project is open read-only: every part is shown, none changed.
     pub read_only: bool,
+    /// What each field of the part that names another part offers to choose (a cabinet's mounting plate, a Comes with
+    /// row's part, a component), by the field's declared path (`accessories[].part`): his parts and the libraries' of
+    /// the kinds it can name ([`ew_api::kinds_named`]), his own first, the part itself not among them; each as its part
+    /// number, which the field takes, and its row in words.
+    pub named: Vec<(&'static str, Vec<(String, String)>)>,
 }
 
 impl OpenSheet {
+    /// What the field `path` (a row's, or a cell's as `accessories[2].part`) offers to choose ([`OpenSheet::named`]).
+    pub fn offers(&self, path: &str) -> &[(String, String)] {
+        let declared = match path.split_once('[').zip(path.split_once("].")) {
+            Some(((list, _), (_, member))) => format!("{list}[].{member}"),
+            None => path.to_owned(),
+        };
+        self.named
+            .iter()
+            .find(|(p, _)| *p == declared)
+            .map_or(&[], |(_, o)| o.as_slice())
+    }
+
     /// The choices of What it is of piece `piece` (from 0), each by its key and its words: every piece kind, narrowed
     /// to those whose words hold what is typed at the list's top for that piece (case aside).
     pub fn piece_choices(&self, piece: usize) -> Vec<(String, String)> {
@@ -741,6 +805,7 @@ impl ShellModel {
         };
         let manufacturers = session.part_manufacturers();
         let piece_symbols = piece_symbols_of(session, &sheet);
+        let named = named_offers(session, &sheet);
         // The libraries alone are his to write; a project only where it can be written.
         let read_only = !self.parts_without_project() && !self.is_writable();
         self.parts_opened = self.parts_opened.wrapping_add(1);
@@ -771,6 +836,7 @@ impl ShellModel {
                 field: None,
                 changed: false,
                 read_only,
+                named,
             });
         }
     }

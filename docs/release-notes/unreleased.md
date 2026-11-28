@@ -1184,3 +1184,16 @@ change here.
   wait for Apply", Save stands greyed while the card waits, and Apply's toast says how many parts it saved
 - behaviour-change: in Parts the toasts stand at the window's bottom right, above the status bar, so that none covers
   the card's Apply or the sheet's heading
+- behaviour-change: a part placed on a rail or a surface, a terminal and an accessory of a strip among them, that has
+  no width says so for the assembly list on its sheet, under the field and in Ready for ("Without a width the assembly
+  list says “width missing” for it, and a strip it is part of gets no length")
+- behaviour-change: the package's dialog and its Contents name a part of the workshop stock that the wire list cannot
+  choose for a datum it lacks (a ferrule without the cross-sections it takes, a wire without its size), with Edit part…;
+  the wire list itself prints the next part of the stock, as before
+- behaviour-change: Import… of a table says under What was read what a new or changed row lacks that a list or a check
+  needs, in the words of its sheet; the column help names the values the lists need (a terminal's width, a ferrule's
+  cross-sections, a wire's size and colour)
+- behaviour-change: a field of a part's sheet that names another part (a cabinet's mounting plate, a Comes with row's
+  part, a configured product's component) has Choose… beside it, listing the parts it can name, your own first
+- text-change: a part with clamps says under Technical data that the cross-sections and the kind of clamp are given per
+  pin under Connection points

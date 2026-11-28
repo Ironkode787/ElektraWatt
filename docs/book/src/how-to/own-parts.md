@@ -22,12 +22,15 @@ You need an open project.
    **Description**: these are all a part needs to be saved. A maker your libraries do not have yet is made with the
    part.
 4. Type what the data sheet gives: a terminal's clamps and width, a cable's cores and outer diameter, a cabinet's size,
-   plate and doors. A part it needs that you have not made yet, such as a cabinet's mounting plate or the end plate a
-   terminal comes with, is made in passing: **New plate…** under the cabinet's fields, **New part…** in a **Comes
-   with** row; **Save** on that part brings you back with it named. In a long list such as **What it is**, type to
-   narrow it. **Ready for** on the right says, per feature, what the part still lacks and what follows from it
-   (for the cabinet layout, a part without its size stands on the layout as a 20 × 20 mm square marked unknown size); a
-   group of the sheet that lacks something has a dot in the list of groups.
+   plate and doors. A field that names another part, such as a cabinet's mounting plate or the end plate a terminal
+   comes with, takes its number, or **Choose…** beside it lists the parts it can name, yours first. One you have not
+   made yet is made in passing: **New plate…** under the cabinet's fields, **New part…** in a **Comes with** row;
+   **Save** on that part brings you back with it named. A terminal's cross-sections and kind of clamp are given per pin
+   under **Connection points**, as the line under **Technical data** says. In a long list such as **What it is**, type
+   to narrow it. **Ready for** on the right says, per feature and per list, what the part still lacks and what follows
+   from it (for the cabinet layout, a part without its size stands on the layout as a 20 × 20 mm square marked unknown
+   size; for the assembly list, a terminal without its width leaves its strip without a length); a group of the sheet
+   that lacks something has a dot in the list of groups.
    Leave what you do not know: the part saves without it, and Ready for keeps saying it.
 5. **Save**. From the part dialog the button reads **Save and use for -102Q1**: the part goes to the devices you were
    choosing for, and you are back on the page. A part it names that is only in this project, such as an end plate
@@ -131,8 +134,10 @@ copy. **Back** returns to where you came from.
   its clamps, what it comes with) and takes its own columns over it, so that a family is one part made on its sheet
   and a table of the others. A column mapped to **Cable ▸ Number of cores** (a column named Cores is mapped already)
   gives a cable that many numbered cores, of the cross-section a column mapped to **Cable ▸ Cross-section** gives; an
-  empty cell leaves its cores as they are. The map is saved under the name in **Saved as**, and the next table of that
-  source is read the same way.
+  empty cell leaves its cores as they are. Map a column to each value the lists need where the table has one: a
+  terminal's or a device's **Width** for the assembly list, a ferrule's **Takes from** and **Takes up to** for the wire
+  list, a wire's **Cross-section** and **Colour** for the stock. The map is saved under the name in **Saved as**, and the
+  next table of that source is read the same way.
 - **An EPLAN parts file** (an EDZ, or a parts XML): before the first EDZ of a session a notice says that the EPLAN Data
   Portal's terms restrict its data to EPLAN products. Where the open project holds copies of the file's parts, a line
   says how many and how many would change, and **Update them…** shows the changed fields before anything changes.
@@ -142,7 +147,10 @@ copy. **Back** returns to where you came from.
 
 What a table or a parts file brings stands in the list as **This import**: each row **new**, **changed**, **the same**
 as the part in My parts, or **refused** with its reason under **What was read** ("Row 9 is refused: it has no part
-number"), and a dot where the part lacks something. A row shows on the right as it will be, with **Ready for**. Change
+number"), and a dot where the part lacks something. A row that lacks what a list or a check needs of it comes in all
+the same, and **What was read** says what it lacks as its sheet would ("Row 7, FER-1.5-BK, comes in without what a
+list or a check needs of it: A ferrule without the cross-sections it takes is chosen for no wire end."). A row shows on
+the right as it will be, with **Ready for**. Change
 the map and the list follows. Nothing is saved until **Save 12 to My parts**, which writes the new and the changed
 parts; a project takes a part when a device uses it. **Discard** drops the set.
 

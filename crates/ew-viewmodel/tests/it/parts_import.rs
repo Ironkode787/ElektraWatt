@@ -103,11 +103,19 @@ fn a_maker_s_table_comes_into_parts_as_a_set_and_save_writes_my_parts() {
         ["set \"example-parts.csv\" new 2 changed 0 same 0 refused 1"]
     );
     let sentences = lines_with(&shell, "\"Row ");
-    assert_eq!(
-        sentences,
-        [
-            "\"Row 4 is refused: it has no part number. Give it one in the file and read it again, or leave it out.\""
-        ]
+    assert!(
+        sentences.contains(
+            &"\"Row 4 is refused: it has no part number. Give it one in the file and read it again, or leave it out.\""
+                .to_owned()
+        ),
+        "{sentences:?}"
+    );
+    // The terminal comes in without how it mounts and its clamps, said as its sheet says it.
+    assert!(
+        sentences.iter().any(|l| l
+            .starts_with("\"Row 3, FT-4, comes in without what a list or a check needs of it: ")
+            && l.contains("Without how it mounts, the layout cannot say whether it fits a rail.")),
+        "{sentences:?}"
     );
     // The cabinet's row shows its outer size as it will be.
     done(&mut shell, "parts.open", json!({"row": 0}));
