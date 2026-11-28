@@ -1197,3 +1197,5 @@ change here.
   part, a configured product's component) has Choose… beside it, listing the parts it can name, your own first
 - text-change: a part with clamps says under Technical data that the cross-sections and the kind of clamp are given per
   pin under Connection points
+- text-change: a part's pins without Wired at say what follows and what to do: "Without where each pin is wired, a wire
+  leaves a pin on the side its symbol draws it: choose another side under Wired at where the wire must leave there"
