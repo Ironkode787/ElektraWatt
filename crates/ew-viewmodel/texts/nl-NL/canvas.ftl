@@ -683,6 +683,7 @@ cabinet-route-duct-limit = maximale vulgraad { $p0 } %
 way-chip = { $p0 } · { $p1 }
 way-to-door = naar { $p0 } in de deur
 cabinet-route-typed-row = houdt { $p0 }; Routeren geeft { $p1 }
+cabinet-route-typed-no-way = houdt { $p0 }; Routeren legt er geen weg voor
 cabinet-route-to-door = { $p0 ->
         [one] 1 draad naar de deur
        *[other] { $p0 } draden naar de deur

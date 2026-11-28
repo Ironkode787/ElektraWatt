@@ -100,13 +100,11 @@ impl CabinetCard {
             .typed
             .iter()
             .map(|w| {
-                let words = strings::format(
-                    key!("cabinet-route-typed-row"),
-                    &[
-                        &w.typed.map(mm).unwrap_or_default(),
-                        &w.length.map(mm).unwrap_or_default(),
-                    ],
-                );
+                let typed = w.typed.map(mm).unwrap_or_default();
+                let words = match w.length {
+                    Some(n) => strings::format(key!("cabinet-route-typed-row"), &[&typed, &mm(n)]),
+                    None => strings::format(key!("cabinet-route-typed-no-way"), &[&typed]),
+                };
                 row(w, vec![name(w), words])
             })
             .collect();
@@ -228,7 +226,7 @@ impl ShellModel {
         };
         // Nothing is due: the toast says so and the card opens with its tick set, every wire planned again. Ways of wires
         // the cabinet no longer lays are a change of their own: the card removes them.
-        let lays = route.lengths.len() + route.typed.len();
+        let lays = route.laid().count();
         if !all && lays == 0 && route.without.is_empty() && route.gone == 0 {
             let text = strings::format(key!("toast-cabinet-all-hold"), &[&route.cabinet]);
             self.notify(text, false);
@@ -291,7 +289,7 @@ impl ShellModel {
         let CardOrigin::Cabinet(c) = &card.origin else {
             return Outcome::Done;
         };
-        let routed = c.route.lengths.len() + c.route.typed.len();
+        let routed = c.route.laid().count();
         let gone = c.route.gone;
         let cabinet = c.route.cabinet.clone();
         let out = self.apply_bulk_card(card);

@@ -1571,6 +1571,7 @@ pub fn no_way(q: &crate::Q, why: crate::layout::NoWay) -> Text {
     use crate::layout::NoWay;
     match why {
         NoWay::Unplaced(d) => text!("no-way-unplaced", crate::short_tag(q, d)),
+        NoWay::NotMounted(d) => text!("no-way-not-mounted", crate::short_tag(q, d)),
         NoWay::NoDuct { cp, rail } => {
             let pin = crate::cp_label(q, crate::CpRef::new(cp.0, cp.1));
             match rail.and_then(|r| crate::layout::carrier_label(q, r)) {

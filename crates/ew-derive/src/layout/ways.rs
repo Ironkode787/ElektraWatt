@@ -25,7 +25,7 @@ use ew_units::{Nm, Pt2, Rect};
 use super::check_path;
 use super::fill::{inner_area, wire_area};
 use super::pins::{PinSpot, PinSpots, placement_of_function};
-use super::queries::{CarrierGeometry, RailOccupancy};
+use super::queries::{CarrierGeometry, Mountability, Mountable, RailOccupancy};
 use crate::query::{Policy, Query};
 use crate::wire_record::{WireRecord, WireRecordSet};
 use crate::wires::{EndKind, PhysicalWire, WireEnd};
@@ -888,6 +888,9 @@ pub enum RouteScope {
 pub enum NoWay {
     /// An end's device is not placed.
     Unplaced(Id<Device>),
+    /// An end's device mounts on no surface of its own (exempt from the layout: an earth stud in the plate's hole, a
+    /// device on its parent), so it has no place to lay a way to.
+    NotMounted(Id<Device>),
     /// An end's pin meets no duct and the wire has no direct way; the rail its device stands on.
     NoDuct {
         /// The pin.
@@ -1319,7 +1322,10 @@ struct Surfaces {
 /// Resolves an end of a wire on the layout: on the plate or in a door.
 fn resolve(q: &Q, cp: (Id<Function>, u16), on: &Surfaces) -> Result<End, NoWay> {
     let device = q.functions().get(cp.0).and_then(|f| f.device);
-    let unplaced = || NoWay::Unplaced(device.unwrap_or(Id::from_uuid(ew_ids::Uuid::nil())));
+    let unplaced = || match device {
+        Some(d) if matches!(*q.get::<Mountable>(d), Mountability::Exempt(_)) => NoWay::NotMounted(d),
+        _ => NoWay::Unplaced(device.unwrap_or(Id::from_uuid(ew_ids::Uuid::nil()))),
+    };
     let placement = placement_of_function(q, cp.0).ok_or_else(unplaced)?;
     let spots = q.get::<PinSpots>(placement);
     let spots = spots.as_ref().as_ref().ok_or_else(unplaced)?;

@@ -731,6 +731,7 @@ cabinet-route-duct-limit = limit { $p0 } %
 way-chip = { $p0 } · { $p1 }
 way-to-door = to { $p0 } in the door
 cabinet-route-typed-row = keeps { $p0 }; Route gives { $p1 }
+cabinet-route-typed-no-way = keeps { $p0 }; Route lays it no way
 cabinet-route-to-door = { $p0 ->
         [one] 1 wire to the door
        *[other] { $p0 } wires to the door

@@ -187,7 +187,7 @@ fn route_cabinet(mut session: ew_api::Session, folio: &str, a: &RouteArgs, io: &
             w.number.clone()
         }
     };
-    let routed: Vec<String> = card.lengths.iter().chain(&card.typed).map(name).collect();
+    let routed: Vec<String> = card.laid().map(name).collect();
     let unrouted: Vec<results::RouteUnrouted> = card
         .without
         .iter()

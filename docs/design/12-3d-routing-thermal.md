@@ -222,6 +222,7 @@ Of the cabinet's wires, a wire gets no way, and is told why in words with what t
 | Why | The words |
 |---|---|
 | An end's device is not placed | "-102S1 is not placed: place it, then route again" |
+| An end's device mounts on no surface of its own (exempt from the layout: the sample's earth stud -103W2, which stands in the plate's hole for it) | "-103W2 mounts on no surface of its own, so Route has no place to lay a way to: type the length"; a wire with a length typed for it keeps it, under Typed by hand |
 | An end's pin meets no duct and the wire has no direct way | "-104A1-A1:M meets no duct: draw a duct above or below rail 2, or type the length" (the sample without duct 1) |
 | An end is on another surface than the plate or a door, or the wire runs between two doors | "-109E1 is on a side wall: Route lays wires on the plate and into the doors; type the length" |
 | An end is open | "its end at the interruption point L-1 is open: give the point its partner, or type the length" |
@@ -755,7 +756,8 @@ the accent. In the Preview tab the card:
   60: the part gives no inner size · limit 60 % · with default diameters (unverified)");
 - **Lengths:** per wire its number, its ends and its length, a wire whose way changes as "475 → 445 mm";
 - **Typed by hand:** the wires that keep their typed length, with what Route gives ("101.1 keeps 400 mm; Route gives
-  180 mm");
+  180 mm"), or, for one Route lays no way, that it lays none (the sample's "103.8 keeps 750 mm; Route lays it no way",
+  its stud mounting on no surface of its own);
 - **Made on site** and **Without a way:** per wire the reason in the words of §8.2;
 - the tick **Route every wire again**, with the count of the wires whose way still holds; ticked, the card plans again;
 - Apply and Cancel.

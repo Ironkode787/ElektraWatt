@@ -106,6 +106,7 @@ impl CardWire {
         use ew_derive::layout::NoWay;
         self.reason.as_ref().map(|(why, _)| match why {
             NoWay::Unplaced(_) => "unplaced",
+            NoWay::NotMounted(_) => "not_mounted",
             NoWay::NoDuct { .. } => "no_duct",
             NoWay::OffPlate { .. } => "off_plate",
             NoWay::OtherPlate { .. } => "other_plate",
@@ -153,7 +154,7 @@ pub struct CabinetRoute {
     pub ducts: Vec<CardDuct>,
     /// The wires that get a way, in the wire list's order (Lengths).
     pub lengths: Vec<CardWire>,
-    /// The wires that keep their typed length, with what Route gives (Typed by hand).
+    /// The wires that keep their typed length, with what Route gives (Typed by hand), or why it lays them no way.
     pub typed: Vec<CardWire>,
     /// The wires made on site.
     pub site: Vec<CardWire>,
@@ -170,6 +171,14 @@ pub struct CabinetRoute {
 }
 
 impl CabinetRoute {
+    /// The wires the plan lays a way for: those of Lengths and those of Typed by hand it lays (a typed wire it lays no
+    /// way for keeps its length and is laid by no Route).
+    pub fn laid(&self) -> impl Iterator<Item = &CardWire> {
+        self.lengths
+            .iter()
+            .chain(self.typed.iter().filter(|w| w.reason.is_none()))
+    }
+
     /// The ways the plan removes, in words, as Route's card and `ew route` say them before and when it stores them
     /// ("2 ways of wires +CAB no longer lays are removed: 101.8, 103.2"); `None` where it removes none.
     pub fn gone_words(&self) -> Option<Text> {
@@ -624,6 +633,13 @@ fn card(
                 });
             }
             Planned::Kept => out.holding += 1,
+            // A wire that keeps a length typed for it is the person's: it stays under Typed by hand, with why Route lays
+            // it no way (a wire to an earth stud that mounts on no surface of its own).
+            Planned::NoWay(why) if matches!(r.length, WireLength::Typed(_)) => out.typed.push(CardWire {
+                typed: r.length.value(),
+                reason: Some((*why, ew_derive::text::no_way(now, *why))),
+                ..row
+            }),
             Planned::NoWay(why) => out.without.push(CardWire {
                 reason: Some((*why, ew_derive::text::no_way(now, *why))),
                 ..row

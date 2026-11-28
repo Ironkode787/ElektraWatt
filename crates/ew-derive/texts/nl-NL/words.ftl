@@ -143,6 +143,7 @@ way-unplaced = { $p0 } is niet meer geplaatst
 way-duct-changed = { $p0 } is veranderd
 way-duct-gone = een kabelgoot van de loop is weg
 no-way-unplaced = { $p0 } is niet geplaatst: plaats het en routeer opnieuw
+no-way-not-mounted = { $p0 } wordt op geen eigen vlak gemonteerd, dus heeft Routeren geen plaats om een weg naartoe te leggen: typ de lengte
 no-way-no-duct = { $p0 } komt bij geen kabelgoot: teken een kabelgoot boven of onder { $p1 }, of typ de lengte
 no-way-no-duct-here = { $p0 } komt bij geen kabelgoot: teken een kabelgoot boven of onder het apparaat, of typ de lengte
 no-way-off-plate = { $p0 } zit op { $p1 }: Routeren legt draden op de montageplaat en naar de deuren; typ de lengte

@@ -147,6 +147,7 @@ way-unplaced = { $p0 } is no longer placed
 way-duct-changed = { $p0 } changed
 way-duct-gone = a duct of its way is gone
 no-way-unplaced = { $p0 } is not placed: place it, then route again
+no-way-not-mounted = { $p0 } mounts on no surface of its own, so Route has no place to lay a way to: type the length
 no-way-no-duct = { $p0 } meets no duct: draw a duct above or below { $p1 }, or type the length
 no-way-no-duct-here = { $p0 } meets no duct: draw a duct above or below its device, or type the length
 no-way-off-plate = { $p0 } is on { $p1 }: Route lays wires on the plate and into the doors; type the length
