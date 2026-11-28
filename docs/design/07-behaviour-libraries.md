@@ -801,11 +801,13 @@ Seven further symbols join the starter set for the pilot corpus (§2.3).
   (`colour` `GY`) and has the variant `BU`, blue, `EW-GEN-TRM-1-BU`; `EW-GEN-TRM-2` is green-yellow (`GNYE`).
   Plug-in bridges `EW-GEN-BRG-2`, `-3`, `-4` and `-10` serve the generic terminals. The terminals and the circuit
   breakers carry clamp data (type and cross-section range), as `test`.
-- **The workshop stock.** Generic ferrules `EW-GEN-FER-0.5` … `-6` (insulated, single) and `EW-GEN-FER-2X0.5` …
-  `-2X2.5` (twin), their colours those of DIN 46228-4 and flagged unverified; the markers `EW-GEN-MRK-1` (wire),
-  `EW-GEN-MRK-2` (terminal, 5.2 mm) and `EW-GEN-MRK-3` (device). No wire part is shipped: a wire without one is
-  listed and ordered by its size and colour. Cable glands `EW-GEN-GLD-M16` … `-M40`, clamping ranges unverified. A
-  new project takes the ferrules, markers and glands as its stock (§2.5).
+- **The workshop stock.** Generic single-core wires `EW-GEN-WIRE-<size>-<colour>` of 0.75, 1.5 and 2.5 mm² in
+  black, blue, dark blue and green-yellow (a wire without a part is listed and ordered by its size and colour);
+  generic ferrules `EW-GEN-FER-0.5` … `-6` (insulated, single) and `EW-GEN-FER-2X0.5` … `-2X2.5` (twin), their
+  colours those of DIN 46228-4 and flagged unverified; the ring lug `EW-GEN-LUG-2.5-M6`; the markers `EW-GEN-MRK-1`
+  (wire), `EW-GEN-MRK-2` (terminal, 5.2 mm), `EW-GEN-MRK-3` (device) and `EW-GEN-MRK-4` (cable). Cable glands
+  `EW-GEN-GLD-M16` … `-M40`, clamping ranges unverified. A new project takes the wires, ferrules, lugs, markers and
+  glands as its stock (§2.5); a project made before keeps its own.
 - **The cabinet.** Pushbuttons and lamps go in a 22 mm cut-out; `EW-GEN-HDL-1` is a door coupling handle; the
   enclosure names its door; the cables give their outer diameter ([12](12-placement-pages.md) §2.5).
 
