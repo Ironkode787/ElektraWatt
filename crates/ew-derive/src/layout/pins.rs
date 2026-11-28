@@ -23,7 +23,7 @@ use ew_schema::{
 use ew_units::{Nm, Pt2, Rect};
 
 use super::Profile;
-use super::queries::{PlacementGeometry, StripItemKind, StripLayout, places_strip};
+use super::queries::{PlacementGeometry, StripItemKind, StripLayout, places_strip, primary_part};
 use crate::query::{Policy, Query};
 use crate::{Cp, DrawnPageOrder, FunctionCps, PageRef, Q, cp_end};
 
@@ -339,19 +339,35 @@ pub fn in_door(q: &Q, function: Id<Function>) -> bool {
 }
 
 /// The placement that stands for the device of the function `function` on the layout: a placement of that function
-/// on its own, else one of its whole device (the smallest ID), else, for a terminal, its strip's.
+/// on its own, else one of its whole device, that of its primary part first ([`primary_part`]: a main switch's on the
+/// plate, not its door coupling handle's in the door), then the smallest ID, else, for a terminal, its strip's.
 pub fn placement_of_function(q: &Q, function: Id<Function>) -> Option<Id<Placement>> {
     let device = q.functions().get(function)?.device?;
     let placements = q.table::<Placement>();
     let of = |d: Id<Device>| {
         let mut own: Vec<Id<Placement>> = q.idx().placements_of_device(d).collect();
         own.sort();
+        let primary = q
+            .devices()
+            .get(d)
+            .and_then(|dev| primary_part(q, dev))
+            .map(|r| r.copy);
+        // A placement without a part realises the primary part.
+        let of_primary = |p: Id<Placement>| {
+            placements
+                .get(p)
+                .is_some_and(|p| p.part.as_ref().is_none_or(|r| Some(r.copy) == primary))
+        };
         own.iter()
             .copied()
             .find(|p| placements.get(*p).is_some_and(|p| p.function == Some(function)))
             .or_else(|| {
-                own.into_iter()
-                    .find(|p| placements.get(*p).is_some_and(|p| p.function.is_none()))
+                let whole = || {
+                    own.iter()
+                        .copied()
+                        .filter(|p| placements.get(*p).is_some_and(|p| p.function.is_none()))
+                };
+                whole().find(|p| of_primary(*p)).or_else(|| whole().next())
             })
     };
     of(device).or_else(|| {
