@@ -834,6 +834,55 @@ fn routes_card_names_an_unfinished_wire_without_a_way() {
     assert!(!card.site.iter().any(|x| x.wire == open.wire), "not made on site");
 }
 
+/// A typed length moves a wire Route lays no way under Typed by hand only when its device mounts on no surface of its
+/// own (the sample's 103.8 to its earth stud); for any other reason it stays under Without a way with that reason, which
+/// `ew route` names: 101.8 typed 600 mm, its -103F1 without a location.
+#[test]
+fn a_typed_wire_without_a_way_for_a_reason_a_person_mends_stays_without_a_way() {
+    use ew_schema::{Record, Slot};
+    let s = common::sample();
+    let q = s.query();
+    let f1 = q
+        .devices()
+        .iter()
+        .find(|(d, _)| ew_derive::short_tag(&q, *d) == "-103F1")
+        .map(|(d, _)| d)
+        .expect("-103F1");
+    drop(q);
+    let w = wire(&s, "101.8");
+    let (project, mut records, lib) = common::sample_records();
+    let mut changed = (false, false);
+    for r in &mut records {
+        match r {
+            Record::Device(d) if d.id == f1 => {
+                d.structure.location = Some(Slot::None);
+                changed.0 = true;
+            }
+            Record::Connection(c) if c.id.as_uuid() == w => {
+                c.overrides.length = Some(ew_units::Nm::from_mm(600));
+                changed.1 = true;
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(changed, (true, true), "the sample has -103F1 and 101.8");
+    let mut s = common::session_of(project, records, lib);
+    let card = s.cabinet_route("902", false).unwrap().expect("a plan").0;
+    let row = card
+        .without
+        .iter()
+        .find(|x| x.number == "101.8")
+        .expect("101.8 without a way");
+    assert_eq!(row.reason_key(), Some("no_location"));
+    assert!(!card.typed.iter().any(|x| x.number == "101.8"), "not under Typed by hand");
+    let stud = card
+        .typed
+        .iter()
+        .find(|x| x.number == "103.8")
+        .expect("103.8 typed");
+    assert_eq!(stud.reason_key(), Some("not_mounted"));
+}
+
 /// A routed wire its cabinet no longer routes has no way read anywhere (doc 12-3d §8.5): re-wired to a field device, to
 /// an external point, or become a core, 101.8 has no length (made on site, or its cable's), its duct no longer counts
 /// it, and Route's next run removes its record in its one undo step, its card counting it.

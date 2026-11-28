@@ -5,8 +5,8 @@
 //! `layout.route` that stores it (ADR-0008's fork), so the card's lengths and fills are those the stored ways give.
 
 use ew_derive::layout::{
-    DuctFill, Planned, PlannedWire, RouteScope, RouteStatus, cabinet_name, carrier_label, carriers_in_order,
-    page_surface, plan_routes, route_status, routed_length, way_points,
+    DuctFill, NoWay, Planned, PlannedWire, RouteScope, RouteStatus, cabinet_name, carrier_label,
+    carriers_in_order, page_surface, plan_routes, route_status, routed_length, way_points,
 };
 use ew_derive::{PageOrder, PageRef, Q, WireLength, WireRecordSet, cp_label};
 use ew_ids::{Id, Uuid};
@@ -633,13 +633,16 @@ fn card(
                 });
             }
             Planned::Kept => out.holding += 1,
-            // A wire that keeps a length typed for it is the person's: it stays under Typed by hand, with why Route lays
-            // it no way (a wire to an earth stud that mounts on no surface of its own).
-            Planned::NoWay(why) if matches!(r.length, WireLength::Typed(_)) => out.typed.push(CardWire {
-                typed: r.length.value(),
-                reason: Some((*why, ew_derive::text::no_way(now, *why))),
-                ..row
-            }),
+            // A typed wire to a device that mounts on no surface of its own has no place to lay a way to: its length is
+            // the person's, under Typed by hand with that reason. Any other reason stays under Without a way, since the
+            // person can mend it (place the device, draw a duct).
+            Planned::NoWay(why @ NoWay::NotMounted(_)) if matches!(r.length, WireLength::Typed(_)) => {
+                out.typed.push(CardWire {
+                    typed: r.length.value(),
+                    reason: Some((*why, ew_derive::text::no_way(now, *why))),
+                    ..row
+                })
+            }
             Planned::NoWay(why) => out.without.push(CardWire {
                 reason: Some((*why, ew_derive::text::no_way(now, *why))),
                 ..row
