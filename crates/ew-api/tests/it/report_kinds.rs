@@ -607,6 +607,10 @@ fn a_cable_s_unused_cores_are_spare_in_the_cable_overview() {
         .map(|r| (r[3].clone(), r[6].clone()))
         .collect();
     let from = |core: &str| cores.iter().find(|(c, _)| c == core).map(|(_, f)| f.as_str());
-    assert_eq!((from("GY"), from("GNYE")), (Some("spare"), Some("spare")), "{cores:?}");
+    assert_eq!(
+        (from("GY"), from("GNYE")),
+        (Some("spare"), Some("spare")),
+        "{cores:?}"
+    );
     assert!(from("BN").is_some_and(|f| f != "spare"), "{cores:?}");
 }

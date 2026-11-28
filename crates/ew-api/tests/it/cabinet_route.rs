@@ -116,7 +116,13 @@ fn a_wire_to_a_device_without_a_surface_keeps_its_typed_length() {
     let mut s = common::sample_without_ways();
     let stud = s.resolve_reference("tag:-103W2").expect("-103W2");
     let q = s.query();
-    let old = q.devices().get(ew_ids::Id::from_uuid(stud)).expect("-103W2").parts[0].part.copy;
+    let old = q
+        .devices()
+        .get(ew_ids::Id::from_uuid(stud))
+        .expect("-103W2")
+        .parts[0]
+        .part
+        .copy;
     let mut copy: LibCopy<Part> = LibCopy::clone(q.table::<LibCopy<Part>>().get(old).expect("its part"));
     drop(q);
     let item = Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0502);
@@ -151,7 +157,11 @@ fn a_wire_to_a_device_without_a_surface_keeps_its_typed_length() {
         .find(|w| w.number == "103.8")
         .expect("103.8 keeps its typed length");
     assert_eq!((row.typed, row.length), (Some(ew_units::Nm::from_mm(800)), None));
-    let why = row.reason.as_ref().map(|(_, t)| t.to_string()).unwrap_or_default();
+    let why = row
+        .reason
+        .as_ref()
+        .map(|(_, t)| t.to_string())
+        .unwrap_or_default();
     assert!(why.starts_with("-103W2 mounts on no surface of its own"), "{why}");
     assert!(card.laid().all(|w| w.number != "103.8"), "Route lays it no way");
 }

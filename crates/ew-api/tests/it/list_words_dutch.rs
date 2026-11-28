@@ -353,5 +353,8 @@ fn a_dutch_projects_hole_table_writes_its_sizes_with_a_comma() {
     let (en, nl) = (cells(&english, "hole_table"), cells(&dutch, "hole_table"));
     assert!(en.iter().any(|c| c == "Hole Ø 12.5"), "{en:?}");
     assert!(nl.iter().any(|c| c == "Gat Ø 12,5"), "{nl:?}");
-    assert!(!nl.iter().any(|c| c.starts_with("Gat Ø") && c.contains('.')), "{nl:?}");
+    assert!(
+        !nl.iter().any(|c| c.starts_with("Gat Ø") && c.contains('.')),
+        "{nl:?}"
+    );
 }

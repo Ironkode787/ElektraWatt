@@ -83,7 +83,10 @@ fn a_divider_keeps_a_title_in_a_third_language() {
         "Sectie 1 - Pagina 100 - 199 - Schematic"
     );
     let outline = ew_derive::text::section_title(1, &title);
-    assert_eq!(ew_derive::text_in(&outline, Some(&tag("de"))), "Section 1 - Stromlaufplan");
+    assert_eq!(
+        ew_derive::text_in(&outline, Some(&tag("de"))),
+        "Section 1 - Stromlaufplan"
+    );
 }
 
 /// (device, expected full designation, page it is displayed on, expected displayed tag).

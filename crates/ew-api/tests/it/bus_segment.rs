@@ -12,7 +12,8 @@ use crate::common;
 use ew_api::checks::{CheckMode, CheckReport, Finding, PRE_DELIVERY, Severity};
 use ew_api::{AnyCommand, Session};
 use ew_derive::{
-    BusSegments, NetMaster, NetMembersOf, Q, SegmentMember, bus_address_text, bus_termination_text, port_termination,
+    BusSegments, NetMaster, NetMembersOf, Q, SegmentMember, bus_address_text, bus_termination_text,
+    port_termination,
 };
 use ew_ids::Id;
 use ew_schema::{Device, Function, PhysicalNet};

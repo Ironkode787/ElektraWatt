@@ -1295,7 +1295,11 @@ mod tests {
             .insert((one.0.clone(), "-Z99".to_owned(), one.2.clone()));
         // The summary leads the toast (the sample's door, judged whole, adds that it closes).
         run(&mut shell, "messages.check", json!({}));
-        assert!(toast(&shell).starts_with(&check_summary(c, Some((c, 1)))), "{}", toast(&shell));
+        assert!(
+            toast(&shell).starts_with(&check_summary(c, Some((c, 1)))),
+            "{}",
+            toast(&shell)
+        );
         run(&mut shell, "messages.check", json!({}));
         assert!(
             toast(&shell).starts_with(&check_summary(c, Some((c, 0)))),

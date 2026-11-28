@@ -997,7 +997,10 @@ fn a_move_rebuilds_902s_layers_and_the_assembly_lists_and_a_footprint_picks_its_
     // The assembly lists' tables: those of the pages whose rows the move changes, at least the first and at most all.
     let mut runs = runs;
     let tables = runs.remove(TablesLayer::FAMILY).unwrap_or_default();
-    assert!((1..=assembly_pages).contains(&tables), "{tables} of {assembly_pages}");
+    assert!(
+        (1..=assembly_pages).contains(&tables),
+        "{tables} of {assembly_pages}"
+    );
     let expected: BTreeMap<&str, u64> = BTreeMap::from([
         (FrameLayer::FAMILY, 0),
         (SymbolsLayer::FAMILY, 0),

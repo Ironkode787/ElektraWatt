@@ -618,7 +618,8 @@ fn a_gap_after_a_device_without_a_width_is_not_known() {
     drop(q);
     let item = ew_ids::Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0501);
     copy.item_id = ew_ids::Id::from_uuid(item);
-    copy.library_id = ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0001));
+    copy.library_id =
+        ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0001));
     copy.id = ew_ids::v5::lib_copy_id(copy.library_id.as_uuid(), item);
     copy.item.meta.key = Some("AIR-NO-WIDTH".parse().unwrap());
     copy.item.part_number = "AIR-NO-WIDTH".parse().unwrap();
