@@ -547,6 +547,29 @@ pub fn bus_termination_text(port: &BusPort) -> Option<String> {
     }
 }
 
+/// The termination of a plug with a switch at a bus line's end on port `f` (doc 10 §2.7), the first by CP and line:
+/// the terminating element of a port that has no switch of its own (EW-BUS-004, the Bus navigator's badge).
+pub fn plug_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
+    q.idx()
+        .connected_cps_of_function(f)
+        .into_iter()
+        .find_map(|(idx, mut conns)| {
+            conns.sort();
+            conns.into_iter().find_map(|c| {
+                let conn = q.connections().get(c)?;
+                let ConnectionKind::Bus(line) = &conn.kind else {
+                    return None;
+                };
+                [(&conn.a, &line.plug_a), (&conn.b, &line.plug_b)]
+                    .into_iter()
+                    .find_map(|(end, plug)| match (end, plug) {
+                        (Endpoint::Cp(ef, ei), Some(p)) if (*ef, *ei) == (f, idx) => p.termination.clone(),
+                        _ => None,
+                    })
+            })
+        })
+}
+
 /// The members of a potential as folio 909 counts them: the connection points of devices, a terminal as
 /// one member whatever its clamps and sides, and the external interruption points; the interruption points between
 /// pages are not members. A potential that a bus segment carries counts the segment's members instead of their

@@ -250,10 +250,12 @@ pub(super) fn bus_table(q: &Q, b: &mut Builder) {
                             if segment.ends.contains(f) {
                                 badges.push("end".to_owned());
                             }
+                            // The port's own switch, else that of the plug at a bus line's end on it (doc 10 §2.7).
                             match functions
                                 .get(*f)
                                 .and_then(|x| x.bus_port.as_ref())
-                                .and_then(|p| p.termination.as_ref())
+                                .and_then(|p| p.termination.clone())
+                                .or_else(|| ew_derive::plug_termination(q, *f))
                             {
                                 Some(OnOff::On) => badges.push("terminated".to_owned()),
                                 Some(OnOff::Off) => badges.push("not terminated".to_owned()),
