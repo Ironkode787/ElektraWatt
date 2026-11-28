@@ -874,7 +874,10 @@ fn a_typed_wire_without_a_way_for_a_reason_a_person_mends_stays_without_a_way() 
         .find(|x| x.number == "101.8")
         .expect("101.8 without a way");
     assert_eq!(row.reason_key(), Some("no_location"));
-    assert!(!card.typed.iter().any(|x| x.number == "101.8"), "not under Typed by hand");
+    assert!(
+        !card.typed.iter().any(|x| x.number == "101.8"),
+        "not under Typed by hand"
+    );
     let stud = card
         .typed
         .iter()
@@ -1096,8 +1099,19 @@ fn a_device_s_pins_take_its_primary_part_s_placement_whatever_the_ids() {
         let s = common::session_of(project, records, lib);
         let q = s.query();
         let at = ew_derive::layout::placement_of_function(&q, function).expect("placed");
-        let part = q.table::<Placement>().get(at).and_then(|p| p.part.as_ref()).map(|u| u.copy);
-        assert_eq!(part, Some(primary), "the switch's placement (handle without a part: {without_part})");
-        assert!(!ew_derive::layout::in_door(&q, function), "not the handle's in the door");
+        let part = q
+            .table::<Placement>()
+            .get(at)
+            .and_then(|p| p.part.as_ref())
+            .map(|u| u.copy);
+        assert_eq!(
+            part,
+            Some(primary),
+            "the switch's placement (handle without a part: {without_part})"
+        );
+        assert!(
+            !ew_derive::layout::in_door(&q, function),
+            "not the handle's in the door"
+        );
     }
 }

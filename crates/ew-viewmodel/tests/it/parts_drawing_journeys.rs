@@ -824,7 +824,10 @@ fn his_own_symbol_of_a_function_no_starter_symbol_draws_here_draws_the_part() {
     let mut s = project(&tmp);
     done(&mut s, "parts.open", json!({}));
     done(&mut s, "parts.new_symbol", json!({}));
-    for (field, value) in [("symbol.what", "ew.fn.overview"), ("symbol.name", "Own valve terminal")] {
+    for (field, value) in [
+        ("symbol.what", "ew.fn.overview"),
+        ("symbol.name", "Own valve terminal"),
+    ] {
         done(&mut s, "parts.field", json!({"field": field, "value": value}));
     }
     done(
@@ -843,7 +846,12 @@ fn his_own_symbol_of_a_function_no_starter_symbol_draws_here_draws_the_part() {
         click(&mut s, at);
     }
     let drawn = placed(&s).iter().filter(|k| **k == key).count();
-    assert_eq!(drawn, 2, "both valve terminals drawn with his symbol: {:?}", placed(&s));
+    assert_eq!(
+        drawn,
+        2,
+        "both valve terminals drawn with his symbol: {:?}",
+        placed(&s)
+    );
 }
 
 /// A symbol's short sheet keeps what the old editor offered: its Version (given on Save, read), its Licence and
