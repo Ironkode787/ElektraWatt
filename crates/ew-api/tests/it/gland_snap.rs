@@ -20,15 +20,15 @@ fn a_single_gland_snaps_to_the_end_of_a_row_and_stays_where_dropped_far_from_it(
         .expect("the sample's bottom");
     let cable = s.resolve_reference("tag:-103W1").expect("-103W1");
     drop(q);
-    // -101W1's M20 stands at (80, 125) mm; -103W1's M25 goes 35 mm to its right (half of 27 and 33 mm nuts, a 5 mm
-    // web), its own placed hole left out of the row.
+    // -101W1's M20 stands at (80, 125) mm; -103W1's M20 goes 32 mm to its right (half of two 27 mm nuts, a 5 mm web),
+    // its own placed hole left out of the row.
     assert_eq!(
         s.gland_snap(bottom, cable, (112 * MM, 131 * MM)),
-        (115 * MM, 125 * MM)
+        (112 * MM, 125 * MM)
     );
     assert_eq!(
         s.gland_snap(bottom, cable, (52 * MM, 120 * MM)),
-        (45 * MM, 125 * MM),
+        (48 * MM, 125 * MM),
         "the row's left end"
     );
     assert_eq!(
@@ -38,7 +38,7 @@ fn a_single_gland_snaps_to_the_end_of_a_row_and_stays_where_dropped_far_from_it(
 }
 
 /// A placed gland is pitched by the gland its stored hole takes, not by its cable's proposal since: -101W1 given an
-/// M32 gland keeps its M20 hole, and -103W1 still snaps 35 mm to its right.
+/// M32 gland keeps its M20 hole, and -103W1 still snaps 32 mm to its right.
 #[test]
 fn a_gland_snaps_against_the_hole_drilled_not_the_cables_new_gland() {
     let mut s = common::sample();
@@ -66,6 +66,6 @@ fn a_gland_snaps_against_the_hole_drilled_not_the_cables_new_gland() {
     );
     assert_eq!(
         s.gland_snap(bottom, cable, (112 * MM, 131 * MM)),
-        (115 * MM, 125 * MM)
+        (112 * MM, 125 * MM)
     );
 }

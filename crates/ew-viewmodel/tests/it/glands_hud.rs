@@ -130,7 +130,7 @@ fn unplaced_lists_the_glands_a_drop_places_them_and_the_cable_names_its_gland() 
 
     done(&mut s, "select.set", json!({"refs": ["tag:-103W1"]}));
     let (part, _) = row_value(&s, "device/derived.gland");
-    assert_eq!(part, "EW-GEN-GLD-M25");
+    assert_eq!(part, "EW-GEN-GLD-M20");
     let sheet = s.properties().sheet().expect("a sheet");
     assert!(
         !sheet
@@ -262,12 +262,12 @@ fn a_single_glands_outline_stands_where_its_drop_snaps_to() {
             .snapper
             .page_to_sheet(t.to_page((u * MM, v * MM)))
     };
-    let (pointer, snapped) = (sheet(112, 131), sheet(115, 125));
-    // -103W1's hole stands at (115, 125) mm, 35 mm right of -101W1's M20: it goes, and its gland waits.
+    let (pointer, snapped) = (sheet(116, 131), sheet(112, 125));
+    // -103W1's hole stands at (112, 125) mm, 32 mm right of -101W1's M20: it goes, and its gland waits.
     let own = t
         .features
         .iter()
-        .find(|f| (i128::from(f.at.0), i128::from(f.at.1)) == (115 * MM, 125 * MM))
+        .find(|f| (i128::from(f.at.0), i128::from(f.at.1)) == (112 * MM, 125 * MM))
         .expect("-103W1's gland hole")
         .id;
     done(&mut s, "select.set", json!({"ids": [own.to_string()]}));
@@ -301,7 +301,7 @@ fn a_single_glands_outline_stands_where_its_drop_snaps_to() {
         placed
             .features
             .iter()
-            .any(|f| (i128::from(f.at.0), i128::from(f.at.1)) == (115 * MM, 125 * MM)),
+            .any(|f| (i128::from(f.at.0), i128::from(f.at.1)) == (112 * MM, 125 * MM)),
         "placed at the row's end"
     );
     s.shutdown();

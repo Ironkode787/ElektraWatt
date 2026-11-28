@@ -31,7 +31,12 @@ fn a_wire(q: &Q) -> (ew_derive::PotentialId, Id<ew_schema::Connection>, String, 
     let partition = q.get::<ew_derive::PotentialPartition>(());
     for p in partition.potentials().map(|p| p.id) {
         let props = q.get::<WirePropsOf>(p);
-        for w in q.get::<PhysicalWiresOf>(p).wires.iter().filter(|w| w.core.is_none()) {
+        for w in q
+            .get::<PhysicalWiresOf>(p)
+            .wires
+            .iter()
+            .filter(|w| w.core.is_none())
+        {
             let Some(e) = props.wires.get(&w.id) else { continue };
             if let (Some(Csa::Mm2(csa)), Some(colour)) = (e.csa.as_ref().map(|c| &c.value), &e.colour) {
                 return (
@@ -70,7 +75,13 @@ fn a_new_project_starts_with_the_generic_stock() {
         "{numbers:?}"
     );
     assert_eq!(numbers.first().map(|n| &n.1), Some(&PartKind::Wire));
-    for held in ["EW-GEN-WIRE-2.5-GNYE", "EW-GEN-FER-2X1.5", "EW-GEN-LUG-2.5-M6", "EW-GEN-MRK-2", "EW-GEN-MRK-4"] {
+    for held in [
+        "EW-GEN-WIRE-2.5-GNYE",
+        "EW-GEN-FER-2X1.5",
+        "EW-GEN-LUG-2.5-M6",
+        "EW-GEN-MRK-2",
+        "EW-GEN-MRK-4",
+    ] {
         assert!(numbers.iter().any(|n| n.0 == held), "{held}: {numbers:?}");
     }
 }
@@ -90,7 +101,10 @@ fn a_cable_core_takes_no_wire_part_of_the_stock() {
     };
     let cores: Vec<&ew_derive::WireRecord> = records.iter().filter(|r| r.wire.core.is_some()).collect();
     assert!(!cores.is_empty(), "the sample's cables have cores");
-    assert!(cores.iter().all(|r| r.wire_part.is_none()), "a core takes no wire part");
+    assert!(
+        cores.iter().all(|r| r.wire_part.is_none()),
+        "a core takes no wire part"
+    );
     assert!(
         records
             .iter()

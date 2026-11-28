@@ -108,7 +108,7 @@ fn edit_part_of_a_cable_without_a_diameter_opens_its_cable_section() {
 }
 
 /// A cable's Gland and Gland hole rows say how they are had as texts a window renders in its language (architecture
-/// §18), not as English it would read back: -103W1's gland is proposed for its 12.5 mm and sits in a hole on page 905.
+/// §18), not as English it would read back: -103W1's gland is proposed for its 10.5 mm and sits in a hole on page 905.
 #[test]
 fn a_cable_s_gland_rows_say_how_in_texts() {
     let s = common::sample();
@@ -131,7 +131,7 @@ fn a_cable_s_gland_rows_say_how_in_texts() {
     };
     assert_eq!(
         via("device/derived.gland"),
-        ("via-gland-proposed-for", vec!["12.5".to_owned()])
+        ("via-gland-proposed-for", vec!["10.5".to_owned()])
     );
     assert_eq!(
         via("device/derived.gland_hole"),

@@ -349,7 +349,6 @@ fn a_release_package_with_an_open_error_is_refused_naming_it() {
     }
 }
 
-
 /// The sample's workshop stock without the parts `drop` picks, as the `stock` of `workshop.stock`.
 fn stock_without(s: &Session, drop: impl Fn(&ew_schema::Part) -> bool) -> Vec<serde_json::Value> {
     let q = s.query();

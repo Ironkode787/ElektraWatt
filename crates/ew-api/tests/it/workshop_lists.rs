@@ -538,7 +538,9 @@ fn a_wire_part_row_stands_among_the_rows_of_its_size() {
             .position(|l| l.contains("WIRE-2.5-BK"))
             .unwrap_or_else(|| panic!("{kind}: no row of the own part: {rows:#?}"));
         let last_small = rows.iter().rposition(|l| l.contains("0.75 mm²"));
-        let blue = rows.iter().position(|l| l.contains("2.5 mm², fine-stranded, blue"));
+        let blue = rows
+            .iter()
+            .position(|l| l.contains("2.5 mm², fine-stranded, blue"));
         assert!(
             last_small.is_some_and(|i| i < part_row) && blue.is_some_and(|i| part_row < i),
             "{kind}: {rows:#?}"

@@ -3,8 +3,8 @@
   "id": "ddc2f960-94c8-5485-bc7a-0ec065eb0cfa",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "c518ef00-40ca-5075-8001-a007fca55a7f",
-  "version": "0.1.2",
-  "sha256": "sha256:f1c11e03be737533c5111533b544c3e6117a334cfc1218e67ab35cebf1fc08cd",
+  "version": "0.1.3",
+  "sha256": "sha256:3032bd8c479c0a2d9bb4500c2801441c95849d7c9741e01295e388bcdd89d4fb",
   "meta": {"key": "EW-GEN-CBL-17", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "kind": "cable",
   "manufacturer": {
@@ -26,6 +26,6 @@
       {"core": "BU", "colour": ["BU"], "csa": "2.5"},
       {"core": "GNYE", "colour": ["GN", "YE"], "csa": "2.5"}
     ],
-    "cable": {"outer_diameter": 10500000}
+    "cable": {"outer_diameter": 11000000}
   }
 }

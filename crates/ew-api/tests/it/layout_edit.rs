@@ -1230,7 +1230,7 @@ fn a_hole_by_hand_and_a_gland_have_their_sheet() {
     assert_eq!(x.name, "layout.feature.edit");
 }
 
-/// The sample's two glands stand in a row on the bottom, 35 mm apart (their nuts of 27 and 33 mm and the 5 mm web,
+/// The sample's two glands stand in a row on the bottom, 32 mm apart (their two nuts of 27 mm and the 5 mm web,
 /// doc 12 §3.9); placing one again, or a gland on the door, is refused in words.
 #[test]
 fn the_sample_glands_stand_in_a_row_and_a_second_place_or_the_door_is_refused() {
@@ -1244,7 +1244,7 @@ fn the_sample_glands_stand_in_a_row_and_a_second_place_or_the_door_is_refused() 
         .collect();
     let mut sorted = glands.clone();
     sorted.sort();
-    assert_eq!(sorted, [(80, 125), (115, 125)]);
+    assert_eq!(sorted, [(80, 125), (112, 125)]);
     let surface = |kind: ew_schema::SurfaceKind| {
         q.table::<MountingSurface>()
             .iter()

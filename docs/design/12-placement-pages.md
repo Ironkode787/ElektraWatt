@@ -496,8 +496,8 @@ schematic symbol.
   part of the workshop stock ([07](07-symbols-parts-macros.md) §2.5) whose clamping range holds the cable part's outer
   diameter. The generic glands of the starter library (M16 … M40, their ranges unchecked) are the stock of a new
   project, so a shop with its own glands puts its maker's first; the clamping ranges are the gland parts' data and the
-  hole of a thread is the table of [12-3d](12-3d-routing-thermal.md) §10.2, one home each. -101W1 (10.5 mm) takes
-  EW-GEN-GLD-M20, -103W1 (12.5 mm) EW-GEN-GLD-M25. Without one the cable says why: "the part EW-GEN-CBL-17 gives no
+  hole of a thread is the table of [12-3d](12-3d-routing-thermal.md) §10.2, one home each. -101W1 (11 mm) and
+  -103W1 (10.5 mm) both take EW-GEN-GLD-M20. Without one the cable says why: "the part EW-GEN-CBL-17 gives no
   outer diameter" or "no gland of the stock seals 23 mm", each with what to do (Edit part…, Choose gland…).
 - **The glands wait to be placed** as devices that go in a cut-out do: Unplaced devices lists them under Glands, each
   by its cable's tag with its gland part and "gland M25", and a panel page's HUD says "2 glands to place: Bottom" (on a side's, the top's or the bottom's own page its button is Place cable glands). He drags one, or

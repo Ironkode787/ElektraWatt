@@ -71,7 +71,9 @@ const VERSION: &str = "0.1.0";
 /// door, edge margin and usable depth, and the door coupling handle EW-GEN-HDL-1 was added (doc 12 §3.8); the cable
 /// glands EW-GEN-GLD-M16 to -M40 were added and the cables EW-GEN-CBL-2, -17 and -25 give their outer diameter (doc 12
 /// §3.9), 0.23.0 since the workshop stock's wires EW-GEN-WIRE-…, the ring lug EW-GEN-LUG-2.5-M6 and the cable marker
-/// EW-GEN-MRK-4 were added (the sample's own lists named no part for its wires, its ring lug and its cable markers).
+/// EW-GEN-MRK-4 were added (the sample's own lists named no part for its wires, its ring lug and its cable markers) and
+/// the cables EW-GEN-CBL-4, -17 and -25 give the outer diameters of such cables (5.5, 11 and 10.5 mm: the five-core
+/// 2.5 mm² cable took the smaller gland of the two).
 const LIBRARY_VERSION: &str = "0.23.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
@@ -113,8 +115,9 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-LMP-4", "0.1.2"),
     ("EW-GEN-ENC-1", "0.1.2"),
     ("EW-GEN-CBL-2", "0.1.2"),
-    ("EW-GEN-CBL-17", "0.1.2"),
-    ("EW-GEN-CBL-25", "0.1.2"),
+    ("EW-GEN-CBL-17", "0.1.3"),
+    ("EW-GEN-CBL-25", "0.1.3"),
+    ("EW-GEN-CBL-4", "0.1.2"),
 ];
 
 /// The accessories of part `number` (doc 07 §2.5, §9.2): the terminals' end plate per strip and end bracket per rail
