@@ -707,16 +707,16 @@ frame-template = Template
 
 # Route on a panel page: the card of a cabinet's plan (doc 12 §12.5).
 cabinet-route-lead = { $p0 ->
-        [one] Route: cabinet { $p1 }. 1 wire gets a way through the ducts; { $p2 } are made on site. Nothing has changed yet.
-       *[other] Route: cabinet { $p1 }. { $p0 } wires get a way through the ducts; { $p2 } are made on site. Nothing has changed yet.
-    }
-cabinet-route-lead-no-site = { $p0 ->
-        [one] Route: cabinet { $p1 }. 1 wire gets a way through the ducts. Nothing has changed yet.
-       *[other] Route: cabinet { $p1 }. { $p0 } wires get a way through the ducts. Nothing has changed yet.
-    }
-cabinet-route-lead-one-site = { $p0 ->
-        [one] Route: cabinet { $p1 }. 1 wire gets a way through the ducts; 1 is made on site. Nothing has changed yet.
-       *[other] Route: cabinet { $p1 }. { $p0 } wires get a way through the ducts; 1 is made on site. Nothing has changed yet.
+        [one] Route: cabinet { $p2 }. 1 wire gets a way through the ducts{ $p1 ->
+            [0] {""}
+            [one] ; 1 is made on site
+           *[other] ; { $p1 } are made on site
+        }. Nothing has changed yet.
+       *[other] Route: cabinet { $p2 }. { $p0 } wires get a way through the ducts{ $p1 ->
+            [0] {""}
+            [one] ; 1 is made on site
+           *[other] ; { $p1 } are made on site
+        }. Nothing has changed yet.
     }
 cabinet-route-lead-gone = { $p0 ->
         [one] Route: cabinet { $p1 }. 1 way of a wire this cabinet no longer lays is removed. Nothing has changed yet.

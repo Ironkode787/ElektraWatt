@@ -232,12 +232,6 @@ impl ShellModel {
             self.notify(text, false);
             return self.cabinet_route_card(folio, true);
         }
-        // One text with its arguments; the words for none or one wire made on site are texts of their own.
-        let lead_key = match route.site.len() {
-            0 => count_key!("cabinet-route-lead-no-site"),
-            1 => count_key!("cabinet-route-lead-one-site"),
-            _ => count_key!("cabinet-route-lead"),
-        };
         let lead = if lays == 0 && route.gone > 0 {
             strings::format_counted(
                 count_key!("cabinet-route-lead-gone"),
@@ -245,7 +239,12 @@ impl ShellModel {
                 &[&route.cabinet],
             )
         } else {
-            strings::format_counted(lead_key, lays, &[&route.cabinet, &route.site.len().to_string()])
+            // One text: the wires that get a way, and a clause for those made on site where there are any.
+            strings::format_counts(
+                count_key!("cabinet-route-lead"),
+                &[lays, route.site.len()],
+                &[&route.cabinet],
+            )
         };
         let params = route.command.params.clone();
         self.preview_host_card_as(

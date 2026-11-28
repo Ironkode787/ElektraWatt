@@ -255,12 +255,12 @@ impl Locale {
 
     /// The text of `key` with `args`, or `None` for a key this language has no message for.
     fn format(&self, key: &str, args: &[&str]) -> Option<String> {
-        self.format_with(key, args, false)
+        self.format_with(key, args, 0)
     }
 
-    /// [`Locale::format`] with the first argument a number when `count` is set, so that a selector on it chooses the
-    /// words of its plural category; the pseudo-locale shows its template.
-    fn format_with(&self, key: &str, args: &[&str], count: bool) -> Option<String> {
+    /// [`Locale::format`] with the first `numbers` arguments numbers, so that a selector on one chooses the words of its
+    /// plural category or of its exact value; the pseudo-locale shows its template.
+    fn format_with(&self, key: &str, args: &[&str], numbers: usize) -> Option<String> {
         let template = *self.texts.get(key)?;
         let Some(language) = &self.language else {
             // The pseudo-locale: its texts are templates with `{0}`, `{1}`, ….
@@ -277,8 +277,8 @@ impl Locale {
             })
             .collect();
         let mut values = arguments(&given);
-        if count && let Some((_, first)) = values.first_mut() {
-            *first = Value::Number(&given[0]);
+        for (i, (_, value)) in values.iter_mut().enumerate().take(numbers) {
+            *value = Value::Number(&given[i]);
         }
         language
             .format(key, None, &values, OnError::Keep)
@@ -965,13 +965,21 @@ pub fn format_count(key: CountKey, count: usize) -> String {
 /// [`format_count`] with the further arguments `args` as `{ $p1 }`, `{ $p2 }`, …: a text whose words for one differ
 /// from those for any other count ("Inserted 1 terminal before 5.", "Inserted 3 terminals before 5.").
 pub fn format_counted(key: CountKey, count: usize, args: &[&str]) -> String {
-    let count = count.to_string();
-    let all: Vec<&str> = std::iter::once(count.as_str())
+    format_counts(key, &[count], args)
+}
+
+/// [`format_counted`] with several counts, `{ $p0 }` onward, each a number a selector chooses by, then `args`: a text
+/// with a clause for a second count ("3 wires get a way through the ducts; 1 is made on site", none for none).
+pub fn format_counts(key: CountKey, counts: &[usize], args: &[&str]) -> String {
+    let counts: Vec<String> = counts.iter().map(ToString::to_string).collect();
+    let all: Vec<&str> = counts
+        .iter()
+        .map(String::as_str)
         .chain(args.iter().copied())
         .collect();
     current()
-        .format_with(key.as_str(), &all, true)
-        .or_else(|| en_gb().format_with(key.as_str(), &all, true))
+        .format_with(key.as_str(), &all, counts.len())
+        .or_else(|| en_gb().format_with(key.as_str(), &all, counts.len()))
         .unwrap_or_else(|| "?".to_owned())
 }
 

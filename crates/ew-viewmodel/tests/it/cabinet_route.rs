@@ -450,3 +450,37 @@ fn routes_preview_says_a_changed_way_with_its_old_length() {
     );
     shell.shutdown();
 }
+
+/// The card's lead is one text: the wires that get a way, and a clause for the wires made on site only where there
+/// are any, its words chosen by that second count (none, one, more), in both languages.
+#[test]
+fn the_lead_names_the_wires_made_on_site_only_where_there_are_any() {
+    use ew_viewmodel::{count_key, strings};
+    let lead = |lays: usize, site: usize| {
+        strings::format_counts(count_key!("cabinet-route-lead"), &[lays, site], &["+CAB"])
+    };
+    assert_eq!(
+        lead(3, 0),
+        "Route: cabinet +CAB. 3 wires get a way through the ducts. Nothing has changed yet."
+    );
+    assert_eq!(
+        lead(1, 1),
+        "Route: cabinet +CAB. 1 wire gets a way through the ducts; 1 is made on site. Nothing has changed yet."
+    );
+    assert_eq!(
+        lead(3, 2),
+        "Route: cabinet +CAB. 3 wires get a way through the ducts; 2 are made on site. Nothing has changed yet."
+    );
+    assert!(strings::set_locale("nl"));
+    let (none, two) = (lead(1, 0), lead(3, 2));
+    assert!(strings::set_locale("en"));
+    assert_eq!(
+        none,
+        "Routeren: kast +CAB. 1 draad krijgt een loop door de kabelgoot. Er is nog niets veranderd."
+    );
+    assert_eq!(
+        two,
+        "Routeren: kast +CAB. 3 draden krijgen een loop door de kabelgoot; 2 worden ter plaatse gemaakt. Er is nog niets \
+         veranderd."
+    );
+}
