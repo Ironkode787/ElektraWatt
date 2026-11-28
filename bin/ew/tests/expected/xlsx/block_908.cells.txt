@@ -1,7 +1,7 @@
 [plc_overview]
 id	Module	Part	Address	Channel	Designation	Kind	Symbol	Function text	Process tag	Target	State	Page
 e:<id 1>/n:channel	-104A1-A1	EW-GEN-DI-1	I0.0	0	0	DI					spare	104-H0
-e:<id 2>/n:channel	-104A1-A1	EW-GEN-DI-1	I0.1	1	1	DI				-104B1	used	104-F2
+e:<id 2>/n:channel	-104A1-A1	EW-GEN-DI-1	I0.1	1	1	DI				-104B1	used	104-F3
 e:<id 3>/n:channel	-104A1-A1	EW-GEN-DI-1	I0.2	2	2	DI					spare	104-H0
 e:<id 4>/n:channel	-104A1-A1	EW-GEN-DI-1	I0.3	3	3	DI					spare	104-H0
 e:<id 5>/n:channel	-104A1-A1	EW-GEN-DI-1	I0.4	4	4	DI					spare	104-H0

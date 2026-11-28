@@ -21,9 +21,10 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
    wires made on site, where there are any):
    - **Ducts**: each duct with its wires, its fullest piece and the fill limit ("limit 60 %");
    - **Lengths**: each wire with its ends and its length;
-   - **Typed by hand**: each wire that keeps the length typed for it, with the length Route would give it ("keeps
-     400 mm; Route gives …"), or, such as 103.8 to the earth stud -103W2, which mounts on no surface of its own,
-     "keeps 750 mm; Route lays it no way";
+   - **Typed by hand**: each wire that keeps the length typed for it, with the length Route would give it, such as
+     103.8 to the earth stud -103W2, typed longer than its way for the loop to the stud's ring lug ("keeps 800 mm;
+     Route gives …"), or, for a wire to a device that mounts on no surface of its own, "keeps … mm; Route lays it no
+     way";
    - **Made on site**: each wire with an end outside the cabinet, in the field or in another cabinet, such as "its
      end … is in +FLD";
    - **Without a way**: each wire Route cannot lay, with what to do, such as "-102S1 is not placed: place it, then
@@ -73,8 +74,8 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
 11. To give a wire a length of your own, type it into its Length cell in the Connections table, or into the Length
     row of its Properties, in millimetres or with its unit ("2 m"). Length from then says "typed". Route still lays
     the wire, so that its duct counts it, and its Properties say "Typed by hand. Route gives it …: clear the length
-    to take it." Clear the cell to take Route's length. A wire to a device that mounts on no surface of its own, such
-    as the sample's earth stud, has no way to lay: its length is the one you type.
+    to take it." Clear the cell to take Route's length. A wire to a device that mounts on no surface of its own (its
+    part's mounting is none) has no way to lay: its length is the one you type.
 
 ## After a device moves
 

@@ -53,9 +53,9 @@ fn wire_row(s: &Session, number: &str, name: &str) -> Option<(String, String)> {
 }
 
 /// Route's card on 902 names a wire with its new length, keeps a length typed for a wire with what Route gives (101.1
-/// given 400 mm), keeps 103.8's typed 750 mm while it lays it no way (its earth stud -103W2 mounts on no surface of its
-/// own, in words) and shows duct 1's fill; Apply stores the plan in one step, after which Route finds nothing due and
-/// counts the ways that hold.
+/// given 400 mm), keeps 103.8's typed 800 mm, longer than the way it gives to the earth stud -103W2 screwed to the
+/// plate (the loop to the stud's ring lug), and shows duct 1's fill; Apply stores the plan in one step, after which
+/// Route finds nothing due and counts the ways that hold.
 #[test]
 fn routes_card_on_902_and_its_apply() {
     let mut s = common::sample_without_ways();
@@ -82,17 +82,11 @@ fn routes_card_on_902_and_its_apply() {
     assert_eq!(typed.typed, Some(ew_units::Nm::from_mm(400)));
     assert!(typed.length.is_some());
     let stud = row(&card.typed, "103.8").expect("103.8 keeps its typed length");
-    assert_eq!(
-        (stud.typed, stud.length),
-        (Some(ew_units::Nm::from_mm(750)), None)
+    assert_eq!(stud.typed, Some(ew_units::Nm::from_mm(800)));
+    assert!(
+        stud.length.is_some_and(|l| l < ew_units::Nm::from_mm(800)),
+        "Route gives it a way, shorter than the typed length: {stud:?}"
     );
-    let why = stud
-        .reason
-        .as_ref()
-        .map(|(_, t)| t.to_string())
-        .unwrap_or_default();
-    assert!(why.starts_with("-103W2 mounts on no surface of its own"), "{why}");
-    assert!(card.laid().all(|w| w.number != "103.8"), "Route lays it no way");
     let duct = card.ducts.iter().find(|d| d.label == "Duct 1").expect("duct 1");
     assert!(duct.size == "40×60" && !duct.over && duct.limit == 60, "{duct:?}");
     assert!(card.ways.iter().any(|w| w.wire == wire(&s, "101.8")));
@@ -111,6 +105,55 @@ fn routes_card_on_902_and_its_apply() {
         row(&all.lengths, "101.9").is_some(),
         "the tick plans every wire again"
     );
+}
+
+/// A wire to a device that mounts on no surface of its own (the stud -103W2 given a copy of its part mounted `none`, as
+/// a part of one's own may come, and taken off the plate) gets no way: the card keeps its typed length and says why in
+/// words.
+#[test]
+fn a_wire_to_a_device_without_a_surface_keeps_its_typed_length() {
+    use ew_schema::{LibCopy, LibDocument, MountKind, Part, Sha256};
+    let mut s = common::sample_without_ways();
+    let stud = s.resolve_reference("tag:-103W2").expect("-103W2");
+    let q = s.query();
+    let old = q.devices().get(ew_ids::Id::from_uuid(stud)).expect("-103W2").parts[0].part.copy;
+    let mut copy: LibCopy<Part> = LibCopy::clone(q.table::<LibCopy<Part>>().get(old).expect("its part"));
+    drop(q);
+    let item = Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0502);
+    copy.item_id = ew_ids::Id::from_uuid(item);
+    copy.library_id = ew_ids::Id::from_uuid(Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0001));
+    copy.id = ew_ids::v5::lib_copy_id(copy.library_id.as_uuid(), item);
+    copy.item.meta.key = Some("STUD-LOOSE".parse().unwrap());
+    copy.item.part_number = "STUD-LOOSE".parse().unwrap();
+    copy.item.mech.as_mut().expect("its mechanical data").mount_kind = Some(MountKind::None);
+    copy.sha256 = Sha256(ew_format::library_copy_hash(&LibDocument::Part(copy.clone())).unwrap());
+    run(
+        &mut s,
+        "part.assign",
+        json!({"devices": [stud.to_string()], "part": copy.id.to_string(),
+               "copies": [serde_json::to_value(LibDocument::Part(copy.clone())).unwrap()],
+               "mode": "replace", "from": old.to_string()}),
+    )
+    .expect("-103W2 with its loose copy");
+    let placement = s
+        .query()
+        .table::<ew_schema::Placement>()
+        .iter()
+        .find(|(_, p)| p.device.as_uuid() == stud)
+        .map(|(id, _)| id);
+    if let Some(p) = placement {
+        run(&mut s, "layout.remove", json!({"placement": p})).expect("off the plate");
+    }
+    let (card, _) = s.cabinet_route("902", false).unwrap().expect("a plan");
+    let row = card
+        .typed
+        .iter()
+        .find(|w| w.number == "103.8")
+        .expect("103.8 keeps its typed length");
+    assert_eq!((row.typed, row.length), (Some(ew_units::Nm::from_mm(800)), None));
+    let why = row.reason.as_ref().map(|(_, t)| t.to_string()).unwrap_or_default();
+    assert!(why.starts_with("-103W2 mounts on no surface of its own"), "{why}");
+    assert!(card.laid().all(|w| w.number != "103.8"), "Route lays it no way");
 }
 
 /// After Route a wire's Length row says how its length is made and its Way row where it runs, with Show on 902 (the

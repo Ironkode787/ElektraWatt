@@ -1293,10 +1293,15 @@ mod tests {
             .messages
             .checked_findings
             .insert((one.0.clone(), "-Z99".to_owned(), one.2.clone()));
+        // The summary leads the toast (the sample's door, judged whole, adds that it closes).
         run(&mut shell, "messages.check", json!({}));
-        assert_eq!(toast(&shell), check_summary(c, Some((c, 1))));
+        assert!(toast(&shell).starts_with(&check_summary(c, Some((c, 1)))), "{}", toast(&shell));
         run(&mut shell, "messages.check", json!({}));
-        assert_eq!(toast(&shell), check_summary(c, Some((c, 0))), "the same findings");
+        assert!(
+            toast(&shell).starts_with(&check_summary(c, Some((c, 0)))),
+            "the same findings: {}",
+            toast(&shell)
+        );
         shell.shutdown();
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -1322,10 +1327,10 @@ mod tests {
         run(&mut shell, "messages.check", json!({}));
         let c = shell.status_counts().expect("the checked counts");
         let toast = |shell: &ShellModel| shell.toast().expect("the check toast").text.clone();
-        assert_eq!(
-            toast(&shell),
-            check_summary(c, Some((c, 0))),
-            "the same table: no change"
+        assert!(
+            toast(&shell).starts_with(&check_summary(c, Some((c, 0)))),
+            "the same table: no change: {}",
+            toast(&shell)
         );
         let cmd = AnyCommand {
             name: "project.checks.set".into(),
@@ -1337,7 +1342,11 @@ mod tests {
             .expect("the GUI sets the scheme");
         run(&mut shell, "messages.check", json!({}));
         let c = shell.status_counts().expect("the checked counts");
-        assert_eq!(toast(&shell), check_summary(c, None), "another table: no since");
+        assert!(
+            toast(&shell).starts_with(&check_summary(c, None)),
+            "another table: no since: {}",
+            toast(&shell)
+        );
         shell.shutdown();
         let _ = std::fs::remove_dir_all(&base);
     }

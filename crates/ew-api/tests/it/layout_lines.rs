@@ -253,12 +253,20 @@ fn the_legend_of_the_plate_lists_its_rows_and_renumbers() {
     let q = s.query();
     let set = legend(&q, p902);
     let rows = summary(&set);
-    // The placements on the plate's rails (the door's are its own legend's).
-    let placed = q
-        .table::<Placement>()
+    // The placements on the plate's rails and on the plate itself, as the earth stud (the door's are its own
+    // legend's).
+    let plate = q
+        .table::<ew_schema::MountingSurface>()
         .iter()
-        .filter(|(_, p)| matches!(p.carrier, ew_schema::CarrierRef::Carrier(_)))
-        .count();
+        .find(|(_, m)| m.kind == ew_schema::SurfaceKind::Plate)
+        .map(|(id, _)| id)
+        .expect("the plate");
+    let on_plate = |p: &Placement| match p.carrier {
+        ew_schema::CarrierRef::Carrier(_) => true,
+        ew_schema::CarrierRef::Surface(m) => m == plate,
+        _ => false,
+    };
+    let placed = q.table::<Placement>().iter().filter(|(_, p)| on_plate(p)).count();
     // The enclosure, the plate, two rails, one duct, the placements, then the duct's cover and the strips' end
     // brackets (the layout-only accessories).
     assert_eq!(rows.len(), 7 + placed);
@@ -297,7 +305,7 @@ fn the_legend_of_the_plate_lists_its_rows_and_renumbers() {
     let mut sorted: Vec<Id<Device>> = q
         .table::<Placement>()
         .iter()
-        .filter(|(_, p)| matches!(p.carrier, ew_schema::CarrierRef::Carrier(_)))
+        .filter(|(_, p)| on_plate(p))
         .map(|(_, p)| p.device)
         .collect();
     sorted.sort_by_key(|d| (full(*d), *d));

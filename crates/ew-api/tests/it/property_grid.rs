@@ -406,7 +406,7 @@ fn a_wires_length_row_says_where_its_length_comes_from() {
     let s = crate::common::sample_without_ways();
     let sheet = s.property_sheet(&[wire(&s, "103.8")]);
     let length = row(&sheet, "connection/derived.length");
-    assert_eq!(one(length), "750 mm");
+    assert_eq!(one(length), "800 mm");
     assert_eq!(
         crate::common::chip(&length.provenance),
         ("overridden", "typed by hand".into())

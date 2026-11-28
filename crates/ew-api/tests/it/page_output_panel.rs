@@ -640,7 +640,12 @@ fn the_carriers_are_cut_around_the_labels_of_902() {
     let placements = layer(&q, "902", Layer::Placements);
     for item in &placements.items {
         let ItemKind::Path(p) = &item.kind else { continue };
-        assert_eq!(p.path.els.len(), 5, "a whole footprint rectangle");
+        // A rectangle, or the round front of the earth stud: a whole outline either way.
+        assert!(
+            [5, 6].contains(&p.path.els.len()),
+            "a whole footprint outline: {:?}",
+            p.path.els
+        );
     }
 }
 
@@ -989,12 +994,15 @@ fn a_move_rebuilds_902s_layers_and_the_assembly_lists_and_a_footprint_picks_its_
         .count();
     let assembly_pages = u64::try_from(assembly_pages).expect("a count");
     drop(q);
+    // The assembly lists' tables: those of the pages whose rows the move changes, at least the first and at most all.
+    let mut runs = runs;
+    let tables = runs.remove(TablesLayer::FAMILY).unwrap_or_default();
+    assert!((1..=assembly_pages).contains(&tables), "{tables} of {assembly_pages}");
     let expected: BTreeMap<&str, u64> = BTreeMap::from([
         (FrameLayer::FAMILY, 0),
         (SymbolsLayer::FAMILY, 0),
         (WiresLayer::FAMILY, 0),
         (LabelsLayer::FAMILY, drawn_pages),
-        (TablesLayer::FAMILY, assembly_pages),
         (SurfaceLayer::FAMILY, 0),
         (CarriersLayer::FAMILY, 1),
         (PlacementsLayer::FAMILY, 1),

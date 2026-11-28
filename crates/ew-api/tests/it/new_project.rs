@@ -878,13 +878,13 @@ fn a_basic_project_without_devices_keeps_only_the_layout_space() {
     let state = work.join("state");
     let sample = open_sample();
     // The sample's layout, by name: 1 space, 1 enclosure, 3 surfaces (the plate, the door and the bottom), 3 carriers
-    // (two rails and the duct), 31 placements.
+    // (two rails and the duct), 30 placements.
     let sample_layout: Vec<(&str, usize)> = vec![
         ("layout_space", 1),
         ("enclosure", 1),
         ("mounting_surface", 3),
         ("carrier", 3),
-        ("placement", 31),
+        ("placement", 30),
     ];
     let gc = kind_counts(&sample);
     for (kind, n) in &sample_layout {

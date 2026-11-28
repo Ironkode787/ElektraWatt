@@ -3,8 +3,8 @@
   "id": "6aa2035d-ea1d-5cd5-9222-36621f8760fb",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "f31f9ae6-aab5-5967-bc96-bc5044bb7278",
-  "version": "0.1.1",
-  "sha256": "sha256:79fab978d6cd60d1171fc16691c1bb3e54f20d5a4580fb39b1dc1e7b50ea175d",
+  "version": "0.1.2",
+  "sha256": "sha256:f3cdb863b32c0e597240ce6cb4e22232fdabc96db4cba88510c137110c6814d7",
   "meta": {"key": "EW-GEN-VLV-3", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
@@ -37,5 +37,6 @@
       }
     }
   ],
+  "mech": {"width": 10000000, "height": 107000000, "depth": 70000000, "mount_kind": "ts35x7_5"},
   "sections": {"fluid": {"solenoids": ["14"], "coil": {"voltage": "24", "env": "dc"}}}
 }

@@ -116,7 +116,7 @@ fn the_default_io_list_lists_the_used_and_spare_channels() {
     assert!(rows.iter().any(|r| state(r) == "spare"), "{rows:?}");
     assert_eq!(
         key_cells(switch_row(&rows)),
-        ["-104A1-A1", "EW-GEN-DI-1", "DI", "-104B1", "14", "104-F2", "used"]
+        ["-104A1-A1", "EW-GEN-DI-1", "DI", "-104B1", "14", "104-F3", "used"]
     );
     // Every row names the configuration project and its module; the modules in station order, each module's channels
     // in channel order.

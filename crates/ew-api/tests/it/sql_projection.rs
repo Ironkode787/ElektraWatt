@@ -372,7 +372,7 @@ fn a_wires_length_and_its_source_are_the_wire_lists() {
     };
     assert_eq!(
         row("number = '103.8'"),
-        ("750000000".to_owned(), "typed".to_owned())
+        ("800000000".to_owned(), "typed".to_owned())
     );
     assert_eq!(row("number = '101.2'"), (length("101.2"), "routed".to_owned()));
     assert_eq!(row("cable_tag = '-101W1'").1, "cable");

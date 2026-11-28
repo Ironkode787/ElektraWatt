@@ -74,7 +74,9 @@ const VERSION: &str = "0.1.0";
 /// EW-GEN-MRK-4 were added (the sample's own lists named no part for its wires, its ring lug and its cable markers) and
 /// the cables EW-GEN-CBL-6, -17 and -25 give the outer diameters of such cables (6.5, 11 and 10.5 mm: the five-core
 /// 2.5 mm² cable took the smaller gland of the two), and the bulkhead fitting EW-GEN-BHF-6 was added (the sample's tubes
-/// to its cylinders left the cabinet through no wall) and the earth stud EW-GEN-EST-6 with its hardware.
+/// to its cylinders left the cabinet through no wall) and the earth stud EW-GEN-EST-6 with its hardware and its tapped
+/// hole, and the silencer, the valve terminal's valve and the air unit say how they mount (the silencer on its parent,
+/// the valve 10 mm wide beside its terminal, the air unit 40 mm wide on a rail).
 const LIBRARY_VERSION: &str = "0.23.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
@@ -84,7 +86,8 @@ const PART_VERSION: &str = "0.1.1";
 /// The dimensions. The valve's solenoid 14 leaves the pattern for its fluid section, a
 /// major change. The on/off switch on the manual-command FnDef, letter S. The contactor's own category. The cable's
 /// cores' cross-section), each one patch further since every part gained its Dutch description; the terminals, the duct
-/// and the breakers one more since they name their accessories, variant and clamps (0.21.0).
+/// and the breakers one more since they name their accessories, variant and clamps (0.21.0); the silencer, the
+/// terminal's valve and the air unit since they name how they mount (0.23.0).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.2"),
     ("EW-GEN-VLV-1", "0.3.1"),
@@ -119,6 +122,9 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-CBL-17", "0.1.3"),
     ("EW-GEN-CBL-25", "0.1.3"),
     ("EW-GEN-CBL-6", "0.1.2"),
+    ("EW-GEN-SIL-1", "0.1.2"),
+    ("EW-GEN-VLV-3", "0.1.2"),
+    ("EW-GEN-AIR-1", "0.1.2"),
 ];
 
 /// The accessories of part `number` (doc 07 §2.5, §9.2): the terminals' end plate per strip and end bracket per rail

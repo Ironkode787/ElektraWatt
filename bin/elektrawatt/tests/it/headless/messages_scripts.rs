@@ -78,7 +78,8 @@ fn finding_rows(d: &str) -> Vec<&str> {
 /// The sample's copy in `dir` with three findings, made as a person makes them at the window: the shield wire of
 /// -103W1 set to 1.5 mm², below its 2.5 mm² line conductors (EW-POT-006, an error on 103), -101W1 without its
 /// length (EW-CORE-033, a warning) and the silencer -201X2 moved to +FLD, its tube leaving +CAB with no bulkhead
-/// (EW-FL-014, an info) and it placed in the layout of +CAB (EW-LAY-004, a warning). The sample itself is clean.
+/// (EW-FL-014, an info; it mounts on its parent, so no layout asks a place for it). The sample itself is
+/// clean.
 fn with_findings(dir: &Path) {
     // -101W1, the one cable of 10 m.
     let cable = {
@@ -273,7 +274,7 @@ pub(crate) fn ms1_ms4_view_messages_f8_shift_f8_and_enter_on_a_finding_are_byte_
     // The set-up's error, warnings and info (`with_findings`).
     let scheme = line(d, "  messages scheme ");
     assert!(
-        scheme.starts_with("  messages scheme \"Drafting\" errors 1 warnings 2 infos ")
+        scheme.starts_with("  messages scheme \"Drafting\" errors 1 warnings 1 infos ")
             && scheme.ends_with(" waived 0 pending 0"),
         "{scheme}"
     );

@@ -2,4 +2,4 @@
 {"$k":"device","id":"019b76da-a919-7000-8000-000000000119","tag":{"letter":"X","counter":3},"parts":[{"part":{"copy":"e8c31b46-da24-51ad-a80b-ad8ccb9057c2"},"qty":"1"}]}
 {"$k":"function","id":"019b76da-a81a-7000-8000-00000000001a","device":"019b76da-a819-7000-8000-000000000019","def":"4a2f9ef1-5675-5510-9b47-ca86a6a84cce"}
 {"$k":"function","id":"019b76da-a91a-7000-8000-00000000011a","device":"019b76da-a919-7000-8000-000000000119","def":"7619790a-bb07-5e68-84f8-d2f8b6696b47","template_entry":0}
-{"$k":"potential_def","id":"019b76da-a858-7000-8000-000000000058","at":{"cp":["019b76da-a81a-7000-8000-00000000001a",1]},"name":"L2","ptype":"l2","voltage":"400","env":{"ac_dc":"ac"}}
+{"$k":"potential_def","id":"019b76da-a858-7000-8000-000000000058","at":{"cp":["019b76da-a81a-7000-8000-00000000001a",1]},"name":"L2","ptype":"l2","voltage":"400","env":{"ac_dc":"ac"},"props":{"csa":"2.5"}}

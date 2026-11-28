@@ -86,8 +86,8 @@ cross-reference links:
 
 ```console
 $ ew export pdf fixtures/sample/sample.ew --out out/sample.pdf
-PDF written to out/sample.pdf: 48 pages, 233 links
-254 page findings: 254 empty fields in a frame or title block
+PDF written to out/sample.pdf: 48 pages, 232 links
+252 page findings: 252 empty fields in a frame or title block
 ```
 
 The second line, on the standard error stream, counts remarks about the rendering of single pages and says what
@@ -197,14 +197,15 @@ data,-101W1 BK,ext. L2,,-X1011:L2,b,L2,BK,2.5,core,,,101,cable,cable,—,ferrule
 data,-101W1 GY,ext. L3,,-X1011:L3,b,L3,GY,2.5,core,,,101,cable,cable,—,ferrule 2.5 BU,,EW-GEN-FER-2.5,,10,,
 data,-101W1 GNYE,ext. PE,,-X1011:PE,b,PE,GNYE,2.5,core,,,101,cable,cable,—,ferrule 2.5 BU,,EW-GEN-FER-2.5,,10,,
 data,-101W1 BU,ext. N,,-X1011:N,b,N,BU,2.5,core,,,101,cable,cable,—,ferrule 2.5 BU,,EW-GEN-FER-2.5,,10,,
-data,101.1,-X1011:L1,a,-101Q1,1,L1,BK,2.5,cdp/rule,,EW-GEN-WIRE-2.5-BK,101,180,routed,ferrule 2.5 BU,ferrule 2.5 BU,EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:1,-X1011:L1
-data,101.2,-X1011:L2,a,-101Q1,3,L2,BK,2.5,cdp/rule,,EW-GEN-WIRE-2.5-BK,101,190,routed,ferrule 2.5 BU,ferrule 2.5 BU,EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:3,-X1011:L2
+data,101.1,-X1011:L1,a,-101Q1,1,L1,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,180,routed,ferrule 2.5 BU,ferrule 2.5 BU,EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:1,-X1011:L1
+data,101.2,-X1011:L2,a,-101Q1,3,L2,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,190,routed,ferrule 2.5 BU,ferrule 2.5 BU,EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:3,-X1011:L2
 ```
 
 The cores of the supply cable `-101W1` come first: each is cut with its cable, so its length says `cable`, and the
 end that comes in from outside (`ext. L1`) gets nothing in the cabinet. The wires 101.1 and 101.2 have the lengths
-Route gave them; their size, 2.5 mm², is set on them (`cdp`) over the rule's. A wire to a device that has no place on
-the layout, such as 103.8 to the plate's earth stud, keeps the length typed for it (`typed`). Each end has its treatment, its ferrule part and its strip length, and the marker the
+Route gave them; their size, 2.5 mm², comes from their potential (`potential`), sized in the potentials table, over
+the rule's. A wire with a length typed for it keeps that length (`typed`): 103.8 to the plate's earth stud is typed
+longer than Route's way, for the loop to the stud's ring lug. Each end has its treatment, its ferrule part and its strip length, and the marker the
 fitter puts on it names the far end. A wire with an end outside the cabinet prints `—` with Length from `site`.
 `--format xlsx` writes the same rows as an Excel file. The window's wire list page prints the fitter's columns only;
 see [Print the workshop's lists](workshop-lists.md).

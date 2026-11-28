@@ -50,6 +50,19 @@ fn ts35(width: &'static str, height: &'static str, depth: &'static str) -> Optio
     })
 }
 
+/// The mechanical data of a part that mounts on its parent device (a silencer in a valve terminal's exhaust port, a
+/// valve on its terminal): its size, no place of its own on a rail or a surface.
+fn on_parent(width: &'static str, height: &'static str, depth: &'static str) -> Option<Mech> {
+    Some(Mech {
+        width,
+        height,
+        depth: Some(depth),
+        mount: Some("on_parent"),
+        front: None,
+        holes: Vec::new(),
+    })
+}
+
 /// The mechanical data of a 22 mm operator in a cabinet door (doc 12 §2.5): a round front 30 × 30 mm reaching `depth`
 /// mm behind the door, in a 22 mm cut-out at its centre.
 fn door_22(depth: &'static str) -> Option<Mech> {
@@ -1049,7 +1062,8 @@ pub(crate) fn defs() -> Vec<Def> {
             contacts: Vec::new(),
             tech: vec![("coil_voltage", q("24", "V"))],
             plc: None,
-            mech: None,
+            // A valve stands on its terminal's rail beside it, one block with it (an assembly member, doc 12 §2.7).
+            mech: ts35("10", "107", "70"),
             // Solenoid 14 is the internal coil the module's channel binds
             sections: Some(json!({"fluid": {"solenoids": ["14"], "coil": {"voltage": "24", "env": "dc"}}})),
             unit: None,
@@ -1250,7 +1264,7 @@ pub(crate) fn defs() -> Vec<Def> {
             contacts: Vec::new(),
             tech: Vec::new(),
             plc: None,
-            mech: None,
+            mech: ts35("40", "120", "70"),
             sections: None,
             unit: None,
         },
@@ -1347,11 +1361,14 @@ pub(crate) fn defs() -> Vec<Def> {
             ["Air reservoir 10 l", "Luchtketel 10 l"],
             "ew.fn.air-reservoir",
         ),
-        fluid(
-            "EW-GEN-SIL-1",
-            ["Silencer G1/8", "Geluiddemper G1/8"],
-            "ew.fn.silencer",
-        ),
+        Def {
+            mech: on_parent("12", "12", "30"),
+            ..fluid(
+                "EW-GEN-SIL-1",
+                ["Silencer G1/8", "Geluiddemper G1/8"],
+                "ew.fn.silencer",
+            )
+        },
         fluid(
             "EW-GEN-EXH-1",
             ["Exhaust port, open", "Ontluchting, open"],
@@ -1589,8 +1606,8 @@ pub(crate) fn defs() -> Vec<Def> {
             sections: None,
             unit: None,
         },
-        // The earth stud of a mounting plate with its hardware, drawn as the protective earth point: it stands in the
-        // plate's hole for it (a hole the person adds), so it mounts on no surface of its own.
+        // The earth stud of a mounting plate with its hardware, drawn as the protective earth point: screwed into the
+        // tapped M6 hole it brings, so the surface it is placed on owns that hole.
         Def {
             number: "EW-GEN-EST-6",
             kind: None,
@@ -1607,9 +1624,9 @@ pub(crate) fn defs() -> Vec<Def> {
                 width: "12",
                 height: "12",
                 depth: Some("25"),
-                mount: Some("none"),
+                mount: Some("screw"),
                 front: Some("round"),
-                holes: Vec::new(),
+                holes: vec![("6", "6", json!({"fixing": "m6"}))],
             }),
             sections: None,
             unit: None,

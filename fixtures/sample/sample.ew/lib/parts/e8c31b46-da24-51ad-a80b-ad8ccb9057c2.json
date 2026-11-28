@@ -3,8 +3,8 @@
   "id": "e8c31b46-da24-51ad-a80b-ad8ccb9057c2",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "118db268-3259-5a8f-80c5-3f6927e6121d",
-  "version": "0.1.1",
-  "sha256": "sha256:d27bc7c7ef5cf19a4d72e2c8706aabba8e3e847a26abd37e69ab6d9f98a42c4b",
+  "version": "0.1.2",
+  "sha256": "sha256:11dc3e295d6558fa4be385bd63aa35e193435b84779b9fc34351e80054af9ced",
   "meta": {"key": "EW-GEN-SIL-1", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
@@ -24,5 +24,6 @@
       },
       "main": true
     }
-  ]
+  ],
+  "mech": {"width": 12000000, "height": 12000000, "depth": 30000000, "mount_kind": "on_parent"}
 }

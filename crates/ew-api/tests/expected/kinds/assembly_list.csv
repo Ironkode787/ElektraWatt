@@ -10,9 +10,8 @@ data,6,Strip,-X1021,,,,,63.8,216.2–280,,see -X1021 below
 data,7,Device,-102Q1,,EW-GEN-CON-1,Contactor with three main contacts and one auxiliary normally open contact,,45,280–325,,
 data,8,Device,-103F1,,EW-GEN-MCB-3,"Miniature circuit breaker, 3 poles",,54,325–379,,
 data,9,Strip,-X1031,,,,,48.2,379–427.2,,see -X1031 below
-data,10,Device,-201X1,,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,,width missing,centre at 437.2,,
-data,11,Device,-201X2,,EW-GEN-SIL-1,Silencer G1/8,,width missing,centre at 457.2,,
-data,,Gap,,,,,,,,,after -201X2: not known
+data,10,Device,-201X1,,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,,40,427.2–467.2,,
+data,,Gap,,,,,,2.8,467.2–470,,to the rail's end
 heading,-X1011 · on rail 1 from 0 to 48.2 mm · rail cut to 470 mm · 5 terminals · 48.2 mm with its end brackets,,,,,,,,,,
 data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
 data,2,Terminal,,L1,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,L1,
@@ -52,13 +51,12 @@ data,1,Device,-104A1,,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interf
 data,2,Device,-104A1-A1,,EW-GEN-DI-1,"PLC digital input card, 8 channels",,25,100–125,,
 data,3,Device,-104A1-A2,,EW-GEN-DO-1,"PLC digital output card, 8 channels",,25,125–150,,
 data,4,Device,-201K1,,EW-GEN-VTM-1,"Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs",,40,150–190,,
-data,5,Device,-201K1-Q1,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,width missing,centre at 200,,
-data,6,Device,-201K1-Q2,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,width missing,centre at 220,,
-data,7,Device,-201K1-Q3,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,width missing,centre at 240,,
-data,8,Device,-201K1-Q4,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,width missing,centre at 260,,
-data,9,Device,-201X3,,EW-GEN-SIL-1,Silencer G1/8,,width missing,centre at 280,,
-data,,Gap,,,,,,,,,after -201X3: not known
-data,10,Strip,-X1041,,,,,32.6,435–467.6,,see -X1041 below
+data,5,Device,-201K1-Q1,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,190–200,,
+data,6,Device,-201K1-Q2,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,200–210,,
+data,7,Device,-201K1-Q3,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,210–220,,
+data,8,Device,-201K1-Q4,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,220–230,,
+data,,Gap,,,,,,205,230–435,,
+data,9,Strip,-X1041,,,,,32.6,435–467.6,,see -X1041 below
 data,,Gap,,,,,,2.4,467.6–470,,to the rail's end
 heading,-X1041 · on rail 2 from 435 to 467.6 mm · rail cut to 470 mm · 2 terminals · 32.6 mm with its end brackets,,,,,,,,,,
 data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
@@ -66,6 +64,8 @@ data,2,Terminal,,1,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,1,
 data,3,Terminal,,2,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,2,
 data,4,End plate,,,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,,2.2,,,with EW-GEN-TRM-1
 data,5,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
+heading,"Mounting plate, page 902, seen from the front · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
+data,1,Device,-103W2,,EW-GEN-EST-6,"Earth stud M6 × 20 with two nuts, two washers and a serrated lock washer",,12,"X 489, Y 41",,in hole H10
 heading,"Door, page 904, seen from outside · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
 data,1,Device,-101Q1,,EW-GEN-HDL-1,Door coupling handle for a main switch,,65,"X 137.5, Y 622.5",,"in holes H1, H2, H8"
 data,2,Device,-102E1,,EW-GEN-LMP-1,Pilot lamp,,30,"X 240, Y 560",,in hole H7

@@ -22,9 +22,9 @@ use serde_json::{Value, json};
 const MM: i64 = 1_000_000;
 
 /// The placements the set-up takes off: rail 1's but -101Q1, -101F1 and -101G1, which keep its start after -X1011's
-/// place, and the assembly member -201K1-Q2 of rail 2. The sample places every device (its lamps and pushbuttons in the
+/// place (its silencers stand on the valve terminal, not on a rail), and the assembly member -201K1-Q2 of rail 2. The sample places every device (its lamps and pushbuttons in the
 /// door); these tests need unplaced devices and a rail with room at both ends.
-const TAKEN_OFF: [&str; 9] = [
+const TAKEN_OFF: [&str; 8] = [
     "-X1011",
     "-102F1",
     "-X1021",
@@ -32,7 +32,6 @@ const TAKEN_OFF: [&str; 9] = [
     "-103F1",
     "-X1031",
     "-201X1",
-    "-201X2",
     "-201K1-Q2",
 ];
 
@@ -270,9 +269,8 @@ fn the_unplaced_devices_navigator_lists_the_devices_taken_off() {
             row("device", 2, "-102F1", &[]),
             row("device", 2, "-102Q1", &[]),
             row("device", 2, "-103F1", &[]),
-            row("device", 2, "-201K1-Q2", &["assembly", "unknown size"]),
-            row("device", 2, "-201X1", &["unknown size"]),
-            row("device", 2, "-201X2", &["unknown size"]),
+            row("device", 2, "-201K1-Q2", &["assembly"]),
+            row("device", 2, "-201X1", &[]),
             row("device", 2, "-X1011", &["strip"]),
             row("device", 2, "-X1021", &["strip"]),
             row("device", 2, "-X1031", &["strip"]),
@@ -1107,7 +1105,7 @@ fn escape_drops_the_layout_ghost_and_returns_to_select() {
 }
 
 /// At grid 1 mm an arrow moves a plate ghost exactly one grid step from where it is drawn, at every
-/// turn: the screwed device floating 30 mm right of -101G1's and -201X3's footprints, level with their tops, where an
+/// turn: the screwed device floating 30 mm right of -101G1's and -201K1-Q4's footprints, level with their tops, where an
 /// edge of a neighbour snaps it off the grid (a step from the pointer re-snapped it 0.5 mm further, or short).
 #[test]
 fn an_arrow_steps_a_turned_plate_ghost_one_grid_step() {
@@ -1116,7 +1114,7 @@ fn an_arrow_steps_a_turned_plate_ghost_one_grid_step() {
     done(&mut shell, "layout.options", json!({"grid": 1}));
     let e55 = unplaced(&shell, &e55);
     let t = panel(&shell);
-    for tag in ["-101G1", "-201X3"] {
+    for tag in ["-101G1", "-201K1-Q4"] {
         let fp = t.placements.iter().find(|p| p.tag == tag).unwrap().footprint;
         let start = (
             i128::from(fp.max().x.0) + i128::from(30 * MM),

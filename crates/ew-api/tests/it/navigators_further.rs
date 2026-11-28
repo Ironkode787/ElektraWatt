@@ -93,7 +93,7 @@ fn page_id(s: &Session, folio: &str) -> Uuid {
 }
 
 /// The potentials the script names (`potential.draw`): every other potential is derived from its connection points.
-const NAMED: [&str; 7] = ["L1", "L2", "L3", "N", "PE", "24V", "0V"];
+const NAMED: [&str; 10] = ["L1", "L2", "L3", "N", "PE", "24V", "0V", "1L1", "1L2", "1L3"];
 
 /// The navigators' own group words read in the reader's language: the connections' Bridges heading and a devices
 /// group without a function aspect, "(none)"; the table in English prints them in English, as their CSV does.

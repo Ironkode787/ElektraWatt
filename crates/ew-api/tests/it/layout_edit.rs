@@ -1169,7 +1169,23 @@ fn a_hole_by_hand_is_refused_in_words_or_made() {
 /// from the datum and For through `layout.feature.edit`, and Made in words, the gland's with the way to its cable.
 #[test]
 fn a_hole_by_hand_and_a_gland_have_their_sheet() {
-    let s = common::sample();
+    let mut s = common::sample();
+    let q = s.query();
+    let plate = q
+        .table::<MountingSurface>()
+        .iter()
+        .find(|(_, m)| m.kind == ew_schema::SurfaceKind::Plate)
+        .map(|(id, _)| id.as_uuid())
+        .expect("the plate");
+    drop(q);
+    run(
+        &mut s,
+        &AnyCommand {
+            name: "layout.feature.add".into(),
+            params: json!({"surface": plate.to_string(), "at": [100_000_000, 100_000_000], "kind": "fixing",
+                           "size": "M6", "purpose": "Spare fixing"}),
+        },
+    );
     let q = s.query();
     let feature = |by: &dyn Fn(&ew_schema::SurfaceFeature) -> bool| {
         q.table::<ew_schema::SurfaceFeature>()
@@ -1178,7 +1194,7 @@ fn a_hole_by_hand_and_a_gland_have_their_sheet() {
             .map(|(id, _)| id.as_uuid())
             .expect("the hole")
     };
-    let stud = feature(&|f| f.purpose.neutral_or_first() == Some("Earth stud"));
+    let stud = feature(&|f| f.purpose.neutral_or_first() == Some("Spare fixing"));
     let cable = q
         .devices()
         .iter()

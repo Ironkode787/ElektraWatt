@@ -241,7 +241,8 @@ fn the_rework_list_since_v1_0_lists_the_fitters_work() {
     let want = std::fs::read_to_string(expected()).expect("rework.csv (EW_BLESS=1 writes it)");
     assert_eq!(csv, want.replace("\r\n", "\n"));
     // A surface has one name on every paper: the removed lamp's place starts as the assembly list's block of its
-    // surface starts in the release ("Door, page 904").
+    // surface starts in the release ("Door, page 904"; the plate's block of devices without a rail, the earth stud's,
+    // comes first).
     let (released, _) = Session::open_read_only(&dir, "test").expect("the released copy opens");
     let assembly = ew_api::output::row_export(
         &released.query(),
@@ -257,7 +258,7 @@ fn the_rework_list_since_v1_0_lists_the_fitters_work() {
     let surface = assembly
         .lines()
         .filter_map(|l| l.strip_prefix("heading,\""))
-        .find(|h| h.contains("devices without a rail"))
+        .find(|h| h.contains("devices without a rail") && h.contains("page 904"))
         .and_then(|h| h.split(", seen").next())
         .expect("the door's block");
     assert!(

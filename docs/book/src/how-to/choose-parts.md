@@ -52,11 +52,12 @@ says the rule ("Ferrules · the first that fits"). Drag a row to another place a
 a row to open its part.
 
 Open a part of the stock: a line under its heading says where it stands ("number 1 of the 13 of its kind"), with
-**Up**, **Down** and **Take out**. A wire, ferrule, marker or gland not in the stock, your own or a starter part, says so
+**Up**, **Down** and **Take out**. A wire, ferrule, lug, marker or gland not in the stock, your own or a starter part, says so
 there with **Add to the stock**, which puts it first of its kind: you add a part because you prefer it. Each change is one step, which **Undo** takes back. **Add from my parts…** shows My
 parts to open one of yours; **Add the generic stock** (also Project ▸ Add the generic stock) adds the starter's
-ferrules, markers and glands the stock lacks, after its own parts.
+wires, ferrules, lugs, markers and glands the stock lacks, after its own parts.
 
 **Use this stock for new projects** keeps the stock, in its order, for every project you make next; until you use it
-a new project starts with the starter's generic ferrules, markers and glands. **Cut to**, what the cut list rounds
+a new project starts with the starter's generic wires, ferrules, lugs, markers and glands; a project made
+before keeps its own stock. **Cut to**, what the cut list rounds
 every rail, duct, cable and tube up to, is a row of the project's Properties under Workshop; empty, it is 5 mm.

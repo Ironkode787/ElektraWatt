@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Whether the door closes is said (doc 12 §7), from the closed-door check's own judgement: a device in the door
-//! without a depth (his own pilot lamp, made here without one) is not judged, and the door's page says so with how
-//! many and Edit part… on the first; a check that judged a door whole and found it clear says that it closes.
+//! Whether the door closes is said (doc 12 §7), from the closed-door check's own judgement: the sample's door, every
+//! device behind it with its depth, is judged whole and the check says it closes; a device in the door without a depth
+//! (his own pilot lamp, made here without one) is not judged, and the door's page says so with how many and Edit part…
+//! on it.
 
 use crate::common::{Tmp, at, done, own_of};
 
@@ -28,14 +29,12 @@ fn the_door_says_whether_it_closes() {
     let tmp = Tmp::new("door-closes");
     let mut s = tmp.sample_in(Mode::Gui, true, "904");
     done(&mut s, "select.set", json!({"ids": []}));
-    let before = unjudged(&s);
-    let edit = hud(&s)
-        .buttons
-        .into_iter()
-        .find(|b| b.action == "parts.open")
-        .expect("Edit part… on the first");
-    assert_eq!(edit.label, "Edit part\u{2026}");
-    assert_eq!(edit.params["field"], "mech.depth");
+    done(&mut s, "messages.check", json!({}));
+    let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(
+        toast.ends_with("The door of -UC1 closes over what stands behind it."),
+        "{toast}"
+    );
 
     // His own pilot lamp, made without a depth, on a new device of the cabinet placed in its door.
     own_of(&mut s, "EW-GEN-LMP-1", "PL-NO-DEPTH");
@@ -74,11 +73,14 @@ fn the_door_says_whether_it_closes() {
     done(&mut s, "canvas.release", at(middle, json!({})));
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "select.set", json!({"ids": []}));
-    assert_eq!(
-        unjudged(&s),
-        before + 1,
-        "his lamp is not judged: it has no depth"
-    );
+    assert_eq!(unjudged(&s), 1, "his lamp is not judged: it has no depth");
+    let edit = hud(&s)
+        .buttons
+        .into_iter()
+        .find(|b| b.action == "parts.open")
+        .expect("Edit part… on it");
+    assert_eq!(edit.label, "Edit part\u{2026}");
+    assert_eq!(edit.params["field"], "mech.depth");
 
     // The field cabinet's door, with nothing behind it: judged whole and clear, the check says it closes.
     done(

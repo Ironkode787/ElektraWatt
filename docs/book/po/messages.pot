@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-11-28T16:06:27Z\n"
+"POT-Creation-Date: 2026-11-28T18:11:00Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3449,9 +3449,10 @@ msgid ""
 "The cores of the supply cable `-101W1` come first: each is cut with its "
 "cable, so its length says `cable`, and the end that comes in from outside "
 "(`ext. L1`) gets nothing in the cabinet. The wires 101.1 and 101.2 have the "
-"lengths Route gave them; their size, 2.5 mm², is set on them (`cdp`) over "
-"the rule's. A wire to a device that has no place on the layout, such as "
-"103.8 to the plate's earth stud, keeps the length typed for it (`typed`). "
+"lengths Route gave them; their size, 2.5 mm², comes from their potential "
+"(`potential`), sized in the potentials table, over the rule's. A wire with a "
+"length typed for it keeps that length (`typed`): 103.8 to the plate's earth "
+"stud is typed longer than Route's way, for the loop to the stud's ring lug. "
 "Each end has its treatment, its ferrule part and its strip length, and the "
 "marker the fitter puts on it names the far end. A wire with an end outside "
 "the cabinet prints `—` with Length from `site`. `--format xlsx` writes the "
@@ -3459,11 +3460,11 @@ msgid ""
 "columns only; see [Print the workshop's lists](workshop-lists.md)."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:212
+#: src/how-to/headless-workflow.md:213
 msgid "Step 6: export the workshop's lists"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:214
+#: src/how-to/headless-workflow.md:215
 msgid ""
 "The other lists of the workshop are report pages of the project: the "
 "assembly lists from page 912, the cut list from 913, the consumables from "
@@ -3471,11 +3472,11 @@ msgid ""
 "its first folio and writes its rows:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:225
+#: src/how-to/headless-workflow.md:226
 msgid "Open `out/holes.csv` in a text editor. It starts like this:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:227
+#: src/how-to/headless-workflow.md:228
 msgid ""
 "```text\n"
 "row,Surface,No.,X mm,Y mm,Hole,What,For\n"
@@ -3485,7 +3486,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:233
+#: src/how-to/headless-workflow.md:234
 msgid ""
 "Each surface starts with a heading row that names its page, the side it is "
 "seen from and the corner its holes are measured from; each hole has its "
@@ -3494,29 +3495,29 @@ msgid ""
 "instead, ready to print."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:237
+#: src/how-to/headless-workflow.md:238
 msgid ""
 "The rework list compares the project with a release. The sample has none "
 "yet, so it is refused:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:246
+#: src/how-to/headless-workflow.md:247
 msgid ""
 "After a release, `--since <revision>` names the release to compare with, and "
 "`--archive <file>` an archive file."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:248
+#: src/how-to/headless-workflow.md:249
 msgid "Step 7: write the label files and the drawings for drilling"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:250
+#: src/how-to/headless-workflow.md:251
 msgid ""
 "`ew export labels` writes one file per label set and marker part into a "
 "folder, which it makes when it is missing:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:256
+#: src/how-to/headless-workflow.md:257
 msgid ""
 "It prints one line per file with the number of labels to print, its copies "
 "counted, such as `SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx`, and then the "
@@ -3526,30 +3527,30 @@ msgid ""
 "labels that changed since a release."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:261
+#: src/how-to/headless-workflow.md:262
 msgid ""
 "`ew export drilling` writes, for each surface with holes, a template to "
 "print at full size and a DXF for a machine:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:270
+#: src/how-to/headless-workflow.md:271
 msgid ""
 "The door's and the bottom's files follow, and the last line counts the "
 "files. `--surface Door` takes one surface, `--template a3` prints the "
 "templates on A3, and `--no-dxf` or `--no-template` leaves one kind out."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:273
+#: src/how-to/headless-workflow.md:274
 msgid "Step 8: write the package"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:275
+#: src/how-to/headless-workflow.md:276
 msgid ""
 "`ew export package` writes the package for the workshop: one ZIP file with "
 "the drawings, the lists, the label files and the drawings for drilling."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:284
+#: src/how-to/headless-workflow.md:285
 msgid ""
 "It prints each finding of the release check (the sample has none) and then a "
 "line that says it wrote a draft package, with its number of files: the "
@@ -3567,11 +3568,11 @@ msgid ""
 "exit code 2, while an error of the release check stands."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:294
+#: src/how-to/headless-workflow.md:295
 msgid "What you have done"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:296
+#: src/how-to/headless-workflow.md:297
 msgid ""
 "You checked a project and read the exit code, wrote its pages as PDF and "
 "SVG, exported a cable list and a bill of materials, queried the project in "
@@ -3581,24 +3582,24 @@ msgid ""
 "locking it and never need a display."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:301
+#: src/how-to/headless-workflow.md:302
 msgid "Where to go next"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:303
+#: src/how-to/headless-workflow.md:304
 msgid ""
 "The [command reference](../reference/commands/index.md) lists the commands "
 "that change a project, and the [rule reference](../reference/rules/index.md) "
 "the rules that `ew check` runs."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:305
+#: src/how-to/headless-workflow.md:306
 msgid ""
 "More [how-to guides](index.md) for single tasks, such as checking a project "
 "in a CI job, will follow this one."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:306
+#: src/how-to/headless-workflow.md:307
 msgid ""
 "The [explanation](../explanation/index.md) section links the design of the "
 "model and of the check engine."
@@ -3848,22 +3849,23 @@ msgstr ""
 msgid ""
 "Open a part of the stock: a line under its heading says where it stands "
 "(\"number 1 of the 13 of its kind\"), with **Up**, **Down** and **Take "
-"out**. A wire, ferrule, marker or gland not in the stock, your own or a "
+"out**. A wire, ferrule, lug, marker or gland not in the stock, your own or a "
 "starter part, says so there with **Add to the stock**, which puts it first "
 "of its kind: you add a part because you prefer it. Each change is one step, "
 "which **Undo** takes back. **Add from my parts…** shows My parts to open one "
 "of yours; **Add the generic stock** (also Project ▸ Add the generic stock) "
-"adds the starter's ferrules, markers and glands the stock lacks, after its "
-"own parts."
+"adds the starter's wires, ferrules, lugs, markers and glands the stock "
+"lacks, after its own parts."
 msgstr ""
 
 #: src/how-to/choose-parts.md:60
 msgid ""
 "**Use this stock for new projects** keeps the stock, in its order, for every "
 "project you make next; until you use it a new project starts with the "
-"starter's generic ferrules, markers and glands. **Cut to**, what the cut "
-"list rounds every rail, duct, cable and tube up to, is a row of the "
-"project's Properties under Workshop; empty, it is 5 mm."
+"starter's generic wires, ferrules, lugs, markers and glands; a project made "
+"before keeps its own stock. **Cut to**, what the cut list rounds every rail, "
+"duct, cable and tube up to, is a row of the project's Properties under "
+"Workshop; empty, it is 5 mm."
 msgstr ""
 
 #: src/how-to/panel-layout.md:3
@@ -4293,18 +4295,19 @@ msgstr ""
 #: src/how-to/route-wires.md:24
 msgid ""
 "**Typed by hand**: each wire that keeps the length typed for it, with the "
-"length Route would give it (\"keeps 400 mm; Route gives …\"), or, such as "
-"103.8 to the earth stud -103W2, which mounts on no surface of its own, "
-"\"keeps 750 mm; Route lays it no way\";"
+"length Route would give it, such as 103.8 to the earth stud -103W2, typed "
+"longer than its way for the loop to the stud's ring lug (\"keeps 800 mm; "
+"Route gives …\"), or, for a wire to a device that mounts on no surface of "
+"its own, \"keeps … mm; Route lays it no way\";"
 msgstr ""
 
-#: src/how-to/route-wires.md:27
+#: src/how-to/route-wires.md:28
 msgid ""
 "**Made on site**: each wire with an end outside the cabinet, in the field or "
 "in another cabinet, such as \"its end … is in +FLD\";"
 msgstr ""
 
-#: src/how-to/route-wires.md:29
+#: src/how-to/route-wires.md:30
 msgid ""
 "**Without a way**: each wire Route cannot lay, with what to do, such as "
 "\"-102S1 is not placed: place it, then route again\" or \"… meets no duct: "
@@ -4315,13 +4318,13 @@ msgid ""
 "again\";"
 msgstr ""
 
-#: src/how-to/route-wires.md:33
+#: src/how-to/route-wires.md:34
 msgid ""
 "the tick **Route every wire again**, which plans the wires whose ways hold "
 "as well."
 msgstr ""
 
-#: src/how-to/route-wires.md:35
+#: src/how-to/route-wires.md:36
 msgid ""
 "Point at a row, or select it, to see that wire's way alone. Where the "
 "cabinet holds stored ways of wires it no longer lays (a wire deleted, or no "
@@ -4329,7 +4332,7 @@ msgid ""
 "wires +CAB no longer lays are removed: …\"."
 msgstr ""
 
-#: src/how-to/route-wires.md:38
+#: src/how-to/route-wires.md:39
 msgid ""
 "Choose **Apply**: every way is stored in one step of Undo, and the toast "
 "says \"Routed 41 wires of +CAB.\". **Cancel** leaves the project as it was. "
@@ -4337,11 +4340,11 @@ msgid ""
 "has its way.\" and its card plans them all again."
 msgstr ""
 
-#: src/how-to/route-wires.md:42
+#: src/how-to/route-wires.md:43
 msgid "See a wire's way and its length"
 msgstr ""
 
-#: src/how-to/route-wires.md:44
+#: src/how-to/route-wires.md:45
 msgid ""
 "Show **View ▸ Panels ▸ Navigators ▸ Connections** and choose its **Table** "
 "button. The Length column holds each wire's length, and Length from says "
@@ -4349,14 +4352,14 @@ msgid ""
 "cable), stale, missing, or site."
 msgstr ""
 
-#: src/how-to/route-wires.md:47
+#: src/how-to/route-wires.md:48
 msgid ""
 "Select a wire's row: the plate's page shows its way, a line from pin to pin "
 "with a chip of its number and length, and for a wire into the door, such as "
 "104.3, \"to -104E1 in the door\"."
 msgstr ""
 
-#: src/how-to/route-wires.md:49
+#: src/how-to/route-wires.md:50
 msgid ""
 "The wire's Properties show **Length** with the words of where it comes from, "
 "such as \"Routed: … of way, 50 mm reserve at each end and a 300 mm door "
@@ -4365,11 +4368,11 @@ msgid ""
 "on 902**."
 msgstr ""
 
-#: src/how-to/route-wires.md:53
+#: src/how-to/route-wires.md:54
 msgid "The duct fill"
 msgstr ""
 
-#: src/how-to/route-wires.md:55
+#: src/how-to/route-wires.md:56
 msgid ""
 "Select a duct: its Properties show its **Fill**, such as \"8 % where fullest "
 "· the limit is 60 %\", with \"with default diameters (unverified)\" where "
@@ -4377,7 +4380,7 @@ msgid ""
 "them**."
 msgstr ""
 
-#: src/how-to/route-wires.md:58
+#: src/how-to/route-wires.md:59
 msgid ""
 "Route lays a wire another way where a duct is full, if there is one. A duct "
 "over the limit is reported by **Check ▸ Check project** (EW-LAY-008), such "
@@ -4385,11 +4388,11 @@ msgid ""
 "widen it or add a duct\"."
 msgstr ""
 
-#: src/how-to/route-wires.md:62
+#: src/how-to/route-wires.md:63
 msgid "The reserve, the door loop and the fill limit"
 msgstr ""
 
-#: src/how-to/route-wires.md:64
+#: src/how-to/route-wires.md:65
 msgid ""
 "Choose **Output ▸ Workshop ▸ Workshop settings**. Among the Workshop rows "
 "are **Reserve per end** (50 mm when empty), **Door loop** (300 mm), **Duct "
@@ -4398,11 +4401,11 @@ msgid ""
 "need not route again."
 msgstr ""
 
-#: src/how-to/route-wires.md:68
+#: src/how-to/route-wires.md:69
 msgid "A wire made on site, and a length typed by hand"
 msgstr ""
 
-#: src/how-to/route-wires.md:70
+#: src/how-to/route-wires.md:71
 msgid ""
 "A wire with an end outside the cabinet, such as a wire drawn to a lamp in "
 "+FLD without a cable, or a wire between two cabinets, is made on site: Route "
@@ -4410,23 +4413,23 @@ msgid ""
 "the fitter makes the end in this cabinet."
 msgstr ""
 
-#: src/how-to/route-wires.md:73
+#: src/how-to/route-wires.md:74
 msgid ""
 "To give a wire a length of your own, type it into its Length cell in the "
 "Connections table, or into the Length row of its Properties, in millimetres "
 "or with its unit (\"2 m\"). Length from then says \"typed\". Route still "
 "lays the wire, so that its duct counts it, and its Properties say \"Typed by "
 "hand. Route gives it …: clear the length to take it.\" Clear the cell to "
-"take Route's length. A wire to a device that mounts on no surface of its "
-"own, such as the sample's earth stud, has no way to lay: its length is the "
-"one you type."
+"take Route's length. A wire to a device that mounts on no surface of its own "
+"(its part's mounting is none) has no way to lay: its length is the one you "
+"type."
 msgstr ""
 
-#: src/how-to/route-wires.md:79
+#: src/how-to/route-wires.md:80
 msgid "After a device moves"
 msgstr ""
 
-#: src/how-to/route-wires.md:81
+#: src/how-to/route-wires.md:82
 msgid ""
 "Move or turn a device on the plate, or change a duct: the ways of its wires "
 "no longer hold. The toast says so, such as \"Moved -X1031. The ways of 5 "
@@ -4435,7 +4438,7 @@ msgid ""
 "project reports it (EW-LAY-011, an error when you release)."
 msgstr ""
 
-#: src/how-to/route-wires.md:85
+#: src/how-to/route-wires.md:86
 msgid ""
 "A way that no longer holds is **stale**. Its wire keeps its length, which "
 "the lists print after \"≈\", and Length from says \"stale\". Choose "
@@ -4443,7 +4446,7 @@ msgid ""
 "their lengths fresh again."
 msgstr ""
 
-#: src/how-to/route-wires.md:89
+#: src/how-to/route-wires.md:90
 msgid ""
 "The rules are in the [rule reference](../reference/rules/ew-layout.md): "
 "EW-LAY-008, EW-LAY-011 and, for the wires without a length, "

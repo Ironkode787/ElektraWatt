@@ -172,7 +172,7 @@ fn a_new_cable_takes_its_parts_cores_and_the_selected_wires_become_its_cores() {
     for core in ["BN", "BK"] {
         assert!(!from(&mut s, core).is_empty(), "{core} is connected");
     }
-    assert_eq!(from(&mut s, "GNYE"), "", "GNYE stays spare");
+    assert_eq!(from(&mut s, "GNYE"), "spare", "GNYE stays spare");
     // Four wires more for the three free cores: refused under the fields, nothing assigned.
     done(
         &mut s,

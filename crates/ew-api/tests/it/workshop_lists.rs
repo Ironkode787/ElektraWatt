@@ -170,7 +170,7 @@ fn a_bridge_without_a_part_is_ew_mfg_021_and_prints_tbd() {
 }
 
 /// Cut to 25 mm: the 470 mm rails are cut to 475 mm, in the cut list and in the assembly list's heading, and their
-/// total is the sum of the rounded pieces; a wire keeps the length the wire list prints (103.8's typed 750 mm).
+/// total is the sum of the rounded pieces; a wire keeps the length the wire list prints (103.8's typed 800 mm).
 #[test]
 fn the_cut_increment_rounds_each_piece_once() {
     let mut s = common::sample();
@@ -186,7 +186,7 @@ fn the_cut_increment_rounds_each_piece_once() {
             .any(|l| l.starts_with("data,EW-GEN-RAIL-1,") && l.ends_with(",2,475,0.95")),
         "{cut:#?}"
     );
-    assert!(cut.iter().any(|l| l.contains(",103.8,1,750,0.75")), "{cut:#?}");
+    assert!(cut.iter().any(|l| l.contains(",103.8,1,800,0.8")), "{cut:#?}");
     assert!(
         lines(&s, "assembly_list")
             .iter()
@@ -604,20 +604,42 @@ fn the_assembly_lists_count_from_a_datum_corner_on_the_right() {
     assert!(handle.contains("X 462.5, Y 622.5"), "{handle}");
 }
 
-/// A gap beside a device without a width is not measured from the page's placeholder (doc 13 §6.1): after the
-/// sample's silencers at the end of rail 1 the list says that the place after the last of them is not known.
+/// A gap beside a device without a width is not measured from the page's placeholder (doc 13 §6.1): the sample's air
+/// unit -201X1 given a copy of its part without its mechanical data (as a part of one's own may come), the list says
+/// its width is missing and that the place after it is not known.
 #[test]
 fn a_gap_after_a_device_without_a_width_is_not_known() {
-    let s = common::sample();
+    use ew_schema::{LibCopy, LibDocument, Part, Sha256};
+    let mut s = common::sample();
+    let x1 = ew_ids::Id::from_uuid(s.resolve_reference("tag:-201X1").expect("-201X1"));
+    let q = s.query();
+    let old = q.devices().get(x1).expect("-201X1").parts[0].part.copy;
+    let mut copy: LibCopy<Part> = LibCopy::clone(q.table::<LibCopy<Part>>().get(old).expect("its part"));
+    drop(q);
+    let item = ew_ids::Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0501);
+    copy.item_id = ew_ids::Id::from_uuid(item);
+    copy.library_id = ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0001));
+    copy.id = ew_ids::v5::lib_copy_id(copy.library_id.as_uuid(), item);
+    copy.item.meta.key = Some("AIR-NO-WIDTH".parse().unwrap());
+    copy.item.part_number = "AIR-NO-WIDTH".parse().unwrap();
+    copy.item.mech = None;
+    copy.sha256 = Sha256(ew_format::library_copy_hash(&LibDocument::Part(copy.clone())).unwrap());
+    run(
+        &mut s,
+        "part.assign",
+        json!({"devices": [x1.to_string()], "part": copy.id.to_string(),
+               "copies": [serde_json::to_value(LibDocument::Part(copy.clone())).unwrap()],
+               "mode": "replace", "from": old.to_string()}),
+    );
     let all = lines(&s, "assembly_list");
     let at = all
         .iter()
-        .position(|l| l.contains(",Device,-201X2,"))
-        .expect("-201X2 on rail 1");
+        .position(|l| l.contains(",Device,-201X1,"))
+        .expect("-201X1 on its rail");
     assert!(all[at].contains("width missing"), "{}", all[at]);
     let next = &all[at + 1];
     assert!(
-        next.starts_with("data,,Gap,") && next.ends_with(",after -201X2: not known"),
+        next.starts_with("data,,Gap,") && next.ends_with(",after -201X1: not known"),
         "{next}"
     );
     assert!(!next.contains('–'), "no span: {next}");
