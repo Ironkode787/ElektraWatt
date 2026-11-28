@@ -92,7 +92,8 @@ pub struct CatalogueSymbol {
     pub rep_type: String,
     /// The letter code the project's identifier set maps the FnDef's category to (`F`), `None` without a mapping.
     pub letter: Option<String>,
-    /// Whether the FnDef's contact kind is `black_box` (placed with the black box tool).
+    /// Whether the row is a black-box frame: a starter symbol without pins of its own on a FnDef of contact kind
+    /// `black_box` (placed with the black box tool).
     pub black_box: bool,
     /// Whether the FnDef's first category is `Terminal` or `TerminalEarth` (placed as a terminal of a strip).
     pub terminal: bool,
@@ -685,10 +686,12 @@ fn catalogue_part(
                         .collect()
                 })
                 .unwrap_or_default();
-            // The piece's own symbol where the page has it, else the first of its function (doc 07 §5.6).
+            // The piece's own symbol where the page has it, else the first of its function (doc 07 §5.6); a box its
+            // maker arranged draws the part as that box, whatever symbol its FnDef has (his own copy of the supply).
+            let arranged = is_black_box && t.main && part.box_.is_some();
             let of_function = rows
                 .iter()
-                .filter(|(r, f)| sockets.is_none() && *f == def_id && r.allowed)
+                .filter(|(r, f)| !arranged && sockets.is_none() && *f == def_id && r.allowed)
                 .map(|(r, _)| (r.copy.or_else(|| address_copy(&r.key)).unwrap_or_default(), r));
             let symbol = ew_derive::placed_symbol(t, of_function)
                 .or_else(|| {
@@ -962,8 +965,10 @@ fn symbol_row(
         fndef_key,
         rep_type: rep_type_word(&symbol.rep_type),
         letter: letter_of(set, def.as_deref()),
-        // The bus symbol is drawn from a part's network ports, never as a box (doc 10 §2.7).
+        // The bus symbol is drawn from a part's network ports, never as a box (doc 10 §2.7); a starter symbol that
+        // draws its FnDef's pins itself (the power supply's) is placed as any symbol is: a frame has no pins of its own.
         black_box: !ew_derive::is_bus_copy(symbol)
+            && symbol.cps.is_empty()
             && symbol.meta.key.as_ref().is_some_and(|key| {
                 starter_symbol(key.as_str()).is_some_and(|s| {
                     copy.is_none_or(|id| id == s.id.as_uuid())

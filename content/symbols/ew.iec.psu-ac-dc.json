@@ -1,0 +1,457 @@
+{
+  "$k": "symbol",
+  "id": "ceb245fd-6419-5bc3-bc5d-f4203458a64b",
+  "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+  "item_id": "b5a28586-a916-532a-bb43-df766179626c",
+  "version": "0.1.0",
+  "sha256": "sha256:c5b4372e0fe122c1138d4d2c66b60f5e0bd08af153f9c170b9debc2daa97e444",
+  "meta": {
+    "key": "ew.iec.psu-ac-dc",
+    "licence": "CC-BY-SA-4.0",
+    "sources": [
+      "ew.original"
+    ],
+    "status": "draft"
+  },
+  "name": {
+    "en": "Power supply, AC to DC",
+    "nl": "Voeding, AC naar DC"
+  },
+  "keywords": [
+    "converter",
+    "power supply",
+    "psu",
+    "source"
+  ],
+  "fndef": {
+    "library": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+    "item": "019de5a6-ca42-5fe3-9d58-a78501a2f377",
+    "version_req": "^0.1",
+    "key": "ew.fn.psu-ac-dc"
+  },
+  "grid": {
+    "num": 4000000,
+    "den": 1
+  },
+  "graphics": [
+    {
+      "line": {
+        "from": [
+          0,
+          0
+        ],
+        "to": [
+          0,
+          4000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          12000000,
+          0
+        ],
+        "to": [
+          12000000,
+          4000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          24000000,
+          0
+        ],
+        "to": [
+          24000000,
+          4000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "rect": {
+        "rect": [
+          [
+            -4000000,
+            4000000
+          ],
+          [
+            28000000,
+            28000000
+          ]
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          0,
+          28000000
+        ],
+        "to": [
+          0,
+          32000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          8000000,
+          28000000
+        ],
+        "to": [
+          8000000,
+          32000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          16000000,
+          28000000
+        ],
+        "to": [
+          16000000,
+          32000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          24000000,
+          28000000
+        ],
+        "to": [
+          24000000,
+          32000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          -4000000,
+          28000000
+        ],
+        "to": [
+          28000000,
+          4000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "polyline": {
+        "points": [
+          [
+            0,
+            10000000
+          ],
+          [
+            1000000,
+            8500000
+          ],
+          [
+            2000000,
+            8000000
+          ],
+          [
+            3000000,
+            8500000
+          ],
+          [
+            4000000,
+            10000000
+          ],
+          [
+            5000000,
+            11500000
+          ],
+          [
+            6000000,
+            12000000
+          ],
+          [
+            7000000,
+            11500000
+          ],
+          [
+            8000000,
+            10000000
+          ]
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          16000000,
+          21000000
+        ],
+        "to": [
+          24000000,
+          21000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          16000000,
+          23000000
+        ],
+        "to": [
+          24000000,
+          23000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    }
+  ],
+  "cps": [
+    {
+      "idx": 0,
+      "fn_cp": 0,
+      "pos": [
+        0,
+        0
+      ],
+      "dir": "up"
+    },
+    {
+      "idx": 1,
+      "fn_cp": 1,
+      "pos": [
+        12000000,
+        0
+      ],
+      "dir": "up"
+    },
+    {
+      "idx": 2,
+      "fn_cp": 2,
+      "pos": [
+        24000000,
+        0
+      ],
+      "dir": "up"
+    },
+    {
+      "idx": 3,
+      "fn_cp": 3,
+      "pos": [
+        0,
+        32000000
+      ],
+      "dir": "down"
+    },
+    {
+      "idx": 4,
+      "fn_cp": 4,
+      "pos": [
+        8000000,
+        32000000
+      ],
+      "dir": "down"
+    },
+    {
+      "idx": 5,
+      "fn_cp": 5,
+      "pos": [
+        16000000,
+        32000000
+      ],
+      "dir": "down"
+    },
+    {
+      "idx": 6,
+      "fn_cp": 6,
+      "pos": [
+        24000000,
+        32000000
+      ],
+      "dir": "down"
+    }
+  ],
+  "text_slots": [
+    {
+      "kind": "tag",
+      "pos": [
+        -5000000,
+        4000000
+      ],
+      "align": "bottom_right",
+      "visible": true
+    },
+    {
+      "kind": "tech_data",
+      "pos": [
+        -5000000,
+        5000000
+      ],
+      "align": "top_right",
+      "visible": true
+    },
+    {
+      "kind": "function_text",
+      "pos": [
+        -5000000,
+        11000000
+      ],
+      "align": "top_right",
+      "visible": true
+    },
+    {
+      "kind": {
+        "cp_designation": 0
+      },
+      "pos": [
+        1000000,
+        2000000
+      ],
+      "align": "middle_left",
+      "visible": true
+    },
+    {
+      "kind": {
+        "cp_designation": 1
+      },
+      "pos": [
+        13000000,
+        2000000
+      ],
+      "align": "middle_left",
+      "visible": true
+    },
+    {
+      "kind": {
+        "cp_designation": 2
+      },
+      "pos": [
+        25000000,
+        2000000
+      ],
+      "align": "middle_left",
+      "visible": true
+    },
+    {
+      "kind": {
+        "cp_designation": 3
+      },
+      "pos": [
+        1000000,
+        30000000
+      ],
+      "align": "middle_left",
+      "visible": true
+    },
+    {
+      "kind": {
+        "cp_designation": 4
+      },
+      "pos": [
+        9000000,
+        30000000
+      ],
+      "align": "middle_left",
+      "visible": true
+    },
+    {
+      "kind": {
+        "cp_designation": 5
+      },
+      "pos": [
+        17000000,
+        30000000
+      ],
+      "align": "middle_left",
+      "visible": true
+    },
+    {
+      "kind": {
+        "cp_designation": 6
+      },
+      "pos": [
+        25000000,
+        30000000
+      ],
+      "align": "middle_left",
+      "visible": true
+    }
+  ],
+  "arrangements": [
+    {
+      "name": "full",
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "name": "tag",
+      "slots": [
+        0
+      ]
+    },
+    {
+      "name": "tag + rating",
+      "slots": [
+        0,
+        1
+      ]
+    }
+  ],
+  "anchor": {
+    "named": [
+      12000000,
+      16000000
+    ]
+  }
+}

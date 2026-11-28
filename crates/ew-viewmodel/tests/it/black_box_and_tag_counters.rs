@@ -19,23 +19,23 @@ use serde_json::json;
 fn the_first_black_box_from_a_part_has_its_connection_points() {
     let tmp = Tmp::new("m33-row4");
     let mut s = new_project(&tmp);
-    // As the run's prelude: the part alone is embedded, its FnDef (ew.fn.blackbox) is not.
-    let part: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(format!(
-            "{SAMPLE}/lib/parts/e427be05-825e-56c5-bfc0-ee9ce5d9122f.json"
-        ))
-        .unwrap(),
-    )
-    .unwrap();
+    // As the run's prelude: the part alone is embedded (the sample's copy of the DI card), its FnDef (ew.fn.blackbox)
+    // is not.
+    let part: serde_json::Value = std::fs::read_dir(format!("{SAMPLE}/lib/parts"))
+        .unwrap()
+        .map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap())
+        .find(|t| t.contains("\"EW-GEN-DI-1\""))
+        .map(|t| serde_json::from_str(&t).unwrap())
+        .expect("the sample's DI card");
     done(
         &mut s,
         "command.run",
         json!({"cmd": "library.embed", "params": {"copies": [part]}}),
     );
-    done(&mut s, "place.pick", json!({"part": "EW-GEN-PSU-1"}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-DI-1"}));
     let first = state(&s)["canvas"]["ghost"].clone();
     done(&mut s, "tool.select", json!({}));
-    done(&mut s, "place.pick", json!({"part": "EW-GEN-PSU-1"}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-DI-1"}));
     let again = state(&s)["canvas"]["ghost"].clone();
     assert_eq!(first["kind"], "box", "{first}");
     assert_eq!(first["cps"], again["cps"], "first {first} again {again}");

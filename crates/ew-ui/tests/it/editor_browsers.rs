@@ -423,7 +423,7 @@ fn terminal_asks_its_strip_kind_and_count_and_one_click_lays_the_row() {
     d.shell_mut().shutdown();
 }
 
-/// Places the starter power supply from the device browser as a black box drawn by two clicks.
+/// Places the starter power supply from the device browser with its symbol, by one click.
 fn place_power_supply(d: &mut Driver) {
     press(d, "Device");
     d.input(&Input::Type {
@@ -433,30 +433,35 @@ fn place_power_supply(d: &mut Driver) {
     d.input(&key("enter"));
     d.settle();
     d.input(&click((640, 380)));
-    d.input(&click((780, 470)));
     d.settle();
 }
 
-/// The power supply's box has its inputs (L, N, PE) on top and its outputs (+, +, −, −) at the bottom.
+/// The power supply's representation: the starter supply's symbol (FT-2206).
+fn power_supply(d: &mut Driver) -> ew_viewmodel::ew_api::output::TableRep {
+    let tables = &d.shell_mut().canvas().unwrap().page().tables;
+    tables
+        .reps
+        .iter()
+        .find(|r| r.symbol_key.starts_with("ew.iec.psu-ac-dc"))
+        .expect("the supply")
+        .clone()
+}
+
+/// The power supply's symbol has its inputs (L, N, PE) on top and its outputs (+, +, −, −) at the bottom.
 #[test]
-fn the_power_supply_s_outputs_stand_together_at_the_bottom_of_its_box() {
+fn the_power_supply_s_outputs_stand_together_at_the_bottom_of_its_symbol() {
     let tmp = Tmp::new();
     let mut d = new_project(&tmp);
     place_power_supply(&mut d);
+    let rep = power_supply(&mut d);
     let tables = d.shell_mut().canvas().unwrap().page().tables.clone();
-    let rep = tables
-        .reps
-        .iter()
-        .find(|r| r.black_box.is_some())
-        .expect("the box");
-    let words: Vec<(u16, &str)> = rep
-        .black_box
-        .as_ref()
-        .unwrap()
+    let words: Vec<(u16, &str)> = tables
         .cps
         .iter()
-        .map(|(idx, _, dir)| (*idx, dir.word()))
+        .filter(|c| c.rep == rep.id)
+        .map(|c| (c.idx, c.dir.map(|d| d.word()).unwrap_or_default()))
         .collect();
+    assert_eq!(words.len(), 7, "{words:?}");
     for (idx, dir) in &words {
         let want = if *idx < 3 { "up" } else { "down" };
         assert_eq!(*dir, want, "pin {idx}: {words:?}");
@@ -474,16 +479,7 @@ fn a_connection_point_chosen_in_properties_is_marked_on_the_drawing() {
     d.input(&key("escape"));
     d.input(&key("escape"));
     d.settle();
-    let id = {
-        let tables = &d.shell_mut().canvas().unwrap().page().tables;
-        tables
-            .reps
-            .iter()
-            .find(|r| r.black_box.is_some())
-            .unwrap()
-            .id
-            .to_string()
-    };
+    let id = power_supply(&mut d).id.to_string();
     assert_eq!(
         d.shell_mut().dispatch("select.set", &json!({"ids": [id]})),
         Outcome::Done

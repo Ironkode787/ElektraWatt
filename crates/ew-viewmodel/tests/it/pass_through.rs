@@ -419,13 +419,16 @@ fn a_direct_route_on_another_wire_s_track_is_left_to_the_router() {
 
 // A black box's caption is an obstacle to the router, the through route included. Beside the line the through route is still taken; standing on the line it is not.
 
-/// Draws a black box of the power supply EW-GEN-PSU-1 with the grid corners `a` and `b` (it grows until its CPs fit) and returns the page
-/// rectangles `[x0, y0, x1, y1]` of its texts left of its outline (up to its edge): its caption.
-fn black_box_caption(s: &mut ShellModel, a: (i64, i64), b: (i64, i64)) -> Vec<[i64; 4]> {
+/// The black box tool's pick of the DI card EW-GEN-DI-1, a box that grows until its CPs fit.
+const DI_CARD: &str = r#"{"part": "EW-GEN-DI-1", "template": 0}"#;
+
+/// Draws a black box of `pick` with the grid corners `a` and `b` and returns the page rectangles `[x0, y0, x1, y1]`
+/// of its texts left of its outline (up to its edge): its caption.
+fn black_box_caption(s: &mut ShellModel, pick: &str, a: (i64, i64), b: (i64, i64)) -> Vec<[i64; 4]> {
     done(
         s,
         "tool.black_box",
-        json!({"part": "EW-GEN-PSU-1", "template": 0}),
+        serde_json::from_str(pick).expect("a pick"),
     );
     for k in [a, b] {
         let p = grid_point(s, k);
@@ -468,7 +471,7 @@ fn caption_rects(s: &ShellModel) -> Vec<[i64; 4]> {
 fn the_through_route_passes_a_black_box_whose_caption_stands_beside_the_line() {
     let tmp = Tmp::new("c39-box-beside");
     let mut s = circuit(&tmp, (60, 40));
-    let caption = black_box_caption(&mut s, (68, 34), (72, 40));
+    let caption = black_box_caption(&mut s, DI_CARD, (67, 34), (71, 40));
     let (switch, coil) = (cp(&s, "-103S1:14"), cp(&s, "-103K1:A1"));
     let x = switch.at.0;
     let g = grid_point(&s, (1, 0)).0 - grid_point(&s, (0, 0)).0;
@@ -508,7 +511,7 @@ fn the_through_route_passes_a_black_box_whose_caption_stands_beside_the_line() {
 fn a_black_box_caption_on_the_line_turns_the_through_route_away() {
     let tmp = Tmp::new("c39-box-on");
     let mut s = circuit(&tmp, (60, 40));
-    let caption = black_box_caption(&mut s, (66, 36), (70, 42));
+    let caption = black_box_caption(&mut s, DI_CARD, (65, 36), (69, 42));
     let (switch, coil) = (cp(&s, "-103S1:14"), cp(&s, "-103K1:A1"));
     let x = switch.at.0;
     // The case: a caption line crosses the straight run between the terminal and the coil.
@@ -594,26 +597,34 @@ fn a_wire_keeps_out_of_the_title_block() {
     let tmp = Tmp::new("c39-frame");
     let mut s = circuit(&tmp, (60, 40));
     let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
-    // Folio 103's drawing area ends at grid row 66; a black box reaching down to a step above it leaves no way
-    // round below it inside the area.
+    // Folio 103's drawing area ends at grid row 66; a power supply whose output pins reach down to a step above it
+    // leaves no way round below it inside the area.
     assert_eq!(grid_point(&s, (0, 66)).1, area[3]);
-    black_box_caption(&mut s, (70, 54), (80, 65));
-    place(
-        &mut s,
-        json!({"symbol": "ew.iec.coil@qet10", "letter": "K"}),
-        (64, 56),
-    );
-    place(
-        &mut s,
-        json!({"symbol": "ew.iec.coil@qet10", "letter": "K"}),
-        (88, 56),
-    );
-    let (a, b) = (cp(&s, "-103K2:A2"), cp(&s, "-103K3:A2"));
+    place(&mut s, json!({"part": "EW-GEN-PSU-1"}), (72, 57));
+    // A coil left of the supply and one right of it, each found by its A2.
+    let mut coil_a2 = |k: (i64, i64)| {
+        let before = tables(&s);
+        place(
+            &mut s,
+            json!({"symbol": "ew.iec.coil@qet10", "letter": "K"}),
+            k,
+        );
+        tables(&s)
+            .cps
+            .iter()
+            .find(|c| c.label.ends_with(":A2") && before.cps.iter().all(|o| o.id != c.id))
+            .expect("the coil's A2")
+            .clone()
+    };
+    let (a, b) = (coil_a2((64, 56)), coil_a2((88, 56)));
     let before = tables(&s);
     done(&mut s, "tool.wire", json!({}));
     click(&mut s, a.at, false);
     click(&mut s, b.at, false);
-    assert_eq!(new_ends(&before, &s), [pair("-103K2:A2", "-103K3:A2")]);
+    assert_eq!(
+        new_ends(&before, &s),
+        [pair(a.label.as_str(), b.label.as_str())]
+    );
     let new = new_connections(&before, &tables(&s));
     let line = &new[0].polyline;
     assert!(
@@ -622,8 +633,8 @@ fn a_wire_keeps_out_of_the_title_block() {
         "inside the drawing area {area:?}: {line:?}"
     );
     assert!(
-        line.iter().any(|p| p.1 < grid_point(&s, (0, 54)).1),
-        "over the box: {line:?}"
+        line.iter().any(|p| p.1 < grid_point(&s, (0, 57)).1),
+        "over the supply: {line:?}"
     );
 }
 

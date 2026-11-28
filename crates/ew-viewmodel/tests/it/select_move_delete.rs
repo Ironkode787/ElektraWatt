@@ -358,7 +358,7 @@ fn a_two_fndef_part_places_with_its_missing_fndef_in_one_step() {
     let tmp = Tmp::new("part4b-part-fndef");
     let mut s = common::new_project(&tmp);
     done(&mut s, "view.zoom_actual", json!({}));
-    done(&mut s, "tool.black_box", json!({"part": "EW-GEN-PSU-1"}));
+    done(&mut s, "tool.black_box", json!({"part": "EW-GEN-DI-1"}));
     for k in [(10, 10), (20, 18)] {
         let p = grid_sheet(&s, k);
         done(&mut s, "cursor.set", at(p, json!({})));

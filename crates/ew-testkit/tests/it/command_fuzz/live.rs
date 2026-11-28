@@ -68,6 +68,8 @@ pub struct RepInfo {
     pub fndef: Value,
     /// Whether its first function is an interruption point.
     pub ip: bool,
+    /// The symbol copy that draws it.
+    pub symbol: Value,
 }
 
 /// A D3-eligible representation for `rep.join_device`: its device has exactly one function (the
@@ -899,6 +901,7 @@ impl Live {
                     page_kind: kind_text(&page.kind),
                     fndef: id_json(f.def),
                     ip: matches!(f.kind, FunctionKind::Ip(_)),
+                    symbol: id_json(r.symbol),
                 })
             })
             .collect();

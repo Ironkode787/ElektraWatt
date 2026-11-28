@@ -429,7 +429,7 @@ fn arrange_by_name_puts_0v_in_the_upper_slot() {
 // IB5, IB6: the black box tool and the grips
 
 #[test]
-fn the_black_box_tool_with_the_power_supply_part_gives_seven_cps_that_report_its_device() {
+fn the_black_box_tool_with_a_card_part_gives_its_cps_that_report_its_device() {
     let tmp = Tmp::new("box-tool");
     let mut s = actual_size(&tmp, "102");
     done(
@@ -447,7 +447,7 @@ fn the_black_box_tool_with_the_power_supply_part_gives_seven_cps_that_report_its
     assert_eq!(picker.mode.word(), "box");
     assert!(!picker.rows.is_empty());
     assert!(
-        describe_line(&s, "  row part \"EW-GEN-PSU-1\"").is_some(),
+        describe_line(&s, "  row part \"EW-GEN-DI-1\"").is_some(),
         "{}",
         s.describe()
     );
@@ -465,26 +465,26 @@ fn the_black_box_tool_with_the_power_supply_part_gives_seven_cps_that_report_its
     done(
         &mut s,
         "tool.black_box",
-        json!({"part": "EW-GEN-PSU-1", "template": 0}),
+        json!({"part": "EW-GEN-DI-1", "template": 0}),
     );
     assert_eq!(s.tool().name(), "black_box");
     assert_eq!(s.tool().state(), "armed");
     assert_eq!(
         canvas(&s)["ghost"],
-        json!({"kind": "box", "outline": 0, "cps": 7})
+        json!({"kind": "box", "outline": 0, "cps": 9})
     );
     let rev = s.revision();
-    // A rectangle two grid steps wide grows until the four outputs fit on the bottom edge.
+    // A rectangle two grid steps wide grows until the card's pins fit.
     enter_k(&mut s, (30, 30));
     assert_eq!(s.tool().state(), "outline");
     cursor_k(&mut s, (32, 36));
     assert_eq!(
         describe_line(&s, "canvas ghost box ").as_deref(),
-        Some("canvas ghost box outline 4 cps 7")
+        Some("canvas ghost box outline 4 cps 9")
     );
-    // The HUD says what the count counts, never a bare "· 7".
+    // The HUD says what the count counts, never a bare "· 9".
     let prompt = ew_viewmodel::command_bar::hud(&s).prompt;
-    assert!(prompt.ends_with(" \u{b7} 7 connection points"), "{prompt}");
+    assert!(prompt.ends_with(" \u{b7} 9 connection points"), "{prompt}");
     done(&mut s, "canvas.dwell", json!({"ms": 80}));
     assert_eq!(s.preview_state().unwrap().name, "box.black");
     assert!(s.preview_state().unwrap().result.is_ok());
@@ -500,14 +500,14 @@ fn the_black_box_tool_with_the_power_supply_part_gives_seven_cps_that_report_its
         .clone();
     let b = rep.black_box.as_ref().unwrap();
     assert_eq!(b.outline.len(), 4);
-    assert_eq!(index_of(&s, b.outline[1]).0 - index_of(&s, b.outline[0]).0, 5);
-    assert_eq!(b.cps.len(), 7);
+    assert!(index_of(&s, b.outline[1]).0 - index_of(&s, b.outline[0]).0 > 2, "it grew");
+    assert_eq!(b.cps.len(), 9);
     let device = rep.device.expect("a device");
     let _ = device;
     let cps: Vec<_> = t.cps.iter().filter(|c| c.rep == rep.id).collect();
     assert_eq!(
         cps.len(),
-        7,
+        9,
         "every CP of the part reports the box in the page tables"
     );
     let tag = cps[0].label.split_once(':').unwrap().0.to_owned();
@@ -521,7 +521,7 @@ fn the_black_box_tool_with_the_power_supply_part_gives_seven_cps_that_report_its
         })
         .collect();
     designations.sort();
-    assert_eq!(designations, ["+", "+", "-", "-", "L", "N", "PE"]);
+    assert_eq!(designations, ["1", "2", "3", "4", "5", "6", "7", "8", "M"]);
     for c in &b.cps {
         assert!(on_outline(&b.outline, c.1));
     }
@@ -538,7 +538,7 @@ fn the_black_box_shows_its_first_corner_and_escape_leaves_in_two_steps() {
     done(
         &mut s,
         "tool.black_box",
-        json!({"part": "EW-GEN-PSU-1", "template": 0}),
+        json!({"part": "EW-GEN-CPU-2", "template": 0}),
     );
     assert_eq!(s.tool().name(), "black_box");
     // The armed hint names both corners, and the HUD's prompt is that hint with the box's pin count.
@@ -548,7 +548,7 @@ fn the_black_box_shows_its_first_corner_and_escape_leaves_in_two_steps() {
     );
     assert_eq!(
         ew_viewmodel::command_bar::hud(&s).prompt,
-        "Click the box's first corner, then its opposite corner; Esc ends \u{b7} 7 connection points"
+        "Click the box's first corner, then its opposite corner; Esc ends \u{b7} 2 connection points"
     );
     cursor_k(&mut s, (30, 30));
     // A chip at the pointer says how the box is drawn, not only the bottom bar.
@@ -570,9 +570,9 @@ fn the_black_box_shows_its_first_corner_and_escape_leaves_in_two_steps() {
         s.tool_hint(),
         "Click or Enter at the opposite corner; Esc starts again"
     );
-    // The pointer is the opposite corner: the rectangle (one outline, seven CPs, the label) and no corner marker.
+    // The pointer is the opposite corner: the rectangle (one outline, two CPs, the label) and no corner marker.
     cursor_k(&mut s, (32, 36));
-    assert_eq!(canvas(&s)["overlay"], 9);
+    assert_eq!(canvas(&s)["overlay"], 4);
 
     assert_eq!(canvas(&s)["ghost"]["outline"], 4);
     // The first Escape drops the corner and keeps the tool.
@@ -599,11 +599,23 @@ fn g1(t: &PageTables) -> TableRep {
     t.reps.iter().find(|r| r.id == f).unwrap().clone()
 }
 
-/// Checks the widened -101G1 against its row before: two grid steps wider, 7 CPs on the outline, every connection at
-/// its CPs still ending at them.
+/// The sample's DO card -104A1-A2 on folio 104, a box of a part: its eight outputs (indices 0 to 7) on its bottom
+/// side, L+ and M on its left, four of them wired.
+fn card(t: &PageTables) -> TableRep {
+    let f = t
+        .cps
+        .iter()
+        .find(|c| c.label.starts_with("-104A1-A2:"))
+        .expect("-104A1-A2")
+        .rep;
+    t.reps.iter().find(|r| r.id == f).unwrap().clone()
+}
+
+/// Checks the widened card against its row before: two grid steps wider, every pin on the outline, every connection
+/// at its pins still ending at them.
 fn check_widened(s: &ShellModel, before: &TableRep, connected: usize) {
     let t = tables(s);
-    let after = g1(&t);
+    let after = card(&t);
     let (b0, b1) = (
         before.black_box.as_ref().unwrap(),
         after.black_box.as_ref().unwrap(),
@@ -614,7 +626,7 @@ fn check_widened(s: &ShellModel, before: &TableRep, connected: usize) {
         "two grid steps wider"
     );
     assert_eq!(b1.outline[0], b0.outline[0]);
-    assert_eq!(b1.cps.len(), 7);
+    assert_eq!(b1.cps.len(), b0.cps.len());
     for c in &b1.cps {
         assert!(on_outline(&b1.outline, c.1), "CP {} at {:?}", c.0, c.1);
     }
@@ -632,6 +644,9 @@ fn check_widened(s: &ShellModel, before: &TableRep, connected: usize) {
         };
         let (old, new) = (xs(&b0.cps), xs(&b1.cps));
         assert_eq!(old.len(), new.len());
+        if new.is_empty() {
+            continue;
+        }
         let gaps = |v: &[i64]| v.windows(2).map(|w| w[1] - w[0]).collect::<Vec<_>>();
         assert_eq!(gaps(&old), gaps(&new), "the spacing kept");
         let (first, last) = (*new.iter().min().unwrap(), *new.iter().max().unwrap());
@@ -644,30 +659,33 @@ fn check_widened(s: &ShellModel, before: &TableRep, connected: usize) {
     let ends = ends_at(&t, f);
     assert_eq!(ends.len(), connected, "all connected");
     for (_, idx, end) in ends {
-        let cp = b1.cps.iter().find(|c| c.0 == idx).unwrap();
+        // A pin of the card another representation draws keeps its own end.
+        let Some(cp) = b1.cps.iter().find(|c| c.0 == idx) else {
+            continue;
+        };
         assert_eq!(end, cp.1, "the route of CP {idx} ends at it");
     }
 }
 
 #[test]
-fn widening_g1_by_two_grid_steps_keeps_its_cps_on_the_outline_and_connected() {
+fn widening_a_box_by_two_grid_steps_keeps_its_cps_on_the_outline_and_connected() {
     let tmp = Tmp::new("grips");
-    let mut s = actual_size(&tmp, "101");
+    let mut s = actual_size(&tmp, "104");
     let t = tables(&s);
-    let before = g1(&t);
+    let before = card(&t);
     let f = ew_dl::EntityRef(before.functions[0]);
     let connected = ends_at(&t, f).len();
-    assert_eq!(before.black_box.as_ref().unwrap().cps.len(), 7);
-    assert_eq!(connected, 7, "the sample connects all seven CPs of -101G1");
+    let pins = before.black_box.as_ref().unwrap().cps.len();
+    assert!(connected > 0, "the sample wires the card");
     // The grips need exactly one black box selected.
     assert_eq!(
         refused(&mut s, "box.grip", json!({"grip": 5})),
         "reason-one-black-box"
     );
     select_ids(&mut s, &[before.id.to_string()]);
-    // The selected box shows its 8 grips and 7 CPs.
-    assert_eq!(s.tool_overlay().len(), 15);
-    assert_eq!(canvas(&s)["overlay"], 15);
+    // The selected box shows its 8 grips and its CPs.
+    assert_eq!(s.tool_overlay().len(), 8 + pins);
+    assert_eq!(canvas(&s)["overlay"], 8 + pins);
     // The keyboard form: the grid cursor two steps right of the right edge, grip 5 (edge v1v2).
     let b = before.black_box.as_ref().unwrap();
     let right = b.outline[1];
@@ -680,7 +698,7 @@ fn widening_g1_by_two_grid_steps_keeps_its_cps_on_the_outline_and_connected() {
     // A diagonal-free rectangle refuses no grip; an unknown one is refused.
     assert_eq!(refused(&mut s, "box.grip", json!({"grip": 8})), "reason-no-grip");
     done(&mut s, "edit.undo", json!({}));
-    assert_eq!(g1(&tables(&s)).black_box, before.black_box);
+    assert_eq!(card(&tables(&s)).black_box, before.black_box);
     // The pointer form: press on the right edge's midpoint, move two steps right, release.
     select_ids(&mut s, &[before.id.to_string()]);
     let mid = ew_viewmodel::tools::black_box::grip_points(&b.outline)[5];
@@ -702,18 +720,18 @@ fn widening_g1_by_two_grid_steps_keeps_its_cps_on_the_outline_and_connected() {
 #[test]
 fn centre_the_pins_from_a_boxs_right_click() {
     let tmp = Tmp::new("centre-pins");
-    let mut s = actual_size(&tmp, "101");
-    // The sample's box has its pins centred: its top side's last pin (2) is dragged towards the right corner first.
-    let drawn = g1(&tables(&s));
+    let mut s = actual_size(&tmp, "104");
+    // The sample's box has its pins centred: its bottom side's last pin (7) is dragged towards the right corner first.
+    let drawn = card(&tables(&s));
     select_ids(&mut s, &[drawn.id.to_string()]);
     let b = drawn.black_box.as_ref().unwrap();
-    let (k0, k1) = (index_of(&s, b.outline[0]), index_of(&s, b.outline[1]));
-    let pin = b.cps.iter().find(|c| c.0 == 2).unwrap().1;
-    let (sp, sq) = (sheet(&s, pin), sheet(&s, grid_point(&s, (k1.0 - 1, k0.1))));
+    let (k1, k2) = (index_of(&s, b.outline[1]), index_of(&s, b.outline[2]));
+    let pin = b.cps.iter().find(|c| c.0 == 7).unwrap().1;
+    let (sp, sq) = (sheet(&s, pin), sheet(&s, grid_point(&s, (k1.0 - 1, k2.1))));
     done(&mut s, "canvas.press", at(sp, json!({})));
     done(&mut s, "canvas.pointer", at(sq, json!({})));
     done(&mut s, "canvas.release", at(sq, json!({})));
-    let before = g1(&tables(&s));
+    let before = card(&tables(&s));
     assert_ne!(before.black_box, drawn.black_box, "the pin moved");
     select_ids(&mut s, &[before.id.to_string()]);
     let menu = ew_viewmodel::command_bar::canvas_menu(&s, ew_viewmodel::command_bar::MenuSpot::Object, None);
@@ -727,7 +745,7 @@ fn centre_the_pins_from_a_boxs_right_click() {
     done(&mut s, "box.centre_pins", json!({}));
     assert_eq!(s.revision(), rev.map(|r| r + 1));
     let t = tables(&s);
-    let after = g1(&t);
+    let after = card(&t);
     let b = after.black_box.as_ref().unwrap();
     assert_eq!(
         b.outline,
@@ -735,16 +753,16 @@ fn centre_the_pins_from_a_boxs_right_click() {
         "the size kept"
     );
     let (left, right) = (index_of(&s, b.outline[0]).0, index_of(&s, b.outline[1]).0);
-    let top: Vec<i64> = b
+    let bottom: Vec<i64> = b
         .cps
         .iter()
-        .filter(|c| c.1.1 == b.outline[0].1)
+        .filter(|c| c.1.1 == b.outline[2].1)
         .map(|c| index_of(&s, c.1).0)
         .collect();
-    let (first, last) = (*top.iter().min().unwrap(), *top.iter().max().unwrap());
+    let (first, last) = (*bottom.iter().min().unwrap(), *bottom.iter().max().unwrap());
     assert!(
         ((first - left) - (right - last)).abs() <= 1,
-        "{top:?} in {left}..{right}"
+        "{bottom:?} in {left}..{right}"
     );
     let f = ew_dl::EntityRef(after.functions[0]);
     for (_, idx, end) in ends_at(&t, f) {
@@ -755,14 +773,14 @@ fn centre_the_pins_from_a_boxs_right_click() {
         );
     }
     done(&mut s, "edit.undo", json!({}));
-    assert_eq!(g1(&tables(&s)).black_box, before.black_box);
+    assert_eq!(card(&tables(&s)).black_box, before.black_box);
 }
 
 #[test]
 fn an_inside_out_grip_drag_is_refused_and_leaves_the_box_alone() {
     let tmp = Tmp::new("grip-inside-out");
-    let mut s = actual_size(&tmp, "101");
-    let before = g1(&tables(&s));
+    let mut s = actual_size(&tmp, "104");
+    let before = card(&tables(&s));
     select_ids(&mut s, &[before.id.to_string()]);
     let grips = s.tool_overlay().clone();
     assert!(!grips.is_empty(), "the selected box shows its grips");
@@ -798,7 +816,7 @@ fn an_inside_out_grip_drag_is_refused_and_leaves_the_box_alone() {
         s.tool_overlay().is_empty() || s.tool_overlay() == &grips,
         "the refused release leaves the grips, not a reshape ghost"
     );
-    assert_eq!(g1(&tables(&s)).black_box, before.black_box, "the box stays");
+    assert_eq!(card(&tables(&s)).black_box, before.black_box, "the box stays");
     assert_eq!(s.tool().state(), "idle");
     assert_eq!(
         s.status_fields(false)[0],
@@ -807,12 +825,12 @@ fn an_inside_out_grip_drag_is_refused_and_leaves_the_box_alone() {
 }
 
 /// A box of a part draws the part's pins; Add pin opens the part in Parts, where they are arranged: the sample's starter
-/// power supply as it is, with the line that Make my own from it is the way; the box is unchanged.
+/// DO card as it is, with the line that Make my own from it is the way; the box is unchanged.
 #[test]
 fn add_pin_on_a_part_s_box_opens_the_part_in_parts() {
     let tmp = Tmp::new("box-cp");
-    let mut s = actual_size(&tmp, "101");
-    let before = g1(&tables(&s));
+    let mut s = actual_size(&tmp, "104");
+    let before = card(&tables(&s));
     assert!(!before.black_box.as_ref().unwrap().own_pins, "a box of a part");
     select_ids(&mut s, &[before.id.to_string()]);
     done(&mut s, "box.add_cp", json!({}));
@@ -829,7 +847,7 @@ fn add_pin_on_a_part_s_box_opens_the_part_in_parts() {
         "{}",
         crate::common::toast(&s)
     );
-    assert_eq!(g1(&tables(&s)).black_box, before.black_box, "the box stays");
+    assert_eq!(card(&tables(&s)).black_box, before.black_box, "the box stays");
 }
 
 /// The sheet point of the page point `p`, as the menu's `x_mm`/`y_mm`.
@@ -1144,34 +1162,34 @@ fn g1_box(s: &ShellModel, rep: ew_api::output::Uuid) -> ew_api::output::TableBox
 #[test]
 fn a_pin_dragged_towards_a_corner_stays_on_its_side() {
     let tmp = Tmp::new("box-cp-corner");
-    let mut s = actual_size(&tmp, "101");
-    let before = g1(&tables(&s));
+    let mut s = actual_size(&tmp, "104");
+    let before = card(&tables(&s));
     let b = before.black_box.clone().unwrap();
     select_ids(&mut s, &[before.id.to_string()]);
-    let (k0, k1) = (index_of(&s, b.outline[0]), index_of(&s, b.outline[1]));
-    // The top side's last pin (2, at step 5), dragged to half a step short of the right edge.
-    let pin = b.cps.iter().find(|c| c.0 == 2).unwrap().1;
-    let right = grid_point(&s, (k1.0, k0.1)).0;
+    let (k1, k2) = (index_of(&s, b.outline[1]), index_of(&s, b.outline[2]));
+    // The bottom side's last pin (7), dragged to half a step short of the right edge.
+    let pin = b.cps.iter().find(|c| c.0 == 7).unwrap().1;
+    let right = grid_point(&s, (k1.0, k2.1)).0;
     let half = (grid_point(&s, (1, 0)).0 - grid_point(&s, (0, 0)).0) / 2;
     let (sp, sq) = (sheet(&s, pin), sheet(&s, (right - half, pin.1)));
     done(&mut s, "canvas.press", at(sp, json!({})));
     done(&mut s, "canvas.pointer", at(sq, json!({})));
     done(&mut s, "canvas.release", at(sq, json!({})));
-    let moved = g1(&tables(&s)).black_box.unwrap();
-    let to = moved.cps.iter().find(|c| c.0 == 2).unwrap();
+    let moved = card(&tables(&s)).black_box.unwrap();
+    let to = moved.cps.iter().find(|c| c.0 == 7).unwrap();
     assert_eq!(
         to.1,
-        grid_point(&s, (k1.0 - 1, k0.1)),
+        grid_point(&s, (k1.0 - 1, k2.1)),
         "on its side, a step from the corner"
     );
-    assert_eq!(to.2, ew_api::geometry::Dir::Up);
-    // Onto the point pin 1 holds: it stays.
-    let other = moved.cps.iter().find(|c| c.0 == 1).unwrap().1;
+    assert_eq!(to.2, ew_api::geometry::Dir::Down);
+    // Onto the point pin 6 holds: it stays.
+    let other = moved.cps.iter().find(|c| c.0 == 6).unwrap().1;
     let (sp, sq) = (sheet(&s, to.1), sheet(&s, other));
     done(&mut s, "canvas.press", at(sp, json!({})));
     done(&mut s, "canvas.pointer", at(sq, json!({})));
     done(&mut s, "canvas.release", at(sq, json!({})));
-    let after = g1(&tables(&s)).black_box.unwrap();
+    let after = card(&tables(&s)).black_box.unwrap();
     let pts: Vec<(i64, i64)> = after.cps.iter().map(|c| c.1).collect();
     let mut unique = pts.clone();
     unique.sort();
@@ -1179,21 +1197,14 @@ fn a_pin_dragged_towards_a_corner_stays_on_its_side() {
     assert_eq!(unique.len(), pts.len(), "no two pins on one point: {pts:?}");
 }
 
-/// The sample's power supply -101G1 has pins on its top
-/// and bottom sides whose texts are turned a quarter and reach into the box; its bottom edge dragged up stops where
-/// the longest top text and the longest bottom text would meet, the status line says why, and the box is no lower
-/// than that.
+/// The sample's DO card -104A1-A2 has pins on its bottom side whose texts are turned a quarter and reach into the box;
+/// its bottom edge dragged up stops where those texts need it, the status line says why, and the box is no lower than
+/// that.
 #[test]
 fn a_box_goes_no_lower_than_its_turned_pin_texts_need() {
     let tmp = Tmp::new("box-cp-names");
-    let mut s = actual_size(&tmp, "101");
-    let t = tables(&s);
-    let psu = t
-        .reps
-        .iter()
-        .find(|r| r.black_box.as_ref().is_some_and(|b| b.cps.len() == 7))
-        .expect("-101G1")
-        .clone();
+    let mut s = actual_size(&tmp, "104");
+    let psu = card(&tables(&s));
     let b = psu.black_box.clone().unwrap();
     assert!(b.room.1 > 0, "the turned texts need a height");
     select_ids(&mut s, &[psu.id.to_string()]);
@@ -1267,7 +1278,7 @@ fn the_black_box_tool_with_a_part_arms_with_the_two_corner_hint() {
     done(
         &mut s,
         "tool.black_box",
-        json!({"part": "EW-GEN-PSU-1", "template": 0}),
+        json!({"part": "EW-GEN-DI-1", "template": 0}),
     );
     assert_armed_hint(&s);
 }
@@ -1322,7 +1333,7 @@ fn the_tools_read_nothing_while_moving() {
     done(
         &mut s,
         "tool.black_box",
-        json!({"part": "EW-GEN-PSU-1", "template": 0}),
+        json!({"part": "EW-GEN-DI-1", "template": 0}),
     );
     enter_k(&mut s, (40, 40));
     let calls = s.session_calls();
@@ -1428,8 +1439,8 @@ fn an_external_point_after_an_ip_does_not_inherit_its_name() {
 #[test]
 fn a_refused_grip_drag_keeps_its_notice_through_dwell_and_release() {
     let tmp = Tmp::new("grip-notice");
-    let mut s = actual_size(&tmp, "101");
-    let before = g1(&tables(&s));
+    let mut s = actual_size(&tmp, "104");
+    let before = card(&tables(&s));
     select_ids(&mut s, &[before.id.to_string()]);
     let grips = s.tool_overlay().clone();
     let b = before.black_box.as_ref().unwrap();
@@ -1492,8 +1503,8 @@ fn a_refused_grip_drag_keeps_its_notice_through_dwell_and_release() {
 #[test]
 fn a_refused_grip_drag_leaves_no_band_on_the_next_hover() {
     let tmp = Tmp::new("grip-no-band");
-    let mut s = actual_size(&tmp, "101");
-    let before = g1(&tables(&s));
+    let mut s = actual_size(&tmp, "104");
+    let before = card(&tables(&s));
     select_ids(&mut s, &[before.id.to_string()]);
     let b = before.black_box.as_ref().unwrap();
     let mid = ew_viewmodel::tools::black_box::grip_points(&b.outline)[5];

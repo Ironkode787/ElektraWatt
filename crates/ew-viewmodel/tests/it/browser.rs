@@ -174,9 +174,9 @@ fn a_part_row_says_what_choosing_it_does() {
     assert!(valve.contains(" choosing \"Places the "), "{valve}");
     assert!(valve.contains(" holds \""), "{valve}");
     assert!(!valve.contains("disabled"), "{valve}");
-    done(&mut s, "picker.filter", json!({"text": "EW-GEN-PSU-1"}));
-    let supply = line_of(&s, "EW-GEN-PSU-1");
-    assert!(supply.contains(" choosing \"Drawn as a device box\""), "{supply}");
+    done(&mut s, "picker.filter", json!({"text": "EW-GEN-DI-1"}));
+    let card = line_of(&s, "EW-GEN-DI-1");
+    assert!(card.contains(" choosing \"Drawn as a device box\""), "{card}");
     done(&mut s, "picker.filter", json!({"text": "EW-GEN-VLV-1"}));
     done(&mut s, "picker.choose", json!({"letter": "Y"}));
     assert_eq!(s.tool().name(), "place");

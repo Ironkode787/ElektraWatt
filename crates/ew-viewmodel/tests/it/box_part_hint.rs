@@ -15,7 +15,7 @@ fn placing_a_part_without_a_symbol_says_it_is_drawn_as_a_box() {
     done(
         &mut s,
         "place.pick",
-        json!({"part": "EW-GEN-PSU-1", "template": 0}),
+        json!({"part": "EW-GEN-DI-1", "template": 0}),
     );
     assert_eq!(s.tool().name(), "black_box");
     assert!(
@@ -25,7 +25,7 @@ fn placing_a_part_without_a_symbol_says_it_is_drawn_as_a_box() {
         s.tool_hint()
     );
     // A toast says so as the tool changes: the hint went unread, the first click came before it.
-    const SAID: &str = "EW-GEN-PSU-1 has no symbol of its own and is drawn as a box, by the Black box tool: click its \
+    const SAID: &str = "EW-GEN-DI-1 has no symbol of its own and is drawn as a box, by the Black box tool: click its \
                         first corner, then its opposite corner.";
     let said =
         |s: &ew_viewmodel::shell::ShellModel| s.notifications().entries().filter(|n| n.text == SAID).count();
@@ -34,7 +34,7 @@ fn placing_a_part_without_a_symbol_says_it_is_drawn_as_a_box() {
     done(
         &mut s,
         "tool.black_box",
-        json!({"part": "EW-GEN-PSU-1", "template": 0}),
+        json!({"part": "EW-GEN-DI-1", "template": 0}),
     );
     assert!(
         s.tool_hint().starts_with("Click the box's first corner"),

@@ -228,10 +228,11 @@ fn the_picker_and_the_libraries_navigator_offer_the_sample_parts() {
     assert!(lib.starts_with(&format!("{tier}/")), "{lib} under {tier}");
 }
 
-/// A black box placed from a sample part takes its letter from the part's function category, as the
-/// reference drawing's -102G1 (2904602, a power supply: G) and -102F2 (MICO 4.10, monitoring and protection: F).
+/// A device placed from a sample part takes its letter from the part's function category, as the reference drawing's
+/// -102G1 (2904602, a power supply: G, drawn with the starter supply's symbol) and -102F2 (MICO 4.10, monitoring and
+/// protection: F, a black box).
 #[test]
-fn a_black_box_from_a_part_takes_the_letter_of_its_category() {
+fn a_device_from_a_part_takes_the_letter_of_its_category() {
     let tmp = Tmp::new("sample-letters");
     let mut s = new_project(&tmp);
     goto(&mut s, MULTI);
@@ -239,16 +240,21 @@ fn a_black_box_from_a_part_takes_the_letter_of_its_category() {
     for (k, number) in [(0i64, "2904602"), (1, "MICO 4.10")] {
         let before = reps(&s);
         done(&mut s, "place.pick", json!({"part": number, "template": 0}));
-        assert_eq!(s.tool().name(), "black_box", "{number}");
         let cell = (8 + 24 * k, 10);
         let (a, b) = (grid(&s, cell), grid(&s, (cell.0 + 12, cell.1 + 8)));
-        click(&mut s, a, json!({}));
-        click(&mut s, b, json!({}));
+        if k == 0 {
+            assert_eq!(s.tool().name(), "place", "{number}");
+            click(&mut s, a, json!({}));
+        } else {
+            assert_eq!(s.tool().name(), "black_box", "{number}");
+            click(&mut s, a, json!({}));
+            click(&mut s, b, json!({}));
+        }
         done(&mut s, "ui.dismiss", json!({}));
         let rep = reps(&s)
             .into_iter()
             .find(|r| before.iter().all(|b| b.id != r.id))
-            .unwrap_or_else(|| panic!("{number}: the box"));
+            .unwrap_or_else(|| panic!("{number}: its representation"));
         placed.push((number, rep.device.expect("a device")));
     }
     done(&mut s, "file.save", json!({}));

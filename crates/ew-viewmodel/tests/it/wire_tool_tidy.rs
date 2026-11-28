@@ -38,7 +38,7 @@ fn overlap(route: &[(i64, i64)]) -> Option<(usize, usize)> {
     None
 }
 
-/// From -101F1:2 of the sample's 101 (its lower pin, leaving down) a bend three steps right and two down, then the
+/// From -101F1:2 of the sample's 101 (its lower pin, leaving down) a bend five steps right and two down, then the
 /// pointer two steps left of the pin on the bend's line: the router's way on from the bend ran down, back left and up
 /// onto the bend's line, and along the wire's own leg to the pointer. Now it keeps off the leg.
 #[test]
@@ -60,7 +60,7 @@ fn after_a_bend_the_wire_tool_s_route_runs_along_none_of_the_wire_so_far() {
     };
     done(&mut s, "tool.wire", json!({}));
     click(&mut s, pin);
-    click(&mut s, point(3, 2));
+    click(&mut s, point(5, 2));
     let q = s.canvas().unwrap().page().snapper.page_to_sheet(point(-2, 2));
     done(&mut s, "canvas.pointer", at(q, json!({})));
     let ghost = s.wire_ghost_route().expect("a route");

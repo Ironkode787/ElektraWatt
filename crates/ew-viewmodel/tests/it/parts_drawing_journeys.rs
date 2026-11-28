@@ -734,10 +734,10 @@ fn a_piece_s_new_symbol_is_given_to_it_with_no_project_open() {
 }
 
 /// What it is offers every function a symbol can stand for, also those no piece is: his own symbol for the power
-/// supply's function, drawn in Parts with its seven pins, is the one Place draws a part on that function with (the
-/// starter's supply, a black box), and the next one again.
+/// supply's function, drawn in Parts with its seven pins, is saved and offered by Place for that function; the
+/// starter's supply keeps the starter's symbol of its function (FT-2206).
 #[test]
-fn his_own_symbol_of_a_black_box_part_s_function_draws_the_part() {
+fn his_own_symbol_of_the_supply_s_function_is_offered_beside_the_starter_s() {
     let tmp = Tmp::new("own-psu-symbol");
     let mut s = project(&tmp);
     done(&mut s, "parts.open", json!({}));
@@ -792,17 +792,21 @@ fn his_own_symbol_of_a_black_box_part_s_function_draws_the_part() {
             json!({"x": x, "y": y, "direction": direction, "fn_cp": fn_cp}),
         );
     }
-    let key = s.symbol_editor().unwrap().draft.key.clone();
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.back", json!({"discard": true}));
     done(&mut s, "parts.back", json!({}));
-    for at in [(10, 10), (40, 10)] {
-        done(&mut s, "tool.place", json!({}));
-        done(&mut s, "place.pick", json!({"part": "EW-GEN-PSU-1"}));
-        click(&mut s, at);
-    }
-    let drawn = placed(&s).iter().filter(|k| **k == key).count();
-    assert_eq!(drawn, 2, "both supplies drawn with his symbol: {:?}", placed(&s));
+    done(&mut s, "tool.place", json!({}));
+    let offered = s.picker().expect("the browser").catalogue.symbols.iter().any(|r| {
+        r.fndef_key == "ew.fn.psu-ac-dc" && r.name.starts_with("Own supply")
+    });
+    assert!(offered, "his symbol offered for the supply's function");
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-PSU-1"}));
+    click(&mut s, (10, 10));
+    assert!(
+        placed(&s).iter().any(|k| k == "ew.iec.psu-ac-dc@qet10" || k == "ew.iec.psu-ac-dc"),
+        "{:?}",
+        placed(&s)
+    );
 }
 
 /// A symbol's short sheet keeps what the old editor offered: its Version (given on Save, read), its Licence and

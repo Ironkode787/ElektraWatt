@@ -196,11 +196,12 @@ read as the project's; and
 its empty state names Edit ▸ Choose part…. **A part without a function template** is placed through the symbols it
 can take: `device.place` with `from_part` accepts such a part at template entry 0 and gives the new device the part
 and one main function of the chosen symbol's function definition. **A black-box entry with a symbol of its own**:
-a symbol drawn for the entry's own function definition, such as a power supply drawn for the starter's
-`ew.fn.psu-ac-dc`, is placed by the Place tool like any symbol, and the entry's function is then a normal one; an
-entry on the generic `ew.fn.blackbox`, or one no own symbol draws, stays the Black box tool's; placed from the Place
+a symbol drawn for the entry's own function definition, such as the starter's power supply symbol for
+`ew.fn.psu-ac-dc` (a starter symbol that draws its pins itself; the black-box frame has none), is placed by the Place
+tool like any symbol, and the entry's function is then a normal one; an entry on the generic `ew.fn.blackbox`, one no
+own symbol draws, or one whose part holds a box its maker arranged, stays the Black box tool's; placed from the Place
 tool, its hint says that the part has no symbol of its own and is drawn as a box, and a toast says it as the
-tool changes, naming the part, or the device whose box is placed again ("EW-GEN-PSU-1 has no symbol of its own and is
+tool changes, naming the part, or the device whose box is placed again ("EW-GEN-DI-1 has no symbol of its own and is
 drawn as a box, by the Black box tool: …"). `place.pick` names an
 installed library's symbol by its key as well as by its address, before its first placement and after it.
 

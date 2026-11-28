@@ -571,14 +571,19 @@ pub(super) fn rep_exchange_symbol(live: &Live, rng: &mut SplitMix64) -> Option<S
                 "pin_map": [{"symbol_cp": 0, "function_cp": 0}, {"symbol_cp": 0, "function_cp": 1}]});
             Some(Step::cmd("rep.exchange_symbol", p))
         }
-        // The symbol of another function definition or of the same one. Either: a connected function CP that the
-        // new symbol does not draw, and a symbol CP that has no counterpart by designation, are refused (the
-        // generator does not model the CPs).
+        // The symbol of another function definition or another of the same one (its own changes nothing). Either: a
+        // connected function CP that the new symbol does not draw, and a symbol CP that has no counterpart by
+        // designation, are refused (the generator does not model the CPs).
         _ => {
             if rep.ip {
                 return None;
             }
-            let any: Vec<&SymInfo> = live.symbols.iter().filter(fits_page).collect();
+            let any: Vec<&SymInfo> = live
+                .symbols
+                .iter()
+                .filter(fits_page)
+                .filter(|s| s.id != rep.symbol)
+                .collect();
             let same: Vec<&SymInfo> = any
                 .iter()
                 .copied()

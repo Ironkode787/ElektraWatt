@@ -259,7 +259,7 @@ fn placing_a_contact_cycles_the_variants_and_commits_the_chosen_orientation() {
 #[test]
 fn a_contact_dropped_inside_a_black_box_joins_its_device() {
     let tmp = Tmp::new("join");
-    let mut s = shell(&tmp, "101");
+    let mut s = shell(&tmp, "104");
     let t = tables(&s);
     let bx = t
         .reps
@@ -268,9 +268,9 @@ fn a_contact_dropped_inside_a_black_box_joins_its_device() {
         .find(|r| {
             t.cps
                 .iter()
-                .any(|c| c.rep == r.id && c.label.starts_with("-101G1:"))
+                .any(|c| c.rep == r.id && c.label.starts_with("-104A1-A2:"))
         })
-        .expect("-101G1's box")
+        .expect("-104A1-A2's box")
         .clone();
     let outline = &bx.black_box.as_ref().unwrap().outline;
     let (x0, x1) = (
@@ -291,7 +291,7 @@ fn a_contact_dropped_inside_a_black_box_joins_its_device() {
     done(&mut s, "canvas.pointer", at(pt4, json!({})));
     assert_eq!(ghost(&s)["target"], "join");
     assert!(
-        s.tool_overlay().labels().any(|l| l.contains("join -101G1")),
+        s.tool_overlay().labels().any(|l| l.contains("join -104A1-A2")),
         "{:?}",
         s.tool_overlay()
     );
@@ -303,7 +303,7 @@ fn a_contact_dropped_inside_a_black_box_joins_its_device() {
         .iter()
         .find(|r| r.symbol_key == "ew.iec.contact-no@qet10")
         .expect("placed");
-    assert_eq!(new.device, bx.device, "an auxiliary function of -101G1");
+    assert_eq!(new.device, bx.device, "an auxiliary function of -104A1-A2");
 }
 
 #[test]

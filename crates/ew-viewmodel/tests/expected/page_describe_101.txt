@@ -44,26 +44,26 @@ page "101" "Supply 400 V AC" reps 19 connections 25 junctions 4 items 1 boxes 0
     cp "-101F1:2" at 145.486 119.391 mm wires 1 potential "1L1/101F1:2"
     cp "-101F1:3" at 153.315 108.952 mm wires 1 potential "N"
     cp "-101F1:4" at 153.315 119.391 mm wires 1 potential "N/101F1:4"
-  rep "-101G1" cell "101-F7" symbol "ew.gen.blackbox@qet10" variant "A" at 132.438 129.829 mm
+  rep "-101G1" cell "101-F8" symbol "ew.iec.psu-ac-dc@qet10" variant "A" at 145.486 129.829 mm
     cp "-101G1:L" at 145.486 129.829 mm wires 1 potential "1L1/101F1:2"
-    cp "-101G1:N" at 155.924 129.829 mm wires 1 potential "N/101F1:4"
-    cp "-101G1:PE" at 166.362 129.829 mm wires 1 potential "PE"
-    cp "-101G1:+#1" at 142.877 150.705 mm wires 1 potential "24V"
+    cp "-101G1:N" at 153.315 129.829 mm wires 1 potential "N/101F1:4"
+    cp "-101G1:PE" at 161.143 129.829 mm wires 1 potential "PE"
+    cp "-101G1:+#1" at 145.486 150.705 mm wires 1 potential "24V"
     cp "-101G1:+#2" at 150.705 150.705 mm wires 1 potential "24V"
-    cp "-101G1:-#1" at 158.534 150.705 mm wires 1 potential "0V"
-    cp "-101G1:-#2" at 166.362 150.705 mm wires 1 potential "0V"
+    cp "-101G1:-#1" at 155.924 150.705 mm wires 1 potential "0V"
+    cp "-101G1:-#2" at 161.143 150.705 mm wires 1 potential "0V"
   rep ip "0V" direction source continues "102-H0, 104-D0" cell "101-H16" symbol "ew.gen.ip@qet10" variant "A" at 273.353 161.143 mm
     cp "0V" at 270.744 161.143 mm wires 1 potential "0V"
   rep ip "24V" direction source continues "102-B0, 104-E0" cell "101-H16" symbol "ew.gen.ip@qet10" variant "A" at 273.353 171.581 mm
     cp "24V" at 270.744 171.581 mm wires 1 potential "24V"
   wire "-101F1:1" -> junction 1 route stored bends 0 at 145.486 77.638 mm
   wire "-101F1:2" -> "-101G1:L" route stored bends 0 at 145.486 124.610 mm
-  wire "-101F1:4" -> "-101G1:N" route stored bends 2 via 153.315,122.000 155.924,122.000 mm at 155.924 125.914 mm
-  wire "-101G1:+#1" -> junction 3 route stored bends 1 via 142.877,171.581 mm at 142.877 161.143 mm
+  wire "-101F1:4" -> "-101G1:N" route stored bends 0 at 153.315 124.610 mm
+  wire "-101G1:+#1" -> junction 3 route stored bends 1 via 145.486,171.581 mm at 145.486 161.143 mm
   wire "-101G1:+#2" -> junction 3 route stored bends 0 at 150.705 161.143 mm
-  wire "-101G1:-#1" -> junction 4 route stored bends 1 via 158.534,161.143 mm at 158.534 155.924 mm
-  wire "-101G1:-#2" -> junction 4 route stored bends 0 at 166.362 155.924 mm
-  wire "-101G1:PE" -> junction 2 route stored bends 0 at 166.362 98.514 mm
+  wire "-101G1:-#1" -> junction 4 route stored bends 1 via 155.924,161.143 mm at 155.924 155.924 mm
+  wire "-101G1:-#2" -> junction 4 route stored bends 0 at 161.143 155.924 mm
+  wire "-101G1:PE" -> junction 2 route stored bends 0 at 161.143 98.514 mm
   wire "-101Q1:2" -> junction 1 route stored bends 0 at 119.391 46.324 mm
   wire "-101Q1:4" -> "1L2" route stored bends 0 at 166.362 51.543 mm
   wire "-101Q1:6" -> "1L3" route stored bends 0 at 150.705 56.762 mm
@@ -71,7 +71,7 @@ page "101" "Supply 400 V AC" reps 19 connections 25 junctions 4 items 1 boxes 0
   wire "-X1011:L2/a" -> "-101Q1:3" route stored bends 0 at 71.114 51.543 mm
   wire "-X1011:L3/a" -> "-101Q1:5" route stored bends 0 at 71.114 56.762 mm
   wire "-X1011:N/a" -> "-101F1:3" route stored bends 3 via 77.638,61.981 77.638,98.514 153.315,98.514 mm at 115.476 98.514 mm
-  wire "-X1011:PE/a" -> junction 2 route stored bends 0 at 111.562 67.200 mm
+  wire "-X1011:PE/a" -> junction 2 route stored bends 0 at 108.952 67.200 mm
   wire "L1" -> "-X1011:L1/b" route stored bends 0 at 32.705 46.324 mm
   wire "L2" -> "-X1011:L2/b" route stored bends 0 at 32.705 51.543 mm
   wire "L3" -> "-X1011:L3/b" route stored bends 0 at 32.705 56.762 mm
@@ -80,9 +80,9 @@ page "101" "Supply 400 V AC" reps 19 connections 25 junctions 4 items 1 boxes 0
   wire junction 1 -> "1L1" route stored bends 0 at 208.115 46.324 mm
   wire junction 2 -> "PE" route stored bends 0
   wire junction 3 -> "24V" route stored bends 0 at 210.725 171.581 mm
-  wire junction 4 -> "0V" route stored bends 0 at 218.553 161.143 mm
+  wire junction 4 -> "0V" route stored bends 0 at 215.944 161.143 mm
   junction 1 cell "101-B8" at 145.486 46.324 mm style bevel wiring chain sequence "-101Q1:2" "1L1" "-101F1:1"
-  junction 2 cell "101-C9" at 166.362 67.200 mm style bevel wiring star sequence "-X1011:PE/a" "PE" "-101G1:PE"
+  junction 2 cell "101-C9" at 161.143 67.200 mm style bevel wiring star sequence "-X1011:PE/a" "PE" "-101G1:PE"
   junction 3 cell "101-H8" at 150.705 171.581 mm style bevel wiring chain sequence "-101G1:+#1" "24V" "-101G1:+#2"
-  junction 4 cell "101-H9" at 166.362 161.143 mm style bevel wiring chain sequence "-101G1:-#1" "0V" "-101G1:-#2"
+  junction 4 cell "101-H9" at 161.143 161.143 mm style bevel wiring chain sequence "-101G1:-#1" "0V" "-101G1:-#2"
   item marker cell "101-B1" at 39.830 56.711 mm "2.5 BN BK GY BU GNYE"

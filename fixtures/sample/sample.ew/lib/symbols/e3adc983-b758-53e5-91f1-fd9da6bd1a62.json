@@ -1,0 +1,74 @@
+{
+  "$k": "symbol",
+  "id": "e3adc983-b758-53e5-91f1-fd9da6bd1a62",
+  "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+  "item_id": "c491dfa6-a09b-5084-8cfb-d8ef89799cc4",
+  "version": "0.1.0",
+  "sha256": "sha256:44934f167463859d37a202182dd37c8050320e014c83dbd8372565c005f6fe0e",
+  "meta": {"key": "ew.iec.psu-ac-dc@qet10", "licence": "CC-BY-SA-4.0", "sources": ["ew.original"], "status": "draft"},
+  "name": {"en": "Power supply, AC to DC", "nl": "Voeding, AC naar DC"},
+  "keywords": ["converter", "power supply", "psu", "source"],
+  "fndef": {
+    "library": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+    "item": "019de5a6-ca42-5fe3-9d58-a78501a2f377",
+    "version_req": "^0.1",
+    "key": "ew.fn.psu-ac-dc"
+  },
+  "grid": {"num": 7937500, "den": 3},
+  "graphics": [
+    {"line": {"from": [0, 0], "to": [0, 2645833], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [7937500, 0], "to": [7937500, 2645833], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [15875000, 0], "to": [15875000, 2645833], "stroke": {"pen": {"width": 264583}}}},
+    {"rect": {"rect": [[-2645833, 2645833], [18520833, 18520833]], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [0, 18520833], "to": [0, 21166667], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [5291667, 18520833], "to": [5291667, 21166667], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [10583333, 18520833], "to": [10583333, 21166667], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [15875000, 18520833], "to": [15875000, 21166667], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [-2645833, 18520833], "to": [18520833, 2645833], "stroke": {"pen": {"width": 264583}}}},
+    {
+      "polyline": {
+        "points": [
+          [0, 6614583],
+          [661458, 5622396],
+          [1322917, 5291667],
+          [1984375, 5622396],
+          [2645833, 6614583],
+          [3307292, 7606771],
+          [3968750, 7937500],
+          [4630208, 7606771],
+          [5291667, 6614583]
+        ],
+        "stroke": {"pen": {"width": 264583}}
+      }
+    },
+    {"line": {"from": [10583333, 13890625], "to": [15875000, 13890625], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [10583333, 15213542], "to": [15875000, 15213542], "stroke": {"pen": {"width": 264583}}}}
+  ],
+  "cps": [
+    {"idx": 0, "fn_cp": 0, "pos": [0, 0], "dir": "up"},
+    {"idx": 1, "fn_cp": 1, "pos": [7937500, 0], "dir": "up"},
+    {"idx": 2, "fn_cp": 2, "pos": [15875000, 0], "dir": "up"},
+    {"idx": 3, "fn_cp": 3, "pos": [0, 21166667], "dir": "down"},
+    {"idx": 4, "fn_cp": 4, "pos": [5291667, 21166667], "dir": "down"},
+    {"idx": 5, "fn_cp": 5, "pos": [10583333, 21166667], "dir": "down"},
+    {"idx": 6, "fn_cp": 6, "pos": [15875000, 21166667], "dir": "down"}
+  ],
+  "text_slots": [
+    {"kind": "tag", "pos": [-3307292, 2645833], "align": "bottom_right", "visible": true},
+    {"kind": "tech_data", "pos": [-3307292, 3307292], "align": "top_right", "visible": true},
+    {"kind": "function_text", "pos": [-3307292, 7276042], "align": "top_right", "visible": true},
+    {"kind": {"cp_designation": 0}, "pos": [661458, 1322917], "align": "middle_left", "visible": true},
+    {"kind": {"cp_designation": 1}, "pos": [8598958, 1322917], "align": "middle_left", "visible": true},
+    {"kind": {"cp_designation": 2}, "pos": [16536458, 1322917], "align": "middle_left", "visible": true},
+    {"kind": {"cp_designation": 3}, "pos": [661458, 19843750], "align": "middle_left", "visible": true},
+    {"kind": {"cp_designation": 4}, "pos": [5953125, 19843750], "align": "middle_left", "visible": true},
+    {"kind": {"cp_designation": 5}, "pos": [11244792, 19843750], "align": "middle_left", "visible": true},
+    {"kind": {"cp_designation": 6}, "pos": [16536458, 19843750], "align": "middle_left", "visible": true}
+  ],
+  "arrangements": [
+    {"name": "full", "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]},
+    {"name": "tag", "slots": [0]},
+    {"name": "tag + rating", "slots": [0, 1]}
+  ],
+  "anchor": {"named": [7937500, 10583333]}
+}

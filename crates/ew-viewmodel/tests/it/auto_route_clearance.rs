@@ -3,9 +3,9 @@
 
 //! The Wire tool's auto-route keeps wires apart and out of
 //! boxes. In a new project, the situation is built through the window's own path: a 1P+N breaker from
-//! its starter part, the power supply's black box from its part (two clicks), then the L wire from the breaker's
-//! first pole to the box's L and the N wire from its second pole to the box's N, each a click on the one CP and a
-//! click on the other. The L wire must not run across the box or over a representation's texts (but where it leaves
+//! its starter part, the power supply from its part (its symbol, one click), then the L wire from the breaker's
+//! first pole to the supply's L and the N wire from its second pole to the supply's N, each a click on the one CP and
+//! a click on the other. The L wire must not run across the supply or over a representation's texts (but where it leaves
 //! and enters its own CPs); the N wire must not run on the L wire's track. A route that cannot be found is drawn
 //! direct and the tool says so.
 
@@ -72,16 +72,15 @@ fn cps_of(s: &ShellModel, rep: &TableRep) -> Vec<TableCp> {
         .collect()
 }
 
-/// The page: the breaker -F1 (EW-GEN-MCB-2) with its two bottom pins, the black box of the power supply
-/// (EW-GEN-PSU-1) whose top-left corner is 15 grid steps right of and 5 above the breaker's first bottom pin, 12 × 10
-/// steps (measured).
+/// The page: the breaker -F1 (EW-GEN-MCB-2) with its two bottom pins, the power supply (EW-GEN-PSU-1, its symbol)
+/// whose L pin is 15 grid steps right of and 5 above the breaker's first bottom pin.
 struct Page {
     s: ShellModel,
     breaker: TableRep,
     psu: TableRep,
     /// The breaker's bottom pins, left to right.
     bottom: [TableCp; 2],
-    /// The box's L and N.
+    /// The supply's L and N.
     l: TableCp,
     n: TableCp,
 }
@@ -107,13 +106,9 @@ fn page(tmp: &Tmp) -> Page {
     let k = index_of(&s, bottom[0].at);
     let before = tables(&s).reps.clone();
     done(&mut s, "place.pick", json!({"part": "EW-GEN-PSU-1"}));
-    assert_eq!(s.tool().name(), "black_box");
-    let (a, b) = (
-        page_point(&s, (k.0 + 15, k.1 - 5)),
-        page_point(&s, (k.0 + 27, k.1 + 5)),
-    );
-    click(&mut s, a, false);
-    click(&mut s, b, false);
+    assert_eq!(s.tool().name(), "place");
+    let at = page_point(&s, (k.0 + 15, k.1 - 5));
+    click(&mut s, at, true);
     done(&mut s, "tool.select", json!({}));
     let psu = new_rep(&s, &before);
     let box_cps = cps_of(&s, &psu);
@@ -345,9 +340,9 @@ fn the_same_page_routes_the_same_wires() {
 fn without_a_clear_route_the_wire_stays_unrouted_and_the_tool_says_so() {
     let tmp = Tmp::new("ft706-direct");
     let mut p = page(&tmp);
-    // A second box drawn round the breaker's first bottom pin: the pin can leave by its stub only, into the box.
+    // A box drawn round the breaker's first bottom pin: the pin can leave by its stub only, into the box.
     let k = index_of(&p.s, p.bottom[0].at);
-    done(&mut p.s, "place.pick", json!({"part": "EW-GEN-PSU-1"}));
+    done(&mut p.s, "place.pick", json!({"part": "EW-GEN-DI-1"}));
     let (a, b) = (
         page_point(&p.s, (k.0 - 2, k.1 - 1)),
         page_point(&p.s, (k.0 + 2, k.1 + 3)),
@@ -451,8 +446,8 @@ fn a_click_that_places_a_bend_says_so() {
     );
 }
 
-/// Aiming at the power supply's pin, a click landed on the pin's text inside the box,
-/// fixed a bend there, and the wire ran through the box. A click inside a symbol is no bend: it is refused in words,
+/// Aiming at the power supply's pin, a click landed on a pin's text inside its symbol,
+/// fixed a bend there, and the wire ran through the symbol. A click inside a symbol is no bend: it is refused in words,
 /// the wire keeps routing, and ends on the next connection point clear of the box.
 #[test]
 fn a_click_inside_a_symbol_places_no_bend() {
@@ -460,9 +455,9 @@ fn a_click_inside_a_symbol_places_no_bend() {
     let mut p = page(&tmp);
     done(&mut p.s, "tool.wire", json!({}));
     click(&mut p.s, p.bottom[1].at, false);
-    // A step above the box's bottom edge, where its pin texts stand.
+    // A step above the supply's bottom edge, where its pin texts stand.
     let k = index_of(&p.s, p.bottom[0].at);
-    let inside = page_point(&p.s, (k.0 + 21, k.1 + 4));
+    let inside = page_point(&p.s, (k.0 + 17, k.1 + 1));
     let q = p.s.canvas().unwrap().page().snapper.page_to_sheet(inside);
     done(&mut p.s, "canvas.pointer", at(q, json!({})));
     assert_eq!(

@@ -31,7 +31,7 @@ fn a_drawn_bond_never_takes_a_declared_bonds_number() {
         .expect("the sample's bond");
     let supply = values
         .iter()
-        .find(|v| v["$k"] == "function" && v["kind"] == "black_box" && v["def"] == PSU_DEF)
+        .find(|v| v["$k"] == "function" && v["def"] == PSU_DEF)
         .expect("the sample's power supply")
         .clone();
     let page = values

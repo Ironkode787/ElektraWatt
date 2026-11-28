@@ -456,7 +456,7 @@ fn a_box_nobody_arranged_is_saved_without_a_layout_and_redraws_no_placed_box() {
     let tmp = Tmp::new("device-box-unarranged");
     let mut s = actual_size(&tmp, "102");
     page_150(&mut s);
-    own_open(&mut s, "EW-GEN-PSU-1", "PSU-OLD");
+    own_open(&mut s, "EW-GEN-CPU-2", "CPU-OLD");
     let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("his part");
     assert!(
         open.sheet.box_.is_none(),
@@ -465,7 +465,7 @@ fn a_box_nobody_arranged_is_saved_without_a_layout_and_redraws_no_placed_box() {
     leave_parts(&mut s);
     // His box, drawn by its two corners in a shape of his own, as 0.3.5 drew a box nobody arranged.
     done(&mut s, "tool.place", json!({}));
-    done(&mut s, "place.pick", json!({"part": "PSU-OLD"}));
+    done(&mut s, "place.pick", json!({"part": "CPU-OLD"}));
     for k in [(10, 10), (50, 40)] {
         let at = grid_point(&s, k);
         cursor(&mut s, at);
@@ -481,11 +481,11 @@ fn a_box_nobody_arranged_is_saved_without_a_layout_and_redraws_no_placed_box() {
     };
     let before = drawn(&s);
     assert_eq!(before.len(), 1, "one box: {before:?}");
-    done(&mut s, "parts.open", json!({"part": "PSU-OLD"}));
+    done(&mut s, "parts.open", json!({"part": "CPU-OLD"}));
     done(
         &mut s,
         "parts.field",
-        json!({"field": "description", "value": "Power supply 24 V, mine"}),
+        json!({"field": "description", "value": "PLC CPU, mine"}),
     );
     done(&mut s, "parts.save", json!({}));
     if let Some(CardOrigin::Part(card)) = s.properties().card().map(|c| &c.origin) {
