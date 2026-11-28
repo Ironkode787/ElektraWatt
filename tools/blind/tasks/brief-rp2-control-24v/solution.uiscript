@@ -21,8 +21,6 @@
 {"action":"tool.place_part","params":{}}
 {"action":"place.pick","params":{"part":"EW-GEN-PSU-1"}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"x_mm":54.152,"y_mm":129.829}}
-{"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
 {"action":"tool.ip","params":{}}
 {"action":"tool.ip_direction","params":{"direction":"source"}}
