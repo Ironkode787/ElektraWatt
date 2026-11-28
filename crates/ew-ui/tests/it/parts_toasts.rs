@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Where a toast stands in Parts (doc 16a §6.10): never over the button it speaks about. The card of a Save stands at
-//! the top of the pictures column with its Apply; a toast while it waits stands at the window's bottom right.
+//! Where a toast stands in Parts (doc 16a §6.10), at 1920 × 1080 and at 2560 × 1440: never over the button it speaks
+//! about. The card of a Save stands at the top of the pictures column with its Apply; a toast while it waits stands at
+//! the window's bottom right.
 
 use crate::support::{Scripted, Tmp, dispatch, harness_with, settle};
 
@@ -39,18 +40,21 @@ fn a_toast_in_parts_does_not_cover_the_cards_apply() {
     assert!(h.state().shell().properties().card().is_some(), "the card waits");
     let table = tmp.0.join("table.csv");
     dispatch(&mut h, "parts.export", json!({"path": table.to_string_lossy()}));
-    settle(&mut h);
-    let apply = h.get_by_role_and_label(egui::Role::Button, "Apply").rect();
-    let toasts: Vec<egui::Rect> = h
-        .get_all_by_role(egui::Role::Group)
-        .filter(|n| n.accesskit_node().label().as_deref() == Some("Notification"))
-        .map(|n| n.rect())
-        .collect();
-    assert_eq!(toasts.len(), 1, "Export's toast");
-    assert!(
-        !toasts[0].intersects(apply),
-        "the toast {:?} covers Apply {apply:?}",
-        toasts[0]
-    );
+    for size in [egui::Vec2::new(1920.0, 1080.0), egui::Vec2::new(2560.0, 1440.0)] {
+        h.set_size(size);
+        settle(&mut h);
+        let apply = h.get_by_role_and_label(egui::Role::Button, "Apply").rect();
+        let toasts: Vec<egui::Rect> = h
+            .get_all_by_role(egui::Role::Group)
+            .filter(|n| n.accesskit_node().label().as_deref() == Some("Notification"))
+            .map(|n| n.rect())
+            .collect();
+        assert_eq!(toasts.len(), 1, "Export's toast at {size:?}");
+        assert!(
+            !toasts[0].intersects(apply),
+            "at {size:?} the toast {:?} covers Apply {apply:?}",
+            toasts[0]
+        );
+    }
     h.state_mut().shell_mut().shutdown();
 }
