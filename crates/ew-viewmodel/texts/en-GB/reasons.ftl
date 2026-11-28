@@ -57,6 +57,8 @@ reason-no-picker-row = The picker shows no row
 reason-no-grid-mismatch = The chosen symbol is drawn on this page's grid; choose it to place it here
 reason-not-editable = Symbols are placed on drawn pages of a project that can be changed
 reason-page-type-no-symbols = No symbols or wires go on { $p0 }: draw on a schematic page
+# The device browser on such a page: where devices go, and where a person who looks for parts finds them.
+reason-page-type-no-devices = No devices go on { $p0 }: place them on a schematic page. To see or make a part, open Project ▸ Parts
 
 # A panel layout page, saying where its devices come from.
 reason-page-type-no-symbols-panel = A panel layout page takes no symbols or wires: drag a device from Unplaced devices on the left rail onto the plate, or choose Auto-fill rail

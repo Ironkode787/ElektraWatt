@@ -68,7 +68,7 @@ where a field is meant, the field:
 | a device on a page | Open part in its context menu; the Parts row of Properties (the row's link, and Open part in its menu beside Choose part…) |
 | the part dialog and the device browser | Open in Parts on the active row's detail; **New part…** at the list's foot |
 | a finding, a refusal, a toast | **Edit part…**, offered by every outcome that comes from a part's missing datum (§5.7) |
-| a list's row, a navigator's row (Parts in use, Libraries, Devices) | Open part in the row's context menu, and Enter |
+| a list's row, a navigator's row (Parts, Libraries, Devices) | Open part in the row's context menu, and Enter; the Parts and the Libraries panels open with a line that says parts are made and kept here, with Open Parts |
 | a form that needs a part that is not there (a cable's type, a bus cable, a plug, a station's card) | New part… in the form, which opens Parts with the kind given |
 
 **A strip over the sheet says where the person came from** whenever he came with a purpose, and holds the way back:

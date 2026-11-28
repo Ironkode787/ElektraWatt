@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! FR-MAC-006: what the Macros and Libraries navigators show besides their rows.
+//! FR-MAC-006: what the Macros, Libraries and Parts navigators show besides their rows.
+//!
+//! **The Parts and the Libraries navigators** open with a line that says what they list and that parts are made,
+//! changed and kept in the Parts place, with Open Parts (doc 16a §5.4).
 //!
 //! **The Libraries navigator** has an Update… button (Secondary) above its rows: `libraries.update` previews
 //! `library.update` of the marked copies, else the copy under the cursor, else every copy with an update, and opens
@@ -29,11 +32,14 @@ use crate::app::Event;
 use crate::components::{self, Kind};
 use crate::theme;
 
-/// Paints the parts of navigator `kind` that come before its rows (the Libraries navigator's Update…), and the
-/// Macros navigator's detail block as a bottom panel; nothing for another kind.
+/// Paints the parts of navigator `kind` that come before its rows (the Parts and the Libraries navigators' line with
+/// Open Parts, the Libraries navigator's Update…), and the Macros navigator's detail block as a bottom panel; nothing
+/// for another kind.
 pub(crate) fn show(ui: &mut Ui, shell: &ShellModel, kind: NavKind, events: &mut Vec<Event>) {
     match kind {
+        NavKind::Parts => parts_lead(ui, key!("nav-parts-lead"), events),
         NavKind::Libraries => {
+            parts_lead(ui, key!("nav-libraries-lead"), events);
             update_bar(ui, shell, events);
             if let Some(detail) = shell.library_copy_detail() {
                 let t = components::tokens(ui);
@@ -65,6 +71,25 @@ pub(crate) fn show(ui: &mut Ui, shell: &ShellModel, kind: NavKind, events: &mut 
         }
         _ => {}
     }
+}
+
+/// The line at the head of the Parts and the Libraries panels, `lead`: what the panel lists and that parts are made,
+/// changed and kept in the Parts place, with Open Parts (`parts.open`), so that a person who looks for parts on the
+/// rail finds the place in one more click.
+fn parts_lead(ui: &mut Ui, lead: strings::Key<'static>, events: &mut Vec<Event>) {
+    let t = components::tokens(ui);
+    ui.horizontal(|ui| {
+        ui.add_space(t.space_4);
+        ui.vertical(|ui| {
+            ui.set_width(ui.available_width() - t.space_4);
+            ui.add(egui::Label::new(components::small_secondary(&t, strings::text(lead))).wrap());
+            ui.add_space(t.space_1);
+            if components::button(ui, Kind::Secondary, strings::text(key!("nav-open-parts")), None, 0.0).clicked() {
+                events.push(Event::Action("parts.open", json!({})));
+            }
+        });
+    });
+    ui.add_space(t.space_2);
 }
 
 /// The Libraries navigator's Update… button: "Update 3 items…" for the copies it would update (the marked rows, else

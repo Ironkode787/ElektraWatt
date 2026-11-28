@@ -124,7 +124,7 @@ fn every_tab_of_the_left_dock_is_reachable() {
         ("Connections", PaneKind::Navigator(NavKind::Connections)),
         ("PLC", PaneKind::Navigator(NavKind::Plc)),
         ("Interruption points", PaneKind::Navigator(NavKind::Ips)),
-        ("Parts in use", PaneKind::Navigator(NavKind::Parts)),
+        ("Parts", PaneKind::Navigator(NavKind::Parts)),
         ("Report blocks", PaneKind::Navigator(NavKind::Blocks)),
         ("Unplaced devices", PaneKind::Navigator(NavKind::Unplaced)),
         ("Project", PaneKind::Pages),

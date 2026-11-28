@@ -261,13 +261,15 @@ impl ShellModel {
             );
             for button in crate::rail::rail(self).left {
                 // A panel's name weighs as an alias does, so that a command of as good a match ranks first ("part"
-                // finds Device from part… before the panel Parts in use).
+                // finds Device from part… before the panel Parts).
                 // A panel's glossary aliases too ("network" finds Bus).
                 let aliases = crate::glossary::panel_aliases(button.word);
                 let names = std::iter::once(button.label.as_str()).chain(aliases.iter().copied());
                 // A panel named exactly what was typed weighs as a label, so that it leads the commands named after
-                // it ("PLC" shows the PLC panel before PLC grid and PLC workspace).
-                let exact = button.label.to_lowercase() == query.trim().to_lowercase();
+                // it ("PLC" shows the PLC panel before PLC grid and PLC workspace); not over a command of that very
+                // name, which it is a view beside ("parts" shows Parts, the place, before the Parts panel).
+                let exact = button.label.to_lowercase() == query.trim().to_lowercase()
+                    && !ranked.iter().any(|r| r.entry.label.eq_ignore_ascii_case(&button.label));
                 let label = if exact { button.label.as_str() } else { "" };
                 let Some(rank) = rank(query, label, names, button.word, 0, state.is_ok()) else {
                     continue;

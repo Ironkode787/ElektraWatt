@@ -53,6 +53,7 @@ reason-no-picker-row = De kiezer toont geen rij
 reason-no-grid-mismatch = Het gekozen symbool is getekend op het raster van deze pagina; kies het om het hier te plaatsen
 reason-not-editable = Symbolen worden geplaatst op getekende pagina's van een project dat kan worden gewijzigd
 reason-page-type-no-symbols = Op { $p0 } staan geen symbolen of draden: teken op een schemapagina
+reason-page-type-no-devices = Op { $p0 } staan geen apparaten: plaats ze op een schemapagina. Om een artikel te zien of te maken, opent u Project ▸ Artikelen
 reason-page-type-no-symbols-panel = Op een paneellayoutpagina staan geen symbolen of draden: sleep een apparaat uit Ongeplaatste apparaten in de linkerbalk op de plaat, of kies Rail vullen
 reason-route-handle = Selecteer één draad om langs zijn grepen te gaan
 reason-route-handle-move = Kies eerst een greep van de geselecteerde draad

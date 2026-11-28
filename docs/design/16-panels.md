@@ -32,7 +32,7 @@ A chapter of [User experience and user interface](16-ux-ui.md), whose table says
 | Interruption points | name → points with direction and star source → partner cell | name, page-cell, direction, partner, state | — | MVP | 06 |
 | Structure identifiers | aspect → node | code, description, aliases, usage count | — | MVP | [03](03-domain-model.md) §5 |
 | Messages | severity → rule → finding | §8.4 | — | MVP | [15](15-checks-revisions-collaboration.md) |
-| Parts in use | manufacturer → part → devices | quantity, library status (current, update available, local fork) | — | MVP Should | 07 |
+| Parts | manufacturer → part → devices, under a line that leads to the Parts place (Open Parts) | quantity, library status (current, update available, local fork) | — | MVP Should | 07 |
 | Unplaced devices | location → device | part, dimensions | rail or surface | MVP | [12](12-panel-layout.md) |
 | Report blocks | section → block | kind, folio, filter, pages | — | MVP | 09 |
 | Bus networks, fluid, layout, comments | per FR-UI-006 | — | — | 1.0 | 10, [11](11-fluid-power.md), 12, 15 |
@@ -60,7 +60,7 @@ revision and navigator state.
 
 **Eleven navigators on one framework.**
 Pages, Devices, Connections, Terminal strips, Cables, PLC, Potentials, Interruption points, Structure
-identifiers, Parts in use and Report blocks are shown from View ▸ Navigators and read their rows from
+identifiers, Parts and Report blocks are shown from View ▸ Navigators and read their rows from
 `Session::navigator_texts`, the last nine through `ew_reports::project_rows`, so each equals its stored report block. Every heading, label and cell leaves the session as a text, which the window renders once in its language (a column of a list kind under the list's heading, a list's own words in the list's words); a table sorts and filters by the words it shows, the command line and the round-trip export by its English. **Pages** keeps its actions, keys and lines; a click marks and a double click or Enter opens. **Devices:** function `=` › location `+` › devices › child devices by position, then
 tag › functions, labelled by their FnDef key (a function has no text of its own) with `main` or `aux` ›
 representations `<folio>-<cell>`; -201U3 sits at level 4, under -201U1. **Connections:** the wire list's rows, under

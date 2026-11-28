@@ -183,7 +183,7 @@ Show · On"). Frame statistics is drawn with its icon where its siblings show th
 - **The navigator rail** (`size.rail`, `color.surface.chrome`, a 1-px `color.border.default` on its right, `space.3`
   top padding) shows one 32-px icon button (`radius.md`, `icon.md` in `color.text.secondary`, `space.2` apart) per
   entry, in this order: **Project** (Pages and Devices), Terminal strips, Cables, Potentials, Structure, then
-  Connections, PLC, Interruption points, Parts in use and Report blocks; **History** sits at the rail's foot and
+  Connections, PLC, Interruption points, Parts and Report blocks; **History** sits at the rail's foot and
   opens the bottom dock's History tab. The active entry has `color.accent.subtle` fill, an accent icon and a 2-px
   accent indicator bar (`radius.mark`) 4 px left of the button, inset 8 px top and bottom. Each has an accessible
   name and a tooltip with its key. In a window 1600 points wide and wider the rail is `size.rail_labelled` (110) and
@@ -198,14 +198,16 @@ Show · On"). Frame statistics is drawn with its icon where its siblings show th
   `size.panel_header` header with the entry's name in `type.label` ("PROJECT") and its actions as 24-px icon buttons
   at the right ("More"); for the Project entry a **segmented control** "Pages | Devices" (§6.20) chooses the
   navigator, because the user flips between the two most; then the filter field ("Filter pages", §6.5); then the
-  tree (§6.6). No second heading.
+  tree (§6.6). No second heading. The Parts and the Libraries panels open with one line in `type.small` that says what
+  they list and that parts are made, changed and kept in the Parts place, and **Open Parts** (Secondary) under it: a
+  person who looks for parts on the rail reaches the place from the entry he reads as Parts.
 - **Properties** is docked under the navigator in the same column, below a 1-px `color.border.default` splitter, and
   takes half the column's height by default (resizable, the split remembered per workspace): its header "PROPERTIES"
   in `type.label`, the object header and the rows (§6.8). It shows the selection, whatever selected it.
 - Both remain egui_tiles panes: the rail is a view of the left tab group whose own tab bar is not drawn, so docking,
   the workspace file `ew.workspace/1` and its determinism stay as they are (doc 16 §2.5).
 
-The rails are egui side panels outside the dock, views of the view model's rail state, not a view of the left tab group: the dock's tab bars are hidden through egui_tiles' own switch, so the workspace file does not change with them. The right rail's Symbol browser and Device browser open the symbol and the device browser. The dock tabs' restyle of §6.4 is not built.
+The rails are egui side panels outside the dock, views of the view model's rail state, not a view of the left tab group: the dock's tab bars are hidden through egui_tiles' own switch, so the workspace file does not change with them. The right rail's Symbol browser and Device browser open the symbol and the device browser; on a page that takes no devices (a title page) the Device browser's refusal says where devices go and that a part is seen and made in Project ▸ Parts. The dock tabs' restyle of §6.4 is not built.
 
 ### 5.5 Centre: canvas tabs, canvas, HUD
 

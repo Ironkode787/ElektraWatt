@@ -19,7 +19,7 @@
 //!
 //! Part 1 built Pages and Devices; part 2 the nine further providers: Connections and Potentials from the wire
 //! list and the potential overview, Terminal strips from each strip's terminal diagram, Cables from the cable
-//! overview, PLC from the PLC overview, Parts in use from the parts summary in component mode, Structure identifiers
+//! overview, PLC from the PLC overview, Parts from the parts summary in component mode, Structure identifiers
 //! from the structure overview's node rows, and Interruption points and Report blocks with their own columns. A data
 //! row without records (a heading) is never a table row. Part 2 also adds [`Session::highlight_members`].
 //! PLC is the PLC navigator and grid: configuration project → station → module →
@@ -113,7 +113,7 @@ pub enum NavKind {
     Ips,
     /// Structure identifiers (part 2).
     Structure,
-    /// Parts in use (part 2).
+    /// Parts, the parts the project uses (part 2).
     Parts,
     /// Report blocks (part 2).
     Blocks,

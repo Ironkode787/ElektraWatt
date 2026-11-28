@@ -181,9 +181,10 @@ The interruption points grouped by name, with their partners.
 
 The function and location nodes of the project's structure.
 
-### Parts in use
+### Parts
 
-The parts the project uses, with their devices. See [Choose parts](../../how-to/choose-parts.md).
+The parts the project uses, with their devices. The line at its head says that parts are made, changed and kept in the
+Parts place, with **Open Parts**. See [Choose parts](../../how-to/choose-parts.md).
 
 ### Report blocks
 
@@ -200,7 +201,8 @@ The macros of every library tier and of the project.
 
 ### Libraries
 
-The installed libraries and the project's library copies with their state.
+The installed libraries and the project's library copies with their state. The line at its head says that parts are made,
+changed and kept in the Parts place, with **Open Parts**.
 
 ### Messages
 

@@ -46,7 +46,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             Command,
             Menu::Draw,
             &["Shift+I"],
-            editable_page,
+            device_page,
             None,
             |s, _| s.act_open_picker(crate::tools::PickerMode::Parts),
         ),

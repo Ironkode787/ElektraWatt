@@ -296,7 +296,7 @@ mod tests {
             ["Onderbrekings-", "punten"]
         );
         assert_eq!(caption_lines("Bus", fits), ["Bus"]);
-        assert_eq!(caption_lines("Parts in use", fits), ["Parts in use"]);
+        assert_eq!(caption_lines("Report blocks", fits), ["Report blocks"]);
         assert_eq!(
             caption_lines("Unbreakableveryverylongword and more", fits),
             ["Unbreakableve\u{2026}", "and more"]

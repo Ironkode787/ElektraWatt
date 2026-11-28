@@ -440,7 +440,7 @@ fn cables_plc_potentials_parts() {
         assert_eq!(n.kinds, [want], "{}", n.label);
     }
 
-    // Parts in use: block 901's rows in component mode; EW-GEN-PSU-1 → -101G1.
+    // Parts: block 901's rows in component mode; EW-GEN-PSU-1 → -101G1.
     let t = s.navigator_table(NavKind::Parts);
     assert_tree_contract(&t);
     assert_eq!(cells(&t), block_rows(&s, 901));

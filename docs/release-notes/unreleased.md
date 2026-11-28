@@ -1162,3 +1162,8 @@ change here.
   plug at each end, the earth stud -103W2 screwed to the plate in hole H10 with its wire 103.8, typed 800 mm for the
   loop to the stud's ring lug, the potentials L1 to N and 1L1 to 1L3 sized 2.5 mm², its checker, its designer and its
   description filled; its Contents say "Every wire has its length"
+- text-change: the left rail's and View ▸ Navigators' panel Parts in use is named Parts (in Dutch Artikelen)
+- behaviour-change: the Parts and the Libraries panels open with a line that says parts are made, changed and kept in
+  the Parts place, with Open Parts; the command search finds Parts, the place, before the Parts panel
+- behaviour-change: the Device browser (the right rail, Draw ▸ Device) on a page that takes no devices, a title page
+  among them, says where devices go and that a part is seen and made in Project ▸ Parts

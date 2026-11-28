@@ -62,6 +62,31 @@ fn stock_of(s: &ShellModel, kind: &str) -> Vec<String> {
         .collect()
 }
 
+/// He looks for where parts are made: the left rail names Parts, the command search leads with the Parts place before
+/// the panel of that name, and the right rail's Device browser on the title page says where a part is seen and made.
+#[test]
+fn a_person_who_looks_for_parts_finds_the_parts_place() {
+    let tmp = Tmp::new("retest-rail");
+    let mut s = tmp.sample_in(Mode::Gui, true, "1");
+    let rail = ew_viewmodel::rail::rail(&s);
+    let parts = rail.left.iter().find(|b| b.word == "parts").expect("the rail's Parts");
+    assert_eq!(parts.label, "Parts");
+    done(&mut s, "tools.palette", json!({}));
+    s.set_palette_query("parts");
+    let entries = s.palette_entries();
+    assert_eq!(entries.first().map(|e| e.id.as_str()), Some("parts.open"), "the place leads");
+    assert!(entries.iter().any(|e| e.id == "parts"), "the panel is found too");
+    done(&mut s, "ui.dismiss", json!({}));
+    let reason = match s.dispatch("tool.place_part", &json!({})) {
+        ew_viewmodel::shell::Outcome::Refused { reason } => ew_viewmodel::strings::render(&reason),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        reason,
+        "No devices go on a title page: place them on a schematic page. To see or make a part, open Project ▸ Parts"
+    );
+}
+
 /// (a) From the Parts place he tells the program that the shop keeps his wire, his ferrule and his marker, before
 /// the generic ones. Edit stock… from the command search lands on the stock whatever the list showed (three terminals
 /// selected, the list narrowed to terminals); the tab offers his parts of each kind the stock holds; each added stands

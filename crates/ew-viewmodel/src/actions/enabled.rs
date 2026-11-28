@@ -623,6 +623,22 @@ pub(crate) fn editable_page(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
+/// The device browser (Draw ▸ Device, the right rail's Device browser): an editable page; on a page that takes no
+/// devices the refusal says where they go and, for a person who came looking for parts, where those are seen and made.
+pub(super) fn device_page(m: &ShellModel) -> Result<(), Text> {
+    has_pages(m)?;
+    writable(m)?;
+    match m.page_rows().get(m.page_index()).map(|r| &r.kind) {
+        Some(kind) if *kind != ew_api::PageType::PanelLayout && page_type_reason(m).is_some() => {
+            Err(strings::keyed(
+                key!("reason-page-type-no-devices"),
+                vec![ew_api::page_kind_words(kind)],
+            ))
+        }
+        _ => editable_page(m),
+    }
+}
+
 /// A drawn page of a writable project for Paste (window check, item 3), of a kind that takes a paste: a kind that takes
 /// none names itself in the reason (a generated report has no canvas at all, and says so rather than the general one).
 pub(super) fn paste_page(m: &ShellModel) -> Result<(), Text> {
