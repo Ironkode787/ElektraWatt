@@ -1219,8 +1219,9 @@ impl ShellModel {
             Ok(Some(v)) => v.to_owned(),
         };
         let listed = or_return!(list_param(p, "rows"));
+        // A table not fetched yet has no row to set.
         let Some(view) = self.table_view(kind) else {
-            return Outcome::Done;
+            return Outcome::refused(key!("reason-no-nav-row"));
         };
         // A column is named by its key or by its header label. A label that heads more than one
         // column (the Wires table's two "CP") names none; the refusal lists their keys.
@@ -1265,6 +1266,21 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-nav-row"));
         }
         let cells = self.column_cells(&view, &rows, col, &value);
+        // Cells none of which takes the value change nothing: the set says why in the words typing into the first one
+        // gives (its read-only reason, else its parse error), never "done" with a card that only shows it.
+        if cells.iter().all(|c| matches!(c.value, CellValue::Invalid(_)))
+            && let Some(CellValue::Invalid(message)) = cells.first().map(|c| &c.value)
+        {
+            return match self.cell_route(&view, rows[0], col) {
+                Err(reason) => failed(
+                    key!("error-table-read-only"),
+                    &[&view.table.columns[col].label, &reason],
+                ),
+                Ok(_) => Outcome::Failed {
+                    message: message.clone(),
+                },
+            };
+        }
         self.run_gesture(Self::gesture(GestureKind::Edit, kind, cells), None)
     }
 

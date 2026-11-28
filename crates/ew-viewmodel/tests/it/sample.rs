@@ -74,12 +74,21 @@ fn make(tmp: &Tmp) -> PathBuf {
     })
     .expect("the transcript is kept in memory");
     shell.shutdown();
-    for (step, line) in steps.iter().zip(lines.iter().skip(1)) {
+    for (i, (step, line)) in steps.iter().zip(lines.iter().skip(1)).enumerate() {
         let out: Value = serde_json::from_str(line).expect("a transcript line");
         assert_eq!(
             out["outcome"], "done",
             "script line {} ({}) was not done: {} {}",
             step.line, step.action, out["reason_text"], out["message"]
+        );
+        // A step that leaves a preview card has changed nothing yet: the next step applies it, or its edit is lost.
+        let next = steps.get(i + 1).map(|s| s.action.as_str());
+        assert!(
+            out["pending"].is_null() || next == Some("preview.apply"),
+            "script line {} ({}) left a card the next step does not apply: {}",
+            step.line,
+            step.action,
+            out["pending"]
         );
     }
     assert_eq!(lines.len(), steps.len() + 1, "every step ran");

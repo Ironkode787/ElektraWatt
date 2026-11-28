@@ -6,7 +6,7 @@
 
 use crate::common;
 
-use common::{Tmp, done};
+use common::{Tmp, done, failed};
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::navigators::table::cell_reason;
 use ew_viewmodel::shell::{Mode, ShellModel};
@@ -86,6 +86,24 @@ fn a_bridge_rows_length_cell_is_read_only() {
     };
     assert!(reason("BR1").is_some(), "BR1's length is editable");
     assert_eq!(reason("101.1"), None);
+}
+
+/// `table.set` on cells none of which takes the value changes nothing, so it is never answered "done": it says why
+/// in the words typing into that cell gives, commits nothing and leaves no card behind (a script that set BR1's
+/// length would otherwise go on as if it had).
+#[test]
+fn a_set_no_cell_takes_says_why_and_is_not_done() {
+    let tmp = Tmp::new("set-read-only");
+    let mut s = connections(&tmp);
+    let before = s.recorded_commands().len();
+    let message = failed(
+        &mut s,
+        "table.set",
+        json!({"kind": "connections", "column": "length", "value": "40", "rows": ["BR1"]}),
+    );
+    assert!(message.contains("is read-only here: "), "{message}");
+    assert_eq!(s.recorded_commands().len(), before, "nothing is committed");
+    assert!(s.properties().card().is_none(), "no card is left behind");
 }
 
 /// A wire whose every connection another wire stands for as well (its row's first record `shared`) has no connection of
