@@ -1054,3 +1054,50 @@ fn a_wire_selected_with_its_every_stretch_reads_as_that_wire() {
         "{shown:?}"
     );
 }
+
+/// A device's pins stand on its primary part's placement whatever the placements' IDs, so a copy of the project lays
+/// the same ways: -101Q1's door coupling handle, placed in the door, given an ID smaller than its switch's on the plate,
+/// and the switch's function still takes the plate's placement, not the door's; so too when the handle's placement
+/// names no part (a placement without a part comes after the one that names the primary part).
+#[test]
+fn a_device_s_pins_take_its_primary_part_s_placement_whatever_the_ids() {
+    use ew_schema::{Placement, Record};
+    let s = common::sample();
+    let q = s.query();
+    let q1 = q
+        .devices()
+        .iter()
+        .find(|(d, _)| ew_derive::short_tag(&q, *d) == "-101Q1")
+        .map(|(d, _)| d)
+        .expect("-101Q1");
+    let device = q.devices().get(q1).expect("-101Q1").clone();
+    let primary = ew_derive::layout::primary_part(&q, &device)
+        .expect("a primary part")
+        .copy;
+    let function = q.idx().functions_of_device(q1).next().expect("a function");
+    drop(q);
+    for without_part in [false, true] {
+        let (project, mut records, lib) = common::sample_records();
+        let mut moved = false;
+        for r in &mut records {
+            if let Record::Placement(p) = r
+                && p.device == q1
+                && p.function.is_none()
+                && p.part.as_ref().is_some_and(|u| u.copy != primary)
+            {
+                p.id = ew_ids::Id::from_uuid(Uuid::from_u128(1));
+                if without_part {
+                    p.part = None;
+                }
+                moved = true;
+            }
+        }
+        assert!(moved, "-101Q1's handle is placed");
+        let s = common::session_of(project, records, lib);
+        let q = s.query();
+        let at = ew_derive::layout::placement_of_function(&q, function).expect("placed");
+        let part = q.table::<Placement>().get(at).and_then(|p| p.part.as_ref()).map(|u| u.copy);
+        assert_eq!(part, Some(primary), "the switch's placement (handle without a part: {without_part})");
+        assert!(!ew_derive::layout::in_door(&q, function), "not the handle's in the door");
+    }
+}

@@ -339,36 +339,37 @@ pub fn in_door(q: &Q, function: Id<Function>) -> bool {
 }
 
 /// The placement that stands for the device of the function `function` on the layout: a placement of that function
-/// on its own, else one of its whole device, that of its primary part first ([`primary_part`]: a main switch's on the
-/// plate, not its door coupling handle's in the door), then the smallest ID, else, for a terminal, its strip's.
+/// on its own, else one of its whole device; among them that of its primary part first ([`primary_part`]: a main
+/// switch's on the plate, not its door coupling handle's in the door), then one without a part, then the others in the
+/// order of the device's part uses. No two placements of a device share a part and a function (`layout.place` refuses
+/// it), so no ID decides; the ID orders only records the commands never write. Else, for a terminal, its strip's.
 pub fn placement_of_function(q: &Q, function: Id<Function>) -> Option<Id<Placement>> {
     let device = q.functions().get(function)?.device?;
     let placements = q.table::<Placement>();
     let of = |d: Id<Device>| {
-        let mut own: Vec<Id<Placement>> = q.idx().placements_of_device(d).collect();
-        own.sort();
-        let primary = q
-            .devices()
-            .get(d)
-            .and_then(|dev| primary_part(q, dev))
-            .map(|r| r.copy);
-        // A placement without a part realises the primary part.
-        let of_primary = |p: Id<Placement>| {
-            placements
-                .get(p)
-                .is_some_and(|p| p.part.as_ref().is_none_or(|r| Some(r.copy) == primary))
+        let dev = q.devices().get(d)?;
+        let primary = primary_part(q, dev).map(|r| r.copy);
+        let rank = |p: &Placement| match &p.part {
+            Some(r) if Some(r.copy) == primary => (0, 0),
+            None => (1, 0),
+            Some(r) => (
+                2,
+                dev.parts
+                    .iter()
+                    .position(|u| u.part.copy == r.copy)
+                    .unwrap_or(usize::MAX),
+            ),
         };
+        let mut own: Vec<(Id<Placement>, &Placement)> = q
+            .idx()
+            .placements_of_device(d)
+            .filter_map(|p| placements.get(p).map(|pl| (p, &**pl)))
+            .collect();
+        own.sort_by_key(|(id, pl)| (rank(pl), *id));
         own.iter()
-            .copied()
-            .find(|p| placements.get(*p).is_some_and(|p| p.function == Some(function)))
-            .or_else(|| {
-                let whole = || {
-                    own.iter()
-                        .copied()
-                        .filter(|p| placements.get(*p).is_some_and(|p| p.function.is_none()))
-                };
-                whole().find(|p| of_primary(*p)).or_else(|| whole().next())
-            })
+            .find(|(_, pl)| pl.function == Some(function))
+            .or_else(|| own.iter().find(|(_, pl)| pl.function.is_none()))
+            .map(|(id, _)| *id)
     };
     of(device).or_else(|| {
         let strip = q.devices().get(device)?.aspects.terminal.as_ref()?.strip;
