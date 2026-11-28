@@ -16,7 +16,7 @@ use ew_viewmodel::{count_key, key, strings};
 use serde_json::{Value, json};
 
 use crate::app::Event;
-use crate::components;
+use crate::components::{self, Tip as _};
 use crate::icons::IconId;
 use crate::theme::{self, Tokens};
 
@@ -200,14 +200,11 @@ fn add_picker(
         r.response
             .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
         if let Some(why) = refusal {
-            r.response.on_disabled_hover_text(why);
+            let _ = r.response.disabled_tip(why);
         }
     });
     if let Some(part) = picked {
-        events.push(Event::Action(
-            "parts.stock",
-            json!({ "op": "add", "part": part }),
-        ));
+        events.push(Event::Action("parts.stock", json!({ "op": "add", "part": part })));
     }
 }
 

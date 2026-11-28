@@ -30,7 +30,11 @@ fn a_toast_in_parts_does_not_cover_the_cards_apply() {
         dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
     }
     dispatch(&mut h, "parts.save", json!({}));
-    dispatch(&mut h, "parts.field", json!({"field": "mech.mount_kind", "value": "ts35x7_5"}));
+    dispatch(
+        &mut h,
+        "parts.field",
+        json!({"field": "mech.mount_kind", "value": "ts35x7_5"}),
+    );
     dispatch(&mut h, "parts.save", json!({}));
     assert!(h.state().shell().properties().card().is_some(), "the card waits");
     let table = tmp.0.join("table.csv");

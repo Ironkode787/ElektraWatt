@@ -448,7 +448,10 @@ pub fn waiting_text(model: &ShellModel) -> Option<String> {
     if let crate::properties::CardOrigin::Part(p) = &card.origin
         && !p.saves.is_empty()
     {
-        return Some(strings::format_count(count_key!("status-waiting-parts"), p.saves.len()));
+        return Some(strings::format_count(
+            count_key!("status-waiting-parts"),
+            p.saves.len(),
+        ));
     }
     Some(match card.changes {
         0 => strings::text(key!("status-waiting-open")).to_owned(),
