@@ -363,13 +363,7 @@ impl Rule for Termination {
             }
             let ports: Vec<(Id<Function>, Option<OnOff>)> = segment
                 .functions()
-                .map(|f| {
-                    let state = functions
-                        .get(f)
-                        .and_then(|x| x.bus_port.as_ref().and_then(|p| p.termination.clone()))
-                        .or_else(|| ew_derive::plug_termination(q, f));
-                    (f, state)
-                })
+                .map(|f| (f, ew_derive::port_termination(q, f)))
                 .collect();
             let first = segment.members.iter().find_map(|m| match m {
                 SegmentMember::Function(f) => Some(*f),

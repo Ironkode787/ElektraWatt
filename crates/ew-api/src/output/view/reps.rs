@@ -426,10 +426,9 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
                 .and_then(|f| f.bus_port.as_ref())
                 .and_then(ew_derive::bus_address_text)
                 .map(|t| crate::output::print::in_print_language(&t, ew_derive::print_language(q).as_ref())),
-            SlotKind::BusTermination => f
-                .as_ref()
-                .and_then(|f| f.bus_port.as_ref())
-                .and_then(ew_derive::bus_termination_text),
+            SlotKind::BusTermination => f.as_ref().filter(|f| f.bus_port.is_some()).and_then(|_| {
+                ew_derive::bus_termination_text(ew_derive::port_termination(q, function).as_ref())
+            }),
             // The first drawn function's derived PLC address text; a slot at one solenoid of a valve, that solenoid's
             // address alone.
             SlotKind::PlcAddress => rep.functions.iter().find_map(|f| {

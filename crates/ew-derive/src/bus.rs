@@ -538,18 +538,28 @@ pub fn net_address_text(address: &NetAddress) -> Option<String> {
 }
 
 /// The termination as a drawing prints it (FR-BUS-004: a property arrangement over `termination`): `Switch to "ON"`
-/// or `Switch to "OFF"`; `None` for a port without a termination switch or with a state of a newer format.
-pub fn bus_termination_text(port: &BusPort) -> Option<String> {
-    match port.termination.as_ref()? {
+/// or `Switch to "OFF"` for a port's termination ([`port_termination`]); `None` for none or a state of a newer format.
+pub fn bus_termination_text(termination: Option<&OnOff>) -> Option<String> {
+    match termination? {
         OnOff::On => Some("Switch to \"ON\"".to_owned()),
         OnOff::Off => Some("Switch to \"OFF\"".to_owned()),
         OnOff::Unknown(_) => None,
     }
 }
 
+/// The termination of port `f`: its own switch, else that of the plug at a bus line's end on it (doc 10 §2.7). Every
+/// reader takes it from here: EW-BUS-004, the Bus navigator's badge, the bus overview's cell and the port's page text.
+pub fn port_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
+    q.functions()
+        .get(f)
+        .and_then(|x| x.bus_port.as_ref())
+        .and_then(|p| p.termination.clone())
+        .or_else(|| plug_termination(q, f))
+}
+
 /// The termination of a plug with a switch at a bus line's end on port `f` (doc 10 §2.7), the first by CP and line:
-/// the terminating element of a port that has no switch of its own (EW-BUS-004, the Bus navigator's badge).
-pub fn plug_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
+/// the terminating element of a port that has no switch of its own.
+fn plug_termination(q: &Q, f: Id<Function>) -> Option<OnOff> {
     q.idx()
         .connected_cps_of_function(f)
         .into_iter()

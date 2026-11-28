@@ -410,7 +410,12 @@ impl ReportKindDef for BusOverview {
                         match (func.and_then(|x| x.bus_port.clone()), func.and_then(|x| x.device)) {
                             (Some(p), Some(d)) if p.role == PortRole::Passive && !switch_port(q, d, &p) => {
                                 put(c, &mut cells, "connector", Cell::ident(&short_tag(q, d)));
-                                put(c, &mut cells, "termination", termination(&p.termination));
+                                put(
+                                    c,
+                                    &mut cells,
+                                    "termination",
+                                    termination(&ew_derive::port_termination(q, *f)),
+                                );
                             }
                             (Some(p), device) => {
                                 if let Some(d) = device {
@@ -425,7 +430,12 @@ impl ReportKindDef for BusOverview {
                                     _ => Cell::Empty,
                                 };
                                 put(c, &mut cells, "address", address);
-                                put(c, &mut cells, "termination", termination(&p.termination));
+                                put(
+                                    c,
+                                    &mut cells,
+                                    "termination",
+                                    termination(&ew_derive::port_termination(q, *f)),
+                                );
                             }
                             (None, _) => {
                                 put(

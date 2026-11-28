@@ -12,7 +12,7 @@ use crate::common;
 use ew_api::checks::{CheckMode, CheckReport, Finding, PRE_DELIVERY, Severity};
 use ew_api::{AnyCommand, Session};
 use ew_derive::{
-    BusSegments, NetMaster, NetMembersOf, Q, SegmentMember, bus_address_text, bus_termination_text,
+    BusSegments, NetMaster, NetMembersOf, Q, SegmentMember, bus_address_text, bus_termination_text, port_termination,
 };
 use ew_ids::Id;
 use ew_schema::{Device, Function, PhysicalNet};
@@ -146,9 +146,9 @@ fn the_cpu_port_is_the_master_of_the_net() {
     assert_eq!(members.master, Some(NetMaster::Port(master)));
 }
 
-/// The derived half: a port prints its station address ("Node 3") and its own termination switch (the sample's ports
-/// have none: the plugs at the line's ends carry it); an open address prints "Node TBD"; a switch Off prints "Switch to
-/// "OFF"".
+/// The derived half: a port prints its station address ("Node 3") and its termination, its own switch else that of the
+/// plug at the line's end on it (the sample's ports have no switch: their plugs, switched on, print "Switch to "ON"");
+/// an open address prints "Node TBD"; the port's own switch Off wins over the plug's: "Switch to "OFF"".
 #[test]
 fn the_port_texts() {
     let mut s = common::sample();
@@ -158,10 +158,13 @@ fn the_port_texts() {
         let port = q.functions().get(station).unwrap().bus_port.clone().unwrap();
         (
             bus_address_text(&port).map(|t| t.to_string()),
-            bus_termination_text(&port),
+            bus_termination_text(port_termination(&q, station).as_ref()),
         )
     };
-    assert_eq!(text(&s), (Some("Node 3".to_owned()), None));
+    assert_eq!(
+        text(&s),
+        (Some("Node 3".to_owned()), Some("Switch to \"ON\"".to_owned()))
+    );
     set_port(&mut s, station, "bus_port.address", "tbd");
     set_port(&mut s, station, "bus_port.termination", "off");
     assert_eq!(

@@ -33,8 +33,8 @@ present only on a connector or device with a termination switch (FR-BUS-004).
   model: a part on the line's end, `BusLine.plug_a` / `plug_b` = `BusPlug {part, termination?}` (optional, additive;
   an older build keeps them in `extra`), not a device. It is a parts-list line of the device at that end
   (`LineSource::Plug`), the bus cable list names it at that end, and EW-BUS-004 reads its termination as the
-  terminating element of the port it sits on when the port has no switch of its own, as the Bus navigator's badge of
-  that port does ("terminated"). A plug part is an accessory
+  terminating element of the port it sits on when the port has no switch of its own: the Bus navigator's badge of that
+  port ("terminated"), the bus overview's Termination cell and the port's page text ("Switch to "ON"") read it so. A plug part is an accessory
   with a passive bus interface of its bus (starter EW-GEN-PLG-1 … -10). The cable is numbered on
   the page of its first bus line, as a wiring page's cable on its first core's page, and `bus.cable.set` gives each
   line's page the cable's mark (a wire annotation listing the line, across the middle of its longest run: the tag in the
