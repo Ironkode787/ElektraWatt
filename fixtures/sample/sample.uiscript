@@ -595,20 +595,60 @@
 {"action":"tool.mirror_y","params":{}}
 {"action":"canvas.activate","params":{"alt":true}}
 {"action":"ui.dismiss","params":{}}
+{"action":"cursor.set","params":{"x_mm":80.248,"y_mm":93.295}}
+{"action":"tool.place","params":{}}
+{"action":"place.pick","params":{"part":"EW-GEN-BHF-6"}}
+{"action":"tool.rotate_ccw","params":{}}
+{"action":"canvas.activate","params":{"alt":true}}
+{"action":"ui.dismiss","params":{}}
+{"action":"cursor.set","params":{"x_mm":88.076,"y_mm":93.295}}
+{"action":"tool.place","params":{}}
+{"action":"place.pick","params":{"part":"EW-GEN-BHF-6"}}
+{"action":"tool.rotate_ccw","params":{}}
+{"action":"canvas.activate","params":{"alt":true}}
+{"action":"ui.dismiss","params":{}}
+{"action":"cursor.set","params":{"x_mm":108.953,"y_mm":93.295}}
+{"action":"tool.place","params":{}}
+{"action":"place.pick","params":{"part":"EW-GEN-BHF-6"}}
+{"action":"tool.rotate_ccw","params":{}}
+{"action":"canvas.activate","params":{"alt":true}}
+{"action":"ui.dismiss","params":{}}
+{"action":"cursor.set","params":{"x_mm":116.781,"y_mm":93.295}}
+{"action":"tool.place","params":{}}
+{"action":"place.pick","params":{"part":"EW-GEN-BHF-6"}}
+{"action":"tool.rotate_ccw","params":{}}
+{"action":"canvas.activate","params":{"alt":true}}
+{"action":"ui.dismiss","params":{}}
 {"action":"tool.wire","params":{}}
 {"action":"cursor.set","params":{"x_mm":85.467,"y_mm":108.952}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":85.467,"y_mm":93.295}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":85.467,"y_mm":82.857}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":85.467,"y_mm":67.2}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":90.686,"y_mm":108.952}}
 {"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":93.295,"y_mm":93.295}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":93.295,"y_mm":82.857}}
+{"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":93.295,"y_mm":67.2}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":114.172,"y_mm":108.952}}
 {"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":114.172,"y_mm":93.295}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":114.172,"y_mm":82.857}}
+{"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":114.172,"y_mm":67.2}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":119.391,"y_mm":108.952}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":122.0,"y_mm":93.295}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":122.0,"y_mm":82.857}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":122.0,"y_mm":67.2}}
 {"action":"canvas.activate","params":{}}
@@ -625,8 +665,18 @@
 {"action":"cursor.set","params":{"x_mm":67.2,"y_mm":161.143}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
-{"action":"select.set","params":{"refs":["wire:-201K1-Q1:4 -> -201M1:A","wire:-201K1-Q1:2 -> -201M1:B","wire:-201K1-Q2:4 -> -201M2:A","wire:-201K1-Q2:2 -> -201M2:B","wire:-201X1:1 -> -201K1:1","wire:-201K1:3 -> -201X2:1","wire:-201K1:5 -> -201X3:1"]}}
+{"action":"select.set","params":{"refs":["wire:-201K1-Q1:4 -> -201X4:1","wire:-201X4:2 -> -201M1:A","wire:-201K1-Q1:2 -> -201X5:1","wire:-201X5:2 -> -201M1:B","wire:-201K1-Q2:4 -> -201X6:1","wire:-201X6:2 -> -201M2:A","wire:-201K1-Q2:2 -> -201X7:1","wire:-201X7:2 -> -201M2:B","wire:-201X1:1 -> -201K1:1","wire:-201K1:3 -> -201X2:1","wire:-201K1:5 -> -201X3:1"]}}
 {"action":"props.set","params":{"row":"connection/tube_part","value":"EW-GEN-TUB-6"}}
+{"action":"select.set","params":{"refs":["wire:-201K1-Q1:4 -> -201X4:1","wire:-201K1-Q1:2 -> -201X5:1","wire:-201K1-Q2:4 -> -201X6:1","wire:-201K1-Q2:2 -> -201X7:1"]}}
+{"action":"props.set","params":{"row":"connection/tube_length","value":"500"}}
+{"action":"select.set","params":{"refs":["wire:-201X4:2 -> -201M1:A","wire:-201X5:2 -> -201M1:B"]}}
+{"action":"props.set","params":{"row":"connection/tube_length","value":"2500"}}
+{"action":"select.set","params":{"refs":["wire:-201X6:2 -> -201M2:A","wire:-201X7:2 -> -201M2:B"]}}
+{"action":"props.set","params":{"row":"connection/tube_length","value":"3000"}}
+{"action":"select.set","params":{"refs":["wire:-201X1:1 -> -201K1:1"]}}
+{"action":"props.set","params":{"row":"connection/tube_length","value":"400"}}
+{"action":"select.set","params":{"refs":["wire:-201K1:3 -> -201X2:1","wire:-201K1:5 -> -201X3:1"]}}
+{"action":"props.set","params":{"row":"connection/tube_length","value":"100"}}
 {"action":"page.new","params":{"folio":"104","title":"PLC","type":"multi_line","section":"1"}}
 {"action":"page.goto","params":{"folio":"104"}}
 {"action":"select.set","params":{"refs":["folio:104"]}}
@@ -833,6 +883,19 @@
 {"action":"layout.surface_page","params":{"surface":"bottom"}}
 {"action":"layout.glands_place","params":{"cables":"tag:-101W1, tag:-103W1","x":"80","y":"125"}}
 {"action":"layout.glands_place","params":{"cables":"tag:-104W1","x":"141.5","y":"125"}}
+{"action":"tool.place_layout","params":{"device":"tag:-201X4"}}
+{"action":"canvas.pointer","params":{"x_mm":168.096,"y_mm":94.569}}
+{"action":"canvas.release","params":{"x_mm":168.096,"y_mm":94.569}}
+{"action":"tool.place_layout","params":{"device":"tag:-201X5"}}
+{"action":"canvas.pointer","params":{"x_mm":174.096,"y_mm":94.569}}
+{"action":"canvas.release","params":{"x_mm":174.096,"y_mm":94.569}}
+{"action":"tool.place_layout","params":{"device":"tag:-201X6"}}
+{"action":"canvas.pointer","params":{"x_mm":180.096,"y_mm":94.569}}
+{"action":"canvas.release","params":{"x_mm":180.096,"y_mm":94.569}}
+{"action":"tool.place_layout","params":{"device":"tag:-201X7"}}
+{"action":"canvas.pointer","params":{"x_mm":186.096,"y_mm":94.569}}
+{"action":"canvas.release","params":{"x_mm":186.096,"y_mm":94.569}}
+{"action":"ui.dismiss","params":{}}
 {"action":"report_block.new","params":{"kind":"hole_table","folio":"925"}}
 {"action":"page.goto","params":{"folio":"902"}}
 {"action":"layout.route","params":{}}

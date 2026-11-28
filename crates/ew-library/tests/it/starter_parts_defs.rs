@@ -1137,6 +1137,26 @@ pub(crate) fn defs() -> Vec<Def> {
             "G1/4",
             "8",
         ),
+        // A tube that leaves the cabinet goes through its wall in a bulkhead fitting: an in-line fitting of two ports, in
+        // a 12.5 mm hole of a side, the top or the bottom (its M12 thread), its nut 17 mm across in a front of 20 mm.
+        Def {
+            mech: Some(Mech {
+                width: "20",
+                height: "20",
+                depth: Some("30"),
+                mount: Some("door_cutout"),
+                front: Some("round"),
+                holes: vec![("10", "10", json!({"round": {"d": mm("12.5")}}))],
+            }),
+            ..fluid(
+                "EW-GEN-BHF-6",
+                [
+                    "Bulkhead push-in fitting M12 for tube 6 mm",
+                    "Schotkoppeling insteek M12 voor slang 6 mm",
+                ],
+                "ew.fn.bulkhead",
+            )
+        },
         // The plugs at a bus line's ends, chosen in the line's Cable form.
         bus_plug(
             "EW-GEN-PLG-1",

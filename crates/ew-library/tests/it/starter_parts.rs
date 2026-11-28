@@ -73,7 +73,8 @@ const VERSION: &str = "0.1.0";
 /// §3.9), 0.23.0 since the workshop stock's wires EW-GEN-WIRE-…, the ring lug EW-GEN-LUG-2.5-M6 and the cable marker
 /// EW-GEN-MRK-4 were added (the sample's own lists named no part for its wires, its ring lug and its cable markers) and
 /// the cables EW-GEN-CBL-6, -17 and -25 give the outer diameters of such cables (6.5, 11 and 10.5 mm: the five-core
-/// 2.5 mm² cable took the smaller gland of the two).
+//// 2.5 mm² cable took the smaller gland of the two), and the bulkhead fitting EW-GEN-BHF-6 was added (the sample's tubes
+/// to its cylinders left the cabinet through no wall).
 const LIBRARY_VERSION: &str = "0.23.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";

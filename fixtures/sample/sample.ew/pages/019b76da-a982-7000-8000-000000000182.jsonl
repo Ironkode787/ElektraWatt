@@ -1,0 +1,2 @@
+{"$k":"page","id":"019b76da-a982-7000-8000-000000000182","folio":{"section":"3fe22b07-a984-5440-9502-a377f5109346","number":902},"kind":"panel_layout","structure":{"location":"019b76da-a807-7000-8000-000000000007"},"title":"Panel layout","scale":{"one_to":5},"grid":{"num":7937500,"den":3}}
+{"$k":"page_item","id":"019b76da-a98d-7000-8000-00000000018d","page":"019b76da-a982-7000-8000-000000000182","kind":{"surface_view":{"surface":"019b76da-a98c-7000-8000-00000000018c","datum_at":[87505940,162959724],"labels":"tags_or_numbers"}}}

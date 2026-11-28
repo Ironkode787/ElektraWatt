@@ -1,4 +1,5 @@
-{"$k":"device","id":"019b76da-a96c-7000-8000-00000000016c","tag":{"letter":"W","counter":1},"parts":[{"part":{"copy":"4cb8c611-ed4d-5697-be54-2ad1741e4fed"},"qty":"1"}],"cable":{"length":{"manual":8000000000}}}
-{"$k":"conductor","id":"019b76da-a96d-7000-8000-00000000016d","cable":"019b76da-a96c-7000-8000-00000000016c","core":"A","colour":["GN"]}
-{"$k":"conductor","id":"019b76da-a96e-7000-8000-00000000016e","cable":"019b76da-a96c-7000-8000-00000000016c","core":"B","colour":["RD"]}
-{"$k":"conductor","id":"019b76da-a96f-7000-8000-00000000016f","cable":"019b76da-a96c-7000-8000-00000000016c","core":"SHIELD","shield":true}
+{"$k":"device","id":"019b76da-a96c-7000-8000-00000000016c","tag":{"letter":"W","counter":1},"parts":[{"part":{"copy":"51466eb8-2eaf-54da-a3fe-d3aa4f87cd07"},"qty":"1"}],"cable":{"length":{"manual":6000000000}}}
+{"$k":"conductor","id":"019b76da-a96d-7000-8000-00000000016d","cable":"019b76da-a96c-7000-8000-00000000016c","core":"BN","colour":["BN"],"csa":"0.75"}
+{"$k":"conductor","id":"019b76da-a96e-7000-8000-00000000016e","cable":"019b76da-a96c-7000-8000-00000000016c","core":"BK","colour":["BK"],"csa":"0.75"}
+{"$k":"conductor","id":"019b76da-a96f-7000-8000-00000000016f","cable":"019b76da-a96c-7000-8000-00000000016c","core":"GY","colour":["GY"],"csa":"0.75"}
+{"$k":"conductor","id":"019b76da-a970-7000-8000-000000000170","cable":"019b76da-a96c-7000-8000-00000000016c","core":"GNYE","colour":["GN","YE"],"csa":"0.75"}

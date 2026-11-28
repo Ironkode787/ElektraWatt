@@ -1,1 +1,10 @@
-{"$k":"device","id":"019b76da-a937-7000-8000-000000000137","tag":{"letter":"X","counter":1},"strip":{}}
+{"$k":"device","id":"019b76da-a937-7000-8000-000000000137","tag":{"letter":"A","counter":2,"scheme":"child"},"parent":"019b76da-a935-7000-8000-000000000135","position":2,"parts":[{"part":{"copy":"acd7031d-3da4-5a99-94d0-c980d673631c"},"qty":"1"}],"plc_module":{}}
+{"$k":"function","id":"019b76da-a93c-7000-8000-00000000013c","device":"019b76da-a937-7000-8000-000000000137","def":"3d012b01-31ef-5047-a43d-2b74f9049911","kind":"black_box","template_entry":0}
+{"$k":"channel","id":"8e476dc3-4c22-506c-8162-18611b9813ac","module":"019b76da-a937-7000-8000-000000000137","number":5,"kind":"do","binding":{"cp":["019b76da-a93c-7000-8000-00000000013c",5]}}
+{"$k":"channel","id":"095ff9fa-84f0-52da-83fa-2ad4b49f6459","module":"019b76da-a937-7000-8000-000000000137","number":1,"kind":"do","binding":{"cp":["019b76da-a93c-7000-8000-00000000013c",1]}}
+{"$k":"channel","id":"19727dde-f3a2-5048-84b3-2f5eb2d5c50a","module":"019b76da-a937-7000-8000-000000000137","number":4,"kind":"do","binding":{"cp":["019b76da-a93c-7000-8000-00000000013c",4]}}
+{"$k":"channel","id":"8db5b561-91a4-5960-8739-dc206705826c","module":"019b76da-a937-7000-8000-000000000137","number":7,"kind":"do","binding":{"cp":["019b76da-a93c-7000-8000-00000000013c",7]}}
+{"$k":"channel","id":"bf0aff47-bc33-5932-8909-4d79dad91b46","module":"019b76da-a937-7000-8000-000000000137","number":3,"kind":"do","binding":{"cp":["019b76da-a93c-7000-8000-00000000013c",3]}}
+{"$k":"channel","id":"dff0ce7b-684b-5910-8de2-c4706f5a25fc","module":"019b76da-a937-7000-8000-000000000137","number":0,"kind":"do","binding":{"cp":["019b76da-a93c-7000-8000-00000000013c",0]}}
+{"$k":"channel","id":"23cbe63f-3b68-52a6-8e08-bd5a31c767b3","module":"019b76da-a937-7000-8000-000000000137","number":2,"kind":"do","binding":{"cp":["019b76da-a93c-7000-8000-00000000013c",2]}}
+{"$k":"channel","id":"42d8ae1f-2367-51b6-b9ca-a83978d599a4","module":"019b76da-a937-7000-8000-000000000137","number":6,"kind":"do","binding":{"cp":["019b76da-a93c-7000-8000-00000000013c",6]}}
