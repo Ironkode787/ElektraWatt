@@ -575,14 +575,15 @@ prints the wire's colour, the one the drawing shows: a shop that cut by the part
 
 **The workshop stock.** `ProjectSettings.workshop: WorkshopSettings{stock: Vec<PartRef>, cut_increment?: Nm}`, a
 typed member of the project's settings. `stock` holds the wire, ferrule, marker and gland parts the shop keeps, in its
-order of preference: a wire takes the first stock wire part of its size and colour, an end the first stock ferrule
+order of preference: a wire takes the first stock wire part of its size and colour (a cable's core, cut with its
+cable, takes none), an end the first stock ferrule
 that fits it ([13](13-manufacturing-outputs.md) §4.4), a label set the first stock marker that marks it
 ([13](13-manufacturing-outputs.md) §5.3), a cable that leaves the cabinet the first stock gland that seals it
 ([12](12-placement-pages.md) §3.9). `cut_increment` is what the cut list rounds a piece up
 to ([13](13-manufacturing-outputs.md) §9.3) and a computed wire length once (13 §3.3), 5 mm when absent. A new project starts with the starter's generic
-ferrules, markers and glands as its stock (`file.new` embeds and names them in its one step, §9.2); a company's basic project
-names its own; a project made before has none, and Project ▸ Add the generic stock (`workshop.add_generic`) adds the
-starter's ferrules and markers the stock lacks after its own, in one step. The stock is seen and changed in the
+wires, ferrules and ring lug, markers and glands as its stock, in that order (`file.new` embeds and names them in its one
+step, §9.2); a company's basic project names its own; a project made before has none, and Project ▸ Add the generic
+stock (`workshop.add_generic`) adds the starter's stock parts the stock lacks after its own, in one step. The stock is seen and changed in the
 place for parts (§5.10): the project's parts narrowed to its stock, in its order; a row moved, taken out or added is
 one `workshop.stock`. Cut to is a row of Project properties ▸ Workshop. **Use this stock for new projects** keeps
 the stock, in its order, as a setting of the window: a new project then starts with those parts as its stock, taken

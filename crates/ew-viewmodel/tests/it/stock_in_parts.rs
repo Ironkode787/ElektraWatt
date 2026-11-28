@@ -35,11 +35,14 @@ fn the_stock_is_changed_on_a_parts_sheet_one_step_each() {
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut s, "parts.stock", json!({}));
     let before = stock(&s);
-    assert_eq!(before.first().map(String::as_str), Some("EW-GEN-FER-0.5"));
+    assert!(
+        before.first().is_some_and(|n| n.starts_with("EW-GEN-WIRE-")),
+        "the wires stand first: {before:?}"
+    );
     let first = s.parts_place().unwrap().found[0].param();
     done(&mut s, "parts.open", json!({"part": first}));
     assert!(stock_line(&s).starts_with("stock 1 of "), "{}", stock_line(&s));
-    // Down one place among the ferrules: one undo step takes it back.
+    // Down one place among the wires: one undo step takes it back.
     done(&mut s, "parts.stock", json!({"op": "move", "to": 2}));
     assert_eq!(stock(&s)[1], before[0]);
     assert!(stock_line(&s).starts_with("stock 2 of "));

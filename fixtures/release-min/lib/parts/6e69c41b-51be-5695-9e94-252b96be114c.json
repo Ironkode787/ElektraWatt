@@ -1,0 +1,22 @@
+{
+  "$k": "part",
+  "id": "6e69c41b-51be-5695-9e94-252b96be114c",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "29fbd8cc-4951-50d3-abfe-a12ec39b13be",
+  "version": "0.1.1",
+  "sha256": "sha256:af9da096c56337035b6481414b859b7ecdb144d4efe6deea9a639c41457b1cd3",
+  "meta": {"key": "EW-GEN-WIRE-1.5-BU", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "kind": "wire",
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-WIRE-1.5-BU",
+  "description": {
+    "en": "Single-core wire 1.5 mm², fine-stranded, blue",
+    "nl": "Montagedraad 1,5 mm², fijndradig, blauw"
+  },
+  "unit": "m",
+  "sections": {"wire": {"csa": "1.5", "colour": ["BU"], "class": 5}}
+}

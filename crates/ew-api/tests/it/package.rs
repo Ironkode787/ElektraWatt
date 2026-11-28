@@ -349,12 +349,37 @@ fn a_release_package_with_an_open_error_is_refused_naming_it() {
     }
 }
 
-/// A marker of one's own (owner, 2026-11-26): the sample's stock has no marker that marks cables, so the label files'
-/// row says so; a cable marker made here and added to the stock prints the cable markers, the line goes, and the
-/// package's cable markers' file names the part.
+
+/// The sample's workshop stock without the parts `drop` picks, as the `stock` of `workshop.stock`.
+fn stock_without(s: &Session, drop: impl Fn(&ew_schema::Part) -> bool) -> Vec<serde_json::Value> {
+    let q = s.query();
+    q.project()
+        .settings
+        .workshop
+        .stock
+        .iter()
+        .filter(|r| q.parts().get(r.copy).is_some_and(|c| !drop(&c.item)))
+        .map(|r| serde_json::json!({"copy": r.copy.to_string()}))
+        .collect()
+}
+
+/// A marker of one's own (owner, 2026-11-26): a stock without a marker that marks cables (the sample's without the
+/// generic one) makes the label files' row say so; a cable marker made here and added to the stock prints the cable
+/// markers, the line goes, and the package's cable markers' file names the part.
 #[test]
 fn a_cable_marker_of_ones_own_prints_the_cable_markers() {
     let mut s = common::sample();
+    let without = stock_without(&s, |p| {
+        p.sections
+            .marker
+            .as_ref()
+            .is_some_and(|m| m.marks == ew_schema::MarkTarget::Cable)
+    });
+    common::run_cmd(
+        &mut s,
+        "workshop.stock",
+        serde_json::json!({"stock": without, "copies": []}),
+    );
     let lacks = |s: &Session| {
         s.package_plan(&ask())
             .members
@@ -507,12 +532,16 @@ fn a_project_without_a_layout_counts_its_wires_without_a_length() {
 
 /// What the wire list and the label files need of the workshop stock and do not find is said under their rows and in
 /// Contents, in the words of the field's reader, with parts made here (owner, 2026-11-26): a ferrule without a sleeve
-/// length, a wire marker without its characters per line, the sample's ring lug end (101.4, set by hand) that no stock
-/// part takes, and the wires that no wire part of the stock matches (the sample's stock holds none). A line about one
-/// part's missing field carries the part and the field, which Edit part… opens; a line about the stock carries none.
+/// length, a wire marker without its characters per line, the sample's ring lug end that no stock part takes, and the
+/// wires that no wire part of the stock matches (the sample's stock taken without its wire parts and its ring lug). A
+/// line about one part's missing field carries the part and the field, which Edit part… opens; a line about the stock
+/// carries none.
 #[test]
 fn what_the_lists_lack_of_the_stock_is_said() {
     let mut s = common::sample();
+    let without = stock_without(&s, |p| {
+        p.kind == ew_schema::PartKind::Wire || p.sections.ferrule.as_ref().is_some_and(|f| f.stud.is_some())
+    });
     let own = |n: u128, number: &str, kind: &str, sections: serde_json::Value| {
         let (part, mut doc) = common::wire_part(n, number, "1.5", &serde_json::json!(["BK"]));
         doc["kind"] = serde_json::json!(kind);
@@ -539,14 +568,7 @@ fn what_the_lists_lack_of_the_stock_is_said() {
         serde_json::json!({"copy": ferrule.to_string()}),
         serde_json::json!({"copy": marker.to_string()}),
     ];
-    stock.extend(
-        serde_json::to_value(&s.query().project().settings.workshop.stock)
-            .expect("the stock")
-            .as_array()
-            .expect("a list")
-            .iter()
-            .cloned(),
-    );
+    stock.extend(without);
     common::run_cmd(
         &mut s,
         "workshop.stock",

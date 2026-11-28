@@ -176,7 +176,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             }),
         )),
     ),
-    // Project, Add the generic stock: the starter's ferrules and markers the workshop stock lacks (doc 07 §2.5).
+    // Project, Add the generic stock: the starter's stock parts the workshop stock lacks (doc 07 §2.5).
     with_icon(
         "packages",
         act(

@@ -25,12 +25,13 @@ fn run(s: &mut Session, name: &str, params: Value) -> Result<ew_api::Receipt, ew
     }
 }
 
-/// The first wire of the sample with a size in mm² and a colour: its carrier connection, size and colour.
+/// The first wire of the sample (no cable's core) with a size in mm² and a colour: its carrier connection, size and
+/// colour.
 fn a_wire(q: &Q) -> (ew_derive::PotentialId, Id<ew_schema::Connection>, String, Value) {
     let partition = q.get::<ew_derive::PotentialPartition>(());
     for p in partition.potentials().map(|p| p.id) {
         let props = q.get::<WirePropsOf>(p);
-        for w in q.get::<PhysicalWiresOf>(p).wires.iter() {
+        for w in q.get::<PhysicalWiresOf>(p).wires.iter().filter(|w| w.core.is_none()) {
             let Some(e) = props.wires.get(&w.id) else { continue };
             if let (Some(Csa::Mm2(csa)), Some(colour)) = (e.csa.as_ref().map(|c| &c.value), &e.colour) {
                 return (
@@ -45,7 +46,8 @@ fn a_wire(q: &Q) -> (ew_derive::PotentialId, Id<ew_schema::Connection>, String, 
     panic!("the sample has a wire with a size and a colour")
 }
 
-/// A new project's stock is the starter's ferrules and markers, in natural part-number order, each held.
+/// A new project's stock is the starter's stock parts, each held: its wires, ferrules and ring lug, markers and glands, in
+/// that order of kinds ([`ew_schema::STOCK_KINDS`]), within a kind in natural part-number order.
 #[test]
 fn a_new_project_starts_with_the_generic_stock() {
     let s = common::new_project(11);
@@ -61,14 +63,39 @@ fn a_new_project_starts_with_the_generic_stock() {
             (c.item.part_number.as_str().to_owned(), c.item.kind.clone())
         })
         .collect();
-    assert_eq!(numbers.first().map(|n| n.0.as_str()), Some("EW-GEN-FER-0.5"));
-    assert!(numbers.iter().any(|n| n.0 == "EW-GEN-FER-2X1.5"));
-    assert!(numbers.iter().any(|n| n.0 == "EW-GEN-MRK-2"));
+    let rank = |k: &PartKind| ew_schema::STOCK_KINDS.iter().position(|s| s == k);
+    assert!(numbers.iter().all(|n| rank(&n.1).is_some()), "{numbers:?}");
     assert!(
-        numbers
-            .iter()
-            .all(|n| matches!(n.1, PartKind::Ferrule | PartKind::Marker | PartKind::Gland)),
+        numbers.windows(2).all(|w| rank(&w[0].1) <= rank(&w[1].1)),
         "{numbers:?}"
+    );
+    assert_eq!(numbers.first().map(|n| &n.1), Some(&PartKind::Wire));
+    for held in ["EW-GEN-WIRE-2.5-GNYE", "EW-GEN-FER-2X1.5", "EW-GEN-LUG-2.5-M6", "EW-GEN-MRK-2", "EW-GEN-MRK-4"] {
+        assert!(numbers.iter().any(|n| n.0 == held), "{held}: {numbers:?}");
+    }
+}
+
+/// A cable's core is cut with its cable: it takes no wire part of the stock, though the stock holds one of its size and
+/// colour (the sample's -101W1 BK, 2.5 mm², beside EW-GEN-WIRE-2.5-BK), while the wires of that size and colour do.
+#[test]
+fn a_cable_core_takes_no_wire_part_of_the_stock() {
+    let s = common::sample();
+    let q = s.query();
+    let records = q.get::<ew_derive::WireRecordSet>(());
+    let part_number = |r: &ew_derive::WireRecord| {
+        r.wire_part
+            .as_ref()
+            .and_then(|p| q.parts().get(p.copy))
+            .map(|c| c.item.part_number.as_str().to_owned())
+    };
+    let cores: Vec<&ew_derive::WireRecord> = records.iter().filter(|r| r.wire.core.is_some()).collect();
+    assert!(!cores.is_empty(), "the sample's cables have cores");
+    assert!(cores.iter().all(|r| r.wire_part.is_none()), "a core takes no wire part");
+    assert!(
+        records
+            .iter()
+            .any(|r| r.wire.core.is_none() && part_number(r).as_deref() == Some("EW-GEN-WIRE-2.5-BK")),
+        "a wire of 2.5 mm² BK takes the stock's"
     );
 }
 
@@ -195,8 +222,8 @@ fn an_empty_cut_to_clears_the_cut_increment() {
     assert_eq!(cut(&s), None);
 }
 
-/// Add the generic stock: a project without stock gets the starter's ferrules and markers; a project that holds them
-/// all is offered nothing; one of its own stock parts stays first.
+/// Add the generic stock: a project without stock gets the starter's stock parts; a project that holds them all is
+/// offered nothing; one of its own stock parts stays first, the starter's wires after it.
 #[test]
 fn add_the_generic_stock_adds_what_the_stock_lacks_after_its_own() {
     let mut s = common::sample();
@@ -223,7 +250,7 @@ fn add_the_generic_stock_adds_what_the_stock_lacks_after_its_own() {
         let c: &LibCopy<Part> = q.parts().get(stock[i].copy).expect("a held stock part");
         c.item.part_number.as_str().to_owned()
     };
-    assert_eq!(number(1), "EW-GEN-FER-0.5");
+    assert!(number(1).starts_with("EW-GEN-WIRE-"), "{}", number(1));
     drop(q);
     assert!(s.add_generic_stock_command().is_none());
 }

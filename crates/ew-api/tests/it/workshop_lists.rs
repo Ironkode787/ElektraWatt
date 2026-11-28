@@ -513,17 +513,18 @@ fn a_cable_with_a_length_is_cut_up_once() {
     );
 }
 
-/// A wire part in the stock: the 1.5 mm² BK wires take it, and their rows in the cut list and in the consumables stand
-/// among the rows of their size and colour (after 0.75 mm², before 1.5 mm² BU), not before every size.
+/// A wire part of one's own first in the stock: the 2.5 mm² BK wires take it before the generic one, and its rows in
+/// the cut list and in the consumables stand among the rows of their size and colour (after those of 0.75 mm², before
+/// 2.5 mm² BU), not before every size.
 #[test]
 fn a_wire_part_row_stands_among_the_rows_of_its_size() {
     let mut s = common::sample();
-    let (part, doc) = common::wire_part(0x7201, "WIRE-1.5-BK", "1.5", &json!(["BK"]));
+    let (part, doc) = common::wire_part(0x7201, "WIRE-2.5-BK", "2.5", &json!(["BK"]));
     let mut stock = serde_json::to_value(&s.query().project().settings.workshop.stock).unwrap();
     stock
         .as_array_mut()
         .expect("the stock")
-        .push(json!({"copy": part.to_string()}));
+        .insert(0, json!({"copy": part.to_string()}));
     run(&mut s, "workshop.stock", json!({"stock": stock, "copies": [doc]}));
     for (kind, group) in [("cut_list", "heading,Wires,"), ("consumables", "heading,Wire,")] {
         let rows: Vec<String> = lines(&s, kind)
@@ -532,14 +533,14 @@ fn a_wire_part_row_stands_among_the_rows_of_its_size() {
             .skip(1)
             .take_while(|l| !l.starts_with("heading,"))
             .collect();
-        let at = |what: &str| {
-            rows.iter()
-                .position(|l| l.contains(what))
-                .unwrap_or_else(|| panic!("{kind}: no {what}: {rows:#?}"))
-        };
-        let part_row = at("WIRE-1.5-BK");
+        let part_row = rows
+            .iter()
+            .position(|l| l.contains("WIRE-2.5-BK"))
+            .unwrap_or_else(|| panic!("{kind}: no row of the own part: {rows:#?}"));
+        let last_small = rows.iter().rposition(|l| l.contains("0.75 mm²"));
+        let blue = rows.iter().position(|l| l.contains("2.5 mm², fine-stranded, blue"));
         assert!(
-            at("0.75 mm² GNYE") < part_row && part_row < at("1.5 mm² BU"),
+            last_small.is_some_and(|i| i < part_row) && blue.is_some_and(|i| part_row < i),
             "{kind}: {rows:#?}"
         );
     }

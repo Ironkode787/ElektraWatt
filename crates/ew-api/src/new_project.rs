@@ -216,9 +216,9 @@ fn with_shipped_frames(model: Model) -> Result<Model, OpenError> {
     Ok(scratch.engine.model().clone())
 }
 
-/// The starter's generic stock (doc 07 §2.5 "The workshop stock", §9.2): every starter part of kind ferrule, marker or
-/// gland, by part number in natural order (the glands last), as stock entries, with the documents that embed them and
-/// their closure.
+/// The starter's generic stock (doc 07 §2.5 "The workshop stock", §9.2): every starter part of a kind the stock holds
+/// (wire, ferrule or lug, marker, gland: [`ew_schema::STOCK_KINDS`]), in the order of those kinds and within a kind by
+/// part number in natural order, as stock entries, with the documents that embed them and their closure.
 pub(crate) fn generic_stock() -> (Vec<ew_schema::PartRef>, Vec<Value>) {
     let reg = crate::library::Registry::starter_only();
     let library = crate::library::starter_parts_library();
@@ -226,21 +226,13 @@ pub(crate) fn generic_stock() -> (Vec<ew_schema::PartRef>, Vec<Value>) {
         .documents(library, ew_schema::Kind::Part)
         .into_iter()
         .filter_map(|d| match d {
-            ew_schema::LibDocument::Part(c)
-                if matches!(
-                    c.item.kind,
-                    ew_schema::PartKind::Ferrule | ew_schema::PartKind::Marker | ew_schema::PartKind::Gland
-                ) =>
-            {
-                Some(c)
-            }
+            ew_schema::LibDocument::Part(c) if c.item.kind.in_stock() => Some(c),
             _ => None,
         })
         .collect();
-    // The glands after the ferrules and markers, which keep their order.
     parts.sort_by_cached_key(|c| {
         (
-            c.item.kind == ew_schema::PartKind::Gland,
+            ew_schema::STOCK_KINDS.iter().position(|k| *k == c.item.kind),
             ew_mltext::natural_key(c.item.part_number.as_str()),
             c.id,
         )
@@ -268,7 +260,7 @@ pub(crate) fn generic_stock() -> (Vec<ew_schema::PartRef>, Vec<Value>) {
     (stock, copies)
 }
 
-/// `model` with the starter's generic ferrules, markers and glands as its workshop stock ([`generic_stock`]), through the
+/// `model` with the starter's generic stock parts as its workshop stock ([`generic_stock`]), through the
 /// command the Workshop stock of Parts runs.
 fn with_generic_stock(model: Model) -> Result<Model, OpenError> {
     let refused = |e: CmdError| OpenError::Format(format!("the generic stock cannot be set: {e}"));
@@ -304,7 +296,7 @@ fn with_stock(model: Model, options: &SessionOptions) -> Result<Model, OpenError
 
 impl Session {
     /// Add the generic stock: the `workshop.stock` command that keeps the project's stock in its order and adds the
-    /// starter's generic ferrules and markers it lacks after it ([`generic_stock`]); `None` when it holds them all.
+    /// starter's generic stock parts it lacks after it ([`generic_stock`]); `None` when it holds them all.
     pub fn add_generic_stock_command(&self) -> Option<AnyCommand> {
         let q = self.query();
         let held: Vec<ew_schema::PartRef> = q.project().settings.workshop.stock.clone();

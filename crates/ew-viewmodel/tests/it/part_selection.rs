@@ -169,8 +169,10 @@ fn a_breaker_offers_the_same_function_first() {
     assert!(result_of(&s, "EW-GEN-MCB-1").ends_with("compatible same-category"));
     assert!(result_of(&s, "EW-GEN-MCB-3").ends_with("compatible same-category"));
     assert!(result_of(&s, "EW-GEN-MCB-4").ends_with("compatible same-category"));
-    // Every later offer is `other`, the held copies (source `project`) first; the power supply's part and the
-    // terminals' are held.
+    // Every later offer is `other`, the held copies (source `project`) first; the power supply's part and the main
+    // switch's are held. The device parts alone: the stock's wires and ferrules are held copies too, and would fill the
+    // rows shown before the first library part.
+    done(&mut s, "part.search", json!({ "kind": "device" }));
     let rest = &lines(&s, "result ")[4..];
     assert!(rest.iter().all(|l| l.contains(" compatible other")), "{rest:#?}");
     let first_library = rest.iter().position(|l| l.contains(" library \"")).unwrap();
@@ -180,7 +182,7 @@ fn a_breaker_offers_the_same_function_first() {
             .all(|l| l.contains(" project compatible"))
     );
     assert!(rest[first_library..].iter().all(|l| l.contains(" library \"")));
-    for held in ["EW-GEN-PSU-1", "EW-GEN-TRM-1", "EW-GEN-TRM-2"] {
+    for held in ["EW-GEN-PSU-1", "EW-GEN-SW-3"] {
         assert!(
             result_of(&s, held).contains(" project compatible other"),
             "{held}"
@@ -215,7 +217,7 @@ fn a_breaker_offers_the_same_function_first() {
     done(
         &mut s,
         "part.search",
-        json!({ "view": "all", "text": "EW-GEN-TRM" }),
+        json!({ "view": "all", "kind": "all", "text": "EW-GEN-TRM" }),
     );
     let found = results(&s);
     assert!(found.iter().all(|r| r.starts_with("EW-GEN-TRM-")), "{found:?}");
@@ -257,6 +259,8 @@ fn favourites_and_recent_persist() {
     );
     select(&mut s, "-101F2");
     done(&mut s, "part.choose", json!({}));
+    // The device parts alone, so that the held copies of the stock do not fill the rows shown.
+    done(&mut s, "part.search", json!({ "kind": "device" }));
     let vlv = item_text(&s, "EW-GEN-VLV-1");
     let n = steps(&s);
     // The list shows its first rows only, and the starter parts grow: find the part by its number.
@@ -288,6 +292,7 @@ fn favourites_and_recent_persist() {
     let mut s = writable(&tmp);
     select(&mut s, "-101F2");
     done(&mut s, "part.choose", json!({}));
+    done(&mut s, "part.search", json!({ "kind": "device" }));
     // In the view All the favourite leads the `other` library parts (after the held copies, before the rest).
     let other_library: Vec<String> = lines(&s, "result ")
         .into_iter()
@@ -338,7 +343,8 @@ fn choosing_commits_one_command() {
     let before = parts_text(&s);
     let n = steps(&s);
     done(&mut s, "part.choose", json!({ "use": 0 }));
-    // The first offer of a library (the held copies come first).
+    // The first offer of a library among the device parts (the held copies come first, the stock's among them).
+    done(&mut s, "part.search", json!({ "kind": "device" }));
     let i = lines(&s, "result ")
         .iter()
         .position(|l| l.contains(" library \""))

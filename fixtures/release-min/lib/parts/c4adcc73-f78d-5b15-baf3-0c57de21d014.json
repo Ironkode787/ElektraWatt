@@ -1,0 +1,22 @@
+{
+  "$k": "part",
+  "id": "c4adcc73-f78d-5b15-baf3-0c57de21d014",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "ee69deb2-3eae-530d-b30b-9066cceed327",
+  "version": "0.1.1",
+  "sha256": "sha256:589ccf654f60b07778e841552277970d5e4ecb10c931a36dffc1a8a7456429d3",
+  "meta": {"key": "EW-GEN-WIRE-0.75-DBU", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "kind": "wire",
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-WIRE-0.75-DBU",
+  "description": {
+    "en": "Single-core wire 0.75 mm², fine-stranded, dark blue",
+    "nl": "Montagedraad 0,75 mm², fijndradig, donkerblauw"
+  },
+  "unit": "m",
+  "sections": {"wire": {"csa": "0.75", "colour": ["DBU"], "class": 5}}
+}

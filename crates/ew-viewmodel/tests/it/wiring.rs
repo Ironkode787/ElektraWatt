@@ -1330,7 +1330,7 @@ fn a_stored_route_and_a_contact_inserted_split_the_wire() {
         .flat_map(|n| {
             [("from", "from_cp", "from_end"), ("to", "to_cp", "to_end")]
                 .into_iter()
-                .filter(|(_, _, e)| n.cells[col(e)] == "ring lug")
+                .filter(|(_, _, e)| n.cells[col(e)].starts_with("ring lug"))
                 .map(|(d, c, _)| (n.cells[col(d)].clone(), n.cells[col(c)].clone()))
                 .collect::<Vec<_>>()
         })

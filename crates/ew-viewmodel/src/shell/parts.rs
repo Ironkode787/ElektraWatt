@@ -454,7 +454,7 @@ impl ShellModel {
         self.parts.as_deref()?.set.as_deref()
     }
 
-    /// `workshop.add_generic`: Add the generic stock (doc 07 §2.5): the starter's generic ferrules and markers the
+    /// `workshop.add_generic`: Add the generic stock (doc 07 §2.5): the starter's generic stock parts the
     /// project's workshop stock lacks join it after its own, one step; refused in words when it holds them all.
     pub(crate) fn act_workshop_add_generic(&mut self) -> Outcome {
         let Some(project) = &self.project else {

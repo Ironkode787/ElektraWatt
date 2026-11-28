@@ -1,0 +1,22 @@
+{
+  "$k": "part",
+  "id": "059d16e3-81b7-5d8b-ac33-7e48ff7105fd",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "08dc3887-327f-5797-891f-ee2fbee8b0f7",
+  "version": "0.1.1",
+  "sha256": "sha256:4e61302e9c82d2b34be2f0613bb29717543636ea0e3e82c56c5930cfb6cec753",
+  "meta": {"key": "EW-GEN-WIRE-2.5-BU", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "kind": "wire",
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-WIRE-2.5-BU",
+  "description": {
+    "en": "Single-core wire 2.5 mm², fine-stranded, blue",
+    "nl": "Montagedraad 2,5 mm², fijndradig, blauw"
+  },
+  "unit": "m",
+  "sections": {"wire": {"csa": "2.5", "colour": ["BU"], "class": 5}}
+}

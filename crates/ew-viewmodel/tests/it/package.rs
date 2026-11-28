@@ -171,12 +171,20 @@ fn a_finding_about_his_own_part_offers_edit_part_at_the_field() {
     s.shutdown();
 }
 
-/// The cable markers' line says the stock has no marker that marks cables and offers Workshop stock…, which opens Parts
-/// on the stock in the dialog's place.
+/// With the generic cable marker taken out of the stock in Parts, the cable markers' line says the stock has no marker
+/// that marks cables and offers Workshop stock…, which opens Parts on the stock in the dialog's place.
 #[test]
 fn a_missing_marker_part_offers_the_workshop_stock() {
     let tmp = Tmp::new("package-stock");
     let mut s = tmp.sample_in(Mode::Gui, true, "907");
+    done(&mut s, "parts.stock", json!({}));
+    let marker = s
+        .parts_place()
+        .and_then(|p| p.found.iter().find(|f| f.offer.part_number == "EW-GEN-MRK-4"))
+        .map(|f| f.param())
+        .expect("the generic cable marker in the stock");
+    done(&mut s, "parts.open", json!({"part": marker}));
+    done(&mut s, "parts.stock", json!({"op": "remove"}));
     done(&mut s, "package.export", json!({}));
     let lacks = s
         .describe()

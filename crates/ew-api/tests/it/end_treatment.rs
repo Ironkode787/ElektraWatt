@@ -166,14 +166,17 @@ fn misfits(s: &Session) -> Vec<(String, Option<(String, Value)>)> {
         .collect()
 }
 
-/// The sample's 101.4 lands on -101G1:PE with a ring lug set by hand (no ring lug in the stock: no part); a twin ferrule
+/// The sample's 101.4 lands on -101G1:PE with a ring lug set by hand (the stock's ring lug M6, its sleeve the strip length); a twin ferrule
 /// set there instead has no second wire and a ferrule part of 0.75 mm² does not fit the 2.5 mm² wire (EW-MFG-009), whose
 /// quick fix gives the rule's ferrule back; a part the project does not hold is refused.
 #[test]
 fn an_end_set_by_hand_prints_as_set_and_a_misfit_is_reported() {
     let mut s = common::sample();
     let keys = ["to_end", "to_part", "to_strip"];
-    assert_eq!(cells(&s, "101.4", &keys), ["ring lug", "", ""]);
+    assert_eq!(
+        cells(&s, "101.4", &keys),
+        ["ring lug M6", "EW-GEN-LUG-2.5-M6", "6"]
+    );
     let (holder, member) = end_of(&s, "101.4", 1);
     let set = |s: &mut Session, value: Value| {
         run(
@@ -270,7 +273,7 @@ fn two_wires_at_one_clamp_keep_their_own_ends() {
     }
     assert_eq!(
         ends(&s, &star, "from_end"),
-        ["ring lug", "ferrule 0.75 GY", "bare"]
+        ["ring lug M6", "ferrule 0.75 GY", "bare"]
     );
     // 101.5 is pulled: the connections no other wire stands for go, the star keeps two wires.
     let gone: Vec<String> = {
@@ -300,7 +303,7 @@ fn two_wires_at_one_clamp_keep_their_own_ends() {
     };
     assert_eq!(
         [from_end_to("-101G1"), from_end_to("-X1031:PE")],
-        ["ring lug", "bare"]
+        ["ring lug M6", "bare"]
     );
 }
 
@@ -324,7 +327,9 @@ fn properties_set_either_end_of_a_wire() {
             })
             .expect("the end's command");
         run(&mut s, &cmd.name, cmd.params).expect("the end set by hand");
-        assert_eq!(cells(&s, "101.1", &[cell])[0], text.replace('_', " "));
+        // A ring lug names the stud of the stock's lug that fits the wire ("ring lug M6").
+        let shown = cells(&s, "101.1", &[cell]).remove(0);
+        assert!(shown.starts_with(&text.replace('_', " ")), "{shown}");
     }
 }
 

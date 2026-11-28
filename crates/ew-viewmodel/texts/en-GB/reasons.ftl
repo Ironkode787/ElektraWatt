@@ -319,7 +319,7 @@ reason-find-replace = A replace is previewed first
 # The parts table import.
 error-place-variant = The part has no variant { $p0 }
 reason-place-no-variants = The part placed has no variants
-reason-workshop-generic-held = The workshop stock holds the generic ferrules and markers already
+reason-workshop-generic-held = The workshop stock holds the generic stock parts already
 error-parts-import = The table is not read: { $p0 }
 reason-no-parts-map = No parts table is being mapped
 reason-no-import-set = No import's set is shown in Parts

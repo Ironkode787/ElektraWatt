@@ -102,9 +102,9 @@ data,Terminal markers,-X1031:SH,SH,,,1,EW-GEN-MRK-2,
 data,Strip markers,-X1011,-X1011,,,1,EW-GEN-MRK-2,does not fit its marker part
 data,Strip markers,-X1021,-X1021,,,1,EW-GEN-MRK-2,does not fit its marker part
 data,Strip markers,-X1031,-X1031,,,1,EW-GEN-MRK-2,does not fit its marker part
-data,Cable markers,-101W1,-101W1,,,2,,
-data,Cable markers,-103W1,-103W1,,,2,,
-data,Cable markers,-105W1,-105W1,,,2,,
+data,Cable markers,-101W1,-101W1,,,2,EW-GEN-MRK-4,
+data,Cable markers,-103W1,-103W1,,,2,EW-GEN-MRK-4,
+data,Cable markers,-105W1,-105W1,,,2,EW-GEN-MRK-4,
 data,Device labels,-101Q1,-101Q1,,,1,EW-GEN-MRK-3,
 data,Device labels,-101F1,-101F1,,,1,EW-GEN-MRK-3,
 data,Device labels,-101G1,-101G1,,,1,EW-GEN-MRK-3,

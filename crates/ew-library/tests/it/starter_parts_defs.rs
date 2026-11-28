@@ -1859,6 +1859,117 @@ pub(crate) fn defs() -> Vec<Def> {
                 None,
             )
         },
+        // The generic wires of the workshop stock: the control circuit's 0.75 mm², the mains' 1.5 mm² and the 2.5 mm²
+        // behind a 16 A breaker, in the colours of the colour profile (doc 07 §2.5).
+        wire(
+            "EW-GEN-WIRE-0.75-BK",
+            [
+                "Single-core wire 0.75 mm², fine-stranded, black",
+                "Montagedraad 0,75 mm², fijndradig, zwart",
+            ],
+            "0.75",
+            "BK",
+        ),
+        wire(
+            "EW-GEN-WIRE-0.75-BU",
+            [
+                "Single-core wire 0.75 mm², fine-stranded, blue",
+                "Montagedraad 0,75 mm², fijndradig, blauw",
+            ],
+            "0.75",
+            "BU",
+        ),
+        wire(
+            "EW-GEN-WIRE-0.75-DBU",
+            [
+                "Single-core wire 0.75 mm², fine-stranded, dark blue",
+                "Montagedraad 0,75 mm², fijndradig, donkerblauw",
+            ],
+            "0.75",
+            "DBU",
+        ),
+        wire(
+            "EW-GEN-WIRE-1.5-BK",
+            [
+                "Single-core wire 1.5 mm², fine-stranded, black",
+                "Montagedraad 1,5 mm², fijndradig, zwart",
+            ],
+            "1.5",
+            "BK",
+        ),
+        wire(
+            "EW-GEN-WIRE-1.5-BU",
+            [
+                "Single-core wire 1.5 mm², fine-stranded, blue",
+                "Montagedraad 1,5 mm², fijndradig, blauw",
+            ],
+            "1.5",
+            "BU",
+        ),
+        wire(
+            "EW-GEN-WIRE-1.5-GNYE",
+            [
+                "Single-core wire 1.5 mm², fine-stranded, green-yellow",
+                "Montagedraad 1,5 mm², fijndradig, groen-geel",
+            ],
+            "1.5",
+            "GNYE",
+        ),
+        wire(
+            "EW-GEN-WIRE-2.5-BK",
+            [
+                "Single-core wire 2.5 mm², fine-stranded, black",
+                "Montagedraad 2,5 mm², fijndradig, zwart",
+            ],
+            "2.5",
+            "BK",
+        ),
+        wire(
+            "EW-GEN-WIRE-2.5-BU",
+            [
+                "Single-core wire 2.5 mm², fine-stranded, blue",
+                "Montagedraad 2,5 mm², fijndradig, blauw",
+            ],
+            "2.5",
+            "BU",
+        ),
+        wire(
+            "EW-GEN-WIRE-2.5-DBU",
+            [
+                "Single-core wire 2.5 mm², fine-stranded, dark blue",
+                "Montagedraad 2,5 mm², fijndradig, donkerblauw",
+            ],
+            "2.5",
+            "DBU",
+        ),
+        wire(
+            "EW-GEN-WIRE-2.5-GNYE",
+            [
+                "Single-core wire 2.5 mm², fine-stranded, green-yellow",
+                "Montagedraad 2,5 mm², fijndradig, groen-geel",
+            ],
+            "2.5",
+            "GNYE",
+        ),
+        // A ring lug for an earth stud M6, for the wires of 1.5 to 2.5 mm².
+        Def {
+            number: "EW-GEN-LUG-2.5-M6",
+            kind: Some("ferrule"),
+            description: [
+                "Ring lug 1.5 to 2.5 mm², M6, insulated",
+                "Ringkabelschoen 1,5 tot 2,5 mm², M6, geïsoleerd",
+            ],
+            cps: Vec::new(),
+            template: Vec::new(),
+            contacts: Vec::new(),
+            tech: Vec::new(),
+            plc: None,
+            mech: None,
+            sections: Some(json!({"ferrule": {
+                "csa_min": "1.5", "csa_max": "2.5", "insulated": true, "sleeve": mm("6"), "colour": ["BU"],
+                "stud": "M6"}})),
+            unit: None,
+        },
         ferrule(
             "EW-GEN-FER-0.5",
             ["Ferrule 0.5 mm², insulated", "Adereindhuls 0,5 mm², geïsoleerd"],
@@ -1985,6 +2096,16 @@ pub(crate) fn defs() -> Vec<Def> {
                 "Apparaatlabel, 1 regel van 12 tekens",
             ],
             "device",
+            1,
+            12,
+        ),
+        marker(
+            "EW-GEN-MRK-4",
+            [
+                "Cable marker, 1 line of 12 characters",
+                "Kabelmerker, 1 regel van 12 tekens",
+            ],
+            "cable",
             1,
             12,
         ),
@@ -2207,6 +2328,28 @@ fn ferrule(number: &'static str, description: [&'static str; 2], csa: &str, twin
         mech: None,
         sections: Some(json!({"ferrule": section})),
         unit: None,
+    }
+}
+
+/// A generic single-core wire sold by the metre: fine-stranded copper (class 5) of `csa` mm² in the IEC 60757 colour
+/// `colour` (`GNYE` green-yellow: `GN` and `YE`).
+fn wire(number: &'static str, description: [&'static str; 2], csa: &str, colour: &str) -> Def {
+    let codes: Vec<&str> = match colour {
+        "GNYE" => vec!["GN", "YE"],
+        c => vec![c],
+    };
+    Def {
+        number,
+        kind: Some("wire"),
+        description,
+        cps: Vec::new(),
+        template: Vec::new(),
+        contacts: Vec::new(),
+        tech: Vec::new(),
+        plc: None,
+        mech: None,
+        sections: Some(json!({"wire": {"csa": csa, "colour": codes, "class": 5}})),
+        unit: Some("m"),
     }
 }
 

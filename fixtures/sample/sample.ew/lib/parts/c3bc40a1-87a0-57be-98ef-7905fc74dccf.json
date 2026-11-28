@@ -1,0 +1,28 @@
+{
+  "$k": "part",
+  "id": "c3bc40a1-87a0-57be-98ef-7905fc74dccf",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "00f366ed-c243-57cd-9e2b-9869213084a6",
+  "version": "0.1.1",
+  "sha256": "sha256:8a120e16ab30602a5e8f29948a466e41e5b2d7b545f5611275320f1bb2abb2f3",
+  "meta": {
+    "key": "EW-GEN-LUG-2.5-M6",
+    "licence": "CC0-1.0",
+    "sources": ["ew.original"],
+    "confidence": {"part": "test", "sections.ferrule": "unverified"}
+  },
+  "kind": "ferrule",
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-LUG-2.5-M6",
+  "description": {
+    "en": "Ring lug 1.5 to 2.5 mm², M6, insulated",
+    "nl": "Ringkabelschoen 1,5 tot 2,5 mm², M6, geïsoleerd"
+  },
+  "sections": {
+    "ferrule": {"csa_min": "1.5", "csa_max": "2.5", "insulated": true, "sleeve": 6000000, "colour": ["BU"], "stud": "M6"}
+  }
+}

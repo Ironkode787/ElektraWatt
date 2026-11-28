@@ -70,8 +70,9 @@ const VERSION: &str = "0.1.0";
 /// since the pushbuttons and the lamps go in a 22 mm cut-out of a door with their round fronts, the enclosure names its
 /// door, edge margin and usable depth, and the door coupling handle EW-GEN-HDL-1 was added (doc 12 §3.8); the cable
 /// glands EW-GEN-GLD-M16 to -M40 were added and the cables EW-GEN-CBL-2, -17 and -25 give their outer diameter (doc 12
-/// §3.9).
-const LIBRARY_VERSION: &str = "0.22.0";
+/// §3.9), 0.23.0 since the workshop stock's wires EW-GEN-WIRE-…, the ring lug EW-GEN-LUG-2.5-M6 and the cable marker
+/// EW-GEN-MRK-4 were added (the sample's own lists named no part for its wires, its ring lug and its cable markers).
+const LIBRARY_VERSION: &str = "0.23.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -529,7 +530,8 @@ fn the_shipped_library_is_the_generated_one() {
 /// The layout tools use them; they carry no function template.
 fn is_layout(kind: &PartKind) -> bool {
     // the generic cable carries no template either: `the_generic_cable_has_its_cores` checks it; nor do the tubes
-    // and the fittings, whose fluid section is their data, nor the ferrules and the markers, whose sections are theirs
+    // and the fittings, whose fluid section is their data, nor the wires, the ferrules and the markers, whose sections are
+    // theirs
     matches!(
         kind,
         PartKind::Enclosure
@@ -539,6 +541,7 @@ fn is_layout(kind: &PartKind) -> bool {
             | PartKind::EndBracket
             | PartKind::Cable
             | PartKind::Tube
+            | PartKind::Wire
             | PartKind::Accessory
             | PartKind::Ferrule
             | PartKind::Marker

@@ -195,8 +195,8 @@ data,-101W1 BK,ext. L2,,-X1011:L2,b,L2,BK,2.5,core,,,101,cable,cable,—,ferrule
 data,-101W1 GY,ext. L3,,-X1011:L3,b,L3,GY,2.5,core,,,101,cable,cable,—,ferrule 2.5 BU,,EW-GEN-FER-2.5,,10,,
 data,-101W1 GNYE,ext. PE,,-X1011:PE,b,PE,GNYE,2.5,core,,,101,cable,cable,—,ferrule 2.5 BU,,EW-GEN-FER-2.5,,10,,
 data,-101W1 BU,ext. N,,-X1011:N,b,N,BU,2.5,core,,,101,cable,cable,—,ferrule 2.5 BU,,EW-GEN-FER-2.5,,10,,
-data,101.1,-X1011:L1,a,-101Q1,1,L1,BK,1.5,rule,,,101,400,typed,ferrule 1.5 BK,ferrule 1.5 BK,EW-GEN-FER-1.5,EW-GEN-FER-1.5,8,8,-101Q1:1,-X1011:L1
-data,101.2,-X1011:L2,a,-101Q1,3,L2,BK,1.5,rule,,,101,190,routed,ferrule 1.5 BK,ferrule 1.5 BK,EW-GEN-FER-1.5,EW-GEN-FER-1.5,8,8,-101Q1:3,-X1011:L2
+data,101.1,-X1011:L1,a,-101Q1,1,L1,BK,1.5,rule,,EW-GEN-WIRE-1.5-BK,101,400,typed,ferrule 1.5 BK,ferrule 1.5 BK,EW-GEN-FER-1.5,EW-GEN-FER-1.5,8,8,-101Q1:1,-X1011:L1
+data,101.2,-X1011:L2,a,-101Q1,3,L2,BK,1.5,rule,,EW-GEN-WIRE-1.5-BK,101,190,routed,ferrule 1.5 BK,ferrule 1.5 BK,EW-GEN-FER-1.5,EW-GEN-FER-1.5,8,8,-101Q1:3,-X1011:L2
 ```
 
 The cores of the supply cable `-101W1` come first: each is cut with its cable, so its length says `cable`, and the

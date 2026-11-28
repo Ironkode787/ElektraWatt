@@ -1,0 +1,22 @@
+{
+  "$k": "part",
+  "id": "e63d17cd-1631-5e8e-8315-86a8a5849640",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "0646221a-8e6c-5e6c-b15b-3d22df49a3a4",
+  "version": "0.1.1",
+  "sha256": "sha256:71fe4fb1b6d3cb39a8f2be2e95b00f4ed62ac42ebf071a46c186b6270ef9e755",
+  "meta": {"key": "EW-GEN-WIRE-0.75-BK", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "kind": "wire",
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-WIRE-0.75-BK",
+  "description": {
+    "en": "Single-core wire 0.75 mm², fine-stranded, black",
+    "nl": "Montagedraad 0,75 mm², fijndradig, zwart"
+  },
+  "unit": "m",
+  "sections": {"wire": {"csa": "0.75", "colour": ["BK"], "class": 5}}
+}

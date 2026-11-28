@@ -38,7 +38,7 @@ pub struct WireRecord {
     /// The effective colour with its source.
     pub colour: Option<Prov<ColourSpec>>,
     /// The wire part the wire is cut from: the one its inheritance chain names, else the workshop stock's
-    /// ([`wire_part_of`]).
+    /// ([`wire_part_of`]); none for a cable's core, which is cut with its cable.
     pub wire_part: Option<PartRef>,
     /// The printed number (`101.1`); `None` for a cable core and a wire drawn on no page.
     pub number: Option<String>,
@@ -215,7 +215,8 @@ impl Query for WireRecordSet {
                     let mut wire = w.clone();
                     orient_wire(q, &mut wire);
                     let props = props.wires.get(&w.id).cloned().unwrap_or_default();
-                    let wire_part = wire_part_of(q, &props);
+                    // A cable's core is cut with its cable: no wire part of the stock is taken for it.
+                    let wire_part = wire.core.is_none().then(|| wire_part_of(q, &props)).flatten();
                     let ends = [0, 1].map(|i| EndRecord {
                         treatment: EndTreatment::External,
                         part: None,

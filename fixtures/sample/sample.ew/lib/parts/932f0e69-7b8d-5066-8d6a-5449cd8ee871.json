@@ -1,0 +1,22 @@
+{
+  "$k": "part",
+  "id": "932f0e69-7b8d-5066-8d6a-5449cd8ee871",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "c4acb3a1-1989-5916-a343-f18f6b84711a",
+  "version": "0.1.1",
+  "sha256": "sha256:37917fc14bd37c2e84ddbbc0a2f9e3c4075cf87bf6df233d5ef0eb32705b4ad6",
+  "meta": {"key": "EW-GEN-WIRE-1.5-GNYE", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "kind": "wire",
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-WIRE-1.5-GNYE",
+  "description": {
+    "en": "Single-core wire 1.5 mm², fine-stranded, green-yellow",
+    "nl": "Montagedraad 1,5 mm², fijndradig, groen-geel"
+  },
+  "unit": "m",
+  "sections": {"wire": {"csa": "1.5", "colour": ["GN", "YE"], "class": 5}}
+}

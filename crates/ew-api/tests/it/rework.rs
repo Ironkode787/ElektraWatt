@@ -509,8 +509,8 @@ fn the_labels_for_the_changes_hold_a_new_strips_marker() {
 }
 
 /// A row a person did not make by name says why (doc 13 §3.5): 101.15 made 1.5 mm² on its own connection, as its
-/// Size cell would, is a Replace without a reason, and 101.14, its twin ferrule's partner at -101G1:+#1, is re-made
-/// because of it. 104.8 has no connection of its own: set on the one it shares with 104.4, the size reaches both, and
+/// Size cell would, is a Replace whose only reason is its wire part's (the stock gives it by size and colour, and has
+/// none of 1.5 mm² DBU), and 101.14, its twin ferrule's partner at -101G1:+#1, is re-made because of it. 104.8 has no connection of its own: set on the one it shares with 104.4, the size reaches both, and
 /// 104.8's row says so.
 #[test]
 fn a_consequence_says_why_it_is_there() {
@@ -536,7 +536,8 @@ fn a_consequence_says_why_it_is_there() {
     };
     let by_hand = row(&csv, "101.15");
     assert!(
-        by_hand.starts_with("data,Replace,101.15,") && by_hand.ends_with(','),
+        by_hand.starts_with("data,Replace,101.15,")
+            && by_hand.ends_with(",the workshop's Stock gives its wire part by its size and colour"),
         "{by_hand}"
     );
     let partner = row(&csv, "101.14");
@@ -548,7 +549,7 @@ fn a_consequence_says_why_it_is_there() {
     let (_, csv) = resized(&dir, shared);
     let follows = row(&csv, "104.8");
     assert!(
-        follows.ends_with(",its size is set on a connection it shares with 104.4"),
+        follows.contains(",its size is set on a connection it shares with 104.4"),
         "{follows}"
     );
 }
@@ -602,8 +603,8 @@ fn the_labels_for_the_changes_are_named() {
 }
 
 /// What only a workshop setting changed says that setting by its name (doc 13 §3.5): a routed length made with another
-/// Reserve per end says so, not that Route laid its way again, and a wire part the workshop's stock now gives a wire
-/// of its size and colour says that.
+/// Reserve per end says so, not that Route laid its way again, and a wire part the workshop's stock now gives first to a
+/// wire of its size and colour says that.
 #[test]
 fn a_change_a_workshop_setting_made_names_it() {
     let base = ew_testdir::Tmp::new("ew-rework-setting");
@@ -633,7 +634,7 @@ fn a_change_a_workshop_setting_made_names_it() {
         .iter()
         .map(|r| serde_json::json!({"copy": r.copy.to_string()}))
         .collect();
-    stock.push(serde_json::json!({"copy": part.to_string()}));
+    stock.insert(0, serde_json::json!({"copy": part.to_string()}));
     common::run_cmd(
         &mut now,
         "workshop.stock",
