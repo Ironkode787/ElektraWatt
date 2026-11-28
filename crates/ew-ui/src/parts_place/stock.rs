@@ -173,30 +173,10 @@ fn add_picker(
     let mut picked: Option<String> = None;
     let name = strings::format(key!("parts-stock-add-name"), &[word]);
     ui.add_enabled_ui(refusal.is_none(), |ui| {
-        let r = components::choice(
-            ui,
-            egui::ComboBox::from_id_salt(("parts-stock-add", kind))
-                .selected_text(strings::text(key!("parts-stock-add-one")))
-                .width(ui.available_width()),
-            |ui| {
-                // Read when the picker opens, not every frame.
-                let offers = shell.stock_offers(kind);
-                if offers.is_empty() {
-                    ui.label(strings::text(key!("parts-stock-add-none")));
-                }
-                for o in &offers {
-                    let words = format!(
-                        "{} {} \u{b7} {}",
-                        o.offer.part_number,
-                        o.offer.manufacturer,
-                        ew_viewmodel::shell::parts_place::lives_word(&o.lives)
-                    );
-                    if ui.selectable_label(false, words).clicked() {
-                        picked = Some(o.param());
-                    }
-                }
-            },
-        );
+        let combo = egui::ComboBox::from_id_salt(("parts-stock-add", kind))
+            .selected_text(strings::text(key!("parts-stock-add-one")))
+            .width(ui.available_width());
+        let r = components::choice(ui, combo, |ui| offers(ui, shell, kind, &mut picked));
         r.response
             .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
         if let Some(why) = refusal {
@@ -205,6 +185,25 @@ fn add_picker(
     });
     if let Some(part) = picked {
         events.push(Event::Action("parts.stock", json!({ "op": "add", "part": part })));
+    }
+}
+
+/// The rows of Add… under kind `kind`, read when the picker opens and not every frame; the one clicked into `picked`.
+fn offers(ui: &mut Ui, shell: &ShellModel, kind: &str, picked: &mut Option<String>) {
+    let offers = shell.stock_offers(kind);
+    if offers.is_empty() {
+        ui.label(strings::text(key!("parts-stock-add-none")));
+    }
+    for o in &offers {
+        let words = format!(
+            "{} {} \u{b7} {}",
+            o.offer.part_number,
+            o.offer.manufacturer,
+            ew_viewmodel::shell::parts_place::lives_word(&o.lives)
+        );
+        if ui.selectable_label(false, words).clicked() {
+            *picked = Some(o.param());
+        }
     }
 }
 

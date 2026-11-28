@@ -675,7 +675,13 @@ fn group_fields(
                 ui.horizontal(|ui| {
                     let plate = "sections.enclosure.plate";
                     let word = ew_viewmodel::shell::part_dialog::field_label(plate);
-                    part_picker(ui, open, (plate, &word), strings::text(key!("parts-choose-plate")), events);
+                    part_picker(
+                        ui,
+                        open,
+                        (plate, &word),
+                        strings::text(key!("parts-choose-plate")),
+                        events,
+                    );
                     if ui.button(strings::text(key!("parts-new-plate"))).clicked() {
                         events.push(Event::Action(
                             "parts.new",
@@ -716,8 +722,7 @@ pub(super) fn part_picker(
     let name = strings::format(key!("parts-choose-name"), &[word]);
     let r = components::choice(
         ui,
-        egui::ComboBox::from_id_salt(("parts-choose", field))
-            .selected_text(label),
+        egui::ComboBox::from_id_salt(("parts-choose", field)).selected_text(label),
         |ui| {
             for (number, words) in open.offers(field) {
                 if ui.selectable_label(false, words).clicked() {
