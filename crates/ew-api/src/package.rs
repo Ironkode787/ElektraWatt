@@ -1094,19 +1094,45 @@ fn leave_out(value: &mut serde_json::Value, path: &[&str]) -> bool {
 }
 
 /// What a label file holds, as Contents says it (doc 13-package §8.2): its labels, the marker they are printed on with
-/// the marker part's own description ("84 labels on EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters"), and where a
-/// label of its set goes (`ew_derive::text::label_goes`).
+/// the marker part's own description and the lines and characters its marker section gives ("84 labels on
+/// EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters"; "on EW-GEN-MRK-2, Terminal marker for 5.2 mm terminals, 1 line
+/// of 4 characters"), and where a label of its set goes (`ew_derive::text::label_goes`).
 fn label_file_about(q: &Q, f: &crate::labels::LabelFile, lang: Option<&LangTag>) -> Text {
+    let tag = ew_l10n::render::language_for(lang, &crate::catalogue().tags()).to_owned();
     let part = f.marker_part.as_ref().and_then(|number| {
-        q.parts()
+        let (_, c) = q
+            .parts()
             .iter()
-            .find(|(_, c)| c.item.part_number.as_str() == number)
-            .map(|(_, c)| ew_derive::text_in(&c.item.description, lang).to_owned())
+            .find(|(_, c)| c.item.part_number.as_str() == number)?;
+        let description = ew_derive::text_in(&c.item.description, lang).to_owned();
+        let size = c
+            .item
+            .sections
+            .marker
+            .as_ref()
+            .and_then(|m| Some((m.lines?, m.chars?)))
+            .map(|(lines, chars)| {
+                counted(key!("package-marker-size"), usize::from(lines))
+                    .with("chars", if chars == 1 { "one" } else { "many" })
+                    .with("c", chars.to_string())
+            })
+            // The starter markers' descriptions say their size in the same words: said once.
+            .filter(|size| !description.contains(&crate::catalogue().text_or_english(size, &tag)));
+        let what: Vec<ew_l10n::TextArg> = (!description.is_empty())
+            .then(|| description.into())
+            .into_iter()
+            .chain(size.map(Into::into))
+            .collect();
+        Some(what)
     });
+    let comma = || Text::bare(ew_l10n::TextArg::Plain(", ".to_owned()));
     let held = match (&f.marker_part, part) {
-        (Some(number), Some(description)) => counted(key!("package-about-labels-on"), f.count)
+        (Some(number), Some(what)) if what.is_empty() => {
+            counted(key!("package-about-labels-on-bare"), f.count).with("part", number.clone())
+        }
+        (Some(number), Some(what)) => counted(key!("package-about-labels-on"), f.count)
             .with("part", number.clone())
-            .with("what", description),
+            .with("what", Text::bare(ew_l10n::List::new(what, comma(), comma()))),
         (Some(_), None) => counted(key!("package-about-labels"), f.count),
         (None, _) => counted(key!("package-about-labels-no-part"), f.count),
     };

@@ -937,6 +937,17 @@ package-about-labels-on = { $count ->
         [one] 1 label
        *[many] { $n } labels
     } on { $part }, { $what }.
+package-about-labels-on-bare = { $count ->
+        [one] 1 label
+       *[many] { $n } labels
+    } on { $part }.
+package-marker-size = { $count ->
+        [one] 1 line
+       *[many] { $n } lines
+    } of { $chars ->
+        [one] 1 character
+       *[many] { $c } characters
+    }
 package-about-label-file = { $p0 } { $p1 }
 package-contents-builds = This package builds { $p0 }.
 package-contents-elsewhere-in = the devices of { $p0 } ({ $p1 })

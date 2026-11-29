@@ -743,3 +743,50 @@ fn the_revision_stands_once_for_the_status_bar_and_the_package() {
     let plan = newer.package_plan(&ask());
     assert!(plan.draft() && plan.revision.as_deref() == Some("V1.0"));
 }
+
+/// Contents says of a label file the marker it is printed on by its own description and the lines and characters its
+/// marker section gives (doc 13-package §8.2): the terminal marker EW-GEN-MRK-2, whose description names no size, holds
+/// 1 line of 4 characters; the wire marker's description names its size, said once. A marker with no description (as
+/// one of one's own may come) is said by its size alone, and one without a size by its number alone: no "on X, .".
+#[test]
+fn contents_says_each_markers_size_from_its_part() {
+    use ew_schema::{LibDocument, Sha256};
+    let contents = |lib: Vec<LibDocument>| {
+        let (project, records, _) = common::sample_records();
+        let s = common::session_of(project, records, lib);
+        let (_, entries) = package(&s, &ask());
+        String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8")
+    };
+    let (_, _, lib) = common::sample_records();
+    let sample = contents(lib.clone());
+    for words in [
+        "20 labels on EW-GEN-MRK-2, Terminal marker for 5.2 mm terminals, 1 line of 4 characters. One on each terminal",
+        "84 labels on EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters. One at each end",
+    ] {
+        assert!(sample.contains(words), "{words}: {sample}");
+    }
+    let own = |lines: Option<u8>| {
+        lib.iter()
+            .cloned()
+            .map(|d| match d {
+                LibDocument::Part(mut copy) if copy.item.part_number.as_str() == "EW-GEN-MRK-2" => {
+                    copy.item.description = ew_mltext::MlText::default();
+                    let marker = copy.item.sections.marker.as_mut().expect("a marker section");
+                    marker.lines = lines;
+                    marker.chars = Some(8);
+                    copy.sha256 = Sha256(ew_format::library_copy_hash(&LibDocument::Part(copy.clone())).unwrap());
+                    LibDocument::Part(copy)
+                }
+                other => other,
+            })
+            .collect::<Vec<_>>()
+    };
+    let sized = contents(own(Some(2)));
+    assert!(
+        sized.contains("20 labels on EW-GEN-MRK-2, 2 lines of 8 characters. One on each terminal"),
+        "{sized}"
+    );
+    let bare = contents(own(None));
+    assert!(bare.contains("20 labels on EW-GEN-MRK-2. One on each terminal"), "{bare}");
+    assert!(!bare.contains(", ."), "{bare}");
+}
