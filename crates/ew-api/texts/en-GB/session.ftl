@@ -956,7 +956,10 @@ package-about-label-misfits = { $count ->
     }
 package-contents-builds = This package builds { $p0 }.
 package-contents-elsewhere-in = the devices of { $p0 } ({ $p1 })
-package-contents-builds-elsewhere = This package builds { $p0 }. Not fitted in it, though on the parts list and in the label files, to go with the cabinet: { $p1 }.
+package-contents-builds-elsewhere = This package builds { $cabinets }. Not fitted in { $count ->
+        [one] it
+       *[many] them
+    }, though on the parts list and in the label files: { $elsewhere }.
 package-about-labels-no-part = { $count ->
         [one] 1 label
        *[many] { $n } labels

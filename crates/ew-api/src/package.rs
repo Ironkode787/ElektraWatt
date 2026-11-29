@@ -1150,8 +1150,10 @@ fn label_file_about(q: &Q, f: &crate::labels::LabelFile, lang: Option<&LangTag>)
 }
 
 /// Which cabinet the package builds and what lies elsewhere, from the locations (doc 13-package §8.2): the cabinets of
-/// the layout, and per other location the devices with a part (on the parts list and in the label files) that the
-/// cabinet's fitter does not fit ("the devices of +FLD (-103M1, -104B1)"); `None` for a project without a layout.
+/// the layout ("+CAB", "+CAB and +UP"), and per other location the devices with a part (on the parts list and in the
+/// label files) that the cabinets' fitter does not fit ("the devices of +FLD (-103M1, -104B1)"): a location of no
+/// cabinet of the layout, which may be the field or a cabinet not laid out, so the line says only that they are not
+/// fitted in it; `None` for a project without a layout.
 fn builds_line(q: &Q) -> Option<Text> {
     use std::collections::BTreeMap;
     let mut spaces: Vec<ew_ids::Id<ew_schema::LayoutSpace>> =
@@ -1160,10 +1162,15 @@ fn builds_line(q: &Q) -> Option<Text> {
         return None;
     }
     spaces.sort();
-    let cabinets: Vec<String> = spaces
-        .iter()
-        .map(|s| ew_derive::layout::cabinet_name(q, *s))
-        .collect();
+    let count = spaces.len();
+    let cabinets = Text::bare(ew_l10n::List::new(
+        spaces
+            .iter()
+            .map(|s| ew_l10n::TextArg::Plain(ew_derive::layout::cabinet_name(q, *s)))
+            .collect(),
+        ew_derive::text!("part-fields-between"),
+        ew_derive::text!("part-fields-and"),
+    ));
     let mut elsewhere: BTreeMap<ew_mltext::NaturalKey, (String, Vec<(ew_mltext::NaturalKey, String)>)> =
         BTreeMap::new();
     for (id, d) in q.devices().iter() {
@@ -1181,7 +1188,6 @@ fn builds_line(q: &Q) -> Option<Text> {
             .1
             .push((ew_mltext::natural_key(&tag), tag));
     }
-    let cabinets = cabinets.join(", ");
     if elsewhere.is_empty() {
         return Some(text!("package-contents-builds", cabinets));
     }
@@ -1194,11 +1200,14 @@ fn builds_line(q: &Q) -> Option<Text> {
         })
         .collect();
     let between = || Text::bare(ew_l10n::TextArg::Plain("; ".to_owned()));
-    Some(text!(
-        "package-contents-builds-elsewhere",
-        cabinets,
-        Text::bare(ew_l10n::List::new(places, between(), between()))
-    ))
+    Some(
+        counted(key!("package-contents-builds-elsewhere"), count)
+            .with("cabinets", cabinets)
+            .with(
+                "elsewhere",
+                Text::bare(ew_l10n::List::new(places, between(), between())),
+            ),
+    )
 }
 
 /// Contents.txt (doc 13-package §8.2): what the package is for (for a built cabinet first that the work since the

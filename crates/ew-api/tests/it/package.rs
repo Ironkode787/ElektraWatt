@@ -819,3 +819,37 @@ fn contents_says_how_many_labels_do_not_fit_their_marker() {
         .count();
     assert_eq!(unfit, 4, "the rows' own remark");
 }
+
+/// Contents names every cabinet the package builds as a list, its sentence in the plural for two (doc 13-package
+/// §8.2), and says of the devices of another location only that they are not fitted in it: a location of no cabinet of
+/// the layout may be a cabinet not laid out as well as the field. The sample given a second layout space, for its
+/// location +UP.
+#[test]
+fn contents_names_two_cabinets_as_a_list() {
+    let (project, mut records, lib) = common::sample_records();
+    let up: ew_ids::Id<ew_schema::StructureNode> =
+        ew_ids::Id::from_uuid("019b76da-a803-7000-8000-000000000003".parse().unwrap());
+    let mut second = records
+        .iter()
+        .find_map(|r| match r {
+            Record::LayoutSpace(s) => Some(s.clone()),
+            _ => None,
+        })
+        .expect("the sample's layout space");
+    second.id = ew_ids::Id::from_uuid("019b76da-ffff-7000-8000-00000000ffff".parse().unwrap());
+    second.location = up;
+    second.name = None;
+    records.push(Record::LayoutSpace(second));
+    let s = common::session_of(project, records, lib);
+    let (_, entries) = package(&s, &ask());
+    let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
+    let line = contents
+        .lines()
+        .find(|l| l.starts_with("This package builds "))
+        .unwrap_or_else(|| panic!("{contents}"));
+    assert!(
+        line.starts_with("This package builds +CAB and +UP. Not fitted in them, though on the parts list and in the label files: the devices of +FLD ("),
+        "{line}"
+    );
+    assert!(!line.contains("to go with"), "{line}");
+}

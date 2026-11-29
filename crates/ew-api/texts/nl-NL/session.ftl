@@ -941,7 +941,10 @@ package-about-label-misfits = { $count ->
     }
 package-contents-builds = Dit pakket bouwt { $p0 }.
 package-contents-elsewhere-in = de apparaten van { $p0 } ({ $p1 })
-package-contents-builds-elsewhere = Dit pakket bouwt { $p0 }. Niet erin gemonteerd, al staan ze in de stuklijst en de labelbestanden, om met de kast mee te gaan: { $p1 }.
+package-contents-builds-elsewhere = Dit pakket bouwt { $cabinets }. Niet { $count ->
+        [one] erin
+       *[many] daarin
+    } gemonteerd, al staan ze in de stuklijst en de labelbestanden: { $elsewhere }.
 package-about-labels-no-part = { $count ->
         [one] 1 label
        *[many] { $n } labels

@@ -3,7 +3,7 @@ Package for the workshop, revision V1.0, made on 2026-11-27
 
 DRAFT: revision V1.0 is open, not released. Every page of the drawings says "Draft V1.0: not released".
 
-This package builds +CAB. Not fitted in it, though on the parts list and in the label files, to go with the cabinet: the devices of +FLD (-103M1, -104B1, -201M1, -201M2).
+This package builds +CAB. Not fitted in it, though on the parts list and in the label files: the devices of +FLD (-103M1, -104B1, -201M1, -201M2).
 
 Before it went to the workshop the project was checked: the release check found no error, no warning and no info.
 
