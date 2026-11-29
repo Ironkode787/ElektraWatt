@@ -11,7 +11,7 @@
 //! report kind (ReportKindDef::rows)  →  RowSet (typed cells, stable RowIds)       [kinds, rowset]
 //!   → manual selection, filter, sort, group                                       [arrange]
 //!   = report_rows(block)                                         (BlockRows, Memo)
-//!   → slice into pages by the form's list area, number the folios, fill titles   [layout, paginate]
+//!   → slice into pages by the lines the rows are drawn on, number, fill titles   [lines, layout, paginate]
 //!   = report_block_pages(block, toc_pages)                    (BlockPages, Memo)
 //!   → ReportEngine: the ReportPagesProvider that page_order calls                 [queries]
 //! ```
@@ -52,6 +52,7 @@ pub mod csv;
 mod kind;
 pub mod kinds;
 pub mod layout;
+pub mod lines;
 pub mod paginate;
 pub mod per_end;
 pub mod printed;
@@ -70,7 +71,7 @@ pub use kind::{
 };
 pub use kinds::{cable_length_words, hole_owner_words, length_source_cell};
 pub use layout::{Layouts, PageLayout};
-pub use paginate::{BlockSpec, Break, Continuation, Slice, paginate};
+pub use paginate::{BlockSpec, Break, Continuation, Measure, Slice, paginate};
 pub use per_end::{EndColumn, EndLine, per_end};
 pub use printed::printed;
 pub use queries::{BlockPages, BlockRows, ReportEngine, arranged, engine, project_rows, rows_of};

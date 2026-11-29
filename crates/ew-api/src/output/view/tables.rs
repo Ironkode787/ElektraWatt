@@ -290,8 +290,13 @@ fn row_links(q: &Q, r: &Row) -> Vec<TableLink> {
         .collect()
 }
 
-/// The printed table of a generated page (see the module documentation).
+/// The printed table of a generated page (see the module documentation): the lines of its rows as its pagination
+/// counted them (`ew_reports::lines`), the heading lines above them, broken by the one measure of both
+/// ([`ew_scene::table::wrap_table`]).
 fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
+    let Some(block) = q.report_blocks().get(g.block) else {
+        return TableView::default();
+    };
     let set = q.get::<BlockRows>(g.block);
     let lang = ew_derive::print_language(q);
     let in_lang = |m: &MlText| ew_derive::text_in(m, lang.as_ref()).to_owned();
@@ -300,41 +305,14 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
         lang: lang.clone(),
         ..RenderOptions::default()
     };
-    let block = q.report_blocks().get(g.block);
     // The printed columns (doc 09 §3.8), as Export list… writes them.
-    let kind = block.and_then(|b| match &b.source {
-        ReportSource::Kind(kind) => Some(kind.clone()),
-        _ => None,
-    });
-    let printed = ew_reports::printed(
-        block.map(|b| b.columns.as_slice()).unwrap_or_default(),
-        kind.as_ref(),
-        &set,
-    );
-    // A page that prints each end of a wire on a line of its own (doc 13 §3.1): its columns, a pair as one.
-    let per_end = block.and_then(|b| ew_reports::per_end(b));
-    let columns = match &per_end {
-        Some(form) => form
-            .iter()
-            .map(|c| TableColumn {
-                header: in_lang(&c.heading),
-                weight: c.weight,
-            })
-            .collect(),
-        None => printed
-            .iter()
-            .map(|&(_, weight, heading)| TableColumn {
-                header: in_lang(heading),
-                weight,
-            })
-            .collect(),
-    };
-    let line = |m: Option<&MlText>| m.filter(|m| !m.is_empty()).map(in_lang);
-    let caption = line(block.map(|b| &b.caption));
-    let legend = line(block.map(|b| &b.legend));
+    let form = ew_reports::lines::PageForm::of(block, &set, lang.as_ref());
+    let line = |m: &MlText| (!m.is_empty()).then(|| in_lang(m));
+    let caption = line(&block.caption);
+    let legend = line(&block.legend);
     if let Some(note) = &g.note {
         return TableView {
-            columns,
+            columns: form.columns,
             rows: Vec::new(),
             note: Some(in_lang(note)),
             caption,
@@ -344,162 +322,126 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
     }
     let end = (g.rows.end as usize).min(set.rows.len());
     let start = (g.rows.start as usize).min(end);
-    let overview =
-        block.is_some_and(|b| matches!(b.source, ReportSource::Kind(ReportKind::RevisionOverview)));
-    let pages_column = set.column("pages").filter(|_| overview);
-    let cell = |r: &Row, i: usize| match pages_column
-        .filter(|p| *p == i)
-        .and_then(|_| revision_pages(q, r))
-    {
-        Some(pages) => render(q, &pages, &opts),
-        None => r.cells.get(i).map(|c| render(q, c, &opts)).unwrap_or_default(),
+    // The cell the pagination cannot know is measured empty, as the pagination measured it, and printed on its row's
+    // first line once the rows are broken (`ew_reports::lines::late_column`).
+    let late = ew_reports::lines::late_column(block, &set);
+    let cell = |r: &Row, i: usize| -> String {
+        if late == Some(i) {
+            return String::new();
+        }
+        r.cells.get(i).map(|c| render(q, c, &opts)).unwrap_or_default()
     };
-    // The block's head, above the rows of its first page (`ew_reports::page_head`): what the pagination left room for.
-    let head: Vec<TableRow> = block
-        .filter(|_| start == 0)
-        .map(|b| ew_reports::page_head(q, b))
-        .unwrap_or_default()
-        .iter()
-        .map(|t| TableRow {
-            kind: TableRowKind::Heading,
-            cells: vec![ew_derive::text_in(&ew_reports::words::in_languages(t), lang.as_ref()).to_owned()],
-            links: Vec::new(),
-        })
-        .collect();
-    let wrap = |view: TableView| {
-        let (has_caption, has_legend) = (view.caption.is_some(), view.legend.is_some());
-        let frame = q.get::<PageFrameOf>(page);
-        let sheet = frame
-            .as_ref()
-            .as_ref()
-            .map_or(ew_scene::forms::SheetMap::IDENTITY, |f| {
-                ew_scene::forms::SheetMap::of(&f.form)
-            });
-        let area = frame.as_ref().as_ref().map_or_else(
-            || ew_schema::ListArea::house(has_caption, has_legend),
-            |f| {
-                f.form
-                    .list_area(f.title_block.as_deref(), has_caption, has_legend)
-            },
-        );
-        ew_scene::table::wrap_table(
-            view,
-            &area,
-            sheet,
-            ew_reports::fonts(q),
-            &ew_reports::text_style_table(q),
-        )
-    };
-    if let Some(form) = &per_end {
-        let rows = head
-            .into_iter()
-            .chain(
-                set.rows[start..end]
-                    .iter()
-                    .flat_map(|r| per_end_rows(q, r, form, &cell, &in_lang)),
-            )
-            .collect();
-        return wrap(TableView {
-            columns,
-            rows,
-            note: None,
-            caption,
-            legend,
-            edges: None,
+    // The heading lines above the rows (the block's head, or the heading the rows run on under): what the pagination
+    // left room for.
+    let mut rows: Vec<TableRow> = ew_reports::lines::lead_lines(
+        q,
+        block,
+        &set,
+        u32::try_from(start).unwrap_or(u32::MAX),
+        &cell,
+        lang.as_ref(),
+    )
+    .into_iter()
+    .map(|t| TableRow {
+        kind: TableRowKind::Heading,
+        cells: vec![t],
+        links: Vec::new(),
+    })
+    .collect();
+    // Per printed line, the late cell it prints after the break: its column, its text and its links.
+    let mut late_cells: Vec<Option<(usize, String, Vec<TableLink>)>> = vec![None; rows.len()];
+    for r in &set.rows[start..end] {
+        let links = row_links(q, r);
+        // A row that links to a placement is where Follow reference from that device lands (doc 12 §5.4): its first
+        // printed cell without a link of its own.
+        let placement = r.links.iter().find_map(|l| match l.target {
+            LinkTarget::Placement(p) if !form.is_per_end() => Some(p),
+            _ => None,
         });
-    }
-    let rows = head
-        .into_iter()
-        .chain(set.rows[start..end].iter().map(|r| {
-            let kind = match r.kind {
-                RowKind::Data => TableRowKind::Data,
-                RowKind::Heading | RowKind::GroupHeader | RowKind::GroupFooter => TableRowKind::Heading,
-            };
-            let cells = match kind {
-                // A heading prints its first cell across the row.
-                TableRowKind::Heading => vec![cell(r, 0)],
-                TableRowKind::Data => printed.iter().map(|&(i, _, _)| cell(r, i)).collect(),
-                TableRowKind::Continuation | TableRowKind::HeadingContinuation => Vec::new(),
-            };
-            // The links of the printed cells, at their printed column.
-            let mut links: Vec<TableLink> = row_links(q, r)
-                .into_iter()
+        for (k, printed) in form.lines(r, &cell, lang.as_ref()).into_iter().enumerate() {
+            // The links of the printed cells, on the line and in the column that prints them.
+            let mut line_links: Vec<TableLink> = links
+                .iter()
                 .filter_map(|l| {
-                    let column = printed.iter().position(|&(i, _, _)| i == l.column)?;
-                    Some(TableLink { column, ..l })
+                    let column = printed.sources.iter().position(|s| *s == Some(l.column))?;
+                    Some(TableLink { column, ..l.clone() })
                 })
                 .collect();
-            // A row that links to a placement is where Follow reference from that device lands (doc 12 §5.4): its first
-            // printed cell without a link of its own.
-            let placement = r.links.iter().find_map(|l| match l.target {
-                LinkTarget::Placement(p) => Some(p),
-                _ => None,
-            });
-            let free = (0..printed.len()).find(|c| !links.iter().any(|l| l.column == *c && l.span.is_none()));
-            if let (Some(p), Some(column)) = (placement, free) {
-                links.push(TableLink {
-                    column,
-                    span: None,
-                    dest: Destination::LegendRow(p.as_uuid()),
-                    target: true,
-                });
+            if let Some(p) = placement {
+                let free = (0..printed.sources.len())
+                    .find(|c| !line_links.iter().any(|l| l.column == *c && l.span.is_none()));
+                if let Some(column) = free {
+                    line_links.push(TableLink {
+                        column,
+                        span: None,
+                        dest: Destination::LegendRow(p.as_uuid()),
+                        target: true,
+                    });
+                }
             }
-            TableRow { kind, cells, links }
-        }))
-        .collect();
-    wrap(TableView {
-        columns,
+            let late_cell = late
+                .filter(|_| k == 0 && printed.kind == TableRowKind::Data)
+                .and_then(|i| {
+                    let column = printed.sources.iter().position(|s| *s == Some(i))?;
+                    let text = match revision_pages(q, r) {
+                        Some(pages) => render(q, &pages, &opts),
+                        None => r.cells.get(i).map(|c| render(q, c, &opts)).unwrap_or_default(),
+                    };
+                    let (moved, kept) = line_links.drain(..).partition(|l| l.column == column);
+                    line_links = kept;
+                    Some((column, text, moved))
+                });
+            rows.push(TableRow {
+                kind: printed.kind,
+                cells: printed.cells,
+                links: line_links,
+            });
+            late_cells.push(late_cell);
+        }
+    }
+    let view = TableView {
+        columns: form.columns,
         rows,
         note: None,
         caption,
         legend,
         edges: None,
-    })
-}
-
-/// The printed rows of `r` on a page that prints each end of a wire on a line of its own (`ew_reports::per_end`): a
-/// heading across the row, a data row as two lines, the From end above the To end, each cell's links on the line and in
-/// the column that prints it.
-fn per_end_rows(
-    q: &Q,
-    r: &Row,
-    form: &[ew_reports::EndColumn],
-    cell: &impl Fn(&Row, usize) -> String,
-    in_lang: &impl Fn(&MlText) -> String,
-) -> Vec<TableRow> {
-    use ew_reports::EndLine;
-    if r.kind != RowKind::Data {
-        return vec![TableRow {
-            kind: TableRowKind::Heading,
-            cells: vec![cell(r, 0)],
-            links: Vec::new(),
-        }];
-    }
-    let links = row_links(q, r);
-    (0..2)
-        .map(|k| {
-            let cells = form
-                .iter()
-                .map(|c| match &c.lines[k] {
-                    EndLine::Cell(i) => cell(r, *i),
-                    EndLine::Words(m) => in_lang(m),
-                    EndLine::Empty => String::new(),
-                })
-                .collect();
-            let links = links
-                .iter()
-                .filter_map(|l| {
-                    let column = form.iter().position(|c| c.lines[k] == EndLine::Cell(l.column))?;
-                    Some(TableLink { column, ..l.clone() })
-                })
-                .collect();
-            TableRow {
-                kind: TableRowKind::Data,
-                cells,
-                links,
+    };
+    let frame = q.get::<PageFrameOf>(page);
+    let sheet = frame
+        .as_ref()
+        .as_ref()
+        .map_or(ew_scene::forms::SheetMap::IDENTITY, |f| {
+            ew_scene::forms::SheetMap::of(&f.form)
+        });
+    let area = frame.as_ref().as_ref().map_or_else(
+        || ew_schema::ListArea::house(view.caption.is_some(), view.legend.is_some()),
+        |f| {
+            f.form.list_area(
+                f.title_block.as_deref(),
+                view.caption.is_some(),
+                view.legend.is_some(),
+            )
+        },
+    );
+    let mut view = ew_scene::table::wrap_table(
+        view,
+        &area,
+        sheet,
+        ew_reports::fonts(q),
+        &ew_reports::text_style_table(q),
+    );
+    // Each printed line is one row of the broken table and its continuations after it.
+    let mut late_cells = late_cells.into_iter();
+    for row in view.rows.iter_mut().filter(|r| !r.kind.is_continuation()) {
+        if let Some((column, text, links)) = late_cells.next().flatten() {
+            if let Some(c) = row.cells.get_mut(column) {
+                *c = text;
             }
-        })
-        .collect()
+            row.links.extend(links);
+        }
+    }
+    view
 }
 
 /// The `pages` cell of a revision overview row at draw time: the revision's `changed_pages`, which

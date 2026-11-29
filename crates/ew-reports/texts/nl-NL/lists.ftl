@@ -239,6 +239,8 @@ read-site = { $what ->
 read-order = Werk in deze volgorde: boren (boortekeningen, gatentabel), monteren (montagelijsten), knippen (afkortlijst), bedraden (draadlijst), merken (labelbestanden).
 cell-structure = Structuur
 cell-device = Apparaat
+# The heading a page repeats above the rows of its block that run on from the page before: $p0 the heading.
+list-heading-continued = { $p0 } (vervolg)
 
 ## Why a list has no rows
 

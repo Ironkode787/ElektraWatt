@@ -2,17 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Pagination of an arranged row set into generated pages (doc 09 §3.2, FR-REP-002, FR-PAG-011,
-//! FR-PAG-030).
+//! FR-PAG-030): the one rule every list is paged by, the table of contents too.
 //!
 //! ```text
-//! paginate(rows, block, layouts):
+//! paginate(rows, block, layouts, measure):
 //!   for group in rows.groups():                    # one implicit group when the block does not group
 //!     NewPage break:  close the page if it has rows; the next page uses the next form of the chain
 //!     NewFolio break: close the page; the next folio (previous + 1) restarts the form chain
 //!     for row in group:
-//!       h = takes(row.kind)                        # one list-area row; a group row of a profile table none
-//!       keep-with-next: a group header or heading needs room for itself and up to the next data row
-//!       if used + need > rows and the page has rows:
+//!       keep-with-next: a heading needs room for itself, the headings after it and the next data row
+//!       if measure(page.rows + up to there) > rows and the page has rows:
 //!         close the page; open the next (continuation form)
 //!       place(row)
 //!   a run's last page under LAST_PAGE_ROWS data rows: the page before ends as many rows earlier, where it keeps as many
@@ -22,15 +21,12 @@
 //!   title(page) = block.title with {n}, {count}, {group}
 //! ```
 //!
-//! The functions here are pure over their inputs (no `Q`), so the algorithm is tested without a model; the
-//! `report_block_pages` query ([`crate::BlockPages`]) feeds them the block's rows and form chain.
-//!
-//! # Table of contents
-//!
-//! A TOC block is not sliced by rows: [`toc_slices`] gives it the page count the `page_order` fixpoint
-//! settled on, with `r` rows per page, where `r` is the TOC page capacity: the rows the TOC form's list area holds,
-//! else the profile's `toc.rows_per_page` (`crate::queries::toc_rows_per_page`, which `ReportEngine` also reports to
-//! `page_order`).
+//! `measure` gives the list-area rows a page's rows take as the page draws them ([`Measure`]): a row whose text breaks
+//! onto three lines takes three, and the heading lines above them (the block's head on its first page, the heading a
+//! page repeats) count too. The functions here are pure over their inputs (no `Q`), so the algorithm is tested without
+//! a model; the `report_block_pages` query ([`crate::BlockPages`]) feeds them the block's rows, its form chain and the
+//! measure of its pages, and the table of contents' pages the page order settles are sliced by the same rule
+//! (`ReportEngine::toc_pages`).
 
 use std::ops::Range;
 
@@ -155,33 +151,35 @@ pub struct Slice {
     pub note: Option<MlText>,
 }
 
+/// What the rows of a page take: `measure(sub, rows)` is the list-area rows the block's rows `rows` take on the `sub`-th
+/// page of a folio run (0 = its first form), the heading lines above them included ([`crate::lines`]: the block's
+/// head above its first row, the heading a page repeats above a row under it, [`carried_heading`]). The report engine
+/// measures them as the page draws them ([`crate::lines::measure`]); a test may count them.
+pub type Measure<'m> = dyn Fn(usize, Range<u32>) -> i64 + 'm;
+
 /// Paginates an arranged row set: [`slice()`], then [`number()`].
-pub fn paginate(set: &RowSet, spec: &BlockSpec, layouts: &Layouts) -> Vec<GeneratedPage> {
-    let slices = slice(set, spec, layouts);
+pub fn paginate(
+    set: &RowSet,
+    spec: &BlockSpec,
+    layouts: &Layouts,
+    measure: &Measure<'_>,
+) -> Vec<GeneratedPage> {
+    let slices = slice(set, spec, layouts, measure);
     number(&slices, set, spec, layouts)
 }
 
 /// The fewest data rows the last page of a run of pages holds where the page before it can give them (doc 09 §3.2).
 pub const LAST_PAGE_ROWS: usize = 3;
 
-/// The pages of a row set, before numbering (see the module documentation). Every layout of the chain holds at least
-/// one row ([`Layouts::of_form`]), so the page count is bounded by the row count.
+/// The pages of a row set, before numbering (see the module documentation): the one rule every list is paged by, its
+/// rows measured by `measure`. Every layout of the chain holds at least one row ([`Layouts::of_form`]), and a page
+/// takes at least one row, so the page count is bounded by the row count.
 ///
 /// **The last page of a run** (the list's last page, or the last before a group that starts a page or a folio of its
 /// own) holds at least [`LAST_PAGE_ROWS`] data rows where the page before it in the run can give them and keep as many:
 /// that page then ends that many data rows earlier, so a list never ends on a page of one or two rows. The page count
 /// stays the same.
-pub fn slice(set: &RowSet, spec: &BlockSpec, layouts: &Layouts) -> Vec<Slice> {
-    slice_with(set, spec, layouts, None)
-}
-
-/// Paginates `set` using `measured` visual row counts when provided, else each layout's fixed row heights ([`slice`]).
-pub fn slice_with(
-    set: &RowSet,
-    spec: &BlockSpec,
-    layouts: &Layouts,
-    measured: Option<&dyn Fn(usize, Range<u32>, bool) -> i64>,
-) -> Vec<Slice> {
+pub fn slice(set: &RowSet, spec: &BlockSpec, layouts: &Layouts, measure: &Measure<'_>) -> Vec<Slice> {
     if let RowSetStatus::NotDerived(reason) = &set.status {
         return vec![note_slice(reason.words())];
     }
@@ -200,7 +198,7 @@ pub fn slice_with(
     // The pages whose room is lowered, by page index, and by how many rows.
     let mut short: Vec<(usize, i64)> = Vec::new();
     loop {
-        let (slices, ends) = fill(set, spec, layouts, &short, measured);
+        let (slices, ends) = fill(set, spec, layouts, &short, measure);
         // The first short last page of a run whose page before, in the same run, can give it rows and keep as many.
         let found = (1..slices.len()).find_map(|k| {
             let (last, before) = (data(&slices[k]), data(&slices[k - 1]));
@@ -225,7 +223,7 @@ fn fill(
     spec: &BlockSpec,
     layouts: &Layouts,
     short: &[(usize, i64)],
-    measured: Option<&dyn Fn(usize, Range<u32>, bool) -> i64>,
+    measure: &Measure<'_>,
 ) -> (Vec<Slice>, Vec<bool>) {
     let n = len_u32(set.rows.len());
     let groups: Vec<(Option<usize>, Range<u32>)> = if set.groups.is_empty() {
@@ -258,66 +256,31 @@ fn fill(
             page.rows = range.start..range.start;
         }
         for i in range.clone() {
-            let row = &set.rows[idx(i)];
-            let sub = idx(page.sub);
-            let layout = layouts.page(sub);
-            let h = layout.takes(row.kind);
+            // Keep-with-next (doc 09 §3.2): a heading stays with the headings after it and at least one data row.
             let mut keep_end = i + 1;
-            let mut need = h;
-            if matches!(row.kind, RowKind::GroupHeader | RowKind::Heading) {
-                // Keep-with-next (doc 09 §3.2): the header or heading stays with at least one data row.
+            if matches!(set.rows[idx(i)].kind, RowKind::GroupHeader | RowKind::Heading) {
                 for j in i + 1..range.end {
-                    let next = &set.rows[idx(j)];
-                    match next.kind {
-                        RowKind::Data => {
-                            keep_end = j + 1;
-                            need = need.saturating_add(layout.takes(next.kind));
+                    keep_end = j + 1;
+                    match set.rows[idx(j)].kind {
+                        RowKind::GroupHeader | RowKind::Heading => {}
+                        RowKind::Data => break,
+                        RowKind::GroupFooter => {
+                            keep_end = j;
                             break;
                         }
-                        RowKind::GroupHeader | RowKind::Heading => {
-                            keep_end = j + 1;
-                            need = need.saturating_add(layout.takes(next.kind));
-                        }
-                        RowKind::GroupFooter => break,
                     }
                 }
             }
-            let first_page = out.is_empty();
-            // The first page holds the block's head above its rows.
-            let head = if first_page {
-                match measured {
-                    Some(m) => m(sub, 0..0, true),
-                    None => layouts.head,
-                }
-            } else {
-                0
-            };
+            let sub = idx(page.sub);
             let room = short
                 .iter()
                 .filter(|(p, _)| *p == out.len())
-                .fold(layout.rows.saturating_sub(head), |c, (_, s)| c.saturating_sub(*s));
-            let overflows = match measured {
-                Some(m) => page.has_rows() && m(sub, page.rows.start..keep_end, false) > room,
-                None => page.used.saturating_add(need) > room && page.has_rows(),
-            };
-            if overflows {
+                .fold(layouts.page(sub).rows, |c, (_, s)| c.saturating_sub(*s));
+            if page.has_rows() && measure(sub, page.rows.start..keep_end) > room {
                 page = page.close_into(&mut out, Next::Page, i);
                 ends.resize(out.len(), false);
-                // Re-measure on the new page's form.
-                let new_sub = idx(page.sub);
-                let placed_h = match measured {
-                    Some(m) => m(new_sub, i..i + 1, false),
-                    None => layouts.page(new_sub).takes(row.kind),
-                };
-                page.place(i, placed_h, *group);
-            } else {
-                let next_used = match measured {
-                    Some(m) => m(sub, page.rows.start..i + 1, false),
-                    None => page.used.saturating_add(h),
-                };
-                page.used = next_used.saturating_sub(h);
-                page.place(i, h, *group);
             }
+            page.place(i, *group);
         }
     }
     if page.has_rows() {
@@ -327,18 +290,23 @@ fn fill(
     (out, ends)
 }
 
-/// The pages of a table of contents with `toc_pages` pages of `rows_per_page` rows each (the row count is
-/// clamped by `page_order`, which knows it).
-pub fn toc_slices(toc_pages: u32, rows_per_page: u32) -> Vec<Slice> {
-    (0..toc_pages.max(1))
-        .map(|k| Slice {
-            rows: k.saturating_mul(rows_per_page)..(k + 1).saturating_mul(rows_per_page),
-            group: None,
-            folio: 0,
-            sub: k,
-            note: None,
-        })
-        .collect()
+/// The heading a page that starts at row `start` repeats above it (doc 09 §3.2): the last heading row before `start` in
+/// its group, where `start` is no heading itself and stands under it, so that the rows there are read against what the
+/// heading names; `None` on a block's first page and on a page that starts with a heading.
+pub fn carried_heading(set: &RowSet, start: u32) -> Option<usize> {
+    let start = idx(start);
+    let row = set.rows.get(start)?;
+    if start == 0 || matches!(row.kind, RowKind::Heading | RowKind::GroupHeader) {
+        return None;
+    }
+    let group_start = set
+        .groups
+        .iter()
+        .find(|g| idx(g.rows.start) <= start && start < idx(g.rows.end))
+        .map_or(0, |g| idx(g.rows.start));
+    (group_start..start)
+        .rev()
+        .find(|&i| set.rows[i].kind == RowKind::Heading)
 }
 
 /// Numbers the slices into generated pages: folio numbers and labels, titles, forms, IDs, page count.
@@ -390,8 +358,6 @@ pub fn number(slices: &[Slice], set: &RowSet, spec: &BlockSpec, layouts: &Layout
 /// The page being filled.
 struct Open {
     rows: Range<u32>,
-    /// The list-area rows it uses.
-    used: i64,
     group: Option<usize>,
     folio: u32,
     sub: u32,
@@ -401,7 +367,6 @@ impl Open {
     fn new(folio: u32, sub: u32, start: u32) -> Open {
         Open {
             rows: start..start,
-            used: 0,
             group: None,
             folio,
             sub,
@@ -412,9 +377,8 @@ impl Open {
         !self.rows.is_empty()
     }
 
-    fn place(&mut self, i: u32, h: i64, group: Option<usize>) {
+    fn place(&mut self, i: u32, group: Option<usize>) {
         self.rows.end = i + 1;
-        self.used = self.used.saturating_add(h);
         if self.group.is_none() {
             self.group = group;
         }

@@ -3,7 +3,7 @@
 
 //! `toc`: the table of contents (FR-REP-003; folio 2 of the standard layout).
 
-use ew_derive::{PageOrder, PageRef, Q, TocRows};
+use ew_derive::{PageOrder, PageRef, Q, TocRow, TocRows};
 use ew_ids::v5::report_page_id;
 use ew_schema::{AnyId, ReportBlock, ReportKind};
 
@@ -39,37 +39,44 @@ impl ReportKindDef for Toc {
         if let Err(cycle) = q.try_get::<PageOrder>(()) {
             return RowSet::not_derived(self.columns(), NotDerived::Cycle(cycle.family.to_owned()));
         }
-        let mut set = RowSet::new(self.columns());
-        for row in q.get::<TocRows>(()).iter() {
-            let (id, source): (RowId, AnyId) = match row.page {
-                PageRef::Drawn(p) => (RowId::entity(p), p.cast()),
-                PageRef::Divider(s) => (
-                    RowId(vec![
-                        RowKey::Name("divider".to_owned()),
-                        RowKey::Entity(s.as_uuid()),
-                    ]),
-                    s.cast(),
-                ),
-                PageRef::Generated { block, index } => (
-                    RowId(vec![RowKey::Entity(
-                        report_page_id::<_, ()>(block, index).as_uuid(),
-                    )]),
-                    block.cast(),
-                ),
-            };
-            let mut r = Row::data(
-                id,
-                vec![
-                    Cell::Folio(row.page),
-                    Cell::Text(row.title.clone()),
-                    Cell::Ident(row.function.clone()),
-                    Cell::Ident(row.location.clone()),
-                ],
-            );
-            r.links = vec![LinkRef::whole(0, LinkTarget::Page(row.page))];
-            r.sources = vec![source];
-            set.rows.push(r);
-        }
-        set
+        toc_set(&q.get::<TocRows>(()), |row| Cell::Folio(row.page))
     }
+}
+
+/// The table of contents of `rows`, one row per page, its folio cell `folio(row)`: the page's folio (`Cell::Folio`)
+/// on the page drawn, its label while the page order's fixpoint measures the rows (the order that numbers the page is
+/// not there yet: `ReportEngine::toc_pages`).
+pub(crate) fn toc_set(rows: &[TocRow], folio: impl Fn(&TocRow) -> Cell) -> RowSet {
+    let mut set = RowSet::new(Toc.columns());
+    for row in rows {
+        let (id, source): (RowId, AnyId) = match row.page {
+            PageRef::Drawn(p) => (RowId::entity(p), p.cast()),
+            PageRef::Divider(s) => (
+                RowId(vec![
+                    RowKey::Name("divider".to_owned()),
+                    RowKey::Entity(s.as_uuid()),
+                ]),
+                s.cast(),
+            ),
+            PageRef::Generated { block, index } => (
+                RowId(vec![RowKey::Entity(
+                    report_page_id::<_, ()>(block, index).as_uuid(),
+                )]),
+                block.cast(),
+            ),
+        };
+        let mut r = Row::data(
+            id,
+            vec![
+                folio(row),
+                Cell::Text(row.title.clone()),
+                Cell::Ident(row.function.clone()),
+                Cell::Ident(row.location.clone()),
+            ],
+        );
+        r.links = vec![LinkRef::whole(0, LinkTarget::Page(row.page))];
+        r.sources = vec![source];
+        set.rows.push(r);
+    }
+    set
 }

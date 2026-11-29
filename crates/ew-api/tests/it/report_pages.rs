@@ -201,9 +201,9 @@ fn bom_rows_do_not_depend_on_the_report_engine() {
     assert!(with.get::<PageOrder>(()).len() > PAGES_WITHOUT_REPORTS);
 }
 
-/// A provider with a scripted page count per block: the TOC block gets `toc(toc_pages)` pages with row
-/// ranges of `toc.rows_per_page` rows each (the contract asks for exactly `toc_pages`); the block of folio
-/// 901 gets `extra` pages at folio 902 (colliding with the drawn 902); every other block none.
+/// A provider with a scripted page count per block: the TOC block gets `toc(toc_pages)` pages (the contract asks for
+/// exactly `toc_pages`), which page `toc.rows_per_page` rows each (the trait's `toc_pages`); the block of folio 901
+/// gets `extra` pages at folio 902 (colliding with the drawn 902); every other block none.
 struct Scripted {
     extra: u32,
     toc: fn(u32) -> u32,
@@ -222,7 +222,6 @@ impl ReportPagesProvider for Scripted {
         if !toc && b.first_folio != Some(901) {
             return Vec::new();
         }
-        let per = self.toc_rows_per_page(q, id);
         let (count, folio) = if toc {
             ((self.toc)(toc_pages), 2)
         } else {
@@ -241,7 +240,7 @@ impl ReportPagesProvider for Scripted {
                     format!("{folio}.{k}")
                 },
                 title: MlText::neutral(&format!("page {k}")),
-                rows: if toc { k * per..(k + 1) * per } else { 0..0 },
+                rows: 0..0,
                 group: None,
                 form: b.form,
                 page_count: count,
@@ -312,15 +311,16 @@ fn a_provider_that_breaks_the_toc_count_is_reported_and_still_lists_every_page()
     assert_eq!(order.len(), PAGES_WITHOUT_REPORTS + 2);
     assert_toc_lists_every_page_once(&order);
 
-    // One TOC page whatever is asked, for 611 other pages that need 28: the one page lists them all
-    // (overflowing; the finding reports it) rather than dropping any.
+    // One TOC page whatever is asked, for 613 other pages: the count asked for grows to 27 (613 rows and the one page
+    // the provider gives, at 23 a page) and never settles; the one page lists them all (overflowing; the finding
+    // reports it) rather than dropping any.
     let q = Q::new(&s.world().model).with_report_pages(Arc::new(Scripted {
         extra: 600,
         toc: |_| 1,
     }));
     let order = q.get::<PageOrder>(());
     assert!(!order.fixpoint_reached);
-    assert_eq!(order.toc_pages, 28);
+    assert_eq!(order.toc_pages, 27);
     assert_eq!(order.len(), PAGES_WITHOUT_REPORTS + 600 + 1);
     assert_toc_lists_every_page_once(&order);
 }

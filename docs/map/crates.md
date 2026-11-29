@@ -952,7 +952,8 @@ Built-in report row queries (a user SQL report gives an empty row set marked not
 | `src/kinds/wire_list.rs` |  | `wire_list`: the wire and connection list (FR-REP-014, FR-CON-034; folio 907 of the standard layout). |
 | `src/layout.rs` |  | The pagination geometry of report forms: the rows a form's list area holds (doc 09 §3.2, §3.8), the set's own frame a new list starts on and the frame a list's pages print on (§3.8). |
 | `src/lib.rs` |  | Built-in report row queries (a user SQL report gives an empty row set marked not derived until 1.0), pagination into virtual pages, and the table writers: CSV presets and an own XLSX writer (doc 09 §1.3, ADR-0018; [`table`], [`csv`], [`xlsx`]). |
-| `src/paginate.rs` |  | Pagination of an arranged row set into generated pages (doc 09 §3.2, FR-REP-002, FR-PAG-011, FR-PAG-030). |
+| `src/lines.rs` |  | The lines a list prints on its pages (doc 09 §3.2, §3.8): its columns, the lines each row prints before any break, and the heading lines above a page's rows. |
+| `src/paginate.rs` |  | Pagination of an arranged row set into generated pages (doc 09 §3.2, FR-REP-002, FR-PAG-011, FR-PAG-030): the one rule every list is paged by, the table of contents too. |
 | `src/per_end.rs` |  | A page that prints each data row on two lines, one per end of a wire (doc 13 §3.1): the wire list's page, whose fitter's columns do not fit one line of the sheet. |
 | `src/printed.rs` |  | The columns a list prints (doc 09 §3.8): what its page shows and what Export list… and the package write of it. |
 | `src/queries.rs` |  | The query families of the report engine: a block's arranged rows and its generated pages. |

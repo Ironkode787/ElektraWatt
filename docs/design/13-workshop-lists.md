@@ -66,7 +66,8 @@ the same queries.
 datum corner, and along a rail from **its start, the end nearest that corner** (the left end of a rail that runs across
 under a left corner, the lower end of one that runs up under a bottom corner). The rail's heading says which end that
 is, and a strip's heading and a device's place on the rework list (§3.5 of [13](13-manufacturing-outputs.md)) measure
-from the same end.
+from the same end. A block that runs onto the next page repeats its heading at the top of it with "(continued)"
+([09](09-reports-forms.md) §3.2), so the positions there are read from the end and the corner it names.
 
 **The order of the blocks.** For each surface a layout page shows, in the order of its first such page:
 

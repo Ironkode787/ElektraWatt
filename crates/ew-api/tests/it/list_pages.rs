@@ -1076,3 +1076,144 @@ fn long_parts_list_cells_wrap_across_lines_with_links_intact() {
     assert!(joined.contains("integrated coil suppression"), "{joined}");
     assert!(joined.contains("-901Q56"), "{joined}");
 }
+
+/// Whether `page` drew fewer rows than its table holds: a row past its list area, on no page.
+fn loses_rows(s: &Session, page: PageRef) -> bool {
+    page_layer(&s.query(), page, Layer::Tables)
+        .findings
+        .iter()
+        .any(|f| {
+            matches!(
+                f,
+                ew_scene::page::PageFinding::Table(ew_scene::table::TableFinding::TooManyRows { .. })
+            )
+        })
+}
+
+/// The data rows (each a row's first line) of `pages`' tables.
+fn data_rows(s: &Session, pages: &[PageRef]) -> usize {
+    pages
+        .iter()
+        .map(|p| {
+            table(s, *p)
+                .rows
+                .iter()
+                .filter(|r| r.kind == ew_scene::table::TableRowKind::Data)
+                .count()
+        })
+        .sum()
+}
+
+/// A page title too long for one line of the contents wraps there, and the pagination of the contents counts its
+/// lines: every page of the order is listed on a contents page, none past a page's list area.
+#[test]
+fn a_long_page_title_leaves_no_page_off_the_contents() {
+    use ew_schema::Record;
+    let (project, mut records, lib) = common::sample_records();
+    let long = "Motor starter for the extraction fan of the smoke cabinet with its thermal overload, its isolator \
+                and the field cable to the motor";
+    for r in &mut records {
+        if let Record::Page(p) = r
+            && p.folio.number == 103
+        {
+            p.title =
+                ew_mltext::MlText::from_langs([("en-GB".parse().unwrap(), format!("{long} {long} {long}"))]);
+        }
+    }
+    let s = common::session_of(project, records, lib);
+    let toc = pages_of(&s, 2);
+    for p in &toc {
+        assert!(!loses_rows(&s, *p), "{p:?} has rows past its list area");
+    }
+    assert_eq!(
+        data_rows(&s, &toc),
+        s.query().get::<PageOrder>(()).len(),
+        "one contents row per page"
+    );
+}
+
+/// A revision whose changed pages fill more than its Pages cell holds loses no row of the revision overview: the
+/// cell the pagination cannot measure (it reads the page order) never takes a line the pagination did not count.
+#[test]
+fn a_long_list_of_changed_pages_leaves_no_revision_off_the_overview() {
+    use ew_schema::Record;
+    let (project, mut records, lib) = common::sample_records();
+    // Every other page of the order, list pages too (the cell prints them as the page is drawn), so that no three
+    // stand in a row and the cell lists each.
+    let notes: Vec<Value> = common::sample()
+        .query()
+        .get::<PageOrder>(())
+        .entries
+        .iter()
+        .step_by(2)
+        .map(|e| json!({"page": ew_api::output::page_uuid(e.page)}))
+        .collect();
+    // Long labels take room the Pages cells would otherwise take from the overview's empty columns.
+    for k in 0..24u128 {
+        let rev: ew_schema::Revision = serde_json::from_value(json!({
+            "id": ew_ids::Uuid::from_u128(0xA000 + k),
+            "label": format!("V0.{k}-{}", "x".repeat(40)),
+            "state": "released",
+            "page_notes": notes,
+        }))
+        .expect("a revision");
+        records.push(Record::Revision(rev));
+    }
+    let s = common::session_of(project, records, lib);
+    let pages = pages_of(&s, 911);
+    for p in &pages {
+        assert!(!loses_rows(&s, *p), "{p:?} has rows past its list area");
+    }
+    let id = ew_ids::Id::from_uuid(block_at(&s, 911).parse().expect("a UUID"));
+    assert_eq!(
+        data_rows(&s, &pages),
+        s.query().get::<BlockRows>(id).data_rows(),
+        "one row per revision"
+    );
+}
+
+/// A block that runs onto the next page repeats its heading at the top of it, said as continued: the rows there are
+/// read against what it names (the positions of the assembly list are measured from the corner its heading names).
+#[test]
+fn a_block_that_runs_onto_the_next_page_repeats_its_heading() {
+    let mut s = common::sample();
+    let block = block_at(&s, 912);
+    // Rows of the block's own stand after the last block's rows, so that its block runs onto a page of its own.
+    let own: Vec<Value> = (0..30)
+        .map(|k| json!({"cells": {"item": format!("Spare {k}")}}))
+        .collect();
+    set(&mut s, &block, "added_rows", Value::Array(own));
+    let id = ew_ids::Id::from_uuid(block.parse().expect("a UUID"));
+    let rows = s.query().get::<BlockRows>(id);
+    let last = rows
+        .rows
+        .iter()
+        .rposition(|r| r.kind == ew_reports::RowKind::Heading)
+        .expect("a heading");
+    let heading = table_heading_text(&s, &rows.rows[last]);
+    let pages = pages_of(&s, 912);
+    let printed: Vec<(PageRef, ew_scene::table::TableRow)> = pages
+        .iter()
+        .flat_map(|p| table(&s, *p).rows.into_iter().map(move |r| (*p, r)))
+        .filter(|(_, r)| r.kind == ew_scene::table::TableRowKind::Heading)
+        .filter(|(_, r)| r.cells.first().is_some_and(|c| c.starts_with(&heading)))
+        .collect();
+    assert_eq!(
+        printed.len(),
+        2,
+        "{heading:?} once and once continued: {printed:#?}"
+    );
+    let (page, continued) = &printed[1];
+    assert_ne!(*page, printed[0].0, "on the next page");
+    assert_eq!(table(&s, *page).rows.first(), Some(continued), "at the top of it");
+    assert!(continued.cells[0].contains("continued"), "{continued:?}");
+}
+
+/// The text a heading row prints: its first cell, as the sample's English list page prints it.
+fn table_heading_text(s: &Session, row: &ew_reports::Row) -> String {
+    let opts = ew_reports::render::RenderOptions {
+        lang: ew_derive::print_language(&s.query()),
+        ..Default::default()
+    };
+    ew_reports::render::render(&s.query(), &row.cells[0], &opts)
+}

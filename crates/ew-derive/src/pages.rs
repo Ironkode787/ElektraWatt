@@ -24,6 +24,7 @@ use ew_schema::{FormDef, Page, PageType, ReportBlock, ReportKind, ReportSource, 
 use crate::Q;
 use crate::query::{Policy, Query};
 use crate::structure::{PageStructure, ResolvedStructure};
+use crate::toc::TocRow;
 
 /// The printed folio label of a drawn page: its label, else its number (`101`, `101.1`, `101a`).
 pub fn folio_label(page: &Page) -> String {
@@ -258,35 +259,40 @@ pub struct GeneratedPage {
     pub note: Option<MlText>,
 }
 
-/// The report engine as `page_order` sees it: the generated pages of one block.
+/// The report engine as `page_order` sees it: the generated pages of one block, and how a table of contents pages the
+/// rows it lists.
 ///
 /// Implemented by `ew-reports` and installed on a [`Q`] with [`Q::with_report_pages`] (the session does
 /// this); `ew-derive` never depends on `ew-reports` (ARCH §3).
 ///
 /// # Contract
 ///
-/// - **Pure:** a function of the tracked reads made through `q` and of `toc_pages`; it reads nothing
+/// - **Pure:** a function of the tracked reads made through `q` and of its arguments; it reads nothing
 ///   else (ADR-0002 decision 1).
 /// - **No page order:** it runs inside [`PageOrder`], so neither it nor any query it calls may read
 ///   [`PageOrder`] (that would be a [`Cycle`](crate::Cycle)); page positions come from
 ///   [`DrawnPageOrder`]. A cycle met anyway is answered with a placeholder page, never a panic.
 /// - **Only TOC blocks depend on `toc_pages`:** the pages of every other block are the same for every
 ///   `toc_pages` (`page_order` asks for them once, with 0).
-/// - **TOC blocks:** a block of kind `toc` gets exactly `toc_pages` pages, page `k` with the row range
-///   `k·r .. (k+1)·r` where `r` = [`toc_rows_per_page`](ReportPagesProvider::toc_rows_per_page);
-///   `page_order` settles the count and fits the ranges to the final row count.
+/// - **TOC blocks:** a block of kind `toc` gets exactly `toc_pages` pages; their row ranges are
+///   [`toc_pages`](ReportPagesProvider::toc_pages)' slices of the rows they list, which `page_order` sets once the
+///   count has settled.
 /// - **Embedded blocks** (`embedded` set) have no pages; they do not join the page order (doc 09 §3.4).
 /// - The pages come in block order (`index` 0, 1, …) with folio numbers and labels filled.
 pub trait ReportPagesProvider: Send + Sync {
     /// The generated pages of `block` when the table of contents has `toc_pages` pages.
     fn pages(&self, q: &Q, block: Id<ReportBlock>, toc_pages: u32) -> Vec<GeneratedPage>;
 
-    /// The rows one page of the TOC block `block` holds (doc 09 §3.1: the rows of the list area of
-    /// the TOC form when it has one, else the profile's `toc.rows_per_page`). At least 1. The default
-    /// is the profile's value.
-    fn toc_rows_per_page(&self, q: &Q, block: Id<ReportBlock>) -> u32 {
+    /// The row ranges of the pages of the TOC block `block` when it lists `rows` (one per page of the order, in
+    /// order), one range per page: the rows paged as every list is, by the lines they take when drawn (doc 09 §3.2).
+    /// The default, for a provider that measures nothing, puts the profile's `toc.rows_per_page` rows on a page.
+    fn toc_pages(&self, q: &Q, block: Id<ReportBlock>, rows: &[TocRow]) -> Vec<Range<u32>> {
         let _ = block;
-        q.profile().toc.rows_per_page.max(1)
+        let per = q.profile().toc.rows_per_page.max(1);
+        let n = len_u32(rows.len());
+        (0..n.div_ceil(per).max(1))
+            .map(|k| (k * per).min(n)..((k + 1) * per).min(n))
+            .collect()
     }
 }
 
@@ -423,18 +429,22 @@ pub type PageKey = (u32, u32, NaturalKey, Origin, PageRef);
 ///
 /// # The TOC page count
 ///
-/// The table of contents lists every page of the order, its own pages included, so its page count `n`
-/// feeds back into the order. Only TOC pages depend on `n` (provider contract), so the other pages are
-/// counted once: `D` pages. With `r` rows per TOC page (the least over the TOC blocks) and `k` TOC
-/// blocks, `n` pages suffice when `n·r ≥ D + k·n`; the least such `n` is the closed form
-/// `n = max(1, ⌈D / (r − k)⌉)` (for `r > k`). One round builds the order with that `n` and confirms it
-/// (`⌈len / r⌉ = n`, and every TOC block gave `n` pages); if a TOC block gave no pages (embedded), `k` is
-/// corrected and one more round confirms. Otherwise the fixpoint is not reached (EW-CORE-025): the order
-/// is rebuilt with the largest count seen, and the last page of each TOC block takes every remaining row,
-/// so no page is ever missing from the TOC (doc 09 §7 pitfall 1: a blank row is preferable to a missing
-/// one).
+/// The table of contents lists every page of the order, its own pages included, so its page count feeds back into
+/// the order. Only TOC pages depend on it (provider contract), so the other pages are counted once. A round builds
+/// each TOC block's pages with its count (1 at first), lists every page of the order as the contents print it
+/// ([`TocRow`]), and asks the provider how the block pages those rows ([`ReportPagesProvider::toc_pages`]: as every
+/// list is paged, by the lines its rows take when drawn); a block that needs another count gets it in the next round.
+/// More pages list more rows, so the counts only grow, and they settle when every block needs the count it has and gave
+/// as many pages (at most [`TOC_ROUNDS`] rounds). The settled round's slices are the pages' row ranges. A count that
+/// does not settle is the finding EW-CORE-025: the order is built with the largest counts seen, and the last page of
+/// each TOC block takes every row after its slices, so no page is ever missing from the TOC (doc 09 §7 pitfall 1: a
+/// blank row is preferable to a missing one).
 #[derive(Debug)]
 pub struct PageOrder;
+
+/// The most rounds of the TOC page count (see [`PageOrder`]): each round can add a page to a block, so ten thousand
+/// pages on contents of 23 rows settle in five.
+pub const TOC_ROUNDS: usize = 12;
 
 impl Query for PageOrder {
     type Key = ();
@@ -470,52 +480,34 @@ impl Query for PageOrder {
             return Arc::new(PageOrderV::new(fixed, 1, true, generated));
         }
 
-        let per = toc_blocks
-            .iter()
-            .map(|b| toc_rows_per_page(q, *b))
-            .min()
-            .unwrap_or(1)
-            .max(1);
-        let d = len_u32(fixed.len());
-        let estimate = |k: u32| -> u32 {
-            if per > k {
-                d.div_ceil(per - k).max(1)
-            } else {
-                // No count lets the TOC list its own pages: list the others, report non-convergence.
-                d.div_ceil(per).max(1)
-            }
-        };
-
-        let mut n = estimate(len_u32(toc_blocks.len()));
-        let mut max_seen = n;
+        let mut counts = vec![1u32; toc_blocks.len()];
+        let mut largest = counts.clone();
+        let mut round = TocRound::build(q, &base, &toc_blocks, &counts, &fixed, &generated);
         let mut reached = false;
-        let mut built = TocRound::build(q, &base, &toc_blocks, n);
-        for round in 0..2 {
-            let needed = built.total(d).div_ceil(per).max(1);
-            if needed == n && built.consistent(n) {
+        for rounds in 1.. {
+            let needed = round.needed();
+            if needed == counts && round.consistent(&counts) {
                 reached = true;
                 break;
             }
-            max_seen = max_seen.max(needed).max(n);
-            let next = estimate(built.blocks_with_pages);
-            if round == 1 || next == n {
+            if rounds == TOC_ROUNDS {
                 break;
             }
-            n = next;
-            built = TocRound::build(q, &base, &toc_blocks, n);
+            counts = needed;
+            for (l, c) in largest.iter_mut().zip(&counts) {
+                *l = (*l).max(*c);
+            }
+            round = TocRound::build(q, &base, &toc_blocks, &counts, &fixed, &generated);
         }
-        if !reached && n != max_seen {
-            n = max_seen;
-            built = TocRound::build(q, &base, &toc_blocks, n);
+        if !reached && counts != largest {
+            counts = largest;
+            round = TocRound::build(q, &base, &toc_blocks, &counts, &fixed, &generated);
         }
 
-        let toc_rows = built.total(d);
-        built.fit_rows(&toc_blocks, toc_rows);
-        let mut all = fixed;
-        all.extend(built.entries);
-        all.sort_by(|a, b| a.0.cmp(&b.0));
-        generated.extend(built.generated);
-        Arc::new(PageOrderV::new(all, n, reached, generated))
+        round.fit_rows(&toc_blocks);
+        let toc_pages = counts.iter().copied().max().unwrap_or(1);
+        generated.extend(round.generated);
+        Arc::new(PageOrderV::new(round.all, toc_pages, reached, generated))
     }
 }
 
@@ -527,65 +519,99 @@ fn generated_ref(g: &GeneratedPage) -> PageRef {
     }
 }
 
-/// The rows per TOC page of a TOC block, from the provider (none installed: the profile's value).
-fn toc_rows_per_page(q: &Q, block: Id<ReportBlock>) -> u32 {
-    match &q.report_pages.0 {
-        Some(p) => p.toc_rows_per_page(q, block).max(1),
-        None => q.profile().toc.rows_per_page.max(1),
-    }
-}
-
 fn len_u32(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
-/// The TOC pages of one round of the fixpoint.
+/// One round of the TOC page count: the order with each TOC block's pages at its count, and how each block pages the
+/// rows the contents list then.
 struct TocRound {
-    entries: Vec<(PageKey, PageEntry)>,
+    /// Every page of the order, sorted.
+    all: Vec<(PageKey, PageEntry)>,
+    /// The TOC blocks' pages.
     generated: BTreeMap<PageRef, GeneratedPage>,
-    /// The page count of each TOC block that has pages.
+    /// The page count each TOC block gave (0 for an embedded TOC block, which has none).
     counts: Vec<u32>,
-    /// How many TOC blocks have pages (an embedded TOC block has none).
-    blocks_with_pages: u32,
+    /// Each TOC block's slices of the rows the contents list ([`ReportPagesProvider::toc_pages`]).
+    slices: Vec<Vec<Range<u32>>>,
 }
 
 impl TocRound {
-    fn build(q: &Q, base: &Base, toc_blocks: &[Id<ReportBlock>], n: u32) -> TocRound {
-        let mut round = TocRound {
-            entries: Vec::new(),
-            generated: BTreeMap::new(),
-            counts: Vec::new(),
-            blocks_with_pages: 0,
-        };
-        for block in toc_blocks {
-            let pages = report_pages(q, *block, n);
-            if !pages.is_empty() {
-                round.blocks_with_pages += 1;
-                round.counts.push(len_u32(pages.len()));
-            }
+    /// The round with TOC block `k` at `counts[k]` pages, beside the `fixed` pages (`generated`: theirs).
+    fn build(
+        q: &Q,
+        base: &Base,
+        toc_blocks: &[Id<ReportBlock>],
+        counts: &[u32],
+        fixed: &[(PageKey, PageEntry)],
+        generated: &BTreeMap<PageRef, GeneratedPage>,
+    ) -> TocRound {
+        let mut all = fixed.to_vec();
+        let mut own = BTreeMap::new();
+        let mut given = Vec::with_capacity(toc_blocks.len());
+        for (block, n) in toc_blocks.iter().zip(counts) {
+            let pages = report_pages(q, *block, *n);
+            given.push(len_u32(pages.len()));
             for g in pages {
-                round.entries.push(base.generated_entry(&g));
-                round.generated.insert(generated_ref(&g), g);
+                all.push(base.generated_entry(&g));
+                own.insert(generated_ref(&g), g);
             }
         }
-        round
+        all.sort_by(|a, b| a.0.cmp(&b.0));
+        let rows: Vec<TocRow> = all
+            .iter()
+            .map(|(_, e)| {
+                let title = match e.page {
+                    PageRef::Generated { .. } => own
+                        .get(&e.page)
+                        .or_else(|| generated.get(&e.page))
+                        .map(|g| g.title.clone())
+                        .unwrap_or_default(),
+                    _ => (*q.get::<PageTitle>(e.page)).clone(),
+                };
+                crate::toc::toc_row(q, e, title)
+            })
+            .collect();
+        let slices = toc_blocks
+            .iter()
+            .zip(&given)
+            .map(|(block, n)| {
+                if *n == 0 {
+                    return Vec::new();
+                }
+                match &q.report_pages.0 {
+                    Some(p) => p.toc_pages(q, *block, &rows),
+                    None => std::iter::once(0..len_u32(rows.len())).collect(),
+                }
+            })
+            .collect();
+        TocRound {
+            all,
+            generated: own,
+            counts: given,
+            slices,
+        }
     }
 
-    /// The length of the order: `d` other pages and these TOC pages.
-    fn total(&self, d: u32) -> u32 {
-        d.saturating_add(len_u32(self.entries.len()))
+    /// The page count each TOC block needs for the rows of this round (a block without pages keeps 1).
+    fn needed(&self) -> Vec<u32> {
+        self.slices.iter().map(|s| len_u32(s.len()).max(1)).collect()
     }
 
-    /// Whether every TOC block with pages gave exactly `n` (the provider kept the contract).
-    fn consistent(&self, n: u32) -> bool {
-        self.counts.iter().all(|c| *c == n)
+    /// Whether every TOC block with pages gave the count it was asked for (the provider kept the contract).
+    fn consistent(&self, counts: &[u32]) -> bool {
+        self.counts
+            .iter()
+            .zip(counts)
+            .all(|(given, asked)| *given == 0 || given == asked)
     }
 
-    /// Fits each TOC block's row ranges to the TOC's `rows` (one row per page of the order): ranges are
-    /// clamped, and the block's last page ends at `rows`, so no page is missing even when the count did not
-    /// settle (its last page may then overflow; EW-CORE-025 reports it).
-    fn fit_rows(&mut self, toc_blocks: &[Id<ReportBlock>], rows: u32) {
-        for block in toc_blocks {
+    /// Sets each TOC block's row ranges from its slices: page `k` its `k`-th slice, a page past them none, and the
+    /// block's last page every row to the end of the order, so no page is missing even when the count did not settle
+    /// (its last page may then overflow; EW-CORE-025 reports it).
+    fn fit_rows(&mut self, toc_blocks: &[Id<ReportBlock>]) {
+        let rows = len_u32(self.all.len());
+        for (block, slices) in toc_blocks.iter().zip(&self.slices) {
             let last = self
                 .generated
                 .values()
@@ -593,12 +619,12 @@ impl TocRound {
                 .map(|g| g.index)
                 .max();
             for g in self.generated.values_mut().filter(|g| g.block == *block) {
-                let end = if Some(g.index) == last {
-                    rows
-                } else {
-                    g.rows.end.min(rows)
-                };
-                g.rows = g.rows.start.min(end)..end;
+                let at = usize::try_from(g.index).unwrap_or(usize::MAX);
+                let mut range = slices.get(at).cloned().unwrap_or(rows..rows);
+                if Some(g.index) == last {
+                    range.end = rows;
+                }
+                g.rows = range.start.min(range.end)..range.end;
             }
         }
     }

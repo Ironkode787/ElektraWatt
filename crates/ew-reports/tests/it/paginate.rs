@@ -7,7 +7,6 @@
 use ew_derive::GeneratedPage;
 use ew_ids::{Id, Uuid, v5};
 use ew_mltext::MlText;
-use ew_reports::paginate::Slice;
 use ew_reports::{
     BlockSpec, Break, Cell, CellType, ColumnDef, Continuation, GroupRange, Layouts, NotDerived, PageLayout,
     Row, RowId, RowKey, RowKind, RowSet, paginate,
@@ -64,6 +63,17 @@ fn data_set(n: u32) -> RowSet {
 
 fn house() -> Layouts {
     Layouts::single(PageLayout::house(form(1)))
+}
+
+/// The pages of `set` with each row measured one list-area row (a group row none), as this file counts them.
+fn paged(set: &RowSet, spec: &BlockSpec, layouts: &Layouts) -> Vec<GeneratedPage> {
+    let one_each = |_: usize, rows: std::ops::Range<u32>| {
+        set.rows[rows.start as usize..rows.end as usize]
+            .iter()
+            .filter(|r| !matches!(r.kind, RowKind::GroupHeader | RowKind::GroupFooter))
+            .count() as i64
+    };
+    paginate(set, spec, layouts, &one_each)
 }
 
 fn labels(pages: &[GeneratedPage]) -> Vec<&str> {
@@ -149,7 +159,7 @@ fn house_layout_page_counts() {
             ranges: &[(0, 23), (23, 46), (46, 69), (69, 72)], titles: None, numbers: None },
     ];
     for c in cases {
-        let pages = paginate(&data_set(c.rows), &spec(c.first), &house());
+        let pages = paged(&data_set(c.rows), &spec(c.first), &house());
         assert_eq!(labels(&pages), c.labels, "case {}", c.name);
         assert_eq!(ranges(&pages), c.ranges, "case {}", c.name);
         let count = u32::try_from(c.labels.len()).unwrap();
@@ -175,7 +185,7 @@ fn house_layout_page_counts() {
 
 #[test]
 fn every_page_carries_its_identity() {
-    let pages = paginate(&data_set(60), &spec(901), &house());
+    let pages = paged(&data_set(60), &spec(901), &house());
     assert_eq!(pages.len(), 3);
     for (k, p) in pages.iter().enumerate() {
         let k = u32::try_from(k).unwrap();
@@ -195,7 +205,7 @@ fn every_page_carries_its_identity() {
 fn title_placeholders_fill_n_count_and_group() {
     let mut s = spec(901);
     s.title = MlText::neutral("{group}: page {n} of {count}");
-    let pages = paginate(&data_set(30), &s, &house());
+    let pages = paged(&data_set(30), &s, &house());
     // No grouping: `{group}` is empty.
     assert_eq!(title(&pages[0]), ": page 1 of 2");
     assert_eq!(title(&pages[1]), ": page 2 of 2");
@@ -206,7 +216,7 @@ fn title_placeholders_fill_n_count_and_group() {
     let mut s = spec(901);
     s.title = MlText::neutral("List {group} {n}/{count}");
     s.group_break = Break::NewPage;
-    let pages = paginate(&set, &s, &house());
+    let pages = paged(&set, &s, &house());
     let t: Vec<&str> = pages.iter().map(title).collect();
     assert_eq!(t, ["List Alpha 1/2", "List Beta 2/2"]);
 }
@@ -217,7 +227,7 @@ fn a_multi_language_title_fills_each_language() {
     let nl = "nl-NL".parse().unwrap();
     let mut s = spec(901);
     s.title = MlText::from_langs([(en, "Parts {n}/{count}"), (nl, "Onderdelen {n}/{count}")]);
-    let pages = paginate(&data_set(30), &s, &house());
+    let pages = paged(&data_set(30), &s, &house());
     assert_eq!(pages.len(), 2);
     let en: ew_mltext::LangTag = "en-GB".parse().unwrap();
     let nl: ew_mltext::LangTag = "nl-NL".parse().unwrap();
@@ -231,7 +241,7 @@ fn a_multi_language_title_fills_each_language() {
 fn next_folio_continuation_numbers_whole_folios() {
     let mut s = spec(907);
     s.continuation = Continuation::NextFolio;
-    let pages = paginate(&data_set(50), &s, &house());
+    let pages = paged(&data_set(50), &s, &house());
     assert_eq!(labels(&pages), ["907", "908", "909"]);
     assert_eq!(
         pages.iter().map(|p| p.number).collect::<Vec<_>>(),
@@ -243,7 +253,7 @@ fn next_folio_continuation_numbers_whole_folios() {
 fn an_absent_section_stays_absent() {
     let mut s = spec(901);
     s.section = None;
-    let pages = paginate(&data_set(1), &s, &house());
+    let pages = paged(&data_set(1), &s, &house());
     assert_eq!(pages[0].section, None);
 }
 
@@ -266,7 +276,7 @@ fn empty_set_cases() {
     for (name, set, empty) in cases {
         let mut s = spec(901);
         s.empty = empty.map(MlText::neutral);
-        let pages = paginate(&set, &s, &house());
+        let pages = paged(&set, &s, &house());
         let Some(text) = empty else {
             assert!(pages.is_empty(), "case {name}: {pages:?}");
             continue;
@@ -285,7 +295,7 @@ fn empty_set_cases() {
 fn a_not_derived_set_is_one_placeholder_page_with_the_reason() {
     let set = RowSet::not_derived(columns(), NotDerived::Unsupported("wire_rows".into()));
     // Even a block that omits empty pages prints the placeholder.
-    let pages = paginate(&set, &spec(910), &house());
+    let pages = paged(&set, &spec(910), &house());
     assert_eq!(pages.len(), 1);
     assert_eq!(pages[0].label, "910");
     assert_eq!(pages[0].rows, 0..0);
@@ -308,7 +318,7 @@ fn new_page_break_puts_each_group_on_a_new_page() {
     let set = grouped_set(&[3, 30, 2], false);
     let mut s = spec(903);
     s.group_break = Break::NewPage;
-    let pages = paginate(&set, &s, &house());
+    let pages = paged(&set, &s, &house());
     assert_eq!(labels(&pages), ["903", "903.1", "903.2", "903.3"]);
     assert_eq!(ranges(&pages), [(0, 3), (3, 26), (26, 33), (33, 35)]);
     let groups: Vec<Option<&str>> = pages.iter().map(|p| p.group.as_deref()).collect();
@@ -320,7 +330,7 @@ fn new_folio_break_starts_the_next_folio() {
     let set = grouped_set(&[3, 20, 5], false);
     let mut s = spec(903);
     s.group_break = Break::NewFolio;
-    let pages = paginate(&set, &s, &house());
+    let pages = paged(&set, &s, &house());
     assert_eq!(labels(&pages), ["903", "904", "905"]);
     assert_eq!(
         pages.iter().map(|p| p.number).collect::<Vec<_>>(),
@@ -334,7 +344,7 @@ fn a_long_group_after_a_folio_break_continues_as_sub_pages() {
     let set = grouped_set(&[3, 20, 30], false);
     let mut s = spec(903);
     s.group_break = Break::NewFolio;
-    let pages = paginate(&set, &s, &house());
+    let pages = paged(&set, &s, &house());
     assert_eq!(labels(&pages), ["903", "904", "905", "905.1"]);
     assert_eq!(ranges(&pages), [(0, 3), (3, 23), (23, 46), (46, 53)]);
     assert_eq!(pages[3].group.as_deref(), Some("G2"));
@@ -343,7 +353,7 @@ fn a_long_group_after_a_folio_break_continues_as_sub_pages() {
 #[test]
 fn no_break_packs_groups_continuously() {
     let set = grouped_set(&[10, 10, 10], false);
-    let pages = paginate(&set, &spec(903), &house());
+    let pages = paged(&set, &spec(903), &house());
     assert_eq!(labels(&pages), ["903", "903.1"]);
     assert_eq!(ranges(&pages), [(0, 23), (23, 30)]);
     // The page's group is the first group on it.
@@ -357,7 +367,7 @@ fn an_empty_group_range_is_skipped() {
     set.groups.insert(1, group("Empty", 3..3));
     let mut s = spec(901);
     s.group_break = Break::NewPage;
-    let pages = paginate(&set, &s, &house());
+    let pages = paged(&set, &s, &house());
     assert_eq!(ranges(&pages), [(0, 3), (3, 6)]);
 }
 
@@ -368,9 +378,8 @@ fn an_empty_group_range_is_skipped() {
 fn the_form_chain_gives_each_page_of_a_run_its_form() {
     let layouts = Layouts {
         chain: vec![small(form(11), 10), small(form(12), 20)],
-        head: 0,
     };
-    let pages = paginate(&data_set(45), &spec(901), &layouts);
+    let pages = paged(&data_set(45), &spec(901), &layouts);
     assert_eq!(ranges(&pages), [(0, 10), (10, 30), (30, 45)]);
     assert_eq!(
         pages.iter().map(|p| p.form).collect::<Vec<_>>(),
@@ -382,12 +391,11 @@ fn the_form_chain_gives_each_page_of_a_run_its_form() {
 fn a_new_folio_restarts_the_form_chain() {
     let layouts = Layouts {
         chain: vec![small(form(11), 10), small(form(12), 20)],
-        head: 0,
     };
     let set = grouped_set(&[25, 5], false);
     let mut s = spec(901);
     s.group_break = Break::NewFolio;
-    let pages = paginate(&set, &s, &layouts);
+    let pages = paged(&set, &s, &layouts);
     assert_eq!(labels(&pages), ["901", "901.1", "902"]);
     assert_eq!(ranges(&pages), [(0, 10), (10, 25), (25, 30)]);
     assert_eq!(
@@ -399,22 +407,27 @@ fn a_new_folio_restarts_the_form_chain() {
 // ---------------------------------------------------------------------------------------------------------
 // Wrapping
 
-#[test]
-fn toc_slices_number_like_other_blocks() {
-    let slices: Vec<Slice> = paginate::toc_slices(2, 23);
-    let mut s = spec(2);
-    s.title = MlText::neutral("Table of Contents {n}");
-    let pages = paginate::number(&slices, &RowSet::new(columns()), &s, &house());
-    assert_eq!(labels(&pages), ["2", "2.1"]);
-    let t: Vec<&str> = pages.iter().map(title).collect();
-    assert_eq!(t, ["Table of Contents 1", "Table of Contents 2"]);
-    assert_eq!(ranges(&pages), [(0, 23), (23, 46)]);
-    assert_eq!(pages[0].page_count, 2);
-}
+// ---------------------------------------------------------------------------------------------------------
+// The heading a page repeats
 
+/// A page that starts under a heading repeats it above its rows (doc 09 §3.2), and its line counts: of a heading and
+/// 45 rows on the 23-row form, the second page holds 22 rows below the repeated heading, and the last three rows go
+/// on, where they would have filled the second page without it.
 #[test]
-fn a_toc_has_at_least_one_page() {
-    assert_eq!(paginate::toc_slices(0, 23).len(), 1);
+fn a_page_that_runs_on_under_a_heading_counts_the_heading_it_repeats() {
+    use ew_reports::paginate::carried_heading;
+    let mut set = data_set(46);
+    set.rows[0].kind = RowKind::Heading;
+    assert_eq!(carried_heading(&set, 0), None, "the first page has none");
+    assert_eq!(carried_heading(&set, 23), Some(0));
+    let with_heading = |_: usize, rows: std::ops::Range<u32>| {
+        i64::from(rows.end - rows.start) + i64::from(carried_heading(&set, rows.start).is_some())
+    };
+    let pages = paginate(&set, &spec(901), &house(), &with_heading);
+    assert_eq!(ranges(&pages), [(0, 23), (23, 43), (43, 46)]);
+    // A page that starts with a heading repeats none.
+    set.rows[23].kind = RowKind::Heading;
+    assert_eq!(carried_heading(&set, 23), None);
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -436,7 +449,7 @@ fn a_group_text_with_a_placeholder_is_printed_literally_in_the_title() {
     set.groups[0].text = "{n}".into();
     let mut s = spec(901);
     s.title = MlText::neutral("{group} {n}");
-    let pages = paginate(&set, &s, &house());
+    let pages = paged(&set, &s, &house());
     assert_eq!(title(&pages[0]), "{n} 1");
 }
 
@@ -493,13 +506,13 @@ mod properties {
             next_folio in any::<bool>(),
         ) {
             let set = build(&groups, grouped, headers);
-            let layouts = Layouts { chain: vec![first, second], head: 0 };
+            let layouts = Layouts { chain: vec![first, second] };
             let mut s = spec(901);
             s.group_break = [Break::None, Break::NewPage, Break::NewFolio][brk];
             if next_folio {
                 s.continuation = Continuation::NextFolio;
             }
-            let pages = paginate(&set, &s, &layouts);
+            let pages = paged(&set, &s, &layouts);
             let len = u32::try_from(set.rows.len()).unwrap();
 
             if set.data_rows() == 0 {
@@ -520,8 +533,8 @@ mod properties {
                 let layout = layouts.chain.iter().find(|l| l.form == p.form).unwrap();
                 let used: i64 = set.rows[p.rows.start as usize..p.rows.end as usize]
                     .iter()
-                    .map(|r| layout.takes(r.kind))
-                    .sum();
+                    .filter(|r| !matches!(r.kind, RowKind::GroupHeader | RowKind::GroupFooter))
+                    .count() as i64;
                 prop_assert!(
                     used <= layout.rows || p.rows.len() == 1,
                     "page {} uses {used} of {}", p.label, layout.rows

@@ -503,24 +503,27 @@ page_order(q):
   drawn    = q.pages()                                   # authored pages
   dividers = sections where divider → folio = range.start   # 100, 200, 900
   gen      = for each page block b except TOC blocks: report_pages(b)
-  D        = len(drawn ∪ dividers ∪ gen)                 # does not depend on the TOC page count
-  per      = TOC capacity: the rows of the TOC form's list area, else the profile's toc.rows_per_page (≥ 2)
-  n_toc    = max(1, ceil(D / (per − 1)))                 # closed form: the TOC lists its own pages too
   merge(n) = sort(drawn ∪ dividers ∪ gen ∪ n TOC pages) by (section order, folio number, sub-page index,
                                                             origin: drawn < divider < generated, page id)
-  order    = merge(n_toc)                                # one confirming round (ARCH §6.2)
-  n'       = ceil(len(order) / per)
-  if n' > n_toc:                                         # only if a TOC row is not one page
-    emit EW-CORE-025 (TOC fixpoint not reached, warning); order = merge(n')   # never a missing page
-  return order
+  n        = 1                                           # per TOC block
+  repeat (at most 12 rounds):
+    order  = merge(n); rows = one TOC row per page of order (folio label, title, aspects)
+    n'     = the pages the TOC block pages rows into (§3.2: the one rule, by the lines the rows take when drawn)
+    if n' = n: the TOC pages' rows are those pages' slices; return order
+    n      = n'
+  emit EW-CORE-025 (TOC fixpoint not reached, warning); order = merge(largest n), its last TOC page takes every
+  row after its slices                                    # never a missing page
 ```
 
 - The sort key is numeric, never textual: 907 < 907.1 < 907.2 < 907.10 < 908 (FR-PAG-006, FR-NUM-018).
-- **Example:** 34 pages do not depend on the TOC, so n = ⌈34 / 22⌉ = 2 TOC pages; the confirming round counts 36
-  pages, ⌈36 / 23⌉ = 2, and stops. Prev/Next: folio 1 Prev empty, 911 Next empty (FR-PAG-013).
-- **Closed form instead of iteration** (it replaces the earlier "initially 1, at most three rounds"). With a capacity below 2 rows the TOC could never list itself, so such a TOC form is an invalid layout
-  (§3.2). When the confirming round still disagrees, the order is rebuilt with the larger count, so a page is never
-  missing; a blank TOC row is acceptable (§7 pitfall 1).
+- **Example:** 34 pages do not depend on the TOC and each title takes one line: one TOC page lists 35 rows, which
+  take 2 pages of 23; two list 36, which take 2, and the count settles. Prev/Next: folio 1 Prev empty, 911 Next empty
+  (FR-PAG-013).
+- **The TOC is paged as every list is** (§3.2): a long title breaks onto further lines and the rows after it move on,
+  so a contents page never holds more than its list area and no page is missing from the contents. More TOC pages
+  list more rows, so the count only grows from 1; ten thousand pages on 23-row contents settle in five rounds. When
+  the count does not settle, the order is rebuilt with the largest count, so a page is never missing; a blank TOC row
+  is acceptable (§7 pitfall 1).
 - **The report engine is a provider**. `page_order` lives in `ew-derive`
   and calls `report_pages` through the `ReportPagesProvider`, which is engine-level configuration: one per
   `Session` (later one per memo store), never a per-`Q` untracked input; a `Q` without one is the test
@@ -535,7 +538,8 @@ page_order(q):
 
 ### 3.2 Pagination
 
-`report_pages(block)` (Memo + LRU) consumes the block's `RowSet` and the form geometry (FR-REP-002):
+`report_pages(block)` (Memo + LRU) consumes the block's `RowSet` and the form geometry (FR-REP-002). It is **the one
+rule every list is paged by**, the table of contents (§3.1) and the revision overview too:
 
 ```text
 report_pages(block):
@@ -544,13 +548,11 @@ report_pages(block):
   for group in rows.groups():
     if group.break == NewPage and page.has_rows(): out.push(page); page = new(form.continuation)
     if group.break == NewFolio and out ∪ page non-empty: close folio; next folio = previous + 1
-    place(group.header)                       # keep-with-next: header plus ≥ 1 data row on the same page
     for row in group.rows:
-      h = one list-area row (6.52 mm)         # a profile table's group row none
-      if page.used + h > form.list_area.rows:
+      keep = row, and for a heading the headings after it and the next data row   # keep-with-next
+      if lines(lead(page) + page.rows + keep) > form.list_area.rows and page.has_rows():
         out.push(page); page = new(form.continuation)
       place(row)
-    place(group.footer)                       # subtotals, e.g. Σ current per potential
   out.push(page)
   a run's last page under 3 data rows: the page before ends as many rows earlier (it keeps 3)
   apply block.empty when there are no data rows
@@ -558,14 +560,27 @@ report_pages(block):
   title(page n) = block.title with {n}, {count}, {group}   # "Partlist 1", "Partlist 2" (FR-PAG-011)
 ```
 
-- **Fixed-height rows are the default; overflowing cells wrap onto continuation lines.** With the shipped form a
-  page holds 23 visual rows, so short rows give ⌈rows / 23⌉ pages: the wire
-  list's 50 rows (44 wires and the separate 6-row bridge block) give 907, 907.1, 907.2; the PLC overview's 56 rows
-  give 908, 908.1, 908.2 (sub-page continuation, FR-PAG-030). When a cell's text still exceeds its widened column width
-  at the smallest cap height, pagination and `wrap_table` wrap that row across consecutive visual lines (`Continuation`
-  / `HeadingContinuation` without a horizontal divider between lines of one logical row) and carry each cell's links
-  onto its wrapped lines, reading `DrawnPageOrder` so pagination stays cycle-free. `lower_table` retains shrink-then-ellipsis
-  only as a safety net when given unwrapped overflow.
+- **A row takes the lines it is drawn on.** `lines` counts list-area rows (6.52 mm each) as the page will draw them,
+  through the one measure the page draws with (`ew_scene::table::MeasuredTable`, fed by `ew_reports::lines`): with the
+  shipped form a page holds 23, so rows of one line give ⌈rows / 23⌉ pages: the wire list's 50 rows (44 wires and the
+  separate 6-row bridge block) give 907, 907.1, 907.2; the PLC overview's 56 rows give 908, 908.1, 908.2 (sub-page
+  continuation, FR-PAG-030). A cell whose text does not fit its widened column at the smallest cap height breaks onto
+  further lines (`Continuation` / `HeadingContinuation` rows, without a divider between the lines of one row), each
+  cell's links on the lines that print them; the row takes as many lines as its cell of the most. A page that prints
+  each end of a wire on a line of its own counts both. The texts measured are the texts printed: a folio cell prints a
+  drawn page's label and counts its Folios runs among the drawn pages and dividers (`drawn_page_order`), which the
+  pagination can read. The one cell the pagination cannot know, the revision overview's Pages (a revision's
+  changed pages read the page order), is measured empty and printed on its row's first line, shrunk and then cut as
+  any cell that does not fit (`ew_reports::lines::late_column`); it never takes a line the pagination did not count.
+- **Where a cell breaks.** At a space only, and not at a space beside "…" (a range "-201U3-Q1 … -202U2-Q4" stays whole)
+  nor at one between a number and its unit (a digit before it and a word of at most three characters after it: "2.5
+  mm²", "16 A"). So a tag ("-X1031:U"), a part number and a number with its unit are never parted inside while a space
+  offers; a word wider than the cell alone breaks between its characters. As many words go on a line as fit at the
+  full size. `ew_scene::table::breaks_at`.
+- **A block's heading repeats on the page it runs onto.** `lead(page)` is the block's head above its first row; on a
+  later page whose first row stands under a heading of its group (the assembly list's "Bottom, page 905 … measured
+  from the bottom-left corner"), that heading with "(continued)", so that the rows there are read against what it
+  names. Its lines count as the rows' do. `ew_reports::paginate::carried_heading`.
 - **A list never ends on a page of one or two rows.** The last page of a run (the list's last page, or the
   last before a group that starts a page or a folio of its own) holds at least three data rows: where it would hold
   fewer, the page before it in the run ends that many data rows earlier, if it keeps three itself (a form of fewer rows
@@ -711,7 +726,7 @@ Examples: 571334 → "-201U3-Q1 … -202U2-Q4" (all 28 valve children are consec
 - The first shipped profile, `2027.1` (TOML data in `ew-derive`,
   [ADR-0003](../adr/0003-freshness-contract.md) amendment 2), carries the numbering scheme, the cross-reference
   format, the title-block binding set (the placeholder paths that `title_block(page)` resolves), the identifier-set
-  key and the TOC layout (23 data rows per page, which drives the page-count fixpoint of `page_order`). Report layouts
+  key and the TOC layout (23 data rows per page, which a `page_order` without the report engine pages its contents by). Report layouts
   and font versions are not in the profile. `project.control_voltage` and `project.consumption`
   are in the binding set but stay unbound, and so render empty (§2.6): `Quantity` has no text formatter.
 - Report outputs of a released revision are frozen into the as-built archive as `reports/<block id>.csv` plus the
@@ -791,7 +806,7 @@ the strip's line. Rows are 6.52 mm: an optional caption
 row, the header, the data rows, an optional legend row and one row kept free under them (where the window marks a list
 that runs on); a page holds as many data rows as fit, at least one (36 on the starter A3 frame). One exact rule
 (`FormDef::list_area` in `ew-schema`) gives the pagination its rows and the drawing its places, so a page never holds
-a row it cannot draw; a TOC counts its pages with it too (the profile's 23 rows only when its form is missing). A data
+a row it cannot draw; a TOC is paged by it too (§3.1). A data
 area that a form of an earlier build holds is ignored (§3.2).
 
 **The columns.** `ReportBlock.columns` (so far an embedded block's printed columns) is a list of `{key, weight,

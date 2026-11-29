@@ -9,7 +9,7 @@ use ew_mltext::MlText;
 use ew_rds::{Aspect, RdsSyntax};
 
 use crate::Q;
-use crate::pages::{PageOrder, PageRef, PageRefStructure, PageTitle};
+use crate::pages::{PageEntry, PageOrder, PageRef, PageRefStructure, PageTitle};
 use crate::query::{Policy, Query};
 
 /// One row of the table of contents.
@@ -38,22 +38,27 @@ impl Query for TocRows {
     const POLICY: Policy = Policy::Memo;
 
     fn run(q: &Q, _key: &()) -> Arc<Vec<TocRow>> {
-        let syntax = RdsSyntax::default();
         let order = q.get::<PageOrder>(());
         let rows = order
             .entries
             .iter()
-            .map(|entry| {
-                let structure = q.get::<PageRefStructure>(entry.page);
-                TocRow {
-                    page: entry.page,
-                    folio: entry.folio.clone(),
-                    title: (*q.get::<PageTitle>(entry.page)).clone(),
-                    function: structure.render_aspect(Aspect::Function, &syntax),
-                    location: structure.render_aspect(Aspect::Location, &syntax),
-                }
-            })
+            .map(|entry| toc_row(q, entry, (*q.get::<PageTitle>(entry.page)).clone()))
             .collect();
         Arc::new(rows)
+    }
+}
+
+/// The row of the table of contents of the page `entry` titled `title`: what the contents print for it, and what the
+/// page order's fixpoint measures them by while it settles ([`PageOrder`], where a generated page's title comes from
+/// its own page, not yet from the order).
+pub(crate) fn toc_row(q: &Q, entry: &PageEntry, title: MlText) -> TocRow {
+    let syntax = RdsSyntax::default();
+    let structure = q.get::<PageRefStructure>(entry.page);
+    TocRow {
+        page: entry.page,
+        folio: entry.folio.clone(),
+        title,
+        function: structure.render_aspect(Aspect::Function, &syntax),
+        location: structure.render_aspect(Aspect::Location, &syntax),
     }
 }

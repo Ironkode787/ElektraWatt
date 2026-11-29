@@ -61,14 +61,16 @@ impl Default for RenderOptions {
 
 /// Prints one cell (doc 09 §3.6).
 ///
-/// Reads `PageOrder` for folios, so it must be called at draw or export time and **never from inside
+/// Reads `PageOrder` for a generated page's folio, so it must be called at draw or export time and **never from inside
 /// pagination** (`page_order` runs the pagination: a read from there is a query cycle).
 pub fn render(q: &Q, cell: &Cell, opts: &RenderOptions) -> String {
     render_with(q, cell, opts, false)
 }
 
-/// Prints one cell for pagination measurement: uses [`DrawnPageOrder`] rather than `PageOrder` for folios so
-/// `BlockPages` can measure wrapped row heights without a query cycle.
+/// Prints one cell as the pagination measures it (`BlockPages`, inside `page_order`): as [`render`] prints it, except
+/// that the folio of a generated page, which the page order has not numbered yet, prints empty. No list's cell names a
+/// generated page but the contents' (whose rows the page order measures with their labels) and the revision overview's
+/// Pages (which the pagination measures empty, `crate::lines::late_column`).
 pub(crate) fn render_for_pagination(q: &Q, cell: &Cell, opts: &RenderOptions) -> String {
     render_with(q, cell, opts, true)
 }
@@ -138,9 +140,10 @@ fn tag(q: &Q, id: Id<Device>, opts: &RenderOptions) -> String {
     }
 }
 
-/// The folio label as the page order (or drawn page order during pagination) prints it.
+/// The folio label as the page order prints it; a drawn page's and a divider's read without it, so that the pagination
+/// prints them too (`paginate`: a generated page's then prints empty).
 fn folio_with(q: &Q, p: PageRef, paginate: bool) -> String {
-    let order = if paginate {
+    let order = if paginate || !matches!(p, PageRef::Generated { .. }) {
         q.get::<DrawnPageOrder>(())
     } else {
         q.get::<PageOrder>(())
@@ -154,35 +157,30 @@ fn folio_with(q: &Q, p: PageRef, paginate: bool) -> String {
     }
 }
 
-/// The Folios column of the BOM: runs of at least three pages that are consecutive in the
-/// page order print "first–last" with an en dash and no spaces, shorter runs as a ", " list.
+/// The Folios column of the BOM: runs of at least three drawn pages that are consecutive among the drawn pages and
+/// dividers ([`DrawnPageOrder`]) print "first–last" with an en dash and no spaces, shorter runs as a ", " list; a
+/// generated page is in no run. The pagination measures the cell as the page prints it: both count by one order.
 ///
 /// The doc's rows: "-201U1, -202U1" on "201, 202" (two pages: a list) and "-201U3-Q1 … -202U2-Q4" on
 /// "203–206" (four consecutive pages: a range).
 fn folios_with(q: &Q, ps: &[PageRef], paginate: bool) -> String {
-    let order = if paginate {
-        q.get::<DrawnPageOrder>(())
-    } else {
-        q.get::<PageOrder>(())
-    };
-    let pages: Vec<(String, Option<usize>)> = ps
-        .iter()
+    folios_spans(&folio_positions(q, ps, paginate)).0
+}
+
+/// Each of `ps` with its folio label ([`folio_with`]) and its position among the drawn pages and dividers.
+fn folio_positions(q: &Q, ps: &[PageRef], paginate: bool) -> Vec<(String, Option<usize>)> {
+    let order = q.get::<DrawnPageOrder>(());
+    ps.iter()
         .map(|p| (folio_with(q, *p, paginate), order.position(*p)))
-        .collect();
-    folios_spans(&pages).0
+        .collect()
 }
 
 /// The printed text of a `Folios` cell of `ps` and the byte span of each page in it ([`folios_spans`]): the
 /// printer and the link boxes of the cell's pages read this one function.
 ///
-/// Reads `PageOrder`: draw or export time only, like [`render`].
+/// Reads `PageOrder` for a generated page's label: draw or export time only, like [`render`].
 pub fn folios_printed(q: &Q, ps: &[PageRef]) -> (String, Vec<Option<Range<usize>>>) {
-    let order = q.get::<PageOrder>(());
-    let pages: Vec<(String, Option<usize>)> = ps
-        .iter()
-        .map(|p| (folio_with(q, *p, false), order.position(*p)))
-        .collect();
-    folios_spans(&pages)
+    folios_spans(&folio_positions(q, ps, false))
 }
 
 /// The printed Folios text of `pages`, each its folio label and its position in the page order (`None` when it

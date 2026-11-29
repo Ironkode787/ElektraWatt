@@ -239,6 +239,8 @@ read-site = { $what ->
 read-order = Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 cell-structure = Structure
 cell-device = Device
+# The heading a page repeats above the rows of its block that run on from the page before: $p0 the heading.
+list-heading-continued = { $p0 } (continued)
 
 ## Why a list has no rows
 
