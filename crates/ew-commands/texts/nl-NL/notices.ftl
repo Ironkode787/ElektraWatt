@@ -146,3 +146,5 @@ notice-fixing-choice-dropped = 1 verplaatst of weggelaten gat op { $p0 } wordt t
 notice-fixing-choices-dropped = { $p1 } verplaatste of weggelaten gaten op { $p0 } worden teruggezet: de nieuwe bevestiging zet de gaten elders
 notice-styles-bus-symbols = bussymbolen in de nieuwe tekstgrootten getekend: { $p0 }, op { $p1 }; buslijnen die hun aansluitingen volgen: { $p2 }
 notice-assign-bus-socket-gone = het nieuwe artikel heeft geen aansluiting voor de buslijn bij { $p0 }: die eindigt waar hij was; verbind hem met een aansluiting
+notice-library-update-pins-by-position = { $p0 }: { $p1 } (gekoppeld op hun plaats tussen de aansluitingen); wat aangesloten is blijft aangesloten
+notice-library-update-pin-renamed = { $p0 } heet nu { $p1 }

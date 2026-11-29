@@ -730,6 +730,133 @@ fn a_major_part_update_remaps_connections_through_the_cp_map() {
     assert_eq!(q.parts().get(Id::from_uuid(copy)).unwrap().version, "9.0.0");
 }
 
+/// The sample with its supply held as before its pins had names of their own ("+", "+", "-", "-" at 0.1.3), and the
+/// current supply as JSON: an older project that Update library brings to the current starter parts.
+fn sample_with_the_old_supply() -> (Session, Value) {
+    let (project, records, mut lib) = common::sample_records();
+    let current = sample_part("EW-GEN-PSU-1");
+    let mut old = current.clone();
+    for cp in old["cp_pattern"].as_array_mut().unwrap() {
+        let d = cp["designation"].as_str().unwrap();
+        if let Some(sign) = ["+", "-"].into_iter().find(|s| d.starts_with(s)) {
+            cp["designation"] = json!(sign);
+        }
+    }
+    old["version"] = json!("0.1.3");
+    let old = LibDocument::from_value(with_hash(old)).unwrap();
+    for d in &mut lib {
+        if matches!(d, LibDocument::Part(p) if p.item.part_number.as_str() == "EW-GEN-PSU-1") {
+            *d = old.clone();
+        }
+    }
+    (
+        Session::from_records(project, records, lib, options(None)).unwrap(),
+        current,
+    )
+}
+
+/// What is attached at -101G1's pins: per pin index, the connections that end there and the names of the potentials
+/// defined there.
+fn attached_to_g1(s: &Session) -> Vec<(usize, Vec<String>)> {
+    let q = s.query();
+    let g1 = device(s, "-101G1");
+    let f = q
+        .functions()
+        .iter()
+        .find(|(_, f)| f.device == Some(g1))
+        .map(|(id, _)| id)
+        .unwrap();
+    let at = |e: &ew_schema::Endpoint, idx: u16| matches!(e, ew_schema::Endpoint::Cp(g, i) if *g == f && *i == idx);
+    (0..7)
+        .map(|idx| {
+            let wires = (q.connections().iter())
+                .filter(|(_, c)| at(&c.a, idx) || at(&c.b, idx))
+                .count();
+            let potentials = (q.potential_defs().iter())
+                .filter(|(_, p)| at(&p.at, idx))
+                .map(|(_, p)| p.name.to_string())
+                .collect();
+            (wires, potentials)
+        })
+        .collect()
+}
+
+/// A project that holds the supply from before its pins were named "+1", "+2", "-1", "-2" takes the current supply
+/// by Update library: the renamed pins are matched by their place among the pins (the other pins keep theirs), the
+/// wires and the potentials 24V and 0V stay on them, and the outcome says which pins were taken so.
+#[test]
+fn an_update_takes_a_renamed_pin_by_its_place_and_keeps_its_wires() {
+    let (mut s, current) = sample_with_the_old_supply();
+    let before = attached_to_g1(&s);
+    let names: Vec<&str> = before
+        .iter()
+        .flat_map(|(_, p)| p.iter().map(String::as_str))
+        .collect();
+    assert!(names.contains(&"24V") && names.contains(&"0V"), "{before:?}");
+    let preview = s
+        .preview(&AnyCommand {
+            name: "library.update".into(),
+            params: json!({"copies": [current]}),
+        })
+        .unwrap_or_else(|e| panic!("{e}"));
+    let notices: Vec<String> = preview
+        .outcome()
+        .notices
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(notices.len(), 1, "{notices:?}");
+    for said in [
+        "-101G1: ",
+        "+ is now +1",
+        "- is now -1",
+        "(matched by their place among the pins)",
+    ] {
+        assert!(notices[0].contains(said), "{said}: {notices:?}");
+    }
+    s.commit(preview).unwrap();
+    assert_eq!(attached_to_g1(&s), before);
+    let q = s.query();
+    let held = q.parts().get(Id::from_uuid(held_copy("EW-GEN-PSU-1"))).unwrap();
+    assert_eq!(held.version.as_str(), "0.1.4");
+}
+
+/// A supply that lost a pin, or whose kept pins changed their places, has no determined place for a renamed pin:
+/// the update is refused as before, naming the pin and its wire.
+#[test]
+fn an_update_that_loses_or_reorders_pins_refuses_a_renamed_one() {
+    let (mut s, current) = sample_with_the_old_supply();
+    let lost = {
+        let mut v = current.clone();
+        v["cp_pattern"].as_array_mut().unwrap().pop();
+        v
+    };
+    let reordered = {
+        let mut v = current.clone();
+        let pattern = v["cp_pattern"].as_array_mut().unwrap();
+        let (n, pe) = (
+            pattern[1]["designation"].clone(),
+            pattern[2]["designation"].clone(),
+        );
+        pattern[1]["designation"] = pe;
+        pattern[2]["designation"] = n;
+        v
+    };
+    for new in [lost, reordered] {
+        let e = s
+            .preview(&AnyCommand {
+                name: "library.update".into(),
+                params: json!({"copies": [rehashed(new)]}),
+            })
+            .unwrap_err();
+        let CmdError::Rejected { text, .. } = &e else {
+            panic!("{e:?}")
+        };
+        let reason = text.to_string();
+        assert!(reason.contains("-101G1:+: wire 101."), "{reason}");
+    }
+}
+
 /// `library.update`'s other refusals: a copy the project does not hold, a downgrade, a mapping for no copy.
 #[test]
 fn library_update_refuses_what_it_cannot_update() {

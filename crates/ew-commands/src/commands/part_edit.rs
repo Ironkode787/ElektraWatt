@@ -351,11 +351,12 @@ impl Command for EditPartCopy {
         if part == held.item {
             return tx.reject(text!("refusal-part-edit-unchanged"));
         }
-        // A pin the correction numbers again keeps what is connected to it, the patterns paired by designation as
-        // `library.update` pairs them (a wire at L+ stayed at the pin that took L+'s number); a pin it takes
-        // away while something is connected to it is refused in words.
+        // A pin the correction numbers again keeps what is connected to it, the patterns paired by designation, a
+        // renamed pin by position, as `library.update` pairs them (a wire at L+ stayed at the pin that took L+'s
+        // number); a pin it takes away while something is connected to it is refused in words.
         let mut remap = std::collections::BTreeMap::new();
         let mut blocked = Vec::new();
+        let mut renamed = Vec::new();
         let corrected = LibDocument::Part(LibCopy {
             item: part.clone(),
             ..(*held).clone()
@@ -367,6 +368,7 @@ impl Command for EditPartCopy {
             &std::collections::BTreeMap::new(),
             &mut remap,
             &mut blocked,
+            &mut renamed,
         )?;
         if !blocked.is_empty() {
             return tx.reject(text!("refusal-part-edit-blocked", crate::words::list(blocked)));
@@ -409,7 +411,10 @@ impl Command for EditPartCopy {
         for b in &self.redraw {
             b.run(tx)?;
         }
-        Ok(Outcome::primary((Kind::Part, primary.cast())))
+        Ok(Outcome {
+            notices: renamed,
+            ..Outcome::primary((Kind::Part, primary.cast()))
+        })
     }
 }
 

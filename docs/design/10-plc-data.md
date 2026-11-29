@@ -495,8 +495,9 @@ state.
   the channels, the pin pattern or the supply pins changed. A device already drawn
   follows the correction by either route, as its CPs are derived (`function_cps`, `port_cps`), and its drawn boxes
   follow in the same step (`follow_part_boxes` of `part.edit_copy` and `library.update`): both commands pair
-  the old and the new pattern by designation (`pin_moves`), so a pin the correction numbers again (a card given more
-  channels: its L+ was the fifth pin and is the seventh) keeps its wires, bindings and box CP under its new index, and
+  the old and the new pattern by designation, a renamed pin by its position (`pin_moves`, doc 07 §4.5 step 3), so a pin
+  the correction numbers again (a card given more channels: its L+ was the fifth pin and is the seventh) or renames
+  (L+ renamed 24V) keeps its wires, bindings and box CP under its new index, and
   a correction that takes away a pin something is connected to is refused in words; a box keeps the
   CPs the part still has where they stand; a box CP whose CP the part no longer has leaves the box, so no mark of it stays, unless a bus line ends
   there, which keeps its end and which the card names before Apply (`lost_sockets`, "A bus line ends at a socket the

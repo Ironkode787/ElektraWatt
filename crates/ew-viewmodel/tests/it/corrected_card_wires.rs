@@ -3,7 +3,8 @@
 
 //! A wire at a pin of a corrected card stays at that pin (doc 10 §2.6): a card of one's own with four inputs
 //! and its supply pins L+ and M, its L+ wired, corrected to six inputs, so the pattern numbers its pins again (L+ was
-//! the fifth pin and is the seventh); the wire still ends at L+, not at the input that took L+'s old number.
+//! the fifth pin and is the seventh); the wire still ends at L+, not at the input that took L+'s old number. Its L+
+//! renamed 24V keeps its wire too: the renamed pin is taken by its place among the pins (doc 07 §4.5).
 
 use crate::common::{Tmp, cursor, done, grid_point, new_project, tables};
 use ew_viewmodel::shell::ShellModel;
@@ -47,11 +48,10 @@ fn wire_ends(s: &ShellModel) -> Vec<Vec<String>> {
         .collect()
 }
 
-#[test]
-fn a_wire_keeps_its_pin_when_the_card_s_pins_are_numbered_again() {
-    let tmp = Tmp::new("corrected-card-wires");
-    let mut s = new_project(&tmp);
-    done(&mut s, "parts.new", json!({"start": "module"}));
+/// A card of one's own DI-4S (four inputs, L+ and M) drawn on page 101 with its L+ wired to a push button's 13: the
+/// wire's two ends, in label order.
+fn card_with_l_plus_wired(s: &mut ShellModel) -> Vec<String> {
+    done(s, "parts.new", json!({"start": "module"}));
     for (field, value) in [
         ("manufacturer", "Example"),
         ("part_number", "DI-4S"),
@@ -61,51 +61,55 @@ fn a_wire_keeps_its_pin_when_the_card_s_pins_are_numbered_again() {
         ("plc.l_plus", "L+"),
         ("plc.m", "M"),
     ] {
-        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+        done(s, "parts.field", json!({"field": field, "value": value}));
     }
-    done(&mut s, "parts.save", json!({}));
+    done(s, "parts.save", json!({}));
     // The card drawn by two corners, a push button beside it.
-    done(&mut s, "tool.place", json!({}));
-    done(&mut s, "place.pick", json!({"part": "DI-4S"}));
+    done(s, "tool.place", json!({}));
+    done(s, "place.pick", json!({"part": "DI-4S"}));
     for k in [(20, 20), (40, 30)] {
-        let p = grid_point(&s, k);
-        cursor(&mut s, p);
-        done(&mut s, "canvas.activate", json!({}));
+        let p = grid_point(s, k);
+        cursor(s, p);
+        done(s, "canvas.activate", json!({}));
     }
-    done(&mut s, "tool.select", json!({}));
-    let p = grid_point(&s, (60, 50));
-    cursor(&mut s, p);
-    done(&mut s, "tool.place", json!({}));
-    done(
-        &mut s,
-        "place.pick",
-        json!({"part": "EW-GEN-PB-1", "letter": "S"}),
-    );
-    done(&mut s, "canvas.activate", json!({"alt": true}));
-    done(&mut s, "tool.select", json!({}));
-    let card = tables(&s)
+    done(s, "tool.select", json!({}));
+    let p = grid_point(s, (60, 50));
+    cursor(s, p);
+    done(s, "tool.place", json!({}));
+    done(s, "place.pick", json!({"part": "EW-GEN-PB-1", "letter": "S"}));
+    done(s, "canvas.activate", json!({"alt": true}));
+    done(s, "tool.select", json!({}));
+    let card = tables(s)
         .cps
         .iter()
         .find(|c| c.label.ends_with(":L+"))
         .and_then(|c| c.label.split_once(':').map(|(d, _)| d.to_owned()))
         .expect("the card's L+");
-    let button = tables(&s)
+    let button = tables(s)
         .cps
         .iter()
         .find(|c| c.label.ends_with(":13"))
         .and_then(|c| c.label.split_once(':').map(|(d, _)| d.to_owned()))
         .expect("the button's 13");
     // L+ wired to the button.
-    let (from, to) = (pin_at(&s, &card, "L+"), pin_at(&s, &button, "13"));
-    done(&mut s, "tool.wire", json!({}));
+    let (from, to) = (pin_at(s, &card, "L+"), pin_at(s, &button, "13"));
+    done(s, "tool.wire", json!({}));
     for at in [from, to] {
-        cursor(&mut s, at);
-        done(&mut s, "canvas.activate", json!({}));
+        cursor(s, at);
+        done(s, "canvas.activate", json!({}));
     }
-    done(&mut s, "tool.select", json!({}));
+    done(s, "tool.select", json!({}));
     let mut wired = vec![format!("{button}:13"), format!("{card}:L+")];
     wired.sort();
-    assert_eq!(wire_ends(&s), [wired.clone()], "the wire as drawn");
+    assert_eq!(wire_ends(s), [wired.clone()], "the wire as drawn");
+    wired
+}
+
+#[test]
+fn a_wire_keeps_its_pin_when_the_card_s_pins_are_numbered_again() {
+    let tmp = Tmp::new("corrected-card-wires");
+    let mut s = new_project(&tmp);
+    let wired = card_with_l_plus_wired(&mut s);
     // Six inputs: the pins are numbered again.
     done(&mut s, "parts.open", json!({"part": "DI-4S"}));
     done(&mut s, "parts.field", json!({"field": "plc.count", "value": "6"}));
@@ -113,4 +117,36 @@ fn a_wire_keeps_its_pin_when_the_card_s_pins_are_numbered_again() {
     done(&mut s, "preview.apply", json!({}));
     done(&mut s, "page.goto", json!({"folio": "101"}));
     assert_eq!(wire_ends(&s), [wired], "the wire still ends at L+");
+}
+
+/// L+ renamed 24V in the Parts sheet: the card keeps its six pins in their order, so the renamed pin is taken by its
+/// place; the card says so, and after Apply the wire ends at 24V.
+#[test]
+fn a_wire_keeps_its_pin_when_the_pin_is_renamed() {
+    let tmp = Tmp::new("renamed-card-pin");
+    let mut s = new_project(&tmp);
+    let wired = card_with_l_plus_wired(&mut s);
+    let card = wired
+        .iter()
+        .find_map(|e| e.strip_suffix(":L+"))
+        .expect("the card's L+")
+        .to_owned();
+    done(&mut s, "parts.open", json!({"part": "DI-4S"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "plc.l_plus", "value": "24V"}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    let said = s.preview_pane().notice_words();
+    assert!(
+        said.iter()
+            .any(|n| n.starts_with(&format!("{card}: L+ is now 24V"))),
+        "{said:?}"
+    );
+    done(&mut s, "preview.apply", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    let mut renamed: Vec<String> = (wired.iter()).map(|e| e.replace(":L+", ":24V")).collect();
+    renamed.sort();
+    assert_eq!(wire_ends(&s), [renamed], "the wire ends at the renamed pin");
 }

@@ -94,7 +94,7 @@ preview shows:
 |---|---|---|
 | patch: graphics, texts, metadata, with CP and anchor offsets unchanged | the lamp symbol redrawn; a clamp range given to EW-GEN-TRM-1 | applies; pages re-render |
 | minor: additive (new slot, arrangement, variant, section, accessory) or a moved anchor | the variant Blue added to a terminal | applies; a moved anchor lists every changed xref text in the preview |
-| major: CP removed or re-indexed, FnDef changed, function template changed | a contactor's contact 13-14 renamed 23-24 | needs a CP mapping (by index, then designation) in the preview; unmapped CPs with connections **block** the update until mapped or the connections are removed explicitly |
+| major: CP removed or re-indexed, FnDef changed, function template changed | a contactor's contact 13-14 renamed 23-24 | needs a CP mapping (by index, then designation, then a renamed pin by position, §4.5) in the preview; unmapped CPs with connections **block** the update until mapped or the connections are removed explicitly |
 
 ### 3.2 Symbol rules
 
@@ -576,8 +576,12 @@ For each embedded copy `c` with a newer library version `n`:
 
    Otherwise classify it as minor or patch, whatever the declared semver says. A semver lower than the observed
    class is a library lint error (EW-LIB-007).
-3. For major changes, propose a CP mapping: by index if the designation is unchanged, else by designation. Every
-   connected CP without a mapping blocks. The accepted mapping rewrites `cp_overrides` and the connection endpoints
+3. For major changes, propose a CP mapping: by index if the designation is unchanged, else by designation. A part's
+   or a FnDef's CP left without a partner is then taken by its position (a renamed pin): only when the new version
+   has as many CPs as the held one and every CP already paired stands at the same position in index order as before,
+   so that each CP left over has one place to go, the k-th to the k-th. The update's outcome names, per device, the
+   connected pins taken so ("-101G1: + is now +1, + is now +2"). A symbol's CPs are named by the FnDef CP they draw
+   and are never taken by position. Every connected CP without a mapping blocks. The accepted mapping rewrites `cp_overrides` and the connection endpoints
    `Cp{function, idx}` of the affected functions (ADR-0004: CP identity is tied to `idx`).
 4. Run the update on a fork: the copy file is replaced in place (same copy ID, §2.1), so referencing records change
    only where step 3 remaps them. Show `diff_model` (entities), `diff_query` (BOM, wires, xref texts) and the
@@ -589,7 +593,8 @@ function added or removed by FnDef reference, a macro variable removed), patch w
 or geometry reads differs (`meta`, a part's manufacturer, numbers, description, technical data and free properties, a
 symbol's name and keywords, every manufacturer member), else minor; the major rules apply whether or not the item is
 in use. **`library.update`** `{copies, cp_maps?}` (`Bulk`, so always previewed) replaces held copies in place and maps
-CPs by the explicit pairs, else by index with the same designation, else designation k-th to k-th; it rewrites
+CPs by the explicit pairs, else by index with the same designation, else designation k-th to k-th, else by position
+under step 3's rule (`position_pairs`; `part.edit_copy` pairs a corrected card's pins the same way); it rewrites
 connection, potential, bond and channel endpoints and CP overrides, and refuses a connected CP left without a CP (an
 overridden one does not block), a downgrade and a copy the project does not hold. `ew-api`'s `update_from_library`
 plans it from a preview on a throwaway engine. It does not yet embed the new version's missing closure.

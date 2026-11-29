@@ -257,10 +257,6 @@ pub fn classify_update(old: &LibDocument, new: &LibDocument) -> CopyDiff {
     }
 }
 
-/// The CP mapping of an update, old CP index → new CP index (doc 07 §4.5 step 3): the explicit pairs first; then each
-/// remaining old CP whose index the new copy has with the same designation keeps its index; then the remaining old
-/// CPs pair with the remaining new CPs of the same designation, the k-th old with the k-th new in index order (a
-/// designation may repeat, REF-029). An old CP that finds no partner is absent from the map.
 /// An explicit CP map `[old, new]` of one copy as a map, checked: every old index a CP of the held copy, every new
 /// one a CP of the new copy, and the map injective (no old index given twice, no new index the target of two old
 /// ones: two CPs joined into one would silently merge their connections). A refusal gives the pair's position, the
@@ -289,6 +285,11 @@ pub(crate) fn explicit_map(
     Ok(out)
 }
 
+/// The CP mapping of an update by designation, old CP index → new CP index (doc 07 §4.5 step 3): the explicit pairs
+/// first; then each remaining old CP whose index the new copy has with the same designation keeps its index; then the
+/// remaining old CPs pair with the remaining new CPs of the same designation, the k-th old with the k-th new in index
+/// order (a designation may repeat, REF-029). An old CP that finds no partner is absent from the map
+/// ([`position_pairs`] may pair it then).
 pub(crate) fn cp_mapping(
     old: &BTreeMap<u16, CopyCp>,
     new: &BTreeMap<u16, CopyCp>,
@@ -321,6 +322,36 @@ pub(crate) fn cp_mapping(
     out
 }
 
+/// The old CPs that `map` leaves without a partner, paired by their position (doc 07 §4.5 step 3: a renamed pin): only
+/// when the new copy has as many CPs as the held one and every pair `map` holds joins two CPs at the same position in
+/// index order (same count, same order), so that each CP left over has exactly one place to go, the k-th old CP to
+/// the k-th new one. The pairs are added to `map`; the old CPs paired so are returned (none where the rule does not
+/// hold, and `map` is then left as it was).
+pub(crate) fn position_pairs(
+    old: &BTreeMap<u16, CopyCp>,
+    new: &BTreeMap<u16, CopyCp>,
+    map: &mut BTreeMap<u16, u16>,
+) -> BTreeSet<u16> {
+    if old.len() != new.len() || map.len() == old.len() {
+        return BTreeSet::new();
+    }
+    let position = |cps: &BTreeMap<u16, CopyCp>, idx: &u16| cps.keys().position(|k| k == idx);
+    if map
+        .iter()
+        .any(|(o, n)| position(old, o).is_none() || position(old, o) != position(new, n))
+    {
+        return BTreeSet::new();
+    }
+    let mut paired = BTreeSet::new();
+    for (o, n) in old.keys().zip(new.keys()) {
+        if !map.contains_key(o) {
+            map.insert(*o, *n);
+            paired.insert(*o);
+        }
+    }
+    paired
+}
+
 /// A CP mapping of one copy for `library.update`: pairs `[old_idx, new_idx]` of the held copy's and the new
 /// document's CP indices.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -340,7 +371,8 @@ pub struct CpMapParam {
 /// `copies` holds library documents in the `lib/` JSON form (read and checked as `library.embed` reads them, at
 /// `/copies/i`; a project-local copy may be updated too). For each: the same hash as the held copy changes nothing;
 /// otherwise the copy is replaced. Its CPs are mapped (doc 07 §4.5 step 3): by the pairs of `cp_maps` for that
-/// copy, else by index where the designation is unchanged, else by designation; the accepted mapping rewrites the
+/// copy, else by index where the designation is unchanged, else by designation, else a renamed pin by its position
+/// ([`position_pairs`]: same count, the other pins in the same order); the accepted mapping rewrites the
 /// `Cp{function, idx}` endpoints of connections, potential definitions, bonds and channel bindings and the
 /// `cp_overrides` of the affected functions (a FnDef's: the functions of that definition; a part's: the functions
 /// of its devices that its template or pattern gives CPs; a symbol's: the functions its representations draw, by
@@ -357,7 +389,8 @@ pub struct CpMapParam {
 /// (`/cp_maps/j/map/k/0` or `/1`), two updated copies that map one function CP differently, and a CP with a
 /// connection, potential definition, bond or channel binding that the mapping leaves without a CP (the list in the
 /// refusal). **Bulk**: always previewed; the session's update plan shows the class ([`classify_update`]), the field
-/// diff, the devices and representations touched and the BOM rows that change. Outcome: the first copy.
+/// diff, the devices and representations touched and the BOM rows that change. Outcome: the first copy; its notices
+/// name, per device, the connected pins taken by position ("-101G1: + is now +1, + is now +2 …").
 ///
 /// **The new version's closure.** `embed` holds the documents the new versions name that the project does
 /// not hold (a new manufacturer, a new template FnDef, a symbol's new FnDef); they are embedded in the same
@@ -520,8 +553,9 @@ fn template_anchors(
     )
 }
 
-/// How an update moves function `f`'s CPs: each old endpoint with its designation and its new endpoint (`None` when
-/// the mapping leaves it without a CP).
+/// How an update moves function `f`'s CPs: each old endpoint with its designation, its new endpoint (`None` when
+/// the mapping leaves it without a CP) and, where the mapping took its pin by position (`mapping`: the old CP index →
+/// new one of the updated copy, and the old CPs [`position_pairs`] paired), the designation the pin has now.
 ///
 /// A template-origin function (in the held world, for a part or FnDef update) keeps each CP on the pattern entry it
 /// is drawn as: an updated part maps the entry through `target` (old pattern index to new), a FnDef update keeps it;
@@ -535,8 +569,8 @@ fn function_moves(
     new: &LibDocument,
     old_cps: &BTreeMap<u16, CopyCp>,
     new_cps: &BTreeMap<u16, CopyCp>,
-    target: &BTreeMap<u16, u16>,
-) -> Vec<(u16, String, Option<u16>)> {
+    (target, by_position): (&BTreeMap<u16, u16>, &BTreeSet<u16>),
+) -> Vec<(u16, String, Option<u16>, Option<String>)> {
     let template = match (tx.get::<Function>(f), held) {
         (Some(func), LibDocument::Part(_) | LibDocument::Fndef(_)) => template_anchors(tx, &func, held)
             .map(|old| (old, template_anchors(tx, &func, new).unwrap_or_default())),
@@ -546,10 +580,15 @@ fn function_moves(
         return old_cps
             .iter()
             .map(|(idx, cp)| {
+                let n = target.get(idx).map(|n| &new_cps[n]);
+                let renamed = n
+                    .filter(|_| by_position.contains(idx))
+                    .map(|n| n.designation.clone());
                 (
                     cp.endpoint,
                     cp.designation.clone(),
-                    target.get(idx).map(|n| new_cps[n].endpoint),
+                    n.map(|n| n.endpoint),
+                    renamed,
                 )
             })
             .collect();
@@ -559,21 +598,26 @@ fn function_moves(
         .map(|(i, (endpoint, anchor, designation))| {
             let k = old[..i].iter().filter(|(_, a, _)| a == anchor).count();
             let Anchor(pid, p) = *anchor;
-            let mapped = match held {
-                LibDocument::Part(c) if c.id == pid => target.get(&p).map(|n| Anchor(pid, *n)),
-                _ => Some(*anchor),
+            let (mapped, positional) = match held {
+                LibDocument::Part(c) if c.id == pid => {
+                    (target.get(&p).map(|n| Anchor(pid, *n)), by_position.contains(&p))
+                }
+                _ => (Some(*anchor), false),
             };
-            let to = mapped.and_then(|m| now.iter().filter(|(_, a, _)| *a == m).nth(k).map(|(e, _, _)| *e));
-            (*endpoint, designation.clone(), to)
+            let to = mapped.and_then(|m| now.iter().filter(|(_, a, _)| *a == m).nth(k));
+            let renamed = to.filter(|_| positional).map(|(_, _, d)| d.clone());
+            (*endpoint, designation.clone(), to.map(|(e, _, _)| *e), renamed)
         })
         .collect()
 }
 
 /// The moves of the pins of the functions that use the copy `held` when it becomes `new`, the patterns paired by
-/// designation (`cp_mapping`, with the explicit pairs `explicit`): each endpoint that moves into `remap` ((function, old
-/// endpoint) → new endpoint); a pin that goes while something is attached to it, in words, into `blocked`. Shared by
-/// `library.update` and `part.edit_copy` (a corrected card's wire stays at its pin). Rejected: one endpoint
-/// moved to two places.
+/// designation (`cp_mapping`, with the explicit pairs `explicit`), then a part's or a FnDef's renamed pins by position
+/// (`position_pairs`; a symbol's CPs are named by the FnDef CP they draw, which no position renames): each endpoint
+/// that moves into `remap` ((function, old endpoint) → new endpoint); a pin that goes while something is attached to
+/// it, in words, into `blocked`; per device, the pins taken by position that something is attached to, in words, into
+/// `renamed` ("-101G1: + is now +1, + is now +2; …"). Shared by `library.update` and `part.edit_copy` (a corrected
+/// card's wire stays at its pin). Rejected: one endpoint moved to two places.
 pub(crate) fn pin_moves(
     tx: &TxBuilder<'_>,
     held: &LibDocument,
@@ -581,14 +625,30 @@ pub(crate) fn pin_moves(
     explicit: &BTreeMap<u16, u16>,
     remap: &mut BTreeMap<(Id<Function>, u16), u16>,
     blocked: &mut Vec<TextArg>,
+    renamed: &mut Vec<Text>,
 ) -> Result<(), CmdError> {
     let (old_cps, new_cps) = (
         copy_cps(held).unwrap_or_default(),
         copy_cps(new).unwrap_or_default(),
     );
-    let target = cp_mapping(&old_cps, &new_cps, explicit);
+    let mut target = cp_mapping(&old_cps, &new_cps, explicit);
+    let by_position = match held {
+        LibDocument::Symbol(_) => BTreeSet::new(),
+        _ => position_pairs(&old_cps, &new_cps, &mut target),
+    };
+    // Per device: its first function (which names the device) and its pins taken by position.
+    type Pins = (Id<Function>, Vec<TextArg>);
+    let mut by_device: BTreeMap<Option<Id<Device>>, Pins> = BTreeMap::new();
     for f in affected_functions(tx, held) {
-        for (endpoint, _, to) in function_moves(tx, f, held, new, &old_cps, &new_cps, &target) {
+        let moves = function_moves(tx, f, held, new, &old_cps, &new_cps, (&target, &by_position));
+        for (endpoint, designation, to, now) in moves {
+            if let Some(now) = now
+                && !attached(tx, f, endpoint).is_empty()
+            {
+                let device = tx.get::<Function>(f).and_then(|func| func.device);
+                let pins = &mut by_device.entry(device).or_insert_with(|| (f, Vec::new())).1;
+                pins.push(text!("notice-library-update-pin-renamed", designation, now).into());
+            }
             match to {
                 None => {
                     // The pin by its printed designation, an interruption point's by its name.
@@ -619,6 +679,13 @@ pub(crate) fn pin_moves(
                 }
             }
         }
+    }
+    for (f, pins) in by_device.into_values() {
+        renamed.push(text!(
+            "notice-library-update-pins-by-position",
+            crate::words::function(tx, f),
+            crate::words::comma_list(pins)
+        ));
     }
     Ok(())
 }
@@ -651,6 +718,9 @@ fn attached(tx: &TxBuilder<'_>, f: Id<Function>, ep: u16) -> Vec<Text> {
     out
 }
 
+/// The function CPs an update moves: (function, old endpoint) → new endpoint.
+type Remap = BTreeMap<(Id<Function>, u16), u16>;
+
 /// One copy to update: the held document, the new document, its key, and whether the hash changed.
 type Update = (LibDocument, LibDocument, AnyKey, bool);
 
@@ -664,7 +734,7 @@ impl Command for UpdateLibraryCopies {
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
         let (updates, seen) = self.read_updates(tx)?;
         let primary = updates.first().map(|(_, _, key, _)| *key);
-        let remap = self.pin_remap(tx, &updates, &seen)?;
+        let (remap, renamed) = self.pin_remap(tx, &updates, &seen)?;
         let embed = self.checked_embeds(tx, &updates, &seen)?;
         for (_, doc) in embed {
             let Ok(row) = AnyRow::from_document(doc) else {
@@ -727,6 +797,7 @@ impl Command for UpdateLibraryCopies {
         }
         Ok(Outcome {
             primary,
+            notices: renamed,
             ..Outcome::default()
         })
     }
@@ -798,13 +869,14 @@ impl UpdateLibraryCopies {
     }
 
     /// The function CPs whose index the update changes: the explicit mappings, one per updated copy, and the pins each
-    /// changed copy moves; refused when a pin that something is attached at would go.
+    /// changed copy moves; with the pins taken by position, in words per device (the outcome's notices). Refused when a
+    /// pin that something is attached at would go.
     fn pin_remap(
         &self,
         tx: &TxBuilder<'_>,
         updates: &[Update],
         seen: &BTreeSet<AnyKey>,
-    ) -> Result<BTreeMap<(Id<Function>, u16), u16>, CmdError> {
+    ) -> Result<(Remap, Vec<Text>), CmdError> {
         let name = Self::NAME;
         // the explicit mappings, by copy
         let mut maps: BTreeMap<AnyId, (usize, &CpMapParam)> = BTreeMap::new();
@@ -826,6 +898,7 @@ impl UpdateLibraryCopies {
         }
         let mut remap: BTreeMap<(Id<Function>, u16), u16> = BTreeMap::new();
         let mut blocked: Vec<TextArg> = Vec::new();
+        let mut renamed: Vec<Text> = Vec::new();
         for (held, new, key, changed) in updates {
             let (old_cps, new_cps) = (
                 copy_cps(held).unwrap_or_default(),
@@ -840,7 +913,7 @@ impl UpdateLibraryCopies {
             if !changed {
                 continue;
             }
-            pin_moves(tx, held, new, &explicit, &mut remap, &mut blocked)?;
+            pin_moves(tx, held, new, &explicit, &mut remap, &mut blocked, &mut renamed)?;
         }
         if !blocked.is_empty() {
             return tx.reject(text!(
@@ -848,7 +921,7 @@ impl UpdateLibraryCopies {
                 crate::words::list(blocked)
             ));
         }
-        Ok(remap)
+        Ok((remap, renamed))
     }
 
     /// The closure documents to embed, each checked, given once and not held; refused when a changed copy's new
@@ -1037,7 +1110,7 @@ mod tests {
 
     use proptest::prelude::*;
 
-    use super::{CopyCp, cp_mapping, explicit_map};
+    use super::{CopyCp, cp_mapping, explicit_map, position_pairs};
 
     fn cps(designations: &[&str]) -> BTreeMap<u16, CopyCp> {
         designations
@@ -1076,6 +1149,36 @@ mod tests {
         assert_eq!(m, BTreeMap::from([(0, 1)]));
         let m = cp_mapping(&old, &new, &BTreeMap::new());
         assert_eq!(m, BTreeMap::from([(0, 0), (1, 1)]));
+    }
+
+    /// The pins the designations leave over pair by position when the count and the order of the others stay: the
+    /// supply's "+", "+", "-", "-" renamed "+1", "+2", "-1", "-2".
+    #[test]
+    fn renamed_pins_between_kept_ones_pair_by_position() {
+        let old = cps(&["L", "N", "PE", "+", "+", "-", "-"]);
+        let new = cps(&["L", "N", "PE", "+1", "+2", "-1", "-2"]);
+        let mut m = cp_mapping(&old, &new, &BTreeMap::new());
+        assert_eq!(m, BTreeMap::from([(0, 0), (1, 1), (2, 2)]));
+        let paired = position_pairs(&old, &new, &mut m);
+        assert_eq!(paired, BTreeSet::from([3, 4, 5, 6]));
+        assert_eq!(m, (0..7).map(|i| (i, i)).collect());
+    }
+
+    /// No pair by position where a pin went, one came, or a kept pin changed its place: the renamed pin then has no
+    /// determined partner.
+    #[test]
+    fn a_lost_pin_or_a_new_order_pairs_nothing_by_position() {
+        let old = cps(&["L", "N", "PE", "+", "-"]);
+        for new in [
+            cps(&["L", "N", "PE", "+1"]),
+            cps(&["L", "N", "PE", "+1", "-", "X"]),
+            cps(&["L", "PE", "N", "+1", "-"]),
+        ] {
+            let mut m = cp_mapping(&old, &new, &BTreeMap::new());
+            let before = m.clone();
+            assert!(position_pairs(&old, &new, &mut m).is_empty(), "{new:?}");
+            assert_eq!(m, before);
+        }
     }
 
     #[test]

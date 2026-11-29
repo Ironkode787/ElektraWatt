@@ -1278,7 +1278,12 @@ change here.
   own copies keep their data until Update library, after which the check may speak on a clamp that holds too many
 - behaviour-change: the starter supply EW-GEN-PSU-1 names its output pins +1, +2, -1 and -2, which its symbol prints
   as the lists do, where it printed "+ + − −" and the lists "+#1, +#2"; an existing project draws and lists as before
-  until Update library
+  until Update library, which takes the renamed pins with their wires and potentials
+- behaviour-change: Update library (and Save of a part of one's own that a project uses) takes a renamed pin by its
+  place among the pins when the part keeps its number of pins and the others their order, and says so per device
+  ("-101G1: + is now +1, + is now +2 (matched by their place among the pins); what is connected stays connected"),
+  where it refused the update while the pin was wired; a part that lost a pin or reordered its pins is refused as
+  before
 - behaviour-change: the sample prints the wire numbers on its pages and says the bond of 0 V to PE in words at the
   bond on page 102; a new project still prints none until Draw ▸ Connect ▸ Show wire numbers on the pages
 - text-change: a free text's rows in Properties (Text, Bind, At, Align, Anchor, Style, Height, Symbol) and the
