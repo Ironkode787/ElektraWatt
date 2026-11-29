@@ -413,3 +413,24 @@ fn a_gone_folder_reads_as_the_card_says_and_one_without_a_project_says_so() {
         Some("Its folder was not found")
     );
 }
+
+/// Company standards… gives its footer's New company standard… and Add from a folder… and a row's More entries the
+/// icons the design draws before their labels (doc 16 §3.7), with and without a company standard.
+#[test]
+fn the_company_standards_buttons_carry_their_icons() {
+    let tmp = Tmp::new("templates-icons");
+    let mut shell = tmp.empty_shell(Mode::Gui);
+    let icons = |b: &[ew_viewmodel::dialogs::DialogButton]| b.iter().map(|b| b.icon).collect::<Vec<_>>();
+    done(&mut shell, "templates.open", json!({}));
+    let empty = spec(shell.dialog().expect("the dialog"), &shell);
+    assert_eq!(empty.primary.icon, Some("plus"), "New company standard… of the empty state");
+    assert_eq!(icons(&empty.start), [Some("folder-plus")]);
+    done(&mut shell, "ui.dismiss", json!({}));
+    let dir = tmp.0.join("standard.ew");
+    copy_dir(Path::new(SAMPLE), &dir);
+    done(&mut shell, "templates.add", json!({"dir": path(&dir)}));
+    let listed = spec(shell.dialog().expect("the dialog"), &shell);
+    assert_eq!(icons(&listed.start), [Some("plus"), Some("folder-plus")]);
+    let (_, menu) = ew_viewmodel::dialogs::template_row_actions(1);
+    assert_eq!(icons(&menu), [Some("abc"), Some("folder"), Some("x")]);
+}

@@ -422,8 +422,13 @@ fn list_column(
                     });
                 }
                 // Open opens at once: no ellipsis (the heading's Open… asks for a folder).
-                let rows = [(open, false), (show, false), (remove, false)];
-                crate::menu::row_context_menu(&response, |ui| match crate::menu::choices(ui, &rows) {
+                // Each with the icon of its row button, as a company standard's menu has them.
+                let rows = [
+                    (Some(IconId::file), open, None),
+                    (Some(IconId::folder), show, None),
+                    (Some(IconId::x), remove, None),
+                ];
+                crate::menu::row_context_menu(&response, |ui| match crate::menu::row_choices(ui, &rows) {
                     Some(0) => events.push(Event::Action(
                         "file.open_recent",
                         json!({ "index": recent.index }),

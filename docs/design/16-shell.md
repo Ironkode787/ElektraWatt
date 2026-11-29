@@ -417,12 +417,13 @@ project "Its folder holds no project", the words New project's line and its grey
 {index}`, choosing the last row `templates.use {index, on: false}` for the company standard in use, and a line under the
 card says what changed ("New projects now start from "Food plant standard"."). The row of a company standard ends with
 **Edit** (Subtle, with the pencil icon; `templates.edit`: the dialog closes and the company standard opens) and a More
-button whose menu holds **Rename** (the name becomes a field in its row; Enter or Save name keeps it, Escape leaves it;
-it is the name in the list, the folder keeps its own; a name another company standard has is refused in words), **Show
-in folder** (`templates.show {index}`) and **Remove from the list** (the folder stays on the disk, and the line under
-the card says so). The footer holds **New company standard…** (Secondary; the wizard) and **Add from a folder…**
-(Subtle; `templates.add`, a company standard somebody gave or one on a shared drive) at the left and Close, the Primary,
-at the right. With no company standard the dialog shows an empty state (16a §6.17): the icon, "No company standard yet",
+button whose menu holds, each with its icon, **Rename** (the name becomes a field in its row; Enter or Save name
+keeps it, Escape leaves it; it is the name in the list, the folder keeps its own; a name another company standard has
+is refused in words), **Show in folder** (`templates.show {index}`) and **Remove from the list** (the folder stays on
+the disk, as its tooltip and then the line under the card say). The footer holds **New company standard…**
+(Secondary, with the plus icon; the wizard) and **Add from a folder…** (Subtle, with the folder-plus icon;
+`templates.add`, a company standard somebody gave or one on a shared drive) at the left and Close, the Primary, at the
+right. With no company standard the dialog shows an empty state (16a §6.17): the icon, "No company standard yet",
 the sentence, New company standard… as the Primary, and Close as a Secondary.
 
 **Save as company standard…** (`project.save_as_template`) is a form: name, folder, Also keep its pages and their

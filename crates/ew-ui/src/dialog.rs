@@ -151,7 +151,12 @@ fn footer_width(ctx: &egui::Context, t: &crate::theme::Tokens, spec: &DialogSpec
     let pad = 2.0 * ctx.global_style().spacing.button_padding.x;
     let width = |b: &DialogButton, font: &crate::theme::TypeToken| {
         let galley = ctx.fonts_mut(|f| f.layout_no_wrap(b.label.clone(), theme::font(font), theme::NONE));
-        (galley.size().x + pad).max(t.size_button_min_width)
+        let icon = if b.icon.is_some() {
+            t.icon_sm + t.space_icon
+        } else {
+            0.0
+        };
+        (galley.size().x + icon + pad).max(t.size_button_min_width)
     };
     let buttons: Vec<f32> = std::iter::once(width(&spec.primary, &t.type_body_strong))
         .chain(spec.secondary.iter().map(|b| width(b, &t.type_body)))
@@ -168,8 +173,17 @@ fn footer(ui: &mut Ui, spec: &DialogSpec, focus_primary: bool, foot: Option<&str
     let t = components::tokens(ui);
     let mut clicked = None;
     let mut press = |ui: &mut Ui, b: &DialogButton, kind: Kind, focus: bool| {
-        // A disabled button says why on hover (Create enclosure's Create without a location or a part).
-        let r = components::button(ui, kind, &b.label, b.disabled.as_deref(), t.size_button_min_width);
+        // A disabled button says why on hover (Create enclosure's Create without a location or a part); a button the
+        // design gives an icon draws it before its label.
+        let icon = b.icon.and_then(crate::icons::IconId::from_key);
+        let r = components::button_with_icon(
+            ui,
+            kind,
+            icon,
+            &b.label,
+            b.disabled.as_deref(),
+            t.size_button_min_width,
+        );
         if focus && b.disabled.is_none() {
             r.request_focus();
         }

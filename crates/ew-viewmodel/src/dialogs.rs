@@ -45,6 +45,9 @@ pub struct DialogButton {
     pub disabled: Option<String>,
     /// What it does, said on hover where its verb does not say it all; `None` without one.
     pub tip: Option<String>,
+    /// The icon drawn before its label (an icon key of the window's set), where the design gives it one: a footer's
+    /// New company standard… and Add from a folder…, the entries of a company standard's More menu.
+    pub icon: Option<&'static str>,
 }
 
 impl DialogButton {
@@ -54,6 +57,15 @@ impl DialogButton {
             answer,
             disabled: None,
             tip: None,
+            icon: None,
+        }
+    }
+
+    /// The same button with the icon `icon` before its label.
+    fn with_icon(self, icon: &'static str) -> DialogButton {
+        DialogButton {
+            icon: Some(icon),
+            ..self
         }
     }
 
@@ -559,11 +571,13 @@ fn templates_spec(d: &crate::shell::TemplatesDialog) -> DialogSpec {
     let new = DialogButton::new(
         key!("templates-new"),
         DialogAnswer::Action("tools.company_standard", Value::Null),
-    );
+    )
+    .with_icon("plus");
     let add = DialogButton::new(
         key!("templates-add"),
         DialogAnswer::Action("templates.add", Value::Null),
-    );
+    )
+    .with_icon("folder-plus");
     let title = strings::text(key!("templates-title")).to_owned();
     if d.rows.is_empty() {
         return DialogSpec {
@@ -593,11 +607,11 @@ pub fn template_row_actions(index: usize) -> (DialogButton, Vec<DialogButton>) {
     (
         act(key!("templates-edit"), "templates.edit"),
         vec![
-            act(key!("templates-rename"), "templates.rename"),
-            act(key!("toast-show-folder"), "templates.show"),
+            act(key!("templates-rename"), "templates.rename").with_icon("abc"),
+            act(key!("toast-show-folder"), "templates.show").with_icon("folder"),
             DialogButton {
                 tip: Some(strings::text(key!("templates-remove-tip")).to_owned()),
-                ..act(key!("templates-remove"), "templates.remove")
+                ..act(key!("templates-remove"), "templates.remove").with_icon("x")
             },
         ],
     )

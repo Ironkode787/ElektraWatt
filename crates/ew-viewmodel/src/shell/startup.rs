@@ -115,6 +115,7 @@ impl StartupOffer {
             answer: DialogAnswer::Action(action, params),
             disabled: None,
             tip: None,
+            icon: None,
         };
         let not_now = button(key!("startup-not-now"), "startup.dismiss", Value::Null);
         let (title, primary, mut secondary) = if self.projects.is_empty() {

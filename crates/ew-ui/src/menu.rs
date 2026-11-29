@@ -154,15 +154,19 @@ pub(crate) fn choices(ui: &mut Ui, rows: &[(&str, bool)]) -> Option<usize> {
     chosen
 }
 
-/// A row's menu of choices (a company standard's More): the rows of [`choices`], each `(label, tip)` with its tooltip
-/// where it has one (Remove from the list: the folder stays on the disk); the choice clicked, which closes the menu.
-pub(crate) fn tipped_choices(ui: &mut Ui, rows: &[(&str, Option<&str>)]) -> Option<usize> {
+/// A row's menu of choices (a company standard's More, a recent project's menu): the rows of [`choices`], each
+/// `(icon, label, tip)` with its icon in the icon column (blank without one) and its tooltip where it has one (Remove
+/// from the list: the folder stays on the disk); the choice clicked, which closes the menu.
+pub(crate) fn row_choices(ui: &mut Ui, rows: &[(Option<IconId>, &str, Option<&str>)]) -> Option<usize> {
     use crate::components::Tip as _;
-    fit_width(ui, rows.iter().map(|(label, _)| (*label, "")));
+    fit_width(ui, rows.iter().map(|(_, label, _)| (*label, "")));
     let t = crate::theme::current(ui.ctx());
     let mut chosen = None;
-    for (i, (label, tip)) in rows.iter().enumerate() {
-        let column = egui::Atom::paint(egui::Vec2::splat(t.icon_sm), |_, _| {});
+    for (i, (icon, label, tip)) in rows.iter().enumerate() {
+        let column = match icon {
+            Some(id) => crate::components::icon_atom(*id, t.icon_sm, Some(t.text_secondary), t.icon_stroke),
+            None => egui::Atom::paint(egui::Vec2::splat(t.icon_sm), |_, _| {}),
+        };
         let response = ui.add(
             Button::new((column, *label))
                 .frame_when_inactive(false)
