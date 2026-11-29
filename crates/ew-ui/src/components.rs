@@ -980,7 +980,8 @@ pub(crate) fn middle_cut(ui: &Ui, text: &str, width: f32, font: &egui::FontId) -
 /// the meta at the right, which keeps its place whether the actions show or not. The cursor's row takes the Selected
 /// state (the fill, the 2-px bar, the icon in `color.accent`, the meta in `color.text.secondary`), a hovered row the
 /// hover overlay; a row after the first has a `color.border.subtle` hairline over it. A `ListBoxOption` (a
-/// `RadioButton` in a choice) named by the name, the line its description, with its place in the list.
+/// `RadioButton` in a choice) named by the name, the line (or the tooltip, which holds it whole) its description, with
+/// its place in the list.
 pub(crate) fn entry_row(ui: &mut Ui, row: &EntryRow<'_>, actions: impl FnOnce(&mut Ui)) -> Response {
     let t = tokens(ui);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), t.size_row_entry), Sense::hover());

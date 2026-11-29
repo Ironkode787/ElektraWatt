@@ -722,9 +722,10 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, view: &mut StartView, events: &mut 
     };
     let left = ui.max_rect().left() + ((window - block) / 2.0).max(margin);
     let full = ui.max_rect();
-    // The page and its block stand on `color.surface.chrome`; the list's card is the brightest thing on it.
+    // The page and its block stand on `color.surface.chrome`, to the panel's edges (its margin too); the list's card
+    // is the brightest thing on it.
     ui.painter()
-        .rect_filled(full, theme::SQUARE, t.surface_chrome.color32());
+        .rect_filled(ui.clip_rect(), theme::SQUARE, t.surface_chrome.color32());
     let foot_height = t.size_control + t.space_5;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])

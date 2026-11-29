@@ -157,7 +157,11 @@ pub static ANCHORS: &[Anchor] = &[
     // A selected wire's handles, a valve terminal, a template made of a project.
     on(TOOLS, "route-by-hand", "change-a-wires-route-by-hand"),
     on(FLUID_GUIDE, "valve-terminals", "valve-terminals"),
-    on(PROJECTS, "save-as-template", "make-a-company-standard-of-a-project"),
+    on(
+        PROJECTS,
+        "save-as-template",
+        "make-a-company-standard-of-a-project",
+    ),
     // F1 itself, the window's appearance and its notifications, the navigators, the parts guide.
     on(WINDOW, "help-f1", "help-for-what-is-under-the-pointer"),
     on(WINDOW, "appearance", "appearance"),

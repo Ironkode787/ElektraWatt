@@ -2801,7 +2801,10 @@ fn describe_lists_the_start_page_the_wizard_and_the_project_view() {
         review.contains("review \"Check level\": \"Pre-delivery\" kept"),
         "{review}"
     );
-    assert!(review.contains("button \"Create the company standard\""), "{review}");
+    assert!(
+        review.contains("button \"Create the company standard\""),
+        "{review}"
+    );
     assert!(review.contains("button \"Browse…\""), "{review}");
     done(&mut shell, "wizard.cancel", json!({}));
     done(
