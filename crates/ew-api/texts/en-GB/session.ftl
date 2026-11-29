@@ -993,6 +993,13 @@ package-about-labels-folder = One file per kind of label and marker, for the lab
         [one] 1 label.
        *[many] { $n } labels.
     }
+package-about-labels-folder-change = One file per kind of label and marker, for the label program: { $count ->
+        [one] 1 label
+       *[many] { $n } labels
+    } for the whole cabinet, and in the files named "changed since { $since }" { $count2 ->
+        [one] 1 label
+       *[many] { $m } labels
+    } of the change only.
 package-about-drilling-folder = Per surface with holes: a template to print at 100 % and lay on it, and a DXF for a machine.
 package-about-lists-folder = The workshop lists, each as the list's Excel export.
 package-about-manifest = The same list for a program, with a SHA-256 of each file.

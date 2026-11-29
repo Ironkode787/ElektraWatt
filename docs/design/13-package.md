@@ -122,7 +122,8 @@ In the project's language, in a folder per kind; the sample's names (drawing num
   neither writes the member. A project with no release behind it has no such row, and its package is the same bytes
   as before the member was offered (decision 23). In Contents' list of files a folder stands where its first member
   does: the rework list under Lists after the workshop lists, the labels of the change under Labels after the whole
-  label files, whose line counts both.
+  label files, whose line counts the labels of the whole files and those of the change apart, each named ("169 labels
+  for the whole cabinet, and in the files named "changed since V1.0" 2 labels of the change only").
 
 **Not members**, each for its reason: the parts list and the other list pages are pages of the drawings, and buying
 is the order list's; a page of the rework list (its rows' changes run over several lines, which the house table of a

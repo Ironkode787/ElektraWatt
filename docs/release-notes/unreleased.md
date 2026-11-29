@@ -1249,3 +1249,5 @@ change here.
   the wire reaches"; a wire drawn anew at a twin clamp no longer sends the fitter to re-make its partner's twin ferrule
 - behaviour-change: the Rework list… dialog shows the order of work above its rows, every step numbered, as its CSV and
   Excel file open, so that a step without rows reads as a gap in the numbers of its headings
+- behaviour-change: in the package of a change, Contents's line of the Labels folder counts the labels of the whole
+  label files and those of the change apart, each named, where it counted them together

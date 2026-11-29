@@ -968,6 +968,8 @@ impl PackageJob {
             .any(|m| m.member == PackageMember::Rework && m.holds.is_some());
         // The release it compares with and the rework list's path, which Contents names first.
         let mut built: Option<(String, String)> = None;
+        // The labels the label files of the change hold, which Contents counts apart from the whole files'.
+        let mut changed = 0;
         if let (Some((archive, since)), true, false) =
             (&plan.rework, offered, left_out(PackageMember::Rework))
         {
@@ -991,7 +993,7 @@ impl PackageJob {
                 .map_err(|e| failed(&e))?;
             let folder = PackageMember::Labels.folder(lang.as_ref()).unwrap_or_default();
             for f in files {
-                labels += f.count;
+                changed += f.count;
                 let about =
                     counted(key!("package-about-rework-labels"), f.count).with("since", since.clone());
                 entries.push(Entry {
@@ -1007,7 +1009,7 @@ impl PackageJob {
         let contents = Entry {
             path: words(&text!("package-contents-file")),
             kind: PackageMember::Contents.key(),
-            bytes: contents_txt(&q, plan, &entries, labels, built.as_ref(), lang.as_ref()).into_bytes(),
+            bytes: contents_txt(&q, plan, &entries, (labels, changed), built.as_ref(), lang.as_ref()).into_bytes(),
             about: String::new(),
         };
         let mut members: Vec<&Entry> = entries.iter().chain(std::iter::once(&contents)).collect();
@@ -1085,12 +1087,13 @@ fn leave_out(value: &mut serde_json::Value, path: &[&str]) -> bool {
 /// Contents.txt (doc 13-package §8.2): what the package is for (for a built cabinet first that the work since the
 /// release `rework` names is its rework list at that path), the revision, whether it is a draft and why, what stood in
 /// the release check, how many wires have no length and why, and each file with what it is for; UTF-8 with a
-/// byte-order mark and CR LF, in the project's language.
+/// byte-order mark and CR LF, in the project's language. `labels` counts the labels of the whole label files and those
+/// of the change's, which the Labels folder's line names apart.
 fn contents_txt(
     q: &Q,
     plan: &PackagePlan,
     entries: &[Entry],
-    labels: usize,
+    labels: (usize, usize),
     rework: Option<&(String, String)>,
     lang: Option<&LangTag>,
 ) -> String {
@@ -1213,7 +1216,16 @@ fn contents_txt(
             Some((dir, name)) => {
                 if folder != Some(dir) {
                     let about = if dir == folder_of(PackageMember::Labels) {
-                        words(&counted(key!("package-about-labels-folder"), labels))
+                        // The whole files' labels and the change's apart, each named; one count where one is none.
+                        match (labels, rework) {
+                            ((whole, changed), Some((since, _))) if whole > 0 && changed > 0 => words(
+                                &counted2(key!("package-about-labels-folder-change"), whole, changed)
+                                    .with("since", since.clone()),
+                            ),
+                            ((whole, changed), _) => {
+                                words(&counted(key!("package-about-labels-folder"), whole + changed))
+                            }
+                        }
                     } else if dir == folder_of(PackageMember::Drilling) {
                         words(&text!("package-about-drilling-folder"))
                     } else {

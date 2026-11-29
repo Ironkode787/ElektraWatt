@@ -978,6 +978,13 @@ package-about-labels-folder = Eén bestand per soort label en merker, voor het l
         [one] 1 label.
        *[many] { $n } labels.
     }
+package-about-labels-folder-change = Eén bestand per soort label en merker, voor het labelprogramma: { $count ->
+        [one] 1 label
+       *[many] { $n } labels
+    } voor de hele kast, en in de bestanden met "gewijzigd sinds { $since }" in de naam { $count2 ->
+        [one] 1 label
+       *[many] { $m } labels
+    } van alleen de wijziging.
 package-about-drilling-folder = Per vlak met gaten: een boorsjabloon om op 100 % af te drukken en erop te leggen, en een DXF voor een machine.
 package-about-lists-folder = De werkplaatslijsten, elk als de Excel-export van de lijst.
 package-about-manifest = Dezelfde lijst voor een programma, met een SHA-256 van elk bestand.

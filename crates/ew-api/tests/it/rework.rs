@@ -770,6 +770,16 @@ fn the_package_of_a_change_holds_the_rework_list() {
         first[2].starts_with("For a cabinet built as V1.0: the work since V1.0 is the rework list, Lists/SAMPLE-E Rework list since V1.0.xlsx, "),
         "{first:?}"
     );
+    // The Labels folder's line counts the whole label files' labels and the change's apart, each named.
+    let folder = contents
+        .lines()
+        .find(|l| l.trim_start().starts_with("Labels/"))
+        .expect("the Labels folder's line");
+    assert!(
+        folder.contains(" labels for the whole cabinet, and in the files named \"changed since V1.0\" ")
+            && folder.ends_with(" of the change only."),
+        "{folder}"
+    );
     let left_out = ew_api::PackageAsk {
         leave_out: vec![ew_api::PackageMember::Rework],
         ..ask.clone()
