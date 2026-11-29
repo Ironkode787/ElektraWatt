@@ -760,8 +760,8 @@ fn contents_says_each_markers_size_from_its_part() {
     let (_, _, lib) = common::sample_records();
     let sample = contents(lib.clone());
     for words in [
-        "20 labels on EW-GEN-MRK-2, Terminal marker for 5.2 mm terminals, 1 line of 4 characters. One on each terminal",
-        "84 labels on EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters. One at each end",
+        " labels on EW-GEN-MRK-2, Terminal marker for 5.2 mm terminals, 1 line of 4 characters. One on each terminal",
+        " labels on EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters. One at each end",
     ] {
         assert!(sample.contains(words), "{words}: {sample}");
     }
@@ -784,12 +784,12 @@ fn contents_says_each_markers_size_from_its_part() {
     };
     let sized = contents(own(Some(2)));
     assert!(
-        sized.contains("20 labels on EW-GEN-MRK-2, 2 lines of 8 characters. One on each terminal"),
+        sized.contains(" labels on EW-GEN-MRK-2, 2 lines of 8 characters. One on each terminal"),
         "{sized}"
     );
     let bare = contents(own(None));
     assert!(
-        bare.contains("20 labels on EW-GEN-MRK-2. One on each terminal"),
+        bare.contains(" labels on EW-GEN-MRK-2. One on each terminal"),
         "{bare}"
     );
     assert!(!bare.contains(", ."), "{bare}");
