@@ -55,13 +55,13 @@ fn two_wires_of_one_size_on_one_clamp_share_a_twin_ferrule() {
     let keys = ["from_end", "from_part", "from_strip"];
     assert_eq!(
         cells(&s, "101.4", &keys),
-        ["twin 2.5 BU · 101.5", "EW-GEN-FER-2X2.5", "10"]
+        ["twin 2.5, blue collar · 101.5", "EW-GEN-FER-2X2.5", "10"]
     );
-    assert_eq!(cells(&s, "101.5", &keys[..1]), ["twin 2.5 BU · 101.4"]);
+    assert_eq!(cells(&s, "101.5", &keys[..1]), ["twin 2.5, blue collar · 101.4"]);
     // The third wire of the clamp has a ferrule of its own.
     assert_eq!(
         cells(&s, "101.6", &keys),
-        ["ferrule 2.5 BU", "EW-GEN-FER-2.5", "10"]
+        ["ferrule 2.5, blue collar", "EW-GEN-FER-2.5", "10"]
     );
     assert_eq!(over_capacity(&s), Vec::<String>::new());
     run(
@@ -72,7 +72,7 @@ fn two_wires_of_one_size_on_one_clamp_share_a_twin_ferrule() {
     .expect("a ferrule each");
     assert_eq!(
         cells(&s, "101.4", &keys),
-        ["ferrule 2.5 BU", "EW-GEN-FER-2.5", "10"]
+        ["ferrule 2.5, blue collar", "EW-GEN-FER-2.5", "10"]
     );
     let over = over_capacity(&s);
     assert!(
@@ -211,7 +211,7 @@ fn an_end_set_by_hand_prints_as_set_and_a_misfit_is_reported() {
     );
     assert!(row.actions.contains(&ew_api::output::RowAction::Reset), "{row:?}");
     set(&mut s, json!({"treatment": "twin_ferrule"})).expect("a twin ferrule");
-    assert_eq!(cells(&s, "103.8", &keys[..1]), ["twin 2.5 BU"]);
+    assert_eq!(cells(&s, "103.8", &keys[..1]), ["twin 2.5, blue collar"]);
     let found = misfits(&s);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(
@@ -222,7 +222,7 @@ fn an_end_set_by_hand_prints_as_set_and_a_misfit_is_reported() {
     );
     let (command, params) = found[0].1.clone().expect("Reset to the rule");
     run(&mut s, &command, params).expect("the quick fix");
-    assert_eq!(cells(&s, "103.8", &keys[..1]), ["ferrule 2.5 BU"]);
+    assert_eq!(cells(&s, "103.8", &keys[..1]), ["ferrule 2.5, blue collar"]);
     assert_eq!(misfits(&s), Vec::new());
     let small = stock(&s, "EW-GEN-FER-0.75");
     set(&mut s, json!({"treatment": "ferrule", "part": {"copy": small}})).expect("a ferrule part");
@@ -274,7 +274,7 @@ fn two_wires_at_one_clamp_keep_their_own_ends() {
     }
     assert_eq!(
         ends(&s, &star, "from_end"),
-        ["ring lug M6", "ferrule 2.5 BU", "bare"]
+        ["ring lug M6", "ferrule 2.5, blue collar", "bare"]
     );
     // 101.5 is pulled: the connections no other wire stands for go, the star keeps two wires.
     let gone: Vec<String> = {
@@ -721,7 +721,10 @@ fn a_shield_has_no_size_colour_or_ferrule_that_nothing_states() {
     );
     assert_eq!(shield[2..4], ["bare", "bare"], "{shield:?}");
     assert!(shield[4..].iter().all(String::is_empty), "{shield:?}");
-    assert_eq!(cells(&s, "-103W1 GNYE", &["to_end"]), ["ferrule 2.5 BU"]);
+    assert_eq!(
+        cells(&s, "-103W1 GNYE", &["to_end"]),
+        ["ferrule 2.5, blue collar"]
+    );
 }
 
 /// A twin ferrule is never crimped of a wire the shop makes and one made on site (doc 13 §4.3): with the lamp -102E1
@@ -732,7 +735,10 @@ fn a_shop_wire_and_a_site_wire_share_no_twin_ferrule() {
     let s = common::sample_with_field_wires(true);
     assert_eq!(
         cells(&s, "102.7", &["from_end", "from_part"]),
-        ["ferrule 2.5 BU · 102.8 joins it on site", "EW-GEN-FER-2.5"]
+        [
+            "ferrule 2.5, blue collar · 102.8 joins it on site",
+            "EW-GEN-FER-2.5"
+        ]
     );
-    assert_eq!(cells(&s, "102.8", &["from_end"]), ["ferrule 2.5 BU"]);
+    assert_eq!(cells(&s, "102.8", &["from_end"]), ["ferrule 2.5, blue collar"]);
 }

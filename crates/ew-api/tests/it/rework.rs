@@ -455,7 +455,7 @@ fn an_end_made_another_way_is_re_made() {
     let csv = now.rework_csv(&rework);
     assert!(
         csv.lines().any(|l| l.starts_with("data,Re-make end,101.1,")
-            && l.ends_with("at -101Q1:1: ferrule 2.5 BU → bare,")),
+            && l.ends_with("at -101Q1:1: ferrule 2.5, blue collar → bare\",")),
         "{csv}"
     );
 }

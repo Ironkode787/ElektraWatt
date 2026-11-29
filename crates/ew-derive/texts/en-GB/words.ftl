@@ -277,6 +277,8 @@ rework-reason-not-in-stock-bare = it has neither a size nor a colour, by which t
 
 treatment-ferrule = ferrule
 treatment-ferrule-size = ferrule { $p0 }
+treatment-size-collar = { $p0 }, { $p1 } collar
+treatment-collar = { $p0 } collar
 treatment-twin = twin { $p0 } · { $p1 }
 treatment-twin-alone = twin { $p0 }
 treatment-ring-lug = ring lug
@@ -284,6 +286,25 @@ treatment-ring-lug-stud = ring lug { $p0 }
 treatment-bare = bare
 treatment-connector = connector
 treatment-unknown = ?
+
+## A colour in words (IEC 60757), for the key of the wire list's codes and a ferrule's collar (doc 13 §3.1, §4.4)
+
+colour-bk = black
+colour-bn = brown
+colour-rd = red
+colour-og = orange
+colour-ye = yellow
+colour-gn = green
+colour-bu = blue
+colour-vt = violet
+colour-gy = grey
+colour-wh = white
+colour-pk = pink
+colour-gd = gold
+colour-tq = turquoise
+colour-sr = silver
+colour-dark = dark { $p0 }
+colour-light = light { $p0 }
 
 ## The label sets (doc 13 §5.3)
 
@@ -294,6 +315,20 @@ label-set-cable-markers = Cable markers
 label-set-device-labels = Device labels
 label-set-tube-markers = Tube markers
 label-set-plates = Plates
+
+## Where a label of a set goes, as Contents says it of a label file (doc 13 §5.3)
+
+label-goes-wire = One at each end of a wire, naming the wire's other end.
+label-goes-wire-number = One at each end of a wire, with the wire's number.
+label-goes-wire-both = One at each end of a wire, naming the end it sits on, then the other end.
+label-goes-wire-potential = One at each end of a wire, with the name of its potential.
+label-goes-terminal = One on each terminal, a level of its own on a terminal of several, with its designation.
+label-goes-strip = One at the start of each strip, in its end bracket, with the strip's tag; it is printed on the terminals' marker, as the workshop stock holds no marker for an end bracket.
+label-goes-cable = Two per cable, one at each end of its sheath, with the cable's tag.
+label-goes-device = One per device, on the device where its For column says it stands, with its tag.
+label-goes-device-beside = Two per device, one on the device and one beside it on the plate, where its For column says it stands, with its tag.
+label-goes-tube = One at each end of a tube, naming the tube's other end (its tag where it has one).
+label-goes-plate = One under each device in the door, with its function text.
 
 ## A strip accessory's kind (07 §2.5): the strip editor's rows and the assembly list's Item
 
@@ -359,6 +394,10 @@ template-band-what = { $p0 } · { $p1 } { $p2 } · { $p3 }
 template-band-sheet = Sheet { $p0 } of { $p1 }, row { $p2 }, column { $p3 }: { $p4 }–{ $p5 } mm from the { $p6 }, { $p7 }–{ $p8 } mm from the { $p9 }
 template-band-datum = Hole table: X and Y from the { $p0 } corner, marked 0
 template-band-larger = Drawn across the sheets, with the centre and the corners crossed on each: { $p0 }
+template-band-joins-both = Join: lay the dashed edges on the tinted { $p0 } mm of sheet { $p1 } on the left and of sheet { $p2 } below
+template-band-joins-left = Join: lay the dashed edge on the tinted { $p0 } mm of sheet { $p1 } on the left
+template-band-joins-below = Join: lay the dashed edge on the tinted { $p0 } mm of sheet { $p1 } below
+template-band-joined = Join: the sheets beside it lie on its tinted { $p0 } mm
 template-bar = 100 mm: print at actual size (100 %) and measure this bar
 drill-datum = 0,0: { $p0 } corner of the { $p1 }, { $p2 }
 word-edge-left = left edge
@@ -412,6 +451,10 @@ place-on-rail = { $p0 } · { $p1 }, page { $p2 } · { $p3 }–{ $p4 } mm from it
 place-on-surface = { $p0 }, page { $p1 } · X { $p2 }, Y { $p3 } mm from its { $p4 } corner{ $p5 }
 place-hole = , in hole { $p0 }
 place-holes = , in holes { $p0 }
+place-on-parent-at = on { $p0 }, position { $p1 }
+place-on-parent = on { $p0 }
+place-on-tube = on the tube from { $p0 }
+place-on-unknown = on another device, which the project does not name
 
 ## A bus station's address as a drawing prints it, its address after the word
 bus-node = Node { $p0 }

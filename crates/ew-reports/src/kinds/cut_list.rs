@@ -191,6 +191,11 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, n: usize, r: &CutRow) 
         }
         CutFor::Cable(c) => Cell::ident(&short_tag(q, *c)),
         CutFor::Names(names) => Cell::ident(names),
+        CutFor::Tubes(names) => words_cell(&Text::bare(List::new(
+            names.clone(),
+            text!("cell-list-comma"),
+            text!("cell-list-comma"),
+        ))),
     };
     set("for", what_for);
     set(

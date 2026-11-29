@@ -1251,3 +1251,24 @@ change here.
   Excel file open, so that a step without rows reads as a gap in the numbers of its headings
 - behaviour-change: in the package of a change, Contents's line of the Labels folder counts the labels of the whole
   label files and those of the change apart, each named, where it counted them together
+- behaviour-change: the cut list's tube rows name their tubes in For as the tube markers do, by the line tag, else by
+  the two ends ("-201K1:3 → -201X2:1"), where For was empty for a tube without a tag
+- behaviour-change: how to read the papers (the wire list's first page and Contents) says which side of a terminal is
+  the field from where each strip's wires go, per strip where they differ ("On -X1021 both sides are the cabinet's
+  wiring"), where it said the field was side 2 (or side 1 by the strip's setting) of every strip; it also gives the key
+  of the colour codes the wires print, in the project's language ("Colours: BK black, DBU dark blue, …")
+- behaviour-change (scripts): a ferrule's collar colour prints in words in the wire list, the rework list and their
+  files ("ferrule 2.5, blue collar", "huls 2,5, kraag blauw"), where it printed the code beside the wire's colour code
+  ("ferrule 2.5 BU"); a CSV now quotes that cell
+- behaviour-change (scripts): a list's Excel file (Export list…, the package) names its sheet as the list ("Wire list",
+  "Draadlijst"), where it named it by the kind's identifier (`wire_list`); the CSV, Export table… and `ew export report
+  --format xlsx` keep the identifier
+- behaviour-change: each sheet of a drilling template says in its band how it joins the sheets beside it ("Join: lay
+  the dashed edge on the tinted 10 mm of sheet 1 on the left")
+- behaviour-change: the assembly lists place what stands on no rail: the mounting plate in its enclosure with its sides
+  from the corner the hole table measures from, each duct with where it lies, how it stands on the plate and its holes,
+  and the devices that mount on another device (a silencer on its tube's end, a part on its parent)
+- behaviour-change: a device label's For says where the label goes (its rail and place, its surface and holes, the
+  tube it sits on) and, for a device of a location no cabinet holds, that it is not fitted in the cabinet; the package's
+  Contents names the cabinet it builds and the devices fitted elsewhere, and per label file the marker it is printed on
+  with the part's description and where a label of its set goes

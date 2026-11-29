@@ -96,7 +96,7 @@ pub(crate) fn in_languages_measured(q: &ew_derive::Q, t: &Text) -> MlText {
 
 /// The text `make` gives in every language of this crate's text files, each measured value it writes by the function
 /// it is handed written as the list prints a quantity in that language ([`crate::render::writes_comma`] and
-/// [`crate::render::decimal`]): a text whose other numbers keep their point ("twin 2,5 BU · 102.8", the partner's wire
+/// [`crate::render::decimal`]): a text whose other numbers keep their point ("twin 2,5, blue collar · 102.8", the partner's wire
 /// number).
 pub(crate) fn in_languages_sized(
     q: &ew_derive::Q,

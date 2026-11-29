@@ -214,7 +214,13 @@ read-unmarked-cores-jumpers = Kabeladers en draden met beide einden op één app
 read-unmarked-cores = Kabeladers krijgen er geen: hun kleur of nummer noemt ze.
 read-unmarked-jumpers = Een draad met beide einden op één apparaat krijgt er geen.
 read-sides = Op een klem is { $p0 } de bedrading van de kast en { $p1 } het veld.
-read-sides-turned = Op een klem is { $p0 } de bedrading van de kast en { $p1 } het veld; op { $p2 } andersom.
+read-sides-of = Op { $p0 } is { $p1 } de bedrading van de kast en { $p2 } het veld.
+read-sides-cabinet = Op een klem zijn beide zijden de bedrading van de kast.
+read-sides-cabinet-of = Op { $p0 } zijn beide zijden de bedrading van de kast.
+read-sides-field = Op een klem gaan beide zijden naar het veld: de draadlijst geeft de zijde van elke draad.
+read-sides-field-of = Op { $p0 } gaan beide zijden naar het veld: de draadlijst geeft de zijde van elke draad.
+read-colours = Kleuren: { $p0 }.
+read-colour = { $p0 } { $p1 }
 read-site = Een draad met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg.
 read-order = Werk in deze volgorde: boren (boortekeningen, gatentabel), monteren (montagelijsten), knippen (afkortlijst), bedraden (draadlijst), merken (labelbestanden).
 cell-structure = Structuur
@@ -349,6 +355,8 @@ report-kind-unknown = Onbekende soort
 ## The labels list (doc 13 §5.3)
 
 cell-label-for = { $p0 } op { $p1 }
+cell-label-for-place = { $p0 } · { $p1 }
+cell-label-for-elsewhere = { $p0 } · in { $p1 }, niet in de kast gemonteerd
 cell-label-named = { $p0 } · { $p1 }
 cell-joined-on-site = { $p0 } · { $p1 } komt erbij ter plaatse
 cell-label-does-not-fit = past niet op het merkerartikel
@@ -395,6 +403,17 @@ cell-gap-to-end = tot het eind van de rail
 cell-surface-heading = { $p0 }, pagina { $p1 }, { $p2 } · apparaten zonder rail, hun midden gemeten vanaf de hoek { $p3 }
 cell-at-xy = X { $p0 }, Y { $p1 }
 cell-centre-at = midden op { $p0 }
+cell-at-xy-span = X { $p0 }–{ $p1 }, Y { $p2 }–{ $p3 }
+cell-plate-heading = { $p0 } · Montageplaat, pagina { $p1 } · haar plaats in de kast, gemeten vanaf de hoek { $p2 } van de kast, gezien van voren
+cell-enclosure = Kast
+cell-mounting-plate = Montageplaat
+cell-plate-in = in { $p0 }
+cell-duct-heading = { $duct } · { $surface }, pagina { $folio }{ $cut ->
+        [none] {""}
+       *[other] {" · "}afgezaagd op { $cut } mm
+    } · hartlijn op { $axis } { $across } mm, van { $along } { $lo } tot { $hi } mm, gemeten vanaf de hoek { $corner } · { $width } mm breed op de plaat, { $height } mm hoog
+cell-duct = Kabelgoot
+cell-on-parent-heading = Gemonteerd op een ander apparaat in { $p0 }
 cell-in-holes = { $count ->
         [one] in gat { $holes }
        *[other] in gaten { $holes }
@@ -418,6 +437,7 @@ cell-carrier = { $kind ->
        *[duct] Kabelgoot
     } { $n }
 cell-list-comma = {", "}
+cell-list-and = {" en "}
 cell-set-labels = { $p0 } { $p1 }
 cell-twin-size = 2 × { $p0 }
 cell-wires-count = { $count ->

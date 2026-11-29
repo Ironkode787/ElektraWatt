@@ -39,8 +39,9 @@ holes of the cabinet's surfaces ([Place devices in the door, and make holes and 
    **Folder** (Drilling, beside the project), and choose **Export**. Each surface gets its files, such as
    `+CAB Door template.pdf` and `+CAB Door.dxf`; the toast says which are which surface's, such as "Wrote 6 files to
    Drilling: a template and a DXF for each of Mounting plate, Door, Bottom".
-8. Print a template at actual size, not fitted to the page, and measure its 100 mm bar. Tape the sheets together at
-   their crosses, lay the template's two thick edges against the surface's edges they name (the corner the hole table
+8. Print a template at actual size, not fitted to the page, and measure its 100 mm bar. Each sheet's band says how it
+   joins the sheets beside it: lay its dashed edges on the tinted 10 mm strips of the sheets it names, the crosses where
+   four sheets meet on each other, and tape them. Lay the template's two thick edges against the surface's edges they name (the corner the hole table
    measures from) and centre-punch each hole. The DXF
    has its 0,0 at the corner the surface's holes are measured from, and a layer for each way of making a hole.
 
@@ -76,9 +77,11 @@ holes of the cabinet's surfaces ([Place devices in the door, and make holes and 
 
 ## What the shop finds in the ZIP
 
-16. At the top, `Contents.txt`, which says the revision, whether it is a draft, what the release check found, which
-    wires have no length and why, what the files lack of the workshop stock and of its parts' data, how to read the
-    papers, and what each file is; and the drawings as one PDF, every page in page order.
+16. At the top, `Contents.txt`, which says the revision, whether it is a draft, which cabinet the package builds and
+    which devices of the parts list are fitted elsewhere (the field devices), what the release check found, which wires
+    have no length and why, what the files lack of the workshop stock and of its parts' data, how to read the papers
+    (the colour codes and which side of each strip is the field among them), and what each file is: a label file with
+    the marker it is printed on and where a label of its kind goes; and the drawings as one PDF, every page in page order.
 17. In `Lists`, each workshop list as an Excel file with the columns its page prints; in `Labels`, the label files; in `Drilling`, the template and the
     DXF of each surface with holes; and `manifest.json`, the same list for a program, with a SHA-256 of each file.
 18. After a release, the package of a change holds the rework list too: under **What goes in** the row **Rework list**,

@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Where a device stands (doc 13 §6.1): per rail what stands on it in mounting order ([`rail_assembly`]), per surface
-//! the devices placed on it without a rail with the holes they sit in ([`surface_items`]), and every place of one
-//! device ([`device_places`]), which the rework list names.
+//! Where a device stands (doc 13 §6.1): per rail what stands on it in mounting order ([`rail_assembly`]), per duct
+//! where it lies and how it stands ([`duct_assembly`]), a mounting plate in its enclosure ([`plate_in_enclosure`]), per
+//! surface the devices placed on it without a rail with the holes they sit in ([`surface_items`]), the devices that
+//! mount on another ([`on_what`], [`on_parents`]), and every place of one device ([`device_places`]), which the rework
+//! list and the device labels name.
 //!
 //! Every position is the layout's own: a rail's items are `rail_occupancy`'s intervals with the end brackets the rail
 //! gives a strip (`group_accessories`), a device on a surface its `placement_geometry` footprint, its holes
@@ -159,6 +161,22 @@ pub(crate) fn rail_measured_back(q: &Q, rail: Id<Carrier>) -> bool {
         .is_some_and(|m| m.flipped)
 }
 
+/// Where a straight carrier lies on its surface `s` measured by `m`: its centre line from the datum corner's edge it
+/// runs along, and its two ends from the datum corner along it, the smaller first.
+fn lies(q: &Q, carrier: &Carrier, s: &MountingSurface, m: &Measure) -> Option<(i128, (i128, i128))> {
+    let ends = carrier
+        .path
+        .iter()
+        .map(|p| from_datum(q, s, (i128::from(p.x.0), i128::from(p.y.0))))
+        .collect::<Vec<_>>();
+    let (along, across): (Vec<i128>, i128) = if m.axis.dir.k() % 2 == 0 {
+        (ends.iter().map(|e| e.0).collect(), ends.first()?.1)
+    } else {
+        (ends.iter().map(|e| e.1).collect(), ends.first()?.0)
+    };
+    Some((across, (*along.iter().min()?, *along.iter().max()?)))
+}
+
 /// `rail_assembly(rail)`: where `rail` lies and what stands on it (see the module documentation); `None` for a missing
 /// carrier, a duct and a rail without a straight axis.
 pub fn rail_assembly(q: &Q, rail: Id<Carrier>) -> Option<RailAssembly> {
@@ -168,18 +186,7 @@ pub fn rail_assembly(q: &Q, rail: Id<Carrier>) -> Option<RailAssembly> {
     }
     let surface = q.table::<MountingSurface>().get(carrier.surface).cloned()?;
     let m = Measure::of(q, &carrier, &surface)?;
-    let ends = carrier
-        .path
-        .iter()
-        .map(|p| from_datum(q, &surface, (i128::from(p.x.0), i128::from(p.y.0))))
-        .collect::<Vec<_>>();
-    let across_rail = m.axis.dir.k() % 2 == 0;
-    let (along, across): (Vec<i128>, i128) = if across_rail {
-        (ends.iter().map(|e| e.0).collect(), ends.first()?.1)
-    } else {
-        (ends.iter().map(|e| e.1).collect(), ends.first()?.0)
-    };
-    let (lo, hi) = (*along.iter().min()?, *along.iter().max()?);
+    let (across, (lo, hi)) = lies(q, &carrier, &surface, &m)?;
     let geometry = |p: Id<Placement>| q.get::<PlacementGeometry>(p);
     let mut items: Vec<Mounted> = q
         .get::<RailOccupancy>(rail)
@@ -216,6 +223,186 @@ pub fn rail_assembly(q: &Q, rail: Id<Carrier>) -> Option<RailAssembly> {
         ends: (lo, hi),
         items,
     })
+}
+
+/// What the assembly list prints of one duct (doc 13 §6.1): where it lies, measured as a rail is, how it stands on the
+/// plate, what comes with it and the holes it is fixed in.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DuctAssembly {
+    /// The duct.
+    pub duct: Id<Carrier>,
+    /// Its surface.
+    pub surface: Id<MountingSurface>,
+    /// Its number among its surface's ducts ("Duct 1").
+    pub number: u32,
+    /// Its part.
+    pub part: Option<PartRef>,
+    /// The parts that come with it per unit (its cover), each once.
+    pub with: Vec<PartRef>,
+    /// Its cut length, its path rounded up to the project's cut increment.
+    pub cut: Option<i128>,
+    /// Its centre line from the datum corner's edge it runs along ([`RailAssembly::across`]).
+    pub across: i128,
+    /// Its two ends from the datum corner along it, the smaller first.
+    pub ends: (i128, i128),
+    /// Whether it runs across (else up).
+    pub runs_across: bool,
+    /// Its width on the plate and its height out of it, as drawn.
+    pub size: (i128, i128),
+    /// The numbers of the holes it is fixed in (H5 is 5), in the hole table's order.
+    pub holes: Vec<u32>,
+}
+
+/// `duct_assembly(duct)`: where `duct` lies and how it stands (see [`DuctAssembly`]); `None` for a missing carrier, a
+/// rail and a duct without a straight axis.
+pub fn duct_assembly(q: &Q, duct: Id<Carrier>) -> Option<DuctAssembly> {
+    let carrier = q.table::<Carrier>().get(duct).cloned()?;
+    if carrier.kind != CarrierKind::Duct {
+        return None;
+    }
+    let surface = q.table::<MountingSurface>().get(carrier.surface).cloned()?;
+    let m = Measure::of(q, &carrier, &surface)?;
+    let (across, ends) = lies(q, &carrier, &surface, &m)?;
+    let size = match &carrier.params {
+        ew_schema::CarrierParams::Duct(d) => (i128::from(d.width.0), i128::from(d.height.0)),
+        _ => (0, 0),
+    };
+    let mut holes: Vec<u32> = q
+        .get::<SurfaceFeatures>(surface.id)
+        .iter()
+        .filter(|f| {
+            f.owners
+                .iter()
+                .any(|o| matches!(o, Owner::Carrier { c, .. } if *c == duct))
+        })
+        .map(|f| f.no)
+        .collect();
+    holes.sort_unstable();
+    Some(DuctAssembly {
+        duct,
+        surface: surface.id,
+        number: carrier_label(q, duct)
+            .filter(|l| l.kind == CarrierLabelKind::Duct)
+            .map_or(0, |l| l.n),
+        part: carrier.part.clone(),
+        with: crate::cut_list::duct_accessories(q, &[duct]),
+        cut: carrier_length(q, duct).map(|l| cut_to(q, l)),
+        across,
+        ends,
+        runs_across: m.axis.dir.k() % 2 == 0,
+        size,
+        holes,
+    })
+}
+
+/// A mounting plate in its enclosure (doc 13 §6.1): what the assembly list prints before the rails of a cabinet.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PlateInEnclosure {
+    /// The enclosure's device (-UC1).
+    pub enclosure: Id<Device>,
+    /// The plate's surface.
+    pub surface: Id<MountingSurface>,
+    /// The plate's device (-UC1-U1), when it has one.
+    pub plate: Option<Id<Device>>,
+    /// The enclosure's width, height and depth, as its part gives them.
+    pub enclosure_size: (Option<i128>, Option<i128>, Option<i128>),
+    /// The plate's width and height.
+    pub size: (i128, i128),
+    /// Its sides from the enclosure's corner the plate's holes are measured from (seen from the front): from–to across,
+    /// from–to up.
+    pub span: ((i128, i128), (i128, i128)),
+}
+
+/// `plate_in_enclosure(surface)`: where the mounting plate `surface` sits in its enclosure (see [`PlateInEnclosure`]),
+/// from the plate's frame; `None` for a surface that is no plate or an enclosure without its device.
+pub fn plate_in_enclosure(q: &Q, surface: Id<MountingSurface>) -> Option<PlateInEnclosure> {
+    let s = q.table::<MountingSurface>().get(surface).cloned()?;
+    if s.kind != ew_schema::SurfaceKind::Plate {
+        return None;
+    }
+    let enclosure = q.table::<ew_schema::Enclosure>().get(s.enclosure)?.device;
+    let section = super::surfaces::enclosure_section(q, s.enclosure).unwrap_or_default();
+    let nm = |n: Option<ew_units::Nm>| n.map(|n| i128::from(n.0));
+    let (w, h) = super::surfaces::sheet_size(&s).map_or((0, 0), |(w, h)| (i128::from(w.0), i128::from(h.0)));
+    let (x, y) = (i128::from(s.frame.t[0].0), i128::from(s.frame.t[1].0));
+    let (ew, eh) = (nm(section.width), nm(section.height));
+    let (left, bottom) = match surface_datum(q, &s) {
+        Corner::BottomLeft | Corner::Unknown(_) => (true, true),
+        Corner::BottomRight => (false, true),
+        Corner::TopLeft => (true, false),
+        Corner::TopRight => (false, false),
+    };
+    let side = |from: i128, size: i128, outer: Option<i128>, near: bool| match (near, outer) {
+        (false, Some(o)) => (o - from - size, o - from),
+        _ => (from, from + size),
+    };
+    Some(PlateInEnclosure {
+        enclosure,
+        surface,
+        plate: s.device,
+        enclosure_size: (ew, eh, nm(section.depth)),
+        size: (w, h),
+        span: (side(x, w, ew, left), side(y, h, eh, bottom)),
+    })
+}
+
+/// What a device that mounts on another stands on ([`DevicePlace::OnDevice`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum OnWhat {
+    /// Its parent (a valve on its valve terminal) at its position there.
+    Parent(Id<Device>, Option<u32>),
+    /// The end of its tube: a silencer, a fitting on a tube from that end.
+    Tube(crate::TubeEnd),
+    /// Nothing the project says.
+    Unknown,
+}
+
+/// What a device whose every part mounts on its parent stands on (doc 13 §6.1): its parent, else the far end of its
+/// tube; `None` for a device that mounts in its own right or is not in a cabinet's layout.
+pub fn on_what(q: &Q, device: Id<Device>) -> Option<OnWhat> {
+    use super::queries::{Exempt, Mountability, Mountable};
+    if *q.get::<Mountable>(device) != Mountability::Exempt(Exempt::WithParent) {
+        return None;
+    }
+    let d = q.devices().get(device)?.clone();
+    if let Some(parent) = d.parent {
+        return Some(OnWhat::Parent(parent, d.position));
+    }
+    let tubes = q.get::<crate::TubeRows>(());
+    let far = tubes.iter().find_map(|t| {
+        if t.from.device == Some(device) {
+            Some(t.to.clone())
+        } else if t.to.device == Some(device) {
+            Some(t.from.clone())
+        } else {
+            None
+        }
+    });
+    Some(far.map_or(OnWhat::Unknown, OnWhat::Tube))
+}
+
+/// `on_parents(space)`: the devices of the cabinet `space` whose every part mounts on another device ([`on_what`]), in
+/// natural order of their tags.
+pub fn on_parents(q: &Q, space: Id<ew_schema::LayoutSpace>) -> Vec<(Id<Device>, Option<PartRef>, OnWhat)> {
+    let Some(location) = q.table::<ew_schema::LayoutSpace>().get(space).map(|s| s.location) else {
+        return Vec::new();
+    };
+    let mut out: Vec<(NaturalKey, Id<Device>, Option<PartRef>, OnWhat)> = q
+        .devices()
+        .iter()
+        .filter(|(id, _)| super::queries::location_of(q, *id) == Some(location))
+        .filter_map(|(id, d)| {
+            let on = on_what(q, id)?;
+            Some((
+                natural_key(&crate::short_tag(q, id)),
+                id,
+                d.parts.first().map(|u| u.part.clone()),
+                on,
+            ))
+        })
+        .collect();
+    out.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
+    out.into_iter().map(|(_, id, part, on)| (id, part, on)).collect()
 }
 
 /// A device placed on a surface itself, without a rail ([`surface_items`]).
@@ -317,38 +504,77 @@ pub enum DevicePlace {
         /// The numbers of its holes.
         holes: Vec<u32>,
     },
+    /// On another device: a device whose every part mounts on its parent ([`on_what`]).
+    OnDevice(OnWhat),
 }
 
-/// `device_places(device)`: every place of `device` in the layout, by placement; empty for a device not placed. A
-/// placement on a duct or on a carrier of a kind a newer format added is no place.
+/// `device_places(device)`: every place of `device` in the layout, by placement; a device whose every part mounts on
+/// its parent the device it stands on ([`on_what`]); empty for a device not placed. A placement on a duct or on a
+/// carrier of a kind a newer format added is no place.
 pub fn device_places(q: &Q, device: Id<Device>) -> Vec<DevicePlace> {
+    let mut ids: Vec<Id<Placement>> = q.idx().placements_of_device(device).collect();
+    ids.sort();
+    if ids.is_empty() {
+        return on_what(q, device)
+            .map(DevicePlace::OnDevice)
+            .into_iter()
+            .collect();
+    }
+    ids.into_iter().filter_map(|p| place_of(q, p)).collect()
+}
+
+/// `label_place(device)`: where a device's label goes (doc 13 §5.3): the place of the placement of its primary part (the
+/// main switch, not its door handle, whose door cut-out carries the device's plate), else its first place; `None` for a
+/// device without a place.
+pub fn label_place(q: &Q, device: Id<Device>) -> Option<DevicePlace> {
+    let primary = q
+        .devices()
+        .get(device)
+        .and_then(|d| super::queries::primary_part(q, d));
     let placements = q.table::<Placement>();
     let mut ids: Vec<Id<Placement>> = q.idx().placements_of_device(device).collect();
     ids.sort();
-    ids.into_iter()
-        .filter_map(|p| match placements.get(p)?.carrier {
-            CarrierRef::Carrier(c) => {
-                let rail = rail_assembly(q, c)?;
-                let item = rail.items.iter().find(|i| i.placement == p)?;
-                Some(DevicePlace::Rail {
-                    surface: rail.surface,
-                    number: rail.number,
-                    start: rail.start,
-                    from: item.from,
-                    to: item.to,
-                })
-            }
-            CarrierRef::Surface(s) => {
-                let surface = q.table::<MountingSurface>().get(s).cloned()?;
-                let features = q.get::<SurfaceFeatures>(s);
-                let item = on_surface(q, &surface, p, &features)?;
-                Some(DevicePlace::Surface {
-                    surface: s,
-                    at: item.at,
-                    holes: item.holes,
-                })
-            }
-            CarrierRef::Unknown(_) => None,
-        })
-        .collect()
+    ids.iter()
+        .find(|p| primary.is_some() && placements.get(**p).and_then(|r| r.part.clone()) == primary)
+        .and_then(|p| place_of(q, *p))
+        .or_else(|| device_places(q, device).into_iter().next())
+}
+
+/// `fitted_elsewhere(device)`: the location of a device that no cabinet of the project's layout holds (a field device of
+/// +FLD), which the cabinet's fitter does not fit; `None` for a device of a cabinet, one without a location and every
+/// device of a project without a layout.
+pub fn fitted_elsewhere(q: &Q, device: Id<Device>) -> Option<Id<ew_schema::StructureNode>> {
+    q.table::<ew_schema::LayoutSpace>().iter().next()?;
+    let location = super::queries::location_of(q, device)?;
+    super::queries::space_of_location(q, location)
+        .is_none()
+        .then_some(location)
+}
+
+/// The place of the placement `p`; `None` for a placement on a duct, on a carrier of a newer kind or without geometry.
+fn place_of(q: &Q, p: Id<Placement>) -> Option<DevicePlace> {
+    match q.table::<Placement>().get(p)?.carrier {
+        CarrierRef::Carrier(c) => {
+            let rail = rail_assembly(q, c)?;
+            let item = rail.items.iter().find(|i| i.placement == p)?;
+            Some(DevicePlace::Rail {
+                surface: rail.surface,
+                number: rail.number,
+                start: rail.start,
+                from: item.from,
+                to: item.to,
+            })
+        }
+        CarrierRef::Surface(s) => {
+            let surface = q.table::<MountingSurface>().get(s).cloned()?;
+            let features = q.get::<SurfaceFeatures>(s);
+            let item = on_surface(q, &surface, p, &features)?;
+            Some(DevicePlace::Surface {
+                surface: s,
+                at: item.at,
+                holes: item.holes,
+            })
+        }
+        CarrierRef::Unknown(_) => None,
+    }
 }

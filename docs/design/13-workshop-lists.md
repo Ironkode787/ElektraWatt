@@ -11,8 +11,9 @@ opens the project's list page of that kind; a project without one opens Report b
 makes it (one undo step, [09](09-reports-forms-output.md) §3.8). A list page prints on the set's frame like every
 list, follows the project when it changes, and exports as a file by **Export list…** (`lists.export`), in its page's
 menu and in Output ▸ Workshop (greyed with its reason where no list page is shown): the columns its page prints, a
-`.csv` name the CSV in English, any other the Excel file in the project's language, for people (no `id` column, no
-hidden sheet of the round trip), by the writer of the package (`list_output`); the file dialog asks before a file is
+`.csv` name the CSV in English, any other the Excel file in the project's language, its sheet named as Report block…
+names the list ("Draadlijst"; the CSV and Export table… keep the kind's identifier, `wire_list`), for people (no `id`
+column, no hidden sheet of the round trip), by the writer of the package (`list_output`); the file dialog asks before a file is
 replaced. `ew export report --kind assembly_list | cut_list | consumables --format csv | xlsx` writes every column. None of the three needs a layout: without one the
 assembly list names no rail and the cut list holds no rails or ducts. Their findings stand in the Messages pane under
 Check ▸ Check project (§6.3).
@@ -55,7 +56,8 @@ as well.
 `assembly_list` (list kind `assembly_list`) prints where every device goes and, per strip, the order the fitter
 mounts it in. Its rows come from `ew-derive`: `rail_assembly(rail)` and `surface_items(surface)` (where a device
 stands, from the layout's own positions: `rail_occupancy` with the end brackets a strip takes, `placement_geometry`
-and `surface_features`; [12](12-panel-layout.md) §2.6), `unplaced(space)`, and `assembly_rows(strip)`, which reads
+and `surface_features`; [12](12-panel-layout.md) §2.6), `duct_assembly(duct)`, `plate_in_enclosure(surface)`,
+`on_parents(space)`, `unplaced(space)`, and `assembly_rows(strip)`, which reads
 `strip_layout` and `part_accessories` ([07](07-symbols-parts-macros.md) §2.5, [12](12-panel-layout.md) §3.4) and the
 strip's bridges (`strip_bridges`). No position is computed a second time: the list, the page and the hole table read
 the same queries.
@@ -68,7 +70,12 @@ from the same end.
 
 **The order of the blocks.** For each surface a layout page shows, in the order of its first such page:
 
-1. **each rail** in its surface's legend order, as a block of its own: a heading with the rail, its surface and page,
+1. on a mounting plate, **the plate in its enclosure** (`plate_in_enclosure`, from the plate's frame): a heading with
+   the enclosure, the plate's page and the corner it is measured from ("-UC1 · Mounting plate, page 902 · its place in
+   the enclosure, measured from the enclosure's bottom-left corner, seen from the front"), a row with the enclosure's
+   device, part and width, and a row with the plate's device, part, width and its sides from that corner ("X 40–560,
+   Y 40–760");
+2. **each rail** in its surface's legend order, as a block of its own: a heading with the rail, its surface and page,
    its cut length, where it lies and which end its positions start from ("Rail 1 · Mounting plate, page 902 · cut to
    470 mm · its centre line at Y 580 mm, from X 25 to 495 mm, measured from the bottom-left corner · positions from
    its left end"), a row with the rail's part, then **everything on it in mounting order from its start**: each device
@@ -76,13 +83,21 @@ from the same end.
    its own block, and a Gap row for every space between two items, before the first ("from the rail's start") and
    after the last ("to the rail's end"); a gap beside a device without a width is not measured from the placeholder:
    after the last of such devices a Gap row says that the place after it is not known;
-2. **the blocks of the strips on that rail**, in the order they stand on it;
-3. **the devices placed on the surface without a rail** (in the door, on the plate), under a heading with the surface,
+3. **the blocks of the strips on that rail**, in the order they stand on it;
+4. **each duct** in its surface's legend order (`duct_assembly`), measured as a rail is: a heading with the duct, its
+   surface and page, its cut length, where it lies and how it stands on the plate ("Duct 1 · Mounting plate, page 902 ·
+   cut to 470 mm · its centre line at Y 440 mm, from X 25 to 495 mm, measured from the bottom-left corner · 40 mm wide on
+   the plate, 60 mm high", its width and height as drawn), a row with the duct's part, width, from–to and the holes it
+   is fixed in, and a row per part that comes with it (its cover);
+5. **the devices placed on the surface without a rail** (in the door, on the plate), under a heading with the surface,
    its page, how it is seen and its datum corner: each with its tag, its part, its width, its centre ("X 270, Y 480")
    and the holes it sits in by the hole table's numbers ("in hole H3"), in the order of their tags.
 
 Then the strips on no rail, in the order of their first segment's page, then by tag; then, per cabinet, **the devices
-not placed** (`unplaced`) under "Not placed in the layout of +CAB", each with "place missing" in its Position cell. A
+that mount on another** (`on_parents`: every part of the device mounts on its parent) under "Mounted on another device
+in +CAB", each with what it stands on in its Position cell: its parent at its position ("on -201K1, position 2"), else
+the far end of its tube (the sample's silencers, "on the tube from -201K1:3"), whatever part it has, one of one's own
+too; then, per cabinet, **the devices not placed** (`unplaced`) under "Not placed in the layout of +CAB", each with "place missing" in its Position cell. A
 device without a width says "width missing", and its Position the centre of the placeholder the page draws ("centre
 at 437.2"). A block that chooses its strips (Report block…) lists those strips and the rails they stand on, and no
 surface or cabinet block.
@@ -103,7 +118,7 @@ terminal it follows), the end bracket after it.
 | Column | Holds |
 |---|---|
 | Pos | 1, 2, … in mounting order |
-| Item | Rail, Device, Strip, Gap; in a strip's block End bracket, Terminal, End plate, Partition plate, Marker carrier, Cover (the accessory's kind), Accessory |
+| Item | Rail, Device, Strip, Gap, Duct, Enclosure, Mounting plate, Accessory (a part that comes with a duct); in a strip's block End bracket, Terminal, End plate, Partition plate, Marker carrier, Cover (the accessory's kind), Accessory |
 | Device | a device's or a strip's tag in a rail's or a surface's block |
 | Terminal | the terminal's designation; a block's levels print once |
 | Part number, Description | the part's, the variant's where it gives its own (07 §2.5) |
@@ -151,7 +166,9 @@ A strip whose terminals have no part asks nothing of its end plate: the part dec
 | Tubes | tube part, else material, size and colour, and length | the tube's length, rounded up |
 
 A row prints the part number and description (or the wire's size and colour, the tube's material, size and colour),
-For (the carriers by label, "Rail 1, Rail 2"; the cables by tag; the wires by number, a run compressed), the pieces,
+For (the carriers by label, "Rail 1, Rail 2"; the cables by tag; the wires by number, a run compressed; the tubes by
+their names as their markers name them, the line tag, else the two ends "-201K1:3 → -201X2:1": one rule for a piece
+that is one thing on the drawing), the pieces,
 the piece length in millimetres and the total in metres. Pieces without a length count on one row of their group
 with "length missing"; a field wire is cut on site and left out. A wire's length along a way that no longer holds
 ([12-3d](12-3d-routing-thermal.md) §8.5) prints after "≈", piece and total alike; wires of one key and one length share

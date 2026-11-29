@@ -933,6 +933,14 @@ package-about-labels = { $count ->
         [one] 1 label.
        *[many] { $n } labels.
     }
+package-about-labels-on = { $count ->
+        [one] 1 label
+       *[many] { $n } labels
+    } on { $part }, { $what }.
+package-about-label-file = { $p0 } { $p1 }
+package-contents-builds = This package builds { $p0 }.
+package-contents-elsewhere-in = the devices of { $p0 } ({ $p1 })
+package-contents-builds-elsewhere = This package builds { $p0 }. Not fitted in it, though on the parts list and in the label files, to go with the cabinet: { $p1 }.
 package-about-labels-no-part = { $count ->
         [one] 1 label
        *[many] { $n } labels

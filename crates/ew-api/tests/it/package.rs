@@ -445,6 +445,18 @@ fn a_dutch_project_names_its_files_in_dutch() {
     );
     let contents = String::from_utf8(entry(&entries, |n| n == "Inhoud.txt").data.clone()).expect("UTF-8");
     assert!(contents.contains("  EW-LAY-011 fout: "), "{contents}");
+    // Its Excel lists name their sheets in Dutch too (decision 26); the label files say in Dutch what they are printed
+    // on and where a label goes, and Contents which cabinet the package builds.
+    let wires = workbook_dump(&entry(&entries, |n| n == "Lijsten/SAMPLE-E Draadlijst.xlsx").data)
+        .expect("a workbook");
+    assert!(wires.starts_with("[Draadlijst]\n"), "{wires}");
+    for words in [
+        "Dit pakket bouwt +CAB. Niet erin gemonteerd",
+        "de apparaten van +FLD (-103M1, -104B1, -201M1, -201M2)",
+        "labels op EW-GEN-MRK-1, Draadmerker, 2 regels van 12 tekens. Eén aan elk eind van een draad",
+    ] {
+        assert!(contents.contains(words), "{words}: {contents}");
+    }
 }
 
 /// Without personal data on a released revision changes nothing but the parties left out (doc 13-package §8.7): the

@@ -273,6 +273,8 @@ rework-reason-not-in-stock-bare = hij heeft geen doorsnede en geen kleur, waarop
 
 treatment-ferrule = huls
 treatment-ferrule-size = huls { $p0 }
+treatment-size-collar = { $p0 }, kraag { $p1 }
+treatment-collar = kraag { $p0 }
 treatment-twin = twinhuls { $p0 } · { $p1 }
 treatment-twin-alone = twinhuls { $p0 }
 treatment-ring-lug = ringkabelschoen
@@ -280,6 +282,25 @@ treatment-ring-lug-stud = ringkabelschoen { $p0 }
 treatment-bare = kaal
 treatment-connector = connector
 treatment-unknown = ?
+
+## A colour in words (IEC 60757), for the key of the wire list's codes and a ferrule's collar (doc 13 §3.1, §4.4)
+
+colour-bk = zwart
+colour-bn = bruin
+colour-rd = rood
+colour-og = oranje
+colour-ye = geel
+colour-gn = groen
+colour-bu = blauw
+colour-vt = violet
+colour-gy = grijs
+colour-wh = wit
+colour-pk = roze
+colour-gd = goud
+colour-tq = turkoois
+colour-sr = zilver
+colour-dark = donker{ $p0 }
+colour-light = licht{ $p0 }
 
 ## The label sets (doc 13 §5.3)
 
@@ -290,6 +311,20 @@ label-set-cable-markers = Kabelmerkers
 label-set-device-labels = Apparaatlabels
 label-set-tube-markers = Slangmerkers
 label-set-plates = Frontplaatjes
+
+## Where a label of a set goes, as Contents says it of a label file (doc 13 §5.3)
+
+label-goes-wire = Eén aan elk eind van een draad, met het andere eind van de draad.
+label-goes-wire-number = Eén aan elk eind van een draad, met het draadnummer.
+label-goes-wire-both = Eén aan elk eind van een draad, met het eind waar hij zit en dan het andere eind.
+label-goes-wire-potential = Eén aan elk eind van een draad, met de naam van zijn potentiaal.
+label-goes-terminal = Eén op elke klem, op een klem met meer etages één per etage, met de aanduiding.
+label-goes-strip = Eén aan het begin van elke klemmenstrook, in de eindsteun, met de aanduiding van de strook; hij wordt op de merker van de klemmen gedrukt, want de werkplaatsvoorraad heeft geen merker voor een eindsteun.
+label-goes-cable = Twee per kabel, één aan elk eind van de mantel, met de aanduiding van de kabel.
+label-goes-device = Eén per apparaat, op het apparaat waar de kolom For zegt dat het staat, met de aanduiding.
+label-goes-device-beside = Twee per apparaat, één op het apparaat en één ernaast op de plaat, waar de kolom For zegt dat het staat, met de aanduiding.
+label-goes-tube = Eén aan elk eind van een slang, met het andere eind van de slang (de aanduiding als hij die heeft).
+label-goes-plate = Eén onder elk apparaat in de deur, met de functietekst.
 
 ## A strip accessory's kind (07 §2.5): the strip editor's rows and the assembly list's Item
 
@@ -355,6 +390,10 @@ template-band-what = { $p0 } · { $p1 } { $p2 } · { $p3 }
 template-band-sheet = Blad { $p0 } van { $p1 }, rij { $p2 }, kolom { $p3 }: { $p4 }–{ $p5 } mm vanaf de { $p6 }, { $p7 }–{ $p8 } mm vanaf de { $p9 }
 template-band-datum = Gatentabel: X en Y vanaf de hoek { $p0 }, met 0 gemarkeerd
 template-band-larger = Over de bladen getekend, met het midden en de hoeken op elk blad gekruist: { $p0 }
+template-band-joins-both = Aansluiten: leg de gestreepte randen op de getinte { $p0 } mm van blad { $p1 } links en van blad { $p2 } eronder
+template-band-joins-left = Aansluiten: leg de gestreepte rand op de getinte { $p0 } mm van blad { $p1 } links
+template-band-joins-below = Aansluiten: leg de gestreepte rand op de getinte { $p0 } mm van blad { $p1 } eronder
+template-band-joined = Aansluiten: de bladen ernaast liggen op zijn getinte { $p0 } mm
 template-bar = 100 mm: print op ware grootte (100 %) en meet deze balk
 drill-datum = 0,0: hoek { $p0 } van de { $p1 }, { $p2 }
 word-edge-left = linkerkant
@@ -408,6 +447,10 @@ place-on-rail = { $p0 } · { $p1 }, pagina { $p2 } · { $p3 }–{ $p4 } mm vanaf
 place-on-surface = { $p0 }, pagina { $p1 } · X { $p2 }, Y { $p3 } mm vanaf de hoek { $p4 }{ $p5 }
 place-hole = , in gat { $p0 }
 place-holes = , in gaten { $p0 }
+place-on-parent-at = op { $p0 }, positie { $p1 }
+place-on-parent = op { $p0 }
+place-on-tube = op de slang vanaf { $p0 }
+place-on-unknown = op een ander apparaat, dat het project niet noemt
 
 ## A bus station's address as a drawing prints it, its address after the word
 bus-node = Knooppunt { $p0 }

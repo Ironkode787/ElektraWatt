@@ -493,6 +493,22 @@ impl Session {
                     let up_n = mr > 0;
                     let left_n = mc > 0;
                     let down_n = mr + 1 < t.rows;
+                    // The printed sheet at the map's place, which this sheet's dashed edge is laid on.
+                    let printed_at = |place: (u32, u32)| {
+                        t.tiles
+                            .iter()
+                            .find(|o| map_at(o.row, o.col) == place)
+                            .and_then(|o| o.number)
+                    };
+                    let joins_to = (
+                        left_n.then(|| printed_at((mr, mc - 1))).flatten(),
+                        down_n.then(|| printed_at((mr + 1, mc))).flatten(),
+                    );
+                    let join_line = match joins_to {
+                        (None, None) if right_n || up_n => Some(ew_derive::text::template_band_joined()),
+                        (None, None) => None,
+                        (left, below) => Some(ew_derive::text::template_band_joins(left, below)),
+                    };
                     let view = ew_scene::template::TemplateView {
                         paper: t.paper,
                         area: tile.area,
@@ -510,10 +526,13 @@ impl Session {
                             words(&ew_derive::text::template_band_datum(&corner)),
                         ]
                         .into_iter()
-                        .chain(
-                            (n == 1 && !t.larger.is_empty())
-                                .then(|| words(&ew_derive::text::template_band_larger(&t.larger))),
-                        )
+                        // The fourth line: the holes drawn across the sheets on the first sheet, else how the sheet
+                        // joins its neighbours.
+                        .chain(if n == 1 && !t.larger.is_empty() {
+                            Some(words(&ew_derive::text::template_band_larger(&t.larger)))
+                        } else {
+                            join_line.as_ref().map(words)
+                        })
                         .collect(),
                         map: ew_scene::template::TemplateMap {
                             rows: t.rows,

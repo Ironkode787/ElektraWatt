@@ -412,8 +412,9 @@ fn a_set_on_a3_prints_its_lists_on_a3() {
 }
 
 /// The wire list's first page says how to read the papers (doc 13 §3.1), from the project's settings: the reserve and
-/// the door loop a length holds, the marking, the strip whose field is on side 1 (that strip alone); then each wire
-/// on two lines, the From end above the To end. Its second page says nothing of it.
+/// the door loop a length holds, the marking; then each wire on two lines, the From end above the To end. Its second
+/// page says nothing of it. Which side of a strip is the field is said from where its wires go, not from the strip's
+/// setting: a strip set to have its field on side 1 whose field wires land on side 2 is said as it is wired.
 #[test]
 fn the_wire_lists_first_page_says_how_to_read_it_from_the_settings() {
     let (mut project, mut records, lib) = common::sample_records();
@@ -421,30 +422,16 @@ fn the_wire_lists_first_page_says_how_to_read_it_from_the_settings() {
     ws.reserve = Some(ew_units::Nm::from_mm(80));
     ws.door_loop = Some(ew_units::Nm::from_mm(250));
     ws.marking = ew_schema::Marking::WireNumber;
-    // One strip of the sample turned: its field on side 1.
-    if let Some(strip) = records.iter_mut().find_map(|r| match r {
-        ew_schema::Record::Device(d) => d.aspects.strip.as_mut(),
-        _ => None,
-    }) {
-        strip.field_side = ew_schema::Side::Side1;
+    // Every strip of the sample set to have its field on side 1; their wires stay where they are.
+    for r in &mut records {
+        if let ew_schema::Record::Device(d) = r
+            && let Some(strip) = d.aspects.strip.as_mut()
+        {
+            strip.field_side = ew_schema::Side::Side1;
+        }
     }
     let s = common::session_of(project, records, lib);
-    let turned = {
-        let q = s.query();
-        let tags: Vec<String> = q
-            .devices()
-            .iter()
-            .filter(|(_, d)| {
-                d.aspects
-                    .strip
-                    .as_ref()
-                    .is_some_and(|x| x.field_side == ew_schema::Side::Side1)
-            })
-            .map(|(id, _)| ew_derive::short_tag(&q, id))
-            .collect();
-        assert_eq!(tags.len(), 1, "one strip turned: {tags:?}");
-        format!("on {} the other way round.", tags[0])
-    };
+    let turned = "On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.";
     let pages = pages_of(&s, 907);
     let first: Vec<String> = table(&s, pages[0])
         .rows
@@ -456,7 +443,7 @@ fn the_wire_lists_first_page_says_how_to_read_it_from_the_settings() {
         "50 mm at each end",
         "80 mm at each end and 250 mm across a door's hinge",
         "A wire's marker carries the wire's number.",
-        turned.as_str(),
+        turned,
     ] {
         assert_eq!(
             first.iter().any(|l| l.contains(words)),
@@ -492,24 +479,35 @@ fn says(notes: &[String], words: &str) -> bool {
     notes.iter().any(|l| l.contains(words))
 }
 
-/// Each line of how to read the papers stands only where it is true of the project (doc 13 §3.1), and the sample's is
-/// short: its routed lengths with the door loop (a way crosses the door's hinge), its typed one as typed, its site
-/// wire, its markers written with / on the wire list but not in Contents, which prints none; no line on where labels
-/// go, which the label files say.
+/// Each line of how to read the papers stands only where it is true of the project (doc 13 §3.1): the sample's routed
+/// lengths with the door loop (a way crosses the door's hinge), its typed one as typed, its site wire, its markers
+/// written with / on the wire list but not in Contents, which prints none; the colour codes its wires print, each with
+/// its words, the company's DBU by its declared shade; the sides of a terminal from where its strip's wires go, -X1021's
+/// both in the cabinet (its side 2 feeds the door and the contactor), so that no sentence says side 2 is the field of
+/// every strip; no line on where labels go, which the label files say.
 #[test]
 fn how_to_read_the_papers_says_what_holds_for_the_sample() {
     let s = common::sample();
     let notes = reading(&s, true);
-    assert!(notes.len() <= 7, "{notes:#?}");
     for words in [
         "routed, the way along the ducts with 50 mm at each end and 300 mm across a door's hinge",
         "typed, as typed",
         "written here with /",
         "is cut, laid and landed on site, at its cabinet end too",
         "Work in this order",
+        "Colours: ",
+        "BU blue",
+        "DBU dark blue",
+        "GNYE green-yellow",
+        "On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.",
+        "On -X1021 both sides are the cabinet's wiring.",
     ] {
         assert!(says(&notes, words), "{words}: {notes:#?}");
     }
+    assert!(
+        !says(&notes, "On a terminal"),
+        "no sentence for every strip: {notes:#?}"
+    );
     assert!(!says(&notes, "Labels:"), "{notes:#?}");
     let contents = reading(&s, false);
     assert!(!says(&contents, " / "), "{contents:#?}");

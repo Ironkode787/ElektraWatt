@@ -214,7 +214,13 @@ read-unmarked-cores-jumpers = Cable cores and wires with both ends on one device
 read-unmarked-cores = Cable cores carry none: their colours or numbers name them.
 read-unmarked-jumpers = A wire with both ends on one device carries none.
 read-sides = On a terminal { $p0 } is the cabinet's wiring and { $p1 } the field.
-read-sides-turned = On a terminal { $p0 } is the cabinet's wiring and { $p1 } the field; on { $p2 } the other way round.
+read-sides-of = On { $p0 } { $p1 } is the cabinet's wiring and { $p2 } the field.
+read-sides-cabinet = On a terminal both sides are the cabinet's wiring.
+read-sides-cabinet-of = On { $p0 } both sides are the cabinet's wiring.
+read-sides-field = On a terminal both sides go to the field: the wire list gives each wire's side.
+read-sides-field-of = On { $p0 } both sides go to the field: the wire list gives each wire's side.
+read-colours = Colours: { $p0 }.
+read-colour = { $p0 } { $p1 }
 read-site = A wire with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
 read-order = Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 cell-structure = Structure
@@ -349,6 +355,8 @@ report-kind-unknown = Unknown kind
 ## The labels list (doc 13 §5.3)
 
 cell-label-for = { $p0 } at { $p1 }
+cell-label-for-place = { $p0 } · { $p1 }
+cell-label-for-elsewhere = { $p0 } · in { $p1 }, not fitted in the cabinet
 cell-label-named = { $p0 } · { $p1 }
 cell-joined-on-site = { $p0 } · { $p1 } joins it on site
 cell-label-does-not-fit = does not fit its marker part
@@ -398,6 +406,17 @@ cell-gap-to-end = to the rail's end
 cell-surface-heading = { $p0 }, page { $p1 }, { $p2 } · devices without a rail, their centres measured from the { $p3 } corner
 cell-at-xy = X { $p0 }, Y { $p1 }
 cell-centre-at = centre at { $p0 }
+cell-at-xy-span = X { $p0 }–{ $p1 }, Y { $p2 }–{ $p3 }
+cell-plate-heading = { $p0 } · Mounting plate, page { $p1 } · its place in the enclosure, measured from the enclosure's { $p2 } corner, seen from the front
+cell-enclosure = Enclosure
+cell-mounting-plate = Mounting plate
+cell-plate-in = in { $p0 }
+cell-duct-heading = { $duct } · { $surface }, page { $folio }{ $cut ->
+        [none] {""}
+       *[other] {" · "}cut to { $cut } mm
+    } · its centre line at { $axis } { $across } mm, from { $along } { $lo } to { $hi } mm, measured from the { $corner } corner · { $width } mm wide on the plate, { $height } mm high
+cell-duct = Duct
+cell-on-parent-heading = Mounted on another device in { $p0 }
 cell-in-holes = { $count ->
         [one] in hole { $holes }
        *[other] in holes { $holes }
@@ -425,6 +444,7 @@ cell-carrier = { $kind ->
        *[duct] Duct
     } { $n }
 cell-list-comma = {", "}
+cell-list-and = {" and "}
 cell-set-labels = { $p0 } { $p1 }
 # A twin ferrule's size, as the consumables print it ("2 × 0.75 mm²").
 cell-twin-size = 2 × { $p0 }

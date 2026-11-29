@@ -918,6 +918,14 @@ package-about-labels = { $count ->
         [one] 1 label.
        *[many] { $n } labels.
     }
+package-about-labels-on = { $count ->
+        [one] 1 label
+       *[many] { $n } labels
+    } op { $part }, { $what }.
+package-about-label-file = { $p0 } { $p1 }
+package-contents-builds = Dit pakket bouwt { $p0 }.
+package-contents-elsewhere-in = de apparaten van { $p0 } ({ $p1 })
+package-contents-builds-elsewhere = Dit pakket bouwt { $p0 }. Niet erin gemonteerd, al staan ze in de stuklijst en de labelbestanden, om met de kast mee te gaan: { $p1 }.
 package-about-labels-no-part = { $count ->
         [one] 1 label
        *[many] { $n } labels

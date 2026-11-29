@@ -3,6 +3,8 @@ Package for the workshop, revision V1.0, made on 2026-11-27
 
 DRAFT: revision V1.0 is open, not released. Every page of the drawings says "Draft V1.0: not released".
 
+This package builds +CAB. Not fitted in it, though on the parts list and in the label files, to go with the cabinet: the devices of +FLD (-103M1, -104B1, -201M1, -201M2).
+
 Before it went to the workshop the project was checked: the release check found no error, no warning and no info.
 
 Every wire has its length in the wire list; a cable core has its cable's.
@@ -10,7 +12,9 @@ Every wire has its length in the wire list; a cable core has its cable's.
 How to read these papers
   Length mm is the length to cut: routed, the way along the ducts with 50 mm at each end and 300 mm across a door's hinge; typed, as typed.
   A wire's marker names its far end. Cable cores and wires with both ends on one device carry none.
-  On a terminal Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.
+  Colours: BK black, BN brown, BU blue, DBU dark blue, GNYE green-yellow, GY grey.
+  On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.
+  On -X1021 both sides are the cabinet's wiring.
   A wire with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
   Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 
@@ -24,12 +28,12 @@ What is in it
     SAMPLE-E Consumables.xlsx                    Wire, ferrules and markers to order.
     SAMPLE-E Hole table.xlsx                     3 surfaces, 25 holes.
   Labels/                                        One file per kind of label and marker, for the label program: 169 labels.
-    SAMPLE-E Cable markers EW-GEN-MRK-4.xlsx     8 labels.
-    SAMPLE-E Device labels EW-GEN-MRK-3.xlsx     31 labels.
-    SAMPLE-E Strip markers EW-GEN-MRK-2.xlsx     4 labels.
-    SAMPLE-E Terminal markers EW-GEN-MRK-2.xlsx  20 labels.
-    SAMPLE-E Tube markers EW-GEN-MRK-1.xlsx      22 labels.
-    SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx      84 labels.
+    SAMPLE-E Cable markers EW-GEN-MRK-4.xlsx     8 labels on EW-GEN-MRK-4, Cable marker, 1 line of 12 characters. Two per cable, one at each end of its sheath, with the cable's tag.
+    SAMPLE-E Device labels EW-GEN-MRK-3.xlsx     31 labels on EW-GEN-MRK-3, Device label, 1 line of 12 characters. One per device, on the device where its For column says it stands, with its tag.
+    SAMPLE-E Strip markers EW-GEN-MRK-2.xlsx     4 labels on EW-GEN-MRK-2, Terminal marker for 5.2 mm terminals. One at the start of each strip, in its end bracket, with the strip's tag; it is printed on the terminals' marker, as the workshop stock holds no marker for an end bracket.
+    SAMPLE-E Terminal markers EW-GEN-MRK-2.xlsx  20 labels on EW-GEN-MRK-2, Terminal marker for 5.2 mm terminals. One on each terminal, a level of its own on a terminal of several, with its designation.
+    SAMPLE-E Tube markers EW-GEN-MRK-1.xlsx      22 labels on EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters. One at each end of a tube, naming the tube's other end (its tag where it has one).
+    SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx      84 labels on EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters. One at each end of a wire, naming the wire's other end.
   Drilling/                                      Per surface with holes: a template to print at 100 % and lay on it, and a DXF for a machine.
     +CAB Bottom template.pdf                     7 holes on 2 sheets of A4, to print at 100 %.
     +CAB Bottom.dxf                              7 holes, for a machine; 0,0 at the surface's corner its holes are measured from.

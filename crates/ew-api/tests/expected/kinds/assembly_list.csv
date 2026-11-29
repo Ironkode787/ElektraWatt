@@ -1,4 +1,7 @@
 row,Pos,Item,Device,Terminal,Part number,Description,Colour,Width mm,Position mm,Marker,Note
+heading,"-UC1 · Mounting plate, page 902 · its place in the enclosure, measured from the enclosure's bottom-left corner, seen from the front",,,,,,,,,,
+data,,Enclosure,-UC1,,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,,600,,,
+data,,Mounting plate,-UC1-U1,,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,,520,"X 40–560, Y 40–760",,in -UC1
 heading,"Rail 1 · Mounting plate, page 902 · cut to 470 mm · its centre line at Y 580 mm, from X 25 to 495 mm, measured from the bottom-left corner · positions from its left end",,,,,,,,,,
 data,,Rail,,,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,,,,,
 data,1,Strip,-X1011,,,,,48.2,0–48.2,,see -X1011 below
@@ -64,6 +67,9 @@ data,2,Terminal,,1,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,1,
 data,3,Terminal,,2,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,2,
 data,4,End plate,,,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,,2.2,,,with EW-GEN-TRM-1
 data,5,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
+heading,"Duct 1 · Mounting plate, page 902 · cut to 470 mm · its centre line at Y 440 mm, from X 25 to 495 mm, measured from the bottom-left corner · 40 mm wide on the plate, 60 mm high",,,,,,,,,,
+data,,Duct,,,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,,40,25–495,,"in holes H1, H2, H3"
+data,,Accessory,,,EW-GEN-COV-40,"Duct cover, 40 mm wide",,,,,
 heading,"Mounting plate, page 902, seen from the front · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
 data,1,Device,-103W2,,EW-GEN-EST-6,"Earth stud M6 × 20 with two nuts, two washers and a serrated lock washer",,12,"X 489, Y 41",,in hole H10
 heading,"Door, page 904, seen from outside · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
@@ -78,3 +84,6 @@ data,1,Device,-201X4,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,2
 data,2,Device,-201X5,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 430, Y 125",,in hole H2
 data,3,Device,-201X6,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 460, Y 125",,in hole H3
 data,4,Device,-201X7,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 490, Y 125",,in hole H4
+heading,Mounted on another device in +CAB,,,,,,,,,,
+data,1,Device,-201X2,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:3,,
+data,2,Device,-201X3,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:5,,

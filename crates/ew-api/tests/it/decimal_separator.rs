@@ -51,7 +51,7 @@ fn the_project_decimal_separator_prints_in_the_tables_of_the_generated_pages() {
     assert_eq!(point, none, "no setting prints as `point` does");
     // Only the decimals differ: the same cells, each equal or equal after the separator (a strip's heading in the
     // assembly list holds two measured lengths); a twin ferrule's partner after " · " is a wire number and keeps its
-    // point ("twin 2,5 BU · 101.5"), as does a wire that joins a clamp on site ("ferrule 2,5 BU · 102.8 joins it on
+    // point ("twin 2,5, blue collar · 101.5"), as does a wire that joins a clamp on site ("ferrule 2,5, blue collar · 102.8 joins it on
     // site", in a project with a field wire).
     assert_eq!(comma.len(), point.len());
     let differing: Vec<(&String, &String)> = point.iter().zip(&comma).filter(|(a, b)| a != b).collect();

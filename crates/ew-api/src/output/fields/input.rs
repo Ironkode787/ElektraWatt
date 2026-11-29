@@ -710,12 +710,12 @@ pub(crate) fn choices(cx: &dyn ParseCx, ty: &FieldType, member: &str, filter: &s
             })
             .collect(),
         FieldType::Colour => {
-            let mut out: Vec<FieldChoice> = IEC_NAMES
+            let mut out: Vec<FieldChoice> = IecColour::ALL
                 .iter()
-                .map(|(code, name)| FieldChoice {
-                    text: (*code).to_owned(),
-                    value: Value::Array(vec![Value::String((*code).to_owned())]),
-                    note: Some((*name).to_owned()),
+                .map(|c| FieldChoice {
+                    text: c.as_str().to_owned(),
+                    value: Value::Array(vec![Value::String(c.as_str().to_owned())]),
+                    note: Some(iec_colour_name(*c)),
                 })
                 .collect();
             out.extend(cx.company_codes().into_iter().map(|(code, base)| FieldChoice {

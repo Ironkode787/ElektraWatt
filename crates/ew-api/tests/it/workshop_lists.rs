@@ -365,6 +365,19 @@ fn every_cut_list_row_names_what_it_is_cut_for() {
         .map(|r| r.sources.len())
         .sum();
     assert_eq!(named, tubes, "every tube on one row");
+    drop(q);
+    // A tube row's For names each of its tubes as its markers do: its two ends, the sample's tubes having no tag.
+    let rows: Vec<String> = lines(&s, "cut_list")
+        .into_iter()
+        .skip_while(|l| !l.starts_with("heading,Tubes,"))
+        .skip(1)
+        .collect();
+    let q = s.query();
+    for t in q.get::<ew_derive::TubeRows>(()).iter() {
+        let name = ew_derive::text_in(&t.name(), None).to_owned();
+        assert!(name.contains('→'), "{name}");
+        assert!(rows.iter().any(|l| l.contains(&name)), "{name}: {rows:#?}");
+    }
 }
 
 /// The sample's records changed by `change` (given the IDs of -X1011, -X1021 and -X1031), as a session.
@@ -602,6 +615,82 @@ fn the_assembly_lists_count_from_a_datum_corner_on_the_right() {
         .find(|l| l.contains(",Device,-101Q1,") && l.contains("EW-GEN-HDL-1"))
         .expect("the door's handle");
     assert!(handle.contains("X 462.5, Y 622.5"), "{handle}");
+}
+
+/// What is mounted on no rail has its block too (doc 13 §6.1): the mounting plate in its enclosure (the 520 × 720 mm
+/// plate centred in the 600 × 800 mm enclosure, 40 mm from each edge), the duct with where it lies, how it stands on the
+/// plate and the holes it is fixed in, and the silencers, which mount on the ends of their tubes, under "Mounted on
+/// another device". A silencer of one's own (a copy of the part made here, as Parts makes one) stands there the same
+/// way: its mount kind decides, not the starter part.
+#[test]
+fn the_plate_the_duct_and_what_mounts_on_another_device_have_their_place() {
+    use ew_schema::{LibCopy, LibDocument, Part, Sha256};
+    let mut s = common::sample();
+    let all = lines(&s, "assembly_list");
+    let find = |all: &[String], starts: &str| {
+        all.iter()
+            .find(|l| l.starts_with(starts))
+            .unwrap_or_else(|| panic!("no {starts}: {all:#?}"))
+            .clone()
+    };
+    let heading = find(&all, "heading,\"-UC1 · Mounting plate, page 902 · ");
+    assert!(
+        heading.contains("measured from the enclosure's bottom-left corner, seen from the front"),
+        "{heading}"
+    );
+    let plate = find(&all, "data,,Mounting plate,-UC1-U1,");
+    assert!(plate.contains(",\"X 40–560, Y 40–760\","), "{plate}");
+    let duct = find(
+        &all,
+        "heading,\"Duct 1 · Mounting plate, page 902 · cut to 470 mm · its centre line at Y ",
+    );
+    assert!(
+        duct.ends_with(" · 40 mm wide on the plate, 60 mm high\",,,,,,,,,,"),
+        "{duct}"
+    );
+    let row = find(&all, "data,,Duct,,,EW-GEN-DUCT-1,");
+    assert!(row.contains("in holes H"), "{row}");
+    assert!(
+        all.iter()
+            .any(|l| l == "heading,Mounted on another device in +CAB,,,,,,,,,,"),
+        "{all:#?}"
+    );
+    let on_tube = |all: &[String], silencer: &str| {
+        all.iter()
+            .find(|l| l.contains(&format!(",Device,{silencer},")))
+            .unwrap_or_else(|| panic!("no {silencer}: {all:#?}"))
+            .clone()
+    };
+    for (silencer, port) in [("-201X2", "-201K1:3"), ("-201X3", "-201K1:5")] {
+        let r = on_tube(&all, silencer);
+        assert!(r.contains(&format!(",on the tube from {port},")), "{r}");
+    }
+    // A silencer of one's own on -201X2.
+    let x2 = ew_ids::Id::from_uuid(s.resolve_reference("tag:-201X2").expect("-201X2"));
+    let q = s.query();
+    let old = q.devices().get(x2).expect("-201X2").parts[0].part.copy;
+    let mut copy: LibCopy<Part> = LibCopy::clone(q.table::<LibCopy<Part>>().get(old).expect("its part"));
+    drop(q);
+    let item = ew_ids::Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0502);
+    copy.item_id = ew_ids::Id::from_uuid(item);
+    copy.library_id =
+        ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0001));
+    copy.id = ew_ids::v5::lib_copy_id(copy.library_id.as_uuid(), item);
+    copy.item.meta.key = Some("SIL-OWN".parse().unwrap());
+    copy.item.part_number = "SIL-OWN".parse().unwrap();
+    copy.sha256 = Sha256(ew_format::library_copy_hash(&LibDocument::Part(copy.clone())).unwrap());
+    run(
+        &mut s,
+        "part.assign",
+        json!({"devices": [x2.to_string()], "part": copy.id.to_string(),
+               "copies": [serde_json::to_value(LibDocument::Part(copy.clone())).unwrap()],
+               "mode": "replace", "from": old.to_string()}),
+    );
+    let own = on_tube(&lines(&s, "assembly_list"), "-201X2");
+    assert!(
+        own.contains(",SIL-OWN,") && own.contains(",on the tube from -201K1:3,"),
+        "{own}"
+    );
 }
 
 /// A gap beside a device without a width is not measured from the page's placeholder (doc 13 §6.1): the sample's air

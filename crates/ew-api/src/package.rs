@@ -923,10 +923,7 @@ impl PackageJob {
             let folder = PackageMember::Labels.folder(lang.as_ref()).unwrap_or_default();
             labels = files.iter().map(|f| f.count).sum();
             for f in files {
-                let about = match &f.marker_part {
-                    Some(_) => counted(key!("package-about-labels"), f.count),
-                    None => counted(key!("package-about-labels-no-part"), f.count),
-                };
+                let about = label_file_about(&q, &f, lang.as_ref());
                 entries.push(Entry {
                     path: format!("{folder}/{}", f.name),
                     kind: PackageMember::Labels.key(),
@@ -1096,6 +1093,82 @@ fn leave_out(value: &mut serde_json::Value, path: &[&str]) -> bool {
     }
 }
 
+/// What a label file holds, as Contents says it (doc 13-package §8.2): its labels, the marker they are printed on with
+/// the marker part's own description ("84 labels on EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters"), and where a
+/// label of its set goes (`ew_derive::text::label_goes`).
+fn label_file_about(q: &Q, f: &crate::labels::LabelFile, lang: Option<&LangTag>) -> Text {
+    let part = f.marker_part.as_ref().and_then(|number| {
+        q.parts()
+            .iter()
+            .find(|(_, c)| c.item.part_number.as_str() == number)
+            .map(|(_, c)| ew_derive::text_in(&c.item.description, lang).to_owned())
+    });
+    let held = match (&f.marker_part, part) {
+        (Some(number), Some(description)) => counted(key!("package-about-labels-on"), f.count)
+            .with("part", number.clone())
+            .with("what", description),
+        (Some(_), None) => counted(key!("package-about-labels"), f.count),
+        (None, _) => counted(key!("package-about-labels-no-part"), f.count),
+    };
+    text!(
+        "package-about-label-file",
+        held,
+        ew_derive::text::label_goes(q, f.set)
+    )
+}
+
+/// Which cabinet the package builds and what lies elsewhere, from the locations (doc 13-package §8.2): the cabinets of
+/// the layout, and per other location the devices with a part (on the parts list and in the label files) that the
+/// cabinet's fitter does not fit ("the devices of +FLD (-103M1, -104B1)"); `None` for a project without a layout.
+fn builds_line(q: &Q) -> Option<Text> {
+    use std::collections::BTreeMap;
+    let mut spaces: Vec<ew_ids::Id<ew_schema::LayoutSpace>> =
+        q.table::<ew_schema::LayoutSpace>().ids().collect();
+    if spaces.is_empty() {
+        return None;
+    }
+    spaces.sort();
+    let cabinets: Vec<String> = spaces
+        .iter()
+        .map(|s| ew_derive::layout::cabinet_name(q, *s))
+        .collect();
+    let mut elsewhere: BTreeMap<ew_mltext::NaturalKey, (String, Vec<(ew_mltext::NaturalKey, String)>)> =
+        BTreeMap::new();
+    for (id, d) in q.devices().iter() {
+        if d.parts.is_empty() {
+            continue;
+        }
+        let Some(location) = ew_derive::layout::fitted_elsewhere(q, id) else {
+            continue;
+        };
+        let place = ew_derive::layout::location_text(q, location);
+        let tag = ew_derive::short_tag(q, id);
+        elsewhere
+            .entry(ew_mltext::natural_key(&place))
+            .or_insert_with(|| (place, Vec::new()))
+            .1
+            .push((ew_mltext::natural_key(&tag), tag));
+    }
+    let cabinets = cabinets.join(", ");
+    if elsewhere.is_empty() {
+        return Some(text!("package-contents-builds", cabinets));
+    }
+    let places: Vec<ew_l10n::TextArg> = elsewhere
+        .into_values()
+        .map(|(place, mut tags)| {
+            tags.sort();
+            let tags: Vec<String> = tags.into_iter().map(|(_, t)| t).collect();
+            text!("package-contents-elsewhere-in", place, tags.join(", ")).into()
+        })
+        .collect();
+    let between = || Text::bare(ew_l10n::TextArg::Plain("; ".to_owned()));
+    Some(text!(
+        "package-contents-builds-elsewhere",
+        cabinets,
+        Text::bare(ew_l10n::List::new(places, between(), between()))
+    ))
+}
+
 /// Contents.txt (doc 13-package §8.2): what the package is for (for a built cabinet first that the work since the
 /// release `rework` names is its rework list at that path), the revision, whether it is a draft and why, what stood in
 /// the release check, how many wires have no length and why, and each file with what it is for; UTF-8 with a
@@ -1154,6 +1227,10 @@ fn contents_txt(
         (Some(_), false) => text!("package-contents-release"),
     }));
     lines.push(String::new());
+    if let Some(builds) = builds_line(q) {
+        lines.push(words(&builds));
+        lines.push(String::new());
+    }
     let findings = plan.findings();
     if findings.is_empty() {
         lines.push(words(&text!("package-contents-ready")));

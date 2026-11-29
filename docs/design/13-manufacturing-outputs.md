@@ -296,7 +296,7 @@ treatment or marker: it is mounted with its strip ([the workshop lists](13-works
 | `pages` | Pages | the pages the wire is drawn on | yes |
 | `length` | Length mm | the length in mm, a number; `cable` for a core; `—` without one; a stale length after `≈` (§3.3) | yes |
 | `length_source` | Length from | typed, cable, routed, stale or missing; site for a field wire without a length of a cabinet Route has laid | |
-| `from_end`, `to_end` | From end, To end | the end's treatment (§4.4): `ferrule 1.5 BK`, `twin 2.5 BU · 102.8`, `ring lug M6`, `bare` | yes |
+| `from_end`, `to_end` | From end, To end | the end's treatment (§4.4): `ferrule 1.5, black collar`, `twin 2.5, blue collar · 102.8`, `ring lug M6`, `bare` | yes |
 | `from_part`, `to_part` | From part, To part | the part number of the end's ferrule or ring lug | yes |
 | `from_strip`, `to_strip` | From strip length mm, To strip length mm | the strip length in mm, a number: the ferrule's sleeve | yes |
 | `from_marker`, `to_marker` | From marker, To marker | the end's marker text (§5.2), its lines joined by ` / `; empty where the end carries none | yes |
@@ -320,13 +320,20 @@ first wire, a line each, how to read the papers (`ReportKindDef::head`, the wire
 stands only where it is true of the project: what Length holds, by the lengths it prints (a routed one the way and
 the reserve at each end, the door loop too where a way crosses a hinge, from the project's settings,
 [12-3d](12-3d-routing-thermal.md) §9; a typed one as typed), what `≈` and `—` mean where a length prints them, what a
-marker says by the project's marking and which wires carry none where the project has them (§5.1), which side of a
-terminal is the cabinet's and which the field's in the terminal diagram's words where it has strips (a strip whose
-field side is side 1 by its tag), what is made on site where a wire is (the whole wire, its cabinet end too: the cut
-list leaves it out and the consumables hold that end's ferrule and marker; a shop wire's end beside it says that it
-joins on site, §4.3), and the order of the work (drill, mount, cut, wire, mark). The label files say where each label
-goes. The package's Contents holds the same lines, without how a marker of two lines is written on a paper
-([13-package](13-package.md) §8.2). None names a thing of one project but a strip whose field side is side 1.
+marker says by the project's marking and which wires carry none where the project has them (§5.1), the key of the
+colour codes its wires print, each code with its words in the project's language ("Colours: BK black, DBU dark blue,
+GNYE green-yellow": an IEC 60757 code by its word, two joined by a hyphen, a company code by the base and the shade
+its colour profile declares), which side of a terminal is the cabinet's and which the field's in the terminal
+diagram's words where it has strips, what is made on site where a wire is (the whole wire, its cabinet end too: the
+cut list leaves it out and the consumables hold that end's ferrule and marker; a shop wire's end beside it says that
+it joins on site, §4.3), and the order of the work (drill, mount, cut, wire, mark). **The sides are said from where
+each strip's wires go**, never from a setting: per strip whether a wire on side 1 (clamp a) and one on side 2 (clamp b)
+has its other end made on site; one sentence per kind (the field on side 2, the field on side 1, both sides the
+cabinet's, both the field's), naming its strips unless every wired strip is of one kind ("On -X1011, -X1031 and -X1041
+Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field. On -X1021 both sides are the cabinet's
+wiring."). The label files say where each label goes (Contents, [13-package](13-package.md) §8.2). The package's
+Contents holds the same lines, without how a marker of two lines is written on a paper. None names a thing of one
+project but the strips a sentence of the sides names.
 
 **The files.** Export list… and the package write the columns the page prints, one row per wire, for people: the Excel
 file in the project's language without the round trip's `id` column and hidden sheets
@@ -421,7 +428,7 @@ order of the state each row prints. The steps are `ReworkStep`, declared once wi
 | Remove device, Remove terminal, Remove cable | a device label, terminal marker or cable marker of the release is gone | a device: where it stood in the release (below); else — |
 | Pull | a wire of the release is gone | — |
 | Replace | a kept wire changed its cross-section, colour or wire part, or is too short for its moved end | `size 1.5 → 2.5 mm²` and every other change; a moved end of a replaced wire as `end -104A1-A1:2 → -104A1-A1:4: a new wire is cut, both its ends made and marked anew`, as the labels of the change print both its markers |
-| Move end | an end of a kept wire lands on another CP | `end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays; it keeps its ferrule 0.75 GY and its marker`, then how the moved end is made anew and the markers that follow (a Re-make end and a Re-mark change at its new CP) |
+| Move end | an end of a kept wire lands on another CP | `end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays; it keeps its ferrule 0.75, grey collar and its marker`, then how the moved end is made anew and the markers that follow (a Re-make end and a Re-mark change at its new CP) |
 | Re-make end | an end's treatment or part changed | `at -104E1:X2: twin 0.75 · 104.7 → ferrule 0.75` |
 | Check length | the length changed | `length 600 → 650 mm` |
 | Re-mark | a marker's text changed | `marker at -101Q1:1: -X1011:L1 → -X1012:L1` |
@@ -531,7 +538,7 @@ the ends no person has set by hand, after the table has given each its treatment
 2. **Else each gets a single ferrule:** wires of two sizes; a clamp whose part names its clamp (its kind, its range)
    but not that it takes a twin ferrule; the shop's `ferrule_each`.
 3. **A twin is never crimped of a wire the shop makes and one made on site** (a field wire, §2.1): the shop's wire
-   takes a ferrule of its own and its end cell names the other, `ferrule 0.75 GY · 104.8 joins it on site`; two field
+   takes a ferrule of its own and its end cell names the other, `ferrule 0.75, grey collar · 104.8 joins it on site`; two field
    wires pair as two shop wires do. The two count as one conductor against the clamp's maximum, as their twin did
    before this rule, so that a project made before it releases as it did. The rule decides only what
    nobody set: two twin ferrules set by hand on one clamp pair with each other, whoever makes them.
@@ -566,8 +573,9 @@ section `ferrule` with a `stud` whose range holds the wire's size. Without such 
 has no part: the list prints the treatment, and the consumables summary counts it under its size as "no ferrule found"
 ([the workshop lists](13-workshop-lists.md) §3.6).
 
-**What the end cell prints** is the treatment, its size, the part's collar colour where the part names one (a code of
-IEC 60757) and, for a twin ferrule, the partner: `ferrule 1.5 BK`, `twin 2.5 BU · 102.8`, `ring lug M6`, `bare`,
+**What the end cell prints** is the treatment, its size, the part's collar colour in words where the part names one (a
+code of IEC 60757, said as a word, so that it never reads as a second wire colour beside the wire's code) and, for a
+twin ferrule, the partner: `ferrule 1.5, black collar`, `twin 2.5, blue collar · 102.8`, `ring lug M6`, `bare`,
 `connector`, and `?` for an end the table cannot decide. The strip length is the part's `sleeve` (the From strip and To
 strip columns, §3.1). A ferrule's colour is its part's: the program holds no colour table, and the shop's choice of DIN
 or another colour scheme is the choice of its stock.
@@ -814,7 +822,7 @@ Properties, two dialogs and Messages, each where the program already puts its ki
 [16](16-ux-ui.md) and [16a](16a-design-language.md).
 
 **The first job.** (1) The schematic is checked; Output ▸ Workshop ▸ Wire list opens page 907: per wire its ends,
-colour, size, length, each end's treatment (`ferrule 1.5 BK`, `twin 2.5 BU · 102.8`) and markers (`-101Q1:1`).
+colour, size, length, each end's treatment (`ferrule 1.5, black collar`, `twin 2.5, blue collar · 102.8`) and markers (`-101Q1:1`).
 (2) A ferrule he did not expect: in the Connections table the cell is grey, and the wire's Properties say why ("rule:
 fine-stranded wire, clamp kind not known"). (3) A PE wire takes a lug: the To end cell ▸ Ring lug; the cell turns to
 the text colour and Properties show "set by hand" with Reset. (4) His shop marks with wire numbers: Output ▸ Workshop

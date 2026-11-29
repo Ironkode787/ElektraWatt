@@ -796,8 +796,17 @@ pub fn list_output(
         let printed = ew_reports::printed(&own, kind.as_ref(), set);
         Table::printed(q, set, &printed, name, &chosen.key, lang.as_ref())
     };
+    // The CSV's table and a list's sheet in a language without the list's name keep the kind's identifier; an Excel
+    // sheet is named as Report block… names its list, in the project's language (decision 26).
+    let whole = match format {
+        ListFormat::Csv(_) => chosen.kind.clone(),
+        ListFormat::Xlsx(_) => {
+            let tag = ew_l10n::render::language_for(lang.as_ref(), &crate::catalogue().tags()).to_owned();
+            ew_reports::words::kind_name(&chosen.kind, &tag).unwrap_or_else(|| chosen.kind.clone())
+        }
+    };
     let tables: Vec<Table> = match (&chosen.body, format) {
-        (Body::Whole(set), _) => vec![table(set, &chosen.kind)],
+        (Body::Whole(set), _) => vec![table(set, &whole)],
         (Body::Strip(set, tag), _) => vec![table(set, tag)],
         (Body::Strips(template, strips), ListFormat::Csv(_)) => {
             vec![table(&strips_rows(template, strips), &chosen.kind)]

@@ -10,7 +10,8 @@
 //!   (pre-assembled) is not cut and is left out.
 //! - **Wires**: the wire records (`wire_record_set`) cut in the shop, one row per wire part (else size and colour) and
 //!   length; a cable's core is cut with its cable and a field wire on site, both left out.
-//! - **Tubes**: the tube rows (`tube_rows`), one row per tube part (else material, size and colour) and length.
+//! - **Tubes**: the tube rows (`tube_rows`), one row per tube part (else material, size and colour) and length, each
+//!   tube named as its markers name it.
 //!
 //! A piece is rounded up once, here, to the project's cut increment ([`cut_to`]); a wire's length is the wire list's and
 //! never rounded again. The pieces without a length count on one row per part with no length. Rails and ducts come from
@@ -97,8 +98,11 @@ pub enum CutFor {
     Carriers(Vec<CarrierLabel>),
     /// A cable.
     Cable(Id<Device>),
-    /// Wires or tubes by their numbers or tags, a run of three or more compressed ("101.1 … 101.3, 102.6").
+    /// Wires by their numbers, a run of three or more compressed ("101.1 … 101.3, 102.6").
     Names(String),
+    /// Tubes by their names ([`crate::TubeRow::name_arg`]: the line tag, else the two ends, as the tube markers name
+    /// the tube), in the row's order.
+    Tubes(Vec<ew_l10n::TextArg>),
 }
 
 /// One row of the cut list.
@@ -182,7 +186,7 @@ fn carrier_rows(q: &Q) -> (Vec<CutRow>, Vec<CutRow>) {
 
 /// The parts the ducts `carriers` bring with them per unit (`carrier_accessories`, the choices of the first duct's
 /// enclosure device applied), each once.
-fn duct_accessories(q: &Q, carriers: &[Id<Carrier>]) -> Vec<PartRef> {
+pub(crate) fn duct_accessories(q: &Q, carriers: &[Id<Carrier>]) -> Vec<PartRef> {
     let Some(device) = carriers.first().and_then(|c| {
         let surface = q.table::<Carrier>().get(*c)?.surface;
         let enclosure = q.table::<MountingSurface>().get(surface)?.enclosure;
@@ -386,13 +390,8 @@ fn tube_rows(q: &Q) -> Vec<CutRow> {
             Some((_, r)) => {
                 r.pieces += 1;
                 r.sources.push(t.id.cast());
-                if let CutFor::Names(names) = &mut r.what_for
-                    && !t.tag.is_empty()
-                {
-                    if !names.is_empty() {
-                        names.push_str(", ");
-                    }
-                    names.push_str(&t.tag);
+                if let CutFor::Tubes(names) = &mut r.what_for {
+                    names.push(t.name_arg());
                 }
             }
             None => {
@@ -413,7 +412,7 @@ fn tube_rows(q: &Q) -> Vec<CutRow> {
                     (key.0, key.1, key.2, length.is_none(), length),
                     CutRow {
                         what,
-                        what_for: CutFor::Names(t.tag.clone()),
+                        what_for: CutFor::Tubes(vec![t.name_arg()]),
                         pieces: 1,
                         length,
                         sources: vec![t.id.cast()],

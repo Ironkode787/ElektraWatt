@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-11-29T01:03:27Z\n"
+"POT-Creation-Date: 2026-11-29T02:41:31Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3444,6 +3444,36 @@ msgid ""
 "Open `out/wires.csv` in a text editor or a spreadsheet. It starts like this:"
 msgstr ""
 
+#: src/how-to/headless-workflow.md:193
+msgid ""
+"```text\n"
+"row,No.,From,CP,To,CP,Potential,Colour,mm²,Source,Via,Wire part,Pages,Length "
+"mm,Length from,From end,To end,From part,To part,From strip length mm,To "
+"strip length mm,From marker,To marker\n"
+"data,-101W1 BN,ext. "
+"L1,,-X1011:L1,b,L1,BN,2.5,core,,,101,cable,cable,—,\"ferrule 2.5, blue "
+"collar\",,EW-GEN-FER-2.5,,10,,\n"
+"data,-101W1 BK,ext. "
+"L2,,-X1011:L2,b,L2,BK,2.5,core,,,101,cable,cable,—,\"ferrule 2.5, blue "
+"collar\",,EW-GEN-FER-2.5,,10,,\n"
+"data,-101W1 GY,ext. "
+"L3,,-X1011:L3,b,L3,GY,2.5,core,,,101,cable,cable,—,\"ferrule 2.5, blue "
+"collar\",,EW-GEN-FER-2.5,,10,,\n"
+"data,-101W1 GNYE,ext. "
+"PE,,-X1011:PE,b,PE,GNYE,2.5,core,,,101,cable,cable,—,\"ferrule 2.5, blue "
+"collar\",,EW-GEN-FER-2.5,,10,,\n"
+"data,-101W1 BU,ext. "
+"N,,-X1011:N,b,N,BU,2.5,core,,,101,cable,cable,—,\"ferrule 2.5, blue "
+"collar\",,EW-GEN-FER-2.5,,10,,\n"
+"data,101.1,-X1011:L1,a,-101Q1,1,L1,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,180,routed,\"ferrule "
+"2.5, blue collar\",\"ferrule 2.5, blue "
+"collar\",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:1,-X1011:L1\n"
+"data,101.2,-X1011:L2,a,-101Q1,3,L2,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,190,routed,\"ferrule "
+"2.5, blue collar\",\"ferrule 2.5, blue "
+"collar\",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:3,-X1011:L2\n"
+"```"
+msgstr ""
+
 #: src/how-to/headless-workflow.md:204
 msgid ""
 "The cores of the supply cable `-101W1` come first: each is cut with its "
@@ -4500,11 +4530,12 @@ msgid ""
 "terminal is the field, where each label goes and in which order to work. "
 "Then each wire on two lines, its From end above its To end: its number, "
 "colour, size and length, and for each end its device or terminal with its "
-"pin or clamp, what goes on it (such as \"ferrule 1.5 BK\", or \"twin 2.5 BU "
-"· 101.6\" where two wires share a twin ferrule), that ferrule's part, the "
-"strip length and the marker. A device in the door prints \"(door)\" after "
-"its tag, a cable's core prints its cable and core (such as \"-101W1 BN\") "
-"and \"cable\" for its length, and a wire without a length prints \"—\"."
+"pin or clamp, what goes on it (such as \"ferrule 1.5, black collar\", or "
+"\"twin 2.5, blue collar · 101.6\" where two wires share a twin ferrule), "
+"that ferrule's part, the strip length and the marker. A device in the door "
+"prints \"(door)\" after its tag, a cable's core prints its cable and core "
+"(such as \"-101W1 BN\") and \"cable\" for its length, and a wire without a "
+"length prints \"—\"."
 msgstr ""
 
 #: src/how-to/workshop-lists.md:22
@@ -4526,41 +4557,47 @@ msgstr ""
 
 #: src/how-to/workshop-lists.md:28
 msgid ""
-"Choose **Output ▸ Workshop ▸ Open assembly lists**. Each rail comes first "
-"with a line that says where it lies and which end its positions are measured "
-"from, such as \"Rail 1 · Mounting plate, page 902 · cut to 470 mm · its "
-"centre line at Y 580 mm, from X 25 to 495 mm, measured from the bottom-left "
-"corner · positions from its left end\", then everything on it in the order "
-"the fitter mounts it, each device with its part, its width and where it "
-"stands (\"48.2–102.2\"), the gaps between them, and each strip as one row. "
-"The strips on that rail follow, each with a line that says where it goes and "
-"how long it is, such as \"-X1011 · on rail 1 from 0 to 48.2 mm · rail cut to "
-"470 mm · 5 terminals · 48.2 mm with its end brackets\", then every item in "
+"Choose **Output ▸ Workshop ▸ Open assembly lists**. The mounting plate comes "
+"first, with where it sits in its enclosure (\"X 40–560, Y 40–760\", from the "
+"enclosure's corner the hole table measures from). Each rail follows with a "
+"line that says where it lies and which end its positions are measured from, "
+"such as \"Rail 1 · Mounting plate, page 902 · cut to 470 mm · its centre "
+"line at Y 580 mm, from X 25 to 495 mm, measured from the bottom-left corner "
+"· positions from its left end\", then everything on it in the order the "
+"fitter mounts it, each device with its part, its width and where it stands "
+"(\"48.2–102.2\"), the gaps between them, and each strip as one row. The "
+"strips on that rail follow, each with a line that says where it goes and how "
+"long it is, such as \"-X1011 · on rail 1 from 0 to 48.2 mm · rail cut to 470 "
+"mm · 5 terminals · 48.2 mm with its end brackets\", then every item in "
 "mounting order: end bracket, terminals with their part, colour and marker, "
 "end plate, end bracket; then its bridges. A device in the door or on the "
 "plate without a rail is listed under its surface with its centre (\"X 270, Y "
 "480\", measured as the hole table measures) and the hole it sits in (\"in "
-"hole H3\"); a device the layout does not place yet is listed last with "
-"\"place missing\"."
+"hole H3\"); each duct, before them, with where it lies, how wide it stands "
+"on the plate and how high, and the holes it is fixed in. A device that "
+"mounts on another, such as a silencer on the end of its tube, is listed "
+"under \"Mounted on another device\" with what it stands on; a device the "
+"layout does not place yet is listed last with \"place missing\"."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:38
+#: src/how-to/workshop-lists.md:42
 msgid ""
 "Choose **Output ▸ Workshop ▸ Open cut list**. Under Rails, Ducts, Cables, "
 "Wires and Tubes it lists each piece to cut with its part or its size and "
-"colour, what it is for, the pieces, the piece length and the total. Each "
-"piece is rounded up to **Cut to** (5 mm unless the project sets another); a "
-"wire is as long as the wire list says."
+"colour, what it is for (a tube by its line tag, else its two ends, as its "
+"markers name it), the pieces, the piece length and the total. Each piece is "
+"rounded up to **Cut to** (5 mm unless the project sets another); a wire is "
+"as long as the wire list says."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:41
+#: src/how-to/workshop-lists.md:46
 msgid ""
 "Choose **Output ▸ Workshop ▸ Open consumables**: the metres of each wire, "
 "the ferrules and lugs per part, and the markers per label set, to order "
 "beside the parts list."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:43
+#: src/how-to/workshop-lists.md:48
 msgid ""
 "The wire parts, the ferrules, the markers and the glands these lists name "
 "come from the **workshop stock**, the parts your shop keeps, in the order "
@@ -4571,18 +4608,18 @@ msgid ""
 "parts](choose-parts.md#the-workshop-stock)."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:48
+#: src/how-to/workshop-lists.md:53
 msgid ""
 "The rows of the workshop settings are under **Output ▸ Workshop ▸ Workshop "
 "settings**: Cut to, Marker text, Ferrules, Two wires in one clamp and the "
 "others. A change shows in the lists at once."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:51
+#: src/how-to/workshop-lists.md:56
 msgid "The rework list after a release"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:53
+#: src/how-to/workshop-lists.md:58
 msgid ""
 "After a release, a change to the project is work in the built cabinet. "
 "Choose **Output ▸ Workshop ▸ Rework list…**. It compares the project as it "
@@ -4591,7 +4628,7 @@ msgid ""
 "archive file."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:56
+#: src/how-to/workshop-lists.md:61
 msgid ""
 "A line counts the work in the order a fitter does it, then the rows stand "
 "under the steps of that order, each with its count: 1. Drill and mount, 2. "
@@ -4610,7 +4647,7 @@ msgid ""
 "route, and a new wire number.\""
 msgstr ""
 
-#: src/how-to/workshop-lists.md:66
+#: src/how-to/workshop-lists.md:71
 msgid ""
 "**Export…** writes the rework list as an Excel file or a CSV; **Labels for "
 "these changes…** opens Labels… on the labels of the change: those of what "
@@ -4620,11 +4657,11 @@ msgid ""
 "release. Release it on the Check tab, or choose an archive file.\""
 msgstr ""
 
-#: src/how-to/workshop-lists.md:71
+#: src/how-to/workshop-lists.md:76
 msgid "Print the lists, or hand them over as files"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:73
+#: src/how-to/workshop-lists.md:78
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -4632,7 +4669,7 @@ msgid ""
 "them."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:76
+#: src/how-to/workshop-lists.md:81
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -4646,7 +4683,7 @@ msgid ""
 "sample project](headless-workflow.md))."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:85
+#: src/how-to/workshop-lists.md:90
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
@@ -4747,24 +4784,26 @@ msgstr ""
 #: src/how-to/workshop-package.md:42
 msgid ""
 "Print a template at actual size, not fitted to the page, and measure its 100 "
-"mm bar. Tape the sheets together at their crosses, lay the template's two "
+"mm bar. Each sheet's band says how it joins the sheets beside it: lay its "
+"dashed edges on the tinted 10 mm strips of the sheets it names, the crosses "
+"where four sheets meet on each other, and tape them. Lay the template's two "
 "thick edges against the surface's edges they name (the corner the hole table "
 "measures from) and centre-punch each hole. The DXF has its 0,0 at the corner "
 "the surface's holes are measured from, and a layer for each way of making a "
 "hole."
 msgstr ""
 
-#: src/how-to/workshop-package.md:47
+#: src/how-to/workshop-package.md:48
 msgid "The package"
 msgstr ""
 
-#: src/how-to/workshop-package.md:49
+#: src/how-to/workshop-package.md:50
 msgid ""
 "Choose **Output ▸ Workshop ▸ Package…** (the command bar's button reads "
 "Package). The dialog \"Package for the workshop\" has two panes."
 msgstr ""
 
-#: src/how-to/workshop-package.md:51
+#: src/how-to/workshop-package.md:52
 msgid ""
 "On the left, **What goes in**: the drawings, the wire list, the assembly "
 "lists, the cut list, the consumables, the hole table, the label files and "
@@ -4778,7 +4817,7 @@ msgid ""
 "at the field; **Change…** changes the label file's form."
 msgstr ""
 
-#: src/how-to/workshop-package.md:58
+#: src/how-to/workshop-package.md:59
 msgid ""
 "On the right, always in view, **Before it goes to the workshop** shows the "
 "release check: \"Ready: nothing stands in the way.\", or what stands, such "
@@ -4790,7 +4829,7 @@ msgid ""
 "dialog is back with the finding mended."
 msgstr ""
 
-#: src/how-to/workshop-package.md:63
+#: src/how-to/workshop-package.md:64
 msgid ""
 "A wire without a length stops nothing. The right pane and the package's "
 "contents name the wires without a length and say why, such as \"2 wires have "
@@ -4798,7 +4837,7 @@ msgid ""
 "the cabinet one."
 msgstr ""
 
-#: src/how-to/workshop-package.md:66
+#: src/how-to/workshop-package.md:67
 msgid ""
 "Below, the revision decides draft or release. While a revision is open, such "
 "as \"V1.0 is open, not released.\", the package is a draft: \"The package is "
@@ -4807,7 +4846,7 @@ msgid ""
 "carries no mark, and a second package of it is the same file."
 msgstr ""
 
-#: src/how-to/workshop-package.md:70
+#: src/how-to/workshop-package.md:71
 msgid ""
 "To hand the package to someone outside the company, tick **Without personal "
 "data**: it leaves out the name and the address of each party marked as "
@@ -4815,7 +4854,7 @@ msgid ""
 "project is marked as personal data (Project properties ▸ Parties)\"."
 msgstr ""
 
-#: src/how-to/workshop-package.md:73
+#: src/how-to/workshop-package.md:74
 msgid ""
 "Under **File**, **Choose…** sets where the ZIP goes, such as `SAMPLE-E V1.0 "
 "draft package.zip`. Choose **Write draft package** (or **Write package** for "
@@ -4824,20 +4863,23 @@ msgid ""
 "**Show in folder**."
 msgstr ""
 
-#: src/how-to/workshop-package.md:77
+#: src/how-to/workshop-package.md:78
 msgid "What the shop finds in the ZIP"
 msgstr ""
 
-#: src/how-to/workshop-package.md:79
+#: src/how-to/workshop-package.md:80
 msgid ""
 "At the top, `Contents.txt`, which says the revision, whether it is a draft, "
-"what the release check found, which wires have no length and why, what the "
-"files lack of the workshop stock and of its parts' data, how to read the "
-"papers, and what each file is; and the drawings as one PDF, every page in "
-"page order."
+"which cabinet the package builds and which devices of the parts list are "
+"fitted elsewhere (the field devices), what the release check found, which "
+"wires have no length and why, what the files lack of the workshop stock and "
+"of its parts' data, how to read the papers (the colour codes and which side "
+"of each strip is the field among them), and what each file is: a label file "
+"with the marker it is printed on and where a label of its kind goes; and the "
+"drawings as one PDF, every page in page order."
 msgstr ""
 
-#: src/how-to/workshop-package.md:82
+#: src/how-to/workshop-package.md:85
 msgid ""
 "In `Lists`, each workshop list as an Excel file with the columns its page "
 "prints; in `Labels`, the label files; in `Drilling`, the template and the "
@@ -4845,7 +4887,7 @@ msgid ""
 "program, with a SHA-256 of each file."
 msgstr ""
 
-#: src/how-to/workshop-package.md:84
+#: src/how-to/workshop-package.md:87
 msgid ""
 "After a release, the package of a change holds the rework list too: under "
 "**What goes in** the row **Rework list**, ticked, says \"the work since "
@@ -4858,7 +4900,7 @@ msgid ""
 "send the whole set alone."
 msgstr ""
 
-#: src/how-to/workshop-package.md:91
+#: src/how-to/workshop-package.md:94
 msgid ""
 "The same three exports run on the command line: `ew export labels`, `ew "
 "export drilling` and `ew export package` ([Use the command line on the "

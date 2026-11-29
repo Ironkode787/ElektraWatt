@@ -7,8 +7,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::layout::{
-    CarrierLabel, CarrierLabelKind, RailAssembly, RailStart, StripItemKind, Unplaced, cabinet_name,
-    carrier_labels, face_of, rail_assembly, surface_datum, surface_items,
+    CarrierLabel, CarrierLabelKind, DuctAssembly, RailAssembly, RailStart, StripItemKind, Unplaced,
+    cabinet_name, carrier_labels, duct_assembly, face_of, on_parents, plate_in_enclosure, rail_assembly,
+    surface_datum, surface_items,
 };
 use ew_derive::{
     AssemblyItem, AssemblyItemKind, BracketFrom, LabelRows, LabelSet, Q, StripAssembly, assembly_rows,
@@ -85,7 +86,12 @@ impl ReportKindDef for AssemblyList {
         let ctx = StripContext::of(q);
         let mut listed: BTreeSet<Id<Device>> = BTreeSet::new();
         for (surface, folio) in surfaces_in_page_order(q) {
-            for (rail, label) in carrier_labels(q, surface) {
+            if !chosen {
+                plate_block(q, &mut set, surface, &folio);
+            }
+            let labels = carrier_labels(q, surface);
+            for (rail, label) in &labels {
+                let rail = *rail;
                 if label.kind != CarrierLabelKind::Rail {
                     continue;
                 }
@@ -107,6 +113,13 @@ impl ReportKindDef for AssemblyList {
                 }
             }
             if !chosen {
+                for (duct, label) in &labels {
+                    if label.kind == CarrierLabelKind::Duct
+                        && let Some(d) = duct_assembly(q, *duct)
+                    {
+                        duct_block(q, &mut set, &d, &folio);
+                    }
+                }
                 surface_block(q, &mut set, surface, &folio);
             }
         }
@@ -114,6 +127,7 @@ impl ReportKindDef for AssemblyList {
             strip_block(q, &mut set, a, &ctx);
         }
         if !chosen {
+            on_parent_blocks(q, &mut set);
             unplaced_blocks(q, &mut set);
         }
         set
@@ -440,20 +454,225 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
         let at = text!("cell-at-xy", mm_tenth_short(item.at.0), mm_tenth_short(item.at.1));
         put(&columns, &mut cells, "position", measured_cell(q, &at));
         if !item.holes.is_empty() {
-            let holes = item
-                .holes
-                .iter()
-                .map(|h| format!("H{h}"))
-                .collect::<Vec<_>>()
-                .join(", ");
-            let count = TextArg::Number(i64::try_from(item.holes.len()).unwrap_or(i64::MAX));
-            let words = selecting(key!("cell-in-holes"))
-                .with("count", count)
-                .with("holes", holes);
-            put(&columns, &mut cells, "note", words_cell(&words));
+            put(
+                &columns,
+                &mut cells,
+                "note",
+                words_cell(&holes_words(&item.holes)),
+            );
         }
         set.rows
             .push(sourced(id(RowKey::Index(n32)), cells, item.device.cast()));
+    }
+}
+
+/// The part of the device `device`'s first part use, the part a device row prints.
+fn device_part(q: &Q, device: Id<Device>) -> Option<PartRef> {
+    q.devices().get(device)?.parts.first().map(|u| u.part.clone())
+}
+
+/// A mounting plate's block (doc 13 §6.1): its heading (its enclosure, its page, the corner it is measured from), the
+/// enclosure, then the plate with its sides from that corner. Nothing for a surface that is no plate.
+fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &str) {
+    let Some(p) = plate_in_enclosure(q, surface) else {
+        return;
+    };
+    let corner = q
+        .table::<MountingSurface>()
+        .get(surface)
+        .map(|s| surface_datum(q, s))
+        .unwrap_or_default();
+    let words = text!(
+        "cell-plate-heading",
+        short_tag(q, p.enclosure),
+        folio,
+        ew_derive::text::corner_in_sentence(&corner)
+    );
+    let id = |key: RowKey| RowId::entity(surface).with(key);
+    set.rows.push(heading(
+        q,
+        &set.columns,
+        id(RowKey::Name("enclosure".to_owned())),
+        &words,
+    ));
+    let columns = set.columns.clone();
+    let mut cells = vec![Cell::Empty; columns.len()];
+    put(&columns, &mut cells, "item", words_cell(&text!("cell-enclosure")));
+    put(
+        &columns,
+        &mut cells,
+        "device",
+        Cell::ident(&short_tag(q, p.enclosure)),
+    );
+    part_cells(q, &columns, &mut cells, device_part(q, p.enclosure).as_ref());
+    if let Some(w) = p.enclosure_size.0 {
+        put(&columns, &mut cells, "width", width_cell(w));
+    }
+    set.rows.push(sourced(
+        id(RowKey::Name("enclosure device".to_owned())),
+        cells,
+        p.enclosure.cast(),
+    ));
+    let mut cells = vec![Cell::Empty; columns.len()];
+    put(
+        &columns,
+        &mut cells,
+        "item",
+        words_cell(&text!("cell-mounting-plate")),
+    );
+    if let Some(plate) = p.plate {
+        put(&columns, &mut cells, "device", Cell::ident(&short_tag(q, plate)));
+        part_cells(q, &columns, &mut cells, device_part(q, plate).as_ref());
+    }
+    put(&columns, &mut cells, "width", width_cell(p.size.0));
+    let ((x0, x1), (y0, y1)) = p.span;
+    let at = text!(
+        "cell-at-xy-span",
+        mm_tenth_short(x0),
+        mm_tenth_short(x1),
+        mm_tenth_short(y0),
+        mm_tenth_short(y1)
+    );
+    put(&columns, &mut cells, "position", measured_cell(q, &at));
+    put(
+        &columns,
+        &mut cells,
+        "note",
+        words_cell(&text!("cell-plate-in", short_tag(q, p.enclosure))),
+    );
+    set.rows.push(sourced(
+        id(RowKey::Name("plate".to_owned())),
+        cells,
+        p.plate.map_or_else(|| surface.cast(), |d| d.cast()),
+    ));
+}
+
+/// A duct's block (doc 13 §6.1): its heading (where it lies, measured as a rail is, and how it stands on the plate), the
+/// duct with its holes, then each part that comes with it.
+fn duct_block(q: &Q, set: &mut RowSet, d: &DuctAssembly, folio: &str) {
+    let surface = face_of(q, d.surface).map_or_else(
+        || ew_derive::text::surface_word(&SurfaceKind::Unknown(serde_json::Value::Null), None, 1),
+        |f| ew_derive::text::surface_word(&f.kind, f.door, f.doors),
+    );
+    let corner = q
+        .table::<MountingSurface>()
+        .get(d.surface)
+        .map(|s| surface_datum(q, s))
+        .unwrap_or_default();
+    let words = selecting(key!("cell-duct-heading"))
+        .with(
+            "duct",
+            TextArg::Text(ew_derive::text::carrier_label(CarrierLabel {
+                kind: CarrierLabelKind::Duct,
+                n: d.number,
+            })),
+        )
+        .with("surface", TextArg::Text(surface))
+        .with("folio", folio.to_owned())
+        .with(
+            "cut",
+            d.cut.map_or_else(|| "none".to_owned(), ew_derive::mm_exact),
+        )
+        .with("axis", if d.runs_across { "Y" } else { "X" })
+        .with("across", mm_tenth_short(d.across))
+        .with("along", if d.runs_across { "X" } else { "Y" })
+        .with("lo", mm_tenth_short(d.ends.0))
+        .with("hi", mm_tenth_short(d.ends.1))
+        .with(
+            "corner",
+            TextArg::Text(ew_derive::text::corner_in_sentence(&corner)),
+        )
+        .with("width", mm_tenth_short(d.size.0))
+        .with("height", mm_tenth_short(d.size.1));
+    let id = |key: RowKey| RowId::entity(d.duct).with(key);
+    set.rows.push(heading(
+        q,
+        &set.columns,
+        id(RowKey::Name("heading".to_owned())),
+        &words,
+    ));
+    let columns = set.columns.clone();
+    let mut cells = vec![Cell::Empty; columns.len()];
+    put(&columns, &mut cells, "item", words_cell(&text!("cell-duct")));
+    part_cells(q, &columns, &mut cells, d.part.as_ref());
+    put(&columns, &mut cells, "width", width_cell(d.size.0));
+    put(&columns, &mut cells, "position", from_to(q, d.ends.0, d.ends.1));
+    if !d.holes.is_empty() {
+        put(&columns, &mut cells, "note", words_cell(&holes_words(&d.holes)));
+    }
+    set.rows
+        .push(sourced(id(RowKey::Name("duct".to_owned())), cells, d.duct.cast()));
+    for (n, part) in d.with.iter().enumerate() {
+        let mut cells = vec![Cell::Empty; columns.len()];
+        let kind = AccessoryKind::Unknown(serde_json::Value::Null);
+        put(
+            &columns,
+            &mut cells,
+            "item",
+            words_cell(&ew_derive::text::accessory_kind(&kind)),
+        );
+        part_cells(q, &columns, &mut cells, Some(part));
+        let key = RowKey::Index(u32::try_from(n).unwrap_or(u32::MAX));
+        set.rows.push(sourced(id(key), cells, d.duct.cast()));
+    }
+}
+
+/// "in holes H4, H5, H6": the holes a thing sits in, by the hole table's numbers.
+fn holes_words(holes: &[u32]) -> Text {
+    let list = holes
+        .iter()
+        .map(|h| format!("H{h}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let count = TextArg::Number(i64::try_from(holes.len()).unwrap_or(i64::MAX));
+    selecting(key!("cell-in-holes"))
+        .with("count", count)
+        .with("holes", list)
+}
+
+/// Per cabinet, the devices of its location that mount on another device (`on_parents`, doc 13 §6.1): a silencer on its
+/// tube, a part on its parent, each with what it stands on.
+fn on_parent_blocks(q: &Q, set: &mut RowSet) {
+    let columns = set.columns.clone();
+    let mut spaces: Vec<Id<LayoutSpace>> = q.table::<LayoutSpace>().ids().collect();
+    spaces.sort();
+    for space in spaces {
+        let devices = on_parents(q, space);
+        if devices.is_empty() {
+            continue;
+        }
+        let id = |key: RowKey| RowId::entity(space).with(key);
+        set.rows.push(heading(
+            q,
+            &columns,
+            id(RowKey::Name("on parent".to_owned())),
+            &text!("cell-on-parent-heading", cabinet_name(q, space)),
+        ));
+        for (n, (device, part, on)) in devices.iter().enumerate() {
+            let mut cells = vec![Cell::Empty; columns.len()];
+            put(
+                &columns,
+                &mut cells,
+                "pos",
+                Cell::Number(i64::try_from(n + 1).unwrap_or(i64::MAX)),
+            );
+            put(&columns, &mut cells, "item", words_cell(&text!("cell-device")));
+            put(
+                &columns,
+                &mut cells,
+                "device",
+                Cell::ident(&short_tag(q, *device)),
+            );
+            part_cells(q, &columns, &mut cells, part.as_ref());
+            put(
+                &columns,
+                &mut cells,
+                "position",
+                words_cell(&ew_derive::text::on_device(q, on)),
+            );
+            let key = RowKey::Name(format!("on parent {n}"));
+            set.rows.push(sourced(id(key), cells, device.cast()));
+        }
     }
 }
 

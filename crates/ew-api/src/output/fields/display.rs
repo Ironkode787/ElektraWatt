@@ -6,27 +6,14 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
 
-/// The English names of the IEC 60757 codes, in IEC 60757 order.
-pub(super) const IEC_NAMES: [(&str, &str); 14] = [
-    ("BK", "black"),
-    ("BN", "brown"),
-    ("RD", "red"),
-    ("OG", "orange"),
-    ("YE", "yellow"),
-    ("GN", "green"),
-    ("BU", "blue"),
-    ("VT", "violet"),
-    ("GY", "grey"),
-    ("WH", "white"),
-    ("PK", "pink"),
-    ("GD", "gold"),
-    ("TQ", "turquoise"),
-    ("SR", "silver"),
-];
+/// The English name of an IEC 60757 colour (`ew_derive::text::iec_colour_word`).
+pub(crate) fn iec_colour_name(c: IecColour) -> String {
+    crate::catalogue().text_or_english(&ew_derive::text::iec_colour_word(c), "en-GB")
+}
 
-/// The English name of an IEC 60757 code.
-pub(crate) fn iec_name(code: &str) -> &'static str {
-    IEC_NAMES.iter().find(|(c, _)| *c == code).map_or("", |(_, n)| n)
+/// The English name of an IEC 60757 code; empty for another.
+pub(crate) fn iec_name(code: &str) -> String {
+    code.parse::<IecColour>().map(iec_colour_name).unwrap_or_default()
 }
 
 /// No context.

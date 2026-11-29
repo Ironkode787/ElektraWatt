@@ -203,6 +203,49 @@ fn a_cores_marker_is_for_its_cable_and_core() {
     assert!(fors.iter().all(|f| !f.starts_with(' ')), "{fors:?}");
 }
 
+/// A device label's For says where the label goes (doc 13 §5.3): the main switch -101Q1, placed on rail 1 and its
+/// handle in the door, gets its one label where its own part stands, on the rail (the door's cut-out carries its plate);
+/// a field device of +FLD says that the cabinet's fitter does not fit it; a silencer, mounted on its tube's end, says
+/// so.
+#[test]
+fn a_device_labels_for_says_where_it_goes() {
+    let s = common::sample();
+    let q = s.query();
+    let set = ew_reports::project_rows(&q, &ew_schema::ReportKind::Labels, None).expect("the labels list");
+    let col = |key: &str| set.columns.iter().position(|c| c.key == key).expect(key);
+    let (what, at) = (col("set"), col("for"));
+    let devices: Vec<String> = (0..set.rows.len())
+        .map(|i| ew_reports::csv::row_texts(&q, &set, i))
+        .filter(|r| r[what] == "Device labels")
+        .map(|r| r[at].clone())
+        .collect();
+    let of = |tag: &str| {
+        devices
+            .iter()
+            .filter(|f| f.starts_with(&format!("{tag} · ")))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let switch = of("-101Q1");
+    assert_eq!(switch.len(), 1, "one label: {devices:#?}");
+    assert!(
+        switch[0].starts_with("-101Q1 · Rail 1 · Mounting plate, page 902 · 48.2–102.2 mm"),
+        "{switch:?}"
+    );
+    for field in ["-103M1", "-104B1", "-201M1", "-201M2"] {
+        assert_eq!(
+            of(field),
+            [format!("{field} · in +FLD, not fitted in the cabinet")],
+            "{devices:#?}"
+        );
+    }
+    assert_eq!(
+        of("-201X2"),
+        ["-201X2 · on the tube from -201K1:3"],
+        "{devices:#?}"
+    );
+}
+
 /// A label's row is what it labels (doc 13 §5.3): an existing tube-label block prints the sample's tube ends as it did
 /// before the labels list took its columns, each tube's two ends in the tube list's order, the from end first, each row
 /// the tube with its end and the tube its source, so that the block's exclusion of a tube applies and the row opens the

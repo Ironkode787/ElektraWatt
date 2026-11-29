@@ -16,7 +16,7 @@ the Output tab.
    with a few lines on how to read the papers: what the length holds, what a marker says, which side of a terminal is
    the field, where each label goes and in which order to work. Then each wire on two lines, its From end above its
    To end: its number, colour, size and length, and for each end its device or terminal with its pin or clamp, what
-   goes on it (such as "ferrule 1.5 BK", or "twin 2.5 BU · 101.6" where two wires share a twin ferrule), that
+   goes on it (such as "ferrule 1.5, black collar", or "twin 2.5, blue collar · 101.6" where two wires share a twin ferrule), that
    ferrule's part, the strip length and the marker. A device in the door prints "(door)" after its tag, a cable's core
    prints its cable and core (such as "-101W1 BN") and "cable" for its length, and a wire without a length prints "—".
 2. To print the engineering columns as well, choose **Output ▸ List columns…** on the list's page and tick them:
@@ -25,7 +25,8 @@ the Output tab.
 
 ## The assembly lists, the cut list and the consumables
 
-4. Choose **Output ▸ Workshop ▸ Open assembly lists**. Each rail comes first with a line that says where it lies and
+4. Choose **Output ▸ Workshop ▸ Open assembly lists**. The mounting plate comes first, with where it sits in its
+   enclosure ("X 40–560, Y 40–760", from the enclosure's corner the hole table measures from). Each rail follows with a line that says where it lies and
    which end its positions are measured from, such as "Rail 1 · Mounting plate, page 902 · cut to 470 mm · its centre
    line at Y 580 mm, from X 25 to 495 mm, measured from the bottom-left corner · positions from its left end", then
    everything on it in the order the fitter mounts it, each device with its part, its width and where it stands
@@ -34,9 +35,13 @@ the Output tab.
    terminals · 48.2 mm with its end brackets", then every item in mounting order: end bracket, terminals with their
    part, colour and marker, end plate, end bracket; then its bridges. A device in the door or on the plate without a
    rail is listed under its surface with its centre ("X 270, Y 480", measured as the hole table measures) and the hole
-   it sits in ("in hole H3"); a device the layout does not place yet is listed last with "place missing".
+   it sits in ("in hole H3"); each duct, before them, with where it lies, how wide it stands on the plate and how high,
+   and the holes it is fixed in. A device that mounts on another, such as a silencer on the end of its tube, is listed
+   under "Mounted on another device" with what it stands on; a device the layout does not place yet is listed last
+   with "place missing".
 5. Choose **Output ▸ Workshop ▸ Open cut list**. Under Rails, Ducts, Cables, Wires and Tubes it lists each piece to cut
-   with its part or its size and colour, what it is for, the pieces, the piece length and the total. Each piece is
+   with its part or its size and colour, what it is for (a tube by its line tag, else its two ends, as its markers name
+   it), the pieces, the piece length and the total. Each piece is
    rounded up to **Cut to** (5 mm unless the project sets another); a wire is as long as the wire list says.
 6. Choose **Output ▸ Workshop ▸ Open consumables**: the metres of each wire, the ferrules and lugs per part, and the
    markers per label set, to order beside the parts list.

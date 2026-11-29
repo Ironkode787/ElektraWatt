@@ -242,7 +242,7 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
             } => wires.get(partner).and_then(|r| wire_no(q, r)),
             _ => None,
         };
-        // The size in the end's words as the list prints a quantity in each language ("huls 1,5 BK"); the partner's
+        // The size in the end's words as the list prints a quantity in each language ("huls 1,5, kraag zwart"); the partner's
         // number keeps its point.
         // A wire made on site that joins the clamp is named after the end's own ferrule (doc 13 §4.3).
         let joined = end
@@ -370,11 +370,11 @@ fn bridge_potential(q: &Q, b: &Bridge) -> Cell {
 /// fitter starts, before the wire list's first wire and in the package's Contents. Each line stands only where it is
 /// true of the project: what its lengths hold (a routed one's reserve, and the door loop where a way crosses a hinge; a
 /// typed one; ≈ and —, where a length prints them), what a marker says (`markers`: on a paper that prints markers, how
-/// one of two lines is written there) and which wires carry none, which side of a terminal is which where it has
-/// strips, what is made on site where a wire is, and the order of the work. None names a thing of one project but the
-/// strips whose field is on side 1.
+/// one of two lines is written there) and which wires carry none, the colour codes its wires print with their words,
+/// which side of a terminal is which where it has strips ([`side_notes`]), what is made on site where a wire is, and
+/// the order of the work. None names a thing of one project but the strips a side's sentence names.
 pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
-    use ew_schema::{Marking, Side};
+    use ew_schema::Marking;
     let ws = &q.project().settings.workshop;
     let records = q.get::<ew_derive::WireRecordSet>(());
     let mm = |n: ew_units::Nm| ew_derive::mm_exact(i128::from(n.0));
@@ -447,33 +447,102 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
         (false, false) => None,
     });
     out.push(sentences(marking, " "));
-    // The sides of a terminal, where the project has strips; those whose field is on side 1 named.
-    let strips: Vec<(Id<Device>, Side)> = q
-        .devices()
-        .iter()
-        .filter_map(|(id, d)| d.aspects.strip.as_ref().map(|s| (id, s.field_side.clone())))
-        .collect();
-    if !strips.is_empty() {
-        let mut turned: Vec<(ew_mltext::NaturalKey, String)> = strips
-            .iter()
-            .filter(|(_, side)| *side == Side::Side1)
-            .map(|(id, _)| {
-                let tag = short_tag(q, *id);
-                (ew_mltext::natural_key(&tag), tag)
-            })
-            .collect();
-        turned.sort();
-        let (a, b) = (text!("column-side-1-clamp-a"), text!("column-side-2-clamp-b"));
-        out.push(if turned.is_empty() {
-            text!("read-sides", a, b)
-        } else {
-            let tags: Vec<String> = turned.into_iter().map(|(_, t)| t).collect();
-            text!("read-sides-turned", a, b, tags.join(", "))
-        });
+    // The colour codes the wires print, each with its words, in the order the codes sort.
+    let mut colours: Vec<(String, Text)> = Vec::new();
+    for c in records.iter().filter_map(|r| r.colour.as_ref()) {
+        let code = ew_derive::colour_text(&c.value);
+        if !colours.iter().any(|(k, _)| *k == code) {
+            colours.push((code, ew_derive::text::colour_words(q, &c.value)));
+        }
     }
+    colours.sort_by(|a, b| a.0.cmp(&b.0));
+    if !colours.is_empty() {
+        let keyed = colours
+            .into_iter()
+            .map(|(code, words)| TextArg::Text(text!("read-colour", code, words)))
+            .collect();
+        out.push(text!(
+            "read-colours",
+            Text::bare(List::new(
+                keyed,
+                text!("cell-list-comma"),
+                text!("cell-list-comma")
+            ))
+        ));
+    }
+    out.extend(side_notes(q, &records));
     if any(&|r| r.flags.field) {
         out.push(text!("read-site"));
     }
     out.push(text!("read-order"));
     out
+}
+
+/// Which side of a strip's terminals is which, from where the wires on each side go (doc 13 §3.1): per strip whether a
+/// wire on side 1 (clamp a) and one on side 2 (clamp b) is made on site, its other end outside the cabinet. One
+/// sentence per kind of strip, naming its strips unless every wired strip is of one kind: the field on side 2, the field
+/// on side 1, both sides the cabinet's, the field on both sides. A strip without a wire says nothing.
+fn side_notes(q: &Q, records: &[WireRecord]) -> Vec<Text> {
+    use std::collections::BTreeMap;
+    // Per wired strip: (a wire made on site lands on side 1, on side 2).
+    let mut sides: BTreeMap<Id<Device>, (bool, bool)> = BTreeMap::new();
+    let devices = q.devices();
+    for r in records {
+        for (i, end) in r.wire.ends.iter().enumerate() {
+            let Some(strip) = q
+                .functions()
+                .get(end.cp.function)
+                .and_then(|f| f.device)
+                .and_then(|d| devices.get(d))
+                .and_then(|d| d.aspects.terminal.as_ref())
+                .map(|t| t.strip)
+            else {
+                continue;
+            };
+            let side2 = q
+                .get::<ew_derive::FunctionCps>(end.cp.function)
+                .iter()
+                .any(|c| c.idx == end.cp.idx && c.side == Some(ew_schema::Side::Side2));
+            let site = r.ends[1 - i].site;
+            let entry = sides.entry(strip).or_default();
+            if side2 {
+                entry.1 |= site;
+            } else {
+                entry.0 |= site;
+            }
+        }
+    }
+    // The strips of each kind, in natural order of their tags.
+    let mut kinds: BTreeMap<(bool, bool), Vec<(ew_mltext::NaturalKey, String)>> = BTreeMap::new();
+    for (strip, kind) in sides {
+        let tag = short_tag(q, strip);
+        kinds
+            .entry(kind)
+            .or_default()
+            .push((ew_mltext::natural_key(&tag), tag));
+    }
+    let every = kinds.len() == 1;
+    let (a, b) = (text!("column-side-1-clamp-a"), text!("column-side-2-clamp-b"));
+    [(false, true), (true, false), (false, false), (true, true)]
+        .into_iter()
+        .filter_map(|kind| {
+            let mut strips = kinds.remove(&kind)?;
+            strips.sort();
+            let tags = Text::bare(List::new(
+                strips.into_iter().map(|(_, t)| TextArg::Plain(t)).collect(),
+                text!("cell-list-comma"),
+                text!("cell-list-and"),
+            ));
+            Some(match (kind, every) {
+                ((false, true), true) => text!("read-sides", a.clone(), b.clone()),
+                ((false, true), false) => text!("read-sides-of", tags, a.clone(), b.clone()),
+                ((true, false), true) => text!("read-sides", b.clone(), a.clone()),
+                ((true, false), false) => text!("read-sides-of", tags, b.clone(), a.clone()),
+                ((false, false), true) => text!("read-sides-cabinet"),
+                ((false, false), false) => text!("read-sides-cabinet-of", tags),
+                (_, true) => text!("read-sides-field"),
+                (_, false) => text!("read-sides-field-of", tags),
+            })
+        })
+        .collect()
 }

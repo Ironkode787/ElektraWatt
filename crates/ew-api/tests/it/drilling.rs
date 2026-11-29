@@ -426,6 +426,51 @@ fn a_part_of_one_s_own_puts_its_holes_on_the_door_s_drawings() {
 /// In a Dutch project the label files and the drawings for drilling are named in Dutch, in the words the window uses
 /// for the same things, as the lists' files are: no English name is left in them; the template's sheets and the DXF
 /// write their words in Dutch as well.
+/// Each sheet of a template says how it joins the sheets beside it (doc 13 §9.1): a sheet with a printed sheet on its
+/// left or below it lays its dashed edges on that sheet's tinted strip, which it names by number; the first sheet, at
+/// the corner, has the others laid on it. The door's template of the sample takes several rows and columns of A4.
+#[test]
+fn each_template_sheet_says_how_it_joins_the_sheets_beside_it() {
+    let s = common::sample();
+    let ask = DrillingAsk {
+        surfaces: vec![door(&s).as_uuid()],
+        paper: Paper::A4,
+        template: true,
+        dxf: false,
+        date: None,
+    };
+    let files = s.drilling_files(&ask).expect("the drawings");
+    let pdf = files
+        .iter()
+        .find(|f| f.name.ends_with(".pdf"))
+        .expect("the template");
+    let pages: Vec<Vec<String>> = crate::pdf_read::PdfFile::parse(&pdf.bytes)
+        .and_then(|f| f.pages())
+        .expect("the template reads back")
+        .into_iter()
+        .map(|p| p.runs.into_iter().map(|r| r.text).collect())
+        .collect();
+    assert!(pages.len() > 2, "{} sheets", pages.len());
+    let join = |runs: &[String]| runs.iter().find(|r| r.starts_with("Join: ")).cloned();
+    let lines: Vec<String> = pages
+        .iter()
+        .enumerate()
+        .skip(1)
+        .map(|(n, runs)| join(runs).unwrap_or_else(|| panic!("sheet {}: {runs:#?}", n + 1)))
+        .collect();
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("Join: lay the dashed edge") && l.contains(" mm of sheet 1 ")),
+        "{lines:#?}"
+    );
+    let first = &pages[0];
+    assert!(
+        join(first).is_none_or(|l| l == "Join: the sheets beside it lie on its tinted 10 mm"),
+        "{first:#?}"
+    );
+}
+
 #[test]
 fn a_dutch_project_names_its_label_files_and_drawings_for_drilling_in_dutch() {
     let mut s = common::sample();

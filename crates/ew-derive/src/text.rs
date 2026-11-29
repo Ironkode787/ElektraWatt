@@ -75,6 +75,86 @@ pub fn colour_code_text(c: &ColourCode) -> String {
     }
 }
 
+/// The word of an IEC 60757 colour ("black", "green").
+pub fn iec_colour_word(c: ew_schema::IecColour) -> Text {
+    use ew_schema::IecColour as C;
+    match c {
+        C::Bk => text!("colour-bk"),
+        C::Bn => text!("colour-bn"),
+        C::Rd => text!("colour-rd"),
+        C::Og => text!("colour-og"),
+        C::Ye => text!("colour-ye"),
+        C::Gn => text!("colour-gn"),
+        C::Bu => text!("colour-bu"),
+        C::Vt => text!("colour-vt"),
+        C::Gy => text!("colour-gy"),
+        C::Wh => text!("colour-wh"),
+        C::Pk => text!("colour-pk"),
+        C::Gd => text!("colour-gd"),
+        C::Tq => text!("colour-tq"),
+        C::Sr => text!("colour-sr"),
+    }
+}
+
+/// A company colour code's declaration: its IEC 60757 base and its shade (`dark`, `light`).
+type Declared = (ew_schema::IecColour, Option<String>);
+
+/// A colour in words, as the key of the wire list's codes and a ferrule's collar say it (doc 13 §3.1, §4.4): each
+/// code's word, two or more joined by "-" ("green-yellow"); a company code by the base and the shade the project's
+/// colour profile declares for it ("dark blue"); a code without words (one the profile does not declare, a foreign
+/// one) as written.
+pub fn colour_words(q: &crate::Q, c: &ColourSpec) -> Text {
+    let profile = q.project().settings.extra.get("colour_profile");
+    let declared = |code: &str| -> Option<Declared> {
+        let profile = profile?;
+        let (_, base) = crate::company_codes(profile)
+            .into_iter()
+            .find(|(k, _)| k == code)?;
+        let shade = profile
+            .get("codes")
+            .and_then(serde_json::Value::as_array)
+            .and_then(|codes| {
+                codes
+                    .iter()
+                    .find(|d| d.get("code").and_then(serde_json::Value::as_str) == Some(code))
+            })
+            .and_then(|d| d.get("shade"))
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned);
+        Some((base.parse().ok()?, shade))
+    };
+    colour_words_by(c, &declared)
+}
+
+/// [`colour_words`] with the company codes `declared` gives (its base and shade).
+fn colour_words_by(
+    c: &ColourSpec,
+    declared: &dyn Fn(&str) -> Option<Declared>,
+) -> Text {
+    let word = |code: &ColourCode| -> TextArg {
+        match code {
+            ColourCode::Iec(c) => iec_colour_word(*c).into(),
+            ColourCode::Company(k) => match declared(k.as_str()) {
+                Some((base, Some(shade))) if shade == "dark" => {
+                    text!("colour-dark", iec_colour_word(base)).into()
+                }
+                Some((base, Some(shade))) if shade == "light" => {
+                    text!("colour-light", iec_colour_word(base)).into()
+                }
+                Some((base, _)) => iec_colour_word(base).into(),
+                None => colour_code_text(code).into(),
+            },
+            ColourCode::Foreign(_) | ColourCode::Unknown(_) => colour_code_text(code).into(),
+        }
+    };
+    let dash = || Text::bare(TextArg::Plain("-".to_owned()));
+    Text::bare(ew_l10n::List::new(
+        c.codes().iter().map(word).collect(),
+        dash(),
+        dash(),
+    ))
+}
+
 /// A module's slot as the lists and the SQL view print it: a positional slot as its rank (`3`), else `<rack>.<slot>`
 /// and `<rack>.<slot>.<subslot>`; `None` for a slot of a newer format.
 pub fn slot_text(s: Slot) -> Option<String> {
@@ -418,7 +498,8 @@ pub fn rework_action(action: ReworkAction) -> Text {
     }
 }
 
-/// An end as the rework list names how it is made ("ferrule 0.75 GY", "twin 0.75 GY · 104.6"); "—" for none.
+/// An end as the rework list names how it is made ("ferrule 0.75, grey collar", "twin 0.75, grey collar · 104.6"); "—"
+/// for none.
 fn end_made(e: &crate::rework::EndMade) -> TextArg {
     end_treatment(
         &e.treatment,
@@ -1356,6 +1437,27 @@ pub fn template_band_larger(holes: &[u32]) -> Text {
     text!("template-band-larger", list.join(", "))
 }
 
+/// How a template sheet joins the printed sheets on its left and below it, as the paper shows them (doc 13 §9.1): "Join:
+/// lay the dashed edges on the tinted 10 mm of sheet 3 on the left and of sheet 5 below".
+pub fn template_band_joins(left: Option<u32>, below: Option<u32>) -> Text {
+    let overlap = mm_tenth_short(i128::from(crate::layout::TEMPLATE_OVERLAP.0));
+    match (left, below) {
+        (Some(l), Some(b)) => text!("template-band-joins-both", overlap, l.to_string(), b.to_string()),
+        (Some(l), None) => text!("template-band-joins-left", overlap, l.to_string()),
+        (None, Some(b)) => text!("template-band-joins-below", overlap, b.to_string()),
+        (None, None) => template_band_joined(),
+    }
+}
+
+/// The join line of a template sheet that lies under its neighbours: "Join: the sheets beside it lie on its tinted
+/// 10 mm".
+pub fn template_band_joined() -> Text {
+    text!(
+        "template-band-joined",
+        mm_tenth_short(i128::from(crate::layout::TEMPLATE_OVERLAP.0))
+    )
+}
+
 /// The words of a template's 100 mm bar.
 pub fn template_bar() -> Text {
     text!("template-bar")
@@ -1534,6 +1636,19 @@ pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace) -> Text {
                 place_holes(holes)
             )
         }
+        DevicePlace::OnDevice(on) => on_device(q, on),
+    }
+}
+
+/// What a device that mounts on another stands on (doc 13 §6.1): "on -201K1, position 2", "on -201K1", "on the tube from
+/// -201K1:3", "on another device, which the project does not name".
+pub fn on_device(q: &crate::Q, on: &crate::layout::OnWhat) -> Text {
+    use crate::layout::OnWhat;
+    match on {
+        OnWhat::Parent(p, Some(n)) => text!("place-on-parent-at", crate::short_tag(q, *p), n.to_string()),
+        OnWhat::Parent(p, None) => text!("place-on-parent", crate::short_tag(q, *p)),
+        OnWhat::Tube(end) => text!("place-on-tube", end.arg()),
+        OnWhat::Unknown => text!("place-on-unknown"),
     }
 }
 
@@ -1573,9 +1688,10 @@ pub fn in_languages(text: &Text) -> MlText {
     crate::catalogue().in_languages_kept(text)
 }
 
-/// An end's treatment as the wire list's end cell prints it (doc 13 §4.4): "ferrule 1.5 BK", "twin 2.5 BU · 102.8",
-/// "ring lug M6", "bare", "connector", "?" for an end the rule table cannot decide; `None` for an end made outside the
-/// project, which prints "—". `colour` and `stud` are the part's (the colour of its collar, the stud of a ring lug),
+/// An end's treatment as the wire list's end cell prints it (doc 13 §4.4): "ferrule 1.5, black collar", "twin 2.5, blue
+/// collar · 102.8", "ring lug M6", "bare", "connector", "?" for an end the rule table cannot decide; `None` for an end
+/// made outside the project, which prints "—". `colour` and `stud` are the part's (the colour of its collar, said in
+/// words, and the stud of a ring lug),
 /// `partner` the partner wire's number (a core's cable and core); `number` writes the size (with its point, or the
 /// decimal sign a list prints in its language).
 pub fn end_treatment(
@@ -1585,21 +1701,26 @@ pub fn end_treatment(
     partner: Option<&str>,
     number: &dyn Fn(Dec3) -> String,
 ) -> Option<Text> {
-    let size = |csa: &Option<Dec3>| {
-        [csa.map(number), colour.map(colour_text)]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(" ")
+    // The size and the collar in words ("2.5, blue collar"): a collar's code beside the wire's colour code reads as a
+    // second wire colour.
+    let size = |csa: &Option<Dec3>| -> Option<TextArg> {
+        let collar = colour.map(|c| colour_words_by(c, &|_| None));
+        match (csa.map(number), collar) {
+            (Some(n), Some(c)) => Some(text!("treatment-size-collar", n, c).into()),
+            (None, Some(c)) => Some(text!("treatment-collar", c).into()),
+            (Some(n), None) => Some(n.into()),
+            (None, None) => None,
+        }
     };
+    let size_or_none = |csa: &Option<Dec3>| size(csa).unwrap_or_else(|| String::new().into());
     Some(match t {
         EndTreatment::Ferrule { csa } => match size(csa) {
-            s if s.is_empty() => text!("treatment-ferrule"),
-            s => text!("treatment-ferrule-size", s),
+            None => text!("treatment-ferrule"),
+            Some(s) => text!("treatment-ferrule-size", s),
         },
         EndTreatment::TwinFerrule { csa, .. } => match partner {
-            Some(p) => text!("treatment-twin", size(csa), p.to_owned()),
-            None => text!("treatment-twin-alone", size(csa)),
+            Some(p) => text!("treatment-twin", size_or_none(csa), p.to_owned()),
+            None => text!("treatment-twin-alone", size_or_none(csa)),
         },
         EndTreatment::RingLug => match stud {
             Some(s) => text!("treatment-ring-lug-stud", s.to_owned()),
@@ -1623,6 +1744,32 @@ pub fn label_set(set: crate::labels::LabelSet) -> Text {
         S::DeviceLabels => text!("label-set-device-labels"),
         S::TubeMarkers => text!("label-set-tube-markers"),
         S::Plates => text!("label-set-plates"),
+    }
+}
+
+/// Where a label of a set goes and what it says, as the package's Contents says it of a label file (doc 13 §5.3), each
+/// from what decides it: a wire marker by the shop's marking, a device label by its copies, a strip's tag on the
+/// terminals' marker (the stock holds no marker for an end bracket).
+pub fn label_goes(q: &crate::Q, set: crate::labels::LabelSet) -> Text {
+    use crate::labels::LabelSet as S;
+    use ew_schema::{DeviceLabels, Marking};
+    let ws = &q.project().settings.workshop;
+    match set {
+        S::WireMarkers => match ws.marking {
+            Marking::WireNumber => text!("label-goes-wire-number"),
+            Marking::BothEnds => text!("label-goes-wire-both"),
+            Marking::Potential => text!("label-goes-wire-potential"),
+            Marking::Destination | Marking::Unknown(_) => text!("label-goes-wire"),
+        },
+        S::TerminalMarkers => text!("label-goes-terminal"),
+        S::StripMarkers => text!("label-goes-strip"),
+        S::CableMarkers => text!("label-goes-cable"),
+        S::DeviceLabels => match ws.device_labels {
+            DeviceLabels::OnDeviceAndBeside => text!("label-goes-device-beside"),
+            DeviceLabels::OnDevice | DeviceLabels::Unknown(_) => text!("label-goes-device"),
+        },
+        S::TubeMarkers => text!("label-goes-tube"),
+        S::Plates => text!("label-goes-plate"),
     }
 }
 
