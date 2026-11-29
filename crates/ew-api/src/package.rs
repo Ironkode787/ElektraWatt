@@ -605,7 +605,11 @@ impl Session {
     /// both: the first release's own package has none behind it, whether its archive is there or not.
     fn rework_behind(&self, own: Option<&str>) -> Option<Option<(std::path::PathBuf, String)>> {
         let mut missing = false;
-        for r in self.released().into_iter().filter(|r| Some(r.label.as_str()) != own) {
+        for r in self
+            .released()
+            .into_iter()
+            .filter(|r| Some(r.label.as_str()) != own)
+        {
             match self.release_archive(r.revision) {
                 Ok(archive) => return Some(Some((archive, r.label))),
                 Err(crate::ReworkError::NotReleased(_)) => {}
@@ -1009,7 +1013,15 @@ impl PackageJob {
         let contents = Entry {
             path: words(&text!("package-contents-file")),
             kind: PackageMember::Contents.key(),
-            bytes: contents_txt(&q, plan, &entries, (labels, changed), built.as_ref(), lang.as_ref()).into_bytes(),
+            bytes: contents_txt(
+                &q,
+                plan,
+                &entries,
+                (labels, changed),
+                built.as_ref(),
+                lang.as_ref(),
+            )
+            .into_bytes(),
             about: String::new(),
         };
         let mut members: Vec<&Entry> = entries.iter().chain(std::iter::once(&contents)).collect();

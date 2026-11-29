@@ -970,7 +970,11 @@ mod tests {
             rows > 0 && csv.lines().any(|l| l.starts_with("heading,")),
             "{csv}"
         );
-        let counted = if rows == 1 { "1 row".to_owned() } else { format!("{rows} rows") };
+        let counted = if rows == 1 {
+            "1 row".to_owned()
+        } else {
+            format!("{rows} rows")
+        };
         assert!(said.ends_with(&format!(": {counted}\n")), "{said}\n{csv}");
     }
 
