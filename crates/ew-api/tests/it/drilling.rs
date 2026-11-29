@@ -423,9 +423,6 @@ fn a_part_of_one_s_own_puts_its_holes_on_the_door_s_drawings() {
     assert_eq!(after, before + 2, "the own part's two fixings, through the door");
 }
 
-/// In a Dutch project the label files and the drawings for drilling are named in Dutch, in the words the window uses
-/// for the same things, as the lists' files are: no English name is left in them; the template's sheets and the DXF
-/// write their words in Dutch as well.
 /// Each sheet of a template says how it joins the sheets beside it (doc 13 §9.1): a sheet with a printed sheet on its
 /// left or below it lays its dashed edges on that sheet's tinted strip, which it names by number; the first sheet, at
 /// the corner, has the others laid on it. The door's template of the sample takes several rows and columns of A4.
@@ -471,6 +468,9 @@ fn each_template_sheet_says_how_it_joins_the_sheets_beside_it() {
     );
 }
 
+/// In a Dutch project the label files and the drawings for drilling are named in Dutch, in the words the window uses
+/// for the same things, as the lists' files are: no English name is left in them; the template's sheets and the DXF
+/// write their words in Dutch as well.
 #[test]
 fn a_dutch_project_names_its_label_files_and_drawings_for_drilling_in_dutch() {
     let mut s = common::sample();
