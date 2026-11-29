@@ -448,8 +448,8 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
         (false, false) => None,
     });
     out.push(sentences(marking, " "));
-    // The colour codes the wires print, each with its words, in the order the codes sort.
-    let mut colours: Vec<(String, Text)> = Vec::new();
+    // The colour codes the wires print, each with its words (a code without words once), in the order the codes sort.
+    let mut colours: Vec<(String, Option<Text>)> = Vec::new();
     for c in records.iter().filter_map(|r| r.colour.as_ref()) {
         let code = ew_derive::colour_text(&c.value);
         if !colours.iter().any(|(k, _)| *k == code) {
@@ -460,7 +460,10 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
     if !colours.is_empty() {
         let keyed = colours
             .into_iter()
-            .map(|(code, words)| TextArg::Text(text!("read-colour", code, words)))
+            .map(|(code, words)| match words {
+                Some(words) => TextArg::Text(text!("read-colour", code, words)),
+                None => TextArg::Plain(code),
+            })
             .collect();
         out.push(text!(
             "read-colours",

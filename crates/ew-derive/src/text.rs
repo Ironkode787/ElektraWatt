@@ -102,8 +102,9 @@ type Declared = (ew_schema::IecColour, Option<String>);
 /// A colour in words, as the key of the wire list's codes and a ferrule's collar say it (doc 13 §3.1, §4.4): each
 /// code's word, two or more joined by "-" ("green-yellow"); a company code by the base and the shade the project's
 /// colour profile declares for it ("dark blue"); a code without words (one the profile does not declare, a foreign
-/// one) as written.
-pub fn colour_words(q: &crate::Q, c: &ColourSpec) -> Text {
+/// one) as written beside the others; `None` when no code of the colour has a word, so that the key does not print the
+/// code twice.
+pub fn colour_words(q: &crate::Q, c: &ColourSpec) -> Option<Text> {
     let profile = q.project().settings.extra.get("colour_profile");
     let declared = |code: &str| -> Option<Declared> {
         let profile = profile?;
@@ -123,7 +124,12 @@ pub fn colour_words(q: &crate::Q, c: &ColourSpec) -> Text {
             .map(str::to_owned);
         Some((base.parse().ok()?, shade))
     };
-    colour_words_by(c, &declared)
+    let worded = c.codes().iter().any(|code| match code {
+        ColourCode::Iec(_) => true,
+        ColourCode::Company(k) => declared(k.as_str()).is_some(),
+        ColourCode::Foreign(_) | ColourCode::Unknown(_) => false,
+    });
+    worded.then(|| colour_words_by(c, &declared))
 }
 
 /// [`colour_words`] with the company codes `declared` gives (its base and shade).

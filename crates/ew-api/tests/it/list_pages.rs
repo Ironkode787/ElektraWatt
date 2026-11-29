@@ -710,6 +710,26 @@ fn a_strip_fitted_elsewhere_is_not_named() {
     );
 }
 
+/// A colour code without words (one a lenient import kept, outside IEC 60757 and the colour profile) stands once in
+/// the key of the colours (doc 13 §3.1), where it printed as "XYZ XYZ".
+#[test]
+fn a_colour_without_words_stands_once_in_the_key() {
+    let (project, mut records, lib) = common::sample_records();
+    let foreign = ew_schema::ColourSpec::one(ew_schema::ColourCode::Foreign("XYZ".parse().unwrap()));
+    for r in &mut records {
+        if let ew_schema::Record::Connection(c) = r {
+            c.overrides.colour = Some(foreign.clone());
+        }
+    }
+    let notes = reading(&common::session_of(project, records, lib), true);
+    let key = notes
+        .iter()
+        .find(|l| l.starts_with("Colours: "))
+        .unwrap_or_else(|| panic!("{notes:#?}"));
+    assert!(key.contains("XYZ") && !key.contains("XYZ XYZ"), "{key}");
+    assert!(key.contains("BN brown"), "{key}");
+}
+
 /// A project without a layout has no routed length: no reserve, no door loop and no ≈; its wires without a length
 /// print —, which it says.
 #[test]
