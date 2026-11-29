@@ -213,8 +213,8 @@
 {"action":"potential.draw","params":{"name":"L3","type":"L3","voltage":"400 V AC","at":"-X1011:L3/b"}}
 {"action":"potential.draw","params":{"name":"N","type":"N","voltage":"","at":"-X1011:N/b"}}
 {"action":"potential.draw","params":{"name":"PE","type":"PE","voltage":"","at":"-X1011:PE/b"}}
-{"action":"potential.draw","params":{"name":"24V","type":"L+","voltage":"24 V DC","at":"-101G1:+#1"}}
-{"action":"potential.draw","params":{"name":"0V","type":"M","voltage":"","at":"-101G1:-#1"}}
+{"action":"potential.draw","params":{"name":"24V","type":"L+","voltage":"24 V DC","at":"-101G1:+1"}}
+{"action":"potential.draw","params":{"name":"0V","type":"M","voltage":"","at":"-101G1:-1"}}
 {"action":"select.set","params":{"refs":["wire:L1 -> -X1011:L1/b","wire:L2 -> -X1011:L2/b","wire:L3 -> -X1011:L3/b","wire:N -> -X1011:N/b","wire:PE -> -X1011:PE/b"]}}
 {"action":"cable.new","params":{"part":"EW-GEN-CBL-17"}}
 {"action":"cable.from_wires","params":{"tag":"-W1","type":"5G2.5","cores":"BN BK GY BU GNYE"}}

@@ -3,9 +3,14 @@
   "id": "138b9dc0-edcd-50fe-baef-d85e5ce8e643",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "cdde77a1-7d4c-5f3e-92a5-3d83706c8384",
-  "version": "0.1.2",
-  "sha256": "sha256:10c4c8a5496fd53d3334690d19eeba6ff0ca9cf27195e5e3a7a27ed0402b9385",
-  "meta": {"key": "EW-GEN-LMP-1", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "version": "0.1.3",
+  "sha256": "sha256:8aefe88605db9a1186abb96dc0300123f543d738ec4d3f9fe61df36f7e47cb86",
+  "meta": {
+    "key": "EW-GEN-LMP-1",
+    "licence": "CC0-1.0",
+    "sources": ["ew.original"],
+    "confidence": {"cp_pattern": "test"}
+  },
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
     "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
@@ -15,7 +20,10 @@
   "description": {"en": "Pilot lamp", "nl": "Verklikkerlamp"},
   "category": ["Lighting", "Lamp", "Cabinet"],
   "tech_data": [{"key": "rated_voltage", "value": {"value": "24", "unit": "V"}}],
-  "cp_pattern": [{"idx": 0, "designation": "X1"}, {"idx": 1, "designation": "X2"}],
+  "cp_pattern": [
+    {"idx": 0, "designation": "X1", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 1, "designation": "X2", "max_conductors": 2, "twin_ferrule": true}
+  ],
   "function_template": [
     {
       "fndef": {

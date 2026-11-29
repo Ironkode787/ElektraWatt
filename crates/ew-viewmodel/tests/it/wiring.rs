@@ -1494,7 +1494,7 @@ fn the_junction_editor_lists_reorders_and_restyles() {
     let tmp = Tmp::new("junction");
     let mut s = actual_size(&tmp, "101");
     // The junction of the power supply's two + pins and the 24V source (the sample's script).
-    let f55 = cp(&s, "-101G1:+#1");
+    let f55 = cp(&s, "-101G1:+1");
     let j1 = tables(&s)
         .junctions
         .iter()
@@ -1515,20 +1515,20 @@ fn the_junction_editor_lists_reorders_and_restyles() {
     // Enter on the selected junction opens the editor.
     done(&mut s, "canvas.activate", json!({}));
     let e = s.junction_editor().expect("the editor");
-    assert_eq!(e.sequence_labels(), ["-101G1:+#1", "24V", "-101G1:+#2"]);
+    assert_eq!(e.sequence_labels(), ["-101G1:+1", "24V", "-101G1:+2"]);
     assert_eq!(e.style, "bevel");
     assert_eq!(e.wiring, "chain");
     // The physical wires run on through the 24V source to its two targets on 102 and 104.
     assert_eq!(e.wires.len(), 3);
     assert_eq!(s.session_calls().junction_wires, calls.junction_wires + 1);
     let editor = canvas(&s)["junction_editor"].clone();
-    assert_eq!(editor["sequence"], json!(["-101G1:+#1", "24V", "-101G1:+#2"]));
+    assert_eq!(editor["sequence"], json!(["-101G1:+1", "24V", "-101G1:+2"]));
     let cell = editor["junction"].as_str().unwrap();
     assert!(cell.len() < 12 && !cell.is_empty(), "a cell, no UUID: {cell}");
     let text = s.describe();
     let head = text.lines().find(|l| l.starts_with("canvas junction ")).unwrap();
     assert!(
-        head.ends_with("style bevel wiring chain sequence \"-101G1:+#1\" \"24V\" \"-101G1:+#2\""),
+        head.ends_with("style bevel wiring chain sequence \"-101G1:+1\" \"24V\" \"-101G1:+2\""),
         "{head}"
     );
     assert_eq!(text.lines().filter(|l| l.starts_with("  wire \"")).count(), 3);
@@ -1540,7 +1540,7 @@ fn the_junction_editor_lists_reorders_and_restyles() {
     assert_eq!(s.revision(), rev.map(|r| r + 1));
     assert_eq!(s.session_calls().run_script, runs + 1, "one commit");
     let e = s.junction_editor().unwrap();
-    assert_eq!(e.sequence_labels(), ["24V", "-101G1:+#2", "-101G1:+#1"]);
+    assert_eq!(e.sequence_labels(), ["24V", "-101G1:+2", "-101G1:+1"]);
 
     assert_eq!(e.row, 2, "the moved member stays focused");
     assert_ne!(e.wires, wires_before, "the physical wires follow");

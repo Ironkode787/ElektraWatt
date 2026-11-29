@@ -370,7 +370,7 @@ type PathOf<'a> = dyn Fn((i64, i64), (i64, i64)) -> Vec<(i64, i64)> + 'a;
 /// router never draws: three wires given routes by `connection.route` (a command stores the route it is given). The
 /// wires of -101F1:1 and -101F1:3 then run on one line, the breaker's top pin row, inside -101F1's rectangle (from
 /// -101F1:3 one grid step right, then up to their other ends), and the wire of the power supply's bottom pin
-/// -101G1:+#2 runs straight up into -101G1's body before it turns to its other end. Returns the sheet point in
+/// -101G1:+2 runs straight up into -101G1's body before it turns to its other end. Returns the sheet point in
 /// the middle of the overlap.
 #[allow(dead_code)]
 pub fn provisional_overlap_on_101(shell: &mut ShellModel) -> (i64, i64) {
@@ -406,7 +406,7 @@ pub fn provisional_overlap_on_101(shell: &mut ShellModel) -> (i64, i64) {
         let x = page.snapper.page_of_index(page.snapper.grid_index_of(pin3.0) + 1);
         let beside = |pin: (i64, i64), other: (i64, i64)| vec![pin, (x, pin.1), (x, other.1), other];
         // Up from the bottom pin into the body, out to the right one grid step past the body, down and back.
-        let psu = cp("-101G1:+#2");
+        let psu = cp("-101G1:+2");
         let body = t.reps.iter().find(|r| r.id == psu.rep).expect("-101G1").body;
         let right = page
             .snapper
@@ -418,7 +418,7 @@ pub fn provisional_overlap_on_101(shell: &mut ShellModel) -> (i64, i64) {
         let routes = vec![
             route("-101F1:1", &beside),
             route("-101F1:3", &beside),
-            route("-101G1:+#2", &up),
+            route("-101G1:+2", &up),
         ];
         (routes, page.snapper.page_to_sheet(((pin3.0 + x) / 2, pin1.1)))
     };

@@ -9,9 +9,9 @@ data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",7
 data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",5 wires,2.845,m
 heading,Ferrules and lugs,,,,
 data,EW-GEN-FER-0.75,"Ferrule 0.75 mm², insulated",0.75 mm²,20,pc
-data,EW-GEN-FER-2.5,"Ferrule 2.5 mm², insulated",2.5 mm²,52,pc
+data,EW-GEN-FER-2.5,"Ferrule 2.5 mm², insulated",2.5 mm²,50,pc
 data,EW-GEN-FER-2X0.75,"Twin ferrule 2 × 0.75 mm², insulated",2 × 0.75 mm²,8,pc
-data,EW-GEN-FER-2X2.5,"Twin ferrule 2 × 2.5 mm², insulated",2 × 2.5 mm²,6,pc
+data,EW-GEN-FER-2X2.5,"Twin ferrule 2 × 2.5 mm², insulated",2 × 2.5 mm²,7,pc
 data,EW-GEN-LUG-2.5-M6,"Ring lug 1.5 to 2.5 mm², M6, insulated",2.5 mm²,1,pc
 heading,Markers,,,,
 data,EW-GEN-MRK-1,"Wire marker, 2 lines of 12 characters","Wire markers 84, Tube markers 22",106,pc

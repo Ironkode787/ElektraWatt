@@ -40,7 +40,7 @@ id = "A5"
 kind = "hard"
 what = "The 0 V side: the input card's and the output card's M and each valve coil's return terminal (A2) are on 0 V, the potential of the power supply's - output."
 how = "connections"
-query = "SELECT DISTINCT c.a, c.acp FROM (SELECT from_tag AS a, from_cp AS acp, to_tag AS b, to_cp AS bcp FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag, from_cp FROM api_v1_wire) c JOIN api_v1_device k ON k.tag = c.a WHERE ((k.part_number IN ('EW-GEN-DI-1', 'EW-GEN-DO-1') AND c.acp = 'M') OR (c.acp = 'A2' AND k.tag IN (SELECT vd.tag FROM api_v1_device vd WHERE vd.letter IN ('M', 'Y') UNION SELECT vf.device_tag FROM api_v1_function vf WHERE vf.fndef = 'ew.fn.valve-coil'))) AND (SELECT w.potential_id FROM api_v1_wire w WHERE (w.from_tag = c.a AND w.from_cp = c.acp) OR (w.to_tag = c.a AND w.to_cp = c.acp) LIMIT 1) IN (SELECT m.potential_id FROM api_v1_wire m JOIN api_v1_device g ON (g.tag = m.from_tag AND m.from_cp = '-') OR (g.tag = m.to_tag AND m.to_cp = '-') WHERE g.part_number = 'EW-GEN-PSU-1')"
+query = "SELECT DISTINCT c.a, c.acp FROM (SELECT from_tag AS a, from_cp AS acp, to_tag AS b, to_cp AS bcp FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag, from_cp FROM api_v1_wire) c JOIN api_v1_device k ON k.tag = c.a WHERE ((k.part_number IN ('EW-GEN-DI-1', 'EW-GEN-DO-1') AND c.acp = 'M') OR (c.acp = 'A2' AND k.tag IN (SELECT vd.tag FROM api_v1_device vd WHERE vd.letter IN ('M', 'Y') UNION SELECT vf.device_tag FROM api_v1_function vf WHERE vf.fndef = 'ew.fn.valve-coil'))) AND (SELECT w.potential_id FROM api_v1_wire w WHERE (w.from_tag = c.a AND w.from_cp = c.acp) OR (w.to_tag = c.a AND w.to_cp = c.acp) LIMIT 1) IN (SELECT m.potential_id FROM api_v1_wire m JOIN api_v1_device g ON (g.tag = m.from_tag AND m.from_cp IN ('-1', '-2')) OR (g.tag = m.to_tag AND m.to_cp IN ('-1', '-2')) WHERE g.part_number = 'EW-GEN-PSU-1')"
 expect = ">= 5"
 
 [[item]]
@@ -48,7 +48,7 @@ id = "A6"
 kind = "hard"
 what = "The output card's L+ is fed from the fused 24 V: on a potential of the fuse, not straight on the power supply's + output."
 how = "connections"
-query = "SELECT w.seq FROM api_v1_wire w JOIN api_v1_device k ON (k.tag = w.from_tag AND w.from_cp = 'L+') OR (k.tag = w.to_tag AND w.to_cp = 'L+') WHERE k.part_number = 'EW-GEN-DO-1' AND w.potential_id IN (SELECT m.potential_id FROM api_v1_wire m JOIN api_v1_device f ON f.tag = m.from_tag OR f.tag = m.to_tag WHERE f.part_number = 'EW-GEN-FUS-1') AND w.potential_id NOT IN (SELECT m.potential_id FROM api_v1_wire m JOIN api_v1_device g ON (g.tag = m.from_tag AND m.from_cp = '+') OR (g.tag = m.to_tag AND m.to_cp = '+') WHERE g.part_number = 'EW-GEN-PSU-1')"
+query = "SELECT w.seq FROM api_v1_wire w JOIN api_v1_device k ON (k.tag = w.from_tag AND w.from_cp = 'L+') OR (k.tag = w.to_tag AND w.to_cp = 'L+') WHERE k.part_number = 'EW-GEN-DO-1' AND w.potential_id IN (SELECT m.potential_id FROM api_v1_wire m JOIN api_v1_device f ON f.tag = m.from_tag OR f.tag = m.to_tag WHERE f.part_number = 'EW-GEN-FUS-1') AND w.potential_id NOT IN (SELECT m.potential_id FROM api_v1_wire m JOIN api_v1_device g ON (g.tag = m.from_tag AND m.from_cp IN ('+1', '+2')) OR (g.tag = m.to_tag AND m.to_cp IN ('+1', '+2')) WHERE g.part_number = 'EW-GEN-PSU-1')"
 expect = ">= 1"
 
 [[item]]

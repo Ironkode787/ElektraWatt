@@ -3,9 +3,14 @@
   "id": "2ca76f55-fbf2-592a-a1a0-8c206566ce5b",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "5a5dc939-a345-511f-8e7c-36be882244d5",
-  "version": "0.1.1",
-  "sha256": "sha256:d7c2cdfae22b48066418194a75685a65a998cdedc23ba083dc4fabfade41cb03",
-  "meta": {"key": "EW-GEN-SW-3", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "version": "0.1.2",
+  "sha256": "sha256:bd9fd39cc54fb24c6ea0fb5d616a5ed0986e712d1de2fb3ecfb5feae09eba934",
+  "meta": {
+    "key": "EW-GEN-SW-3",
+    "licence": "CC0-1.0",
+    "sources": ["ew.original"],
+    "confidence": {"cp_pattern": "test"}
+  },
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
     "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
@@ -16,12 +21,12 @@
   "category": ["SwitchingMain", "ManualSwitch", "3P"],
   "tech_data": [{"key": "rated_current", "value": {"value": "25", "unit": "A"}}],
   "cp_pattern": [
-    {"idx": 0, "designation": "1"},
-    {"idx": 1, "designation": "2"},
-    {"idx": 2, "designation": "3"},
-    {"idx": 3, "designation": "4"},
-    {"idx": 4, "designation": "5"},
-    {"idx": 5, "designation": "6"}
+    {"idx": 0, "designation": "1", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 1, "designation": "2", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 2, "designation": "3", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 3, "designation": "4", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 4, "designation": "5", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 5, "designation": "6", "max_conductors": 2, "twin_ferrule": true}
   ],
   "function_template": [
     {

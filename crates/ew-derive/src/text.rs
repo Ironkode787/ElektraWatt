@@ -127,10 +127,7 @@ pub fn colour_words(q: &crate::Q, c: &ColourSpec) -> Text {
 }
 
 /// [`colour_words`] with the company codes `declared` gives (its base and shade).
-fn colour_words_by(
-    c: &ColourSpec,
-    declared: &dyn Fn(&str) -> Option<Declared>,
-) -> Text {
+fn colour_words_by(c: &ColourSpec, declared: &dyn Fn(&str) -> Option<Declared>) -> Text {
     let word = |code: &ColourCode| -> TextArg {
         match code {
             ColourCode::Iec(c) => iec_colour_word(*c).into(),

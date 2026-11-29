@@ -231,7 +231,7 @@ fn a_wire_through_a_symbol_is_clicked_and_the_symbol_still_drags_from_there() {
     let pin = tables
         .cps
         .iter()
-        .find(|c| c.label == "-101G1:+#2")
+        .find(|c| c.label == "-101G1:+2")
         .expect("the power supply's bottom pin")
         .clone();
     let psu = tables
@@ -243,7 +243,7 @@ fn a_wire_through_a_symbol_is_clicked_and_the_symbol_still_drags_from_there() {
     let snap = s.canvas().unwrap().page().snapper.clone();
     let centre = snap.page_to_sheet(((psu.body[0] + psu.body[2]) / 2, (psu.body[1] + psu.body[3]) / 2));
     assert_eq!(fresh_click(&mut s, centre), vec![EntityRef(psu.id)]);
-    // The wire of -101G1:+#2 runs up into -101G1's body from its bottom pin: a point of it 1 mm above the pin,
+    // The wire of -101G1:+2 runs up into -101G1's body from its bottom pin: a point of it 1 mm above the pin,
     // inside the symbol's rectangle and outside the middle of its body.
     common::provisional_overlap_on_101(&mut s);
     let wire = EntityRef(pin.connections[0]);

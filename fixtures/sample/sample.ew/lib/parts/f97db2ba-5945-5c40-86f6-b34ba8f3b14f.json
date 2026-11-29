@@ -3,9 +3,14 @@
   "id": "f97db2ba-5945-5c40-86f6-b34ba8f3b14f",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "4be4f6c2-e14b-5cd0-ab9c-dbc5d8a47e0f",
-  "version": "0.1.2",
-  "sha256": "sha256:7d6997d84a7a8822f6d29ab3680ef604bc05ff50cb218463fd3760b50ea28a28",
-  "meta": {"key": "EW-GEN-DI-1", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "version": "0.1.3",
+  "sha256": "sha256:8b7ab8bfdc5f4274c5e73b1db9a1ab5e8caa6090c9e7550a64a2cd05f6efc4ca",
+  "meta": {
+    "key": "EW-GEN-DI-1",
+    "licence": "CC0-1.0",
+    "sources": ["ew.original"],
+    "confidence": {"cp_pattern": "test"}
+  },
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
     "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
@@ -16,15 +21,15 @@
   "category": ["Assembly", "BlackBox", "Generic"],
   "tech_data": [{"key": "rated_voltage", "value": {"value": "24", "unit": "V"}}],
   "cp_pattern": [
-    {"idx": 0, "designation": "1"},
-    {"idx": 1, "designation": "2"},
-    {"idx": 2, "designation": "3"},
-    {"idx": 3, "designation": "4"},
-    {"idx": 4, "designation": "5"},
-    {"idx": 5, "designation": "6"},
-    {"idx": 6, "designation": "7"},
-    {"idx": 7, "designation": "8"},
-    {"idx": 8, "designation": "M", "potential_role": "m"}
+    {"idx": 0, "designation": "1", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 1, "designation": "2", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 2, "designation": "3", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 3, "designation": "4", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 4, "designation": "5", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 5, "designation": "6", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 6, "designation": "7", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 7, "designation": "8", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 8, "designation": "M", "potential_role": "m", "max_conductors": 2, "twin_ferrule": true}
   ],
   "function_template": [
     {

@@ -3,9 +3,14 @@
   "id": "65d6e6e5-c630-5d1c-b1a4-01215f77836b",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "f3bfa1b5-42c4-5347-a93d-f94fe38c13eb",
-  "version": "0.1.4",
-  "sha256": "sha256:aaaa4a8fd56e3e983b358c48735591dbbecbd2a55fa60158926db1f26a53a285",
-  "meta": {"key": "EW-GEN-CON-1", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "version": "0.1.5",
+  "sha256": "sha256:38b40dc778eb31f4b97dff9feb0b5ea93547a869ed693a48c9763c6ad236ad86",
+  "meta": {
+    "key": "EW-GEN-CON-1",
+    "licence": "CC0-1.0",
+    "sources": ["ew.original"],
+    "confidence": {"cp_pattern": "test"}
+  },
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
     "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
@@ -22,16 +27,16 @@
     {"key": "rated_current", "value": {"value": "9", "unit": "A"}}
   ],
   "cp_pattern": [
-    {"idx": 0, "designation": "A1"},
-    {"idx": 1, "designation": "A2"},
-    {"idx": 2, "designation": "1"},
-    {"idx": 3, "designation": "2"},
-    {"idx": 4, "designation": "3"},
-    {"idx": 5, "designation": "4"},
-    {"idx": 6, "designation": "5"},
-    {"idx": 7, "designation": "6"},
-    {"idx": 8, "designation": "13"},
-    {"idx": 9, "designation": "14"}
+    {"idx": 0, "designation": "A1", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 1, "designation": "A2", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 2, "designation": "1", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 3, "designation": "2", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 4, "designation": "3", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 5, "designation": "4", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 6, "designation": "5", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 7, "designation": "6", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 8, "designation": "13", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 9, "designation": "14", "max_conductors": 2, "twin_ferrule": true}
   ],
   "function_template": [
     {

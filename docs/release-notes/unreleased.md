@@ -1272,3 +1272,10 @@ change here.
   tube it sits on) and, for a device of a location no cabinet holds, that it is not fitted in the cabinet; the package's
   Contents names the cabinet it builds and the devices fitted elsewhere, and per label file the marker it is printed on
   with the part's description and where a label of its set goes
+- behaviour-change: the starter parts' breakers, switches, contactor, relay, supply, fuse, RCD, pushbuttons, lamps and
+  PLC modules say how many conductors a clamp takes and that it takes a twin ferrule (starter parts 0.24.0): two wires
+  of one size on a breaker's clamp now share a twin ferrule, and EW-POT-010 judges these parts' clamps; a project's
+  own copies keep their data until Update library, after which the check may speak on a clamp that holds too many
+- behaviour-change: the starter supply EW-GEN-PSU-1 names its output pins +1, +2, -1 and -2, which its symbol prints
+  as the lists do, where it printed "+ + − −" and the lists "+#1, +#2"; an existing project draws and lists as before
+  until Update library

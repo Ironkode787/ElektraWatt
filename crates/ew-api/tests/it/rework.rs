@@ -535,7 +535,7 @@ fn the_labels_for_the_changes_hold_a_new_strips_marker() {
 
 /// A row a person did not make by name says why (doc 13 §3.5): 101.15 made 1.5 mm² on its own connection, as its
 /// Size cell would, is a Replace whose only reason is its wire part's: the stock gives it by size and colour and has
-/// none of 1.5 mm² DBU, which the row says in words. 101.14, its twin ferrule's partner at -101G1:+#1, is re-made
+/// none of 1.5 mm² DBU, which the row says in words. 101.14, its twin ferrule's partner at -101G1:+1, is re-made
 /// because of it. 104.8 has no connection of its own: set on the one it shares with 104.4, the size reaches both, and
 /// 104.8's row says so.
 #[test]
@@ -571,7 +571,7 @@ fn a_consequence_says_why_it_is_there() {
     let partner = row(&csv, "101.14");
     assert!(
         partner.starts_with("data,Re-make end,101.14,")
-            && partner.ends_with(",its twin ferrule's partner 101.15 at -101G1:+#1 changed size"),
+            && partner.ends_with(",its twin ferrule's partner 101.15 at -101G1:+1 changed size"),
         "{partner}"
     );
     let (_, csv) = resized(&dir, shared);

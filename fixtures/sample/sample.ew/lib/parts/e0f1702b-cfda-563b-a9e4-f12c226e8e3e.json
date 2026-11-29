@@ -3,9 +3,14 @@
   "id": "e0f1702b-cfda-563b-a9e4-f12c226e8e3e",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "efac685f-f104-53a6-82d1-112b9e7dcb72",
-  "version": "0.1.1",
-  "sha256": "sha256:63ebe5a7af6bbcd9280a86d2285b7fe33d7094359aea5d709f685d5cfe1e68cd",
-  "meta": {"key": "EW-GEN-CPU-2", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "version": "0.1.2",
+  "sha256": "sha256:5d5e3a2b099258aa1cbed9e8abd90d32c74295f9b642dfafeb30aaae7a4386e2",
+  "meta": {
+    "key": "EW-GEN-CPU-2",
+    "licence": "CC0-1.0",
+    "sources": ["ew.original"],
+    "confidence": {"cp_pattern": "test"}
+  },
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
     "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
@@ -19,8 +24,8 @@
   "category": ["Assembly", "BlackBox", "Generic"],
   "tech_data": [{"key": "rated_voltage", "value": {"value": "24", "unit": "V"}}],
   "cp_pattern": [
-    {"idx": 0, "designation": "L+", "potential_role": "l_plus"},
-    {"idx": 1, "designation": "M", "potential_role": "m"}
+    {"idx": 0, "designation": "L+", "potential_role": "l_plus", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 1, "designation": "M", "potential_role": "m", "max_conductors": 2, "twin_ferrule": true}
   ],
   "function_template": [
     {

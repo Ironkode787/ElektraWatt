@@ -319,11 +319,11 @@ label-goes-wire-number = Eén aan elk eind van een draad, met het draadnummer.
 label-goes-wire-both = Eén aan elk eind van een draad, met het eind waar hij zit en dan het andere eind.
 label-goes-wire-potential = Eén aan elk eind van een draad, met de naam van zijn potentiaal.
 label-goes-terminal = Eén op elke klem, op een klem met meer etages één per etage, met de aanduiding.
-label-goes-strip = Eén aan het begin van elke klemmenstrook, in de eindsteun, met de aanduiding van de strook; hij wordt op de merker van de klemmen gedrukt, want de werkplaatsvoorraad heeft geen merker voor een eindsteun.
-label-goes-cable = Twee per kabel, één aan elk eind van de mantel, met de aanduiding van de kabel.
-label-goes-device = Eén per apparaat, op het apparaat waar de kolom For zegt dat het staat, met de aanduiding.
-label-goes-device-beside = Twee per apparaat, één op het apparaat en één ernaast op de plaat, waar de kolom For zegt dat het staat, met de aanduiding.
-label-goes-tube = Eén aan elk eind van een slang, met het andere eind van de slang (de aanduiding als hij die heeft).
+label-goes-strip = Eén aan het begin van elke klemmenstrook, in de eindsteun, met het kenmerk van de strook; hij wordt op de merker van de klemmen gedrukt, want de werkplaatsvoorraad heeft geen merker voor een eindsteun.
+label-goes-cable = Twee per kabel, één aan elk eind van de mantel, met het kenmerk van de kabel.
+label-goes-device = Eén per apparaat, op het apparaat waar de kolom For zegt dat het staat, met het kenmerk.
+label-goes-device-beside = Twee per apparaat, één op het apparaat en één ernaast op de plaat, waar de kolom For zegt dat het staat, met het kenmerk.
+label-goes-tube = Eén aan elk eind van een slang, met het andere eind van de slang (het kenmerk als hij dat heeft).
 label-goes-plate = Eén onder elk apparaat in de deur, met de functietekst.
 
 ## A strip accessory's kind (07 §2.5): the strip editor's rows and the assembly list's Item

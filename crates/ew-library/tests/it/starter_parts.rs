@@ -77,7 +77,10 @@ const VERSION: &str = "0.1.0";
 /// to its cylinders left the cabinet through no wall) and the earth stud EW-GEN-EST-6 with its hardware and its tapped
 /// hole, and the silencer, the valve terminal's valve and the air unit say how they mount (the silencer on its parent,
 /// the valve 10 mm wide beside its terminal, the air unit 40 mm wide on a rail).
-const LIBRARY_VERSION: &str = "0.23.0";
+/// 0.24.0 since the breakers and the other cabinet parts with clamps say how many conductors a clamp takes and that it
+/// takes a twin ferrule (two of one size, or a twin), and the supply's output pins have names of their own
+/// (+1, +2, -1, -2) that the page prints as the lists do.
+const LIBRARY_VERSION: &str = "0.24.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -89,21 +92,26 @@ const PART_VERSION: &str = "0.1.1";
 /// and the breakers one more since they name their accessories, variant and clamps (0.21.0); the silencer, the
 /// terminal's valve and the air unit since they name how they mount (0.23.0).
 const BUMPED: &[(&str, &str)] = &[
-    ("EW-GEN-SEL-1", "0.1.2"),
+    ("EW-GEN-SEL-1", "0.1.3"),
     ("EW-GEN-VLV-1", "0.3.1"),
     ("EW-GEN-VLV-2", "0.2.1"),
-    ("EW-GEN-RLY-1", "0.1.3"),
-    ("EW-GEN-CON-1", "0.1.4"),
-    ("EW-GEN-CPU-1", "0.1.3"),
-    ("EW-GEN-MCB-1", "0.1.3"),
-    ("EW-GEN-MCB-2", "0.1.3"),
-    ("EW-GEN-MCB-3", "0.1.2"),
-    ("EW-GEN-MCB-4", "0.1.2"),
-    ("EW-GEN-FUS-1", "0.1.2"),
-    ("EW-GEN-SW-1", "0.1.3"),
-    ("EW-GEN-PSU-1", "0.1.3"),
-    ("EW-GEN-DI-1", "0.1.2"),
-    ("EW-GEN-DO-1", "0.1.2"),
+    ("EW-GEN-RLY-1", "0.1.4"),
+    ("EW-GEN-CON-1", "0.1.5"),
+    ("EW-GEN-CPU-1", "0.1.4"),
+    ("EW-GEN-CPU-2", "0.1.2"),
+    ("EW-GEN-RIO-1", "0.1.2"),
+    ("EW-GEN-MCB-1", "0.1.4"),
+    ("EW-GEN-MCB-2", "0.1.4"),
+    ("EW-GEN-MCB-3", "0.1.3"),
+    ("EW-GEN-MCB-4", "0.1.3"),
+    ("EW-GEN-FUS-1", "0.1.3"),
+    ("EW-GEN-RCD-1", "0.1.2"),
+    ("EW-GEN-SW-1", "0.1.4"),
+    ("EW-GEN-SW-2", "0.1.2"),
+    ("EW-GEN-SW-3", "0.1.2"),
+    ("EW-GEN-PSU-1", "0.1.4"),
+    ("EW-GEN-DI-1", "0.1.3"),
+    ("EW-GEN-DO-1", "0.1.3"),
     ("EW-GEN-TRM-1", "0.1.3"),
     ("EW-GEN-TRM-2", "0.1.3"),
     ("EW-GEN-TRM-3", "0.1.2"),
@@ -111,12 +119,13 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-CBL-1", "0.1.2"),
     ("EW-GEN-VTM-1", "0.1.3"),
     ("EW-GEN-CBL-3", "0.1.2"),
-    ("EW-GEN-PB-1", "0.1.2"),
-    ("EW-GEN-PB-2", "0.1.2"),
-    ("EW-GEN-LMP-1", "0.1.2"),
-    ("EW-GEN-LMP-2", "0.1.2"),
-    ("EW-GEN-LMP-3", "0.1.2"),
-    ("EW-GEN-LMP-4", "0.1.2"),
+    ("EW-GEN-PB-1", "0.1.3"),
+    ("EW-GEN-PB-2", "0.1.3"),
+    ("EW-GEN-ESB-1", "0.1.2"),
+    ("EW-GEN-LMP-1", "0.1.3"),
+    ("EW-GEN-LMP-2", "0.1.3"),
+    ("EW-GEN-LMP-3", "0.1.3"),
+    ("EW-GEN-LMP-4", "0.1.3"),
     ("EW-GEN-ENC-1", "0.1.2"),
     ("EW-GEN-CBL-2", "0.1.2"),
     ("EW-GEN-CBL-17", "0.1.3"),
@@ -173,8 +182,18 @@ fn clamps(number: &str, designation: &str) -> Option<Value> {
         "EW-GEN-TRM-1" | "EW-GEN-TRM-2" | "EW-GEN-TRM-3" if designation != "RF" => Some(json!({
             "clamp_type": "screw", "csa_min": "0.2", "csa_max": "4", "max_conductors": 2, "twin_ferrule": true,
         })),
-        "EW-GEN-MCB-1" | "EW-GEN-MCB-2" | "EW-GEN-MCB-3" | "EW-GEN-MCB-4" => {
-            Some(json!({"clamp_type": "screw", "csa_min": "0.75", "csa_max": "25"}))
+        "EW-GEN-MCB-1" | "EW-GEN-MCB-2" | "EW-GEN-MCB-3" | "EW-GEN-MCB-4" => Some(json!({
+            "clamp_type": "screw", "csa_min": "0.75", "csa_max": "25", "max_conductors": 2, "twin_ferrule": true,
+        })),
+        // The other cabinet parts with clamps take two conductors of one size a clamp, or a twin ferrule; the PLC
+        // modules as well.
+        "EW-GEN-SW-1" | "EW-GEN-SW-2" | "EW-GEN-SW-3" | "EW-GEN-CON-1" | "EW-GEN-RLY-1" | "EW-GEN-PSU-1"
+        | "EW-GEN-FUS-1" | "EW-GEN-RCD-1" | "EW-GEN-PB-1" | "EW-GEN-PB-2" | "EW-GEN-ESB-1"
+        | "EW-GEN-SEL-1" | "EW-GEN-LMP-1" | "EW-GEN-LMP-2" | "EW-GEN-LMP-3" | "EW-GEN-LMP-4" => {
+            Some(json!({"max_conductors": 2, "twin_ferrule": true}))
+        }
+        "EW-GEN-CPU-1" | "EW-GEN-CPU-2" | "EW-GEN-DI-1" | "EW-GEN-DO-1" | "EW-GEN-RIO-1" => {
+            Some(json!({"max_conductors": 2, "twin_ferrule": true}))
         }
         _ => None,
     }
@@ -786,16 +805,16 @@ fn the_dimensioned_parts_read_back_from_the_shipped_files() {
     let shipped = shipped_parts();
     // (part number, version, width, height, depth) in nanometres.
     let dims = [
-        ("EW-GEN-MCB-1", "0.1.3", 18000000, 85000000, 70000000),
-        ("EW-GEN-MCB-2", "0.1.3", 36000000, 85000000, 70000000),
-        ("EW-GEN-FUS-1", "0.1.2", 18000000, 85000000, 60000000),
-        ("EW-GEN-SW-1", "0.1.3", 18000000, 85000000, 70000000),
-        ("EW-GEN-RLY-1", "0.1.3", 27000000, 80000000, 70000000),
-        ("EW-GEN-CON-1", "0.1.4", 45000000, 85000000, 80000000),
-        ("EW-GEN-PSU-1", "0.1.3", 60000000, 90000000, 110000000),
-        ("EW-GEN-CPU-1", "0.1.3", 100000000, 100000000, 75000000),
-        ("EW-GEN-DI-1", "0.1.2", 25000000, 100000000, 75000000),
-        ("EW-GEN-DO-1", "0.1.2", 25000000, 100000000, 75000000),
+        ("EW-GEN-MCB-1", "0.1.4", 18000000, 85000000, 70000000),
+        ("EW-GEN-MCB-2", "0.1.4", 36000000, 85000000, 70000000),
+        ("EW-GEN-FUS-1", "0.1.3", 18000000, 85000000, 60000000),
+        ("EW-GEN-SW-1", "0.1.4", 18000000, 85000000, 70000000),
+        ("EW-GEN-RLY-1", "0.1.4", 27000000, 80000000, 70000000),
+        ("EW-GEN-CON-1", "0.1.5", 45000000, 85000000, 80000000),
+        ("EW-GEN-PSU-1", "0.1.4", 60000000, 90000000, 110000000),
+        ("EW-GEN-CPU-1", "0.1.4", 100000000, 100000000, 75000000),
+        ("EW-GEN-DI-1", "0.1.3", 25000000, 100000000, 75000000),
+        ("EW-GEN-DO-1", "0.1.3", 25000000, 100000000, 75000000),
         ("EW-GEN-TRM-1", "0.1.3", 5200000, 45000000, 40000000),
         ("EW-GEN-TRM-2", "0.1.3", 5200000, 45000000, 40000000),
     ];
@@ -947,7 +966,7 @@ fn the_generic_cpu_is_a_station_without_io() {
             .unwrap_or_else(|| panic!("{number}"))
     };
     let cpu = part("EW-GEN-CPU-1");
-    assert_eq!(cpu.version, "0.1.3");
+    assert_eq!(cpu.version, "0.1.4");
     let plc = cpu.item.sections.plc.as_ref().expect("a PLC section");
     assert_eq!(plc.role, ew_schema::PlcRole::Station);
     assert!(plc.io.is_empty() && plc.channels.is_none());
@@ -966,7 +985,7 @@ fn the_generic_cpu_is_a_station_without_io() {
     }
 }
 
-/// The generic CPU at 0.1.3 (its bus port from 0.1.1; its dimensions; its Dutch description) carries one bus
+/// The generic CPU at 0.1.4 (its bus port from 0.1.1; its dimensions; its Dutch description; its clamps) carries one bus
 /// port `DP`, `profibus_dp`, `master`, with no port label, termination or other member; its CP pattern, function
 /// template and PLC section are 0.1.0's (the compact JSON of 0.1.0's members as `ew-starter-parts` 0.2.0 published
 /// them), and no other starter part has a bus section.
@@ -981,7 +1000,7 @@ fn the_generic_cpu_has_its_dp_port() {
             _ => None,
         })
         .expect("the generic CPU");
-    assert_eq!(cpu.version, "0.1.3");
+    assert_eq!(cpu.version, "0.1.4");
     let bus = cpu.item.sections.bus.as_ref().expect("a bus section");
     assert!(bus.extra.is_empty());
     let [port] = bus.ports.as_slice() else {
@@ -995,7 +1014,7 @@ fn the_generic_cpu_has_its_dp_port() {
     assert!(port.extra.is_empty());
     assert_eq!(
         serde_json::to_string(&cpu.item.cp_pattern).unwrap(),
-        r#"[{"idx":0,"designation":"L+","potential_role":"l_plus"},{"idx":1,"designation":"M","potential_role":"m"}]"#
+        r#"[{"idx":0,"designation":"L+","potential_role":"l_plus","max_conductors":2,"twin_ferrule":true},{"idx":1,"designation":"M","potential_role":"m","max_conductors":2,"twin_ferrule":true}]"#
     );
     assert_eq!(
         serde_json::to_string(&cpu.item.function_template).unwrap(),

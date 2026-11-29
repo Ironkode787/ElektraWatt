@@ -173,7 +173,7 @@
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-101G1:N"}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-101G1:+#2"}}
+{"action":"cursor.set","params":{"pin":"-101G1:+2"}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-101F2:1"}}
 {"action":"canvas.activate","params":{}}
@@ -195,7 +195,7 @@
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-101K1:A2"}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-101G1:-#1"}}
+{"action":"cursor.set","params":{"pin":"-101G1:-1"}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-101F2:2"}}
 {"action":"canvas.activate","params":{}}
@@ -215,7 +215,7 @@
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-X1011:10/a"}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-101G1:-#2"}}
+{"action":"cursor.set","params":{"pin":"-101G1:-2"}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-X1011:3/b"}}
 {"action":"canvas.activate","params":{}}

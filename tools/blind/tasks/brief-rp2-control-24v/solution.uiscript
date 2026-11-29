@@ -128,11 +128,11 @@
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-101G1:L"}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-101G1:+#2"}}
+{"action":"cursor.set","params":{"pin":"-101G1:+2"}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"24V"}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-101G1:-#1"}}
+{"action":"cursor.set","params":{"pin":"-101G1:-1"}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"0V"}}
 {"action":"canvas.activate","params":{}}

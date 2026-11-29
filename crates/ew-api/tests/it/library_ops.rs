@@ -669,7 +669,7 @@ fn a_declared_patch_that_removes_a_cp_is_major() {
     );
     assert_eq!(diff.class, ChangeClass::Major);
     let reasons: Vec<String> = diff.major_reasons.iter().map(ToString::to_string).collect();
-    assert_eq!(reasons, ["CP 6 (-) disappears"]);
+    assert_eq!(reasons, ["CP 6 (-2) disappears"]);
 }
 
 /// The CP-map path of `library.update`: a part whose CP index changes designation is major, the connected CP needs a
@@ -679,13 +679,15 @@ fn a_major_part_update_remaps_connections_through_the_cp_map() {
     let mut s = sample(None);
     let old = sample_part("EW-GEN-PSU-1");
     let copy = held_copy("EW-GEN-PSU-1");
-    // CPs 3 and 4 ("+") swap places with 5 and 6 ("-"): by designation, 3 → 5 and 5 → 3 (the lowest index first).
+    // CPs 3 and 4 ("+1", "+2") swap names with 5 and 6 ("-1", "-2"): by designation, 3 → 5, 4 → 6, 5 → 3 and 6 → 4.
     let mut new = old.clone();
     let pattern = new["cp_pattern"].as_array_mut().unwrap();
     for cp in pattern.iter_mut() {
         let d = match cp["designation"].as_str().unwrap() {
-            "+" => "-",
-            "-" => "+",
+            "+1" => "-1",
+            "+2" => "-2",
+            "-1" => "+1",
+            "-2" => "+2",
             other => other,
         };
         cp["designation"] = json!(d);

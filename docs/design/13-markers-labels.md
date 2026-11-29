@@ -40,7 +40,7 @@ its project setting Wire annotations, and "wire marker" means the sleeve only. T
 without the structure the two ends share: within one location `-101Q1:1`; at the cabinet end of 104.4, whose far end is
 in the field, `+FLD-104B1:13`; at that field end, `+CAB-104A1-A2:L+`. A terminal is named by tag (`-X1011:L1`); a
 level of a block prints its own number; its clamp letter and side are never printed; an external end prints
-`ext. L1`; a pin the device has twice prints its number (`-101G1:+#1`). The text is data a language does not change.
+`ext. L1`; a pin whose designation the device has twice prints its number (`-X1:+#1`; the starter supply names its output pins `+1`, `+2`, `-1`, `-2` itself, so that its page and its lists name a pin alike). The text is data a language does not change.
 
 **Shortening, the same every time.** Where the label's marker part names its lines and characters per line
 (`sections.marker.lines`, `chars`), a text that does not fit is shortened by these steps, in order, until it fits:

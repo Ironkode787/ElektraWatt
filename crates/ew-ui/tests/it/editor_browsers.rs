@@ -493,7 +493,7 @@ fn a_connection_point_chosen_in_properties_is_marked_on_the_drawing() {
     });
     d.settle();
     // The first "+" of the supply, its row's value cell (the row's label is its first widget, its value its second):
-    // the points are listed by their labels, -#1, -#2, +#1.
+    // the points are listed by their labels, -1, -2, +1.
     let value = d
         .labels()
         .into_iter()
@@ -505,7 +505,7 @@ fn a_connection_point_chosen_in_properties_is_marked_on_the_drawing() {
     d.settle();
     let at = d.shell_mut().properties_cp_point().expect("the point to mark");
     let tables = &d.shell_mut().canvas().unwrap().page().tables;
-    let plus = tables.cps.iter().find(|c| c.label == "-1G1:+#1").unwrap();
+    let plus = tables.cps.iter().find(|c| c.label == "-1G1:+1").unwrap();
     assert_eq!(at, plus.at, "the row's own point");
     d.shell_mut().shutdown();
 }

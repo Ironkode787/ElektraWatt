@@ -110,7 +110,10 @@ fn an_own_part_s_box_gets_a_pin_and_a_layout_and_is_placed_that_way() {
             json!({"pin": idx(name, 0), "side": "top", "at": 4 * (k + 1)}),
         );
     }
-    for (k, (name, nth)) in [("+", 0), ("+", 1), ("-", 0), ("-", 1)].into_iter().enumerate() {
+    for (k, (name, nth)) in [("+1", 0), ("+2", 0), ("-1", 0), ("-2", 0)]
+        .into_iter()
+        .enumerate()
+    {
         done(
             &mut s,
             "part.pin",
@@ -131,7 +134,7 @@ fn an_own_part_s_box_gets_a_pin_and_a_layout_and_is_placed_that_way() {
             .filter(|p| p.1 == "bottom")
             .map(|p| (p.0.as_str(), p.2))
             .collect::<Vec<_>>(),
-        [("+", 4), ("+", 8), ("-", 12), ("-", 16)]
+        [("+1", 4), ("+2", 8), ("-1", 12), ("-2", 16)]
     );
     assert_eq!(
         laid_out

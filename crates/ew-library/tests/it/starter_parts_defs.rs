@@ -911,11 +911,12 @@ pub(crate) fn defs() -> Vec<Def> {
                 ("L", Some("l")),
                 ("N", Some("n")),
                 ("PE", Some("pe")),
-                ("+", Some("l_plus")),
-                ("+", Some("l_plus")),
-                ("-", Some("m")),
-                ("-", Some("m")),
+                ("+1", Some("l_plus")),
+                ("+2", Some("l_plus")),
+                ("-1", Some("m")),
+                ("-2", Some("m")),
             ],
+            // The output pins have names of their own, which the page prints as the lists do.
             // A black box whose FnDef declares + and - as source outputs, so the potential flow starts there
             template: vec![("ew.fn.psu-ac-dc", true, range(0, 7))],
             contacts: Vec::new(),

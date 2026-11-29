@@ -108,7 +108,7 @@ program's exports already write; the check before it is the release check of `ew
 |---|---|
 | Wire | One conductor the fitter cuts from a reel and lands at both ends: a physical wire of [08](08-connections-terminals-cables.md) §3.8 that is no cable core. A bond wire is a wire |
 | Core | A conductor of a cable: cut with its cable; the fitter treats its ends, lands them and marks them where the shop does |
-| Jumper | A wire whose two ends land on one device (-101G1:+#1 to -101G1:+#2) |
+| Jumper | A wire whose two ends land on one device (-101G1:+1 to -101G1:+2) |
 | Bridge | A plug-in, saddle, wire or inter-level bridge between terminals of a strip: mounted with the strip, never a wire |
 | End | Where a wire lands: a pin of a device, a clamp of a terminal, or an external point outside the project |
 | From end, To end | A wire's two ends in the orientation of [08](08-connections-terminals-cables.md) §3.8; every list, label and rework row reads a wire the same way round |
@@ -560,8 +560,8 @@ for each CP with wires W (|W| ≥ 2), sorted by cross-section (largest first), t
 Each wire of a pair prints `twin 2.5 · 102.8`: the size and the partner's number (a core's cable and core), so the
 fitter cuts both wires before he crimps them. **On the sample:** at -X1011:PE clamp a, 101.4 and 101.5 (2.5 mm²) share
 a twin ferrule and 101.6 takes its own (rules 1 and 4): the PE terminal's part takes a twin and two conductors, so its
-clamp holds the twin and the ferrule. At -103F1:1, 101.8 and 101.11 (2.5 mm²) take a ferrule each (rule 2): the circuit
-breaker's part names its screw clamps without a twin ferrule. At -104A1:L+, 101.16 and 104.8 (0.75 mm²) share a twin,
+clamp holds the twin and the ferrule. At -103F1:1, 101.8 and 101.11 (2.5 mm²) share a twin ferrule (rule 1): the
+circuit breaker's part takes two conductors a clamp and a twin ferrule. At -104A1:L+, 101.16 and 104.8 (0.75 mm²) share a twin,
 and at -X1041:1 clamp a 104.8 and 104.4 share another: the DO card's supply runs through the field strip's terminal.
 The sample's field devices are wired by cables, so none of its wires is joined on site (rule 3).
 ### 4.4 The part of an end
