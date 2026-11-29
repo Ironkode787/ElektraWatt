@@ -92,13 +92,8 @@ impl Clock {
 /// The platform's offset of local time from UTC at `secs` seconds since the epoch, in seconds east of UTC; none where
 /// the platform names no time zone.
 fn local_offset(secs: i64) -> i64 {
-    use chrono::TimeZone as _;
-    chrono::DateTime::from_timestamp(secs, 0).map_or(0, |utc| {
-        i64::from(
-            chrono::Local
-                .offset_from_utc_datetime(&utc.naive_utc())
-                .local_minus_utc(),
-        )
+    jiff::Timestamp::from_second(secs).map_or(0, |at| {
+        i64::from(jiff::tz::TimeZone::system().to_offset(at).seconds())
     })
 }
 
