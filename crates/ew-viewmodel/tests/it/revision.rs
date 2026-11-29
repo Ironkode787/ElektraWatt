@@ -998,7 +998,7 @@ fn the_rework_list_compares_with_the_release() {
     done(&mut s, "rework.show", json!({ "revision": "V1.0" }));
     let text = dialog_text(&mut s);
     assert!(
-        text.contains("  label \"The work: 1 length to check.\""),
+        text.contains("  label \"The work, in the order a fitter does it: 1 length to check.\""),
         "{text}"
     );
     assert!(text.contains("length — → 650 mm"), "{text}");

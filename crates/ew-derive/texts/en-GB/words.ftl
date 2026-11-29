@@ -214,6 +214,19 @@ rework-change-size = size { $p0 } → { $p1 }
 rework-change-colour = colour { $p0 } → { $p1 }
 rework-change-wire-part = wire part { $p0 } → { $p1 }
 rework-change-end = end { $p0 } → { $p1 }
+rework-change-end-stays = end { $p0 } → { $p1 }, the end at { $p2 } stays
+rework-change-end-keeps = { $p0 }; { $p1 }
+rework-change-keeps-both = it keeps its { $p0 } and its marker
+rework-change-keeps-made = it keeps its { $p0 }
+rework-change-keeps-marker = it keeps its marker
+rework-step-mount = Drill and mount
+rework-step-pull = Pull and take out
+rework-step-ends = Move and re-make ends
+rework-step-add = Add and replace
+rework-step-mark = Mark
+rework-step-numbered = { $p0 }. { $p1 }
+rework-step-heading = { $p0 } ({ $p1 })
+rework-order = The rows stand in the order a fitter works, step by step: { $p0 }.
 rework-change-remake = at { $p0 }: { $p1 } → { $p2 }
 rework-change-remark = marker at { $p0 }: { $p1 } → { $p2 }
 rework-change-relabel = { $p0 } → { $p1 }
@@ -254,6 +267,8 @@ rework-reason-way-gone = its way was laid for the wiring of the release: Route l
 rework-reason-laid = Route laid its way
 rework-reason-rerouted = Route laid its way again
 rework-reason-way-stale = its way no longer holds: { $p0 }
+rework-reason-not-in-stock = no wire part of the workshop stock matches { DECIMAL($p0) }, so the lists name no part for it
+rework-reason-too-short = it is { $p0 } mm too short to reach { $p1 }: a new wire is cut
 
 ## An end's treatment, as the wire list's end cell prints it (doc 13 §4.4)
 

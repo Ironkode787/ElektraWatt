@@ -442,6 +442,10 @@ fn rework_dialog_lines(d: &crate::shell::rework::ReworkDialog, lines: &mut Vec<S
                 lines.push(format!("  header \"{}\"", user(&list.header.join("\" \""))));
             }
             for row in &list.rows {
+                if row.heading {
+                    lines.push(format!("  heading \"{}\"", user(&row.cells.join(""))));
+                    continue;
+                }
                 lines.push(format!("  row \"{}\"", user(&row.cells.join("\" \""))));
                 if !row.because.is_empty() {
                     lines.push(format!(

@@ -1207,3 +1207,15 @@ change here.
   each row's number and its Up and Down are its place in the stock itself, and the search typed before stands again on
   the other scopes
   kind, whose heading still counts it
+- behaviour-change: the rework list reads a wire deleted and drawn to another pin as the fitter does: one Move end row
+  (the same number, size, colour and wire part, one end on the same CP), which names the end that stays, the pin it
+  leaves and the pin it goes to and whether it keeps its ferrule and its marker; where its new way is longer than the
+  wire, the row is a Replace that says by how much it is too short. Its Move end rows name the moved end's new ferrule
+  and marker where they change
+- behaviour-change (scripts): the rework list's rows stand in the order a fitter works (drill and mount, pull and take
+  out, move and re-make ends, add and replace, mark): its CSV and Excel export open with a `heading` row that says so and
+  head each step with a `heading` row and its count; a script that reads `rework.csv` keeps the rows whose first column
+  is `data`. A wire drawn anew to another pin is one `Move end` row where it was a `Pull` and an `Add`
+- behaviour-change: a rework row whose wire part goes to "—" says why in words: no wire part of the workshop stock
+  matches its size and colour, so the lists name no part for it; the "Because" lines of the Rework list… dialog are in
+  the change's own type and colour

@@ -7,8 +7,14 @@
 //! wire whose carrier changed (a junction edit) is the wire of the release that ends at the same two CPs, so it is not
 //! pulled and added again. The same matching gives the wire numbers before and after a change that a preview lists
 //! (doc 16 §7.6). [`rework`] reads the matched pairs as the fitter's work, one [`ReworkItem`] per thing he does, in the
-//! order he does it ([`ReworkAction`]): a wire that only moved on a page or took another route, a new number, a change
-//! of source that keeps the value and a renamed potential are no work and give no item.
+//! order he works ([`ReworkStep`]): a wire that only moved on a page or took another route, a new number, a change of
+//! source that keeps the value and a renamed potential are no work and give no item.
+//!
+//! **The same wire for the fitter.** A wire of the release that is gone and a new wire are one wire to the fitter when
+//! they have the same number, size, colour and wire part and one end on the same CP ([`same_wire`]): a person deleted
+//! a wire and drew it to another pin, and the fitter loosens one end and lands it there. They are read as a kept wire,
+//! so the row is a Move end; and a moved end of any kept wire whose cut length is now longer than the wire's is a
+//! Replace that says by how much it is too short ([`ReworkReason::TooShort`]).
 
 use std::collections::BTreeMap;
 
@@ -95,8 +101,8 @@ fn ends_key<W: AsRef<PhysicalWire>>(r: &W) -> [CpRef; 2] {
     ends
 }
 
-/// What the fitter does, in the order he does it (doc 13 §3.5); a row with several changes takes the first that
-/// applies.
+/// What the fitter does (doc 13 §3.5), in the order a row with several changes takes the first that applies; the rows
+/// stand in the order of [`ReworkAction::step`].
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum ReworkAction {
     /// A device label of the release is gone: the device comes out.
@@ -129,6 +135,64 @@ pub enum ReworkAction {
     Add,
 }
 
+/// The steps of the fitter's work in a built cabinet, in the order he works (doc 13 §3.5): the rework list stands in
+/// this order, each step under its heading.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum ReworkStep {
+    /// Drill and mount: devices, terminals and cables that go in.
+    Mount,
+    /// Pull and take out: wires that are gone, then devices, terminals and cables that come out.
+    Pull,
+    /// Move and re-make ends of wires that stay, and check their lengths.
+    Ends,
+    /// Add and replace: wires laid new.
+    Add,
+    /// Mark: markers and labels that say another text.
+    Mark,
+}
+
+impl ReworkStep {
+    /// Every step, in the order of work.
+    pub const ALL: [ReworkStep; 5] = [
+        ReworkStep::Mount,
+        ReworkStep::Pull,
+        ReworkStep::Ends,
+        ReworkStep::Add,
+        ReworkStep::Mark,
+    ];
+}
+
+impl ReworkAction {
+    /// The step of the work the action belongs to.
+    pub fn step(self) -> ReworkStep {
+        use ReworkAction as A;
+        match self {
+            A::MountDevice | A::AddTerminal | A::AddCable => ReworkStep::Mount,
+            A::Pull | A::RemoveDevice | A::RemoveTerminal | A::RemoveCable => ReworkStep::Pull,
+            A::MoveEnd | A::RemakeEnd | A::CheckLength => ReworkStep::Ends,
+            A::Replace | A::Add => ReworkStep::Add,
+            A::Remark | A::Relabel => ReworkStep::Mark,
+        }
+    }
+}
+
+/// An end that lands on another CP ([`ReworkChange::End`]): the CP it leaves and the one it goes to, the CP where the
+/// wire's other end stays, and what goes along with it as it is.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct MovedEnd {
+    /// The CP it leaves (`-104A1-A1:2`), as the release has it.
+    pub from: String,
+    /// The CP it goes to, as it is now.
+    pub to: String,
+    /// The CP of the wire's other end, which stays; `None` when both ends move.
+    pub stays: Option<String>,
+    /// Its ferrule, twin ferrule or ring lug where it keeps it (the same treatment and part); `None` where it is made
+    /// another way (a Re-make end change at its new CP says how) or takes none.
+    pub made: Option<EndMade>,
+    /// Whether it keeps its marker: it is marked, and its marker says what it said.
+    pub marker: bool,
+}
+
 /// One change of a kept wire, as the Change cell names it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ReworkChange {
@@ -138,8 +202,8 @@ pub enum ReworkChange {
     Colour(Option<ColourSpec>, Option<ColourSpec>),
     /// The wire part, by its part number before and after.
     WirePart(Option<String>, Option<String>),
-    /// An end that lands on another CP: the CP before and after (`-104A1-A1:2`).
-    End(String, String),
+    /// An end that lands on another CP.
+    End(MovedEnd),
     /// An end on the same CP made another way: the CP, and the end before and after.
     RemakeEnd(String, EndMade, EndMade),
     /// A marker on the same CP that says another text: the CP, and its lines before and after (none: not marked).
@@ -283,6 +347,22 @@ pub enum ReworkReason {
     },
     /// The wire part is not named on the wire itself: it follows `from`.
     PartFollows(FollowedFrom),
+    /// The wire part follows the workshop's stock, and no wire part of the stock matches the wire's size and colour:
+    /// the lists name no part for it, as the package's line of the wire list says.
+    NotInStock {
+        /// The wire's size.
+        csa: Option<Csa>,
+        /// The wire's colour.
+        colour: Option<ColourSpec>,
+    },
+    /// The wire is too short for its moved end: its cut length now is `by` longer than the wire's, so a new one is cut
+    /// to reach `to`.
+    TooShort {
+        /// How much longer.
+        by: ew_units::Nm,
+        /// The CP the end goes to.
+        to: String,
+    },
     /// Its way was laid for the wiring of the release; Route lays it again.
     WayGone,
     /// Route laid its way, which it had none of in the release.
@@ -307,10 +387,14 @@ pub struct ReworkItem {
     /// Where a device goes in (Mount device: now) or comes out (Remove device: in the release): its places in the
     /// layout ([`crate::layout::device_places`]); empty for every other row and a device not placed.
     pub places: Vec<crate::layout::DevicePlace>,
+    /// The ends of the wire as the row prints it (0 From, 1 To) whose marker says another text than in the release:
+    /// the markers of a kept wire that the labels of the change print. Empty for a wire pulled or added and a label.
+    pub remarked: Vec<u8>,
 }
 
-/// The rework list between the release `base` and `now` (doc 13 §3.5): the wires of [`wire_changes`] as the fitter's
-/// work, by action and then in the numbering order of the state each row prints.
+/// The rework list between the release `base` and `now` (doc 13 §3.5): the wires of [`wire_changes`], a wire gone and
+/// a new one that are the same wire for the fitter read as one ([`same_wire`]), as the fitter's work, by the step of
+/// the work, then by action, then in the numbering order of the state each row prints.
 pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
     let (before, after) = (base.get::<WireRecordSet>(()), now.get::<WireRecordSet>(()));
     let numbers = |set: &[WireRecord]| -> BTreeMap<Id<Connection>, Option<String>> {
@@ -323,22 +407,30 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
         changes: Vec::new(),
         reasons: Vec::new(),
         places: Vec::new(),
+        remarked: Vec::new(),
     };
     let states = Pair {
         base: State::of(base, &before, &numbers_before),
         now: State::of(now, &after, &numbers_now),
     };
-    let mut items: Vec<ReworkItem> = wire_changes(&before, &after)
+    let mut items: Vec<ReworkItem> = same_wire(base, now, wire_changes(&before, &after))
         .into_iter()
         .filter_map(|pair| match (pair.before, pair.after) {
             (Some(b), None) => Some(wire(ReworkAction::Pull, b)),
             (None, Some(a)) => Some(wire(ReworkAction::Add, a)),
             (Some(b), Some(a)) => {
-                let changes = changes((base, &numbers_before), b, (now, &numbers_now), a);
-                let action = changes.iter().map(action_of).min()?;
+                let (changes, remarked) = changes((base, &numbers_before), b, (now, &numbers_now), a);
+                let mut action = changes.iter().map(action_of).min()?;
+                let mut reasons = reasons(&states, b, a, &changes);
+                // A moved end the wire no longer reaches: a new wire is cut, and the row says by how much.
+                if let Some(short) = too_short(b, a, &changes) {
+                    action = ReworkAction::Replace;
+                    reasons.push(short);
+                }
                 Some(ReworkItem {
-                    reasons: reasons(&states, b, a, &changes),
+                    reasons,
                     changes,
+                    remarked,
                     ..wire(action, a)
                 })
             }
@@ -347,8 +439,73 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
         .collect();
     items.extend(label_work(base, now));
     // Stable: within an action the order of `wire_changes`, each state's numbering order, then the labels' order.
-    items.sort_by_key(|i| i.action);
+    items.sort_by_key(|i| (i.action.step(), i.action));
     items
+}
+
+/// The pairs of `wire_changes` with each wire gone and each new wire that are the same wire for the fitter joined into
+/// one kept pair, in the new wire's place (see the module documentation): the same printed number, size, colour and
+/// wire part, and exactly one end on the same CP. A new wire takes the first such wire gone, in the release's order.
+fn same_wire<'a>(base: &Q, now: &Q, pairs: Vec<WirePair<'a>>) -> Vec<WirePair<'a>> {
+    let size = |r: &WireRecord| r.csa.as_ref().map(|p| p.value.clone());
+    let colour = |r: &WireRecord| r.colour.as_ref().map(|p| p.value.clone());
+    let one_end_kept = |b: &WireRecord, a: &WireRecord| {
+        let kept = |e: &crate::wires::WireEnd| a.wire.ends.iter().any(|x| x.cp == e.cp);
+        b.wire.ends.iter().filter(|e| kept(e)).count() == 1
+    };
+    let same = |b: &WireRecord, a: &WireRecord| {
+        b.number.is_some()
+            && b.number == a.number
+            && size(b) == size(a)
+            && colour(b) == colour(a)
+            && part_number(base, b.wire_part.as_ref()) == part_number(now, a.wire_part.as_ref())
+            && one_end_kept(b, a)
+    };
+    let mut gone: Vec<Option<&'a WireRecord>> = pairs
+        .iter()
+        .map(|p| match (p.before, p.after) {
+            (Some(b), None) => Some(b),
+            _ => None,
+        })
+        .collect();
+    let mut out = Vec::with_capacity(pairs.len());
+    for pair in pairs {
+        match (pair.before, pair.after) {
+            (None, Some(a)) => {
+                let found = gone.iter_mut().find(|g| g.is_some_and(|b| same(b, a)));
+                out.push(WirePair {
+                    before: found.and_then(Option::take),
+                    after: Some(a),
+                });
+            }
+            (Some(_), None) => {}
+            _ => out.push(pair),
+        }
+    }
+    // The wires gone that no new wire took, in the release's order.
+    out.extend(gone.into_iter().flatten().map(|b| WirePair {
+        before: Some(b),
+        after: None,
+    }));
+    out
+}
+
+/// [`ReworkReason::TooShort`] for a kept wire `b` → `a` whose change moves an end and whose cut length is now longer
+/// than it was; `None` where either length is not known (missing, or after "≈" on a way that no longer holds).
+fn too_short(b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -> Option<ReworkReason> {
+    let to = changes.iter().find_map(|c| match c {
+        ReworkChange::End(m) => Some(m.to.clone()),
+        _ => None,
+    })?;
+    let known = |l: WireLength| match l {
+        WireLength::Typed(n) | WireLength::Routed { length: n, .. } => Some(n),
+        WireLength::Stale { .. } | WireLength::WithCable(_) | WireLength::Missing => None,
+    };
+    let (was, is) = (known(b.length)?, known(a.length)?);
+    (is > was).then(|| ReworkReason::TooShort {
+        by: ew_units::Nm(is.0 - was.0),
+        to,
+    })
 }
 
 /// The labels of devices, terminals, strips and cables between the two states (doc 13 §3.5): one gone (Remove
@@ -378,6 +535,7 @@ fn label_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
             (ReworkAction::RemoveDevice, LabelTarget::Device(d)) => crate::layout::device_places(base, *d),
             _ => Vec::new(),
         },
+        remarked: Vec::new(),
     };
     let mut out = Vec::new();
     for b in before.iter().filter(kept) {
@@ -433,13 +591,13 @@ fn action_of(change: &ReworkChange) -> ReworkAction {
 type Numbers = BTreeMap<Id<Connection>, Option<String>>;
 
 /// What changed on a kept wire, `b` in the release and `a` now, each state with its wires' numbers; the values, never
-/// their sources.
+/// their sources. With them the ends of `a` (0 From, 1 To) whose marker says another text ([`ReworkItem::remarked`]).
 fn changes(
     (base, numbers_base): (&Q, &Numbers),
     b: &WireRecord,
     (now, numbers_now): (&Q, &Numbers),
     a: &WireRecord,
-) -> Vec<ReworkChange> {
+) -> (Vec<ReworkChange>, Vec<u8>) {
     let mut out = Vec::new();
     let size = |r: &WireRecord| r.csa.as_ref().map(|p| p.value.clone());
     let (size_b, size_a) = (size(b), size(a));
@@ -467,44 +625,55 @@ fn changes(
     } else {
         [(b0, a0), (b1, a1)]
     };
-    for (end_b, end_a) in pairs {
-        if end_b != end_a {
-            out.push(ReworkChange::End(
-                end_label(base, b, end_b),
-                end_label(now, a, end_a),
-            ));
-        }
-    }
-    // An end kept on its CP that is made another way: its treatment (a twin ferrule by its partner wire, not by the
-    // partner's number) or its part.
-    for (end_b, end_a) in pairs {
-        let at = |r: &WireRecord, cp: CpRef| r.wire.ends.iter().position(|e| e.cp == cp);
-        let (Some(ib), Some(ia)) = (at(b, end_b), at(a, end_a)) else {
+    let at = |r: &WireRecord, cp: CpRef| r.wire.ends.iter().position(|e| e.cp == cp).unwrap_or(0);
+    let lines = |e: &EndRecord| match &e.marker {
+        crate::marking::MarkerText::Lines(l) => l.clone(),
+        crate::marking::MarkerText::NotMarked(_) => Vec::new(),
+    };
+    // Whether an end is made as it was: its treatment (a twin ferrule by its partner wire, not by the partner's number)
+    // and its part.
+    let same_made = |eb: &EndRecord, ea: &EndRecord| {
+        eb.treatment == ea.treatment
+            && part_number(base, eb.part.map(PartRef::new).as_ref())
+                == part_number(now, ea.part.map(PartRef::new).as_ref())
+    };
+    for (k, (end_b, end_a)) in pairs.into_iter().enumerate() {
+        if end_b == end_a {
             continue;
-        };
+        }
+        let (eb, ea) = (&b.ends[at(b, end_b)], &a.ends[at(a, end_a)]);
+        let (other_b, other_a) = pairs[1 - k];
+        let keeps = matches!(
+            ea.treatment,
+            EndTreatment::Ferrule { .. } | EndTreatment::TwinFerrule { .. } | EndTreatment::RingLug
+        );
+        out.push(ReworkChange::End(MovedEnd {
+            from: end_label(base, b, end_b),
+            to: end_label(now, a, end_a),
+            stays: (other_b == other_a).then(|| end_label(now, a, other_a)),
+            made: (keeps && same_made(eb, ea)).then(|| made(now, numbers_now, ea)),
+            marker: !lines(ea).is_empty() && lines(eb) == lines(ea),
+        }));
+    }
+    // An end made another way and a marker that says another text, on the same CP or on the CP a moved end goes to.
+    let mut remarked = Vec::new();
+    for (end_b, end_a) in pairs {
+        let (ib, ia) = (at(b, end_b), at(a, end_a));
         let (eb, ea) = (&b.ends[ib], &a.ends[ia]);
-        if end_b == end_a
-            && (eb.treatment != ea.treatment
-                || part_number(base, eb.part.map(PartRef::new).as_ref())
-                    != part_number(now, ea.part.map(PartRef::new).as_ref()))
-        {
+        if !same_made(eb, ea) {
             out.push(ReworkChange::RemakeEnd(
                 end_label(now, a, end_a),
                 made(base, numbers_base, eb),
                 made(now, numbers_now, ea),
             ));
         }
-        // The marker on the same CP that says another text (doc 13 §3.5 Re-mark).
-        let lines = |e: &EndRecord| match &e.marker {
-            crate::marking::MarkerText::Lines(l) => l.clone(),
-            crate::marking::MarkerText::NotMarked(_) => Vec::new(),
-        };
-        if end_b == end_a && lines(eb) != lines(ea) {
+        if lines(eb) != lines(ea) {
             out.push(ReworkChange::Remark(
                 end_label(now, a, end_a),
                 lines(eb),
                 lines(ea),
             ));
+            remarked.push(u8::try_from(ia).unwrap_or(0));
         }
     }
     // A length is compared by its value: a way laid again to the same length, or one gone stale, is no change.
@@ -515,7 +684,7 @@ fn changes(
     if changed {
         out.push(ReworkChange::Length(b.length, a.length));
     }
-    out
+    (out, remarked)
 }
 
 /// An end as a Re-make end change prints it, the twin partner by its number in `numbers`.
@@ -582,8 +751,8 @@ struct Pair<'a> {
 ///   site ([`ReworkReason::SiteApart`]); the new partner new on the clamp ([`ReworkReason::Joined`]), of another size,
 ///   or freed because its own partner of the release was pulled, moved off or resized; else the workshop's Ferrules or Two wires
 ///   in one clamp, or the clamp's part, where they changed; a part alone re-made, the workshop's Stock.
-/// - Move end: the device the end landed on is gone.
-/// - Check length (a length no person typed): the way gone stale and why, the way laid for the release's wiring gone,
+/// - Move end: the device the end landed on is gone. (A moved end the wire no longer reaches is [`too_short`]'s.)
+/// - Check length (a length no person typed, of a wire whose ends stay): the way gone stale and why, the way laid for the release's wiring gone,
 ///   the way laid where there was none, laid again (another run or door crossing), and each of Reserve per end, Door
 ///   loop (a way into a door) and Cut to that changed.
 fn reasons(s: &Pair, b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -> Vec<ReworkReason> {
@@ -713,8 +882,10 @@ fn reasons(s: &Pair, b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -
             out.push(ReworkReason::DeviceGone(crate::short_tag(s.base.q, d)));
         }
     }
-    // A length no person typed.
-    if changes.iter().any(|c| matches!(c, ReworkChange::Length(..))) {
+    // A length no person typed, on a wire whose ends stay: a moved end's new way is the row's own change.
+    if changes.iter().any(|c| matches!(c, ReworkChange::Length(..)))
+        && !changes.iter().any(|c| matches!(c, ReworkChange::End(..)))
+    {
         // A way that went stale, or stale for another reason.
         if let WireLength::Stale { why, .. } = a.length
             && !matches!(b.length, WireLength::Stale { why: was, .. } if was == why)
@@ -780,7 +951,8 @@ fn follows(now: &State, a: &WireRecord, size: bool) -> Option<ReworkReason> {
 }
 
 /// What the wire part of `a` follows when it is not named on the wire's own connections: the source of the one its
-/// chain names, else the workshop's stock; `None` when the wire names it.
+/// chain names, else the workshop's stock, or that the stock has none of its size and colour
+/// ([`ReworkReason::NotInStock`]); `None` when the wire names it.
 fn part_follows(now: &State, a: &WireRecord) -> Option<ReworkReason> {
     let props = a.wire.potentials.iter().find_map(|p| {
         now.q
@@ -791,6 +963,12 @@ fn part_follows(now: &State, a: &WireRecord) -> Option<ReworkReason> {
     });
     let from = match props.and_then(|p| p.wire_part) {
         Some(named) => followed_from(now, a, &named.source)?,
+        None if a.wire_part.is_none() => {
+            return Some(ReworkReason::NotInStock {
+                csa: a.csa.as_ref().map(|p| p.value.clone()),
+                colour: a.colour.as_ref().map(|p| p.value.clone()),
+            });
+        }
         None => FollowedFrom::Stock,
     };
     Some(ReworkReason::PartFollows(from))

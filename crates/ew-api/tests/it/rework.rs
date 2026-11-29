@@ -510,8 +510,9 @@ fn the_labels_for_the_changes_hold_a_new_strips_marker() {
 }
 
 /// A row a person did not make by name says why (doc 13 §3.5): 101.15 made 1.5 mm² on its own connection, as its
-/// Size cell would, is a Replace whose only reason is its wire part's (the stock gives it by size and colour, and has
-/// none of 1.5 mm² DBU), and 101.14, its twin ferrule's partner at -101G1:+#1, is re-made because of it. 104.8 has no connection of its own: set on the one it shares with 104.4, the size reaches both, and
+/// Size cell would, is a Replace whose only reason is its wire part's: the stock gives it by size and colour and has
+/// none of 1.5 mm² DBU, which the row says in words. 101.14, its twin ferrule's partner at -101G1:+#1, is re-made
+/// because of it. 104.8 has no connection of its own: set on the one it shares with 104.4, the size reaches both, and
 /// 104.8's row says so.
 #[test]
 fn a_consequence_says_why_it_is_there() {
@@ -538,7 +539,9 @@ fn a_consequence_says_why_it_is_there() {
     let by_hand = row(&csv, "101.15");
     assert!(
         by_hand.starts_with("data,Replace,101.15,")
-            && by_hand.ends_with(",the workshop's Stock gives its wire part by its size and colour"),
+            && by_hand.ends_with(
+                ",\"no wire part of the workshop stock matches 1.5 mm² DBU, so the lists name no part for it\""
+            ),
         "{by_hand}"
     );
     let partner = row(&csv, "101.14");
@@ -600,6 +603,63 @@ fn the_labels_for_the_changes_are_named() {
     assert!(
         wires.iter().any(|n| n == "102.10 at -X1021:3/a · -102S3:13"),
         "{wires:?}"
+    );
+}
+
+/// The sample with 104.5 deleted and drawn anew from -X1041:2 to the DI module's input 4, its length typed `mm`, and
+/// its rework list against the release in `dir` as CSV: the rows of 104.5.
+fn redrawn(dir: &Path, mm: i64) -> Vec<String> {
+    let sample = common::sample();
+    let q = sample.query();
+    let (moved, module) = (wire(&sample, "104.5"), device(&sample, "-104A1-A1"));
+    let (input_2, input_4) = (cp(&q, module, "2"), cp(&q, module, "4"));
+    drop(q);
+    drop(sample);
+    let (project, mut records, lib) = common::sample_records();
+    for r in &mut records {
+        if let Record::Connection(c) = r
+            && c.id == moved
+        {
+            c.id = Id::from_uuid(Uuid::from_u128(0x019b_76da_ffff_7000_8000_0000_0000_0020));
+            if c.a == input_2 {
+                c.a = input_4.clone();
+            } else {
+                c.b = input_4.clone();
+            }
+            c.overrides.length = Some(Nm(mm * 1_000_000));
+        }
+    }
+    let now = common::session_of(project, records, lib);
+    let rework = now
+        .rework(&ReworkBase::File(archive_of(dir)))
+        .expect("the archive opens");
+    let csv = now.rework_csv(&rework);
+    csv.lines()
+        .filter(|l| l.split(',').nth(2) == Some("104.5"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// A wire deleted and drawn anew from the same terminal to another pin is the same wire for the fitter (doc 13 §3.5):
+/// one row, Move end, that names the end that stays, the pin it leaves and the pin it goes to; where the new way is
+/// longer than the wire, a Replace that says by how much it is too short.
+#[test]
+fn a_wire_drawn_anew_to_another_pin_is_one_moved_end() {
+    let base = ew_testdir::Tmp::new("ew-rework-redrawn");
+    let dir = released_copy(&base);
+    let shorter = redrawn(&dir, 500);
+    assert_eq!(shorter.len(), 1, "{shorter:?}");
+    assert!(
+        shorter[0].starts_with("data,Move end,104.5,")
+            && shorter[0].contains("end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays"),
+        "{shorter:?}"
+    );
+    let longer = redrawn(&dir, 5000);
+    assert_eq!(longer.len(), 1, "{longer:?}");
+    assert!(
+        longer[0].starts_with("data,Replace,104.5,")
+            && longer[0].contains(" mm too short to reach -104A1-A1:4: a new wire is cut"),
+        "{longer:?}"
     );
 }
 

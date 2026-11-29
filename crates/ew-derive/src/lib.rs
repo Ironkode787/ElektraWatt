@@ -230,7 +230,7 @@ pub use q::{Cycle, IdxView, Q, TableView};
 pub use query::{Changes, Policy, Query};
 // The rework list between a release and now (doc 13 §3.5).
 pub use rework::{
-    FollowedFrom, ReworkAction, ReworkChange, ReworkItem, ReworkReason, ReworkSubject, WirePair,
+    FollowedFrom, MovedEnd, ReworkAction, ReworkChange, ReworkItem, ReworkReason, ReworkStep, ReworkSubject, WirePair,
     WorkshopSetting, rework, wire_changes,
 };
 pub use settings::{

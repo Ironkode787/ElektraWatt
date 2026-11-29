@@ -44,8 +44,18 @@ pub struct ReworkRelease {
 pub struct Rework {
     /// The rows (`ew_reports::kinds::rework_rows`).
     pub set: RowSet,
-    /// The number of rows of each action, in the order of the actions; an action without a row is left out.
+    /// The number of rows of each action, in the order of the rows; an action without a row is left out.
     pub counts: Vec<(ReworkAction, usize)>,
+}
+
+impl Rework {
+    /// Whether row `i` of the list is a heading (the order of work, a step of it), not a thing to do.
+    pub fn is_heading(&self, i: usize) -> bool {
+        self.set
+            .rows
+            .get(i)
+            .is_some_and(|r| r.kind == ew_reports::RowKind::Heading)
+    }
 }
 
 /// Why a rework list could not be made.

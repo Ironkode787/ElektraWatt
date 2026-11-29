@@ -17,6 +17,22 @@ use crate::components;
 /// The share of the window's height the rows take before they scroll.
 const ROWS_HEIGHT_SHARE: f32 = 0.5;
 
+/// A heading across a row of the grid: its words in the headings' style, painted from the row's first cell over the
+/// cells beside it, which the row leaves empty, so that the first column keeps the width of the actions.
+fn row_heading(ui: &mut Ui, t: &crate::theme::Tokens, words: &str) {
+    let text: egui::WidgetText = components::small_secondary(t, words).strong().into();
+    let galley = text.into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Body,
+    );
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(0.0, galley.size().y), egui::Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, words));
+    ui.painter()
+        .galley(rect.min, galley, ui.visuals().text_color());
+}
+
 /// The dialog's content.
 pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
     let t = components::tokens(ui);
@@ -87,10 +103,19 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
                         ui.label(components::small_secondary(&t, heading).strong());
                     }
                     ui.end_row();
-                    for row in &list.rows {
+                    for (n, row) in list.rows.iter().enumerate() {
+                        // A step of the work with its count heads its rows (the order itself is the work line's).
+                        if row.heading {
+                            if n > 0 {
+                                row_heading(ui, &t, &row.cells.join(""));
+                                ui.end_row();
+                            }
+                            continue;
+                        }
                         for (i, cell) in row.cells.iter().enumerate() {
                             // The action leads the row; the change takes the rest of the width, and why the row is
-                            // there stands under it.
+                            // there stands under it, read as the change is (doc 16a §4: primary text for what must be
+                            // read).
                             if i == 0 {
                                 ui.label(components::body_strong(&t, cell));
                             } else if i + 1 == row.cells.len() {
@@ -99,7 +124,7 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
                                     if !row.because.is_empty() {
                                         let line =
                                             strings::format(key!("rework-because-line"), &[&row.because]);
-                                        ui.add(egui::Label::new(components::body_secondary(&t, line)).wrap());
+                                        ui.add(egui::Label::new(components::body(&t, line)).wrap());
                                     }
                                 });
                             } else {

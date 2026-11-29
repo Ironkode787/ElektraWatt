@@ -10,13 +10,15 @@ use ew_derive::{Q, ReworkAction, ReworkItem, ReworkSubject};
 use super::conn::Wires;
 use super::wire_list::{WireList, wire_row};
 use crate::kind::ReportKindDef;
-use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
+use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowKind, RowSet};
 
 /// The rows of the rework list between the release `base` and `now` (`ew_derive::rework`): Action, the wire list's
 /// printed columns but Pages (`ReportKindDef::printed`: a rework row is a wire to pull or lay, not a place in the
 /// drawing set) with their cells (a pulled wire as the release had it, every other row as it is now), Change, the
 /// row's changes in words (for a device that goes in or comes out, where it stands), and Because, why the row is there
-/// where nobody changed its wire by name.
+/// where nobody changed its wire by name. The rows stand in the order of the work (`ReworkAction::step`, in which
+/// `ew_derive::rework` gives them): a heading row first that says so, then each step under a heading row with its rows'
+/// count.
 pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
     let list = WireList.columns();
     let picked: Vec<usize> = (WireList.printed().unwrap_or_default().iter())
@@ -29,7 +31,7 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
     columns.push(ColumnDef::new("reason", CellType::Text, text!("column-reason")).weighted(20));
     let (base_wires, now_wires) = (Wires::of(base), Wires::of(now));
     let mut set = RowSet::new(columns);
-    set.rows = items
+    let data: Vec<Row> = items
         .iter()
         .enumerate()
         .map(|(n, item)| {
@@ -106,6 +108,36 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
             }
         })
         .collect();
+    if items.is_empty() {
+        return set;
+    }
+    // The order of work in a heading row first, then each step under its heading.
+    let heading = |name: &str, t: &ew_l10n::Text, width: usize| {
+        let mut cells = vec![Cell::Empty; width];
+        cells[0] = words(t);
+        Row {
+            id: RowId(vec![RowKey::Name(name.to_owned())]),
+            kind: RowKind::Heading,
+            cells,
+            links: Vec::new(),
+            sources: Vec::new(),
+        }
+    };
+    let width = set.columns.len();
+    set.rows
+        .push(heading("order", &ew_derive::text::rework_order(), width));
+    let mut step = None;
+    for (item, row) in items.iter().zip(data) {
+        let now_step = item.action.step();
+        if step != Some(now_step) {
+            step = Some(now_step);
+            let rows = items.iter().filter(|i| i.action.step() == now_step).count();
+            let title = ew_derive::text::rework_step_heading(now_step, rows);
+            set.rows
+                .push(heading(&format!("step-{now_step:?}"), &title, width));
+        }
+        set.rows.push(row);
+    }
     set
 }
 

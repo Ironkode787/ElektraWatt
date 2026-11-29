@@ -42,7 +42,8 @@ pub enum Against {
 /// and markers are the export's, and the change names those that change.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ReworkList {
-    /// The work counted in one line ("The work: 3 wires to pull, 1 wire to replace."); "nothing to change" without rows.
+    /// The work counted in one line, in the order a fitter does it ("The work, in the order a fitter does it: 3 wires to
+    /// pull, 1 wire to replace."); "nothing to change" without rows.
     pub work: String,
     /// The column headings, Change last.
     pub header: Vec<String>,
@@ -53,10 +54,12 @@ pub struct ReworkList {
 /// One row of the Rework list… dialog.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ReworkRow {
-    /// Its cells under [`ReworkList::header`], the change last.
+    /// Its cells under [`ReworkList::header`], the change last; a heading's words alone.
     pub cells: Vec<String>,
     /// Why the row is there where nobody changed its wire by name; empty for every other row.
     pub because: String,
+    /// Whether it is a heading: the order of work, or a step of it with its count ("Drill and mount (1)").
+    pub heading: bool,
 }
 
 /// The columns of the rework list the dialog shows, by key, in their order: the action and the wire, then the change.
@@ -87,9 +90,21 @@ fn dialog_rows(session: &ew_api::Session, rework: &ew_api::Rework) -> (Vec<Strin
     };
     let rows = rows
         .iter()
-        .map(|r| ReworkRow {
-            cells: pick(r),
-            because: because.and_then(|i| r.get(i)).cloned().unwrap_or_default(),
+        .enumerate()
+        .map(|(i, r)| {
+            if rework.is_heading(i) {
+                ReworkRow {
+                    cells: r.first().cloned().into_iter().collect(),
+                    because: String::new(),
+                    heading: true,
+                }
+            } else {
+                ReworkRow {
+                    cells: pick(r),
+                    because: because.and_then(|i| r.get(i)).cloned().unwrap_or_default(),
+                    heading: false,
+                }
+            }
         })
         .collect();
     (pick(&header), rows)

@@ -418,6 +418,58 @@ pub fn rework_action(action: ReworkAction) -> Text {
     }
 }
 
+/// An end as the rework list names how it is made ("ferrule 0.75 GY", "twin 0.75 GY · 104.6"); "—" for none.
+fn end_made(e: &crate::rework::EndMade) -> TextArg {
+    end_treatment(
+        &e.treatment,
+        e.colour.as_ref(),
+        e.stud.as_deref(),
+        e.partner.as_deref(),
+        &|d| d.to_string(),
+    )
+    .map_or_else(|| "—".into(), TextArg::from)
+}
+
+/// A step of the rework list's work in words (doc 13 §3.5): "Drill and mount", "Mark".
+pub fn rework_step(step: crate::rework::ReworkStep) -> Text {
+    use crate::rework::ReworkStep as S;
+    match step {
+        S::Mount => text!("rework-step-mount"),
+        S::Pull => text!("rework-step-pull"),
+        S::Ends => text!("rework-step-ends"),
+        S::Add => text!("rework-step-add"),
+        S::Mark => text!("rework-step-mark"),
+    }
+}
+
+/// A step with its number in the order of work, from 1: "2. Pull and take out".
+fn rework_step_numbered(step: crate::rework::ReworkStep) -> Text {
+    let at = crate::rework::ReworkStep::ALL.iter().position(|s| *s == step);
+    text!(
+        "rework-step-numbered",
+        at.map_or(0, |i| i + 1).to_string(),
+        rework_step(step)
+    )
+}
+
+/// The line the rework list opens with: the order of work, every step in it, numbered (doc 13 §3.5).
+pub fn rework_order() -> Text {
+    let steps: Vec<TextArg> = crate::rework::ReworkStep::ALL
+        .into_iter()
+        .map(|s| TextArg::from(rework_step_numbered(s)))
+        .collect();
+    let between = || text!("rework-changes-between");
+    text!(
+        "rework-order",
+        Text::bare(ew_l10n::List::new(steps, between(), between()))
+    )
+}
+
+/// A step's heading with the number of rows under it: "2. Pull and take out (3)".
+pub fn rework_step_heading(step: crate::rework::ReworkStep, rows: usize) -> Text {
+    text!("rework-step-heading", rework_step_numbered(step), rows.to_string())
+}
+
 /// A change of the rework list in words (doc 13 §3.5): "size 1.5 → 2.5 mm²", "colour BK → BU", "end -104A1-A1:2 →
 /// -104A1-A1:4", "length 600 → 650 mm"; a value that is not there is "—", the unit stands once, after the new value.
 pub fn rework_change(change: &ReworkChange) -> Text {
@@ -437,19 +489,25 @@ pub fn rework_change(change: &ReworkChange) -> Text {
         ReworkChange::WirePart(b, a) => {
             text!("rework-change-wire-part", or_none(b.clone()), or_none(a.clone()))
         }
-        ReworkChange::End(b, a) => text!("rework-change-end", b.clone(), a.clone()),
-        ReworkChange::RemakeEnd(at, b, a) => {
-            let words = |e: &crate::rework::EndMade| -> TextArg {
-                end_treatment(
-                    &e.treatment,
-                    e.colour.as_ref(),
-                    e.stud.as_deref(),
-                    e.partner.as_deref(),
-                    &|d| d.to_string(),
-                )
-                .map_or_else(|| NONE.into(), TextArg::from)
+        ReworkChange::End(m) => {
+            let end = match &m.stays {
+                Some(stays) => text!("rework-change-end-stays", m.from.clone(), m.to.clone(), stays.clone()),
+                None => text!("rework-change-end", m.from.clone(), m.to.clone()),
             };
-            text!("rework-change-remake", at.clone(), words(b), words(a))
+            // What goes along with the end as it is: its ferrule or lug, its marker.
+            let keeps = match (m.made.as_ref().map(end_made), m.marker) {
+                (Some(made), true) => Some(text!("rework-change-keeps-both", made)),
+                (Some(made), false) => Some(text!("rework-change-keeps-made", made)),
+                (None, true) => Some(text!("rework-change-keeps-marker")),
+                (None, false) => None,
+            };
+            match keeps {
+                Some(keeps) => text!("rework-change-end-keeps", end, keeps),
+                None => end,
+            }
+        }
+        ReworkChange::RemakeEnd(at, b, a) => {
+            text!("rework-change-remake", at.clone(), end_made(b), end_made(a))
         }
         ReworkChange::Remark(at, b, a) => {
             let lines = |l: &[String]| {
@@ -567,6 +625,19 @@ pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
             (false, FollowedFrom::Cable(c)) => text!("rework-reason-colour-cable", c.clone()),
             (_, FollowedFrom::Stock) => text!("rework-reason-part-stock"),
         },
+        ReworkReason::NotInStock { csa, colour } => {
+            let kind: Vec<String> = [
+                csa.as_ref().and_then(csa_with_unit),
+                colour.as_ref().map(colour_text),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            text!("rework-reason-not-in-stock", kind.join(" "))
+        }
+        ReworkReason::TooShort { by, to } => {
+            text!("rework-reason-too-short", mm_exact(i128::from(by.0)), to.clone())
+        }
         ReworkReason::WayGone => text!("rework-reason-way-gone"),
         ReworkReason::Laid => text!("rework-reason-laid"),
         ReworkReason::Rerouted => text!("rework-reason-rerouted"),

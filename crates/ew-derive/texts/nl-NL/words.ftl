@@ -210,6 +210,19 @@ rework-change-size = doorsnede { $p0 } → { $p1 }
 rework-change-colour = kleur { $p0 } → { $p1 }
 rework-change-wire-part = draadartikel { $p0 } → { $p1 }
 rework-change-end = einde { $p0 } → { $p1 }
+rework-change-end-stays = einde { $p0 } → { $p1 }, het einde op { $p2 } blijft
+rework-change-end-keeps = { $p0 }; { $p1 }
+rework-change-keeps-both = het houdt zijn { $p0 } en zijn merker
+rework-change-keeps-made = het houdt zijn { $p0 }
+rework-change-keeps-marker = het houdt zijn merker
+rework-step-mount = Boren en monteren
+rework-step-pull = Uittrekken en demonteren
+rework-step-ends = Einden verleggen en opnieuw afwerken
+rework-step-add = Toevoegen en vervangen
+rework-step-mark = Merken
+rework-step-numbered = { $p0 }. { $p1 }
+rework-step-heading = { $p0 } ({ $p1 })
+rework-order = De regels staan in de volgorde waarin een monteur werkt, stap voor stap: { $p0 }.
 rework-change-remake = op { $p0 }: { $p1 } → { $p2 }
 rework-change-remark = merker op { $p0 }: { $p1 } → { $p2 }
 rework-change-relabel = { $p0 } → { $p1 }
@@ -250,6 +263,8 @@ rework-reason-way-gone = zijn loop was gelegd voor de bedrading van de vrijgave:
 rework-reason-laid = Routeren heeft zijn loop gelegd
 rework-reason-rerouted = Routeren heeft zijn loop opnieuw gelegd
 rework-reason-way-stale = zijn loop klopt niet meer: { $p0 }
+rework-reason-not-in-stock = geen draadartikel van de werkplaatsvoorraad past bij { DECIMAL($p0) }, dus de lijsten noemen er geen artikel voor
+rework-reason-too-short = hij is { $p0 } mm te kort om { $p1 } te bereiken: er wordt een nieuwe draad geknipt
 
 ## An end's treatment, as the wire list's end cell prints it (doc 13 §4.4)
 

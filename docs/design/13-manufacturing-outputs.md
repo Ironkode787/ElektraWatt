@@ -397,14 +397,29 @@ states.
 junction edit) is matched by its two end CPs, so it is not pulled and added again. The same matching gives the wire
 numbers before and after a change that a preview lists ([16](16-ux-ui.md) §7.6): one function of `ew-derive`.
 
-**What a row says.** One row per thing the fitter does, in the order he does it:
+**The same wire for the fitter.** A wire of the release that is gone and a new wire are one wire to the fitter when
+they have the same number, cross-section, colour and wire part and exactly one end on the same CP: a person deleted the
+wire and drew it to another pin, and the fitter loosens one end and lands it there. The rework list reads them as a
+kept wire (`ew_derive::rework`, the one place), so the row is a Move end. A moved end of a kept wire whose cut length
+is now longer than the wire's is a Replace instead, which says by how much the wire is too short; where either length
+is not known (none, or "≈" on a way that no longer holds) the end is moved. A new wire takes the first such wire gone,
+in the release's order; a cable's core has no number and is never joined so. The preview's numbers (above) keep the
+plain matching.
+
+**The order of work.** The rows stand in the order a fitter works, each step under a heading with its rows' count, and
+the list's first line says so: 1. Drill and mount (Mount device, Add terminal, Add cable); 2. Pull and take out (Remove
+device, Remove terminal, Remove cable, Pull); 3. Move and re-make ends (Move end, Re-make end, Check length); 4. Add and
+replace (Replace, Add); 5. Mark (Re-mark, Re-label). Within a step the rows follow the table below, then the numbering
+order of the state each row prints. The steps are `ReworkStep`, declared once with the actions they hold.
+
+**What a row says.** One row per thing the fitter does:
 
 | Action | When | The Change cell |
 |---|---|---|
 | Remove device, Remove terminal, Remove cable | a device label, terminal marker or cable marker of the release is gone | a device: where it stood in the release (below); else — |
 | Pull | a wire of the release is gone | — |
-| Replace | a kept wire changed its cross-section, colour or wire part | `size 1.5 → 2.5 mm²` and every other change |
-| Move end | an end of a kept wire lands on another CP | `end -104A1-A1:2 → -104A1-A1:4` and the markers that follow |
+| Replace | a kept wire changed its cross-section, colour or wire part, or is too short for its moved end | `size 1.5 → 2.5 mm²` and every other change |
+| Move end | an end of a kept wire lands on another CP | `end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays; it keeps its ferrule 0.75 GY and its marker`, then how the moved end is made anew and the markers that follow (a Re-make end and a Re-mark change at its new CP) |
 | Re-make end | an end's treatment or part changed | `at -104E1:X2: twin 0.75 · 104.7 → ferrule 0.75` |
 | Check length | the length changed | `length 600 → 650 mm` |
 | Re-mark | a marker's text changed | `marker at -101Q1:1: -X1011:L1 → -X1012:L1` |
@@ -430,7 +445,8 @@ partner that is a cable's core, which has no number to name it by) gets none rat
 | Row | Cause | Because |
 |---|---|---|
 | Replace | a size or a colour not set on the wire's own connection | "its size is set on a connection it shares with 104.4", "its potential 24V sets its size", "the project's wiring rules give its size", "its cable -103W1 gives its size" (the colour alike) |
-| Replace | a wire part not named on the wire | "its wire part is set on a connection it shares with 104.4", "its potential 24V sets its wire part", "the project's wiring rules give its wire part", "the workshop's Stock gives its wire part by its size and colour" |
+| Replace | a wire part not named on the wire | "its wire part is set on a connection it shares with 104.4", "its potential 24V sets its wire part", "the project's wiring rules give its wire part", "the workshop's Stock gives its wire part by its size and colour"; where the stock has none of the wire's size and colour, "no wire part of the workshop stock matches 4 mm² DBU, so the lists name no part for it", the fact the package's line of the wire list names (13-package §8.5) |
+| Replace | a moved end the wire no longer reaches | "it is 15 mm too short to reach -104A1-A1:3: a new wire is cut" |
 | Re-make end (the end on the same clamp, not set by hand; the wire's own size and wire part kept, which re-make it in the row itself; its colour does not) | its twin partner of the release pulled, moved off the clamp or of another size | "its twin ferrule's partner 104.9 at -104A1:M is pulled", "… changed size", "… no longer lands on -104A1:M" |
 | | its twin partner of the release still on the clamp, one of the two now made on site and the other in the shop (§4.3 rule 3) | "its twin ferrule's partner 104.8 at -104A1:L+ is made on site, this wire in the shop", "this wire is made on site, its twin ferrule's partner … in the shop" |
 | | a new partner that did not land on the clamp in the release | "104.7 now lands on -104A1:M as well" |
@@ -438,17 +454,20 @@ partner that is a cable's core, which has no number to name it by) gets none rat
 | | none of these: the workshop's Ferrules or Two wires in one clamp, or the clamp's part, where they changed | "the workshop's Two wires in one clamp changed", "the part at -104A1:M says other things of its clamp" |
 | | the same treatment with another part | "the workshop's Stock changed" |
 | Move end | off a device that is gone | "-104E2 is removed" |
-| Check length (a length no person typed) | the way no longer holds; the way laid for the release's wiring gone; a way where there was none; another run or door crossing; a workshop setting the length is made with | "its way no longer holds: …" (the stale way's reason, [12-3d](12-3d-routing-thermal.md) §8.5), "its way was laid for the wiring of the release: Route lays it again", "Route laid its way", "Route laid its way again", "the workshop's Reserve per end changed" (Door loop for a way into a door, Cut to, by name) |
+| Check length (a length no person typed, of a wire whose ends stay: a moved end's new length is its row's own change) | the way no longer holds; the way laid for the release's wiring gone; a way where there was none; another run or door crossing; a workshop setting the length is made with | "its way no longer holds: …" (the stale way's reason, [12-3d](12-3d-routing-thermal.md) §8.5), "its way was laid for the wiring of the release: Route lays it again", "Route laid its way", "Route laid its way again", "the workshop's Reserve per end changed" (Door loop for a way into a door, Cut to, by name) |
 
 **What it does not report**: a wire that only moved on a page or took another route, a new number while no marker
 changes (with destination marking a renumber needs no work; a twin ferrule is compared by its partner wire, not by the
 partner's number), a change of source that keeps the value (a size that
 moves from the wire to the profile), a potential renamed while no marker names it. Tubes are the fluid lists'.
 
-**Where it goes.** The Rework list… dialog shows each row's action and wire (No., From, CP, To, CP, Colour, mm², Length)
-and its change, which takes the rest of the dialog's width, with "Because: …" under it; the ends' treatments, parts,
-strip lengths and markers are the export's, and the change names those that change. It exports the rows as XLSX and
-CSV through the list's writers;
+**Where it goes.** The Rework list… dialog counts the work in one line in the order of work ("The work, in the order a
+fitter does it: 1 device to mount, 1 wire to pull, …"), then shows each step's heading and under it each row's action
+and wire (No., From, CP, To, CP, Colour, mm², Length) and its change, which takes the rest of the dialog's width, with
+"Because: …" under it in the change's own type and colour, since it is read as the change is ([16a](16a-design-language.md)
+§4: `type.body`, `color.text.primary`); the ends' treatments, parts, strip lengths and markers are the export's, and the
+change names those that change. It exports the rows as XLSX and CSV through the list's writers, the order of work and
+each step as a heading row (`heading` in the CSV's first column, as the wire list's headings are);
 Labels for these changes… writes the label files of the new and changed markers and labels only (§5.4). A rework list
 is not a page of the drawing set: it compares with a file outside the project.
 
