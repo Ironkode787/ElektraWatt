@@ -403,20 +403,37 @@ fn new_project_dialog_lines(d: &crate::shell::NewProjectDialog, lines: &mut Vec<
 fn templates_dialog_lines(d: &crate::shell::TemplatesDialog, lines: &mut Vec<String>) {
     if d.rows.is_empty() {
         lines.push(format!("  label \"{}\"", strings::text(key!("templates-none"))));
+    } else {
+        lines.push(format!(
+            "  label \"{}\"",
+            strings::text(key!("start-starts-from"))
+        ));
     }
     for (i, row) in d.rows.iter().enumerate() {
         lines.push(format!(
-            "  template {}{}{} \"{}\": \"{}\"",
+            "  template {}{} \"{}\": \"{}\"",
             i + 1,
-            if i == d.selected { " (selected)" } else { "" },
             if row.star { " (for new projects)" } else { "" },
             user(&row.name),
             user(&row.what)
         ));
     }
-    let (row, list) = crate::dialogs::templates_actions(d);
-    for b in row.iter().chain(&list) {
-        lines.push(format!("  button \"{}\"", user(&b.label)));
+    if !d.rows.is_empty() {
+        lines.push(format!(
+            "  template none{} \"{}\": \"{}\"",
+            if d.rows.iter().any(|r| r.star) {
+                ""
+            } else {
+                " (for new projects)"
+            },
+            strings::text(key!("templates-none-row")),
+            strings::text(key!("templates-none-row-what"))
+        ));
+        // Every row has the same actions: Edit, and its More menu.
+        let (edit, menu) = crate::dialogs::template_row_actions(1);
+        for b in std::iter::once(&edit).chain(&menu) {
+            lines.push(format!("  row button \"{}\"", user(&b.label)));
+        }
     }
     if let Some(note) = &d.note {
         lines.push(format!("  note \"{}\"", user(note)));

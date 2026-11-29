@@ -197,8 +197,8 @@ form-put-station = Station
 form-hint-bus-put-station-station = Een station of busapparaat van het project dat nog niet op deze pagina staat, wordt hier getekend met een kader voor elk van zijn businterfaces.
 form-terminal-spacing = Tussenafstand
 form-template-folder = Map
-form-template-pages = De pagina's en hun apparaten
-form-template-use = Gebruiken voor nieuwe projecten
+form-template-pages = Ook de pagina's en hun apparaten bewaren
+form-template-use = Nieuwe projecten beginnen ermee
 form-hint-project-save-as-template-folder = Het sjabloon komt in een nieuwe map met deze naam daarin.
 form-cable-type-new = Nieuw kabeltype…
 

@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! New project, the templates and the template wizard by the window's own path: a
-//! template renamed in its list, Browse… that comes back with nothing, Create's reason beside it, the wizard's folder
-//! and its Close.
+//! New project, the templates and the template wizard by the window's own path: the templates' list as the choice
+//! of what new projects start from, a template renamed in it and opened from it, Browse… that comes back with nothing,
+//! Create's reason beside it, the wizard's folder and its Close.
 
 use crate::support::{Scripted, Tmp, harness_with, settle};
 use egui::{Key, Modifiers};
@@ -23,24 +23,47 @@ fn template_folder(shell: &mut ShellModel, tmp: &Tmp, name: &str) -> String {
     dir
 }
 
-/// A name typed into the selected template's name field and saved with Save name shows in the list, in New project's
-/// Start from and after the program starts again; a name another template has is refused in words.
+/// The Templates dialog's list is the choice of what new projects start from: the radio of a row makes that template
+/// the one in use, and No template takes it off. A name typed into a row's name field (its More menu's Rename) and
+/// saved with Save name shows in the list, in New project's Start from and after the program starts again; a name
+/// another template has is refused in words. Edit closes the dialog and opens the template with its band.
 #[test]
-fn a_template_renamed_in_its_list_keeps_the_name_everywhere() {
+fn the_templates_list_chooses_renames_and_edits() {
     let tmp = Tmp::new();
     let mut shell = gui_shell(&tmp);
     let first = template_folder(&mut shell, &tmp, "First job");
     let second = template_folder(&mut shell, &tmp, "Second job");
     crate::support::done(&mut shell, "templates.add", json!({"dir": first}));
-    crate::support::done(&mut shell, "templates.add", json!({"dir": second}));
+    crate::support::done(&mut shell, "templates.add", json!({"dir": &second}));
     let mut h = harness_with(shell, Scripted::default(), None);
     settle(&mut h);
-    h.get_by_label("Templates…").click();
+    crate::support::dispatch(&mut h, "templates.open", json!({}));
     settle(&mut h);
-    // The second row selected, its Rename, a new name typed, Save name.
-    h.get_by_role_and_label(egui::Role::ListItem, "Second job")
+    // The second row's radio: new projects start from it; the last row takes it off again.
+    h.get_by_role_and_label(egui::Role::RadioButton, "Second job")
         .click();
     settle(&mut h);
+    assert_eq!(
+        h.state().shell().settings().basic_project.as_deref(),
+        Some(second.as_str())
+    );
+    assert!(
+        h.query_by_label_contains("New projects now start from \"Second job\"")
+            .is_some()
+    );
+    h.get_by_role_and_label(egui::Role::RadioButton, "No template")
+        .click();
+    settle(&mut h);
+    assert_eq!(h.state().shell().settings().basic_project, None);
+    // The second row's More, its Rename, a new name typed, Save name.
+    let more = |h: &mut egui_kittest::Harness<'_, ew_ui::app::App>, row: usize| {
+        h.query_all_by_label("More")
+            .nth(row)
+            .expect("the row's More")
+            .click();
+        settle(h);
+    };
+    more(&mut h, 1);
     h.get_by_label("Rename").click();
     settle(&mut h);
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
@@ -50,12 +73,13 @@ fn a_template_renamed_in_its_list_keeps_the_name_everywhere() {
     h.get_by_label("Save name").click();
     settle(&mut h);
     assert!(
-        h.query_by_role_and_label(egui::Role::ListItem, "Spare starter")
+        h.query_by_role_and_label(egui::Role::RadioButton, "Spare starter")
             .is_some(),
         "the list shows the new name"
     );
     assert!(h.query_all_by_label("Second job").next().is_none());
     // A name the other template has is refused in words, and the list keeps both names.
+    more(&mut h, 1);
     h.get_by_label("Rename").click();
     settle(&mut h);
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
@@ -77,6 +101,21 @@ fn a_template_renamed_in_its_list_keeps_the_name_everywhere() {
         .map(|t| t.name.clone())
         .collect();
     assert_eq!(names, ["First job", "Spare starter"]);
+    // Edit of the first row: the dialog closes and the template opens with its band.
+    crate::support::dispatch(&mut h, "templates.open", json!({}));
+    settle(&mut h);
+    h.query_all_by_label("Edit")
+        .next()
+        .expect("the first row's Edit")
+        .click();
+    settle(&mut h);
+    assert!(h.state().shell().dialog().is_none());
+    assert_eq!(h.state().shell().editing_template().as_deref(), Some("First job"));
+    assert!(
+        h.query_by_label_contains("You are editing the template")
+            .is_some()
+    );
+    h.state_mut().shell_mut().shutdown();
     // The program started again: the settings keep the name, and New project lists it.
     let mut again = gui_shell(&tmp);
     crate::support::done(&mut again, "file.new", json!({}));

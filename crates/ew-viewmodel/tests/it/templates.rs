@@ -134,7 +134,7 @@ fn templates_are_a_list_the_person_manages() {
     assert!(
         shell
             .describe()
-            .contains("check \"Use this template for new projects\": on"),
+            .contains("check \"New projects start from this template\": on"),
         "the last step's box is on"
     );
     done(&mut shell, "wizard.finish", json!({"dir": path(&company)}));
@@ -147,23 +147,28 @@ fn templates_are_a_list_the_person_manages() {
     done(&mut shell, "templates.open", json!({}));
     let text = shell.describe();
     assert!(
-        text.contains(
-            "template 1 (selected) (for new projects) \"company.ew\": \"Its own frame and title block"
-        ),
+        text.contains("template 1 (for new projects) \"company.ew\": \"Its own frame and title block"),
         "{text}"
     );
     assert!(
         text.contains("one empty page"),
         "a project made from the wizard's template gets one empty page: {text}"
     );
+    // The last row, No template: no template is used for new projects, and the line under the list says so.
     done(&mut shell, "templates.use", json!({"index": 1, "on": false}));
     assert_eq!(shell.settings().basic_project, None);
+    let text = shell.describe();
+    assert!(
+        text.contains("template none (for new projects) \"No template\"")
+            && text.contains("note \"New projects no longer start from 'company.ew'"),
+        "{text}"
+    );
     done(
         &mut shell,
         "templates.rename",
         json!({"index": 1, "name": "Panels"}),
     );
-    assert!(shell.describe().contains("template 1 (selected) \"Panels\""));
+    assert!(shell.describe().contains("template 1 \"Panels\""));
     done(&mut shell, "ui.dismiss", json!({}));
 
     // Not used for new projects: the dialog opens on Empty project.
@@ -219,10 +224,43 @@ fn templates_are_a_list_the_person_manages() {
     let text = shell.describe();
     assert!(text.contains("Its folder stays on the disk"), "{text}");
     assert!(
-        text.contains("template 1 (selected) (for new projects) \"Cabinet standard\"")
-            && !text.contains("template 2"),
+        text.contains("template 1 (for new projects) \"Cabinet standard\"") && !text.contains("template 2"),
         "{text}"
     );
+    shell.shutdown();
+}
+
+/// The wizard's last step names the template: the name typed is its name in the list and its folder's; a name no
+/// folder can have, or one another template has, is refused in words.
+#[test]
+fn the_wizards_name_makes_the_folder_and_the_lists_name() {
+    let tmp = Tmp::new("templates-name");
+    let mut shell = tmp.empty_shell(Mode::Gui);
+    done(&mut shell, "tools.company_standard", json!({}));
+    done(&mut shell, "wizard.goto", json!({"step": 9}));
+    done(&mut shell, "wizard.folder", json!({"folder": path(&tmp.0)}));
+    let refused = crate::common::failed(&mut shell, "wizard.set", json!({"field": "name", "value": "a:b"}));
+    assert!(refused.contains("cannot hold"), "{refused}");
+    done(
+        &mut shell,
+        "wizard.set",
+        json!({"field": "name", "value": "Food plant standard"}),
+    );
+    assert_eq!(shell.wizard_name().as_deref(), Some("Food plant standard"));
+    let dir = tmp.0.join("Food plant standard");
+    assert_eq!(shell.wizard_target(), Some(dir.clone()));
+    done(&mut shell, "wizard.finish", json!({}));
+    assert!(dir.join("manifest.json").is_file());
+    assert_eq!(shell.settings().templates[0].name, "Food plant standard");
+    done(&mut shell, "wizard.cancel", json!({}));
+    // Another template of that name could not be told apart in the list.
+    done(&mut shell, "tools.company_standard", json!({}));
+    let taken = crate::common::failed(
+        &mut shell,
+        "wizard.set",
+        json!({"field": "name", "value": "Food plant standard"}),
+    );
+    assert!(taken.contains("Another template is called"), "{taken}");
     shell.shutdown();
 }
 

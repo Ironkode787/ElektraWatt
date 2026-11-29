@@ -156,12 +156,14 @@ fn footer_width(ctx: &egui::Context, t: &crate::theme::Tokens, spec: &DialogSpec
     let buttons: Vec<f32> = std::iter::once(width(&spec.primary, &t.type_body_strong))
         .chain(spec.secondary.iter().map(|b| width(b, &t.type_body)))
         .chain(spec.danger.iter().map(|b| width(b, &t.type_body)))
+        .chain(spec.start.iter().map(|b| width(b, &t.type_body)))
         .collect();
     buttons.iter().sum::<f32>() + t.space_3 * buttons.len().saturating_sub(1) as f32
 }
 
-/// The footer: the destructive button at the left, the Primary and the others at the right in the platform's order,
-/// and `foot` (a form's message) left of them, cut to the room there with the whole of it on hover.
+/// The footer: the destructive button at the left, then the actions that are no answer (the last a Subtle, those
+/// before it Secondary), the Primary and the others at the right in the platform's order, and `foot` (a form's message) left
+/// of them, cut to the room there with the whole of it on hover.
 fn footer(ui: &mut Ui, spec: &DialogSpec, focus_primary: bool, foot: Option<&str>) -> Clicked {
     let t = components::tokens(ui);
     let mut clicked = None;
@@ -186,6 +188,10 @@ fn footer(ui: &mut Ui, spec: &DialogSpec, focus_primary: bool, foot: Option<&str
                 Kind::Danger
             };
             press(ui, d, kind, false);
+        }
+        for (i, b) in spec.start.iter().enumerate() {
+            let last = i + 1 == spec.start.len();
+            press(ui, b, if last { Kind::Subtle } else { Kind::Secondary }, false);
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             // In a confirmation of a destructive step the Primary (Cancel) is drawn as a Secondary beside the red step.

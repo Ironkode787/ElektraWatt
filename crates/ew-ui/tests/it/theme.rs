@@ -189,7 +189,8 @@ fn density_changes_sizes_only() {
                 "size.row",
                 "size.command_row",
                 "size.command.large.height",
-                "size.command.large.min_width"
+                "size.command.large.min_width",
+                "size.row.entry"
             ]
         );
     }

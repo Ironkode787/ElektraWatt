@@ -201,8 +201,8 @@ form-put-station = Station
 form-hint-bus-put-station-station = A station or bus device of the project that this page does not show yet is drawn here with a box for each of its bus interfaces.
 form-terminal-spacing = Spacing
 form-template-folder = Folder
-form-template-pages = Its pages and their devices
-form-template-use = Use for new projects
+form-template-pages = Also keep its pages and their devices
+form-template-use = New projects start from it
 form-hint-project-save-as-template-folder = The template is made in a new folder of this name inside it.
 form-cable-type-new = New cable type…
 

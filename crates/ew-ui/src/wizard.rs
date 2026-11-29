@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The template wizard screen (UX/UI doc 16 section 9.2, FR-PRJ-010): the steps on the left, each with a
-//! check once done; in the middle the step's title, what it is and whether it can be changed later, its fields and
-//! its Result, the worked example of what the fields make (live while a field is typed in), above a bar with Back
-//! and the step's one Primary button (doc 16a §6.2); on the right the Example, the cover page or a schematic page
-//! rendered by the CPU renderer with the current choices.
+//! The template wizard screen (UX/UI doc 16 section 9.2, FR-PRJ-010), in three columns: the steps on the left, each
+//! with a check once done; in the middle the step's title and what it is, its fields in one column and under them its
+//! Result, the worked example of what the fields make (live while a field is typed in), and whether it can be changed
+//! later, above a bar with Back and the step's one Primary button (doc 16a §6.2); the Example in the rest of the
+//! window, the cover page or a schematic page rendered by the CPU renderer with the current choices on the canvas's
+//! surround.
 //!
 //! Every control dispatches a `wizard.*` action. A text field commits when it loses the keyboard focus (Enter or a
 //! click elsewhere), so the example page, which is rebuilt from its project, follows each committed value; the
@@ -16,7 +17,8 @@ use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::strings;
 use ew_viewmodel::wizard::{
-    CHECK_SCHEME_FIELD, FieldKind, FieldMeta, Step, USE_FOR_NEW_FIELD, Wizard, fields_of,
+    CHECK_SCHEME_FIELD, FieldKind, FieldMeta, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
+    fields_of,
 };
 use serde_json::{Value, json};
 
@@ -24,7 +26,8 @@ use crate::app::Event;
 use crate::components::{self, Kind, Tip};
 use crate::icons::IconId;
 use crate::page_view::PageView;
-use crate::theme::{self, Rgba};
+use crate::theme::shares::{WIZARD_STEP, WIZARD_STEPS};
+use crate::theme::{self};
 
 fn set(events: &mut Vec<Event>, field: &str, value: &str) {
     events.push(Event::Action(
@@ -33,27 +36,47 @@ fn set(events: &mut Vec<Event>, field: &str, value: &str) {
     ));
 }
 
-/// A text field that commits on losing the focus; the text being typed is kept in egui's temporary data and
-/// returned while the field has the focus. Its placeholder is an example value (`wizard-placeholder-<field>`), when
-/// the field has one.
+/// A text field that commits on losing the focus, its label in `type.small` over it; the text being typed is kept in
+/// egui's temporary data and returned while the field has the focus. Its placeholder is an example value
+/// (`wizard-placeholder-<field>`), when the field has one. The logo's field has Browse… beside it (`wizard.logo`).
 fn text_field(ui: &mut Ui, events: &mut Vec<Event>, meta: &FieldMeta, value: &str) -> Option<String> {
+    let t = components::tokens(ui);
     let id = ui.make_persistent_id(("wizard-field", meta.key));
     let shown: String = ui
         .data_mut(|d| d.get_temp::<String>(id))
         .unwrap_or_else(|| value.to_owned());
     let mut buffer = shown;
-    let caption = ui.label(strings::text(meta.label_key));
+    let caption = ui.label(components::small_secondary(&t, strings::text(meta.label_key)));
+    let browse = (meta.key == LOGO_FIELD).then(|| strings::text(key!("new-project-browse")));
+    let width = browse.map_or(f32::INFINITY, |b| {
+        let button =
+            components::text_width(ui, b, theme::font(&t.type_body)) + 2.0 * ui.spacing().button_padding.x;
+        (ui.available_width() - button - t.space_3).max(0.0)
+    });
     let mut edit = if meta.kind == FieldKind::Multiline {
         TextEdit::multiline(&mut buffer)
             .desired_rows(4)
-            .desired_width(f32::INFINITY)
+            .desired_width(width)
     } else {
-        TextEdit::singleline(&mut buffer).desired_width(f32::INFINITY)
+        TextEdit::singleline(&mut buffer)
+            .desired_width(width)
+            .min_size(Vec2::new(0.0, t.size_control))
     };
     if let Some(example) = strings::lookup(&format!("wizard-placeholder-{}", meta.key)) {
         edit = edit.hint_text(example);
     }
-    let response = ui.add(edit).labelled_by(caption.id);
+    let response = ui
+        .horizontal(|ui| {
+            let response = ui.add(edit).labelled_by(caption.id);
+            if let Some(b) = browse {
+                ui.add_space(t.space_3);
+                if components::button(ui, Kind::Secondary, b, None, 0.0).clicked() {
+                    events.push(Event::Action("wizard.logo", Value::Null));
+                }
+            }
+            response
+        })
+        .inner;
     if response.lost_focus() {
         ui.data_mut(|d| d.remove::<String>(id));
         if buffer != value {
@@ -106,174 +129,227 @@ fn secondary(ui: &mut Ui, t: &theme::Tokens, text: &str) {
     ui.add(egui::Label::new(crate::components::small_secondary(t, text)).wrap());
 }
 
-/// The step's title, what it is, whether it can be changed later, then its fields and its Result (or, on the
-/// review step, every field with its value).
-fn step_form(ui: &mut Ui, wizard: &Wizard, target: Option<&std::path::Path>, events: &mut Vec<Event>) {
-    let t = components::tokens(ui);
-    let step = wizard.step();
-    // The Result beside the fields where two reading measures fit, else under them; the step's texts as wide as
-    // the two together.
-    let measure = t.size_text_measure;
-    let wide = ui.available_width() >= 2.0 * measure + t.space_6;
-    let width = if wide {
-        2.0 * measure + t.space_6
-    } else {
-        measure.min(ui.available_width())
-    };
-    ui.scope(|ui| {
-        ui.set_max_width(width);
-        ui.label(
-            RichText::new(format!("{}. {}", step.number(), strings::text(step.title_key())))
-                .font(theme::font(&t.type_display)),
-        );
-        ui.add_space(t.space_2);
-        ui.label(strings::text(step.hint_key()));
-        ui.add_space(t.space_1);
-        ui.label(crate::components::small_secondary(
-            &t,
-            strings::text(step.later_key()),
-        ));
+/// A text field of the review step that commits on losing the focus: the template's Name (`wizard.set {field:
+/// "name"}`) or its Folder (`wizard.folder {folder}`), in a form row of `label`.
+fn review_field(ui: &mut Ui, label: &str, value: &str, width: f32, commit: impl FnOnce(String)) {
+    components::form_row(ui, label, |ui, caption| {
+        let id = ui.make_persistent_id(("wizard-review-field", label));
+        let mut buffer: String = ui
+            .data_mut(|d| d.get_temp::<String>(id))
+            .unwrap_or_else(|| value.to_owned());
+        let t = components::tokens(ui);
+        let response = ui
+            .add(
+                TextEdit::singleline(&mut buffer)
+                    .desired_width(width)
+                    .min_size(Vec2::new(0.0, t.size_control)),
+            )
+            .labelled_by(caption);
+        if response.lost_focus() {
+            ui.data_mut(|d| d.remove::<String>(id));
+            if buffer != value {
+                commit(buffer);
+            }
+        } else if response.has_focus() {
+            ui.data_mut(|d| d.insert_temp(id, buffer));
+        } else {
+            ui.data_mut(|d| d.remove::<String>(id));
+        }
     });
-    ui.add_space(t.space_5);
-    if step == Step::Review {
-        // Where Create makes the template, and the way to put it elsewhere (Create must not meet a full folder
-        // with no way on).
-        if let (Some(target), None) = (target, wizard.finished_dir()) {
-            ui.scope(|ui| {
-                ui.set_max_width(width);
-                ui.add(
-                    egui::Label::new(strings::format(
-                        key!("wizard-made-in"),
-                        &[&target.to_string_lossy()],
-                    ))
-                    .wrap(),
-                );
-                if components::button(
-                    ui,
-                    Kind::Secondary,
-                    strings::text(key!("wizard-choose-folder")),
-                    None,
-                    0.0,
-                )
-                .clicked()
-                {
+}
+
+/// The review step (doc 16 §9.2): the template's Name and Folder as form rows (Browse… beside the folder, the line
+/// under it says where Create makes it), then the choices by step, each step's lines "label: value" with Change,
+/// which goes to it; "not in the template" only on a line that is not; then New projects start from this template.
+fn review(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<Event>) {
+    let t = components::tokens(ui);
+    let width = ui.available_width();
+    let finished = wizard.finished_dir().is_some();
+    let field_width = (width - t.size_dialog_label - t.space_3).max(0.0);
+    let name = shell.wizard_name().unwrap_or_default();
+    // Once the template is made, its name and folder are no longer asked for.
+    if !finished {
+        review_field(ui, strings::text(key!("form-name")), &name, field_width, |text| {
+            set(events, NAME_FIELD, &text);
+        });
+        if let Some(folder) = shell.wizard_folder() {
+            let browse = strings::text(key!("new-project-browse"));
+            let button = components::text_width(ui, browse, theme::font(&t.type_body))
+                + 2.0 * ui.spacing().button_padding.x;
+            let folder = folder.to_string_lossy().into_owned();
+            components::form_row(ui, strings::text(key!("new-project-folder")), |ui, caption| {
+                let id = ui.make_persistent_id("wizard-review-folder");
+                let mut buffer: String = ui
+                    .data_mut(|d| d.get_temp::<String>(id))
+                    .unwrap_or_else(|| folder.clone());
+                let response = ui
+                    .add(
+                        TextEdit::singleline(&mut buffer)
+                            .desired_width((field_width - button - t.space_3).max(0.0))
+                            .min_size(Vec2::new(0.0, t.size_control)),
+                    )
+                    .labelled_by(caption);
+                if response.lost_focus() {
+                    ui.data_mut(|d| d.remove::<String>(id));
+                    if buffer != folder {
+                        events.push(Event::Action("wizard.folder", json!({ "folder": buffer })));
+                    }
+                } else if response.has_focus() {
+                    ui.data_mut(|d| d.insert_temp(id, buffer));
+                } else {
+                    ui.data_mut(|d| d.remove::<String>(id));
+                }
+                ui.add_space(t.space_3);
+                if components::button(ui, Kind::Secondary, browse, None, 0.0).clicked() {
                     events.push(Event::Action("wizard.folder", Value::Null));
                 }
             });
-            ui.add_space(t.space_5);
         }
-        let kept = [
-            key!("wizard-written"),
-            key!("wizard-kept"),
-            key!("wizard-kept-script"),
-        ]
-        .into_iter()
-        .map(|k| {
-            ui.fonts_mut(|f| {
-                f.layout_no_wrap(
-                    strings::text(k).to_owned(),
-                    theme::font(&t.type_body),
-                    theme::NONE,
-                )
-                .size()
-                .x
-            })
-        })
-        .fold(0.0_f32, f32::max);
-        let sentence = (width.min(ui.available_width()) - kept - t.space_6).max(measure / 2.0);
-        egui::Grid::new("wizard-review")
-            .num_columns(2)
-            .spacing(Vec2::new(t.space_6, ui.spacing().item_spacing.y))
-            .striped(true)
-            .show(ui, |ui| {
-                // The window is a person: Create writes the check level too (its command is HumanOnly).
-                for line in wizard.review(true) {
-                    // A long line (the sections) wraps in the step's measure, beside the column that says where it
-                    // goes, rather than running off the page.
-                    ui.scope(|ui| {
-                        ui.set_max_width(sentence);
-                        ui.add(egui::Label::new(line.sentence()).wrap());
-                    });
-                    ui.weak(strings::text(if line.written {
-                        key!("wizard-written")
-                    } else if line.key == CHECK_SCHEME_FIELD {
-                        key!("wizard-kept-script")
+    }
+    if let (Some(target), false) = (shell.wizard_target(), finished) {
+        ui.horizontal(|ui| {
+            ui.add_space(t.size_dialog_label + t.space_3);
+            secondary(
+                ui,
+                &t,
+                &strings::format(key!("wizard-made-in"), &[&target.to_string_lossy()]),
+            );
+        });
+    }
+    if let Some(error) = wizard.error() {
+        ui.horizontal(|ui| {
+            ui.add_space(t.size_dialog_label + t.space_3);
+            ui.add(egui::Label::new(RichText::new(error).color(t.error.color32())).wrap());
+        });
+    }
+    ui.add_space(t.space_5);
+    // The window is a person: Create writes the check level too (its command is HumanOnly).
+    let lines = wizard.review(true);
+    let change = strings::text(key!("wizard-review-change"));
+    let change_width = components::text_width(ui, change, theme::font(&t.type_small));
+    let number = t.space_6;
+    let title = t.size_dialog_label + t.space_3;
+    for step in Step::ALL.into_iter().filter(|s| *s != Step::Review) {
+        let of_step: Vec<_> = lines.iter().filter(|l| l.step == step).collect();
+        if of_step.is_empty() {
+            continue;
+        }
+        let rule = ui.available_rect_before_wrap();
+        ui.painter().line_segment(
+            [rule.left_top(), egui::pos2(rule.left() + width, rule.top())],
+            theme::stroke(t.border_width, t.border_subtle),
+        );
+        ui.add_space(t.space_3);
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = t.space_3;
+            ui.allocate_ui_with_layout(Vec2::new(number, 0.0), Layout::right_to_left(Align::Min), |ui| {
+                ui.label(components::small_tertiary(&t, step.number().to_string()));
+            });
+            ui.allocate_ui_with_layout(
+                Vec2::new(title - number - t.space_3, 0.0),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    ui.set_width(title - number - t.space_3);
+                    ui.add(egui::Label::new(strings::text(step.title_key())).wrap());
+                },
+            );
+            let values = (width - title - change_width - 2.0 * t.space_3).max(0.0);
+            ui.allocate_ui_with_layout(Vec2::new(values, 0.0), Layout::top_down(Align::Min), |ui| {
+                ui.set_width(values);
+                ui.spacing_mut().item_spacing.y = t.space_1;
+                for line in &of_step {
+                    let text = if line.written {
+                        line.sentence()
                     } else {
-                        key!("wizard-kept")
-                    }));
-                    ui.end_row();
+                        let why = if line.key == CHECK_SCHEME_FIELD {
+                            key!("wizard-kept-script")
+                        } else {
+                            key!("wizard-kept")
+                        };
+                        format!("{} ({})", line.sentence(), strings::text(why))
+                    };
+                    ui.add(egui::Label::new(components::small_secondary(&t, text)).wrap());
                 }
             });
-        // Whether new projects start from the template: a choice of the settings, on at first.
-        ui.add_space(t.space_5);
-        let mut on = wizard.use_for_new();
-        let reason = wizard.use_for_new_reason();
-        let mut check = ui.add_enabled(
-            reason.is_none(),
-            egui::Checkbox::new(&mut on, strings::text(key!("wizard-use-for-new"))),
-        );
-        if let Some(why) = reason {
-            check = check.disabled_tip(strings::text(why));
-        }
-        if check.changed() {
-            set(events, USE_FOR_NEW_FIELD, if on { "true" } else { "false" });
-        }
-        under(ui, &t, strings::text(key!("wizard-use-for-new-note")));
+            if !finished
+                && ui
+                    .link(components::styled(change, &t.type_small, t.accent))
+                    .clicked()
+            {
+                events.push(Event::Action("wizard.goto", json!({ "step": step.index() })));
+            }
+        });
+        ui.add_space(t.space_3);
+    }
+    // Whether new projects start from the template: a choice of the settings, on at first.
+    ui.add_space(t.space_4);
+    let mut on = wizard.use_for_new();
+    let reason = wizard.use_for_new_reason();
+    let mut check = ui.add_enabled(
+        reason.is_none(),
+        egui::Checkbox::new(&mut on, strings::text(key!("wizard-use-for-new"))),
+    );
+    if let Some(why) = reason {
+        check = check.disabled_tip(strings::text(why));
+    }
+    if check.changed() {
+        set(events, USE_FOR_NEW_FIELD, if on { "true" } else { "false" });
+    }
+    under(ui, &t, strings::text(key!("wizard-use-for-new-note")));
+}
+
+/// The step on show (doc 16 §9.2): its title, what it is, its fields in one column, then over a hairline its Result
+/// (what the fields make, live while a field is typed in) and whether and where it can be changed later; the review
+/// step lists the choices instead.
+fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<Event>) {
+    let t = components::tokens(ui);
+    let step = wizard.step();
+    ui.label(
+        RichText::new(format!("{}. {}", step.number(), strings::text(step.title_key())))
+            .font(theme::font(&t.type_display)),
+    );
+    ui.add_space(t.space_2);
+    ui.add(egui::Label::new(components::body_secondary(&t, strings::text(step.hint_key()))).wrap());
+    ui.add_space(t.space_6);
+    if step == Step::Review {
+        review(ui, shell, wizard, events);
         return;
     }
-    let fields = |ui: &mut Ui, events: &mut Vec<Event>| {
-        let mut typed: Option<(&str, String)> = None;
-        for meta in fields_of(step) {
-            let value = wizard.draft().get(meta.key).to_owned();
-            match meta.kind {
-                FieldKind::Choice(choices) => choice_field(ui, events, meta, choices, &value),
-                FieldKind::Text | FieldKind::Multiline => {
-                    if let Some(text) = text_field(ui, events, meta, &value) {
-                        typed = Some((meta.key, text));
-                    }
+    let mut typed: Option<(&str, String)> = None;
+    for meta in fields_of(step) {
+        let value = wizard.draft().get(meta.key).to_owned();
+        match meta.kind {
+            FieldKind::Choice(choices) => choice_field(ui, events, meta, choices, &value),
+            FieldKind::Text | FieldKind::Multiline => {
+                if let Some(text) = text_field(ui, events, meta, &value) {
+                    typed = Some((meta.key, text));
                 }
             }
-            ui.add_space(t.space_4);
         }
-        if let Some(error) = wizard.error() {
-            ui.colored_label(t.error.color32(), error);
-            ui.add_space(t.space_4);
-        }
-        typed
-    };
-    let result = |ui: &mut Ui, typed: Option<(&str, String)>| {
-        let lines = wizard.example(typed.as_ref().map(|(f, text)| (*f, text.as_str())));
-        components::card_frame(&t).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.label(
-                RichText::new(strings::text(key!("wizard-example-heading")))
-                    .font(theme::font(&t.type_body_strong)),
-            );
-            ui.add_space(t.space_2);
-            for line in lines {
-                ui.label(line);
-            }
-        });
-    };
-    if wide {
-        ui.horizontal_top(|ui| {
-            let typed = ui
-                .vertical(|ui| {
-                    ui.set_width(measure);
-                    fields(ui, events)
-                })
-                .inner;
-            ui.add_space(t.space_6);
-            ui.vertical(|ui| {
-                ui.set_width(measure);
-                result(ui, typed);
-            });
-        });
-    } else {
-        ui.set_max_width(width);
-        let typed = fields(ui, events);
-        result(ui, typed);
+        ui.add_space(t.space_5);
     }
+    if let Some(error) = wizard.error() {
+        ui.colored_label(t.error.color32(), error);
+        ui.add_space(t.space_4);
+    }
+    // The Result under the fields, over a hairline.
+    ui.add_space(t.space_3);
+    let rule = ui.available_rect_before_wrap();
+    ui.painter().line_segment(
+        [rule.left_top(), rule.right_top()],
+        theme::stroke(t.border_width, t.border_subtle),
+    );
+    ui.add_space(t.space_5);
+    ui.label(components::group_label(
+        &t,
+        strings::text(key!("wizard-example-heading")),
+    ));
+    ui.add_space(t.space_2);
+    for line in wizard.example(typed.as_ref().map(|(f, text)| (*f, text.as_str()))) {
+        ui.add(egui::Label::new(line).wrap());
+    }
+    ui.add_space(t.space_5);
+    ui.add(egui::Label::new(components::small_tertiary(&t, strings::text(step.later_key()))).wrap());
 }
 
 /// The bar at the foot of the step: Close and Start over as quiet buttons at the left, Back and the step's Primary
@@ -345,89 +421,226 @@ fn footer(ui: &mut Ui, wizard: &Wizard, events: &mut Vec<Event>) {
     });
 }
 
-/// Paints the wizard into `ui`; `preview` is the page view that draws the example page.
+/// The step list (doc 16 §9.2): "New template" and under it the name of the template being made, then a row per step,
+/// its number, its name and a check once it is passed, the current one in the Selected state across the column.
+fn steps(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<Event>) {
+    let t = components::tokens(ui);
+    ui.add_space(t.space_5);
+    ui.horizontal(|ui| {
+        ui.add_space(t.space_5);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = t.space_1;
+            ui.label(components::title(&t, strings::text(key!("wizard-title"))));
+            if let Some(name) = shell.wizard_name() {
+                ui.label(components::small_secondary(&t, name));
+            }
+        });
+    });
+    ui.add_space(t.space_4);
+    ui.spacing_mut().item_spacing.y = 0.0;
+    for step in Step::ALL {
+        let done = wizard.is_done(step);
+        let current = step == wizard.step();
+        let (rect, _) = ui.allocate_exact_size(
+            Vec2::new(ui.available_width(), t.size_row + t.space_2),
+            egui::Sense::hover(),
+        );
+        let response = ui.interact(
+            rect,
+            egui::Id::unique(("wizard-step", step.index())),
+            egui::Sense::click(),
+        );
+        let name = format!("{}. {}", step.number(), strings::text(step.title_key()));
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, current, &name));
+        if done {
+            ui.ctx().accesskit_node_builder(response.id, |node| {
+                node.set_description(strings::text(key!("wizard-step-done")));
+            });
+        }
+        let painter = ui.painter();
+        if current {
+            painter.rect_filled(rect, theme::SQUARE, t.accent_subtle.color32());
+            let bar = egui::Rect::from_min_max(
+                egui::pos2(rect.left(), rect.top() + t.space_2),
+                egui::pos2(rect.left() + t.space_1, rect.bottom() - t.space_2),
+            );
+            painter.rect_filled(bar, theme::radius(t.radius_mark), t.accent.color32());
+        }
+        crate::command_bar::state_overlay(ui, &t, &response, true, 0.0);
+        let small = theme::font(&t.type_small);
+        let number = step.number().to_string();
+        let number_rect = egui::Rect::from_min_max(
+            egui::pos2(rect.left() + t.space_5, rect.top()),
+            egui::pos2(rect.left() + t.space_5 + t.space_5, rect.bottom()),
+        );
+        ui.painter().text(
+            egui::pos2(number_rect.right(), number_rect.center().y),
+            egui::Align2::RIGHT_CENTER,
+            number,
+            small,
+            t.text_tertiary.color32(),
+        );
+        let (font, colour) = if current {
+            (theme::font(&t.type_body_strong), t.text_primary)
+        } else if done {
+            (theme::font(&t.type_body), t.text_primary)
+        } else {
+            (theme::font(&t.type_body), t.text_secondary)
+        };
+        let check = egui::Rect::from_center_size(
+            egui::pos2(rect.right() - t.space_5 - t.icon_sm / 2.0, rect.center().y),
+            Vec2::splat(t.icon_sm),
+        );
+        components::paint_text(
+            ui,
+            egui::Rect::from_min_max(
+                egui::pos2(number_rect.right() + t.space_3, rect.top()),
+                egui::pos2(check.left() - t.space_3, rect.bottom()),
+            ),
+            strings::text(step.title_key()),
+            font,
+            colour,
+        );
+        if done {
+            crate::icons::paint(
+                ui.painter(),
+                IconId::check,
+                check,
+                t.text_secondary.color32(),
+                t.icon_stroke,
+            );
+        }
+        if response.clicked() && !current {
+            events.push(Event::Action("wizard.goto", json!({ "step": step.index() })));
+        }
+    }
+}
+
+/// The Example (doc 16 §9.2): a head row with the segmented control Cover page and Schematic page, and under it the
+/// page on `canvas.surround` with `elevation.1`, fitted to the pane with `space.6` around it.
+fn example(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    wizard: &Wizard,
+    preview: &mut PageView,
+    events: &mut Vec<Event>,
+) {
+    let t = components::tokens(ui);
+    let head = t.size_command_row;
+    let full = ui.max_rect();
+    let head_rect = egui::Rect::from_min_size(full.min, Vec2::new(full.width(), head));
+    ui.painter()
+        .rect_filled(head_rect, theme::SQUARE, t.surface_panel.color32());
+    ui.painter().line_segment(
+        [head_rect.left_bottom(), head_rect.right_bottom()],
+        theme::stroke(t.border_width, t.border_default),
+    );
+    let label = strings::text(key!("wizard-preview-title"));
+    let label_galley = ui.painter().layout_no_wrap(
+        if t.type_label.upper {
+            label.to_uppercase()
+        } else {
+            label.to_owned()
+        },
+        theme::font(&t.type_label),
+        t.text_secondary.color32(),
+    );
+    let label_at = egui::pos2(
+        head_rect.left() + t.space_6,
+        head_rect.center().y - label_galley.size().y / 2.0,
+    );
+    let label_width = label_galley.size().x;
+    ui.painter()
+        .galley(label_at, label_galley, t.text_secondary.color32());
+    let labels = [
+        strings::text(key!("wizard-preview-cover")),
+        strings::text(key!("wizard-preview-page")),
+    ];
+    let small = theme::font(&t.type_small);
+    let each = labels
+        .iter()
+        .map(|l| components::text_width(ui, l, small.clone()) + 2.0 * t.space_4)
+        .fold(0.0_f32, f32::max);
+    let track = egui::Rect::from_min_size(
+        egui::pos2(
+            label_at.x + label_width + t.space_4,
+            head_rect.center().y - (t.size_control_inline + 2.0 * t.space_1) / 2.0,
+        ),
+        Vec2::new(
+            2.0 * each + 2.0 * t.space_1,
+            t.size_control_inline + 2.0 * t.space_1,
+        ),
+    );
+    let chosen = usize::from(!wizard.preview_is_cover());
+    if let Some(i) = components::segmented(
+        ui,
+        track,
+        egui::Id::unique("wizard-example"),
+        label,
+        &labels,
+        chosen,
+    ) {
+        set(events, "preview", if i == 0 { "cover" } else { "page" });
+    }
+    let pane = egui::Rect::from_min_max(egui::pos2(full.left(), head_rect.bottom()), full.max);
+    ui.painter()
+        .rect_filled(pane, theme::SQUARE, t.canvas_surround.color32());
+    let sheet = pane.shrink(t.space_6);
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(sheet));
+    let folio = wizard.preview_folio();
+    preview.show_source(&mut child, wizard.preview_rev(), folio, &|_| {
+        shell.wizard_preview_content()
+    });
+}
+
+/// Paints the wizard into `ui` in three columns (doc 16 §9.2): the step list, the step with its bar at its foot, and
+/// the Example in the rest of the window; `preview` is the page view that draws the example page. An installation
+/// without the sample project has no example pages: no Example column, rather than a column that only says so (the
+/// Result under each step still shows what the choices make).
 pub fn show(ui: &mut Ui, shell: &ShellModel, preview: &mut PageView, events: &mut Vec<Event>) {
     let Some(wizard) = shell.wizard() else { return };
     let t = components::tokens(ui);
+    let chrome = egui::Frame::new()
+        .fill(t.surface_chrome.color32())
+        .stroke(theme::stroke(t.border_width, t.border_default));
     Panel::left("wizard-steps")
         .resizable(false)
-        .default_size(220.0)
-        .show(ui, |ui| {
-            ui.add_space(t.space_3);
-            ui.label(RichText::new(strings::text(key!("wizard-title"))).font(theme::font(&t.type_title)));
-            ui.add_space(t.space_3);
-            for step in Step::ALL {
-                let done = wizard.is_done(step);
-                // The check of a done step; the others keep its room, so the titles line up.
-                let mark = Rgba {
-                    a: if done { t.success.a } else { 0 },
-                    ..t.success
-                };
-                let text = format!("{}. {}", step.number(), strings::text(step.title_key()));
-                let row = ui.selectable_label(
-                    step == wizard.step(),
-                    (
-                        components::icon_atom(IconId::check, t.icon_sm, Some(mark), t.icon_stroke),
-                        text,
-                    ),
-                );
-                if done && row.ctx.has_accesskit_node(row.id) {
-                    row.ctx.accesskit_node_builder(row.id, |node| {
-                        node.set_description(strings::text(key!("wizard-step-done")));
-                    });
-                }
-                if row.clicked() && step != wizard.step() {
-                    events.push(Event::Action("wizard.goto", json!({ "step": step.index() })));
-                }
-            }
+        .exact_size(WIZARD_STEPS)
+        .frame(chrome)
+        .show(ui, |ui| steps(ui, shell, wizard, events));
+    let step = |ui: &mut Ui, events: &mut Vec<Event>| {
+        let panel = egui::Frame::new().fill(t.surface_panel.color32());
+        Panel::bottom("wizard-bar")
+            .frame(
+                panel
+                    .stroke(theme::stroke(t.border_width, t.border_default))
+                    .inner_margin(egui::Margin::symmetric(
+                        theme::margin_px(t.space_7),
+                        theme::margin_px(t.space_4),
+                    )),
+            )
+            .show(ui, |ui| footer(ui, wizard, events));
+        egui::CentralPanel::default().frame(panel).show(ui, |ui| {
+            // The scroll area takes the panel's width, so its bar sits at the panel's edge and not on the fields.
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    egui::Frame::new()
+                        .inner_margin(egui::Margin::symmetric(
+                            theme::margin_px(t.space_7),
+                            theme::margin_px(t.space_6),
+                        ))
+                        .show(ui, |ui| step_form(ui, shell, wizard, events));
+                });
         });
-    // The Example takes the room the step's two reading measures leave beside the step list, so a wide window
-    // shows a larger page.
-    let form = 2.0 * t.size_text_measure + t.space_6 + 2.0 * t.space_4;
-    let example = (ui.available_width() - form).clamp(440.0, 900.0);
-    // An installation without the sample project has no example pages: no Example column, rather than a column
-    // that only says so (the Result under each step still shows what the choices make).
+    };
+    // The Example takes what the step leaves; drawn before the step, so the step's fields end the keyboard's order.
     if shell.has_sample() {
         Panel::right("wizard-preview")
-            .resizable(true)
-            .default_size(example)
-            .show(ui, |ui| {
-                ui.add_space(t.space_3);
-                ui.label(
-                    RichText::new(strings::text(key!("wizard-preview-title")))
-                        .font(theme::font(&t.type_title)),
-                );
-                ui.horizontal(|ui| {
-                    for (cover, key) in [
-                        (true, key!("wizard-preview-cover")),
-                        (false, key!("wizard-preview-page")),
-                    ] {
-                        let selected = wizard.preview_is_cover() == cover;
-                        if ui.selectable_label(selected, strings::text(key)).clicked() && !selected {
-                            set(events, "preview", if cover { "cover" } else { "page" });
-                        }
-                    }
-                });
-                ui.separator();
-                let folio = wizard.preview_folio();
-                preview.show_source(ui, wizard.preview_rev(), folio, &|_| {
-                    shell.wizard_preview_content()
-                });
-            });
+            .resizable(false)
+            .exact_size((ui.available_width() - WIZARD_STEP).max(0.0))
+            .frame(egui::Frame::new().stroke(theme::stroke(t.border_width, t.border_default)))
+            .show(ui, |ui| example(ui, shell, wizard, preview, events));
     }
-    Panel::bottom("wizard-bar").show(ui, |ui| {
-        ui.add_space(t.space_3);
-        footer(ui, wizard, events);
-        ui.add_space(t.space_3);
-    });
-    egui::CentralPanel::default().show(ui, |ui| {
-        // The scroll area takes the panel's width, so its bar sits at the panel's edge and not on the fields.
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                ui.add_space(t.space_3);
-                step_form(ui, wizard, shell.wizard_target().as_deref(), events);
-                ui.add_space(t.space_4);
-            });
-    });
+    step(ui, events);
 }

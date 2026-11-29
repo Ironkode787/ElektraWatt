@@ -415,12 +415,12 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `wizard.reset` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_wizard_reset` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-wizard-reset`, `wizard-reset`, `wizard-reset-tip` |
 | `wizard.cancel` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_wizard_cancel` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-wizard-cancel`, `wizard-cancel`, `wizard-cancel-tip` |
 | `wizard.folder` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_wizard_folder` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-wizard-folder` |
+| `wizard.logo` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_wizard_logo` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-wizard-logo`, `wizard-logo-raster` |
 | `wizard.finish` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_wizard_finish` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-wizard-finish` |
 | `new_project.set` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_new_project_set` `crates/ew-viewmodel/src/shell/templates.rs` | `action-new-project-set` |
 | `new_project.browse` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_new_project_browse` `crates/ew-viewmodel/src/shell/templates.rs` | `action-new-project-browse`, `new-project-browse` |
 | `new_project.other` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_new_project_other` `crates/ew-viewmodel/src/shell/templates.rs` | `action-new-project-other`, `new-project-other`, `new-project-other-change`, `new-project-other-unreadable`, `new-project-other-what` |
-| `templates.select` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_templates_select` `crates/ew-viewmodel/src/shell/templates.rs` | `action-templates-select` |
-| `templates.use` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_templates_use` `crates/ew-viewmodel/src/shell/templates.rs` | `action-templates-use`, `templates-use` |
+| `templates.use` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_templates_use` `crates/ew-viewmodel/src/shell/templates.rs` | `action-templates-use` |
 | `templates.edit` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_templates_edit` `crates/ew-viewmodel/src/shell/templates.rs` | `action-templates-edit`, `templates-edit` |
 | `templates.rename` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_templates_rename` `crates/ew-viewmodel/src/shell/templates.rs` | `action-templates-rename`, `templates-rename`, `templates-rename-ok` |
 | `templates.remove` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_templates_remove` `crates/ew-viewmodel/src/shell/templates.rs` | `action-templates-remove`, `templates-remove`, `templates-remove-tip` |

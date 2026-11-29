@@ -128,6 +128,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         )),
     ),
     with_params(
+        "path?:path",
+        hidden(act(
+            "wizard.logo",
+            View,
+            Menu::Project,
+            &[],
+            wizard_open,
+            None,
+            |s, p| s.act_wizard_logo(p),
+        )),
+    ),
+    with_params(
         "dir?:path",
         hidden(act(
             "wizard.finish",
@@ -176,19 +188,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_new_project_other(p),
         )),
     ),
-    // The Templates dialog's list and the actions of its selected template.
-    with_params(
-        "index:uint",
-        hidden(act(
-            "templates.select",
-            View,
-            Menu::Project,
-            &[],
-            always,
-            None,
-            |s, p| s.act_templates_select(p),
-        )),
-    ),
+    // The Templates dialog's choice of what new projects start from and the actions of its rows.
     with_params(
         "index:uint, on?:bool",
         hidden(act(

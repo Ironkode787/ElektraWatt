@@ -367,7 +367,7 @@ fn the_wizards_defaults_reproduce_the_sample_pages_and_a_choice_changes_the_prev
     );
     let first = describe(&steps[1]);
     assert!(
-        first.contains("wizard \"Template for your company's drawings\": step 1 of 10 \"Company\" (#1)"),
+        first.contains("wizard \"New template\": step 1 of 10 \"Company\" (#1)"),
         "{first}"
     );
     assert!(first.contains("preview \"Schematic page\": ready"), "{first}");

@@ -20,7 +20,10 @@ use crate::key;
 use crate::notifications::NoteTone;
 use crate::settings::{CANVAS_BACKENDS, DENSITIES, KEYMAPS, ORIGINS, THEMES};
 use crate::strings;
-use crate::wizard::{CHECK_SCHEME_FIELD, DRAFT_FILE, Draft, Step, USE_FOR_NEW_FIELD, Wizard, run_commands};
+use crate::wizard::{
+    CHECK_SCHEME_FIELD, DRAFT_FILE, Draft, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
+    run_commands,
+};
 
 /// The first-run flow, the start-up offer and the company-standard wizard of the shell.
 #[derive(Default)]
@@ -450,7 +453,34 @@ impl ShellModel {
             }
             return Outcome::Done;
         }
-        // The last step's Use this template for new projects: a choice of the settings, not of the template.
+        // The last step's name of the template: its name in the list and its folder's; empty, the name made from the
+        // company's name again.
+        if field == NAME_FIELD {
+            let name = value.trim();
+            let why = if name.is_empty() {
+                None
+            } else if !super::templates::folder_name_ok(name) {
+                Some(strings::text(key!("new-project-bad-name")).to_owned())
+            } else if self.settings.templates.iter().any(|t| t.name.trim() == name) {
+                Some(strings::format(key!("templates-name-taken"), &[name]))
+            } else {
+                None
+            };
+            let Some(w) = &mut self.onboarding.wizard else {
+                return Outcome::refused(key!("reason-no-wizard"));
+            };
+            if w.finished.is_some() {
+                return Outcome::refused(key!("reason-wizard-finished"));
+            }
+            if let Some(message) = why {
+                w.error = Some(message.clone());
+                return Outcome::Failed { message };
+            }
+            w.name = (!name.is_empty()).then(|| name.to_owned());
+            w.error = None;
+            return Outcome::Done;
+        }
+        // The last step's New projects start from this template: a choice of the settings, not of the template.
         if field == USE_FOR_NEW_FIELD {
             match value.as_str() {
                 "true" => w.use_for_new = true,
@@ -552,13 +582,32 @@ impl ShellModel {
         Outcome::Done
     }
 
-    /// Where Create makes the template now: a folder named after the template (its company's name, else a name in
-    /// words) in the folder chosen with Choose another folder…, else in the user's templates folder, with a number
-    /// after the name when a folder of that name holds something already, so a full folder is never a dead end.
+    /// The folder the template's own folder is made in: the one chosen with Browse…, else the user's templates folder;
     /// `None` without a wizard, or without a folder chosen and a projects folder.
+    pub fn wizard_folder(&self) -> Option<PathBuf> {
+        let w = self.onboarding.wizard.as_ref()?;
+        w.folder.clone().or_else(|| self.templates_dir())
+    }
+
+    /// The name of the template being made: the name typed on the last step, else the name of the folder Create makes
+    /// ([`ShellModel::wizard_target`]), else the company's name; `None` without a wizard.
+    pub fn wizard_name(&self) -> Option<String> {
+        let w = self.onboarding.wizard.as_ref()?;
+        w.name
+            .clone()
+            .or_else(|| self.wizard_target().map(|d| dir_name(&d)))
+    }
+
+    /// Where Create makes the template now: a folder of the name typed on the last step, else one named after its
+    /// company (else a name in words) with a number after the name when a folder of that name holds something already,
+    /// so a full folder is never a dead end; in [`ShellModel::wizard_folder`]. `None` without a wizard, or without a
+    /// folder chosen and a projects folder.
     pub fn wizard_target(&self) -> Option<PathBuf> {
         let w = self.onboarding.wizard.as_ref()?;
-        let parent = w.folder.clone().or_else(|| self.templates_dir())?;
+        let parent = self.wizard_folder()?;
+        if let Some(name) = &w.name {
+            return Some(parent.join(name));
+        }
         // A character no folder name may hold becomes a dash.
         let typed: String = w
             .draft
@@ -587,8 +636,8 @@ impl ShellModel {
             .find(|dir| !super::templates::taken(dir))
     }
 
-    /// `wizard.folder {folder?}`: Choose another folder… on the review step, the folder the template's own folder is
-    /// made in; without `folder` the window asks for one, and a chooser that comes back with nothing changes nothing.
+    /// `wizard.folder {folder?}`: Browse… beside the last step's Folder, the folder the template's own folder is made
+    /// in; without `folder` the window asks for one, and a chooser that comes back with nothing changes nothing.
     pub(crate) fn act_wizard_folder(&mut self, p: &Map<String, Value>) -> Outcome {
         let folder = match string_param(p, "folder") {
             Err(e) => return e,
@@ -602,6 +651,19 @@ impl ShellModel {
             w.folder = Some(PathBuf::from(folder));
         }
         Outcome::Done
+    }
+
+    /// `wizard.logo {path?}`: Browse… beside the logo field, a logo file (SVG, PNG or JPEG) for the company; without
+    /// `path` the window asks for one. The file is read as a typed path is (`wizard.set` of the logo field).
+    pub(crate) fn act_wizard_logo(&mut self, p: &Map<String, Value>) -> Outcome {
+        match string_param(p, "path") {
+            Err(e) => e,
+            Ok(None) => self.need_path("wizard.logo", Prompt::OpenImage, "path", p),
+            Ok(Some(path)) => {
+                let params = json!({ "field": LOGO_FIELD, "value": path });
+                self.dispatch("wizard.set", &params)
+            }
+        }
     }
 
     pub(crate) fn act_wizard_finish(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -630,13 +692,14 @@ impl ShellModel {
             }
             return outcome;
         }
-        let name = dir_name(&dir);
+        let typed = self.onboarding.wizard.as_ref().and_then(|w| w.name.clone());
+        let name = typed.clone().unwrap_or_else(|| dir_name(&dir));
         let use_for_new = self.onboarding.wizard.as_ref().is_some_and(|w| w.use_for_new);
         match self.write_basic_project(&draft, &dir) {
             Ok(unstable) => {
                 // The template joins the list; it is used for new projects only when the last step says so.
                 let dir_text = dir.to_string_lossy().into_owned();
-                self.settings.add_template(&dir_text, None);
+                self.settings.add_template(&dir_text, typed);
                 if use_for_new {
                     self.settings.basic_project = Some(dir_text);
                 }

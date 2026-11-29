@@ -10,8 +10,9 @@
 //! projects is the line chosen when the dialog opens, else the empty project.
 //!
 //! **Templates** (`templates.open`): the template folders the user keeps (`Settings::templates`) with what each holds,
-//! and for the selected one Use for new projects or Do not use, Edit, Rename and Remove from the list (the folder
-//! stays on the disk); New template… (the wizard) and Add a folder…. **Save as template…** (`project.save_as_template`)
+//! as the choice of what new projects start from (a radio row per template and a last row for none); per row Edit and
+//! a menu of Rename, Show in folder and Remove from the list (the folder stays on the disk); New template… (the
+//! wizard) and Add from a folder…. **Save as template…** (`project.save_as_template`)
 //! makes a template of the open project: its settings, frames, text styles, sections and structure always, its pages
 //! and their devices only when asked. An open template says so in a band across the window
 //! ([`ShellModel::editing_template`]) and in the title bar, and it is no recent project.
@@ -314,28 +315,20 @@ pub struct TemplateRow {
     pub dir: String,
     /// What it holds, in words, or why it cannot be read.
     pub what: String,
-    /// Whether new projects start from it.
+    /// Whether new projects start from it (its radio is on).
     pub star: bool,
 }
 
-/// The Templates dialog.
+/// The Templates dialog: its list is the choice of what new projects start from, a radio row per template and a last
+/// row for none (doc 16 §3.7).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TemplatesDialog {
     /// The templates of the list, in its order.
     pub rows: Vec<TemplateRow>,
-    /// The selected row (0-based); its actions are under the list.
-    pub selected: usize,
     /// The row whose name is being changed.
     pub renaming: Option<usize>,
     /// The line under the list after an action: what changed, or why it did not.
     pub note: Option<String>,
-}
-
-impl TemplatesDialog {
-    /// The selected row, when the list has one.
-    pub fn selected_row(&self) -> Option<&TemplateRow> {
-        self.rows.get(self.selected)
-    }
 }
 
 /// What a folder holds as a template, in words, or why it cannot be read; with its pages.
@@ -575,8 +568,8 @@ impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
     // Templates
 
-    /// The Templates dialog of the settings' list, row `selected` selected, with `note` under the list.
-    fn templates_dialog(&self, selected: usize, note: Option<String>) -> TemplatesDialog {
+    /// The Templates dialog of the settings' list, with `note` under the list.
+    fn templates_dialog(&self, note: Option<String>) -> TemplatesDialog {
         let rows: Vec<TemplateRow> = self
             .settings
             .templates
@@ -589,16 +582,15 @@ impl ShellModel {
             })
             .collect();
         TemplatesDialog {
-            selected: selected.min(rows.len().saturating_sub(1)),
             rows,
             renaming: None,
             note,
         }
     }
 
-    /// Shows the Templates dialog again after a change of the list: row `selected`, `note` under the list.
-    fn show_templates(&mut self, selected: usize, note: Option<String>) -> Outcome {
-        let dialog = self.templates_dialog(selected, note);
+    /// Shows the Templates dialog again after a change of the list, `note` under the list.
+    fn show_templates(&mut self, note: Option<String>) -> Outcome {
+        let dialog = self.templates_dialog(note);
         if let Some(Dialog::Templates(d)) = &mut self.dialog {
             **d = dialog;
             Outcome::Done
@@ -609,13 +601,7 @@ impl ShellModel {
 
     /// `templates.open` (Templates… on the start page and the Project tab).
     pub(crate) fn act_templates_open(&mut self) -> Outcome {
-        let selected = self
-            .settings
-            .templates
-            .iter()
-            .position(|t| self.settings.basic_project.as_deref() == Some(t.dir.as_str()))
-            .unwrap_or(0);
-        self.open_dialog(Dialog::Templates(Box::new(self.templates_dialog(selected, None))))
+        self.open_dialog(Dialog::Templates(Box::new(self.templates_dialog(None))))
     }
 
     /// The template of a 1-based `index` parameter: its 0-based index and entry.
@@ -624,19 +610,10 @@ impl ShellModel {
         Ok((i, self.settings.templates[i].clone()))
     }
 
-    /// `templates.select {index}`: the row whose actions the dialog shows; a rename in progress ends.
-    pub(crate) fn act_templates_select(&mut self, p: &Map<String, Value>) -> Outcome {
-        let (i, _) = or_return!(self.template_param(p));
-        if let Some(Dialog::Templates(d)) = &mut self.dialog {
-            d.selected = i;
-            d.renaming = None;
-        }
-        Outcome::Done
-    }
-
-    /// `templates.use {index, on?}`: new projects start from the template (`on`, the default), or no longer do.
+    /// `templates.use {index, on?}`: new projects start from the template (`on`, the default), or no longer do (the
+    /// dialog's last row, No template).
     pub(crate) fn act_templates_use(&mut self, p: &Map<String, Value>) -> Outcome {
-        let (i, t) = or_return!(self.template_param(p));
+        let (_, t) = or_return!(self.template_param(p));
         let on = or_return!(yes_no(p, "on", true));
         let note = if on {
             self.settings.basic_project = Some(t.dir.clone());
@@ -648,7 +625,7 @@ impl ShellModel {
             strings::format(key!("templates-note-not-used"), &[&t.name])
         };
         self.save_settings();
-        self.show_templates(i, Some(note))
+        self.show_templates(Some(note))
     }
 
     /// `templates.edit {index}`: opens the template to change it; the band across the window says it is a template.
@@ -669,7 +646,6 @@ impl ShellModel {
         let (i, t) = or_return!(self.template_param(p));
         let Some(name) = or_return!(string_param(p, "name")).map(str::trim) else {
             if let Some(Dialog::Templates(d)) = &mut self.dialog {
-                d.selected = i;
                 d.renaming = Some(i);
                 d.note = None;
             }
@@ -699,10 +675,10 @@ impl ShellModel {
         let name = name.to_owned();
         self.settings.templates[i].name.clone_from(&name);
         self.save_settings();
-        self.show_templates(
-            i,
-            Some(strings::format(key!("templates-note-renamed"), &[&t.name, &name])),
-        )
+        self.show_templates(Some(strings::format(
+            key!("templates-note-renamed"),
+            &[&t.name, &name],
+        )))
     }
 
     /// `templates.remove {index}`: takes the template out of the list; its folder stays on the disk, and the dialog
@@ -711,10 +687,7 @@ impl ShellModel {
         let (i, t) = or_return!(self.template_param(p));
         self.settings.remove_template(i);
         self.save_settings();
-        self.show_templates(
-            i,
-            Some(strings::format(key!("templates-note-removed"), &[&t.name])),
-        )
+        self.show_templates(Some(strings::format(key!("templates-note-removed"), &[&t.name])))
     }
 
     /// `templates.show {index}`: Show in folder, the folder the template lies in, in the system's file manager (as a
@@ -726,7 +699,7 @@ impl ShellModel {
         self.open_with_system(folder)
     }
 
-    /// `templates.add {dir?}`: Add a folder…, a template somebody gave; without `dir` the window asks for it. A folder
+    /// `templates.add {dir?}`: Add from a folder…, a template somebody gave; without `dir` the window asks for it. A folder
     /// that holds no readable project is refused in words.
     pub(crate) fn act_templates_add(&mut self, p: &Map<String, Value>) -> Outcome {
         let Some(dir) = or_return!(string_param(p, "dir")).map(str::to_owned) else {
@@ -745,7 +718,7 @@ impl ShellModel {
         let i = self.settings.add_template(&dir, None);
         self.save_settings();
         let name = self.settings.templates[i].name.clone();
-        self.show_templates(i, Some(strings::format(key!("templates-note-added"), &[&name])))
+        self.show_templates(Some(strings::format(key!("templates-note-added"), &[&name])))
     }
 
     /// The name of the open project when it is a template (a folder of the list, or a project of kind template), for

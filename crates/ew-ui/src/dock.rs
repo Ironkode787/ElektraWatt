@@ -848,85 +848,24 @@ impl DockBehavior<'_> {
             ),
         );
         let list_id = ui.scope_id().with("ew-segmented");
-        let list = ui.interact(track, list_id, Sense::hover());
-        let list_name = strings::text(key!("rail-views")).to_owned();
-        list.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TabList, true, &list_name));
-        // The two tabs are the list's children.
-        let tabs = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(track)
-                .accessibility_parent(list_id),
-        );
-        let painter = ui.painter();
-        painter.rect_filled(
-            track,
-            crate::theme::radius(t.radius_md),
-            t.surface_sunken.color32(),
-        );
-        let inner = track.shrink(t.space_1);
-        let half = inner.width() / 2.0;
-        for (i, (pane, key, word)) in [
+        let panes = [
             (PROJECT_PANES[0], key!("rail-pages"), "pages"),
             (PROJECT_PANES[1], key!("rail-devices"), "devices"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let rect = Rect::from_min_size(
-                pos2(inner.left() + i as f32 * half, inner.top()),
-                vec2(half, inner.height()),
-            );
-            let chosen = shown == pane;
-            let id = list_id.with(word);
-            let response = tabs.interact(rect, id, Sense::click());
-            let label = strings::text(key).to_owned();
-            response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, chosen, &label));
-            // A tab of the list says it is the chosen one.
-            ui.ctx()
-                .accesskit_node_builder(response.id, |n| n.set_selected(chosen));
-            if chosen {
-                ui.painter()
-                    .add(egui::Shape::Rect(egui::epaint::RectShape::filled(
-                        rect,
-                        crate::theme::radius(t.radius_sm),
-                        t.surface_panel.color32(),
-                    )));
-            } else if response.hovered() {
-                ui.painter()
-                    .rect_filled(rect, crate::theme::radius(t.radius_sm), t.state_hover.color32());
-            }
-            let (font, colour) = if chosen {
-                (
-                    crate::theme::font(&crate::theme::TypeToken {
-                        semibold: true,
-                        ..t.type_small
-                    }),
-                    t.text_primary,
-                )
-            } else {
-                (crate::theme::font(&t.type_small), t.text_secondary)
-            };
-            ui.painter().text(
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                &label,
-                font,
-                colour.color32(),
-            );
-            if response.has_focus() {
-                ui.painter().rect_stroke(
-                    rect,
-                    crate::theme::radius(t.radius_sm),
-                    crate::theme::stroke(t.focus_width, t.focus),
-                    egui::StrokeKind::Inside,
-                );
-            }
-            if response.clicked() && !chosen {
-                self.events.push(Event::Action(
-                    "rail.show",
-                    json!({ "side": "left", "pane": word }),
-                ));
-            }
+        ];
+        let labels = panes.map(|(_, key, _)| strings::text(key));
+        let chosen = panes.iter().position(|(pane, ..)| *pane == shown).unwrap_or(0);
+        if let Some(i) = crate::components::segmented(
+            ui,
+            track,
+            list_id,
+            strings::text(key!("rail-views")),
+            &labels,
+            chosen,
+        ) {
+            self.events.push(Event::Action(
+                "rail.show",
+                json!({ "side": "left", "pane": panes[i].2 }),
+            ));
         }
     }
 }

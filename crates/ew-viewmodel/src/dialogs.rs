@@ -79,6 +79,9 @@ pub struct DialogSpec {
     pub secondary: Vec<DialogButton>,
     /// The destructive action, left-aligned and apart (Don't save, Discard…, Purge).
     pub danger: Option<DialogButton>,
+    /// The actions at the footer's left that are no answer to the dialog, the last drawn as a Subtle and those before
+    /// it as Secondary (Templates…'s New template… and Add from a folder…).
+    pub start: Vec<DialogButton>,
     /// Whether the title asks a question (it then ends with "?").
     pub asks: bool,
     /// Whether the dialog is a form (640 px wide) rather than a small dialog (440 px).
@@ -86,11 +89,13 @@ pub struct DialogSpec {
 }
 
 impl DialogSpec {
-    /// Every button in the order `ui.describe` lists them: the Primary, the others, the destructive one.
+    /// Every button in the order `ui.describe` lists them: the Primary, the others, the destructive one, the ones at
+    /// the footer's left.
     pub fn buttons(&self) -> Vec<&DialogButton> {
         let mut all = vec![&self.primary];
         all.extend(&self.secondary);
         all.extend(&self.danger);
+        all.extend(&self.start);
         all
     }
 
@@ -136,6 +141,7 @@ fn small(title: String, body: Vec<String>, primary: DialogButton) -> DialogSpec 
         primary,
         secondary: Vec::new(),
         danger: None,
+        start: Vec::new(),
         asks: false,
         form: false,
     }
@@ -164,7 +170,7 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         // The quit and close prompt (doc 16a §6.12): Save, Cancel, and Don't save apart.
         Dialog::ConfirmDiscard { .. } => discard_spec(model),
         Dialog::NewProject(d) => new_project_spec(d),
-        Dialog::Templates(_) => templates_spec(),
+        Dialog::Templates(d) => templates_spec(d),
         Dialog::TextStyles(_) => text_styles_spec(model),
         Dialog::Rework(d) => rework_spec(d),
         Dialog::Labels(d) => labels_spec(d),
@@ -406,6 +412,7 @@ fn symbol_discard_spec(pending: &crate::shell::Pending, model: &ShellModel) -> D
             key!("symbol-discard"),
             DialogAnswer::Confirm(ConfirmAnswer::Discard),
         )),
+        start: Vec::new(),
         asks: true,
         form: false,
     }
@@ -425,6 +432,7 @@ fn discard_spec(model: &ShellModel) -> DialogSpec {
             key!("dialog-dont-save"),
             DialogAnswer::Confirm(ConfirmAnswer::Discard),
         )),
+        start: Vec::new(),
         asks: true,
         form: false,
     }
@@ -544,71 +552,65 @@ fn package_spec(d: &crate::shell::package::PackageDialog) -> DialogSpec {
     }
 }
 
-/// Templates: Close; the list and its actions are the dialog's own ([`templates_actions`]).
-fn templates_spec() -> DialogSpec {
+/// Templates (doc 16 §3.7): Close the Primary, New template… and Add from a folder… at the footer's left; with no
+/// template the empty state, whose New template… is the Primary and Close a Secondary. The list and its rows' actions
+/// are the dialog's own ([`template_row_actions`]).
+fn templates_spec(d: &crate::shell::TemplatesDialog) -> DialogSpec {
+    let new = DialogButton::new(
+        key!("templates-new"),
+        DialogAnswer::Action("tools.company_standard", Value::Null),
+    );
+    let add = DialogButton::new(
+        key!("templates-add"),
+        DialogAnswer::Action("templates.add", Value::Null),
+    );
+    let title = strings::text(key!("templates-title")).to_owned();
+    if d.rows.is_empty() {
+        return DialogSpec {
+            form: true,
+            secondary: vec![close()],
+            start: vec![add],
+            ..small(title, Vec::new(), new)
+        };
+    }
     DialogSpec {
         form: true,
+        start: vec![new, add],
         ..small(
-            strings::text(key!("templates-title")).to_owned(),
+            title,
             vec![strings::text(key!("templates-text")).to_owned()],
             close(),
         )
     }
 }
 
-/// The actions of the Templates dialog: those of the selected template (Use for new projects or Do not use, Edit,
-/// Rename, Remove from the list), and those under the list (New template…, Add a folder…).
-pub fn templates_actions(d: &crate::shell::TemplatesDialog) -> (Vec<DialogButton>, Vec<DialogButton>) {
-    let row = d.selected_row().map(|row| {
-        let index = json!(d.selected + 1);
-        let act = |key: Key<'_>, action: &'static str, params: Value| {
-            DialogButton::new(key, DialogAnswer::Action(action, params))
-        };
+/// The actions of the Templates dialog's row of the template at `index` (1-based): Edit, and the menu of its More
+/// button, Rename, Show in folder and Remove from the list (its folder stays on the disk).
+pub fn template_row_actions(index: usize) -> (DialogButton, Vec<DialogButton>) {
+    let act = |key: Key<'_>, action: &'static str| {
+        DialogButton::new(key, DialogAnswer::Action(action, json!({ "index": index })))
+    };
+    (
+        act(key!("templates-edit"), "templates.edit"),
         vec![
-            if row.star {
-                act(
-                    key!("templates-do-not-use"),
-                    "templates.use",
-                    json!({ "index": index, "on": false }),
-                )
-            } else {
-                act(
-                    key!("templates-use"),
-                    "templates.use",
-                    json!({ "index": index, "on": true }),
-                )
-            },
-            act(
-                key!("templates-edit"),
-                "templates.edit",
-                json!({ "index": index }),
-            ),
-            act(
-                key!("templates-rename"),
-                "templates.rename",
-                json!({ "index": index }),
-            ),
+            act(key!("templates-rename"), "templates.rename"),
+            act(key!("toast-show-folder"), "templates.show"),
             DialogButton {
                 tip: Some(strings::text(key!("templates-remove-tip")).to_owned()),
-                ..act(
-                    key!("templates-remove"),
-                    "templates.remove",
-                    json!({ "index": index }),
-                )
+                ..act(key!("templates-remove"), "templates.remove")
             },
-        ]
-    });
-    let list = vec![
-        DialogButton::new(
-            key!("templates-new"),
-            DialogAnswer::Action("tools.company_standard", Value::Null),
-        ),
-        DialogButton::new(
-            key!("templates-add"),
-            DialogAnswer::Action("templates.add", Value::Null),
-        ),
-    ];
-    (row.unwrap_or_default(), list)
+        ],
+    )
+}
+
+/// The answer of the Templates dialog's last row, No template: the template in use no longer used for new projects;
+/// `None` while none is in use, when that row is the one chosen.
+pub fn templates_none_answer(d: &crate::shell::TemplatesDialog) -> Option<DialogAnswer> {
+    let i = d.rows.iter().position(|r| r.star)?;
+    Some(DialogAnswer::Action(
+        "templates.use",
+        json!({ "index": i + 1, "on": false }),
+    ))
 }
 
 /// Discarding the journal: Cancel the Primary, Discard apart.
@@ -697,6 +699,7 @@ fn leave_part_spec(
             key!("dialog-discard"),
             answer(json!({ "discard": true }), "cancel"),
         )),
+        start: Vec::new(),
         asks: true,
         form: false,
     }
@@ -1081,6 +1084,7 @@ fn recovery_spec(name: &str, transactions: usize, base_matches: bool, failed: Op
             key!("recovery-discard"),
             DialogAnswer::Action("file.discard_journal", Value::Null),
         )),
+        start: Vec::new(),
         asks: true,
         form: false,
     }
@@ -1205,6 +1209,7 @@ fn revision_spec(form: &crate::shell::FormDialog, model: &ShellModel) -> DialogS
         primary: close(),
         secondary: Vec::new(),
         danger: None,
+        start: Vec::new(),
         form: true,
     };
     if form.action == "revision.incomplete" {

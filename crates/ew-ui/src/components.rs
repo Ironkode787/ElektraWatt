@@ -80,6 +80,16 @@ pub(crate) fn body_secondary(t: &Tokens, text: impl Into<String>) -> RichText {
     styled(text, &t.type_body, t.text_secondary)
 }
 
+/// The text role of a group's heading: `type.label` in `color.text.secondary`, in capitals where the token says so.
+pub(crate) fn group_label(t: &Tokens, text: &str) -> RichText {
+    let text = if t.type_label.upper {
+        text.to_uppercase()
+    } else {
+        text.to_owned()
+    };
+    styled(text, &t.type_label, t.text_secondary)
+}
+
 /// The most lines a tooltip shows; a longer text ends its last line in "…" (a finding's tooltip covered
 /// half the canvas). The whole text stays the widget's accessible description ([`Tip::tip`]).
 pub(crate) const TIP_MAX_LINES: usize = 8;
@@ -906,6 +916,351 @@ pub(crate) fn empty_state(
             }
         });
     });
+    clicked
+}
+
+/// What stands at the left of an entry row (doc 16a §6.28): a 20-px kind icon, or a radio button, on or off, where
+/// the list is a choice.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum EntryLead {
+    #[expect(
+        dead_code,
+        reason = "the start page's rows use it; they follow in the next portion"
+    )]
+    Icon(IconId),
+    Radio(bool),
+}
+
+/// One entry row of a list (doc 16a §6.28).
+pub(crate) struct EntryRow<'a> {
+    /// The row's id.
+    pub(crate) id: egui::Id,
+    pub(crate) lead: EntryLead,
+    /// The name, in `type.body.strong`.
+    pub(crate) name: &'a str,
+    /// The one line under it, in `type.small`: where the thing is or what it holds.
+    pub(crate) line: &'a str,
+    /// Whether the line is a path, cut in its middle when it is too long (else at its end).
+    pub(crate) path: bool,
+    /// The meta at the right end, in `type.small` with tabular digits (a day).
+    pub(crate) meta: Option<&'a str>,
+    /// Whether the row is the list's cursor (the Selected state).
+    pub(crate) cursor: bool,
+    /// Whether the list has the keyboard: the focus ring stands inside the cursor's row.
+    pub(crate) focus: bool,
+    /// Its place in the list, 1-based, and the list's length.
+    pub(crate) place: (usize, usize),
+    /// The row's tooltip: what it cuts, whole.
+    pub(crate) tip: String,
+    /// Why the row cannot be chosen; it is greyed with this as its tooltip.
+    pub(crate) refusal: Option<&'a str>,
+    /// The width of its row actions; 0 for none.
+    pub(crate) actions_width: f32,
+    /// Whether the actions show on every row (a list that is a choice), not only on the cursor's and the hovered one.
+    pub(crate) actions_always: bool,
+}
+
+/// `text` cut to `width` in `font` with an ellipsis in its middle (a path: its start and its end stay).
+pub(crate) fn middle_cut(ui: &Ui, text: &str, width: f32, font: &egui::FontId) -> String {
+    if text_width(ui, text, font.clone()) <= width {
+        return text.to_owned();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut keep = chars.len();
+    while keep > 0 {
+        keep -= 1;
+        let head: String = chars[..keep.div_ceil(2)].iter().collect();
+        let tail: String = chars[chars.len() - keep / 2..].iter().collect();
+        let cut = format!("{head}\u{2026}{tail}");
+        if text_width(ui, &cut, font.clone()) <= width {
+            return cut;
+        }
+    }
+    "\u{2026}".to_owned()
+}
+
+/// An entry row (doc 16a §6.28), `size.row.entry` high across the list: the lead, the name over its line, the row
+/// actions (drawn by `actions` into their room, on the cursor's and the hovered row, or on every row of a choice) and
+/// the meta at the right, which keeps its place whether the actions show or not. The cursor's row takes the Selected
+/// state (the fill, the 2-px bar, the icon in `color.accent`, the meta in `color.text.secondary`), a hovered row the
+/// hover overlay; a row after the first has a `color.border.subtle` hairline over it. A `ListBoxOption` (a
+/// `RadioButton` in a choice) named by the name, the line its description, with its place in the list.
+pub(crate) fn entry_row(ui: &mut Ui, row: &EntryRow<'_>, actions: impl FnOnce(&mut Ui)) -> Response {
+    let t = tokens(ui);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), t.size_row_entry), Sense::hover());
+    let enabled = row.refusal.is_none();
+    let response = ui.interact(
+        rect,
+        row.id,
+        if enabled { Sense::click() } else { Sense::hover() },
+    );
+    let name = row.name.to_owned();
+    match row.lead {
+        EntryLead::Radio(on) => {
+            response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, enabled, on, &name));
+        }
+        EntryLead::Icon(_) => {
+            response.widget_info(|| {
+                egui::WidgetInfo::selected(egui::Role::ListBoxOption, enabled, row.cursor, &name)
+            });
+        }
+    }
+    let line = row.line.to_owned();
+    ui.ctx().accesskit_node_builder(response.id, |node| {
+        if matches!(row.lead, EntryLead::Icon(_)) {
+            node.set_selected(row.cursor);
+        }
+        if !line.is_empty() {
+            node.set_description(line);
+        }
+        node.set_position_in_set(row.place.0);
+        node.set_size_of_set(row.place.1);
+    });
+    let painter = ui.painter().clone();
+    if row.place.0 > 1 {
+        painter.line_segment(
+            [rect.left_top(), rect.right_top()],
+            theme::stroke(t.border_width, t.border_subtle),
+        );
+    }
+    if row.cursor {
+        painter.rect_filled(rect, theme::SQUARE, t.accent_subtle.color32());
+        let bar = egui::Rect::from_min_max(
+            egui::pos2(rect.left(), rect.top() + t.space_2),
+            egui::pos2(rect.left() + t.space_1, rect.bottom() - t.space_2),
+        );
+        painter.rect_filled(bar, theme::radius(t.radius_mark), t.accent.color32());
+    }
+    crate::command_bar::state_overlay(ui, &t, &response, enabled, 0.0);
+    if row.focus && row.cursor {
+        painter.rect_stroke(
+            rect.shrink(t.border_width),
+            theme::radius(t.radius_md - t.border_width),
+            theme::stroke(t.focus_width, t.focus),
+            egui::StrokeKind::Inside,
+        );
+    }
+    // The lead.
+    let lead = egui::Rect::from_center_size(
+        egui::pos2(rect.left() + t.space_5 + t.icon_md / 2.0, rect.center().y),
+        Vec2::splat(t.icon_md),
+    );
+    let lead_colour = if !enabled {
+        t.text_disabled
+    } else if row.cursor {
+        t.accent
+    } else {
+        t.text_secondary
+    };
+    match row.lead {
+        EntryLead::Icon(icon) => icons::paint(&painter, icon, lead, lead_colour.color32(), t.icon_stroke),
+        EntryLead::Radio(on) => {
+            let r = t.icon_sm / 2.0;
+            let (ring, fill) = if !enabled {
+                (t.border_default, t.text_disabled)
+            } else if on {
+                (t.accent, t.accent)
+            } else {
+                (t.border_control, t.accent)
+            };
+            painter.circle(
+                lead.center(),
+                r - t.border_width / 2.0,
+                t.surface_panel.color32(),
+                theme::stroke(t.border_width, ring),
+            );
+            if on {
+                painter.circle_filled(lead.center(), r / 2.0, fill.color32());
+            }
+        }
+    }
+    // The meta at the right end, then the actions' room left of it.
+    let small = theme::font(&t.type_small);
+    let right = rect.right() - t.space_5;
+    let meta_width = row.meta.map_or(0.0, |m| text_width(ui, m, small.clone()));
+    if let Some(meta) = row.meta {
+        let colour = if !enabled {
+            t.text_disabled
+        } else if row.cursor {
+            t.text_secondary
+        } else {
+            t.text_tertiary
+        };
+        let at = egui::Rect::from_min_max(
+            egui::pos2(right - meta_width, rect.top()),
+            egui::pos2(right, rect.bottom()),
+        );
+        paint_text(ui, at, meta, small.clone(), colour);
+    }
+    let actions_right = if row.meta.is_some() {
+        right - meta_width - t.space_4
+    } else {
+        right
+    };
+    let actions_rect = egui::Rect::from_min_max(
+        egui::pos2(actions_right - row.actions_width, rect.top()),
+        egui::pos2(actions_right, rect.bottom()),
+    );
+    // The name and its line, cut where the actions' room begins.
+    let left = lead.right() + t.space_4;
+    let text_right = if row.actions_width > 0.0 {
+        actions_rect.left() - t.space_4
+    } else {
+        actions_right - t.space_4
+    };
+    let width = (text_right - left).max(0.0);
+    let strong = theme::font(&t.type_body_strong);
+    let name_height = strong.size * 1.3;
+    let line_height = small.size * 1.3;
+    let top = rect.center().y - (name_height + t.space_1 + line_height) / 2.0;
+    let (name_colour, line_colour) = if enabled {
+        (t.text_primary, t.text_secondary)
+    } else {
+        (t.text_disabled, t.text_disabled)
+    };
+    paint_text(
+        ui,
+        egui::Rect::from_min_size(egui::pos2(left, top), Vec2::new(width, name_height)),
+        row.name,
+        strong,
+        name_colour,
+    );
+    let line_text = if row.path {
+        middle_cut(ui, row.line, width, &small)
+    } else {
+        row.line.to_owned()
+    };
+    paint_text(
+        ui,
+        egui::Rect::from_min_size(
+            egui::pos2(left, top + name_height + t.space_1),
+            Vec2::new(width, line_height),
+        ),
+        &line_text,
+        small,
+        line_colour,
+    );
+    let shows =
+        row.actions_width > 0.0 && (row.actions_always || row.cursor || ui.rect_contains_pointer(rect));
+    if shows {
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(actions_rect)
+                .layout(Layout::right_to_left(Align::Center)),
+        );
+        actions(&mut child);
+    }
+    match row.refusal {
+        Some(why) => response.disabled_tip(why),
+        None if row.tip.is_empty() => response,
+        None => response.tip(&row.tip),
+    }
+}
+
+/// The card of a list of entry rows (doc 16a §6.28): `color.surface.panel`, a 1-px `color.border.default`, `radius.md`,
+/// no padding (the rows have their own); a `ListBox` named `name`, or a `RadioGroup` where the list is a choice.
+pub(crate) fn entry_list<R>(
+    ui: &mut Ui,
+    id: egui::Id,
+    name: &str,
+    choice: bool,
+    rows: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let t = tokens(ui);
+    let frame = card_frame(&t).inner_margin(egui::Margin::ZERO);
+    frame
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let list = ui.interact(ui.max_rect(), id, Sense::hover());
+            let role = if choice {
+                egui::Role::RadioGroup
+            } else {
+                egui::Role::ListBox
+            };
+            list.widget_info(|| egui::WidgetInfo::labeled(role, true, name));
+            ui.scope_builder(egui::UiBuilder::new().accessibility_parent(id), |ui| {
+                ui.set_width(ui.available_width());
+                rows(ui)
+            })
+            .inner
+        })
+        .inner
+}
+
+/// A segmented control (doc 16a §6.20) in `track`: on `color.surface.sunken`, a segment per label of equal width,
+/// the chosen one on `color.surface.panel` in semibold `type.small`, the others `color.text.secondary` with the hover
+/// overlay; a `TabList` named `name` of `Tab` nodes. Returns the segment clicked that was not the chosen one.
+pub(crate) fn segmented(
+    ui: &mut Ui,
+    track: egui::Rect,
+    list_id: egui::Id,
+    name: &str,
+    labels: &[&str],
+    chosen: usize,
+) -> Option<usize> {
+    let t = tokens(ui);
+    let list = ui.interact(track, list_id, Sense::hover());
+    list.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TabList, true, name));
+    // The segments are the list's children.
+    let tabs = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(track)
+            .accessibility_parent(list_id),
+    );
+    ui.painter()
+        .rect_filled(track, theme::radius(t.radius_md), t.surface_sunken.color32());
+    let inner = track.shrink(t.space_1);
+    let each = inner.width() / labels.len().max(1) as f32;
+    let mut clicked = None;
+    for (i, label) in labels.iter().enumerate() {
+        let rect = egui::Rect::from_min_size(
+            egui::pos2(inner.left() + i as f32 * each, inner.top()),
+            Vec2::new(each, inner.height()),
+        );
+        let on = i == chosen;
+        let response = tabs.interact(rect, list_id.with(i), Sense::click());
+        let text = (*label).to_owned();
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, on, &text));
+        // A segment says it is the chosen one.
+        ui.ctx()
+            .accesskit_node_builder(response.id, |n| n.set_selected(on));
+        if on {
+            ui.painter()
+                .rect_filled(rect, theme::radius(t.radius_sm), t.surface_panel.color32());
+        } else if response.hovered() {
+            ui.painter()
+                .rect_filled(rect, theme::radius(t.radius_sm), t.state_hover.color32());
+        }
+        let (font, colour) = if on {
+            (
+                theme::font(&theme::TypeToken {
+                    semibold: true,
+                    ..t.type_small
+                }),
+                t.text_primary,
+            )
+        } else {
+            (theme::font(&t.type_small), t.text_secondary)
+        };
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            *label,
+            font,
+            colour.color32(),
+        );
+        if response.has_focus() {
+            ui.painter().rect_stroke(
+                rect,
+                theme::radius(t.radius_sm),
+                theme::stroke(t.focus_width, t.focus),
+                egui::StrokeKind::Inside,
+            );
+        }
+        if response.clicked() && !on {
+            clicked = Some(i);
+        }
+    }
     clicked
 }
 

@@ -250,7 +250,7 @@ fn the_first_run_step_sits_in_one_reading_column() {
 #[test]
 fn the_wizard_shows_a_preview_follows_a_typed_value_and_writes_the_basic_project() {
     let tmp = Tmp::new();
-    // Choose another folder… answers with the test's folder: the template's own folder is made in it.
+    // Browse… beside the Folder answers with the test's folder: the template's own folder is made in it.
     let basic = tmp.0.join("Company template");
     let platform = Scripted::default();
     platform.answers.borrow_mut().push_back(Pick::Path(tmp.0.clone()));
@@ -310,15 +310,19 @@ fn the_wizard_shows_a_preview_follows_a_typed_value_and_writes_the_basic_project
     assert_eq!(h.state().shell().wizard().unwrap().preview_folio(), "1");
     wait_for_preview(&mut h);
 
-    // The review lists what goes into the template, the check level too, and where Create makes it; Choose another
-    // folder… puts it elsewhere, and Create writes it with no question after it.
+    // The review names the template and its folder, lists the choices by step with Change, and says where Create
+    // makes it; Browse… puts it elsewhere, and Create writes it with no question after it.
     h.get_by_label("10. Review and create").click();
     settle(&mut h);
-    assert!(h.query_all_by_label("in the template").count() > 0);
-    assert!(h.query_by_label("Use this template for new projects").is_some());
-    h.get_by_label("Choose another folder…").scroll_to_me();
+    assert!(h.query_by_role_and_label(egui::Role::TextInput, "Name").is_some());
+    assert!(h.query_all_by_label("Change").count() >= 9, "a Change per step");
+    assert!(
+        h.query_by_label("New projects start from this template")
+            .is_some()
+    );
+    h.get_by_label("Browse…").scroll_to_me();
     settle(&mut h);
-    h.get_by_label("Choose another folder…").click();
+    h.get_by_label("Browse…").click();
     settle(&mut h);
     assert!(h.query_by_label_contains(&basic.to_string_lossy()).is_some());
     // Controls of `size.control` (28 px) push the button under the fold of this window.

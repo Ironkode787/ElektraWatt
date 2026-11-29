@@ -2777,7 +2777,7 @@ fn describe_lists_the_start_page_the_wizard_and_the_project_view() {
     done(&mut shell, "tools.company_standard", json!({}));
     let wizard = shell.describe();
     assert!(
-        wizard.contains("wizard \"Template for your company's drawings\": step 1 of 10 \"Company\" (#1)"),
+        wizard.contains("wizard \"New template\": step 1 of 10 \"Company\" (#1)"),
         "{wizard}"
     );
     assert!(wizard.contains("field \"Company name\": \"-\""), "{wizard}");
@@ -2785,9 +2785,7 @@ fn describe_lists_the_start_page_the_wizard_and_the_project_view() {
     done(&mut shell, "wizard.goto", json!({"step": 9}));
     let review = shell.describe();
     assert!(
-        review.contains(
-            "wizard \"Template for your company's drawings\": step 10 of 10 \"Review and create\" (#10)"
-        ),
+        review.contains("wizard \"New template\": step 10 of 10 \"Review and create\" (#10)"),
         "{review}"
     );
     assert!(
@@ -2803,7 +2801,7 @@ fn describe_lists_the_start_page_the_wizard_and_the_project_view() {
         "{review}"
     );
     assert!(review.contains("button \"Create the template\""), "{review}");
-    assert!(review.contains("button \"Choose another folder…\""), "{review}");
+    assert!(review.contains("button \"Browse…\""), "{review}");
     done(&mut shell, "wizard.cancel", json!({}));
     done(
         &mut shell,

@@ -943,7 +943,6 @@ action-project-check-level = Controleniveau…
 action-new-project-set = Nieuw project: een veld invullen
 action-new-project-browse = Nieuw project: de map kiezen
 action-new-project-other = Nieuw project: een project kiezen om mee te beginnen
-action-templates-select = Sjablonen: een sjabloon kiezen
 action-templates-use = Sjablonen: gebruiken voor nieuwe projecten
 action-templates-edit = Sjablonen: een sjabloon bewerken
 action-templates-rename = Sjablonen: een sjabloon hernoemen
@@ -958,6 +957,7 @@ action-text-styles-typeface = Tekststijlen: een lettertypebestand kiezen
 action-text-styles-typeface-clear = Tekststijlen: terug naar het lettertype van het programma
 action-section-edit = Sectie bewerken…
 action-wizard-folder = Een andere map kiezen…
+action-wizard-logo = Een logobestand kiezen…
 # Schikken en routeren (docs/design/06a-drafting.md §7.1, §7.3).
 action-layout-arrange = Schikken en routeren
 tooltip-layout-arrange = Lijn de symbolen van de selectie, of van de pagina, uit en routeer hun draden. U ziet het resultaat voordat er iets verandert.

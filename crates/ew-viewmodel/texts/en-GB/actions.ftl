@@ -977,7 +977,6 @@ action-project-check-level = Check level…
 action-new-project-set = New project: set a field
 action-new-project-browse = New project: choose the folder
 action-new-project-other = New project: choose a project to start from
-action-templates-select = Templates: select a template
 action-templates-use = Templates: use for new projects
 action-templates-edit = Templates: edit a template
 action-templates-rename = Templates: rename a template
@@ -992,6 +991,7 @@ action-text-styles-typeface = Text styles: choose a font file
 action-text-styles-typeface-clear = Text styles: back to the typeface of the program
 action-section-edit = Edit section…
 action-wizard-folder = Choose another folder…
+action-wizard-logo = Choose a logo file…
 # Arrange and route (docs/design/06a-drafting.md §7.1, §7.3).
 action-layout-arrange = Arrange and route
 tooltip-layout-arrange = Line up the symbols of the selection, or of the page, and route their wires. You see the result before anything changes.

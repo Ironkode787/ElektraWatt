@@ -392,6 +392,8 @@ pub struct Tokens {
     /// A Preview list shows this many rows before it scrolls.
     pub size_preview_list_rows: u32,
     pub size_card_strip: f32,
+    /// An entry row: a name over one line (doc 16a §6.28), `2 × size.row`.
+    pub size_row_entry: f32,
     pub table_frozen_edge: Rgba,
     pub table_cursor: Rgba,
     pub table_cursor_idle: Rgba,
@@ -697,6 +699,7 @@ impl Tokens {
             ("size.chooser.rows", Count(self.size_chooser_rows)),
             ("size.preview_list.rows", Count(self.size_preview_list_rows)),
             ("size.card_strip", Px(self.size_card_strip)),
+            ("size.row.entry", Px(self.size_row_entry)),
             ("color.table.frozen_edge", Colour(self.table_frozen_edge)),
             ("color.table.cursor", Colour(self.table_cursor)),
             ("color.table.cursor_idle", Colour(self.table_cursor_idle)),
@@ -1094,6 +1097,7 @@ pub fn tokens(theme: Theme, density: Density) -> Tokens {
         size_chooser_rows: 8,
         size_preview_list_rows: 10,
         size_card_strip: 28.0,
+        size_row_entry: if compact { 48.0 } else { 56.0 },
         table_frozen_edge: p.border_default,
         table_cursor: p.accent,
         table_cursor_idle: p.accent,

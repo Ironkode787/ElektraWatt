@@ -235,7 +235,39 @@ fn wizard(model: &ShellModel, lines: &mut Vec<String>) {
     lines.push(format!("  label \"{}\"", strings::text(step.hint_key())));
     lines.push(format!("  label \"{}\"", strings::text(step.later_key())));
     if step == Step::Review {
+        // The name and the folder as form rows (the folder by its name: paths never), then the choices by step.
+        lines.push(format!(
+            "  field \"{}\": \"{}\"",
+            strings::text(key!("form-name")),
+            model.wizard_name().unwrap_or_default()
+        ));
+        if w.finished_dir().is_none()
+            && let Some(folder) = model.wizard_folder()
+        {
+            lines.push(format!(
+                "  field \"{}\": \"{}\"",
+                strings::text(key!("new-project-folder")),
+                folder
+                    .file_name()
+                    .map(|n| n.to_string_lossy())
+                    .unwrap_or_default()
+            ));
+            lines.push(format!(
+                "  button \"{}\"",
+                strings::text(key!("new-project-browse"))
+            ));
+        }
+        let mut shown = None;
         for line in w.review(model.mode() == crate::shell::Mode::Gui) {
+            if shown != Some(line.step) {
+                shown = Some(line.step);
+                lines.push(format!(
+                    "  step {} \"{}\" button \"{}\"",
+                    line.step.number(),
+                    strings::text(line.step.title_key()),
+                    strings::text(key!("wizard-review-change"))
+                ));
+            }
             lines.push(format!(
                 "  review \"{}\": \"{}\" {}",
                 line.label,
@@ -248,16 +280,6 @@ fn wizard(model: &ShellModel, lines: &mut Vec<String>) {
             strings::text(key!("wizard-use-for-new")),
             if w.use_for_new() { "on" } else { "off" }
         ));
-        if let (Some(target), None) = (model.wizard_target(), w.finished_dir()) {
-            lines.push(format!(
-                "  label \"{}\"",
-                strings::format(key!("wizard-made-in"), &[&target.to_string_lossy()])
-            ));
-            lines.push(format!(
-                "  button \"{}\"",
-                strings::text(key!("wizard-choose-folder"))
-            ));
-        }
     } else {
         for f in fields_of(step) {
             let label = strings::text(f.label_key);

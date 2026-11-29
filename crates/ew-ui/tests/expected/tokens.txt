@@ -118,6 +118,7 @@ size.chooser.max_width 360px
 size.chooser.rows 8
 size.preview_list.rows 10
 size.card_strip 28px
+size.row.entry 56px
 color.table.frozen_edge #D5D9DF
 color.table.cursor #0B63CE on color.surface.panel 5.69 on color.accent.subtle 4.95
 color.table.cursor_idle #0B63CE on color.accent.subtle 4.95
@@ -257,6 +258,7 @@ size.chooser.max_width 360px
 size.chooser.rows 8
 size.preview_list.rows 10
 size.card_strip 28px
+size.row.entry 48px
 color.table.frozen_edge #D5D9DF
 color.table.cursor #0B63CE on color.surface.panel 5.69 on color.accent.subtle 4.95
 color.table.cursor_idle #0B63CE on color.accent.subtle 4.95
@@ -396,6 +398,7 @@ size.chooser.max_width 360px
 size.chooser.rows 8
 size.preview_list.rows 10
 size.card_strip 28px
+size.row.entry 56px
 color.table.frozen_edge #3F454D
 color.table.cursor #5AA2FF on color.surface.panel 5.96 on color.accent.subtle 4.64
 color.table.cursor_idle #5AA2FF on color.accent.subtle 4.64
@@ -535,6 +538,7 @@ size.chooser.max_width 360px
 size.chooser.rows 8
 size.preview_list.rows 10
 size.card_strip 28px
+size.row.entry 48px
 color.table.frozen_edge #3F454D
 color.table.cursor #5AA2FF on color.surface.panel 5.96 on color.accent.subtle 4.64
 color.table.cursor_idle #5AA2FF on color.accent.subtle 4.64
@@ -674,6 +678,7 @@ size.chooser.max_width 360px
 size.chooser.rows 8
 size.preview_list.rows 10
 size.card_strip 28px
+size.row.entry 56px
 color.table.frozen_edge #FFFFFF
 color.table.cursor #79B8FF on color.surface.panel 10.11 on color.accent.subtle 8.46
 color.table.cursor_idle #79B8FF on color.accent.subtle 8.46
@@ -813,6 +818,7 @@ size.chooser.max_width 360px
 size.chooser.rows 8
 size.preview_list.rows 10
 size.card_strip 28px
+size.row.entry 48px
 color.table.frozen_edge #FFFFFF
 color.table.cursor #79B8FF on color.surface.panel 10.11 on color.accent.subtle 8.46
 color.table.cursor_idle #79B8FF on color.accent.subtle 8.46
@@ -952,6 +958,7 @@ size.chooser.max_width 360px
 size.chooser.rows 8
 size.preview_list.rows 10
 size.card_strip 28px
+size.row.entry 56px
 color.table.frozen_edge #000000
 color.table.cursor #0047A3 on color.surface.panel 8.64 on color.accent.subtle 7.52
 color.table.cursor_idle #0047A3 on color.accent.subtle 7.52
@@ -1091,6 +1098,7 @@ size.chooser.max_width 360px
 size.chooser.rows 8
 size.preview_list.rows 10
 size.card_strip 28px
+size.row.entry 48px
 color.table.frozen_edge #000000
 color.table.cursor #0047A3 on color.surface.panel 8.64 on color.accent.subtle 7.52
 color.table.cursor_idle #0047A3 on color.accent.subtle 7.52

@@ -82,6 +82,13 @@ pub(crate) const FIRST_RUN_TOP_SHARE: f32 = 0.1;
 /// The share of the start page's height above its title, at most 60 points.
 pub(crate) const START_TOP_SHARE: f32 = 0.08;
 
+/// The wizard's step list's width (doc 16 §9.2): what the step and the Example leave of the 1920-point window.
+pub(crate) const WIZARD_STEPS: f32 = 264.0;
+
+/// The wizard's step's width with its sides (doc 16 §9.2): the fields' column and `space.7` at each side; the Example
+/// takes the rest of the window (1032 at 1920, 1672 at 2560).
+pub(crate) const WIZARD_STEP: f32 = 624.0;
+
 /// The left column's width at the main resolution (doc 16a §2: 1920 × 1080 at 100 %) while it has its default share.
 pub(crate) const LEFT_AT_MAIN: f32 = 480.0;
 

@@ -1259,7 +1259,6 @@ mod tests {
             Dialog::ConfirmJournalDiscard,
             Dialog::Templates(Box::new(crate::shell::TemplatesDialog {
                 rows: Vec::new(),
-                selected: 0,
                 renaming: None,
                 note: None,
             })),

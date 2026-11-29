@@ -3554,138 +3554,144 @@ msgstr ""
 #: src/how-to/start-a-project.md:43
 msgid ""
 "**Templates…** on the start page, and in the Project tab under "
-"**Templates**, lists your templates. Each line shows the template's name, "
-"what it holds and its folder. Click a template to choose it, then:"
-msgstr ""
-
-#: src/how-to/start-a-project.md:46
-msgid ""
-"**Use for new projects** marks it for the New project dialog; **Do not use** "
-"takes the mark off, so new projects start empty unless you choose a template."
-msgstr ""
-
-#: src/how-to/start-a-project.md:48
-msgid ""
-"**Edit** opens the template to change it (see [Change a "
-"template](#change-a-template))."
+"**Templates**, lists your templates under **New projects start from**: the "
+"list is the choice of what the New project dialog chooses first. Each row "
+"shows the template's name and what it holds; its folder is in the row's "
+"tooltip. Click a row to make new projects start from that template; the last "
+"row, **No template**, makes them start with the program's own frame, title "
+"block and settings. The line under the list says what changed. Each row has:"
 msgstr ""
 
 #: src/how-to/start-a-project.md:49
 msgid ""
-"**Rename** changes the name the list shows and New project offers: type the "
-"name and press **Save name** or `Enter`. The folder keeps its own name. A "
-"name another template has is refused."
+"**Edit**, which closes the dialog and opens the template to change it (see "
+"[Change a template](#change-a-template))."
 msgstr ""
 
-#: src/how-to/start-a-project.md:51
+#: src/how-to/start-a-project.md:50
 msgid ""
-"**Remove from the list** takes it out of the list. Its folder stays on the "
-"disk; **Add a folder…** brings it back."
+"**More**, a menu of **Rename**, **Show in folder** and **Remove from the "
+"list**. **Rename** changes the name the list shows and New project offers: "
+"type the name and press **Save name** or `Enter`. The folder keeps its own "
+"name. A name another template has is refused. **Show in folder** shows the "
+"folder the template is in. **Remove from the list** takes it out of the "
+"list; its folder stays on the disk, and **Add from a folder…** brings it "
+"back."
 msgstr ""
 
-#: src/how-to/start-a-project.md:53
+#: src/how-to/start-a-project.md:55
 msgid ""
 "Under the list, **New template…** makes a template for your company's "
-"drawings with the wizard, and **Add a folder…** takes a template somebody "
-"gave you (any project folder)."
+"drawings with the wizard, and **Add from a folder…** takes a template "
+"somebody gave you (any project folder). With no template yet, the dialog "
+"says what a template is and offers **New template…**."
 msgstr ""
 
-#: src/how-to/start-a-project.md:56
+#: src/how-to/start-a-project.md:59
 msgid "Make a template for your company's drawings"
 msgstr ""
 
-#: src/how-to/start-a-project.md:58
+#: src/how-to/start-a-project.md:61
 msgid ""
-"**New template…** opens the wizard. It has ten steps: the company, the frame "
-"and title block, the colour profile, the wire cross-sections, identifiers "
-"and numbering, structure and sections, revisions, languages and formats, "
-"reports and checks, and a review. Each step says what it is and where you "
-"can change it later, and its **Result** shows what your choices make, such "
-"as the name of the third contactor on page 102; the **Example** beside it "
-"shows a cover page and a schematic page with your choices. Your choices are "
-"kept until you finish: **Close** asks first, and keeps them unless you "
-"choose **Close and drop my answers**; **New template…** then opens the "
-"wizard where you left off."
+"**New template…** opens the wizard. Its steps stand in a list at the left: "
+"the company, the frame and title block, the colour profile, the wire "
+"cross-sections, identifiers and numbering, structure and sections, "
+"revisions, languages and formats, reports and checks, and a review. Each "
+"step says what it is, and under its fields its **Result** shows what your "
+"choices make, such as the name of the third contactor on page 102, and where "
+"you can change it later. The **Example** in the rest of the window shows a "
+"cover page or a schematic page with your choices, large enough to read the "
+"title block. The logo of the first step is a file: **Browse…** beside it "
+"chooses an SVG, PNG or JPEG file. Your choices are kept until you finish: "
+"**Close** asks first, and keeps them unless you choose **Close and drop my "
+"answers**; **New template…** then opens the wizard where you left off."
 msgstr ""
 
-#: src/how-to/start-a-project.md:65
+#: src/how-to/start-a-project.md:69
 msgid ""
 "A new template's texts print readably: no style is lower than 1.2 mm. Their "
 "heights and typefaces are on **Text styles…** in the template (see [Text "
 "styles](#text-styles))."
 msgstr ""
 
-#: src/how-to/start-a-project.md:68
+#: src/how-to/start-a-project.md:72
 msgid ""
-"The last step lists every choice. **Use this template for new projects** is "
-"ticked: the New project dialog then chooses this template first. Untick it "
-"to keep the template in the list without using it yet. The line under it "
-"says where the template is made: a folder named after it in your templates "
-"folder (`Templates` in your projects folder), with a number after the name "
-"when that folder is taken. **Choose another folder…** puts it in another "
-"folder. **Create the template** writes it there, the check level included."
+"The last step names the template and lists your choices. **Name** is its "
+"name in the list and the name of its folder: it starts as your company's "
+"name, with a number after it when a folder of that name is taken; type "
+"another if you like. A name a folder cannot have, or one another template "
+"has, is refused under the field. **Folder** is where the template's folder "
+"is made, at first your templates folder (`Templates` in your projects "
+"folder); **Browse…** chooses another, and the line under it says where the "
+"template will be. Under them the choices stand by step, each with "
+"**Change**, which goes back to that step. **New projects start from this "
+"template** is ticked: the New project dialog then chooses this template "
+"first. Untick it to keep the template in the list without using it yet. "
+"**Create the template** writes it, the check level included."
 msgstr ""
 
-#: src/how-to/start-a-project.md:74
+#: src/how-to/start-a-project.md:81
 msgid "Make a template of a project"
 msgstr ""
 
-#: src/how-to/start-a-project.md:76
+#: src/how-to/start-a-project.md:83
 msgid ""
 "When a project is set up the way you like, **Save as template…** (Project "
 "tab, **Templates**) makes the next projects start like it:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:79
+#: src/how-to/start-a-project.md:86
 msgid "Type the template's **Name** and the **Folder** it is made in."
-msgstr ""
-
-#: src/how-to/start-a-project.md:80
-msgid ""
-"**Its pages and their devices** is off: the template takes the project's "
-"settings, frames and title blocks, text styles, sections and structure, and "
-"no pages. Tick it to take the pages too."
-msgstr ""
-
-#: src/how-to/start-a-project.md:82
-msgid ""
-"**Use for new projects** is ticked: the New project dialog then chooses this "
-"template first."
-msgstr ""
-
-#: src/how-to/start-a-project.md:83
-msgid "Press **Save as template**. The template is in your list."
-msgstr ""
-
-#: src/how-to/start-a-project.md:85
-msgid "Change a template"
 msgstr ""
 
 #: src/how-to/start-a-project.md:87
 msgid ""
-"In **Templates…** choose the template and press **Edit**. The template opens "
-"like a project, with a band across the window: \"You are editing the "
-"template …. Projects made from it later start like this.\" The title bar "
-"says **Template**. Change what you want and save; **Close the template** on "
-"the band closes it. A template does not appear among the recent projects."
+"**Also keep its pages and their devices** is off: the template takes the "
+"project's settings, frames and title blocks, text styles, sections and "
+"structure, and no pages. Tick it to take the pages too."
+msgstr ""
+
+#: src/how-to/start-a-project.md:89
+msgid ""
+"**New projects start from it** is ticked: the New project dialog then "
+"chooses this template first."
+msgstr ""
+
+#: src/how-to/start-a-project.md:90
+msgid "Press **Save as template**. The template is in your list."
 msgstr ""
 
 #: src/how-to/start-a-project.md:92
-msgid "Stop using a template"
+msgid "Change a template"
 msgstr ""
 
 #: src/how-to/start-a-project.md:94
 msgid ""
-"In **Templates…** choose the template and press **Do not use**: new projects "
-"start empty unless you choose a template in the New project dialog. **Remove "
-"from the list** also takes it out of the list; the folder stays on the disk."
-msgstr ""
-
-#: src/how-to/start-a-project.md:98
-msgid "Text styles"
+"Press **Edit** beside the template in **Templates…**, or in the card **New "
+"projects start from** on the start page. The template opens like a project, "
+"with a band across the window: \"You are editing the template …. Projects "
+"made from it later start like this.\" The title bar says **Template**. "
+"Change what you want and save; **Close the template** on the band closes it. "
+"A template does not appear among the recent projects."
 msgstr ""
 
 #: src/how-to/start-a-project.md:100
+msgid "Stop using a template"
+msgstr ""
+
+#: src/how-to/start-a-project.md:102
+msgid ""
+"In **Templates…** choose **No template**: new projects start with the "
+"program's own frame, title block and settings unless you choose a template "
+"in the New project dialog. **Remove from the list** in a row's **More** also "
+"takes it out of the list; the folder stays on the disk."
+msgstr ""
+
+#: src/how-to/start-a-project.md:106
+msgid "Text styles"
+msgstr ""
+
+#: src/how-to/start-a-project.md:108
 msgid ""
 "Every text on a drawing prints in a text style: device tags in **Device "
 "tag**, wire numbers in **Wire marker**, the number beside a terminal in "
@@ -3695,7 +3701,7 @@ msgid ""
 "the style prints and has:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:105
+#: src/how-to/start-a-project.md:113
 msgid ""
 "**Typeface**: Standard (Noto Sans), Narrow (Noto Sans Condensed), Mono (Noto "
 "Sans Mono, every character equally wide) or Technical drawing (Routed "
@@ -3705,7 +3711,7 @@ msgid ""
 "bold: with it, **B** is off and the style prints regular."
 msgstr ""
 
-#: src/how-to/start-a-project.md:109
+#: src/how-to/start-a-project.md:117
 msgid ""
 "**Height**: the height of a capital letter on paper, in millimetres, as "
 "drawing standards give a text's size. Type a value, or choose one of the "
@@ -3714,17 +3720,17 @@ msgid ""
 "project then warns about it too."
 msgstr ""
 
-#: src/how-to/start-a-project.md:112
+#: src/how-to/start-a-project.md:120
 msgid "**B**: bold."
 msgstr ""
 
-#: src/how-to/start-a-project.md:113
+#: src/how-to/start-a-project.md:121
 msgid ""
 "A sample in the style, in proportion to the others, and **Reset**, which "
 "brings the style back to what a new project has."
 msgstr ""
 
-#: src/how-to/start-a-project.md:116
+#: src/how-to/start-a-project.md:124
 msgid ""
 "Above the styles, **Standard typeface** says what prints the Standard "
 "typeface. **Choose a font file…** takes a TrueType or OpenType file (`.ttf`, "
@@ -3737,7 +3743,7 @@ msgid ""
 "takes it back."
 msgstr ""
 
-#: src/how-to/start-a-project.md:123
+#: src/how-to/start-a-project.md:131
 msgid ""
 "A change shows on the open page at once and is one step of **Undo**. "
 "**Standard sizes** gives every style the height a new project has and keeps "
@@ -3746,7 +3752,7 @@ msgid ""
 "project's, and a template carries its own to the projects made from it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:128
+#: src/how-to/start-a-project.md:136
 msgid ""
 "The warning \"Wire annotation prints 0.94 mm high, too small to read on "
 "paper\" opens **Text styles** at that style when you open it in Messages "
@@ -3754,35 +3760,35 @@ msgid ""
 "step."
 msgstr ""
 
-#: src/how-to/start-a-project.md:131
+#: src/how-to/start-a-project.md:139
 msgid ""
 "A free text has its own **Style** in its Properties, chosen by name, and its "
 "own **Height** for that one text. The Properties of a text or a device also "
 "say which style it prints in, with **Change styles…** beside it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:134
+#: src/how-to/start-a-project.md:142
 msgid "The check level"
 msgstr ""
 
-#: src/how-to/start-a-project.md:136
+#: src/how-to/start-a-project.md:144
 msgid ""
 "Before drawings go out, the program checks them. The check level says how "
 "strict that check is:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:138
+#: src/how-to/start-a-project.md:146
 msgid ""
 "**Pre-delivery**: what must be right before drawings go out, such as an "
 "interruption point without its partner on another page. A few tidiness "
 "checks are left out, such as a structure code with a separator in it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:140
+#: src/how-to/start-a-project.md:148
 msgid "**Full**: every check, the tidiness checks too."
 msgstr ""
 
-#: src/how-to/start-a-project.md:142
+#: src/how-to/start-a-project.md:150
 msgid ""
 "While you draw, the Messages panel shows every check whatever the level. A "
 "project made with an earlier version may have the level **Drafting**: it "
@@ -3790,7 +3796,7 @@ msgid ""
 "Full."
 msgstr ""
 
-#: src/how-to/start-a-project.md:145
+#: src/how-to/start-a-project.md:153
 msgid ""
 "The wizard's step **Reports and checks** sets it for a template, and "
 "**Create the template** writes it. In a project (or an open template), "

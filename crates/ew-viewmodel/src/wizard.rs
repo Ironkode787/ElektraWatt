@@ -42,9 +42,13 @@ use crate::wizard_data::{
 /// The field of the check level, the one field the draft's script does not write (Create writes it in the window).
 pub const CHECK_SCHEME_FIELD: &str = "check_scheme";
 
-/// The `wizard.set` field of the last step's Use this template for new projects (`true` or `false`): a choice of the
-/// settings, not of the template, so no field of the draft.
+/// The `wizard.set` field of the last step's New projects start from this template (`true` or `false`): a choice of
+/// the settings, not of the template, so no field of the draft.
 pub const USE_FOR_NEW_FIELD: &str = "use_for_new";
+
+/// The `wizard.set` field of the last step's Name: the template's name in the list and its folder's; no field of the
+/// draft, as [`USE_FOR_NEW_FIELD`] is none.
+pub const NAME_FIELD: &str = "name";
 
 /// The field of the company logo: the path of an SVG, PNG or JPEG file.
 pub const LOGO_FIELD: &str = "company_logo";
@@ -1387,9 +1391,11 @@ pub struct Wizard {
     pub(crate) finished: Option<PathBuf>,
     /// Whether new projects start from the template once it is made (the last step's box, on at first).
     pub(crate) use_for_new: bool,
-    /// The folder the template's own folder is made in, when Choose another folder… chose one; else the user's
-    /// templates folder.
+    /// The folder the template's own folder is made in, when Browse… chose one; else the user's templates folder.
     pub(crate) folder: Option<PathBuf>,
+    /// The name the person typed for the template (its name in the list and its folder's); `None` while the name is
+    /// the one made from the company's name.
+    pub(crate) name: Option<String>,
     /// Whether Close asks what becomes of the answers (the window, a wizard with answers in it).
     pub(crate) closing: bool,
 }
@@ -1414,6 +1420,7 @@ impl Wizard {
             finished: None,
             use_for_new: true,
             folder: None,
+            name: None,
             closing: false,
         }
     }

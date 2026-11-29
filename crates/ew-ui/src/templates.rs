@@ -3,19 +3,20 @@
 
 //! The New project and Templates dialogs' own content (doc 16 §3.7, doc 16a §6.12), between the dialog frame's body
 //! and its footer. New project: the name, the folder with Browse… and where the project is made, Start from (one line
-//! per start, each with what it brings) and Also copy its pages where the chosen start has pages. Templates: the list
-//! (name, what it holds, folder), the selected template's actions, the line after an action, and New template… and
-//! Add a folder…. Every control dispatches the action the shell's dialog names.
+//! per start, each with what it brings, the one used for new projects with its badge) and Also copy its pages where
+//! the chosen start has pages. Templates: the choice of what new projects start from, as entry rows with their
+//! actions, and the line after an action. Every control dispatches the action the shell's dialog names.
 
 use egui::{RichText, TextEdit, Ui};
-use ew_viewmodel::dialogs::{DialogAnswer, DialogButton};
+use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::{NewProjectDialog, TemplatesDialog};
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
 use crate::app::Event;
-use crate::components::{self, Kind, Tip as _};
+use crate::components::{self, Kind};
+use crate::icons::IconId;
 use crate::theme;
 
 /// A line in `type.small`, secondary, wrapped, under the control above it: indented by `indent`, the line's own height
@@ -124,11 +125,7 @@ pub(crate) fn new_project(
                         events.push(Event::Action("new_project.set", json!({ "start": i + 1 })));
                     }
                     if line.star {
-                        small(
-                            ui,
-                            &t,
-                            &format!("★ {}", strings::text(key!("new-project-for-new"))),
-                        );
+                        components::caption_chip(ui, strings::text(key!("new-project-for-new")));
                     }
                     // Another project… chosen already: another one can be chosen.
                     if line.other
@@ -173,94 +170,119 @@ pub(crate) fn new_project(
     submit
 }
 
-/// A row of buttons, each dispatching its action.
-fn buttons(ui: &mut Ui, t: &theme::Tokens, list: &[DialogButton], events: &mut Vec<Event>) {
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = t.space_3;
-        for b in list {
-            let r = components::button(ui, Kind::Secondary, &b.label, b.disabled.as_deref(), 0.0);
-            let r = match &b.tip {
-                Some(tip) => r.tip(tip),
-                None => r,
-            };
-            if r.clicked()
-                && let DialogAnswer::Action(action, params) = &b.answer
-            {
-                events.push(Event::Action(action, params.clone()));
-            }
-        }
-    });
-}
-
-/// The Templates dialog's content: the list, the selected template's actions (or its name being changed), the line
-/// after an action, and New template… and Add a folder….
+/// The Templates dialog's content (doc 16 §3.7): under "New projects start from" one card of entry rows that is a
+/// radio group, a row per template (its name and what it holds; Edit and a More menu of Rename, Show in folder and
+/// Remove from the list) and a last row No template; the line after an action under it. Without a template the empty
+/// state. New template…, Add from a folder… and Close are the footer's.
 pub(crate) fn templates(ui: &mut Ui, d: &TemplatesDialog, events: &mut Vec<Event>) {
     let t = components::tokens(ui);
-    let (row_actions, list_actions) = ew_viewmodel::dialogs::templates_actions(d);
     if d.rows.is_empty() {
-        small(ui, &t, strings::text(key!("templates-none")));
+        components::empty_state(
+            ui,
+            IconId::template,
+            strings::text(key!("templates-none")),
+            strings::text(key!("templates-text")),
+            None,
+        );
+        return;
     }
+    let heading = strings::text(key!("start-starts-from"));
+    ui.label(components::group_label(&t, heading));
+    let n = d.rows.len() + 1;
+    let any = d.rows.iter().any(|r| r.star);
+    let more = strings::text(key!("templates-more"));
+    let id = egui::Id::unique("templates-list");
     egui::ScrollArea::vertical()
         .max_height(ui.ctx().content_rect().height() * crate::theme::shares::LIST_HEIGHT_SHARE)
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            for (i, row) in d.rows.iter().enumerate() {
-                let selected = i == d.selected;
-                let frame = egui::Frame::new()
-                    .fill(if selected {
-                        t.accent_subtle.color32()
-                    } else {
-                        egui::Color32::TRANSPARENT
-                    })
-                    .corner_radius(theme::radius(t.radius_md))
-                    .inner_margin(egui::Margin::same(theme::margin_px(t.space_2)));
-                let response = frame
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.spacing_mut().item_spacing.y = t.space_1;
+            components::entry_list(ui, id, heading, true, |ui| {
+                for (i, row) in d.rows.iter().enumerate() {
+                    let index = i + 1;
+                    if d.renaming == Some(i) {
                         ui.horizontal(|ui| {
-                            if d.renaming == Some(i) {
-                                rename_field(ui, &t, i, &row.name, events);
-                            } else {
-                                ui.label(crate::components::body_strong(&t, &row.name));
-                            }
-                            if row.star {
-                                small(ui, &t, &format!("★ {}", strings::text(key!("templates-for-new"))));
+                            ui.set_min_height(t.size_row_entry);
+                            ui.add_space(t.space_5);
+                            rename_field(ui, &t, i, &row.name, events);
+                        });
+                        continue;
+                    }
+                    let (edit, menu) = ew_viewmodel::dialogs::template_row_actions(index);
+                    let edit_width = components::text_width(ui, &edit.label, theme::font(&t.type_body))
+                        + t.icon_sm
+                        + ui.spacing().icon_spacing
+                        + 2.0 * ui.spacing().button_padding.x;
+                    let entry = components::EntryRow {
+                        id: id.with(i),
+                        lead: components::EntryLead::Radio(row.star),
+                        name: &row.name,
+                        line: &row.what,
+                        path: false,
+                        meta: None,
+                        cursor: false,
+                        focus: false,
+                        place: (index, n),
+                        tip: strings::format(key!("templates-folder"), &[&row.dir]),
+                        refusal: None,
+                        actions_width: edit_width + t.space_2 + t.size_control_inline,
+                        actions_always: true,
+                    };
+                    let response = components::entry_row(ui, &entry, |ui| {
+                        ui.spacing_mut().item_spacing.x = t.space_2;
+                        let button = components::icon_button(ui, IconId::dots, more);
+                        egui::Popup::menu(&button).show(|ui| {
+                            let rows: Vec<(&str, bool)> =
+                                menu.iter().map(|b| (b.label.as_str(), false)).collect();
+                            if let Some(chosen) = crate::menu::choices(ui, &rows)
+                                && let DialogAnswer::Action(action, params) = &menu[chosen].answer
+                            {
+                                events.push(Event::Action(action, params.clone()));
                             }
                         });
-                        small(ui, &t, &row.what);
-                        ui.label(crate::components::small_tertiary(
-                            &t,
-                            strings::format(key!("templates-folder"), &[&row.dir]),
-                        ));
-                        // The selected template's actions stand in its own row, so they read as its (not as
-                        // buttons under the list that do not say which template they act on).
-                        if selected && !row_actions.is_empty() {
-                            ui.add_space(t.space_1);
-                            buttons(ui, &t, &row_actions, events);
+                        let pressed = components::button_with_icon(
+                            ui,
+                            Kind::Subtle,
+                            Some(IconId::pencil),
+                            &edit.label,
+                            None,
+                            0.0,
+                        )
+                        .clicked();
+                        if pressed && let DialogAnswer::Action(action, params) = &edit.answer {
+                            events.push(Event::Action(action, params.clone()));
                         }
-                    })
-                    .response;
-                // Only another row takes a click: over the selected one a click would land on the frame, not on its
-                // name field or its buttons.
-                let response = if selected {
-                    response
-                } else {
-                    response.interact(egui::Sense::click())
-                };
-                response.widget_info(|| {
-                    egui::WidgetInfo::selected(egui::Role::ListItem, true, selected, &row.name)
-                });
-                if response.clicked() {
-                    events.push(Event::Action("templates.select", json!({ "index": i + 1 })));
+                    });
+                    if response.clicked() && !row.star {
+                        events.push(Event::Action("templates.use", json!({ "index": index })));
+                    }
                 }
-            }
+                // No template: the chosen row while none is in use.
+                let none = components::EntryRow {
+                    id: id.with("none"),
+                    lead: components::EntryLead::Radio(!any),
+                    name: strings::text(key!("templates-none-row")),
+                    line: strings::text(key!("templates-none-row-what")),
+                    path: false,
+                    meta: None,
+                    cursor: false,
+                    focus: false,
+                    place: (n, n),
+                    tip: String::new(),
+                    refusal: None,
+                    actions_width: 0.0,
+                    actions_always: true,
+                };
+                if components::entry_row(ui, &none, |_| {}).clicked()
+                    && let Some(DialogAnswer::Action(action, params)) =
+                        ew_viewmodel::dialogs::templates_none_answer(d)
+                {
+                    events.push(Event::Action(action, params));
+                }
+            });
         });
     if let Some(note) = &d.note {
         small(ui, &t, note);
     }
-    ui.separator();
-    buttons(ui, &t, &list_actions, events);
 }
 
 /// The selected template's name as a field: Enter, Save name or leaving the field renames it (`templates.rename`),
