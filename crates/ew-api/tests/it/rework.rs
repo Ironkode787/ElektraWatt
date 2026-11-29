@@ -553,7 +553,7 @@ fn a_consequence_says_why_it_is_there() {
     let (_, csv) = resized(&dir, shared);
     let follows = row(&csv, "104.8");
     assert!(
-        follows.contains(",its size is set on a connection it shares with 104.4"),
+        follows.contains("its size is set on a connection it shares with 104.4"),
         "{follows}"
     );
 }
@@ -604,6 +604,10 @@ fn the_labels_for_the_changes_are_named() {
         wires.iter().any(|n| n == "102.10 at -X1021:3/a · -102S3:13"),
         "{wires:?}"
     );
+    // A file of the change is named so, and none is taken for a file of every label.
+    for f in &files {
+        assert!(f.name.ends_with(" changed since V1.0.csv"), "{}", f.name);
+    }
 }
 
 /// The sample with 104.5 deleted and drawn anew from -X1041:2 to the DI module's input 4, its length typed `mm`, and

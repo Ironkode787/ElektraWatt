@@ -275,7 +275,7 @@ fn changed_since_a_release_lists_the_labels_it_will_print() {
     let printed: Vec<(String, Vec<String>)> = labels(&s)
         .printed()
         .into_iter()
-        .map(|(file, names)| (file, names.to_vec()))
+        .map(|(file, groups)| (file, groups.iter().flat_map(|(_, names)| names.clone()).collect()))
         .collect();
     let of = |file: &str| {
         printed

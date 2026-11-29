@@ -232,14 +232,29 @@ impl Session {
         })
     }
 
-    /// The items of the rework list against `base`, as [`Session::rework`] makes them.
+    /// The items of the rework list against `base`, as [`Session::rework`] makes them, with the label of the release it
+    /// compares with: the archive's last released revision ("V1.0"), else the archive file's name.
     ///
     /// # Errors
     ///
     /// As [`Session::rework`].
-    pub(crate) fn rework_items(&self, base: &ReworkBase) -> Result<Vec<ReworkItem>, ReworkError> {
+    pub(crate) fn rework_items(&self, base: &ReworkBase) -> Result<(Vec<ReworkItem>, String), ReworkError> {
         let archived = self.archive_of(base)?;
-        Ok(ew_derive::rework(&archived.session.query(), &self.query()))
+        let then = archived.session.query();
+        let label = match (ew_derive::last_released_revision(&then), base) {
+            (Some(r), _) => r.label.as_str().to_owned(),
+            (None, ReworkBase::File(path)) => path
+                .file_stem()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            (None, ReworkBase::Release(id)) => self
+                .query()
+                .table::<Revision>()
+                .get(*id)
+                .map(|r| r.label.as_str().to_owned())
+                .unwrap_or_default(),
+        };
+        Ok((ew_derive::rework(&then, &self.query()), label))
     }
 
     /// The archive `base` names, opened read-only.

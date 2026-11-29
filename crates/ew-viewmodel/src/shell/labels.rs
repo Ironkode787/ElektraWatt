@@ -45,8 +45,9 @@ pub struct LabelFileRow {
     pub count: usize,
     /// Whether Export writes it.
     pub on: bool,
-    /// The labels it will print, by name ("101.1 at -X1011:L1 · -101Q1:1"), in the file's order ([`label_names`]).
-    pub labels: Vec<String>,
+    /// The labels it will print, by name ("101.1 at -X1011:L1 · -101Q1:1"), each group under why it belongs to the
+    /// change ("Their text changed"; one group without words for every label), in the file's order ([`label_groups`]).
+    pub groups: Vec<(String, Vec<String>)>,
 }
 
 /// The Labels… dialog.
@@ -71,15 +72,16 @@ pub struct LabelsDialog {
 
 impl LabelsDialog {
     /// What a choice of "Changed since …" will print, before a person prints it: each ticked file that holds labels,
-    /// by its label set and marker part, with its labels by name. Empty for every label, which the counts say.
-    pub fn printed(&self) -> Vec<(String, &[String])> {
+    /// by its label set and marker part, with its labels by name, grouped by why they belong to the change. Empty for
+    /// every label, which the counts say.
+    pub fn printed(&self) -> Vec<(String, &[(String, Vec<String>)])> {
         if self.which == Which::All {
             return Vec::new();
         }
         self.files
             .iter()
             .flatten()
-            .filter(|f| f.on && !f.labels.is_empty())
+            .filter(|f| f.on && !f.groups.is_empty())
             .map(|f| {
                 let file = if f.marker_part.is_empty() {
                     f.set.clone()
@@ -88,7 +90,7 @@ impl LabelsDialog {
                 };
                 (
                     strings::format(key!("labels-prints"), &[&file]),
-                    f.labels.as_slice(),
+                    f.groups.as_slice(),
                 )
             })
             .collect()
@@ -107,9 +109,31 @@ impl LabelsDialog {
 }
 
 /// The labels the file `f` will print, by name, in the window's language (`ew_api::LabelFile::names`): what each is
-/// for and what it says, one line per label in the file's order.
-fn label_names(f: &ew_api::LabelFile) -> Vec<String> {
-    f.names(Some(strings::locale()))
+/// for and what it says, one line per label in the file's order, grouped by why each belongs to the change
+/// (`ew_api::LabelWhy`, in its order) under its words; every label in one group without words.
+fn label_groups(f: &ew_api::LabelFile) -> Vec<(String, Vec<String>)> {
+    let names = f.names(Some(strings::locale()));
+    if f.why.len() != names.len() {
+        return if names.is_empty() {
+            Vec::new()
+        } else {
+            vec![(String::new(), names)]
+        };
+    }
+    let mut whys = f.why.clone();
+    whys.sort();
+    whys.dedup();
+    whys.into_iter()
+        .map(|why| {
+            let of: Vec<String> = names
+                .iter()
+                .zip(&f.why)
+                .filter(|(_, w)| **w == why)
+                .map(|(n, _)| n.clone())
+                .collect();
+            (strings::render(&why.words()), of)
+        })
+        .collect()
 }
 
 /// The files of `d` left unticked, each by its label set and marker part, which a change of the file's form keeps.
@@ -299,14 +323,14 @@ impl ShellModel {
                     .into_iter()
                     .map(|f| {
                         let set = strings::render(&ew_api::label_set_text(f.set));
-                        let labels = label_names(&f);
+                        let groups = label_groups(&f);
                         let marker_part = f.marker_part.unwrap_or_default();
                         LabelFileRow {
                             on: !off.contains(&(set.clone(), marker_part.clone())),
                             set,
                             marker_part,
                             count: f.count,
-                            labels,
+                            groups,
                             name: f.name,
                         }
                     })
@@ -561,7 +585,11 @@ mod tests {
             marker_part: "EW-GEN-MRK-1".to_owned(),
             count: labels.len(),
             on,
-            labels: labels.iter().map(|l| (*l).to_owned()).collect(),
+            groups: if labels.is_empty() {
+                Vec::new()
+            } else {
+                vec![("Their text changed".to_owned(), labels.iter().map(|l| (*l).to_owned()).collect())]
+            },
         }
     }
 
@@ -585,7 +613,13 @@ mod tests {
         let printed = d.printed();
         assert_eq!(printed.len(), 1, "the ticked file with labels");
         assert_eq!(printed[0].0, "Wire markers EW-GEN-MRK-1 prints:");
-        assert_eq!(printed[0].1, ["101.1 at -X1011:L1", "101.1 at -101Q1:1"]);
+        assert_eq!(
+            printed[0].1,
+            [(
+                "Their text changed".to_owned(),
+                vec!["101.1 at -X1011:L1".to_owned(), "101.1 at -101Q1:1".to_owned()]
+            )]
+        );
         d.which = Which::All;
         assert!(d.printed().is_empty());
     }

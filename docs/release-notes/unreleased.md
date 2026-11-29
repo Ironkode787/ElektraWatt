@@ -1219,3 +1219,7 @@ change here.
 - behaviour-change: a rework row whose wire part goes to "—" says why in words: no wire part of the workshop stock
   matches its size and colour, so the lists name no part for it; the "Because" lines of the Rework list… dialog are in
   the change's own type and colour
+- behaviour-change: the labels of a change (Labels… "Changed since V1.0", Labels for these changes…, `ew export labels
+  --since`) are those whose thing is new or replaced or whose text is new; a wire end only re-made or moved keeps its
+  marker and is no longer printed again. Labels… lists them grouped by why they are there, and their files end with
+  "changed since V1.0" ("SAMPLE-E Wire markers EW-GEN-MRK-1 changed since V1.0.xlsx")

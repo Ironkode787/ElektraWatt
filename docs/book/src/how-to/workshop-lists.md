@@ -53,15 +53,20 @@ the Output tab.
 9. After a release, a change to the project is work in the built cabinet. Choose **Output ▸ Workshop ▸ Rework
    list…**. It compares the project as it is now with the newest release whose archive is in the folder beside the
    project; **Compare with** chooses another release, and **Archive file…** an archive file.
-10. A line counts the work, then one row per thing the fitter does, in the order he does it: Pull, Replace, Move end,
-    Re-make end, Check length, Re-mark, Re-label, Remove device, Mount device, Add and the others, each with what
-    changes. Mount device and Remove device say where the device goes or stood, in the words of the assembly lists. A
-    row that follows from another change says why under **Because**, such as "its twin ferrule's partner 101.15
-    at -101G1:+#1 changed size". "Not listed: wires that only moved on a page or took another route, and a new wire
-    number."
+10. A line counts the work in the order a fitter does it, then the rows stand under the steps of that order, each with
+    its count: 1. Drill and mount, 2. Pull and take out, 3. Move and re-make ends, 4. Add and replace, 5. Mark. A row
+    is one thing the fitter does (Mount device, Pull, Move end, Re-make end, Check length, Replace, Add, Re-mark and the
+    others) with what changes. A wire you deleted and drew to another pin is one row, Move end, that names the end
+    that stays, the pin it leaves and the pin it goes to, and whether it keeps its ferrule and its marker; where the
+    wire is too short for its new way, it is a Replace that says by how much. Mount device and Remove device say where
+    the device goes or stood, in the words of the assembly lists. A row that follows from another change says why under
+    **Because**, such as "its twin ferrule's partner 101.15 at -101G1:+#1 changed size", or "no wire part of the
+    workshop stock matches 4 mm² DBU, so the lists name no part for it". "Not listed: wires that only moved on a page
+    or took another route, and a new wire number."
 11. **Export…** writes the rework list as an Excel file or a CSV; **Labels for these changes…** opens Labels… on the
-    labels the list names. A project without a release says "This project has no released revision yet: the rework
-    list compares with a release. Release it on the Check tab, or choose an archive file."
+    labels of the change: those of what goes in new and of wires laid anew, and every label whose text changed. An end
+    only re-made or moved keeps its marker. A project without a release says "This project has no released revision
+    yet: the rework list compares with a release. Release it on the Check tab, or choose an archive file."
 
 ## Print the lists, or hand them over as files
 

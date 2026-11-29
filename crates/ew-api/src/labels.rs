@@ -22,10 +22,32 @@ use crate::{ReworkBase, ReworkError, Session};
 pub enum LabelScope {
     /// Every label of the project.
     All,
-    /// The labels the rework list against this base names: the markers of new, replaced and changed wire ends, the
-    /// labels of mounted or changed devices, terminals, strips and cables, and the marker of a new strip (one whose
-    /// every terminal the list adds).
+    /// The labels of the change since this base ([`LabelWhy`]): of what the rework list against it adds or mounts
+    /// (a new strip's marker with its terminals'), of the wires it replaces, and every label whose text is new. A wire
+    /// end only re-made or moved keeps its marker.
     Changes(ReworkBase),
+}
+
+/// Why a label belongs to the change (doc 13 §5.4), in the order the Labels… dialog groups them.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum LabelWhy {
+    /// What it marks is new: a wire added, a device mounted, a terminal, strip or cable added.
+    New,
+    /// What it marks is replaced: a wire laid anew in place of the old one.
+    Replaced,
+    /// Its text is new: the marker of a kept wire's end, a device's, terminal's, strip's or cable's label.
+    Text,
+}
+
+impl LabelWhy {
+    /// The words the Labels… dialog heads its group with ("Their text changed").
+    pub fn words(self) -> crate::Text {
+        match self {
+            LabelWhy::New => text!("label-why-new"),
+            LabelWhy::Replaced => text!("label-why-replaced"),
+            LabelWhy::Text => text!("label-why-text"),
+        }
+    }
 }
 
 /// One label file, made and not yet written.
@@ -44,6 +66,8 @@ pub struct LabelFile {
     /// Each label the file holds, in its order and in every language: what it is for and what it says ("101.1 at
     /// -X1011:L1 · -101Q1:1"), which `ew export labels --since` prints and Labels… can list before a person prints.
     pub named: Vec<ew_mltext::MlText>,
+    /// Why each label of [`LabelFile::named`] belongs to the change, in the same order; empty for every label.
+    pub why: Vec<LabelWhy>,
     /// The file's bytes.
     pub bytes: Vec<u8>,
 }
@@ -80,9 +104,11 @@ impl fmt::Display for LabelError {
 
 impl std::error::Error for LabelError {}
 
-/// Whether the rework list's `items` name the label `l`; a strip's marker where the list adds every terminal of the
-/// strip (a new strip: the list has no row of its own for it).
-fn named_by(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> bool {
+/// Why the label `l` belongs to the change the rework list's `items` give ([`LabelWhy`]), `None` where it does not: a
+/// label of what the list adds, mounts or replaces, a marker whose end's text changed ([`ReworkItem::remarked`]), a
+/// label the list re-labels, and a strip's marker where the list adds every terminal of the strip (a new strip: the
+/// list has no row of its own for it).
+fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<LabelWhy> {
     if l.set == LabelSet::StripMarkers
         && let Some(strip) = l.target.device()
     {
@@ -94,33 +120,21 @@ fn named_by(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> bool {
         };
         let mut terminals = q.idx().terminals_of_strip(strip).peekable();
         if terminals.peek().is_some() && terminals.all(added) {
-            return true;
+            return Some(LabelWhy::New);
         }
     }
-    items.iter().any(|item| match (&item.subject, &l.target) {
-        (ReworkSubject::Wire(r), LabelTarget::WireEnd(wire, _)) => {
-            r.wire.id == *wire
-                && matches!(
-                    item.action,
-                    ReworkAction::Add
-                        | ReworkAction::Replace
-                        | ReworkAction::MoveEnd
-                        | ReworkAction::RemakeEnd
-                        | ReworkAction::Remark
-                )
-        }
-        (ReworkSubject::Label(set, target), _) => {
-            *set == l.set
-                && *target == l.target
-                && matches!(
-                    item.action,
-                    ReworkAction::Relabel
-                        | ReworkAction::MountDevice
-                        | ReworkAction::AddTerminal
-                        | ReworkAction::AddCable
-                )
-        }
-        _ => false,
+    items.iter().find_map(|item| match (&item.subject, &l.target) {
+        (ReworkSubject::Wire(r), LabelTarget::WireEnd(wire, end)) if r.wire.id == *wire => match item.action {
+            ReworkAction::Add => Some(LabelWhy::New),
+            ReworkAction::Replace => Some(LabelWhy::Replaced),
+            _ => item.remarked.contains(end).then_some(LabelWhy::Text),
+        },
+        (ReworkSubject::Label(set, target), _) if *set == l.set && *target == l.target => match item.action {
+            ReworkAction::MountDevice | ReworkAction::AddTerminal | ReworkAction::AddCable => Some(LabelWhy::New),
+            ReworkAction::Relabel => Some(LabelWhy::Text),
+            _ => None,
+        },
+        _ => None,
     })
 }
 
@@ -275,16 +289,23 @@ impl Session {
         form: Option<FileForm>,
         date: Option<PdfDate>,
     ) -> Result<Vec<LabelFile>, LabelError> {
-        let items = match scope {
-            LabelScope::All => None,
-            LabelScope::Changes(base) => Some(self.rework_items(base).map_err(LabelError::Rework)?),
+        let (items, since) = match scope {
+            LabelScope::All => (None, None),
+            LabelScope::Changes(base) => {
+                let (items, label) = self.rework_items(base).map_err(LabelError::Rework)?;
+                (Some(items), Some(label))
+            }
         };
         let q = self.query();
         let profile = ew_derive::label_profile(&q);
         let csv = form.or_else(|| profile.file.clone()) == Some(FileForm::Csv);
         let lang = ew_derive::print_language(&q);
         let drawing = drawing_stem(&q);
-        let keep = |l: &LabelRecord| items.as_ref().is_none_or(|items| named_by(&q, items, l));
+        let keep = |l: &LabelRecord| items.as_ref().is_none_or(|items| why_of(&q, items, l).is_some());
+        // The files of a change are named so ("… changed since V1.0"), so that none is taken for a file of every label.
+        let since_words = since.map(|label| {
+            crate::output::print::in_print_language(&text!("label-file-changed-since", label), lang.as_ref())
+        });
         let labels = q.get::<ew_derive::LabelRows>(());
         let mut out = Vec::new();
         for file in ew_reports::kinds::label_files(&q, &profile, keep) {
@@ -298,6 +319,7 @@ impl Session {
             let stem: Vec<String> = std::iter::once(drawing.as_str())
                 .chain(set_words.split(' '))
                 .chain(number.as_deref())
+                .chain(since_words.iter().flat_map(|w| w.split(' ')))
                 .map(sanitise)
                 .collect();
             let of_file = || {
@@ -311,6 +333,10 @@ impl Session {
                 .collect();
             // The labels to print: each row as many times as its Copies, as the consumables order them.
             let count = of_file().map(|l| usize::from(l.copies)).sum();
+            let why = match &items {
+                Some(items) => of_file().filter_map(|l| why_of(&q, items, l)).collect(),
+                None => Vec::new(),
+            };
             let all: Vec<Vec<String>> = std::iter::once(file.header.clone())
                 .chain(file.rows.clone())
                 .collect();
@@ -335,6 +361,7 @@ impl Session {
                 count,
                 misfits,
                 named: file.named.clone(),
+                why,
                 bytes,
             });
         }

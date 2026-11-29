@@ -810,6 +810,11 @@ label-file-csv-comma = CSV met komma's
 label-file-csv-semicolon = CSV met puntkomma's
 label-file-csv-other = CSV met { $p0 }
 label-file-change = Wijzigen…
+# The name a label file of a change ends with (doc 13 §5.4), and why a label belongs to the change, as Labels… groups them.
+label-file-changed-since = gewijzigd sinds { $p0 }
+label-why-new = Wat nieuw wordt ingebouwd
+label-why-replaced = Draden die opnieuw worden gelegd in plaats van de oude
+label-why-text = Hun tekst is gewijzigd
 
 ## The package for the workshop (doc 13-package §8). A `$count` is `one` or `many`, `$n` its number; `$count2` and `$m`
 ## a second count.

@@ -122,10 +122,17 @@ own; `ew export labels --format csv|xlsx` sets it for that one export.
 published import format, when it is at hand ([13](13-manufacturing-outputs.md) §7.4). The export profile is the one
 record of an export by profile; a file for a wire machine would be its second kind ([13](13-manufacturing-outputs.md) §7.4).
 
-**Labels for changes.** From the Rework list…, Labels for these changes… writes the same files with only the labels the
-rework list names: the markers of new, replaced and changed wire ends, the labels of mounted or changed devices,
-terminals, strips and cables, and the marker of a new strip (the rework list adds each of its terminals and has no row
-for the strip itself). So that a person reads which labels they are before he prints them, each file names its labels by the rows it
-holds (`LabelFile::named`, one line per label: what it is for and what it says, "102.10 at -X1021:3/a · -102S3:13",
-in every language): `ew export labels --since` and `--archive` print them under each file, and Labels… lists them
-for "Changed since".
+**Labels for changes.** From the Rework list…, Labels for these changes… writes the same files with only the labels
+of the change: **a label belongs to the change when the thing it marks is new or replaced, or its text is new**
+(`LabelWhy`, read from the rework list's rows in one place, `why_of`). So it holds the markers of a wire added or
+replaced (a new wire is cut), the labels of a device mounted and of a terminal, strip or cable added (a new strip's
+marker with its terminals': the rework list adds each terminal and has no row for the strip itself), and every marker
+or label whose text changed (a kept wire's end, `ReworkItem::remarked`; a re-labelled device, terminal, strip or
+cable). A wire end only re-made or moved keeps its marker: the fitter takes it along. Each file of a change is named so,
+"SAMPLE-E Wire markers EW-GEN-MRK-1 changed since V1.0.xlsx", so that it is not taken for a file of every label. So that
+a person reads which labels they are before he prints them, each file names its labels by the rows it holds
+(`LabelFile::named`, one line per label: what it is for and what it says, "102.10 at -X1021:3/a · -102S3:13", in
+every language): `ew export labels --since` and `--archive` print them under each file, and Labels… lists them for
+"Changed since" grouped by why they belong to the change ("What goes in new", "Wires laid anew in place of the old
+ones", "Their text changed"), as the rework list says why a row is there. A line of that list has no tick: it is a
+read-out under its file's tick, and a file is the choice the dialog offers.

@@ -228,10 +228,15 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
                             f.name
                         ));
                     }
-                    for (file, labels) in d.printed() {
+                    for (file, groups) in d.printed() {
                         lines.push(format!("  prints \"{file}\""));
-                        for l in labels {
-                            lines.push(format!("    label \"{l}\""));
+                        for (why, labels) in groups {
+                            if !why.is_empty() {
+                                lines.push(format!("    why \"{why}\""));
+                            }
+                            for l in labels {
+                                lines.push(format!("    label \"{l}\""));
+                            }
                         }
                     }
                     if !d.misfits.is_empty() {

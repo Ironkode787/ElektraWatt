@@ -468,7 +468,7 @@ and wire (No., From, CP, To, CP, Colour, mm², Length) and its change, which tak
 §4: `type.body`, `color.text.primary`); the ends' treatments, parts, strip lengths and markers are the export's, and the
 change names those that change. It exports the rows as XLSX and CSV through the list's writers, the order of work and
 each step as a heading row (`heading` in the CSV's first column, as the wire list's headings are);
-Labels for these changes… writes the label files of the new and changed markers and labels only (§5.4). A rework list
+Labels for these changes… writes the label files of the change only: what is new or replaced, and every text that is new (§5.4). A rework list
 is not a page of the drawing set: it compares with a file outside the project.
 
 ### 3.6 Consumables summary (FR-MFG-049)

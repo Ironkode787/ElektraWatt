@@ -133,10 +133,16 @@ pub(crate) fn body(ui: &mut Ui, d: &LabelsDialog, events: &mut Vec<Event>) {
             .max_height(room)
             .auto_shrink([false, true])
             .show(ui, |ui| {
-                for (file, labels) in printed {
+                for (file, groups) in printed {
                     ui.label(components::small_secondary(&t, file).strong());
-                    for l in labels {
-                        ui.label(components::body(&t, l));
+                    // Each group under why it belongs to the change, as the rework list says why a row is there.
+                    for (why, labels) in groups {
+                        if !why.is_empty() {
+                            ui.label(components::body_strong(&t, why));
+                        }
+                        for l in labels {
+                            ui.label(components::body(&t, l));
+                        }
                     }
                 }
             });
