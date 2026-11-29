@@ -64,6 +64,13 @@ fn the_templates_list_chooses_renames_and_edits() {
         settle(h);
     };
     more(&mut h, 1);
+    // Remove from the list says on hover that the folder stays on the disk.
+    let remove = h.get_by_label("Remove from the list");
+    assert_eq!(
+        remove.accesskit_node().description().as_deref(),
+        Some("The folder stays on the disk."),
+        "the entry's tooltip"
+    );
     h.get_by_label("Rename").click();
     settle(&mut h);
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);

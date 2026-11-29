@@ -154,6 +154,32 @@ pub(crate) fn choices(ui: &mut Ui, rows: &[(&str, bool)]) -> Option<usize> {
     chosen
 }
 
+/// A row's menu of choices (a company standard's More): the rows of [`choices`], each `(label, tip)` with its tooltip
+/// where it has one (Remove from the list: the folder stays on the disk); the choice clicked, which closes the menu.
+pub(crate) fn tipped_choices(ui: &mut Ui, rows: &[(&str, Option<&str>)]) -> Option<usize> {
+    use crate::components::Tip as _;
+    fit_width(ui, rows.iter().map(|(label, _)| (*label, "")));
+    let t = crate::theme::current(ui.ctx());
+    let mut chosen = None;
+    for (i, (label, tip)) in rows.iter().enumerate() {
+        let column = egui::Atom::paint(egui::Vec2::splat(t.icon_sm), |_, _| {});
+        let response = ui.add(
+            Button::new((column, *label))
+                .frame_when_inactive(false)
+                .min_size(egui::vec2(0.0, t.size_row)),
+        );
+        let response = match tip {
+            Some(tip) => response.tip(*tip),
+            None => response,
+        };
+        if response.clicked() {
+            chosen = Some(i);
+            ui.close();
+        }
+    }
+    chosen
+}
+
 /// Sets a right-click menu of entries `(label, shortcut)` as wide as its widest: the icon column, the label, a gap
 /// and the shortcut, so that no label wraps and no entry or reason line stretches the menu. A greyed entry's reason
 /// wraps within that width.

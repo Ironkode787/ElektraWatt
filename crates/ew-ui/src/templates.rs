@@ -231,9 +231,9 @@ pub(crate) fn templates(ui: &mut Ui, d: &TemplatesDialog, events: &mut Vec<Event
                         ui.spacing_mut().item_spacing.x = t.space_2;
                         let button = components::icon_button(ui, IconId::dots, more);
                         egui::Popup::menu(&button).show(|ui| {
-                            let rows: Vec<(&str, bool)> =
-                                menu.iter().map(|b| (b.label.as_str(), false)).collect();
-                            if let Some(chosen) = crate::menu::choices(ui, &rows)
+                            let rows: Vec<(&str, Option<&str>)> =
+                                (menu.iter()).map(|b| (b.label.as_str(), b.tip.as_deref())).collect();
+                            if let Some(chosen) = crate::menu::tipped_choices(ui, &rows)
                                 && let DialogAnswer::Action(action, params) = &menu[chosen].answer
                             {
                                 events.push(Event::Action(action, params.clone()));
