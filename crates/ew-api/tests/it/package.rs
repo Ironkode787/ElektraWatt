@@ -790,3 +790,32 @@ fn contents_says_each_markers_size_from_its_part() {
     assert!(bare.contains("20 labels on EW-GEN-MRK-2. One on each terminal"), "{bare}");
     assert!(!bare.contains(", ."), "{bare}");
 }
+
+/// Contents says of a label file how many of its texts do not fit their marker part, from the labels' own fit, which
+/// the labels list's Note reads (doc 13-package §8.2): the sample's four strip tags ("-X1011", six characters) on the
+/// terminal marker of 4 characters, so that its sentence that the tag is printed on that marker is not contradicted by
+/// the rows; the terminal markers, which fit, say nothing of it.
+#[test]
+fn contents_says_how_many_labels_do_not_fit_their_marker() {
+    let s = common::sample();
+    let (_, entries) = package(&s, &ask());
+    let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
+    let line = |file: &str| {
+        contents
+            .lines()
+            .find(|l| l.contains(file))
+            .unwrap_or_else(|| panic!("{file}: {contents}"))
+            .to_owned()
+    };
+    let strips = line("Strip markers");
+    assert!(strips.ends_with(" 4 of its texts do not fit the marker part."), "{strips}");
+    let terminals = line("Terminal markers");
+    assert!(!terminals.contains("do not fit"), "{terminals}");
+    let q = s.query();
+    let rows = ew_reports::project_rows(&q, &ew_schema::ReportKind::Labels, None).expect("the labels list");
+    let unfit = (0..rows.rows.len())
+        .map(|i| ew_reports::csv::row_texts(&q, &rows, i))
+        .filter(|r| r[0] == "Strip markers" && r.last().is_some_and(|n| n == "does not fit its marker part"))
+        .count();
+    assert_eq!(unfit, 4, "the rows' own remark");
+}

@@ -934,6 +934,11 @@ package-marker-size = { $count ->
        *[many] { $c } tekens
     }
 package-about-label-file = { $p0 } { $p1 }
+package-about-label-file-misfits = { $p0 } { $p1 } { $p2 }
+package-about-label-misfits = { $count ->
+        [one] 1 van de teksten past niet op het merkerartikel.
+       *[many] { $n } van de teksten passen niet op het merkerartikel.
+    }
 package-contents-builds = Dit pakket bouwt { $p0 }.
 package-contents-elsewhere-in = de apparaten van { $p0 } ({ $p1 })
 package-contents-builds-elsewhere = Dit pakket bouwt { $p0 }. Niet erin gemonteerd, al staan ze in de stuklijst en de labelbestanden, om met de kast mee te gaan: { $p1 }.

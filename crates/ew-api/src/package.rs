@@ -1096,7 +1096,8 @@ fn leave_out(value: &mut serde_json::Value, path: &[&str]) -> bool {
 /// What a label file holds, as Contents says it (doc 13-package §8.2): its labels, the marker they are printed on with
 /// the marker part's own description and the lines and characters its marker section gives ("84 labels on
 /// EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters"; "on EW-GEN-MRK-2, Terminal marker for 5.2 mm terminals, 1 line
-/// of 4 characters"), and where a label of its set goes (`ew_derive::text::label_goes`).
+/// of 4 characters"), where a label of its set goes (`ew_derive::text::label_goes`), and how many of its texts do not
+/// fit the marker part where any do (the labels' own `fits`, which the labels list's Note reads).
 fn label_file_about(q: &Q, f: &crate::labels::LabelFile, lang: Option<&LangTag>) -> Text {
     let tag = ew_l10n::render::language_for(lang, &crate::catalogue().tags()).to_owned();
     let part = f.marker_part.as_ref().and_then(|number| {
@@ -1136,11 +1137,16 @@ fn label_file_about(q: &Q, f: &crate::labels::LabelFile, lang: Option<&LangTag>)
         (Some(_), None) => counted(key!("package-about-labels"), f.count),
         (None, _) => counted(key!("package-about-labels-no-part"), f.count),
     };
-    text!(
-        "package-about-label-file",
-        held,
-        ew_derive::text::label_goes(q, f.set)
-    )
+    let goes = ew_derive::text::label_goes(q, f.set);
+    match f.misfits.len() {
+        0 => text!("package-about-label-file", held, goes),
+        n => text!(
+            "package-about-label-file-misfits",
+            held,
+            goes,
+            counted(key!("package-about-label-misfits"), n)
+        ),
+    }
 }
 
 /// Which cabinet the package builds and what lies elsewhere, from the locations (doc 13-package §8.2): the cabinets of

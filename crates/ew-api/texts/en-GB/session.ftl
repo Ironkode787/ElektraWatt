@@ -949,6 +949,11 @@ package-marker-size = { $count ->
        *[many] { $c } characters
     }
 package-about-label-file = { $p0 } { $p1 }
+package-about-label-file-misfits = { $p0 } { $p1 } { $p2 }
+package-about-label-misfits = { $count ->
+        [one] 1 of its texts does not fit the marker part.
+       *[many] { $n } of its texts do not fit the marker part.
+    }
 package-contents-builds = This package builds { $p0 }.
 package-contents-elsewhere-in = the devices of { $p0 } ({ $p1 })
 package-contents-builds-elsewhere = This package builds { $p0 }. Not fitted in it, though on the parts list and in the label files, to go with the cabinet: { $p1 }.
