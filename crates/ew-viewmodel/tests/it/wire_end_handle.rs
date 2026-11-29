@@ -92,7 +92,11 @@ fn a_click_on_a_terminals_circle_beside_its_point_says_so() {
     // The terminal's circle is its body; its connection point stands at the end of its lead, outside the body.
     let circle = ((body[0] + body[2]) / 2, (body[1] + body[3]) / 2);
     let inside = |q: (i64, i64)| body[0] < q.0 && q.0 < body[2] && body[1] < q.1 && q.1 < body[3];
-    assert!(inside(circle) && !inside(terminal.at), "{body:?} {:?}", terminal.at);
+    assert!(
+        inside(circle) && !inside(terminal.at),
+        "{body:?} {:?}",
+        terminal.at
+    );
     done(&mut s, "tool.wire", json!({}));
     let start = sheet(&s, next.at);
     for a in ["canvas.pointer", "canvas.press", "canvas.release"] {
