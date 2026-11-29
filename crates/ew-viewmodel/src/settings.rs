@@ -307,8 +307,14 @@ pub fn scale_index(scale: f32) -> Option<usize> {
 
 impl Settings {
     /// Adds `path` as the most recent project, opened at `opened_ms`: first in the list, no duplicate, at most
-    /// [`MAX_RECENT`].
+    /// [`MAX_RECENT`]. An opening that knows no day (headless) keeps the day the entry had.
     pub fn push_recent(&mut self, path: &str, opened_ms: Option<u64>) {
+        let kept = self
+            .recent
+            .iter()
+            .find(|r| r.path == path)
+            .and_then(|r| r.opened_ms);
+        let opened_ms = opened_ms.or(kept);
         self.remove_recent(path);
         self.recent.insert(
             0,

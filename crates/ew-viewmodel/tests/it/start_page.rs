@@ -80,6 +80,29 @@ fn a_recent_project_whose_folder_is_gone_is_not_listed_and_comes_back_with_it() 
     s.shutdown();
 }
 
+/// A start without a window shows no start page: it does not look for the recent folders, and an opening that knows
+/// no day keeps the day the entry had.
+#[test]
+fn a_headless_start_neither_looks_for_the_folders_nor_loses_a_day() {
+    let tmp = Tmp::new("start-headless");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    s.set_today("2026-11-28".to_owned());
+    made(&mut s, &tmp, "a.ew");
+    made(&mut s, &tmp, "b.ew");
+    std::fs::rename(tmp.join("b.ew"), tmp.join("away")).unwrap();
+    s.shutdown();
+    // A later headless run, which knows no date of today.
+    let mut s = tmp.empty_shell(Mode::Headless);
+    s.start_up();
+    assert!(s.start_page().missing.is_empty(), "no look ran");
+    done(&mut s, "file.open_recent", json!({"index": 1}));
+    done(&mut s, "file.close", json!({}));
+    s.set_today("2026-11-28".to_owned());
+    assert_eq!(s.start_page().recent[0].name, "a.ew");
+    assert_eq!(s.start_page().recent[0].opened, LastOpened::Today);
+    s.shutdown();
+}
+
 #[test]
 fn removing_a_recent_project_leaves_its_folder_on_the_disk() {
     let tmp = Tmp::new("start-remove");
