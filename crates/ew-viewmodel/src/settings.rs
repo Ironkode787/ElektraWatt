@@ -285,8 +285,8 @@ impl TemplateEntry {
 pub struct RecentEntry {
     /// The project folder.
     pub path: String,
-    /// The start (UTC) of the day it was last opened in this program, in milliseconds since the epoch; `None` for a
-    /// project last opened before the program kept the time.
+    /// The day it was last opened in this program, the person's local date, as the milliseconds since the epoch of
+    /// that date's midnight UTC; `None` for a project last opened before the program kept the time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opened_ms: Option<u64>,
 }

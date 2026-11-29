@@ -68,9 +68,9 @@ impl Clock {
         ctx.data_mut(|d| d.insert_temp(clock_id(), self));
     }
 
-    /// The date a waiver records when it is committed from the window: today's date as `YYYY-MM-DD`, from the
-    /// wall clock, by the proleptic Gregorian calendar in UTC (the workspace carries no time-zone data, so a waiver made
-    /// near midnight may carry the neighbouring day). A run on the frame clock reads no wall clock and gives
+    /// Today's date as `YYYY-MM-DD`, a person's own: the wall clock's day in the platform's local time, by the
+    /// proleptic Gregorian calendar (a waiver, a save's edited date and the start page's Today and Yesterday all take
+    /// the day the person lives in, not the UTC one). A run on the frame clock reads no wall clock and gives
     /// [`FRAME_CLOCK_DATE`], so a visual run is reproducible. Read on a click, never in the frame path; the shell never
     /// reads a clock: the window passes this into `messages.waive` and, before each action, into the shell
     /// (`ShellModel::set_today`, the PLC export form's date).
@@ -84,10 +84,29 @@ impl Clock {
             .now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        let (year, month, day) =
-            ew_viewmodel::ew_api::clock::civil_from_days(i64::try_from(secs / 86_400).unwrap_or(0));
-        format!("{year:04}-{month:02}-{day:02}")
+        let secs = i64::try_from(secs).unwrap_or(0);
+        date_at(secs, local_offset(secs))
     }
+}
+
+/// The platform's offset of local time from UTC at `secs` seconds since the epoch, in seconds east of UTC; none where
+/// the platform names no time zone.
+fn local_offset(secs: i64) -> i64 {
+    use chrono::TimeZone as _;
+    chrono::DateTime::from_timestamp(secs, 0).map_or(0, |utc| {
+        i64::from(
+            chrono::Local
+                .offset_from_utc_datetime(&utc.naive_utc())
+                .local_minus_utc(),
+        )
+    })
+}
+
+/// The date `YYYY-MM-DD` at `secs` seconds since the epoch, `offset` seconds east of UTC.
+fn date_at(secs: i64, offset: i64) -> String {
+    let (year, month, day) =
+        ew_viewmodel::ew_api::clock::civil_from_days(secs.saturating_add(offset).div_euclid(86_400));
+    format!("{year:04}-{month:02}-{day:02}")
 }
 
 /// The id under which a frame's context holds its [`Clock`].
@@ -102,3 +121,21 @@ pub fn wall_reads() -> u64 {
 
 /// The date of a run on the frame clock.
 pub const FRAME_CLOCK_DATE: &str = "2026-01-01";
+
+#[cfg(test)]
+mod tests {
+    /// 2026-01-01 00:30 UTC, in seconds since the epoch.
+    const NEW_YEAR_HALF_PAST: i64 = 1_767_225_600 + 1_800;
+
+    /// Today is the local day: half past midnight UTC is still the old year west of UTC, and half an hour before
+    /// midnight UTC is already the next day an hour east of it.
+    #[test]
+    fn today_is_the_day_in_local_time() {
+        assert_eq!(super::date_at(NEW_YEAR_HALF_PAST, 0), "2026-01-01");
+        assert_eq!(super::date_at(NEW_YEAR_HALF_PAST, -5 * 3_600), "2025-12-31");
+        assert_eq!(
+            super::date_at(NEW_YEAR_HALF_PAST + 23 * 3_600, 3_600),
+            "2026-01-02"
+        );
+    }
+}

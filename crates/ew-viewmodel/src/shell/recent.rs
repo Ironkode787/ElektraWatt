@@ -178,7 +178,8 @@ impl ShellModel {
         }
     }
 
-    /// The start (UTC) of today in milliseconds since the epoch, from the window's date of today; `None` headless.
+    /// The window's date of today (the person's local date) as the milliseconds since the epoch of its midnight UTC,
+    /// so that a day stored and today compare as dates; `None` headless.
     pub(super) fn today_ms(&self) -> Option<u64> {
         let day = self.today.as_deref().and_then(day_number)?;
         u64::try_from(day).ok()?.checked_mul(DAY_MS)

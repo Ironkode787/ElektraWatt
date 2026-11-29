@@ -34,6 +34,9 @@ fn a_recent_project_says_the_day_it_was_last_opened() {
     s.set_today("2026-12-01".to_owned());
     assert_eq!(opened(&s), LastOpened::Day(Date::new(2026, 11, 28).unwrap()));
     assert_eq!(opened(&s).words().as_deref(), Some("28-11-2026"));
+    // With the clock set back the day opened lies ahead: it reads as its date, never as Today.
+    s.set_today("2026-11-27".to_owned());
+    assert_eq!(opened(&s), LastOpened::Day(Date::new(2026, 11, 28).unwrap()));
     // LastOpened again, it is today's.
     done(&mut s, "file.open_recent", json!({"index": 0}));
     done(&mut s, "file.close", json!({}));

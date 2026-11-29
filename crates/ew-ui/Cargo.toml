@@ -46,6 +46,10 @@ skrifa = { version = "0.44.0", default-features = false, features = ["std"] }
 # A visual run's frame line carries its PNG's SHA-256 (the dev-dependency below, promoted; already
 # in the graph through ew-api, no new package).
 sha2 = { workspace = true }
+# The platform's offset from UTC, for the window's date of today, which is a person's own day: the standard library has
+# no local time zone and the workspace forbids the unsafe call to the platform. `clock` only: windows-link on Windows,
+# iana-time-zone on Unix.
+chrono = { version = "=0.4.42", default-features = false, features = ["clock"] }
 ew-hack = { version = "0.4.0", path = "../ew-hack" }
 
 [dev-dependencies]
