@@ -47,7 +47,8 @@ fn new_project_in_the_pseudo_locale() {
     let mut h = harness_with(shell, Scripted::default(), None);
     assert!(strings::set_locale(strings::PSEUDO));
     step(&mut h);
-    h.get_by_label(strings::text(key!("start-new"))).click();
+    h.get_by_label(ew_viewmodel::actions::find("file.new").unwrap().label())
+        .click();
     step(&mut h);
     // The New project dialog: the name and the folder, then Create.
     h.state_mut().shell_mut().dispatch(

@@ -1219,7 +1219,7 @@ The window of the desktop program in egui: it paints the shell model of `ew-view
 | `src/rail.rs` |  | The rails (doc 16a §5.4 and §5.6): the navigator rail at the window's left with History at its foot, the palettes rail at its right, both views of `ew_viewmodel::rail::rail`. |
 | `src/rework.rs` |  | The Rework list… dialog's own content (doc 13 §3.5, §12; doc 16a §6.12, §6.21): Compare with (the releases whose archive is found, newest first, and Archive file…), one line that counts the work, the order of work with every step numbered, the rows under the headings of a table, and the line of what is not listed; or why there is no list. |
 | `src/splitter.rs` |  | Named splitter handles for egui_tiles trees. |
-| `src/start_page.rs` |  | The start page (UX/UI doc 16 section 3.7): New project (its dialog says what the project starts from), Open, the recent projects, Open sample project, Import QElectroTech project, Templates…, Tutorials, the quick switches for language and keymap, and the privacy line "This version has no update check" (nothing to change, so no button). |
+| `src/start_page.rs` |  | The start page (UX/UI doc 16 section 3.7): the recent projects are the page. |
 | `src/startup.rs` |  | The start-up dialog (FR-UI-050's 0.1.0 part): the unsaved work of an earlier session and the crash log of a session that ended with a panic, in the dialog frame ([`crate::dialog`]). |
 | `src/station_view.rs` | large | A station's view (doc 10 §6, FR-PLC-028): a PLC, a remote I/O station or a valve terminal as its rack, shown in a canvas tab in place of a page, with the window working around it. |
 | `src/status_bar.rs` |  | The status bar (doc 16a §5.8): `size.status` high on `color.surface.chrome` under a 1-px `color.border.default` line. |

@@ -196,7 +196,7 @@ pub(crate) fn templates(ui: &mut Ui, d: &TemplatesDialog, events: &mut Vec<Event
         .max_height(ui.ctx().content_rect().height() * crate::theme::shares::LIST_HEIGHT_SHARE)
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            components::entry_list(ui, id, heading, true, |ui| {
+            components::entry_list(ui, id, heading, true, false, |ui| {
                 for (i, row) in d.rows.iter().enumerate() {
                     let index = i + 1;
                     if d.renaming == Some(i) {

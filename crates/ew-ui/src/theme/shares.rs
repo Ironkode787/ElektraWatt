@@ -79,9 +79,6 @@ pub(crate) const PART_CARD_LABEL_SHARE: f32 = 0.45;
 /// The share of the first-run screen's height above its column.
 pub(crate) const FIRST_RUN_TOP_SHARE: f32 = 0.1;
 
-/// The share of the start page's height above its title, at most 60 points.
-pub(crate) const START_TOP_SHARE: f32 = 0.08;
-
 /// The wizard's step list's width (doc 16 §9.2): what the step and the Example leave of the 1920-point window.
 pub(crate) const WIZARD_STEPS: f32 = 264.0;
 

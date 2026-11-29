@@ -7,8 +7,6 @@
 
 next-step-draw = Check project
 next-step-check = Export PDF
-start-title = ElektraWatt
-start-open = Open…
 start-recent = Recent projects
 start-update-check = This version has no update check
 about-title = About ElektraWatt
@@ -28,7 +26,6 @@ tutorial-pneumatic-circuit = A pneumatic circuit
 wizard-close = Close
 
 # Part 2: the start page, the panes and the dialogs.
-start-new = New project
 start-sample = Open the sample project
 start-import-qet = Import a QElectroTech project…
 start-tutorials = Tutorials and guides
@@ -258,7 +255,6 @@ guide-plc-workspace = Work in the PLC workspace
 guide-own-parts = Make your own parts
 guide-fluid-workspace = Work in the Fluid workspace
 guide-upgrade-a-project = Upgrade a project
-start-templates = Templates…
 template-own-frames = its own frame and title block
 template-program-frames = the program's frame and title block
 template-check-level = check level "{ $p0 }"

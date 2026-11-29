@@ -135,6 +135,13 @@ impl App {
         if !palette_open && crate::history::keys(ctx, events) {
             return true;
         }
+        // The start page's list keys while it has the keyboard.
+        if !palette_open
+            && let Some(view) = self.start_view.as_mut()
+            && crate::start_page::keys(ctx, &self.shell, view, events)
+        {
+            return true;
+        }
         false
     }
 

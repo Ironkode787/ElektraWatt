@@ -24,54 +24,13 @@ fn gui_shell(tmp: &Tmp) -> ShellModel {
 // The start page
 
 #[test]
-fn the_start_page_has_every_entry_of_doc_16_section_3_7() {
-    let tmp = Tmp::new();
-    let mut h = harness_with(gui_shell(&tmp), Scripted::default(), None);
-    settle(&mut h);
-    for label in [
-        "New project",
-        "Open…",
-        "Open the sample project",
-        "Import a QElectroTech project…",
-        "Templates…",
-        "Tutorials and guides",
-        "Language",
-        "Keymap",
-        "English",
-        "EW",
-        "KiCad-like",
-        "This version has no update check",
-    ] {
-        assert!(h.query_by_label(label).is_some(), "{label}");
-    }
-}
-
-/// The quick switches stand centred in the page's column, as the buttons above them do, not at its left edge.
-#[test]
-fn the_start_page_quick_switches_are_centred_in_its_column() {
-    let tmp = Tmp::new();
-    let mut h = harness_with(gui_shell(&tmp), Scripted::default(), None);
-    settle(&mut h);
-    let centre = h.get_by_label("New project").rect().center().x;
-    for (label, last) in [("Language", "Nederlands"), ("Keymap", "KiCad-like")] {
-        let left = h.get_by_label(label).rect().min.x;
-        let right = h.get_by_label(last).rect().max.x;
-        let mid = (left + right) / 2.0;
-        assert!(
-            (mid - centre).abs() < 8.0,
-            "{label}: the row's middle {mid} against the page's {centre}"
-        );
-    }
-}
-
-#[test]
 fn new_project_opens_its_dialog_and_the_built_in_page() {
     let tmp = Tmp::new();
     let dir = tmp.0.join("first.ew");
     let platform = Scripted::default();
     let mut h = harness_with(gui_shell(&tmp), platform.clone(), None);
     settle(&mut h);
-    h.get_by_label("New project").click();
+    h.get_by_label("New project…").click();
     settle(&mut h);
     assert!(
         platform.asked.borrow().is_empty(),
@@ -97,7 +56,10 @@ fn the_sample_project_opens_read_only_from_the_start_page() {
     let tmp = Tmp::new();
     let mut h = harness_with(gui_shell(&tmp), Scripted::default(), None);
     settle(&mut h);
-    h.get_by_label("Open the sample project").click();
+    h.query_all_by_label("Open the sample project")
+        .next()
+        .unwrap()
+        .click();
     settle(&mut h);
     let shell = h.state().shell();
     assert_eq!(shell.project_name(), Some("sample.ew"));
@@ -120,9 +82,9 @@ fn a_missing_sample_greys_its_button() {
     let mut h = harness_with(shell, Scripted::default(), None);
     settle(&mut h);
     assert!(
-        h.get_by_label("Open the sample project")
-            .accesskit_node()
-            .is_disabled()
+        h.query_all_by_label("Open the sample project")
+            .all(|n| n.accesskit_node().is_disabled()),
+        "the first step and Learn's row"
     );
 }
 
@@ -131,11 +93,14 @@ fn the_quick_switches_and_the_privacy_link_change_settings() {
     let tmp = Tmp::new();
     let mut h = harness_with(gui_shell(&tmp), Scripted::default(), None);
     settle(&mut h);
-    h.get_by_label("KiCad-like").click();
-    settle(&mut h);
+    // The foot's Keymap: a drop-down of its choices.
+    let choose = |h: &mut egui_kittest::Harness<'_, ew_ui::app::App>, choice: &str| {
+        support::choose_in_foot(h, "Keymap", choice);
+        settle(h);
+    };
+    choose(&mut h, "KiCad-like");
     assert_eq!(h.state().shell().settings().keymap, "kicad");
-    h.get_by_label("EW").click();
-    settle(&mut h);
+    choose(&mut h, "EW");
     assert_eq!(h.state().shell().settings().keymap, "ew");
     // Doc 16a §8 item 2: the line says this version has no update check, and no "Change" button stands
     // beside it, since there is nothing to change. The first run's privacy step says so

@@ -923,10 +923,6 @@ pub(crate) fn empty_state(
 /// the list is a choice.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum EntryLead {
-    #[expect(
-        dead_code,
-        reason = "the start page's rows use it; they follow in the next portion"
-    )]
     Icon(IconId),
     Radio(bool),
 }
@@ -1005,7 +1001,12 @@ pub(crate) fn entry_row(ui: &mut Ui, row: &EntryRow<'_>, actions: impl FnOnce(&m
             });
         }
     }
-    let line = row.line.to_owned();
+    // The description is the line, or the tooltip where the row has one (it holds what the row cuts, whole).
+    let line = if row.tip.is_empty() {
+        row.line.to_owned()
+    } else {
+        row.tip.clone()
+    };
     ui.ctx().accesskit_node_builder(response.id, |node| {
         if matches!(row.lead, EntryLead::Icon(_)) {
             node.set_selected(row.cursor);
@@ -1158,12 +1159,14 @@ pub(crate) fn entry_row(ui: &mut Ui, row: &EntryRow<'_>, actions: impl FnOnce(&m
 }
 
 /// The card of a list of entry rows (doc 16a §6.28): `color.surface.panel`, a 1-px `color.border.default`, `radius.md`,
-/// no padding (the rows have their own); a `ListBox` named `name`, or a `RadioGroup` where the list is a choice.
+/// no padding (the rows have their own); a `ListBox` named `name`, or a `RadioGroup` where the list is a choice; a list
+/// that takes the keyboard (`focusable`) holds its focus on this node.
 pub(crate) fn entry_list<R>(
     ui: &mut Ui,
     id: egui::Id,
     name: &str,
     choice: bool,
+    focusable: bool,
     rows: impl FnOnce(&mut Ui) -> R,
 ) -> R {
     let t = tokens(ui);
@@ -1171,7 +1174,12 @@ pub(crate) fn entry_list<R>(
     frame
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            let list = ui.interact(ui.max_rect(), id, Sense::hover());
+            let sense = if focusable {
+                Sense::focusable_noninteractive()
+            } else {
+                Sense::hover()
+            };
+            let list = ui.interact(ui.max_rect(), id, sense);
             let role = if choice {
                 egui::Role::RadioGroup
             } else {
@@ -1185,6 +1193,36 @@ pub(crate) fn entry_list<R>(
             .inner
         })
         .inner
+}
+
+/// The line of key chips that ends a list of entry rows that open something (doc 16a §6.28): each key's chip and
+/// what it does, in `type.caption`, `color.text.tertiary`; `size.row` high with the rows' side padding, under a
+/// hairline.
+pub(crate) fn entry_keys(ui: &mut Ui, keys: &[(&[&str], &str)]) {
+    let t = tokens(ui);
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), t.size_row + t.space_2),
+        Sense::hover(),
+    );
+    ui.painter().line_segment(
+        [rect.left_top(), rect.right_top()],
+        theme::stroke(t.border_width, t.border_subtle),
+    );
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(rect.shrink2(Vec2::new(t.space_5, 0.0)))
+            .layout(Layout::left_to_right(Align::Center)),
+    );
+    child.spacing_mut().item_spacing.x = t.space_icon;
+    for (i, (chips, word)) in keys.iter().enumerate() {
+        if i > 0 {
+            child.add_space(t.space_4);
+        }
+        for chip in *chips {
+            key_chip(&mut child, chip);
+        }
+        child.label(styled(*word, &t.type_caption, t.text_tertiary));
+    }
 }
 
 /// A segmented control (doc 16a §6.20) in `track`: on `color.surface.sunken`, a segment per label of equal width,

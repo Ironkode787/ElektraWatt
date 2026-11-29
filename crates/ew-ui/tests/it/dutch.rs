@@ -88,7 +88,10 @@ fn first_run(scale: f32) {
     step(&mut h);
     assert!(h.state().shell().first_run().is_none());
     // The first run ends on the start page, whose first start offers the sample project first.
-    h.get_by_label(strings::text(key!("start-sample"))).click();
+    h.query_all_by_label(strings::text(key!("start-sample")))
+        .next()
+        .expect("the first step")
+        .click();
     step(&mut h);
     assert_eq!(h.state().shell().project_name(), Some("sample.ew"));
     wait_for_page(&mut h);
@@ -103,7 +106,8 @@ fn new_project(scale: f32) {
     let mut h = harness_with(shell, Scripted::default(), None);
     settle(&mut h);
     dutch_at(&mut h, scale);
-    h.get_by_label(strings::text(key!("start-new"))).click();
+    h.get_by_label(ew_viewmodel::actions::find("file.new").unwrap().label())
+        .click();
     step(&mut h);
     // The New project dialog: the name and the folder, then Create.
     h.state_mut().shell_mut().dispatch(
@@ -215,16 +219,32 @@ fn settings(scale: f32) {
     let mut h = harness_with(shell, Scripted::default(), None);
     settle(&mut h);
     dutch_at(&mut h, scale);
-    h.get_by_label(strings::text(key!("language-en"))).click();
+    support::choose_in_foot(
+        &mut h,
+        strings::text(key!("start-quick-language")),
+        strings::text(key!("language-en")),
+    );
     step(&mut h);
     assert_eq!(strings::locale(), "en");
-    h.get_by_label(strings::text(key!("language-nl"))).click();
+    support::choose_in_foot(
+        &mut h,
+        strings::text(key!("start-quick-language")),
+        strings::text(key!("language-nl")),
+    );
     step(&mut h);
     assert_eq!(h.state().shell().settings().language, "nl");
-    h.get_by_label(strings::text(key!("keymap-kicad"))).click();
+    support::choose_in_foot(
+        &mut h,
+        strings::text(key!("start-quick-keymap")),
+        strings::text(key!("keymap-kicad")),
+    );
     step(&mut h);
     assert_eq!(h.state().shell().settings().keymap, "kicad");
-    h.get_by_label(strings::text(key!("keymap-ew"))).click();
+    support::choose_in_foot(
+        &mut h,
+        strings::text(key!("start-quick-keymap")),
+        strings::text(key!("keymap-ew")),
+    );
     step(&mut h);
     support::open_menu(
         &mut h,

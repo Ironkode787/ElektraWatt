@@ -276,22 +276,20 @@ pub(crate) fn entries(ui: &mut Ui, list: &[MenuEntry], icons: bool, events: &mut
     }
 }
 
-/// The Help menu's Tutorials and Guides submenus of `shell` (the start page's Tutorials and guides button).
-pub(crate) fn tutorial_lists(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
-    use ew_viewmodel::actions::{Menu, Submenu};
+/// The Help menu's submenus `lists` of `shell` (the start page's Tutorials and guides, Tutorials and Guides; its All
+/// guides, Guides).
+pub(crate) fn help_lists(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    lists: &[ew_viewmodel::actions::Submenu],
+    events: &mut Vec<Event>,
+) {
+    use ew_viewmodel::actions::Menu;
     let lists: Vec<MenuEntry> = menu_model(shell)
         .into_iter()
         .filter(|m| m.menu == Menu::Help)
         .flat_map(|m| m.entries)
-        .filter(|e| {
-            matches!(
-                e,
-                MenuEntry::Submenu {
-                    submenu: Submenu::Tutorials | Submenu::Guides,
-                    ..
-                }
-            )
-        })
+        .filter(|e| matches!(e, MenuEntry::Submenu { submenu, .. } if lists.contains(submenu)))
         .collect();
     entries(ui, &lists, true, events);
 }

@@ -7,8 +7,6 @@
 
 next-step-draw = Project controleren
 next-step-check = PDF exporteren
-start-title = ElektraWatt
-start-open = Openen…
 start-recent = Recente projecten
 start-update-check = Deze versie zoekt niet naar updates
 about-title = Over ElektraWatt
@@ -26,7 +24,6 @@ tutorial-plc-station = Een PLC met zijn modules
 tutorial-bus-network = Een busnetwerk
 tutorial-pneumatic-circuit = Een pneumatisch schema
 wizard-close = Sluiten
-start-new = Nieuw project
 start-sample = Het voorbeeldproject openen
 start-import-qet = Een QElectroTech-project importeren…
 start-tutorials = Zelfstudies en handleidingen
@@ -252,7 +249,6 @@ guide-plc-workspace = Werken in de PLC-werkruimte
 guide-own-parts = Eigen artikelen maken
 guide-fluid-workspace = Werken in de werkruimte fluïdtechniek
 guide-upgrade-a-project = Een project omzetten
-start-templates = Sjablonen…
 template-own-frames = een eigen kader en titelblok
 template-program-frames = het kader en titelblok van het programma
 template-check-level = controleniveau "{ $p0 }"

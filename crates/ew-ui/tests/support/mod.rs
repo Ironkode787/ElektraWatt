@@ -1010,6 +1010,18 @@ pub fn open_menu(harness: &mut Harness<'_, App>, path: &[&str]) {
     }
 }
 
+/// Chooses `choice` in the start page's foot drop-down named `label` (Language, Keymap).
+pub fn choose_in_foot(harness: &mut Harness<'_, App>, label: &str, choice: &str) {
+    harness.get_by_role_and_label(egui::Role::ComboBox, label).click();
+    harness.run_ok();
+    harness
+        .query_all_by_label(choice)
+        .last()
+        .unwrap_or_else(|| panic!("no choice {choice:?}"))
+        .click();
+    harness.run_ok();
+}
+
 /// The command-bar button labelled `label` (the HUD and the menus may hold an entry of that name too).
 pub fn bar_button<'t>(harness: &'t Harness<'_, App>, label: &'t str) -> egui_kittest::Node<'t> {
     harness

@@ -1965,3 +1965,106 @@ fn the_lock_icon_at_both_sizes() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// The start page's recent projects of the pictures, most recent first: each a name and the folder it lies in, both
+/// invented, the first opened today (the frame clock's day, 2026-01-01) and the others on the days after `TODAY` minus
+/// their offset.
+const START_PROJECTS: [(&str, &str, u64); 8] = [
+    ("Conveyor line 2", "Projects/2026", 0),
+    ("Pump station north", "Projects/2026", 1),
+    (
+        "Dosing and filtration cabinet A3 with the second pump group",
+        "Projects/2026/Water treatment east/Phase 2/Dosing and filtration",
+        7,
+    ),
+    ("Packaging cell 4", "Projects/2026", 8),
+    ("Boiler house", "Projects/2025", 13),
+    (
+        "Bottling hall 3 main distribution",
+        "Archive/Food and beverage/Bottling/Hall 3/2025 autumn retrofit/Control cabinets",
+        20,
+    ),
+    ("Cold store doors", "Projects/2025", 29),
+    ("Mixer 7 retrofit", "Projects/2025", 35),
+];
+
+/// The start page in light Comfortable at `size`, on the frame clock (its day is 2026-01-01): with `projects` the
+/// eight recent projects and a template in use, else a first start. The folders are made in the test's folder, which
+/// is the process's working folder while the page shows, so the recent projects' folders read as relative paths that
+/// are the same on every machine (nextest runs each test in a process of its own). Returns the picture.
+// The working folder of the test's process: the relative folders of the picture, the same on every machine.
+#[allow(clippy::disallowed_methods)]
+fn start_page_picture(
+    dev: &ew_render2d::gpu::HeadlessDevice,
+    projects: bool,
+    size: Vec2,
+) -> ew_render_cpu::RgbaImage {
+    const TODAY: u64 = 20_454;
+    let tmp = Tmp::new();
+    let config = tmp.0.join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    let mut settings = String::from("theme = \"light\"\n");
+    if projects {
+        settings.push_str(
+            "basic_project = \"Templates/Example Panel Works\"\n\n[[templates]]\ndir = \"Templates/Example Panel Works\"\nname = \"Example Panel Works\"\n\n",
+        );
+        std::fs::create_dir_all(tmp.0.join("Templates/Example Panel Works")).unwrap();
+        for (name, folder, back) in START_PROJECTS {
+            let path = format!("{folder}/{name}");
+            std::fs::create_dir_all(tmp.0.join(&path)).unwrap();
+            settings.push_str(&format!(
+                "[[recent]]\npath = \"{path}\"\nopened_ms = {}\n\n",
+                (TODAY - back) * 86_400_000
+            ));
+        }
+    }
+    std::fs::write(config.join("settings.toml"), settings).unwrap();
+    let back = std::env::current_dir().unwrap();
+    std::env::set_current_dir(&tmp.0).unwrap();
+    let shell = ShellModel::new(Mode::Gui, tmp.config_with_resources());
+    let recorder = offscreen::Recorder::default();
+    let app = App::new(shell, Box::new(Scripted::default()), None, Clock::Frame);
+    let mut h = Harness::builder()
+        .with_size(size)
+        .with_pixels_per_point(1.0)
+        .with_context_setup(setup)
+        .renderer(recorder.clone())
+        .build_ui_state(|ui, app: &mut App| app.ui(ui), app);
+    for _ in 0..4 {
+        h.run_ok();
+    }
+    h.state_mut().shell_mut().wait_jobs();
+    h.run_ok();
+    let image = offscreen::render(dev, &h.ctx, h.output(), &recorder);
+    drop(h);
+    std::env::set_current_dir(back).unwrap();
+    drop(tmp);
+    image
+}
+
+/// The start page with eight recent projects and a template in use, at 1920 × 1080: the list with its cursor on the
+/// first row (Today, Yesterday, then days), the card with Example Panel Works and Edit, Learn and More, the foot.
+#[test]
+fn the_start_page_in_light() {
+    let dev = device();
+    let image = start_page_picture(&dev, true, WINDOW);
+    assert_eq!(record("start-light-comfortable", &image, true), None);
+}
+
+/// The first start, no recent project and no template, at 1920 × 1080: "Start here" with its three first steps, the
+/// card's "No template yet" with Make a template for your company….
+#[test]
+fn the_start_page_on_a_first_start_in_light() {
+    let dev = device();
+    let image = start_page_picture(&dev, false, WINDOW);
+    assert_eq!(record("start-first-light-comfortable", &image, true), None);
+}
+
+/// The start page with eight recent projects at 2560 × 1440: the wider list column with whole folders, and the third
+/// column with the tutorials by name and the Guides group.
+#[test]
+fn the_start_page_at_2560_in_light() {
+    let dev = device();
+    let image = start_page_picture(&dev, true, EXTENSION);
+    assert_eq!(record("start-light-comfortable-2560", &image, true), None);
+}

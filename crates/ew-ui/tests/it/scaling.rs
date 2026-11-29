@@ -86,7 +86,8 @@ fn new_project(size: Size) {
     settle(&mut h);
     apply(&mut h, size);
     step(&mut h);
-    h.get_by_label(strings::text(key!("start-new"))).click();
+    h.get_by_label(ew_viewmodel::actions::find("file.new").unwrap().label())
+        .click();
     step(&mut h);
     // The New project dialog: the name and the folder, then Create.
     h.state_mut().shell_mut().dispatch(
@@ -154,14 +155,30 @@ fn settings_switches(size: Size) {
     settle(&mut h);
     apply(&mut h, size);
     step(&mut h);
-    h.get_by_label(strings::text(key!("keymap-kicad"))).click();
+    support::choose_in_foot(
+        &mut h,
+        strings::text(key!("start-quick-keymap")),
+        strings::text(key!("keymap-kicad")),
+    );
     step(&mut h);
     assert_eq!(h.state().shell().settings().keymap, "kicad");
-    h.get_by_label(strings::text(key!("keymap-ew"))).click();
+    support::choose_in_foot(
+        &mut h,
+        strings::text(key!("start-quick-keymap")),
+        strings::text(key!("keymap-ew")),
+    );
     step(&mut h);
-    h.get_by_label(strings::text(key!("language-nl"))).click();
+    support::choose_in_foot(
+        &mut h,
+        strings::text(key!("start-quick-language")),
+        strings::text(key!("language-nl")),
+    );
     step(&mut h);
-    h.get_by_label(strings::text(key!("language-en"))).click();
+    support::choose_in_foot(
+        &mut h,
+        strings::text(key!("start-quick-language")),
+        strings::text(key!("language-en")),
+    );
     step(&mut h);
     assert_eq!(h.state().shell().settings().language, "en");
     for submenu in [key!("submenu-ui-scale"), key!("submenu-min-font")] {

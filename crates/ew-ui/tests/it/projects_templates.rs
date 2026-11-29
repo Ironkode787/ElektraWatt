@@ -162,7 +162,7 @@ fn new_project_says_why_create_waits_and_keeps_what_was_typed() {
     let platform = Scripted::default();
     let mut h = harness_with(gui_shell(&tmp), platform.clone(), None);
     settle(&mut h);
-    h.get_by_label("New project").click();
+    h.get_by_label("New project…").click();
     settle(&mut h);
     let browse = h.get_by_label("Browse…").rect();
     let set = |h: &mut egui_kittest::Harness<'_, ew_ui::app::App>, params| {

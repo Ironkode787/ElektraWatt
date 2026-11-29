@@ -218,6 +218,8 @@ impl App {
         // the window regains the focus while it shows (doc 16 §3.7).
         if self.shell.screen() == Screen::Start {
             if self.start_view.is_none() || regained {
+                // The page says Today and Yesterday by the window's date, read when it shows, never every frame.
+                self.shell.set_today(self.clock.today());
                 self.shell.look_for_recent();
             }
             self.start_view.get_or_insert_with(Default::default);
@@ -537,7 +539,10 @@ impl App {
                     events.extend(headers);
                     new_layout = dock.layout().filter(|l| l != shell.layout());
                 }
-                Screen::Start => start_page::show(ui, &self.shell, events),
+                Screen::Start => {
+                    let view = self.start_view.get_or_insert_with(Default::default);
+                    start_page::show(ui, &self.shell, view, events);
+                }
             }
         });
         (page_pane, hud_strip, canvas_shown, new_layout)

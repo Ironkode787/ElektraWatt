@@ -5,7 +5,7 @@ template, change it and stop using it. The words in **bold** are the words of th
 
 ## Start a new project
 
-1. On the start page press **New project**, or press `Ctrl+N` (**File ▸ New project…**). The **New project** dialog
+1. On the start page press **New project…**, or press `Ctrl+N` (**File ▸ New project…**). The **New project** dialog
    opens.
 2. Type the project's **Name**. Under it, **Folder** is where the project's folder is made; **Browse…** chooses
    another one. A folder typed without its whole path, such as `Pumps`, is a folder in your projects folder. The line

@@ -3159,59 +3159,73 @@ msgstr ""
 #: src/how-to/application-window.md:10
 msgid ""
 "With no project open the window shows the start page. It has no news feed "
-"and opens no connection."
+"and opens no connection, and the command bar is its tab row: **Project** and "
+"**View** show their commands when you click them."
 msgstr ""
 
-#: src/how-to/application-window.md:12
+#: src/how-to/application-window.md:13
 msgid ""
-"**New project** opens the New project dialog: the name, the folder, and what "
-"the project starts from (see [Start a project and use "
-"templates](start-a-project.md))."
+"**Recent projects** lists the projects you opened, the latest first: each "
+"its name, the folder it lies in and when you last opened it (**Today**, "
+"**Yesterday** or the day). When the page shows, the first project is chosen "
+"and the list has the keyboard, so `Enter` opens the project you worked on "
+"last; `Up`, `Down`, `Home` and `End` choose another. A click opens a "
+"project. Beside the chosen or pointed project, **Show in folder** shows its "
+"folder and **Remove from the list** (or `Del`) takes it out of the list; its "
+"folder stays on the disk. A project whose folder is not found (a drive that "
+"is not connected) is not listed: one line under the list names it, with "
+"**Remove from the list**; it comes back when its folder does."
 msgstr ""
 
-#: src/how-to/application-window.md:14
+#: src/how-to/application-window.md:20
 msgid ""
-"**Open...** opens a project directory; the recent projects are listed below "
-"it."
+"**Open…** opens a project folder, and **New project…** opens the New project "
+"dialog: the name, the folder, and what the project starts from (see [Start a "
+"project and use templates](start-a-project.md))."
 msgstr ""
 
-#: src/how-to/application-window.md:15
+#: src/how-to/application-window.md:22
 msgid ""
-"**Open sample project** opens the CC0 sample project read-only; use **Save "
-"as…** to make your own copy."
-msgstr ""
-
-#: src/how-to/application-window.md:16
-msgid ""
-"**Import QElectroTech project** reads a `.qet` file into a new project "
-"directory."
-msgstr ""
-
-#: src/how-to/application-window.md:17
-msgid ""
-"**Templates…** lists your templates, makes a new one and adds one somebody "
-"gave you (see [Your templates](start-a-project.md#your-templates))."
-msgstr ""
-
-#: src/how-to/application-window.md:19
-msgid ""
-"**Tutorials and guides** lists the tutorials (lessons you follow step by "
-"step) and the how-to guides (how to do one job), as **Help ▸ Tutorials** and "
-"**Help ▸ Guides** do."
-msgstr ""
-
-#: src/how-to/application-window.md:21
-msgid ""
-"The quick switches set the language and the keymap preset. The privacy line "
-"says that this version has no update check; **change** opens the privacy "
-"step of the [first-run setup](#first-run-setup)."
+"On the first start the list holds three first steps instead: **Open the "
+"sample project**, **Follow the first tutorial** and **Start a project of "
+"your own**."
 msgstr ""
 
 #: src/how-to/application-window.md:24
+msgid ""
+"**New projects start from** names the template the New project dialog "
+"chooses first, with **Edit**; without one it offers **Make a template for "
+"your company…**. **Templates…** under it lists your templates (see [Your "
+"templates](start-a-project.md#your-templates))."
+msgstr ""
+
+#: src/how-to/application-window.md:27
+msgid ""
+"**Learn**: **Open the sample project** opens the CC0 sample project "
+"read-only; use **Save as…** to make your own copy. **Tutorials and guides** "
+"lists the tutorials (lessons you follow step by step) and the how-to guides "
+"(how to do one job), as **Help ▸ Tutorials** and **Help ▸ Guides** do. In a "
+"window 2400 points wide or wider the tutorials stand by name in a column of "
+"their own, with **All guides** under them."
+msgstr ""
+
+#: src/how-to/application-window.md:31
+msgid ""
+"**More**: **Import a QElectroTech project…** reads a `.qet` file into a new "
+"project directory, and **Parts** opens the libraries."
+msgstr ""
+
+#: src/how-to/application-window.md:33
+msgid ""
+"At the foot, **Language** and **Keymap** choose the language and the keymap "
+"preset; the line at the right says that this version has no update check."
+msgstr ""
+
+#: src/how-to/application-window.md:36
 msgid "Project view"
 msgstr ""
 
-#: src/how-to/application-window.md:26
+#: src/how-to/application-window.md:38
 msgid ""
 "With a project open the window shows the page list, the page view and the "
 "status bar. The page view shows the current page read-only. `Page Down` and "
@@ -3220,7 +3234,7 @@ msgid ""
 "a new name."
 msgstr ""
 
-#: src/how-to/application-window.md:30
+#: src/how-to/application-window.md:42
 msgid ""
 "The rail at the window's left opens the panels: Project, Terminal strips, "
 "Cables and the others, with History at its foot. In a window 1600 points "
@@ -3230,7 +3244,7 @@ msgid ""
 "panels."
 msgstr ""
 
-#: src/how-to/application-window.md:35
+#: src/how-to/application-window.md:47
 msgid ""
 "The status bar says at its left where the project's revision stands: \"V1.0 "
 "open\" for a project never released, \"V1.0 approved\" once the checker "
@@ -3243,22 +3257,22 @@ msgid ""
 "**Revisions** and **Rework list**."
 msgstr ""
 
-#: src/how-to/application-window.md:42
+#: src/how-to/application-window.md:54
 msgid "Sample project"
 msgstr ""
 
-#: src/how-to/application-window.md:44
+#: src/how-to/application-window.md:56
 msgid ""
 "**File, Open sample project** opens the sample project read-only, so that "
 "nothing is written into the installation. **Save as…** writes a copy into a "
 "directory of your own and continues in the copy."
 msgstr ""
 
-#: src/how-to/application-window.md:47
+#: src/how-to/application-window.md:59
 msgid "Import a QElectroTech project"
 msgstr ""
 
-#: src/how-to/application-window.md:49
+#: src/how-to/application-window.md:61
 msgid ""
 "**File, Import...**, beside **Open...**, asks for a `.qet` file and then for "
 "a new, empty directory. The importer reads the file into a new project and "
@@ -3268,11 +3282,11 @@ msgid ""
 "read-only."
 msgstr ""
 
-#: src/how-to/application-window.md:54
+#: src/how-to/application-window.md:66
 msgid "Unsaved changes and recovery"
 msgstr ""
 
-#: src/how-to/application-window.md:56
+#: src/how-to/application-window.md:68
 msgid ""
 "Closing, quitting or opening another project with unsaved changes asks "
 "whether to save, discard or cancel. If the application ends while a project "
@@ -3282,11 +3296,11 @@ msgid ""
 "the project for editing."
 msgstr ""
 
-#: src/how-to/application-window.md:61
+#: src/how-to/application-window.md:73
 msgid "Command palette"
 msgstr ""
 
-#: src/how-to/application-window.md:63
+#: src/how-to/application-window.md:75
 msgid ""
 "`Ctrl+K` (or `Ctrl+Shift+P`) opens the palette: type a part of a name and "
 "press `Enter` to run the selected entry. Beside the commands it finds a page "
@@ -3298,28 +3312,28 @@ msgid ""
 "last with the reason. `Escape` closes it."
 msgstr ""
 
-#: src/how-to/application-window.md:69
+#: src/how-to/application-window.md:81
 msgid "Keyboard shortcuts"
 msgstr ""
 
-#: src/how-to/application-window.md:71
+#: src/how-to/application-window.md:83
 msgid ""
 "**Help, Keyboard shortcuts** lists the bindings of the EW preset. `F1` opens "
 "the guide at what is under the pointer "
 "([below](#help-for-what-is-under-the-pointer))."
 msgstr ""
 
-#: src/how-to/application-window.md:74
+#: src/how-to/application-window.md:86
 msgid "Help for what is under the pointer"
 msgstr ""
 
-#: src/how-to/application-window.md:76
+#: src/how-to/application-window.md:88
 msgid ""
 "Point at something and press `F1`: the guide opens at the page about it. It "
 "answers for the most specific thing under the hand:"
 msgstr ""
 
-#: src/how-to/application-window.md:79
+#: src/how-to/application-window.md:91
 msgid ""
 "what the pointer rests on: a button of the command bar or a menu entry (the "
 "page of its command), a row of Properties (what that row means, in "
@@ -3330,27 +3344,27 @@ msgid ""
 "[Things on a page](../reference/window/things.md);"
 msgstr ""
 
-#: src/how-to/application-window.md:84
+#: src/how-to/application-window.md:96
 msgid ""
 "else what has the keys: the row of a list or of Properties the cursor is on;"
 msgstr ""
 
-#: src/how-to/application-window.md:85
+#: src/how-to/application-window.md:97
 msgid "else what is selected on the page;"
 msgstr ""
 
-#: src/how-to/application-window.md:86
+#: src/how-to/application-window.md:98
 msgid "else the active tool;"
 msgstr ""
 
-#: src/how-to/application-window.md:87
+#: src/how-to/application-window.md:99
 msgid ""
 "else the screen: an open dialog or wizard (those come first), Parts and its "
 "drawing, a station's view, the guide of the page's kind (a fluid, "
 "bus-topology or panel layout page), the project view or the start page."
 msgstr ""
 
-#: src/how-to/application-window.md:90
+#: src/how-to/application-window.md:102
 msgid ""
 "While the pointer rests on something, the status bar says what `F1` opens "
 "there, such as \"F1: Wires\", and a button's or a menu entry's tooltip ends "
@@ -3362,11 +3376,11 @@ msgid ""
 "the guide has one."
 msgstr ""
 
-#: src/how-to/application-window.md:96
+#: src/how-to/application-window.md:108
 msgid "Appearance"
 msgstr ""
 
-#: src/how-to/application-window.md:98
+#: src/how-to/application-window.md:110
 msgid ""
 "The **View** menu sets how the window looks and behaves: **Theme**, "
 "**Density**, **UI scale**, **Minimum text size**, **Reduce motion**, **Show "
@@ -3377,11 +3391,11 @@ msgid ""
 "draws. The settings are kept for the next start."
 msgstr ""
 
-#: src/how-to/application-window.md:104
+#: src/how-to/application-window.md:116
 msgid "Notifications"
 msgstr ""
 
-#: src/how-to/application-window.md:106
+#: src/how-to/application-window.md:118
 msgid ""
 "What a command did, such as \"Cable -1W1 made from 2 wires\", shows as a "
 "toast at the window's corner for a few seconds; a pointer resting on it "
@@ -3390,11 +3404,11 @@ msgid ""
 "session."
 msgstr ""
 
-#: src/how-to/application-window.md:110
+#: src/how-to/application-window.md:122
 msgid "Workspaces"
 msgstr ""
 
-#: src/how-to/application-window.md:112
+#: src/how-to/application-window.md:124
 msgid ""
 "The project view is a dock: drag the border between two panes to resize "
 "them, and drag a pane's title onto another pane to rearrange or tab it. The "
@@ -3409,11 +3423,11 @@ msgid ""
 "directory; the layout is saved a second after its last change."
 msgstr ""
 
-#: src/how-to/application-window.md:121
+#: src/how-to/application-window.md:133
 msgid "First-run setup"
 msgstr ""
 
-#: src/how-to/application-window.md:123
+#: src/how-to/application-window.md:135
 msgid ""
 "On the first start the application asks for the language and what you come "
 "from (EPLAN, QElectroTech, KiCad or other), says what it does with your data "
@@ -3424,11 +3438,11 @@ msgid ""
 "First-run setup** runs it again. Nothing in it makes a network connection."
 msgstr ""
 
-#: src/how-to/application-window.md:129
+#: src/how-to/application-window.md:141
 msgid "About"
 msgstr ""
 
-#: src/how-to/application-window.md:131
+#: src/how-to/application-window.md:143
 msgid ""
 "**Help, About ElektraWatt** shows the version, the page-view renderer, the "
 "privacy state, the licence, the engineering-verification disclaimer, the "
@@ -3449,7 +3463,7 @@ msgstr ""
 
 #: src/how-to/start-a-project.md:8
 msgid ""
-"On the start page press **New project**, or press `Ctrl+N` (**File ▸ New "
+"On the start page press **New project…**, or press `Ctrl+N` (**File ▸ New "
 "project…**). The **New project** dialog opens."
 msgstr ""
 

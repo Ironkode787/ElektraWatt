@@ -7,19 +7,31 @@ names work in the menu, in the command palette (`Ctrl+K`) and in a headless UI s
 
 ## Start page
 
-With no project open the window shows the start page. It has no news feed and opens no connection.
+With no project open the window shows the start page. It has no news feed and opens no connection, and the command
+bar is its tab row: **Project** and **View** show their commands when you click them.
 
-- **New project** opens the New project dialog: the name, the folder, and what the project starts from (see
-  [Start a project and use templates](start-a-project.md)).
-- **Open...** opens a project directory; the recent projects are listed below it.
-- **Open sample project** opens the CC0 sample project read-only; use **Save as…** to make your own copy.
-- **Import QElectroTech project** reads a `.qet` file into a new project directory.
-- **Templates…** lists your templates, makes a new one and adds one somebody gave you (see
+- **Recent projects** lists the projects you opened, the latest first: each its name, the folder it lies in and when
+  you last opened it (**Today**, **Yesterday** or the day). When the page shows, the first project is chosen and the
+  list has the keyboard, so `Enter` opens the project you worked on last; `Up`, `Down`, `Home` and `End` choose
+  another. A click opens a project. Beside the chosen or pointed project, **Show in folder** shows its folder and
+  **Remove from the list** (or `Del`) takes it out of the list; its folder stays on the disk. A project whose folder is
+  not found (a drive that is not connected) is not listed: one line under the list names it, with **Remove from the
+  list**; it comes back when its folder does.
+- **Open…** opens a project folder, and **New project…** opens the New project dialog: the name, the folder, and
+  what the project starts from (see [Start a project and use templates](start-a-project.md)).
+- On the first start the list holds three first steps instead: **Open the sample project**, **Follow the first
+  tutorial** and **Start a project of your own**.
+- **New projects start from** names the template the New project dialog chooses first, with **Edit**; without one
+  it offers **Make a template for your company…**. **Templates…** under it lists your templates (see
   [Your templates](start-a-project.md#your-templates)).
-- **Tutorials and guides** lists the tutorials (lessons you follow step by step) and the how-to guides (how
-  to do one job), as **Help ▸ Tutorials** and **Help ▸ Guides** do.
-- The quick switches set the language and the keymap preset. The privacy line says that this version has no update
-  check; **change** opens the privacy step of the [first-run setup](#first-run-setup).
+- **Learn**: **Open the sample project** opens the CC0 sample project read-only; use **Save as…** to make your own
+  copy. **Tutorials and guides** lists the tutorials (lessons you follow step by step) and the how-to guides (how to
+  do one job), as **Help ▸ Tutorials** and **Help ▸ Guides** do. In a window 2400 points wide or wider the tutorials
+  stand by name in a column of their own, with **All guides** under them.
+- **More**: **Import a QElectroTech project…** reads a `.qet` file into a new project directory, and **Parts** opens
+  the libraries.
+- At the foot, **Language** and **Keymap** choose the language and the keymap preset; the line at the right says that
+  this version has no update check.
 
 ## Project view
 
