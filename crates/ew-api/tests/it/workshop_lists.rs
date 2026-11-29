@@ -705,6 +705,46 @@ fn the_plate_the_duct_and_what_mounts_on_another_device_have_their_place() {
     );
 }
 
+/// The plate's sides are measured from the enclosure's corner only where the enclosure's part gives its size (doc 13
+/// §6.1): measured from the bottom-right corner, the sample's plate stands at X 40–560, Y 40–760; its enclosure part
+/// without a width and a height (as a part of one's own may come) leaves the plate's place unsaid, where it printed the
+/// offsets from the left edge as if they were measured from the right.
+#[test]
+fn the_plate_has_no_place_in_an_enclosure_of_no_known_size() {
+    use ew_schema::{LibDocument, Sha256};
+    let plate = |lib: Vec<LibDocument>| {
+        let (mut project, records, _) = common::sample_records();
+        project.settings.workshop.datum = Some(ew_schema::Corner::BottomRight);
+        let s = common::session_of(project, records, lib);
+        lines(&s, "assembly_list")
+            .into_iter()
+            .find(|l| l.starts_with("data,,Mounting plate,-UC1-U1,"))
+            .expect("the plate's row")
+    };
+    let (_, _, lib) = common::sample_records();
+    assert!(
+        plate(lib.clone()).contains(",\"X 40–560, Y 40–760\","),
+        "{}",
+        plate(lib.clone())
+    );
+    let no_size: Vec<LibDocument> = lib
+        .into_iter()
+        .map(|d| match d {
+            LibDocument::Part(mut copy) if copy.item.part_number.as_str() == "EW-GEN-ENC-1" => {
+                let section = copy.item.sections.enclosure.as_mut().expect("its enclosure section");
+                section.width = None;
+                section.height = None;
+                copy.sha256 = Sha256(ew_format::library_copy_hash(&LibDocument::Part(copy.clone())).unwrap());
+                LibDocument::Part(copy)
+            }
+            other => other,
+        })
+        .collect();
+    let row = plate(no_size);
+    assert!(!row.contains("X "), "{row}");
+    assert!(row.ends_with(",520,,,in -UC1"), "{row}");
+}
+
 /// A gap beside a device without a width is not measured from the page's placeholder (doc 13 §6.1): the sample's air
 /// unit -201X1 given a copy of its part without its mechanical data (as a part of one's own may come), the list says
 /// its width is missing and that the place after it is not known.

@@ -525,15 +525,16 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
         part_cells(q, &columns, &mut cells, device_part(q, plate).as_ref());
     }
     put(&columns, &mut cells, "width", width_cell(p.width));
-    let ((x0, x1), (y0, y1)) = p.span;
-    let at = text!(
-        "cell-at-xy-span",
-        mm_tenth_short(x0),
-        mm_tenth_short(x1),
-        mm_tenth_short(y0),
-        mm_tenth_short(y1)
-    );
-    put(&columns, &mut cells, "position", measured_cell(q, &at));
+    if let Some(((x0, x1), (y0, y1))) = p.span {
+        let at = text!(
+            "cell-at-xy-span",
+            mm_tenth_short(x0),
+            mm_tenth_short(x1),
+            mm_tenth_short(y0),
+            mm_tenth_short(y1)
+        );
+        put(&columns, &mut cells, "position", measured_cell(q, &at));
+    }
     put(
         &columns,
         &mut cells,

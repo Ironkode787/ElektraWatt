@@ -309,8 +309,9 @@ pub struct PlateInEnclosure {
     /// The plate's width.
     pub width: i128,
     /// Its sides from the enclosure's corner the plate's holes are measured from (seen from the front): from–to across,
-    /// from–to up.
-    pub span: ((i128, i128), (i128, i128)),
+    /// from–to up; `None` when the enclosure's part gives no width or no height, as the plate's frame then stands at
+    /// the enclosure's origin by default (`plate_frame`) and the corner on the far side is not known.
+    pub span: Option<((i128, i128), (i128, i128))>,
 }
 
 /// `plate_in_enclosure(surface)`: where the mounting plate `surface` sits in its enclosure (see [`PlateInEnclosure`]),
@@ -332,9 +333,12 @@ pub fn plate_in_enclosure(q: &Q, surface: Id<MountingSurface>) -> Option<PlateIn
         Corner::TopLeft => (true, false),
         Corner::TopRight => (false, false),
     };
-    let side = |from: i128, size: i128, outer: Option<i128>, near: bool| match (near, outer) {
-        (false, Some(o)) => (o - from - size, o - from),
-        _ => (from, from + size),
+    let side = |from: i128, size: i128, outer: i128, near: bool| {
+        if near {
+            (from, from + size)
+        } else {
+            (outer - from - size, outer - from)
+        }
     };
     Some(PlateInEnclosure {
         enclosure,
@@ -342,7 +346,9 @@ pub fn plate_in_enclosure(q: &Q, surface: Id<MountingSurface>) -> Option<PlateIn
         plate: s.device,
         enclosure_width: ew,
         width: w,
-        span: (side(x, w, ew, left), side(y, h, eh, bottom)),
+        span: ew
+            .zip(eh)
+            .map(|(ew, eh)| (side(x, w, ew, left), side(y, h, eh, bottom))),
     })
 }
 

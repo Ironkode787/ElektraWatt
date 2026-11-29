@@ -74,7 +74,7 @@ from the same end.
    the enclosure, the plate's page and the corner it is measured from ("-UC1 · Mounting plate, page 902 · its place in
    the enclosure, measured from the enclosure's bottom-left corner, seen from the front"), a row with the enclosure's
    device, part and width, and a row with the plate's device, part, width and its sides from that corner ("X 40–560,
-   Y 40–760");
+   Y 40–760"; left empty where the enclosure's part gives no width or height, as the far corner is then not known);
 2. **each rail** in its surface's legend order, as a block of its own: a heading with the rail, its surface and page,
    its cut length, where it lies and which end its positions start from ("Rail 1 · Mounting plate, page 902 · cut to
    470 mm · its centre line at Y 580 mm, from X 25 to 495 mm, measured from the bottom-left corner · positions from
