@@ -377,3 +377,39 @@ fn the_new_project_dialog_sees_a_folder_made_outside_when_the_window_asks() {
     assert_eq!(note(&shell), None, "the folder is there now");
     shell.shutdown();
 }
+
+/// A company standard whose folder is gone reads as the start page's card says it, in the Company standards dialog and
+/// in New project (its line, and why Create is greyed); one whose folder holds no project says that, so the person
+/// knows to look in the folder.
+#[test]
+fn a_gone_folder_reads_as_the_card_says_and_one_without_a_project_says_so() {
+    let tmp = Tmp::new("templates-gone");
+    let (gone, empty) = (tmp.0.join("gone.ew"), tmp.0.join("empty.ew"));
+    copy_dir(Path::new(SAMPLE), &gone);
+    copy_dir(Path::new(SAMPLE), &empty);
+    let mut shell = tmp.empty_shell(Mode::Gui);
+    done(&mut shell, "templates.add", json!({"dir": path(&gone)}));
+    done(&mut shell, "templates.add", json!({"dir": path(&empty)}));
+    done(&mut shell, "ui.dismiss", json!({}));
+    std::fs::remove_dir_all(&gone).unwrap();
+    std::fs::remove_dir_all(&empty).unwrap();
+    std::fs::create_dir_all(&empty).unwrap();
+    done(&mut shell, "templates.open", json!({}));
+    let Some(Dialog::Templates(d)) = shell.dialog() else {
+        panic!("the Company standards dialog")
+    };
+    let what: Vec<&str> = d.rows.iter().map(|r| r.what.as_str()).collect();
+    assert_eq!(what, ["Its folder was not found", "Its folder holds no project"]);
+    done(&mut shell, "ui.dismiss", json!({}));
+    done(&mut shell, "file.new", json!({}));
+    done(
+        &mut shell,
+        "new_project.set",
+        json!({"name": "job", "folder": path(&tmp.0), "start": 2}),
+    );
+    let d = shell.dialog().expect("New project").clone();
+    assert_eq!(
+        spec(&d, &shell).primary.disabled.as_deref(),
+        Some("Its folder was not found")
+    );
+}

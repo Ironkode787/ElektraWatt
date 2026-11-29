@@ -118,7 +118,6 @@ new-project-bad-name = A name cannot hold \ / : * ? " < > | and cannot end in a 
 new-project-need-folder = Choose the folder the project is made in: Browse….
 new-project-folder-whole = Type the folder's whole path, or choose it with Browse….
 new-project-need-other = Choose the project to start from: click Another project… again.
-new-project-start-unreadable = That company standard cannot be read now: choose another start.
 new-project-taken = A folder of that name is there already: choose another name.
 new-project-other-unreadable = That folder holds no project the program can read: { $p0 }
 save-template-title = Save as company standard

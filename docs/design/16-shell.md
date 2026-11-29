@@ -407,7 +407,9 @@ while the name or folder is missing or taken.
 **Company standards…** (`templates.*`; the card of the start page and Project ▸ Company standards) is a list dialog (16a
 §6.12) titled Company standards, with one sentence that says what a company standard is. Its list is the choice of what
 new projects start from: under the `type.label` heading "New projects start from", a card of entry rows that is one
-radio group, a row per company standard (its name; under it what it holds, in the words New project uses) and a last row
+radio group, a row per company standard (its name; under it what it holds, in the words New project uses; a company
+standard whose folder is gone reads "Its folder was not found", as the card says it, and one whose folder holds no
+project "Its folder holds no project", the words New project's line and its greyed Create give too) and a last row
 **No company standard** ("The program's own frame, title block and settings."). Choosing a row is `templates.use
 {index}`, choosing the last row `templates.use {index, on: false}` for the company standard in use, and a line under the
 card says what changed ("New projects now start from "Food plant standard"."). The row of a company standard ends with

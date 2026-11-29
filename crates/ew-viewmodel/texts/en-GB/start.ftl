@@ -269,6 +269,8 @@ template-pages = { $p0 ->
        *[other] { $p0 } pages
     }
 template-unreadable = Cannot be read now: { $p0 }
+template-folder-missing = Its folder was not found
+template-no-project = Its folder holds no project
 templates-title = Company standards
 templates-text = A company standard is what a new project starts from: its frame and title block, numbering, wire colours and sizes, check level, text styles and sections.
 templates-none = No company standard yet

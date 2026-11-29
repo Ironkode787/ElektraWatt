@@ -263,6 +263,8 @@ template-pages = { $p0 ->
        *[other] { $p0 } pagina's
     }
 template-unreadable = Kan nu niet worden gelezen: { $p0 }
+template-folder-missing = De map is niet gevonden
+template-no-project = De map bevat geen project
 templates-title = Bedrijfsstandaarden
 templates-text = Een bedrijfsstandaard is waarmee een nieuw project begint: het kader en titelblok, de nummering, de aderkleuren en -doorsneden, het controleniveau, de tekststijlen en de secties.
 templates-none = Nog geen bedrijfsstandaard

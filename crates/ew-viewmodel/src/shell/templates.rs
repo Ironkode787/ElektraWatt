@@ -281,7 +281,8 @@ impl NewProjectDialog {
         } else if self.start().other && self.start().dir.is_none() {
             key!("new-project-need-other")
         } else if !self.start().ok {
-            key!("new-project-start-unreadable")
+            // Its line says why in the words the Company standards dialog and the start page use.
+            return Some(self.start().what.clone());
         } else if taken(&self.target()) {
             key!("new-project-taken")
         } else {
@@ -331,10 +332,17 @@ pub struct TemplatesDialog {
     pub note: Option<String>,
 }
 
-/// What a folder holds as a template, in words, or why it cannot be read; with its pages.
+/// What a folder holds as a template, in words, or why it cannot be used; with its pages. A folder that is gone reads
+/// as the start page's card says it ("its folder was not found"), a folder that holds no project says so.
 fn summary_words(dir: &Path) -> (String, usize, bool) {
+    if !dir.is_dir() {
+        return (strings::text(key!("template-folder-missing")).to_owned(), 0, false);
+    }
     match template_summary(dir) {
         Ok(s) => (brings(&s), s.pages, true),
+        Err(ew_api::OpenError::NoProject(_)) => {
+            (strings::text(key!("template-no-project")).to_owned(), 0, false)
+        }
         Err(e) => (
             strings::format(key!("template-unreadable"), &[strings::text(open_error_key(&e))]),
             0,

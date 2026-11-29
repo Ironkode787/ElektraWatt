@@ -113,7 +113,6 @@ new-project-bad-name = Een naam mag geen \ / : * ? " < > | bevatten en niet op e
 new-project-need-folder = Kies de map waarin het project komt: Bladeren….
 new-project-folder-whole = Typ het hele pad van de map, of kies hem met Bladeren….
 new-project-need-other = Kies het project om mee te beginnen: klik nog eens op Een ander project….
-new-project-start-unreadable = Die bedrijfsstandaard kan nu niet worden gelezen: kies een ander begin.
 new-project-taken = Er is al een map met die naam: kies een andere naam.
 new-project-other-unreadable = Die map bevat geen project dat het programma kan lezen: { $p0 }
 save-template-title = Opslaan als bedrijfsstandaard
