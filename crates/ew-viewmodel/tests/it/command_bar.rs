@@ -510,3 +510,33 @@ fn report_stands_on_the_page_tab_and_on_the_output_tab() {
     assert_eq!(menu_places(&s)["report_block.new"].len(), 1);
     s.shutdown();
 }
+
+/// With no project the bar is its tab row whatever the person chose, its collapse is refused with the reason, and the
+/// choice comes back with a project (doc 16a §5.2).
+#[test]
+fn with_no_project_the_bar_is_its_tab_row_and_the_choice_comes_back() {
+    let tmp = Tmp::new("bar-no-project");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Start);
+    assert!(s.command_bar_collapsed(), "the start page's bar is its tab row");
+    assert!(!command_bar::shown_command_bar(&s).collapsible);
+    assert_eq!(
+        common::refused(&mut s, "view.command_bar", json!({"collapsed": false})),
+        "reason-bar-needs-project"
+    );
+    assert!(s.command_bar_collapsed());
+    common::make_project(&mut s, &tmp.join("p.ew"), &[]);
+    assert!(
+        !s.command_bar_collapsed(),
+        "the person's choice, open, comes back"
+    );
+    done(&mut s, "view.command_bar", json!({"collapsed": true}));
+    done(&mut s, "file.close", json!({}));
+    assert!(s.command_bar_collapsed());
+    common::make_project(&mut s, &tmp.join("q.ew"), &[]);
+    assert!(
+        s.command_bar_collapsed(),
+        "the person's choice, collapsed, comes back"
+    );
+    s.shutdown();
+}

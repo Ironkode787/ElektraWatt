@@ -488,7 +488,7 @@ pub struct CommandBarModel {
     /// Whether the bar is collapsed to its tab row (Ctrl+F1).
     pub collapsed: bool,
     /// Whether a double click on a tab collapses or expands the bar (not over the symbol editor, whose bar is never
-    /// collapsed).
+    /// collapsed, nor with no project, where it is always collapsed).
     pub collapsible: bool,
     /// Every tab with its label, left to right.
     pub tabs: Vec<(Tab, String)>,
@@ -671,7 +671,7 @@ pub fn command_bar_of(model: &ShellModel, tab: Tab) -> CommandBarModel {
     CommandBarModel {
         tab,
         collapsed: model.command_bar_collapsed(),
-        collapsible: true,
+        collapsible: !model.bar_without_project(),
         tabs: Tab::ALL
             .into_iter()
             .map(|t| (t, strings::text(t.label_key()).to_owned()))

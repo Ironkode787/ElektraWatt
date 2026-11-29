@@ -947,7 +947,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             View,
             Menu::View,
             &["Ctrl+F1"],
-            always,
+            bar_choosable,
             grp(Group::Layout),
             |s, p| s.act_command_bar(p),
         ),

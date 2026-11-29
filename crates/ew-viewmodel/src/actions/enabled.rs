@@ -766,6 +766,15 @@ impl ActionMeta {
     }
 }
 
+/// The command bar's collapse: a screen with no project keeps the bar at its tab row.
+pub(super) fn bar_choosable(m: &ShellModel) -> Result<(), Text> {
+    if m.bar_without_project() {
+        Err(key!("reason-bar-needs-project").into())
+    } else {
+        Ok(())
+    }
+}
+
 /// A command tab (`tab`): a tab that needs a project has one ([`crate::command_bar::tab_reason`]).
 pub(super) fn tab_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
     let tab = p

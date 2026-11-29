@@ -1,22 +1,50 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! With no project open the command bar showed the Draw tab as if one could draw. On the start page it shows the
-//! Project tab; the tabs that need a project are there, greyed with the reason, and a click on one says it.
+//! With no project open the command bar is its tab row (doc 16a §5.2): no row of greyed commands stands over the
+//! start page. Project and View work and show their command row as the popover of a collapsed bar; the tabs that need
+//! a project are greyed with the reason, and a click on one says it. With a project the bar is whole again.
 
 use crate::support;
 
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use ew_viewmodel::command_bar::Tab;
+use ew_viewmodel::command_bar::{Tab, command_bar};
 use serde_json::json;
 use support::{Scripted, Tmp, dispatch, harness, settle};
 
+/// The bar label of the command `id` on the shell's active tab.
+fn bar_label(h: &egui_kittest::Harness<'_, ew_ui::app::App>, id: &str) -> String {
+    command_bar(h.state().shell())
+        .groups
+        .iter()
+        .flat_map(|g| &g.buttons)
+        .find(|b| b.id == id)
+        .unwrap_or_else(|| panic!("{id} on the active tab"))
+        .bar_label
+        .clone()
+}
+
+/// Whether a node labelled `label` stands in the strip under the bar, where the popover's command row is.
+fn under_the_bar(h: &egui_kittest::Harness<'_, ew_ui::app::App>, label: &str) -> bool {
+    let bar = h.state().command_surface_rects().0.expect("the bar");
+    h.query_all_by_label(label).any(|n| {
+        let r = n.rect();
+        r.top() >= bar.bottom() - 1.0 && r.bottom() <= bar.bottom() + 64.0
+    })
+}
+
 #[test]
-fn the_start_pages_bar_shows_the_project_tab_and_greys_the_tabs_that_need_a_project() {
+fn the_start_pages_bar_is_its_tab_row_and_project_shows_its_commands_as_a_popover() {
     let tmp = Tmp::new();
     let mut h = harness(&tmp, Scripted::default(), None);
     settle(&mut h);
     assert_eq!(h.state().shell().command_tab(), Tab::Project);
+    let bar = h.state().command_surface_rects().0.expect("the bar");
+    assert!(
+        (bar.height() - 33.0).abs() < 0.5,
+        "the tab row and its line: {}",
+        bar.height()
+    );
     let tab = |h: &egui_kittest::Harness<'_, ew_ui::app::App>, label: &str| {
         h.get_all_by_role(egui::accesskit::Role::Tab)
             .find(|n| n.accesskit_node().label().as_deref() == Some(label))
@@ -29,6 +57,19 @@ fn the_start_pages_bar_shows_the_project_tab_and_greys_the_tabs_that_need_a_proj
         !tab(&h, "Project") && !tab(&h, "View"),
         "Project and View work without a project"
     );
+    // A click on Project shows its command row, Templates and Parts among it, under the bar.
+    let (templates, parts) = (bar_label(&h, "templates.open"), bar_label(&h, "parts.open"));
+    assert!(!under_the_bar(&h, &templates));
+    h.get_all_by_role(egui::accesskit::Role::Tab)
+        .find(|n| n.accesskit_node().label().as_deref() == Some("Project"))
+        .unwrap()
+        .click();
+    settle(&mut h);
+    assert!(under_the_bar(&h, &templates), "Templates in the popover");
+    assert!(under_the_bar(&h, &parts), "Parts in the popover");
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(!under_the_bar(&h, &templates), "Escape closes the popover");
     h.get_all_by_role(egui::accesskit::Role::Tab)
         .find(|n| n.accesskit_node().label().as_deref() == Some("Draw"))
         .unwrap()
@@ -40,7 +81,7 @@ fn the_start_pages_bar_shows_the_project_tab_and_greys_the_tabs_that_need_a_proj
         s.toast().map(|t| t.text.as_str()),
         Some("Start a new project or open one first: New project or Open… on the start page")
     );
-    // With a project the tabs work, and Draw is the tab that opens with it.
+    // With a project the bar is whole, and Draw is the tab that opens with it.
     dispatch(
         &mut h,
         "file.new",
@@ -49,5 +90,9 @@ fn the_start_pages_bar_shows_the_project_tab_and_greys_the_tabs_that_need_a_proj
     settle(&mut h);
     assert_eq!(h.state().shell().command_tab(), Tab::Draw);
     assert!(!tab(&h, "Draw"));
+    assert!(
+        h.state().command_surface_rects().0.unwrap().height() > 60.0,
+        "the whole bar"
+    );
     h.state_mut().shell_mut().shutdown();
 }

@@ -135,9 +135,19 @@ impl ShellModel {
         }
     }
 
-    /// Whether the command bar is collapsed to its tab row.
+    /// Whether the command bar is collapsed to its tab row: the person's choice, and always on a screen with no
+    /// project (the start page, the first run, the wizard); the choice comes back with a project.
     pub fn command_bar_collapsed(&self) -> bool {
-        self.chrome.bar_collapsed
+        self.chrome.bar_collapsed || self.bar_without_project()
+    }
+
+    /// Whether the screen has no project to show commands for (the start page, the first run, the wizard): the
+    /// command bar is its tab row there, whatever the person chose (doc 16a §5.2).
+    pub(crate) fn bar_without_project(&self) -> bool {
+        matches!(
+            self.screen(),
+            super::Screen::Start | super::Screen::FirstRun | super::Screen::Wizard
+        )
     }
 
     /// `view.command_tab { tab }`: shows the tab's groups in the command bar; an unknown tab is refused with
