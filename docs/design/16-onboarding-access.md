@@ -65,57 +65,55 @@ the basic project itself. Existing projects keep the copy they were created from
 to an existing project is a previewed command planned for 1.x. NFR-UX-08 is met when the sample project's conventions
 reproduce from the shipped defaults plus the pilot's basic project made with this wizard.
 
-**The screen.** The wizard takes the window under the tab row of the command bar (16a §5.2), in three columns. At
-the left, on `color.surface.chrome`, the step list: over it "New template" in `type.title` and under that the name
-of the template being made; then a row per step (its number, its name, a check once it is passed), the current
+**The screen.** The wizard takes the window under the tab row of the command bar (16a §5.2), in three columns. At the
+left, on `color.surface.chrome`, the step list: over it "New company standard" in `type.title` and under that the name
+of the company standard being made; then a row per step (its number, its name, a check once it is passed), the current
 one in the Selected state across the column. In the middle the step, 624 wide: its title in `type.display`, its
-sentences, its fields in one column, the Result under them, and the bar at its foot. The Example takes the rest of
-the window, 1032 at 1920 × 1080 and 1672 at 2560 × 1440: a head row with the segmented control Cover page and
-Schematic page (16a §6.20), and under it the page on `canvas.surround` with `elevation.1`, as the canvas shows a
-sheet, fitted to the pane with `space.6` around it. At 1920 × 1080 the sheet is 984 wide, so the title block a
-person is setting up can be read: the example is the largest thing on the screen because it is what the choices
-are for.
+sentences, its fields in one column, the Result under them, and the bar at its foot. The Example takes the rest of the
+window, 1032 at 1920 × 1080 and 1672 at 2560 × 1440: a head row with the segmented control Cover page and Schematic page
+(16a §6.20), and under it the page on `canvas.surround` with `elevation.1`, as the canvas shows a sheet, fitted to the
+pane with `space.6` around it. At 1920 × 1080 the sheet is 984 wide, so the title block a person is setting up can be
+read: the example is the largest thing on the screen because it is what the choices are for.
 
-Ten steps, numbered 1 to 10 on the screen (the table's step 10 is 1.0, so Review and create shows
-as 10), each with its fields validated as typed; the draft `ew.wizard-draft/1` lives in the configuration directory until
-the wizard finishes; the right column, **Example**, renders the cover page and a schematic page (folio 102 of the
-sample project) with the current choices on a fork, and never names the sample project: without it, the column is
-left out rather than saying it has nothing to show. **Each step explains itself:** under
-its title one or two sentences say what it is and what the choice changes, and a quieter line says whether and where
-it can be changed later (Project ▸ Setup ▸ Project properties for the colour and size profiles, the numbering and
-the cross-reference format; Structure node… and Report block… in a project; the wizard again for the rest). Under
-the fields, over a hairline and a `type.label` heading, the **Result** shows what the fields make, live while a
-field is typed in: the title block's company lines; the chosen colour profile's rows by group, read from its data,
-with its basis and why DBU/WH 24 V is preselected; the cable sizes in words; the numbering tokens with their meaning,
-the third contactor and the first strip on page 102 and both cross-reference styles; the page tree the sections make,
-with the report pages in them; the revision label; a date and a number in the chosen formats; each report page in
-one line and what each check level finds, with one example finding each. The Colour and Size steps turn the example
-to the cover page, which prints their tables (the schematic page draws no wire colours, which is why a colour
-choice seemed to change nothing); Frame and Numbering turn it to the schematic page. Choices are radio groups; a
-placeholder is an example value, never the label. The step list marks the steps passed with a check. A bar at the
-foot of the step holds Close and Start over as Subtle buttons at the left (their tooltips say the choices are kept,
-or put back) and Back (Secondary) and Next or Create the template (Primary) at the right; after Create, Close. Close
-with answers in the wizard asks in the bar first: Close keeps the draft for the next time, Back
-to the wizard stays, Close and drop my answers deletes the draft (`wizard.cancel {answer: keep|discard|stay}`; a
-script, a finished wizard and one without answers close at once, the draft kept).
-The review step ends with **New projects start from this template** (on; `wizard.set {field: "use_for_new"}`): the
-template joins the list either way, and new projects start from it only when it is on. The check scheme is called the **check level** on the screen. The defaults are the sample project's conventions (numbering `{page}{letter}{counter}`, strips
-`{letter}{page}{counter}`, the colour profile "DBU/WH 24 V", the size profile "0.75/1.5", the QET-style
-cross-reference format, `=P01`, sections 1, 2 and 9); a numbering format must contain `{page}`, `{letter}` and
-`{counter}`, because `ew_derive` applies no other scheme. **Its name and where it is made:** the review step opens with two
-form rows, as New project has them. **Name** is the name of the template in the list and of its folder: it is
-prefilled with the company's name (else "Company template"), with " 2", " 3" … after it when a folder of that name
-holds something, so a full folder is never a dead end, and a name a person types stands (`wizard.set {field:
-"name"}`; a name a folder cannot have, or one another template has, is refused in words under the field).
-**Folder** is the folder that folder is made in, at first the user's templates folder (`Templates` in the projects
-folder, as Save as template… uses), with **Browse…** (`wizard.folder`); the line under it says where Create makes
-the template. `wizard.finish` without `dir` makes it there; without a projects folder a script names `dir` and the
-window asks for one. **What the wizard writes**: `wizard.finish {dir}`
-needs an empty or absent directory and builds a basic project from the built-in one through registered
-commands only, in one script. The wizard uses commands of its own (`project.company.set`, the members `frames` and `languages` of
-`project.settings.set`, and `project.checks.set`; no record kind and no schema change of their own), so every field has a
-command; `project.company.set` takes the logo and `report_block.create`
-embeds its form. The table shows each field's state:
+Ten steps, numbered 1 to 10 on the screen (the table's step 10 is 1.0, so Review and create shows as 10), each with its
+fields validated as typed; the draft `ew.wizard-draft/1` lives in the configuration directory until the wizard finishes;
+the right column, **Example**, renders the cover page and a schematic page (folio 102 of the sample project) with the
+current choices on a fork, and never names the sample project: without it, the column is left out rather than saying it
+has nothing to show. **Each step explains itself:** under its title one or two sentences say what it is and what the
+choice changes, and a quieter line says whether and where it can be changed later (Project ▸ Setup ▸ Project properties
+for the colour and size profiles, the numbering and the cross-reference format; Structure node… and Report block… in a
+project; the wizard again for the rest). Under the fields, over a hairline and a `type.label` heading, the **Result**
+shows what the fields make, live while a field is typed in: the title block's company lines; the chosen colour profile's
+rows by group, read from its data, with its basis and why DBU/WH 24 V is preselected; the cable sizes in words; the
+numbering tokens with their meaning, the third contactor and the first strip on page 102 and both cross-reference
+styles; the page tree the sections make, with the report pages in them; the revision label; a date and a number in the
+chosen formats; each report page in one line and what each check level finds, with one example finding each. The Colour
+and Size steps turn the example to the cover page, which prints their tables (the schematic page draws no wire colours,
+which is why a colour choice seemed to change nothing); Frame and Numbering turn it to the schematic page. Choices are
+radio groups; a placeholder is an example value, never the label. The step list marks the steps passed with a check. A
+bar at the foot of the step holds Close and Start over as Subtle buttons at the left (their tooltips say the choices are
+kept, or put back) and Back (Secondary) and Next or Create the company standard (Primary) at the right; after Create,
+Close. Close with answers in the wizard asks in the bar first: Close keeps the draft for the next time, Back to the
+wizard stays, Close and drop my answers deletes the draft (`wizard.cancel {answer: keep|discard|stay}`; a script, a
+finished wizard and one without answers close at once, the draft kept). The review step ends with **New projects start
+from this company standard** (on; `wizard.set {field: "use_for_new"}`): the company standard joins the list either way,
+and new projects start from it only when it is on. The check scheme is called the **check level** on the screen. The
+defaults are the sample project's conventions (numbering `{page}{letter}{counter}`, strips `{letter}{page}{counter}`,
+the colour profile "DBU/WH 24 V", the size profile "0.75/1.5", the QET-style cross-reference format, `=P01`, sections 1,
+2 and 9); a numbering format must contain `{page}`, `{letter}` and `{counter}`, because `ew_derive` applies no other
+scheme. **Its name and where it is made:** the review step opens with two form rows, as New project has them. **Name**
+is the name of the company standard in the list and of its folder: it is prefilled with the company's name (else
+"Company company standard"), with " 2", " 3" … after it when a folder of that name holds something, so a full folder is
+never a dead end, and a name a person types stands (`wizard.set {field: "name"}`; a name a folder cannot have, or one
+another company standard has, is refused in words under the field). **Folder** is the folder that folder is made in, at
+first the user's company standards folder (`Templates` in the projects folder, as Save as company standard… uses), with
+**Browse…** (`wizard.folder`); the line under it says where Create makes the company standard. `wizard.finish` without
+`dir` makes it there; without a projects folder a script names `dir` and the window asks for one. **What the wizard
+writes**: `wizard.finish {dir}` needs an empty or absent directory and builds a basic project from the built-in one
+through registered commands only, in one script. The wizard uses commands of its own (`project.company.set`, the members
+`frames` and `languages` of `project.settings.set`, and `project.checks.set`; no record kind and no schema change of
+their own), so every field has a command; `project.company.set` takes the logo and `report_block.create` embeds its
+form. The table shows each field's state:
 
 | Step | Written now, by | Kept in the draft until |
 |---|---|---|
@@ -127,23 +125,22 @@ embeds its form. The table shows each field's state:
 | 6 Structure and sections | `structure.create_node`, `section.create` | — |
 | 7 Revisions | `revision.create` (the first revision) | — |
 | 8 Languages and formats | `project.settings.set`, member `languages`: the source and translation languages (`Project.languages`) and the date format and decimal separator (`settings.formatting`); the decimal separator prints in the tables of the generated pages when no output language is set | — |
-| 9 Reports and checks | report blocks: the standard layout through `report_block.create`, each call with `form_copies` (the form and the title block the form names, embedded from the library in the same transaction; a copy already held at the same version is reused, another version is refused; one undo step removes the block and its new copies): the table of contents on folio 2, the part list on 901, **one** terminal-diagram block on 903 (a basic project has no terminal strips and one block covers all of them, so 904 and 905 are absent), and 906 to 911 (cables, wires, PLC, potentials, device tags, revisions); a title that named a strip or a device uses `{n}`; in the window the check level (`project.checks.set`, below) | a script's template: the check level, which no script sets |
+| 9 Reports and checks | report blocks: the standard layout through `report_block.create`, each call with `form_copies` (the form and the title block the form names, embedded from the library in the same transaction; a copy already held at the same version is reused, another version is refused; one undo step removes the block and its new copies): the table of contents on folio 2, the part list on 901, **one** terminal-diagram block on 903 (a basic project has no terminal strips and one block covers all of them, so 904 and 905 are absent), and 906 to 911 (cables, wires, PLC, potentials, device tags, revisions); a title that named a strip or a device uses `{n}`; in the window the check level (`project.checks.set`, below) | a script's company standard: the check level, which no script sets |
 | 11 Review and create | the basic project directory; the default basic project in the user settings | — |
 
-**The check level is part of what Create makes in the window.**
-`project.checks.set` is a registered `HumanOnly` command (Interactive; shipped schemes only, stored in
-`settings.extra.checks`; ADR-0008 amendment 3), because the level decides check
-outcomes and release. A person pressing Create in the window is that person: `wizard.finish` in the window runs it on
-the new template after the script of the other fields; a UI script's `wizard.finish` leaves it out, and the review
-row says so. The step where the level is chosen says what it is for ("Before drawings go out, the program checks
-them. The check level says how strict that check is.") and under each level what it stops; the same words are on
-**Check level…** (Project ▸ Setup, `project.check_level`), which sets it later in a project or an open template and
-which a script is refused like the command. **The headless-reachable human path** is the CLI subcommand `ew
-project checks set [<project-dir>] [--active <scheme>] [--release <scheme>]`, never a UI script: it asks for
-the scheme's name on the controlling terminal and writes only on an exact answer; without a terminal it exits 2 and
-has no flag that skips the question (FR-EXT-030, doc 17 §2.3).
+**The check level is part of what Create makes in the window.** `project.checks.set` is a registered `HumanOnly` command
+(Interactive; shipped schemes only, stored in `settings.extra.checks`; ADR-0008 amendment 3), because the level decides
+check outcomes and release. A person pressing Create in the window is that person: `wizard.finish` in the window runs it
+on the new company standard after the script of the other fields; a UI script's `wizard.finish` leaves it out, and the
+review row says so. The step where the level is chosen says what it is for ("Before drawings go out, the program checks
+them. The check level says how strict that check is.") and under each level what it stops; the same words are on **Check
+level…** (Project ▸ Setup, `project.check_level`), which sets it later in a project or an open company standard and
+which a script is refused like the command. **The headless-reachable human path** is the CLI subcommand `ew project
+checks set [<project-dir>] [--active <scheme>] [--release <scheme>]`, never a UI script: it asks for the scheme's name
+on the controlling terminal and writes only on an exact answer; without a terminal it exits 2 and has no flag that skips
+the question (FR-EXT-030, doc 17 §2.3).
 
-**Text styles.** The wizard asks for no text sizes: a template starts with the readable
+**Text styles.** The wizard asks for no text sizes: a company standard starts with the readable
 styles of a new project, and its review step points at **Text styles…** (Project ▸ Setup, `text_styles.open`), a form
 dialog that grows with the window as the print dialog does. It lists the project's styles grouped by what they print
 (Devices, Wires and cables, Terminals, Page, Cover and sections), each by its name and where it prints, with its
@@ -155,13 +152,12 @@ opens where it is mended: EW-CORE-061 Text styles at its style, a finding of the
 any other the records in Properties; a finding of no record shows its rule's hint in the banner
 ([ADR-0032](../adr/0032-per-project-text-styles.md) amendment 1).
 
-Under the name and the folder the review step lists the choices by step: the number and the name of the step, its
-fields as lines of "label: value", and **Change**, which goes to that step. A line says "not in the template" only
-where that is so (in a UI script, the check level): the normal state is not said on every line. `ui.describe`
-prints `written` or `kept` for every field. The preview applies the same commands to the sample project, so the cover and
-folio 102 show the notice, the ISO date format and the chosen frame (a test pins all three). A test checks that the
-settings commands of the defaults leave the sample project unchanged.
-
+Under the name and the folder the review step lists the choices by step: the number and the name of the step, its fields
+as lines of "label: value", and **Change**, which goes to that step. A line says "not in the company standard" only
+where that is so (in a UI script, the check level): the normal state is not said on every line. `ui.describe` prints
+`written` or `kept` for every field. The preview applies the same commands to the sample project, so the cover and folio
+102 show the notice, the ISO date format and the chosen frame (a test pins all three). A test checks that the settings
+commands of the defaults leave the sample project unchanged.
 The wizard in detail:
 
 - **The logo** is chosen in step 1 with **Browse…** beside its field (`wizard.logo`, the file dialog of the system

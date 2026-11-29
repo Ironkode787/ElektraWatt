@@ -236,9 +236,9 @@ bar-plc-module-left = Move left
 bar-plc-module-right = Move right
 
 # New project, the templates and the check level.
-window-title-template = Template: { $p0 } - ElektraWatt
-bar-templates = Templates
-bar-save-as-template = Save as template
+window-title-template = Company standard: { $p0 } - ElektraWatt
+bar-templates = Standards
+bar-save-as-template = Save as standard
 bar-check-level = Check level
 
 # Text styles (Project ▸ Text styles…).

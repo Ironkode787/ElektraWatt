@@ -368,7 +368,7 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
 ### 6.28 Entry rows
 
 A list of a few named things a person opens or chooses, where the name alone does not tell them apart: the recent
-projects and the first steps of the start page, and the templates of Templates… (doc 16 §3.7). It is one
+projects and the first steps of the start page, and the company standards of Company standards… (doc 16 §3.7). It is one
 component because three lists drew a name with a line under it in three ways.
 
 - **A row** is `size.row.entry` high, with `space.5` side padding and `space.4` between its parts. From the left:

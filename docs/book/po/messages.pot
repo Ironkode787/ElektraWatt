@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-11-29T16:24:16Z\n"
+"POT-Creation-Date: 2026-11-29T16:34:06Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -69,7 +69,7 @@ msgid "Use the application window"
 msgstr ""
 
 #: src/SUMMARY.md:22 src/how-to/start-a-project.md:1
-msgid "Start a project and use templates"
+msgid "Start a project and use company standards"
 msgstr ""
 
 #: src/SUMMARY.md:23 src/how-to/text-interface.md:1
@@ -580,8 +580,8 @@ msgstr ""
 #: src/tutorials/first-page.md:47
 msgid ""
 "**File ▸ New project…** makes a project in a folder of its own, empty or "
-"from a template (see [Start a project and use "
-"templates](../how-to/start-a-project.md))."
+"from a company standard (see [Start a project and use company "
+"standards](../how-to/start-a-project.md))."
 msgstr ""
 
 #: src/tutorials/first-page.md:49
@@ -1890,9 +1890,9 @@ msgstr ""
 
 #: src/how-to/index.md:15
 msgid ""
-"[Start a project and use templates](start-a-project.md): the New project "
-"dialog, what a template brings, making, changing and no longer using a "
-"template, and the check level."
+"[Start a project and use company standards](start-a-project.md): the New "
+"project dialog, what a company standard brings, making, changing and no "
+"longer using a company standard, and the check level."
 msgstr ""
 
 #: src/how-to/index.md:17
@@ -2329,7 +2329,7 @@ msgstr ""
 msgid ""
 "**Open…** opens a project folder, and **New project…** opens the New project "
 "dialog: the name, the folder, and what the project starts from (see [Start a "
-"project and use templates](start-a-project.md))."
+"project and use company standards](start-a-project.md))."
 msgstr ""
 
 #: src/how-to/application-window.md:22
@@ -2341,10 +2341,11 @@ msgstr ""
 
 #: src/how-to/application-window.md:24
 msgid ""
-"**New projects start from** names the template the New project dialog "
-"chooses first, with **Edit**; without one it offers **Make a template for "
-"your company…**. **Templates…** under it lists your templates (see [Your "
-"templates](start-a-project.md#your-templates))."
+"**New projects start from** names the company standard the New project "
+"dialog chooses first, with **Edit**; without one it offers **Set up your "
+"company standard…**. **Company standards…** under it lists your company "
+"standards (see [Your company "
+"standards](start-a-project.md#your-company-standards))."
 msgstr ""
 
 #: src/how-to/application-window.md:27
@@ -2600,9 +2601,9 @@ msgstr ""
 
 #: src/how-to/start-a-project.md:3
 msgid ""
-"This guide shows how to start a new project, what a template is and what it "
-"brings to a project, and how to make a template, change it and stop using "
-"it. The words in **bold** are the words of the window."
+"This guide shows how to start a new project, what a company standard is and "
+"what it brings to a project, and how to make a company standard, change it "
+"and stop using it. The words in **bold** are the words of the window."
 msgstr ""
 
 #: src/how-to/start-a-project.md:6
@@ -2638,9 +2639,10 @@ msgstr ""
 
 #: src/how-to/start-a-project.md:15
 msgid ""
-"Each of your templates, with its frame and title block, its check level, its "
-"text styles and its sections. The template you use for new projects is "
-"marked **used for new projects** and is chosen when the dialog opens."
+"Each of your company standards, with its frame and title block, its check "
+"level, its text styles and its sections. The company standard you use for "
+"new projects is marked **used for new projects** and is chosen when the "
+"dialog opens."
 msgstr ""
 
 #: src/how-to/start-a-project.md:17
@@ -2651,10 +2653,10 @@ msgstr ""
 
 #: src/how-to/start-a-project.md:18
 msgid ""
-"A template or a project that has pages shows the box **Also copy its pages "
-"and the devices on them**. It is off: without it the new project starts with "
-"one empty page and none of the old pages or devices. Tick it only when you "
-"want those pages, for example to start from a standard cabinet."
+"A company standard or a project that has pages shows the box **Also copy its "
+"pages and the devices on them**. It is off: without it the new project "
+"starts with one empty page and none of the old pages or devices. Tick it "
+"only when you want those pages, for example to start from a standard cabinet."
 msgstr ""
 
 #: src/how-to/start-a-project.md:21
@@ -2670,12 +2672,13 @@ msgid "Nothing comes into the new project that the dialog did not name."
 msgstr ""
 
 #: src/how-to/start-a-project.md:27
-msgid "What a template is"
+msgid "What a company standard is"
 msgstr ""
 
 #: src/how-to/start-a-project.md:29
 msgid ""
-"A template is a project folder that says how new projects start. It holds:"
+"A company standard is a project folder that says how new projects start. It "
+"holds:"
 msgstr ""
 
 #: src/how-to/start-a-project.md:31
@@ -2704,31 +2707,32 @@ msgstr ""
 
 #: src/how-to/start-a-project.md:37
 msgid ""
-"A template can hold pages and devices too, but a new project takes them only "
-"when you tick **Also copy its pages and the devices on them**. A project "
-"made from a template keeps what it started with: changing the template later "
-"changes only the projects you make after that."
+"A company standard can hold pages and devices too, but a new project takes "
+"them only when you tick **Also copy its pages and the devices on them**. A "
+"project made from a company standard keeps what it started with: changing "
+"the company standard later changes only the projects you make after that."
 msgstr ""
 
 #: src/how-to/start-a-project.md:41
-msgid "Your templates"
+msgid "Your company standards"
 msgstr ""
 
 #: src/how-to/start-a-project.md:43
 msgid ""
-"**Templates…** on the start page, and in the Project tab under "
-"**Templates**, lists your templates under **New projects start from**: the "
-"list is the choice of what the New project dialog chooses first. Each row "
-"shows the template's name and what it holds; its folder is in the row's "
-"tooltip. Click a row to make new projects start from that template; the last "
-"row, **No template**, makes them start with the program's own frame, title "
-"block and settings. The line under the list says what changed. Each row has:"
+"**Company standards…** on the start page, and in the Project tab under "
+"**Company standards**, lists your company standards under **New projects "
+"start from**: the list is the choice of what the New project dialog chooses "
+"first. Each row shows the company standard's name and what it holds; its "
+"folder is in the row's tooltip. Click a row to make new projects start from "
+"that company standard; the last row, **No company standard**, makes them "
+"start with the program's own frame, title block and settings. The line under "
+"the list says what changed. Each row has:"
 msgstr ""
 
 #: src/how-to/start-a-project.md:49
 msgid ""
-"**Edit**, which closes the dialog and opens the template to change it (see "
-"[Change a template](#change-a-template))."
+"**Edit**, which closes the dialog and opens the company standard to change "
+"it (see \\[Change a company standard\\](#change-a-company standard))."
 msgstr ""
 
 #: src/how-to/start-a-project.md:50
@@ -2736,28 +2740,29 @@ msgid ""
 "**More**, a menu of **Rename**, **Show in folder** and **Remove from the "
 "list**. **Rename** changes the name the list shows and New project offers: "
 "type the name and press **Save name** or `Enter`. The folder keeps its own "
-"name. A name another template has is refused. **Show in folder** shows the "
-"folder the template is in. **Remove from the list** takes it out of the "
-"list; its folder stays on the disk, and **Add from a folder…** brings it "
-"back."
+"name. A name another company standard has is refused. **Show in folder** "
+"shows the folder the company standard is in. **Remove from the list** takes "
+"it out of the list; its folder stays on the disk, and **Add from a folder…** "
+"brings it back."
 msgstr ""
 
 #: src/how-to/start-a-project.md:55
 msgid ""
-"Under the list, **New template…** makes a template for your company's "
-"drawings with the wizard, and **Add from a folder…** takes a template "
-"somebody gave you (any project folder). With no template yet, the dialog "
-"says what a template is and offers **New template…**."
+"Under the list, **New company standard…** makes a company standard for your "
+"company's drawings with the wizard, and **Add from a folder…** takes a "
+"company standard somebody gave you (any project folder). With no company "
+"standard yet, the dialog says what a company standard is and offers **New "
+"company standard…**."
 msgstr ""
 
 #: src/how-to/start-a-project.md:59
-msgid "Make a template for your company's drawings"
+msgid "Set up your company standard"
 msgstr ""
 
 #: src/how-to/start-a-project.md:61
 msgid ""
-"**New template…** opens the wizard. Its steps stand in a list at the left: "
-"the company, the frame and title block, the colour profile, the wire "
+"**New company standard…** opens the wizard. Its steps stand in a list at the "
+"left: the company, the frame and title block, the colour profile, the wire "
 "cross-sections, identifiers and numbering, structure and sections, "
 "revisions, languages and formats, reports and checks, and a review. Each "
 "step says what it is, and under its fields its **Result** shows what your "
@@ -2767,87 +2772,90 @@ msgid ""
 "title block. The logo of the first step is a file: **Browse…** beside it "
 "chooses an SVG, PNG or JPEG file. Your choices are kept until you finish: "
 "**Close** asks first, and keeps them unless you choose **Close and drop my "
-"answers**; **New template…** then opens the wizard where you left off."
+"answers**; **New company standard…** then opens the wizard where you left "
+"off."
 msgstr ""
 
 #: src/how-to/start-a-project.md:69
 msgid ""
-"A new template's texts print readably: no style is lower than 1.2 mm. Their "
-"heights and typefaces are on **Text styles…** in the template (see [Text "
-"styles](#text-styles))."
+"A new company standard's texts print readably: no style is lower than 1.2 "
+"mm. Their heights and typefaces are on **Text styles…** in the company "
+"standard (see [Text styles](#text-styles))."
 msgstr ""
 
 #: src/how-to/start-a-project.md:72
 msgid ""
-"The last step names the template and lists your choices. **Name** is its "
-"name in the list and the name of its folder: it starts as your company's "
+"The last step names the company standard and lists your choices. **Name** is "
+"its name in the list and the name of its folder: it starts as your company's "
 "name, with a number after it when a folder of that name is taken; type "
-"another if you like. A name a folder cannot have, or one another template "
-"has, is refused under the field. **Folder** is where the template's folder "
-"is made, at first your templates folder (`Templates` in your projects "
-"folder); **Browse…** chooses another, and the line under it says where the "
-"template will be. Under them the choices stand by step, each with "
-"**Change**, which goes back to that step. **New projects start from this "
-"template** is ticked: the New project dialog then chooses this template "
-"first. Untick it to keep the template in the list without using it yet. "
-"**Create the template** writes it, the check level included."
+"another if you like. A name a folder cannot have, or one another company "
+"standard has, is refused under the field. **Folder** is where the company "
+"standard's folder is made, at first your company standards folder (`Company "
+"standards` in your projects folder); **Browse…** chooses another, and the "
+"line under it says where the company standard will be. Under them the "
+"choices stand by step, each with **Change**, which goes back to that step. "
+"**New projects start from this company standard** is ticked: the New project "
+"dialog then chooses this company standard first. Untick it to keep the "
+"company standard in the list without using it yet. **Create the company "
+"standard** writes it, the check level included."
 msgstr ""
 
 #: src/how-to/start-a-project.md:81
-msgid "Make a template of a project"
+msgid "Make a company standard of a project"
 msgstr ""
 
 #: src/how-to/start-a-project.md:83
 msgid ""
-"When a project is set up the way you like, **Save as template…** (Project "
-"tab, **Templates**) makes the next projects start like it:"
+"When a project is set up the way you like, **Save as company standard…** "
+"(Project tab, **Company standards**) makes the next projects start like it:"
 msgstr ""
 
 #: src/how-to/start-a-project.md:86
-msgid "Type the template's **Name** and the **Folder** it is made in."
+msgid "Type the company standard's **Name** and the **Folder** it is made in."
 msgstr ""
 
 #: src/how-to/start-a-project.md:87
 msgid ""
-"**Also keep its pages and their devices** is off: the template takes the "
-"project's settings, frames and title blocks, text styles, sections and "
+"**Also keep its pages and their devices** is off: the company standard takes "
+"the project's settings, frames and title blocks, text styles, sections and "
 "structure, and no pages. Tick it to take the pages too."
 msgstr ""
 
 #: src/how-to/start-a-project.md:89
 msgid ""
 "**New projects start from it** is ticked: the New project dialog then "
-"chooses this template first."
+"chooses this company standard first."
 msgstr ""
 
 #: src/how-to/start-a-project.md:90
-msgid "Press **Save as template**. The template is in your list."
+msgid "Press **Save as company standard**. The company standard is in your list."
 msgstr ""
 
 #: src/how-to/start-a-project.md:92
-msgid "Change a template"
+msgid "Change a company standard"
 msgstr ""
 
 #: src/how-to/start-a-project.md:94
 msgid ""
-"Press **Edit** beside the template in **Templates…**, or in the card **New "
-"projects start from** on the start page. The template opens like a project, "
-"with a band across the window: \"You are editing the template …. Projects "
-"made from it later start like this.\" The title bar says **Template**. "
-"Change what you want and save; **Close the template** on the band closes it. "
-"A template does not appear among the recent projects."
+"Press **Edit** beside the company standard in **Company standards…**, or in "
+"the card **New projects start from** on the start page. The company standard "
+"opens like a project, with a band across the window: \"You are editing the "
+"company standard …. Projects made from it later start like this.\" The title "
+"bar says **Company standard**. Change what you want and save; **Close the "
+"company standard** on the band closes it. A company standard does not appear "
+"among the recent projects."
 msgstr ""
 
 #: src/how-to/start-a-project.md:100
-msgid "Stop using a template"
+msgid "Stop using a company standard"
 msgstr ""
 
 #: src/how-to/start-a-project.md:102
 msgid ""
-"In **Templates…** choose **No template**: new projects start with the "
-"program's own frame, title block and settings unless you choose a template "
-"in the New project dialog. **Remove from the list** in a row's **More** also "
-"takes it out of the list; the folder stays on the disk."
+"In **Company standards…** choose **No company standard**: new projects start "
+"with the program's own frame, title block and settings unless you choose a "
+"company standard in the New project dialog. **Remove from the list** in a "
+"row's **More** also takes it out of the list; the folder stays on the disk."
 msgstr ""
 
 #: src/how-to/start-a-project.md:106
@@ -2911,8 +2919,9 @@ msgid ""
 "A change shows on the open page at once and is one step of **Undo**. "
 "**Standard sizes** gives every style the height a new project has and keeps "
 "typefaces and bold; **Reset all** brings back every style. A new project, "
-"and every template the wizard makes, starts readable; the styles are the "
-"project's, and a template carries its own to the projects made from it."
+"and every company standard the wizard makes, starts readable; the styles are "
+"the project's, and a company standard carries its own to the projects made "
+"from it."
 msgstr ""
 
 #: src/how-to/start-a-project.md:136
@@ -2961,11 +2970,11 @@ msgstr ""
 
 #: src/how-to/start-a-project.md:153
 msgid ""
-"The wizard's step **Reports and checks** sets it for a template, and "
-"**Create the template** writes it. In a project (or an open template), "
-"**Check level…** in the Project tab under **Setup** changes it. Only a "
-"person sets the check level, in the window: a script or the command line "
-"cannot."
+"The wizard's step **Reports and checks** sets it for a company standard, and "
+"**Create the company standard** writes it. In a project (or an open company "
+"standard), **Check level…** in the Project tab under **Setup** changes it. "
+"Only a person sets the check level, in the window: a script or the command "
+"line cannot."
 msgstr ""
 
 #: src/how-to/text-interface.md:3
@@ -3389,7 +3398,7 @@ msgid ""
 "or `assembly`, which replaces the parts a configured product covers by one "
 "row for the product. Both write the rows of the project's own report page, "
 "so the CSV equals what the drawing prints. A project without that page (a "
-"new project from the built-in template) refuses them and names the command "
+"new project without a company standard) refuses them and names the command "
 "that writes the rows of the whole project instead, such as `ew export report "
 "--kind cable_overview_diagrams`."
 msgstr ""
@@ -3856,8 +3865,8 @@ msgstr ""
 #: src/how-to/choose-parts.md:34
 msgid ""
 "**Output ▸ Open parts list** opens the parts-list page of the project, when "
-"it has one: a project made from a template of the template wizard (**Project "
-"▸ New template…**), and the sample project, have one."
+"it has one: a project made from a company standard of its wizard (**Project "
+"▸ New company standard…**), and the sample project, have one."
 msgstr ""
 
 #: src/how-to/choose-parts.md:36
@@ -7644,14 +7653,15 @@ msgid ""
 "With nothing chosen, Properties shows the frame: its paper, its title block "
 "(Shared with the other frames, or Its own: a copy of the block for this "
 "frame alone), Give this page its own frame, its columns and rows (a click "
-"chooses them) and Use the frames of a template…, which takes a template's "
-"frames, title blocks, fields of your own and company logo into the project "
-"after a preview; a page with a frame of its own keeps it. Chosen, the "
-"columns and rows show How many, Counted with, First, the rows' Skip I and O, "
-"Drawn and the title block's height: each value typed is previewed on the "
-"card, with the cross-references that print differently, and Apply writes "
-"them in one step. The title block's height is the block's: every frame that "
-"prints it takes the new height, and the block ends at the border on each."
+"chooses them) and Use the frames of a company standard…, which takes a "
+"company standard's frames, title blocks, fields of your own and company logo "
+"into the project after a preview; a page with a frame of its own keeps it. "
+"Chosen, the columns and rows show How many, Counted with, First, the rows' "
+"Skip I and O, Drawn and the title block's height: each value typed is "
+"previewed on the card, with the cross-references that print differently, and "
+"Apply writes them in one step. The title block's height is the block's: "
+"every frame that prints it takes the new height, and the block ends at the "
+"border on each."
 msgstr ""
 
 #: src/reference/window/command-bar.md:3
@@ -8654,8 +8664,8 @@ msgstr ""
 
 #: src/reference/window/dialogs.md:11
 msgid ""
-"New project, Templates, Save as template and Check level: [Start a project "
-"and use templates](../../how-to/start-a-project.md);"
+"New project, Company standards, Save as company standard and Check level: "
+"[Start a project and use company standards](../../how-to/start-a-project.md);"
 msgstr ""
 
 #: src/reference/window/dialogs.md:13
@@ -9685,7 +9695,7 @@ msgstr ""
 msgid ""
 "The frame round the page, with its column numbers and row letters (the cells "
 "such as 101-B6 that cross-references name) and the title block at the "
-"bottom. The frame comes from the project's template."
+"bottom. The frame comes from the project's company standard."
 msgstr ""
 
 #: src/reference/window/things.md:179
@@ -10864,16 +10874,17 @@ msgid "Basic project"
 msgstr ""
 
 #: src/explanation/eplan-and-ew.md:54 src/explanation/qet-and-ew.md:52
-msgid "**EW term:** [Template](../reference/glossary.md#template)"
+msgid ""
+"**EW term:** [Company standard](../reference/glossary.md#company-standard)"
 msgstr ""
 
 #: src/explanation/eplan-and-ew.md:56
 msgid ""
-"**The same:** a new project starts from a template that holds the company's "
-"frames, settings and structure. **What differs:** a new project takes the "
-"template's pages only when you tick the box for them; the template wizard "
-"makes your own. **In the window:** **File ▸ New project…** and **Project ▸ "
-"New template…**."
+"**The same:** a new project starts from a company standard that holds the "
+"company's frames, settings and structure. **What differs:** a new project "
+"takes the company standard's pages only when you tick the box for them; the "
+"company standard wizard makes your own. **In the window:** **File ▸ New "
+"project…** and **Project ▸ New company standard…**."
 msgstr ""
 
 #: src/explanation/eplan-and-ew.md:60
@@ -10892,7 +10903,8 @@ msgid ""
 "the project's and the page's data. **What differs:** report pages and "
 "drawing pages take their frame from the project's frame settings by page "
 "type, and a title-block value is bound to the project, its revision or its "
-"page, not typed per page. **In the window:** **Project ▸ New template…**."
+"page, not typed per page. **In the window:** **Project ▸ New company "
+"standard…**."
 msgstr ""
 
 #: src/explanation/eplan-and-ew.md:69
@@ -11162,9 +11174,10 @@ msgstr ""
 
 #: src/explanation/qet-and-ew.md:54
 msgid ""
-"**The same:** a new project starts from a template. **What differs:** the "
-"template also holds the company's check level and numbering, and the "
-"template wizard makes your own. **In the window:** **File ▸ New project…**."
+"**The same:** a new project starts from a company standard. **What "
+"differs:** the company standard also holds the company's check level and "
+"numbering, and the company standard wizard makes your own. **In the "
+"window:** **File ▸ New project…**."
 msgstr ""
 
 #: src/explanation/qet-and-ew.md:57
@@ -11175,7 +11188,8 @@ msgstr ""
 msgid ""
 "**The same:** a template draws the title block and fills its fields. **What "
 "differs:** the fields are bound to the project, the revision and the page, "
-"so a value is set once. **In the window:** **Project ▸ New template…**."
+"so a value is set once. **In the window:** **Project ▸ New company "
+"standard…**."
 msgstr ""
 
 #: src/explanation/qet-and-ew.md:64

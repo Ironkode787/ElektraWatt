@@ -330,7 +330,7 @@ commands stands over the page; the status bar shows its state and the renderer.
 |---|---|---|
 | The heading row | "Recent projects" in `type.display`; at its right Open… (Secondary, `file.open`) and New project… (the one Primary of the page, `file.new`), each with the label the registry gives it | The two ways to a project that is not in the list, beside the list |
 | The list | The recent projects as entry rows (16a §6.28) in the one large card of the page, on `color.surface.panel`, the brightest thing on it; under its rows one line of key chips | The thing asked for most stands where the eye lands, and Enter opens it |
-| New projects start from | A card at the top of the side column: the template new projects start from, by name, with Edit; or that there is none, with the way to make one | A fact about how the program is set up, not one more command: it is the only other card of the page |
+| New projects start from | A card at the top of the side column: the company standard new projects start from, by name, with Edit; or that there is none, with the way to make one | A fact about how the program is set up, not one more command: it is the only other card of the page |
 | Learn | Open the sample project (`file.open_sample`, greyed with its reason where the sample is not installed) and Tutorials and guides (the Tutorials and Guides lists of Help, as a menu) | For the person who is new; quiet rows, no boxes |
 | More | Import a QElectroTech project… (`file.import_qet`) and Parts (`parts.open`: the libraries alone, a new part saved into My parts) | Used a few times a year |
 | The foot | At the left of the block Language and Keymap, each a label and a drop-down of its choices (`settings.set`); at its right the privacy line | Set once; said once |
@@ -343,7 +343,7 @@ no heading that repeats the name of the program: the app button and the title ba
 has it) in `type.body.strong`, under it the folder it lies in, and at the right end of the row when it was last
 opened in this program: "Today", "Yesterday", else the day in the date form of the window; a project last opened
 before the program kept the time shows none. The page shows nothing the program would have to open a project for.
-The list holds at most 10, the most recent first, never a template and never the sample project. A name or a
+The list holds at most 10, the most recent first, never a company standard and never the sample project. A name or a
 folder too long for its row is cut with an ellipsis, the folder in its middle, and shown whole in the tooltip of
 the row, with the time of the last opening.
 
@@ -355,7 +355,7 @@ of the row holds Open and the same two. Removing says so in a toast, "<name> is 
 stays on the disk.", and touches nothing on the disk.
 
 **A project whose folder is gone is not offered.** When the page appears, and when the window regains the focus
-while it shows, a worker looks for the folder of every recent project and of the template for new projects; the
+while it shows, a worker looks for the folder of every recent project and of the company standard for new projects; the
 rows stand as kept until it answers, so a drive that answers slowly holds nothing up. A project whose folder is not
 found leaves the list, and one line under the card names what is left out: "Not found: Cold store doors, Mixer 7
 retrofit", with **Remove from the list** (`file.recent_forget`), which takes exactly those out of the kept list.
@@ -371,15 +371,15 @@ drive with a PLC and a pneumatic clamp. It opens read-only."; `file.open_sample`
 The first is the cursor, so Enter opens the sample project. The side column is the same in every state. The first
 run ends here (§9.1): the page asks what to do first, once.
 
-**New projects start from.** The card names the template the New project dialog chooses first
-(`Settings::basic_project`, by its name in the list): a 20-px icon, the name in `type.body.strong`, the word
-"Template" under it, and **Edit** (Secondary; `templates.edit`), which opens the template with its band. Under a
-hairline, **Templates…** (`templates.open`) as a link. Without a template the card reads "No template yet" and
-"New projects start with the program's own frame, title block and numbering.", with **Make a template for your
-company…** (Secondary; `tools.company_standard`, the wizard of §9.2) over the same link. With templates in the
-list and none chosen it reads "No template chosen" over the same sentence and the link. A chosen template whose
-folder the worker does not find reads "<name>: its folder was not found" with the link, and New project starts
-empty, as it does for a template it cannot read.
+**New projects start from.** The card names the company standard the New project dialog chooses first
+(`Settings::basic_project`, by its name in the list): a 20-px icon, the name in `type.body.strong`, the word "Company
+standard" under it, and **Edit** (Secondary; `templates.edit`), which opens the company standard with its band. Under a
+hairline, **Company standards…** (`templates.open`) as a link. Without a company standard the card reads "No company
+standard yet" and "New projects start with the program's own frame, title block and numbering.", with **Set up your
+company standard…** (Secondary; `tools.company_standard`, the wizard of §9.2) over the same link. With company standards
+in the list and none chosen it reads "No company standard chosen" over the same sentence and the link. A chosen company
+standard whose folder the worker does not find reads "<name>: its folder was not found" with the link, and New project
+starts empty, as it does for a company standard it cannot read.
 
 **Keys.** Up, Down, Home and End move the cursor of the list; Enter opens; Del removes the project at the cursor
 from the list; the Menu key and Shift+F10 open its menu. Tab goes from the list to Open…, New project…, the card,
@@ -398,32 +398,33 @@ their labels, the two settings with their options, and the privacy line. It prin
 transcript is the same on every machine and day.
 
 **New project** (`file.new`): the name, the folder (Browse…, and the line saying where the project is made), and
-Start from with one radio line per start, each saying in words what it brings (Empty project; each template;
-Another project…); the template used for new projects is chosen first and carries the status badge "used for new
+Start from with one radio line per start, each saying in words what it brings (Empty project; each company standard;
+Another project…); the company standard used for new projects is chosen first and carries the status badge "used for new
 projects" (16a §6.16) after its name. Also copy its pages and the devices on them appears where the chosen start
 has pages that hold something, off; Create is `file.new {dir, template, pages}` and is disabled with its reason
 while the name or folder is missing or taken.
 
-**Templates…** (`templates.*`; the card of the start page and Project ▸ Templates) is a list dialog (16a §6.12)
-titled Templates, with one sentence that says what a template is. Its list is the choice of what new projects
-start from: under the `type.label` heading "New projects start from", a card of entry rows that is one radio
-group, a row per template (its name; under it what it holds, in the words New project uses) and a last row **No
-template** ("The program's own frame, title block and settings."). Choosing a row is `templates.use {index}`,
-choosing the last row `templates.use {index, on: false}` for the template in use, and a line under the card says
-what changed ("New projects now start from "Food plant standard"."). The row of a template ends with **Edit**
-(Subtle, with the pencil icon; `templates.edit`: the dialog closes and the template opens) and a More button whose
-menu holds **Rename** (the name becomes a field in its row; Enter or Save name keeps it, Escape leaves it; it is
-the name in the list, the folder keeps its own; a name another template has is refused in words), **Show in
-folder** (`templates.show {index}`) and **Remove from the list** (the folder stays on the disk, and the line under
-the card says so). The footer holds **New template…** (Secondary; the wizard) and **Add from a folder…** (Subtle;
-`templates.add`, a template somebody gave or one on a shared drive) at the left and Close, the Primary, at the
-right. With no template the dialog shows an empty state (16a §6.17): the icon, "No template yet", the sentence, New
-template… as the Primary, and Close as a Secondary.
+**Company standards…** (`templates.*`; the card of the start page and Project ▸ Company standards) is a list dialog (16a
+§6.12) titled Company standards, with one sentence that says what a company standard is. Its list is the choice of what
+new projects start from: under the `type.label` heading "New projects start from", a card of entry rows that is one
+radio group, a row per company standard (its name; under it what it holds, in the words New project uses) and a last row
+**No company standard** ("The program's own frame, title block and settings."). Choosing a row is `templates.use
+{index}`, choosing the last row `templates.use {index, on: false}` for the company standard in use, and a line under the
+card says what changed ("New projects now start from "Food plant standard"."). The row of a company standard ends with
+**Edit** (Subtle, with the pencil icon; `templates.edit`: the dialog closes and the company standard opens) and a More
+button whose menu holds **Rename** (the name becomes a field in its row; Enter or Save name keeps it, Escape leaves it;
+it is the name in the list, the folder keeps its own; a name another company standard has is refused in words), **Show
+in folder** (`templates.show {index}`) and **Remove from the list** (the folder stays on the disk, and the line under
+the card says so). The footer holds **New company standard…** (Secondary; the wizard) and **Add from a folder…**
+(Subtle; `templates.add`, a company standard somebody gave or one on a shared drive) at the left and Close, the Primary,
+at the right. With no company standard the dialog shows an empty state (16a §6.17): the icon, "No company standard yet",
+the sentence, New company standard… as the Primary, and Close as a Secondary.
 
-**Save as template…** (`project.save_as_template`) is a form: name, folder, Also keep its pages and their devices
-(off), New projects start from it (on). An open template (a folder of the list, or a project of kind basic) shows
-a band under the command bar, "You are editing the template …" with Close the template, the title bar says
-Template:, and it is never a recent project. The window says **template** everywhere; Dutch **sjabloon**.
+**Save as company standard…** (`project.save_as_template`) is a form: name, folder, Also keep its pages and their
+devices (off), New projects start from it (on). An open company standard (a folder of the list, or a project of kind
+basic) shows a band under the command bar, "You are editing the company standard …" with Close the company standard, the
+title bar says Company standard:, and it is never a recent project. The window says **company standard** everywhere;
+Dutch **bedrijfsstandaard**.
 
 The privacy line reads "This version has no update check", in `type.small` and `color.text.tertiary`, whatever the
 stored `update_check` setting says (it stays, unused, until 1.0). The About dialog says "This version has no update

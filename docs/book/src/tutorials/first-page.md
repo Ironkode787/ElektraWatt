@@ -44,8 +44,8 @@ Nothing else: choose **Empty project** in the New project dialog.
 
 ## What you learnt
 
-- **File ▸ New project…** makes a project in a folder of its own, empty or from a template (see
-  [Start a project and use templates](../how-to/start-a-project.md)).
+- **File ▸ New project…** makes a project in a folder of its own, empty or from a company standard (see
+  [Start a project and use company standards](../how-to/start-a-project.md)).
 - A symbol you place is a function of a device, and the device gets its tag (-1T1, -1E1) from the numbering scheme.
 - Wires join connection points; the wires that touch form a potential, which you name with Define potential….
 - The checks run while you draw. A warning tells you what is still open; the [rule reference](../reference/rules/index.md)

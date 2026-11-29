@@ -1042,8 +1042,8 @@ fn the_wizard_shows_each_steps_result_by_clicks_and_keys_and_creates_the_standar
     // The window's widgets by their names; the step's texts (its Result) as `ui.describe` lists them.
     let shows = |d: &Driver, text: &str| d.labels().iter().any(|(l, _)| l.contains(text));
     let result = |d: &mut Driver, text: &str| d.shell_mut().describe().contains(&format!("example \"{text}"));
-    press(&mut d, "Templates…");
-    press(&mut d, "New template…");
+    press(&mut d, "Company standards…");
+    press(&mut d, "New company standard…");
     assert!(d.shell_mut().wizard().is_some());
     assert!(shows(&d, "1. Company") && shows(&d, "10. Review and create"));
     assert!(result(&mut d, "Company: -"));
@@ -1105,7 +1105,7 @@ fn the_wizard_shows_each_steps_result_by_clicks_and_keys_and_creates_the_standar
     // The steps passed are done; the review creates the standard in a new folder.
     press(&mut d, "Next");
     assert!(d.shell_mut().wizard().unwrap().is_done(Step::Reports));
-    press(&mut d, "Create the template");
+    press(&mut d, "Create the company standard");
     // In a folder of its own, named after the template, in the templates folder.
     let made = tmp.0.join("config/projects/Templates/Example Panels");
     let project = std::fs::read_to_string(made.join("project.jsonl")).unwrap();

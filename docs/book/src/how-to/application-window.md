@@ -18,12 +18,12 @@ bar is its tab row: **Project** and **View** show their commands when you click 
   not found (a drive that is not connected) is not listed: one line under the list names it, with **Remove from the
   list**; it comes back when its folder does.
 - **Open…** opens a project folder, and **New project…** opens the New project dialog: the name, the folder, and
-  what the project starts from (see [Start a project and use templates](start-a-project.md)).
+  what the project starts from (see [Start a project and use company standards](start-a-project.md)).
 - On the first start the list holds three first steps instead: **Open the sample project**, **Follow the first
   tutorial** and **Start a project of your own**.
-- **New projects start from** names the template the New project dialog chooses first, with **Edit**; without one
-  it offers **Make a template for your company…**. **Templates…** under it lists your templates (see
-  [Your templates](start-a-project.md#your-templates)).
+- **New projects start from** names the company standard the New project dialog chooses first, with **Edit**; without one
+  it offers **Set up your company standard…**. **Company standards…** under it lists your company standards (see
+  [Your company standards](start-a-project.md#your-company-standards)).
 - **Learn**: **Open the sample project** opens the CC0 sample project read-only; use **Save as…** to make your own
   copy. **Tutorials and guides** lists the tutorials (lessons you follow step by step) and the how-to guides (how to
   do one job), as **Help ▸ Tutorials** and **Help ▸ Guides** do. In a window 2400 points wide or wider the tutorials

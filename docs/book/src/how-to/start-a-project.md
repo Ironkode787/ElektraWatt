@@ -1,7 +1,7 @@
-# Start a project and use templates
+# Start a project and use company standards
 
-This guide shows how to start a new project, what a template is and what it brings to a project, and how to make a
-template, change it and stop using it. The words in **bold** are the words of the window.
+This guide shows how to start a new project, what a company standard is and what it brings to a project, and how to make a
+company standard, change it and stop using it. The words in **bold** are the words of the window.
 
 ## Start a new project
 
@@ -12,10 +12,10 @@ template, change it and stop using it. The words in **bold** are the words of th
    under the folder says where the project will be. A folder that is not there yet is made with the project.
 3. Under **Start from**, choose what the project starts with. Each line says in words what it brings:
    - **Empty project**: one empty page, with the program's frame and title block and its settings.
-   - Each of your templates, with its frame and title block, its check level, its text styles and its sections. The
-     template you use for new projects is marked **used for new projects** and is chosen when the dialog opens.
+   - Each of your company standards, with its frame and title block, its check level, its text styles and its sections. The
+     company standard you use for new projects is marked **used for new projects** and is chosen when the dialog opens.
    - **Another project…**: choose an earlier project to start like it, for example a standard cabinet.
-4. A template or a project that has pages shows the box **Also copy its pages and the devices on them**. It is off:
+4. A company standard or a project that has pages shows the box **Also copy its pages and the devices on them**. It is off:
    without it the new project starts with one empty page and none of the old pages or devices. Tick it only when you
    want those pages, for example to start from a standard cabinet.
 5. Press **Create**. The project is made and opens. While something is missing or wrong (no name, a file where the
@@ -24,9 +24,9 @@ template, change it and stop using it. The words in **bold** are the words of th
 
 Nothing comes into the new project that the dialog did not name.
 
-## What a template is
+## What a company standard is
 
-A template is a project folder that says how new projects start. It holds:
+A company standard is a project folder that says how new projects start. It holds:
 
 - the frame and title block, and your company's name and logo in it;
 - the check level (see [The check level](#the-check-level));
@@ -34,73 +34,73 @@ A template is a project folder that says how new projects start. It holds:
 - the sections and the structure your drawings always have, and the lists and overviews on their own pages;
 - the first revision label.
 
-A template can hold pages and devices too, but a new project takes them only when you tick **Also copy its pages and
-the devices on them**. A project made from a template keeps what it started with: changing the template later changes
+A company standard can hold pages and devices too, but a new project takes them only when you tick **Also copy its pages and
+the devices on them**. A project made from a company standard keeps what it started with: changing the company standard later changes
 only the projects you make after that.
 
-## Your templates
+## Your company standards
 
-**Templates…** on the start page, and in the Project tab under **Templates**, lists your templates under **New
+**Company standards…** on the start page, and in the Project tab under **Company standards**, lists your company standards under **New
 projects start from**: the list is the choice of what the New project dialog chooses first. Each row shows the
-template's name and what it holds; its folder is in the row's tooltip. Click a row to make new projects start from
-that template; the last row, **No template**, makes them start with the program's own frame, title block and
+company standard's name and what it holds; its folder is in the row's tooltip. Click a row to make new projects start from
+that company standard; the last row, **No company standard**, makes them start with the program's own frame, title block and
 settings. The line under the list says what changed. Each row has:
 
-- **Edit**, which closes the dialog and opens the template to change it (see [Change a template](#change-a-template)).
+- **Edit**, which closes the dialog and opens the company standard to change it (see [Change a company standard](#change-a-company standard)).
 - **More**, a menu of **Rename**, **Show in folder** and **Remove from the list**. **Rename** changes the name the list
   shows and New project offers: type the name and press **Save name** or `Enter`. The folder keeps its own name. A
-  name another template has is refused. **Show in folder** shows the folder the template is in. **Remove from the
+  name another company standard has is refused. **Show in folder** shows the folder the company standard is in. **Remove from the
   list** takes it out of the list; its folder stays on the disk, and **Add from a folder…** brings it back.
 
-Under the list, **New template…** makes a template for your company's drawings with the wizard, and **Add from a
-folder…** takes a template somebody gave you (any project folder). With no template yet, the dialog says what a
-template is and offers **New template…**.
+Under the list, **New company standard…** makes a company standard for your company's drawings with the wizard, and **Add from a
+folder…** takes a company standard somebody gave you (any project folder). With no company standard yet, the dialog says what a
+company standard is and offers **New company standard…**.
 
-## Make a template for your company's drawings
+## Set up your company standard
 
-**New template…** opens the wizard. Its steps stand in a list at the left: the company, the frame and title block,
+**New company standard…** opens the wizard. Its steps stand in a list at the left: the company, the frame and title block,
 the colour profile, the wire cross-sections, identifiers and numbering, structure and sections, revisions, languages
 and formats, reports and checks, and a review. Each step says what it is, and under its fields its **Result** shows
 what your choices make, such as the name of the third contactor on page 102, and where you can change it later. The
 **Example** in the rest of the window shows a cover page or a schematic page with your choices, large enough to read
 the title block. The logo of the first step is a file: **Browse…** beside it chooses an SVG, PNG or JPEG file. Your choices are kept until you finish: **Close** asks first, and keeps them unless you
-choose **Close and drop my answers**; **New template…** then opens the wizard where you left off.
+choose **Close and drop my answers**; **New company standard…** then opens the wizard where you left off.
 
-A new template's texts print readably: no style is lower than 1.2 mm. Their heights and typefaces are on
-**Text styles…** in the template (see [Text styles](#text-styles)).
+A new company standard's texts print readably: no style is lower than 1.2 mm. Their heights and typefaces are on
+**Text styles…** in the company standard (see [Text styles](#text-styles)).
 
-The last step names the template and lists your choices. **Name** is its name in the list and the name of its
+The last step names the company standard and lists your choices. **Name** is its name in the list and the name of its
 folder: it starts as your company's name, with a number after it when a folder of that name is taken; type another
-if you like. A name a folder cannot have, or one another template has, is refused under the field. **Folder** is where
-the template's folder is made, at first your templates folder (`Templates` in your projects folder); **Browse…**
-chooses another, and the line under it says where the template will be. Under them the choices stand by step, each
-with **Change**, which goes back to that step. **New projects start from this template** is ticked: the New project
-dialog then chooses this template first. Untick it to keep the template in the list without using it yet. **Create
-the template** writes it, the check level included.
+if you like. A name a folder cannot have, or one another company standard has, is refused under the field. **Folder** is where
+the company standard's folder is made, at first your company standards folder (`Company standards` in your projects folder); **Browse…**
+chooses another, and the line under it says where the company standard will be. Under them the choices stand by step, each
+with **Change**, which goes back to that step. **New projects start from this company standard** is ticked: the New project
+dialog then chooses this company standard first. Untick it to keep the company standard in the list without using it yet. **Create
+the company standard** writes it, the check level included.
 
-## Make a template of a project
+## Make a company standard of a project
 
-When a project is set up the way you like, **Save as template…** (Project tab, **Templates**) makes the next projects
+When a project is set up the way you like, **Save as company standard…** (Project tab, **Company standards**) makes the next projects
 start like it:
 
-1. Type the template's **Name** and the **Folder** it is made in.
-2. **Also keep its pages and their devices** is off: the template takes the project's settings, frames and title
+1. Type the company standard's **Name** and the **Folder** it is made in.
+2. **Also keep its pages and their devices** is off: the company standard takes the project's settings, frames and title
    blocks, text styles, sections and structure, and no pages. Tick it to take the pages too.
-3. **New projects start from it** is ticked: the New project dialog then chooses this template first.
-4. Press **Save as template**. The template is in your list.
+3. **New projects start from it** is ticked: the New project dialog then chooses this company standard first.
+4. Press **Save as company standard**. The company standard is in your list.
 
-## Change a template
+## Change a company standard
 
-Press **Edit** beside the template in **Templates…**, or in the card **New projects start from** on the start page.
-The template opens like a project, with a band across the
-window: "You are editing the template …. Projects made from it later start like this." The title bar says
-**Template**. Change what you want and save; **Close the template** on the band closes it. A template does not appear
+Press **Edit** beside the company standard in **Company standards…**, or in the card **New projects start from** on the start page.
+The company standard opens like a project, with a band across the
+window: "You are editing the company standard …. Projects made from it later start like this." The title bar says
+**Company standard**. Change what you want and save; **Close the company standard** on the band closes it. A company standard does not appear
 among the recent projects.
 
-## Stop using a template
+## Stop using a company standard
 
-In **Templates…** choose **No template**: new projects start with the program's own frame, title block and settings
-unless you choose a template in the New project dialog. **Remove from the list** in a row's **More** also takes it out
+In **Company standards…** choose **No company standard**: new projects start with the program's own frame, title block and settings
+unless you choose a company standard in the New project dialog. **Remove from the list** in a row's **More** also takes it out
 of the list; the folder stays on the disk.
 
 ## Text styles
@@ -129,8 +129,8 @@ those the font's licence allows; a font whose licence forbids embedding it in a 
 takes it back.
 
 A change shows on the open page at once and is one step of **Undo**. **Standard sizes** gives every style the height a
-new project has and keeps typefaces and bold; **Reset all** brings back every style. A new project, and every template
-the wizard makes, starts readable; the styles are the project's, and a template carries its own to the projects made
+new project has and keeps typefaces and bold; **Reset all** brings back every style. A new project, and every company standard
+the wizard makes, starts readable; the styles are the project's, and a company standard carries its own to the projects made
 from it.
 
 The warning "Wire annotation prints 0.94 mm high, too small to read on paper" opens **Text styles** at that style when you
@@ -150,6 +150,6 @@ Before drawings go out, the program checks them. The check level says how strict
 While you draw, the Messages panel shows every check whatever the level. A project made with an earlier version may
 have the level **Drafting**: it keeps working and checks as **Full** does, and **Check level…** shows it as Full.
 
-The wizard's step **Reports and checks** sets it for a template, and **Create the template** writes it. In a project
-(or an open template), **Check level…** in the Project tab under **Setup** changes it. Only a person sets the check
+The wizard's step **Reports and checks** sets it for a company standard, and **Create the company standard** writes it. In a project
+(or an open company standard), **Check level…** in the Project tab under **Setup** changes it. Only a person sets the check
 level, in the window: a script or the command line cannot.

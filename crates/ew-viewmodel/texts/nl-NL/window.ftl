@@ -213,9 +213,9 @@ bar-plc-module-left = Naar links
 bar-plc-module-right = Naar rechts
 
 # New project, the templates and the check level.
-window-title-template = Sjabloon: { $p0 } - ElektraWatt
-bar-templates = Sjablonen
-bar-save-as-template = Opslaan als sjabloon
+window-title-template = Bedrijfsstandaard: { $p0 } - ElektraWatt
+bar-templates = Bedrijfsstandaarden
+bar-save-as-template = Opslaan als bedrijfsstandaard
 bar-check-level = Controleniveau
 
 # Tekststijlen (Project ▸ Tekststijlen…).

@@ -43,14 +43,14 @@ not used by a title block.
 
 **Who, and when.** A panel builder changes his title block once, when he sets the program up for his company (his
 logo, his fields, the cells his drawings have always had), and again when a customer prescribes a block of his own.
-He does it on a page of his template, so that every project made from it starts with the result: Templates… ▸ Edit
-opens the template as a project, or he changes an ordinary project and saves it with Save as template…. He fills a
-form in and moves things; he never draws one. The tenth job does not open it: a new project from the template has the
-frame and the fields, and Title block fields… takes the values.
+He does it on a page of his company standard, so that every project made from it starts with the result: Company
+standards… ▸ Edit opens the company standard as a project, or he changes an ordinary project and saves it with Save as
+company standard…. He fills a form in and moves things; he never draws one. The tenth job does not open it: a new
+project from the company standard has the frame and the fields, and Title block fields… takes the values.
 
 **The journey.**
 
-1. He opens his template (Templates… ▸ Edit) and its page 1. He double-clicks the title block; the
+1. He opens his company standard (Company standards… ▸ Edit) and its page 1. He double-clicks the title block; the
    drawing fades and the card says that a change shows on every page that prints the block.
 2. He clicks "End user: …". Properties shows the cell: Text "End user:", Shows "People · End user ▸ Name". He types
    "Customer:" and chooses Customer ▸ Name. The page prints "Customer: Sample Customer" at once.

@@ -374,7 +374,7 @@ fn the_wizards_defaults_reproduce_the_sample_pages_and_a_choice_changes_the_prev
     );
     let first = describe(&steps[1]);
     assert!(
-        first.contains("wizard \"New template\": step 1 of 10 \"Company\" (#1)"),
+        first.contains("wizard \"New company standard\": step 1 of 10 \"Company\" (#1)"),
         "{first}"
     );
     assert!(first.contains("preview \"Schematic page\": ready"), "{first}");
@@ -409,7 +409,7 @@ fn the_wizards_defaults_reproduce_the_sample_pages_and_a_choice_changes_the_prev
             .contains("company.ew")
     );
     let after = describe(&steps[15]);
-    assert!(after.contains("button \"Templates…\""), "{after}");
+    assert!(after.contains("button \"Company standards…\""), "{after}");
     // The basic project is on disk, of kind basic, with the draft's settings.
     let project = read(&basic, "project.jsonl");
     assert!(project.contains("\"kind\":\"basic\""));

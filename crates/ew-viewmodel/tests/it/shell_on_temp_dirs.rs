@@ -1471,7 +1471,7 @@ fn the_wizard_makes_a_template_in_a_folder_of_its_own() {
     // Choose another folder…: the template's own folder is made there.
     done(&mut shell, "tools.company_standard", json!({}));
     done(&mut shell, "wizard.folder", json!({"folder": path(&tmp.0)}));
-    assert_eq!(shell.wizard_target(), Some(tmp.0.join("Company template")));
+    assert_eq!(shell.wizard_target(), Some(tmp.0.join("Company standard")));
     done(&mut shell, "wizard.cancel", json!({}));
     // No projects folder: a script names the folder, the window asks.
     let bare = ShellConfig {
@@ -2230,7 +2230,7 @@ fn f1_resolves_the_context_in_order() {
     done(&mut shell, "tools.company_standard", json!({}));
     assert_eq!(
         topic_of(&mut shell),
-        "how-to/start-a-project.html#make-a-template-for-your-companys-drawings"
+        "how-to/start-a-project.html#set-up-your-company-standard"
     );
     done(&mut shell, "wizard.cancel", json!({}));
     done(&mut shell, "help.first_run", json!({}));
@@ -2764,21 +2764,21 @@ fn describe_lists_the_start_page_the_wizard_and_the_project_view() {
     let start = shell.describe();
     for needle in [
         "start page\n  button \"Open…\"\n  button \"New project…\"\n  button \"Open the sample project\"",
-        "starts from none\n  button \"Make a template for your company…\"\n  button \"Templates…\"",
+        "starts from none\n  button \"Set up your company standard…\"\n  button \"Company standards…\"",
         "button \"Import a QElectroTech project…\"\n  button \"Parts\"",
         "button \"Tutorials and guides\"",
         "quick \"Language\": \"English\"",
         "item file.new \"New project…\" [Ctrl+N] enabled",
         "item file.discard_journal \"Discard unsaved changes of the earlier session…\" disabled: The project has no journal of an earlier session",
         "item help.documentation \"What is this?\" [F1] enabled",
-        "item tools.company_standard \"New template…\" enabled",
+        "item tools.company_standard \"New company standard…\" enabled",
     ] {
         assert!(start.contains(needle), "{needle}\n{start}");
     }
     done(&mut shell, "tools.company_standard", json!({}));
     let wizard = shell.describe();
     assert!(
-        wizard.contains("wizard \"New template\": step 1 of 10 \"Company\" (#1)"),
+        wizard.contains("wizard \"New company standard\": step 1 of 10 \"Company\" (#1)"),
         "{wizard}"
     );
     assert!(wizard.contains("field \"Company name\": \"-\""), "{wizard}");
@@ -2786,7 +2786,7 @@ fn describe_lists_the_start_page_the_wizard_and_the_project_view() {
     done(&mut shell, "wizard.goto", json!({"step": 9}));
     let review = shell.describe();
     assert!(
-        review.contains("wizard \"New template\": step 10 of 10 \"Review and create\" (#10)"),
+        review.contains("wizard \"New company standard\": step 10 of 10 \"Review and create\" (#10)"),
         "{review}"
     );
     assert!(
@@ -2801,7 +2801,7 @@ fn describe_lists_the_start_page_the_wizard_and_the_project_view() {
         review.contains("review \"Check level\": \"Pre-delivery\" kept"),
         "{review}"
     );
-    assert!(review.contains("button \"Create the template\""), "{review}");
+    assert!(review.contains("button \"Create the company standard\""), "{review}");
     assert!(review.contains("button \"Browse…\""), "{review}");
     done(&mut shell, "wizard.cancel", json!({}));
     done(

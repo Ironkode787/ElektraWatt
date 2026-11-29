@@ -199,7 +199,7 @@ form-terminal-spacing = Tussenafstand
 form-template-folder = Map
 form-template-pages = Ook de pagina's en hun apparaten bewaren
 form-template-use = Nieuwe projecten beginnen ermee
-form-hint-project-save-as-template-folder = Het sjabloon komt in een nieuwe map met deze naam daarin.
+form-hint-project-save-as-template-folder = De bedrijfsstandaard komt in een nieuwe map met deze naam daarin.
 form-cable-type-new = Nieuw kabeltype…
 
 # A bus line's cable and plugs made in the window

@@ -174,7 +174,7 @@ To change one: select it; a selected black box shows grips on its corners and co
 ## The frame and title block
 
 The frame round the page, with its column numbers and row letters (the cells such as 101-B6 that cross-references
-name) and the title block at the bottom. The frame comes from the project's template.
+name) and the title block at the bottom. The frame comes from the project's company standard.
 
 To change it: right-click the title block and choose **Title block fields…** for the texts it prints, such as the
 drawing's title and who drew it; a page's own texts are its **Page properties**.

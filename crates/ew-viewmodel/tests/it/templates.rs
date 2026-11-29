@@ -134,7 +134,7 @@ fn templates_are_a_list_the_person_manages() {
     assert!(
         shell
             .describe()
-            .contains("check \"New projects start from this template\": on"),
+            .contains("check \"New projects start from this company standard\": on"),
         "the last step's box is on"
     );
     done(&mut shell, "wizard.finish", json!({"dir": path(&company)}));
@@ -159,7 +159,7 @@ fn templates_are_a_list_the_person_manages() {
     assert_eq!(shell.settings().basic_project, None);
     let text = shell.describe();
     assert!(
-        text.contains("template none (for new projects) \"No template\"")
+        text.contains("template none (for new projects) \"No company standard\"")
             && text.contains("note \"New projects no longer start from 'company.ew'"),
         "{text}"
     );
@@ -204,7 +204,7 @@ fn templates_are_a_list_the_person_manages() {
     done(&mut shell, "templates.edit", json!({"index": 2}));
     assert_eq!(shell.editing_template().as_deref(), Some("Cabinet standard"));
     assert!(
-        shell.title().contains("Template: Cabinet standard"),
+        shell.title().contains("Company standard: Cabinet standard"),
         "{}",
         shell.title()
     );
@@ -260,7 +260,7 @@ fn the_wizards_name_makes_the_folder_and_the_lists_name() {
         "wizard.set",
         json!({"field": "name", "value": "Food plant standard"}),
     );
-    assert!(taken.contains("Another template is called"), "{taken}");
+    assert!(taken.contains("Another company standard is called"), "{taken}");
     shell.shutdown();
 }
 
@@ -345,7 +345,7 @@ fn project_properties_name_the_template_the_project_came_from() {
     done(&mut shell, "ui.dismiss", json!({}));
     done(&mut shell, "file.open", json!({"dir": path(&tmp.0.join("job"))}));
     done(&mut shell, "props.project", json!({}));
-    assert_eq!(made_from(&shell), "a template that is not in your list");
+    assert_eq!(made_from(&shell), "a company standard that is not in your list");
     shell.shutdown();
 }
 

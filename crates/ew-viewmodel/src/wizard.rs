@@ -42,8 +42,8 @@ use crate::wizard_data::{
 /// The field of the check level, the one field the draft's script does not write (Create writes it in the window).
 pub const CHECK_SCHEME_FIELD: &str = "check_scheme";
 
-/// The `wizard.set` field of the last step's New projects start from this template (`true` or `false`): a choice of
-/// the settings, not of the template, so no field of the draft.
+/// The `wizard.set` field of the last step's New projects start from this company standard (`true` or `false`): a
+/// choice of the settings, not of the template, so no field of the draft.
 pub const USE_FOR_NEW_FIELD: &str = "use_for_new";
 
 /// The `wizard.set` field of the last step's Name: the template's name in the list and its folder's; no field of the

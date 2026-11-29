@@ -51,11 +51,11 @@ are findings in the Messages pane. **In the window:** **Draw ▸ Connect ▸ Int
 
 ## Basic project
 
-**EW term:** [Template](../reference/glossary.md#template)
+**EW term:** [Company standard](../reference/glossary.md#company-standard)
 
-**The same:** a new project starts from a template that holds the company's frames, settings and structure.
-**What differs:** a new project takes the template's pages only when you tick the box for them; the template wizard
-makes your own. **In the window:** **File ▸ New project…** and **Project ▸ New template…**.
+**The same:** a new project starts from a company standard that holds the company's frames, settings and structure.
+**What differs:** a new project takes the company standard's pages only when you tick the box for them; the company standard wizard
+makes your own. **In the window:** **File ▸ New project…** and **Project ▸ New company standard…**.
 
 ## Form, Plot frame
 
@@ -64,7 +64,7 @@ makes your own. **In the window:** **File ▸ New project…** and **Project ▸
 **The same:** the frame and title block print around every page, filled from the project's and the page's data.
 **What differs:** report pages and drawing pages take their frame from the project's frame settings by page type, and
 a title-block value is bound to the project, its revision or its page, not typed per page. **In the window:**
-**Project ▸ New template…**.
+**Project ▸ New company standard…**.
 
 ## Message management
 

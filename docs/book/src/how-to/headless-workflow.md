@@ -139,7 +139,7 @@ cable `-105W1` from the PLC to the valve terminal. Each has the length typed in 
 
 `--mode` of `ew export bom` is `parts` (the default; every component part) or `assembly`, which replaces the parts a
 configured product covers by one row for the product. Both write the rows of the project's own report page, so the
-CSV equals what the drawing prints. A project without that page (a new project from the built-in template) refuses
+CSV equals what the drawing prints. A project without that page (a new project without a company standard) refuses
 them and names the command that writes the rows of the whole project instead, such as
 `ew export report --kind cable_overview_diagrams`.
 

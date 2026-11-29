@@ -840,8 +840,8 @@ decimal sign written into it. The CSV cells stay English, as its headers.
 
 **The title.** A list's title is the person's or the program's. One a person types is kept as typed (a neutral text,
 printed in every language). The program's own is a multi-language text in every language it ships: Report block…
-without a title writes the report's name ("Terminal diagram", "Klemmenschema"), the template wizard the standard
-layout's titles ("Terminal Diagram {n}", "Klemmenschema {n}"); so the title block, the contents, the page tab and the
+without a title writes the report's name ("Terminal diagram", "Klemmenschema"), the company standard wizard the
+standard layout's titles ("Terminal Diagram {n}", "Klemmenschema {n}"); so the title block, the contents, the page tab and the
 PDF outline print the program's title in the project's language. A title written before as one English text is a text
 like a person's and stays English.
 
@@ -863,7 +863,7 @@ column headings in the window's language, never a column's key. **By a command:*
 **A3 and the print.** The starter forms hold an A3 landscape frame with the grid and its title block, in the A4 ones'
 manner: QElectroTech's 60 px columns and 80 px rows, 25 by 12, printed at the A4 frame's scale and offset, so a text
 prints as high on A3 as on A4; the title block is the A4 one 127 mm wider, its title, project and description cells
-taking the width. A new project and a template hold them; the template wizard's Frame offers "A3 landscape, with
+taking the width. A new project and a company standard hold them; its wizard's Frame offers "A3 landscape, with
 grid", which puts the drawn pages, the contents and the dividers on it (the cover stays the A4 cover). `ew print
 --fit` (and the print dialog's Scale to fit) scales each page to the whole paper up as well as down, so an A4 set
 prints on A3 at 141 %; a page scaled either way carries the stamp "scaled n %".

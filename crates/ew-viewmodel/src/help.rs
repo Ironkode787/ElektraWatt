@@ -67,7 +67,7 @@ pub static ANCHORS: &[Anchor] = &[
     on(WINDOW, "start-page", "start-page"),
     on(WINDOW, "project-view", "project-view"),
     on(PROJECTS, "new-project", "start-a-new-project"),
-    on(PROJECTS, "templates", "your-templates"),
+    on(PROJECTS, "templates", "your-company-standards"),
     on(PROJECTS, "check-level", "the-check-level"),
     on(PROJECTS, "text-styles", "text-styles"),
     on(WINDOW, "sample-project", "sample-project"),
@@ -81,7 +81,7 @@ pub static ANCHORS: &[Anchor] = &[
     on(
         PROJECTS,
         "company-standard-wizard",
-        "make-a-template-for-your-companys-drawings",
+        "set-up-your-company-standard",
     ),
     on("tutorials/index.md", "tutorials", ""),
     // The how-to guides of the disciplines: the PLC, Fluid and Workspace buttons' Guide, F1 on their
@@ -157,7 +157,7 @@ pub static ANCHORS: &[Anchor] = &[
     // A selected wire's handles, a valve terminal, a template made of a project.
     on(TOOLS, "route-by-hand", "change-a-wires-route-by-hand"),
     on(FLUID_GUIDE, "valve-terminals", "valve-terminals"),
-    on(PROJECTS, "save-as-template", "make-a-template-of-a-project"),
+    on(PROJECTS, "save-as-template", "make-a-company-standard-of-a-project"),
     // F1 itself, the window's appearance and its notifications, the navigators, the parts guide.
     on(WINDOW, "help-f1", "help-for-what-is-under-the-pointer"),
     on(WINDOW, "appearance", "appearance"),

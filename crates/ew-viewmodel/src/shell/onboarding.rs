@@ -473,7 +473,8 @@ impl ShellModel {
             w.error = None;
             return Outcome::Done;
         }
-        // The last step's New projects start from this template: a choice of the settings, not of the template.
+        // The last step's New projects start from this company standard: a choice of the settings, not of the
+        // template.
         if field == USE_FOR_NEW_FIELD {
             match value.as_str() {
                 "true" => w.use_for_new = true,

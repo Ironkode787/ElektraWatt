@@ -203,7 +203,7 @@ form-terminal-spacing = Spacing
 form-template-folder = Folder
 form-template-pages = Also keep its pages and their devices
 form-template-use = New projects start from it
-form-hint-project-save-as-template-folder = The template is made in a new folder of this name inside it.
+form-hint-project-save-as-template-folder = The company standard is made in a new folder of this name inside it.
 form-cable-type-new = New cable type…
 
 # A bus line's cable and plugs made in the window

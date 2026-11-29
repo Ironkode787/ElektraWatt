@@ -702,8 +702,8 @@ frame-no = No
 frame-block-height = Title block height (mm)
 frame-row-own-frame = This page
 frame-own-frame-give = Give this page its own frame
-frame-row-adopt = Templates
-frame-template = Template
+frame-row-adopt = Company standards
+frame-template = Company standard
 
 # Route on a panel page: the card of a cabinet's plan (doc 12 §12.5).
 cabinet-route-lead = { $p0 ->

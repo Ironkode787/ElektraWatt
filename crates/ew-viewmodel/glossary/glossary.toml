@@ -132,16 +132,19 @@ en-GB = ["supply", "incoming", "incoming supply", "feed", "mains"]
 nl-NL = ["voeding", "inkomend", "inkomende voeding", "invoeding", "net", "netvoeding"]
 
 [[term]]
-ew = "Template"
+ew = "Company standard"
 eplan = ["Basic project"]
 qet = ["Template project"]
 actions = ["file.new", "templates.open"]
 [term.labels]
-en-GB = "Template"
-nl-NL = "Sjabloon"
+en-GB = "Company standard"
+nl-NL = "Bedrijfsstandaard"
 [term.definition]
-en-GB = "How a new project starts: its frame and title block, check level, text styles and sections; its pages come along only when asked. New template… makes one."
-nl-NL = "Hoe een nieuw project begint: kader en titelblok, controleniveau, tekststijlen en secties; de pagina's komen alleen mee als u erom vraagt. Nieuw sjabloon… maakt er een."
+en-GB = "How a new project starts: its frame and title block, check level, text styles and sections; its pages come along only when asked. New company standard… makes one."
+nl-NL = "Hoe een nieuw project begint: kader en titelblok, controleniveau, tekststijlen en secties; de pagina's komen alleen mee als u erom vraagt. Nieuwe bedrijfsstandaard… maakt er een."
+[term.words]
+en-GB = ["template", "company template"]
+nl-NL = ["sjabloon", "bedrijfssjabloon"]
 
 [[term]]
 ew = "Frame and title block"

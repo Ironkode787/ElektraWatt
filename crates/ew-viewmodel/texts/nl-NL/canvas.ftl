@@ -654,8 +654,8 @@ frame-no = Nee
 frame-block-height = Hoogte titelblok (mm)
 frame-row-own-frame = Deze pagina
 frame-own-frame-give = Deze pagina een eigen kader geven
-frame-row-adopt = Sjablonen
-frame-template = Sjabloon
+frame-row-adopt = Bedrijfsstandaarden
+frame-template = Bedrijfsstandaard
 
 # Route on a panel page: the card of a cabinet's plan (doc 12 §12.5).
 cabinet-route-lead = { $p0 ->

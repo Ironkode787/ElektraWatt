@@ -216,14 +216,14 @@ fn the_first_run_step_sits_in_one_reading_column() {
 fn the_wizard_shows_a_preview_follows_a_typed_value_and_writes_the_basic_project() {
     let tmp = Tmp::new();
     // Browse… beside the Folder answers with the test's folder: the template's own folder is made in it.
-    let basic = tmp.0.join("Company template");
+    let basic = tmp.0.join("Company standard");
     let platform = Scripted::default();
     platform.answers.borrow_mut().push_back(Pick::Path(tmp.0.clone()));
     let mut h = harness_with(gui_shell(&tmp), platform.clone(), None);
     settle(&mut h);
-    h.get_by_label("Templates…").click();
+    h.get_by_label("Company standards…").click();
     settle(&mut h);
-    h.get_by_label("New template…").click();
+    h.get_by_label("New company standard…").click();
     settle(&mut h);
     assert!(h.state().shell().wizard().is_some());
     assert!(h.query_all_by_label("1. Company").count() >= 1);
@@ -282,7 +282,7 @@ fn the_wizard_shows_a_preview_follows_a_typed_value_and_writes_the_basic_project
     assert!(h.query_by_role_and_label(egui::Role::TextInput, "Name").is_some());
     assert!(h.query_all_by_label("Change").count() >= 9, "a Change per step");
     assert!(
-        h.query_by_label("New projects start from this template")
+        h.query_by_label("New projects start from this company standard")
             .is_some()
     );
     h.get_by_label("Browse…").scroll_to_me();
@@ -291,9 +291,9 @@ fn the_wizard_shows_a_preview_follows_a_typed_value_and_writes_the_basic_project
     settle(&mut h);
     assert!(h.query_by_label_contains(&basic.to_string_lossy()).is_some());
     // Controls of `size.control` (28 px) push the button under the fold of this window.
-    h.get_by_label("Create the template").scroll_to_me();
+    h.get_by_label("Create the company standard").scroll_to_me();
     settle(&mut h);
-    h.get_by_label("Create the template").click();
+    h.get_by_label("Create the company standard").click();
     settle(&mut h);
     assert_eq!(platform.asked.borrow().as_slice(), [Prompt::Folder]);
     let shell = h.state().shell();
@@ -304,7 +304,7 @@ fn the_wizard_shows_a_preview_follows_a_typed_value_and_writes_the_basic_project
     );
     assert_eq!(shell.dialog(), None, "nothing to confirm after Create");
     assert!(
-        h.query_by_label_contains("The template was written to Company template")
+        h.query_by_label_contains("The company standard was written to Company standard")
             .is_some()
     );
     let text = std::fs::read_to_string(basic.join("project.jsonl")).unwrap();
@@ -337,13 +337,13 @@ fn closing_the_wizard_keeps_the_draft_and_the_screen_returns_to_the_start_page()
     settle(&mut h);
     support::open_menu(&mut h, &["Project"]);
     settle(&mut h);
-    h.get_by_label("New template…").click();
+    h.get_by_label("New company standard…").click();
     settle(&mut h);
     assert!(h.state().shell().wizard().is_some());
     h.get_by_label("Close").click();
     settle(&mut h);
     assert!(h.state().shell().wizard().is_none());
-    assert!(h.query_by_label("Templates…").is_some());
+    assert!(h.query_by_label("Company standards…").is_some());
 }
 
 // ---------------------------------------------------------------------------------------------------------------
