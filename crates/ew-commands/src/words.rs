@@ -340,23 +340,15 @@ pub(crate) fn position(p: ew_units::Pt2) -> Text {
 }
 
 /// A wire by the number the drawing prints for its physical wire ("wire 102.5", the derived `wire_numbers` label of
-/// the base snapshot; a star's shared feed arm takes the first of its wires), else by its page ("a wire on page
-/// 102"), else "a connection". A connection the transaction made has no printed number yet.
+/// the base snapshot; a stretch several wires share names the one it stands for, `ew_derive::connection_wire`), else by
+/// its page ("a wire on page 102"), else "a connection". A connection the transaction made has no printed number yet.
 pub(crate) fn wire(tx: &TxBuilder<'_>, id: ew_ids::Id<Connection>) -> Text {
     let printed = || -> Option<String> {
-        let c = tx
-            .base_row(&(Kind::Connection, id.cast()))
-            .and_then(|r| r.get::<Connection>().cloned())?;
+        tx.base_row(&(Kind::Connection, id.cast()))?;
         let q = Q::new(tx.base_model());
-        let partition = q.get::<ew_derive::PotentialPartition>(());
-        let potential = [&c.a, &c.b]
-            .into_iter()
-            .filter_map(ew_model::EndpointKey::of)
-            .find_map(|k| partition.potential_at(k).map(|p| p.id))?;
-        let wires = q.get::<ew_derive::PhysicalWiresOf>(potential);
-        let w = wires.wires.iter().find(|w| w.constituents.contains(&id))?;
+        let w = ew_derive::connection_wire(&q, id)?;
         let numbers = q.get::<ew_derive::WireNumbers>(());
-        numbers.number(w.id).map(|n| n.label.clone())
+        numbers.number(w).map(|n| n.label.clone())
     };
     if let Some(n) = printed() {
         return text!("refusal-words-wire", n);

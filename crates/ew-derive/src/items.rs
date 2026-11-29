@@ -21,10 +21,10 @@
 //!   connection a wire-marker item lists draws no marker of its own; the item draws the group whenever one of its
 //!   connections would show a marker ([`group_marker`]).
 //! - **Wire numbers on the page**: `settings.extra.drawing.wire_numbers`; on, every connection prints the
-//!   number of the wire it belongs to ([`connection_number`]); a core prints none (its cable and core name it). A
-//!   fluid line prints its line tag (FR-FLU-011) whenever it has one, under the project's line-tag scheme or frozen,
-//!   as the Fluid settings promise (the tubes of a project tagged by page and counter showed no tag on the
-//!   page).
+//!   number of the wire it stands for ([`connection_number`], [`connection_wire`]); a core prints none (its cable and
+//!   core name it). A fluid line prints its line tag (FR-FLU-011) whenever it has one, under the project's line-tag
+//!   scheme or frozen, as the Fluid settings promise (the tubes of a project tagged by page and counter showed no tag
+//!   on the page).
 //! - **Group text** (FR-CON-039): the distinct effective cross-sections in list order joined by `/`, then one colour
 //!   code per connection in list order: `2.5 BK BU`, `1.5 DBU DBU WH WH`.
 //! - **Captions**: a structure box prints its caption and, with `external`, ` (<external>)` as the external
@@ -465,9 +465,9 @@ pub fn connection_marker(q: &Q, c: &Connection, grouped: bool) -> Option<String>
 }
 
 /// The number a connection prints on the page: a fluid line's line tag where it has one
-/// ([`crate::line_tag`]); else, with the project's `drawing.wire_numbers` on, the printed number of the (first)
-/// physical wire it belongs to; `None` with the setting off, and for a connection that forms no numbered wire (a
-/// cable's core, which its cable and core name; a bridge; a fluid line without a tag).
+/// ([`crate::line_tag`]); else, with the project's `drawing.wire_numbers` on, the printed number of the wire it stands
+/// for ([`connection_wire`]); `None` with the setting off, and for a connection that forms no numbered wire (a cable's
+/// core, which its cable and core name; a bridge; a fluid line without a tag).
 pub fn connection_number(q: &Q, c: Id<Connection>) -> Option<String> {
     if let Some(line) = q.connections().get(c)
         && matches!(line.kind, ConnectionKind::Fluid(_))
@@ -477,10 +477,22 @@ pub fn connection_number(q: &Q, c: Id<Connection>) -> Option<String> {
     if !q.get::<DrawingSettingsQ>(()).wire_numbers {
         return None;
     }
-    let (wire, _) = q.get::<ConnWireProps>(c).first().cloned()?;
+    let wire = connection_wire(q, c)?;
     q.get::<crate::WireNumbers>(())
         .number(wire)
         .map(|n| n.label.clone())
+}
+
+/// The numbered physical wire a connection stands for: of the wires it belongs to (several where it is a stretch they
+/// share, a star's feed arm or a chain's), the first in the numbering order, so that a copy of its page, whose
+/// connections have new IDs, names the same wire; `None` for a connection that forms no numbered wire.
+pub fn connection_wire(q: &Q, c: Id<Connection>) -> Option<Id<Connection>> {
+    let numbers = q.get::<crate::WireNumbers>(());
+    q.get::<ConnWireProps>(c)
+        .iter()
+        .filter_map(|(w, _)| numbers.number(*w).and(numbers.position(*w)).map(|at| (at, *w)))
+        .min()
+        .map(|(_, w)| w)
 }
 
 /// The live entries of a wire marker: the listed connections that exist and are drawn on the marker's page, in list

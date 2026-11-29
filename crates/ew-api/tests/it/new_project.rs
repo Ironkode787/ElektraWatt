@@ -406,18 +406,7 @@ fn a_copy_derives_the_page_texts_of_the_original() {
                     c => text.push(c),
                 }
             }
-            // A wire number (`101.15`) is left out: which segment of a wire prints its number follows the connections'
-            // IDs, which a copy makes anew, so the sample's pages place a number where the copy's place it on another
-            // segment of the same wire.
-            let number = text.split_once('.').is_some_and(|(p, n)| {
-                p.len() == 3
-                    && p.chars().all(|c| c.is_ascii_digit())
-                    && !n.is_empty()
-                    && n.chars().all(|c| c.is_ascii_digit())
-            });
-            if !number {
-                out.push(text);
-            }
+            out.push(text);
         }
         out.sort();
         out
