@@ -379,6 +379,17 @@ impl ShellModel {
         self.notes.push(Note::new(key, text).offering([Some(offer)]));
     }
 
+    /// Asks the window to open `path` with the system (a folder in its file manager); headless there is no opener.
+    pub(super) fn open_with_system(&mut self, path: PathBuf) -> Outcome {
+        match self.mode {
+            Mode::Headless => Outcome::refused(key!("reason-no-opener")),
+            Mode::Gui => {
+                self.jobs.open_request = Some(path);
+                Outcome::Done
+            }
+        }
+    }
+
     /// Shows a result's `text` as a toast of key `edit` whose icon follows `tone` (the check's worst severity).
     pub(super) fn notify_toned(&mut self, text: String, tone: NoteTone) {
         self.notes.push(Note::new("edit", text).toned(tone));
@@ -462,13 +473,7 @@ impl ShellModel {
                 self.history.unsaid = false;
                 out
             }
-            Run::Open(path) => match self.mode {
-                Mode::Headless => Outcome::refused(key!("reason-no-opener")),
-                Mode::Gui => {
-                    self.jobs.open_request = Some(path);
-                    Outcome::Done
-                }
-            },
+            Run::Open(path) => self.open_with_system(path),
             // Route these too…: on the page it names, while that page is on show (its validity).
             Run::RouteHis => {
                 self.notes.dismiss(entry.serial);
@@ -780,6 +785,8 @@ impl ShellModel {
         self.poll_import();
         self.poll_drawing();
         self.poll_reads();
+        // And the look for the recent projects' folders.
+        self.poll_recent_look();
         let ended: Vec<(u64, JobEnd<ExportDone>)> = self
             .jobs
             .entries
@@ -807,6 +814,7 @@ impl ShellModel {
         // A running drawing import ends in its dialog, page or underlay, a running read in its import's.
         self.wait_drawing();
         self.wait_reads();
+        self.wait_recent_look();
         // A running import job ends in its card.
         if let Some(pending) = self.import.job.take() {
             let end = pending.job.wait();

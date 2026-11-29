@@ -425,6 +425,10 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `templates.rename` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_templates_rename` `crates/ew-viewmodel/src/shell/templates.rs` | `action-templates-rename`, `templates-rename`, `templates-rename-ok` |
 | `templates.remove` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_templates_remove` `crates/ew-viewmodel/src/shell/templates.rs` | `action-templates-remove`, `templates-remove`, `templates-remove-tip` |
 | `templates.add` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_templates_add` `crates/ew-viewmodel/src/shell/templates.rs` | `action-templates-add`, `templates-add`, `templates-add-unreadable` |
+| `templates.show` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_templates_show` `crates/ew-viewmodel/src/shell/templates.rs` | `action-templates-show` |
+| `file.recent_remove` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_recent_remove` `crates/ew-viewmodel/src/shell/recent.rs` | `action-file-recent-remove` |
+| `file.recent_show` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_recent_show` `crates/ew-viewmodel/src/shell/recent.rs` | `action-file-recent-show` |
+| `file.recent_forget` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_recent_forget` `crates/ew-viewmodel/src/shell/recent.rs` | `action-file-recent-forget` |
 | `text_styles.set` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_text_styles_set` `crates/ew-viewmodel/src/shell/text_styles.rs` | `action-text-styles-set` |
 | `text_styles.reset` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_text_styles_reset` `crates/ew-viewmodel/src/shell/text_styles.rs` | `action-text-styles-reset`, `text-styles-reset`, `text-styles-reset-all`, `text-styles-reset-new`, `text-styles-reset-tip` |
 | `text_styles.standard` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_text_styles_standard` `crates/ew-viewmodel/src/shell/text_styles.rs` | `action-text-styles-standard`, `text-styles-standard`, `text-styles-standard-heights` |

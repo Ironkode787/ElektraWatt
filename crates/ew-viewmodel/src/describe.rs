@@ -84,19 +84,52 @@ fn quick_label(prefix: &str, value: &str) -> String {
     strings::text(Key::run_time(&format!("{prefix}-{value}"))).to_owned()
 }
 
+/// The start page (doc 16 §3.7): the recent projects by name and the ones not found, what new projects start from, the
+/// buttons by their labels, the two settings and the privacy line; no folder and no time, so a transcript is the same on
+/// every machine and day.
 fn start_page(model: &ShellModel, lines: &mut Vec<String>) {
     let button = |key: Key<'_>| format!("  button \"{}\"", strings::text(key));
-    lines.push(format!("start page \"{}\"", strings::text(key!("start-title"))));
-    lines.push(button(key!("start-new")));
-    lines.push(button(key!("start-open")));
-    lines.push(format!("  label \"{}\"", strings::text(key!("start-recent"))));
-    for (i, name) in model.recent_names().iter().enumerate() {
-        lines.push(format!("  recent {} \"{name}\"", i + 1));
+    let action = |id: &str| {
+        let label = actions::find(id).map_or("", |a| a.label());
+        format!("  button \"{label}\"")
+    };
+    let page = model.start_page();
+    lines.push("start page".to_owned());
+    lines.push(action("file.open"));
+    lines.push(action("file.new"));
+    for row in &page.recent {
+        lines.push(format!("  recent {} \"{}\"", row.index + 1, row.name));
     }
+    if page.recent.is_empty() {
+        lines.push(button(key!("start-sample")));
+        lines.push(button(key!("start-first-tutorial")));
+        lines.push(button(key!("start-first-new")));
+    }
+    for name in &page.missing {
+        lines.push(format!("  not found \"{name}\""));
+    }
+    if !page.missing.is_empty() {
+        lines.push(button(key!("start-recent-remove")));
+    }
+    match &page.starts_from {
+        crate::shell::StartsFrom::Template { name, .. } => {
+            lines.push(format!("  starts from \"{name}\""));
+            lines.push(button(key!("templates-edit")));
+        }
+        crate::shell::StartsFrom::Missing { name } => {
+            lines.push(format!("  starts from \"{name}\" not found"));
+        }
+        crate::shell::StartsFrom::NoneChosen => lines.push("  starts from none".to_owned()),
+        crate::shell::StartsFrom::NoneYet => {
+            lines.push("  starts from none".to_owned());
+            lines.push(button(key!("start-template-make")));
+        }
+    }
+    lines.push(action("templates.open"));
     lines.push(button(key!("start-sample")));
-    lines.push(button(key!("start-import-qet")));
-    lines.push(button(key!("start-templates")));
     lines.push(button(key!("start-tutorials")));
+    lines.push(button(key!("start-import-qet")));
+    lines.push(action("parts.open"));
     let settings = model.settings();
     lines.push(format!(
         "  quick \"{}\": \"{}\" (options: {})",

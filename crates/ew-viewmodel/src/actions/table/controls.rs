@@ -249,6 +249,53 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_templates_add(p),
         )),
     ),
+    with_params(
+        "index:uint",
+        hidden(act(
+            "templates.show",
+            View,
+            Menu::Project,
+            &[],
+            always,
+            None,
+            |s, p| s.act_templates_show(p),
+        )),
+    ),
+    // The start page's recent projects: a row's Show in folder and Remove from the list, and the Not found line's
+    // Remove from the list.
+    with_params(
+        "index:uint",
+        hidden(act(
+            "file.recent_remove",
+            Command,
+            Menu::File,
+            &[],
+            always,
+            None,
+            |s, p| s.act_recent_remove(p),
+        )),
+    ),
+    with_params(
+        "index:uint",
+        hidden(act(
+            "file.recent_show",
+            View,
+            Menu::File,
+            &[],
+            always,
+            None,
+            |s, p| s.act_recent_show(p),
+        )),
+    ),
+    hidden(act(
+        "file.recent_forget",
+        Command,
+        Menu::File,
+        &[],
+        has_missing_recent,
+        None,
+        |s, _| s.act_recent_forget(),
+    )),
     // The Text styles page's controls: a style's height, typeface and bold, Reset, Standard sizes.
     with_params(
         "style:text, height?:text, face?:enum(standard|narrow|mono|technical_drawing), bold?:bool",

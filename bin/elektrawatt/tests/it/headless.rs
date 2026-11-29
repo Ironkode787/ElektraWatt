@@ -637,7 +637,7 @@ fn a_headless_run_leaves_the_users_settings_alone() {
     let out = run(&["--config-dir".as_ref(), config.as_os_str()]);
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     let settings = std::fs::read_to_string(config.join("settings.toml")).unwrap();
-    assert!(settings.contains("recent_projects"), "{settings}");
+    assert!(settings.contains("[[recent]]"), "{settings}");
     assert!(listing(&home).is_empty());
 }
 

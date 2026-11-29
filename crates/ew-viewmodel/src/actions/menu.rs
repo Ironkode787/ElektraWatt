@@ -472,22 +472,20 @@ fn workspace_items(metas: &[&ActionMeta], model: &ShellModel) -> Vec<ActionItem>
     items
 }
 
-/// The recent projects, most recent first.
+/// The recent projects the start page lists, most recent first.
 fn recent_items(meta: &ActionMeta, model: &ShellModel) -> Vec<ActionItem> {
-    let names = model.recent_names();
-    if names.is_empty() {
+    let rows = model.start_page().recent;
+    if rows.is_empty() {
         let mut item = item_of(meta, model);
         item.label = strings::text(key!("menu-no-recent")).to_owned();
         item.enabled = false;
         return vec![item];
     }
-    names
-        .into_iter()
-        .enumerate()
-        .map(|(i, name)| {
+    rows.into_iter()
+        .map(|row| {
             let mut item = item_of(meta, model);
-            item.label = name;
-            item.params = json!({ "index": i });
+            item.label = row.name;
+            item.params = json!({ "index": row.index });
             item
         })
         .collect()

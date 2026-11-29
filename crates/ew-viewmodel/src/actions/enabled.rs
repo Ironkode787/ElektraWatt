@@ -285,10 +285,19 @@ pub(super) fn has_previous(m: &ShellModel) -> Result<(), Text> {
 }
 
 pub(super) fn has_recent(m: &ShellModel) -> Result<(), Text> {
-    if m.recent_count() > 0 {
+    if m.settings().recent.is_empty() {
+        Err(key!("reason-no-recent").into())
+    } else {
+        Ok(())
+    }
+}
+
+/// A recent project whose folder the last look did not find (the start page's Not found line).
+pub(super) fn has_missing_recent(m: &ShellModel) -> Result<(), Text> {
+    if m.has_missing_recent() {
         Ok(())
     } else {
-        Err(key!("reason-no-recent").into())
+        Err(key!("reason-no-missing-recent").into())
     }
 }
 

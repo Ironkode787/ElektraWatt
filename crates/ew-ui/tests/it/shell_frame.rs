@@ -31,8 +31,8 @@ fn the_start_page_has_every_entry_of_doc_16_section_3_7() {
     for label in [
         "New project",
         "Open…",
-        "Open sample project",
-        "Import QElectroTech project",
+        "Open the sample project",
+        "Import a QElectroTech project…",
         "Templates…",
         "Tutorials and guides",
         "Language",
@@ -97,7 +97,7 @@ fn the_sample_project_opens_read_only_from_the_start_page() {
     let tmp = Tmp::new();
     let mut h = harness_with(gui_shell(&tmp), Scripted::default(), None);
     settle(&mut h);
-    h.get_by_label("Open sample project").click();
+    h.get_by_label("Open the sample project").click();
     settle(&mut h);
     let shell = h.state().shell();
     assert_eq!(shell.project_name(), Some("sample.ew"));
@@ -120,7 +120,7 @@ fn a_missing_sample_greys_its_button() {
     let mut h = harness_with(shell, Scripted::default(), None);
     settle(&mut h);
     assert!(
-        h.get_by_label("Open sample project")
+        h.get_by_label("Open the sample project")
             .accesskit_node()
             .is_disabled()
     );

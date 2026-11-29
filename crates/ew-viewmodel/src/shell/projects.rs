@@ -242,7 +242,8 @@ impl ShellModel {
             sections: Vec::new(),
         });
         self.install_view();
-        self.settings.push_recent(&dir.to_string_lossy());
+        let opened = self.today_ms();
+        self.settings.push_recent(&dir.to_string_lossy(), opened);
         self.save_settings();
         self.banner = banner;
         // A template's image over the pixel limit is named as an open names it.
@@ -469,7 +470,8 @@ impl ShellModel {
             return Outcome::Failed { message };
         }
         session.close();
-        self.settings.push_recent(&dir.to_string_lossy());
+        let opened = self.today_ms();
+        self.settings.push_recent(&dir.to_string_lossy(), opened);
         self.save_settings();
         self.window_request = Some(dir.to_path_buf());
         self.notify_folder(
@@ -1237,8 +1239,8 @@ impl ShellModel {
         };
         let Some(path) = usize::try_from(index)
             .ok()
-            .and_then(|i| self.settings.recent_projects.get(i))
-            .cloned()
+            .and_then(|i| self.settings.recent.get(i))
+            .map(|r| r.path.clone())
         else {
             return failed(key!("error-bad-param"), &["index"]);
         };
@@ -1273,13 +1275,11 @@ impl ShellModel {
             Err(e) => {
                 let message =
                     strings::format(key!("error-open"), &[&name, strings::text(open_error_key(&e))]);
-                // A recent entry goes only when its path is gone; a held lock or a bad format keeps it.
-                if self.settings.recent_projects.contains(&path_text) && !dir.exists() {
-                    self.settings.remove_recent(&path_text);
-                    self.save_settings();
-                    self.banner = Some(strings::format(key!("banner-recent-removed"), &[&name]));
-                } else {
-                    self.banner = Some(message.clone());
+                // A listed project stays in the list: the banner says why it did not open, and one whose folder is
+                // gone joins the start page's Not found line with the next look.
+                self.banner = Some(message.clone());
+                if self.settings.recent.iter().any(|r| r.path == path_text) {
+                    self.look_for_recent();
                 }
                 return Outcome::Failed { message };
             }
@@ -1346,7 +1346,8 @@ impl ShellModel {
         self.install_view();
         // A template is no recent project.
         if self.editing_template().is_none() {
-            self.settings.push_recent(&path_text);
+            let opened = self.today_ms();
+            self.settings.push_recent(&path_text, opened);
         }
         self.save_settings();
         // The gate's integrity findings, the release's warnings of opening and the offer of
@@ -1623,7 +1624,8 @@ impl ShellModel {
                 project.access = AccessMode::Edit;
                 self.record.dir = Some(dir.clone());
                 self.record.saved_steps = self.record.steps.clone();
-                self.settings.push_recent(&dir.to_string_lossy());
+                let opened = self.today_ms();
+                self.settings.push_recent(&dir.to_string_lossy(), opened);
                 self.save_settings();
                 if let Some(d) = damaged {
                     self.collab.damaged = None;

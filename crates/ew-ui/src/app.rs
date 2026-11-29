@@ -312,6 +312,9 @@ pub struct App {
     focus_repaints: u64,
     /// When the New project dialog's folders were last read again, on the window's clock.
     new_project_checked: f64,
+    /// The start page's view state while the page shows (its list's cursor); `None` while another screen shows, so
+    /// the page starts afresh each time it shows.
+    start_view: Option<crate::start_page::StartView>,
     /// When the project on disk was last polled for an external change, on the window's clock, and the
     /// time to the next poll in seconds.
     disk_polled: (f64, f64),
@@ -399,6 +402,7 @@ impl App {
             window_focused: None,
             focus_repaints: 0,
             new_project_checked: 0.0,
+            start_view: None,
             disk_polled: (0.0, ew_viewmodel::ew_api::external::POLL_EVERY.as_secs_f64()),
             alt_alone: false,
             alt_down: false,

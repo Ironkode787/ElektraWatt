@@ -432,9 +432,9 @@ impl ShellModel {
         let chosen = starts.iter().position(|l| l.star && l.ok).unwrap_or(0);
         let folder = self
             .settings
-            .recent_projects
+            .recent
             .first()
-            .and_then(|r| Path::new(r).parent().map(Path::to_path_buf))
+            .and_then(|r| Path::new(&r.path).parent().map(Path::to_path_buf))
             .or_else(|| self.config.projects_dir.clone())
             .map(|d| d.to_string_lossy().into_owned())
             .unwrap_or_default();
@@ -715,6 +715,15 @@ impl ShellModel {
             i,
             Some(strings::format(key!("templates-note-removed"), &[&t.name])),
         )
+    }
+
+    /// `templates.show {index}`: Show in folder, the folder the template lies in, in the system's file manager (as a
+    /// recent project's Show in folder).
+    pub(crate) fn act_templates_show(&mut self, p: &Map<String, Value>) -> Outcome {
+        let (_, t) = or_return!(self.template_param(p));
+        let dir = PathBuf::from(&t.dir);
+        let folder = dir.parent().map_or_else(|| dir.clone(), Path::to_path_buf);
+        self.open_with_system(folder)
     }
 
     /// `templates.add {dir?}`: Add a folder…, a template somebody gave; without `dir` the window asks for it. A folder

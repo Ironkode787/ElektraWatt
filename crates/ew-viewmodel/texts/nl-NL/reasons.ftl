@@ -155,6 +155,7 @@ reason-nothing-to-redo = Niets om opnieuw te doen
 reason-no-project = Er is geen project open
 reason-tab-needs-project = Begin eerst een nieuw project of open er een: Nieuw project of Openen… op de startpagina
 reason-bar-needs-project = De opdrachtbalk toont haar opdrachten als er een project open is
+reason-no-missing-recent = elk project in de lijst is gevonden
 reason-no-tag-proposal = Geen geweigerde kenmerkwijziging heeft een voorstel om te aanvaarden
 reason-no-pages = Het project heeft geen pagina's
 reason-no-parts-list = Het project heeft geen stuklijst: daarvoor is een rapportblok voor de stuklijst nodig

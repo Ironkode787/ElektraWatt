@@ -232,8 +232,9 @@ fn canonical(path: &Path) -> PathBuf {
 
 impl ShellModel {
     /// The start of the window and the headless mode (module documentation): the directories made user-only, the
-    /// pruning, and the offer when there is something to offer.
+    /// pruning, the offer when there is something to offer, and the look for the recent projects' folders.
     pub fn start_up(&mut self) {
+        self.look_for_recent();
         if let Some(dir) = &self.config.config_dir {
             crate::settings::user_only_dir(dir);
         }

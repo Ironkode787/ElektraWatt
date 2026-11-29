@@ -131,7 +131,6 @@ banner-findings = { $p0 ->
     }.
 banner-settings-bad = The settings file could not be read; defaults are used and the old file was kept as { $p0 }.
 banner-settings-write = The settings could not be written.
-banner-recent-removed = { $p0 } could not be opened and was removed from the recent projects.
 banner-dismiss = Dismiss
 toast-save-as-left-out = Saved as { $p0 } without { $p1 }, which is damaged.
 toast-save-as-left-out-many = Saved as { $p0 } without { $p1 }, which are damaged.

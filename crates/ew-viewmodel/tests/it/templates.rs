@@ -204,7 +204,7 @@ fn templates_are_a_list_the_person_manages() {
         shell.title()
     );
     assert!(
-        !shell.settings().recent_projects.contains(&path(&cabinet)),
+        !shell.settings().recent.iter().any(|r| r.path == path(&cabinet)),
         "a template is no recent project"
     );
     done(&mut shell, "file.close", json!({}));

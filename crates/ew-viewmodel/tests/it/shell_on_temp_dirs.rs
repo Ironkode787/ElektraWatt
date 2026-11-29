@@ -79,7 +79,8 @@ fn a_new_project_starts_from_the_builtin_basic_project_and_is_saved_at_once() {
     assert_eq!(shell.page_labels(), ["1"]);
     assert!(!shell.can_undo());
     assert!(dir.join("manifest.json").is_file(), "written at once");
-    assert_eq!(shell.recent_names(), ["first.ew"]);
+    assert_eq!(shell.start_page().recent[0].name, "first.ew");
+    assert_eq!(shell.start_page().recent.len(), 1);
     // The new project edits and saves like any other.
     done(
         &mut shell,
@@ -190,7 +191,10 @@ fn the_sample_project_opens_read_only_and_save_as_makes_a_copy() {
         Some(AccessMode::ReadOnly { reason_key }) if reason_key == key!("readonly-sample")
     ));
     assert!(shell.banner().unwrap_or_default().contains("sample project"));
-    assert!(shell.recent_names().is_empty(), "the sample is no recent project");
+    assert!(
+        shell.settings().recent.is_empty(),
+        "the sample is no recent project"
+    );
     assert_eq!(
         run(&mut shell, "file.save", json!({})),
         Outcome::refused(key!("reason-read-only"))
@@ -2758,10 +2762,9 @@ fn describe_lists_the_start_page_the_wizard_and_the_project_view() {
     let mut shell = tmp.shell();
     let start = shell.describe();
     for needle in [
-        "button \"New project\"",
-        "button \"Open sample project\"",
-        "button \"Import QElectroTech project\"",
-        "button \"Templates…\"",
+        "start page\n  button \"Open…\"\n  button \"New project…\"\n  button \"Open the sample project\"",
+        "starts from none\n  button \"Make a template for your company…\"\n  button \"Templates…\"",
+        "button \"Import a QElectroTech project…\"\n  button \"Parts\"",
         "button \"Tutorials and guides\"",
         "quick \"Language\": \"English\"",
         "item file.new \"New project…\" [Ctrl+N] enabled",

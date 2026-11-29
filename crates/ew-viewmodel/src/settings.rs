@@ -3,7 +3,9 @@
 
 //! The application settings file `settings.toml` (FR-UI-033, FR-UI-049).
 //!
-//! `version = 1`, `recent_projects` (at most [`MAX_RECENT`], most recent first, no duplicates), `ui_scale` (one
+//! `version = 1`, the recent projects `[[recent]]` (each `path` and `opened_ms`, the start of the day it was last opened
+//! in milliseconds since the epoch; at most [`MAX_RECENT`], most recent first, no duplicates; the list of paths
+//! `recent_projects` of an older file is read once in its place and no longer written), `ui_scale` (one
 //! of [`UI_SCALES`]) and, since part 2, the first-run answers and quick switches: `first_run_done`, `language`,
 //! `keymap`, `theme`, `density`, `comes_from`, `update_check` (an opt-in, off by default, NFR-PRIV-03), the templates
 //! `[[templates]]` (each `dir` and `name`, FR-PRJ-009) with the one new projects start from, `basic_project` (the
@@ -22,7 +24,7 @@
 
 use std::path::{Path, PathBuf};
 
-/// The recent-projects list holds at most this many paths.
+/// The recent-projects list holds at most this many projects.
 pub const MAX_RECENT: usize = 10;
 
 /// The recently used parts list holds at most this many library items.
@@ -102,9 +104,14 @@ pub const BUILT_IN_WORKSPACES: [&str; 3] = [DEFAULT_WORKSPACE, "PLC", "Fluid"];
 #[derive(Clone, PartialEq, Debug, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct Settings {
-    /// The recent projects, most recent first (paths as text; a path that no longer exists stays until it is
-    /// opened and fails).
-    pub recent_projects: Vec<String>,
+    /// The recent projects, most recent first (`[[recent]]`); one whose folder is not found stays until it is taken
+    /// out of the list (`file.recent_forget`), so a project on a drive that is not connected comes back with it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub recent: Vec<RecentEntry>,
+    /// The recent projects of a file written before `[[recent]]` (paths as text): read once into `recent` when that is
+    /// absent, never written.
+    #[serde(rename = "recent_projects", skip_serializing)]
+    carried_recent: Vec<String>,
     /// The UI scale, one of [`UI_SCALES`].
     pub ui_scale: f32,
     /// Whether the first-run flow has been finished or skipped (doc 16 section 9.1).
@@ -211,7 +218,8 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Settings {
         Settings {
-            recent_projects: Vec::new(),
+            recent: Vec::new(),
+            carried_recent: Vec::new(),
             ui_scale: 1.0,
             first_run_done: false,
             language: LANGUAGES[0].to_owned(),
@@ -272,6 +280,17 @@ impl TemplateEntry {
     }
 }
 
+/// One recent project (`[[recent]]`): its folder and when it was last opened.
+#[derive(Clone, PartialEq, Eq, Debug, serde::Deserialize, serde::Serialize)]
+pub struct RecentEntry {
+    /// The project folder.
+    pub path: String,
+    /// The start (UTC) of the day it was last opened in this program, in milliseconds since the epoch; `None` for a
+    /// project last opened before the program kept the time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opened_ms: Option<u64>,
+}
+
 /// What reading the settings found.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Loaded {
@@ -287,16 +306,23 @@ pub fn scale_index(scale: f32) -> Option<usize> {
 }
 
 impl Settings {
-    /// Adds `path` as the most recent project: first in the list, no duplicate, at most [`MAX_RECENT`].
-    pub fn push_recent(&mut self, path: &str) {
-        self.recent_projects.retain(|p| p != path);
-        self.recent_projects.insert(0, path.to_owned());
-        self.recent_projects.truncate(MAX_RECENT);
+    /// Adds `path` as the most recent project, opened at `opened_ms`: first in the list, no duplicate, at most
+    /// [`MAX_RECENT`].
+    pub fn push_recent(&mut self, path: &str, opened_ms: Option<u64>) {
+        self.remove_recent(path);
+        self.recent.insert(
+            0,
+            RecentEntry {
+                path: path.to_owned(),
+                opened_ms,
+            },
+        );
+        self.recent.truncate(MAX_RECENT);
     }
 
     /// Removes `path` from the recent projects.
     pub fn remove_recent(&mut self, path: &str) {
-        self.recent_projects.retain(|p| p != path);
+        self.recent.retain(|r| r.path != path);
     }
 
     /// Whether the folder `dir` is one of the templates.
@@ -414,15 +440,25 @@ impl Settings {
         if let Some(dir) = self.basic_project.clone() {
             self.add_template(&dir, None);
         }
+        // The list of paths of a file written before `[[recent]]` is read once in its place, without times.
+        let carried = std::mem::take(&mut self.carried_recent);
+        if self.recent.is_empty() {
+            self.recent = (carried.into_iter())
+                .map(|path| RecentEntry {
+                    path,
+                    opened_ms: None,
+                })
+                .collect();
+        }
         // The list is normalised on read: no duplicates, at most MAX_RECENT, first occurrence wins; a template is
         // no recent project.
-        let recent = std::mem::take(&mut self.recent_projects);
-        for path in recent {
-            if !self.recent_projects.contains(&path)
-                && !self.is_template(&path)
-                && self.recent_projects.len() < MAX_RECENT
+        let recent = std::mem::take(&mut self.recent);
+        for entry in recent {
+            if !self.recent.iter().any(|r| r.path == entry.path)
+                && !self.is_template(&entry.path)
+                && self.recent.len() < MAX_RECENT
             {
-                self.recent_projects.push(path);
+                self.recent.push(entry);
             }
         }
     }
@@ -1122,10 +1158,11 @@ mod tests {
         assert_eq!(
             written,
             "canvas_backend = \"auto\"\ncomes_from = \"\"\ndensity = \"comfortable\"\nfirst_run_done = false\n\
-            keymap = \"ew\"\nlanguage = \"nl\"\nrecent_projects = [\"b\", \"a\"]\nreduce_motion = true\n\
+            keymap = \"ew\"\nlanguage = \"nl\"\nreduce_motion = true\n\
             theme = \"system\"\ntips_seen = [\"wheel\"]\nui_scale = 1.0\nupdate_check = false\nversion = 1\n\
             workspace = \"Schematic\"\nzzz = \"later\"\n\n[future]\nkey = 3\n\n[parts]\nfavourites = [\"a/1\", \"b/2\"]\n\
-            keep = 1\n\n[properties]\ncollapsed = [\"device/a\", \"device/z\"]\nnote = \"x\"\n\n[[templates]]\n\
+            keep = 1\n\n[properties]\ncollapsed = [\"device/a\", \"device/z\"]\nnote = \"x\"\n\n[[recent]]\n\
+            path = \"b\"\n\n[[recent]]\npath = \"a\"\n\n[[templates]]\n\
             dir = \"/w/t.ew\"\nname = \"t.ew\"\n\n[window]\nmonitor = \"left\"\n"
         );
         let again = Settings::parse(&written).expect("its own file");
@@ -1133,7 +1170,17 @@ mod tests {
         assert_eq!(again.to_toml(), written);
         // Every member set: its file, and the same settings read back.
         let full = Settings {
-            recent_projects: vec!["/w/a.ew".to_owned()],
+            recent: vec![
+                RecentEntry {
+                    path: "/w/a.ew".to_owned(),
+                    opened_ms: Some(1_767_225_600_000),
+                },
+                RecentEntry {
+                    path: "/w/b.ew".to_owned(),
+                    opened_ms: None,
+                },
+            ],
+            carried_recent: Vec::new(),
             ui_scale: 1.25,
             first_run_done: true,
             language: "nl".to_owned(),
@@ -1177,12 +1224,13 @@ mod tests {
             written,
             "author_name = \"A. Engineer\"\nbasic_project = \"/w/t.ew\"\ncanvas_backend = \"cpu\"\n\
             comes_from = \"eplan\"\ndensity = \"compact\"\ndwg_converter = \"/opt/oda\"\nfirst_run_done = true\n\
-            keymap = \"kicad\"\nlanguage = \"nl\"\nmin_font_pt = 14\nrecent_projects = [\"/w/a.ew\"]\n\
+            keymap = \"kicad\"\nlanguage = \"nl\"\nmin_font_pt = 14\n\
             reduce_motion = false\nshop_stock = [\"c/3\"]\nsymbol_drawing_grid = 1\nsymbol_last_kind = \"ew.fn.coil\"\nsymbol_snap = false\n\
             symbols_recent = [\"library:l:s\"]\nsymbols_scope = \"mine\"\nterminal_spacing = 4\ntheme = \"dark\"\n\
             tips = false\ntips_seen = [\"wheel\"]\nui_scale = 1.25\nupdate_check = true\nversion = 1\n\
             wheel_scrolls = true\nworkspace = \"PLC\"\n\n[parts]\nfavourites = [\"a/1\"]\nrecent = [\"b/2\"]\n\n\
-            [properties]\ncollapsed = [\"device/identity\"]\nshow_advanced = true\n\n[[templates]]\n\
+            [properties]\ncollapsed = [\"device/identity\"]\nshow_advanced = true\n\n[[recent]]\n\
+            opened_ms = 1767225600000\npath = \"/w/a.ew\"\n\n[[recent]]\npath = \"/w/b.ew\"\n\n[[templates]]\n\
             dir = \"/w/t.ew\"\nname = \"Company\"\n\n[window]\nheight = 600\nmaximized = false\nwidth = 800\nx = 10\n\
             y = 20\n"
         );
@@ -1199,7 +1247,8 @@ mod tests {
         .unwrap();
         let loaded = Settings::load(&dir);
         assert_eq!(loaded.bad_copy, None);
-        assert_eq!(loaded.settings.recent_projects, ["a", "b"]);
+        let paths: Vec<&str> = (loaded.settings.recent.iter()).map(|r| r.path.as_str()).collect();
+        assert_eq!(paths, ["a", "b"]);
         assert_eq!(loaded.settings.ui_scale, 1.5);
         loaded.settings.save(&dir).unwrap();
         let text = std::fs::read_to_string(dir.join(FILE_NAME)).unwrap();
@@ -1260,17 +1309,48 @@ mod tests {
     fn the_recent_list_is_capped_deduplicated_and_most_recent_first() {
         let mut s = Settings::default();
         for i in 0..14 {
-            s.push_recent(&format!("p{i}"));
+            s.push_recent(&format!("p{i}"), Some(i));
         }
-        assert_eq!(s.recent_projects.len(), MAX_RECENT);
-        assert_eq!(s.recent_projects[0], "p13");
-        assert_eq!(s.recent_projects[9], "p4");
-        s.push_recent("p6");
-        assert_eq!(s.recent_projects[0], "p6");
-        assert_eq!(s.recent_projects.iter().filter(|p| *p == "p6").count(), 1);
-        assert_eq!(s.recent_projects.len(), MAX_RECENT);
+        let paths = |s: &Settings| s.recent.iter().map(|r| r.path.clone()).collect::<Vec<_>>();
+        assert_eq!(s.recent.len(), MAX_RECENT);
+        assert_eq!(paths(&s)[0], "p13");
+        assert_eq!(paths(&s)[9], "p4");
+        s.push_recent("p6", Some(20));
+        assert_eq!(s.recent[0].path, "p6");
+        assert_eq!(s.recent[0].opened_ms, Some(20), "the time of the latest opening");
+        assert_eq!(paths(&s).iter().filter(|p| *p == "p6").count(), 1);
+        assert_eq!(s.recent.len(), MAX_RECENT);
         s.remove_recent("p13");
-        assert!(!s.recent_projects.contains(&"p13".to_owned()));
+        assert!(!paths(&s).contains(&"p13".to_owned()));
+    }
+
+    /// A file written before `[[recent]]` loads its list of paths as the same list, each without a time; written back
+    /// it holds `[[recent]]` and no `recent_projects`. A file with both reads `[[recent]]`.
+    #[test]
+    fn the_older_list_of_paths_is_read_once_and_written_as_records() {
+        let old = Settings::parse("recent_projects = [\"/w/a.ew\", \"/w/b.ew\"]\n").unwrap();
+        let entry = |path: &str| RecentEntry {
+            path: path.to_owned(),
+            opened_ms: None,
+        };
+        assert_eq!(old.recent, [entry("/w/a.ew"), entry("/w/b.ew")]);
+        let written = old.to_toml();
+        assert!(!written.contains("recent_projects"), "{written}");
+        assert!(
+            written.contains("[[recent]]\npath = \"/w/a.ew\"\n\n[[recent]]\npath = \"/w/b.ew\"\n"),
+            "{written}"
+        );
+        let both = Settings::parse(
+            "recent_projects = [\"/w/old.ew\"]\n[[recent]]\npath = \"/w/new.ew\"\nopened_ms = 5\n",
+        )
+        .unwrap();
+        assert_eq!(
+            both.recent,
+            [RecentEntry {
+                path: "/w/new.ew".to_owned(),
+                opened_ms: Some(5)
+            }]
+        );
     }
 
     /// The author name round-trips, is trimmed, and is written only once set (an untouched file keeps its
@@ -1380,7 +1460,8 @@ mod tests {
             }]
         );
         assert_eq!(old.basic_project.as_deref(), Some("/w/company.ew"));
-        assert_eq!(old.recent_projects, ["/w/job.ew"]);
+        let paths: Vec<&str> = old.recent.iter().map(|r| r.path.as_str()).collect();
+        assert_eq!(paths, ["/w/job.ew"]);
         let mut s = old.clone();
         s.add_template("/w/panel.ew", Some("Panel standard".to_owned()));
         let back = Settings::parse(&s.to_toml()).unwrap();
@@ -1569,7 +1650,7 @@ key = 3
         .unwrap();
         let mut a = Settings::load(&dir).settings;
         let b = Settings::load(&dir).settings;
-        a.push_recent("y");
+        a.push_recent("y", None);
         a.theme = "dark".to_owned();
         a.save(&dir).unwrap();
         let g = crate::window::WindowGeometry {
@@ -1579,10 +1660,11 @@ key = 3
             height: 800.0,
             maximized: false,
         };
-        assert_eq!(b.recent_projects, Vec::<String>::new());
+        assert!(b.recent.is_empty());
         assert!(Settings::save_window(&dir, g).unwrap());
         let after = Settings::load(&dir).settings;
-        assert_eq!(after.recent_projects, ["y"]);
+        assert_eq!(after.recent.len(), 1);
+        assert_eq!(after.recent[0].path, "y");
         assert_eq!(after.theme, "dark");
         assert_eq!(after.window.map(|w| w.x), Some(-1200.0));
         assert!(after.to_toml().contains("[future]"));

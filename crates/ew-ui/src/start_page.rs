@@ -17,6 +17,10 @@ use serde_json::{Value, json};
 use crate::app::Event;
 use crate::components::Tip as _;
 
+/// The start page's view state, the window's and not the model's; it starts afresh each time the page shows.
+#[derive(Clone, Copy, Default, Debug)]
+pub(crate) struct StartView {}
+
 fn action(events: &mut Vec<Event>, id: &'static str, params: Value) {
     events.push(Event::Action(id, params));
 }
@@ -91,24 +95,21 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
             {
                 action(events, "file.open", Value::Null);
             }
-            let names = shell.recent_names();
-            if !names.is_empty() {
+            let rows = shell.start_page().recent;
+            if !rows.is_empty() {
                 ui.add_space(t.space_4);
                 ui.label(strings::text(key!("start-recent")));
-                for (i, name) in names.iter().enumerate() {
+                for row in &rows {
                     let response = crate::components::button(
                         ui,
                         crate::components::Kind::Secondary,
-                        name.as_str(),
+                        row.name.as_str(),
                         None,
                         0.0,
-                    );
-                    let response = match shell.recent_paths().get(i) {
-                        Some(path) => response.tip(path.as_str()),
-                        None => response,
-                    };
+                    )
+                    .tip(row.path.as_str());
                     if response.clicked() {
-                        action(events, "file.open_recent", json!({ "index": i }));
+                        action(events, "file.open_recent", json!({ "index": row.index }));
                     }
                 }
             }

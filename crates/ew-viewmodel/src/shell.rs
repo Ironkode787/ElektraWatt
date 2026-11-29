@@ -116,6 +116,9 @@ mod table;
 mod palette;
 mod parts;
 mod projects;
+// The start page's model: the recent projects, the folders not found, what new projects start from.
+mod recent;
+pub use recent::{LastOpened, RecentRow, StartPage, StartsFrom};
 pub mod stock;
 mod templates;
 pub mod text_styles;
@@ -876,6 +879,8 @@ pub struct ShellModel {
     today: Option<String>,
     /// The jobs (the PDF export) and the Jobs pane's entries.
     jobs: crate::jobs::JobsState,
+    /// The look for the recent projects' folders and what it found (the start page's Not found line).
+    recent_look: recent::RecentLook,
     /// The print pre-dialog's build, its built set and the print request for the window.
     print: print::PrintState,
     /// The visible toasts and the notifications log.
@@ -1356,6 +1361,7 @@ impl ShellModel {
             id_source: None,
             today: None,
             jobs: crate::jobs::JobsState::default(),
+            recent_look: recent::RecentLook::default(),
             print: print::PrintState::default(),
             notes: crate::notifications::NotificationLog::default(),
             markers: Vec::new(),
@@ -1577,25 +1583,6 @@ impl ShellModel {
             let h = p.session.history();
             h.cursor() < h.entries().len()
         })
-    }
-
-    /// The number of recent projects.
-    pub fn recent_count(&self) -> usize {
-        self.settings.recent_projects.len()
-    }
-
-    /// The directory names of the recent projects, most recent first.
-    pub fn recent_names(&self) -> Vec<String> {
-        self.settings
-            .recent_projects
-            .iter()
-            .map(|p| dir_name(Path::new(p)))
-            .collect()
-    }
-
-    /// The full paths of the recent projects, most recent first (for a tooltip; never in a transcript).
-    pub fn recent_paths(&self) -> &[String] {
-        &self.settings.recent_projects
     }
 
     /// The company-standard wizard, while it is open.

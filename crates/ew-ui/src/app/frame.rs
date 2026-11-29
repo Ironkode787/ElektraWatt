@@ -214,6 +214,16 @@ impl App {
             }
             ctx.request_repaint_after(Duration::from_secs(1));
         }
+        // The start page starts afresh each time it shows, and looks for the recent projects' folders then and when
+        // the window regains the focus while it shows (doc 16 §3.7).
+        if self.shell.screen() == Screen::Start {
+            if self.start_view.is_none() || regained {
+                self.shell.look_for_recent();
+            }
+            self.start_view.get_or_insert_with(Default::default);
+        } else {
+            self.start_view = None;
+        }
         // The project on disk is polled every 3 s, 750 ms later again while a change settles,
         // and when the window regains the focus; never while a pointer button is held (a gesture) or on the frame clock
         // (a visual run polls through `project.check_disk`).

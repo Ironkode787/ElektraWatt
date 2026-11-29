@@ -57,7 +57,8 @@ fn the_shell_starts_on_the_start_page_and_opens_a_project() {
     assert_eq!(status[3], "QET 10 px");
     assert_eq!(status[4], "saved");
     // The opened project is the first recent one.
-    assert_eq!(shell.recent_names(), ["sample.ew"]);
+    let recent: Vec<String> = shell.start_page().recent.into_iter().map(|r| r.name).collect();
+    assert_eq!(recent, ["sample.ew"]);
     shell.shutdown();
 }
 
@@ -272,16 +273,23 @@ fn save_as_writes_a_new_project_directory() {
 }
 
 #[test]
-fn a_failed_open_leaves_no_path_in_the_message_and_drops_a_recent() {
+fn a_failed_open_leaves_no_path_in_the_message_and_names_a_gone_recent_as_not_found() {
     let tmp = Tmp::new(STEM);
     let dir = tmp.sample("g.ew");
     let mut shell = tmp.empty_shell(Mode::Headless);
     open(&mut shell, &dir);
     shell.dispatch("file.close", &json!({}));
-    assert_eq!(shell.recent_names(), ["g.ew"]);
-    // The directory goes away; the recent entry stays until it is opened.
+    let names = |s: &ShellModel| {
+        s.start_page()
+            .recent
+            .into_iter()
+            .map(|r| r.name)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(&shell), ["g.ew"]);
+    // The directory goes away; the recent entry is listed until a look or an opening finds it gone.
     std::fs::remove_dir_all(&dir).unwrap();
-    assert_eq!(shell.recent_names(), ["g.ew"]);
+    assert_eq!(names(&shell), ["g.ew"]);
     match shell.dispatch("file.open_recent", &json!({"index": 0})) {
         Outcome::Failed { message } => {
             assert!(message.contains("g.ew"), "{message}");
@@ -289,11 +297,14 @@ fn a_failed_open_leaves_no_path_in_the_message_and_drops_a_recent() {
         }
         other => panic!("{other:?}"),
     }
-    assert!(shell.recent_names().is_empty());
+    // It stays kept, named in the Not found line, and the banner says why it did not open.
+    assert!(names(&shell).is_empty());
+    assert_eq!(shell.start_page().missing, ["g.ew"]);
+    assert_eq!(shell.settings().recent.len(), 1, "still kept");
     assert!(
-        shell
-            .banner()
-            .is_some_and(|b| b.contains("removed from the recent projects"))
+        shell.banner().is_some_and(|b| b.contains("Cannot open g.ew")),
+        "{:?}",
+        shell.banner()
     );
     // And a missing directory that was never recent fails the same way.
     match shell.dispatch(
@@ -567,9 +578,9 @@ fn undo_past_a_save_does_not_lose_the_saved_steps_from_the_record() {
     shell.shutdown();
 }
 
-/// A recent entry goes only when its path is gone.
+/// A recent entry stays kept when its opening fails; it is listed while its folder is there.
 #[test]
-fn a_recent_entry_stays_when_the_open_fails_for_another_reason() {
+fn a_recent_entry_stays_when_the_open_fails() {
     let tmp = Tmp::new(STEM);
     let dir = tmp.sample("g.ew");
     let mut shell = tmp.empty_shell(Mode::Headless);
@@ -582,7 +593,14 @@ fn a_recent_entry_stays_when_the_open_fails_for_another_reason() {
         shell.dispatch("file.open_recent", &json!({"index": 0})),
         Outcome::Failed { .. }
     ));
-    assert_eq!(shell.recent_names(), ["g.ew"], "the entry stays");
+    let names = |s: &ShellModel| {
+        s.start_page()
+            .recent
+            .into_iter()
+            .map(|r| r.name)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(&shell), ["g.ew"], "the entry stays listed");
     assert!(
         shell.banner().is_some_and(|b| b.contains("Cannot open g.ew")),
         "{:?}",
@@ -593,10 +611,8 @@ fn a_recent_entry_stays_when_the_open_fails_for_another_reason() {
         shell.dispatch("file.open_recent", &json!({"index": 0})),
         Outcome::Failed { .. }
     ));
-    assert!(
-        shell.recent_names().is_empty(),
-        "the path is gone: the entry goes"
-    );
+    assert!(names(&shell).is_empty(), "the folder is gone: not listed");
+    assert_eq!(shell.settings().recent.len(), 1, "but kept");
 }
 
 /// Data loss: any exit while the project is dirty keeps the journal; a clean exit and an
@@ -715,7 +731,7 @@ fn a_window_exit_merges_only_its_geometry_into_the_settings_on_disk() {
     let config = tmp.0.join("config");
     let after = Settings::load(&config).settings;
     assert_eq!(after.theme, "dark", "A's theme");
-    assert_eq!(after.recent_projects.len(), 1, "A's recent project");
+    assert_eq!(after.recent.len(), 1, "A's recent project");
     assert_eq!(after.window, Some(g), "B's window");
     // Unchanged geometry: no write (the file keeps its bytes and its time).
     let bytes = std::fs::read(config.join(FILE_NAME)).unwrap();
