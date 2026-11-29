@@ -264,12 +264,19 @@ fn the_first_run_flow_is_scripted_and_leaves_its_answers_in_the_settings() {
             ("first_run.set", json!({"field": "ui_scale", "value": 1.25})),
             ("first_run.next", json!({})),
             ("ui.describe", json!({})),
-            ("first_run.finish", json!({"start": "sample"})),
+            ("first_run.finish", json!({})),
+            ("ui.describe", json!({})),
         ],
     );
-    assert!(describe(&steps[1]).contains("first run \"Welcome to ElektraWatt\": step 1 of 5 \"Language\""));
-    assert!(describe(&steps[11]).contains("step 5 of 5 \"Where to start\""));
-    assert_eq!(steps[12]["state"]["project"], "sample.ew");
+    assert!(describe(&steps[1]).contains("first run \"Welcome to ElektraWatt\": step 1 of 4 \"Language\""));
+    assert!(describe(&steps[11]).contains("step 4 of 4 \"Appearance\""));
+    assert!(describe(&steps[11]).contains("button \"Done\""));
+    // Done ends the flow on the start page, which asks what to do first.
+    assert!(
+        describe(&steps[13]).contains("\nstart page\n"),
+        "{}",
+        describe(&steps[13])
+    );
     let settings = read(&tmp.path("config"), "settings.toml");
     for needle in [
         "first_run_done = true",
@@ -545,7 +552,8 @@ fn the_part_two_transcripts_carry_no_path() {
         let steps = [
             ("help.first_run", json!({})),
             ("first_run.set", json!({"field": "comes_from", "value": "eplan"})),
-            ("first_run.finish", json!({"start": "wizard"})),
+            ("first_run.finish", json!({})),
+            ("tools.company_standard", json!({})),
             ("wizard.set", json!({"field": "csa_control", "value": "1"})),
             ("ui.describe", json!({})),
             ("wizard.finish", json!({ "dir": path(&basic) })),

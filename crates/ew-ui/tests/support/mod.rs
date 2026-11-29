@@ -822,7 +822,6 @@ pub fn fit_problems<S>(harness: &Harness<'_, S>) -> Vec<String> {
 /// button not shown there is reported "not shown". Empty without a dialog or a first run.
 pub fn footer_problems(harness: &Harness<'_, App>) -> Vec<String> {
     use egui::accesskit::Role;
-    use ew_viewmodel::first_run::FirstRunStep;
     const SLACK: f64 = 1.0;
     let shell = harness.state().shell();
     let (title, labels): (String, Vec<String>) = if let Some(dialog) = shell.dialog() {
@@ -833,9 +832,6 @@ pub fn footer_problems(harness: &Harness<'_, App>) -> Vec<String> {
         // The screen's own lists of its buttons.
         let text = |k| strings::text(k).to_owned();
         let mut labels: Vec<String> = Vec::new();
-        if run.step == FirstRunStep::Start {
-            labels.extend(ew_viewmodel::first_run::STARTS.iter().map(|(k, _)| text(*k)));
-        }
         labels.extend(
             ew_viewmodel::first_run::footer(run.step)
                 .into_iter()

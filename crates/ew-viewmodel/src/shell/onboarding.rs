@@ -14,7 +14,7 @@ use ew_api::{AnyCommand, NewProjectKind, ProjectTemplate, Session};
 use serde_json::{Map, Value, json};
 
 use super::{DocRequest, Mode, Outcome, Prompt, ShellModel, dir_name, failed, open_error_key, string_param};
-use crate::first_run::{self, FirstRun, FirstRunStep, STARTS};
+use crate::first_run::{self, FirstRun, FirstRunStep};
 use crate::help;
 use crate::key;
 use crate::notifications::NoteTone;
@@ -287,7 +287,7 @@ impl ShellModel {
         let step = match string_param(p, "step") {
             Err(e) => return e,
             Ok(None) => FirstRunStep::Language,
-            Ok(Some(name)) => match ["language", "origin", "privacy", "appearance", "start"]
+            Ok(Some(name)) => match ["language", "origin", "privacy", "appearance"]
                 .iter()
                 .position(|n| *n == name)
                 .and_then(FirstRunStep::from_index)
@@ -333,20 +333,13 @@ impl ShellModel {
         Outcome::Done
     }
 
-    pub(crate) fn act_first_run_finish(&mut self, p: &Map<String, Value>) -> Outcome {
-        let start = match string_param(p, "start") {
-            Err(e) => return e,
-            Ok(None) => "none",
-            Ok(Some(s)) if STARTS.iter().any(|(_, start)| *start == s) => s,
-            Ok(Some(_)) => return failed(key!("error-bad-param"), &["start"]),
-        };
+    /// `first_run.finish` (Done on the last step): the flow ends on the start page, which on its first start asks what
+    /// to do first (doc 16 §9.1).
+    pub(crate) fn act_first_run_finish(&mut self) -> Outcome {
         self.onboarding.first_run = None;
         self.settings.first_run_done = true;
         self.save_settings();
-        match first_run::start_action(start) {
-            Some(action) => self.dispatch(action, &Value::Null),
-            None => Outcome::Done,
-        }
+        Outcome::Done
     }
 
     // -----------------------------------------------------------------------------------------------------------

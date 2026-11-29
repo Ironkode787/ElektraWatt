@@ -40,18 +40,15 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         None,
         |s, _| s.act_first_run_step(-1),
     )),
-    with_params(
-        "start?:enum(wizard|sample|qet|new|none)",
-        hidden(act(
-            "first_run.finish",
-            Command,
-            Menu::Help,
-            &[],
-            first_run_open,
-            None,
-            |s, p| s.act_first_run_finish(p),
-        )),
-    ),
+    hidden(act(
+        "first_run.finish",
+        Command,
+        Menu::Help,
+        &[],
+        first_run_open,
+        None,
+        |s, _| s.act_first_run_finish(),
+    )),
     with_params(
         "field:text, value:text",
         hidden(act(

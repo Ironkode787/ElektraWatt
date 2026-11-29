@@ -73,7 +73,7 @@ impl StepIn {
 
 /// The actions the agent never runs: the back door, the pixels and the ones that reach the sample project.
 ///
-/// `first_run.finish` with `start` `sample` and `settings.set` with the key `basic_project` are refused by their parameters.
+/// `settings.set` with the key `basic_project` is refused by its parameters.
 const BLOCKED: [&str; 6] = [
     "command.run",
     "view.snapshot",
@@ -140,10 +140,7 @@ pub fn check_step(
     let id = action.id.as_str();
     let not_available = || format!("harness: {id} is not available to the drafter");
     let str_param = |name: &str| step.params.get(name).and_then(Value::as_str);
-    if BLOCKED.contains(&id)
-        || (id == "first_run.finish" && str_param("start") == Some("sample"))
-        || (id == "settings.set" && str_param("key") == Some("basic_project"))
-    {
+    if BLOCKED.contains(&id) || (id == "settings.set" && str_param("key") == Some("basic_project")) {
         return Err(not_available());
     }
     // A check run: only actions of kind `View` and `file.open`, `app.quit`, and of those not the canvas actions that can
@@ -332,7 +329,7 @@ pages.row View "Move in the page navigator" menu none shortcut none context navi
 pages.open View "Open page" menu none shortcut none context navigator hidden params "key?:text, folio?:text, new_tab?:bool"
 props.set Command "Set a property" menu none shortcut none context global hidden params "row?:text, value?:text, choice?:uint"
 settings.set Command "Change a setting" menu none shortcut none context global hidden params "key:text, value:json"
-first_run.finish Command "First run: finish" menu none shortcut none context global hidden params "start?:enum(wizard|sample|qet|new|none)"
+first_run.finish Command "First run: finish" menu none shortcut none context global hidden params ""
 select.set View "Select records" menu none shortcut none context global hidden params "ids?:list(ref), refs?:list(ref)"
 find.text View "Type the search text" menu none shortcut none context find hidden params "text:text"
 find.fields View "Choose the fields to search" menu none shortcut none context find hidden params "fields:list(text)"
@@ -384,14 +381,7 @@ mod tests {
                 "{id}"
             );
         }
-        assert_eq!(
-            check(free, &step("first_run.finish", json!({"start": "sample"}))),
-            Err("harness: first_run.finish is not available to the drafter".to_owned())
-        );
-        assert_eq!(
-            check(free, &step("first_run.finish", json!({"start": "none"}))),
-            Ok(())
-        );
+        assert_eq!(check(free, &step("first_run.finish", json!({}))), Ok(()));
         assert_eq!(
             check(
                 free,

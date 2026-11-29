@@ -1171,7 +1171,7 @@ The window of the desktop program in egui: it paints the shell model of `ew-view
 | `src/dialog.rs` |  | The one dialog frame of the shell (doc 16a §6.12): every modal dialog is drawn from its [`DialogSpec`]. |
 | `src/dock.rs` | large | Docking (UX/UI doc 16 section 3.4): the project view's panes in an egui_tiles tree. |
 | `src/find.rs` |  | The find pane: the search text, the replacement (find and replace), the toggles, the field checkboxes, the folio filter, the results with their matches marked, and the replace card. |
-| `src/first_run.rs` |  | The first-run screen (UX/UI doc 16 section 9.1, FR-UI-030): language, what the user comes from, the privacy choice, the appearance, and where to start. |
+| `src/first_run.rs` |  | The first-run screen (UX/UI doc 16 section 9.1, FR-UI-030): language, what the user comes from, the privacy choice and the appearance. |
 | `src/focus.rs` |  | The shell's focus follows egui's for the panes with their own fields (the find pane, the property grid): a widget that gains egui's focus while the shell's focus is elsewhere makes its pane the shell's focus, so the keys of the canvas context (Tab for the wire proposals, Shift+Enter for `tool.finish`) are not offered while the user types in the pane. |
 | `src/fonts.rs` |  | The UI fonts: egui's built-in fonts are off (`default_fonts` is not a feature of this build), and the bundled Noto Sans of `ew-text` becomes the proportional and monospace family. |
 | `src/glossary.rs` |  | The glossary pane (FR-UI-045) in the bottom dock: the shared filter field (doc 16a §6.5), then the table of doc 16a §6.7 with the columns EW term, EPLAN, QET, Definition and Actions. |
@@ -1296,7 +1296,7 @@ Toolkit-agnostic panel models: navigator trees, table rows with edit-to-command 
 | `src/describe/page.rs` |  | The describe text of a page: its wires, its terms in sentences, its table lines and the page described whole. |
 | `src/dialogs.rs` | large | The texts and buttons of every modal dialog of the shell (doc 16a §6.12): one [`DialogSpec`] per [`Dialog`], so the window's dialog frame and `ui.describe` show the same title, body and buttons, and the rules of the design language are tested headless (CP1). |
 | `src/find.rs` |  | The find pane's model: the query being typed, the last results with the revision they were made at, the result cursor and the pane's note. |
-| `src/first_run.rs` |  | The first-run flow (UX/UI doc 16 section 9.1, FR-UI-030): language, what the user comes from, the privacy choice, the appearance, and where to start. |
+| `src/first_run.rs` |  | The first-run flow (UX/UI doc 16 section 9.1, FR-UI-030): language, what the user comes from, the privacy choice and the appearance; its last step ends with Done, and the start page, on its first start, asks what to do first. |
 | `src/glossary.rs` |  | The product glossary (FR-UI-045): `glossary/glossary.toml`, compiled in and parsed once. |
 | `src/help.rs` | large | Documentation anchors and F1 (UX/UI doc 16 section 13, FR-UI-031). |
 | `src/highlight.rs` |  | Potential and net highlighting (FR-UI-018): view state of the window, never a model edit, never an undo entry, never saved. |

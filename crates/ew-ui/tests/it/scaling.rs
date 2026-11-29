@@ -187,11 +187,11 @@ fn first_run(size: Size) {
     settle(&mut h);
     apply(&mut h, size);
     step(&mut h);
-    for _ in 0..4 {
+    for _ in 0..3 {
         h.get_by_label(strings::text(key!("firstrun-next"))).click();
         step(&mut h);
     }
-    h.get_by_label(strings::text(key!("firstrun-start-none"))).click();
+    h.get_by_label(strings::text(key!("firstrun-done"))).click();
     step(&mut h);
     assert!(h.state().shell().first_run().is_none());
     h.state_mut().shell_mut().shutdown();
@@ -359,7 +359,7 @@ fn the_menu_and_the_first_run_offer_250_and_300_percent() {
     settle(&mut h);
     assert_eq!(h.state().shell().settings().ui_scale, 2.5);
     assert_eq!(Settings::load(&config).settings.ui_scale, 2.5);
-    dispatch(&mut h, "first_run.finish", json!({"start": "none"}));
+    dispatch(&mut h, "first_run.finish", json!({}));
     dispatch(&mut h, "view.ui_scale", json!({ "scale": 1.0 }));
     settle(&mut h);
     support::open_menu(

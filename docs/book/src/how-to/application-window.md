@@ -122,8 +122,9 @@ configuration directory; the layout is saved a second after its last change.
 
 On the first start the application asks for the language and what you come from (EPLAN, QElectroTech, KiCad or other),
 says what it does with your data (this version has no update check and sends no crash reports; **Privacy
-(PRIVACY.md)** opens the full statement), asks for the appearance (theme and scale), and then what to do first. Every
-step can be skipped. **Help, First-run setup** runs it again. Nothing in it makes a network connection.
+(PRIVACY.md)** opens the full statement) and asks for the appearance (theme and scale). **Done** on the last step
+leads to the start page, which on its first start asks what to do first. Every step can be skipped. **Help, First-run
+setup** runs it again. Nothing in it makes a network connection.
 
 ## About
 

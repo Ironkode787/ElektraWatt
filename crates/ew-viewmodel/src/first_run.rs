@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The first-run flow (UX/UI doc 16 section 9.1, FR-UI-030): language, what the user
-//! comes from, the privacy choice, the appearance, and where to start. Every step can be skipped; Help, First-run
-//! setup runs it again. The flow works offline and opens no connection (NFR-PRIV-01).
+//! comes from, the privacy choice and the appearance; its last step ends with Done, and the start page, on its first
+//! start, asks what to do first. Every step can be skipped; Help, First-run setup runs it again. The flow works offline
+//! and opens no connection (NFR-PRIV-01).
 //!
 //! The answers are settings (`language`, `comes_from`, `update_check`, `theme`, `ui_scale`) written as they are
 //! given; the flow itself holds only the step. The keymap preset follows the second answer: KiCad users get the
@@ -23,18 +24,15 @@ pub enum FirstRunStep {
     Privacy,
     /// 4 Appearance: theme and scale.
     Appearance,
-    /// 5 Where to start.
-    Start,
 }
 
 impl FirstRunStep {
     /// Every step in order.
-    pub const ALL: [FirstRunStep; 5] = [
+    pub const ALL: [FirstRunStep; 4] = [
         FirstRunStep::Language,
         FirstRunStep::Origin,
         FirstRunStep::Privacy,
         FirstRunStep::Appearance,
-        FirstRunStep::Start,
     ];
 
     /// The 0-based position.
@@ -54,7 +52,6 @@ impl FirstRunStep {
             FirstRunStep::Origin => key!("firstrun-step-origin"),
             FirstRunStep::Privacy => key!("firstrun-step-privacy"),
             FirstRunStep::Appearance => key!("firstrun-step-appearance"),
-            FirstRunStep::Start => key!("firstrun-step-start"),
         }
     }
 }
@@ -66,39 +63,21 @@ pub struct FirstRun {
     pub step: FirstRunStep,
 }
 
-/// The Start step's buttons and the start each one takes: where the first-run flow can lead (the `start` of
-/// `first_run.finish`; the screen and the fit test read this one list).
-pub const STARTS: [(Key<'static>, &str); 5] = [
-    (key!("firstrun-start-wizard"), "wizard"),
-    (key!("firstrun-start-sample"), "sample"),
-    (key!("firstrun-start-qet"), "qet"),
-    (key!("firstrun-start-new"), "new"),
-    (key!("firstrun-start-none"), "none"),
-];
-
 /// The footer's buttons on `step`, in their order, with the action each runs: Back after the first step, Skip and
-/// Next before the last (the screen and the fit test read this one list).
+/// Next before the last, Done on the last, which ends the flow on the start page (the screen and the fit test read
+/// this one list; its last button is the Primary).
 pub fn footer(step: FirstRunStep) -> Vec<(Key<'static>, &'static str)> {
     let mut out = Vec::new();
     if step != FirstRunStep::Language {
         out.push((key!("firstrun-back"), "first_run.back"));
     }
-    if step != FirstRunStep::Start {
+    if step == FirstRunStep::Appearance {
+        out.push((key!("firstrun-done"), "first_run.finish"));
+    } else {
         out.push((key!("firstrun-skip"), "first_run.next"));
         out.push((key!("firstrun-next"), "first_run.next"));
     }
     out
-}
-
-/// The action each start choice runs, with its parameters; `None` for "none".
-pub fn start_action(choice: &str) -> Option<&'static str> {
-    match choice {
-        "wizard" => Some("tools.company_standard"),
-        "sample" => Some("file.open_sample"),
-        "qet" => Some("file.import_qet"),
-        "new" => Some("file.new"),
-        _ => None,
-    }
 }
 
 /// The keymap preset that goes with an answer to "I come from".
@@ -118,7 +97,7 @@ mod tests {
             assert_eq!(FirstRunStep::from_index(i), Some(*s));
             assert!(strings::lookup(s.title_key().as_str()).is_some());
         }
-        assert_eq!(FirstRunStep::from_index(5), None);
+        assert_eq!(FirstRunStep::from_index(FirstRunStep::ALL.len()), None);
     }
 
     #[test]
@@ -129,13 +108,19 @@ mod tests {
         }
     }
 
+    /// The last step ends the flow with Done; the others go on.
     #[test]
-    fn every_start_choice_but_none_runs_an_action() {
-        for (_, c) in STARTS {
-            assert_eq!(start_action(c).is_some(), c != "none", "{c}");
-            if let Some(a) = start_action(c) {
-                assert!(crate::actions::find(a).is_some(), "{a}");
-            }
+    fn the_last_step_ends_with_done() {
+        let last = FirstRunStep::ALL[FirstRunStep::ALL.len() - 1];
+        assert_eq!(
+            footer(last).last(),
+            Some(&(key!("firstrun-done"), "first_run.finish"))
+        );
+        for step in &FirstRunStep::ALL[..FirstRunStep::ALL.len() - 1] {
+            assert_eq!(
+                footer(*step).last(),
+                Some(&(key!("firstrun-next"), "first_run.next"))
+            );
         }
     }
 }

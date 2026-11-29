@@ -84,12 +84,12 @@ fn first_run(scale: f32) {
     step(&mut h);
     h.get_by_label(strings::text(key!("firstrun-next"))).click();
     step(&mut h);
-    h.get_by_label(strings::text(key!("firstrun-next"))).click();
-    step(&mut h);
-    h.get_by_label(strings::text(key!("firstrun-start-sample")))
-        .click();
+    h.get_by_label(strings::text(key!("firstrun-done"))).click();
     step(&mut h);
     assert!(h.state().shell().first_run().is_none());
+    // The first run ends on the start page, whose first start offers the sample project first.
+    h.get_by_label(strings::text(key!("start-sample"))).click();
+    step(&mut h);
     assert_eq!(h.state().shell().project_name(), Some("sample.ew"));
     wait_for_page(&mut h);
     step(&mut h);

@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The first-run screen (UX/UI doc 16 section 9.1, FR-UI-030): language, what the user
-//! comes from, the privacy choice, the appearance, and where to start. Every step can be skipped. It makes no
-//! network connection. The answers are dispatched as `first_run.set`; the flow ends with `first_run.finish`.
+//! comes from, the privacy choice and the appearance. Every step can be skipped. It makes no network connection. The
+//! answers are dispatched as `first_run.set`; Done on the last step ends the flow (`first_run.finish`) on the start
+//! page.
 
 use egui::Ui;
-use ew_viewmodel::first_run::{FirstRunStep, STARTS, footer};
+use ew_viewmodel::first_run::{FirstRunStep, footer};
 use ew_viewmodel::key;
 use ew_viewmodel::settings::{LANGUAGES, ORIGINS, THEMES, UI_SCALES, choice_word, scale_label};
 use ew_viewmodel::shell::ShellModel;
@@ -99,29 +100,13 @@ pub(crate) fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                         }
                     });
                 }
-                FirstRunStep::Start => {
-                    ui.label(strings::text(key!("firstrun-text-start")));
-                    for (key, start) in STARTS {
-                        if crate::components::button(
-                            ui,
-                            crate::components::Kind::Secondary,
-                            strings::text(key),
-                            None,
-                            0.0,
-                        )
-                        .clicked()
-                        {
-                            events.push(Event::Action("first_run.finish", json!({ "start": start })));
-                        }
-                    }
-                }
             }
             ui.add_space(t.space_5);
-            // Back and Skip at the column's left edge, Next at its right.
+            // Back and Skip at the column's left edge, Next or Done at its right.
             let buttons = footer(run.step);
             let (left, next) = match buttons.split_last() {
-                Some((next, left)) if run.step != FirstRunStep::Start => (left, Some(next)),
-                _ => (buttons.as_slice(), None),
+                Some((next, left)) => (left, Some(next)),
+                None => (buttons.as_slice(), None),
             };
             ui.horizontal(|ui| {
                 for (key, action) in left {

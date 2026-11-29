@@ -161,24 +161,24 @@ fn the_quick_switches_and_the_privacy_link_change_settings() {
 // First run
 
 #[test]
-fn the_first_run_flow_walks_its_steps_and_starts_with_the_sample() {
+fn the_first_run_flow_walks_its_steps_and_ends_on_the_start_page() {
     let tmp = Tmp::new();
     let mut shell = gui_shell(&tmp);
     shell.start_first_run_if_needed();
     let mut h = harness_with(shell, Scripted::default(), None);
     settle(&mut h);
     assert!(h.query_by_label("Welcome to ElektraWatt").is_some());
-    assert!(h.query_by_label_contains("1 / 5: Language").is_some());
+    assert!(h.query_by_label_contains("1 / 4: Language").is_some());
     h.get_by_label("Next").click();
     settle(&mut h);
-    assert!(h.query_by_label_contains("2 / 5: I come from").is_some());
+    assert!(h.query_by_label_contains("2 / 4: I come from").is_some());
     h.get_by_label("KiCad").click();
     settle(&mut h);
     assert_eq!(h.state().shell().settings().comes_from, "kicad");
     assert_eq!(h.state().shell().settings().keymap, "kicad");
     h.get_by_label("Skip").click();
     settle(&mut h);
-    assert!(h.query_by_label_contains("3 / 5: Privacy").is_some());
+    assert!(h.query_by_label_contains("3 / 4: Privacy").is_some());
     assert!(
         !h.state().shell().settings().update_check,
         "off until the user says otherwise"
@@ -195,15 +195,15 @@ fn the_first_run_flow_walks_its_steps_and_starts_with_the_sample() {
     settle(&mut h);
     h.get_by_label("Next").click();
     settle(&mut h);
-    h.get_by_label("Next").click();
-    settle(&mut h);
-    assert!(h.query_by_label_contains("5 / 5: Where to start").is_some());
-    h.get_by_label("Open the sample project").click();
+    assert!(h.query_by_label_contains("4 / 4: Appearance").is_some());
+    assert!(h.query_by_label("Skip").is_none(), "the last step ends with Done");
+    h.get_by_label("Done").click();
     settle(&mut h);
     let shell = h.state().shell();
     assert!(shell.first_run().is_none());
     assert!(shell.settings().first_run_done);
-    assert_eq!(shell.project_name(), Some("sample.ew"));
+    assert_eq!(shell.screen(), ew_viewmodel::shell::Screen::Start);
+    assert_eq!(shell.project_name(), None, "nothing opens by itself");
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -655,7 +655,7 @@ fn the_first_run_privacy_step_links_privacy_md() {
     settle(&mut h);
     h.get_by_label("Skip").click();
     settle(&mut h);
-    assert!(h.query_by_label_contains("3 / 5: Privacy").is_some());
+    assert!(h.query_by_label_contains("3 / 4: Privacy").is_some());
     h.get_by_label("Privacy (PRIVACY.md)").click();
     settle(&mut h);
     assert_eq!(*platform.opened.borrow(), [ew_viewmodel::about::PRIVACY_URL]);

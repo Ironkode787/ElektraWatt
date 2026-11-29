@@ -163,7 +163,6 @@ fn first_run(model: &ShellModel, lines: &mut Vec<String>) {
         FirstRunStep::Origin => key!("firstrun-text-origin"),
         FirstRunStep::Privacy => key!("firstrun-text-privacy"),
         FirstRunStep::Appearance => key!("firstrun-text-appearance"),
-        FirstRunStep::Start => key!("firstrun-text-start"),
     };
     lines.push(format!("  label \"{}\"", strings::text(text_key)));
     match run.step {
@@ -200,24 +199,9 @@ fn first_run(model: &ShellModel, lines: &mut Vec<String>) {
                 (s.ui_scale * 100.0).round()
             ));
         }
-        FirstRunStep::Start => {
-            for key in [
-                key!("firstrun-start-wizard"),
-                key!("firstrun-start-sample"),
-                key!("firstrun-start-qet"),
-                key!("firstrun-start-new"),
-                key!("firstrun-start-none"),
-            ] {
-                lines.push(format!("  button \"{}\"", strings::text(key)));
-            }
-        }
     }
-    if run.step != FirstRunStep::Start {
-        lines.push(format!("  button \"{}\"", strings::text(key!("firstrun-skip"))));
-        lines.push(format!("  button \"{}\"", strings::text(key!("firstrun-next"))));
-    }
-    if run.step != FirstRunStep::Language {
-        lines.push(format!("  button \"{}\"", strings::text(key!("firstrun-back"))));
+    for (key, _) in crate::first_run::footer(run.step) {
+        lines.push(format!("  button \"{}\"", strings::text(key)));
     }
 }
 

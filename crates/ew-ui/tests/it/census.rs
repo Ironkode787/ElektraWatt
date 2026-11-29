@@ -1089,9 +1089,7 @@ fn census_the_start_page_the_first_run_and_the_wizard() {
             &mut h,
             &format!("the first run's {} step", strings::text(step.title_key())),
         );
-        if step != FirstRunStep::Start {
-            dispatch(&mut h, "first_run.next", json!({}));
-        }
+        dispatch(&mut h, "first_run.next", json!({}));
     }
     h.state_mut().shell_mut().shutdown();
     drop(h);

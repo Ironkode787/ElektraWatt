@@ -1229,13 +1229,18 @@ fn the_first_run_flow_records_its_answers_in_the_settings() {
     done(&mut shell, "first_run.next", json!({}));
     assert_eq!(
         shell.first_run().unwrap().step,
-        ew_viewmodel::first_run::FirstRunStep::Start,
-        "clamped"
+        ew_viewmodel::first_run::FirstRunStep::Appearance,
+        "clamped at the last step"
     );
     done(&mut shell, "first_run.back", json!({}));
     done(&mut shell, "first_run.next", json!({}));
-    done(&mut shell, "first_run.finish", json!({"start": "none"}));
+    done(&mut shell, "first_run.finish", json!({}));
     assert!(shell.first_run().is_none());
+    assert_eq!(
+        shell.screen(),
+        ew_viewmodel::shell::Screen::Start,
+        "the flow ends on the start page"
+    );
     assert!(shell.settings().first_run_done);
     assert_eq!(shell.settings().theme, "dark");
     assert_eq!(shell.settings().ui_scale, 1.5);
@@ -1281,13 +1286,9 @@ fn bad_first_run_answers_are_refused_and_the_flow_ends_where_it_is_told() {
             "{field}"
         );
     }
-    assert!(matches!(
-        run(&mut shell, "first_run.finish", json!({"start": "elsewhere"})),
-        Outcome::Failed { .. }
-    ));
-    // Finishing with a start choice runs that action: the sample opens.
-    done(&mut shell, "first_run.finish", json!({"start": "sample"}));
-    assert_eq!(shell.project_name(), Some("sample.ew"));
+    // Done ends the flow on the start page, which asks what to do first; nothing opens by itself.
+    done(&mut shell, "first_run.finish", json!({}));
+    assert_eq!(shell.project_name(), None);
     assert!(shell.settings().first_run_done);
     shell.shutdown();
 }

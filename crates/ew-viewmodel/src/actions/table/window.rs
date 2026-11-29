@@ -202,7 +202,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     )),
     with_params(
-        "step?:enum(language|origin|privacy|appearance|start)",
+        "step?:enum(language|origin|privacy|appearance)",
         act(
             "help.first_run",
             View,

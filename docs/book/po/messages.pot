@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-11-29T15:50:37Z\n"
+"POT-Creation-Date: 2026-11-29T16:04:31Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2566,16 +2566,17 @@ msgid ""
 "On the first start the application asks for the language and what you come "
 "from (EPLAN, QElectroTech, KiCad or other), says what it does with your data "
 "(this version has no update check and sends no crash reports; **Privacy "
-"(PRIVACY.md)** opens the full statement), asks for the appearance (theme and "
-"scale), and then what to do first. Every step can be skipped. **Help, "
+"(PRIVACY.md)** opens the full statement) and asks for the appearance (theme "
+"and scale). **Done** on the last step leads to the start page, which on its "
+"first start asks what to do first. Every step can be skipped. **Help, "
 "First-run setup** runs it again. Nothing in it makes a network connection."
 msgstr ""
 
-#: src/how-to/application-window.md:128
+#: src/how-to/application-window.md:129
 msgid "About"
 msgstr ""
 
-#: src/how-to/application-window.md:130
+#: src/how-to/application-window.md:131
 msgid ""
 "**Help, About ElektraWatt** shows the version, the page-view renderer, the "
 "privacy state, the licence, the engineering-verification disclaimer, the "

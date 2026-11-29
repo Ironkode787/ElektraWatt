@@ -89,22 +89,16 @@ firstrun-step-language = Language
 firstrun-step-origin = I come from
 firstrun-step-privacy = Privacy
 firstrun-step-appearance = Appearance
-firstrun-step-start = Where to start
 firstrun-text-language = Choose the language of the application.
 firstrun-text-origin = Which tool do you come from? This sets the keymap preset and the vocabulary of the palette.
 firstrun-text-privacy = ElektraWatt makes no network connection by itself. This version has no update check and sends no crash reports.
 firstrun-text-appearance = Choose the theme and the size of the user interface.
 firstrun-theme = Theme
 firstrun-scale = Scale
-firstrun-text-start = What do you want to do first?
-firstrun-start-wizard = Make a template for your company's drawings
-firstrun-start-sample = Open the sample project
-firstrun-start-qet = Import a QElectroTech project
-firstrun-start-new = New, empty project
-firstrun-start-none = Start with the start page
 firstrun-skip = Skip
 firstrun-next = Next
 firstrun-back = Back
+firstrun-done = Done
 
 # Part 2: the company-standard wizard.
 wizard-title = New template
