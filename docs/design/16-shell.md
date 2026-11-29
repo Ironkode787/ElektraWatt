@@ -382,8 +382,9 @@ standard whose folder the worker does not find reads "<name>: its folder was not
 starts empty, as it does for a company standard it cannot read.
 
 **Keys.** Up, Down, Home and End move the cursor of the list; Enter opens; Del removes the project at the cursor
-from the list; the Menu key and Shift+F10 open its menu. Tab goes from the list to Open…, New project…, the card,
-Learn, More and the foot; the focus ring shows on each. Ctrl+N and Ctrl+O work as everywhere, and F6 cycles the
+from the list; Shift+F10 opens its menu (the toolkit has no Menu key), and while the menu is open its keys are the
+menu's. Tab goes from the list to Open…, New project…, the card, Learn, More and the foot; the focus ring shows on
+each. Ctrl+N and Ctrl+O work as everywhere, and F6 cycles the
 command bar and the page.
 
 **Sizes.** At 1920 × 1080 the block is 1296 wide: the list column and a side column of 392, with 56 between. At

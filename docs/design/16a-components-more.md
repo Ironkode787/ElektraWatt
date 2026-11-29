@@ -387,8 +387,8 @@ component because three lists drew a name with a line under it in three ways.
   the keyboard in the list the focus ring stands inside that row. Row actions show on the row at the cursor and on
   the hovered row; each also has a key or stands in the menu of the row (P8). In a list that is a choice the
   actions show on every row, and no row is selected: the radio button is the state.
-- **Keys:** Up, Down, Home and End move the cursor; Enter opens or chooses; the Menu key and Shift+F10 open the
-  menu of the row.
+- **Keys:** Up, Down, Home and End move the cursor; Enter opens or chooses; Shift+F10 opens the menu of the row
+  (the toolkit has no Menu key), whose keys are its own while it is open.
 - **AccessKit:** a `ListBox` named by its heading, its rows `ListBoxOption`s with the name, the line as the
   description, position and set size; a list that is a choice is a `RadioGroup`.
 - **Density** changes the row height only.

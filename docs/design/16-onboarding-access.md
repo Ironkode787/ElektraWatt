@@ -103,7 +103,7 @@ the colour profile "DBU/WH 24 V", the size profile "0.75/1.5", the QET-style cro
 2 and 9); a numbering format must contain `{page}`, `{letter}` and `{counter}`, because `ew_derive` applies no other
 scheme. **Its name and where it is made:** the review step opens with two form rows, as New project has them. **Name**
 is the name of the company standard in the list and of its folder: it is prefilled with the company's name (else
-"Company company standard"), with " 2", " 3" … after it when a folder of that name holds something, so a full folder is
+"Company standard"), with " 2", " 3" … after it when a folder of that name holds something, so a full folder is
 never a dead end, and a name a person types stands (`wizard.set {field: "name"}`; a name a folder cannot have, or one
 another company standard has, is refused in words under the field). **Folder** is the folder that folder is made in, at
 first the user's company standards folder (`Templates` in the projects folder, as Save as company standard… uses), with
