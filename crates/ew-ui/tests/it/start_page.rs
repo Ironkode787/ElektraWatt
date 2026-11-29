@@ -136,6 +136,8 @@ fn the_row_menu_takes_the_keys_while_it_is_open() {
             h.query_by_label("Remove from the list").is_some(),
             "the row's menu"
         );
+        // Its Open opens at once, so it has no ellipsis (the heading's Open… asks for a folder).
+        assert!(h.query_by_label("Open").is_some(), "the menu's Open");
     };
     let press = |h: &mut egui_kittest::Harness<'_, ew_ui::app::App>, key: egui::Key| {
         h.key_press(key);

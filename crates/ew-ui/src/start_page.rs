@@ -363,6 +363,7 @@ fn list_column(
                 );
                 return;
             }
+            let open = strings::text(key!("toast-open"));
             let show = strings::text(key!("toast-show-folder"));
             let remove = strings::text(key!("start-recent-remove"));
             let mut any_open = false;
@@ -420,7 +421,8 @@ fn list_column(
                         m.move_focus(way);
                     });
                 }
-                let rows = [(label("file.open"), false), (show, false), (remove, false)];
+                // Open opens at once: no ellipsis (the heading's Open… asks for a folder).
+                let rows = [(open, false), (show, false), (remove, false)];
                 crate::menu::row_context_menu(&response, |ui| match crate::menu::choices(ui, &rows) {
                     Some(0) => events.push(Event::Action(
                         "file.open_recent",
