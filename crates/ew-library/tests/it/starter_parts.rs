@@ -83,7 +83,8 @@ const VERSION: &str = "0.1.0";
 /// ferrule, as a 5.2 mm screw terminal does.
 /// 0.24.1 since the starter valve terminals EW-GEN-VTM-1 and EW-GEN-VTM-2 carry L+ and M supply pins and their clamp
 /// data.
-const LIBRARY_VERSION: &str = "0.24.1";
+/// 0.24.2 since the earth stud EW-GEN-EST-6 describes its tapped M6 fixing and lug order.
+const LIBRARY_VERSION: &str = "0.24.2";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -138,7 +139,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SIL-1", "0.1.2"),
     ("EW-GEN-VLV-3", "0.1.2"),
     ("EW-GEN-AIR-1", "0.1.2"),
-    ("EW-GEN-EST-6", "0.1.2"),
+    ("EW-GEN-EST-6", "0.1.3"),
 ];
 
 /// The accessories of part `number` (doc 07 §2.5, §9.2): the terminals' end plate per strip and end bracket per rail
@@ -1095,4 +1096,38 @@ fn the_stand_alone_valve_declares_its_solenoid_on_its_physical_coil() {
         coil.item.cps.iter().all(|c| c.physical),
         "a physical coil: no internal coil CP"
     );
+}
+
+/// The earth stud EW-GEN-EST-6 describes how it is screwed into its tapped M6 hole and locked with the first nut over
+/// a serrated washer, and the order of its lugs where several land on it, in both English and Dutch.
+#[test]
+fn the_earth_stud_describes_its_tapped_fixing_and_lug_order() {
+    let reg = Registry::starter_only();
+    let hit = reg
+        .search(&PartQuery {
+            text: "EW-GEN-EST-6".into(),
+            ..PartQuery::default()
+        })
+        .into_iter()
+        .find(|h| h.part_number == "EW-GEN-EST-6")
+        .expect("EW-GEN-EST-6 in starter registry");
+    let desc = serde_json::to_value(&hit.description).unwrap();
+    let en = desc["en"].as_str().expect("en description");
+    let nl = desc["nl"].as_str().expect("nl description");
+    for needle in [
+        "tapped M6 hole",
+        "first nut",
+        "incoming earth bottom",
+        "largest first",
+    ] {
+        assert!(en.contains(needle), "en `{en}` missing `{needle}`");
+    }
+    for needle in [
+        "getapt gat M6",
+        "eerste moer",
+        "inkomende aarde onder",
+        "grootste eerst",
+    ] {
+        assert!(nl.contains(needle), "nl `{nl}` missing `{needle}`");
+    }
 }

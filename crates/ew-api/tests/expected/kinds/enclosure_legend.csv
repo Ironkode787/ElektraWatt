@@ -8,11 +8,11 @@ data,5,,Generic,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,0.47 m,m
 data,6,-101F1,Generic,EW-GEN-MCB-4,"Miniature circuit breaker, 2 poles",1,pc
 data,7,-101G1,Generic,EW-GEN-PSU-1,"Power supply unit, AC to DC",1,pc
 data,8,-101Q1,Generic,EW-GEN-SW-3,"Main switch, 3 poles",1,pc
-data,9,-101W2,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 with two nuts, two washers and a serrated lock washer",1,pc
+data,9,-101W2,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 in tapped M6 hole, locked by first nut on serrated washer; lugs between washers under top nut, incoming earth bottom, largest first",1,pc
 data,10,-102F1,Generic,EW-GEN-MCB-1,"Miniature circuit breaker, 1 pole",1,pc
 data,11,-102Q1,Generic,EW-GEN-CON-1,Contactor with three main contacts and one auxiliary normally open contact,1,pc
 data,12,-103F1,Generic,EW-GEN-MCB-3,"Miniature circuit breaker, 3 poles",1,pc
-data,13,-103W2,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 with two nuts, two washers and a serrated lock washer",1,pc
+data,13,-103W2,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 in tapped M6 hole, locked by first nut on serrated washer; lugs between washers under top nut, incoming earth bottom, largest first",1,pc
 data,14,-104A1,Generic,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O",1,pc
 data,15,-104A1-A1,Generic,EW-GEN-DI-1,"PLC digital input card, 8 channels",1,pc
 data,16,-104A1-A2,Generic,EW-GEN-DO-1,"PLC digital output card, 8 channels",1,pc

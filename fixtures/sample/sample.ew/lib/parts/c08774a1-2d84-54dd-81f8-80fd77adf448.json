@@ -3,8 +3,8 @@
   "id": "c08774a1-2d84-54dd-81f8-80fd77adf448",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "c7fe1581-5c68-5e10-97b3-77dd69e3575d",
-  "version": "0.1.2",
-  "sha256": "sha256:dd16c2387cd0e6ae6b39e076da4517b41a91e7455e622bb536bd51cd6c81f842",
+  "version": "0.1.3",
+  "sha256": "sha256:d6e3e3ab1e64b813cba809b8d8158683de7d25df7f52c72318b05ad586b1f004",
   "meta": {
     "key": "EW-GEN-EST-6",
     "licence": "CC0-1.0",
@@ -18,8 +18,8 @@
   },
   "part_number": "EW-GEN-EST-6",
   "description": {
-    "en": "Earth stud M6 × 20 with two nuts, two washers and a serrated lock washer",
-    "nl": "Aardbout M6 × 20 met twee moeren, twee onderlegringen en een tandveerring"
+    "en": "Earth stud M6 × 20 in tapped M6 hole, locked by first nut on serrated washer; lugs between washers under top nut, incoming earth bottom, largest first",
+    "nl": "Aardbout M6 × 20 in getapt gat M6, geborgd met eerste moer op tandveerring; kabelschoenen tussen ringen onder bovenmoer, inkomende aarde onder, grootste eerst"
   },
   "category": ["EarthingBar", "ProtectiveEarth", "Point"],
   "cp_pattern": [{"idx": 0, "designation": "PE", "potential_role": "pe", "clamp_type": "ring_stud"}],
