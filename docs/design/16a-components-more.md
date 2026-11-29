@@ -374,7 +374,8 @@ component because three lists drew a name with a line under it in three ways.
 - **A row** is `size.row.entry` high, with `space.5` side padding and `space.4` between its parts. From the left:
   a 20-px kind icon in `color.text.secondary`, or a radio button where the list is a choice; the **name** in
   `type.body.strong`; under it **one line** in `type.small`, `color.text.secondary`, that says where the thing is
-  or what it holds; at the right the **row actions** (24-px icon buttons of §6.3, or a Subtle button and a More
+  or what it holds, the two in their tokens' line heights with `space.1` between, centred in the row; at the right
+  the **row actions** (24-px icon buttons of §6.3, or a Subtle button and a More
   icon button) and then the **meta** in `type.small`, `color.text.tertiary`, with tabular digits. The meta keeps
   its place whether the actions show or not.
 - **Too long.** The name and the line are cut with an ellipsis, a path in its middle, and the tooltip of the row

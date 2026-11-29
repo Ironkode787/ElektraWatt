@@ -1112,8 +1112,9 @@ pub(crate) fn entry_row(ui: &mut Ui, row: &EntryRow<'_>, actions: impl FnOnce(&m
     };
     let width = (text_right - left).max(0.0);
     let strong = theme::font(&t.type_body_strong);
-    let name_height = strong.size * 1.3;
-    let line_height = small.size * 1.3;
+    // Each text in its type token's line height (doc 16a §4.8).
+    let name_height = t.type_body_strong.line;
+    let line_height = t.type_small.line;
     let top = rect.center().y - (name_height + t.space_1 + line_height) / 2.0;
     let (name_colour, line_colour) = if enabled {
         (t.text_primary, t.text_secondary)
