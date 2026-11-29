@@ -774,7 +774,8 @@ fn contents_says_each_markers_size_from_its_part() {
                     let marker = copy.item.sections.marker.as_mut().expect("a marker section");
                     marker.lines = lines;
                     marker.chars = Some(8);
-                    copy.sha256 = Sha256(ew_format::library_copy_hash(&LibDocument::Part(copy.clone())).unwrap());
+                    copy.sha256 =
+                        Sha256(ew_format::library_copy_hash(&LibDocument::Part(copy.clone())).unwrap());
                     LibDocument::Part(copy)
                 }
                 other => other,
@@ -787,7 +788,10 @@ fn contents_says_each_markers_size_from_its_part() {
         "{sized}"
     );
     let bare = contents(own(None));
-    assert!(bare.contains("20 labels on EW-GEN-MRK-2. One on each terminal"), "{bare}");
+    assert!(
+        bare.contains("20 labels on EW-GEN-MRK-2. One on each terminal"),
+        "{bare}"
+    );
     assert!(!bare.contains(", ."), "{bare}");
 }
 
@@ -808,7 +812,10 @@ fn contents_says_how_many_labels_do_not_fit_their_marker() {
             .to_owned()
     };
     let strips = line("Strip markers");
-    assert!(strips.ends_with(" 4 of its texts do not fit the marker part."), "{strips}");
+    assert!(
+        strips.ends_with(" 4 of its texts do not fit the marker part."),
+        "{strips}"
+    );
     let terminals = line("Terminal markers");
     assert!(!terminals.contains("do not fit"), "{terminals}");
     let q = s.query();

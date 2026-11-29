@@ -731,7 +731,12 @@ fn the_plate_has_no_place_in_an_enclosure_of_no_known_size() {
         .into_iter()
         .map(|d| match d {
             LibDocument::Part(mut copy) if copy.item.part_number.as_str() == "EW-GEN-ENC-1" => {
-                let section = copy.item.sections.enclosure.as_mut().expect("its enclosure section");
+                let section = copy
+                    .item
+                    .sections
+                    .enclosure
+                    .as_mut()
+                    .expect("its enclosure section");
                 section.width = None;
                 section.height = None;
                 copy.sha256 = Sha256(ew_format::library_copy_hash(&LibDocument::Part(copy.clone())).unwrap());
