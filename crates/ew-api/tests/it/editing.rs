@@ -567,3 +567,40 @@ fn the_physical_wires_through_a_junction_name_their_numbers_and_ends() {
     // An unknown junction has none.
     assert!(s.junction_wires(Uuid::from_u128(7)).is_empty());
 }
+
+#[test]
+fn the_earth_studs_on_folios_101_and_103_print_their_tags() {
+    let s = common::sample();
+    let q = s.query();
+    let order = q.get::<PageOrder>(());
+    for (folio, tag) in [("101", "-101W2"), ("103", "-103W2")] {
+        let dev_id = q
+            .devices()
+            .iter()
+            .find(|(id, _)| {
+                q.get::<ew_derive::DeviceTag>(*id)
+                    .as_ref()
+                    .as_ref()
+                    .is_some_and(|t| t.product == tag.trim_start_matches('-'))
+            })
+            .map(|(id, _)| id)
+            .unwrap_or_else(|| panic!("device {tag} not found"));
+        let entry = order
+            .entries
+            .iter()
+            .find(|e| e.folio == folio)
+            .unwrap_or_else(|| panic!("folio {folio} not found"));
+        let table = s.page_tables(folio).expect("page tables");
+        let rep = table
+            .reps
+            .iter()
+            .find(|r| r.device == Some(dev_id.as_uuid()))
+            .unwrap_or_else(|| panic!("{tag} representation on folio {folio}"));
+        assert!(rep.tag_at.is_some(), "{tag} on folio {folio} has no tag_at");
+        let labels = page_layer(&q, entry.page, Layer::Labels);
+        assert!(
+            labels.tags.contains_key(&rep.id),
+            "{tag} on folio {folio} has no printed label tag"
+        );
+    }
+}

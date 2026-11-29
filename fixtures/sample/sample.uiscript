@@ -1013,5 +1013,11 @@
 {"action":"page.goto","params":{"folio":"902"}}
 {"action":"layout.route","params":{}}
 {"action":"preview.apply","params":{}}
+{"action":"page.goto","params":{"folio":"103"}}
+{"action":"tool.select","params":{}}
+{"action":"canvas.press","params":{"x_mm":103.734,"y_mm":142.85}}
+{"action":"canvas.release","params":{"x_mm":103.734,"y_mm":142.85}}
+{"action":"props.set","params":{"row":"representation/text_slots","value":"[{\"slot\":0,\"visible\":true}]"}}
+{"action":"ui.dismiss","params":{}}
 {"action":"file.save","params":{}}
 {"action":"app.quit","params":{}}
