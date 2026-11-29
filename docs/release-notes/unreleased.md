@@ -1243,3 +1243,7 @@ change here.
 - text-change: EW-REL-001's finding and the refusals of the revision commands name the path the window has, Check ▸
   Revision ▸ Set author (Controle ▸ Revisie ▸ Auteur instellen), where they named the command search's "Set revision
   author…"
+- behaviour-change: the rework list's Replace row of a wire with a moved end says "a new wire is cut, both its ends made
+  and marked anew", as the labels of the change print both its markers, where it said that one end stays and keeps its
+  ferrule and marker; a moved end whose new length is not known says "the new way's length is not known: check that
+  the wire reaches"; a wire drawn anew at a twin clamp no longer sends the fitter to re-make its partner's twin ferrule

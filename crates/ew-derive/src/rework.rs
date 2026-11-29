@@ -14,7 +14,8 @@
 //! they have the same number, size, colour and wire part and one end on the same CP ([`same_wire`]): a person deleted
 //! a wire and drew it to another pin, and the fitter loosens one end and lands it there. They are read as a kept wire,
 //! so the row is a Move end; and a moved end of any kept wire whose cut length is now longer than the wire's is a
-//! Replace that says by how much it is too short ([`ReworkReason::TooShort`]).
+//! Replace that says by how much it is too short ([`ReworkReason::TooShort`]). The matched pairs are the one home of the
+//! same wire in both states: what compares the two states by wire (a twin ferrule's partner) reads them (`Ids`).
 
 use std::collections::BTreeMap;
 
@@ -191,6 +192,9 @@ pub struct MovedEnd {
     pub made: Option<EndMade>,
     /// Whether it keeps its marker: it is marked, and its marker says what it said.
     pub marker: bool,
+    /// Whether the wire is replaced (a Replace row): a new wire is cut, both its ends made and marked anew, and then
+    /// `stays`, `made` and `marker` say nothing.
+    pub anew: bool,
 }
 
 /// One change of a kept wire, as the Change cell names it.
@@ -363,6 +367,9 @@ pub enum ReworkReason {
         /// The CP the end goes to.
         to: String,
     },
+    /// The new length of a wire whose end moves is not known (no way, or one that no longer holds): the fitter checks
+    /// that the wire reaches.
+    LengthUnknown,
     /// Its way was laid for the wiring of the release; Route lays it again.
     WayGone,
     /// Route laid its way, which it had none of in the release.
@@ -409,23 +416,47 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
         places: Vec::new(),
         remarked: Vec::new(),
     };
+    let pairs = same_wire(base, now, wire_changes(&before, &after));
     let states = Pair {
         base: State::of(base, &before, &numbers_before),
         now: State::of(now, &after, &numbers_now),
+        ids: Ids::of(&pairs),
     };
-    let mut items: Vec<ReworkItem> = same_wire(base, now, wire_changes(&before, &after))
+    let mut items: Vec<ReworkItem> = pairs
         .into_iter()
         .filter_map(|pair| match (pair.before, pair.after) {
             (Some(b), None) => Some(wire(ReworkAction::Pull, b)),
             (None, Some(a)) => Some(wire(ReworkAction::Add, a)),
             (Some(b), Some(a)) => {
-                let (changes, remarked) = changes((base, &numbers_before), b, (now, &numbers_now), a);
+                let (mut changes, remarked) =
+                    changes((base, &numbers_before), b, (now, &numbers_now), a, &states.ids);
                 let mut action = changes.iter().map(action_of).min()?;
                 let mut reasons = reasons(&states, b, a, &changes);
                 // A moved end the wire no longer reaches: a new wire is cut, and the row says by how much.
-                if let Some(short) = too_short(b, a, &changes) {
-                    action = ReworkAction::Replace;
-                    reasons.push(short);
+                match too_short(b, a, &changes) {
+                    Some(short) => {
+                        action = ReworkAction::Replace;
+                        reasons.push(short);
+                    }
+                    // A moved end whose new length is not known: the fitter checks that the wire reaches.
+                    None if changes.iter().any(|c| matches!(c, ReworkChange::End(..)))
+                        && known_length(a.length).is_none() =>
+                    {
+                        reasons.push(ReworkReason::LengthUnknown);
+                    }
+                    None => {}
+                }
+                // A replaced wire is cut new: no end of it stays and nothing goes along, both ends are made and
+                // marked anew (as the labels of the change print both its markers).
+                if action == ReworkAction::Replace {
+                    for c in &mut changes {
+                        if let ReworkChange::End(m) = c {
+                            m.stays = None;
+                            m.made = None;
+                            m.marker = false;
+                            m.anew = true;
+                        }
+                    }
                 }
                 Some(ReworkItem {
                     reasons,
@@ -497,15 +528,63 @@ fn too_short(b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -> Option
         ReworkChange::End(m) => Some(m.to.clone()),
         _ => None,
     })?;
-    let known = |l: WireLength| match l {
-        WireLength::Typed(n) | WireLength::Routed { length: n, .. } => Some(n),
-        WireLength::Stale { .. } | WireLength::WithCable(_) | WireLength::Missing => None,
-    };
-    let (was, is) = (known(b.length)?, known(a.length)?);
+    let (was, is) = (known_length(b.length)?, known_length(a.length)?);
     (is > was).then(|| ReworkReason::TooShort {
         by: ew_units::Nm(is.0 - was.0),
         to,
     })
+}
+
+/// A wire's cut length where it is known: typed, or of a way that holds; `None` without one or after "≈".
+fn known_length(l: WireLength) -> Option<ew_units::Nm> {
+    match l {
+        WireLength::Typed(n) | WireLength::Routed { length: n, .. } => Some(n),
+        WireLength::Stale { .. } | WireLength::WithCable(_) | WireLength::Missing => None,
+    }
+}
+
+/// The same wire in the release and now, by ID: the matched pairs of [`rework`], [`same_wire`]'s joins among them, so
+/// that what compares the two states by wire (a twin ferrule's partner) takes a wire drawn anew for the one it replaces.
+struct Ids {
+    /// The wire of now that is the release's wire.
+    now: BTreeMap<Id<Connection>, Id<Connection>>,
+    /// The wire of the release that is now's wire.
+    base: BTreeMap<Id<Connection>, Id<Connection>>,
+}
+
+impl Ids {
+    fn of(pairs: &[WirePair<'_>]) -> Ids {
+        let kept: Vec<_> = pairs
+            .iter()
+            .filter_map(|p| Some((p.before?.wire.id, p.after?.wire.id)))
+            .collect();
+        Ids {
+            now: kept.iter().copied().collect(),
+            base: kept.iter().map(|(b, a)| (*a, *b)).collect(),
+        }
+    }
+
+    /// The wire of now that is `w` of the release; `w` itself for a wire that is gone.
+    fn now_of(&self, w: Id<Connection>) -> Id<Connection> {
+        self.now.get(&w).copied().unwrap_or(w)
+    }
+
+    /// The wire of the release that is `w` of now; `w` itself for a new wire.
+    fn base_of(&self, w: Id<Connection>) -> Id<Connection> {
+        self.base.get(&w).copied().unwrap_or(w)
+    }
+
+    /// Whether an end's treatment of the release, `b`, is now's `a`: a twin ferrule by its partner, the same wire in
+    /// both states.
+    fn same_treatment(&self, b: EndTreatment, a: EndTreatment) -> bool {
+        match (b, a) {
+            (
+                EndTreatment::TwinFerrule { csa: cb, partner: pb },
+                EndTreatment::TwinFerrule { csa: ca, partner: pa },
+            ) => cb == ca && pb.map(|p| self.now_of(p)) == pa,
+            _ => b == a,
+        }
+    }
 }
 
 /// The labels of devices, terminals, strips and cables between the two states (doc 13 §3.5): one gone (Remove
@@ -592,11 +671,13 @@ type Numbers = BTreeMap<Id<Connection>, Option<String>>;
 
 /// What changed on a kept wire, `b` in the release and `a` now, each state with its wires' numbers; the values, never
 /// their sources. With them the ends of `a` (0 From, 1 To) whose marker says another text ([`ReworkItem::remarked`]).
+/// A twin ferrule's partner is compared as the same wire in both states (`ids`).
 fn changes(
     (base, numbers_base): (&Q, &Numbers),
     b: &WireRecord,
     (now, numbers_now): (&Q, &Numbers),
     a: &WireRecord,
+    ids: &Ids,
 ) -> (Vec<ReworkChange>, Vec<u8>) {
     let mut out = Vec::new();
     let size = |r: &WireRecord| r.csa.as_ref().map(|p| p.value.clone());
@@ -633,7 +714,7 @@ fn changes(
     // Whether an end is made as it was: its treatment (a twin ferrule by its partner wire, not by the partner's number)
     // and its part.
     let same_made = |eb: &EndRecord, ea: &EndRecord| {
-        eb.treatment == ea.treatment
+        ids.same_treatment(eb.treatment, ea.treatment)
             && part_number(base, eb.part.map(PartRef::new).as_ref())
                 == part_number(now, ea.part.map(PartRef::new).as_ref())
     };
@@ -653,6 +734,7 @@ fn changes(
             stays: (other_b == other_a).then(|| end_label(now, a, other_a)),
             made: (keeps && same_made(eb, ea)).then(|| made(now, numbers_now, ea)),
             marker: !lines(ea).is_empty() && lines(eb) == lines(ea),
+            anew: false,
         }));
     }
     // An end made another way and a marker that says another text, on the same CP or on the CP a moved end goes to.
@@ -738,6 +820,8 @@ impl<'a> State<'a> {
 struct Pair<'a> {
     base: State<'a>,
     now: State<'a>,
+    /// The same wire in both states.
+    ids: Ids,
 }
 
 /// Why a kept wire, `b` in the release and `a` now, has the changes `changes` where nobody changed it by name (doc 13
@@ -793,10 +877,11 @@ fn reasons(s: &Pair, b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -
             .any(|e| e.treated_by == crate::treatment::TreatedBy::Hand);
         let parts = |e: &EndRecord, q: &Q| part_number(q, e.part.map(PartRef::new).as_ref());
         let reparted = parts(eb, s.base.q) != parts(ea, s.now.q);
-        if own || by_hand || (eb.treatment == ea.treatment && !reparted) {
+        let same = s.ids.same_treatment(eb.treatment, ea.treatment);
+        if own || by_hand || (same && !reparted) {
             continue;
         }
-        if eb.treatment == ea.treatment {
+        if same {
             // The same treatment with another part: the stock gave it.
             if shop_b.stock != shop_a.stock {
                 out.push(ReworkReason::Setting(WorkshopSetting::Stock));
@@ -805,16 +890,18 @@ fn reasons(s: &Pair, b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -
         }
         let at = end_label(s.now.q, a, cp);
         let first = out.len();
+        // The partners by the release's ID and by now's; each compared as the same wire in both states (`s.ids`).
         let (pb, pa) = (partner_at(b, cp), partner_at(a, cp));
         // The release's partner: pulled, moved off, of another size, or made on the other side of shop and site.
-        if let Some(p) = pb.filter(|p| Some(*p) != pa)
+        if let Some(p) = pb.filter(|p| Some(s.ids.now_of(*p)) != pa)
             && let Some(partner) = s.base.number(p)
         {
             let at = at.clone();
             let before = s.base.by_id.get(&p);
-            out.extend(match s.now.by_id.get(&p) {
+            let p_now = s.ids.now_of(p);
+            out.extend(match s.now.by_id.get(&p_now) {
                 None => Some(ReworkReason::PartnerPulled { at, partner }),
-                Some(_) if !s.now.lands(p, cp) => Some(ReworkReason::PartnerLeft { at, partner }),
+                Some(_) if !s.now.lands(p_now, cp) => Some(ReworkReason::PartnerLeft { at, partner }),
                 Some(r) if before.map(|x| size(x)) != Some(size(r)) => {
                     Some(ReworkReason::PartnerResized { at, partner })
                 }
@@ -832,24 +919,26 @@ fn reasons(s: &Pair, b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -
             });
         }
         // Now's partner: new on the clamp, of another size, or freed by its own partner of the release.
-        if let Some(p) = pa.filter(|p| Some(*p) != pb)
+        if let Some(p) = pa.filter(|p| Some(s.ids.base_of(*p)) != pb)
             && let Some(wire) = s.now.number(p)
         {
-            let before = s.base.by_id.get(&p);
-            if !s.base.lands(p, cp) {
+            let p_base = s.ids.base_of(p);
+            let before = s.base.by_id.get(&p_base);
+            if !s.base.lands(p_base, cp) {
                 out.push(ReworkReason::Joined { at: at.clone(), wire });
             } else if before.map(|x| size(x)) != s.now.by_id.get(&p).map(|r| size(r)) {
                 out.push(ReworkReason::PartnerResized {
                     at: at.clone(),
                     partner: wire,
                 });
-            } else if let Some(freed) = before.and_then(|x| partner_at(x, cp)).filter(|o| *o != a.wire.id)
+            } else if let Some(freed) = before.and_then(|x| partner_at(x, cp)).filter(|o| *o != b.wire.id)
                 && let Some(wire) = s.base.number(freed)
             {
                 let at = at.clone();
-                match s.now.by_id.get(&freed) {
+                let freed_now = s.ids.now_of(freed);
+                match s.now.by_id.get(&freed_now) {
                     None => out.push(ReworkReason::ClampPulled { at, wire }),
-                    Some(_) if !s.now.lands(freed, cp) => out.push(ReworkReason::ClampLeft { at, wire }),
+                    Some(_) if !s.now.lands(freed_now, cp) => out.push(ReworkReason::ClampLeft { at, wire }),
                     Some(r) if s.base.by_id.get(&freed).map(|x| size(x)) != Some(size(r)) => {
                         out.push(ReworkReason::ClampResized { at, wire });
                     }

@@ -610,14 +610,11 @@ fn the_labels_for_the_changes_are_named() {
     }
 }
 
-/// The sample with 104.5 deleted and drawn anew from -X1041:2 to the DI module's input 4, its length typed `mm`, and
-/// its rework list against the release in `dir` as CSV: the rows of 104.5.
-fn redrawn(dir: &Path, mm: i64) -> Vec<String> {
+/// The sample with the wire numbered `number` deleted and drawn anew (a new ID) with its end at the CP `from` landing on
+/// `to`, its length typed `mm` where given: its records.
+fn drawn_anew(number: &str, from: Endpoint, to: Endpoint, mm: Option<i64>) -> Session {
     let sample = common::sample();
-    let q = sample.query();
-    let (moved, module) = (wire(&sample, "104.5"), device(&sample, "-104A1-A1"));
-    let (input_2, input_4) = (cp(&q, module, "2"), cp(&q, module, "4"));
-    drop(q);
+    let moved = wire(&sample, number);
     drop(sample);
     let (project, mut records, lib) = common::sample_records();
     for r in &mut records {
@@ -625,23 +622,45 @@ fn redrawn(dir: &Path, mm: i64) -> Vec<String> {
             && c.id == moved
         {
             c.id = Id::from_uuid(Uuid::from_u128(0x019b_76da_ffff_7000_8000_0000_0000_0020));
-            if c.a == input_2 {
-                c.a = input_4.clone();
+            if c.a == from {
+                c.a = to.clone();
             } else {
-                c.b = input_4.clone();
+                assert_eq!(c.b, from, "{number} ends at the CP it leaves");
+                c.b = to.clone();
             }
-            c.overrides.length = Some(Nm(mm * 1_000_000));
+            c.overrides.length = mm.map(|mm| Nm(mm * 1_000_000));
         }
     }
-    let now = common::session_of(project, records, lib);
+    common::session_of(project, records, lib)
+}
+
+/// The rework list of `now` against the release in `dir` as CSV lines.
+fn rework_lines(now: &Session, dir: &Path) -> Vec<String> {
     let rework = now
         .rework(&ReworkBase::File(archive_of(dir)))
         .expect("the archive opens");
-    let csv = now.rework_csv(&rework);
-    csv.lines()
-        .filter(|l| l.split(',').nth(2) == Some("104.5"))
-        .map(str::to_owned)
+    now.rework_csv(&rework).lines().map(str::to_owned).collect()
+}
+
+/// The rows of the wire numbered `number` among `lines`.
+fn rows_of(lines: &[String], number: &str) -> Vec<String> {
+    lines
+        .iter()
+        .filter(|l| l.split(',').nth(2) == Some(number))
+        .cloned()
         .collect()
+}
+
+/// The sample with 104.5 deleted and drawn anew from -X1041:2 to the DI module's input 4, its length typed `mm` where
+/// given.
+fn redrawn(mm: Option<i64>) -> Session {
+    let sample = common::sample();
+    let q = sample.query();
+    let module = device(&sample, "-104A1-A1");
+    let (input_2, input_4) = (cp(&q, module, "2"), cp(&q, module, "4"));
+    drop(q);
+    drop(sample);
+    drawn_anew("104.5", input_2, input_4, mm)
 }
 
 /// The package of a change holds the rework list (doc 13-package §8.2, decision 31 of the M4 plan): the released copy
@@ -741,26 +760,93 @@ fn the_package_of_a_change_holds_the_rework_list() {
 }
 
 /// A wire deleted and drawn anew from the same terminal to another pin is the same wire for the fitter (doc 13 §3.5):
-/// one row, Move end, that names the end that stays, the pin it leaves and the pin it goes to; where the new way is
-/// longer than the wire, a Replace that says by how much it is too short.
+/// one row, Move end, that names the end that stays, the pin it leaves and the pin it goes to; where its new length is
+/// not known it says so. Where the new way is longer than the wire, the row is a Replace that says by how much it is too
+/// short, and it says one thing with the labels of the change: a new wire, both ends made and marked anew, and both its
+/// markers in the change's label file, as replaced.
 #[test]
 fn a_wire_drawn_anew_to_another_pin_is_one_moved_end() {
     let base = ew_testdir::Tmp::new("ew-rework-redrawn");
     let dir = released_copy(&base);
-    let shorter = redrawn(&dir, 500);
+    let shorter = rows_of(&rework_lines(&redrawn(Some(500)), &dir), "104.5");
     assert_eq!(shorter.len(), 1, "{shorter:?}");
     assert!(
         shorter[0].starts_with("data,Move end,104.5,")
-            && shorter[0].contains("end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays"),
+            && shorter[0].contains("end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays")
+            && !shorter[0].contains("is not known"),
         "{shorter:?}"
     );
-    let longer = redrawn(&dir, 5000);
-    assert_eq!(longer.len(), 1, "{longer:?}");
+    let unknown = rows_of(&rework_lines(&redrawn(None), &dir), "104.5");
     assert!(
-        longer[0].starts_with("data,Replace,104.5,")
-            && longer[0].contains(" mm too short to reach -104A1-A1:4: a new wire is cut"),
-        "{longer:?}"
+        unknown.len() == 1
+            && unknown[0].starts_with("data,Move end,104.5,")
+            && unknown[0].ends_with(",the new way's length is not known: check that the wire reaches"),
+        "{unknown:?}"
     );
+    let now = redrawn(Some(5000));
+    let longer = rows_of(&rework_lines(&now, &dir), "104.5");
+    assert_eq!(longer.len(), 1, "{longer:?}");
+    let row = &longer[0];
+    assert!(
+        row.starts_with("data,Replace,104.5,")
+            && row.contains(
+                "end -104A1-A1:2 → -104A1-A1:4: a new wire is cut, both its ends made and marked anew"
+            )
+            && row.contains(" mm too short to reach -104A1-A1:4: a new wire is cut"),
+        "{row}"
+    );
+    assert!(
+        !row.contains(" stays") && !row.contains("it keeps its"),
+        "nothing of a replaced wire stays: {row}"
+    );
+    let files = now
+        .label_files(
+            &ew_api::LabelScope::Changes(ReworkBase::File(archive_of(&dir))),
+            Some(ew_api::FileForm::Csv),
+            None,
+        )
+        .expect("the label files");
+    let markers = files
+        .iter()
+        .find(|f| f.set == ew_derive::LabelSet::WireMarkers)
+        .expect("the wire markers of the change");
+    let replaced: Vec<String> = markers
+        .names(None)
+        .into_iter()
+        .zip(&markers.why)
+        .filter(|(n, _)| n.starts_with("104.5 at "))
+        .map(|(n, why)| {
+            assert_eq!(*why, ew_api::LabelWhy::Replaced, "{n}");
+            n
+        })
+        .collect();
+    assert_eq!(replaced.len(), 2, "both markers new: {replaced:?}");
+}
+
+/// A wire drawn anew at a twin clamp leaves its partner alone (doc 13 §3.5): 102.8, twin with 102.7 at -102Q1:14,
+/// deleted and drawn from -102Q1:14 to the DI module's input 4 is one Move end; 102.7's twin ferrule takes the same
+/// wire as its partner in both states, so 102.7 has no row.
+#[test]
+fn a_wire_drawn_anew_at_a_twin_clamp_leaves_its_partner_alone() {
+    let base = ew_testdir::Tmp::new("ew-rework-twin");
+    let dir = released_copy(&base);
+    let sample = common::sample();
+    let q = sample.query();
+    let (lamp_x1, input_4) = (
+        cp(&q, device(&sample, "-102E1"), "X1"),
+        cp(&q, device(&sample, "-104A1-A1"), "4"),
+    );
+    drop(q);
+    drop(sample);
+    let lines = rework_lines(&drawn_anew("102.8", lamp_x1, input_4, None), &dir);
+    let moved = rows_of(&lines, "102.8");
+    assert!(
+        moved.len() == 1
+            && moved[0].starts_with("data,Move end,102.8,")
+            && moved[0].contains("-102Q1:14 stays"),
+        "{moved:?}"
+    );
+    assert!(rows_of(&lines, "102.7").is_empty(), "{lines:#?}");
 }
 
 /// What only a workshop setting changed says that setting by its name (doc 13 §3.5): a routed length made with another

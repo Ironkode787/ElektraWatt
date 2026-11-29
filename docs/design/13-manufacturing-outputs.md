@@ -402,9 +402,11 @@ they have the same number, cross-section, colour and wire part and exactly one e
 wire and drew it to another pin, and the fitter loosens one end and lands it there. The rework list reads them as a
 kept wire (`ew_derive::rework`, the one place), so the row is a Move end. A moved end of a kept wire whose cut length
 is now longer than the wire's is a Replace instead, which says by how much the wire is too short; where either length
-is not known (none, or "≈" on a way that no longer holds) the end is moved. A new wire takes the first such wire gone,
-in the release's order; a cable's core has no number and is never joined so. The preview's numbers (above) keep the
-plain matching.
+is not known (none, or "≈" on a way that no longer holds) the end is moved, and where the new one is not known its
+Because says so ("the new way's length is not known: check that the wire reaches"). A new wire takes the first such
+wire gone, in the release's order; a cable's core has no number and is never joined so. The preview's numbers (above) keep the
+plain matching. Everything that compares the two states by wire reads these pairs: a twin ferrule's partner is the
+same wire in both states, so the untouched partner of a wire drawn anew at a twin clamp has no row.
 
 **The order of work.** The rows stand in the order a fitter works, each step under a heading with its rows' count, and
 the list's first line says so: 1. Drill and mount (Mount device, Add terminal, Add cable); 2. Pull and take out (Remove
@@ -418,7 +420,7 @@ order of the state each row prints. The steps are `ReworkStep`, declared once wi
 |---|---|---|
 | Remove device, Remove terminal, Remove cable | a device label, terminal marker or cable marker of the release is gone | a device: where it stood in the release (below); else — |
 | Pull | a wire of the release is gone | — |
-| Replace | a kept wire changed its cross-section, colour or wire part, or is too short for its moved end | `size 1.5 → 2.5 mm²` and every other change |
+| Replace | a kept wire changed its cross-section, colour or wire part, or is too short for its moved end | `size 1.5 → 2.5 mm²` and every other change; a moved end of a replaced wire as `end -104A1-A1:2 → -104A1-A1:4: a new wire is cut, both its ends made and marked anew`, as the labels of the change print both its markers |
 | Move end | an end of a kept wire lands on another CP | `end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays; it keeps its ferrule 0.75 GY and its marker`, then how the moved end is made anew and the markers that follow (a Re-make end and a Re-mark change at its new CP) |
 | Re-make end | an end's treatment or part changed | `at -104E1:X2: twin 0.75 · 104.7 → ferrule 0.75` |
 | Check length | the length changed | `length 600 → 650 mm` |
@@ -445,8 +447,9 @@ partner that is a cable's core, which has no number to name it by) gets none rat
 | Row | Cause | Because |
 |---|---|---|
 | Replace | a size or a colour not set on the wire's own connection | "its size is set on a connection it shares with 104.4", "its potential 24V sets its size", "the project's wiring rules give its size", "its cable -103W1 gives its size" (the colour alike) |
-| Replace | a wire part not named on the wire | "its wire part is set on a connection it shares with 104.4", "its potential 24V sets its wire part", "the project's wiring rules give its wire part", "the workshop's Stock gives its wire part by its size and colour"; where the stock has none of the wire's size and colour, "no wire part of the workshop stock matches 4 mm² DBU, so the lists name no part for it", the fact the package's line of the wire list names (13-package §8.5) |
+| Replace | a wire part not named on the wire | "its wire part is set on a connection it shares with 104.4", "its potential 24V sets its wire part", "the project's wiring rules give its wire part", "the workshop's Stock gives its wire part by its size and colour"; where the stock has none of the wire's size and colour, "no wire part of the workshop stock matches 4 mm² DBU, so the lists name no part for it", the fact the package's line of the wire list names (13-package §8.5); a wire with neither a size nor a colour, "it has neither a size nor a colour, by which the workshop stock gives a wire part, so the lists name no part for it" |
 | Replace | a moved end the wire no longer reaches | "it is 15 mm too short to reach -104A1-A1:3: a new wire is cut" |
+| Move end | a moved end whose new length is not known | "the new way's length is not known: check that the wire reaches" |
 | Re-make end (the end on the same clamp, not set by hand; the wire's own size and wire part kept, which re-make it in the row itself; its colour does not) | its twin partner of the release pulled, moved off the clamp or of another size | "its twin ferrule's partner 104.9 at -104A1:M is pulled", "… changed size", "… no longer lands on -104A1:M" |
 | | its twin partner of the release still on the clamp, one of the two now made on site and the other in the shop (§4.3 rule 3) | "its twin ferrule's partner 104.8 at -104A1:L+ is made on site, this wire in the shop", "this wire is made on site, its twin ferrule's partner … in the shop" |
 | | a new partner that did not land on the clamp in the release | "104.7 now lands on -104A1:M as well" |

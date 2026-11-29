@@ -216,6 +216,7 @@ rework-change-wire-part = wire part { $p0 } → { $p1 }
 rework-change-end = end { $p0 } → { $p1 }
 rework-change-end-stays = end { $p0 } → { $p1 }, the end at { $p2 } stays
 rework-change-end-keeps = { $p0 }; { $p1 }
+rework-change-end-anew = end { $p0 } → { $p1 }: a new wire is cut, both its ends made and marked anew
 rework-change-keeps-both = it keeps its { $p0 } and its marker
 rework-change-keeps-made = it keeps its { $p0 }
 rework-change-keeps-marker = it keeps its marker
@@ -269,6 +270,8 @@ rework-reason-rerouted = Route laid its way again
 rework-reason-way-stale = its way no longer holds: { $p0 }
 rework-reason-not-in-stock = no wire part of the workshop stock matches { DECIMAL($p0) }, so the lists name no part for it
 rework-reason-too-short = it is { $p0 } mm too short to reach { $p1 }: a new wire is cut
+rework-reason-length-unknown = the new way's length is not known: check that the wire reaches
+rework-reason-not-in-stock-bare = it has neither a size nor a colour, by which the workshop stock gives a wire part, so the lists name no part for it
 
 ## An end's treatment, as the wire list's end cell prints it (doc 13 §4.4)
 

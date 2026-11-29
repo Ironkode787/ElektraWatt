@@ -212,6 +212,7 @@ rework-change-wire-part = draadartikel { $p0 } → { $p1 }
 rework-change-end = einde { $p0 } → { $p1 }
 rework-change-end-stays = einde { $p0 } → { $p1 }, het einde op { $p2 } blijft
 rework-change-end-keeps = { $p0 }; { $p1 }
+rework-change-end-anew = einde { $p0 } → { $p1 }: er wordt een nieuwe draad geknipt, beide einden opnieuw afgewerkt en gemerkt
 rework-change-keeps-both = het houdt zijn { $p0 } en zijn merker
 rework-change-keeps-made = het houdt zijn { $p0 }
 rework-change-keeps-marker = het houdt zijn merker
@@ -265,6 +266,8 @@ rework-reason-rerouted = Routeren heeft zijn loop opnieuw gelegd
 rework-reason-way-stale = zijn loop klopt niet meer: { $p0 }
 rework-reason-not-in-stock = geen draadartikel van de werkplaatsvoorraad past bij { DECIMAL($p0) }, dus de lijsten noemen er geen artikel voor
 rework-reason-too-short = hij is { $p0 } mm te kort om { $p1 } te bereiken: er wordt een nieuwe draad geknipt
+rework-reason-length-unknown = de lengte van de nieuwe loop is niet bekend: controleer of de draad reikt
+rework-reason-not-in-stock-bare = hij heeft geen doorsnede en geen kleur, waarop de werkplaatsvoorraad een draadartikel kiest, dus de lijsten noemen er geen artikel voor
 
 ## An end's treatment, as the wire list's end cell prints it (doc 13 §4.4)
 

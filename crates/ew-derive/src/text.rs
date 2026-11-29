@@ -493,6 +493,8 @@ pub fn rework_change(change: &ReworkChange) -> Text {
         ReworkChange::WirePart(b, a) => {
             text!("rework-change-wire-part", or_none(b.clone()), or_none(a.clone()))
         }
+        // A replaced wire is cut new: no end stays and nothing goes along.
+        ReworkChange::End(m) if m.anew => text!("rework-change-end-anew", m.from.clone(), m.to.clone()),
         ReworkChange::End(m) => {
             let end = match &m.stays {
                 Some(stays) => text!(
@@ -642,11 +644,17 @@ pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
             .into_iter()
             .flatten()
             .collect();
-            text!("rework-reason-not-in-stock", kind.join(" "))
+            // A wire with neither: the stock gives a wire part by them, and so gives it none.
+            if kind.is_empty() {
+                text!("rework-reason-not-in-stock-bare")
+            } else {
+                text!("rework-reason-not-in-stock", kind.join(" "))
+            }
         }
         ReworkReason::TooShort { by, to } => {
             text!("rework-reason-too-short", mm_exact(i128::from(by.0)), to.clone())
         }
+        ReworkReason::LengthUnknown => text!("rework-reason-length-unknown"),
         ReworkReason::WayGone => text!("rework-reason-way-gone"),
         ReworkReason::Laid => text!("rework-reason-laid"),
         ReworkReason::Rerouted => text!("rework-reason-rerouted"),
