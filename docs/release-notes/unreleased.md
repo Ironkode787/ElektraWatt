@@ -1254,9 +1254,6 @@ change here.
   markers name it, by the line tag, else by the two ends "-201K1:3 → -201X2:1"; a wire by its number; a rail by its
   label) and Pieces 1, the pieces of one part and length together: a script reads one row per piece where a row held
   every piece of a part and length ("101.6 … 101.8", 3), and a tube's For, which was empty for a tube without a tag
-- behaviour-change (scripts): the cut list's tube rows name their tubes in For as the tube markers do, by the line
-  tag, else by the two ends ("-201K1:3 → -201X2:1"), where For was empty for a tube without a tag; the For column of
-  its CSV and Excel files holds those names
 - behaviour-change: how to read the papers (the wire list's first page and Contents) says which side of a terminal is
   the field from where each strip's wires go, per strip where they differ ("On -X1021 both sides are the cabinet's
   wiring"), a side without a wire by the strip's setting, a strip whose field side differs per terminal as such, and no
