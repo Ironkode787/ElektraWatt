@@ -45,10 +45,6 @@ impl Builder<'_> {
                 _ => stroke.clone(),
             });
         }
-        let hopped = match view.crossings {
-            Crossings::Plain => Vec::new(),
-            Crossings::Hops => hops(&drawn.iter().map(|(_, p)| p.clone()).collect::<Vec<_>>()),
-        };
         // The wires of one pin that share their run out of it part with a bevel (docs/design/06a-drafting.md §3.4).
         let mut lines: Vec<Vec<Pt2>> = drawn.iter().map(|(_, p)| p.clone()).collect();
         let mut at_pin: BTreeMap<(Uuid, u16), Vec<usize>> = BTreeMap::new();
@@ -67,13 +63,18 @@ impl Builder<'_> {
             .collect();
         let step = Nm(view.grid.at(1).map_or(0, |n| n.0) - view.grid.at(0).map_or(0, |n| n.0));
         crate::route::bevel_partings(&mut lines, &pins, step);
+        // Crossings as hops are found on the lines as drawn, their partings bevelled.
+        let hopped = match view.crossings {
+            Crossings::Plain => Vec::new(),
+            Crossings::Hops => hops(&lines),
+        };
         // A text a line runs through stays readable: the line is cut round it.
         let cut = |path: Path| crate::knockout::knock_out(&path, &view.knockouts).unwrap_or(path);
         for (k, (id, _)) in drawn.iter().enumerate() {
             let pts = &lines[k];
             let path = match hopped.get(k) {
                 _ if flexible[k] => flexible_arc(pts),
-                Some(h) if !h.is_empty() => hop_path(&drawn[k].1, h),
+                Some(h) if !h.is_empty() => hop_path(pts, h),
                 _ => Path::polyline(pts),
             };
             self.push(
