@@ -835,7 +835,7 @@ refusal-page-reorder-unchanged = the pages are already in this order
 # library.embed and library.update.
 refusal-library-embed-held = the project holds { $p0 } already; take another version of it with update from library
 refusal-library-update-cp-twice = two updated copies map CP { $p0 } of function { $p1 } differently ({ $p2 } and { $p3 })
-refusal-library-update-blocked = the update leaves connected CPs without a CP; map them in `cp_maps`: { $p0 }
+refusal-library-update-blocked = the update takes away pins that something is connected to; keep those pins in the part, or remove what is connected first: { $p0 }
 refusal-library-update-missing = the new versions name items the project does not hold; give them in `embed`: { $p0 }
 refusal-library-update-overrides = the mapping moves two CP overrides of function { $p0 } onto CP { $p1 }; change the overrides first
 refusal-library-copy-id = the copy ID is { $p0 }, not the copy identity { $p1 } = v5(NS_LIBCOPY, library_id ‖ item_id)

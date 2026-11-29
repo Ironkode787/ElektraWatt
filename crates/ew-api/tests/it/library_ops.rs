@@ -632,7 +632,7 @@ fn a_symbol_update_is_minor_with_a_moved_anchor_and_refused_without_a_connected_
     // (1L1, 1L2, 1L3, PE, 0V and 24V), each with its wire.
     // Each pin by its interruption point's name and printed designation, never by a raw member.
     let list = reason
-        .strip_prefix("the update leaves connected CPs without a CP; map them in `cp_maps`: ")
+        .strip_prefix("the update takes away pins that something is connected to; keep those pins in the part, or remove what is connected first: ")
         .unwrap_or_else(|| panic!("{reason}"));
     let pieces: Vec<&str> = list.split("; ").collect();
     assert_eq!(pieces.len(), 6, "{reason}");
@@ -1228,4 +1228,61 @@ fn an_update_that_adds_a_plc_section_makes_the_device_a_module() {
         .filter(|(_, c)| c.module == g1)
         .count();
     assert_eq!(channels, 2);
+}
+
+/// FT-2368: Update library's refusal for a removed connected pin speaks in window words (no `cp_maps`) in English
+/// and Dutch, and names each wire once even when the update carries both the symbol and its FnDef (and when multiple
+/// copies affect the same function CP).
+#[test]
+fn update_refusal_for_removed_pin_speaks_window_words_and_names_each_wire_once() {
+    let mut s = sample(None);
+    let sym = held_symbol(&s, "ew.gen.ip@qet10");
+    let fndef_ref = &sym["fndef"];
+    let fndef_id = v5::lib_copy_id::<ew_schema::FnDef>(
+        fndef_ref["library"].as_str().unwrap().parse().unwrap(),
+        fndef_ref["item"].as_str().unwrap().parse().unwrap(),
+    );
+    let fndef = s
+        .query()
+        .table::<ew_schema::LibCopy<ew_schema::FnDef>>()
+        .get(fndef_id)
+        .map(|c| serde_json::to_value(LibDocument::Fndef((*c).as_ref().clone())).unwrap())
+        .expect("IP FnDef copy");
+
+    let mut cut_sym = sym;
+    cut_sym["cps"] = json!([]);
+    let cut_sym = rehashed(cut_sym);
+
+    let mut cut_fndef = fndef;
+    cut_fndef["cps"] = json!([]);
+    let cut_fndef = rehashed(cut_fndef);
+
+    let err = s
+        .preview(&AnyCommand {
+            name: "library.update".into(),
+            params: json!({"copies": [cut_sym, cut_fndef]}),
+        })
+        .expect_err("removing connected pin is refused");
+    let CmdError::Rejected { text, .. } = err else {
+        panic!("expected Rejected, got {err:?}");
+    };
+    let en = ew_api::catalogue().text_or_english(&text, "en-GB");
+    let nl = ew_api::catalogue().text_or_english(&text, "nl-NL");
+    assert!(!en.contains("cp_maps"), "{en}");
+    assert!(!nl.contains("cp_maps"), "{nl}");
+    let en_list = en
+        .strip_prefix(
+            "the update takes away pins that something is connected to; keep those pins in the part, or remove what is connected first: ",
+        )
+        .unwrap_or_else(|| panic!("{en}"));
+    assert!(
+        nl.starts_with(
+            "de bijwerking neemt pennen weg waarop iets is aangesloten; houd die pennen in het artikel, of verwijder eerst wat erop is aangesloten: "
+        ),
+        "{nl}"
+    );
+    let items: Vec<&str> = en_list.split("; ").collect();
+    let unique: std::collections::BTreeSet<&str> = items.iter().copied().collect();
+    assert!(!items.is_empty(), "{en}");
+    assert_eq!(items.len(), unique.len(), "duplicate entries in {en}");
 }

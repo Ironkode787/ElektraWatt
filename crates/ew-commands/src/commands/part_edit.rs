@@ -354,9 +354,7 @@ impl Command for EditPartCopy {
         // A pin the correction numbers again keeps what is connected to it, the patterns paired by designation, a
         // renamed pin by position, as `library.update` pairs them (a wire at L+ stayed at the pin that took L+'s
         // number); a pin it takes away while something is connected to it is refused in words.
-        let mut remap = std::collections::BTreeMap::new();
-        let mut blocked = Vec::new();
-        let mut renamed = Vec::new();
+        let mut out = super::library_update::PinMoveOut::default();
         let corrected = LibDocument::Part(LibCopy {
             item: part.clone(),
             ..(*held).clone()
@@ -366,14 +364,15 @@ impl Command for EditPartCopy {
             &LibDocument::Part((*held).clone()),
             &corrected,
             &std::collections::BTreeMap::new(),
-            &mut remap,
-            &mut blocked,
-            &mut renamed,
+            &mut out,
         )?;
-        if !blocked.is_empty() {
-            return tx.reject(text!("refusal-part-edit-blocked", crate::words::list(blocked)));
+        if !out.blocked.is_empty() {
+            return tx.reject(text!(
+                "refusal-part-edit-blocked",
+                crate::words::list(out.blocked)
+            ));
         }
-        apply_remap(tx, &remap)?;
+        apply_remap(tx, &out.remap)?;
         let primary = match fork_copy {
             None => {
                 let mut copy = (*held).clone();
@@ -406,13 +405,13 @@ impl Command for EditPartCopy {
         };
         // The drawn boxes of its devices take the pins and sockets the part has now, each kept pin under its new
         // index.
-        crate::commands::box_follow::follow_part_boxes(tx, primary, &remap)?;
+        crate::commands::box_follow::follow_part_boxes(tx, primary, &out.remap)?;
         crate::commands::box_follow::follow_bus_symbols(tx, primary)?;
         for b in &self.redraw {
             b.run(tx)?;
         }
         Ok(Outcome {
-            notices: renamed,
+            notices: out.renamed,
             ..Outcome::primary((Kind::Part, primary.cast()))
         })
     }
