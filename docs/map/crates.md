@@ -451,7 +451,7 @@ All domain queries and the tracked-read context `Q` (ARCH §6, ADR-0002, ADR-000
 | `src/profile.rs` |  | Versioned derivation profiles (ADR-0003 "Versioned derivation profiles", ARCH §6.6, FR-PRJ-011) and the project's numbering settings (doc 03 §5.1). |
 | `src/q.rs` |  | The tracked-read context [`Q`] (ADR-0002 decision 1, ARCH §3 rule 1, §6.1). |
 | `src/query.rs` |  | The [`Query`] trait and the request-scoped cold cache of [`Q`](crate::Q) (ADR-0002 decisions 1–3). |
-| `src/rework.rs` |  | The rework list (doc 13 §3.5): what the fitter changes in a built cabinet between a release and now. |
+| `src/rework.rs` | large | The rework list (doc 13 §3.5): what the fitter changes in a built cabinet between a release and now. |
 | `src/settings.rs` |  | Project settings members as queries: `settings_member(name)` (ARCH §6.4, ADR-0002 amendment 4). |
 | `src/stitch.rs` |  | The stitch graph over local nets: `stitch_graph()` (ARCH §6.4, doc 08 §3.3). |
 | `src/strip_assembly.rs` |  | `assembly_rows(strip)`: what the assembly list prints of one strip (doc 13 §6.1, FR-MFG-016): where it goes and how long it is, then every item in the order the fitter mounts it from the rail's start. |

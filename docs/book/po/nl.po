@@ -4583,10 +4583,11 @@ msgid ""
 "workshop stock and of its parts' data, such as a size no wire part of the "
 "stock matches; neither stops anything. `--leave-out labels` leaves a member "
 "out (the members are `pages`, `wire_list`, `assembly_list`, `cut_list`, "
-"`consumables`, `hole_table`, `labels` and `drilling`), and "
-"`--omit-personal-data` leaves out the name and the address of each party "
-"marked as personal data. A package of a released revision is refused, with "
-"exit code 2, while an error of the release check stands."
+"`consumables`, `hole_table`, `labels`, `drilling` and, with a release behind "
+"the project, `rework`), and `--omit-personal-data` leaves out the name and "
+"the address of each party marked as personal data. A package of a released "
+"revision is refused, with exit code 2, while an error of the release check "
+"stands."
 msgstr ""
 "Het drukt elke bevinding van de vrijgavecontrole af (het voorbeeld heeft er "
 "geen) en daarna een regel die zegt dat het een conceptpakket heeft "
@@ -4600,17 +4601,17 @@ msgstr ""
 "artikelen, zoals een doorsnede waar geen draadartikel van de voorraad bij "
 "past; geen van beide houdt iets tegen. `--leave-out labels` laat een deel "
 "weg (de delen zijn `pages`, `wire_list`, `assembly_list`, `cut_list`, "
-"`consumables`, `hole_table`, `labels` en `drilling`), en "
-"`--omit-personal-data` laat de naam en het adres weg van elke partij die als "
+"`consumables`, `hole_table`, `labels`, `drilling` en, met een vrijgave achter "
+"het project, `rework`), en `--omit-personal-data` laat de naam en het adres weg van elke partij die als "
 "persoonsgegevens is gemarkeerd. Een pakket van een vrijgegeven revisie wordt "
 "geweigerd, met afsluitcode 2, zolang er een fout van de vrijgavecontrole "
 "staat."
 
-#: src/how-to/headless-workflow.md:295
+#: src/how-to/headless-workflow.md:296
 msgid "What you have done"
 msgstr "Wat u hebt gedaan"
 
-#: src/how-to/headless-workflow.md:297
+#: src/how-to/headless-workflow.md:298
 msgid ""
 "You checked a project and read the exit code, wrote its pages as PDF and "
 "SVG, exported a cable list and a bill of materials, queried the project in "
@@ -4627,11 +4628,11 @@ msgstr ""
 "het project lezen zonder het te vergrendelen en nooit een beeldscherm nodig "
 "hebben."
 
-#: src/how-to/headless-workflow.md:302
+#: src/how-to/headless-workflow.md:303
 msgid "Where to go next"
 msgstr "Waar u verder kunt"
 
-#: src/how-to/headless-workflow.md:304
+#: src/how-to/headless-workflow.md:305
 msgid ""
 "The [command reference](../reference/commands/index.md) lists the commands "
 "that change a project, and the [rule reference](../reference/rules/index.md) "
@@ -4641,7 +4642,7 @@ msgstr ""
 "een project veranderen, en de [regelnaslag](../reference/rules/index.md) de "
 "regels die `ew check` uitvoert."
 
-#: src/how-to/headless-workflow.md:306
+#: src/how-to/headless-workflow.md:307
 msgid ""
 "More [how-to guides](index.md) for single tasks, such as checking a project "
 "in a CI job, will follow this one."
@@ -4649,7 +4650,7 @@ msgstr ""
 "Meer [instructies](index.md) voor losse taken, zoals een project controleren "
 "in een CI-taak, volgen na deze."
 
-#: src/how-to/headless-workflow.md:307
+#: src/how-to/headless-workflow.md:308
 msgid ""
 "The [explanation](../explanation/index.md) section links the design of the "
 "model and of the check engine."
@@ -6077,45 +6078,46 @@ msgstr ""
 
 #: src/how-to/workshop-lists.md:56
 msgid ""
-"A line counts the work, then one row per thing the fitter does, in the order "
-"he does it: Pull, Replace, Move end, Re-make end, Check length, Re-mark, "
-"Re-label, Remove device, Mount device, Add and the others, each with what "
-"changes. Mount device and Remove device say where the device goes or stood, "
-"in the words of the assembly lists. A row that follows from another change "
-"says why under **Because**, such as \"its twin ferrule's partner 101.15 at "
-"-101G1:+#1 changed size\". \"Not listed: wires that only moved on a page or "
-"took another route, and a new wire number.\""
+"A line counts the work in the order a fitter does it, then the rows stand "
+"under the steps of that order, each with its count: 1. Drill and mount, 2. "
+"Pull and take out, 3. Move and re-make ends, 4. Add and replace, 5. Mark. A "
+"row is one thing the fitter does (Mount device, Pull, Move end, Re-make end, "
+"Check length, Replace, Add, Re-mark and the others) with what changes. A "
+"wire you deleted and drew to another pin is one row, Move end, that names "
+"the end that stays, the pin it leaves and the pin it goes to, and whether it "
+"keeps its ferrule and its marker; where the wire is too short for its new "
+"way, it is a Replace that says by how much. Mount device and Remove device "
+"say where the device goes or stood, in the words of the assembly lists. A "
+"row that follows from another change says why under **Because**, such as "
+"\"its twin ferrule's partner 101.15 at -101G1:+#1 changed size\", or \"no "
+"wire part of the workshop stock matches 4 mm² DBU, so the lists name no part "
+"for it\". \"Not listed: wires that only moved on a page or took another "
+"route, and a new wire number.\""
 msgstr ""
-"Een regel telt het werk, daarna volgt één rij per handeling van de monteur, "
-"in de volgorde waarin hij ze doet: Uittrekken, Vervangen, Einde verleggen, "
-"Einde opnieuw afwerken, Lengte nakijken, Merker vervangen, Label vervangen, "
-"Apparaat verwijderen, Apparaat monteren, Toevoegen en de andere, elk met wat "
-"er verandert. Apparaat monteren en Apparaat verwijderen zeggen waar het "
-"apparaat komt of stond, in de woorden van de montagelijsten. Een rij die "
-"volgt uit een andere wijziging, zegt onder **Omdat** waarom, zoals \"de "
-"partner van zijn twinhuls, 101.15 op -101G1:+#1, heeft een andere "
-"doorsnede\". \"Niet vermeld: draden die alleen op een pagina verschoven of "
-"een andere route kregen, en een nieuw draadnummer.\""
 
-#: src/how-to/workshop-lists.md:62
+#: src/how-to/workshop-lists.md:66
 msgid ""
 "**Export…** writes the rework list as an Excel file or a CSV; **Labels for "
-"these changes…** opens Labels… on the labels the list names. A project "
-"without a release says \"This project has no released revision yet: the "
-"rework list compares with a release. Release it on the Check tab, or choose "
-"an archive file.\""
+"these changes…** opens Labels… on the labels of the change: those of what "
+"goes in new and of wires laid anew, and every label whose text changed. An "
+"end only re-made or moved keeps its marker. A project without a release says "
+"\"This project has no released revision yet: the rework list compares with a "
+"release. Release it on the Check tab, or choose an archive file.\""
 msgstr ""
 "**Exporteren…** schrijft de wijzigingslijst als Excel-bestand of als CSV; "
-"**Labels voor deze wijzigingen…** opent Labels… op de labels die de lijst "
-"noemt. Een project zonder vrijgave zegt \"Dit project heeft nog geen "
+"**Labels voor deze wijzigingen…** opent Labels… op de labels van de "
+"wijziging: die van wat nieuw wordt ingebouwd en van draden die opnieuw "
+"worden gelegd, en elk label waarvan de tekst is gewijzigd. Een einde dat "
+"alleen opnieuw wordt afgewerkt of verlegd, houdt zijn merker. Een project "
+"zonder vrijgave zegt \"Dit project heeft nog geen "
 "vrijgegeven revisie: de wijzigingslijst vergelijkt met een vrijgave. Geef "
 "het vrij op het tabblad Controle, of kies een archiefbestand.\""
 
-#: src/how-to/workshop-lists.md:66
+#: src/how-to/workshop-lists.md:71
 msgid "Print the lists, or hand them over as files"
 msgstr "De lijsten afdrukken, of ze als bestanden overdragen"
 
-#: src/how-to/workshop-lists.md:68
+#: src/how-to/workshop-lists.md:73
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -6127,7 +6129,7 @@ msgstr ""
 "`907-907.5`; of open de pagina van de lijst en kies **Huidige pagina**. "
 "**PDF exporteren…** schrijft elke pagina, de lijsten erbij."
 
-#: src/how-to/workshop-lists.md:71
+#: src/how-to/workshop-lists.md:76
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -6152,7 +6154,7 @@ msgstr ""
 "`ew export wires` en `ew export report` één lijst ([De opdrachtregel "
 "gebruiken op het voorbeeldproject](headless-workflow.md))."
 
-#: src/how-to/workshop-lists.md:80
+#: src/how-to/workshop-lists.md:85
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
@@ -6209,20 +6211,27 @@ msgstr ""
 #: src/how-to/workshop-package.md:16
 msgid ""
 "Under **Labels**, choose **Every label**, or, after a release, only those "
-"changed since it (**Changed since V1.0**). Where it cannot be chosen, its "
-"place says why: before the first release \"Changed since a release: none "
-"yet, the project has no released revision\", and after one whose archive is "
-"not beside the project, that the archive is not found, as the Rework list "
-"says it."
+"changed since it (**Changed since V1.0**): the labels of what goes in new "
+"and of wires laid anew, and every label whose text changed, listed under why "
+"they are there before you print them. Their files end with \"changed since "
+"V1.0\", such as `SAMPLE-E Wire markers EW-GEN-MRK-1 changed since "
+"V1.0.xlsx`. Where it cannot be chosen, its place says why: before the first "
+"release \"Changed since a release: none yet, the project has no released "
+"revision\", and after one whose archive is not beside the project, that the "
+"archive is not found, as the Rework list says it."
 msgstr ""
 "Kies onder **Labels** **Alle labels**, of, na een vrijgave, alleen de labels "
-"die sinds die vrijgave zijn gewijzigd (**Gewijzigd sinds V1.0**). Waar die "
+"die sinds die vrijgave zijn gewijzigd (**Gewijzigd sinds V1.0**): de labels "
+"van wat nieuw wordt ingebouwd en van draden die opnieuw worden gelegd, en elk "
+"label waarvan de tekst is gewijzigd, gegroepeerd naar waarom ze erbij horen, "
+"voordat u ze afdrukt. Hun bestanden eindigen op \"gewijzigd sinds V1.0\", "
+"zoals `SAMPLE-E Draadmerkers EW-GEN-MRK-1 gewijzigd sinds V1.0.xlsx`. Waar die "
 "keuze niet kan, zegt haar plaats waarom: voor de eerste vrijgave \"Gewijzigd "
 "sinds een vrijgave: nog geen, het project heeft geen vrijgegeven revisie\", "
 "en na een vrijgave waarvan het archief niet naast het project staat, dat het "
 "archief niet gevonden is, zoals de wijzigingslijst het zegt."
 
-#: src/how-to/workshop-package.md:20
+#: src/how-to/workshop-package.md:22
 msgid ""
 "The line **Label file** says the form of the files and their columns, such "
 "as \"Excel · Text 1, Text 2, Text 3, Copies, For\". **Change…** sets, for "
@@ -6238,7 +6247,7 @@ msgstr ""
 "kolommen** zet de algemene terug. Uw labelprogramma importeert het "
 "Excel-bestand en koppelt zijn kolommen één keer."
 
-#: src/how-to/workshop-package.md:24
+#: src/how-to/workshop-package.md:26
 msgid ""
 "A line such as \"1 label does not fit its marker part\" counts the labels "
 "too long for their marker; **Show** lists them."
@@ -6246,7 +6255,7 @@ msgstr ""
 "Een regel zoals \"1 label past niet op zijn merkerartikel\" telt de labels "
 "die te lang zijn voor hun merker; **Tonen** noemt ze."
 
-#: src/how-to/workshop-package.md:26
+#: src/how-to/workshop-package.md:28
 msgid ""
 "Untick the files you do not need and choose **Export…**, then the folder. "
 "The toast says, for example, \"Wrote 6 label files to …\". A CSV writes each "
@@ -6260,11 +6269,11 @@ msgstr ""
 "spreadsheet geopend, wordt een waarde die begint met `-`, `+` of `=` als "
 "formule gelezen, dus open daar het Excel-bestand."
 
-#: src/how-to/workshop-package.md:30
+#: src/how-to/workshop-package.md:32
 msgid "The drawings for drilling"
 msgstr "De boortekeningen"
 
-#: src/how-to/workshop-package.md:32
+#: src/how-to/workshop-package.md:34
 msgid ""
 "Choose **Output ▸ Workshop ▸ Drilling…** (greyed with \"No surface of this "
 "project has holes yet.\" while no surface has any). The form \"Export the "
@@ -6280,7 +6289,7 @@ msgstr ""
 "bestanden, zoals \"Deur · pagina 904 · 8 gaten · 9 bladen · +CAB Deur "
 "boormal.pdf, +CAB Deur.dxf\", met een vinkje."
 
-#: src/how-to/workshop-package.md:36
+#: src/how-to/workshop-package.md:38
 msgid ""
 "Choose **Template to print at full size (PDF)**, **DXF for a machine** or "
 "both, the **Paper** (A4 or A3) and the **Folder** (Drilling, beside the "
@@ -6297,7 +6306,7 @@ msgstr ""
 "bestanden geschreven naar Boortekeningen: een boormal en een DXF voor elk "
 "van Montageplaat, Deur, Onderkant\"."
 
-#: src/how-to/workshop-package.md:40
+#: src/how-to/workshop-package.md:42
 msgid ""
 "Print a template at actual size, not fitted to the page, and measure its 100 "
 "mm bar. Tape the sheets together at their crosses, lay the template's two "
@@ -6313,11 +6322,11 @@ msgstr ""
 "heeft zijn 0,0 in de hoek waarvandaan de gaten van het vlak worden gemeten, "
 "en een laag voor elke manier om een gat te maken."
 
-#: src/how-to/workshop-package.md:45
+#: src/how-to/workshop-package.md:47
 msgid "The package"
 msgstr "Het pakket"
 
-#: src/how-to/workshop-package.md:47
+#: src/how-to/workshop-package.md:49
 msgid ""
 "Choose **Output ▸ Workshop ▸ Package…** (the command bar's button reads "
 "Package). The dialog \"Package for the workshop\" has two panes."
@@ -6325,7 +6334,7 @@ msgstr ""
 "Kies **Uitvoer ▸ Werkplaats ▸ Pakket…** (op de knop in de opdrachtbalk staat "
 "Pakket). Het venster \"Pakket voor de werkplaats\" heeft twee delen."
 
-#: src/how-to/workshop-package.md:49
+#: src/how-to/workshop-package.md:51
 msgid ""
 "On the left, **What goes in**: the drawings, the wire list, the assembly "
 "lists, the cut list, the consumables, the hole table, the label files and "
@@ -6350,7 +6359,7 @@ msgstr ""
 "adereindhuls, met **Artikel bewerken…**, dat dat artikel in Artikelen bij "
 "het veld opent; **Wijzigen…** wijzigt de vorm van het labelbestand."
 
-#: src/how-to/workshop-package.md:56
+#: src/how-to/workshop-package.md:58
 msgid ""
 "On the right, always in view, **Before it goes to the workshop** shows the "
 "release check: \"Ready: nothing stands in the way.\", or what stands, such "
@@ -6371,7 +6380,7 @@ msgstr ""
 "zoals **Markeren als niet gebruikt**, toont dat voor het venster; pas het "
 "toe, en het venster is terug met de bevinding hersteld."
 
-#: src/how-to/workshop-package.md:61
+#: src/how-to/workshop-package.md:63
 msgid ""
 "A wire without a length stops nothing. The right pane and the package's "
 "contents name the wires without a length and say why, such as \"2 wires have "
@@ -6383,7 +6392,7 @@ msgstr ""
 "hebben geen lengte: van elk wordt één einde ter plaatse gemaakt\", of dat "
 "Routeren een draad van de kast er een geeft."
 
-#: src/how-to/workshop-package.md:64
+#: src/how-to/workshop-package.md:66
 msgid ""
 "Below, the revision decides draft or release. While a revision is open, such "
 "as \"V1.0 is open, not released.\", the package is a draft: \"The package is "
@@ -6398,7 +6407,7 @@ msgstr ""
 "manifest en het inhoudsbestand.\" Het pakket van een vrijgegeven revisie "
 "draagt geen markering, en een tweede pakket ervan is hetzelfde bestand."
 
-#: src/how-to/workshop-package.md:68
+#: src/how-to/workshop-package.md:70
 msgid ""
 "To hand the package to someone outside the company, tick **Without personal "
 "data**: it leaves out the name and the address of each party marked as "
@@ -6411,7 +6420,7 @@ msgstr ""
 "zonder zo'n partij zegt \"Geen partij van dit project is gemarkeerd als "
 "persoonsgegevens (Projecteigenschappen ▸ Partijen)\"."
 
-#: src/how-to/workshop-package.md:71
+#: src/how-to/workshop-package.md:73
 msgid ""
 "Under **File**, **Choose…** sets where the ZIP goes, such as `SAMPLE-E V1.0 "
 "draft package.zip`. Choose **Write draft package** (or **Write package** for "
@@ -6425,11 +6434,11 @@ msgstr ""
 "wordt eerst gevraagd (\"… bestaat al. Vervangen?\"). Het pakket wordt "
 "geschreven als taak, en de toast noemt het bestand met **In map tonen**."
 
-#: src/how-to/workshop-package.md:75
+#: src/how-to/workshop-package.md:77
 msgid "What the shop finds in the ZIP"
 msgstr "Wat de werkplaats in het ZIP-bestand vindt"
 
-#: src/how-to/workshop-package.md:77
+#: src/how-to/workshop-package.md:79
 msgid ""
 "At the top, `Contents.txt`, which says the revision, whether it is a draft, "
 "what the release check found, which wires have no length and why, what the "
@@ -6443,7 +6452,7 @@ msgstr ""
 "van haar artikelen, hoe u de papieren leest, en wat elk bestand is; en de "
 "tekeningen als één PDF, elke pagina in paginavolgorde."
 
-#: src/how-to/workshop-package.md:80
+#: src/how-to/workshop-package.md:82
 msgid ""
 "In `Lists`, each workshop list as an Excel file with the columns its page "
 "prints; in `Labels`, the label files; in `Drilling`, the template and the "
@@ -6455,7 +6464,20 @@ msgstr ""
 "per vlak met gaten de boormal en de DXF. Daarnaast `manifest.json`, dezelfde "
 "lijst voor een programma, met een SHA-256 van elk bestand."
 
-#: src/how-to/workshop-package.md:83
+#: src/how-to/workshop-package.md:84
+msgid ""
+"After a release, the package of a change holds the rework list too: under "
+"**What goes in** the row **Rework list**, ticked, says \"the work since "
+"V1.0: 8 rows in the order of work, 12 labels of the change\". `Lists` then "
+"holds `SAMPLE-E Rework list since V1.0.xlsx`, the work in the built cabinet "
+"in the order a fitter does it, and `Labels` the label files of the change "
+"beside the whole ones, each ending with \"changed since V1.0\". "
+"`Contents.txt` says first that the work since V1.0 is the rework list and "
+"that the other papers are the whole cabinet as it will be. Untick the row to "
+"send the whole set alone."
+msgstr ""
+
+#: src/how-to/workshop-package.md:91
 msgid ""
 "The same three exports run on the command line: `ew export labels`, `ew "
 "export drilling` and `ew export package` ([Use the command line on the "
@@ -13155,6 +13177,27 @@ msgid ""
 "model, so it cannot go stale. **In the window:** **Page ▸ Go ▸ Follow "
 "cross-reference**."
 msgstr ""
+
+#~ msgid ""
+#~ "A line counts the work, then one row per thing the fitter does, in the order "
+#~ "he does it: Pull, Replace, Move end, Re-make end, Check length, Re-mark, "
+#~ "Re-label, Remove device, Mount device, Add and the others, each with what "
+#~ "changes. Mount device and Remove device say where the device goes or stood, "
+#~ "in the words of the assembly lists. A row that follows from another change "
+#~ "says why under **Because**, such as \"its twin ferrule's partner 101.15 at "
+#~ "-101G1:+#1 changed size\". \"Not listed: wires that only moved on a page or "
+#~ "took another route, and a new wire number.\""
+#~ msgstr ""
+#~ "Een regel telt het werk, daarna volgt één rij per handeling van de monteur, "
+#~ "in de volgorde waarin hij ze doet: Uittrekken, Vervangen, Einde verleggen, "
+#~ "Einde opnieuw afwerken, Lengte nakijken, Merker vervangen, Label vervangen, "
+#~ "Apparaat verwijderen, Apparaat monteren, Toevoegen en de andere, elk met wat "
+#~ "er verandert. Apparaat monteren en Apparaat verwijderen zeggen waar het "
+#~ "apparaat komt of stond, in de woorden van de montagelijsten. Een rij die "
+#~ "volgt uit een andere wijziging, zegt onder **Omdat** waarom, zoals \"de "
+#~ "partner van zijn twinhuls, 101.15 op -101G1:+#1, heeft een andere "
+#~ "doorsnede\". \"Niet vermeld: draden die alleen op een pagina verschoven of "
+#~ "een andere route kregen, en een nieuw draadnummer.\""
 
 #~ msgid ""
 #~ "**Typed by hand**: each wire that keeps the length typed for it, such as "

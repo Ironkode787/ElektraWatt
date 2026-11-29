@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-11-28T21:22:28Z\n"
+"POT-Creation-Date: 2026-11-29T01:03:27Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3562,17 +3562,18 @@ msgid ""
 "workshop stock and of its parts' data, such as a size no wire part of the "
 "stock matches; neither stops anything. `--leave-out labels` leaves a member "
 "out (the members are `pages`, `wire_list`, `assembly_list`, `cut_list`, "
-"`consumables`, `hole_table`, `labels` and `drilling`), and "
-"`--omit-personal-data` leaves out the name and the address of each party "
-"marked as personal data. A package of a released revision is refused, with "
-"exit code 2, while an error of the release check stands."
+"`consumables`, `hole_table`, `labels`, `drilling` and, with a release behind "
+"the project, `rework`), and `--omit-personal-data` leaves out the name and "
+"the address of each party marked as personal data. A package of a released "
+"revision is refused, with exit code 2, while an error of the release check "
+"stands."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:295
+#: src/how-to/headless-workflow.md:296
 msgid "What you have done"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:297
+#: src/how-to/headless-workflow.md:298
 msgid ""
 "You checked a project and read the exit code, wrote its pages as PDF and "
 "SVG, exported a cable list and a bill of materials, queried the project in "
@@ -3582,24 +3583,24 @@ msgid ""
 "locking it and never need a display."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:302
+#: src/how-to/headless-workflow.md:303
 msgid "Where to go next"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:304
+#: src/how-to/headless-workflow.md:305
 msgid ""
 "The [command reference](../reference/commands/index.md) lists the commands "
 "that change a project, and the [rule reference](../reference/rules/index.md) "
 "the rules that `ew check` runs."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:306
+#: src/how-to/headless-workflow.md:307
 msgid ""
 "More [how-to guides](index.md) for single tasks, such as checking a project "
 "in a CI job, will follow this one."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:307
+#: src/how-to/headless-workflow.md:308
 msgid ""
 "The [explanation](../explanation/index.md) section links the design of the "
 "model and of the check engine."
@@ -4592,30 +4593,38 @@ msgstr ""
 
 #: src/how-to/workshop-lists.md:56
 msgid ""
-"A line counts the work, then one row per thing the fitter does, in the order "
-"he does it: Pull, Replace, Move end, Re-make end, Check length, Re-mark, "
-"Re-label, Remove device, Mount device, Add and the others, each with what "
-"changes. Mount device and Remove device say where the device goes or stood, "
-"in the words of the assembly lists. A row that follows from another change "
-"says why under **Because**, such as \"its twin ferrule's partner 101.15 at "
-"-101G1:+#1 changed size\". \"Not listed: wires that only moved on a page or "
-"took another route, and a new wire number.\""
-msgstr ""
-
-#: src/how-to/workshop-lists.md:62
-msgid ""
-"**Export…** writes the rework list as an Excel file or a CSV; **Labels for "
-"these changes…** opens Labels… on the labels the list names. A project "
-"without a release says \"This project has no released revision yet: the "
-"rework list compares with a release. Release it on the Check tab, or choose "
-"an archive file.\""
+"A line counts the work in the order a fitter does it, then the rows stand "
+"under the steps of that order, each with its count: 1. Drill and mount, 2. "
+"Pull and take out, 3. Move and re-make ends, 4. Add and replace, 5. Mark. A "
+"row is one thing the fitter does (Mount device, Pull, Move end, Re-make end, "
+"Check length, Replace, Add, Re-mark and the others) with what changes. A "
+"wire you deleted and drew to another pin is one row, Move end, that names "
+"the end that stays, the pin it leaves and the pin it goes to, and whether it "
+"keeps its ferrule and its marker; where the wire is too short for its new "
+"way, it is a Replace that says by how much. Mount device and Remove device "
+"say where the device goes or stood, in the words of the assembly lists. A "
+"row that follows from another change says why under **Because**, such as "
+"\"its twin ferrule's partner 101.15 at -101G1:+#1 changed size\", or \"no "
+"wire part of the workshop stock matches 4 mm² DBU, so the lists name no part "
+"for it\". \"Not listed: wires that only moved on a page or took another "
+"route, and a new wire number.\""
 msgstr ""
 
 #: src/how-to/workshop-lists.md:66
+msgid ""
+"**Export…** writes the rework list as an Excel file or a CSV; **Labels for "
+"these changes…** opens Labels… on the labels of the change: those of what "
+"goes in new and of wires laid anew, and every label whose text changed. An "
+"end only re-made or moved keeps its marker. A project without a release says "
+"\"This project has no released revision yet: the rework list compares with a "
+"release. Release it on the Check tab, or choose an archive file.\""
+msgstr ""
+
+#: src/how-to/workshop-lists.md:71
 msgid "Print the lists, or hand them over as files"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:68
+#: src/how-to/workshop-lists.md:73
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -4623,7 +4632,7 @@ msgid ""
 "them."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:71
+#: src/how-to/workshop-lists.md:76
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -4637,7 +4646,7 @@ msgid ""
 "sample project](headless-workflow.md))."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:80
+#: src/how-to/workshop-lists.md:85
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
@@ -4676,14 +4685,17 @@ msgstr ""
 #: src/how-to/workshop-package.md:16
 msgid ""
 "Under **Labels**, choose **Every label**, or, after a release, only those "
-"changed since it (**Changed since V1.0**). Where it cannot be chosen, its "
-"place says why: before the first release \"Changed since a release: none "
-"yet, the project has no released revision\", and after one whose archive is "
-"not beside the project, that the archive is not found, as the Rework list "
-"says it."
+"changed since it (**Changed since V1.0**): the labels of what goes in new "
+"and of wires laid anew, and every label whose text changed, listed under why "
+"they are there before you print them. Their files end with \"changed since "
+"V1.0\", such as `SAMPLE-E Wire markers EW-GEN-MRK-1 changed since "
+"V1.0.xlsx`. Where it cannot be chosen, its place says why: before the first "
+"release \"Changed since a release: none yet, the project has no released "
+"revision\", and after one whose archive is not beside the project, that the "
+"archive is not found, as the Rework list says it."
 msgstr ""
 
-#: src/how-to/workshop-package.md:20
+#: src/how-to/workshop-package.md:22
 msgid ""
 "The line **Label file** says the form of the files and their columns, such "
 "as \"Excel · Text 1, Text 2, Text 3, Copies, For\". **Change…** sets, for "
@@ -4693,13 +4705,13 @@ msgid ""
 "once."
 msgstr ""
 
-#: src/how-to/workshop-package.md:24
+#: src/how-to/workshop-package.md:26
 msgid ""
 "A line such as \"1 label does not fit its marker part\" counts the labels "
 "too long for their marker; **Show** lists them."
 msgstr ""
 
-#: src/how-to/workshop-package.md:26
+#: src/how-to/workshop-package.md:28
 msgid ""
 "Untick the files you do not need and choose **Export…**, then the folder. "
 "The toast says, for example, \"Wrote 6 label files to …\". A CSV writes each "
@@ -4708,11 +4720,11 @@ msgid ""
 "there."
 msgstr ""
 
-#: src/how-to/workshop-package.md:30
+#: src/how-to/workshop-package.md:32
 msgid "The drawings for drilling"
 msgstr ""
 
-#: src/how-to/workshop-package.md:32
+#: src/how-to/workshop-package.md:34
 msgid ""
 "Choose **Output ▸ Workshop ▸ Drilling…** (greyed with \"No surface of this "
 "project has holes yet.\" while no surface has any). The form \"Export the "
@@ -4722,7 +4734,7 @@ msgid ""
 "Door.dxf\", with a tick."
 msgstr ""
 
-#: src/how-to/workshop-package.md:36
+#: src/how-to/workshop-package.md:38
 msgid ""
 "Choose **Template to print at full size (PDF)**, **DXF for a machine** or "
 "both, the **Paper** (A4 or A3) and the **Folder** (Drilling, beside the "
@@ -4732,7 +4744,7 @@ msgid ""
 "each of Mounting plate, Door, Bottom\"."
 msgstr ""
 
-#: src/how-to/workshop-package.md:40
+#: src/how-to/workshop-package.md:42
 msgid ""
 "Print a template at actual size, not fitted to the page, and measure its 100 "
 "mm bar. Tape the sheets together at their crosses, lay the template's two "
@@ -4742,17 +4754,17 @@ msgid ""
 "hole."
 msgstr ""
 
-#: src/how-to/workshop-package.md:45
+#: src/how-to/workshop-package.md:47
 msgid "The package"
 msgstr ""
 
-#: src/how-to/workshop-package.md:47
+#: src/how-to/workshop-package.md:49
 msgid ""
 "Choose **Output ▸ Workshop ▸ Package…** (the command bar's button reads "
 "Package). The dialog \"Package for the workshop\" has two panes."
 msgstr ""
 
-#: src/how-to/workshop-package.md:49
+#: src/how-to/workshop-package.md:51
 msgid ""
 "On the left, **What goes in**: the drawings, the wire list, the assembly "
 "lists, the cut list, the consumables, the hole table, the label files and "
@@ -4766,7 +4778,7 @@ msgid ""
 "at the field; **Change…** changes the label file's form."
 msgstr ""
 
-#: src/how-to/workshop-package.md:56
+#: src/how-to/workshop-package.md:58
 msgid ""
 "On the right, always in view, **Before it goes to the workshop** shows the "
 "release check: \"Ready: nothing stands in the way.\", or what stands, such "
@@ -4778,7 +4790,7 @@ msgid ""
 "dialog is back with the finding mended."
 msgstr ""
 
-#: src/how-to/workshop-package.md:61
+#: src/how-to/workshop-package.md:63
 msgid ""
 "A wire without a length stops nothing. The right pane and the package's "
 "contents name the wires without a length and say why, such as \"2 wires have "
@@ -4786,7 +4798,7 @@ msgid ""
 "the cabinet one."
 msgstr ""
 
-#: src/how-to/workshop-package.md:64
+#: src/how-to/workshop-package.md:66
 msgid ""
 "Below, the revision decides draft or release. While a revision is open, such "
 "as \"V1.0 is open, not released.\", the package is a draft: \"The package is "
@@ -4795,7 +4807,7 @@ msgid ""
 "carries no mark, and a second package of it is the same file."
 msgstr ""
 
-#: src/how-to/workshop-package.md:68
+#: src/how-to/workshop-package.md:70
 msgid ""
 "To hand the package to someone outside the company, tick **Without personal "
 "data**: it leaves out the name and the address of each party marked as "
@@ -4803,7 +4815,7 @@ msgid ""
 "project is marked as personal data (Project properties ▸ Parties)\"."
 msgstr ""
 
-#: src/how-to/workshop-package.md:71
+#: src/how-to/workshop-package.md:73
 msgid ""
 "Under **File**, **Choose…** sets where the ZIP goes, such as `SAMPLE-E V1.0 "
 "draft package.zip`. Choose **Write draft package** (or **Write package** for "
@@ -4812,11 +4824,11 @@ msgid ""
 "**Show in folder**."
 msgstr ""
 
-#: src/how-to/workshop-package.md:75
+#: src/how-to/workshop-package.md:77
 msgid "What the shop finds in the ZIP"
 msgstr ""
 
-#: src/how-to/workshop-package.md:77
+#: src/how-to/workshop-package.md:79
 msgid ""
 "At the top, `Contents.txt`, which says the revision, whether it is a draft, "
 "what the release check found, which wires have no length and why, what the "
@@ -4825,7 +4837,7 @@ msgid ""
 "page order."
 msgstr ""
 
-#: src/how-to/workshop-package.md:80
+#: src/how-to/workshop-package.md:82
 msgid ""
 "In `Lists`, each workshop list as an Excel file with the columns its page "
 "prints; in `Labels`, the label files; in `Drilling`, the template and the "
@@ -4833,7 +4845,20 @@ msgid ""
 "program, with a SHA-256 of each file."
 msgstr ""
 
-#: src/how-to/workshop-package.md:83
+#: src/how-to/workshop-package.md:84
+msgid ""
+"After a release, the package of a change holds the rework list too: under "
+"**What goes in** the row **Rework list**, ticked, says \"the work since "
+"V1.0: 8 rows in the order of work, 12 labels of the change\". `Lists` then "
+"holds `SAMPLE-E Rework list since V1.0.xlsx`, the work in the built cabinet "
+"in the order a fitter does it, and `Labels` the label files of the change "
+"beside the whole ones, each ending with \"changed since V1.0\". "
+"`Contents.txt` says first that the work since V1.0 is the rework list and "
+"that the other papers are the whole cabinet as it will be. Untick the row to "
+"send the whole set alone."
+msgstr ""
+
+#: src/how-to/workshop-package.md:91
 msgid ""
 "The same three exports run on the command line: `ew export labels`, `ew "
 "export drilling` and `ew export package` ([Use the command line on the "
