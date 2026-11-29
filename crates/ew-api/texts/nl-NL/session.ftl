@@ -296,6 +296,7 @@ error-part-bus-twice = Interface { $p0 } staat er twee keer; geef elke rij een e
 error-part-new-id = Er kon geen nieuw artikel worden gemaakt: het systeem gaf geen willekeurig getal; probeer het opnieuw
 error-part-exists = { $p1 } { $p0 } staat al in Mijn artikelen of in dit project: open het in de lijst, of geef het nieuwe artikel een eigen artikelnummer
 error-part-library = { $p0 } kon niet worden geschreven: { $p1 }
+error-part-library-gone = Een bibliotheek waarin deze opslag schrijft, staat niet meer bij je bibliotheken: voeg haar opnieuw toe in de navigator Bibliotheken en sla daarna opnieuw op
 error-part-no-my-parts = Zonder open project wordt een nieuw artikel in Mijn artikelen bewaard, en Mijn artikelen kan hier niet worden gemaakt: open een project om het artikel daarin te bewaren
 error-part-keep-no-my-parts = Mijn artikelen kan hier niet worden gemaakt, want dit venster heeft er geen eigen map voor: het artikel blijft in dit project
 error-part-other-version-held = Dit project bevat { $p0 } in versie { $p1 }, en de bibliotheek heeft { $p2 }: werk het eerst bij vanuit de navigator Bibliotheken en sla daarna opnieuw op

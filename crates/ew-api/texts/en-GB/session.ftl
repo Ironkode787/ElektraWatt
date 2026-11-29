@@ -307,6 +307,7 @@ error-part-bus-twice = Interface { $p0 } is listed twice; give each row its own 
 error-part-new-id = No new part could be made: the system gave no random number; try again
 error-part-exists = { $p1 } { $p0 } is in My parts or in this project already: open it from the list, or give the new part a part number of its own
 error-part-library = { $p0 } could not be written: { $p1 }
+error-part-library-gone = A library this Save writes to is no longer among your libraries: add it again in the Libraries navigator, then save again
 error-part-no-my-parts = With no project open a new part is saved in My parts, and My parts cannot be made here: open a project to keep the part in it
 error-part-keep-no-my-parts = My parts cannot be made here, as this window has no folder of its own for it: the part stays in this project
 error-part-other-version-held = This project holds { $p0 } at version { $p1 }, and its library has { $p2 }: update it from the Libraries navigator first, then save again

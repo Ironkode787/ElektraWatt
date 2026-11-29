@@ -1401,26 +1401,8 @@ impl ShellModel {
         let symbol_of = |i: &Option<symbols::DraftIdentity>| i.as_ref().map(|i| i.symbol);
         let note = (before.is_some() && symbol_of(&before) != symbol_of(&draft.identity))
             .then(|| strings::format(key!("symbol-saved-new"), &[&draft.key]));
-        let library = registry
-            .libraries()
-            .into_iter()
-            .find(|l| l.id == target)
-            .map(|l| {
-                if !l.name.trim().is_empty() {
-                    l.name
-                } else if !l.key.trim().is_empty() {
-                    l.key
-                } else {
-                    l.path
-                        .as_deref()
-                        .and_then(|p| p.file_name())
-                        .and_then(|n| n.to_str())
-                        .unwrap_or_default()
-                        .to_owned()
-                }
-            })
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| target.to_string());
+        // The library it was just saved into is among the registry's.
+        let library = registry.library_name(target).ok_or_else(damaged)?;
         self.config.libraries = Some(tiers);
         // The libraries the place reads, the project's or (no project) its own over the libraries alone, are those it
         // was saved into: a piece takes it, the Symbols shelf lists it.

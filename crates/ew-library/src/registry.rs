@@ -62,6 +62,24 @@ pub struct LibraryInfo {
     pub findings: Vec<String>,
 }
 
+impl LibraryInfo {
+    /// The name a person reads for the library: its display name, else its key, else its folder's name. A library the
+    /// program makes always has a name and a key; a hand-made manifest without them is called by its folder.
+    pub fn display_name(&self) -> String {
+        let folder = self
+            .path
+            .as_deref()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        [self.name.trim(), self.key.trim(), folder.trim()]
+            .into_iter()
+            .find(|s| !s.is_empty())
+            .unwrap_or_default()
+            .to_owned()
+    }
+}
+
 /// A fault-injection point of [`Registry::write`] (doc 05 §5.6's harness for the library writer): the write stops
 /// there as a killed process would, leaving the files as they are, the lock included.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -886,6 +904,15 @@ impl Registry {
         self.libs.iter().map(|l| l.info.clone()).collect()
     }
 
+    /// The name a person reads for library `id` ([`LibraryInfo::display_name`]); `None` when it is not among this
+    /// registry's libraries.
+    pub fn library_name(&self, id: Uuid) -> Option<String> {
+        self.libs
+            .iter()
+            .find(|l| l.info.id == id)
+            .map(|l| l.info.display_name())
+    }
+
     /// The tiers this registry was opened on.
     pub fn tiers(&self) -> &LibraryTiers {
         &self.tiers
@@ -1417,6 +1444,29 @@ fn kept_line_id(line: &str) -> Uuid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A library is named by its name, else its key, else its folder: never by its identifier.
+    #[test]
+    fn a_library_without_a_name_is_called_by_its_key_then_its_folder() {
+        let mut info = LibraryInfo {
+            id: Uuid::nil(),
+            key: "own-parts".into(),
+            name: "  ".into(),
+            tier: Tier::User,
+            version: "0.1.0".into(),
+            licence: "CC0-1.0".into(),
+            writable: true,
+            path: Some(PathBuf::from("libs").join("shop.ewlib")),
+            generation: 1,
+            index: IndexState::Fresh,
+            findings: Vec::new(),
+        };
+        assert_eq!(info.display_name(), "own-parts");
+        info.key.clear();
+        assert_eq!(info.display_name(), "shop.ewlib");
+        info.name = "Shop parts".into();
+        assert_eq!(info.display_name(), "Shop parts");
+    }
 
     #[test]
     fn versions_order_as_semver() {

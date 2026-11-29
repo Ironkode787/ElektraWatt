@@ -197,13 +197,7 @@ impl Session {
                 self.keep_named(&mut value, lib, &mut kept).map_err(|e| (i, e))?;
                 item = serde_json::from_value(value).map_err(bad)?;
             }
-            let failed = |e: String| {
-                let name = self.library_name(lib);
-                (
-                    i,
-                    PartDraftError::Field(message("part", key!("error-part-library"), &[&name, &e])),
-                )
-            };
+            let failed = |e: String| (i, PartDraftError::Field(self.library_failed(lib, &e)));
             // The library's own version of the item: a later one written meanwhile is the base of the next.
             let current = self
                 .libraries()
@@ -245,15 +239,8 @@ impl Session {
             .keys()
             .find(|l| !infos.iter().any(|i| i.id == **l && i.writable))
         {
-            let name = self.library_name(*lib);
-            return Err((
-                0,
-                PartDraftError::Field(message(
-                    "part",
-                    key!("error-part-library"),
-                    &[&name, &crate::library::LibraryError::ReadOnly.to_string()],
-                )),
-            ));
+            let why = crate::library::LibraryError::ReadOnly.to_string();
+            return Err((0, PartDraftError::Field(self.library_failed(*lib, &why))));
         }
         // What comes into the project: the kept parts as they will be written, and what the new versions and the kept
         // parts name that the project lacks, from the libraries as they are now.
@@ -292,11 +279,7 @@ impl Session {
         let forced: Vec<Uuid> = (kept.items.iter())
             .map(|i| ew_ids::v5::lib_copy_id::<Part>(lib, *i).as_uuid())
             .collect();
-        let target_name = writes
-            .keys()
-            .next()
-            .map(|l| self.library_name(*l))
-            .unwrap_or_else(|| self.library_name(lib));
+        let target = writes.keys().next().copied().unwrap_or(lib);
         let (plan, command) = if held_new.is_empty() {
             let command = kept.moves.split_first().map(|(first, also)| {
                 let copies = docs.iter().filter_map(|d| serde_json::to_value(d).ok()).collect();
@@ -306,10 +289,12 @@ impl Session {
         } else {
             let plan = self
                 .update_keeping(&docs, &forced, &kept.moves, &[])
-                .map_err(|e| (0, self.save_error(&target_name, &e)))?;
+                .map_err(|e| (0, self.save_error(target, &e)))?;
             (Some(plan), None)
         };
-        let names: BTreeMap<Uuid, String> = writes.keys().map(|l| (*l, self.library_name(*l))).collect();
+        let names: BTreeMap<Uuid, String> = (writes.keys())
+            .filter_map(|l| Some((*l, self.libraries().library_name(*l)?)))
+            .collect();
         Ok(OwnSave {
             count,
             plan,
@@ -342,13 +327,10 @@ impl Session {
         let mut done: Vec<String> = Vec::new();
         for (lib, docs) in &save.writes {
             if let Err(e) = self.libraries_mut().write(*lib, docs) {
-                let lib_name = save
-                    .names
-                    .get(lib)
-                    .filter(|s| !s.trim().is_empty())
-                    .cloned()
-                    .unwrap_or_else(|| self.library_name(*lib));
-                let why = message("part", key!("error-part-library"), &[&lib_name, &e.to_string()]);
+                let why = match save.names.get(lib) {
+                    Some(name) => message("part", key!("error-part-library"), &[name, &e.to_string()]),
+                    None => self.library_failed(*lib, &e.to_string()),
+                };
                 let rest: Vec<String> = (save.writes.iter())
                     .skip_while(|(l, _)| *l != lib)
                     .flat_map(|(_, d)| numbers(d))
