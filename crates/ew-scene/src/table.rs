@@ -82,8 +82,28 @@ pub enum TableRowKind {
     /// A data row: one text per column.
     #[default]
     Data,
+    /// A wrapped continuation line of a [`TableRowKind::Data`] row: drawn without a separator rule above it.
+    Continuation,
     /// A heading (also a group header or footer): the first text spans every column.
     Heading,
+    /// A wrapped continuation line of a [`TableRowKind::Heading`] row: spans every column without a separator rule
+    /// above it.
+    HeadingContinuation,
+}
+
+impl TableRowKind {
+    /// Whether this row continues the logical row above it without a horizontal separator rule.
+    pub fn is_continuation(self) -> bool {
+        matches!(
+            self,
+            TableRowKind::Continuation | TableRowKind::HeadingContinuation
+        )
+    }
+
+    /// Whether this row spans every column (`Heading` or `HeadingContinuation`).
+    pub fn is_heading(self) -> bool {
+        matches!(self, TableRowKind::Heading | TableRowKind::HeadingContinuation)
+    }
 }
 
 /// One printed row.
@@ -137,6 +157,9 @@ pub struct TableView {
     pub caption: Option<String>,
     /// The line under the last row drawn (the block's legend), `None` for none.
     pub legend: Option<String>,
+    /// Precomputed column edges in sheet coordinates (`columns.len() + 1`), when wrapping and pagination already
+    /// widened them over the page's logical rows; `None` lets [`lower_table`] run [`widened`].
+    pub edges: Option<Vec<Nm>>,
 }
 
 /// What lowering a table found.
@@ -296,6 +319,132 @@ pub(crate) fn push_cell(
     out.items.extend(carriers);
 }
 
+/// The horizontal space in page coordinates available inside a cell spanning sheet edges `left..right`.
+fn avail_page_width(left: Nm, right: Nm, sheet: SheetMap) -> i64 {
+    let x0 = sheet.unapply(Pt2::new(left, Nm(0))).x.0;
+    let x1 = sheet.unapply(Pt2::new(right, Nm(0))).x.0;
+    (x1 - x0 - 2 * CELL_PADDING.0).max(0)
+}
+
+/// Moves column boundaries from `lacking` and `spare` widths without changing `edges[0]` or `edges[n]`.
+fn redistribute_widths(mut edges: Vec<Nm>, lacking: &[i64], spare: &[i64]) -> Vec<Nm> {
+    let n = lacking.len();
+    let lack: i64 = lacking.iter().sum();
+    let room: i64 = spare.iter().sum();
+    let moved = lack.min(room);
+    if moved == 0 {
+        return edges;
+    }
+    let share = |part: i64, whole: i64| {
+        i64::try_from(i128::from(moved) * i128::from(part) / i128::from(whole)).unwrap_or(0)
+    };
+    let mut out = Vec::with_capacity(n + 1);
+    out.push(edges[0]);
+    for c in 0..n {
+        let w = edges[c + 1].0 - edges[c].0;
+        let grow = if lacking[c] > 0 {
+            share(lacking[c], lack)
+        } else {
+            0
+        };
+        let give = if spare[c] > 0 { share(spare[c], room) } else { 0 };
+        let last = *out.last().unwrap_or(&edges[0]);
+        out.push(Nm(last.0 + w + grow - give));
+    }
+    // The rounding's remainder stays in the last column: the right edge is the table's.
+    if let Some(last) = out.last_mut() {
+        *last = edges.pop().unwrap_or(edges[0]);
+    }
+    out
+}
+
+/// The column edges widened from precomputed column widths at full size (`need`), smallest size (`need_floor`),
+/// header smallest size (`header_floor`), and whether any text in the column hits shrink limit (`cuts`). Shared by
+/// [`widened`] and [`MeasuredTable`].
+fn widened_from_needs(
+    columns: &[TableColumn],
+    mut edges: Vec<Nm>,
+    need: &[i64],
+    need_floor: &[i64],
+    header_floor: &[i64],
+    cuts: &[bool],
+) -> Vec<Nm> {
+    let n = columns.len();
+    // Headers never wrap: satisfy every weighted column's header floor first, before wrapping body columns draw down
+    // the room.
+    let h_lacking: Vec<i64> = (0..n)
+        .map(|c| {
+            if columns[c].weight > 0 {
+                (header_floor[c] - (edges[c + 1].0 - edges[c].0)).max(0)
+            } else {
+                0
+            }
+        })
+        .collect();
+    let h_lack: i64 = h_lacking.iter().sum();
+    if h_lack > 0 {
+        let non_cut_spare = |floors: &[i64]| -> Vec<i64> {
+            (0..n)
+                .map(|c| {
+                    if columns[c].weight > 0 && !cuts[c] && h_lacking[c] == 0 {
+                        (edges[c + 1].0 - edges[c].0 - floors[c].max(header_floor[c])).max(0)
+                    } else {
+                        0
+                    }
+                })
+                .collect()
+        };
+        let mut h_spare = non_cut_spare(need);
+        if h_spare.iter().sum::<i64>() < h_lack {
+            h_spare = non_cut_spare(need_floor);
+        }
+        if h_spare.iter().sum::<i64>() < h_lack {
+            h_spare = (0..n)
+                .map(|c| {
+                    if columns[c].weight > 0 && h_lacking[c] == 0 {
+                        (edges[c + 1].0 - edges[c].0 - header_floor[c]).max(0)
+                    } else {
+                        0
+                    }
+                })
+                .collect();
+        }
+        edges = redistribute_widths(edges, &h_lacking, &h_spare);
+    }
+
+    let width = |c: usize| edges[c + 1].0 - edges[c].0;
+    let lacking_at = |target: &[i64]| -> Vec<i64> {
+        (0..n)
+            .map(|c| if cuts[c] { (target[c] - width(c)).max(0) } else { 0 })
+            .collect()
+    };
+    let spare_at = |target: &[i64]| -> Vec<i64> {
+        (0..n)
+            .map(|c| {
+                if columns[c].weight > 0 && !cuts[c] {
+                    (width(c) - target[c].max(header_floor[c])).max(0)
+                } else {
+                    0
+                }
+            })
+            .collect()
+    };
+    let mut lacking = lacking_at(need);
+    let lack: i64 = lacking.iter().sum();
+    if lack == 0 {
+        return edges;
+    }
+    let mut spare = spare_at(need);
+    // Where the room the other columns spare at the full size is not enough (a table of many columns, whose texts
+    // print smaller than the full size), each cut column takes what it lacks at the smallest size, from the room the
+    // others spare at that size: no text is cut while the columns hold them all at that size.
+    if spare.iter().sum::<i64>() < lack {
+        lacking = lacking_at(need_floor);
+        spare = spare_at(need_floor);
+    }
+    redistribute_widths(edges, &lacking, &spare)
+}
+
 /// The column edges with room given to a column whose text would be cut (the parts list's descriptions read
 /// "PLC CPU with PROFINET and …" in a smaller size beside columns with room to spare). Where a text of the page's
 /// header or data rows would be cut with an ellipsis at the smallest size in its column, each column whose texts
@@ -321,25 +470,37 @@ fn widened(
             view.rows
                 .iter()
                 .take(max_rows)
-                .filter(|r| r.kind == TableRowKind::Data)
+                .filter(|r| matches!(r.kind, TableRowKind::Data | TableRowKind::Continuation))
                 .filter_map(move |r| r.cells.get(c).map(String::as_str)),
         )
     };
     let pad = 2 * CELL_PADDING.0;
     let n = view.columns.len();
-    let width = |c: usize| edges[c + 1].0 - edges[c].0;
-    // The widest text of each column in `style`, with its padding.
-    let widest = |c: usize, style: &TextStyle| {
+    // The widest text of each column in `style` (scaled to sheet coordinates, plus 64 nm rounding headroom so
+    // `unapply(edges)` never falls a nanometre short of `adv + pad`), with its padding.
+    let widest = |c: usize, st: &TextStyle| {
         texts(c)
             .filter(|s| !s.is_empty())
-            .map(|s| fonts.shape(s, style, None).advance().0 + pad)
+            .map(|s| sheet.scale_len(Nm(fonts.shape(s, st, None).advance().0 + pad)).0 + 64)
             .max()
             .unwrap_or(0)
     };
-    // At the full size, and at the smallest size shrink-to-fit goes to.
-    let need: Vec<i64> = (0..n).map(|c| widest(c, style)).collect();
     let floor = style.with_size(min_size(fonts, style, MIN_CAP_HEIGHT, sheet).min(style.size));
+    let need: Vec<i64> = (0..n).map(|c| widest(c, style)).collect();
     let need_floor: Vec<i64> = (0..n).map(|c| widest(c, &floor)).collect();
+    let header_floor: Vec<i64> = (0..n)
+        .map(|c| {
+            let h = &view.columns[c].header;
+            if view.columns[c].weight > 0 && !h.is_empty() {
+                sheet
+                    .scale_len(Nm(fonts.shape(h, &floor, None).advance().0 + pad))
+                    .0
+                    + 64
+            } else {
+                0
+            }
+        })
+        .collect();
     let cut = |c: usize| {
         let rect = Rect::from_points(
             sheet.unapply(Pt2::new(edges[c], top)),
@@ -364,61 +525,465 @@ fn widened(
         })
     };
     let cuts: Vec<bool> = (0..n).map(|c| view.columns[c].weight > 0 && cut(c)).collect();
-    let lacking_at = |need: &[i64]| -> Vec<i64> {
-        (0..n)
-            .map(|c| if cuts[c] { (need[c] - width(c)).max(0) } else { 0 })
-            .collect()
-    };
-    let spare_at = |need: &[i64]| -> Vec<i64> {
-        (0..n)
-            .map(|c| {
-                if view.columns[c].weight > 0 && !cuts[c] {
-                    (width(c) - need[c]).max(0)
-                } else {
-                    0
+    widened_from_needs(&view.columns, edges, &need, &need_floor, &header_floor, &cuts)
+}
+
+/// Breaks `s` into line byte ranges when `adv_floor > avail_w` (so no wrapped line hits `ShrinkLimit` in
+/// [`push_cell`]), keeping `"A … B"` ranges together across line breaks; returns `[0..s.len()]` when one line already
+/// fits at `floor` or `avail_w <= 0`.
+fn wrap_cell_ranges(
+    s: &str,
+    fonts: &FontSet,
+    style: &TextStyle,
+    floor: &TextStyle,
+    avail_w: i64,
+    adv_floor: i64,
+) -> Vec<Range<usize>> {
+    if s.is_empty() || avail_w <= 0 || adv_floor <= avail_w {
+        return std::iter::once(0..s.len()).collect();
+    }
+    let mut out: Vec<Range<usize>> = Vec::new();
+    let mut cursor = 0usize;
+    while cursor < s.len() {
+        while cursor < s.len() && s.as_bytes()[cursor] == b' ' {
+            cursor += 1;
+        }
+        if cursor >= s.len() {
+            break;
+        }
+        let rest = &s[cursor..];
+        let shaped = fonts.shape(rest, style, Some(Nm(avail_w)));
+        let first_end = shaped.lines.first().map_or(rest.len(), |l| l.text.end);
+        let mut end = cursor + rest[..first_end].trim_end_matches(' ').len();
+        if end <= cursor {
+            end = cursor + rest.chars().next().map_or(rest.len(), char::len_utf8);
+        }
+        if end < s.len() {
+            let back_sp = if s[cursor..end].ends_with(" …") {
+                let before = end - " …".len();
+                s[cursor..before].rfind(' ')
+            } else if s[end..].trim_start_matches(' ').starts_with("… ") {
+                s[cursor..end].rfind(' ')
+            } else {
+                None
+            };
+            if let Some(sp) = back_sp {
+                let cand = cursor + s[cursor..cursor + sp].trim_end_matches(' ').len();
+                if cand > cursor {
+                    end = cand;
                 }
-            })
-            .collect()
-    };
-    let mut lacking = lacking_at(&need);
-    let mut lack: i64 = lacking.iter().sum();
-    if lack == 0 {
-        return edges;
+            }
+        }
+        if fonts.shape(&s[cursor..end], floor, None).advance().0 <= avail_w {
+            out.push(cursor..end);
+            cursor = end;
+            continue;
+        }
+        // Unbroken token wider than the cell at the smallest size: split on character boundaries so each slice fits.
+        let mut pos = cursor;
+        while pos < end {
+            let mut boundaries: Vec<usize> = s[pos..end]
+                .char_indices()
+                .skip(1)
+                .map(|(off, _)| pos + off)
+                .collect();
+            boundaries.push(end);
+            let mut lo = 0usize;
+            let mut hi = boundaries.len();
+            while lo + 1 < hi {
+                let mid = (lo + hi) / 2;
+                let probe = boundaries[mid];
+                if fonts.shape(&s[pos..probe], floor, None).advance().0 <= avail_w {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            let next = boundaries[lo];
+            out.push(pos..next);
+            pos = next;
+        }
+        cursor = end;
     }
-    let mut spare = spare_at(&need);
-    // Where the room the other columns spare at the full size is not enough (a table of many columns, whose texts
-    // print smaller than the full size), each cut column takes what it lacks at the smallest size, from the room the
-    // others spare at that size: no text is cut while the columns hold them all at that size.
-    if spare.iter().sum::<i64>() < lack {
-        lacking = lacking_at(&need_floor);
-        lack = lacking.iter().sum();
-        spare = spare_at(&need_floor);
-    }
-    let room: i64 = spare.iter().sum();
-    let moved = lack.min(room);
-    if moved == 0 {
-        return edges;
-    }
-    let share = |part: i64, whole: i64| {
-        i64::try_from(i128::from(moved) * i128::from(part) / i128::from(whole)).unwrap_or(0)
-    };
-    let mut out = Vec::with_capacity(n + 1);
-    out.push(edges[0]);
-    for c in 0..n {
-        let grow = if lacking[c] > 0 {
-            share(lacking[c], lack)
-        } else {
-            0
-        };
-        let give = if spare[c] > 0 { share(spare[c], room) } else { 0 };
-        let last = *out.last().unwrap_or(&edges[0]);
-        out.push(Nm(last.0 + width(c) + grow - give));
-    }
-    // The rounding's remainder stays in the last column: the right edge is the table's.
-    if let Some(last) = out.last_mut() {
-        *last = edges[n];
+    if out.is_empty() {
+        out.push(0..s.len());
     }
     out
+}
+
+/// Remaps `links` belonging to column `col` of `full_text` onto line `line_idx` (`lines[line_idx]`).
+fn remap_links(
+    links: &[&TableLink],
+    col: usize,
+    full_text: &str,
+    lines: &[Range<usize>],
+    line_idx: usize,
+) -> Vec<TableLink> {
+    let range = &lines[line_idx];
+    if full_text[range.clone()].is_empty() {
+        return Vec::new();
+    }
+    links
+        .iter()
+        .filter_map(|l| {
+            if l.target && line_idx > 0 {
+                return None;
+            }
+            match &l.span {
+                None => Some(TableLink {
+                    column: col,
+                    span: None,
+                    dest: l.dest,
+                    target: l.target,
+                }),
+                Some(span) => {
+                    let lo = span.start.max(range.start);
+                    let hi = span.end.min(range.end);
+                    (lo < hi).then_some(TableLink {
+                        column: col,
+                        span: Some((lo - range.start)..(hi - range.start)),
+                        dest: l.dest,
+                        target: l.target,
+                    })
+                }
+            }
+        })
+        .collect()
+}
+
+/// Wraps every row of a single page's `view` whose text exceeds its widened column width at [`MIN_CAP_HEIGHT`], adding
+/// [`TableRowKind::Continuation`] / [`TableRowKind::HeadingContinuation`] rows and caching the page's column edges in
+/// [`TableView::edges`] so [`lower_table`] prints every cell whole without `"…"`.
+pub fn wrap_table(
+    mut view: TableView,
+    area: &ListArea,
+    sheet: SheetMap,
+    fonts: &FontSet,
+    styles: &TextStyleTable,
+) -> TableView {
+    if view.note.is_some() || view.columns.is_empty() || view.rows.is_empty() {
+        return view;
+    }
+    let style = styles.resolve_or_default(DEFAULT_STYLE_KEY);
+    let floor = style.with_size(min_size(fonts, &style, MIN_CAP_HEIGHT, sheet).min(style.size));
+    let base_edges = column_edges_in(&view.columns, area.left, area.right);
+    let edges = widened(&view, base_edges, area, fonts, &style, sheet);
+    let avail: Vec<i64> = (0..view.columns.len())
+        .map(|c| avail_page_width(edges[c], edges[c + 1], sheet))
+        .collect();
+    let head_avail = avail_page_width(area.left, area.right, sheet);
+    let mut wrapped_rows = Vec::with_capacity(view.rows.len());
+    for row in view.rows {
+        if row.kind.is_heading() {
+            let s = row.cells.first().map_or("", String::as_str);
+            let adv_floor = if s.is_empty() {
+                0
+            } else {
+                fonts.shape(s, &floor, None).advance().0
+            };
+            let ranges = wrap_cell_ranges(s, fonts, &style, &floor, head_avail, adv_floor);
+            for (li, r) in ranges.iter().enumerate() {
+                wrapped_rows.push(TableRow {
+                    kind: if li == 0 {
+                        TableRowKind::Heading
+                    } else {
+                        TableRowKind::HeadingContinuation
+                    },
+                    cells: vec![s[r.clone()].to_owned()],
+                    links: if li == 0 { row.links.clone() } else { Vec::new() },
+                });
+            }
+            continue;
+        }
+        let n_cols = view.columns.len();
+        let mut col_ranges: Vec<Vec<Range<usize>>> = Vec::with_capacity(n_cols);
+        let mut max_lines = 1usize;
+        for (c, col) in view.columns.iter().enumerate() {
+            let s = row.cells.get(c).map_or("", String::as_str);
+            if col.weight == 0 || s.is_empty() {
+                col_ranges.push(std::iter::once(0..s.len()).collect());
+                continue;
+            }
+            let adv_floor = fonts.shape(s, &floor, None).advance().0;
+            let ranges = wrap_cell_ranges(s, fonts, &style, &floor, avail[c], adv_floor);
+            max_lines = max_lines.max(ranges.len());
+            col_ranges.push(ranges);
+        }
+        for li in 0..max_lines {
+            let mut cells = Vec::with_capacity(n_cols);
+            let mut links = Vec::new();
+            for (c, ranges) in col_ranges.iter().enumerate() {
+                let full = row.cells.get(c).map_or("", String::as_str);
+                if let Some(r) = ranges.get(li) {
+                    cells.push(full[r.clone()].to_owned());
+                    let col_links: Vec<&TableLink> = row.links.iter().filter(|l| l.column == c).collect();
+                    links.extend(remap_links(&col_links, c, full, ranges, li));
+                } else {
+                    cells.push(String::new());
+                }
+            }
+            wrapped_rows.push(TableRow {
+                kind: if li == 0 {
+                    TableRowKind::Data
+                } else {
+                    TableRowKind::Continuation
+                },
+                cells,
+                links,
+            });
+        }
+    }
+    view.rows = wrapped_rows;
+    view.edges = Some(edges);
+    view
+}
+
+/// One logical row given to [`MeasuredTable`]: either one visual row input (normal tables) or a pair (`per_end`).
+#[derive(Clone, Debug)]
+pub struct MeasuredRowInput {
+    /// Its visual sub-rows before wrapping.
+    pub sub_rows: Vec<(TableRowKind, Vec<String>)>,
+}
+
+struct MeasuredCell {
+    text: String,
+    adv_style: i64,
+    adv_floor: i64,
+}
+
+struct MeasuredSubRow {
+    kind: TableRowKind,
+    cells: Vec<MeasuredCell>,
+}
+
+struct MeasuredRow {
+    sub_rows: Vec<MeasuredSubRow>,
+}
+
+/// Pre-shaped report table rows shared by pagination so candidate page slices can count wrapped visual rows without
+/// re-shaping fitting cells.
+pub struct MeasuredTable<'f> {
+    columns: Vec<TableColumn>,
+    fonts: &'f FontSet,
+    style: TextStyle,
+    floor: TextStyle,
+    primary_sheet: SheetMap,
+    header_adv: Vec<(i64, i64)>,
+    head: Vec<String>,
+    rows: Vec<MeasuredRow>,
+}
+
+impl<'f> MeasuredTable<'f> {
+    /// Measures all headers, optional first-page `head` lines, and logical `rows` once at full size and at the
+    /// minimum size for `primary_sheet`.
+    pub fn new(
+        columns: Vec<TableColumn>,
+        head: Vec<String>,
+        rows: Vec<MeasuredRowInput>,
+        primary_sheet: SheetMap,
+        fonts: &'f FontSet,
+        styles: &TextStyleTable,
+    ) -> Self {
+        let style = styles.resolve_or_default(DEFAULT_STYLE_KEY);
+        let floor = style.with_size(min_size(fonts, &style, MIN_CAP_HEIGHT, primary_sheet).min(style.size));
+        let measure = |s: &str| {
+            if s.is_empty() {
+                (0, 0)
+            } else {
+                (
+                    fonts.shape(s, &style, None).advance().0,
+                    fonts.shape(s, &floor, None).advance().0,
+                )
+            }
+        };
+        let header_adv = columns.iter().map(|c| measure(&c.header)).collect();
+        let rows = rows
+            .into_iter()
+            .map(|r| MeasuredRow {
+                sub_rows: r
+                    .sub_rows
+                    .into_iter()
+                    .map(|(kind, cells)| MeasuredSubRow {
+                        kind,
+                        cells: cells
+                            .into_iter()
+                            .map(|text| {
+                                let (adv_style, adv_floor) = measure(&text);
+                                MeasuredCell {
+                                    text,
+                                    adv_style,
+                                    adv_floor,
+                                }
+                            })
+                            .collect(),
+                    })
+                    .collect(),
+            })
+            .collect();
+        Self {
+            columns,
+            fonts,
+            style,
+            floor,
+            primary_sheet,
+            header_adv,
+            head,
+            rows,
+        }
+    }
+
+    fn floor_for(&self, sheet: SheetMap) -> TextStyle {
+        if sheet == self.primary_sheet {
+            self.floor
+        } else {
+            self.style
+                .with_size(min_size(self.fonts, &self.style, MIN_CAP_HEIGHT, sheet).min(self.style.size))
+        }
+    }
+
+    fn cell_floor_adv(&self, cell: &MeasuredCell, floor: &TextStyle, sheet: SheetMap) -> i64 {
+        if sheet == self.primary_sheet || cell.text.is_empty() {
+            cell.adv_floor
+        } else {
+            self.fonts.shape(&cell.text, floor, None).advance().0
+        }
+    }
+
+    /// Number of visual rows occupied by the first-page `head` block on `(area, sheet)`.
+    pub fn head_visual_rows(&self, area: &ListArea, sheet: SheetMap) -> i64 {
+        let floor = self.floor_for(sheet);
+        let head_avail = avail_page_width(area.left, area.right, sheet);
+        self.head
+            .iter()
+            .map(|s| {
+                let adv_floor = if s.is_empty() {
+                    0
+                } else {
+                    self.fonts.shape(s, &floor, None).advance().0
+                };
+                i64::try_from(
+                    wrap_cell_ranges(s, self.fonts, &self.style, &floor, head_avail, adv_floor).len(),
+                )
+                .unwrap_or(1)
+            })
+            .sum()
+    }
+
+    /// Number of visual rows occupied by logical rows `range` on `(area, sheet)` (excluding `head`).
+    pub fn slice_visual_rows(&self, range: Range<usize>, area: &ListArea, sheet: SheetMap) -> i64 {
+        let start = range.start.min(self.rows.len());
+        let end = range.end.min(self.rows.len());
+        if start >= end {
+            return 0;
+        }
+        let n = self.columns.len();
+        let floor = self.floor_for(sheet);
+        let base_edges = column_edges_in(&self.columns, area.left, area.right);
+        let edges = if n < 2 {
+            base_edges
+        } else {
+            let pad = 2 * CELL_PADDING.0;
+            let mut need = vec![0i64; n];
+            let mut need_floor = vec![0i64; n];
+            let mut header_floor = vec![0i64; n];
+            let mut cuts = vec![false; n];
+            for (c, col) in self.columns.iter().enumerate() {
+                if col.weight == 0 {
+                    continue;
+                }
+                let avail_base = avail_page_width(base_edges[c], base_edges[c + 1], sheet);
+                let (h_style, h_floor) = if sheet == self.primary_sheet || self.columns[c].header.is_empty() {
+                    self.header_adv[c]
+                } else {
+                    (
+                        self.header_adv[c].0,
+                        self.fonts
+                            .shape(&self.columns[c].header, &floor, None)
+                            .advance()
+                            .0,
+                    )
+                };
+                if !self.columns[c].header.is_empty() {
+                    need[c] = need[c].max(sheet.scale_len(Nm(h_style + pad)).0 + 64);
+                    let hf = sheet.scale_len(Nm(h_floor + pad)).0 + 64;
+                    header_floor[c] = hf;
+                    need_floor[c] = need_floor[c].max(hf);
+                    if avail_base <= 0 || h_floor > avail_base {
+                        cuts[c] = true;
+                    }
+                }
+                for row in &self.rows[start..end] {
+                    for sub in &row.sub_rows {
+                        if !matches!(sub.kind, TableRowKind::Data | TableRowKind::Continuation) {
+                            continue;
+                        }
+                        if let Some(cell) = sub.cells.get(c)
+                            && !cell.text.is_empty()
+                        {
+                            let c_floor = self.cell_floor_adv(cell, &floor, sheet);
+                            need[c] = need[c].max(sheet.scale_len(Nm(cell.adv_style + pad)).0 + 64);
+                            need_floor[c] = need_floor[c].max(sheet.scale_len(Nm(c_floor + pad)).0 + 64);
+                            if avail_base <= 0 || c_floor > avail_base {
+                                cuts[c] = true;
+                            }
+                        }
+                    }
+                }
+            }
+            widened_from_needs(
+                &self.columns,
+                base_edges,
+                &need,
+                &need_floor,
+                &header_floor,
+                &cuts,
+            )
+        };
+        let avail: Vec<i64> = (0..n)
+            .map(|c| avail_page_width(edges[c], edges[c + 1], sheet))
+            .collect();
+        let head_avail = avail_page_width(area.left, area.right, sheet);
+        let mut total = 0i64;
+        for row in &self.rows[start..end] {
+            for sub in &row.sub_rows {
+                if sub.kind.is_heading() {
+                    let lines = sub.cells.first().map_or(1, |cell| {
+                        let c_floor = self.cell_floor_adv(cell, &floor, sheet);
+                        wrap_cell_ranges(&cell.text, self.fonts, &self.style, &floor, head_avail, c_floor)
+                            .len()
+                    });
+                    total += i64::try_from(lines).unwrap_or(1);
+                } else {
+                    let mut lines = 1usize;
+                    for (c, col) in self.columns.iter().enumerate() {
+                        if col.weight == 0 {
+                            continue;
+                        }
+                        if let Some(cell) = sub.cells.get(c)
+                            && !cell.text.is_empty()
+                        {
+                            let c_floor = self.cell_floor_adv(cell, &floor, sheet);
+                            if avail[c] > 0 && c_floor > avail[c] {
+                                lines = lines.max(
+                                    wrap_cell_ranges(
+                                        &cell.text,
+                                        self.fonts,
+                                        &self.style,
+                                        &floor,
+                                        avail[c],
+                                        c_floor,
+                                    )
+                                    .len(),
+                                );
+                            }
+                        }
+                    }
+                    total += i64::try_from(lines).unwrap_or(1);
+                }
+            }
+        }
+        total
+    }
 }
 
 /// Lowers `view` (see the module documentation) into `area`, the list area of the page's frame. `sheet` is the frame
@@ -437,14 +1002,20 @@ pub fn lower_table(
     let style = styles.resolve_or_default(DEFAULT_STYLE_KEY);
     let (left, right, top) = (area.left, area.right, area.header_top());
 
-    let edges: Vec<Nm> = widened(
-        view,
-        column_edges_in(&view.columns, left, right),
-        area,
-        fonts,
-        &style,
-        sheet,
-    );
+    let edges: Vec<Nm> = view
+        .edges
+        .clone()
+        .filter(|e| e.len() == view.columns.len() + 1)
+        .unwrap_or_else(|| {
+            widened(
+                view,
+                column_edges_in(&view.columns, left, right),
+                area,
+                fonts,
+                &style,
+                sheet,
+            )
+        });
     // The table never runs below the form's list area: rows beyond the page's capacity are not drawn and
     // reported, instead of relying on the pagination's row count (FR-REP-039).
     let given = if view.note.is_some() { 1 } else { view.rows.len() };
@@ -480,6 +1051,9 @@ pub fn lower_table(
         None,
     ));
     for i in 1..=row_count {
+        if view.note.is_none() && i >= 2 && view.rows[i - 1].kind.is_continuation() {
+            continue;
+        }
         out.items.push(line(left, row_y(i), right, row_y(i)));
     }
     let spans: Vec<bool> = (0..=row_count)
@@ -490,7 +1064,7 @@ pub fn lower_table(
             } else if view.note.is_some() {
                 true
             } else {
-                view.rows[i - 1].kind == TableRowKind::Heading
+                view.rows[i - 1].kind.is_heading()
             }
         })
         .collect();
@@ -565,11 +1139,11 @@ pub fn lower_table(
         for (r, row) in view.rows.iter().take(row_count).enumerate() {
             let y = row_y(r + 1);
             match row.kind {
-                TableRowKind::Heading => {
+                TableRowKind::Heading | TableRowKind::HeadingContinuation => {
                     let s = row.cells.first().map_or("", String::as_str);
                     text(&mut out, s, left, right, y, (Some(r), 0), &[]);
                 }
-                TableRowKind::Data => {
+                TableRowKind::Data | TableRowKind::Continuation => {
                     for (c, col) in view.columns.iter().enumerate() {
                         if col.weight == 0 {
                             continue;

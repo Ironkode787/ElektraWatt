@@ -743,7 +743,7 @@ impl Session {
                 .rows
                 .iter()
                 .map(|r| PageListRow {
-                    heading: r.kind == ew_scene::table::TableRowKind::Heading,
+                    heading: r.kind.is_heading(),
                     cells: r.cells.clone(),
                 })
                 .collect(),

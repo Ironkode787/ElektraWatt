@@ -14,8 +14,10 @@ use ew_schema::{Device, ManualSelection, ReportBlock, ReportKind, ReportSource};
 use crate::arrange::{Arrangement, arrange};
 use crate::kind::Registry;
 use crate::layout::Layouts;
-use crate::paginate::{BlockSpec, Continuation, is_toc, legend_first_sub, number, slice, toc_slices};
-use crate::rowset::{Cell, CellType, NotDerived, Row, RowId, RowKey, RowSet};
+use crate::paginate::{
+    BlockSpec, Continuation, is_toc, legend_first_sub, number, slice, slice_with, toc_slices,
+};
+use crate::rowset::{Cell, CellType, NotDerived, Row, RowId, RowKey, RowKind, RowSet};
 
 /// `report_rows(block)`: the rows of a report block in final order, after the kind's row query, manual
 /// selection, filter, sort and grouping (doc 09 §2.3, §3.3). Embedded blocks (PART DATA, cover tables)
@@ -170,7 +172,11 @@ fn paginate_block(
     rows: &RowSet,
     layouts: &Layouts,
 ) -> Vec<GeneratedPage> {
-    let slices = slice(rows, &spec, layouts);
+    let slices = if !rows.is_derived() || rows.data_rows() == 0 {
+        slice(rows, &spec, layouts)
+    } else {
+        paginate_measured(q, block, rows, &spec, layouts)
+    };
     if let Some(layout) = ew_derive::layout::legend_layout_page(q, block).and_then(|p| q.pages().get(p)) {
         let held: Vec<String> = q
             .pages()
@@ -182,6 +188,142 @@ fn paginate_block(
         spec.first_sub = legend_first_sub(spec.first_folio, &folio_label(layout), &held, count);
     }
     number(&slices, rows, &spec, layouts)
+}
+
+fn paginate_measured(
+    q: &Q,
+    block: &ReportBlock,
+    rows: &RowSet,
+    spec: &BlockSpec,
+    layouts: &Layouts,
+) -> Vec<crate::paginate::Slice> {
+    let (caption, legend) = (!block.caption.is_empty(), !block.legend.is_empty());
+    let chain_geo: Vec<(ew_schema::ListArea, ew_scene::forms::SheetMap)> = layouts
+        .chain
+        .iter()
+        .map(|l| match q.forms().get(l.form) {
+            Some(c) => {
+                let tb = c.item.title_block.and_then(|t| q.forms().get(t));
+                (
+                    c.item.list_area(tb.as_ref().map(|t| &t.item), caption, legend),
+                    ew_scene::forms::SheetMap::of(&c.item),
+                )
+            }
+            None => (
+                ew_schema::ListArea::house(caption, legend),
+                ew_scene::forms::SheetMap::IDENTITY,
+            ),
+        })
+        .collect();
+    let kind = match &block.source {
+        ReportSource::Kind(k) => Some(k.clone()),
+        _ => None,
+    };
+    let lang = ew_derive::print_language(q);
+    let in_lang = |m: &ew_mltext::MlText| ew_derive::text_in(m, lang.as_ref()).to_owned();
+    let opts = crate::render::RenderOptions {
+        lang: lang.clone(),
+        ..Default::default()
+    };
+    let printed = crate::printed(block.columns.as_slice(), kind.as_ref(), rows);
+    let per_end = crate::per_end(block);
+    let columns: Vec<ew_scene::table::TableColumn> = match &per_end {
+        Some(form) => form
+            .iter()
+            .map(|c| ew_scene::table::TableColumn {
+                header: in_lang(&c.heading),
+                weight: c.weight,
+            })
+            .collect(),
+        None => printed
+            .iter()
+            .map(|&(_, weight, heading)| ew_scene::table::TableColumn {
+                header: in_lang(heading),
+                weight,
+            })
+            .collect(),
+    };
+    if columns.is_empty() {
+        return slice(rows, spec, layouts);
+    }
+    let head: Vec<String> = crate::page_head(q, block)
+        .iter()
+        .map(|t| ew_derive::text_in(&crate::words::in_languages(t), lang.as_ref()).to_owned())
+        .collect();
+    let overview = matches!(block.source, ReportSource::Kind(ReportKind::RevisionOverview));
+    let pages_column = rows.column("pages").filter(|_| overview);
+    let cell = |r: &Row, i: usize| -> String {
+        if pages_column.is_some_and(|p| p == i) {
+            String::new()
+        } else {
+            r.cells
+                .get(i)
+                .map(|c| crate::render::render_for_pagination(q, c, &opts))
+                .unwrap_or_default()
+        }
+    };
+    let measured_rows: Vec<ew_scene::table::MeasuredRowInput> = rows
+        .rows
+        .iter()
+        .map(|r| {
+            let sub_rows = match &per_end {
+                Some(form) => {
+                    if r.kind != RowKind::Data {
+                        vec![(ew_scene::table::TableRowKind::Heading, vec![cell(r, 0)])]
+                    } else {
+                        (0..2)
+                            .map(|k| {
+                                let cells = form
+                                    .iter()
+                                    .map(|c| match &c.lines[k] {
+                                        crate::EndLine::Cell(i) => cell(r, *i),
+                                        crate::EndLine::Words(m) => in_lang(m),
+                                        crate::EndLine::Empty => String::new(),
+                                    })
+                                    .collect();
+                                (ew_scene::table::TableRowKind::Data, cells)
+                            })
+                            .collect()
+                    }
+                }
+                None => {
+                    let kind = match r.kind {
+                        RowKind::Data => ew_scene::table::TableRowKind::Data,
+                        RowKind::Heading | RowKind::GroupHeader | RowKind::GroupFooter => {
+                            ew_scene::table::TableRowKind::Heading
+                        }
+                    };
+                    let cells = match kind {
+                        ew_scene::table::TableRowKind::Heading => vec![cell(r, 0)],
+                        _ => printed.iter().map(|&(i, _, _)| cell(r, i)).collect(),
+                    };
+                    vec![(kind, cells)]
+                }
+            };
+            ew_scene::table::MeasuredRowInput { sub_rows }
+        })
+        .collect();
+    let measured = ew_scene::table::MeasuredTable::new(
+        columns,
+        head,
+        measured_rows,
+        chain_geo[0].1,
+        crate::fonts(q),
+        &crate::text_style_table(q),
+    );
+    slice_with(
+        rows,
+        spec,
+        layouts,
+        Some(&|sub, range, is_head| {
+            let (area, sheet) = &chain_geo[sub.min(chain_geo.len() - 1)];
+            if is_head {
+                measured.head_visual_rows(area, *sheet)
+            } else {
+                measured.slice_visual_rows(range.start as usize..range.end as usize, area, *sheet)
+            }
+        }),
+    )
 }
 
 /// The page-title format with `{strip}`, `{device}` and `{layout}` resolved: the short tag of the first device of the

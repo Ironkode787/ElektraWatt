@@ -172,6 +172,16 @@ pub const LAST_PAGE_ROWS: usize = 3;
 /// that page then ends that many data rows earlier, so a list never ends on a page of one or two rows. The page count
 /// stays the same.
 pub fn slice(set: &RowSet, spec: &BlockSpec, layouts: &Layouts) -> Vec<Slice> {
+    slice_with(set, spec, layouts, None)
+}
+
+/// Paginates `set` using `measured` visual row counts when provided, else each layout's fixed row heights ([`slice`]).
+pub fn slice_with(
+    set: &RowSet,
+    spec: &BlockSpec,
+    layouts: &Layouts,
+    measured: Option<&dyn Fn(usize, Range<u32>, bool) -> i64>,
+) -> Vec<Slice> {
     if let RowSetStatus::NotDerived(reason) = &set.status {
         return vec![note_slice(reason.words())];
     }
@@ -190,7 +200,7 @@ pub fn slice(set: &RowSet, spec: &BlockSpec, layouts: &Layouts) -> Vec<Slice> {
     // The pages whose room is lowered, by page index, and by how many rows.
     let mut short: Vec<(usize, i64)> = Vec::new();
     loop {
-        let (slices, ends) = fill(set, spec, layouts, &short);
+        let (slices, ends) = fill(set, spec, layouts, &short, measured);
         // The first short last page of a run whose page before, in the same run, can give it rows and keep as many.
         let found = (1..slices.len()).find_map(|k| {
             let (last, before) = (data(&slices[k]), data(&slices[k - 1]));
@@ -215,6 +225,7 @@ fn fill(
     spec: &BlockSpec,
     layouts: &Layouts,
     short: &[(usize, i64)],
+    measured: Option<&dyn Fn(usize, Range<u32>, bool) -> i64>,
 ) -> (Vec<Slice>, Vec<bool>) {
     let n = len_u32(set.rows.len());
     let groups: Vec<(Option<usize>, Range<u32>)> = if set.groups.is_empty() {
@@ -248,8 +259,10 @@ fn fill(
         }
         for i in range.clone() {
             let row = &set.rows[idx(i)];
-            let layout = layouts.page(idx(page.sub));
+            let sub = idx(page.sub);
+            let layout = layouts.page(sub);
             let h = layout.takes(row.kind);
+            let mut keep_end = i + 1;
             let mut need = h;
             if matches!(row.kind, RowKind::GroupHeader | RowKind::Heading) {
                 // Keep-with-next (doc 09 §3.2): the header or heading stays with at least one data row.
@@ -257,28 +270,52 @@ fn fill(
                     let next = &set.rows[idx(j)];
                     match next.kind {
                         RowKind::Data => {
+                            keep_end = j + 1;
                             need = need.saturating_add(layout.takes(next.kind));
                             break;
                         }
                         RowKind::GroupHeader | RowKind::Heading => {
+                            keep_end = j + 1;
                             need = need.saturating_add(layout.takes(next.kind));
                         }
                         RowKind::GroupFooter => break,
                     }
                 }
             }
+            let first_page = out.is_empty();
             // The first page holds the block's head above its rows.
-            let head = if out.is_empty() { layouts.head } else { 0 };
+            let head = if first_page {
+                match measured {
+                    Some(m) => m(sub, 0..0, true),
+                    None => layouts.head,
+                }
+            } else {
+                0
+            };
             let room = short
                 .iter()
                 .filter(|(p, _)| *p == out.len())
                 .fold(layout.rows.saturating_sub(head), |c, (_, s)| c.saturating_sub(*s));
-            if page.used.saturating_add(need) > room && page.has_rows() {
+            let overflows = match measured {
+                Some(m) => page.has_rows() && m(sub, page.rows.start..keep_end, false) > room,
+                None => page.used.saturating_add(need) > room && page.has_rows(),
+            };
+            if overflows {
                 page = page.close_into(&mut out, Next::Page, i);
                 ends.resize(out.len(), false);
                 // Re-measure on the new page's form.
-                page.place(i, layouts.page(idx(page.sub)).takes(row.kind), *group);
+                let new_sub = idx(page.sub);
+                let placed_h = match measured {
+                    Some(m) => m(new_sub, i..i + 1, false),
+                    None => layouts.page(new_sub).takes(row.kind),
+                };
+                page.place(i, placed_h, *group);
             } else {
+                let next_used = match measured {
+                    Some(m) => m(sub, page.rows.start..i + 1, false),
+                    None => page.used.saturating_add(h),
+                };
+                page.used = next_used.saturating_sub(h);
                 page.place(i, h, *group);
             }
         }

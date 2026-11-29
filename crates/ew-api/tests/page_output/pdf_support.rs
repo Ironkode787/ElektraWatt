@@ -130,7 +130,12 @@ pub fn report_row_links(pages: &[ViewedPage]) -> Vec<(String, usize)> {
                 .rows
                 .iter()
                 .take(usize::try_from(ew_schema::HOUSE_ROWS_PER_PAGE).unwrap_or(usize::MAX))
-                .filter(|r| r.kind == ew_scene::table::TableRowKind::Data)
+                .filter(|r| {
+                    matches!(
+                        r.kind,
+                        ew_scene::table::TableRowKind::Data | ew_scene::table::TableRowKind::Continuation
+                    )
+                })
                 .map(|r| {
                     r.links
                         .iter()

@@ -474,7 +474,7 @@ All domain queries and the tracked-read context `Q` (ARCH §6, ADR-0002, ADR-000
 
 ## ew-dl
 
-`crates/ew-dl` · MIT OR Apache-2.0 · tier values · depends on `ew-units` · used by `ew-api`, `ew-export`, `ew-import-dxf`, `ew-print`, `ew-render-cpu`, `ew-render2d`, `ew-scene`, `ew-text`, `ew-ui`, `ew-viewmodel` · in tests by `elektrawatt`, `ew-testkit`
+`crates/ew-dl` · MIT OR Apache-2.0 · tier values · depends on `ew-units` · used by `ew-api`, `ew-export`, `ew-import-dxf`, `ew-print`, `ew-render-cpu`, `ew-render2d`, `ew-reports`, `ew-scene`, `ew-text`, `ew-ui`, `ew-viewmodel` · in tests by `elektrawatt`, `ew-testkit`
 
 Display-list IR: paths, glyph runs, images, groups, symbol instances, link sources and targets, and entity tags.
 
@@ -914,7 +914,7 @@ The 2D canvas renderer: the CPU tile path and the wgpu path over one display lis
 
 ## ew-reports
 
-`crates/ew-reports` · GPL-3.0-or-later · tier operations · depends on `ew-checks`, `ew-derive`, `ew-ids`, `ew-l10n`, `ew-mltext`, `ew-model`, `ew-plcaddr`, `ew-schema`, `ew-units`, `ew-zip` · used by `ew-api` · in tests by none
+`crates/ew-reports` · GPL-3.0-or-later · tier operations · depends on `ew-checks`, `ew-derive`, `ew-dl`, `ew-ids`, `ew-l10n`, `ew-mltext`, `ew-model`, `ew-plcaddr`, `ew-scene`, `ew-schema`, `ew-text`, `ew-units`, `ew-zip` · used by `ew-api` · in tests by none
 
 Built-in report row queries (a user SQL report gives an empty row set marked not derived until 1.0), pagination into virtual pages, and the table writers: CSV presets and an own XLSX writer (doc 09 §1.3, ADR-0018; [`table`], [`csv`], [`xlsx`]).
 
@@ -959,12 +959,13 @@ Built-in report row queries (a user SQL report gives an empty row set marked not
 | `src/render.rs` |  | Value rendering rules (doc 09 §3.6): the display formatting of typed cells, applied late (FR-I18N-009), so the same [`Cell`] prints "0.75 mm²" in an English PDF and "0,75 mm²" in an nl-NL one while XLSX keeps the number. |
 | `src/rowset.rs` |  | `RowSet`: one row source for every consumer (doc 09 §2.3, ADR-0018). |
 | `src/table.rs` |  | The one table model of the table writers: report rows, the `ew sql` result and the navigator tables are a [`Table`], which the XLSX writer ([`crate::xlsx`]) and the CSV presets ([`crate::csv::table_csv`]) write. |
+| `src/typeface.rs` |  | The project's typeface and effective text styles (doc 09 §4.8, ADR-0032): shared by report pagination ([`crate::queries`]), `ew-api`'s scene builder and exports. |
 | `src/words.rs` |  | The words of the lists by key (architecture §18): a column's heading, a word in a cell, the title of a box and the note of a list that is not derived stand in `texts/<language>/lists.ftl` and are made with `text!`. |
 | `src/xlsx.rs` | large | The own XLSX writer: [`xlsx()`] writes [`Table`]s as an Office Open XML workbook whose bytes depend on the tables and the [`WorkbookMeta`] only. |
 
 ## ew-scene
 
-`crates/ew-scene` · GPL-3.0-or-later · tier drawing · depends on `ew-derive`, `ew-dl`, `ew-drafting`, `ew-ids`, `ew-mltext`, `ew-schema`, `ew-text`, `ew-units` · used by `ew-api` · in tests by `elektrawatt`
+`crates/ew-scene` · GPL-3.0-or-later · tier drawing · depends on `ew-derive`, `ew-dl`, `ew-drafting`, `ew-ids`, `ew-mltext`, `ew-schema`, `ew-text`, `ew-units` · used by `ew-api`, `ew-reports` · in tests by `elektrawatt`
 
 A page as display lists per layer ([`page`]), the forms engine (frames, title blocks, report forms), text through `ew-text`. An item drawn for an entity carries it, which the window's hit-testing reads; the crate keeps no spatial index.
 
@@ -992,7 +993,7 @@ A page as display lists per layer ([`page`]), the forms engine (frames, title bl
 | `src/pdf_text.rs` |  | The text of a PDF page as the migration verifier reads it (doc 14 §4.15, FR-IMP-021): every run of glyphs a page draws, with its string, the anchor of its first glyph and its box, in millimetres from the top left of the page; and the page labels of the file. |
 | `src/route.rs` |  | The polyline a connection is drawn along on its page. |
 | `src/symbol.rs` |  | Symbol geometry lowering: [`SymbolDef`] to an `ew-dl` display list per orientation variant (doc 07 §2.3, §3.2, §4.1; doc 06 §2.5; ADR-0015 decision 2). |
-| `src/table.rs` |  | The `tables` layer of a generated report page: the house report table. |
+| `src/table.rs` | large | The `tables` layer of a generated report page: the house report table. |
 | `src/template.rs` |  | One sheet of a template for drilling (doc 13 §9.1) as a display list at full size (1:1 on its paper, y down): the part of the surface it shows inside a 10 mm margin, its holes at true size with a centre cross 4 mm past their edge and their words, the two edges at the template's corner thick with their words, the edge margin thin dashed, the hinge's ticks and the datum's "0" where they fall on it, the strips its neighbours print again tinted, its cut edges dashed, the crosses where four sheets meet, and the band at its foot (its words, a map of the sheets and a 100 mm bar). |
 | `src/ticks.rs` |  | The conversion of one page between nanometres and the layout's ticks (1/16 of the page's grid step, `ew_drafting::consts::TICKS_PER_STEP`), with its rounding rules named: a point ([`Ticks::point`], `Grid::tick_of`), a box rounded outward ([`Ticks::outward`], `Grid::tick_span`) and an area rounded inward ([`Ticks::inward`]); back to nm by `Grid::nm_of_tick`. |
 | `src/underlay.rs` |  | Underlays drawn (doc 14 §5.5, FR-IMP-030): a PDF page rasterised with hayro into a PNG stretched over the underlay's rectangle, and a DXF drawing as the page items the DXF importer makes of it, both at the underlay's opacity, in grey. |
@@ -1130,7 +1131,7 @@ The test kit, a crate only tests depend on: the builder DSL that speaks the comm
 
 ## ew-text
 
-`crates/ew-text` · GPL-3.0-or-later · tier drawing · depends on `ew-dl`, `ew-schema`, `ew-units` · used by `ew-api`, `ew-scene` · in tests by `ew-export`, `ew-render-cpu`
+`crates/ew-text` · GPL-3.0-or-later · tier drawing · depends on `ew-dl`, `ew-schema`, `ew-units` · used by `ew-api`, `ew-reports`, `ew-scene` · in tests by `ew-export`, `ew-render-cpu`
 
 Fonts and shaping: one text stack for screen, pagination and paper (ADR-0015 decision 4, ARCH §8.3).
 

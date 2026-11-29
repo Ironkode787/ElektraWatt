@@ -59,6 +59,7 @@ mod queries;
 pub mod render;
 mod rowset;
 pub mod table;
+pub mod typeface;
 pub mod words;
 pub mod xlsx;
 
@@ -77,6 +78,9 @@ pub use render::TagClassMembers;
 pub use rowset::{
     Cell, CellType, ColumnDef, GridCell, GroupRange, LinkRef, LinkTarget, MissingReason, NotDerived, QtyUnit,
     Row, RowId, RowIdParseError, RowKey, RowKind, RowSet, RowSetStatus, column_of,
+};
+pub use typeface::{
+    ProjectFonts, ProjectFontsQ, TypefaceState, fonts, new_project_text_style_table, text_style_table,
 };
 
 #[cfg(test)]

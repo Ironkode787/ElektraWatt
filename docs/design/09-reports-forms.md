@@ -558,9 +558,14 @@ report_pages(block):
   title(page n) = block.title with {n}, {count}, {group}   # "Partlist 1", "Partlist 2" (FR-PAG-011)
 ```
 
-- **Fixed-height rows are the default.** With the shipped form a page holds 23 rows, so pages = ⌈rows / 23⌉: the wire
+- **Fixed-height rows are the default; overflowing cells wrap onto continuation lines.** With the shipped form a
+  page holds 23 visual rows, so short rows give ⌈rows / 23⌉ pages: the wire
   list's 50 rows (44 wires and the separate 6-row bridge block) give 907, 907.1, 907.2; the PLC overview's 56 rows
-  give 908, 908.1, 908.2 (sub-page continuation, FR-PAG-030).
+  give 908, 908.1, 908.2 (sub-page continuation, FR-PAG-030). When a cell's text still exceeds its widened column width
+  at the smallest cap height, pagination and `wrap_table` wrap that row across consecutive visual lines (`Continuation`
+  / `HeadingContinuation` without a horizontal divider between lines of one logical row) and carry each cell's links
+  onto its wrapped lines, reading `DrawnPageOrder` so pagination stays cycle-free. `lower_table` retains shrink-then-ellipsis
+  only as a safety net when given unwrapped overflow.
 - **A list never ends on a page of one or two rows.** The last page of a run (the list's last page, or the
   last before a group that starts a page or a folio of its own) holds at least three data rows: where it would hold
   fewer, the page before it in the run ends that many data rows earlier, if it keeps three itself (a form of fewer rows
@@ -870,6 +875,6 @@ prints on A3 at 141 %; a page scaled either way carries the stamp "scaled n %".
 
 **What it does not do.** Edit a report form's table in the window: a list's columns, caption and legend are List
 columns…, its frame and title block Edit frame's (§3.9). Placeholders in the caption or the legend.
-Rows of a height of the maker's, wrapping cells, a column's alignment. Check a row of the block's own against the
+Rows of a height of the maker's, a column's alignment. Check a row of the block's own against the
 model, or link it anywhere. Print one list in several languages (one PDF per language is FR-I18N-005's). An A3 cover, an A3
 frame without the grid, frames A2 to A0.

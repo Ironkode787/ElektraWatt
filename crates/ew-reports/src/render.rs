@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::Arc;
 
-use ew_derive::{DeviceTag, DisplayedTag, PageOrder, PageRef, Policy, Q, Query, folio_label};
+use ew_derive::{DeviceTag, DisplayedTag, DrawnPageOrder, PageOrder, PageRef, Policy, Q, Query, folio_label};
 use ew_ids::Id;
 use ew_mltext::{LangTag, MlText, NaturalKey, natural_key};
 use ew_schema::{Device, OrderUnit, Unit};
@@ -64,15 +64,25 @@ impl Default for RenderOptions {
 /// Reads `PageOrder` for folios, so it must be called at draw or export time and **never from inside
 /// pagination** (`page_order` runs the pagination: a read from there is a query cycle).
 pub fn render(q: &Q, cell: &Cell, opts: &RenderOptions) -> String {
+    render_with(q, cell, opts, false)
+}
+
+/// Prints one cell for pagination measurement: uses [`DrawnPageOrder`] rather than `PageOrder` for folios so
+/// `BlockPages` can measure wrapped row heights without a query cycle.
+pub(crate) fn render_for_pagination(q: &Q, cell: &Cell, opts: &RenderOptions) -> String {
+    render_with(q, cell, opts, true)
+}
+
+fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> String {
     match cell {
         Cell::Text(ml) => text(ml, opts.lang.as_ref()),
         Cell::Ident(s) | Cell::Address(s) => s.clone(),
         Cell::Number(n) => n.to_string(),
         Cell::Bool(b) => words(&if *b { text!("cell-yes") } else { text!("cell-no") }, opts),
         Cell::Tag(id) => tag(q, *id, opts),
-        Cell::Folio(p) => folio(q, *p),
-        Cell::Folios(ps) => folios(q, ps),
-        Cell::CellRef(p, c) => format!("{}-{c}", folio(q, *p)),
+        Cell::Folio(p) => folio_with(q, *p, paginate),
+        Cell::Folios(ps) => folios_with(q, ps, paginate),
+        Cell::CellRef(p, c) => format!("{}-{c}", folio_with(q, *p, paginate)),
         Cell::Qty(v, unit) => {
             let n = decimal(*v, writes_comma(q, opts.lang.as_ref()));
             if is_piece(unit) {
@@ -100,7 +110,7 @@ pub fn render(q: &Q, cell: &Cell, opts: &RenderOptions) -> String {
             },
             opts,
         ),
-        Cell::Stale(v, _) => format!("≈ {}", render(q, v, opts)),
+        Cell::Stale(v, _) => format!("≈ {}", render_with(q, v, opts, paginate)),
         Cell::Empty => String::new(),
     }
 }
@@ -128,9 +138,14 @@ fn tag(q: &Q, id: Id<Device>, opts: &RenderOptions) -> String {
     }
 }
 
-/// The folio label as the page order prints it.
-fn folio(q: &Q, p: PageRef) -> String {
-    if let Some(e) = q.get::<PageOrder>(()).entry(p) {
+/// The folio label as the page order (or drawn page order during pagination) prints it.
+fn folio_with(q: &Q, p: PageRef, paginate: bool) -> String {
+    let order = if paginate {
+        q.get::<DrawnPageOrder>(())
+    } else {
+        q.get::<PageOrder>(())
+    };
+    if let Some(e) = order.entry(p) {
         return e.folio.clone();
     }
     match p {
@@ -144,8 +159,17 @@ fn folio(q: &Q, p: PageRef) -> String {
 ///
 /// The doc's rows: "-201U1, -202U1" on "201, 202" (two pages: a list) and "-201U3-Q1 … -202U2-Q4" on
 /// "203–206" (four consecutive pages: a range).
-fn folios(q: &Q, ps: &[PageRef]) -> String {
-    folios_printed(q, ps).0
+fn folios_with(q: &Q, ps: &[PageRef], paginate: bool) -> String {
+    let order = if paginate {
+        q.get::<DrawnPageOrder>(())
+    } else {
+        q.get::<PageOrder>(())
+    };
+    let pages: Vec<(String, Option<usize>)> = ps
+        .iter()
+        .map(|p| (folio_with(q, *p, paginate), order.position(*p)))
+        .collect();
+    folios_spans(&pages).0
 }
 
 /// The printed text of a `Folios` cell of `ps` and the byte span of each page in it ([`folios_spans`]): the
@@ -154,7 +178,10 @@ fn folios(q: &Q, ps: &[PageRef]) -> String {
 /// Reads `PageOrder`: draw or export time only, like [`render`].
 pub fn folios_printed(q: &Q, ps: &[PageRef]) -> (String, Vec<Option<Range<usize>>>) {
     let order = q.get::<PageOrder>(());
-    let pages: Vec<(String, Option<usize>)> = ps.iter().map(|p| (folio(q, *p), order.position(*p))).collect();
+    let pages: Vec<(String, Option<usize>)> = ps
+        .iter()
+        .map(|p| (folio_with(q, *p, false), order.position(*p)))
+        .collect();
     folios_spans(&pages)
 }
 

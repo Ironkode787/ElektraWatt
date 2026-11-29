@@ -206,9 +206,14 @@ fn a_parts_list_links_each_device_to_its_main_representation() {
     let q = s.query();
     let rows = block_rows(&q, "920");
     assert!(!rows.is_empty());
-    // Each row links exactly its device's main representation, whole, in the Device column.
+    // Each row links exactly its device's main representation, whole, in the Device column; continuation lines
+    // belonging to a wrapped cell carry no duplicate Device text or anchor link.
     let mut unlinked: Vec<&str> = Vec::new();
     for r in &rows {
+        if matches!(r.kind, ew_scene::table::TableRowKind::Continuation) {
+            assert!(r.cells[0].is_empty() && r.links.is_empty(), "{r:?}");
+            continue;
+        }
         let want: Vec<TableLink> = (*q.get::<MainRep>(device(&s, &r.cells[0])))
             .map(|rep| TableLink::whole(0, Destination::Representation(rep.as_uuid())))
             .into_iter()

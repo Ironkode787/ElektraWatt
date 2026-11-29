@@ -44,6 +44,7 @@ fn view() -> PageView {
         note: None,
         caption: Some("Terminal list".to_owned()),
         legend: Some("PE: earth".to_owned()),
+        edges: None,
     };
     PageView {
         page: Id::from_uuid(Uuid::from_u128(0x100)),

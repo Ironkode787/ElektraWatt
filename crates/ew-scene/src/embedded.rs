@@ -639,12 +639,12 @@ fn lower_boxed(
             let (ya, yb) = (row_y(header + j), row_y(header + j + 1));
             let at = start + j;
             match row.kind {
-                TableRowKind::Heading => {
+                TableRowKind::Heading | TableRowKind::HeadingContinuation => {
                     let s = row.cells.first().map_or("", String::as_str);
                     let cell = page_rect(left, ya, right, yb);
                     push_cell(&mut out, fonts, &text_style, sheet, cell, s, (Some(at), 0), &[]);
                 }
-                TableRowKind::Data => {
+                TableRowKind::Data | TableRowKind::Continuation => {
                     for (c, col) in t.columns.iter().enumerate() {
                         if col.weight == 0 {
                             continue;

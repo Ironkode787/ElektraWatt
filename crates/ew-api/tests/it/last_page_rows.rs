@@ -34,7 +34,6 @@ fn a_lists_last_page_takes_rows_from_the_page_before() {
         .map(|(_, id, b)| (id, b))
         .expect("a list of data rows");
     let set = q.get::<BlockRows>(id);
-    let rows = set.rows.len();
     // The rows one of its pages holds: its frame's list area.
     let first = q
         .get::<PageOrder>(())
@@ -51,11 +50,25 @@ fn a_lists_last_page_takes_rows_from_the_page_before() {
             .rows,
     )
     .expect("rows");
+    let initial_visual: usize = q
+        .get::<PageOrder>(())
+        .entries
+        .iter()
+        .filter(|e| matches!(e.page, PageRef::Generated { block: b, .. } if b == id))
+        .map(|e| {
+            q.get::<PageTableOf>(e.page)
+                .as_ref()
+                .as_ref()
+                .map_or(0, |t| t.rows.len())
+        })
+        .sum();
     let first_key = set.columns[0].key.clone();
     drop(q);
     // Rows of its own until the last page would hold one row, after at least one full page.
-    let mut add = (per_page + 1 - rows % per_page) % per_page;
-    if rows + add <= per_page {
+    // The block's own data rows fit cleanly onto one visual line each, while earlier wrapped descriptions may
+    // expand onto multiple visual lines.
+    let mut add = (per_page + 1 - initial_visual % per_page) % per_page;
+    while initial_visual + add <= per_page || add < 3 {
         add += per_page;
     }
     let mut own: Vec<Value> = block
@@ -75,11 +88,7 @@ fn a_lists_last_page_takes_rows_from_the_page_before() {
     );
     let q = s.query();
     let set = q.get::<BlockRows>(Id::from_uuid(id.as_uuid()));
-    let total = set.rows.len();
-    assert!(
-        set.rows.iter().all(|r| r.kind == RowKind::Data) && total % per_page == 1,
-        "{total} rows of {per_page}"
-    );
+    assert!(set.rows.iter().all(|r| r.kind == RowKind::Data));
     let printed: Vec<usize> = q
         .get::<PageOrder>(())
         .entries
@@ -92,9 +101,11 @@ fn a_lists_last_page_takes_rows_from_the_page_before() {
                 .map_or(0, |t| t.rows.len())
         })
         .collect();
+    let total: usize = printed.iter().sum();
+    assert_eq!(total % per_page, 1, "{total} visual rows of {per_page}");
     let pages = total.div_ceil(per_page);
     let mut want = vec![per_page; pages];
     want[pages - 2] = per_page - 2;
     want[pages - 1] = 3;
-    assert_eq!(printed, want, "{total} rows of {per_page}");
+    assert_eq!(printed, want, "{total} visual rows of {per_page}");
 }

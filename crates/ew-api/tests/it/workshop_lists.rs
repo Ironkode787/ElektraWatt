@@ -235,7 +235,10 @@ fn sample_with_old_tube_cut_list() -> (Session, String, String) {
             .iter()
             .filter(|t| !t.site && t.constituents.len() == 1)
             .collect();
-        assert!(single.len() >= 3, "the sample has cabinet tubes of one connection each");
+        assert!(
+            single.len() >= 3,
+            "the sample has cabinet tubes of one connection each"
+        );
         (
             [single[0].constituents[0], single[1].constituents[0]],
             single[0].id.to_string(),
@@ -368,7 +371,11 @@ fn every_cut_list_row_names_what_it_is_cut_for() {
         let first = r.id.entities().next().expect("the row is a record's");
         assert_eq!(first, r.sources[0].as_uuid(), "row {i}");
     }
-    let tubes = q.get::<ew_derive::TubeRows>(()).iter().filter(|t| !t.site).count();
+    let tubes = q
+        .get::<ew_derive::TubeRows>(())
+        .iter()
+        .filter(|t| !t.site)
+        .count();
     let named: usize = set
         .rows
         .iter()
@@ -813,9 +820,18 @@ fn placed_cable_glands_are_on_their_surfaces_assembly_list() {
         .take_while(|l| !l.starts_with("heading,"))
         .collect();
     for expected in [
-        (",Cable gland,-101W1,,EW-GEN-GLD-M20,", ",27,\"X 80, Y 125\",,in hole H6"),
-        (",Cable gland,-103W1,,EW-GEN-GLD-M20,", ",27,\"X 112, Y 125\",,in hole H7"),
-        (",Cable gland,-104W1,,EW-GEN-GLD-M16,", ",22,\"X 141.5, Y 125\",,in hole H5"),
+        (
+            ",Cable gland,-101W1,,EW-GEN-GLD-M20,",
+            ",27,\"X 80, Y 125\",,in hole H6",
+        ),
+        (
+            ",Cable gland,-103W1,,EW-GEN-GLD-M20,",
+            ",27,\"X 112, Y 125\",,in hole H7",
+        ),
+        (
+            ",Cable gland,-104W1,,EW-GEN-GLD-M16,",
+            ",22,\"X 141.5, Y 125\",,in hole H5",
+        ),
     ] {
         assert!(
             bottom

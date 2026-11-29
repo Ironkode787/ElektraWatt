@@ -845,12 +845,18 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     let en = reading(&sample, true);
     let nl = notes_nl(&sample);
     assert!(
-        says(&en, "A tube with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."),
+        says(
+            &en,
+            "A tube with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
+        ),
         "{en:#?}"
     );
     assert!(!says(&en, "A wire "), "{en:#?}");
     assert!(
-        says(&nl, "Een slang met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."),
+        says(
+            &nl,
+            "Een slang met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
+        ),
         "{nl:#?}"
     );
 
@@ -859,11 +865,17 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     let en = reading(&both, true);
     let nl = notes_nl(&both);
     assert!(
-        says(&en, "A wire or a tube with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."),
+        says(
+            &en,
+            "A wire or a tube with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
+        ),
         "{en:#?}"
     );
     assert!(
-        says(&nl, "Een draad of een slang met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."),
+        says(
+            &nl,
+            "Een draad of een slang met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
+        ),
         "{nl:#?}"
     );
 
@@ -873,11 +885,17 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     let en = reading(&wires_only, true);
     let nl = notes_nl(&wires_only);
     assert!(
-        says(&en, "A wire with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."),
+        says(
+            &en,
+            "A wire with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
+        ),
         "{en:#?}"
     );
     assert!(
-        says(&nl, "Een draad met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."),
+        says(
+            &nl,
+            "Een draad met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
+        ),
         "{nl:#?}"
     );
 
@@ -886,4 +904,175 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     delete_site_tubes(&mut neither);
     assert!(!says(&reading(&neither, true), "on site"));
     assert!(!says(&notes_nl(&neither), "ter plaatse"));
+}
+
+/// Every generated list page of the sample prints every cell whole without shrinking to an ellipsis or overflowing the
+/// page's list area (doc 09 §3.8).
+#[test]
+fn every_sample_list_page_fits_and_wraps_without_ellipsis() {
+    let s = common::sample();
+    let q = s.query();
+    let order = q.get::<PageOrder>(());
+    let mut glyphs = Vec::new();
+    fn collect_glyphs(items: &[Item], out: &mut Vec<String>) {
+        for item in items {
+            match &item.kind {
+                ItemKind::Glyphs(run) => out.push(run.text.clone()),
+                ItemKind::Group(g) => collect_glyphs(&g.items, out),
+                _ => {}
+            }
+        }
+    }
+    for entry in &order.entries {
+        if !matches!(entry.page, PageRef::Generated { .. }) {
+            continue;
+        }
+        let layer = page_layer(&q, entry.page, Layer::Tables);
+        let bad: Vec<_> = layer
+            .findings
+            .iter()
+            .filter(|f| {
+                matches!(
+                    f,
+                    ew_scene::page::PageFinding::Table(
+                        ew_scene::table::TableFinding::Overflow { .. }
+                            | ew_scene::table::TableFinding::TooManyRows { .. }
+                    )
+                )
+            })
+            .collect();
+        assert!(bad.is_empty(), "folio {} findings: {bad:#?}", entry.folio);
+        glyphs.clear();
+        collect_glyphs(&layer.list.items, &mut glyphs);
+        let cut: Vec<_> = glyphs.iter().filter(|g| g.ends_with('…')).collect();
+        assert!(cut.is_empty(), "folio {} truncated glyphs: {cut:#?}", entry.folio);
+    }
+}
+
+/// A parts list row whose description and device list are too long for one line wraps onto continuation lines without
+/// truncation, draws no horizontal separator between lines of one row, preserves links on wrapped cells, and carries the
+/// right row count onto further pages.
+#[test]
+fn long_parts_list_cells_wrap_across_lines_with_links_intact() {
+    use ew_schema::{LibDocument, Record, Sha256};
+    let (project, mut records, mut lib) = common::sample_records();
+    let probe = common::session_of(project.clone(), records.clone(), lib.clone());
+    let long_desc = "Contactor with three main contacts, auxiliary normally open and normally closed contacts, \
+                     integrated coil suppression and front-mounted auxiliary block for control circuits";
+    let target_part_id = {
+        let q = probe.query();
+        q.parts()
+            .iter()
+            .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-CON-1")
+            .expect("EW-GEN-CON-1")
+            .0
+    };
+    for doc in &mut lib {
+        if let LibDocument::Part(c) = doc
+            && c.id == target_part_id
+        {
+            c.item.description = ew_mltext::MlText::from_langs([("en-GB".parse().unwrap(), long_desc)]);
+            c.sha256 = Sha256(ew_format::library_copy_hash(&LibDocument::Part(c.clone())).unwrap());
+        }
+    }
+    // Give 24 devices on page 101 the same part so its Devices cell is also long and linked across many tags.
+    let template_dev = records
+        .iter()
+        .find_map(|r| match r {
+            Record::Device(d) if d.parts.iter().any(|u| u.part.copy == target_part_id) => Some(d.clone()),
+            _ => None,
+        })
+        .expect("-102Q1");
+    let template_fn = records
+        .iter()
+        .find_map(|r| match r {
+            Record::Function(f) if f.device == Some(template_dev.id) => Some(f.clone()),
+            _ => None,
+        })
+        .expect("-102Q1 function");
+    let template_rep = records
+        .iter()
+        .find_map(|r| match r {
+            Record::Representation(rep) if rep.functions.contains(&template_fn.id) => Some(rep.clone()),
+            _ => None,
+        })
+        .expect("-102Q1 rep");
+    for k in 0..24u128 {
+        let n = 10 + k * 2;
+        let dev_id = ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(0x9000_0000 + k));
+        let mut dev = template_dev.clone();
+        dev.id = dev_id;
+        dev.tag.frozen =
+            Some(serde_json::from_value(json!({"text": format!("901Q{n}")})).expect("frozen tag"));
+        records.push(Record::Device(dev));
+        let fn_id = ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(0x9000_1000 + k));
+        let mut func = template_fn.clone();
+        func.id = fn_id;
+        func.device = Some(dev_id);
+        records.push(Record::Function(func));
+        let mut rep = template_rep.clone();
+        rep.id = ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(0x9000_2000 + k));
+        rep.functions = vec![fn_id];
+        rep.pos = ew_units::Pt2::new(
+            ew_units::Nm::from_mm(40 + k as i64 * 5),
+            ew_units::Nm::from_mm(40),
+        );
+        records.push(Record::Representation(rep));
+    }
+    let s = common::session_of(project, records, lib);
+    let pages = pages_of(&s, 901);
+    let q = s.query();
+    let mut has_continuation = false;
+    let mut cont_has_links = false;
+    let mut all_cells = Vec::new();
+    for p in &pages {
+        let layer = page_layer(&q, *p, Layer::Tables);
+        assert!(
+            !layer.findings.iter().any(|f| matches!(
+                f,
+                ew_scene::page::PageFinding::Table(
+                    ew_scene::table::TableFinding::Overflow { .. }
+                        | ew_scene::table::TableFinding::TooManyRows { .. }
+                )
+            )),
+            "{p:?}: {:?}",
+            layer.findings
+        );
+        let t = table(&s, *p);
+        let cont_count = t
+            .rows
+            .iter()
+            .filter(|r| matches!(r.kind, ew_scene::table::TableRowKind::Continuation))
+            .count();
+        if cont_count > 0 {
+            has_continuation = true;
+            // Expect fewer horizontal rules than rows + 1 (continuations omit horizontal dividers between wrapped lines).
+            let h_lines = layer
+                .list
+                .items
+                .iter()
+                .filter(|i| matches!(&i.kind, ItemKind::Path(path) if path.stroke.is_some() && path.path.bounds().is_some_and(|b| b.min().y == b.max().y)))
+                .count();
+            assert!(h_lines < t.rows.len(), "h_lines={h_lines}, rows={}", t.rows.len());
+        }
+        for row in &t.rows {
+            if matches!(row.kind, ew_scene::table::TableRowKind::Continuation) && !row.links.is_empty() {
+                cont_has_links = true;
+                assert!(
+                    row.links.iter().all(|l| !l.target),
+                    "continuation lines must not emit duplicate Target anchors: {:?}",
+                    row.links
+                );
+            }
+            all_cells.push(row.cells.join(" "));
+        }
+    }
+    assert!(has_continuation, "long cells produce Continuation visual rows");
+    assert!(
+        cont_has_links,
+        "wrapped tag/page links survive on continuation lines"
+    );
+    let joined = all_cells.join(" ");
+    assert!(joined.contains("integrated coil suppression"), "{joined}");
+    assert!(joined.contains("-901Q56"), "{joined}");
 }

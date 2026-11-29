@@ -188,6 +188,7 @@ pub(crate) fn boxed_table_of(q: &Q, block: &ReportBlock, set: &RowSet, page: Id<
                         .iter()
                         .map(|&(i, _)| r.cells.get(i).map(|c| render(q, c, &opts)).unwrap_or_default())
                         .collect(),
+                    TableRowKind::Continuation | TableRowKind::HeadingContinuation => Vec::new(),
                 };
                 // An embedded block draws no back-links: only the connection-point links
                 // of a PLC overview box as built (FR-PLC-052), whole-cell, renumbered to their printed position.
@@ -338,6 +339,7 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
             note: Some(in_lang(note)),
             caption,
             legend,
+            edges: None,
         };
     }
     let end = (g.rows.end as usize).min(set.rows.len());
@@ -364,6 +366,30 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
             links: Vec::new(),
         })
         .collect();
+    let wrap = |view: TableView| {
+        let (has_caption, has_legend) = (view.caption.is_some(), view.legend.is_some());
+        let frame = q.get::<PageFrameOf>(page);
+        let sheet = frame
+            .as_ref()
+            .as_ref()
+            .map_or(ew_scene::forms::SheetMap::IDENTITY, |f| {
+                ew_scene::forms::SheetMap::of(&f.form)
+            });
+        let area = frame.as_ref().as_ref().map_or_else(
+            || ew_schema::ListArea::house(has_caption, has_legend),
+            |f| {
+                f.form
+                    .list_area(f.title_block.as_deref(), has_caption, has_legend)
+            },
+        );
+        ew_scene::table::wrap_table(
+            view,
+            &area,
+            sheet,
+            ew_reports::fonts(q),
+            &ew_reports::text_style_table(q),
+        )
+    };
     if let Some(form) = &per_end {
         let rows = head
             .into_iter()
@@ -373,13 +399,14 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
                     .flat_map(|r| per_end_rows(q, r, form, &cell, &in_lang)),
             )
             .collect();
-        return TableView {
+        return wrap(TableView {
             columns,
             rows,
             note: None,
             caption,
             legend,
-        };
+            edges: None,
+        });
     }
     let rows = head
         .into_iter()
@@ -392,6 +419,7 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
                 // A heading prints its first cell across the row.
                 TableRowKind::Heading => vec![cell(r, 0)],
                 TableRowKind::Data => printed.iter().map(|&(i, _, _)| cell(r, i)).collect(),
+                TableRowKind::Continuation | TableRowKind::HeadingContinuation => Vec::new(),
             };
             // The links of the printed cells, at their printed column.
             let mut links: Vec<TableLink> = row_links(q, r)
@@ -419,13 +447,14 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
             TableRow { kind, cells, links }
         }))
         .collect();
-    TableView {
+    wrap(TableView {
         columns,
         rows,
         note: None,
         caption,
         legend,
-    }
+        edges: None,
+    })
 }
 
 /// The printed rows of `r` on a page that prints each end of a wire on a line of its own (`ew_reports::per_end`): a

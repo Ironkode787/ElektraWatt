@@ -18,6 +18,9 @@ workspace = true
 ew-derive = { path = "../ew-derive" }
 # The open-items list (`ew_checks::open_items`): the open findings of the open-item rules.
 ew-checks = { path = "../ew-checks" }
+ew-dl = { path = "../ew-dl" }
+ew-scene = { path = "../ew-scene" }
+ew-text = { path = "../ew-text" }
 # `profile_tables` reads the provisional `colour_profile` and `size_profile` members of the project settings
 # (`ProjectSettings.extra`, doc 03 §5.1) as JSON values.
 serde_json = "1.0.154"
