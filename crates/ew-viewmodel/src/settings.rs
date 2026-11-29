@@ -105,8 +105,9 @@ pub const BUILT_IN_WORKSPACES: [&str; 3] = [DEFAULT_WORKSPACE, "PLC", "Fluid"];
 #[serde(default)]
 pub struct Settings {
     /// The recent projects, most recent first (`[[recent]]`); one whose folder is not found stays until it is taken
-    /// out of the list (`file.recent_forget`), so a project on a drive that is not connected comes back with it.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    /// out of the list (`file.recent_forget`), so a project on a drive that is not connected comes back with it. A
+    /// damaged entry is left out and costs nothing else of the file.
+    #[serde(deserialize_with = "recent", skip_serializing_if = "Vec::is_empty")]
     pub recent: Vec<RecentEntry>,
     /// The recent projects of a file written before `[[recent]]` (paths as text): read once into `recent` when that is
     /// absent, never written.
@@ -744,6 +745,27 @@ pub fn write_user_only(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     Staged::write(temp_beside(path), path, bytes, &user_only_options())?.commit()
 }
 
+/// `[[recent]]`: each a `path` (a text) and an `opened_ms` (a whole number of milliseconds, at least 0). A damaged
+/// entry costs that entry alone, never the file: one without a path that is a text is left out, an `opened_ms` that
+/// is no such number reads as unknown, and a `recent` that is no list reads as none.
+fn recent<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<RecentEntry>, D::Error> {
+    let toml::Value::Array(items) = <toml::Value as serde::Deserialize>::deserialize(d)? else {
+        return Ok(Vec::new());
+    };
+    Ok(items
+        .into_iter()
+        .filter_map(|item| {
+            let toml::Value::Table(entry) = item else {
+                return None;
+            };
+            let path = (entry.get("path")?.as_str()).filter(|p| !p.trim().is_empty())?.to_owned();
+            let opened_ms = (entry.get("opened_ms").and_then(toml::Value::as_integer))
+                .and_then(|ms| u64::try_from(ms).ok());
+            Some(RecentEntry { path, opened_ms })
+        })
+        .collect())
+}
+
 /// `[[templates]]`: each a `dir` and a `name` (texts; another type makes the file bad); an entry without a folder is
 /// left out, one without a name takes its folder's, a folder given twice is kept once.
 fn templates<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<TemplateEntry>, D::Error> {
@@ -1357,6 +1379,35 @@ mod tests {
                 opened_ms: Some(5)
             }]
         );
+    }
+
+    /// A damaged `[[recent]]` entry costs that entry, never the rest of the file: one without a path, or with a path
+    /// that is no text, is left out; a time that is no whole number of at least 0 reads as unknown; a `recent` that is
+    /// no list reads as none. The theme and the company standards of the same file are read.
+    #[test]
+    fn a_damaged_recent_entry_is_left_out_and_the_rest_is_read() {
+        let s = Settings::parse(
+            "theme = \"dark\"\n[[templates]]\ndir = \"/w/t.ew\"\n\n[[recent]]\nopened_ms = 5\n\n[[recent]]\npath = 3\n\n\
+            [[recent]]\npath = \"/w/a.ew\"\nopened_ms = -1\n\n[[recent]]\npath = \"/w/b.ew\"\nopened_ms = \"today\"\n\n\
+            [[recent]]\npath = \"/w/c.ew\"\nopened_ms = 7\n",
+        )
+        .expect("the file is read");
+        assert_eq!(s.theme, "dark");
+        assert_eq!(s.templates.len(), 1);
+        let entry = |path: &str, opened_ms| RecentEntry {
+            path: path.to_owned(),
+            opened_ms,
+        };
+        assert_eq!(
+            s.recent,
+            [
+                entry("/w/a.ew", None),
+                entry("/w/b.ew", None),
+                entry("/w/c.ew", Some(7))
+            ]
+        );
+        let not_a_list = Settings::parse("theme = \"dark\"\nrecent = 3\n").expect("the file is read");
+        assert_eq!((not_a_list.theme.as_str(), not_a_list.recent.len()), ("dark", 0));
     }
 
     /// The author name round-trips, is trimmed, and is written only once set (an untouched file keeps its
