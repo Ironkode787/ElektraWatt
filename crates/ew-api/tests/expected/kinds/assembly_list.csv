@@ -85,6 +85,6 @@ data,1,Device,-201X4,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,2
 data,2,Device,-201X5,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 430, Y 125",,in hole H2
 data,3,Device,-201X6,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 460, Y 125",,in hole H3
 data,4,Device,-201X7,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 490, Y 125",,in hole H4
-heading,Mounted on another device in +CAB,,,,,,,,,,
+heading,Mounted on another device or on a tube's end in +CAB,,,,,,,,,,
 data,1,Device,-201X2,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:3,,
 data,2,Device,-201X3,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:5,,

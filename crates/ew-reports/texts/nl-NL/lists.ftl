@@ -423,7 +423,7 @@ cell-duct-heading = { $duct } · { $surface }, pagina { $folio }{ $cut ->
        *[other] {" · "}afgezaagd op { $cut } mm
     } · hartlijn op { $axis } { $across } mm, van { $along } { $lo } tot { $hi } mm, gemeten vanaf de hoek { $corner } · { $width } mm breed op de plaat, { $height } mm hoog
 cell-duct = Kabelgoot
-cell-on-parent-heading = Gemonteerd op een ander apparaat in { $p0 }
+cell-on-parent-heading = Gemonteerd op een ander apparaat of op het eind van een slang in { $p0 }
 cell-in-holes = { $count ->
         [one] in gat { $holes }
        *[other] in gaten { $holes }

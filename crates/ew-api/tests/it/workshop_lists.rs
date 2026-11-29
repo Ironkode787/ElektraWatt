@@ -664,7 +664,7 @@ fn the_plate_the_duct_and_what_mounts_on_another_device_have_their_place() {
     assert!(row.contains("in holes H"), "{row}");
     assert!(
         all.iter()
-            .any(|l| l == "heading,Mounted on another device in +CAB,,,,,,,,,,"),
+            .any(|l| l == "heading,Mounted on another device or on a tube's end in +CAB,,,,,,,,,,"),
         "{all:#?}"
     );
     let on_tube = |all: &[String], silencer: &str| {

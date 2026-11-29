@@ -95,7 +95,7 @@ from the same end.
 
 Then the strips on no rail, in the order of their first segment's page, then by tag; then, per cabinet, **the devices
 that mount on another** (`on_parents`: every part of the device mounts on its parent) under "Mounted on another device
-in +CAB", each with what it stands on in its Position cell: its parent at its position ("on -201K1, position 2"), else
+or on a tube's end in +CAB", each with what it stands on in its Position cell: its parent at its position ("on -201K1, position 2"), else
 the far end of its tube (the sample's silencers, "on the tube from -201K1:3"), whatever part it has, one of one's own
 too; then, per cabinet, **the devices not placed** (`unplaced`) under "Not placed in the layout of +CAB", each with "place missing" in its Position cell. A
 device without a width says "width missing", and its Position the centre of the placeholder the page draws ("centre
