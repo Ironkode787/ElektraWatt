@@ -569,10 +569,10 @@ impl Session {
     /// back from it: the documents a command embeds. Where the closure cannot be read, what was written is taken out
     /// again and the refusal names the part in words.
     pub(crate) fn write_kept(&mut self, lib: Uuid, kept: &Kept) -> Result<Vec<Value>, PartDraftError> {
-        if !kept.written.is_empty() {
-            if let Err(e) = self.libraries_mut().write(lib, &kept.written) {
-                return Err(PartDraftError::Field(self.library_failed(lib, &e.to_string())));
-            }
+        if !kept.written.is_empty()
+            && let Err(e) = self.libraries_mut().write(lib, &kept.written)
+        {
+            return Err(PartDraftError::Field(self.library_failed(lib, &e.to_string())));
         }
         // Every part kept comes into the project, whatever names it (its uses move to it).
         let refs: Vec<_> = kept.items.iter().map(|i| lib_ref(lib, *i)).collect();
@@ -594,7 +594,9 @@ impl Session {
                     let standing: Vec<&str> = kept.with.iter().map(|(_, w)| w.as_str()).collect();
                     let standing = standing.join(", ");
                     return Err(PartDraftError::Field(match self.libraries().library_name(lib) {
-                        Some(name) => message("part", key!("error-part-take-back-failed"), &[&name, &standing]),
+                        Some(name) => {
+                            message("part", key!("error-part-take-back-failed"), &[&name, &standing])
+                        }
                         None => self.library_failed(lib, &standing),
                     }));
                 }
