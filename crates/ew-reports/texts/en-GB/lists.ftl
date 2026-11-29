@@ -213,12 +213,22 @@ read-marker-potential = A wire's marker carries the name of its potential.
 read-unmarked-cores-jumpers = Cable cores and wires with both ends on one device carry none.
 read-unmarked-cores = Cable cores carry none: their colours or numbers name them.
 read-unmarked-jumpers = A wire with both ends on one device carries none.
-read-sides = On a terminal { $p0 } is the cabinet's wiring and { $p1 } the field.
-read-sides-of = On { $p0 } { $p1 } is the cabinet's wiring and { $p2 } the field.
-read-sides-cabinet = On a terminal both sides are the cabinet's wiring.
-read-sides-cabinet-of = On { $p0 } both sides are the cabinet's wiring.
-read-sides-field = On a terminal both sides go to the field: the wire list gives each wire's side.
-read-sides-field-of = On { $p0 } both sides go to the field: the wire list gives each wire's side.
+read-sides = { $form ->
+        [mixed] { $strips ->
+            [every] The field side differs per terminal
+           *[named] On { $tags } the field side differs per terminal
+        }: the CP column gives each wire's clamp, a on Side 1, b on Side 2.
+       *[other] { $strips ->
+            [every] On a terminal
+           *[named] On { $tags }
+        } { $form ->
+            [sides] { $first } is the cabinet's wiring and { $second } the field.
+            [cabinet] both sides are the cabinet's wiring.
+            [field] both sides go to the field: the CP column gives each wire's clamp, a on Side 1, b on Side 2.
+            [open-cabinet] { $first } is the cabinet's wiring and { $second } has no wire.
+           *[open-field] { $first } goes to the field and { $second } has no wire.
+        }
+    }
 read-colours = Colours: { $p0 }.
 read-colour = { $p0 } { $p1 }
 read-site = A wire with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.

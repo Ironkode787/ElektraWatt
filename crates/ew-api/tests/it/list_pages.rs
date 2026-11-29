@@ -513,6 +513,203 @@ fn how_to_read_the_papers_says_what_holds_for_the_sample() {
     assert!(!says(&contents, " / "), "{contents:#?}");
 }
 
+/// The sample's records with the strip tagged `tag` changed by `edit` (given the sample's node +FLD), and a session over
+/// them.
+fn sample_with_strip(
+    tag: &str,
+    edit: impl Fn(&mut ew_schema::Device, ew_ids::Id<ew_schema::StructureNode>),
+) -> Session {
+    let probe = common::sample();
+    let q = probe.query();
+    let strip = q
+        .devices()
+        .iter()
+        .find(|(d, _)| ew_derive::short_tag(&q, *d) == tag)
+        .map(|(d, _)| d)
+        .expect("the strip");
+    let field = q
+        .structure_nodes()
+        .iter()
+        .find(|(_, n)| n.code.as_str() == "FLD")
+        .map(|(id, _)| id)
+        .expect("+FLD");
+    drop(q);
+    let (project, mut records, lib) = common::sample_records();
+    for r in &mut records {
+        if let ew_schema::Record::Device(d) = r
+            && d.id == strip
+        {
+            edit(d, field);
+        }
+    }
+    common::session_of(project, records, lib)
+}
+
+/// The connections that end on a side of the terminals of the strip tagged `tag` (`side`: that side, else either).
+fn wires_on(s: &Session, tag: &str, side: Option<ew_schema::Side>) -> Vec<ew_ids::Id<ew_schema::Connection>> {
+    let q = s.query();
+    let strip = ew_ids::Id::from_uuid(s.resolve_reference(&format!("tag:{tag}")).unwrap());
+    let devices = q.devices();
+    q.connections()
+        .iter()
+        .filter(|(_, c)| {
+            [&c.a, &c.b].iter().any(|e| {
+                let ew_schema::Endpoint::Cp(f, idx) = e else {
+                    return false;
+                };
+                let on_strip = (q.functions().get(*f))
+                    .and_then(|f| f.device)
+                    .and_then(|d| devices.get(d))
+                    .and_then(|d| d.aspects.terminal.as_ref())
+                    .is_some_and(|t| t.strip == strip);
+                on_strip
+                    && q.get::<ew_derive::FunctionCps>(*f)
+                        .iter()
+                        .any(|c| c.idx == *idx && side.as_ref().is_none_or(|s| c.side.as_ref() == Some(s)))
+            })
+        })
+        .map(|(id, _)| id)
+        .collect()
+}
+
+/// Deletes the connections on a side of the strip tagged `tag` (`side`: that side, else both).
+fn unwire(s: &mut Session, tag: &str, side: Option<ew_schema::Side>) {
+    let gone: Vec<String> = wires_on(s, tag, side)
+        .into_iter()
+        .map(|c| c.as_uuid().to_string())
+        .collect();
+    assert!(!gone.is_empty(), "{tag} has wires there");
+    common::run_cmd(s, "connection.delete", json!({ "connections": gone }));
+}
+
+/// A side of a strip without a wire is what the strip's field side setting says (the field cable not drawn yet): -X1011
+/// with its field cable deleted is still the cabinet's wiring on Side 1 and the field on Side 2, never "both sides the
+/// cabinet's wiring"; set to have its field on Side 1, which its cabinet wires contradict, Side 1 is said as wired and
+/// Side 2 as having no wire.
+#[test]
+fn a_strip_side_without_a_wire_is_said_by_the_strip_s_setting() {
+    let mut s = common::sample();
+    unwire(&mut s, "-X1011", Some(ew_schema::Side::Side2));
+    let notes = reading(&s, true);
+    assert!(
+        says(
+            &notes,
+            "On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field."
+        ),
+        "{notes:#?}"
+    );
+    assert!(
+        says(&notes, "On -X1021 both sides are the cabinet's wiring."),
+        "{notes:#?}"
+    );
+    let mut s = sample_with_strip("-X1011", |d, _| {
+        d.aspects.strip.as_mut().expect("a strip").field_side = ew_schema::Side::Side1;
+    });
+    unwire(&mut s, "-X1011", Some(ew_schema::Side::Side2));
+    let notes = reading(&s, true);
+    assert!(
+        says(
+            &notes,
+            "On -X1011 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) has no wire."
+        ),
+        "{notes:#?}"
+    );
+    assert!(
+        says(&notes, "On -X1021 both sides are the cabinet's wiring."),
+        "{notes:#?}"
+    );
+}
+
+/// A strip without any wire is said by its setting alone: -X1011 unwired and set to have its field on Side 1 is the
+/// cabinet's wiring on Side 2.
+#[test]
+fn a_strip_without_a_wire_is_said_by_its_setting() {
+    let mut s = sample_with_strip("-X1011", |d, _| {
+        d.aspects.strip.as_mut().expect("a strip").field_side = ew_schema::Side::Side1;
+    });
+    unwire(&mut s, "-X1011", None);
+    let notes = reading(&s, true);
+    for words in [
+        "On -X1011 Side 2 (clamp b) is the cabinet's wiring and Side 1 (clamp a) the field.",
+        "On -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.",
+    ] {
+        assert!(says(&notes, words), "{words}: {notes:#?}");
+    }
+}
+
+/// A strip whose field lies on Side 1 of one terminal and on Side 2 of another says that its field side differs per
+/// terminal and where the wire list says each wire's side: -X1011:N's field core moved to its Side 1.
+#[test]
+fn a_strip_whose_field_side_differs_per_terminal_says_so() {
+    let probe = common::sample();
+    let (core, f, side1) = {
+        let q = probe.query();
+        let strip = ew_ids::Id::from_uuid(probe.resolve_reference("tag:-X1011").unwrap());
+        let n = (q.devices().iter())
+            .find(|(_, d)| {
+                (d.aspects.terminal.as_ref())
+                    .is_some_and(|t| t.strip == strip && t.designation.as_str() == "N")
+            })
+            .map(|(id, _)| id)
+            .expect("-X1011:N");
+        let f = (q.functions().iter())
+            .find(|(_, f)| f.device == Some(n))
+            .map(|(id, _)| id)
+            .expect("-X1011:N's function");
+        let cps = q.get::<ew_derive::FunctionCps>(f);
+        let at = |side: ew_schema::Side| {
+            cps.iter()
+                .find(|c| c.side == Some(side.clone()))
+                .map(|c| c.idx)
+                .unwrap()
+        };
+        let side2 = at(ew_schema::Side::Side2);
+        let core = wires_on(&probe, "-X1011", Some(ew_schema::Side::Side2))
+            .into_iter()
+            .find(|c| {
+                let c = q.connections().get(*c).unwrap();
+                [&c.a, &c.b]
+                    .iter()
+                    .any(|e| **e == ew_schema::Endpoint::Cp(f, side2))
+            })
+            .expect("the field core at -X1011:N");
+        (core, f, at(ew_schema::Side::Side1))
+    };
+    let (project, mut records, lib) = common::sample_records();
+    for r in &mut records {
+        if let ew_schema::Record::Connection(c) = r
+            && c.id == core
+        {
+            for e in [&mut c.a, &mut c.b] {
+                if matches!(e, ew_schema::Endpoint::Cp(g, _) if *g == f) {
+                    *e = ew_schema::Endpoint::Cp(f, side1);
+                }
+            }
+        }
+    }
+    let notes = reading(&common::session_of(project, records, lib), true);
+    let words = "On -X1011 the field side differs per terminal: the CP column gives each wire's clamp, a on Side 1, b on Side 2.";
+    assert!(says(&notes, words), "{notes:#?}");
+}
+
+/// A strip of a location the package does not build is named in no sentence of the sides: -X1021 moved to +FLD with
+/// its terminals; -X1031 and -X1041 are said as before.
+#[test]
+fn a_strip_fitted_elsewhere_is_not_named() {
+    let s = sample_with_strip("-X1021", |d, field| {
+        d.structure.location = Some(ew_schema::Slot::Node(field));
+    });
+    let notes = reading(&s, true);
+    assert!(!says(&notes, "-X1021"), "{notes:#?}");
+    assert!(
+        says(
+            &notes,
+            "On -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field."
+        ),
+        "{notes:#?}"
+    );
+}
+
 /// A project without a layout has no routed length: no reserve, no door loop and no ≈; its wires without a length
 /// print —, which it says.
 #[test]

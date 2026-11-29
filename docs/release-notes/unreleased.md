@@ -1255,7 +1255,9 @@ change here.
   the two ends ("-201K1:3 → -201X2:1"), where For was empty for a tube without a tag
 - behaviour-change: how to read the papers (the wire list's first page and Contents) says which side of a terminal is
   the field from where each strip's wires go, per strip where they differ ("On -X1021 both sides are the cabinet's
-  wiring"), where it said the field was side 2 (or side 1 by the strip's setting) of every strip; it also gives the key
+  wiring"), a side without a wire by the strip's setting, a strip whose field side differs per terminal as such, and no
+  strip of a location the package does not build, where it said the field was side 2 (or side 1 by the strip's
+  setting) of every strip; it also gives the key
   of the colour codes the wires print, in the project's language ("Colours: BK black, DBU dark blue, …")
 - behaviour-change (scripts): a ferrule's collar colour prints in words in the wire list, the rework list and their
   files ("ferrule 2.5, blue collar", "huls 2,5, kraag blauw"), where it printed the code beside the wire's colour code

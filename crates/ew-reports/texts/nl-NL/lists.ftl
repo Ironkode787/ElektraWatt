@@ -213,12 +213,22 @@ read-marker-potential = De merker van een draad draagt de naam van zijn potentia
 read-unmarked-cores-jumpers = Kabeladers en draden met beide einden op één apparaat krijgen er geen.
 read-unmarked-cores = Kabeladers krijgen er geen: hun kleur of nummer noemt ze.
 read-unmarked-jumpers = Een draad met beide einden op één apparaat krijgt er geen.
-read-sides = Op een klem is { $p0 } de bedrading van de kast en { $p1 } het veld.
-read-sides-of = Op { $p0 } is { $p1 } de bedrading van de kast en { $p2 } het veld.
-read-sides-cabinet = Op een klem zijn beide zijden de bedrading van de kast.
-read-sides-cabinet-of = Op { $p0 } zijn beide zijden de bedrading van de kast.
-read-sides-field = Op een klem gaan beide zijden naar het veld: de draadlijst geeft de zijde van elke draad.
-read-sides-field-of = Op { $p0 } gaan beide zijden naar het veld: de draadlijst geeft de zijde van elke draad.
+read-sides = { $form ->
+        [mixed] { $strips ->
+            [every] De veldzijde verschilt per klem
+           *[named] Op { $tags } verschilt de veldzijde per klem
+        }: de kolom Aansluitpunt geeft de aansluiting van elke draad, a op Zijde 1, b op Zijde 2.
+       *[other] { $strips ->
+            [every] Op een klem
+           *[named] Op { $tags }
+        } { $form ->
+            [sides] is { $first } de bedrading van de kast en { $second } het veld.
+            [cabinet] zijn beide zijden de bedrading van de kast.
+            [field] gaan beide zijden naar het veld: de kolom Aansluitpunt geeft de aansluiting van elke draad, a op Zijde 1, b op Zijde 2.
+            [open-cabinet] is { $first } de bedrading van de kast en heeft { $second } geen draad.
+           *[open-field] gaat { $first } naar het veld en heeft { $second } geen draad.
+        }
+    }
 read-colours = Kleuren: { $p0 }.
 read-colour = { $p0 } { $p1 }
 read-site = Een draad met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg.

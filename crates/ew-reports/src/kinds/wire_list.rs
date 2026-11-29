@@ -15,6 +15,7 @@ use super::conn::{
 };
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
+use crate::words::selecting;
 
 /// The wire list.
 ///
@@ -478,24 +479,44 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
     out
 }
 
-/// Which side of a strip's terminals is which, from where the wires on each side go (doc 13 §3.1): per strip whether a
-/// wire on side 1 (clamp a) and one on side 2 (clamp b) is made on site, its other end outside the cabinet. One
-/// sentence per kind of strip, naming its strips unless every wired strip is of one kind: the field on side 2, the field
-/// on side 1, both sides the cabinet's, the field on both sides. A strip without a wire says nothing.
+/// What a strip's two sides are, as the legend says it (doc 13 §3.1), in the order of its sentences.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+enum Sides {
+    /// The cabinet's wiring on one side and the field on the other: the field on side 2 (`true`) or on side 1.
+    Field(bool),
+    /// The cabinet's wires on both sides.
+    Cabinet,
+    /// The field on side 1 of one terminal and on side 2 of another.
+    Mixed,
+    /// The field on both sides of the same terminals.
+    BothField,
+    /// One side wired, the cabinet's (`false`) or the field's (`true`), on side 2 (`true`) or side 1; the other side
+    /// holds no wire and the strip's setting gives it the same as the wired side.
+    Open { field: bool, on_2: bool },
+}
+
+/// Which side of a strip's terminals is which (doc 13 §3.1), for each strip with terminals of the cabinet the package
+/// builds (a strip of a location fitted elsewhere, `fitted_elsewhere`, is not named). Per side: the field where a wire
+/// on it has its other end made on site, the cabinet's wiring where it has wires and none so, and for a side without a
+/// wire what the strip's field side setting says (the field cable not drawn yet). One sentence per kind, naming its
+/// strips unless every strip is of one kind.
 fn side_notes(q: &Q, records: &[WireRecord]) -> Vec<Text> {
-    use std::collections::BTreeMap;
-    // Per wired strip: (a wire made on site lands on side 1, on side 2).
-    let mut sides: BTreeMap<Id<Device>, (bool, bool)> = BTreeMap::new();
+    use std::collections::{BTreeMap, BTreeSet};
     let devices = q.devices();
+    // Per strip, per terminal: (a wire on side 1, on side 2, a field wire on side 1, on side 2).
+    let mut terminals: BTreeMap<Id<Device>, BTreeMap<Id<Device>, [bool; 4]>> = BTreeMap::new();
+    for (id, d) in devices.iter() {
+        if let Some(t) = &d.aspects.terminal {
+            terminals.entry(t.strip).or_default().entry(id).or_default();
+        }
+    }
     for r in records {
         for (i, end) in r.wire.ends.iter().enumerate() {
-            let Some(strip) = q
+            let Some((terminal, strip)) = q
                 .functions()
                 .get(end.cp.function)
                 .and_then(|f| f.device)
-                .and_then(|d| devices.get(d))
-                .and_then(|d| d.aspects.terminal.as_ref())
-                .map(|t| t.strip)
+                .and_then(|d| Some((d, devices.get(d)?.aspects.terminal.as_ref()?.strip)))
             else {
                 continue;
             };
@@ -503,18 +524,48 @@ fn side_notes(q: &Q, records: &[WireRecord]) -> Vec<Text> {
                 .get::<ew_derive::FunctionCps>(end.cp.function)
                 .iter()
                 .any(|c| c.idx == end.cp.idx && c.side == Some(ew_schema::Side::Side2));
-            let site = r.ends[1 - i].site;
-            let entry = sides.entry(strip).or_default();
-            if side2 {
-                entry.1 |= site;
-            } else {
-                entry.0 |= site;
-            }
+            let k = usize::from(side2);
+            let seen = terminals.entry(strip).or_default().entry(terminal).or_default();
+            seen[k] = true;
+            seen[2 + k] |= r.ends[1 - i].site;
         }
     }
     // The strips of each kind, in natural order of their tags.
-    let mut kinds: BTreeMap<(bool, bool), Vec<(ew_mltext::NaturalKey, String)>> = BTreeMap::new();
-    for (strip, kind) in sides {
+    let mut kinds: BTreeMap<Sides, Vec<(ew_mltext::NaturalKey, String)>> = BTreeMap::new();
+    for (strip, of) in terminals {
+        let Some(setting) = devices.get(strip).and_then(|d| d.aspects.strip.as_ref()) else {
+            continue;
+        };
+        if ew_derive::layout::fitted_elsewhere(q, strip).is_some() {
+            continue;
+        }
+        let any = |k: usize| of.values().any(|t| t[k]);
+        let field_on_1 = matches!(setting.field_side, ew_schema::Side::Side1);
+        // A side is the field's by its wires where it has any, else by the setting.
+        let field = [
+            if any(0) { any(2) } else { field_on_1 },
+            if any(1) { any(3) } else { !field_on_1 },
+        ];
+        let kind = match (field, any(0), any(1)) {
+            ([false, true], ..) => Sides::Field(true),
+            ([true, false], ..) => Sides::Field(false),
+            ([f, _], true, false) | ([_, f], false, true) => Sides::Open {
+                field: f,
+                on_2: !any(0),
+            },
+            ([false, false], ..) => Sides::Cabinet,
+            ([true, true], ..) => {
+                let on = |k: usize| -> BTreeSet<Id<Device>> {
+                    of.iter().filter(|(_, t)| t[k]).map(|(id, _)| *id).collect()
+                };
+                let (one, two) = (on(2), on(3));
+                if one == two {
+                    Sides::BothField
+                } else {
+                    Sides::Mixed
+                }
+            }
+        };
         let tag = short_tag(q, strip);
         kinds
             .entry(kind)
@@ -522,27 +573,36 @@ fn side_notes(q: &Q, records: &[WireRecord]) -> Vec<Text> {
             .push((ew_mltext::natural_key(&tag), tag));
     }
     let every = kinds.len() == 1;
-    let (a, b) = (text!("column-side-1-clamp-a"), text!("column-side-2-clamp-b"));
-    [(false, true), (true, false), (false, false), (true, true)]
+    let side = |on_2: bool| {
+        if on_2 {
+            text!("column-side-2-clamp-b")
+        } else {
+            text!("column-side-1-clamp-a")
+        }
+    };
+    kinds
         .into_iter()
-        .filter_map(|kind| {
-            let mut strips = kinds.remove(&kind)?;
+        .map(|(kind, mut strips)| {
             strips.sort();
             let tags = Text::bare(List::new(
                 strips.into_iter().map(|(_, t)| TextArg::Plain(t)).collect(),
                 text!("cell-list-comma"),
                 text!("cell-list-and"),
             ));
-            Some(match (kind, every) {
-                ((false, true), true) => text!("read-sides", a.clone(), b.clone()),
-                ((false, true), false) => text!("read-sides-of", tags, a.clone(), b.clone()),
-                ((true, false), true) => text!("read-sides", b.clone(), a.clone()),
-                ((true, false), false) => text!("read-sides-of", tags, b.clone(), a.clone()),
-                ((false, false), true) => text!("read-sides-cabinet"),
-                ((false, false), false) => text!("read-sides-cabinet-of", tags),
-                (_, true) => text!("read-sides-field"),
-                (_, false) => text!("read-sides-field-of", tags),
-            })
+            let (form, first, second) = match kind {
+                Sides::Field(on_2) => ("sides", side(!on_2), side(on_2)),
+                Sides::Cabinet => ("cabinet", side(false), side(true)),
+                Sides::Mixed => ("mixed", side(false), side(true)),
+                Sides::BothField => ("field", side(false), side(true)),
+                Sides::Open { field: false, on_2 } => ("open-cabinet", side(on_2), side(!on_2)),
+                Sides::Open { field: true, on_2 } => ("open-field", side(on_2), side(!on_2)),
+            };
+            selecting(key!("read-sides"))
+                .with("strips", if every { "every" } else { "named" })
+                .with("tags", tags)
+                .with("form", form)
+                .with("first", first)
+                .with("second", second)
         })
         .collect()
 }

@@ -327,11 +327,17 @@ its colour profile declares), which side of a terminal is the cabinet's and whic
 diagram's words where it has strips, what is made on site where a wire is (the whole wire, its cabinet end too: the
 cut list leaves it out and the consumables hold that end's ferrule and marker; a shop wire's end beside it says that
 it joins on site, §4.3), and the order of the work (drill, mount, cut, wire, mark). **The sides are said from where
-each strip's wires go**, never from a setting: per strip whether a wire on side 1 (clamp a) and one on side 2 (clamp b)
-has its other end made on site; one sentence per kind (the field on side 2, the field on side 1, both sides the
-cabinet's, both the field's), naming its strips unless every wired strip is of one kind ("On -X1011, -X1031 and -X1041
-Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field. On -X1021 both sides are the cabinet's
-wiring."). The label files say where each label goes (Contents, [13-package](13-package.md) §8.2). The package's
+each strip's wires go**, per strip with terminals of the cabinet the package builds (a strip of a location fitted
+elsewhere, `fitted_elsewhere`, is not named): a side is the field where a wire on it has its other end made on site,
+the cabinet's wiring where it has wires and none so; a side without a wire is what the strip's field side setting says
+(the field cable is not drawn yet), and the legend reads the setting there and only there. One sentence per kind,
+naming its strips unless every strip is of one kind ("On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's
+wiring and Side 2 (clamp b) the field. On -X1021 both sides are the cabinet's wiring."): the cabinet's wiring on one
+side and the field on the other; both sides the cabinet's, only where both carry the cabinet's wires; the field on
+side 1 of one terminal and on side 2 of another, which says that the field side differs per terminal and that the CP
+column gives each wire's clamp (a on side 1, b on side 2); the field on both sides of the same terminals; and, where
+the setting gives the side without a wire what the wires make of the other, the wired side as wired and the other as
+having no wire. The label files say where each label goes (Contents, [13-package](13-package.md) §8.2). The package's
 Contents holds the same lines, without how a marker of two lines is written on a paper. None names a thing of one
 project but the strips a sentence of the sides names.
 
