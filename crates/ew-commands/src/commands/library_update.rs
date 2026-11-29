@@ -611,14 +611,14 @@ fn function_moves(
         .collect()
 }
 
-/// The moves accumulated across one `library.update` (or `part.edit_copy`): the CP remap, the blocked pins, the
-/// positional-rename notices, and the already-reported function endpoints so a pin or rename appears once across copies.
+/// The moves accumulated across one `library.update` (or `part.edit_copy`): the CP remap, the blocked pins (each entry
+/// once, though several copies, a symbol and its FnDef, reach the same pin), the positional-rename notices, and the
+/// function endpoints already noticed as renamed so a rename appears once across copies.
 #[derive(Default)]
 pub(crate) struct PinMoveOut {
     pub(crate) remap: BTreeMap<(Id<Function>, u16), u16>,
     pub(crate) blocked: Vec<TextArg>,
     pub(crate) renamed: Vec<Text>,
-    seen_blocked: BTreeSet<(Id<Function>, u16)>,
     seen_renamed: BTreeSet<(Id<Function>, u16)>,
 }
 
@@ -661,10 +661,8 @@ pub(crate) fn pin_moves(
             }
             match to {
                 None => {
-                    if !out.seen_blocked.insert((f, endpoint)) {
-                        continue;
-                    }
-                    // The pin by its printed designation, an interruption point's by its name.
+                    // The pin by its printed designation, an interruption point's by its name; an entry another copy
+                    // or another segment of the same wire gave already is not listed again.
                     for what in attached(tx, f, endpoint) {
                         let entry: TextArg = text!(
                             "refusal-library-update-blocked-pin",
@@ -704,35 +702,31 @@ pub(crate) fn pin_moves(
     Ok(())
 }
 
-/// What is attached at a function CP: connections, potential definitions, bonds and channel bindings, in words,
-/// without duplicates.
+/// What is attached at a function CP: connections, potential definitions, bonds and channel bindings, in words.
 fn attached(tx: &TxBuilder<'_>, f: Id<Function>, ep: u16) -> Vec<Text> {
     let at = EndpointKey::Cp(f, ep);
     let mut out = Vec::new();
-    let mut push = |item: Text| {
-        if !out.contains(&item) {
-            out.push(item);
-        }
-    };
-    for c in tx.connections_at(at) {
-        push(crate::words::wire(tx, c));
-    }
-    for p in tx
-        .potential_defs_at(at)
-        .into_iter()
-        .filter_map(|p| tx.get::<PotentialDef>(p))
-    {
-        push(text!(
-            "refusal-library-update-attached-potential",
-            p.name.to_string()
-        ));
-    }
-    for _ in tx.bonds_at(at) {
-        push(text!("refusal-library-update-attached-bond"));
-    }
-    for c in tx.channels_at_cp(f, ep) {
-        push(crate::words::channel(tx, c));
-    }
+    out.extend(
+        tx.connections_at(at)
+            .into_iter()
+            .map(|c| crate::words::wire(tx, c)),
+    );
+    out.extend(
+        tx.potential_defs_at(at)
+            .into_iter()
+            .filter_map(|p| tx.get::<PotentialDef>(p))
+            .map(|p| text!("refusal-library-update-attached-potential", p.name.to_string())),
+    );
+    out.extend(
+        tx.bonds_at(at)
+            .into_iter()
+            .map(|_| text!("refusal-library-update-attached-bond")),
+    );
+    out.extend(
+        tx.channels_at_cp(f, ep)
+            .into_iter()
+            .map(|c| crate::words::channel(tx, c)),
+    );
     out
 }
 
