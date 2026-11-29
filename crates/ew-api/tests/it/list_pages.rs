@@ -1217,3 +1217,56 @@ fn table_heading_text(s: &Session, row: &ew_reports::Row) -> String {
     };
     ew_reports::render::render(&s.query(), &row.cells[0], &opts)
 }
+
+/// A list is measured once for a state of what it reads, and its pagination and every page of it read that measure
+/// (`list_measure`): each of the sample's lists is measured once however many of its pages are drawn, and a free text
+/// placed on a schematic page, which no list reads, measures none again.
+#[test]
+fn each_list_is_measured_once_for_all_its_pages() {
+    let mut s = common::sample();
+    let draw_every_page = |s: &Session| {
+        let q = s.query();
+        let mut lists = std::collections::BTreeSet::new();
+        for e in &q.get::<PageOrder>(()).entries {
+            let _ = q.get::<PageTableOf>(e.page);
+            if let PageRef::Generated { block, .. } = e.page {
+                lists.insert(block);
+            }
+        }
+        lists.len() as u64
+    };
+    let measured = |s: &Session| {
+        s.memo()
+            .expect("a memoising session")
+            .total_stats()
+            .family("list_measure")
+            .re_executions
+    };
+    let lists = draw_every_page(&s);
+    assert!(lists > 1, "the sample has lists");
+    assert_eq!(measured(&s), lists, "each list measured once for all its pages");
+    draw_every_page(&s);
+    assert_eq!(measured(&s), lists, "drawn again: measured again none");
+    let page = s
+        .query()
+        .pages()
+        .iter()
+        .find(|(_, p)| p.folio.number == 101)
+        .map(|(id, _)| id)
+        .expect("page 101");
+    let at = [
+        ew_units::Grid::QET_10PX.at(20).expect("on the grid").0,
+        ew_units::Grid::QET_10PX.at(12).expect("on the grid").0,
+    ];
+    common::run_cmd(
+        &mut s,
+        "item.place",
+        json!({"page": page.to_string(), "kind": {"free_text": {"text": "40x60", "at": at}}}),
+    );
+    draw_every_page(&s);
+    assert_eq!(
+        measured(&s),
+        lists,
+        "a free text on a schematic page measures no list again"
+    );
+}

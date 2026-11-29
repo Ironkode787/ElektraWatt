@@ -154,7 +154,7 @@ pub struct Slice {
 /// What the rows of a page take: `measure(sub, rows)` is the list-area rows the block's rows `rows` take on the `sub`-th
 /// page of a folio run (0 = its first form), the heading lines above them included ([`crate::lines`]: the block's
 /// head above its first row, the heading a page repeats above a row under it, [`carried_heading`]). The report engine
-/// measures them as the page draws them ([`crate::lines::measure`]); a test may count them.
+/// measures them as the page draws them ([`crate::lines::ListMeasure::page_lines`]); a test may count them.
 pub type Measure<'m> = dyn Fn(usize, Range<u32>) -> i64 + 'm;
 
 /// Paginates an arranged row set: [`slice()`], then [`number()`].

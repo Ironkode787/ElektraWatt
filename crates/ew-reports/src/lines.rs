@@ -2,20 +2,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The lines a list prints on its pages (doc 09 §3.2, §3.8): its columns, the lines each row prints before any break,
-//! and the heading lines above a page's rows. The pagination measures these lines ([`measure`]) and a page draws them
-//! (`ew-api`'s list table), both through the one measure of `ew_scene::table::MeasuredTable`, so that a page draws
-//! the rows its pagination gave it, each on the lines it counted.
+//! and the heading lines above a page's rows. They are measured once for a state of the list ([`ListMeasureQ`]), in
+//! the one measure of `ew_scene::table::MeasuredTable`, and the pagination and every page of the list (`ew-api`'s
+//! list table) read that, so that a page draws the rows its pagination gave it, each on the lines it counted.
 
 use std::ops::Range;
+use std::sync::Arc;
 
-use ew_derive::Q;
+use ew_derive::{Policy, Q, Query};
+use ew_ids::Id;
 use ew_mltext::{LangTag, MlText};
 use ew_scene::forms::SheetMap;
 use ew_scene::table::{MeasuredRowInput, MeasuredTable, TableColumn, TableRowKind};
 use ew_schema::{ListArea, ReportBlock, ReportKind, ReportSource};
 
 use crate::layout::Layouts;
-use crate::paginate::{Measure, carried_heading};
+use crate::paginate::carried_heading;
 use crate::per_end::{EndColumn, EndLine};
 use crate::printed::Printed;
 use crate::rowset::{Row, RowKind, RowSet};
@@ -123,29 +125,6 @@ impl<'s> PageForm<'s> {
     }
 }
 
-/// The heading lines a page of `block` prints above its rows when it starts at row `start` of `set`: the block's head
-/// above its first row ([`crate::page_head`]), else the heading its first row stands under, said as continued
-/// ([`carried_heading`]), printed by `cell` as the heading is; else none.
-pub fn lead_lines(
-    q: &Q,
-    block: &ReportBlock,
-    set: &RowSet,
-    start: u32,
-    cell: &dyn Fn(&Row, usize) -> String,
-    lang: Option<&LangTag>,
-) -> Vec<String> {
-    if start == 0 {
-        return crate::page_head(q, block)
-            .iter()
-            .map(|t| ew_derive::text_in(&crate::words::in_languages(t), lang).to_owned())
-            .collect();
-    }
-    carried_heading(set, start)
-        .map(|h| crate::words::text(&text!("list-heading-continued", cell(&set.rows[h], 0)), lang))
-        .into_iter()
-        .collect()
-}
-
 /// The column of `set` whose cell the pagination cannot know: the revision overview's Pages, the changed pages of a
 /// revision, which read the page order the pagination runs inside (`ew_api`'s `revision_pages`). The pagination
 /// measures it empty, and the page prints it on its row's first line, where it shrinks and is cut as any cell that
@@ -156,59 +135,186 @@ pub fn late_column(block: &ReportBlock, set: &RowSet) -> Option<usize> {
         .flatten()
 }
 
-/// The measure of `block`'s pages of the rows `set` on its form chain `layouts` ([`Measure`]): the lines its rows
-/// print ([`PageForm`], their cells printed by `cell`) and the heading lines above them ([`lead_lines`]), as the page
-/// breaks them when it is drawn.
-pub(crate) fn measure<'a>(
-    q: &'a Q,
-    block: &'a ReportBlock,
-    set: &'a RowSet,
-    layouts: &Layouts,
-    cell: &'a dyn Fn(&Row, usize) -> String,
-) -> Box<Measure<'a>> {
-    let lang = ew_derive::print_language(q);
-    let (caption, legend) = (!block.caption.is_empty(), !block.legend.is_empty());
-    let geometry: Vec<(ListArea, SheetMap)> = layouts
-        .chain
-        .iter()
-        .map(|l| match q.forms().get(l.form) {
-            Some(c) => {
-                let title_block = c.item.title_block.and_then(|t| q.forms().get(t));
-                (
-                    c.item
-                        .list_area(title_block.as_ref().map(|t| &t.item), caption, legend),
-                    SheetMap::of(&c.item),
-                )
-            }
-            None => (ListArea::house(caption, legend), SheetMap::IDENTITY),
-        })
-        .collect();
-    let form = PageForm::of(block, set, lang.as_ref());
-    let rows = set
-        .rows
-        .iter()
-        .map(|r| MeasuredRowInput {
-            sub_rows: form
-                .lines(r, cell, lang.as_ref())
-                .into_iter()
-                .map(|l| (l.kind, l.cells))
-                .collect(),
-        })
-        .collect();
-    let table = MeasuredTable::new(
-        form.columns,
-        rows,
-        geometry[0].1,
-        crate::fonts(q),
-        &crate::text_style_table(q),
-    );
-    Box::new(move |sub: usize, range: Range<u32>| {
-        let (area, sheet) = &geometry[sub.min(geometry.len() - 1)];
-        let lead: i64 = lead_lines(q, block, set, range.start, cell, lang.as_ref())
+/// The measure of a list's pages: the lines its rows print ([`PageForm`]) and the heading lines its pages may print
+/// above them (the block's head on its first page, a heading repeated as continued, [`carried_heading`]), measured
+/// once in the one measure ([`MeasuredTable`]), with the frames of its pages. The pagination and every page of the
+/// list read it ([`ListMeasureQ`]), so a page draws what its pagination counted.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ListMeasure {
+    /// The one measure; its leads are the head's lines, then each heading's text continued.
+    pub table: MeasuredTable<'static>,
+    /// The list area and the sheet map of each form of the chain (the last repeats).
+    geometry: Vec<(ListArea, SheetMap)>,
+    /// Each row's printed lines: the kind of each and the row-set column each of its cells prints (where its links go).
+    pub lines: Vec<Vec<(TableRowKind, Vec<Option<usize>>)>>,
+    /// Whether the page prints each end of a wire on a line of its own.
+    pub per_end: bool,
+    /// The leads of the first page.
+    head: Vec<usize>,
+    /// The lead that repeats the heading row at each index.
+    continued: Vec<(usize, usize)>,
+}
+
+impl ListMeasure {
+    /// The measure of `block`'s pages of the rows `set` on its form chain `layouts`, the cells printed by `cell`.
+    pub fn of(
+        q: &Q,
+        block: &ReportBlock,
+        set: &RowSet,
+        layouts: &Layouts,
+        cell: &dyn Fn(&Row, usize) -> String,
+    ) -> ListMeasure {
+        let lang = ew_derive::print_language(q);
+        let (caption, legend) = (!block.caption.is_empty(), !block.legend.is_empty());
+        let geometry: Vec<(ListArea, SheetMap)> = layouts
+            .chain
             .iter()
-            .map(|t| table.heading_lines(t, area, *sheet))
+            .map(|l| match q.forms().get(l.form) {
+                Some(c) => {
+                    let title_block = c.item.title_block.and_then(|t| q.forms().get(t));
+                    (
+                        c.item
+                            .list_area(title_block.as_ref().map(|t| &t.item), caption, legend),
+                        SheetMap::of(&c.item),
+                    )
+                }
+                None => (ListArea::house(caption, legend), SheetMap::IDENTITY),
+            })
+            .collect();
+        let form = PageForm::of(block, set, lang.as_ref());
+        let mut lines = Vec::with_capacity(set.rows.len());
+        let mut rows = Vec::with_capacity(set.rows.len());
+        for r in &set.rows {
+            let printed = form.lines(r, cell, lang.as_ref());
+            lines.push(printed.iter().map(|l| (l.kind, l.sources.clone())).collect());
+            rows.push(MeasuredRowInput {
+                sub_rows: printed.into_iter().map(|l| (l.kind, l.cells)).collect(),
+            });
+        }
+        let mut leads: Vec<String> = crate::page_head(q, block)
+            .iter()
+            .map(|t| ew_derive::text_in(&crate::words::in_languages(t), lang.as_ref()).to_owned())
+            .collect();
+        let head = (0..leads.len()).collect();
+        let mut continued = Vec::new();
+        for (i, r) in set.rows.iter().enumerate() {
+            if r.kind == RowKind::Heading {
+                continued.push((i, leads.len()));
+                leads.push(crate::words::text(
+                    &text!("list-heading-continued", cell(r, 0)),
+                    lang.as_ref(),
+                ));
+            }
+        }
+        let per_end = form.is_per_end();
+        let table = MeasuredTable::new(
+            form.columns,
+            rows,
+            leads,
+            geometry.first().map_or(SheetMap::IDENTITY, |g| g.1),
+            crate::fonts(q),
+            &crate::text_style_table(q),
+        );
+        ListMeasure {
+            table,
+            geometry,
+            lines,
+            per_end,
+            head,
+            continued,
+        }
+    }
+
+    /// The heading lines a page that starts at row `start` of `set` prints above its rows, as leads of the table: the
+    /// block's head above its first row, else the heading its first row stands under, continued; else none.
+    pub fn leads(&self, set: &RowSet, start: u32) -> Vec<usize> {
+        if start == 0 {
+            return self.head.clone();
+        }
+        carried_heading(set, start)
+            .and_then(|h| self.continued.iter().find(|(i, _)| *i == h).map(|(_, l)| *l))
+            .into_iter()
+            .collect()
+    }
+
+    /// The list-area rows the rows `rows` of `set` take on the `sub`-th page of a folio run, the heading lines above
+    /// them included ([`crate::paginate::Measure`]).
+    pub fn page_lines(&self, set: &RowSet, sub: usize, rows: Range<u32>) -> i64 {
+        let Some((area, sheet)) = self.geometry.get(sub.min(self.geometry.len().saturating_sub(1))) else {
+            return i64::from(rows.end.saturating_sub(rows.start));
+        };
+        let lead: i64 = self
+            .leads(set, rows.start)
+            .into_iter()
+            .map(|l| self.table.lead_lines(l, area, *sheet))
             .sum();
         let at = |i: u32| usize::try_from(i).unwrap_or(usize::MAX);
-        lead + table.lines(at(range.start)..at(range.end), area, *sheet)
-    })
+        lead + self.table.lines(at(rows.start)..at(rows.end), area, *sheet)
+    }
+}
+
+/// `list_measure(block)`: the measure of a list's pages ([`ListMeasure`]) of its rows (`report_rows`), measured once
+/// for a state of what it reads; the pagination (`report_block_pages`) and every page of the list
+/// (`ew_api`'s `page_table`) read it. Its cells print as the pagination prints them (a generated page's folio empty,
+/// `crate::render::render_for_pagination`), but a table of contents', which is read on the page drawn only (its
+/// pagination measures the rows of each round of the page order's count, `ReportEngine::toc_pages`), prints its folios
+/// from the page order; the revision overview's Pages cell is measured empty ([`late_column`]).
+#[derive(Debug)]
+pub struct ListMeasureQ;
+
+impl Query for ListMeasureQ {
+    type Key = Id<ReportBlock>;
+    type Value = ListMeasure;
+    const FAMILY: &'static str = "list_measure";
+    const POLICY: Policy = Policy::Memo;
+
+    fn run(q: &Q, key: &Id<ReportBlock>) -> Arc<ListMeasure> {
+        let Some(block) = q.report_blocks().get(*key) else {
+            // No block, no list: an empty measure.
+            return Arc::new(ListMeasure {
+                table: MeasuredTable::new(
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    SheetMap::IDENTITY,
+                    crate::fonts(q),
+                    &crate::text_style_table(q),
+                ),
+                geometry: Vec::new(),
+                lines: Vec::new(),
+                per_end: false,
+                head: Vec::new(),
+                continued: Vec::new(),
+            });
+        };
+        let rows = q.get::<crate::BlockRows>(*key);
+        let opts = crate::render::RenderOptions {
+            lang: ew_derive::print_language(q),
+            ..Default::default()
+        };
+        let late = late_column(block, &rows);
+        let toc = crate::paginate::is_toc(block);
+        let cell = |r: &Row, i: usize| -> String {
+            if late == Some(i) {
+                return String::new();
+            }
+            r.cells
+                .get(i)
+                .map(|c| {
+                    if toc {
+                        crate::render::render(q, c, &opts)
+                    } else {
+                        crate::render::render_for_pagination(q, c, &opts)
+                    }
+                })
+                .unwrap_or_default()
+        };
+        Arc::new(ListMeasure::of(
+            q,
+            block,
+            &rows,
+            &Layouts::of_block(q, block),
+            &cell,
+        ))
+    }
 }

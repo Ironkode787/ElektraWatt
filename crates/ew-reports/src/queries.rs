@@ -170,9 +170,10 @@ fn spec_of(q: &Q, id: Id<ReportBlock>, block: &ReportBlock) -> Option<BlockSpec>
     Some(spec)
 }
 
-/// The pages of `rows` by the one rule of every list ([`slice`], measured as the pages draw them,
-/// [`crate::lines::measure`]), a legend list's pages numbered after its layout page at the first run of sub-pages no
-/// drawn page of its section holds ([`legend_first_sub`]).
+/// The pages of `rows` by the one rule of every list ([`slice`]), measured as the pages draw them by the list's one
+/// measure ([`crate::lines::ListMeasureQ`], read only where `rows` are the block's derived rows with data), a legend
+/// list's pages numbered after its layout page at the first run of sub-pages no drawn page of its section holds
+/// ([`legend_first_sub`]).
 fn paginate_block(
     q: &Q,
     block: &ReportBlock,
@@ -180,26 +181,17 @@ fn paginate_block(
     rows: &RowSet,
     layouts: &Layouts,
 ) -> Vec<GeneratedPage> {
-    let opts = crate::render::RenderOptions {
-        lang: ew_derive::print_language(q),
-        ..Default::default()
+    let slices = if rows.is_derived() && rows.data_rows() > 0 {
+        let measure = q.get::<crate::lines::ListMeasureQ>(block.id);
+        slice(rows, &spec, layouts, &|sub, range| {
+            measure.page_lines(rows, sub, range)
+        })
+    } else {
+        // A note or no page: nothing is measured.
+        slice(rows, &spec, layouts, &|_, range| {
+            i64::from(range.end - range.start)
+        })
     };
-    let late = crate::lines::late_column(block, rows);
-    let cell = |r: &Row, i: usize| -> String {
-        if late == Some(i) {
-            return String::new();
-        }
-        r.cells
-            .get(i)
-            .map(|c| crate::render::render_for_pagination(q, c, &opts))
-            .unwrap_or_default()
-    };
-    let slices = slice(
-        rows,
-        &spec,
-        layouts,
-        &crate::lines::measure(q, block, rows, layouts, &cell),
-    );
     if let Some(layout) = ew_derive::layout::legend_layout_page(q, block).and_then(|p| q.pages().get(p)) {
         let held: Vec<String> = q
             .pages()
@@ -253,7 +245,7 @@ fn resolve_title(q: &Q, block: &ReportBlock, title: &ew_mltext::MlText) -> ew_ml
 
 /// The row ranges of the pages of the TOC block `block` when it lists `rows`: the rows of [`crate::kinds::Toc`] for them,
 /// each folio printed by its label (the page order that numbers the pages is still settling), paged by the one rule of
-/// every list ([`slice`], [`crate::lines::measure`]).
+/// every list ([`slice`], [`crate::lines::ListMeasure`]).
 fn toc_pages(
     q: &Q,
     id: Id<ReportBlock>,
@@ -275,12 +267,10 @@ fn toc_pages(
             .unwrap_or_default()
     };
     let layouts = Layouts::of_block(q, block);
-    slice(
-        &set,
-        &spec,
-        &layouts,
-        &crate::lines::measure(q, block, &set, &layouts, &cell),
-    )
+    let measure = crate::lines::ListMeasure::of(q, block, &set, &layouts, &cell);
+    slice(&set, &spec, &layouts, &|sub, range| {
+        measure.page_lines(&set, sub, range)
+    })
     .into_iter()
     .map(|s| s.rows)
     .collect()

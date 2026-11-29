@@ -426,3 +426,31 @@ fn every_glyph_carries_its_cluster() {
     let s = bundled().shape("\u{5d0}\u{5d1}", &normal, None);
     assert_eq!(s.clusters, [2, 0]);
 }
+
+/// The advance bound ([`ew_text::AdvanceBounds`]) is never below the shaped advance: for every pair of the characters
+/// it bounds, repeated so that each kerned pair meets its neighbours, in the regular and the bold face (a positive
+/// kerning above the bound's sixteenth of an em would show here).
+#[test]
+fn the_advance_bound_is_never_below_the_shaped_advance() {
+    let fonts = ew_text::bundled();
+    let chars: Vec<char> = ew_text::bounded_chars().collect();
+    for bold in [false, true] {
+        let mut style = TextStyle::regular(Nm(1));
+        if bold {
+            style.weight = ew_text::Weight::Bold;
+        }
+        let mut bounds = fonts.advance_bounds(&style);
+        let em = style.with_size(Nm(i64::from(bounds.units_per_em())));
+        for &a in &chars {
+            for &b in &chars {
+                let text: String = [a, b, a, b, a, b].iter().collect();
+                let bound = bounds.units(&text).expect("a bounded text");
+                let shaped = fonts.shape(&text, &em, None).advance().0;
+                assert!(
+                    shaped <= bound,
+                    "{text:?} bold {bold}: shaped {shaped} > bound {bound}"
+                );
+            }
+        }
+    }
+}

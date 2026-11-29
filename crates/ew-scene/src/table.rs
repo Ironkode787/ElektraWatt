@@ -19,7 +19,7 @@
 //! (the integer rounding of a cumulative share, so the edges are exact and the last edge is the right
 //! edge). Where a text of the page would be cut (see "Overflow"), the columns with room to spare give it to the
 //! columns that cut, up to the width their widest text takes at the full size ([`MeasuredTable::edges`]); a text that
-//! still does not fit at the smallest size breaks onto further lines ([`wrap_table`]), by the one measure the
+//! still does not fit at the smallest size breaks onto further lines ([`MeasuredTable::page`]), by the one measure the
 //! pagination counts the page's rows with ([`MeasuredTable`]).
 //!
 //! A caption ([`TableView::caption`]) stands in its own row above the header in style [`CAPTION_STYLE`], a legend
@@ -48,7 +48,9 @@
 //! invisible path over the box of that span's glyphs, after the cell's text items, carrying the link; the text
 //! items then carry none. Not drawn yet: group header and footer templates (a group row prints as a heading row).
 
+use std::collections::BTreeMap;
 use std::ops::Range;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use ew_dl::{Brush, Color, Destination, Item, Link, Path, Stroke};
 use ew_schema::{ListArea, Overflow, ShrinkSpec};
@@ -159,7 +161,7 @@ pub struct TableView {
     pub caption: Option<String>,
     /// The line under the last row drawn (the block's legend), `None` for none.
     pub legend: Option<String>,
-    /// The page's column edges in sheet coordinates (`columns.len() + 1`), as [`wrap_table`] broke the rows by them;
+    /// The page's column edges in sheet coordinates (`columns.len() + 1`), as [`MeasuredTable::page`] broke the rows by them;
     /// `None` lets [`lower_table`] take them from [`MeasuredTable::edges`] of the rows given.
     pub edges: Option<Vec<Nm>>,
 }
@@ -580,76 +582,6 @@ fn remap_links(
         .collect()
 }
 
-/// `view`, one page's table, with every row broken into the lines [`MeasuredTable`] gives it on `area` (the lines its
-/// pagination counted): a data row's further lines are [`TableRowKind::Continuation`] rows, a heading's
-/// [`TableRowKind::HeadingContinuation`] rows, each cell's links on the lines that print them; the page's column edges
-/// are kept in [`TableView::edges`] for [`lower_table`].
-pub fn wrap_table(
-    mut view: TableView,
-    area: &ListArea,
-    sheet: SheetMap,
-    fonts: &FontSet,
-    styles: &TextStyleTable,
-) -> TableView {
-    if view.note.is_some() || view.columns.is_empty() || view.rows.is_empty() {
-        return view;
-    }
-    let rows: Vec<MeasuredRowInput> = view
-        .rows
-        .iter()
-        .map(|r| MeasuredRowInput {
-            sub_rows: vec![(r.kind, r.cells.clone())],
-        })
-        .collect();
-    let measure = MeasuredTable::new(view.columns.clone(), rows, sheet, fonts, styles);
-    let (edges, laid) = measure.laid(0..view.rows.len(), area, sheet);
-    let mut wrapped_rows = Vec::with_capacity(view.rows.len());
-    for (row, col_ranges) in view.rows.into_iter().zip(laid) {
-        if row.kind.is_heading() {
-            let s = row.cells.first().map_or("", String::as_str);
-            for (li, r) in col_ranges[0].iter().enumerate() {
-                wrapped_rows.push(TableRow {
-                    kind: if li == 0 {
-                        TableRowKind::Heading
-                    } else {
-                        TableRowKind::HeadingContinuation
-                    },
-                    cells: vec![s[r.clone()].to_owned()],
-                    links: if li == 0 { row.links.clone() } else { Vec::new() },
-                });
-            }
-            continue;
-        }
-        let max_lines = col_ranges.iter().map(Vec::len).max().unwrap_or(1);
-        for li in 0..max_lines {
-            let mut cells = Vec::with_capacity(col_ranges.len());
-            let mut links = Vec::new();
-            for (c, ranges) in col_ranges.iter().enumerate() {
-                let full = row.cells.get(c).map_or("", String::as_str);
-                if let Some(r) = ranges.get(li) {
-                    cells.push(full[r.clone()].to_owned());
-                    let col_links: Vec<&TableLink> = row.links.iter().filter(|l| l.column == c).collect();
-                    links.extend(remap_links(&col_links, c, full, ranges, li));
-                } else {
-                    cells.push(String::new());
-                }
-            }
-            wrapped_rows.push(TableRow {
-                kind: if li == 0 {
-                    TableRowKind::Data
-                } else {
-                    TableRowKind::Continuation
-                },
-                cells,
-                links,
-            });
-        }
-    }
-    view.rows = wrapped_rows;
-    view.edges = Some(edges);
-    view
-}
-
 /// One row of a list given to [`MeasuredTable`]: the lines it prints before any break (two on a page that prints each
 /// end of a wire on a line of its own), each its kind and one text per column (a heading only its first).
 #[derive(Clone, Debug)]
@@ -658,17 +590,33 @@ pub struct MeasuredRowInput {
     pub sub_rows: Vec<(TableRowKind, Vec<String>)>,
 }
 
+/// One text of a [`MeasuredTable`], held once however many cells print it: an upper bound of its advance in font units
+/// ([`FontSet::advance_bounds`]; `None` where it has none), and its advance in font units, shaped once the first time a bound does not settle a question (a text that fits by its bound is never
+/// shaped); every size's advance follows from it ([`ew_text::units_to_nm`], as [`FontSet::shape`] gives it).
+#[derive(Debug)]
 struct MeasuredCell {
     text: String,
-    adv_style: i64,
-    adv_floor: i64,
+    bound: Option<i64>,
+    /// Its advance in font units, and at the full and the smallest size of the table's sheet.
+    shaped: OnceLock<(i64, i64, i64)>,
 }
 
+impl PartialEq for MeasuredCell {
+    /// The text decides; the bounds and the advances follow from it.
+    fn eq(&self, other: &MeasuredCell) -> bool {
+        self.text == other.text
+    }
+}
+
+impl Eq for MeasuredCell {}
+
+#[derive(Debug, PartialEq, Eq)]
 struct MeasuredSubRow {
     kind: TableRowKind,
-    cells: Vec<MeasuredCell>,
+    cells: Vec<Arc<MeasuredCell>>,
 }
 
+#[derive(Debug, PartialEq, Eq)]
 struct MeasuredRow {
     sub_rows: Vec<MeasuredSubRow>,
 }
@@ -676,75 +624,106 @@ struct MeasuredRow {
 /// The lines of each cell of a printed line, by column ([`break_lines`]).
 type LineCells = Vec<Vec<Range<usize>>>;
 
+/// The rows of a [`MeasuredTable`] at the weights' edges of one page geometry ([`MeasuredTable::base`]).
+#[derive(Debug)]
+struct BaseLines {
+    area: ListArea,
+    sheet: SheetMap,
+    /// Whether a header lacks room or is cut there.
+    headers: bool,
+    /// Each row: whether a text of it is cut there, and its lines there (0 for a row with a cut text).
+    rows: Vec<(bool, usize)>,
+}
+
 /// The one measure of a list's rows (doc 09 §3.2): the pagination asks it how many list-area rows the rows of a page
-/// take ([`MeasuredTable::lines`], [`MeasuredTable::heading_lines`]), and the page asks it where they break when it is
-/// drawn ([`wrap_table`]), both through one function, so a page draws the lines its pagination counted. Each text is
-/// shaped once, at the full size and at the smallest of `sheet`; a page on another frame shapes it again at its own.
+/// take ([`MeasuredTable::lines`], [`MeasuredTable::lead_lines`]), and the page asks it where they break when it is
+/// drawn ([`MeasuredTable::page`]), both through one function, so a page draws the lines its pagination counted. A
+/// text is shaped only where its upper bound ([`FontSet::advance_bounds`]) does not show that it fits, and then once,
+/// at the full size and at the smallest of `sheet`; a page on another frame shapes it again at its own.
+#[derive(Debug)]
 pub struct MeasuredTable<'f> {
     columns: Vec<TableColumn>,
     fonts: &'f FontSet,
     style: TextStyle,
     floor: TextStyle,
+    upem: u16,
     sheet: SheetMap,
-    header_adv: Vec<(i64, i64)>,
+    headers: Vec<Arc<MeasuredCell>>,
     rows: Vec<MeasuredRow>,
+    leads: Vec<Arc<MeasuredCell>>,
+    /// The rows at the weights' edges, per page geometry asked.
+    base: Mutex<Vec<Arc<BaseLines>>>,
 }
 
+impl PartialEq for MeasuredTable<'_> {
+    fn eq(&self, other: &MeasuredTable<'_>) -> bool {
+        std::ptr::eq(self.fonts, other.fonts)
+            && self.columns == other.columns
+            && self.style == other.style
+            && self.floor == other.floor
+            && self.sheet == other.sheet
+            && self.rows == other.rows
+            && self.leads == other.leads
+    }
+}
+
+impl Eq for MeasuredTable<'_> {}
+
 impl<'f> MeasuredTable<'f> {
-    /// Measures the headers of `columns` and the texts of `rows` in the default style of `styles`, at the full size and
-    /// at the smallest size on `sheet`.
+    /// The measure of the headers of `columns`, the texts of `rows` and the heading texts `leads` (the lines a page may
+    /// print above its rows) in the default style of `styles`, at the full size and at the smallest size on `sheet`.
     pub fn new(
         columns: Vec<TableColumn>,
         rows: Vec<MeasuredRowInput>,
+        leads: Vec<String>,
         sheet: SheetMap,
         fonts: &'f FontSet,
         styles: &TextStyleTable,
     ) -> Self {
         let style = styles.resolve_or_default(DEFAULT_STYLE_KEY);
         let floor = style.with_size(min_size(fonts, &style, MIN_CAP_HEIGHT, sheet).min(style.size));
-        let measure = |s: &str| {
-            if s.is_empty() {
-                (0, 0)
-            } else {
-                (
-                    fonts.shape(s, &style, None).advance().0,
-                    fonts.shape(s, &floor, None).advance().0,
-                )
-            }
+        // Each text once: a cell that prints a text another cell prints shares its measure.
+        let mut held: BTreeMap<String, Arc<MeasuredCell>> = BTreeMap::new();
+        let mut bounds = fonts.advance_bounds(&style);
+        let upem = bounds.units_per_em();
+        let mut cell = |text: String| {
+            Arc::clone(held.entry(text).or_insert_with_key(|text| {
+                Arc::new(MeasuredCell {
+                    bound: bounds.units(text),
+                    text: text.clone(),
+                    shaped: OnceLock::new(),
+                })
+            }))
         };
-        let header_adv = columns.iter().map(|c| measure(&c.header)).collect();
-        let rows = rows
-            .into_iter()
-            .map(|r| MeasuredRow {
-                sub_rows: r
-                    .sub_rows
-                    .into_iter()
-                    .map(|(kind, cells)| MeasuredSubRow {
-                        kind,
-                        cells: cells
-                            .into_iter()
-                            .map(|text| {
-                                let (adv_style, adv_floor) = measure(&text);
-                                MeasuredCell {
-                                    text,
-                                    adv_style,
-                                    adv_floor,
-                                }
-                            })
-                            .collect(),
-                    })
-                    .collect(),
-            })
-            .collect();
+        let headers = columns.iter().map(|c| cell(c.header.clone())).collect();
+        let mut measured = Vec::with_capacity(rows.len());
+        for r in rows {
+            let mut sub_rows = Vec::with_capacity(r.sub_rows.len());
+            for (kind, cells) in r.sub_rows {
+                let cells = cells.into_iter().map(&mut cell).collect();
+                sub_rows.push(MeasuredSubRow { kind, cells });
+            }
+            measured.push(MeasuredRow { sub_rows });
+        }
+        let rows = measured;
+        let leads = leads.into_iter().map(&mut cell).collect();
         Self {
             columns,
             fonts,
             style,
             floor,
+            upem,
             sheet,
-            header_adv,
+            headers,
             rows,
+            leads,
+            base: Mutex::new(Vec::new()),
         }
+    }
+
+    /// The columns.
+    pub fn columns(&self) -> &[TableColumn] {
+        &self.columns
     }
 
     /// The smallest size on `sheet`.
@@ -757,13 +736,77 @@ impl<'f> MeasuredTable<'f> {
         }
     }
 
-    /// The advance of `text` at `floor`, the smallest size on `sheet` (`measured`, where it was measured on that sheet).
-    fn floor_adv(&self, text: &str, measured: i64, floor: &TextStyle, sheet: SheetMap) -> i64 {
-        if sheet == self.sheet || text.is_empty() {
-            measured
-        } else {
-            self.fonts.shape(text, floor, None).advance().0
+    /// The shaped advances of `cell` at the full size and at the smallest size of the table's sheet.
+    fn shaped(&self, cell: &MeasuredCell) -> (i64, i64) {
+        if cell.text.is_empty() {
+            return (0, 0);
         }
+        let (_, full, small) = self.units(cell);
+        (full, small)
+    }
+
+    /// The advance of `cell` in font units, and at the full and the smallest size of the table's sheet: shaped once at
+    /// an em of as many nanometres as the face has units, where [`FontSet::shape`] gives the units themselves.
+    fn units(&self, cell: &MeasuredCell) -> (i64, i64, i64) {
+        *cell.shaped.get_or_init(|| {
+            let em = self.style.with_size(Nm(i64::from(self.upem)));
+            let units = self.fonts.shape(&cell.text, &em, None).advance().0;
+            (
+                units,
+                self.scaled(units, self.style.size),
+                self.scaled(units, self.floor.size),
+            )
+        })
+    }
+
+    /// `units` font units at the size `size`, as [`FontSet::shape`] converts them ([`ew_text::units_to_nm`]).
+    fn scaled(&self, units: i64, size: Nm) -> i64 {
+        // Whole font units below 2^24 are exact in an `f32`.
+        #[allow(clippy::cast_precision_loss)]
+        ew_text::units_to_nm(units as f32, size.0.max(0), self.upem)
+    }
+
+    /// The advance of `cell` at the size `size` of the table's style ([`MeasuredTable::units`]).
+    fn advance(&self, cell: &MeasuredCell, size: Nm) -> i64 {
+        if cell.text.is_empty() {
+            return 0;
+        }
+        let (units, full, small) = self.units(cell);
+        if size == self.style.size {
+            full
+        } else if size == self.floor.size {
+            small
+        } else {
+            self.scaled(units, size)
+        }
+    }
+
+    /// The upper bound of `cell`'s advance at the size `size` of the table's style (`i64::MAX` where it has none).
+    fn bound(&self, cell: &MeasuredCell, size: Nm) -> i64 {
+        cell.bound.map_or(i64::MAX, |units| self.scaled(units, size))
+    }
+
+    /// Whether `cell` fits `avail` (page coordinates) on one line at `floor`, the smallest size on `sheet`: by its
+    /// bound where that settles it, else shaped.
+    fn fits(&self, cell: &MeasuredCell, floor: &TextStyle, avail: i64) -> bool {
+        self.bound(cell, floor.size) <= avail || self.advance(cell, floor.size) <= avail
+    }
+
+    /// The widest of `cells` by `exact` (`None` for no cell): the cell of the greatest upper bound `bound` shaped
+    /// first, then only the cells whose bound passes the widest found.
+    fn widest<'c>(
+        cells: impl Iterator<Item = &'c MeasuredCell> + Clone,
+        bound: impl Fn(&MeasuredCell) -> i64,
+        exact: impl Fn(&MeasuredCell) -> i64,
+    ) -> Option<i64> {
+        let first = cells.clone().max_by_key(|c| bound(c))?;
+        let mut widest = exact(first);
+        for cell in cells {
+            if bound(cell) > widest {
+                widest = widest.max(exact(cell));
+            }
+        }
+        Some(widest)
     }
 
     /// The column edges of a page that prints the rows `range` on `area` (sheet coordinates): the weights' edges, where
@@ -781,35 +824,64 @@ impl<'f> MeasuredTable<'f> {
         // Scaled to sheet coordinates, plus 64 nm of rounding headroom so that `unapply(edges)` never falls a
         // nanometre short of the advance and its padding.
         let width = |adv: i64| sheet.scale_len(Nm(adv + pad)).0 + 64;
-        let mut need = vec![0i64; n];
-        let mut need_floor = vec![0i64; n];
-        let mut header_floor = vec![0i64; n];
+        let texts = |c: usize| {
+            rows.iter()
+                .flat_map(|r| &r.sub_rows)
+                .filter(|sub| !sub.kind.is_heading())
+                .filter_map(move |sub| sub.cells.get(c))
+                .map(|cell| &**cell)
+                .filter(|cell| !cell.text.is_empty())
+        };
         let mut cuts = vec![false; n];
+        let mut header_lacks = false;
         for (c, col) in self.columns.iter().enumerate() {
             if col.weight == 0 {
                 continue;
             }
             let avail_base = avail_page_width(base_edges[c], base_edges[c + 1], sheet);
             if !col.header.is_empty() {
-                let (h_style, h_floor) = self.header_adv[c];
-                let h_floor = self.floor_adv(&col.header, h_floor, &floor, sheet);
-                need[c] = need[c].max(width(h_style));
-                header_floor[c] = width(h_floor);
-                need_floor[c] = need_floor[c].max(header_floor[c]);
-                cuts[c] |= avail_base <= 0 || h_floor > avail_base;
+                let header = &self.headers[c];
+                let base_width = base_edges[c + 1].0 - base_edges[c].0;
+                let bound = self.bound(header, floor.size);
+                let settled = avail_base > 0 && bound <= avail_base && width(bound) <= base_width;
+                if !settled {
+                    let h_floor = self.advance(header, floor.size);
+                    header_lacks |= width(h_floor) > base_width;
+                    cuts[c] |= avail_base <= 0 || h_floor > avail_base;
+                }
             }
-            let texts = rows
-                .iter()
-                .flat_map(|r| &r.sub_rows)
-                .filter(|sub| !sub.kind.is_heading())
-                .filter_map(|sub| sub.cells.get(c))
-                .filter(|cell| !cell.text.is_empty());
-            for cell in texts {
-                let c_floor = self.floor_adv(&cell.text, cell.adv_floor, &floor, sheet);
-                need[c] = need[c].max(width(cell.adv_style));
-                need_floor[c] = need_floor[c].max(width(c_floor));
-                cuts[c] |= avail_base <= 0 || c_floor > avail_base;
+            cuts[c] |= texts(c).any(|cell| avail_base <= 0 || !self.fits(cell, &floor, avail_base));
+        }
+        // Without a text that is cut and a header that lacks room, the edges stay the weights' (as
+        // `widened_from_needs` leaves them): no widest text is asked for.
+        if !header_lacks && !cuts.contains(&true) {
+            return base_edges;
+        }
+        let mut need = vec![0i64; n];
+        let mut need_floor = vec![0i64; n];
+        let mut header_floor = vec![0i64; n];
+        for (c, col) in self.columns.iter().enumerate() {
+            if col.weight == 0 {
+                continue;
             }
+            let header = if col.header.is_empty() {
+                0
+            } else {
+                header_floor[c] = width(self.advance(&self.headers[c], floor.size));
+                width(self.shaped(&self.headers[c]).0)
+            };
+            let full = Self::widest(
+                texts(c),
+                |cell| self.bound(cell, self.style.size),
+                |cell| self.shaped(cell).0,
+            );
+            let small = Self::widest(
+                texts(c),
+                |cell| self.bound(cell, floor.size),
+                |cell| self.advance(cell, floor.size),
+            );
+            need[c] = header.max(full.map_or(0, width));
+            need_floor[c] = header_floor[c].max(small.map_or(0, width));
         }
         widened_from_needs(
             &self.columns,
@@ -819,6 +891,15 @@ impl<'f> MeasuredTable<'f> {
             &header_floor,
             &cuts,
         )
+    }
+
+    /// The lines ([`break_lines`]) of `cell` in `avail` at `floor`, the smallest size on `sheet`: one where it fits.
+    fn breaks(&self, cell: &MeasuredCell, floor: &TextStyle, avail: i64) -> Vec<Range<usize>> {
+        if avail <= 0 || self.bound(cell, floor.size) <= avail {
+            return std::iter::once(0..cell.text.len()).collect();
+        }
+        let floor_adv = self.advance(cell, floor.size);
+        break_lines(&cell.text, self.fonts, &self.style, floor, avail, floor_adv)
     }
 
     /// The column edges of a page that prints the rows `range` on `area` ([`MeasuredTable::edges`]) and, for each
@@ -836,22 +917,17 @@ impl<'f> MeasuredTable<'f> {
             .iter()
             .flat_map(|r| &r.sub_rows)
             .map(|sub| {
-                let breaks = |cell: &MeasuredCell, avail: i64| {
-                    let floor_adv = self.floor_adv(&cell.text, cell.adv_floor, &floor, sheet);
-                    break_lines(&cell.text, self.fonts, &self.style, &floor, avail, floor_adv)
-                };
                 if sub.kind.is_heading() {
-                    return vec![
-                        sub.cells
-                            .first()
-                            .map_or_else(|| std::iter::once(0..0).collect(), |cell| breaks(cell, across)),
-                    ];
+                    return vec![sub.cells.first().map_or_else(
+                        || std::iter::once(0..0).collect(),
+                        |cell| self.breaks(cell, &floor, across),
+                    )];
                 }
                 sub.cells
                     .iter()
                     .enumerate()
                     .map(|(c, cell)| match self.columns.get(c) {
-                        Some(col) if col.weight > 0 => breaks(cell, avail[c]),
+                        Some(col) if col.weight > 0 => self.breaks(cell, &floor, avail[c]),
                         _ => std::iter::once(0..cell.text.len()).collect(),
                     })
                     .collect()
@@ -861,26 +937,199 @@ impl<'f> MeasuredTable<'f> {
     }
 
     /// The list-area rows the rows `range` take on a page with `area` on `sheet`: each printed line as many as its cell
-    /// of the most lines breaks into.
+    /// of the most lines breaks into, counted as [`MeasuredTable::page`] breaks them.
     pub fn lines(&self, range: Range<usize>, area: &ListArea, sheet: SheetMap) -> i64 {
-        let (_, laid) = self.laid(range, area, sheet);
-        laid.iter()
-            .map(|cells| i64::try_from(cells.iter().map(Vec::len).max().unwrap_or(1).max(1)).unwrap_or(1))
+        let rows = &self.rows[range.start.min(self.rows.len())..range.end.min(self.rows.len())];
+        let floor = self.floor_for(sheet);
+        let across = avail_page_width(area.left, area.right, sheet);
+        // Where no header lacks room and no text of the rows is cut, the page has the weights' edges and each row the
+        // lines it has there, counted once for every page.
+        let base = self.base(area, sheet);
+        let at = range.start.min(self.rows.len());
+        let rows_base = &base.rows[at..at + rows.len()];
+        let total: usize = if !base.headers && rows_base.iter().all(|(cut, _)| !cut) {
+            rows_base.iter().map(|(_, lines)| lines).sum()
+        } else {
+            let edges = self.edges(range.clone(), area, sheet);
+            let avail: Vec<i64> = (0..self.columns.len())
+                .map(|c| avail_page_width(edges[c], edges[c + 1], sheet))
+                .collect();
+            rows.iter()
+                .map(|r| self.row_lines(r, &avail, across, &floor))
+                .sum()
+        };
+        i64::try_from(total).unwrap_or(i64::MAX)
+    }
+
+    /// The lines `row` takes in columns of the widths `avail` (headings `across`): each printed line as many as its
+    /// cell of the most lines breaks into.
+    fn row_lines(&self, row: &MeasuredRow, avail: &[i64], across: i64, floor: &TextStyle) -> usize {
+        let count = |cell: &MeasuredCell, avail: i64| {
+            if avail <= 0 || self.bound(cell, floor.size) <= avail {
+                1
+            } else {
+                self.breaks(cell, floor, avail).len()
+            }
+        };
+        row.sub_rows
+            .iter()
+            .map(|sub| {
+                if sub.kind.is_heading() {
+                    return sub.cells.first().map_or(1, |cell| count(cell, across));
+                }
+                sub.cells
+                    .iter()
+                    .enumerate()
+                    .filter(|(c, _)| self.columns.get(*c).is_some_and(|col| col.weight > 0))
+                    .map(|(c, cell)| count(cell, avail[c]))
+                    .max()
+                    .unwrap_or(1)
+                    .max(1)
+            })
             .sum()
     }
 
-    /// The list-area rows a heading `text` takes across a page with `area` on `sheet` (a page's head, the heading a page
-    /// repeats): the lines it breaks into as a heading row of [`MeasuredTable::lines`] does.
-    pub fn heading_lines(&self, text: &str, area: &ListArea, sheet: SheetMap) -> i64 {
+    /// The rows at the weights' edges of a page with `area` on `sheet`, worked out once for every page: whether a header
+    /// lacks room or is cut there, and each row's lines there and whether a text of it is cut (where the page then
+    /// widens its columns, [`MeasuredTable::edges`]).
+    fn base(&self, area: &ListArea, sheet: SheetMap) -> Arc<BaseLines> {
+        let mut held = self.base.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(b) = held.iter().find(|b| b.area == *area && b.sheet == sheet) {
+            return Arc::clone(b);
+        }
         let floor = self.floor_for(sheet);
-        let floor_adv = if text.is_empty() {
-            0
-        } else {
-            self.fonts.shape(text, &floor, None).advance().0
+        let across = avail_page_width(area.left, area.right, sheet);
+        let edges = column_edges_in(&self.columns, area.left, area.right);
+        let avail: Vec<i64> = (0..self.columns.len())
+            .map(|c| avail_page_width(edges[c], edges[c + 1], sheet))
+            .collect();
+        let pad = 2 * CELL_PADDING.0;
+        let width = |adv: i64| sheet.scale_len(Nm(adv + pad)).0 + 64;
+        let headers = self.columns.len() >= 2
+            && self.columns.iter().enumerate().any(|(c, col)| {
+                col.weight > 0 && !col.header.is_empty() && {
+                    let header = &self.headers[c];
+                    let base_width = edges[c + 1].0 - edges[c].0;
+                    let fits = |adv: i64| avail[c] > 0 && adv <= avail[c] && width(adv) <= base_width;
+                    !fits(self.bound(header, floor.size)) && !fits(self.advance(header, floor.size))
+                }
+            });
+        let rows = self
+            .rows
+            .iter()
+            .map(|r| {
+                let cut = self.columns.len() >= 2
+                    && r.sub_rows.iter().filter(|sub| !sub.kind.is_heading()).any(|sub| {
+                        sub.cells.iter().enumerate().any(|(c, cell)| {
+                            self.columns.get(c).is_some_and(|col| col.weight > 0)
+                                && !cell.text.is_empty()
+                                && (avail[c] <= 0 || !self.fits(cell, &floor, avail[c]))
+                        })
+                    });
+                // A row with a cut text is counted on the page's own edges.
+                (
+                    cut,
+                    if cut {
+                        0
+                    } else {
+                        self.row_lines(r, &avail, across, &floor)
+                    },
+                )
+            })
+            .collect();
+        let b = Arc::new(BaseLines {
+            area: *area,
+            sheet,
+            headers,
+            rows,
+        });
+        held.push(Arc::clone(&b));
+        b
+    }
+
+    /// The list-area rows the heading text `lead` (an index into the table's `leads`) takes across a page with `area`
+    /// on `sheet`, as a heading row of [`MeasuredTable::lines`] does.
+    pub fn lead_lines(&self, lead: usize, area: &ListArea, sheet: SheetMap) -> i64 {
+        let Some(cell) = self.leads.get(lead) else {
+            return 0;
         };
         let across = avail_page_width(area.left, area.right, sheet);
-        let n = break_lines(text, self.fonts, &self.style, &floor, across, floor_adv).len();
+        let n = self.breaks(cell, &self.floor_for(sheet), across).len();
         i64::try_from(n).unwrap_or(1)
+    }
+
+    /// The printed rows of a page that prints the heading texts `leads` (indices into the table's `leads`) above the
+    /// rows `range` on `area`, and its column edges: each line broken as [`MeasuredTable::lines`] counts it, a data
+    /// row's further lines [`TableRowKind::Continuation`] rows, a heading's [`TableRowKind::HeadingContinuation`] rows;
+    /// `links` are the links of each printed line of `range` in order, put on the lines that print their spans.
+    pub fn page(
+        &self,
+        leads: &[usize],
+        range: Range<usize>,
+        links: &[Vec<TableLink>],
+        area: &ListArea,
+        sheet: SheetMap,
+    ) -> (Vec<TableRow>, Vec<Nm>) {
+        let floor = self.floor_for(sheet);
+        let across = avail_page_width(area.left, area.right, sheet);
+        let heading = |out: &mut Vec<TableRow>, text: &str, lines: &[Range<usize>], first: Vec<TableLink>| {
+            for (li, r) in lines.iter().enumerate() {
+                out.push(TableRow {
+                    kind: if li == 0 {
+                        TableRowKind::Heading
+                    } else {
+                        TableRowKind::HeadingContinuation
+                    },
+                    cells: vec![text[r.clone()].to_owned()],
+                    links: if li == 0 { first.clone() } else { Vec::new() },
+                });
+            }
+        };
+        let mut out = Vec::new();
+        for cell in leads.iter().filter_map(|i| self.leads.get(*i)) {
+            heading(
+                &mut out,
+                &cell.text,
+                &self.breaks(cell, &floor, across),
+                Vec::new(),
+            );
+        }
+        let (edges, laid) = self.laid(range.clone(), area, sheet);
+        let rows = &self.rows[range.start.min(self.rows.len())..range.end.min(self.rows.len())];
+        let subs = rows.iter().flat_map(|r| &r.sub_rows);
+        for (k, (sub, col_ranges)) in subs.zip(&laid).enumerate() {
+            let row_links = links.get(k).map_or(&[][..], Vec::as_slice);
+            if sub.kind.is_heading() {
+                let text = sub.cells.first().map_or("", |c| c.text.as_str());
+                heading(&mut out, text, &col_ranges[0], row_links.to_vec());
+                continue;
+            }
+            let max_lines = col_ranges.iter().map(Vec::len).max().unwrap_or(1);
+            for li in 0..max_lines {
+                let mut cells = Vec::with_capacity(col_ranges.len());
+                let mut line_links = Vec::new();
+                for (c, ranges) in col_ranges.iter().enumerate() {
+                    let full = sub.cells.get(c).map_or("", |cell| cell.text.as_str());
+                    if let Some(r) = ranges.get(li) {
+                        cells.push(full[r.clone()].to_owned());
+                        let col_links: Vec<&TableLink> = row_links.iter().filter(|l| l.column == c).collect();
+                        line_links.extend(remap_links(&col_links, c, full, ranges, li));
+                    } else {
+                        cells.push(String::new());
+                    }
+                }
+                out.push(TableRow {
+                    kind: if li == 0 {
+                        TableRowKind::Data
+                    } else {
+                        TableRowKind::Continuation
+                    },
+                    cells,
+                    links: line_links,
+                });
+            }
+        }
+        (out, edges)
     }
 }
 
@@ -915,7 +1164,7 @@ pub fn lower_table(
                     sub_rows: vec![(r.kind, r.cells.clone())],
                 })
                 .collect();
-            MeasuredTable::new(view.columns.clone(), rows, sheet, fonts, styles).edges(
+            MeasuredTable::new(view.columns.clone(), rows, Vec::new(), sheet, fonts, styles).edges(
                 0..view.rows.len(),
                 area,
                 sheet,

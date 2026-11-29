@@ -290,9 +290,9 @@ fn row_links(q: &Q, r: &Row) -> Vec<TableLink> {
         .collect()
 }
 
-/// The printed table of a generated page (see the module documentation): the lines of its rows as its pagination
-/// counted them (`ew_reports::lines`), the heading lines above them, broken by the one measure of both
-/// ([`ew_scene::table::wrap_table`]).
+/// The printed table of a generated page (see the module documentation): the lines of its rows and the heading lines
+/// above them, broken as its pagination counted them by the list's one measure (`ew_reports::lines::ListMeasureQ`,
+/// measured once for every page of the list).
 fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
     let Some(block) = q.report_blocks().get(g.block) else {
         return TableView::default();
@@ -300,19 +300,14 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
     let set = q.get::<BlockRows>(g.block);
     let lang = ew_derive::print_language(q);
     let in_lang = |m: &MlText| ew_derive::text_in(m, lang.as_ref()).to_owned();
-    let opts = RenderOptions {
-        page: Some(page),
-        lang: lang.clone(),
-        ..RenderOptions::default()
-    };
-    // The printed columns (doc 09 §3.8), as Export list… writes them.
-    let form = ew_reports::lines::PageForm::of(block, &set, lang.as_ref());
     let line = |m: &MlText| (!m.is_empty()).then(|| in_lang(m));
     let caption = line(&block.caption);
     let legend = line(&block.legend);
+    let measure = q.get::<ew_reports::lines::ListMeasureQ>(g.block);
+    let columns = measure.table.columns().to_vec();
     if let Some(note) = &g.note {
         return TableView {
-            columns: form.columns,
+            columns,
             rows: Vec::new(),
             note: Some(in_lang(note)),
             caption,
@@ -320,55 +315,39 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
             edges: None,
         };
     }
+    let opts = RenderOptions {
+        page: Some(page),
+        lang: lang.clone(),
+        ..RenderOptions::default()
+    };
     let end = (g.rows.end as usize).min(set.rows.len());
     let start = (g.rows.start as usize).min(end);
     // The cell the pagination cannot know is measured empty, as the pagination measured it, and printed on its row's
     // first line once the rows are broken (`ew_reports::lines::late_column`).
     let late = ew_reports::lines::late_column(block, &set);
-    let cell = |r: &Row, i: usize| -> String {
-        if late == Some(i) {
-            return String::new();
-        }
-        r.cells.get(i).map(|c| render(q, c, &opts)).unwrap_or_default()
-    };
-    // The heading lines above the rows (the block's head, or the heading the rows run on under): what the pagination
-    // left room for.
-    let mut rows: Vec<TableRow> = ew_reports::lines::lead_lines(
-        q,
-        block,
-        &set,
-        u32::try_from(start).unwrap_or(u32::MAX),
-        &cell,
-        lang.as_ref(),
-    )
-    .into_iter()
-    .map(|t| TableRow {
-        kind: TableRowKind::Heading,
-        cells: vec![t],
-        links: Vec::new(),
-    })
-    .collect();
-    // Per printed line, the late cell it prints after the break: its column, its text and its links.
-    let mut late_cells: Vec<Option<(usize, String, Vec<TableLink>)>> = vec![None; rows.len()];
-    for r in &set.rows[start..end] {
-        let links = row_links(q, r);
+    let leads = measure.leads(&set, u32::try_from(start).unwrap_or(u32::MAX));
+    // Per printed line: its links, and the late cell it prints after the break (its column, its text, its links).
+    let mut links: Vec<Vec<TableLink>> = Vec::new();
+    let mut late_cells: Vec<Option<(usize, String, Vec<TableLink>)>> = vec![None; leads.len()];
+    for (r, lines) in set.rows[start..end].iter().zip(&measure.lines[start..end]) {
+        let row_links = row_links(q, r);
         // A row that links to a placement is where Follow reference from that device lands (doc 12 §5.4): its first
         // printed cell without a link of its own.
         let placement = r.links.iter().find_map(|l| match l.target {
-            LinkTarget::Placement(p) if !form.is_per_end() => Some(p),
+            LinkTarget::Placement(p) if !measure.per_end => Some(p),
             _ => None,
         });
-        for (k, printed) in form.lines(r, &cell, lang.as_ref()).into_iter().enumerate() {
+        for (k, (kind, sources)) in lines.iter().enumerate() {
             // The links of the printed cells, on the line and in the column that prints them.
-            let mut line_links: Vec<TableLink> = links
+            let mut line_links: Vec<TableLink> = row_links
                 .iter()
                 .filter_map(|l| {
-                    let column = printed.sources.iter().position(|s| *s == Some(l.column))?;
+                    let column = sources.iter().position(|s| *s == Some(l.column))?;
                     Some(TableLink { column, ..l.clone() })
                 })
                 .collect();
             if let Some(p) = placement {
-                let free = (0..printed.sources.len())
+                let free = (0..sources.len())
                     .find(|c| !line_links.iter().any(|l| l.column == *c && l.span.is_none()));
                 if let Some(column) = free {
                     line_links.push(TableLink {
@@ -380,9 +359,9 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
                 }
             }
             let late_cell = late
-                .filter(|_| k == 0 && printed.kind == TableRowKind::Data)
+                .filter(|_| k == 0 && *kind == TableRowKind::Data)
                 .and_then(|i| {
-                    let column = printed.sources.iter().position(|s| *s == Some(i))?;
+                    let column = sources.iter().position(|s| *s == Some(i))?;
                     let text = match revision_pages(q, r) {
                         Some(pages) => render(q, &pages, &opts),
                         None => r.cells.get(i).map(|c| render(q, c, &opts)).unwrap_or_default(),
@@ -391,22 +370,10 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
                     line_links = kept;
                     Some((column, text, moved))
                 });
-            rows.push(TableRow {
-                kind: printed.kind,
-                cells: printed.cells,
-                links: line_links,
-            });
+            links.push(line_links);
             late_cells.push(late_cell);
         }
     }
-    let view = TableView {
-        columns: form.columns,
-        rows,
-        note: None,
-        caption,
-        legend,
-        edges: None,
-    };
     let frame = q.get::<PageFrameOf>(page);
     let sheet = frame
         .as_ref()
@@ -415,25 +382,16 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
             ew_scene::forms::SheetMap::of(&f.form)
         });
     let area = frame.as_ref().as_ref().map_or_else(
-        || ew_schema::ListArea::house(view.caption.is_some(), view.legend.is_some()),
+        || ew_schema::ListArea::house(caption.is_some(), legend.is_some()),
         |f| {
-            f.form.list_area(
-                f.title_block.as_deref(),
-                view.caption.is_some(),
-                view.legend.is_some(),
-            )
+            f.form
+                .list_area(f.title_block.as_deref(), caption.is_some(), legend.is_some())
         },
     );
-    let mut view = ew_scene::table::wrap_table(
-        view,
-        &area,
-        sheet,
-        ew_reports::fonts(q),
-        &ew_reports::text_style_table(q),
-    );
+    let (mut rows, edges) = measure.table.page(&leads, start..end, &links, &area, sheet);
     // Each printed line is one row of the broken table and its continuations after it.
     let mut late_cells = late_cells.into_iter();
-    for row in view.rows.iter_mut().filter(|r| !r.kind.is_continuation()) {
+    for row in rows.iter_mut().filter(|r| !r.kind.is_continuation()) {
         if let Some((column, text, links)) = late_cells.next().flatten() {
             if let Some(c) = row.cells.get_mut(column) {
                 *c = text;
@@ -441,7 +399,14 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
             row.links.extend(links);
         }
     }
-    view
+    TableView {
+        columns,
+        rows,
+        note: None,
+        caption,
+        legend,
+        edges: Some(edges),
+    }
 }
 
 /// The `pages` cell of a revision overview row at draw time: the revision's `changed_pages`, which

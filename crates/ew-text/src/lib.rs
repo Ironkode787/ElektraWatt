@@ -87,7 +87,9 @@ pub use fonts::{
 };
 #[cfg(feature = "bundled-fonts")]
 pub use fonts::{bundled, bundled_sources, typeface_file, typeface_set};
-pub use shape::{FaceSpan, LineSpan, Shaped, TextStyle, VerticalMetrics, units_to_nm};
+pub use shape::{
+    AdvanceBounds, FaceSpan, LineSpan, Shaped, TextStyle, VerticalMetrics, bounded_chars, units_to_nm,
+};
 pub use style::{
     DEFAULT_STYLE_KEY, FALLBACK_STYLE, StyleDef, StyleRow, TextStyleTable, builtin, builtin_rows,
 };

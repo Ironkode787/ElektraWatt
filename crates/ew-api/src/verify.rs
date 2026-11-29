@@ -4,8 +4,8 @@
 //! `ew verify-derived`: the memoised derived data against a cold recomputation (FR-EXT-005, NFR-REL-08,
 //! doc 18 §3.4).
 //!
-//! [`sweep`] reads the memoised families of `ew-derive`, of `ew-reports` (the report rows, the generated pages
-//! and the tag classes), of `ew-checks` (every rule's findings in every scope) and of the page output (the page views and the per-layer page display lists of the
+//! [`sweep`] reads the memoised families of `ew-derive`, of `ew-reports` (the report rows, the generated pages,
+//! the lists' measures and the tag classes), of `ew-checks` (every rule's findings in every scope) and of the page output (the page views and the per-layer page display lists of the
 //! export job) at every key of the snapshot through a memoising [`Q`] and through a cold one, and lists the keys
 //! whose values differ. Its report names every family it read ([`Sweep::keys`]).
 //! [`verify_derived`] runs it over a session twice (the second pass reads mostly memo hits) and adds the
@@ -162,6 +162,7 @@ pub fn sweep(memo: &Q, cold: Option<&Q>) -> Sweep {
         }),
         o,
     );
+    check::<ew_reports::lines::ListMeasureQ>(memo, cold, keys.blocks.iter().map(|(id, _)| *id), o);
     check::<TagClassMembers>(memo, cold, [()], o);
     check::<BomRows>(memo, cold, [BomMode::Component, BomMode::Assembly], o);
     check::<ew_derive::AssemblyBreakMarks>(memo, cold, [()], o);

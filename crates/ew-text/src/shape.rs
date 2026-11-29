@@ -258,6 +258,31 @@ impl FontSet {
             line_pitch: n(m.line_pitch()),
         }
     }
+
+    /// Upper bounds of the advances [`shape`](FontSet::shape) gives texts in `style` on one line, without shaping
+    /// them ([`AdvanceBounds::units`]).
+    pub fn advance_bounds(&self, style: &TextStyle) -> AdvanceBounds<'_> {
+        let face = self.select(style.family, style.weight, style.italic);
+        let faces: Vec<_> = std::iter::once(face)
+            .chain(self.fallback_faces())
+            .map(|f| {
+                let font = f.font_ref();
+                let metrics = font.glyph_metrics(
+                    skrifa::instance::Size::unscaled(),
+                    skrifa::instance::LocationRef::default(),
+                );
+                (font.charmap(), metrics, f.info.metrics.units_per_em)
+            })
+            .collect();
+        let notdef = faces[0].1.advance_width(skrifa::GlyphId::NOTDEF).unwrap_or(0.0);
+        AdvanceBounds {
+            faces,
+            bundled: std::ptr::eq(self, crate::bundled()),
+            upem: face.info.metrics.units_per_em,
+            notdef,
+            chars: std::collections::BTreeMap::new(),
+        }
+    }
 }
 
 /// The vertical metrics of a style in nm ([`FontSet::vertical_metrics`]).
@@ -383,6 +408,99 @@ fn nm_to_units_floor(w: Nm, size_nm: i64, upem: u16) -> f32 {
     }
     let u = (i128::from(w.0.max(0)) * i128::from(upem)).div_euclid(i128::from(size_nm));
     u.min(1 << 24) as f32
+}
+
+/// Upper bounds of the advances [`FontSet::shape`] gives texts in one style ([`FontSet::advance_bounds`]): a table reads
+/// them to know without shaping that a cell fits its column (`ew_scene::table`).
+pub struct AdvanceBounds<'f> {
+    faces: Vec<(
+        skrifa::charmap::Charmap<'f>,
+        skrifa::metrics::GlyphMetrics<'f>,
+        u16,
+    )>,
+    /// Whether the set is the bundled one, whose kerning the bound is checked against.
+    bundled: bool,
+    upem: u16,
+    notdef: f32,
+    /// Each character's nominal advance, looked up once.
+    chars: std::collections::BTreeMap<char, f32>,
+}
+
+impl AdvanceBounds<'_> {
+    /// The units per em of the style's face: [`units_to_nm`] of a bound at a size of the style gives it in nm.
+    pub fn units_per_em(&self) -> u16 {
+        self.upem
+    }
+
+    /// An upper bound, in the face's font units, of the advance of `text` on one line: each character's nominal advance
+    /// in the face that draws it (the style's face, else the first symbol fallback face that has it, else the style
+    /// face's `.notdef`), and a sixteenth of an em more for each character for kerning (the bundled faces kern a pair
+    /// by at most 0.06 em more than nominal, "¿J"). `None` for a text with a character outside [`bounded_chars`], and
+    /// for every text of a set other than the bundled one (a project's typeface may kern more).
+    pub fn units(&mut self, text: &str) -> Option<i64> {
+        if !self.bundled {
+            return None;
+        }
+        let upem = f32::from(self.upem);
+        let mut units = 0f32;
+        for c in text.chars() {
+            if !is_bounded(c) {
+                return None;
+            }
+            let adv = match self.chars.get(&c) {
+                Some(a) => *a,
+                None => {
+                    let a = self
+                        .faces
+                        .iter()
+                        .find_map(|(charmap, metrics, face_upem)| {
+                            let glyph = charmap.map(c)?;
+                            Some(metrics.advance_width(glyph)? * upem / f32::from(*face_upem))
+                        })
+                        .unwrap_or(self.notdef)
+                        .max(0.0);
+                    self.chars.insert(c, a);
+                    a
+                }
+            };
+            units += adv + upem / 16.0;
+        }
+        // Whole units: the sum of a text's characters stays far below 2^24.
+        #[allow(clippy::cast_possible_truncation)]
+        Some(units.ceil() as i64)
+    }
+}
+
+/// The characters [`AdvanceBounds::units`] bounds, as ranges of code points: the printable ASCII and Latin-1
+/// characters, the dashes, quotes, bullets and ellipsis of U+2010 to U+2027, U+2030 to U+203A, the euro sign, four
+/// arrows and the operators −, √, ∞, ≈, ≠, ≤ and ≥; a text with any other is shaped to be measured.
+const BOUNDED: [(u32, u32); 12] = [
+    (0x20, 0x7E),
+    (0xA0, 0xFF),
+    (0x2010, 0x2027),
+    (0x2030, 0x203A),
+    (0x20AC, 0x20AC),
+    (0x2190, 0x2193),
+    (0x2212, 0x2212),
+    (0x221A, 0x221A),
+    (0x221E, 0x221E),
+    (0x2248, 0x2248),
+    (0x2260, 0x2260),
+    (0x2264, 0x2265),
+];
+
+/// The characters [`AdvanceBounds::units`] bounds (`BOUNDED`).
+pub fn bounded_chars() -> impl Iterator<Item = char> {
+    BOUNDED
+        .into_iter()
+        .flat_map(|(a, b)| a..=b)
+        .filter_map(char::from_u32)
+}
+
+/// Whether `c` is one of [`bounded_chars`].
+fn is_bounded(c: char) -> bool {
+    let u = u32::from(c);
+    BOUNDED.iter().any(|(a, b)| (*a..=*b).contains(&u))
 }
 
 #[cfg(test)]

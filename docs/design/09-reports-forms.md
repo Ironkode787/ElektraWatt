@@ -561,7 +561,10 @@ report_pages(block):
 ```
 
 - **A row takes the lines it is drawn on.** `lines` counts list-area rows (6.52 mm each) as the page will draw them,
-  through the one measure the page draws with (`ew_scene::table::MeasuredTable`, fed by `ew_reports::lines`): with the
+  through the one measure the page draws with (`ew_scene::table::MeasuredTable`), made once for a state of the list
+  (`list_measure`, `ew_reports::lines`) and read by the pagination and by every page of it; a text is shaped only where
+  its upper bound (`ew_text::AdvanceBounds`: nominal advances and a sixteenth of an em a character for kerning, for the
+  bundled faces) does not show that it fits, and then once, every size scaled from its advance in font units: with the
   shipped form a page holds 23, so rows of one line give ⌈rows / 23⌉ pages: the wire list's 50 rows (44 wires and the
   separate 6-row bridge block) give 907, 907.1, 907.2; the PLC overview's 56 rows give 908, 908.1, 908.2 (sub-page
   continuation, FR-PAG-030). A cell whose text does not fit its widened column at the smallest cap height breaks onto
