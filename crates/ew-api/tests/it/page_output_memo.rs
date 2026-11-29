@@ -74,7 +74,11 @@ fn assert_equals_cold(s: &Session) -> Vec<u8> {
 fn a_wire_edit_rebuilds_no_title_block() {
     let mut s = crate::common::sample();
     // A project that prints no wire numbers: the sample, which prints them, with them switched off.
-    crate::common::run_cmd(&mut s, "project.settings.set", json!({"member": "drawing", "value": {"wire_numbers": null}}));
+    crate::common::run_cmd(
+        &mut s,
+        "project.settings.set",
+        json!({"member": "drawing", "value": {"wire_numbers": null}}),
+    );
     let before = s
         .export_pdf(&ExportOptions::default())
         .expect("the first export")
@@ -127,7 +131,11 @@ fn a_wire_edit_rebuilds_no_title_block() {
 fn a_renumber_rebuilds_only_the_title_blocks_and_tables_that_change() {
     let mut s = crate::common::sample();
     // A project that prints no wire numbers: the sample, which prints them, with them switched off.
-    crate::common::run_cmd(&mut s, "project.settings.set", json!({"member": "drawing", "value": {"wire_numbers": null}}));
+    crate::common::run_cmd(
+        &mut s,
+        "project.settings.set",
+        json!({"member": "drawing", "value": {"wire_numbers": null}}),
+    );
     s.export_pdf(&ExportOptions::default()).expect("the first export");
     // The cold inputs of the frame and the tables layers, by page.
     let inputs = |s: &Session| {

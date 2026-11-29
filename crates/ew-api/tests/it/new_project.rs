@@ -410,7 +410,10 @@ fn a_copy_derives_the_page_texts_of_the_original() {
             // IDs, which a copy makes anew, so the sample's pages place a number where the copy's place it on another
             // segment of the same wire.
             let number = text.split_once('.').is_some_and(|(p, n)| {
-                p.len() == 3 && p.chars().all(|c| c.is_ascii_digit()) && !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())
+                p.len() == 3
+                    && p.chars().all(|c| c.is_ascii_digit())
+                    && !n.is_empty()
+                    && n.chars().all(|c| c.is_ascii_digit())
             });
             if !number {
                 out.push(text);

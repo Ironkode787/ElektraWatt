@@ -474,7 +474,11 @@ fn colour_of(q: &Q, c: Id<Connection>) -> Option<String> {
 fn a_ticked_wire_always_prints_a_marker() {
     let mut s = sample();
     // A project that prints no wire numbers: the sample, which prints them, with them switched off.
-    crate::common::run_cmd(&mut s, "project.settings.set", json!({"member": "drawing", "value": {"wire_numbers": null}}));
+    crate::common::run_cmd(
+        &mut s,
+        "project.settings.set",
+        json!({"member": "drawing", "value": {"wire_numbers": null}}),
+    );
     let p101 = page_id(&s, "101");
     // A wire of folio 101 that prints no marker and states no cross-section or colour of its own.
     let (plain, what_it_is) = {
