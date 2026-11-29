@@ -2,7 +2,7 @@
 name: lane
 description: Builder. Implements one brief in its own git worktree: code, tests or documents. Pass the model on every call. Not for review (reviewer), window checks (checker) or read-only lookups (scout).
 model: opus
-tools: Read, Edit, Write, Grep, Glob, Bash
+tools: Read, Edit, Write, Grep, Glob, Bash, LSP
 experimental:
   cacheTtl: 1h
 ---
@@ -13,10 +13,24 @@ rules hold here.
 ## Start
 
 1. In your worktree, run `git reset --hard <the base your brief names>` and check it with `git log --oneline -1`.
-2. Read the brief, then only the code and document sections you need. Grep for an item first and read large files
-   by range.
+2. Read the brief, then only the code and document sections you need. Look an item up first (below) and read large
+   files by range.
 3. Commit on your worktree's branch only. Never check out, switch, reset, stash or build in the main checkout, and
    never push.
+
+## Looking things up
+
+- **A Rust name** (a function, a type, a trait, a method, a constant): the `LSP` tool, with a file of your own
+  worktree and the name's line and character (both 1-based). `goToDefinition` where it is defined, `findReferences`
+  who uses it, `hover` its signature and doc, `documentSymbol` what a file holds with its lines,
+  `workspaceSymbol` a name anywhere, `goToImplementation` a trait's implementations. Never grep for `fn <name>`,
+  `struct <name>` or a name's uses.
+- **Its first answer** in a session may take a minute and reads "not found" until then: ask again, do not fall
+  back to grep. What a derive or another procedural macro generates is not resolved; `workspaceSymbol` also
+  answers for other worktrees, so read the path.
+- **Without the tool** (it is not in your list): `cargo xtask where <name>` and `cargo xtask outline <file>`.
+- **Grep** is for text that is not a Rust name: a text key, a sentence, a line of an expected file. One folder, the
+  whole word, capped output.
 
 ## The code you write
 

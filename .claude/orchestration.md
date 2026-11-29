@@ -15,8 +15,11 @@ work itself, which is the default for anything small or anything that needs judg
 
 1. **Brief.** The goal, the files or area, what done looks like, and what not to touch. A few lines; point at the
    documents instead of repeating them. A brief that cannot be written clearly is not ready.
-2. **Build.** One `lane` agent in its own worktree, on the tip the brief names. A work item is not split across
-   agents. Before its final check the lane brings its branch onto the working branch's tip and resolves what meets
+2. **Build.** One `lane` agent in a slot, on the tip the brief names: a slot is one of the fixed worktrees
+   `slot-1` to `slot-3` in the folder `../ElektraWatt-lanes` beside the checkout, which the brief names and in which
+   the lane makes its branch. The slots are fixed because the language server learns its worktrees when it starts,
+   and they lie outside the repository's folder because the `LSP` tool drops every answer that lies in a path git
+   ignores (as `.claude/worktrees/` is). A work item is not split across agents. Before its final check the lane brings its branch onto the working branch's tip and resolves what meets
    there itself: it knows its change, the main session does not, and the check then runs on the tree as it will be
    merged.
 3. **Check.** The agent runs `cargo xtask check -p <its crates>` and reports the summary. Its result is a claim:
@@ -24,7 +27,8 @@ work itself, which is the default for anything small or anything that needs judg
 4. **Review.** A change to the file format, to saving and loading, to a core crate or to what a release ships gets
    one independent `reviewer`. The reviewer fixes its own minor findings; a major goes back to the author. A fix
    is not reviewed again.
-5. **Merge** onto the working branch and delete the agent's worktree with its `target`.
+5. **Merge** onto the working branch; the slot goes back to the working branch's tip, detached
+   (`git -C <slot> switch --detach <tip>`), and the lane's branch is deleted. A slot is not removed.
 6. **Measure.** After a lane round the main session measures the lanes' time (the model's own and cargo's) and
    reports it, with what it will change about it.
 
@@ -53,5 +57,10 @@ them.
 
 - At most three builds at once (8 jobs each); a lone build may use 16.
 - Keep 150 GB free. Delete a worktree's `target` when its work is merged.
+- **The language server.** A session started in the main checkout runs one rust-analyzer for the checkout and the
+  three slots (a plugin outside the repository sets it: the four projects linked, no cargo check, no build scripts,
+  no procedural macros, nothing pushed into the conversation). It takes about 6.5 GB and answers some twenty
+  seconds to a minute after a session's first call. Every further session runs its own, so close a session that
+  is done. `lane`, `reviewer` and `scout` have the `LSP` tool; a Rust name is looked up with it, not with grep.
 - The private notes folder beside the repository holds briefs, reports and archives. Nothing from it enters the
   repository.
