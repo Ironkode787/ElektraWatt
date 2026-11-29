@@ -1271,3 +1271,38 @@ fn save_and_go_on_asks_the_upgrade_first() {
     );
     s.shutdown();
 }
+
+/// A text that sends a person to set the revision's author names the path the window has, in the registry's words: the
+/// Check tab, its Revision group and the button "Set author" (Check ▸ Revision ▸ Set author), in both languages; EW-REL-001's
+/// finding and the refusals of the revision commands said the palette's "Set revision author…" there.
+#[test]
+fn a_text_that_names_the_author_s_path_names_the_window_s() {
+    use ew_viewmodel::key;
+    let path = || {
+        [
+            key!("menu-check"),
+            key!("group-revision"),
+            key!("bar-revision-set-author"),
+        ]
+        .map(ew_viewmodel::strings::text)
+        .join(" \u{25b8} ")
+    };
+    let en = [
+        include_str!("../../../ew-checks/texts/en-GB/rules.ftl"),
+        include_str!("../../../ew-commands/texts/en-GB/refusals.ftl"),
+    ];
+    for file in en {
+        assert!(file.contains(&format!(" {}", path())), "{}", path());
+        assert!(!file.contains("Set revision author…"));
+    }
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    let nl = [
+        include_str!("../../../ew-checks/texts/nl-NL/rules.ftl"),
+        include_str!("../../../ew-commands/texts/nl-NL/refusals.ftl"),
+    ];
+    for file in nl {
+        assert!(file.contains(&format!(" {}", path())), "{}", path());
+        assert!(!file.contains("Auteur van revisie instellen…"));
+    }
+    assert!(ew_viewmodel::strings::set_locale("en"));
+}

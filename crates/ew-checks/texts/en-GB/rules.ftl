@@ -1194,7 +1194,7 @@ rule-ew-rds-010 = the structure codes { $codes } differ only in separators or ca
 ## EW-REL: the release gate
 
 rule-ew-rel-001 = revision { $revision }: { $form ->
-        [author] author not set; set it with Check ▸ Revision ▸ Set revision author…
+        [author] author not set; set it with Check ▸ Revision ▸ Set author
         [checker] checker not set; the checker approves the revision
         [four-eyes] the checker is the author ({ $role ->
             [customer] customer

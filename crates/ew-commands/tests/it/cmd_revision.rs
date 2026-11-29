@@ -727,8 +727,8 @@ fn the_roles_are_not_set_by_fields_set() {
                     assert_eq!(
                         message,
                         format!(
-                            "`{path}` of a revision is not set here: set by Check ▸ Revision ▸ Set revision \
-                             author… or by approval (four eyes need one confirmed path per role)"
+                            "`{path}` of a revision is not set here: set by Check ▸ Revision ▸ Set author or by \
+                             approval (four eyes need one confirmed path per role)"
                         )
                     );
                 }

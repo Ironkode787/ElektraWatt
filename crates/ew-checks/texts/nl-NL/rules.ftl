@@ -1177,7 +1177,7 @@ rule-ew-rds-010 = de structuurcodes { $codes } verschillen alleen in scheidingst
     .hint = Voeg de structuurknooppunten samen waarvan de codes alleen in spelling verschillen.
 
 rule-ew-rel-001 = revisie { $revision }: { $form ->
-        [author] geen auteur ingesteld; stel die in met Controle ▸ Revisie ▸ Auteur van revisie instellen…
+        [author] geen auteur ingesteld; stel die in met Controle ▸ Revisie ▸ Auteur instellen
         [checker] geen controleur ingesteld; de controleur keurt de revisie goed
         [four-eyes] de controleur is de auteur ({ $role ->
             [customer] klant

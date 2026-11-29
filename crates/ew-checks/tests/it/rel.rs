@@ -79,8 +79,8 @@ fn ew_rel_runs_in_the_gate_only() {
     );
 }
 
-/// EW-REL-001's author finding names today's menu path (Check ▸ Revision and the action's label
-/// `action-revision-set-author`, "Set revision author…").
+/// EW-REL-001's author finding names the path the window has: the Check tab, its Revision group and the button's
+/// words `bar-revision-set-author`, "Set author".
 #[test]
 fn ew_rel_001_author_hint_names_the_check_menu() {
     assert_eq!(
@@ -91,7 +91,7 @@ fn ew_rel_001_author_hint_names_the_check_menu() {
         [(
             "EW-REL-001",
             "author".to_owned(),
-            "revision V1.0: author not set; set it with Check ▸ Revision ▸ Set revision author…".to_owned()
+            "revision V1.0: author not set; set it with Check ▸ Revision ▸ Set author".to_owned()
         )]
     );
 }

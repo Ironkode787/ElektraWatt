@@ -151,7 +151,7 @@ fn the_gate_on_the_sample_is_the_release_run_plus_author_and_checker_not_set() {
             (
                 "EW-REL-001",
                 "author".to_owned(),
-                "revision V1.0: author not set; set it with Check ▸ Revision ▸ Set revision author…"
+                "revision V1.0: author not set; set it with Check ▸ Revision ▸ Set author"
                     .to_owned()
             ),
             (

@@ -1240,3 +1240,6 @@ change here.
 - text-change: the release's dialog says why it cannot start once: "The release cannot start: the project has unsaved
   changes; save it first." where it said "… cannot start: the release gate cannot run: …" (also in "The release was
   refused: …" and "The incomplete release was not settled: …")
+- text-change: EW-REL-001's finding and the refusals of the revision commands name the path the window has, Check ▸
+  Revision ▸ Set author (Controle ▸ Revisie ▸ Auteur instellen), where they named the command search's "Set revision
+  author…"
