@@ -352,13 +352,15 @@ of the list and the list has the keyboard, so Enter alone opens the project of t
 cursor or the pointer shows two icon buttons before its date, **Show in folder** (`file.recent_show {index}`, the
 file manager of the system) and **Remove from the list** (`file.recent_remove {index}`, Del); the right-click menu
 of the row holds Open and the same two. Removing says so in a toast, "<name> is no longer in the list. Its folder
-stays on the disk.", and touches nothing on the disk.
+stays on the disk; Open… brings it back.", and touches nothing on the disk.
 
 **A project whose folder is gone is not offered.** When the page appears, and when the window regains the focus
 while it shows, a worker looks for the folder of every recent project and of the company standard for new projects; the
 rows stand as kept until it answers, so a drive that answers slowly holds nothing up. A project whose folder is not
 found leaves the list, and one line under the card names what is left out: "Not found: Cold store doors, Mixer 7
-retrofit", with **Remove from the list** (`file.recent_forget`), which takes exactly those out of the kept list.
+retrofit", with **Remove from the list** (`file.recent_forget`), which takes exactly those out of the kept list
+and says so in a toast that names them: "Taken out of the list: Cold store doors, Mixer 7 retrofit. Open… brings a
+project back."
 Until then they stay kept, so a project on a drive that is not connected comes back with the drive. A project that
 is listed and cannot be opened says why in the banner and stays in the list; when the reason is that its folder is
 gone, it joins the Not found line.

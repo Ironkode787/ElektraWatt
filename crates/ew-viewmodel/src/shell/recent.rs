@@ -37,10 +37,15 @@ impl StartPage {
     /// The Not found line, "Not found: Cold store doors, Mixer 7 retrofit": the names joined by the list form of the
     /// reader's language (architecture §18); `None` when every folder was found.
     pub fn missing_line(&self) -> Option<String> {
-        let names = (self.missing.iter()).map(|name| ew_api::Text::bare(name.as_str())).collect();
-        let list = ew_api::comma_joined(names)?;
-        Some(strings::format(key!("start-missing"), &[&strings::render(&list)]))
+        let names = names_list(self.missing.iter().cloned())?;
+        Some(strings::format(key!("start-missing"), &[&names]))
     }
+}
+
+/// Project names joined by the list form of the reader's language; `None` for none.
+fn names_list(names: impl Iterator<Item = String>) -> Option<String> {
+    let list = ew_api::comma_joined(names.map(ew_api::Text::bare).collect())?;
+    Some(strings::render(&list))
 }
 
 /// One recent project of the start page.
@@ -299,6 +304,10 @@ impl ShellModel {
             self.settings.remove_recent(path);
         }
         self.save_settings();
+        // The toast names them and says what brings one back, as a row's Remove from the list does.
+        if let Some(names) = names_list(gone.iter().map(|p| dir_name(Path::new(p)))) {
+            self.notify(strings::format(key!("start-recent-forgotten"), &[&names]), false);
+        }
         Outcome::Done
     }
 
