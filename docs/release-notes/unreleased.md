@@ -1231,3 +1231,9 @@ change here.
   with the kind `rework`
 - behaviour-change: the rework list's Excel file (Export… of Rework list…, `ew export rework --format xlsx`) is in the
   project's language, as a list's Excel file is; its CSV stays English
+- behaviour-change: with a wire selected, a drag from its end where it runs into a symbol (a PLC card's input) moves
+  the wire's segment, never the symbol under it: a selected item's handles come before what lies under them. A wire
+  that is not selected still lets the symbol be dragged from there
+- text-change: drawing a wire, a click inside a symbol right beside one of its connection points (a terminal's drawn
+  circle, whose points stand at the ends of its leads) says "The click was beside a connection point, not on it: a wire
+  ends on the point itself; click on its ring" where it said "A bend cannot sit inside a symbol"

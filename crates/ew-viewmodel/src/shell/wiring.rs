@@ -57,7 +57,7 @@ impl ShellModel {
             layout: self.tools.layout_options,
             connect_on_move: self.tools.connect_on_move,
         };
-        crate::tools::route_edit::press_part(&cx, at)
+        crate::tools::route_edit::part_at(&cx, at)
             .map(|(_, line, part)| crate::tools::route_edit::grip_move(&line, part))
     }
 

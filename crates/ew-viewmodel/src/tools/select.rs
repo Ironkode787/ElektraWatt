@@ -66,7 +66,7 @@ use ew_units::{Nm, Pt2, Rect};
 
 use super::black_box;
 use super::move_keys::{move_command, move_overlay, moved_set, readout, release_command, steps_between};
-use super::route_edit::{RoutePart, moved_part, part_overlay, part_steps, press_part, route_command};
+use super::route_edit::{RoutePart, moved_part, part_at, part_overlay, part_steps, route_command};
 use super::transform::{selected_movable, selected_reps, transform_command};
 use super::wire::PageGridMap;
 use super::{
@@ -1366,9 +1366,9 @@ impl SelectTool {
             self.state = state;
             return ToolOutput::None;
         }
-        // A segment or a bend of a selected connection, but not inside a representation's rectangle: there a drag
-        // moves the representation, as it did before every segment could be dragged.
-        if let Some((connection, line, part)) = press_part(cx, at) {
+        // A segment or a bend of a selected connection, also where it runs into a symbol's rectangle (to its pin): a
+        // selected item's handles come before what lies under them, as the selected black box's grips do.
+        if let Some((connection, line, part)) = part_at(cx, at) {
             self.origin = (cx.selection.generation, cx.page.rev);
             self.state = State::Segment {
                 connection,

@@ -1317,6 +1317,13 @@ impl WireTool {
                 // supply's pin text, inside its box, fixed a bend there and the wire ran through the box).
                 let route = self.full_route(cx, &start, &fixed, &target);
                 if inside_symbol(cx, target.at(), &route) {
+                    // Right beside one of the symbol's points the click missed it (a terminal's drawn circle, its
+                    // points at the ends of its leads, doc 07a): said so, as a start beside a point is.
+                    if cp_beside(cx, target.at(), start.cp()).is_some() {
+                        return ToolOutput::Refused(
+                            self.said(key!("reason-wire-end-beside"), key!("reason-tube-end-beside")),
+                        );
+                    }
                     return ToolOutput::Refused(key!("reason-wire-bend-in-symbol"));
                 }
                 // A bend: the route so far to the grid point becomes fixed. Right beside a connection point other than the

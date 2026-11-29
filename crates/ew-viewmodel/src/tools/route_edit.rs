@@ -179,7 +179,9 @@ pub fn horizontal(line: &[(i64, i64)], seg: usize) -> bool {
 pub type PartRef = (EntityRef, Vec<(i64, i64)>, RoutePart);
 
 /// The part of the selected connections under the sheet point `at` within 4 points: a bend
-/// before a segment (a bend lies on two of them), of each kind the nearest, ties by connection ID.
+/// before a segment (a bend lies on two of them), of each kind the nearest, ties by connection ID. Select's press takes
+/// it before what lies under it, a symbol's rectangle too (a selected item's handles come first), and the window marks
+/// it under the pointer.
 pub fn part_at(cx: &ToolCx<'_>, at: (i64, i64)) -> Option<PartRef> {
     let r = cx.reach_nm(crate::pointer::HOVER_SLOP_PT);
     let mut bend: Option<(i128, PartRef)> = None;
@@ -215,17 +217,6 @@ pub fn part_at(cx: &ToolCx<'_>, at: (i64, i64)) -> Option<PartRef> {
         }
     }
     bend.or(segment).map(|(_, s)| s)
-}
-
-/// The part of a selected connection a press at the sheet point `at` takes ([`part_at`]), but none inside a
-/// representation's rectangle, where a drag moves the representation: Select's press, and the handle the
-/// window marks under the pointer.
-pub fn press_part(cx: &ToolCx<'_>, at: (i64, i64)) -> Option<PartRef> {
-    let in_rep = cx
-        .pick_stack(at)
-        .iter()
-        .any(|e| super::entity_kind(&cx.page.tables, *e) == Some(super::EntityKind::Rep));
-    if in_rep { None } else { part_at(cx, at) }
 }
 
 /// Which way a handle of `part` of `line` moves: a horizontal segment's up and down, a vertical one's sideways, a
@@ -324,7 +315,7 @@ pub fn handle_at(line: &[(i64, i64)], part: RoutePart) -> Option<(i64, i64)> {
 }
 
 /// The handles of a selected connection's line: a round handle ([`OverlayItem::Grip`]) on the middle of every
-/// segment that moves and on every bend ([`handle_parts`]), hot the one a press at `pointer` takes ([`press_part`])
+/// segment that moves and on every bend ([`handle_parts`]), hot the one a press at `pointer` takes ([`part_at`])
 /// and the one at `focus` in [`handle_parts`]' order (the keyboard's, Tab). They show where a drag takes hold; a press
 /// anywhere on a segment drags it too.
 pub fn handles_overlay(
@@ -335,7 +326,7 @@ pub fn handles_overlay(
 ) -> Overlay {
     let line = dedup(&c.polyline);
     let hot = pointer
-        .and_then(|p| press_part(cx, p))
+        .and_then(|p| part_at(cx, p))
         .filter(|(id, _, _)| id.0 == c.id)
         .map(|(_, _, part)| part);
     let parts = handle_parts(&line);

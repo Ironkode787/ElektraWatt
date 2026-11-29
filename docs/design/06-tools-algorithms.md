@@ -132,7 +132,10 @@ stateDiagram-v2
   UI language, with Undo; the online report is memoised per revision, so the comparison costs no second check.
 - A click inside a symbol's body or a black box's outline places no bend (a bend there
   draws the wire through the symbol, rule (c) of ADR-0033): it is refused in words, "A bend cannot sit inside a
-  symbol; click one of its connection points, or a free point outside it", and the wire keeps routing. A run that
+  symbol; click one of its connection points, or a free point outside it", and the wire keeps routing. A click inside
+  a symbol right beside one of its connection points (a terminal's drawn circle, whose points stand at the ends of its
+  leads, doc 07a) missed that point and says so, as a start beside a point does: "The click was beside a connection
+  point, not on it: a wire ends on the point itself; click on its ring". A run that
   entered the symbol over one of its connection points takes the bend (a wire drawn through a free terminal, §5.3),
   and a box that holds another symbol's connection point is an outline drawn around it, as the router treats it. Before a
   wire starts, the HUD says that free points clicked while drawing lead the wire: "Click or Enter on a connection
@@ -156,7 +159,10 @@ itself; a press on a bend drags the corner, which moves its two segments. The en
 segment keeps a stub of one grid step at its end (none when it is no longer than a step) and jogs after it, so a
 straight wire becomes a bracket. An unrouted connection's dashed line drags the same way, and the release stores
 its first route. A press that does not move is a click on what a click there picks (a junction on the wire, the next
-wire of an overlap), and a press inside a representation's rectangle belongs to the representation.
+wire of an overlap). A selected connection's segments and bends are its handles, and a selected item's handles come
+before what lies under them: a press on the selected wire where it runs into a symbol's rectangle to its pin (a PLC
+card's input) takes the wire, never the symbol, as the selected black box's grips do. A press on a wire that is not
+selected, inside a representation's rectangle, still belongs to the representation.
 | Measure | Armed → Measuring | none (transient) |
 | Pan, zoom | — | none |
 
