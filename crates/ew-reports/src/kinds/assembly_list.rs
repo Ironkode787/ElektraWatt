@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_derive::layout::{
     CarrierLabel, CarrierLabelKind, DuctAssembly, RailAssembly, RailStart, StripItemKind, Unplaced,
     cabinet_name, carrier_labels, duct_assembly, face_of, on_parents, plate_in_enclosure, rail_assembly,
-    surface_datum, surface_items,
+    surface_datum, surface_glands, surface_items,
 };
 use ew_derive::{
     AssemblyItem, AssemblyItemKind, BracketFrom, LabelRows, LabelSet, Q, StripAssembly, assembly_rows,
@@ -413,10 +413,11 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
 /// such a device.
 fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &str) {
     let items = surface_items(q, surface);
+    let glands = surface_glands(q, surface);
     let (Some(s), Some(face)) = (q.table::<MountingSurface>().get(surface), face_of(q, surface)) else {
         return;
     };
-    if items.is_empty() {
+    if items.is_empty() && glands.is_empty() {
         return;
     }
     let words = text!(
@@ -434,35 +435,60 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
         &words,
     ));
     let columns = set.columns.clone();
-    for (n, item) in items.iter().enumerate() {
-        let n32 = u32::try_from(n).unwrap_or(u32::MAX);
+    let mut push_entry = |pos: usize,
+                          row_id: RowId,
+                          source: ew_schema::AnyId,
+                          kind: Text,
+                          tag: String,
+                          part: Option<&PartRef>,
+                          width: Option<i128>,
+                          at_nm: (i128, i128),
+                          holes: &[u32]| {
         let mut cells = vec![Cell::Empty; columns.len()];
-        put(&columns, &mut cells, "pos", Cell::Number(i64::from(n32) + 1));
-        put(&columns, &mut cells, "item", words_cell(&text!("cell-device")));
         put(
             &columns,
             &mut cells,
-            "device",
-            Cell::ident(&short_tag(q, item.device)),
+            "pos",
+            Cell::Number(i64::try_from(pos).unwrap_or(i64::MAX)),
         );
-        part_cells(q, &columns, &mut cells, item.part.as_ref());
-        let width = item.size.map_or_else(
-            || words_cell(&text!("cell-width-missing")),
-            |(w, _)| width_cell(w),
-        );
-        put(&columns, &mut cells, "width", width);
-        let at = text!("cell-at-xy", mm_tenth_short(item.at.0), mm_tenth_short(item.at.1));
+        put(&columns, &mut cells, "item", words_cell(&kind));
+        put(&columns, &mut cells, "device", Cell::ident(&tag));
+        part_cells(q, &columns, &mut cells, part);
+        let width_cell = width.map_or_else(|| words_cell(&text!("cell-width-missing")), width_cell);
+        put(&columns, &mut cells, "width", width_cell);
+        let at = text!("cell-at-xy", mm_tenth_short(at_nm.0), mm_tenth_short(at_nm.1));
         put(&columns, &mut cells, "position", measured_cell(q, &at));
-        if !item.holes.is_empty() {
-            put(
-                &columns,
-                &mut cells,
-                "note",
-                words_cell(&holes_words(&item.holes)),
-            );
+        if !holes.is_empty() {
+            put(&columns, &mut cells, "note", words_cell(&holes_words(holes)));
         }
-        set.rows
-            .push(sourced(id(RowKey::Index(n32)), cells, item.device.cast()));
+        set.rows.push(sourced(row_id, cells, source));
+    };
+    for (n, item) in items.iter().enumerate() {
+        let n32 = u32::try_from(n).unwrap_or(u32::MAX);
+        push_entry(
+            n + 1,
+            id(RowKey::Index(n32)),
+            item.device.cast(),
+            text!("cell-device"),
+            short_tag(q, item.device),
+            item.part.as_ref(),
+            item.size.map(|(w, _)| w),
+            item.at,
+            &item.holes,
+        );
+    }
+    for (g_i, gland) in glands.iter().enumerate() {
+        push_entry(
+            items.len() + g_i + 1,
+            id(RowKey::Entity(gland.feature.as_uuid())),
+            gland.feature.cast(),
+            text!("cell-cable-gland"),
+            short_tag(q, gland.cable),
+            gland.part.as_ref(),
+            gland.width,
+            gland.at,
+            &gland.holes,
+        );
     }
 }
 

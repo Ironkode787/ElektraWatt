@@ -411,6 +411,7 @@ cell-gap-from-start = vanaf het begin van de rail
 cell-gap-not-known = na { $p0 }: niet bekend
 cell-gap-to-end = tot het eind van de rail
 cell-surface-heading = { $p0 }, pagina { $p1 }, { $p2 } · apparaten zonder rail, hun midden gemeten vanaf de hoek { $p3 }
+cell-cable-gland = Kabelwartel
 cell-at-xy = X { $p0 }, Y { $p1 }
 cell-centre-at = midden op { $p0 }
 cell-at-xy-span = X { $p0 }–{ $p1 }, Y { $p2 }–{ $p3 }

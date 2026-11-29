@@ -14,10 +14,14 @@
 
 use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
-use ew_schema::{Carrier, CarrierKind, CarrierRef, Corner, Device, MountingSurface, PartRef, Placement};
+use ew_schema::{
+    Carrier, CarrierKind, CarrierRef, Corner, Device, Enclosure, MountingSurface, PartRef, Placement,
+    SurfaceFeature,
+};
 
 use super::accessories::GroupAccessories;
 use super::carrier::RailAxis;
+use super::glands::{CableGlands, gland_nut, gland_section, hole_nut};
 use super::holes::{Owner, SurfaceFeatures};
 use super::legend::{CarrierLabelKind, carrier_label, carrier_length};
 use super::queries::{Occupied, PlacementGeometry, RailOccupancy};
@@ -483,6 +487,80 @@ pub fn surface_items(q: &Q, surface: Id<MountingSurface>) -> Vec<OnSurface> {
         .collect();
     out.sort_by(|a, b| (&a.0, a.1.placement).cmp(&(&b.0, b.1.placement)));
     out.into_iter().map(|(_, i)| i).collect()
+}
+
+/// A cable gland placed on a surface itself ([`surface_glands`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct OnSurfaceGland {
+    /// The cable the gland seals.
+    pub cable: Id<Device>,
+    /// The surface feature that holds the gland.
+    pub feature: Id<SurfaceFeature>,
+    /// The gland part it takes, if resolved.
+    pub part: Option<PartRef>,
+    /// Its hole's centre from the datum corner, `(x, y)` in nanometres.
+    pub at: (i128, i128),
+    /// Its width across flats (nut width, else part width, else `hole_nut`); `None` when unknown.
+    pub width: Option<i128>,
+    /// The numbers of the holes it sits in (H6 is 6), in the hole table's order.
+    pub holes: Vec<u32>,
+}
+
+/// `surface_glands(surface)`: the placed cable glands of `surface`, in their cables' tag order; empty for a missing
+/// surface or an enclosure without a space.
+pub fn surface_glands(q: &Q, surface: Id<MountingSurface>) -> Vec<OnSurfaceGland> {
+    let Some(s) = q.table::<MountingSurface>().get(surface).cloned() else {
+        return Vec::new();
+    };
+    let Some(space) = q.table::<Enclosure>().get(s.enclosure).map(|e| e.space) else {
+        return Vec::new();
+    };
+    let features = q.get::<SurfaceFeatures>(surface);
+    let feature_table = q.table::<SurfaceFeature>();
+    let mut out = Vec::new();
+    for g in q.get::<CableGlands>(space).iter() {
+        let Some(feature) = g
+            .placed
+            .filter(|f| q.idx().features_of_surface(surface).any(|x| x == *f))
+        else {
+            continue;
+        };
+        let Some(record) = feature_table.get(feature) else {
+            continue;
+        };
+        let part = g.part.clone().ok();
+        let width = part
+            .as_ref()
+            .and_then(|p| {
+                gland_section(q, p)
+                    .map(|sec| i128::from(gland_nut(&sec).0))
+                    .or_else(|| {
+                        crate::printed_part(q, p)
+                            .and_then(|c| c.item.mech.as_ref()?.width)
+                            .map(|w| i128::from(w.0))
+                    })
+            })
+            .or_else(|| hole_nut(&record.hole, std::iter::empty()).map(|n| i128::from(n.0)));
+        let mut holes: Vec<u32> = features
+            .iter()
+            .filter(|h| {
+                h.owners
+                    .iter()
+                    .any(|o| matches!(o, Owner::ByHand { feature: x } if *x == feature))
+            })
+            .map(|h| h.no)
+            .collect();
+        holes.sort_unstable();
+        out.push(OnSurfaceGland {
+            cable: g.cable,
+            feature,
+            part,
+            at: from_datum(q, &s, (i128::from(record.at.x.0), i128::from(record.at.y.0))),
+            width,
+            holes,
+        });
+    }
+    out
 }
 
 /// One place of a device ([`device_places`]).

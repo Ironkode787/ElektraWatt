@@ -791,3 +791,88 @@ fn a_gap_after_a_device_without_a_width_is_not_known() {
     );
     assert!(!next.contains('–'), "no span: {next}");
 }
+
+/// Placed cable glands stand on the assembly list of their surface (doc 13 §6.1): the sample's Bottom lists its
+/// placed glands beside its bulkhead fittings (item "Cable gland" / Dutch "Kabelwartel", part, nut width, centre and
+/// hole), and a surface carrying only cable glands still gets a surface block.
+#[test]
+fn placed_cable_glands_are_on_their_surfaces_assembly_list() {
+    use ew_schema::Record;
+    let s = common::sample();
+    let bottom: Vec<String> = lines(&s, "assembly_list")
+        .into_iter()
+        .skip_while(|l| !l.starts_with("heading,\"Bottom,"))
+        .skip(1)
+        .take_while(|l| !l.starts_with("heading,"))
+        .collect();
+    for expected in [
+        (",Cable gland,-101W1,,EW-GEN-GLD-M20,", ",27,\"X 80, Y 125\",,in hole H6"),
+        (",Cable gland,-103W1,,EW-GEN-GLD-M20,", ",27,\"X 112, Y 125\",,in hole H7"),
+        (",Cable gland,-104W1,,EW-GEN-GLD-M16,", ",22,\"X 141.5, Y 125\",,in hole H5"),
+    ] {
+        assert!(
+            bottom
+                .iter()
+                .any(|l| l.contains(expected.0) && l.ends_with(expected.1)),
+            "missing gland row matching {expected:?} in Bottom:\n{bottom:#?}"
+        );
+    }
+
+    let mut s_nl = common::sample();
+    run(
+        &mut s_nl,
+        "project.settings.set",
+        json!({"member": "languages", "value": {"source": "nl-NL"}}),
+    );
+    let q_nl = s_nl.query();
+    let opts_nl = ew_reports::render::RenderOptions {
+        lang: ew_derive::print_language(&q_nl),
+        ..ew_reports::render::RenderOptions::default()
+    };
+    let rows_nl = ew_reports::project_rows(&q_nl, &ew_schema::ReportKind::AssemblyList, None)
+        .expect("nl-NL assembly_list rows");
+    let nl_rendered: Vec<Vec<String>> = rows_nl
+        .rows
+        .iter()
+        .map(|r| {
+            r.cells
+                .iter()
+                .map(|c| ew_reports::render::render(&q_nl, c, &opts_nl))
+                .collect()
+        })
+        .collect();
+    assert!(
+        nl_rendered
+            .iter()
+            .any(|r| r.iter().any(|c| c == "Kabelwartel") && r.iter().any(|c| c == "-101W1")),
+        "expected Dutch item Kabelwartel for -101W1"
+    );
+    drop(q_nl);
+
+    // A surface carrying only cable glands (no placed devices) still appears on the assembly list.
+    let (project, records, lib) = common::sample_records();
+    let bottom_surface = records
+        .iter()
+        .find_map(|r| match r {
+            Record::SurfaceFeature(f) if f.cable.is_some() => Some(f.surface),
+            _ => None,
+        })
+        .expect("a gland feature");
+    let only_glands: Vec<Record> = records
+        .into_iter()
+        .filter(|r| !matches!(r, Record::Placement(p) if matches!(p.carrier, ew_schema::CarrierRef::Surface(sf) if sf == bottom_surface)))
+        .collect();
+    let s_only = common::session_of(project, only_glands, lib);
+    let only_bottom: Vec<String> = lines(&s_only, "assembly_list")
+        .into_iter()
+        .skip_while(|l| !l.starts_with("heading,\"Bottom,"))
+        .skip(1)
+        .take_while(|l| !l.starts_with("heading,"))
+        .collect();
+    assert!(
+        only_bottom
+            .iter()
+            .any(|l| l.contains(",Cable gland,-101W1,,EW-GEN-GLD-M20,")),
+        "a surface with only placed cable glands still lists them:\n{only_bottom:#?}"
+    );
+}

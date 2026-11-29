@@ -95,9 +95,9 @@ pub use legend::{
     location_text, metres_of_nm, page_surface, surface_pages,
 };
 pub use mounting::{
-    DevicePlace, DuctAssembly, Mounted, OnSurface, OnWhat, PlateInEnclosure, RailAssembly, RailStart,
-    device_places, duct_assembly, fitted_elsewhere, label_place, on_parents, on_what, plate_in_enclosure,
-    rail_assembly, surface_items,
+    DevicePlace, DuctAssembly, Mounted, OnSurface, OnSurfaceGland, OnWhat, PlateInEnclosure, RailAssembly,
+    RailStart, device_places, duct_assembly, fitted_elsewhere, label_place, on_parents, on_what,
+    plate_in_enclosure, rail_assembly, surface_glands, surface_items,
 };
 pub(crate) use mounting::{from_rail_start, rail_measured_back};
 pub use pins::{PinSpot, PinSpots, PinSpotsV, drawn_face, in_door, pin_face, placement_of_function, reach};

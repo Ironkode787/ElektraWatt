@@ -85,6 +85,9 @@ data,1,Device,-201X4,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,2
 data,2,Device,-201X5,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 430, Y 125",,in hole H2
 data,3,Device,-201X6,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 460, Y 125",,in hole H3
 data,4,Device,-201X7,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 490, Y 125",,in hole H4
+data,5,Cable gland,-101W1,,EW-GEN-GLD-M20,"Cable gland M20, polyamide",,27,"X 80, Y 125",,in hole H6
+data,6,Cable gland,-103W1,,EW-GEN-GLD-M20,"Cable gland M20, polyamide",,27,"X 112, Y 125",,in hole H7
+data,7,Cable gland,-104W1,,EW-GEN-GLD-M16,"Cable gland M16, polyamide",,22,"X 141.5, Y 125",,in hole H5
 heading,Mounted on another device or on a tube's end in +CAB,,,,,,,,,,
 data,1,Device,-201X2,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:3,,
 data,2,Device,-201X3,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:5,,

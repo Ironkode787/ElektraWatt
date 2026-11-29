@@ -91,7 +91,9 @@ from the same end.
    is fixed in, and a row per part that comes with it (its cover);
 5. **the devices placed on the surface without a rail** (in the door, on the plate), under a heading with the surface,
    its page, how it is seen and its datum corner: each with its tag, its part, its width, its centre ("X 270, Y 480")
-   and the holes it sits in by the hole table's numbers ("in hole H3"), in the order of their tags.
+   and the holes it sits in by the hole table's numbers ("in hole H3"), in the order of their tags, followed by **the
+   cable glands placed in the surface** (`surface_glands`), each under `"Cable gland"` with its cable's tag, its gland
+   part, its nut width across flats, its hole centre and its hole number, in their cables' order.
 
 Then the strips on no rail, in the order of their first segment's page, then by tag; then, per cabinet, **the devices
 that mount on another** (`on_parents`: every part of the device mounts on its parent) under "Mounted on another device
@@ -118,15 +120,15 @@ terminal it follows), the end bracket after it.
 | Column | Holds |
 |---|---|
 | Pos | 1, 2, … in mounting order |
-| Item | Rail, Device, Strip, Gap, Duct, Enclosure, Mounting plate, Accessory (a part that comes with a duct); in a strip's block End bracket, Terminal, End plate, Partition plate, Marker carrier, Cover (the accessory's kind), Accessory |
-| Device | a device's or a strip's tag in a rail's or a surface's block |
+| Item | Rail, Device, Strip, Gap, Duct, Enclosure, Mounting plate, Accessory (a part that comes with a duct), Cable gland; in a strip's block End bracket, Terminal, End plate, Partition plate, Marker carrier, Cover (the accessory's kind), Accessory |
+| Device | a device's or a strip's tag in a rail's or a surface's block, or a cable's tag for its gland |
 | Terminal | the terminal's designation; a block's levels print once |
 | Part number, Description | the part's, the variant's where it gives its own (07 §2.5) |
 | Colour | the technical value `colour`: the device's own, else its variant's, else its part's |
-| Width | the item's width in millimetres; a part without one prints "width missing" and the heading's length says "at least" |
+| Width | the item's width in millimetres (the nut across flats for a gland); a part without one prints "width missing" and the heading's length says "at least" |
 | Position mm | on a rail from–to from its start ("0–48.2"), on a surface the centre ("X 137.5, Y 622.5"), "place missing" for a device not placed |
 | Marker | the terminal marker's text (§5.3) |
-| Note | spare, or spare (fed); for an accessory the part it comes with ("with EW-GEN-TRM-2") or "added" for the strip's own; a strip's row in a rail's block names its block; a device on a surface its holes; a gap at a rail's start or end says so |
+| Note | spare, or spare (fed); for an accessory the part it comes with ("with EW-GEN-TRM-2") or "added" for the strip's own; a strip's row in a rail's block names its block; a device or a gland on a surface its holes; a gap at a rail's start or end says so |
 **Then the bridges**, under a heading row Bridges: one row per bridge group, its name, the terminals it joins
 ("1 to 4"), its pole count and its part. A bridge is never a wire, a wire record or a machine row (FR-TRM-007). A
 placeholder part prints TBD and blocks release (FR-CHK-034).
