@@ -34,6 +34,11 @@ pub(crate) struct StartView {
     take_focus: bool,
     /// Whether the cursor's row menu was asked for by a key (Shift+F10).
     menu: bool,
+    /// The way the keyboard enters the open row menu from its row in the next frame, as egui's menus take an arrow
+    /// there: down to the first entry (Shift+F10, Home), up to the last (End).
+    enter: Option<egui::FocusDirection>,
+    /// Whether a row's menu was open in the last frame: when it closes the list takes the keyboard back.
+    menu_open: bool,
 }
 
 impl Default for StartView {
@@ -42,6 +47,8 @@ impl Default for StartView {
             cursor: 0,
             take_focus: true,
             menu: false,
+            enter: None,
+            menu_open: false,
         }
     }
 }
@@ -105,13 +112,26 @@ fn label(id: &str) -> &'static str {
 
 /// The list's keys while it has the keyboard (the window routes them before the shortcuts): Up, Down, Home and End
 /// move the cursor, Enter opens the row at it, Del takes a recent project out of the list, Shift+F10 opens the row's
-/// menu. `true` when one was taken.
+/// menu. While a row's menu is open the keys are the menu's, as in every menu of the window (egui's: Up, Down, Enter;
+/// Escape closes it, `App::popup_keys`), and the list takes none; Home and End go to its first and last entry. `true`
+/// when one was taken.
 pub(crate) fn keys(
     ctx: &egui::Context,
     shell: &ShellModel,
     view: &mut StartView,
     events: &mut Vec<Event>,
 ) -> bool {
+    if egui::Popup::is_any_open(ctx) {
+        let key = |k: egui::Key| view.menu_open && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, k));
+        if key(egui::Key::Home) {
+            view.enter = Some(egui::FocusDirection::Down);
+        } else if key(egui::Key::End) {
+            view.enter = Some(egui::FocusDirection::Up);
+        } else {
+            return false;
+        }
+        return true;
+    }
     if !ctx.memory(|m| m.has_focus(list_id())) {
         return false;
     }
@@ -139,6 +159,7 @@ pub(crate) fn keys(
         }
     } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::F10)) {
         view.menu = !page.recent.is_empty();
+        view.enter = Some(egui::FocusDirection::Down);
     } else {
         return false;
     }
@@ -344,6 +365,7 @@ fn list_column(
             }
             let show = strings::text(key!("toast-show-folder"));
             let remove = strings::text(key!("start-recent-remove"));
+            let mut any_open = false;
             for (i, recent) in page.recent.iter().enumerate() {
                 let day = recent.opened.words();
                 let row = EntryRow {
@@ -383,30 +405,44 @@ fn list_column(
                         json!({ "index": recent.index }),
                     ));
                 }
-                // The row's menu: Open, Show in folder, Remove from the list; Shift+F10 opens the cursor's.
-                let open_now = (view.menu && view.cursor == i).then_some(egui::SetOpenCommand::Bool(true));
-                if open_now.is_some() {
+                // The row's menu, under the row as every row's menu: Open, Show in folder, Remove from the list;
+                // Shift+F10 opens the cursor's.
+                let menu_id = egui::Popup::default_response_id(&response);
+                if view.menu && view.cursor == i {
                     view.menu = false;
+                    egui::Popup::open_id(ui.ctx(), menu_id);
+                } else if egui::Popup::is_id_open(ui.ctx(), menu_id)
+                    && let Some(way) = view.enter.take()
+                {
+                    // From the row, as an arrow enters egui's menu from the widget that opened it.
+                    ui.memory_mut(|m| {
+                        m.request_focus(response.id);
+                        m.move_focus(way);
+                    });
                 }
                 let rows = [(label("file.open"), false), (show, false), (remove, false)];
-                egui::Popup::context_menu(&response)
-                    .open_memory(open_now)
-                    .show(|ui| match crate::menu::choices(ui, &rows) {
-                        Some(0) => events.push(Event::Action(
-                            "file.open_recent",
-                            json!({ "index": recent.index }),
-                        )),
-                        Some(1) => events.push(Event::Action(
-                            "file.recent_show",
-                            json!({ "index": recent.index }),
-                        )),
-                        Some(_) => events.push(Event::Action(
-                            "file.recent_remove",
-                            json!({ "index": recent.index }),
-                        )),
-                        None => {}
-                    });
+                crate::menu::row_context_menu(&response, |ui| match crate::menu::choices(ui, &rows) {
+                    Some(0) => events.push(Event::Action(
+                        "file.open_recent",
+                        json!({ "index": recent.index }),
+                    )),
+                    Some(1) => events.push(Event::Action(
+                        "file.recent_show",
+                        json!({ "index": recent.index }),
+                    )),
+                    Some(_) => events.push(Event::Action(
+                        "file.recent_remove",
+                        json!({ "index": recent.index }),
+                    )),
+                    None => {}
+                });
+                any_open |= egui::Popup::is_id_open(ui.ctx(), menu_id);
             }
+            // A row's menu that closed gives the list the keyboard back, and its row its mark.
+            if view.menu_open && !any_open {
+                ui.memory_mut(|m| m.request_focus(list_id()));
+            }
+            view.menu_open = any_open;
             components::entry_keys(
                 ui,
                 &[

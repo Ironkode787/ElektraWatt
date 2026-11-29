@@ -105,6 +105,74 @@ fn enter_alone_opens_the_project_of_the_day_before() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// The names of the recent projects in the settings, most recent first.
+fn recent_names(h: &egui_kittest::Harness<'_, ew_ui::app::App>) -> Vec<String> {
+    h.state()
+        .shell()
+        .settings()
+        .recent
+        .iter()
+        .filter_map(|r| std::path::Path::new(&r.path).file_name())
+        .map(|n| n.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// While a row's menu is open the keys are the menu's and the list takes none: Shift+F10 opens it on its first entry,
+/// Down and Enter choose Remove from the list for the row at the cursor; Up and Escape close it with nothing chosen
+/// and give the list its keys back; End and Home go to the last and the first entry.
+#[test]
+fn the_row_menu_takes_the_keys_while_it_is_open() {
+    let tmp = Tmp::new();
+    let mut h = harness_with(
+        with_recent(&tmp, &["Alpha", "Bravo", "Charlie"]),
+        Scripted::default(),
+        None,
+    );
+    settle(&mut h);
+    let menu = |h: &mut egui_kittest::Harness<'_, ew_ui::app::App>| {
+        h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::F10);
+        settle(h);
+        assert!(
+            h.query_by_label("Remove from the list").is_some(),
+            "the row's menu"
+        );
+    };
+    let press = |h: &mut egui_kittest::Harness<'_, ew_ui::app::App>, key: egui::Key| {
+        h.key_press(key);
+        settle(h);
+    };
+    menu(&mut h);
+    press(&mut h, egui::Key::ArrowDown);
+    press(&mut h, egui::Key::ArrowDown);
+    press(&mut h, egui::Key::Enter);
+    assert_eq!(recent_names(&h), ["Bravo", "Charlie"]);
+    assert_eq!(opened(&h), None);
+    assert!(h.query_by_label("Remove from the list").is_none(), "closed");
+    // Escape closes it with nothing chosen; the list has the keys again.
+    menu(&mut h);
+    press(&mut h, egui::Key::ArrowUp);
+    press(&mut h, egui::Key::Escape);
+    assert!(h.query_by_label("Remove from the list").is_none(), "closed");
+    assert_eq!(recent_names(&h), ["Bravo", "Charlie"]);
+    press(&mut h, egui::Key::ArrowDown);
+    press(&mut h, egui::Key::Delete);
+    assert_eq!(recent_names(&h), ["Bravo"]);
+    // End, then Home: the first entry, Open (the folder holds no project, so the banner says why).
+    menu(&mut h);
+    press(&mut h, egui::Key::End);
+    press(&mut h, egui::Key::Home);
+    press(&mut h, egui::Key::Enter);
+    assert!(
+        h.state()
+            .shell()
+            .banner()
+            .is_some_and(|b| b.contains("Cannot open Bravo")),
+        "{:?}",
+        h.state().shell().banner()
+    );
+    assert_eq!(recent_names(&h), ["Bravo"]);
+}
+
 #[test]
 fn a_long_name_and_folder_stay_in_their_row_and_are_whole_in_its_tooltip() {
     let name =
