@@ -147,7 +147,7 @@ impl Session {
     }
 
     /// The released revisions, newest first.
-    fn released(&self) -> Vec<ReworkRelease> {
+    pub(crate) fn released(&self) -> Vec<ReworkRelease> {
         let q = self.query();
         let mut out: Vec<(Option<Date>, String, ReworkRelease)> = q
             .table::<Revision>()

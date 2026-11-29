@@ -600,18 +600,19 @@ impl Session {
     /// The release behind the project that the package's rework list compares with (decision 31 of the M4 plan): the
     /// newest release whose archive is found beside the project other than `own` (a release package's own revision),
     /// as its archive and its label; `Some(None)` where a release is behind the project but its archive is not found;
-    /// `None` without a release behind it, where the package is as it was before the member was offered.
+    /// `None` without a release behind it, where the package is as it was before the member was offered. The releases
+    /// are those the rework list reads ([`Session::rework_releases`], [`Session::why_no_release`]), `own` left out of
+    /// both: the first release's own package has none behind it, whether its archive is there or not.
     fn rework_behind(&self, own: Option<&str>) -> Option<Option<(std::path::PathBuf, String)>> {
-        let found = self
-            .rework_releases()
-            .into_iter()
-            .find(|r| Some(r.label.as_str()) != own)
-            .and_then(|r| Some((self.release_archive(r.revision).ok()?, r.label)));
-        match (found, self.why_no_release()) {
-            (Some(f), _) => Some(Some(f)),
-            (None, crate::ReworkError::NoRelease | crate::ReworkError::NotReleased(_)) => None,
-            (None, _) => Some(None),
+        let mut missing = false;
+        for r in self.released().into_iter().filter(|r| Some(r.label.as_str()) != own) {
+            match self.release_archive(r.revision) {
+                Ok(archive) => return Some(Some((archive, r.label))),
+                Err(crate::ReworkError::NotReleased(_)) => {}
+                Err(_) => missing = true,
+            }
         }
+        missing.then_some(None)
     }
 
     /// The member `m` as the package would hold it; the rework list against `rework` ([`PackagePlan::rework`]).

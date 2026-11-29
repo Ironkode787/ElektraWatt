@@ -402,6 +402,30 @@ fn a_release_whose_archive_is_missing_is_said_so() {
     }
 }
 
+/// The release package of the first release has no release behind it, also where its own archive is missing: no
+/// rework list row, which would say that the archive of a release behind the project is not found.
+#[test]
+fn the_first_release_s_package_offers_no_rework_list_without_its_archive() {
+    let base = ew_testdir::Tmp::new("ew-rework-first-package");
+    let dir = released_copy(&base);
+    std::fs::remove_file(archive_of(&dir)).expect("the archive removed");
+    let (s, _) = Session::open(
+        &dir,
+        store_options(&base.join("state-package")),
+        SessionOptions::default(),
+        Recovery::Keep,
+    )
+    .expect("the copy opens");
+    let plan = s.package_plan(&ew_api::PackageAsk::default());
+    assert!(!plan.draft(), "a release package of {:?}", plan.revision);
+    let rework: Vec<_> = plan
+        .members
+        .iter()
+        .filter(|m| m.member == ew_api::PackageMember::Rework)
+        .collect();
+    assert!(rework.is_empty(), "{rework:?}");
+}
+
 /// An end kept on its CP but made another way is re-made: 101.1's To end at -101Q1:1, a ferrule in the release, set
 /// bare by hand now. A person made it by name, so its Because cell is empty.
 #[test]
