@@ -467,7 +467,11 @@ pub fn rework_order() -> Text {
 
 /// A step's heading with the number of rows under it: "2. Pull and take out (3)".
 pub fn rework_step_heading(step: crate::rework::ReworkStep, rows: usize) -> Text {
-    text!("rework-step-heading", rework_step_numbered(step), rows.to_string())
+    text!(
+        "rework-step-heading",
+        rework_step_numbered(step),
+        rows.to_string()
+    )
 }
 
 /// A change of the rework list in words (doc 13 §3.5): "size 1.5 → 2.5 mm²", "colour BK → BU", "end -104A1-A1:2 →
@@ -491,7 +495,12 @@ pub fn rework_change(change: &ReworkChange) -> Text {
         }
         ReworkChange::End(m) => {
             let end = match &m.stays {
-                Some(stays) => text!("rework-change-end-stays", m.from.clone(), m.to.clone(), stays.clone()),
+                Some(stays) => text!(
+                    "rework-change-end-stays",
+                    m.from.clone(),
+                    m.to.clone(),
+                    stays.clone()
+                ),
                 None => text!("rework-change-end", m.from.clone(), m.to.clone()),
             };
             // What goes along with the end as it is: its ferrule or lug, its marker.

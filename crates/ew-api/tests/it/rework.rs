@@ -681,10 +681,18 @@ fn the_package_of_a_change_holds_the_rework_list() {
         .as_ref()
         .map(|t| ew_api::catalogue().text_or_english(t, "en-GB"))
         .unwrap_or_default();
-    let why_not = member.why_not.as_ref().map(|t| ew_api::catalogue().text_or_english(t, "en-GB"));
+    let why_not = member
+        .why_not
+        .as_ref()
+        .map(|t| ew_api::catalogue().text_or_english(t, "en-GB"));
     assert!(holds.starts_with("the work since V1.0: "), "{holds} {why_not:?}");
     let entries = |ask: &ew_api::PackageAsk| {
-        let bytes = s.package_job(ask).expect("a package").run(None).expect("written").bytes;
+        let bytes = s
+            .package_job(ask)
+            .expect("a package")
+            .run(None)
+            .expect("written")
+            .bytes;
         ew_zip::read(&bytes, &ew_zip::ZipLimits::default()).expect("a ZIP")
     };
     let written = entries(&ask);
@@ -710,7 +718,11 @@ fn the_package_of_a_change_holds_the_rework_list() {
         .find(|e| e.name == "Contents.txt")
         .map(|e| String::from_utf8_lossy(&e.data).into_owned())
         .expect("Contents");
-    let first: Vec<&str> = contents.lines().filter(|l| !l.trim().is_empty()).take(3).collect();
+    let first: Vec<&str> = contents
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .take(3)
+        .collect();
     assert!(
         first[2].starts_with("For a cabinet built as V1.0: the work since V1.0 is the rework list, Lists/SAMPLE-E Rework list since V1.0.xlsx, "),
         "{first:?}"

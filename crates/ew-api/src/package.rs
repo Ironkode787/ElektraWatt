@@ -615,7 +615,12 @@ impl Session {
     }
 
     /// The member `m` as the package would hold it; the rework list against `rework` ([`PackagePlan::rework`]).
-    fn planned(&self, q: &Q, m: PackageMember, rework: Option<&(std::path::PathBuf, String)>) -> PlannedMember {
+    fn planned(
+        &self,
+        q: &Q,
+        m: PackageMember,
+        rework: Option<&(std::path::PathBuf, String)>,
+    ) -> PlannedMember {
         let mut lacks = Vec::new();
         let (holds, why_not) = match m {
             PackageMember::Contents | PackageMember::Pages => (Some(text!("package-holds-pages")), None),
@@ -668,7 +673,9 @@ impl Session {
                 None => (None, Some(text!("package-no-rework"))),
                 Some((archive, since)) => {
                     let base = crate::ReworkBase::File(archive.clone());
-                    let rows = self.rework(&base).map(|r| r.counts.iter().map(|(_, n)| n).sum::<usize>());
+                    let rows = self
+                        .rework(&base)
+                        .map(|r| r.counts.iter().map(|(_, n)| n).sum::<usize>());
                     let labels = self.label_files(&LabelScope::Changes(base), None, None);
                     match (rows, labels) {
                         (Ok(0), Ok(_)) => (None, Some(text!("package-rework-nothing", since.clone()))),
@@ -960,7 +967,9 @@ impl PackageJob {
             .any(|m| m.member == PackageMember::Rework && m.holds.is_some());
         // The release it compares with and the rework list's path, which Contents names first.
         let mut built: Option<(String, String)> = None;
-        if let (Some((archive, since)), true, false) = (&plan.rework, offered, left_out(PackageMember::Rework)) {
+        if let (Some((archive, since)), true, false) =
+            (&plan.rework, offered, left_out(PackageMember::Rework))
+        {
             checkpoint("rework")?;
             let base = crate::ReworkBase::File(archive.clone());
             let failed = |e: &dyn std::fmt::Display| PackageError::Member(e.to_string());
@@ -973,9 +982,7 @@ impl PackageJob {
             entries.push(Entry {
                 path,
                 kind: PackageMember::Rework.key(),
-                bytes: s
-                    .rework_xlsx(&rework, Some(plan.date))
-                    .map_err(|e| failed(&e))?,
+                bytes: s.rework_xlsx(&rework, Some(plan.date)).map_err(|e| failed(&e))?,
                 about: words(&counted(key!("package-about-rework"), rows).with("since", since.clone())),
             });
             let files = s
@@ -984,7 +991,8 @@ impl PackageJob {
             let folder = PackageMember::Labels.folder(lang.as_ref()).unwrap_or_default();
             for f in files {
                 labels += f.count;
-                let about = counted(key!("package-about-rework-labels"), f.count).with("since", since.clone());
+                let about =
+                    counted(key!("package-about-rework-labels"), f.count).with("since", since.clone());
                 entries.push(Entry {
                     path: format!("{folder}/{}", f.name),
                     kind: PackageMember::Rework.key(),

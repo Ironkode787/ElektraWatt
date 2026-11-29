@@ -124,13 +124,17 @@ fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<Lab
         }
     }
     items.iter().find_map(|item| match (&item.subject, &l.target) {
-        (ReworkSubject::Wire(r), LabelTarget::WireEnd(wire, end)) if r.wire.id == *wire => match item.action {
-            ReworkAction::Add => Some(LabelWhy::New),
-            ReworkAction::Replace => Some(LabelWhy::Replaced),
-            _ => item.remarked.contains(end).then_some(LabelWhy::Text),
-        },
+        (ReworkSubject::Wire(r), LabelTarget::WireEnd(wire, end)) if r.wire.id == *wire => {
+            match item.action {
+                ReworkAction::Add => Some(LabelWhy::New),
+                ReworkAction::Replace => Some(LabelWhy::Replaced),
+                _ => item.remarked.contains(end).then_some(LabelWhy::Text),
+            }
+        }
         (ReworkSubject::Label(set, target), _) if *set == l.set && *target == l.target => match item.action {
-            ReworkAction::MountDevice | ReworkAction::AddTerminal | ReworkAction::AddCable => Some(LabelWhy::New),
+            ReworkAction::MountDevice | ReworkAction::AddTerminal | ReworkAction::AddCable => {
+                Some(LabelWhy::New)
+            }
             ReworkAction::Relabel => Some(LabelWhy::Text),
             _ => None,
         },

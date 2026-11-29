@@ -218,7 +218,12 @@ fn the_morning_after_a_release_gives_the_fitter_his_sheet() {
         .printed()
         .into_iter()
         .filter(|(file, _)| file.contains("Wire markers"))
-        .flat_map(|(_, groups)| groups.iter().flat_map(|(_, names)| names.clone()).collect::<Vec<_>>())
+        .flat_map(|(_, groups)| {
+            groups
+                .iter()
+                .flat_map(|(_, names)| names.clone())
+                .collect::<Vec<_>>()
+        })
         .collect();
     assert!(wires.iter().any(|n| n.starts_with("102.9 at ")), "{wires:?}");
     assert!(

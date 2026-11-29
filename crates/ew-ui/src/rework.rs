@@ -29,8 +29,7 @@ fn row_heading(ui: &mut Ui, t: &crate::theme::Tokens, words: &str) {
     );
     let (rect, response) = ui.allocate_exact_size(egui::vec2(0.0, galley.size().y), egui::Sense::hover());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, words));
-    ui.painter()
-        .galley(rect.min, galley, ui.visuals().text_color());
+    ui.painter().galley(rect.min, galley, ui.visuals().text_color());
 }
 
 /// The dialog's content.

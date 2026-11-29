@@ -32,6 +32,9 @@ pub enum Which {
     File(PathBuf),
 }
 
+/// A group of the labels a file of a change prints: why they belong to the change, in words, and the labels by name.
+pub type LabelGroup = (String, Vec<String>);
+
 /// One label file the dialog offers.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct LabelFileRow {
@@ -47,7 +50,7 @@ pub struct LabelFileRow {
     pub on: bool,
     /// The labels it will print, by name ("101.1 at -X1011:L1 · -101Q1:1"), each group under why it belongs to the
     /// change ("Their text changed"; one group without words for every label), in the file's order ([`label_groups`]).
-    pub groups: Vec<(String, Vec<String>)>,
+    pub groups: Vec<LabelGroup>,
 }
 
 /// The Labels… dialog.
@@ -74,7 +77,7 @@ impl LabelsDialog {
     /// What a choice of "Changed since …" will print, before a person prints it: each ticked file that holds labels,
     /// by its label set and marker part, with its labels by name, grouped by why they belong to the change. Empty for
     /// every label, which the counts say.
-    pub fn printed(&self) -> Vec<(String, &[(String, Vec<String>)])> {
+    pub fn printed(&self) -> Vec<(String, &[LabelGroup])> {
         if self.which == Which::All {
             return Vec::new();
         }
@@ -111,7 +114,7 @@ impl LabelsDialog {
 /// The labels the file `f` will print, by name, in the window's language (`ew_api::LabelFile::names`): what each is
 /// for and what it says, one line per label in the file's order, grouped by why each belongs to the change
 /// (`ew_api::LabelWhy`, in its order) under its words; every label in one group without words.
-fn label_groups(f: &ew_api::LabelFile) -> Vec<(String, Vec<String>)> {
+fn label_groups(f: &ew_api::LabelFile) -> Vec<LabelGroup> {
     let names = f.names(Some(strings::locale()));
     if f.why.len() != names.len() {
         return if names.is_empty() {
@@ -588,7 +591,10 @@ mod tests {
             groups: if labels.is_empty() {
                 Vec::new()
             } else {
-                vec![("Their text changed".to_owned(), labels.iter().map(|l| (*l).to_owned()).collect())]
+                vec![(
+                    "Their text changed".to_owned(),
+                    labels.iter().map(|l| (*l).to_owned()).collect(),
+                )]
             },
         }
     }
