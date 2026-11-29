@@ -91,6 +91,10 @@ Rows for M4, manufacturing and the 2D/3D panel ([ROADMAP.md](../../ROADMAP.md)).
 - FT-2363 `ew-derive, ew-reports`: What to do with a spare core and how a shield is made off: the sample's -104W1 has two spare cores (GNYE, GY) open at both ends and -103W1's shield goes bare to the motor's PE beside its GNYE core; no paper says whether a spare core is cut, ferruled, insulated or tied back, or how a shield is made off (pigtail, drain, clamp).
 - FT-2366 `content, fixtures`: The sample's compressed air enters the cabinet through no fitting: its air unit -201X1 is a source (`ew.fn.air-supply`) with one port, its outlet, so a bulkhead fitting in the bottom has nothing to feed. Its inlet needs a port of its own on the function definition and its symbol, which every project with the part sees; then the sample's air enters through a bulkhead fitting EW-GEN-BHF-6 with its hole.
 - FT-2367 `ew-schema, ew-derive, content`: A strip's tag has no marker of its own: it is printed on the terminals' marker EW-GEN-MRK-2 of 1 line of 4 characters, where the sample's "-X1011" has six, so every strip marker of the sample does not fit (Contents says so). A marker for an end bracket needs a target of its own (`MarkTarget`, a format value) and a stock part that marks it.
+- FT-2368 `ew-commands`: Update library's refusal for a pin that finds no partner tells a person to "map them in `cp_maps`", which the window does not have (a command's parameter), and its list of what is connected names each wire twice. It should say what a person in the window can do (keep those pins in the part, or remove what is connected first) and name each wire once.
+- FT-2369 `fixtures`: The sample's earth stud -103W2 on page 103 shows no tag, where the stud -101W2 on page 101 and every other device show theirs.
+- FT-2370 `ew-viewmodel`: A Save the window refuses starts its message with " could not be written": the file's name is missing before it.
+- FT-2371 `ew-reports`: The parts list's pages end long cells in "…", so that a description or a list of tags is not whole on the paper, as the cut list's For was before each piece got its own row.
 
 ## M5
 
