@@ -39,17 +39,24 @@ pub enum PackageMember {
     Labels,
     /// The drawings for drilling: per surface with holes its template and its DXF.
     Drilling,
+    /// The rework list since the release behind the project, as its Excel export, with the label files of its change
+    /// (doc 13-package §8.2): offered only where a release is behind the project.
+    Rework,
 }
 
 impl PackageMember {
     /// Every member, in the order the dialog and Contents list them: Contents, the drawings, the workshop lists in the
-    /// order their kinds are declared, the label files, the drawings for drilling.
+    /// order their kinds are declared, the label files, the drawings for drilling, the rework list.
     pub fn all() -> Vec<PackageMember> {
         let lists = ew_reports::kinds::workshop().into_iter().map(PackageMember::List);
         std::iter::once(PackageMember::Contents)
             .chain(std::iter::once(PackageMember::Pages))
             .chain(lists)
-            .chain([PackageMember::Labels, PackageMember::Drilling])
+            .chain([
+                PackageMember::Labels,
+                PackageMember::Drilling,
+                PackageMember::Rework,
+            ])
             .collect()
     }
 
@@ -61,6 +68,7 @@ impl PackageMember {
             PackageMember::List(kind) => kind,
             PackageMember::Labels => "labels",
             PackageMember::Drilling => "drilling",
+            PackageMember::Rework => "rework",
         }
     }
 
@@ -85,6 +93,7 @@ impl PackageMember {
             }
             PackageMember::Labels => text!("package-member-labels"),
             PackageMember::Drilling => text!("package-member-drilling"),
+            PackageMember::Rework => text!("package-member-rework"),
         };
         crate::catalogue().text_or_english(&t, tag)
     }
@@ -97,14 +106,16 @@ impl PackageMember {
             PackageMember::List(_) => text!("label-file-xlsx"),
             PackageMember::Labels => crate::labels::LabelProfile::of(q).summary(),
             PackageMember::Drilling => text!("package-form-drilling"),
+            PackageMember::Rework => text!("package-form-rework"),
         }
     }
 
-    /// The folder its files stand in, in the project's language (`Lists`); `None` for a file at the top.
+    /// The folder its files stand in, in the project's language (`Lists`); `None` for a file at the top. The rework
+    /// list stands with the lists, the label files of its change with the label files.
     fn folder(self, lang: Option<&LangTag>) -> Option<String> {
         let t = match self {
             PackageMember::Contents | PackageMember::Pages => return None,
-            PackageMember::List(_) => text!("package-folder-lists"),
+            PackageMember::List(_) | PackageMember::Rework => text!("package-folder-lists"),
             PackageMember::Labels => text!("package-folder-labels"),
             PackageMember::Drilling => crate::output::drilling_folder(),
         };
@@ -230,8 +241,12 @@ pub struct PackagePlan {
     pub released_on: Option<String>,
     /// The release check (doc 13-package §8.6): what stood, errors first.
     pub check: checks::CheckReport,
-    /// Every member that may go in, in [`PackageMember::all`]'s order, Contents not among them.
+    /// Every member that may go in, in [`PackageMember::all`]'s order, Contents not among them; the rework list only
+    /// where a release is behind the project.
     pub members: Vec<PlannedMember>,
+    /// The archive of the release the rework list compares with and that release's label ("V1.0"): the newest release
+    /// whose archive is found beside the project, other than the package's own; `None` where there is none.
+    pub rework: Option<(std::path::PathBuf, String)>,
     /// The wires without a length that holds, by why.
     pub without_length: Vec<NoLength>,
     /// The names of the parties marked as personal data, in the project's language.
@@ -530,10 +545,14 @@ impl Session {
             |d| PdfDate::ymd(d.year(), d.month(), d.day()),
         );
         let check = self.release_check(&q, &ask.integrity);
+        // The release behind the project the rework list compares with: a release package's own revision is no change.
+        let behind = self.rework_behind(revision.as_deref().filter(|_| release));
+        let rework = behind.clone().flatten();
         let members = PackageMember::all()
             .into_iter()
             .filter(|m| m.optional())
-            .map(|m| self.planned(&q, m))
+            .filter(|m| *m != PackageMember::Rework || behind.is_some())
+            .map(|m| self.planned(&q, m, rework.as_ref()))
             .collect();
         let personal = q
             .project()
@@ -554,6 +573,7 @@ impl Session {
             revision,
             check,
             members,
+            rework,
             without_length: without_length(&q),
             personal,
             file_name: file_words(&in_print_language(&file, lang.as_ref())),
@@ -577,8 +597,25 @@ impl Session {
         checks::release_check(q, scheme, evidence)
     }
 
-    /// The member `m` as the package would hold it.
-    fn planned(&self, q: &Q, m: PackageMember) -> PlannedMember {
+    /// The release behind the project that the package's rework list compares with (decision 31 of the M4 plan): the
+    /// newest release whose archive is found beside the project other than `own` (a release package's own revision),
+    /// as its archive and its label; `Some(None)` where a release is behind the project but its archive is not found;
+    /// `None` without a release behind it, where the package is as it was before the member was offered.
+    fn rework_behind(&self, own: Option<&str>) -> Option<Option<(std::path::PathBuf, String)>> {
+        let found = self
+            .rework_releases()
+            .into_iter()
+            .find(|r| Some(r.label.as_str()) != own)
+            .and_then(|r| Some((self.release_archive(r.revision).ok()?, r.label)));
+        match (found, self.why_no_release()) {
+            (Some(f), _) => Some(Some(f)),
+            (None, crate::ReworkError::NoRelease | crate::ReworkError::NotReleased(_)) => None,
+            (None, _) => Some(None),
+        }
+    }
+
+    /// The member `m` as the package would hold it; the rework list against `rework` ([`PackagePlan::rework`]).
+    fn planned(&self, q: &Q, m: PackageMember, rework: Option<&(std::path::PathBuf, String)>) -> PlannedMember {
         let mut lacks = Vec::new();
         let (holds, why_not) = match m {
             PackageMember::Contents | PackageMember::Pages => (Some(text!("package-holds-pages")), None),
@@ -626,6 +663,24 @@ impl Session {
                     )
                 }
             }
+            // The work since the release behind the project and the labels of its change.
+            PackageMember::Rework => match rework {
+                None => (None, Some(text!("package-no-rework"))),
+                Some((archive, since)) => {
+                    let base = crate::ReworkBase::File(archive.clone());
+                    let rows = self.rework(&base).map(|r| r.counts.iter().map(|(_, n)| n).sum::<usize>());
+                    let labels = self.label_files(&LabelScope::Changes(base), None, None);
+                    match (rows, labels) {
+                        (Ok(0), Ok(_)) => (None, Some(text!("package-rework-nothing", since.clone()))),
+                        (Ok(rows), Ok(files)) => {
+                            let labels = files.iter().map(|f| f.count).sum();
+                            let holds = counted2(key!("package-holds-rework"), rows, labels);
+                            (Some(holds.with("since", since.clone())), None)
+                        }
+                        _ => (None, Some(text!("package-no-rework"))),
+                    }
+                }
+            },
         };
         PlannedMember {
             member: m,
@@ -897,12 +952,53 @@ impl PackageJob {
                 });
             }
         }
+        // The rework list since the release behind the project, with the lists, and the label files of its change, with
+        // the label files: each named for the change (doc 13-package §8.2).
+        let offered = plan
+            .members
+            .iter()
+            .any(|m| m.member == PackageMember::Rework && m.holds.is_some());
+        // The release it compares with and the rework list's path, which Contents names first.
+        let mut built: Option<(String, String)> = None;
+        if let (Some((archive, since)), true, false) = (&plan.rework, offered, left_out(PackageMember::Rework)) {
+            checkpoint("rework")?;
+            let base = crate::ReworkBase::File(archive.clone());
+            let failed = |e: &dyn std::fmt::Display| PackageError::Member(e.to_string());
+            let rework = s.rework(&base).map_err(|e| failed(&e))?;
+            let rows: usize = rework.counts.iter().map(|(_, n)| n).sum();
+            let folder = PackageMember::Rework.folder(lang.as_ref()).unwrap_or_default();
+            let name = words(&text!("package-rework-file", drawing_stem(&q), since.clone()));
+            let path = format!("{folder}/{}.xlsx", file_words(&name));
+            built = Some((since.clone(), path.clone()));
+            entries.push(Entry {
+                path,
+                kind: PackageMember::Rework.key(),
+                bytes: s
+                    .rework_xlsx(&rework, Some(plan.date))
+                    .map_err(|e| failed(&e))?,
+                about: words(&counted(key!("package-about-rework"), rows).with("since", since.clone())),
+            });
+            let files = s
+                .label_files(&LabelScope::Changes(base), None, Some(plan.date))
+                .map_err(|e| failed(&e))?;
+            let folder = PackageMember::Labels.folder(lang.as_ref()).unwrap_or_default();
+            for f in files {
+                labels += f.count;
+                let about = counted(key!("package-about-rework-labels"), f.count).with("since", since.clone());
+                entries.push(Entry {
+                    path: format!("{folder}/{}", f.name),
+                    kind: PackageMember::Rework.key(),
+                    bytes: f.bytes,
+                    about: words(&about),
+                });
+            }
+        }
         checkpoint("written")?;
         entries.sort_by(|a, b| a.path.cmp(&b.path));
         let contents = Entry {
             path: words(&text!("package-contents-file")),
             kind: PackageMember::Contents.key(),
-            bytes: contents_txt(&q, plan, &entries, labels, lang.as_ref()).into_bytes(),
+            bytes: contents_txt(&q, plan, &entries, labels, built.as_ref(), lang.as_ref()).into_bytes(),
             about: String::new(),
         };
         let mut members: Vec<&Entry> = entries.iter().chain(std::iter::once(&contents)).collect();
@@ -977,14 +1073,16 @@ fn leave_out(value: &mut serde_json::Value, path: &[&str]) -> bool {
     }
 }
 
-/// Contents.txt (doc 13-package §8.2): what the package is for, the revision, whether it is a draft and why, what stood
-/// in the release check, how many wires have no length and why, and each file with what it is for; UTF-8 with a
+/// Contents.txt (doc 13-package §8.2): what the package is for (for a built cabinet first that the work since the
+/// release `rework` names is its rework list at that path), the revision, whether it is a draft and why, what stood in
+/// the release check, how many wires have no length and why, and each file with what it is for; UTF-8 with a
 /// byte-order mark and CR LF, in the project's language.
 fn contents_txt(
     q: &Q,
     plan: &PackagePlan,
     entries: &[Entry],
     labels: usize,
+    rework: Option<&(String, String)>,
     lang: Option<&LangTag>,
 ) -> String {
     let words = |t: &Text| in_print_language(t, lang);
@@ -1011,6 +1109,14 @@ fn contents_txt(
         (None, _) => text!("package-contents-made-on-none", date),
     }));
     lines.push(String::new());
+    if let Some((since, path)) = rework {
+        lines.push(words(&text!(
+            "package-contents-rework",
+            since.clone(),
+            path.clone()
+        )));
+        lines.push(String::new());
+    }
     lines.push(words(&match (&plan.revision, plan.draft()) {
         (Some(label), true) => text!(
             "package-contents-draft",
@@ -1076,23 +1182,33 @@ fn contents_txt(
     lines.push(words(&text!("package-contents-what")));
     lines.push(String::new());
     // Each file with what it is for, in the members' order (the drawings, the lists, the label files, the drawings for
-    // drilling), the files of a folder under its line, the manifest last.
+    // drilling), the files of a folder under its line, a folder where its first member stands (the rework list with the
+    // lists, the labels of its change with the label files), the manifest last.
     let order = PackageMember::all();
     let at = |e: &Entry| order.iter().position(|m| m.key() == e.kind).unwrap_or(usize::MAX);
+    let dir_of = |e: &Entry| e.path.split_once('/').map(|(d, _)| d.to_owned());
+    let rank = |e: &Entry| match dir_of(e) {
+        Some(d) => (entries.iter().filter(|x| dir_of(x).as_ref() == Some(&d)))
+            .map(at)
+            .min()
+            .unwrap_or(usize::MAX),
+        None => at(e),
+    };
     let mut listed: Vec<&Entry> = entries.iter().collect();
-    listed.sort_by(|a, b| (at(a), &a.path).cmp(&(at(b), &b.path)));
+    listed.sort_by(|a, b| (rank(a), at(a), &a.path).cmp(&(rank(b), at(b), &b.path)));
+    let folder_of = |m: PackageMember| m.folder(lang).unwrap_or_default();
     let mut rows: Vec<(String, String)> = Vec::new();
     let mut folder: Option<&str> = None;
     for e in listed {
         match e.path.split_once('/') {
             Some((dir, name)) => {
                 if folder != Some(dir) {
-                    let about = match PackageMember::parse(e.kind) {
-                        Some(PackageMember::Labels) => {
-                            words(&counted(key!("package-about-labels-folder"), labels))
-                        }
-                        Some(PackageMember::Drilling) => words(&text!("package-about-drilling-folder")),
-                        _ => words(&text!("package-about-lists-folder")),
+                    let about = if dir == folder_of(PackageMember::Labels) {
+                        words(&counted(key!("package-about-labels-folder"), labels))
+                    } else if dir == folder_of(PackageMember::Drilling) {
+                        words(&text!("package-about-drilling-folder"))
+                    } else {
+                        words(&text!("package-about-lists-folder"))
                     };
                     rows.push((format!("  {dir}/"), about));
                     folder = Some(dir);

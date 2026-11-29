@@ -271,8 +271,9 @@ impl Session {
         ew_reports::csv::rows_csv(&self.query(), &rework.set)
     }
 
-    /// The rework list as a plain XLSX workbook of one sheet `rework`: its headings in English, then its printed rows,
-    /// dated `date`, else as the session's workbooks are ([`Session::workbook_meta`]).
+    /// The rework list as a plain XLSX workbook of one sheet `rework`: its headings, then its printed rows, in the
+    /// project's language as a list's Excel file is (decision 26 of the M4 plan), dated `date`, else as the session's
+    /// workbooks are ([`Session::workbook_meta`]).
     ///
     /// # Errors
     ///
@@ -282,7 +283,8 @@ impl Session {
         rework: &Rework,
         date: Option<PdfDate>,
     ) -> Result<Vec<u8>, ew_reports::xlsx::XlsxError> {
-        let (header, rows) = self.rework_texts(rework, None);
+        let lang = ew_derive::print_language(&self.query()).map(|l| l.to_string());
+        let (header, rows) = self.rework_texts(rework, lang.as_deref());
         let all: Vec<Vec<String>> = std::iter::once(header).chain(rows).collect();
         ew_reports::xlsx::plain_xlsx("rework", &all, usize::MAX, self.workbook_meta(date).date)
     }

@@ -81,6 +81,12 @@ holes of the cabinet's surfaces ([Place devices in the door, and make holes and 
     papers, and what each file is; and the drawings as one PDF, every page in page order.
 17. In `Lists`, each workshop list as an Excel file with the columns its page prints; in `Labels`, the label files; in `Drilling`, the template and the
     DXF of each surface with holes; and `manifest.json`, the same list for a program, with a SHA-256 of each file.
+18. After a release, the package of a change holds the rework list too: under **What goes in** the row **Rework list**,
+    ticked, says "the work since V1.0: 8 rows in the order of work, 12 labels of the change". `Lists` then holds
+    `SAMPLE-E Rework list since V1.0.xlsx`, the work in the built cabinet in the order a fitter does it, and `Labels`
+    the label files of the change beside the whole ones, each ending with "changed since V1.0". `Contents.txt` says
+    first that the work since V1.0 is the rework list and that the other papers are the whole cabinet as it will be.
+    Untick the row to send the whole set alone.
 
 The same three exports run on the command line: `ew export labels`, `ew export drilling` and `ew export package`
 ([Use the command line on the sample project](headless-workflow.md)).

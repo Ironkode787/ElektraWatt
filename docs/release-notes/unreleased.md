@@ -1223,3 +1223,11 @@ change here.
   --since`) are those whose thing is new or replaced or whose text is new; a wire end only re-made or moved keeps its
   marker and is no longer printed again. Labels… lists them grouped by why they are there, and their files end with
   "changed since V1.0" ("SAMPLE-E Wire markers EW-GEN-MRK-1 changed since V1.0.xlsx")
+- behaviour-change: after a release, Package… offers the rework list as one more member, ticked: the rework list since
+  the release as an Excel file in `Lists`, and the label files of its change beside the whole ones in `Labels`, each
+  named "… changed since V1.0"; Contents says first that the work since the release is the rework list and that the
+  other papers are the whole cabinet as it will be. A project with no release behind it writes its package as before
+- api-add: `ew export package --leave-out rework` leaves the rework list of a change out; the manifest names its files
+  with the kind `rework`
+- behaviour-change: the rework list's Excel file (Export… of Rework list…, `ew export rework --format xlsx`) is in the
+  project's language, as a list's Excel file is; its CSV stays English

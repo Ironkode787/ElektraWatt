@@ -837,9 +837,11 @@ package-member-contents = Contents
 package-member-pages = Drawings
 package-member-labels = Label files
 package-member-drilling = Drawings for drilling
+package-member-rework = Rework list
 package-form-text = Text
 package-form-pdf = PDF
 package-form-drilling = PDF, DXF
+package-form-rework = Excel, label files of the change
 package-folder-lists = Lists
 package-folder-labels = Labels
 drilling-folder = Drilling
@@ -853,6 +855,25 @@ package-holds-pages = every page in page order, as Export PDF writes them
 package-no-holes = No surface of this project has holes yet
 package-no-rows = Nothing to list yet
 package-no-labels = The project has no labels yet
+package-no-rework = The archive of the release behind the project is not found beside it, so the rework list is not made: Output ▸ Workshop ▸ Rework list… says why
+package-rework-nothing = Nothing to change since { $p0 }
+package-holds-rework = the work since { $since }: { $count ->
+        [one] 1 row
+       *[many] { $n } rows
+    } in the order of work, { $count2 ->
+        [one] 1 label
+       *[many] { $m } labels
+    } of the change
+package-rework-file = { $p0 } Rework list since { $p1 }
+package-about-rework = The work in the built cabinet since { $since }, in the order a fitter does it: { $count ->
+        [one] 1 row.
+       *[many] { $n } rows.
+    }
+package-about-rework-labels = { $count ->
+        [one] 1 label
+       *[many] { $n } labels
+    } of the change since { $since } only: print these for the built cabinet.
+package-contents-rework = For a cabinet built as { $p0 }: the work since { $p0 } is the rework list, { $p1 }, with the labels of the change; the other papers are the whole cabinet as it will be.
 package-lacks-marker = { $p0 }: no marker part in the stock marks { $p1 }; the label program asks which to print on.
 package-lacks-part = { $p0 }: { $p1 }
 package-holds-labels = { $count ->

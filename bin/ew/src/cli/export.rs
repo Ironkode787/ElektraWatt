@@ -1257,7 +1257,7 @@ pub(crate) struct PackageCli {
     /// The project directory: the positional one or `--project`.
     #[command(flatten)]
     pub project: ProjectArg,
-    /// A member to leave out, by its kind (`pages`, `wire_list`, `labels`, `drilling`, …); repeatable.
+    /// A member to leave out, by its kind (`pages`, `wire_list`, `labels`, `drilling`, `rework`, …); repeatable.
     #[arg(long, value_name = "member", allow_hyphen_values = true)]
     pub(super) leave_out: Vec<String>,
     /// Leave out the name and the address of each party marked as personal data.

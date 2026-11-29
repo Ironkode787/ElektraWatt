@@ -644,6 +644,90 @@ fn redrawn(dir: &Path, mm: i64) -> Vec<String> {
         .collect()
 }
 
+/// The package of a change holds the rework list (doc 13-package §8.2, decision 31 of the M4 plan): the released copy
+/// with 101.7 made 4 mm² offers it, ticked, with the work and the labels of the change; the package writes the rework
+/// list as an Excel file with the lists and the label files of the change with the label files, each named for the
+/// change, and Contents says first what the package is for the built cabinet. Left out, none of it is written.
+#[test]
+fn the_package_of_a_change_holds_the_rework_list() {
+    let base = ew_testdir::Tmp::new("ew-rework-package");
+    let dir = released_copy(&base);
+    let (mut s, _) = Session::open(
+        &dir,
+        store_options(&base.join("state-change")),
+        SessionOptions::default(),
+        Recovery::Keep,
+    )
+    .expect("the copy opens");
+    let thicker = wire(&s, "101.7");
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        serde_json::json!({"kind": "connection", "targets": [thicker.to_string()], "path": "overrides.csa",
+            "value": "4"}),
+    );
+    let ask = ew_api::PackageAsk {
+        date: Some(ew_api::output::PdfDate::ymd(2026, 11, 27)),
+        ..ew_api::PackageAsk::default()
+    };
+    let plan = s.package_plan(&ask);
+    let member = plan
+        .members
+        .iter()
+        .find(|m| m.member == ew_api::PackageMember::Rework)
+        .expect("the rework list is offered");
+    let holds = member
+        .holds
+        .as_ref()
+        .map(|t| ew_api::catalogue().text_or_english(t, "en-GB"))
+        .unwrap_or_default();
+    let why_not = member.why_not.as_ref().map(|t| ew_api::catalogue().text_or_english(t, "en-GB"));
+    assert!(holds.starts_with("the work since V1.0: "), "{holds} {why_not:?}");
+    let entries = |ask: &ew_api::PackageAsk| {
+        let bytes = s.package_job(ask).expect("a package").run(None).expect("written").bytes;
+        ew_zip::read(&bytes, &ew_zip::ZipLimits::default()).expect("a ZIP")
+    };
+    let written = entries(&ask);
+    let names: Vec<&str> = written.iter().map(|e| e.name.as_str()).collect();
+    assert!(
+        names.contains(&"Lists/SAMPLE-E Rework list since V1.0.xlsx"),
+        "{names:?}"
+    );
+    let changed: Vec<&&str> = names
+        .iter()
+        .filter(|n| n.starts_with("Labels/") && n.ends_with(" changed since V1.0.xlsx"))
+        .collect();
+    assert!(!changed.is_empty(), "{names:?}");
+    // The whole label files stay, beside them.
+    assert!(
+        names
+            .iter()
+            .any(|n| n.starts_with("Labels/") && !n.contains(" changed since ")),
+        "{names:?}"
+    );
+    let contents = written
+        .iter()
+        .find(|e| e.name == "Contents.txt")
+        .map(|e| String::from_utf8_lossy(&e.data).into_owned())
+        .expect("Contents");
+    let first: Vec<&str> = contents.lines().filter(|l| !l.trim().is_empty()).take(3).collect();
+    assert!(
+        first[2].starts_with("For a cabinet built as V1.0: the work since V1.0 is the rework list, Lists/SAMPLE-E Rework list since V1.0.xlsx, "),
+        "{first:?}"
+    );
+    let left_out = ew_api::PackageAsk {
+        leave_out: vec![ew_api::PackageMember::Rework],
+        ..ask.clone()
+    };
+    let without = entries(&left_out);
+    assert!(
+        without
+            .iter()
+            .all(|e| !e.name.contains("Rework list") && !e.name.contains(" changed since ")),
+        "left out"
+    );
+}
+
 /// A wire deleted and drawn anew from the same terminal to another pin is the same wire for the fitter (doc 13 §3.5):
 /// one row, Move end, that names the end that stays, the pin it leaves and the pin it goes to; where the new way is
 /// longer than the wire, a Replace that says by how much it is too short.

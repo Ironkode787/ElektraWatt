@@ -178,7 +178,12 @@ fn the_package_is_the_same_bytes_twice_and_its_manifest_names_each_entry() {
         assert_eq!(m["sha256"], hex);
     }
     let kinds: Vec<&str> = members.iter().filter_map(|m| m["kind"].as_str()).collect();
-    for m in PackageMember::all() {
+    // No release is behind the sample: no rework list is offered, and the package is as it was before it was.
+    assert!(
+        plan.members.iter().all(|m| m.member != PackageMember::Rework),
+        "no rework list without a release"
+    );
+    for m in std::iter::once(PackageMember::Contents).chain(plan.members.iter().map(|m| m.member)) {
         assert!(kinds.contains(&m.key()), "{} in the package", m.key());
     }
     // Their names and folders are the blessed Contents'.

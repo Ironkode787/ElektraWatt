@@ -822,9 +822,11 @@ package-member-contents = Inhoud
 package-member-pages = Tekeningen
 package-member-labels = Labelbestanden
 package-member-drilling = Boortekeningen
+package-member-rework = Wijzigingslijst
 package-form-text = Tekst
 package-form-pdf = PDF
 package-form-drilling = PDF, DXF
+package-form-rework = Excel, labelbestanden van de wijziging
 package-folder-lists = Lijsten
 package-folder-labels = Labels
 drilling-folder = Boortekeningen
@@ -838,6 +840,25 @@ package-holds-pages = elke pagina in paginavolgorde, zoals bij PDF exporteren
 package-no-holes = Nog geen vlak van dit project heeft gaten
 package-no-rows = Nog niets te vermelden
 package-no-labels = Het project heeft nog geen labels
+package-no-rework = Het archief van de vrijgave achter het project staat er niet naast, dus de wijzigingslijst wordt niet gemaakt: Uitvoer ▸ Werkplaats ▸ Wijzigingslijst… zegt waarom
+package-rework-nothing = Niets te wijzigen sinds { $p0 }
+package-holds-rework = het werk sinds { $since }: { $count ->
+        [one] 1 regel
+       *[many] { $n } regels
+    } in de volgorde van het werk, { $count2 ->
+        [one] 1 label
+       *[many] { $m } labels
+    } van de wijziging
+package-rework-file = { $p0 } Wijzigingslijst sinds { $p1 }
+package-about-rework = Het werk in de gebouwde kast sinds { $since }, in de volgorde waarin een monteur het doet: { $count ->
+        [one] 1 regel.
+       *[many] { $n } regels.
+    }
+package-about-rework-labels = { $count ->
+        [one] 1 label
+       *[many] { $n } labels
+    } van de wijziging sinds { $since }, en alleen die: druk deze af voor de gebouwde kast.
+package-contents-rework = Voor een kast gebouwd als { $p0 }: het werk sinds { $p0 } is de wijzigingslijst, { $p1 }, met de labels van de wijziging; de andere papieren zijn de hele kast zoals hij wordt.
 package-lacks-marker = { $p0 }: de voorraad heeft geen merkerartikel voor { $p1 }; het labelprogramma vraagt waarop het afdrukt.
 package-lacks-part = { $p0 }: { $p1 }
 package-holds-labels = { $count ->

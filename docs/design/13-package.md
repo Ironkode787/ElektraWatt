@@ -93,6 +93,7 @@ In the project's language, in a folder per kind; the sample's names (drawing num
 | Hole table (`hole_table`) | `Lists/SAMPLE-E Hole table.xlsx` | every hole of every surface | the list's Excel export |
 | Label files (`labels`) | `Labels/SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx`, … | every label, one file per label set and marker part, in the label file's profile | Labels… ([13](13-manufacturing-outputs.md) §5.4) |
 | Drawings for drilling (`drilling`) | `Drilling/+CAB Door template.pdf`, `Drilling/+CAB Door.dxf`, … | per surface with holes, its template to print at full size on A4 (the project stores no paper) and its DXF | Drilling… ([13-drilling](13-drilling.md) §9.1) |
+| Rework list (`rework`), only with a release behind the project | `Lists/SAMPLE-E Rework list since V1.0.xlsx`; `Labels/SAMPLE-E Wire markers EW-GEN-MRK-1 changed since V1.0.xlsx`, … | the work in the built cabinet since that release, in the order of work, with the columns of the rework list ([13](13-manufacturing-outputs.md) §3.5), and the label files of its change, beside the whole label files | the Rework list…'s Excel export; Labels for these changes… ([13-markers-labels](13-markers-labels.md)) |
 | Manifest | `manifest.json` | §8.3 | — |
 
 - **The lists** are those whose kind is a workshop list: `ReportKindDef::workshop`, declared with the kind, which the
@@ -108,10 +109,24 @@ In the project's language, in a folder per kind; the sample's names (drawing num
 - **Names** are in the project's language, as the label files' are ([13](13-manufacturing-outputs.md) §5.4): the
   folders Lists, Labels and Drilling (Lijsten, Labels, Boortekeningen); the drawings, Contents and the manifest at the
   top. A program never reads a name: the manifest names each member's kind.
+- **The package of a change** (decision 31 of the [M4 plan](../plan/m4.md)). Where a release is behind the project,
+  the newest whose archive is found beside it and not the package's own revision, the package offers the rework list
+  as one more member, ticked: its Excel file, with the lists, in the project's language, the order of work and each
+  step as heading rows ([13](13-manufacturing-outputs.md) §3.5); and the label files of its change, beside the whole
+  label files, each named "… changed since V1.0" so that a fitter cannot take one for the other. The rest of the
+  package stays the whole set. Contents says it first, after the revision's line: "For a cabinet built as V1.0: the
+  work since V1.0 is the rework list, Lists/SAMPLE-E Rework list since V1.0.xlsx, with the labels of the change; the
+  other papers are the whole cabinet as it will be." A release behind the project whose archive is not found gives
+  the row with why ("The archive of the release behind the project is not found beside it, so the rework list is not
+  made: Output ▸ Workshop ▸ Rework list… says why"), and nothing changed since it, "Nothing to change since V1.0";
+  neither writes the member. A project with no release behind it has no such row, and its package is the same bytes
+  as before the member was offered (decision 23). In Contents' list of files a folder stands where its first member
+  does: the rework list under Lists after the workshop lists, the labels of the change under Labels after the whole
+  label files, whose line counts both.
 
 **Not members**, each for its reason: the parts list and the other list pages are pages of the drawings, and buying
-is the order list's; the rework list compares with a release the person chooses and keeps its own dialog
-([13](13-manufacturing-outputs.md) §3.5); the 3D model, since there is no 3D view; a wire file for a machine (§7.4);
+is the order list's; a page of the rework list (its rows' changes run over several lines, which the house table of a
+list page cuts, so it travels as its Excel file); the 3D model, since there is no 3D view; a wire file for a machine (§7.4);
 and the data for a wiring viewer (wire records as JSON, the positions of the ends, a page index), which come with the
 viewer ([13](13-manufacturing-outputs.md) §11).
 
@@ -181,7 +196,7 @@ The dialog **"Package for the workshop"** has two panes, so that what the check 
 wide as the print pre-dialog (`size.dialog.preview`: 1248 px at 1920, [16a](16a-design-language.md) §6.12):
 
 - **Left, What goes in**: one row per member of §8.2, a tick, its words, what it holds ("54 wires, 2 bridges"; "where
-  each device goes: 2 rails, 3 strips", "3 strips" without a rail; "6 files, 149 labels"; "3 surfaces · 3 templates on A4 and 3 DXF") and its form; on the label files' row
+  each device goes: 2 rails, 3 strips", "3 strips" without a rail; "6 files, 149 labels"; "3 surfaces · 3 templates on A4 and 3 DXF"; "the work since V1.0: 8 rows in the order of work, 12 labels of the change") and its form; on the label files' row
   the profile's summary with Change… (§7.3). Every row is ticked. A row says what its member lacks of part data, with
   the way to it: "Cable markers: no marker part in the stock marks cables" with **Workshop stock…** (Parts narrowed to
   the stock, [07](07-place.md) §5.10), where a person adds a marker of his own (kind Marker: Marks cables, Lines,
@@ -213,7 +228,7 @@ A file of that name asks first: "SAMPLE-E V1.0 2026-11-27 draft package.zip exis
 Export PDF asks.
 
 **The command line.** `ew export package --out <file.zip> [--leave-out <member>]… [--omit-personal-data]` writes the
-package of the project as it is saved; `--leave-out` takes a member's kind (`labels`, `drilling`, …). It prints each
+package of the project as it is saved; `--leave-out` takes a member's kind (`labels`, `drilling`, `rework`, …). It prints each
 finding of the check as a warning or an error and then what it wrote; a release package with an open error is
 refused, naming the errors (exit 2).
 

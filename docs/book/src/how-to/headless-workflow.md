@@ -288,7 +288,8 @@ released". The ZIP holds `Contents.txt`, the drawings as one PDF, the folders `L
 `manifest.json` with a SHA-256 of each file. Its `Contents.txt` names the wires without a length, on the sample those
 with an end made on site, and what the files lack of the workshop stock and of its parts' data, such as a size no
 wire part of the stock matches; neither stops anything. `--leave-out labels` leaves a member out (the members are
-`pages`, `wire_list`, `assembly_list`, `cut_list`, `consumables`, `hole_table`, `labels` and `drilling`), and
+`pages`, `wire_list`, `assembly_list`, `cut_list`, `consumables`, `hole_table`, `labels`, `drilling` and, with a
+release behind the project, `rework`), and
 `--omit-personal-data` leaves out the name and the address of each party marked as personal data. A package of a
 released revision is refused, with exit code 2, while an error of the release check stands.
 
