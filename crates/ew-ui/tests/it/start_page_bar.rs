@@ -57,6 +57,17 @@ fn the_start_pages_bar_is_its_tab_row_and_project_shows_its_commands_as_a_popove
         !tab(&h, "Project") && !tab(&h, "View"),
         "Project and View work without a project"
     );
+    // With no project no tab is active (no underline, not selected); a tab whose command row shows as the popover is,
+    // while it shows.
+    let selected = |h: &egui_kittest::Harness<'_, ew_ui::app::App>, label: &str| {
+        h.get_all_by_role(egui::accesskit::Role::Tab)
+            .find(|n| n.accesskit_node().label().as_deref() == Some(label))
+            .unwrap_or_else(|| panic!("the {label} tab"))
+            .accesskit_node()
+            .is_selected()
+            == Some(true)
+    };
+    assert!(!selected(&h, "Project"), "no tab is active with no project");
     // A click on Project shows its command row, Templates and Parts among it, under the bar.
     let (templates, parts) = (bar_label(&h, "templates.open"), bar_label(&h, "parts.open"));
     assert!(!under_the_bar(&h, &templates));
@@ -67,9 +78,11 @@ fn the_start_pages_bar_is_its_tab_row_and_project_shows_its_commands_as_a_popove
     settle(&mut h);
     assert!(under_the_bar(&h, &templates), "Templates in the popover");
     assert!(under_the_bar(&h, &parts), "Parts in the popover");
+    assert!(selected(&h, "Project"), "the popover's tab is marked while it shows");
     h.key_press(egui::Key::Escape);
     settle(&mut h);
     assert!(!under_the_bar(&h, &templates), "Escape closes the popover");
+    assert!(!selected(&h, "Project"), "and its tab is no longer marked");
     h.get_all_by_role(egui::accesskit::Role::Tab)
         .find(|n| n.accesskit_node().label().as_deref() == Some("Draw"))
         .unwrap()

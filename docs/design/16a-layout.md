@@ -63,7 +63,8 @@ the bar.
    is a `TabList` with `Tab` children for AccessKit. With no project open (the start page, the first run, the
    wizard) the bar is its tab row, as a collapsed bar is (Collapse, below), whatever the person chose for the bar,
    and that choice comes back with a project: a row of greyed commands is no way to open a window. Project and
-   View work there, and a click on one shows its command row as the popover of a collapsed bar; the tabs that need
+   View work there, and a click on one shows its command row as the popover of a collapsed bar. No tab is active
+   there, so none is bold and underlined but the one whose command row shows as the popover, while it shows; the tabs that need
    a project (all but Project and View) stand in `color.text.disabled` with their reason as tooltip, a click on one
    says it as a greyed command does, and the tab chosen before comes back with a project.
 4. **The workspace switch**, left of the

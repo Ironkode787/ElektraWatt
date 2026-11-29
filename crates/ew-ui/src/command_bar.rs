@@ -954,10 +954,13 @@ impl CommandBarHost {
                     let r = Rect::from_min_size(pos2(x, row.top()), vec2(w, t.size_tab_row));
                     x = r.right();
                     let active = *tab == model.tab;
+                    // With no project the bar is its tab row and no tab is active: a tab is marked only while its
+                    // command row shows as the popover (doc 16a §5.2).
+                    let marked = active && (shell.has_project() || !model.collapsed || self.popover);
                     // Without a project a tab that needs one is greyed with its reason.
                     let reason = ew_viewmodel::command_bar::tab_reason(shell, *tab);
                     let response =
-                        tab_button(ui, t, r, tab_id(*tab), label, active, reason.map(str::to_owned));
+                        tab_button(ui, t, r, tab_id(*tab), label, marked, reason.map(str::to_owned));
                     if reason.is_some() {
                         // A greyed tab says why, as a greyed command does.
                         if response.clicked() {
