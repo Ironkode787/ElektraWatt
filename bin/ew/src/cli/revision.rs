@@ -938,6 +938,40 @@ mod tests {
             crate::cli::io::captured("", &env, |io| crate::cli::export::run_export_labels(&labels, io));
         assert_eq!(code, 0, "{err}");
         assert!(said.ends_with(": 0 files\n"), "{said}");
+        // 101.7 made 4 mm² after the release: the line counts the list's rows, not its headings.
+        let (mut s, _) = ew_api::Session::open(
+            &dir,
+            store(),
+            ew_api::SessionOptions::default(),
+            ew_api::Recovery::Keep,
+        )
+        .unwrap();
+        let wire = s
+            .navigator_table(ew_api::output::NavKind::Connections)
+            .nodes
+            .iter()
+            .find(|n| n.table_row && n.label == "101.7")
+            .map(|n| n.records[0].to_string())
+            .expect("101.7");
+        let cmd = ew_api::AnyCommand {
+            name: "fields.set".into(),
+            params: serde_json::json!({"kind": "connection", "targets": [wire], "path": "overrides.csa",
+                "value": "4"}),
+        };
+        s.execute_with(&cmd, ew_api::Submit::from(ew_api::Origin::Gui))
+            .unwrap();
+        s.save().unwrap();
+        s.close();
+        let (code, said, err) = rework(None, None, false, "changed.csv");
+        assert_eq!(code, 0, "{err}");
+        let csv = std::fs::read_to_string(out.join("changed.csv")).unwrap();
+        let rows = csv.lines().filter(|l| l.starts_with("data,")).count();
+        assert!(
+            rows > 0 && csv.lines().any(|l| l.starts_with("heading,")),
+            "{csv}"
+        );
+        let counted = if rows == 1 { "1 row".to_owned() } else { format!("{rows} rows") };
+        assert!(said.ends_with(&format!(": {counted}\n")), "{said}\n{csv}");
     }
 
     /// Through the CLI: the typed label approves (the safety waivers listed first), the author's

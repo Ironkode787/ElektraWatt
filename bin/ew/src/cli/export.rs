@@ -832,7 +832,8 @@ pub(super) fn run_export_rework(a: &ReworkCli, io: &mut Io<'_>) -> i32 {
         io,
         "rework list written to {}: {}",
         out.display(),
-        plural(rework.set.rows.len(), "row", "rows")
+        // The things to do, not the headings of the order of work.
+        plural(rework.counts.iter().map(|(_, n)| n).sum(), "row", "rows")
     );
     0
 }
