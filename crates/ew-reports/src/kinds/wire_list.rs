@@ -475,8 +475,13 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
         ));
     }
     out.extend(side_notes(q, &records));
-    if any(&|r| r.flags.field) {
-        out.push(text!("read-site"));
+    let site_wire = any(&|r| r.wire.core.is_none() && r.flags.field);
+    let site_tube = q.get::<ew_derive::TubeRows>(()).iter().any(|t| t.site);
+    match (site_wire, site_tube) {
+        (true, true) => out.push(selecting(key!("read-site")).with("what", "both")),
+        (true, false) => out.push(selecting(key!("read-site")).with("what", "wires")),
+        (false, true) => out.push(selecting(key!("read-site")).with("what", "tubes")),
+        (false, false) => {}
     }
     out.push(text!("read-order"));
     out

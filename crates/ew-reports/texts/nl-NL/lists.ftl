@@ -231,7 +231,11 @@ read-sides = { $form ->
     }
 read-colours = Kleuren: { $p0 }.
 read-colour = { $p0 } { $p1 }
-read-site = Een draad met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg.
+read-site = { $what ->
+        [both] Een draad of een slang
+        [wires] Een draad
+       *[tubes] Een slang
+    } met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg.
 read-order = Werk in deze volgorde: boren (boortekeningen, gatentabel), monteren (montagelijsten), knippen (afkortlijst), bedraden (draadlijst), merken (labelbestanden).
 cell-structure = Structuur
 cell-device = Apparaat

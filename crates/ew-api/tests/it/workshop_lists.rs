@@ -231,8 +231,11 @@ fn sample_with_old_tube_cut_list() -> (Session, String, String) {
         let s = common::session_of(project.clone(), records.clone(), lib.clone());
         let q = s.query();
         let tubes = q.get::<ew_derive::TubeRows>(());
-        let single: Vec<_> = tubes.iter().filter(|t| t.constituents.len() == 1).collect();
-        assert!(single.len() >= 3, "the sample has tubes of one connection each");
+        let single: Vec<_> = tubes
+            .iter()
+            .filter(|t| !t.site && t.constituents.len() == 1)
+            .collect();
+        assert!(single.len() >= 3, "the sample has cabinet tubes of one connection each");
         (
             [single[0].constituents[0], single[1].constituents[0]],
             single[0].id.to_string(),
@@ -296,12 +299,12 @@ fn an_old_tube_cut_list_block_reads_its_stored_keys_as_the_new_columns() {
             .all(|r| r[..3] == ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "1"]),
         "{rows:?}"
     );
-    // The sample's eleven tubes but the one left out: one of the two of 1001 mm is out.
+    // The sample's seven cabinet tubes (site tubes leave the cut list) but the one left out: one of the two of 1001 mm is out.
     let mut totals: Vec<&str> = tubes.iter().map(|r| r[3].as_str()).collect();
     totals.sort_unstable();
     assert_eq!(
         totals,
-        ["0.1", "0.1", "0.4", "0.5", "0.5", "1.005", "2.5", "2.5", "3", "3"],
+        ["0.1", "0.1", "0.4", "0.5", "0.5", "1.005"],
         "the row of the tube left out is out"
     );
     assert_eq!(
@@ -365,7 +368,7 @@ fn every_cut_list_row_names_what_it_is_cut_for() {
         let first = r.id.entities().next().expect("the row is a record's");
         assert_eq!(first, r.sources[0].as_uuid(), "row {i}");
     }
-    let tubes = q.get::<ew_derive::TubeRows>(()).len();
+    let tubes = q.get::<ew_derive::TubeRows>(()).iter().filter(|t| !t.site).count();
     let named: usize = set
         .rows
         .iter()
@@ -376,7 +379,7 @@ fn every_cut_list_row_names_what_it_is_cut_for() {
         })
         .map(|r| r.sources.len())
         .sum();
-    assert_eq!(named, tubes, "every tube on one row");
+    assert_eq!(named, tubes, "every cabinet tube on one row");
     drop(q);
     // A tube row's For names each of its tubes as its markers do: its two ends, the sample's tubes having no tag.
     let rows: Vec<String> = lines(&s, "cut_list")
@@ -388,7 +391,11 @@ fn every_cut_list_row_names_what_it_is_cut_for() {
     for t in q.get::<ew_derive::TubeRows>(()).iter() {
         let name = ew_derive::text_in(&t.name(), None).to_owned();
         assert!(name.contains('→'), "{name}");
-        assert!(rows.iter().any(|l| l.contains(&name)), "{name}: {rows:#?}");
+        assert_eq!(
+            rows.iter().any(|l| l.contains(&name)),
+            !t.site,
+            "{name}: {rows:#?}"
+        );
     }
 }
 
@@ -875,4 +882,27 @@ fn placed_cable_glands_are_on_their_surfaces_assembly_list() {
             .any(|l| l.contains(",Cable gland,-101W1,,EW-GEN-GLD-M20,")),
         "a surface with only placed cable glands still lists them:\n{only_bottom:#?}"
     );
+}
+
+/// Tubes with an end in another location (+CAB to +FLD) are cut and fitted on site: `cut_list` and `tube_cut_list`
+/// leave them out, while `tube_list` and cabinet tubes remain (doc 13 §9.3).
+#[test]
+fn site_tubes_are_left_out_of_cut_lists() {
+    let s = common::sample();
+    let tube_list = lines(&s, "tube_list");
+    assert!(
+        tube_list.iter().any(|l| l.contains("-201M1")),
+        "tube_list keeps +FLD tubes:\n{tube_list:#?}"
+    );
+    for kind in ["cut_list", "tube_cut_list"] {
+        let rows = lines(&s, kind);
+        assert!(
+            !rows.iter().any(|l| l.contains("-201M1") || l.contains("-201M2")),
+            "{kind} must leave +CAB to +FLD tubes out:\n{rows:#?}"
+        );
+        assert!(
+            rows.iter().any(|l| l.contains("-201K1:3 → -201X2:1")),
+            "{kind} keeps cabinet tubes:\n{rows:#?}"
+        );
+    }
 }

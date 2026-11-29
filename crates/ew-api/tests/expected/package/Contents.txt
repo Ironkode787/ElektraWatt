@@ -15,7 +15,7 @@ How to read these papers
   Colours: BK black, BN brown, BU blue, DBU dark blue, GNYE green-yellow, GY grey.
   On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.
   On -X1021 both sides are the cabinet's wiring.
-  A wire with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
+  A tube with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
   Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 
 What is in it

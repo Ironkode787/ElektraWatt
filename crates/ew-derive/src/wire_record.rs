@@ -15,10 +15,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ew_ids::Id;
-use ew_schema::{ColourSpec, Connection, Csa, Device, LayoutSpace, Part, PartRef, StructureNode};
+use ew_schema::{ColourSpec, Connection, Csa, Device, Part, PartRef, StructureNode};
 use ew_units::Nm;
 
-use crate::layout::{EndPlace, RouteStatus, StaleWhy, end_place, route_status, routed_length};
+use crate::layout::{RouteStatus, StaleWhy, end_place, route_status, routed_length};
 use crate::marking::{MarkedBy, MarkerText, NotMarked, mark};
 use crate::numbering::{WireNumbers, orient_wire};
 use crate::potentials::PotentialPartition;
@@ -177,15 +177,14 @@ pub fn wire_length(q: &Q, w: &PhysicalWire) -> WireLength {
     }
 }
 
-/// Whether end `i` of `ends` is a site end (doc 13 §2.1), given the locations of the project's layout spaces (`spaces`,
-/// empty in a project without one): an external end; an end outside a cabinet the other end is inside, as Route reads
-/// it ([`end_place`]), so that both ends of a wire between two cabinets are site ends.
+/// Whether end `i` of `ends` is a site end (doc 13 §2.1): the shared site-end rule ([`is_site_end`]) over
+/// [`end_place`].
 fn site_end(q: &Q, ends: &[WireEnd; 2], i: usize, spaces: &BTreeSet<Id<StructureNode>>) -> bool {
-    ends[i].kind == EndKind::External
-        || spaces.iter().any(|&loc| {
-            end_place(q, &ends[1 - i], loc) == EndPlace::Inside
-                && matches!(end_place(q, &ends[i], loc), EndPlace::Outside(_))
-        })
+    let external = [
+        ends[0].kind == EndKind::External,
+        ends[1].kind == EndKind::External,
+    ];
+    crate::layout::is_site_end(external, |j, loc| end_place(q, &ends[j], loc), i, spaces)
 }
 
 /// `wire_record_set()`: see the module documentation. Policy Memo: one value for every reader in a state. The checks read
@@ -204,8 +203,7 @@ impl Query for WireRecordSet {
     fn run(q: &Q, _key: &()) -> Arc<Vec<WireRecord>> {
         let partition = q.get::<PotentialPartition>(());
         let numbers = q.get::<WireNumbers>(());
-        let spaces: BTreeSet<Id<StructureNode>> =
-            q.table::<LayoutSpace>().iter().map(|(_, s)| s.location).collect();
+        let spaces = crate::layout::laid_locations(q);
         let mut by_id: BTreeMap<Id<Connection>, WireRecord> = BTreeMap::new();
         for p in partition.potentials() {
             let physical = q.get::<PhysicalWiresOf>(p.id);

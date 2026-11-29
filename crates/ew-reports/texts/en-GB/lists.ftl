@@ -231,7 +231,11 @@ read-sides = { $form ->
     }
 read-colours = Colours: { $p0 }.
 read-colour = { $p0 } { $p1 }
-read-site = A wire with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
+read-site = { $what ->
+        [both] A wire or a tube
+        [wires] A wire
+       *[tubes] A tube
+    } with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
 read-order = Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 cell-structure = Structure
 cell-device = Device

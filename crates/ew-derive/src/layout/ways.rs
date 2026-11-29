@@ -793,22 +793,43 @@ pub enum EndPlace {
     Unknown,
 }
 
+/// Where a device lies for the cabinet of `loc` ([`EndPlace`]); `Unknown` for no device or one without a location.
+pub fn device_place(q: &Q, device: Option<Id<Device>>, loc: Id<ew_schema::StructureNode>) -> EndPlace {
+    match device.and_then(|d| super::queries::location_of(q, d)) {
+        Some(node) if node == loc => EndPlace::Inside,
+        Some(node) => EndPlace::Outside(Some(node)),
+        None => EndPlace::Unknown,
+    }
+}
+
 /// Where `end` lies for the cabinet of the location `loc` ([`EndPlace`]).
 pub fn end_place(q: &Q, end: &WireEnd, loc: Id<ew_schema::StructureNode>) -> EndPlace {
     match end.kind {
         EndKind::External => EndPlace::Outside(None),
         EndKind::Open => EndPlace::Unknown,
-        EndKind::Device => match q
-            .functions()
-            .get(end.cp.function)
-            .and_then(|f| f.device)
-            .and_then(|d| super::queries::location_of(q, d))
-        {
-            Some(node) if node == loc => EndPlace::Inside,
-            Some(node) => EndPlace::Outside(Some(node)),
-            None => EndPlace::Unknown,
-        },
+        EndKind::Device => device_place(q, q.functions().get(end.cp.function).and_then(|f| f.device), loc),
     }
+}
+
+/// The locations laid out by the project's layout spaces.
+pub fn laid_locations(q: &Q) -> BTreeSet<Id<ew_schema::StructureNode>> {
+    q.table::<LayoutSpace>().iter().map(|(_, s)| s.location).collect()
+}
+
+/// Whether end `i` of a two-ended wire or tube (`external`: whether each end is outside the project; `places`: where
+/// each end lies for a cabinet's location) is a site end (doc 13 §2.1, §9.3): an external end, or an end outside a
+/// cabinet whose other end lies inside it ([`EndPlace`]), so that both ends of a connection between two cabinets are
+/// site ends. One rule for a wire and a tube.
+pub fn is_site_end(
+    external: [bool; 2],
+    places: impl Fn(usize, Id<ew_schema::StructureNode>) -> EndPlace,
+    i: usize,
+    spaces: &BTreeSet<Id<ew_schema::StructureNode>>,
+) -> bool {
+    external[i]
+        || spaces.iter().any(|&loc| {
+            places(1 - i, loc) == EndPlace::Inside && matches!(places(i, loc), EndPlace::Outside(_))
+        })
 }
 
 /// `cabinet_wires(space)`: the wires of the cabinet a layout space lays out, in the order of the wire list, each with

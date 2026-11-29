@@ -791,7 +791,15 @@ fn how_to_read_the_papers_follows_the_door_the_site_and_the_marking() {
     assert!(!says(&no_door, "door's hinge"), "{no_door:#?}");
     assert!(says(&no_door, "50 mm at each end"), "{no_door:#?}");
     let targets: Vec<serde_json::Value> = site
-        .iter()
+        .into_iter()
+        .chain(
+            sample
+                .query()
+                .get::<ew_derive::TubeRows>(())
+                .iter()
+                .filter(|t| t.site)
+                .flat_map(|t| t.constituents.iter().copied()),
+        )
         .map(|c| json!({"kind": "connection", "id": c.to_string()}))
         .collect();
     common::run_cmd(&mut sample, "edit.delete", json!({"targets": targets}));
@@ -805,4 +813,77 @@ fn how_to_read_the_papers_follows_the_door_the_site_and_the_marking() {
         "no wire is made on site"
     );
     assert!(!says(&no_site, "on site"), "{no_site:#?}");
+}
+
+/// The site note of "How to read these papers" names wires and/or tubes only when the project has single site wires
+/// and/or site tubes (not cable cores alone), in both English and Dutch (doc 13 §3.1, §9.3).
+#[test]
+fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
+    let delete_site_tubes = |s: &mut Session| {
+        let targets: Vec<serde_json::Value> = s
+            .query()
+            .get::<ew_derive::TubeRows>(())
+            .iter()
+            .filter(|t| t.from.location != t.to.location)
+            .flat_map(|t| t.constituents.iter().copied())
+            .map(|c| json!({"kind": "connection", "id": c.to_string()}))
+            .collect();
+        assert!(!targets.is_empty(), "the sample has tubes to +FLD");
+        common::run_cmd(s, "edit.delete", json!({"targets": targets}));
+    };
+    let nl_tag: ew_mltext::LangTag = "nl-NL".parse().expect("a tag");
+    let notes_nl = |s: &Session| -> Vec<String> {
+        let q = s.query();
+        ew_reports::kinds::reading_notes(&q, true)
+            .iter()
+            .map(|t| text_in(&ew_reports::words::in_languages(t), Some(&nl_tag)).to_owned())
+            .collect()
+    };
+
+    // 1. Sample (no single site wires, 4 site tubes; cable cores alone do not trigger "wire"): tubes only.
+    let sample = common::sample();
+    let en = reading(&sample, true);
+    let nl = notes_nl(&sample);
+    assert!(
+        says(&en, "A tube with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."),
+        "{en:#?}"
+    );
+    assert!(!says(&en, "A wire "), "{en:#?}");
+    assert!(
+        says(&nl, "Een slang met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."),
+        "{nl:#?}"
+    );
+
+    // 2. Sample + single field wires (102.8, 102.9): both.
+    let both = common::sample_with_field_wires(true);
+    let en = reading(&both, true);
+    let nl = notes_nl(&both);
+    assert!(
+        says(&en, "A wire or a tube with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."),
+        "{en:#?}"
+    );
+    assert!(
+        says(&nl, "Een draad of een slang met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."),
+        "{nl:#?}"
+    );
+
+    // 3. Single field wires, site tubes deleted: wires only.
+    let mut wires_only = common::sample_with_field_wires(true);
+    delete_site_tubes(&mut wires_only);
+    let en = reading(&wires_only, true);
+    let nl = notes_nl(&wires_only);
+    assert!(
+        says(&en, "A wire with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."),
+        "{en:#?}"
+    );
+    assert!(
+        says(&nl, "Een draad met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."),
+        "{nl:#?}"
+    );
+
+    // 4. Sample with site tubes deleted (cable cores still present): no site line.
+    let mut neither = common::sample();
+    delete_site_tubes(&mut neither);
+    assert!(!says(&reading(&neither, true), "on site"));
+    assert!(!says(&notes_nl(&neither), "ter plaatse"));
 }

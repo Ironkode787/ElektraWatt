@@ -127,6 +127,7 @@ pub use ways::{
     cabinet_wire, cabinet_wires, door_loop, end_place, entries, fill_limit, mark_ends, measure, plan_routes,
     plate_of_space, reserve, route_status, routed_length, space_of_wire, stored_way, way_points, way_surface,
 };
+pub(crate) use ways::{device_place, is_site_end, laid_locations};
 
 #[cfg(test)]
 mod tests;

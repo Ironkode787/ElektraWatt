@@ -320,11 +320,11 @@ type TubeOrder = (NaturalKey, NaturalKey, String, bool, Option<i128>);
 
 /// The tubes' rows: by tube part (else material, size and colour) and length, in natural order of the part number
 /// (else material, size, colour), then length (no length last), the tubes of one part and length in the tube rows'
-/// order.
+/// order; a tube with an end in another location is cut on site and left out.
 fn tube_rows(q: &Q) -> Vec<CutRow> {
     let tubes = q.get::<TubeRows>(());
     let mut rows: Vec<(TubeOrder, CutRow)> = Vec::new();
-    for t in tubes.iter() {
+    for t in tubes.iter().filter(|t| !t.site) {
         let what = match &t.props.part {
             Some(p) => CutWhat::Part(PartRef::new(p.value)),
             None => CutWhat::Tube {

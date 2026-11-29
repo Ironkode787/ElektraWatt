@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The cut list names every piece whole (doc 13 §9.3): the sample's page 201 copied to 211 by Copy pages…, and every
-//! tube of both pages given 500 mm at once in Properties, so that more than twenty tubes share a part and a length;
-//! each stands on a row of its own, named as its markers name it, one piece.
+//! The cut list names every cabinet piece whole (doc 13 §9.3): the sample's page 201 copied to 211 and 221 by Copy
+//! pages…, and every tube of all three pages given 500 mm at once in Properties, so that more than twenty cabinet
+//! tubes share a part and a length (site tubes to another location are left out of cut lists); each stands on a row of
+//! its own, named as its markers name it, one piece.
 
 use crate::common::{Tmp, done};
 use ew_api::Session;
@@ -21,13 +22,15 @@ fn saved(tmp: &Tmp, s: &mut ShellModel) -> Session {
 fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
     let tmp = Tmp::new("cut-list-tubes");
     let mut s = tmp.sample_in(Mode::Headless, true, "201");
-    done(
-        &mut s,
-        "pages.copy",
-        json!({"pages": ["201"], "offset": 10, "rename": {"-201": "-211"}}),
-    );
-    done(&mut s, "preview.apply", json!({}));
-    // Every fluid line of the project: the tubes of 201 and of its copy.
+    for (offset, to) in [(10, "-211"), (20, "-221")] {
+        done(
+            &mut s,
+            "pages.copy",
+            json!({"pages": ["201"], "offset": offset, "rename": {"-201": to}}),
+        );
+        done(&mut s, "preview.apply", json!({}));
+    }
+    // Every fluid line of the project: the tubes of 201 and of its copies.
     let tubes: Vec<String> = {
         let session = saved(&tmp, &mut s);
         let q = session.query();
@@ -49,10 +52,25 @@ fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
         json!({"row": "connection/tube_length", "value": "500"}),
     );
     let session = saved(&tmp, &mut s);
+    let cabinet_tubes = row_export(
+        &session.query(),
+        &RowExport::Kind("tube_cut_list".to_owned()),
+        None,
+    )
+    .unwrap()
+    .csv
+    .lines()
+    .filter(|l| l.starts_with("data,"))
+    .count();
+    assert!(
+        cabinet_tubes >= 20 && cabinet_tubes < tubes.len(),
+        "{cabinet_tubes} cabinet tubes of {} fluid lines",
+        tubes.len()
+    );
     let csv = row_export(&session.query(), &RowExport::Kind("cut_list".to_owned()), None)
         .unwrap()
         .csv;
-    // The Tubes group's rows: each one tube by its name in For, one piece of 500 mm.
+    // The Tubes group's rows: each one cabinet tube by its name in For, one piece of 500 mm.
     let rows: Vec<Vec<String>> = csv
         .lines()
         .skip_while(|l| !l.starts_with("heading,Tubes"))
@@ -60,7 +78,7 @@ fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
         .take_while(|l| l.starts_with("data,"))
         .map(fields)
         .collect();
-    assert_eq!(rows.len(), tubes.len(), "{csv}");
+    assert_eq!(rows.len(), cabinet_tubes, "{csv}");
     let mut names: Vec<&str> = rows.iter().map(|r| r[3].as_str()).collect();
     for row in &rows {
         assert!(
@@ -71,7 +89,7 @@ fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
     }
     names.sort_unstable();
     names.dedup();
-    assert_eq!(names.len(), tubes.len(), "every tube named once: {csv}");
+    assert_eq!(names.len(), cabinet_tubes, "every cabinet tube named once: {csv}");
 }
 
 /// The fields of a CSV line, a quoted field unquoted.

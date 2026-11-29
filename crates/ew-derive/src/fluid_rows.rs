@@ -96,6 +96,8 @@ pub struct TubeRow {
     pub length_source: LengthSource,
     /// The page of the tube's own connection.
     pub page: Option<Id<Page>>,
+    /// Whether an end lies outside a cabinet its other end lies inside (cut and fitted on site; doc 13 §9.3).
+    pub site: bool,
 }
 
 impl TubeEnd {
@@ -206,6 +208,7 @@ impl Query for TubeRows {
 
     fn run(q: &Q, _: &()) -> Arc<Vec<TubeRow>> {
         let connections = q.connections();
+        let spaces = crate::layout::laid_locations(q);
         let mut out = Vec::new();
         for tube in q.get::<FluidTubes>(()).iter() {
             let Some(own) = connections.get(tube.id) else {
@@ -249,6 +252,15 @@ impl Query for TubeRows {
                     _ => None,
                 };
             }
+            let devs = [from.device, to.device];
+            let site = [0, 1].into_iter().any(|i| {
+                crate::layout::is_site_end(
+                    [false, false],
+                    |j, loc| crate::layout::device_place(q, devs[j], loc),
+                    i,
+                    &spaces,
+                )
+            });
             out.push(TubeRow {
                 id: tube.id,
                 constituents: tube.constituents.clone(),
@@ -264,6 +276,7 @@ impl Query for TubeRows {
                 },
                 length,
                 page: own.page,
+                site,
             });
         }
         out.sort_by(|a, b| {
