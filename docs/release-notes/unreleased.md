@@ -1254,6 +1254,9 @@ change here.
   markers name it, by the line tag, else by the two ends "-201K1:3 → -201X2:1"; a wire by its number; a rail by its
   label) and Pieces 1, the pieces of one part and length together: a script reads one row per piece where a row held
   every piece of a part and length ("101.6 … 101.8", 3), and a tube's For, which was empty for a tube without a tag
+- behaviour-change (scripts): the cut list's tube rows name their tubes in For as the tube markers do, by the line
+  tag, else by the two ends ("-201K1:3 → -201X2:1"), where For was empty for a tube without a tag; the For column of
+  its CSV and Excel files holds those names
 - behaviour-change: how to read the papers (the wire list's first page and Contents) says which side of a terminal is
   the field from where each strip's wires go, per strip where they differ ("On -X1021 both sides are the cabinet's
   wiring"), a side without a wire by the strip's setting, a strip whose field side differs per terminal as such, and no
@@ -1271,8 +1274,9 @@ change here.
 - behaviour-change: the assembly lists place what stands on no rail: the mounting plate in its enclosure with its sides
   from the corner the hole table measures from, each duct with where it lies, how it stands on the plate and its holes,
   and the devices that mount on another device (a silencer on its tube's end, a part on its parent)
-- behaviour-change: a device label's For says where the label goes (its rail and place, its surface and holes, the
-  tube it sits on) and, for a device of a location no cabinet holds, that it is not fitted in the cabinet; the package's
+- behaviour-change (scripts): a device label's For says where the label goes (its rail and place, its surface and
+  holes, the tube it sits on) and, for a device of a location no cabinet holds, that it is not fitted in the cabinet;
+  the For column of the device label file holds "-101Q1 · Rail 1 · …" where it held the tag alone; the package's
   Contents names the cabinet it builds and the devices fitted elsewhere, and per label file the marker it is printed on
   with the part's description and where a label of its set goes
 - behaviour-change: the starter parts' breakers, switches, contactor, relay, supply, fuse, RCD, pushbuttons, lamps and
