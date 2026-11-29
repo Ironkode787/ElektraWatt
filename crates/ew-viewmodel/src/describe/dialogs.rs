@@ -429,8 +429,9 @@ fn templates_dialog_lines(d: &crate::shell::TemplatesDialog, lines: &mut Vec<Str
             strings::text(key!("templates-none-row")),
             strings::text(key!("templates-none-row-what"))
         ));
-        // Every row has the same actions: Edit, and its More menu.
-        let (edit, menu) = crate::dialogs::template_row_actions(1);
+        // Every row has the same actions: Edit, and its More menu (a row that cannot be opened greys Edit with the words
+        // its line above says).
+        let (edit, menu) = crate::dialogs::template_row_actions(1, &d.rows[0]);
         for b in std::iter::once(&edit).chain(&menu) {
             lines.push(format!("  row button \"{}\"", user(&b.label)));
         }

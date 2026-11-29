@@ -207,7 +207,7 @@ pub(crate) fn templates(ui: &mut Ui, d: &TemplatesDialog, events: &mut Vec<Event
                         });
                         continue;
                     }
-                    let (edit, menu) = ew_viewmodel::dialogs::template_row_actions(index);
+                    let (edit, menu) = ew_viewmodel::dialogs::template_row_actions(index, row);
                     let edit_width = components::text_width(ui, &edit.label, theme::font(&t.type_body))
                         + t.icon_sm
                         + ui.spacing().icon_spacing
@@ -248,7 +248,7 @@ pub(crate) fn templates(ui: &mut Ui, d: &TemplatesDialog, events: &mut Vec<Event
                             Kind::Subtle,
                             Some(IconId::pencil),
                             &edit.label,
-                            None,
+                            edit.disabled.as_deref(),
                             0.0,
                         )
                         .clicked();

@@ -316,6 +316,8 @@ pub struct TemplateRow {
     pub dir: String,
     /// What it holds, in words, or why it cannot be read.
     pub what: String,
+    /// Whether its folder holds a project that opens (else Edit is greyed with `what`).
+    pub opens: bool,
     /// Whether new projects start from it (its radio is on).
     pub star: bool,
 }
@@ -586,11 +588,15 @@ impl ShellModel {
             .settings
             .templates
             .iter()
-            .map(|t| TemplateRow {
-                what: summary_words(Path::new(&t.dir)).0,
-                star: self.settings.basic_project.as_deref() == Some(t.dir.as_str()),
-                name: t.name.clone(),
-                dir: t.dir.clone(),
+            .map(|t| {
+                let (what, _, opens) = summary_words(Path::new(&t.dir));
+                TemplateRow {
+                    what,
+                    opens,
+                    star: self.settings.basic_project.as_deref() == Some(t.dir.as_str()),
+                    name: t.name.clone(),
+                    dir: t.dir.clone(),
+                }
             })
             .collect();
         TemplatesDialog {

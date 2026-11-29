@@ -598,14 +598,21 @@ fn templates_spec(d: &crate::shell::TemplatesDialog) -> DialogSpec {
     }
 }
 
-/// The actions of the Templates dialog's row of the template at `index` (1-based): Edit, and the menu of its More
-/// button, Rename, Show in folder and Remove from the list (its folder stays on the disk).
-pub fn template_row_actions(index: usize) -> (DialogButton, Vec<DialogButton>) {
+/// The actions of the Templates dialog's row `row` of the template at `index` (1-based): Edit, greyed with the row's
+/// words when its folder is gone or holds no project, and the menu of its More button, Rename, Show in folder and
+/// Remove from the list (its folder stays on the disk).
+pub fn template_row_actions(
+    index: usize,
+    row: &crate::shell::TemplateRow,
+) -> (DialogButton, Vec<DialogButton>) {
     let act = |key: Key<'_>, action: &'static str| {
         DialogButton::new(key, DialogAnswer::Action(action, json!({ "index": index })))
     };
     (
-        act(key!("templates-edit"), "templates.edit"),
+        DialogButton {
+            disabled: (!row.opens).then(|| row.what.clone()),
+            ..act(key!("templates-edit"), "templates.edit")
+        },
         vec![
             act(key!("templates-rename"), "templates.rename").with_icon("abc"),
             act(key!("toast-show-folder"), "templates.show").with_icon("folder"),

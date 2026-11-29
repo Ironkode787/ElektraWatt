@@ -435,6 +435,46 @@ fn the_company_standards_buttons_carry_their_icons() {
     done(&mut shell, "templates.add", json!({"dir": path(&dir)}));
     let listed = spec(shell.dialog().expect("the dialog"), &shell);
     assert_eq!(icons(&listed.start), [Some("plus"), Some("folder-plus")]);
-    let (_, menu) = ew_viewmodel::dialogs::template_row_actions(1);
+    let Some(Dialog::Templates(d)) = shell.dialog() else {
+        panic!("the dialog")
+    };
+    let (_, menu) = ew_viewmodel::dialogs::template_row_actions(1, &d.rows[0]);
     assert_eq!(icons(&menu), [Some("abc"), Some("folder"), Some("x")]);
+}
+
+/// Edit on a company standard that cannot be opened, its folder gone or holding no project, is greyed with the words
+/// its row already says; on one that opens it can be pressed.
+#[test]
+fn edit_is_greyed_on_a_company_standard_that_cannot_be_opened() {
+    let tmp = Tmp::new("templates-edit-greyed");
+    let mut shell = tmp.empty_shell(Mode::Gui);
+    let (gone, empty, kept) = (
+        tmp.0.join("gone.ew"),
+        tmp.0.join("empty.ew"),
+        tmp.0.join("kept.ew"),
+    );
+    for dir in [&gone, &empty, &kept] {
+        copy_dir(Path::new(SAMPLE), dir);
+        done(&mut shell, "templates.add", json!({"dir": path(dir)}));
+    }
+    std::fs::remove_dir_all(&gone).unwrap();
+    std::fs::remove_dir_all(&empty).unwrap();
+    std::fs::create_dir(&empty).unwrap();
+    done(&mut shell, "ui.dismiss", json!({}));
+    done(&mut shell, "templates.open", json!({}));
+    let Some(Dialog::Templates(d)) = shell.dialog() else {
+        panic!("the dialog")
+    };
+    let edit = |dir: &Path| {
+        let i = d.rows.iter().position(|r| r.dir == path(dir)).expect("its row");
+        let (edit, _) = ew_viewmodel::dialogs::template_row_actions(i + 1, &d.rows[i]);
+        (edit.disabled, d.rows[i].what.clone())
+    };
+    let (why, what) = edit(&gone);
+    assert_eq!(why.as_deref(), Some("Its folder was not found"));
+    assert_eq!(why, Some(what), "the row's words");
+    let (why, what) = edit(&empty);
+    assert_eq!(why.as_deref(), Some("Its folder holds no project"));
+    assert_eq!(why, Some(what), "the row's words");
+    assert_eq!(edit(&kept).0, None);
 }
