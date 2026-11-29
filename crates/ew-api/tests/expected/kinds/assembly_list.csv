@@ -71,8 +71,8 @@ heading,"Duct 1 · Mounting plate, page 902 · cut to 470 mm · its centre line 
 data,,Duct,,,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,,40,25–495,,"in holes H1, H2, H3"
 data,,Accessory,,,EW-GEN-COV-40,"Duct cover, 40 mm wide",,,,,
 heading,"Mounting plate, page 902, seen from the front · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
-data,1,Device,-101W2,,EW-GEN-EST-6,"Earth stud M6 × 20 in tapped M6 hole, locked by first nut on serrated washer; lugs between washers under top nut, incoming earth bottom, largest first",,12,"X 391, Y 41",,in hole H10
-data,2,Device,-103W2,,EW-GEN-EST-6,"Earth stud M6 × 20 in tapped M6 hole, locked by first nut on serrated washer; lugs between washers under top nut, incoming earth bottom, largest first",,12,"X 489, Y 41",,in hole H11
+data,1,Device,-101W2,,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",,12,"X 391, Y 41",,in hole H10
+data,2,Device,-103W2,,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",,12,"X 489, Y 41",,in hole H11
 heading,"Door, page 904, seen from outside · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
 data,1,Device,-101Q1,,EW-GEN-HDL-1,Door coupling handle for a main switch,,65,"X 140.2, Y 620",,"in holes H1, H2, H8"
 data,2,Device,-102E1,,EW-GEN-LMP-1,Pilot lamp,,30,"X 240, Y 560",,in hole H7

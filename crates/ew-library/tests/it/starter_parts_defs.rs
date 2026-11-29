@@ -1613,8 +1613,8 @@ pub(crate) fn defs() -> Vec<Def> {
             number: "EW-GEN-EST-6",
             kind: None,
             description: [
-                "Earth stud M6 × 20 in tapped M6 hole, locked by first nut on serrated washer; lugs between washers under top nut, incoming earth bottom, largest first",
-                "Aardbout M6 × 20 in getapt gat M6, geborgd met eerste moer op tandveerring; kabelschoenen tussen ringen onder bovenmoer, inkomende aarde onder, grootste eerst",
+                "Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",
+                "Aardbout M6 × 20 voor een getapt gat M6, met moeren en ringen",
             ],
             cps: vec![("PE", Some("pe"))],
             template: vec![("ew.fn.pe", true, vec![0])],

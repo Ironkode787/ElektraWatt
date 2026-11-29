@@ -4,7 +4,7 @@ data,2,3,pc,Generic,EW-GEN-TRM-2,Protective earth terminal,"-X1011:PE, -X1031:PE
 data,3,1,pc,Generic,EW-GEN-TRM-1-BU,"Feed-through terminal, blue",-X1011:N,101
 data,4,1,pc,Generic,EW-GEN-HDL-1,Door coupling handle for a main switch,-101Q1,101
 data,5,1,pc,Generic,EW-GEN-SW-3,"Main switch, 3 poles",-101Q1,101
-data,6,2,pc,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 in tapped M6 hole, locked by first nut on serrated washer; lugs between washers under top nut, incoming earth bottom, largest first","-101W2, -103W2","101, 103"
+data,6,2,pc,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers","-101W2, -103W2","101, 103"
 data,7,1,pc,Generic,EW-GEN-MCB-4,"Miniature circuit breaker, 2 poles",-101F1,101
 data,8,1,pc,Generic,EW-GEN-PSU-1,"Power supply unit, AC to DC",-101G1,101
 data,9,1,pc,Generic,EW-GEN-MCB-1,"Miniature circuit breaker, 1 pole",-102F1,102

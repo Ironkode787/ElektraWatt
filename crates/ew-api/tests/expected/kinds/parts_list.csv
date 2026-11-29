@@ -10,14 +10,14 @@ data,-101F1,1,pc,Generic,EW-GEN-MCB-4,"Miniature circuit breaker, 2 poles"
 data,-101G1,1,pc,Generic,EW-GEN-PSU-1,"Power supply unit, AC to DC"
 data,-101Q1,1,pc,Generic,EW-GEN-SW-3,"Main switch, 3 poles"
 data,-101Q1,1,pc,Generic,EW-GEN-HDL-1,Door coupling handle for a main switch
-data,-101W2,1,pc,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 in tapped M6 hole, locked by first nut on serrated washer; lugs between washers under top nut, incoming earth bottom, largest first"
+data,-101W2,1,pc,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers"
 data,-102E1,1,pc,Generic,EW-GEN-LMP-1,Pilot lamp
 data,-102F1,1,pc,Generic,EW-GEN-MCB-1,"Miniature circuit breaker, 1 pole"
 data,-102Q1,1,pc,Generic,EW-GEN-CON-1,Contactor with three main contacts and one auxiliary normally open contact
 data,-102S1,1,pc,Generic,EW-GEN-PB-1,Pushbutton with one normally open contact
 data,-102S2,1,pc,Generic,EW-GEN-PB-2,Pushbutton with one normally closed contact
 data,-103F1,1,pc,Generic,EW-GEN-MCB-3,"Miniature circuit breaker, 3 poles"
-data,-103W2,1,pc,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 in tapped M6 hole, locked by first nut on serrated washer; lugs between washers under top nut, incoming earth bottom, largest first"
+data,-103W2,1,pc,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers"
 data,-104A1,1,pc,Generic,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O"
 data,-104A1,1,pc,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination"
 data,-104A1-A1,1,pc,Generic,EW-GEN-DI-1,"PLC digital input card, 8 channels"

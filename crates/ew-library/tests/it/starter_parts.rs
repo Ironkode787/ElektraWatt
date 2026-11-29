@@ -83,7 +83,7 @@ const VERSION: &str = "0.1.0";
 /// ferrule, as a 5.2 mm screw terminal does.
 /// 0.24.1 since the starter valve terminals EW-GEN-VTM-1 and EW-GEN-VTM-2 carry L+ and M supply pins and their clamp
 /// data.
-/// 0.24.2 since the earth stud EW-GEN-EST-6 describes its tapped M6 fixing and lug order.
+/// 0.24.2 since the earth stud EW-GEN-EST-6 says it is fixed in a tapped hole M6.
 const LIBRARY_VERSION: &str = "0.24.2";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
@@ -1098,10 +1098,12 @@ fn the_stand_alone_valve_declares_its_solenoid_on_its_physical_coil() {
     );
 }
 
-/// The earth stud EW-GEN-EST-6 describes how it is screwed into its tapped M6 hole and locked with the first nut over
-/// a serrated washer, and the order of its lugs where several land on it, in both English and Dutch.
+/// A part's description says what the part is and, in a few words, how it is fixed: the earth stud EW-GEN-EST-6 names
+/// its tapped hole, in English and in Dutch, in no more words than the other starter parts' descriptions take, so that
+/// it fits Device from part's field and a list's row. How its nuts lock and its lugs stack is a fitting note, not its
+/// description.
 #[test]
-fn the_earth_stud_describes_its_tapped_fixing_and_lug_order() {
+fn the_earth_stud_names_its_tapped_fixing_in_a_description_as_long_as_the_others() {
     let reg = Registry::starter_only();
     let hit = reg
         .search(&PartQuery {
@@ -1112,22 +1114,18 @@ fn the_earth_stud_describes_its_tapped_fixing_and_lug_order() {
         .find(|h| h.part_number == "EW-GEN-EST-6")
         .expect("EW-GEN-EST-6 in starter registry");
     let desc = serde_json::to_value(&hit.description).unwrap();
-    let en = desc["en"].as_str().expect("en description");
-    let nl = desc["nl"].as_str().expect("nl description");
-    for needle in [
-        "tapped M6 hole",
-        "first nut",
-        "incoming earth bottom",
-        "largest first",
-    ] {
-        assert!(en.contains(needle), "en `{en}` missing `{needle}`");
-    }
-    for needle in [
-        "getapt gat M6",
-        "eerste moer",
-        "inkomende aarde onder",
-        "grootste eerst",
-    ] {
-        assert!(nl.contains(needle), "nl `{nl}` missing `{needle}`");
+    for (lang, at, fixing) in [("en", 0, "tapped"), ("nl", 1, "getapt")] {
+        let text = desc[lang].as_str().expect("a description");
+        assert!(text.contains(fixing), "{lang} `{text}` names no tapped hole");
+        let longest = defs()
+            .iter()
+            .filter(|d| d.number != "EW-GEN-EST-6")
+            .map(|d| d.description[at].chars().count())
+            .max()
+            .expect("other parts");
+        assert!(
+            text.chars().count() <= longest,
+            "{lang} `{text}` is longer than every other part's description ({longest} characters)"
+        );
     }
 }
