@@ -155,26 +155,27 @@ A strip whose terminals have no part asks nothing of its end plate: the part dec
 
 ## 9.3 Cut lists (FR-MFG-030)
 
-`cut_list` (list kind `cut_list`) is everything the fitter cuts to length, in five groups, each piece once:
+`cut_list` (list kind `cut_list`) is everything the fitter cuts to length, in five groups, **one row per piece**,
+the pieces of one part and one length together so that the fitter cuts them in one go:
 
-| Group | One row per | Piece length |
+| Group | Pieces together by | Piece length |
 |---|---|---|
-| Rails | rail part and piece length | the rail's path, rounded up to the cut increment |
-| Ducts | duct part and piece length, then each accessory a duct names per unit (its cover) beside it | the duct's path, rounded up |
-| Cables | cable | its length as entered, rounded up; a cable of its part's own length (pre-assembled) is not cut and is left out |
-| Wires | wire part, else size and colour, and length | the wire list's length, never rounded again |
+| Rails | rail part and piece length, in the legend's order | the rail's path, rounded up to the cut increment |
+| Ducts | duct part and piece length, each duct with the accessories it names per unit (its cover) beside it | the duct's path, rounded up |
+| Cables | (each cable, in natural order of its tag) | its length as entered, rounded up; a cable of its part's own length (pre-assembled) is not cut and is left out |
+| Wires | wire part, else size and colour, and length, each in the numbering order | the wire list's length, never rounded again |
 | Tubes | tube part, else material, size and colour, and length | the tube's length, rounded up |
 
 A row prints the part number and description (or the wire's size and colour, the tube's material, size and colour),
-For (the carriers by label, "Rail 1, Rail 2"; the cables by tag; the wires by number, a run compressed; the tubes by
-their names as their markers name them, the line tag, else the two ends "-201K1:3 → -201X2:1": one rule for a piece
-that is one thing on the drawing), the pieces,
-the piece length in millimetres and the total in metres. Pieces without a length count on one row of their group
-with "length missing"; a field wire is cut on site and left out. A wire's length along a way that no longer holds
-([12-3d](12-3d-routing-thermal.md) §8.5) prints after "≈", piece and total alike; wires of one key and one length share
-a row, which prints "≈" when one of them is such a length. The cut increment is the project's
+For, the one piece it is for by its name, printed whole (the carrier by its label, "Rail 1"; the cable by its tag; the
+wire by its number; the tube by its name as its markers name it, the line tag, else the two ends "-201K1:3 →
+-201X2:1": one rule for a piece that is one thing on the drawing), Pieces (1), the piece length in millimetres and the
+total in metres. No cell names more than one piece, so a name never shrinks or is cut off on the page or in the Excel
+file, however many pieces share a part and a length. A piece without a length prints "length missing"; a field wire
+is cut on site and left out. A wire's length along a way that no longer holds ([12-3d](12-3d-routing-thermal.md) §8.5)
+prints after "≈", piece and total alike. The cut increment is the project's
 (`workshop.cut_increment`, [07](07-symbols-parts-macros.md) §2.5; Project properties ▸ Workshop ▸ Cut to), 5 mm
-unless set; a piece is rounded once, here, and its total is the sum of the rounded pieces. A cable's core is cut with
+unless set; a piece is rounded once, here. A cable's core is cut with
 its cable and is no wire row; a duct's cover is one piece of the duct's length per duct. Rails and ducts come from
 the layout: a project without one lists none.
 

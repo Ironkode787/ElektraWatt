@@ -1,21 +1,22 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `cut_rows()`: everything the fitter cuts to length (doc 13 §9.3, FR-MFG-030), in five groups, each piece once.
+//! `cut_rows()`: everything the fitter cuts to length (doc 13 §9.3, FR-MFG-030), in five groups, one row per piece,
+//! named whole: the pieces of one part (else size and colour, or material, size and colour) and one length stand
+//! together, so that the fitter cuts them in one go, and no cell names more than one piece.
 //!
-//! - **Rails** and **Ducts**: one row per part and piece length, the carriers of every mounting surface in the legend's
-//!   order; a duct's `unit` accessories (its cover, `carrier_accessories`, the enclosure device's choices applied) each
-//!   a row beside it, one piece of the duct's length per duct.
-//! - **Cables**: one row per cable in natural order of its tag, its length as entered; a cable of its part's own length
-//!   (pre-assembled) is not cut and is left out.
-//! - **Wires**: the wire records (`wire_record_set`) cut in the shop, one row per wire part (else size and colour) and
-//!   length; a cable's core is cut with its cable and a field wire on site, both left out.
-//! - **Tubes**: the tube rows (`tube_rows`), one row per tube part (else material, size and colour) and length, each
-//!   tube named as its markers name it.
+//! - **Rails** and **Ducts**: the carriers of every mounting surface in the legend's order, by part and piece length in
+//!   the order of their first carrier; a duct's `unit` accessories (its cover, `carrier_accessories`, the enclosure
+//!   device's choices applied) each a row beside it, one piece of the duct's length.
+//! - **Cables**: in natural order of the tag, the length as entered; a cable of its part's own length (pre-assembled) is
+//!   not cut and is left out.
+//! - **Wires**: the wire records (`wire_record_set`) cut in the shop, by wire part (else size and colour) and length,
+//!   each in the numbering order; a cable's core is cut with its cable and a field wire on site, both left out.
+//! - **Tubes**: the tube rows (`tube_rows`), by tube part (else material, size and colour) and length, each named as its
+//!   markers name it.
 //!
 //! A piece is rounded up once, here, to the project's cut increment ([`cut_to`]); a wire's length is the wire list's and
-//! never rounded again. The pieces without a length count on one row per part with no length. Rails and ducts come from
-//! the layout: a project without one lists none.
+//! never rounded again. Rails and ducts come from the layout: a project without one lists none.
 
 use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
@@ -91,36 +92,34 @@ pub enum CutWhat {
     Unknown,
 }
 
-/// What a row of the cut list is for.
+/// What a row of the cut list is for: the one piece, by its name.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CutFor {
-    /// Carriers, by their labels ("Rail 1").
-    Carriers(Vec<CarrierLabel>),
+    /// A carrier, by its label ("Rail 1"); `None` for a carrier of a kind the legend does not number.
+    Carrier(Option<CarrierLabel>),
     /// A cable.
     Cable(Id<Device>),
-    /// Wires by their numbers, a run of three or more compressed ("101.1 … 101.3, 102.6").
-    Names(String),
-    /// Tubes by their names ([`crate::TubeRow::name_arg`]: the line tag, else the two ends, as the tube markers name
-    /// the tube), in the row's order.
-    Tubes(Vec<ew_l10n::TextArg>),
+    /// A wire, by its number; empty for a wire without one.
+    Wire(String),
+    /// A tube, by its name ([`crate::TubeRow::name_arg`]: the line tag, else the two ends, as the tube markers name the
+    /// tube).
+    Tube(ew_l10n::TextArg),
 }
 
-/// One row of the cut list.
+/// One row of the cut list: one piece.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct CutRow {
     /// What it is cut from.
     pub what: CutWhat,
     /// What it is for.
     pub what_for: CutFor,
-    /// The pieces.
-    pub pieces: usize,
     /// The piece length in nanometres, rounded up to the cut increment (a wire's as the wire list prints it); `None`
-    /// for pieces without a length.
+    /// for a piece without a length.
     pub length: Option<i128>,
-    /// What the pieces are cut for, by record, in the row's order: its carriers, its cable, its wires (their
-    /// connections), its tubes. A list's row names them, so that a click reaches them and a choice of rows keeps them.
-    pub sources: Vec<AnyId>,
-    /// Whether a wire's length of the row is along a way that no longer holds (doc 12 §8.5): printed with "≈".
+    /// What the piece is cut for, by record: its carrier, its cable, its wire (its connection), its tube. A list's row
+    /// names it, so that a click reaches it and a choice of rows keeps it.
+    pub source: AnyId,
+    /// Whether the wire's length is along a way that no longer holds (doc 12 §8.5): printed with "≈".
     pub stale: bool,
 }
 
@@ -163,22 +162,23 @@ fn carrier_rows(q: &Q) -> (Vec<CutRow>, Vec<CutRow>) {
     }
     let (mut rails, mut ducts) = (Vec::new(), Vec::new());
     for (kind, part, length, carriers) in groups {
-        let labels: Vec<CarrierLabel> = carriers.iter().filter_map(|c| carrier_label(q, *c)).collect();
-        let row = |what: CutWhat| CutRow {
-            what,
-            what_for: CutFor::Carriers(labels.clone()),
-            pieces: carriers.len(),
-            length,
-            sources: carriers.iter().map(|c| c.cast()).collect(),
-            stale: false,
-        };
-        if kind == CarrierKind::Rail {
-            rails.push(row(part.map_or(CutWhat::Unknown, CutWhat::Part)));
-            continue;
-        }
-        ducts.push(row(part.map_or(CutWhat::Unknown, CutWhat::Part)));
-        for a in duct_accessories(q, &carriers) {
-            ducts.push(row(CutWhat::Part(a)));
+        let accessories = duct_accessories(q, &carriers);
+        for c in carriers {
+            let row = |what: CutWhat| CutRow {
+                what,
+                what_for: CutFor::Carrier(carrier_label(q, c)),
+                length,
+                source: c.cast(),
+                stale: false,
+            };
+            if kind == CarrierKind::Rail {
+                rails.push(row(part.clone().map_or(CutWhat::Unknown, CutWhat::Part)));
+                continue;
+            }
+            ducts.push(row(part.clone().map_or(CutWhat::Unknown, CutWhat::Part)));
+            for a in &accessories {
+                ducts.push(row(CutWhat::Part(a.clone())));
+            }
         }
     }
     (rails, ducts)
@@ -228,102 +228,57 @@ fn cable_rows(q: &Q) -> Vec<CutRow> {
         .map(|(_, id, part, length)| CutRow {
             what: part.map_or(CutWhat::Unknown, CutWhat::Part),
             what_for: CutFor::Cable(id),
-            pieces: 1,
             length,
-            sources: vec![id.cast()],
+            source: id.cast(),
             stale: false,
         })
         .collect()
 }
 
-/// The names `listed` in the order `order` gives them, a run of three or more names that stand next to each other
-/// there printed "first … last", the runs joined by ", ".
-fn name_runs(order: &[String], listed: &[String]) -> String {
-    let mut runs: Vec<String> = Vec::new();
-    let mut i = 0;
-    while i < order.len() {
-        if !listed.contains(&order[i]) {
-            i += 1;
-            continue;
-        }
-        let mut j = i;
-        while j + 1 < order.len() && listed.contains(&order[j + 1]) {
-            j += 1;
-        }
-        if j - i >= 2 {
-            runs.push(format!("{} … {}", order[i], order[j]));
-        } else {
-            runs.extend(order[i..=j].iter().cloned());
-        }
-        i = j + 1;
-    }
-    runs.join(", ")
-}
-
 /// The key a wire is cut by: its wire part, else its size and colour.
 type WireKey = (Option<PartRef>, Option<Csa>, Option<ColourSpec>);
 
-/// The wires of one key and length: the pieces, the wires' numbers, the wires and whether one's length is stale.
-type WireGroup = ((WireKey, Option<i128>), usize, Vec<String>, Vec<AnyId>, bool);
-
-/// The wires' rows: per wire part (else size and colour) and length, by size, colour, part number, then length (no
-/// length last).
+/// The wires' rows: by wire part (else size and colour) and length, in the order of size, colour, part number, then
+/// length (no length last), the wires of one key and length in the numbering order.
 fn wire_rows(q: &Q) -> Vec<CutRow> {
     let records = q.get::<WireRecordSet>(());
-    let numbers: Vec<String> = records.iter().filter_map(|r| r.number.clone()).collect();
-    // Per key and length: the pieces and the numbers of the wires, in the order of their first wire.
-    let mut groups: Vec<WireGroup> = Vec::new();
-    for r in records.iter() {
-        if r.flags.field || matches!(r.length, WireLength::WithCable(_)) {
-            continue;
-        }
-        let key: WireKey = match &r.wire_part {
-            Some(p) => (Some(p.clone()), None, None),
-            None => (
-                None,
-                r.csa.as_ref().map(|c| c.value.clone()),
-                r.colour.as_ref().map(|c| c.value.clone()),
-            ),
-        };
-        let entry = (key, r.length.value().map(|n| i128::from(n.0)));
-        let stale = !r.length.exact();
-        match groups.iter_mut().find(|g| g.0 == entry) {
-            Some(g) => {
-                g.1 += 1;
-                g.2.extend(r.number.clone());
-                g.3.push(r.wire.id.cast());
-                g.4 |= stale;
-            }
-            None => groups.push((
-                entry,
-                1,
-                r.number.clone().into_iter().collect(),
-                vec![r.wire.id.cast()],
-                stale,
-            )),
-        }
-    }
-    groups.sort_by_cached_key(|((part_csa_colour, length), _, _, _, _)| {
-        let (part, csa, colour) = part_csa_colour;
+    let mut rows: Vec<(WireKey, CutRow)> = records
+        .iter()
+        .filter(|r| !r.flags.field && !matches!(r.length, WireLength::WithCable(_)))
+        .map(|r| {
+            let key: WireKey = match &r.wire_part {
+                Some(p) => (Some(p.clone()), None, None),
+                None => (
+                    None,
+                    r.csa.as_ref().map(|c| c.value.clone()),
+                    r.colour.as_ref().map(|c| c.value.clone()),
+                ),
+            };
+            let row = CutRow {
+                what: match &key {
+                    (Some(p), _, _) => CutWhat::Part(p.clone()),
+                    (None, csa, colour) => CutWhat::Wire {
+                        csa: csa.clone(),
+                        colour: colour.clone(),
+                    },
+                },
+                what_for: CutFor::Wire(r.number.clone().unwrap_or_default()),
+                length: r.length.value().map(|n| i128::from(n.0)),
+                source: r.wire.id.cast(),
+                stale: !r.length.exact(),
+            };
+            (key, row)
+        })
+        .collect();
+    // A stable sort: the wires of one key and length keep the numbering order of the records.
+    rows.sort_by_cached_key(|((part, csa, colour), row)| {
         (
             wire_order(q, part.as_ref(), csa.as_ref(), colour.as_ref()),
-            length.is_none(),
-            *length,
+            row.length.is_none(),
+            row.length,
         )
     });
-    groups
-        .into_iter()
-        .map(
-            |(((part, csa, colour), length), pieces, names, sources, stale)| CutRow {
-                what: part.map_or(CutWhat::Wire { csa, colour }, CutWhat::Part),
-                what_for: CutFor::Names(name_runs(&numbers, &names)),
-                pieces,
-                length,
-                sources,
-                stale,
-            },
-        )
-        .collect()
+    rows.into_iter().map(|(_, row)| row).collect()
 }
 
 /// The order of a wire row of the cut list and the consumables (doc 13 §3.6, §9.3): its size in mm², its colour, then
@@ -363,8 +318,9 @@ pub(crate) fn wire_order(
 /// The order of a tube row: the part number (else material, size and colour), then its length, none last.
 type TubeOrder = (NaturalKey, NaturalKey, String, bool, Option<i128>);
 
-/// The tubes' rows: per tube part (else material, size and colour) and length, in natural order of the part number
-/// (else material, size, colour), then length (no length last).
+/// The tubes' rows: by tube part (else material, size and colour) and length, in natural order of the part number
+/// (else material, size, colour), then length (no length last), the tubes of one part and length in the tube rows'
+/// order.
 fn tube_rows(q: &Q) -> Vec<CutRow> {
     let tubes = q.get::<TubeRows>(());
     let mut rows: Vec<(TubeOrder, CutRow)> = Vec::new();
@@ -383,66 +339,31 @@ fn tube_rows(q: &Q) -> Vec<CutRow> {
             },
         };
         let length = t.length.map(|n| cut_to(q, i128::from(n.0)));
-        match rows
-            .iter_mut()
-            .find(|(_, r)| r.what == what && r.length == length)
-        {
-            Some((_, r)) => {
-                r.pieces += 1;
-                r.sources.push(t.id.cast());
-                if let CutFor::Tubes(names) = &mut r.what_for {
-                    names.push(t.name_arg());
-                }
-            }
-            None => {
-                let key = match &what {
-                    CutWhat::Part(p) => (natural_key(&printed_number(q, p)), natural_key(""), String::new()),
-                    CutWhat::Tube {
-                        material,
-                        size,
-                        colour,
-                    } => (
-                        natural_key(material),
-                        natural_key(size),
-                        colour.as_ref().map(crate::colour_text).unwrap_or_default(),
-                    ),
-                    _ => (natural_key(""), natural_key(""), String::new()),
-                };
-                rows.push((
-                    (key.0, key.1, key.2, length.is_none(), length),
-                    CutRow {
-                        what,
-                        what_for: CutFor::Tubes(vec![t.name_arg()]),
-                        pieces: 1,
-                        length,
-                        sources: vec![t.id.cast()],
-                        stale: false,
-                    },
-                ));
-            }
-        }
+        let key = match &what {
+            CutWhat::Part(p) => (natural_key(&printed_number(q, p)), natural_key(""), String::new()),
+            CutWhat::Tube {
+                material,
+                size,
+                colour,
+            } => (
+                natural_key(material),
+                natural_key(size),
+                colour.as_ref().map(crate::colour_text).unwrap_or_default(),
+            ),
+            _ => (natural_key(""), natural_key(""), String::new()),
+        };
+        rows.push((
+            (key.0, key.1, key.2, length.is_none(), length),
+            CutRow {
+                what,
+                what_for: CutFor::Tube(t.name_arg()),
+                length,
+                source: t.id.cast(),
+                stale: false,
+            },
+        ));
     }
+    // A stable sort: the tubes of one part and length keep the tube rows' order.
     rows.sort_by(|a, b| a.0.cmp(&b.0));
     rows.into_iter().map(|(_, r)| r).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::name_runs;
-
-    /// Three or more wires that stand next to each other in the numbering order print as a run; fewer, and the wires
-    /// of other rows between, as a list.
-    #[test]
-    fn a_run_of_three_names_is_compressed() {
-        let order: Vec<String> = ["101.1", "101.2", "101.3", "101.4", "101.5", "102.1"]
-            .map(str::to_owned)
-            .to_vec();
-        let listed = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
-        assert_eq!(
-            name_runs(&order, &listed(&["101.1", "101.2", "101.3", "101.5", "102.1"])),
-            "101.1 … 101.3, 101.5, 102.1"
-        );
-        assert_eq!(name_runs(&order, &listed(&["101.4", "101.5"])), "101.4, 101.5");
-        assert_eq!(name_runs(&order, &[]), "");
-    }
 }

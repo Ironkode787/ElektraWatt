@@ -169,8 +169,8 @@ fn a_bridge_without_a_part_is_ew_mfg_021_and_prints_tbd() {
     );
 }
 
-/// Cut to 25 mm: the 470 mm rails are cut to 475 mm, in the cut list and in the assembly list's heading, and their
-/// total is the sum of the rounded pieces; a wire keeps the length the wire list prints (103.8's typed 800 mm).
+/// Cut to 25 mm: the 470 mm rails are cut to 475 mm, each on a row of its own, in the cut list and in the assembly
+/// list's heading; a wire keeps the length the wire list prints (103.8's typed 800 mm).
 #[test]
 fn the_cut_increment_rounds_each_piece_once() {
     let mut s = common::sample();
@@ -181,9 +181,11 @@ fn the_cut_increment_rounds_each_piece_once() {
         json!({"stock": stock, "cut_increment": 25_000_000}),
     );
     let cut = lines(&s, "cut_list");
-    assert!(
+    assert_eq!(
         cut.iter()
-            .any(|l| l.starts_with("data,EW-GEN-RAIL-1,") && l.ends_with(",2,475,0.95")),
+            .filter(|l| l.starts_with("data,EW-GEN-RAIL-1,") && l.ends_with(",1,475,0.475"))
+            .count(),
+        2,
         "{cut:#?}"
     );
     assert!(cut.iter().any(|l| l.contains(",103.8,1,800,0.8")), "{cut:#?}");
@@ -273,31 +275,41 @@ fn sample_with_old_tube_cut_list() -> (Session, String, String) {
 
 /// A `tube_cut_list` block of 0.3.5 reads its stored keys as the cut list's columns at one place: it prints Description
 /// (material, size and colour, once, as wide as they were), Part number under its own heading "Tube", Pieces and Total;
-/// it sorts by the pieces (the supply tube, 1, before the tubes of two pieces, the row of one's own last among them); its
-/// row of one's own keeps its texts; the row of the tube left out stays out; List columns… offers the new keys. The two
-/// tubes of 1001 mm are two pieces of 1005 mm, 2.01 m in the cut list: each piece rounded once.
+/// it sorts by the pieces (each tube one piece, the row of one's own of two last); its row of one's own keeps its texts;
+/// the row of the tube left out stays out; List columns… offers the new keys. The two tubes of 1001 mm are two pieces
+/// of 1005 mm in the cut list: each piece rounded once.
 #[test]
 fn an_old_tube_cut_list_block_reads_its_stored_keys_as_the_new_columns() {
     let (s, block, left_out) = sample_with_old_tube_cut_list();
     let printed = s.page_list_table("960").expect("folio 960 prints a list");
     assert_eq!(printed.columns, ["Description", "Tube", "Pieces", "Total m"]);
     let rows: Vec<Vec<String>> = printed.rows.iter().map(|r| r.cells.clone()).collect();
+    let (own, tubes) = rows.split_last().expect("rows");
     assert_eq!(
-        rows,
-        [
-            ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "1", "0.4"],
-            ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "2", "5"],
-            ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "2", "6"],
-            ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "2", "1"],
-            ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "2", "0.2"],
-            ["PA 8×6", "EW-OWN-1", "2", "3"],
-        ],
-        "sorted by the pieces; the row of the tube left out is out"
+        own,
+        &["PA 8×6", "EW-OWN-1", "2", "3"],
+        "the row of one's own last"
     );
     assert!(
+        tubes
+            .iter()
+            .all(|r| r[..3] == ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "1"]),
+        "{rows:?}"
+    );
+    // The sample's eleven tubes but the one left out: one of the two of 1001 mm is out.
+    let mut totals: Vec<&str> = tubes.iter().map(|r| r[3].as_str()).collect();
+    totals.sort_unstable();
+    assert_eq!(
+        totals,
+        ["0.1", "0.1", "0.4", "0.5", "0.5", "1.005", "2.5", "2.5", "3", "3"],
+        "the row of the tube left out is out"
+    );
+    assert_eq!(
         lines(&s, "cut_list")
             .iter()
-            .any(|l| l.starts_with("data,EW-GEN-TUB-6,") && l.ends_with(",2,1005,2.01")),
+            .filter(|l| l.starts_with("data,EW-GEN-TUB-6,") && l.ends_with(",1,1005,1.005"))
+            .count(),
+        2,
         "two pieces of 1001 mm cut to 1005 mm"
     );
     let q = s.query();

@@ -86,8 +86,8 @@ cross-reference links:
 
 ```console
 $ ew export pdf fixtures/sample/sample.ew --out out/sample.pdf
-PDF written to out/sample.pdf: 48 pages, 235 links
-252 page findings: 252 empty fields in a frame or title block
+PDF written to out/sample.pdf: 49 pages, 236 links
+257 page findings: 257 empty fields in a frame or title block
 ```
 
 The second line, on the standard error stream, counts remarks about the rendering of single pages and says what

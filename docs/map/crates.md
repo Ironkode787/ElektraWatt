@@ -399,7 +399,7 @@ All domain queries and the tracked-read context `Q` (ARCH §6, ADR-0002, ADR-000
 | `src/consumables.rs` |  | `consumable_rows()`: what to order of what the wires consume (doc 13 §3.6, FR-MFG-049), beside the parts list. |
 | `src/cp_point.rs` |  | Where a function CP is drawn: `cp_point`, `cp_end`, `rep_cp_end` and `cp_cell` (doc 06 §5.1, doc 08 §6.7). |
 | `src/cps.rs` |  | Connection-point instantiation: `function_cps(f)` (ARCH §6.4, doc 03 §7, FR-DEV-002, FR-DEV-008). |
-| `src/cut_list.rs` |  | `cut_rows()`: everything the fitter cuts to length (doc 13 §9.3, FR-MFG-030), in five groups, each piece once. |
+| `src/cut_list.rs` |  | `cut_rows()`: everything the fitter cuts to length (doc 13 §9.3, FR-MFG-030), in five groups, one row per piece, named whole: the pieces of one part (else size and colour, or material, size and colour) and one length stand together, so that the fitter cuts them in one go, and no cell names more than one piece. |
 | `src/drawn_path.rs` |  | The path a connection is drawn along on its page (doc 06 §5.4), one rule for the page and the model: the page scene (`ew-scene`, `route::connection_polyline`) draws a wire along it, normaliser 7 of `ew-commands` splits a connection under a dropped symbol along it (its ends placed by [`rep_cp_end`](crate::rep_cp_end)), and EW-TERM-006 names a terminal lying on a wire it does not join. |
 | `src/flow.rs` |  | Potential flow: `potential_flow(potential)` (ARCH §6.4, doc 08 §3.6). |
 | `src/flow_distance.rs` |  | The per-CP flow distance: `cp_flow_distance(potential)` (doc 08 §3.8 "Orientation (From/To)" step 2). |

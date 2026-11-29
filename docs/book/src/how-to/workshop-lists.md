@@ -40,8 +40,9 @@ the Output tab.
    under "Mounted on another device" with what it stands on; a device the layout does not place yet is listed last
    with "place missing".
 5. Choose **Output ▸ Workshop ▸ Open cut list**. Under Rails, Ducts, Cables, Wires and Tubes it lists each piece to cut
-   with its part or its size and colour, what it is for (a tube by its line tag, else its two ends, as its markers name
-   it), the pieces, the piece length and the total. Each piece is
+   on a row of its own, with its part or its size and colour, what it is for (a wire by its number; a tube by its line
+   tag, else its two ends, as its markers name it), the piece length and the total; the pieces of one part and length
+   stand together, to cut in one go. Each piece is
    rounded up to **Cut to** (5 mm unless the project sets another); a wire is as long as the wire list says.
 6. Choose **Output ▸ Workshop ▸ Open consumables**: the metres of each wire, the ferrules and lugs per part, and the
    markers per label set, to order beside the parts list.

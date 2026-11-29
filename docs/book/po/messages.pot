@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-11-29T05:34:22Z\n"
+"POT-Creation-Date: 2026-11-29T05:51:03Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -4583,21 +4583,22 @@ msgstr ""
 #: src/how-to/workshop-lists.md:42
 msgid ""
 "Choose **Output ▸ Workshop ▸ Open cut list**. Under Rails, Ducts, Cables, "
-"Wires and Tubes it lists each piece to cut with its part or its size and "
-"colour, what it is for (a tube by its line tag, else its two ends, as its "
-"markers name it), the pieces, the piece length and the total. Each piece is "
-"rounded up to **Cut to** (5 mm unless the project sets another); a wire is "
-"as long as the wire list says."
+"Wires and Tubes it lists each piece to cut on a row of its own, with its "
+"part or its size and colour, what it is for (a wire by its number; a tube by "
+"its line tag, else its two ends, as its markers name it), the piece length "
+"and the total; the pieces of one part and length stand together, to cut in "
+"one go. Each piece is rounded up to **Cut to** (5 mm unless the project sets "
+"another); a wire is as long as the wire list says."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:46
+#: src/how-to/workshop-lists.md:47
 msgid ""
 "Choose **Output ▸ Workshop ▸ Open consumables**: the metres of each wire, "
 "the ferrules and lugs per part, and the markers per label set, to order "
 "beside the parts list."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:48
+#: src/how-to/workshop-lists.md:49
 msgid ""
 "The wire parts, the ferrules, the markers and the glands these lists name "
 "come from the **workshop stock**, the parts your shop keeps, in the order "
@@ -4608,18 +4609,18 @@ msgid ""
 "parts](choose-parts.md#the-workshop-stock)."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:53
+#: src/how-to/workshop-lists.md:54
 msgid ""
 "The rows of the workshop settings are under **Output ▸ Workshop ▸ Workshop "
 "settings**: Cut to, Marker text, Ferrules, Two wires in one clamp and the "
 "others. A change shows in the lists at once."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:56
+#: src/how-to/workshop-lists.md:57
 msgid "The rework list after a release"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:58
+#: src/how-to/workshop-lists.md:59
 msgid ""
 "After a release, a change to the project is work in the built cabinet. "
 "Choose **Output ▸ Workshop ▸ Rework list…**. It compares the project as it "
@@ -4628,7 +4629,7 @@ msgid ""
 "archive file."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:61
+#: src/how-to/workshop-lists.md:62
 msgid ""
 "A line counts the work in the order a fitter does it, then the rows stand "
 "under the steps of that order, each with its count: 1. Drill and mount, 2. "
@@ -4647,7 +4648,7 @@ msgid ""
 "route, and a new wire number.\""
 msgstr ""
 
-#: src/how-to/workshop-lists.md:71
+#: src/how-to/workshop-lists.md:72
 msgid ""
 "**Export…** writes the rework list as an Excel file or a CSV; **Labels for "
 "these changes…** opens Labels… on the labels of the change: those of what "
@@ -4657,11 +4658,11 @@ msgid ""
 "release. Release it on the Check tab, or choose an archive file.\""
 msgstr ""
 
-#: src/how-to/workshop-lists.md:76
+#: src/how-to/workshop-lists.md:77
 msgid "Print the lists, or hand them over as files"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:78
+#: src/how-to/workshop-lists.md:79
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -4669,7 +4670,7 @@ msgid ""
 "them."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:81
+#: src/how-to/workshop-lists.md:82
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -4683,7 +4684,7 @@ msgid ""
 "sample project](headless-workflow.md))."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:90
+#: src/how-to/workshop-lists.md:91
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."

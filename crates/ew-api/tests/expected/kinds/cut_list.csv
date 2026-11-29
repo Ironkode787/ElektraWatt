@@ -1,6 +1,7 @@
 row,Part number,Description,For,Pieces,Length mm,Total m
 heading,Rails,,,,,
-data,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,"Rail 1, Rail 2",2,470,0.94
+data,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,Rail 1,1,470,0.47
+data,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,Rail 2,1,470,0.47
 heading,Ducts,,,,,
 data,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,Duct 1,1,470,0.47
 data,EW-GEN-COV-40,"Duct cover, 40 mm wide",Duct 1,1,470,0.47
@@ -34,9 +35,12 @@ data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.1,
 data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.3,1,240,0.24
 data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.13,1,245,0.245
 data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.4,1,250,0.25
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black","103.5, 103.6",2,475,0.95
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.5,1,475,0.475
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.6,1,475,0.475
 data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.2,1,480,0.48
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.6 … 101.8,3,680,2.04
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.6,1,680,0.68
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.7,1,680,0.68
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.8,1,680,0.68
 data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.12,1,715,0.715
 data,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue",101.14,1,250,0.25
 data,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue",101.5,1,520,0.52
@@ -44,7 +48,8 @@ data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",1
 data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.1,1,200,0.2
 data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.7,1,225,0.225
 data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.2,1,1130,1.13
-data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue","102.5, 102.8",2,1205,2.41
+data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.5,1,1205,1.205
+data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.8,1,1205,1.205
 data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.4,1,1240,1.24
 data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",103.7,1,110,0.11
 data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",101.11,1,720,0.72
@@ -53,8 +58,14 @@ data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yello
 data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",101.9,1,910,0.91
 data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",101.4,1,965,0.965
 heading,Tubes,,,,,
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","-201K1:3 → -201X2:1, -201K1:5 → -201X3:1",2,100,0.2
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1:3 → -201X2:1,1,100,0.1
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1:5 → -201X3:1,1,100,0.1
 data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201X1:1 → -201K1:1,1,400,0.4
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","-201K1-Q1:2 → -201X5:1, -201K1-Q1:4 → -201X4:1, -201K1-Q2:2 → -201X7:1, -201K1-Q2:4 → -201X6:1",4,500,2
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","-201X4:2 → -201M1:A, -201X5:2 → -201M1:B",2,2500,5
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","-201X6:2 → -201M2:A, -201X7:2 → -201M2:B",2,3000,6
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q1:2 → -201X5:1,1,500,0.5
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q1:4 → -201X4:1,1,500,0.5
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q2:2 → -201X7:1,1,500,0.5
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q2:4 → -201X6:1,1,500,0.5
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201X4:2 → -201M1:A,1,2500,2.5
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201X5:2 → -201M1:B,1,2500,2.5
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201X6:2 → -201M2:A,1,3000,3
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201X7:2 → -201M2:B,1,3000,3

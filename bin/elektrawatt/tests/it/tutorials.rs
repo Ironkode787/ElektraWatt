@@ -519,7 +519,7 @@ fn tutorial_4_reports_and_pdf_runs_as_its_page_says() {
     assert!(
         section_9
             .iter()
-            .any(|r| r.starts_with("row level 2 page \"914\" \"Consumables\" generated")),
+            .any(|r| r.starts_with("row level 2 page \"912\" \"Assembly lists\" generated")),
         "{section_9:#?}"
     );
     // Step 1's toast, which says where the copy is (F4), and step 3's; every device of the sample has a part, so no
@@ -552,8 +552,7 @@ fn tutorial_4_reports_and_pdf_runs_as_its_page_says() {
     // The navigator describes the rows in view: the parts list stands after the consumables and the terminal overview
     // (made, as every step is done) after the parts list, or each below the rows the window shows.
     assert!(
-        consumables.is_some()
-            && parts_list.is_none_or(|p| consumables < Some(p))
+        parts_list.is_none_or(|p| consumables.is_some_and(|c| c < p))
             && terminals.is_none_or(|t| parts_list.is_some_and(|p| p < t)),
         "{end_rows:#?}"
     );

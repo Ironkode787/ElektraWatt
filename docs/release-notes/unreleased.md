@@ -484,9 +484,8 @@ change here.
 - format-variant: report_block ReportKind cut_list
 - format-variant: report_block ReportKind consumables
 - behaviour-change: a `tube_cut_list` block of a project made before prints the cut list's Tubes group under its own
-  title: one row per tube part (else material, size and colour) and piece length, where it had one row per tube part
-  for every length; each piece rounded up to the project's cut increment (5 mm unless set), the total the sum of the
-  rounded pieces; the cut list's columns Part number, Description (the material, size and colour), For, Pieces, Length
+  title: one row per tube, the tubes of one part (else material, size and colour) and piece length together, where it
+  had one row per tube part for every length; each piece rounded up to the project's cut increment (5 mm unless set); the cut list's columns Part number, Description (the material, size and colour), For, Pieces, Length
   mm (the piece) and Total m, where it had Material, OD×ID, Colour, Tube part, Pieces and Total length. What a person
   set on such a block reads as before: a column choice, sort, grouping or row of one's own under the old keys is read
   as the new columns (part → Part number, material, size and colour → Description, count → Pieces, length → Total),
@@ -672,7 +671,7 @@ change here.
   a depth says the closed door is not checked for it
 - behaviour-change: the sample's cabinet is routed (Route on 902): its wire list, cut list and consumables print every
   cabinet wire's length, 102.8's and 103.2's typed lengths are gone (101.1's 400 mm stays as the typed length that
-  wins), and the cut list takes a third page (913.2)
+  wins)
 - fix: a wire whose junction is dissolved, and a project made from a template, keep no stored way of a connection that
   is gone
 - behaviour-change: Route on a cabinet whose every wire has its way says so and opens its card with Route every wire
@@ -1251,8 +1250,10 @@ change here.
   Excel file open, so that a step without rows reads as a gap in the numbers of its headings
 - behaviour-change: in the package of a change, Contents's line of the Labels folder counts the labels of the whole
   label files and those of the change apart, each named, where it counted them together
-- behaviour-change: the cut list's tube rows name their tubes in For as the tube markers do, by the line tag, else by
-  the two ends ("-201K1:3 → -201X2:1"), where For was empty for a tube without a tag
+- behaviour-change (scripts): the cut list has one row per piece, its For the piece's name whole (a tube as the tube
+  markers name it, by the line tag, else by the two ends "-201K1:3 → -201X2:1"; a wire by its number; a rail by its
+  label) and Pieces 1, the pieces of one part and length together: a script reads one row per piece where a row held
+  every piece of a part and length ("101.6 … 101.8", 3), and a tube's For, which was empty for a tube without a tag
 - behaviour-change: how to read the papers (the wire list's first page and Contents) says which side of a terminal is
   the field from where each strip's wires go, per strip where they differ ("On -X1021 both sides are the cabinet's
   wiring"), a side without a wire by the strip's setting, a strip whose field side differs per terminal as such, and no

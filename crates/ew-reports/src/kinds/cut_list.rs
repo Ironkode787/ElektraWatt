@@ -6,7 +6,7 @@
 
 use ew_derive::layout::{CarrierLabel, CarrierLabelKind};
 use ew_derive::{CutFor, CutGroup, CutRow, CutWhat, Q, colour_text, short_tag};
-use ew_l10n::{List, Text, TextArg};
+use ew_l10n::{Text, TextArg};
 use ew_schema::{ReportBlock, ReportKind};
 use ew_units::Dec3;
 
@@ -29,10 +29,10 @@ fn cut_columns() -> Vec<ColumnDef> {
 }
 
 /// The cut list: per group of `cut_rows` (Rails, Ducts, Cables, Wires, Tubes) a heading row and its rows, a group
-/// without rows left out. A row prints the part's number and description (a wire without a part its size and colour, a
-/// tube without one its material, size and colour), what it is for, the pieces, the piece length in millimetres and the
-/// total in metres; pieces without a length print "length missing" and no total. Row IDs: a heading `("cut", group)`,
-/// a row `("cut", group, n)`.
+/// without rows left out. A row is one piece: it prints the part's number and description (a wire without a part its
+/// size and colour, a tube without one its material, size and colour), the piece it is for by its name, one piece, the
+/// piece length in millimetres and the total in metres; a piece without a length prints "length missing" and no total.
+/// Row IDs: a heading `("cut", group)`, a row its record's (a duct's cover row the duct's with the cover's part).
 #[derive(Clone, Copy, Debug)]
 pub struct CutList;
 
@@ -64,8 +64,8 @@ impl ReportKindDef for CutList {
                 links: Vec::new(),
                 sources: Vec::new(),
             });
-            for (n, r) in rows.iter().enumerate() {
-                set.rows.push(cut_row(q, &set.columns, group, n, r));
+            for r in &rows {
+                set.rows.push(cut_row(q, &set.columns, group, r));
             }
         }
         set
@@ -98,15 +98,14 @@ impl ReportKindDef for TubeCutList {
             .collect()
     }
 
-    /// The Tubes group's rows. Each keeps the identity its row had in the tube cut list of 0.3.5, its first tube, and
-    /// names no other source: a block's choice of rows made then names that tube alone, and with every tube of the row
-    /// as its sources the row would no longer be left out by it.
+    /// The Tubes group's rows, each one tube, with the identity a row had in the tube cut list of 0.3.5, its tube, and
+    /// no source besides: a block's choice of rows made then names that tube alone.
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
         for (group, rows) in ew_derive::cut_rows(q) {
             if group == CutGroup::Tubes {
-                for (n, r) in rows.iter().enumerate() {
-                    let mut row = cut_row(q, &set.columns, group, n, r);
+                for r in &rows {
+                    let mut row = cut_row(q, &set.columns, group, r);
                     row.sources.clear();
                     set.rows.push(row);
                 }
@@ -149,8 +148,8 @@ fn carrier_words(label: CarrierLabel) -> TextArg {
     )
 }
 
-/// One row of the cut list.
-fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, n: usize, r: &CutRow) -> Row {
+/// One row of the cut list: one piece.
+fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
     let mut cells = vec![Cell::Empty; columns.len()];
     let mut set = |key: &str, cell: Cell| put(columns, &mut cells, key, cell);
     match &r.what {
@@ -181,27 +180,13 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, n: usize, r: &CutRow) 
         CutWhat::Unknown => set("part_number", Cell::Missing(MissingReason::Part)),
     }
     let what_for = match &r.what_for {
-        CutFor::Carriers(labels) => {
-            let items: Vec<TextArg> = labels.iter().copied().map(carrier_words).collect();
-            words_cell(&Text::bare(List::new(
-                items,
-                text!("cell-list-comma"),
-                text!("cell-list-comma"),
-            )))
-        }
+        CutFor::Carrier(label) => label.map_or(Cell::Empty, |l| words_cell(&Text::bare(carrier_words(l)))),
         CutFor::Cable(c) => Cell::ident(&short_tag(q, *c)),
-        CutFor::Names(names) => Cell::ident(names),
-        CutFor::Tubes(names) => words_cell(&Text::bare(List::new(
-            names.clone(),
-            text!("cell-list-comma"),
-            text!("cell-list-comma"),
-        ))),
+        CutFor::Wire(number) => Cell::ident(number),
+        CutFor::Tube(name) => words_cell(&Text::bare(name.clone())),
     };
     set("for", what_for);
-    set(
-        "pieces",
-        Cell::Number(i64::try_from(r.pieces).unwrap_or(i64::MAX)),
-    );
+    set("pieces", Cell::Number(1));
     match r.length {
         Some(nm) => {
             set(
@@ -211,34 +196,24 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, n: usize, r: &CutRow) 
                     r.stale,
                 ),
             );
-            let pieces = i128::try_from(r.pieces).unwrap_or(i128::MAX);
             set(
                 "total",
                 Cell::stale_if(
-                    Cell::Qty(
-                        ew_derive::layout::metres_of_nm(nm.saturating_mul(pieces)),
-                        QtyUnit::None,
-                    ),
+                    Cell::Qty(ew_derive::layout::metres_of_nm(nm), QtyUnit::None),
                     r.stale,
                 ),
             );
         }
         None => set("piece_length", Cell::Missing(MissingReason::Length)),
     }
-    // The row is its first record's (a duct's row and its cover's, of one duct, by their parts), and names every
-    // record it is cut for.
-    let id = match (r.sources.first(), &r.what) {
-        (Some(first), CutWhat::Part(p)) if group == CutGroup::Ducts => {
-            RowId::entity(*first).with(RowKey::Entity(p.copy.as_uuid()))
+    // The row is its record's (a duct's row and its cover's, of one duct, by their parts).
+    let id = match &r.what {
+        CutWhat::Part(p) if group == CutGroup::Ducts => {
+            RowId::entity(r.source).with(RowKey::Entity(p.copy.as_uuid()))
         }
-        (Some(first), _) => RowId::entity(*first),
-        (None, _) => {
-            let mut id = group_id(group);
-            id.0.push(RowKey::Index(u32::try_from(n).unwrap_or(u32::MAX)));
-            id
-        }
+        _ => RowId::entity(r.source),
     };
     let mut row = Row::data(id, cells);
-    row.sources.clone_from(&r.sources);
+    row.sources = vec![r.source];
     row
 }
