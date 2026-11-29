@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Rework list… dialog's own content (doc 13 §3.5, §12; doc 16a §6.12, §6.21): Compare with (the releases whose
-//! archive is found, newest first, and Archive file…), one line that counts the work, the rows under the headings of a
-//! table, and the line of what is not listed; or why there is no list. Export… and Close are the dialog's buttons.
+//! archive is found, newest first, and Archive file…), one line that counts the work, the order of work with every step
+//! numbered, the rows under the headings of a table, and the line of what is not listed; or why there is no list.
+//! Export… and Close are the dialog's buttons.
 
 use egui::Ui;
 use ew_viewmodel::key;
@@ -88,6 +89,11 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
     if list.rows.is_empty() {
         return;
     }
+    // The order of work, every step numbered, as the CSV and the Excel file open: a step without rows reads as a gap
+    // in the numbers of the headings below, not as a missing page.
+    if let Some(order) = list.rows.first().filter(|r| r.heading) {
+        ui.add(egui::Label::new(components::body_secondary(&t, order.cells.join(""))).wrap());
+    }
     ui.add_space(t.space_2);
     let room = ui.ctx().content_rect().height() * ROWS_HEIGHT_SHARE;
     egui::ScrollArea::both()
@@ -103,7 +109,7 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
                     }
                     ui.end_row();
                     for (n, row) in list.rows.iter().enumerate() {
-                        // A step of the work with its count heads its rows (the order itself is the work line's).
+                        // A step of the work with its count heads its rows; the order of work stands above the table.
                         if row.heading {
                             if n > 0 {
                                 row_heading(ui, &t, &row.cells.join(""));
@@ -152,5 +158,63 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
         && ui.button(strings::text(key!("rework-labels"))).clicked()
     {
         events.push(Event::Action("labels.show", params));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable as _;
+    use ew_viewmodel::shell::rework::{ReworkList, ReworkRow};
+
+    use super::*;
+
+    /// A row of the list: a heading's words alone, or the action, the number and the change.
+    fn row(cells: &[&str], heading: bool) -> ReworkRow {
+        ReworkRow {
+            cells: cells.iter().map(|c| (*c).to_owned()).collect(),
+            because: String::new(),
+            heading,
+        }
+    }
+
+    /// The dialog shows the order of work the exports open with, every step numbered, so that a step without rows
+    /// ("1, 4") reads as an empty step; each step that has rows heads them.
+    #[test]
+    fn the_dialog_shows_the_order_of_work() {
+        let order = "The rows stand in the order a fitter works, step by step: 1. Drill and mount; 2. Pull and take \
+                     out; 3. Move and re-make ends; 4. Add and replace; 5. Mark.";
+        let d = ReworkDialog {
+            releases: Vec::new(),
+            against: Against::Nothing,
+            list: Ok(ReworkList {
+                work: "The work, in the order a fitter does it: 1 device to mount, 1 wire to add.".to_owned(),
+                header: vec!["Action".to_owned(), "No.".to_owned(), "Change".to_owned()],
+                rows: vec![
+                    row(&[order], true),
+                    row(&["1. Drill and mount (1)"], true),
+                    row(&["Mount device", "-102S3", "place missing"], false),
+                    row(&["4. Add and replace (1)"], true),
+                    row(&["Add", "102.10", ""], false),
+                ],
+            }),
+        };
+        let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
+        let mut ready = false;
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1200.0, 600.0))
+            .build_ui(move |ui| {
+                // The fonts apply from the next pass: the first draws nothing.
+                if !ready {
+                    crate::fonts::install(ui.ctx());
+                    crate::theme::install(ui.ctx(), &t);
+                    ready = true;
+                    return;
+                }
+                body(ui, &d, &mut Vec::new());
+            });
+        h.run();
+        let _ = h.get_by_label(order);
+        let _ = h.get_by_label("4. Add and replace (1)");
     }
 }

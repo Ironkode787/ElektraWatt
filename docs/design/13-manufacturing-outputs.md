@@ -465,8 +465,9 @@ partner's number), a change of source that keeps the value (a size that
 moves from the wire to the profile), a potential renamed while no marker names it. Tubes are the fluid lists'.
 
 **Where it goes.** The Rework list… dialog counts the work in one line in the order of work ("The work, in the order a
-fitter does it: 1 device to mount, 1 wire to pull, …"), then shows each step's heading and under it each row's action
-and wire (No., From, CP, To, CP, Colour, mm², Length) and its change, which takes the rest of the dialog's width, with
+fitter does it: 1 device to mount, 1 wire to pull, …") and the order of work with every step numbered, as the exports
+open (so that a step without rows reads as a gap in the numbers), then shows each step's heading and under it each
+row's action and wire (No., From, CP, To, CP, Colour, mm², Length) and its change, which takes the rest of the dialog's width, with
 "Because: …" under it in the change's own type and colour, since it is read as the change is ([16a](16a-design-language.md)
 §4: `type.body`, `color.text.primary`); the ends' treatments, parts, strip lengths and markers are the export's, and the
 change names those that change. It exports the rows as XLSX and CSV through the list's writers, the order of work and

@@ -1247,3 +1247,5 @@ change here.
   and marked anew", as the labels of the change print both its markers, where it said that one end stays and keeps its
   ferrule and marker; a moved end whose new length is not known says "the new way's length is not known: check that
   the wire reaches"; a wire drawn anew at a twin clamp no longer sends the fitter to re-make its partner's twin ferrule
+- behaviour-change: the Rework list… dialog shows the order of work above its rows, every step numbered, as its CSV and
+  Excel file open, so that a step without rows reads as a gap in the numbers of its headings
