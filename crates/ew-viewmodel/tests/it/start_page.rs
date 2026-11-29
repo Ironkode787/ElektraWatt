@@ -80,6 +80,25 @@ fn a_recent_project_whose_folder_is_gone_is_not_listed_and_comes_back_with_it() 
     s.shutdown();
 }
 
+/// The Not found line names the projects not found through the list form, in the order of the list.
+#[test]
+fn the_not_found_line_lists_the_names() {
+    let tmp = Tmp::new("start-not-found");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    for name in ["a.ew", "b.ew", "c.ew"] {
+        made(&mut s, &tmp, name);
+    }
+    assert_eq!(s.start_page().missing_line(), None);
+    std::fs::remove_dir_all(tmp.join("a.ew")).unwrap();
+    std::fs::remove_dir_all(tmp.join("c.ew")).unwrap();
+    s.look_for_recent();
+    assert_eq!(
+        s.start_page().missing_line().as_deref(),
+        Some("Not found: c.ew, a.ew")
+    );
+    s.shutdown();
+}
+
 /// A start without a window shows no start page: it does not look for the recent folders, and an opening that knows
 /// no day keeps the day the entry had.
 #[test]

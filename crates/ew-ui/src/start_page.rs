@@ -455,7 +455,7 @@ fn list_column(
             );
         });
         // The projects whose folder was not found, in one line, with the way to take them out of the list.
-        if !page.missing.is_empty() {
+        if let Some(line) = page.missing_line() {
             ui.add_space(t.space_4);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = t.space_icon;
@@ -467,10 +467,7 @@ fn list_column(
                     t.text_secondary.color32(),
                     t.icon_stroke,
                 );
-                ui.label(components::small_secondary(
-                    &t,
-                    strings::format(key!("start-missing"), &[&page.missing.join(", ")]),
-                ));
+                ui.label(components::small_secondary(&t, line));
                 ui.label(components::small_tertiary(&t, "\u{b7}"));
                 if ui
                     .link(components::styled(

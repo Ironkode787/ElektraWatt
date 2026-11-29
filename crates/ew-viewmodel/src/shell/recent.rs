@@ -33,6 +33,16 @@ pub struct StartPage {
     pub starts_from: StartsFrom,
 }
 
+impl StartPage {
+    /// The Not found line, "Not found: Cold store doors, Mixer 7 retrofit": the names joined by the list form of the
+    /// reader's language (architecture §18); `None` when every folder was found.
+    pub fn missing_line(&self) -> Option<String> {
+        let names = (self.missing.iter()).map(|name| ew_api::Text::bare(name.as_str())).collect();
+        let list = ew_api::comma_joined(names)?;
+        Some(strings::format(key!("start-missing"), &[&strings::render(&list)]))
+    }
+}
+
 /// One recent project of the start page.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct RecentRow {
