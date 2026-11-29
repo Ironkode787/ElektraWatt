@@ -127,9 +127,9 @@ fn the_devices_pane_and_the_chip_line() {
     // A chip for each place of -201K1 on a page other than the one shown, named by its page and cell.
     let chips: Vec<String> = shell.chips().iter().map(|c| c.text()).collect();
     assert!(
-        chips
-            .iter()
-            .all(|c| c.split_once('-').is_some_and(|(folio, cell)| folio != "102" && !cell.is_empty())),
+        chips.iter().all(|c| c
+            .split_once('-')
+            .is_some_and(|(folio, cell)| folio != "102" && !cell.is_empty())),
         "{chips:?}"
     );
     for folio in ["104", "105", "201"] {
