@@ -247,6 +247,7 @@ labels-generic = Generic columns
 
 package-title = Package for the workshop
 package-text = One file for the shop: the drawings, the workshop lists, the label files and the drawings for drilling.
+package-text-rework = One file for the shop: the drawings, the workshop lists, the label files, the drawings for drilling and the rework list since the release.
 package-goes-in = What goes in
 package-before = Before it goes to the workshop
 package-ready = Ready: nothing stands in the way.

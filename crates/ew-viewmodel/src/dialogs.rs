@@ -523,7 +523,17 @@ fn package_spec(d: &crate::shell::package::PackageDialog) -> DialogSpec {
         disabled: d.refused.clone(),
         ..DialogButton::new(label, DialogAnswer::Action("package.export", params))
     };
-    let mut body = vec![strings::text(key!("package-text")).to_owned()];
+    // The rework list among the files where the package offers it (a release behind the project).
+    let rework = d
+        .rows
+        .iter()
+        .any(|r| r.member == ew_api::PackageMember::Rework && r.content);
+    let text = if rework {
+        key!("package-text-rework")
+    } else {
+        key!("package-text")
+    };
+    let mut body = vec![strings::text(text).to_owned()];
     if d.asks_replace {
         body.push(strings::format(key!("package-exists"), &[&d.file_name()]));
     }

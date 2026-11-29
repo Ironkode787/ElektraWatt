@@ -242,6 +242,7 @@ labels-generic = Algemene kolommen
 
 package-title = Pakket voor de werkplaats
 package-text = Eén bestand voor de werkplaats: de tekeningen, de werkplaatslijsten, de labelbestanden en de boortekeningen.
+package-text-rework = Eén bestand voor de werkplaats: de tekeningen, de werkplaatslijsten, de labelbestanden, de boortekeningen en de wijzigingslijst sinds de vrijgave.
 package-goes-in = Wat erin gaat
 package-before = Voordat het naar de werkplaats gaat
 package-ready = Klaar: niets staat in de weg.

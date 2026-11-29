@@ -245,5 +245,14 @@ fn the_morning_after_a_release_gives_the_fitter_his_sheet() {
         .find(|r| r.member.key() == "rework")
         .unwrap_or_else(|| panic!("no rework list among {:?}", p.rows));
     assert!(rework.content && rework.on, "{rework:?}");
+    // The dialog's first line names it among the files.
+    let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("Package…"), &s);
+    assert!(
+        spec.body
+            .first()
+            .is_some_and(|b| b.ends_with("the drawings for drilling and the rework list since the release.")),
+        "{:?}",
+        spec.body
+    );
     s.shutdown();
 }
