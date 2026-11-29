@@ -118,7 +118,7 @@ new-project-other-unreadable = Die map bevat geen project dat het programma kan 
 save-template-title = Opslaan als bedrijfsstandaard
 save-template-ok = Opslaan als bedrijfsstandaard
 save-template-text = De bedrijfsstandaard houdt de instellingen, kaders en titelblokken, tekststijlen, secties en structuur van dit project. De pagina's en hun apparaten gaan er alleen in als u het vakje aanvinkt.
-save-template-default-name = Standaard { $p0 }
+save-template-default-name = Bedrijfsstandaard { $p0 }
 save-template-failed = De bedrijfsstandaard kon niet worden geschreven: { $p0 }
 new-project-other-change = Een ander kiezen…
 # Nieuw kabeltype… (het kleine formulier van een kabelartikel) en het kabeldeel van een kabelartikel.
