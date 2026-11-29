@@ -304,10 +304,10 @@ pub struct PlateInEnclosure {
     pub surface: Id<MountingSurface>,
     /// The plate's device (-UC1-U1), when it has one.
     pub plate: Option<Id<Device>>,
-    /// The enclosure's width, height and depth, as its part gives them.
-    pub enclosure_size: (Option<i128>, Option<i128>, Option<i128>),
-    /// The plate's width and height.
-    pub size: (i128, i128),
+    /// The enclosure's width, as its part gives it.
+    pub enclosure_width: Option<i128>,
+    /// The plate's width.
+    pub width: i128,
     /// Its sides from the enclosure's corner the plate's holes are measured from (seen from the front): from–to across,
     /// from–to up.
     pub span: ((i128, i128), (i128, i128)),
@@ -340,8 +340,8 @@ pub fn plate_in_enclosure(q: &Q, surface: Id<MountingSurface>) -> Option<PlateIn
         enclosure,
         surface,
         plate: s.device,
-        enclosure_size: (ew, eh, nm(section.depth)),
-        size: (w, h),
+        enclosure_width: ew,
+        width: w,
         span: (side(x, w, ew, left), side(y, h, eh, bottom)),
     })
 }

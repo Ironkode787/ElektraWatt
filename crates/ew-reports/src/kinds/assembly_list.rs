@@ -505,7 +505,7 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
         Cell::ident(&short_tag(q, p.enclosure)),
     );
     part_cells(q, &columns, &mut cells, device_part(q, p.enclosure).as_ref());
-    if let Some(w) = p.enclosure_size.0 {
+    if let Some(w) = p.enclosure_width {
         put(&columns, &mut cells, "width", width_cell(w));
     }
     set.rows.push(sourced(
@@ -524,7 +524,7 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
         put(&columns, &mut cells, "device", Cell::ident(&short_tag(q, plate)));
         part_cells(q, &columns, &mut cells, device_part(q, plate).as_ref());
     }
-    put(&columns, &mut cells, "width", width_cell(p.size.0));
+    put(&columns, &mut cells, "width", width_cell(p.width));
     let ((x0, x1), (y0, y1)) = p.span;
     let at = text!(
         "cell-at-xy-span",

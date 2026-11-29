@@ -1435,15 +1435,16 @@ pub fn template_band_larger(holes: &[u32]) -> Text {
 }
 
 /// How a template sheet joins the printed sheets on its left and below it, as the paper shows them (doc 13 §9.1): "Join:
-/// lay the dashed edges on the tinted 10 mm of sheet 3 on the left and of sheet 5 below".
-pub fn template_band_joins(left: Option<u32>, below: Option<u32>) -> Text {
+/// lay the dashed edges on the tinted 10 mm of sheet 3 on the left and of sheet 5 below"; `None` for a sheet with
+/// neither.
+pub fn template_band_joins(left: Option<u32>, below: Option<u32>) -> Option<Text> {
     let overlap = mm_tenth_short(i128::from(crate::layout::TEMPLATE_OVERLAP.0));
-    match (left, below) {
+    Some(match (left, below) {
         (Some(l), Some(b)) => text!("template-band-joins-both", overlap, l.to_string(), b.to_string()),
         (Some(l), None) => text!("template-band-joins-left", overlap, l.to_string()),
         (None, Some(b)) => text!("template-band-joins-below", overlap, b.to_string()),
-        (None, None) => template_band_joined(),
-    }
+        (None, None) => return None,
+    })
 }
 
 /// The join line of a template sheet that lies under its neighbours: "Join: the sheets beside it lie on its tinted

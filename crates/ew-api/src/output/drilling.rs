@@ -504,11 +504,8 @@ impl Session {
                         left_n.then(|| printed_at((mr, mc - 1))).flatten(),
                         down_n.then(|| printed_at((mr + 1, mc))).flatten(),
                     );
-                    let join_line = match joins_to {
-                        (None, None) if right_n || up_n => Some(ew_derive::text::template_band_joined()),
-                        (None, None) => None,
-                        (left, below) => Some(ew_derive::text::template_band_joins(left, below)),
-                    };
+                    let join_line = ew_derive::text::template_band_joins(joins_to.0, joins_to.1)
+                        .or_else(|| (right_n || up_n).then(ew_derive::text::template_band_joined));
                     let view = ew_scene::template::TemplateView {
                         paper: t.paper,
                         area: tile.area,
