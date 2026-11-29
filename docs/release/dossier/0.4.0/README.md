@@ -31,7 +31,7 @@ numbers. 0.3.5 was promoted without his test, and his test of 0.4.0 stands for b
 
 | Candidate | Cut from | Checklist | State |
 |---|---|---|---|
-| `v0.4.0-rc.1` | `release/0.4`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-11-29. Not tested by the owner yet |
+| `v0.4.0-rc.1` | `release/0.4`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-11-29; its release build passed (run 25 of `release.yml`: verify, the guide, the Linux and the Windows package, the sums and the draft). Not tested by the owner yet |
 
 Before the first cut, on the tip that the release branch starts from:
 
