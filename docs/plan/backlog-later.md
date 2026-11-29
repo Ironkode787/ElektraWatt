@@ -358,6 +358,8 @@ The numbers are the old follow-up numbers (history: `5516edba4`).
 - FT-1807 `ew-api, ew-viewmodel`: A template cannot be applied to a project that exists (its sections, text styles, check level); only a new project starts from one. New development.
 - FT-1822 `ew-viewmodel, ew-ui`: Properties builds its rows again on every frame with a device selected. Not measured; performance is looked at before a release.
 - FT-1829 `ew-ui`: The Text styles page builds a small list on every frame. Not measured; performance is looked at before a release.
+- FT-2378 `ew-ui`: The four steps of the first run (doc 16 §9.1) are still drawn as the start page was before its redesign, a column of buttons of unequal width on a reading measure; draw them in the block of the start page (doc 16 §3.7) with its components. Seen once in a lifetime, so it was left out of the start page's redesign.
+- FT-2379 `ew-viewmodel, ew-ui`: A recent project on the start page says its name, its folder and when it was last opened; where its revision stands ("V2.0 open") is not shown, because the page opens no project and a remembered copy is wrong after a colleague's release. Take it if the pilot asks, with the words "as last saved here".
 
 ## Questions the design documents left open
 

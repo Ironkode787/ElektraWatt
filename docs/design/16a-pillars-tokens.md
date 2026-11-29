@@ -63,6 +63,7 @@ least value in a small window.
 | Print pre-dialog | 1248 | 1664 | 0.65 of the window from `size.dialog.preview` (1040); the preview takes the gain |
 | Command palette | 768 | 1024 | 0.4 of the window from `size.palette` (560) |
 | Toast | 422 | 563 | 0.22 of the window from `size.toast` (300) |
+| Start page block (doc 16 §3.7) | 1296 | 1936 | A list column, 848 at 1920 and wider by 0.3 of each point beyond, and a side column of 392 with 56 between; from 2400 a third column of 392 joins with the tutorials by name, so the wider window shows more and stretches nothing; under 1100 the side column stands under the list |
 
 The navigator table re-fills its capped columns on a resize. **Exceptions, fixed on purpose:** the junction editor
 and the parts card keep `size.dialog.small`; the first-run screen keeps the reading measure `size.text_measure`
@@ -503,6 +504,7 @@ adds a raw value, so the token test checks them through their aliases. `size.dia
 | `size.chooser` | 240 to 360 wide, 8 rows | the same | `size.row` × 8 high at most | The chooser list (§6.22) |
 | `size.preview_list` | 10 rows | 10 rows | `size.row` × 10 | Rows a Preview list shows before it scrolls |
 | `size.card_strip` | 28 | 28 | `size.control` | The "Preview open" strip (§6.23) |
+| `size.row.entry` | 56 | 48 | 2 × `size.row` | An entry row: a name over one line (§6.28) |
 | `color.table.frozen_edge` | = `color.border.default` | = `color.border.default` | alias | The frozen key column's right edge, the grid's one vertical line (§6.21) |
 | `color.table.cursor` | = `color.focus` | = `color.focus` | alias | The cursor cell's 2-px inset ring while the grid has the keyboard (5.69:1 and 6.0:1 on the panel, 4.95:1 and 4.64:1 on a marked row) |
 | `color.table.cursor_idle` | = `color.accent` | = `color.accent` | alias | The cursor cell's 1-px inset ring while the focus is elsewhere; the width, not the colour, tells the two apart |

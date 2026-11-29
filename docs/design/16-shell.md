@@ -314,30 +314,120 @@ not empty and opens the log. The findings field opens the Messages dock (§3.10)
 
 ### 3.7 Start page
 
-With no project open the window shows: recent projects, **New project from basic project** (the default basic
-project first), Open, **Open sample project** (CC0, NFR-DOC-04), **Import QET project**, **Create company
-standard** (§9.2), Tutorials, quick switches for language and keymap, and one privacy line (as specified for 1.0: "Update check: off ·
-change"; 0.1.0 has no update check). It contains no news feed and opens no connection (NFR-PRIV-01). It must appear within 1.5 s
-(NFR-PERF-02).
+With no project open the window shows the start page. Two people arrive here. The draughtsman who opens the
+program every morning wants the project of the day before in one key; he comes a thousand times more often, and
+the page is built for him first. The person who opens the program for the first time wants to see what it is. The
+page opens no connection and shows no news (NFR-PRIV-01), and it appears at once (NFR-PERF-02): what its first
+frame shows comes from the settings, and nothing on it waits for a disk.
 
-The page has **New project**, which opens the New project
-dialog, and **Templates…** (also Project ▸ Templates): no line names a template under New project, and there is no Create company
-standard or Edit company standard. **New project** (`file.new`): the name, the folder (Browse…, and the
-line saying where the project is made), and Start from with one radio line per start, each saying in words what it
-brings (Empty project; each template, the one used for new projects marked and chosen first; Another project…); Also
-copy its pages and the devices on them appears where the chosen start has pages that hold something, off; Create is
-`file.new {dir, template, pages}` and is disabled with its reason while the name or folder is missing or taken.
-**Templates…** (`templates.*`): the list (name, what it holds, folder), the selected template's Use for new projects
-or Do not use, Edit, Rename (the list's name; the folder keeps its own) and Remove from the list (the folder stays,
-and the line under the list says so), then New template… (the wizard) and Add a folder…. **Save as template…**
-(`project.save_as_template`) is a form: name, folder, its pages and their devices (off), use for new projects (on).
-An open template (a folder of the list, or a project of kind basic) shows a band under the command bar, "You are
-editing the template …" with Close the template, the title bar says Template:, and it is never a recent project.
-The window says **template** everywhere; Dutch **sjabloon**.
+**The window around it.** With no project open the command bar is its tab row (16a §5.2), so no row of greyed
+commands stands over the page; the status bar shows its state and the renderer.
 
-The privacy line reads "This version has no update check ·
-change", whatever the stored `update_check` setting says (it stays, unused, until 1.0); "change" opens step 3 of the
-first run. The About dialog's line reads "This version has no update check and sends no crash reports."
+**What the page holds, in this order.** One block on `color.surface.chrome`, centred in the window, its top
+`space.7` + `space.6` under the bar: a list column and a side column.
+
+| Part | What it is | Why there |
+|---|---|---|
+| The heading row | "Recent projects" in `type.display`; at its right Open… (Secondary, `file.open`) and New project… (the one Primary of the page, `file.new`), each with the label the registry gives it | The two ways to a project that is not in the list, beside the list |
+| The list | The recent projects as entry rows (16a §6.28) in the one large card of the page, on `color.surface.panel`, the brightest thing on it; under its rows one line of key chips | The thing asked for most stands where the eye lands, and Enter opens it |
+| New projects start from | A card at the top of the side column: the template new projects start from, by name, with Edit; or that there is none, with the way to make one | A fact about how the program is set up, not one more command: it is the only other card of the page |
+| Learn | Open the sample project (`file.open_sample`, greyed with its reason where the sample is not installed) and Tutorials and guides (the Tutorials and Guides lists of Help, as a menu) | For the person who is new; quiet rows, no boxes |
+| More | Import a QElectroTech project… (`file.import_qet`) and Parts (`parts.open`: the libraries alone, a new part saved into My parts) | Used a few times a year |
+| The foot | At the left of the block Language and Keymap, each a label and a drop-down of its choices (`settings.set`); at its right the privacy line | Set once; said once |
+
+The groups of the side column have a `type.label` heading; their rows are `size.row` high with a 16-px icon, in
+`type.body`, with the hover overlay. The page has three type sizes (`type.display`, `type.body`, `type.small`) and
+no heading that repeats the name of the program: the app button and the title bar say it.
+
+**A recent project** says what a person needs to recognise it: its name (the name of its folder, as the title bar
+has it) in `type.body.strong`, under it the folder it lies in, and at the right end of the row when it was last
+opened in this program: "Today", "Yesterday", else the day in the date form of the window; a project last opened
+before the program kept the time shows none. The page shows nothing the program would have to open a project for.
+The list holds at most 10, the most recent first, never a template and never the sample project. A name or a
+folder too long for its row is cut with an ellipsis, the folder in its middle, and shown whole in the tooltip of
+the row, with the time of the last opening.
+
+A click on a row or Enter opens it (`file.open_recent {index}`). When the page appears the first row is the cursor
+of the list and the list has the keyboard, so Enter alone opens the project of the day before. The row under the
+cursor or the pointer shows two icon buttons before its date, **Show in folder** (`file.recent_show {index}`, the
+file manager of the system) and **Remove from the list** (`file.recent_remove {index}`, Del); the right-click menu
+of the row holds Open and the same two. Removing says so in a toast, "<name> is no longer in the list. Its folder
+stays on the disk.", and touches nothing on the disk.
+
+**A project whose folder is gone is not offered.** When the page appears, and when the window regains the focus
+while it shows, a worker looks for the folder of every recent project and of the template for new projects; the
+rows stand as kept until it answers, so a drive that answers slowly holds nothing up. A project whose folder is not
+found leaves the list, and one line under the card names what is left out: "Not found: Cold store doors, Mixer 7
+retrofit", with **Remove from the list** (`file.recent_forget`), which takes exactly those out of the kept list.
+Until then they stay kept, so a project on a drive that is not connected comes back with the drive. A project that
+is listed and cannot be opened says why in the banner and stays in the list; when the reason is that its folder is
+gone, it joins the Not found line.
+
+**The first start.** With no row to show, the heading reads "Start here" and the card holds three entry rows, each
+a name and one sentence: **Open the sample project** ("A finished small project to look around in: a conveyor
+drive with a PLC and a pneumatic clamp. It opens read-only."; `file.open_sample`), **Follow the first tutorial**
+("A first schematic page with potentials, step by step, in a practice project."; `help.tutorials {tutorial:
+"first-page"}`) and **Start a project of your own** ("New project… asks for its name and its folder."; `file.new`).
+The first is the cursor, so Enter opens the sample project. The side column is the same in every state. The first
+run ends here (§9.1): the page asks what to do first, once.
+
+**New projects start from.** The card names the template the New project dialog chooses first
+(`Settings::basic_project`, by its name in the list): a 20-px icon, the name in `type.body.strong`, the word
+"Template" under it, and **Edit** (Secondary; `templates.edit`), which opens the template with its band. Under a
+hairline, **Templates…** (`templates.open`) as a link. Without a template the card reads "No template yet" and
+"New projects start with the program's own frame, title block and numbering.", with **Make a template for your
+company…** (Secondary; `tools.company_standard`, the wizard of §9.2) over the same link. With templates in the
+list and none chosen it reads "No template chosen" over the same sentence and the link. A chosen template whose
+folder the worker does not find reads "<name>: its folder was not found" with the link, and New project starts
+empty, as it does for a template it cannot read.
+
+**Keys.** Up, Down, Home and End move the cursor of the list; Enter opens; Del removes the project at the cursor
+from the list; the Menu key and Shift+F10 open its menu. Tab goes from the list to Open…, New project…, the card,
+Learn, More and the foot; the focus ring shows on each. Ctrl+N and Ctrl+O work as everywhere, and F6 cycles the
+command bar and the page.
+
+**Sizes.** At 1920 × 1080 the block is 1296 wide: the list column and a side column of 392, with 56 between. At
+2560 × 1440 it is 1936 wide and has a third column of 392: the tutorials stand there by name, each a row that
+starts it, over a Guides group with All guides; the Learn group keeps the sample project, and the rows of the list
+have room for whole folders. Under 1100 points of width the side column stands under the list and the page
+scrolls; no layout is designed for that. A row of the list is `size.row.entry` high (16a §4.15).
+
+**What a script sees.** `ui.describe` prints the page as `start page`, then `recent <n> "<name>"` for each listed
+project, `not found "<name>"` for each one left out, `starts from "<name>"` or `starts from none`, the buttons by
+their labels, the two settings with their options, and the privacy line. It prints no folder and no time, so a
+transcript is the same on every machine and day.
+
+**New project** (`file.new`): the name, the folder (Browse…, and the line saying where the project is made), and
+Start from with one radio line per start, each saying in words what it brings (Empty project; each template;
+Another project…); the template used for new projects is chosen first and carries the status badge "used for new
+projects" (16a §6.16) after its name. Also copy its pages and the devices on them appears where the chosen start
+has pages that hold something, off; Create is `file.new {dir, template, pages}` and is disabled with its reason
+while the name or folder is missing or taken.
+
+**Templates…** (`templates.*`; the card of the start page and Project ▸ Templates) is a list dialog (16a §6.12)
+titled Templates, with one sentence that says what a template is. Its list is the choice of what new projects
+start from: under the `type.label` heading "New projects start from", a card of entry rows that is one radio
+group, a row per template (its name; under it what it holds, in the words New project uses) and a last row **No
+template** ("The program's own frame, title block and settings."). Choosing a row is `templates.use {index}`,
+choosing the last row `templates.use {index, on: false}` for the template in use, and a line under the card says
+what changed ("New projects now start from "Food plant standard"."). The row of a template ends with **Edit**
+(Subtle, with the pencil icon; `templates.edit`: the dialog closes and the template opens) and a More button whose
+menu holds **Rename** (the name becomes a field in its row; Enter or Save name keeps it, Escape leaves it; it is
+the name in the list, the folder keeps its own; a name another template has is refused in words), **Show in
+folder** (`templates.show {index}`) and **Remove from the list** (the folder stays on the disk, and the line under
+the card says so). The footer holds **New template…** (Secondary; the wizard) and **Add from a folder…** (Subtle;
+`templates.add`, a template somebody gave or one on a shared drive) at the left and Close, the Primary, at the
+right. With no template the dialog shows an empty state (16a §6.17): the icon, "No template yet", the sentence, New
+template… as the Primary, and Close as a Secondary.
+
+**Save as template…** (`project.save_as_template`) is a form: name, folder, Also keep its pages and their devices
+(off), New projects start from it (on). An open template (a folder of the list, or a project of kind basic) shows
+a band under the command bar, "You are editing the template …" with Close the template, the title bar says
+Template:, and it is never a recent project. The window says **template** everywhere; Dutch **sjabloon**.
+
+The privacy line reads "This version has no update check", in `type.small` and `color.text.tertiary`, whatever the
+stored `update_check` setting says (it stays, unused, until 1.0). The About dialog says "This version has no update
+check and sends no crash reports."
 
 ### 3.8 Projects, instances and windows
 
@@ -359,7 +449,7 @@ rails, the panels and the status bar.
 |---|---|
 | Window | `elektrawatt [<project-dir>]`: eframe 0.37.0 on the wgpu renderer, 1280 × 800 at start; the title `<directory name> - ElektraWatt`, with `*` while unsaved |
 | Menus | Drawn with egui on every OS from the toolkit-neutral registry of `ew-viewmodel`, in the menus and order of §3.2, each entry with its accelerator text; a disabled entry shows its reason as a tooltip, and an entry with a documentation topic ends its tooltip with "F1: help" |
-| Start page | New project (its dialog, §3.7), Open..., the recent projects (at most 10; an entry is dropped only when its path no longer exists; never a template), Open sample project (read-only), Import QET project, Templates…, Tutorials (a fresh copy of the sample project in an empty directory), the language and keymap quick switches and the line "Update check: off" |
+| Start page | The recent projects (at most 10; never a template, never the sample project; a project whose folder is gone is left out and named under the list), Open… and New project…, the template new projects start from, the sample project (read-only), the tutorials and guides, Import a QElectroTech project…, Parts, the language and keymap choices and the privacy line; its order, its states and its keys are §3.7 |
 | New project | File ▸ New project (Ctrl+N), its dialog (§3.7), through `Session::new_project`: the built-in basic project (the shipped defaults, one empty folio 1) or a template or project folder, whose records are copied with new identities `v5(new project ID, source ID)`, its pages and devices only when asked (else one empty folio 1); the target is an empty or absent directory, checked before the open project closes |
 | Project view | Docking with egui_tiles 0.18.0: the Schematic workspace with the panes that exist, the page list (printed folio labels; a click goes to the page) and the page view, in splits and tab groups the user rearranges; View ▸ Workspace saves, loads and resets named workspaces (§2.5, `ew.workspace/1`), saved one second after the last change and at shutdown |
 | Canvas | The current page as a canvas on the CPU tile path: 256-pixel tiles of `ew-render-cpu` shown as egui textures, a coarse level first and the exact resolution once the view has been still for 150 ms. **Zoom** 5 % to 5000 % in √2 steps around the pointer (the wheel one step per line, a pinch continuously; Ctrl+Plus or Ctrl+Equals, Ctrl+Minus, Ctrl+0 for 100 %, Home to fit with 16-point margins; View ▸ Zoom in, Zoom out, Actual size, Fit page); a fitted view refits on resize until the first zoom or pan. **Pan** with the middle button, Space and drag, trackpad scroll or Ctrl+Arrow (View ▸ Pan, one eighth of the pane). **Overlays:** the page bounds on a grey surround, the page's connection grid as dots under the frame's page-to-sheet map (View ▸ Grid; the pitch doubles below 8 points), a dashed hover outline over the entity under the pointer; View ▸ Frame statistics shows the frame rate, the p99 of each phase, the pending tiles and the backend in the corner. The canvas is one AccessKit node (§10.1). The wizard's preview keeps the fitted raster |
@@ -421,7 +511,7 @@ holds.
 
 | Region | What it is |
 |---|---|
-| Command bar | A tab row (the app button, quick access Save, Undo and Redo, the tabs Project, Page, Draw, Check, Output and View, the command search) over a command row (groups of large, small and split buttons, More, and the tab's next step, for example Check project on the Check tab). Generated from the registry's placements; Ctrl+F1 collapses it to 33 px. The app menu sits behind the app button (Alt alone, F10), built by tab and group; File has no Import ▸ or Export ▸ (16a §9.2). |
+| Command bar | A tab row (the app button, quick access Save, Undo and Redo, the tabs Project, Page, Draw, Check, Output and View, the command search) over a command row (groups of large, small and split buttons, More, and the tab's next step, for example Check project on the Check tab). Generated from the registry's placements; Ctrl+F1 collapses it to 33 px, and with no project open (the start page, the first run, the wizard) it is its tab row (16a §5.2). The app menu sits behind the app button (Alt alone, F10), built by tab and group; File has no Import ▸ or Export ▸ (16a §9.2). |
 | Left rail and navigator | A rail of entries (Project, Terminal strips, Cables, Potentials, Structure, with History at the foot), drawn as an egui side panel outside the dock; the navigator pane under a 32-px upper-case header with its actions, then the filter and the tree. |
 | Properties | Under the navigator, behind a named splitter; Main and Advanced, the other categories open by default; property rows with a one-word provenance chip (16a §6.8). |
 | Right rail | Symbol browser and Device browser, which open the symbol and the device browser. |

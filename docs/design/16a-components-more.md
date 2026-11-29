@@ -365,3 +365,33 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
 - **The lock line**: one line under the heading on `color.surface.sunken`, `radius.md`, the lock icon, a sentence
   that says why the part cannot be changed, and at its right the Secondary that leads on.
 
+### 6.28 Entry rows
+
+A list of a few named things a person opens or chooses, where the name alone does not tell them apart: the recent
+projects and the first steps of the start page, and the templates of Templates… (doc 16 §3.7). It is one
+component because three lists drew a name with a line under it in three ways.
+
+- **A row** is `size.row.entry` high, with `space.5` side padding and `space.4` between its parts. From the left:
+  a 20-px kind icon in `color.text.secondary`, or a radio button where the list is a choice; the **name** in
+  `type.body.strong`; under it **one line** in `type.small`, `color.text.secondary`, that says where the thing is
+  or what it holds; at the right the **row actions** (24-px icon buttons of §6.3, or a Subtle button and a More
+  icon button) and then the **meta** in `type.small`, `color.text.tertiary`, with tabular digits. The meta keeps
+  its place whether the actions show or not.
+- **Too long.** The name and the line are cut with an ellipsis, a path in its middle, and the tooltip of the row
+  has them whole.
+- **The list** is one card: `color.surface.panel`, a 1-px `color.border.default`, `radius.md`, a
+  `color.border.subtle` hairline between rows; no header row and no stripes. A list whose rows open something ends
+  with one line of key chips in `type.caption`, `color.text.tertiary`, as the chooser list does (§6.22).
+- **States** are §6.1's: hover is the hover overlay; the row at the cursor takes the Selected state (the fill, the
+  2-px bar, the icon in `color.accent`, the meta in `color.text.secondary` as §4.15 asks of a selected row); with
+  the keyboard in the list the focus ring stands inside that row. Row actions show on the row at the cursor and on
+  the hovered row; each also has a key or stands in the menu of the row (P8). In a list that is a choice the
+  actions show on every row, and no row is selected: the radio button is the state.
+- **Keys:** Up, Down, Home and End move the cursor; Enter opens or chooses; the Menu key and Shift+F10 open the
+  menu of the row.
+- **AccessKit:** a `ListBox` named by its heading, its rows `ListBoxOption`s with the name, the line as the
+  description, position and set size; a list that is a choice is a `RadioGroup`.
+- **Density** changes the row height only.
+
+A list of more than about a dozen things, or one a person sorts or filters, is a table (§6.7), not this.
+

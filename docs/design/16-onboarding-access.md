@@ -13,11 +13,7 @@ flowchart LR
   A["1 Language<br/>(OS locale if supported)"] --> B["2 I come from:<br/>EPLAN, QET, KiCad, other"]
   B --> C["3 Privacy: update check<br/>off by default, opt-in;<br/>crash reports local"]
   C --> D["4 Appearance:<br/>theme, scale"]
-  D --> E{"5 Start"}
-  E --> W["Create company standard<br/>(wizard, §9.2)"]
-  E --> G["Open sample project"]
-  E --> Q["Import a QET project<br/>(14 §13)"]
-  E --> N["New project from the<br/>built-in basic project"]
+  D --> E["The start page<br/>on its first start (§3.7)"]
 ```
 
 - Step 2 sets the keymap preset (KiCad-like for KiCad users; EW otherwise until the EPLAN-like preset ships), shows
@@ -28,11 +24,14 @@ flowchart LR
 - Every step can be skipped and rerun from Help ▸ First-run setup. The whole flow works offline; under the network
   sandbox it makes no connection attempt (FR-UI-030).
 
-The five steps are as drawn, each skippable, and Help ▸
+The four steps are as drawn, each skippable, and Help ▸
 First-run setup reruns them. The answers are settings written as given (`language`, `comes_from`, `update_check`,
 `theme`, `ui_scale`); step 2 sets the keymap preset (KiCad-like for KiCad users, EW otherwise); the flow opens no
-connection. Not built: the secondary palette labels and tips of step 2 (§9.4). The headless mode
-drives the flow through `first_run.*`.
+connection. **The flow asks no "where to start" of its own.** Its last step ends with Done, and what follows is
+the start page, which on a first start says what to do first (the sample project, the first tutorial, a project of
+one's own) and offers the template for the company in its card (§3.7): one place asks the question, and it is
+the place a person comes back to. Not built: the secondary palette labels and tips of step 2 (§9.4). The headless
+mode drives the flow through `first_run.*`; `first_run.finish` takes no parameter.
 
 Step 3 says "ElektraWatt makes no network connection by itself.
 This version has no update check and sends no crash reports." and has no update-check box: the **Privacy
@@ -66,6 +65,17 @@ the basic project itself. Existing projects keep the copy they were created from
 to an existing project is a previewed command planned for 1.x. NFR-UX-08 is met when the sample project's conventions
 reproduce from the shipped defaults plus the pilot's basic project made with this wizard.
 
+**The screen.** The wizard takes the window under the tab row of the command bar (16a §5.2), in three columns. At
+the left, on `color.surface.chrome`, the step list: over it "New template" in `type.title` and under that the name
+of the template being made; then a row per step (its number, its name, a check once it is passed), the current
+one in the Selected state across the column. In the middle the step, 624 wide: its title in `type.display`, its
+sentences, its fields in one column, the Result under them, and the bar at its foot. The Example takes the rest of
+the window, 1032 at 1920 × 1080 and 1672 at 2560 × 1440: a head row with the segmented control Cover page and
+Schematic page (16a §6.20), and under it the page on `canvas.surround` with `elevation.1`, as the canvas shows a
+sheet, fitted to the pane with `space.6` around it. At 1920 × 1080 the sheet is 984 wide, so the title block a
+person is setting up can be read: the example is the largest thing on the screen because it is what the choices
+are for.
+
 Ten steps, numbered 1 to 10 on the screen (the table's step 10 is 1.0, so Review and create shows
 as 10), each with its fields validated as typed; the draft `ew.wizard-draft/1` lives in the configuration directory until
 the wizard finishes; the right column, **Example**, renders the cover page and a schematic page (folio 102 of the
@@ -74,7 +84,7 @@ left out rather than saying it has nothing to show. **Each step explains itself:
 its title one or two sentences say what it is and what the choice changes, and a quieter line says whether and where
 it can be changed later (Project ▸ Setup ▸ Project properties for the colour and size profiles, the numbering and
 the cross-reference format; Structure node… and Report block… in a project; the wizard again for the rest). Under
-the fields (beside them where two reading measures fit) a **Result** card shows what the fields make, live while a
+the fields, over a hairline and a `type.label` heading, the **Result** shows what the fields make, live while a
 field is typed in: the title block's company lines; the chosen colour profile's rows by group, read from its data,
 with its basis and why DBU/WH 24 V is preselected; the cable sizes in words; the numbering tokens with their meaning,
 the third contactor and the first strip on page 102 and both cross-reference styles; the page tree the sections make,
@@ -88,16 +98,19 @@ or put back) and Back (Secondary) and Next or Create the template (Primary) at t
 with answers in the wizard asks in the bar first: Close keeps the draft for the next time, Back
 to the wizard stays, Close and drop my answers deletes the draft (`wizard.cancel {answer: keep|discard|stay}`; a
 script, a finished wizard and one without answers close at once, the draft kept).
-The review step ends with **Use this template for new projects** (on; `wizard.set {field: "use_for_new"}`): the
+The review step ends with **New projects start from this template** (on; `wizard.set {field: "use_for_new"}`): the
 template joins the list either way, and new projects start from it only when it is on. The check scheme is called the **check level** on the screen. The defaults are the sample project's conventions (numbering `{page}{letter}{counter}`, strips
 `{letter}{page}{counter}`, the colour profile "DBU/WH 24 V", the size profile "0.75/1.5", the QET-style
 cross-reference format, `=P01`, sections 1, 2 and 9); a numbering format must contain `{page}`, `{letter}` and
-`{counter}`, because `ew_derive` applies no other scheme. **Where it is made:** the review step says where Create makes the
-template: a folder named after it (the company's name, else "Company template") in the user's templates folder
-(`Templates` in the projects folder, as Save as template… uses), with " 2", " 3" … after the name when a folder of that
-name holds something, so a full folder is never a dead end; **Choose another folder…** (`wizard.folder`) puts that
-folder in another one. `wizard.finish` without `dir` makes it there; without a projects folder a script names `dir`
-and the window asks for one. **What the wizard writes**: `wizard.finish {dir}`
+`{counter}`, because `ew_derive` applies no other scheme. **Its name and where it is made:** the review step opens with two
+form rows, as New project has them. **Name** is the name of the template in the list and of its folder: it is
+prefilled with the company's name (else "Company template"), with " 2", " 3" … after it when a folder of that name
+holds something, so a full folder is never a dead end, and a name a person types stands (`wizard.set {field:
+"name"}`; a name a folder cannot have, or one another template has, is refused in words under the field).
+**Folder** is the folder that folder is made in, at first the user's templates folder (`Templates` in the projects
+folder, as Save as template… uses), with **Browse…** (`wizard.folder`); the line under it says where Create makes
+the template. `wizard.finish` without `dir` makes it there; without a projects folder a script names `dir` and the
+window asks for one. **What the wizard writes**: `wizard.finish {dir}`
 needs an empty or absent directory and builds a basic project from the built-in one through registered
 commands only, in one script. The wizard uses commands of its own (`project.company.set`, the members `frames` and `languages` of
 `project.settings.set`, and `project.checks.set`; no record kind and no schema change of their own), so every field has a
@@ -142,14 +155,17 @@ opens where it is mended: EW-CORE-061 Text styles at its style, a finding of the
 any other the records in Properties; a finding of no record shows its rule's hint in the banner
 ([ADR-0032](../adr/0032-per-project-text-styles.md) amendment 1).
 
-The review step lists every field with "in the template" (`written` in `ui.describe`); in a UI script the check
-level reads `kept`. The preview applies the same commands to the sample project, so the cover and
+Under the name and the folder the review step lists the choices by step: the number and the name of the step, its
+fields as lines of "label: value", and **Change**, which goes to that step. A line says "not in the template" only
+where that is so (in a UI script, the check level): the normal state is not said on every line. `ui.describe`
+prints `written` or `kept` for every field. The preview applies the same commands to the sample project, so the cover and
 folio 102 show the notice, the ISO date format and the chosen frame (a test pins all three). A test checks that the
 settings commands of the defaults leave the sample project unchanged.
 
 The wizard in detail:
 
-- **The logo** is chosen by a typed file path in step 1. The wizard reads the file's size before it reads the file (a file over 512 KiB is refused with "The logo
+- **The logo** is chosen in step 1 with **Browse…** beside its field (`wizard.logo`, the file dialog of the system
+  for an SVG, PNG or JPEG file), or by a typed file path. The wizard reads the file's size before it reads the file (a file over 512 KiB is refused with "The logo
   file is larger than 512 KiB; choose a smaller file (an SVG logo is usually far smaller)", an unreadable or unknown
   format with "The logo must be a readable SVG, PNG or JPEG file of at most 512 KiB"). A saved draft whose logo file has
   since gone drops the logo and says so when the wizard opens ("The logo file of the saved draft could not be read;
