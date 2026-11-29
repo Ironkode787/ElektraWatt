@@ -564,10 +564,11 @@ for each CP with wires W (|W| ≥ 2), sorted by cross-section (largest first), t
 ```
 
 Each wire of a pair prints `twin 2.5 · 102.8`: the size and the partner's number (a core's cable and core), so the
-fitter cuts both wires before he crimps them. **On the sample:** at -X1011:PE clamp a, 101.4 and 101.5 (2.5 mm²) share
-a twin ferrule and 101.6 takes its own (rules 1 and 4): the PE terminal's part takes a twin and two conductors, so its
-clamp holds the twin and the ferrule. At -103F1:1, 101.8 and 101.11 (2.5 mm²) share a twin ferrule (rule 1): the
-circuit breaker's part takes two conductors a clamp and a twin ferrule. At -104A1:L+, 101.16 and 104.8 (0.75 mm²) share a twin,
+fitter cuts both wires before he crimps them. **On the sample:** at -X1031:PE clamp a, 101.11 and 103.7 (2.5 mm²) share
+a twin ferrule (rule 1): the terminal's part takes one conductor a clamp, or two in a twin ferrule, so its clamp holds
+the twin as one. At -103F1:1, 101.6 and 101.12 (2.5 mm²) share a twin ferrule (rule 1): the circuit breaker's part
+takes two conductors a clamp and a twin ferrule. At the earth stud -101W2 each wire takes a ring lug of its own: the
+stud's clamp is a ring stud. At -104A1:L+, 101.17 and 104.8 (0.75 mm²) share a twin,
 and at -X1041:1 clamp a 104.8 and 104.4 share another: the DO card's supply runs through the field strip's terminal.
 The sample's field devices are wired by cables, so none of its wires is joined on site (rule 3).
 ### 4.4 The part of an end

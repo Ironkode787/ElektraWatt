@@ -1286,6 +1286,17 @@ change here.
   ("-101G1: + is now +1, + is now +2 (matched by their place among the pins); what is connected stays connected"),
   where it refused the update while the pin was wired; a part that lost a pin or reordered its pins is refused as
   before
+- behaviour-change: with the wire numbers on the pages, a stretch several wires share (a star's feed arm, a chain's)
+  prints the number of the first of them in the numbering order, and a refusal names that wire, so that a copy of the
+  page prints the same numbers; which one it printed followed the records' identifiers
+- behaviour-change: crossings drawn as hops keep the bevel where two wires of one pin part
+- behaviour-change: the generic terminals EW-GEN-TRM-1 to -3 take one conductor a clamp, or two in a twin ferrule, as
+  a 5.2 mm screw terminal does, and the earth stud EW-GEN-EST-6 takes ring lugs (starter parts 0.24.0); after Update
+  library a project's terminal clamp with a twin ferrule and a third wire beside it is named by EW-POT-010, and each
+  wire on its earth stud takes a ring lug of its own in the wire list and the consumables
+- behaviour-change (scripts): the sample's PE runs through an earth stud -101W2 on page 101, the cabinet's PE point:
+  one wire from -X1011:PE to the stud and each protective conductor on a ring lug of its own; page 101's wires after
+  101.4 are numbered one higher
 - behaviour-change: the sample prints the wire numbers on its pages and says the bond of 0 V to PE in words at the
   bond on page 102; a new project still prints none until Draw ▸ Connect ▸ Show wire numbers on the pages
 - text-change: a free text's rows in Properties (Text, Bind, At, Align, Anchor, Style, Height, Symbol) and the

@@ -111,9 +111,8 @@ fn last(shell: &ShellModel) -> (String, Value) {
 fn fill_down_over_five_terminals_is_one_fields_set_and_one_undo_step() {
     let tmp = Tmp::new("tb2");
     let mut shell = strips(&tmp, "x1021");
-    // -X1021's eight terminals, and -X1011's PE, whose clamp a names -X1021:8/a.
-    let mut order: Vec<String> = (1..=8).map(|n| n.to_string()).collect();
-    order.push("PE".to_owned());
+    // -X1021's eight terminals.
+    let order: Vec<String> = (1..=8).map(|n| n.to_string()).collect();
     assert_eq!(texts(&shell, NavKind::Strips, "Terminal"), order);
     let before: Vec<String> = ["2", "3", "4", "5", "6"]
         .iter()
@@ -329,9 +328,9 @@ fn a_doubling_prev_pattern_previews_five_rows_and_refuses_rows_that_grow_too_lon
 
 /// TB4: paste with a header row in another column order maps by label (an unmatched pasted column is
 /// ignored); without one by position from the cursor; quoted cells with TAB and line breaks; `0,75` and `1,500` (the
-/// latter ambiguous: the card, `table.resolve`, Apply); a read-only column and a row past the end are invalid; two rows
-/// on one record with different values are invalid ("same record as row <n>"); Apply is refused until resolved or
-/// dropped; a paste is one command and one undo step.
+/// latter ambiguous: the card, `table.resolve`, Apply); a cell that cannot take its text and a row past the end are
+/// invalid; two rows on one record with different values are invalid ("same record as row <n>"); Apply is refused until
+/// resolved or dropped; a paste is one command and one undo step.
 #[test]
 fn paste_maps_parses_and_refuses_as_specified() {
     let tmp = Tmp::new("tb4");
@@ -415,20 +414,21 @@ fn paste_maps_parses_and_refuses_as_specified() {
         json!({"text": "\"say \"\"hi\"\"\"\tspare\r\n"}),
     );
     assert_eq!(label_of(&shell, "6"), "say \"hi\"");
-    // A read-only column and a row past the end: invalid; Apply refused; dropping both ends the gesture.
+    // A cell that cannot take the text (a part without variants) and a row past the end: invalid; Apply refused;
+    // dropping both ends the gesture.
     done(
         &mut shell,
         "table.columns",
         json!({"kind": "strips", "show": [hide[2]]}),
     );
-    let k8 = terminal(&shell, "PE");
+    let k8 = terminal(&shell, "8");
     done(&mut shell, "table.cell", json!({"row": k8, "column": hide[2]}));
     let n = steps(&shell);
     done(&mut shell, "table.paste", json!({"text": "X\r\nY\r\n"}));
     assert_eq!(
         lines_with(&shell, "  cell "),
         [
-            "  cell 1 \"PE\" \"Part\" invalid \"not editable in this table\"".to_owned(),
+            "  cell 1 \"8\" \"Part\" invalid \"The device has no part with variants.\"".to_owned(),
             "  cell 2 \"\" \"Part\" invalid \"no row\"".to_owned(),
         ]
     );
@@ -718,7 +718,7 @@ fn a_fill_over_more_than_500_rows_opens_the_card() {
 // The Pos and Bridge part columns.
 const EXPECTED_X1031: &str = "\
 Strip\tPos\tTerminal\tFunction text\tGroup\tPart\tPotential\tSide 1 (clamp a)\tSide 2 (clamp b)\tBridge\tBridge part\tState\r\n\
--X1031\t4\tPE\t\t\tEW-GEN-TRM-2\tPE\t-X1031:SH/a, -X1011:PE/a\t-103M1:PE via -103W1 GNYE\t\t\tused\r\n\
+-X1031\t4\tPE\t\t\tEW-GEN-TRM-2\tPE\t-X1031:SH/a, -101W2:PE\t-103M1:PE via -103W1 GNYE\t\t\tused\r\n\
 -X1031\t5\tSH\t\t\tEW-GEN-TRM-2\tPE\t-X1031:PE/a, -103W2:PE\t-103M1:PE via -103W1 SHIELD\t\t\tused\r\n\
 -X1031\t1\tU\t\t\tEW-GEN-TRM-1\t1L1/102Q1:2\t-102Q1:2\t-103M1:U1 via -103W1 BN\t\t\tused\r\n\
 -X1031\t2\tV\t\t\tEW-GEN-TRM-1\t1L2/102Q1:4\t-102Q1:4\t-103M1:V1 via -103W1 BK\t\t\tused\r\n\
@@ -770,7 +770,7 @@ fn describe_lines_words_and_counts() {
     let d = shell.describe();
     assert!(
         d.contains(
-            "navigator \"Terminal strips\" kind strips view tree table sort \"Terminal\" ascending filter \"x1021 kind:terminal\" rows 9 showing 1 to 9\n  columns \"Strip\" \"Pos\" \"Terminal\" \"Function text\" \"Group\" \"Part\" \"Potential\" \"Side 1 (clamp a)\" \"Side 2 (clamp b)\" \"Bridge\" \"Bridge part\" \"State\"\n  row \"-X1021\" \"1\" \"1\" \"\" \"\" \"EW-GEN-TRM-1\" \"24V/102F1:2\" \"-102F1:2\" \"-102S2:11\" \"BR1\" \"EW-GEN-BRG-4\" \"used\"\n"
+            "navigator \"Terminal strips\" kind strips view tree table sort \"Terminal\" ascending filter \"x1021 kind:terminal\" rows 8 showing 1 to 8\n  columns \"Strip\" \"Pos\" \"Terminal\" \"Function text\" \"Group\" \"Part\" \"Potential\" \"Side 1 (clamp a)\" \"Side 2 (clamp b)\" \"Bridge\" \"Bridge part\" \"State\"\n  row \"-X1021\" \"1\" \"1\" \"\" \"\" \"EW-GEN-TRM-1\" \"24V/102F1:2\" \"-102F1:2\" \"-102S2:11\" \"BR1\" \"EW-GEN-BRG-4\" \"used\"\n"
         ),
         "{d}"
     );

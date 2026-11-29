@@ -877,18 +877,10 @@ fn a_basic_project_without_devices_keeps_only_the_layout_space() {
     let work = temp("bp2-layout");
     let state = work.join("state");
     let sample = open_sample();
-    // The sample's layout, by name: 1 space, 1 enclosure, 3 surfaces (the plate, the door and the bottom), 3 carriers
-    // (two rails and the duct), 30 placements.
-    let sample_layout: Vec<(&str, usize)> = vec![
-        ("layout_space", 1),
-        ("enclosure", 1),
-        ("mounting_surface", 3),
-        ("carrier", 3),
-        ("placement", 30),
-    ];
+    // The sample has a layout of every kind: its space, enclosure, surfaces, carriers and placements.
     let gc = kind_counts(&sample);
-    for (kind, n) in &sample_layout {
-        assert_eq!(gc.get(*kind), Some(n), "the sample's {kind} lines");
+    for kind in &layout_kinds {
+        assert!(gc.get(*kind).is_some_and(|n| *n > 0), "the sample's {kind} lines");
     }
 
     let dir = work.join("without.ew");
@@ -913,8 +905,8 @@ fn a_basic_project_without_devices_keeps_only_the_layout_space() {
     sample.save_as_basic(&dir, false, false, store(&state)).unwrap();
     let (whole, _) = Session::open_read_only(&dir, "ElektraWatt test").unwrap();
     let wc = kind_counts(&whole);
-    for (kind, n) in &sample_layout {
-        assert_eq!(wc.get(*kind), Some(n), "every {kind} is kept");
+    for kind in &layout_kinds {
+        assert_eq!(wc.get(*kind), gc.get(*kind), "every {kind} is kept");
     }
 }
 

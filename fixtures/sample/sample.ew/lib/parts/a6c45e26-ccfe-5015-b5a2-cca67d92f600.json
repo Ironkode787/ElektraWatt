@@ -3,8 +3,8 @@
   "id": "a6c45e26-ccfe-5015-b5a2-cca67d92f600",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "b88c657b-993f-5323-84fb-b65d71288f8d",
-  "version": "0.1.3",
-  "sha256": "sha256:559982903b6e29cc6a1bcfd1286f836af60bd4bc3d6cf6b75c843106bbf409dc",
+  "version": "0.1.4",
+  "sha256": "sha256:c2fe1ed5f7aacaebf3166f114f62becafc06149d019b815f3430b4e9e1cddba8",
   "meta": {
     "key": "EW-GEN-TRM-1",
     "licence": "CC0-1.0",
@@ -28,7 +28,7 @@
       "clamp_type": "screw",
       "csa_min": "0.2",
       "csa_max": "4",
-      "max_conductors": 2,
+      "max_conductors": 1,
       "twin_ferrule": true
     },
     {
@@ -37,7 +37,7 @@
       "clamp_type": "screw",
       "csa_min": "0.2",
       "csa_max": "4",
-      "max_conductors": 2,
+      "max_conductors": 1,
       "twin_ferrule": true
     }
   ],

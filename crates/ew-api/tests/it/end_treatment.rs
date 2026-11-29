@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The treatment of a wire's ends on the sample (doc 13 §4): 101.4, 101.5 and 101.6 leave -X1011:PE clamp a through one
-//! star, 2.5, 0.75 and 2.5 mm²: the two of one size share a twin ferrule, the third takes a ferrule of its own, each
-//! with its part from the generic stock; the shop's `two_wires` set to a ferrule each gives three ferrules, which the
-//! terminal's two-conductor clamp cannot take (EW-POT-010); `project.settings.set` sets the two members in words.
+//! The treatment of a wire's ends on the sample (doc 13 §4): the two wires of 2.5 mm² on -X1031:PE clamp a (from the
+//! earth stud -101W2 and on to -X1031:SH) share a twin ferrule, with its part from the generic stock; the shop's
+//! `two_wires` set to a ferrule each gives two ferrules, which the terminal's clamp of one conductor cannot take
+//! (EW-POT-010); the wires that leave the earth stud through one star each keep their own end there;
+//! `project.settings.set` sets the two members in words.
 
 use crate::common;
 
@@ -52,16 +53,20 @@ fn over_capacity(s: &Session) -> Vec<String> {
 #[test]
 fn two_wires_of_one_size_on_one_clamp_share_a_twin_ferrule() {
     let mut s = common::sample();
-    let keys = ["from_end", "from_part", "from_strip"];
+    let keys = ["to_end", "to_part", "to_strip"];
+    let from_stud = common::wire_between(&s, "-101W2,PE", "-X1031:PE,a");
+    let on = common::wire_between(&s, "-X1031:PE,a", "-X1031:SH,a");
     assert_eq!(
-        cells(&s, "101.4", &keys),
-        ["twin 2.5, blue collar · 101.5", "EW-GEN-FER-2X2.5", "10"]
+        cells(&s, &from_stud, &keys),
+        [
+            format!("twin 2.5, blue collar · {on}").as_str(),
+            "EW-GEN-FER-2X2.5",
+            "10"
+        ]
     );
-    assert_eq!(cells(&s, "101.5", &keys[..1]), ["twin 2.5, blue collar · 101.4"]);
-    // The third wire of the clamp has a ferrule of its own.
     assert_eq!(
-        cells(&s, "101.6", &keys),
-        ["ferrule 2.5, blue collar", "EW-GEN-FER-2.5", "10"]
+        cells(&s, &on, &["from_end"]),
+        [format!("twin 2.5, blue collar · {from_stud}")]
     );
     assert_eq!(over_capacity(&s), Vec::<String>::new());
     run(
@@ -71,13 +76,13 @@ fn two_wires_of_one_size_on_one_clamp_share_a_twin_ferrule() {
     )
     .expect("a ferrule each");
     assert_eq!(
-        cells(&s, "101.4", &keys),
+        cells(&s, &from_stud, &keys),
         ["ferrule 2.5, blue collar", "EW-GEN-FER-2.5", "10"]
     );
     let over = over_capacity(&s);
     assert!(
         over.iter()
-            .any(|m| m.starts_with("-X1011:PE") && m.ends_with("takes 2 conductors; 3 land on it")),
+            .any(|m| m.starts_with("-X1031:PE") && m.ends_with("takes 1 conductor; 2 land on it")),
         "{over:?}"
     );
 }
@@ -169,7 +174,8 @@ fn misfits(s: &Session) -> Vec<(String, Option<(String, Value)>)> {
 
 /// The sample's 103.8 lands on its earth stud -103W2 with a ring lug set by hand (the stock's ring lug M6, its sleeve the
 /// strip length); a twin ferrule set there instead has no second wire and a ferrule part of 0.75 mm² does not fit the 2.5 mm² wire (EW-MFG-009), whose
-/// quick fix gives the rule's ferrule back; a part the project does not hold is refused.
+/// quick fix gives the rule's end back, a ring lug, as the stud's clamp takes ring lugs; a part the project does not hold
+/// is refused.
 #[test]
 fn an_end_set_by_hand_prints_as_set_and_a_misfit_is_reported() {
     let mut s = common::sample();
@@ -222,7 +228,7 @@ fn an_end_set_by_hand_prints_as_set_and_a_misfit_is_reported() {
     );
     let (command, params) = found[0].1.clone().expect("Reset to the rule");
     run(&mut s, &command, params).expect("the quick fix");
-    assert_eq!(cells(&s, "103.8", &keys[..1]), ["ferrule 2.5, blue collar"]);
+    assert_eq!(cells(&s, "103.8", &keys[..1]), ["ring lug M6"]);
     assert_eq!(misfits(&s), Vec::new());
     let small = stock(&s, "EW-GEN-FER-0.75");
     set(&mut s, json!({"treatment": "ferrule", "part": {"copy": small}})).expect("a ferrule part");
@@ -243,13 +249,19 @@ fn ends(s: &Session, nos: &[&str], key: &str) -> Vec<String> {
     nos.iter().map(|n| cells(s, n, &[key]).remove(0)).collect()
 }
 
-/// 101.4, 101.5 and 101.6 land on -X1011:PE clamp a through one star's feed arm: each wire's end there is its own. Two
-/// of them set by hand to two treatments keep them, and the third keeps the rule's; each is stored on a connection of
-/// its own wire, never on the shared arm. The star then loses 101.5: the two ends set by hand stay.
+/// The wires to -101G1:PE, -X1021:8 and -X1031:PE leave the earth stud -101W2 through one star's feed arm: each wire's
+/// end there is its own. Two of them set by hand to two treatments keep them, and the third keeps the rule's ring lug;
+/// each is stored on a connection of its own wire, never on the shared arm. The star then loses the wire to -X1021:8:
+/// the two ends set by hand stay.
 #[test]
 fn two_wires_at_one_clamp_keep_their_own_ends() {
     let mut s = common::sample();
-    let star = ["101.4", "101.5", "101.6"];
+    let star = [
+        common::wire_between(&s, "-101W2,PE", "-101G1,PE"),
+        common::wire_between(&s, "-101W2,PE", "-X1021:8,a"),
+        common::wire_between(&s, "-101W2,PE", "-X1031:PE,a"),
+    ];
+    let star: Vec<&str> = star.iter().map(String::as_str).collect();
     let shared: Vec<String> = {
         let t = s.navigator_table(NavKind::Connections);
         let records = |no: &str| {
@@ -258,11 +270,11 @@ fn two_wires_at_one_clamp_keep_their_own_ends() {
                 .map(|n| n.records.iter().map(ToString::to_string).collect::<Vec<_>>())
                 .unwrap_or_default()
         };
-        let (a, b) = (records("101.4"), records("101.6"));
+        let (a, b) = (records(star[0]), records(star[2]));
         a.into_iter().filter(|r| b.contains(r)).collect()
     };
     assert!(!shared.is_empty(), "the star's feed arm");
-    for (no, treatment) in [("101.4", "ring_lug"), ("101.6", "bare")] {
+    for (no, treatment) in [(star[0], "ferrule"), (star[2], "bare")] {
         let (holder, member) = end_of(&s, no, 0);
         assert!(!shared.contains(&holder), "{no} holds its end on the shared arm");
         run(
@@ -274,16 +286,16 @@ fn two_wires_at_one_clamp_keep_their_own_ends() {
     }
     assert_eq!(
         ends(&s, &star, "from_end"),
-        ["ring lug M6", "ferrule 2.5, blue collar", "bare"]
+        ["ferrule 2.5, blue collar", "ring lug M6", "bare"]
     );
-    // 101.5 is pulled: the connections no other wire stands for go, the star keeps two wires.
+    // The wire to -X1021:8 is pulled: the connections no other wire stands for go, the star keeps two wires.
     let gone: Vec<String> = {
         let t = s.navigator_table(NavKind::Connections);
         let row = (t.nodes.iter())
-            .find(|n| n.table_row && n.label == "101.5")
-            .expect("101.5");
+            .find(|n| n.table_row && n.label == star[1])
+            .expect("the wire to -X1021:8");
         let others: Vec<String> = (t.nodes.iter())
-            .filter(|n| n.table_row && n.label != "101.5")
+            .filter(|n| n.table_row && n.label != star[1])
             .flat_map(|n| n.records.iter().map(ToString::to_string))
             .collect();
         row.records
@@ -292,19 +304,19 @@ fn two_wires_at_one_clamp_keep_their_own_ends() {
             .filter(|r| !others.contains(r))
             .collect()
     };
-    run(&mut s, "connection.delete", json!({ "connections": gone })).expect("101.5 pulled");
+    run(&mut s, "connection.delete", json!({ "connections": gone })).expect("the wire to -X1021:8 pulled");
     // The numbers follow the pull; the two wires are known by their To ends, -101G1 and -X1031:PE.
     let t = s.navigator_table(NavKind::Connections);
     let col = |k: &str| t.columns.iter().position(|c| c.key == k).expect("a column");
     let from_end_to = |to: &str| {
         (t.nodes.iter())
-            .find(|n| n.table_row && n.cells[col("from")] == "-X1011:PE" && n.cells[col("to")] == to)
+            .find(|n| n.table_row && n.cells[col("from")] == "-101W2" && n.cells[col("to")] == to)
             .map(|n| n.cells[col("from_end")].clone())
             .unwrap_or_else(|| panic!("no wire to {to}"))
     };
     assert_eq!(
         [from_end_to("-101G1"), from_end_to("-X1031:PE")],
-        ["ring lug M6", "bare"]
+        ["ferrule 2.5, blue collar", "bare"]
     );
 }
 
@@ -399,7 +411,8 @@ fn each_end_is_marked_with_its_far_end() {
     let keys = ["from_marker", "to_marker"];
     assert_eq!(cells(&s, "101.1", &keys), ["-101Q1:1", "-X1011:L1"]);
     assert_eq!(cells(&s, "-101W1 BN", &keys), ["", ""]);
-    assert_eq!(cells(&s, "101.14", &keys), ["", ""]);
+    let jumper = common::wire_between(&s, "-101G1,+1", "-101G1,+2");
+    assert_eq!(cells(&s, &jumper, &keys), ["", ""]);
     // The stock's wire marker holds two lines of 12: a field wire's marker that is longer is broken over the two (102.8,
     // its lamp moved to +FLD).
     let long = cells(&s, "102.8", &keys);
@@ -606,7 +619,7 @@ fn an_end_is_reset_where_it_is_stored() {
     );
 }
 
-/// Properties on a stretch several wires share (the star's feed arm of 101.4, 101.5 and 101.6) show no one wire's
+/// Properties on a stretch several wires share (the feed arm of the star at the earth stud -101W2) show no one wire's
 /// length or ends as editable: the rows are read-only and say that several wires share it; on a wire's own connection
 /// a length typed in Properties is where the Connections table writes it, the wire's first own connection.
 #[test]
@@ -614,12 +627,16 @@ fn properties_of_a_shared_stretch_are_read_only() {
     use ew_api::output::RowAction;
     use ew_derive::WireRecordSet;
     let mut s = common::sample();
+    let arms = [
+        common::wire_between(&s, "-101W2,PE", "-101G1,PE"),
+        common::wire_between(&s, "-101W2,PE", "-X1031:PE,a"),
+    ];
     let (shared, own) = {
         let q = s.query();
         let records = q.get::<WireRecordSet>(());
         let star: Vec<&ew_derive::WireRecord> = records
             .iter()
-            .filter(|r| matches!(r.number.as_deref(), Some("101.4" | "101.6")))
+            .filter(|r| r.number.as_ref().is_some_and(|n| arms.contains(n)))
             .collect();
         let shared = (star[0].wire.constituents.iter())
             .find(|c| star[1].wire.constituents.contains(c))

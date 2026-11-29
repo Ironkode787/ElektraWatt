@@ -284,10 +284,10 @@ fn the_page_tables_of_folios_101_to_103_match_the_drawing_and_the_scene() {
     let q = s.query();
     let order = q.get::<PageOrder>(());
     // The symbols the script draws: on 101 five incoming marks, the five supply terminals, the main switch, the
-    // breaker, the power supply and six outgoing marks; on 102 three incoming marks, the breaker, eight terminals,
+    // breaker, the power supply, six outgoing marks and the earth stud; on 102 three incoming marks, the breaker, eight terminals,
     // two push buttons, the contactor's contact and coil and the lamp; on 103 four incoming marks, the motor breaker,
     // the contactor's three main contacts, five terminals, the motor and the plate's earth stud.
-    for (folio, reps) in [("101", 19), ("102", 17), ("103", 15)] {
+    for (folio, reps) in [("101", 20), ("102", 17), ("103", 15)] {
         let t = s.page_tables(folio).unwrap();
         assert_eq!(t.folio, folio);
         assert_eq!(t.grid, (7_937_500, 3));
@@ -511,8 +511,8 @@ fn the_catalogue_lists_the_strips_with_their_next_designation_and_sequence_numbe
 }
 
 /// 3 (part 2): the physical wires through a junction, for the junction sequence editor (WR7). On folio 101 of the
-/// sample, the star junction on the PE line carries the wires from -X1011:PE to the power supply's PE, to 102's
-/// 0 V–PE bond terminal -X1021:8 and to 103's -X1031:PE (over the PE marks); each prints its derived number.
+/// sample, the star junction on the PE line carries the wires from the earth stud -101W2 to the power supply's PE, to
+/// 102's 0 V–PE bond terminal -X1021:8 and to 103's -X1031:PE (over the PE marks); each prints its derived number.
 #[test]
 fn the_physical_wires_through_a_junction_name_their_numbers_and_ends() {
     let s = common::sample();
@@ -545,7 +545,7 @@ fn the_physical_wires_through_a_junction_name_their_numbers_and_ends() {
     }
     assert_eq!(
         seen,
-        ["-101G1:PE -X1011:PE/a | -X1011:PE/a -X1021:8/a | -X1011:PE/a -X1031:PE/a"]
+        ["-101G1:PE -101W2:PE | -101W2:PE -X1021:8/a | -101W2:PE -X1031:PE/a"]
     );
 
     // An unknown junction has none.

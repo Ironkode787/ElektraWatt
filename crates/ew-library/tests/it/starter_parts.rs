@@ -79,7 +79,8 @@ const VERSION: &str = "0.1.0";
 /// the valve 10 mm wide beside its terminal, the air unit 40 mm wide on a rail).
 /// 0.24.0 since the breakers and the other cabinet parts with clamps say how many conductors a clamp takes and that it
 /// takes a twin ferrule (two of one size, or a twin), and the supply's output pins have names of their own
-/// (+1, +2, -1, -2) that the page prints as the lists do.
+/// (+1, +2, -1, -2) that the page prints as the lists do; the terminals take one conductor a clamp, or two in a twin
+/// ferrule, as a 5.2 mm screw terminal does.
 const LIBRARY_VERSION: &str = "0.24.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
@@ -112,9 +113,9 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-PSU-1", "0.1.4"),
     ("EW-GEN-DI-1", "0.1.3"),
     ("EW-GEN-DO-1", "0.1.3"),
-    ("EW-GEN-TRM-1", "0.1.3"),
-    ("EW-GEN-TRM-2", "0.1.3"),
-    ("EW-GEN-TRM-3", "0.1.2"),
+    ("EW-GEN-TRM-1", "0.1.4"),
+    ("EW-GEN-TRM-2", "0.1.4"),
+    ("EW-GEN-TRM-3", "0.1.3"),
     ("EW-GEN-DUCT-1", "0.1.2"),
     ("EW-GEN-CBL-1", "0.1.2"),
     ("EW-GEN-VTM-1", "0.1.3"),
@@ -134,6 +135,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SIL-1", "0.1.2"),
     ("EW-GEN-VLV-3", "0.1.2"),
     ("EW-GEN-AIR-1", "0.1.2"),
+    ("EW-GEN-EST-6", "0.1.2"),
 ];
 
 /// The accessories of part `number` (doc 07 §2.5, §9.2): the terminals' end plate per strip and end bracket per rail
@@ -180,7 +182,7 @@ fn variants(number: &str) -> Option<Value> {
 fn clamps(number: &str, designation: &str) -> Option<Value> {
     match number {
         "EW-GEN-TRM-1" | "EW-GEN-TRM-2" | "EW-GEN-TRM-3" if designation != "RF" => Some(json!({
-            "clamp_type": "screw", "csa_min": "0.2", "csa_max": "4", "max_conductors": 2, "twin_ferrule": true,
+            "clamp_type": "screw", "csa_min": "0.2", "csa_max": "4", "max_conductors": 1, "twin_ferrule": true,
         })),
         "EW-GEN-MCB-1" | "EW-GEN-MCB-2" | "EW-GEN-MCB-3" | "EW-GEN-MCB-4" => Some(json!({
             "clamp_type": "screw", "csa_min": "0.75", "csa_max": "25", "max_conductors": 2, "twin_ferrule": true,
@@ -192,6 +194,8 @@ fn clamps(number: &str, designation: &str) -> Option<Value> {
         | "EW-GEN-SEL-1" | "EW-GEN-LMP-1" | "EW-GEN-LMP-2" | "EW-GEN-LMP-3" | "EW-GEN-LMP-4" => {
             Some(json!({"max_conductors": 2, "twin_ferrule": true}))
         }
+        // The earth stud takes ring lugs, as many as its nuts hold.
+        "EW-GEN-EST-6" => Some(json!({"clamp_type": "ring_stud"})),
         "EW-GEN-CPU-1" | "EW-GEN-CPU-2" | "EW-GEN-DI-1" | "EW-GEN-DO-1" | "EW-GEN-RIO-1" => {
             Some(json!({"max_conductors": 2, "twin_ferrule": true}))
         }
@@ -815,8 +819,8 @@ fn the_dimensioned_parts_read_back_from_the_shipped_files() {
         ("EW-GEN-CPU-1", "0.1.4", 100000000, 100000000, 75000000),
         ("EW-GEN-DI-1", "0.1.3", 25000000, 100000000, 75000000),
         ("EW-GEN-DO-1", "0.1.3", 25000000, 100000000, 75000000),
-        ("EW-GEN-TRM-1", "0.1.3", 5200000, 45000000, 40000000),
-        ("EW-GEN-TRM-2", "0.1.3", 5200000, 45000000, 40000000),
+        ("EW-GEN-TRM-1", "0.1.4", 5200000, 45000000, 40000000),
+        ("EW-GEN-TRM-2", "0.1.4", 5200000, 45000000, 40000000),
     ];
     for (number, version, width, height, depth) in dims {
         let rec = shipped

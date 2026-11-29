@@ -533,10 +533,10 @@ fn the_labels_for_the_changes_hold_a_new_strips_marker() {
     assert_eq!(added.count, terminals.len(), "the new terminals' markers");
 }
 
-/// A row a person did not make by name says why (doc 13 §3.5): 101.15 made 1.5 mm² on its own connection, as its
-/// Size cell would, is a Replace whose only reason is its wire part's: the stock gives it by size and colour and has
-/// none of 1.5 mm² DBU, which the row says in words. 101.14, its twin ferrule's partner at -101G1:+1, is re-made
-/// because of it. 104.8 has no connection of its own: set on the one it shares with 104.4, the size reaches both, and
+/// A row a person did not make by name says why (doc 13 §3.5): the wire from -101G1:+1 to -102F1:1 made 1.5 mm² on its
+/// own connection, as its Size cell would, is a Replace whose only reason is its wire part's: the stock gives it by size
+/// and colour and has none of 1.5 mm² DBU, which the row says in words. The jumper from -101G1:+1 to -101G1:+2, its twin
+/// ferrule's partner at -101G1:+1, is re-made because of it. 104.8 has no connection of its own: set on the one it shares with 104.4, the size reaches both, and
 /// 104.8's row says so.
 #[test]
 fn a_consequence_says_why_it_is_there() {
@@ -544,13 +544,15 @@ fn a_consequence_says_why_it_is_there() {
     let dir = released_copy(&base);
     let sample = common::sample();
     let shared = wire(&sample, "104.8");
+    let thick = common::wire_between(&sample, "-101G1,+1", "-102F1,1");
+    let jumper = common::wire_between(&sample, "-101G1,+1", "-101G1,+2");
     let thicker = sample
         .query()
         .get::<ew_derive::WireRecordSet>(())
         .iter()
-        .find(|r| r.number.as_deref() == Some("101.15"))
+        .find(|r| r.number.as_ref() == Some(&thick))
         .and_then(|r| r.own().first().copied())
-        .expect("101.15 has a connection of its own");
+        .expect("the wire to -102F1:1 has a connection of its own");
     drop(sample);
     let (now, csv) = resized(&dir, thicker);
     drop(now);
@@ -560,18 +562,20 @@ fn a_consequence_says_why_it_is_there() {
             .unwrap_or_else(|| panic!("no row of {no}: {csv}"))
             .to_owned()
     };
-    let by_hand = row(&csv, "101.15");
+    let by_hand = row(&csv, &thick);
     assert!(
-        by_hand.starts_with("data,Replace,101.15,")
+        by_hand.starts_with(&format!("data,Replace,{thick},"))
             && by_hand.ends_with(
                 ",\"no wire part of the workshop stock matches 1.5 mm² DBU, so the lists name no part for it\""
             ),
         "{by_hand}"
     );
-    let partner = row(&csv, "101.14");
+    let partner = row(&csv, &jumper);
     assert!(
-        partner.starts_with("data,Re-make end,101.14,")
-            && partner.ends_with(",its twin ferrule's partner 101.15 at -101G1:+1 changed size"),
+        partner.starts_with(&format!("data,Re-make end,{jumper},"))
+            && partner.ends_with(&format!(
+                ",its twin ferrule's partner {thick} at -101G1:+1 changed size"
+            )),
         "{partner}"
     );
     let (_, csv) = resized(&dir, shared);

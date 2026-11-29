@@ -3,9 +3,14 @@
   "id": "c08774a1-2d84-54dd-81f8-80fd77adf448",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "c7fe1581-5c68-5e10-97b3-77dd69e3575d",
-  "version": "0.1.1",
-  "sha256": "sha256:2a4bc43a85ab17ddc5924d0f3e677f26c2d01046e0e18c9a88fdf354499d1230",
-  "meta": {"key": "EW-GEN-EST-6", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "version": "0.1.2",
+  "sha256": "sha256:dd16c2387cd0e6ae6b39e076da4517b41a91e7455e622bb536bd51cd6c81f842",
+  "meta": {
+    "key": "EW-GEN-EST-6",
+    "licence": "CC0-1.0",
+    "sources": ["ew.original"],
+    "confidence": {"cp_pattern": "test"}
+  },
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
     "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
@@ -17,7 +22,7 @@
     "nl": "Aardbout M6 × 20 met twee moeren, twee onderlegringen en een tandveerring"
   },
   "category": ["EarthingBar", "ProtectiveEarth", "Point"],
-  "cp_pattern": [{"idx": 0, "designation": "PE", "potential_role": "pe"}],
+  "cp_pattern": [{"idx": 0, "designation": "PE", "potential_role": "pe", "clamp_type": "ring_stud"}],
   "function_template": [
     {
       "fndef": {

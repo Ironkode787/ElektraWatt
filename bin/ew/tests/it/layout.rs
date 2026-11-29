@@ -179,6 +179,14 @@ fn route_that_lays_nothing_removes_the_ways_of_wires_the_cabinet_no_longer_lays(
         ),
     )
     .unwrap();
+    // The wire from -101Q1:2 to -103F1:1, by its number in the wire list.
+    let wires = stdout(&t.ew(&["export", "wires", &p]));
+    let number = wires
+        .lines()
+        .find_map(|l| l.split_once(",-101Q1,2,-103F1,1,"))
+        .and_then(|(before, _)| before.rsplit(',').next())
+        .expect("the wire -101Q1:2 to -103F1:1")
+        .to_owned();
     let o = t.ew(&["apply", &p, &log.to_string_lossy()]);
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
     let stored = layout();
@@ -186,7 +194,9 @@ fn route_that_lays_nothing_removes_the_ways_of_wires_the_cabinet_no_longer_lays(
     let text = stdout(&o);
     assert!(
         text.starts_with("Every wire of +CAB has its way.\n")
-            && text.contains(" ways of wires +CAB no longer lays are removed: 101.8, ")
+            && text.contains(&format!(
+                " ways of wires +CAB no longer lays are removed: {number}, "
+            ))
             && text.ends_with(".\n"),
         "{text}{}",
         stderr(&o)

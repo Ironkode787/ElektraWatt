@@ -412,9 +412,10 @@ fn the_ew_pot_pack_is_quiet_and_an_undersized_pe_wire_is_pot006() {
     );
 }
 
-/// D-21, MVP part: the sample with the feed arm of its PE star at -X1011:PE (the connection 101.4, 101.5 and 101.6
-/// share) and the earth stud's wire 103.8 deleted holds a PE potential, that of the power supply -101G1, which reaches
-/// neither the incoming PE nor an earth symbol: one EW-POT-008 warning naming it by its pin and its page.
+/// D-21, MVP part: the sample with the feed arm of its PE star at the earth stud -101W2 (the connection its wires to
+/// -101G1:PE, -X1021:8 and -X1031:PE share) and the earth stud -103W2's wire deleted holds a PE potential, that of the
+/// power supply -101G1, which reaches neither the incoming PE nor an earth symbol: one EW-POT-008 warning naming it by
+/// its pin and its page.
 #[test]
 fn a_pe_branch_deleted_leaves_one_pe_island() {
     let mut s = common::sample();
@@ -427,7 +428,11 @@ fn a_pe_branch_deleted_leaves_one_pe_island() {
                 .map(|n| n.records.clone())
                 .unwrap_or_else(|| panic!("no wire {no}"))
         };
-        let (psu, x1031, stud) = (records("101.4"), records("101.6"), records("103.8"));
+        let (psu, x1031, stud) = (
+            records(&common::wire_between(&s, "-101W2,PE", "-101G1,PE")),
+            records(&common::wire_between(&s, "-101W2,PE", "-X1031:PE,a")),
+            records(&common::wire_between(&s, "-X1031:SH,a", "-103W2,PE")),
+        );
         psu.iter()
             .filter(|r| x1031.contains(r))
             .chain(stud.iter())

@@ -164,9 +164,16 @@ fn the_panes_highlight_and_follow_the_canvas() {
     settle(&mut h);
     assert!(h.state().shell().highlights().is_empty(), "and again removes it");
 
-    // The canvas selects 101.15 where it ends on 102 (the selection a click produces): both panes mark its row.
+    // The canvas selects the 24 V wire from -101G1 to -102F1 where it ends on 102 (the selection a click produces): both
+    // panes mark its row.
     let shell = h.state_mut().shell_mut();
-    let row = row_key(shell, NavKind::Connections, NavRole::Connection, "101.15");
+    let (row, number) = {
+        let t = shell.nav(NavKind::Connections).and_then(|n| n.table()).unwrap();
+        (t.nodes.iter())
+            .find(|n| n.role == NavRole::Connection && n.cells.iter().any(|c| c == "-102F1"))
+            .map(|n| (n.key.clone(), n.label.clone()))
+            .expect("the wire to -102F1")
+    };
     let (_, node) = shell.nav(NavKind::Connections).unwrap().node_of(&row).unwrap();
     let wire = node
         .drawables
@@ -197,7 +204,7 @@ fn the_panes_highlight_and_follow_the_canvas() {
     assert!(
         selected
             .iter()
-            .filter(|l| l.starts_with("101.15, connection"))
+            .filter(|l| l.starts_with(&format!("{number}, connection")))
             .count()
             >= 1,
         "{selected:?}"

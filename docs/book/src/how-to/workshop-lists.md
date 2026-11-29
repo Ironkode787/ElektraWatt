@@ -65,7 +65,7 @@ the Output tab.
     that stays, the pin it leaves and the pin it goes to, and whether it keeps its ferrule and its marker; where the
     wire is too short for its new way, it is a Replace that says by how much. Mount device and Remove device say where
     the device goes or stood, in the words of the assembly lists. A row that follows from another change says why under
-    **Because**, such as "its twin ferrule's partner 101.15 at -101G1:+1 changed size", or "no wire part of the
+    **Because**, such as "its twin ferrule's partner 101.16 at -101G1:+1 changed size", or "no wire part of the
     workshop stock matches 4 mm² DBU, so the lists name no part for it". "Not listed: wires that only moved on a page
     or took another route, and a new wire number."
 11. **Export…** writes the rework list as an Excel file or a CSV; **Labels for these changes…** opens Labels… on the

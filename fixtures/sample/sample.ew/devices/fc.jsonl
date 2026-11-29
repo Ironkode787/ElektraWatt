@@ -1,0 +1,2 @@
+{"$k":"device","id":"019b76da-a9fc-7000-8000-0000000001fc","tag":{"letter":"W","counter":2},"parts":[{"part":{"copy":"c08774a1-2d84-54dd-81f8-80fd77adf448"},"qty":"1"}]}
+{"$k":"function","id":"019b76da-a9fd-7000-8000-0000000001fd","device":"019b76da-a9fc-7000-8000-0000000001fc","def":"42cda040-6e1c-59c9-a7a6-051633364977","template_entry":0}

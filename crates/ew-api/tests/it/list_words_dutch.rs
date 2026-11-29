@@ -194,7 +194,7 @@ fn a_dutch_projects_lists_print_the_programs_own_words_in_dutch() {
     let joined = |s: &Session, words: &str| {
         cells(s, "wire_list")
             .iter()
-            .any(|c| c.starts_with(&format!("101-C9 {words} -X1011:PE/a")))
+            .any(|c| c.split("; ").any(|via| via.contains(&format!(" {words} "))))
     };
     assert!(joined(&english, "star at") && !joined(&dutch, "star at"));
     assert!(joined(&dutch, "ster bij"));
@@ -215,9 +215,9 @@ fn a_dutch_projects_lists_print_the_programs_own_words_in_dutch() {
         "{dutch_wires:?}"
     );
     assert!(
-        dutch_wires
-            .iter()
-            .any(|c| c == "twinhuls 2,5, kraag blauw · 101.5"),
+        dutch_wires.iter().any(|c| c
+            .strip_prefix("twinhuls 2,5, kraag blauw · ")
+            .is_some_and(|partner| partner.contains('.') && !partner.contains(','))),
         "{dutch_wires:?}"
     );
     let holes = cells(&dutch, "hole_table");

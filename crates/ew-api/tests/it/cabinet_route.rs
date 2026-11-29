@@ -73,11 +73,12 @@ fn routes_card_on_902_and_its_apply() {
     assert_eq!(card.cabinet, "+CAB");
     let row =
         |rows: &[ew_api::cabinet_route::CardWire], n: &str| rows.iter().find(|w| w.number == n).cloned();
-    let w = row(&card.lengths, "101.8").expect("101.8 gets a way");
-    assert!(
-        w.length.is_some() && w.was.is_none() && w.ends == "-101Q1:2 → -103F1:1",
-        "{w:?}"
-    );
+    // The wire from -101Q1:2 to -103F1:1 gets a way.
+    let w = (card.lengths.iter())
+        .find(|w| w.ends == "-101Q1:2 → -103F1:1")
+        .cloned()
+        .expect("-101Q1:2 → -103F1:1 gets a way");
+    assert!(w.length.is_some() && w.was.is_none(), "{w:?}");
     let typed = row(&card.typed, "101.1").expect("101.1 keeps its typed length");
     assert_eq!(typed.typed, Some(ew_units::Nm::from_mm(400)));
     assert!(typed.length.is_some());
@@ -89,7 +90,7 @@ fn routes_card_on_902_and_its_apply() {
     );
     let duct = card.ducts.iter().find(|d| d.label == "Duct 1").expect("duct 1");
     assert!(duct.size == "40×60" && !duct.over && duct.limit == 60, "{duct:?}");
-    assert!(card.ways.iter().any(|w| w.wire == wire(&s, "101.8")));
+    assert!(card.ways.iter().any(|way| way.wire == wire(&s, &w.number)));
     assert!(
         s.cabinet_route("101", false).is_none(),
         "a schematic page shows no cabinet"
@@ -102,7 +103,7 @@ fn routes_card_on_902_and_its_apply() {
     assert!(again.laid().next().is_none() && again.holding > 0, "{again:?}");
     let (all, _) = s.cabinet_route("902", true).unwrap().unwrap();
     assert!(
-        row(&all.lengths, "101.9").is_some(),
+        row(&all.lengths, &w.number).is_some(),
         "the tick plans every wire again"
     );
 }
@@ -799,15 +800,15 @@ fn routes_card_names_an_unfinished_wire_without_a_way() {
     let w = card
         .without
         .iter()
-        .find(|w| w.number == "101.8")
-        .expect("101.8 without a way");
+        .find(|w| w.ends == "-101Q1:2 → -103F1:1")
+        .expect("-101Q1:2 → -103F1:1 without a way");
     assert_eq!(w.reason_key(), Some("no_location"));
     assert!(
         words(w).contains("-103F1:1 is on a device without a location"),
         "{}",
         words(w)
     );
-    assert!(!card.site.iter().any(|x| x.number == "101.8"), "not made on site");
+    assert!(!card.site.iter().any(|x| x.wire == w.wire), "not made on site");
     // The first interruption point of the sample renamed: its wires end open.
     let once = std::cell::Cell::new(false);
     let card = card_of(&|r| match r {

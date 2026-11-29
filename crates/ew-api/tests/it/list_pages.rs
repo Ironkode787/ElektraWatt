@@ -693,7 +693,7 @@ fn a_strip_whose_field_side_differs_per_terminal_says_so() {
 }
 
 /// A strip of a location the package does not build is named in no sentence of the sides: -X1021 moved to +FLD with
-/// its terminals; -X1031 and -X1041 are said as before.
+/// its terminals leaves the sample's other strips, all of one kind, said for every terminal.
 #[test]
 fn a_strip_fitted_elsewhere_is_not_named() {
     let s = sample_with_strip("-X1021", |d, field| {
@@ -704,7 +704,7 @@ fn a_strip_fitted_elsewhere_is_not_named() {
     assert!(
         says(
             &notes,
-            "On -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field."
+            "On a terminal Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field."
         ),
         "{notes:#?}"
     );

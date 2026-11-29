@@ -86,7 +86,7 @@ cross-reference links:
 
 ```console
 $ ew export pdf fixtures/sample/sample.ew --out out/sample.pdf
-PDF written to out/sample.pdf: 48 pages, 232 links
+PDF written to out/sample.pdf: 48 pages, 235 links
 252 page findings: 252 empty fields in a frame or title block
 ```
 

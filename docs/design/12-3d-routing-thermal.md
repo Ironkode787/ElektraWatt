@@ -181,8 +181,8 @@ the duct's centreline; the **climb** the difference between the pin's height and
 
 **A direct way.** Between two pins of one device, or of two devices that stand side by side on one rail (no footprint
 between them), a wire may run straight from pin to pin over the fronts: across plus along, plus the difference of the
-two heights. Route takes it where it is shorter than the way through the ducts: the sample's jumper 101.14 from
--101G1:+1 to -101G1:+2, and 101.12 from -101F1:2 to -101G1:L, run so.
+two heights. Route takes it where it is shorter than the way through the ducts: the sample's jumper 101.15 from
+-101G1:+1 to -101G1:+2, and 101.13 from -101F1:2 to -101G1:L, run so.
 
 **To the door.** A wire to a device in a door (§2.8) runs through the ducts to the end or the corner of a duct from
 which the rest is shortest; from there in free air to the plate's edge on the door's hinge side
@@ -412,8 +412,7 @@ EW-LAY-011's (§8.5), not EW-MFG-001's.
 
 | Wire | Way | Run | Length |
 |---|---|---|---|
-| 101.4, -X1011:PE (clamp a) to -101G1:PE | down 117.5 into duct 1, climb 2.5, along 156.1, back across -101G1's front 185, climb 32.5 | 493.6 | 595 (+ 2 × 50, rounded up) |
-| 101.14, -101G1:+1 to -101G1:+2 | direct, along the bottom edge | 15.0 | 115 |
+| 101.15, -101G1:+1 to -101G1:+2 | direct, along the bottom edge | 15.0 | 115 (+ 2 × 50) |
 | 104.3, -104A1-A1:M to -104E1:X2 in the door | back across the module's front 220, climb 15, along duct 1 to its hinge end 112.5, free air 25, along the door 380 (300 from the hinge, 80 up), up the lamp 20 | 772.5 | 1,175 (+ 2 × 50 + 300 loop) |
 
 ---

@@ -544,8 +544,8 @@ fn cables_on_no_page_or_placed_by_a_core_keep_their_scope_in_edits_and_renumberi
         "command.run",
         json!({"cmd": "numbering.renumber", "params": {"scope": "project"}}),
     );
-    // The cable placed by a core on 103 counts among that page's W devices, the earth stud -103W2 (W: EN 81346-2) among
-    // them.
-    assert_eq!(new(&mut s), ["-102W1", "-103W2", "-W1", "-W2"]);
+    // The cables placed by a core on 101 and 103 count among those pages' W devices, the earth studs -101W2 and -103W2
+    // (W: EN 81346-2) among them.
+    assert_eq!(new(&mut s), ["-101W2", "-102W1", "-103W2", "-W1", "-W2"]);
     s.shutdown();
 }
