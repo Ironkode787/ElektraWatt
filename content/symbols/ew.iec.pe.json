@@ -3,8 +3,8 @@
   "id": "e2d6945d-b52e-5352-895b-2082f52163cf",
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "7fd3e88f-ffb6-5c63-ab19-f5236457f89b",
-  "version": "0.1.2",
-  "sha256": "sha256:9169046c315382b19efd1940f181ea8ed9fe629e2d1829bfb1468f1ad56d222a",
+  "version": "0.1.3",
+  "sha256": "sha256:adf4409c639b8de40a7a971486cb7420af4f657fcb9e2a65b7aa1fe3cd5028a3",
   "meta": {
     "key": "ew.iec.pe",
     "licence": "CC-BY-SA-4.0",
@@ -124,7 +124,8 @@
         6000000,
         2000000
       ],
-      "align": "middle_left"
+      "align": "middle_left",
+      "visible": true
     },
     {
       "kind": "function_text",

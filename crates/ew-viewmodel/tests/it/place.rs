@@ -1187,6 +1187,30 @@ fn column_numbering(s: &mut ShellModel) {
     );
 }
 
+/// A device's symbol shows its tag: an earth stud placed by the Place tool (EW-GEN-EST-6, drawn with the protective
+/// earth symbol) prints its tag beside it, as every placed device does; the same symbol drawn for no part is an earth
+/// connection, which has no tag to print (doc 03 §8.2, item 0).
+#[test]
+fn an_earth_stud_placed_by_the_place_tool_prints_its_tag() {
+    let tmp = Tmp::new("stud-tag");
+    let mut s = shell(&tmp, "102");
+    let before: Vec<_> = tables(&s).reps.iter().map(|r| r.id).collect();
+    done(&mut s, "cursor.set", json!({"x_mm": 200.0, "y_mm": 80.0}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-EST-6"}));
+    done(&mut s, "canvas.activate", json!({"alt": true}));
+    done(&mut s, "ui.dismiss", json!({}));
+    let stud = tables(&s)
+        .reps
+        .iter()
+        .find(|r| !before.contains(&r.id))
+        .expect("the stud")
+        .clone();
+    assert!(stud.symbol_key.starts_with("ew.iec.pe"), "{}", stud.symbol_key);
+    assert!(stud.tag_at.is_some(), "the stud prints its tag");
+    s.shutdown();
+}
+
 /// The end-to-end flow of an existing device: with a numbering scheme that prints the column, the keyboard
 /// move of -101F1 to the right keeps a preview that names its tag change, and the page tables give the device's
 /// printed tag position (`TableRep::tag_at`), by its body.

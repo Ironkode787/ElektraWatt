@@ -958,11 +958,6 @@
 {"action":"place.pick","params":{"part":"EW-GEN-EST-6"}}
 {"action":"canvas.activate","params":{"alt":true}}
 {"action":"ui.dismiss","params":{}}
-{"action":"tool.select","params":{}}
-{"action":"canvas.press","params":{"x_mm":108.952,"y_mm":75.0}}
-{"action":"canvas.release","params":{"x_mm":108.952,"y_mm":75.0}}
-{"action":"props.set","params":{"row":"representation/text_slots","value":"[{\"slot\":0,\"visible\":true}]"}}
-{"action":"ui.dismiss","params":{}}
 {"action":"tool.wire","params":{}}
 {"action":"cursor.set","params":{"x_mm":56.762,"y_mm":67.2}}
 {"action":"canvas.activate","params":{}}
@@ -1013,12 +1008,6 @@
 {"action":"page.goto","params":{"folio":"902"}}
 {"action":"layout.route","params":{}}
 {"action":"preview.apply","params":{}}
-{"action":"page.goto","params":{"folio":"103"}}
-{"action":"tool.select","params":{}}
-{"action":"canvas.press","params":{"x_mm":103.734,"y_mm":142.85}}
-{"action":"canvas.release","params":{"x_mm":103.734,"y_mm":142.85}}
-{"action":"props.set","params":{"row":"representation/text_slots","value":"[{\"slot\":0,\"visible\":true}]"}}
-{"action":"ui.dismiss","params":{}}
 {"action":"page.goto","params":{"folio":"904"}}
 {"action":"tool.select","params":{}}
 {"action":"canvas.press","params":{"x_mm":115.895,"y_mm":50.472}}
