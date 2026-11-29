@@ -113,3 +113,140 @@ fn a_wire_without_a_number_is_titled_in_words() {
         ew_api::output::UNNUMBERED_WIRE
     );
 }
+
+#[test]
+fn every_numbered_wire_prints_its_number_at_least_once_on_its_page() {
+    use ew_derive::{WireRecordSet, connection_number, cp_label, drawn_path};
+    use ew_schema::Page;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    let s = crate::common::sample();
+    let q = s.query();
+    let page_104: ew_ids::Id<Page> = q
+        .pages()
+        .iter()
+        .find(|(_, p)| p.folio.number == 104)
+        .map(|(id, _)| id)
+        .expect("folio 104");
+
+    // Collect every wire number shown on page 104 (splitting comma-separated shared labels).
+    let mut shown_on_104: BTreeSet<String> = BTreeSet::new();
+    let mut conn_labels_on_104: Vec<(Vec<(i64, i64)>, String)> = Vec::new();
+    for cid in q.idx().connections_by_page(page_104) {
+        if let Some(label) = connection_number(&q, cid) {
+            for part in label.split(", ") {
+                shown_on_104.insert(part.to_owned());
+            }
+            if let Some(c) = q.connections().get(cid)
+                && let Some(pts) = drawn_path(&q, c, page_104)
+            {
+                let mut coords: Vec<(i64, i64)> = pts.iter().map(|p| (p.x.0, p.y.0)).collect();
+                if coords.first() > coords.last() {
+                    coords.reverse();
+                }
+                conn_labels_on_104.push((coords, label));
+            }
+        }
+    }
+    conn_labels_on_104.sort_by(|a, b| a.0.cmp(&b.0));
+
+    // Find the two shared wires on page 104 by their endpoints (never pinning wire numbers or IDs).
+    let has_end =
+        |w: &ew_derive::PhysicalWire, target: &str| w.ends.iter().any(|e| cp_label(&q, e.cp) == target);
+    let records = q.get::<WireRecordSet>(());
+    for (a_end, b_end) in [("-104A1:L+", "-X1041:1/a"), ("-104A1:M", "-104E2:X2")] {
+        let rec = records
+            .iter()
+            .find(|r| {
+                (has_end(&r.wire, a_end) && has_end(&r.wire, b_end))
+                    || (has_end(&r.wire, b_end) && has_end(&r.wire, a_end))
+            })
+            .unwrap_or_else(|| panic!("wire between {a_end} and {b_end}"));
+        let num = rec
+            .number
+            .as_deref()
+            .expect("target shared wire has a wire number");
+        assert!(
+            shown_on_104.contains(num),
+            "wire {num} ({a_end} -> {b_end}) must be printed on page 104, saw {shown_on_104:?}"
+        );
+    }
+
+    // Every numbered wire that has a non-zero drawn stretch on a page must appear on that page.
+    let numbers = q.get::<WireNumbers>(());
+    for (pid, page) in q.pages().iter() {
+        let mut printed_on_page: BTreeSet<String> = BTreeSet::new();
+        let mut page_conns: BTreeSet<ew_ids::Id<ew_schema::Connection>> = BTreeSet::new();
+        for cid in q.idx().connections_by_page(pid) {
+            if let Some(label) = connection_number(&q, cid) {
+                for part in label.split(", ") {
+                    printed_on_page.insert(part.to_owned());
+                }
+            }
+            if let Some(c) = q.connections().get(cid)
+                && let Some(pts) = drawn_path(&q, c, pid)
+                && pts.windows(2).any(|w| w[0] != w[1])
+            {
+                page_conns.insert(cid);
+            }
+        }
+        for rec in records.iter() {
+            if rec.wire.constituents.iter().any(|c| page_conns.contains(c))
+                && let Some(n) = numbers.number(rec.wire.id)
+            {
+                assert!(
+                    printed_on_page.contains(&n.label),
+                    "wire {} on folio {} has a stretch there but is nowhere in {printed_on_page:?}",
+                    n.label,
+                    page.folio.number
+                );
+            }
+        }
+    }
+
+    // Copy page 104 and verify the stretch labels match by geometry (UUID-independent).
+    let (project, rec_list, lib) = crate::common::sample_records();
+    let mut s_copy = crate::common::session_of(project, rec_list, lib);
+    let plan = s_copy
+        .copy_pages(&ew_api::PageCopySpec {
+            pages: vec![page_104.as_uuid()],
+            folios: ew_api::CopyFolios::Offset(100),
+            structure: Vec::new(),
+            rename: Vec::new(),
+        })
+        .expect("page.copy plan");
+    let preview = s_copy.preview(&plan.command).expect("page.copy preview");
+    s_copy.commit(preview).expect("page.copy commit");
+    let qc = s_copy.query();
+    let copied_page = qc
+        .pages()
+        .iter()
+        .find(|(_, p)| p.folio.number == 204)
+        .map(|(id, _)| id)
+        .expect("copied folio 204");
+    let mut conn_labels_on_copy: Vec<(Vec<(i64, i64)>, usize)> = Vec::new();
+    let mut map_by_coords: BTreeMap<Vec<(i64, i64)>, String> = BTreeMap::new();
+    for cid in qc.idx().connections_by_page(copied_page) {
+        if let Some(label) = connection_number(&qc, cid)
+            && let Some(c) = qc.connections().get(cid)
+            && let Some(pts) = drawn_path(&qc, c, copied_page)
+        {
+            let mut coords: Vec<(i64, i64)> = pts.iter().map(|p| (p.x.0, p.y.0)).collect();
+            if coords.first() > coords.last() {
+                coords.reverse();
+            }
+            let count = label.split(", ").count();
+            conn_labels_on_copy.push((coords.clone(), count));
+            map_by_coords.insert(coords, label);
+        }
+    }
+    conn_labels_on_copy.sort_by(|a, b| a.0.cmp(&b.0));
+    let orig_counts: Vec<(Vec<(i64, i64)>, usize)> = conn_labels_on_104
+        .iter()
+        .map(|(pts, l)| (pts.clone(), l.split(", ").count()))
+        .collect();
+    assert_eq!(
+        orig_counts, conn_labels_on_copy,
+        "same stretch assignments on copied page: orig={conn_labels_on_104:?} copy={map_by_coords:?}"
+    );
+}

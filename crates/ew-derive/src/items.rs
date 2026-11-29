@@ -21,10 +21,11 @@
 //!   connection a wire-marker item lists draws no marker of its own; the item draws the group whenever one of its
 //!   connections would show a marker ([`group_marker`]).
 //! - **Wire numbers on the page**: `settings.extra.drawing.wire_numbers`; on, every connection prints the
-//!   number of the wire it stands for ([`connection_number`], [`connection_wire`]); a core prints none (its cable and
-//!   core name it). A fluid line prints its line tag (FR-FLU-011) whenever it has one, under the project's line-tag
-//!   scheme or frozen, as the Fluid settings promise (the tubes of a project tagged by page and counter showed no tag
-//!   on the page).
+//!   number of the wire it stands for ([`connection_number`], [`connection_wire`], [`PageWireNumbers`]), and a wire
+//!   whose stretches on the page are all led by earlier-numbered wires is appended after `", "` on its longest drawn
+//!   stretch on the page; a core prints none (its cable and core name it). A fluid line prints its line tag (FR-FLU-011)
+//!   whenever it has one, under the project's line-tag scheme or frozen, as the Fluid settings promise (the tubes of a
+//!   project tagged by page and counter showed no tag on the page).
 //! - **Group text** (FR-CON-039): the distinct effective cross-sections in list order joined by `/`, then one colour
 //!   code per connection in list order: `2.5 BK BU`, `1.5 DBU DBU WH WH`.
 //! - **Captions**: a structure box prints its caption and, with `external`, ` (<external>)` as the external
@@ -32,7 +33,8 @@
 //! - **Stale entries**: a wire marker that lists a deleted connection or one of another page (a file of a build before
 //!   part 4a): every function here ignores the entry.
 
-use std::collections::BTreeSet;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ew_ids::Id;
@@ -466,8 +468,9 @@ pub fn connection_marker(q: &Q, c: &Connection, grouped: bool) -> Option<String>
 
 /// The number a connection prints on the page: a fluid line's line tag where it has one
 /// ([`crate::line_tag`]); else, with the project's `drawing.wire_numbers` on, the printed number of the wire it stands
-/// for ([`connection_wire`]); `None` with the setting off, and for a connection that forms no numbered wire (a cable's
-/// core, which its cable and core name; a bridge; a fluid line without a tag).
+/// for ([`PageWireNumbers`], or [`connection_wire`] for a connection without a page); `None` with the setting off, and
+/// for a connection that forms no numbered wire (a cable's core, which its cable and core name; a bridge; a fluid line
+/// without a tag).
 pub fn connection_number(q: &Q, c: Id<Connection>) -> Option<String> {
     if let Some(line) = q.connections().get(c)
         && matches!(line.kind, ConnectionKind::Fluid(_))
@@ -477,10 +480,123 @@ pub fn connection_number(q: &Q, c: Id<Connection>) -> Option<String> {
     if !q.get::<DrawingSettingsQ>(()).wire_numbers {
         return None;
     }
+    if let Some(page) = q.connections().get(c).and_then(|conn| conn.page) {
+        return q.get::<PageWireNumbers>(page).get(&c).cloned();
+    }
     let wire = connection_wire(q, c)?;
     q.get::<crate::WireNumbers>(())
         .number(wire)
         .map(|n| n.label.clone())
+}
+
+/// `page_wire_numbers(page)`: the printed wire number label of each electrical connection on `page`
+/// (`drawing.wire_numbers` aside, read by [`connection_number`]). Every connection keeps the first wire it stands for
+/// in numbering order, and any wire that has at least one drawn stretch on `page` whose stretches are all led by
+/// earlier-numbered wires is appended after `", "` on its longest drawn stretch on `page`. Policy Cold.
+#[derive(Debug)]
+pub struct PageWireNumbers;
+
+type StretchGeom = (i64, i64, i64, i64, (i64, i64), (i64, i64), usize);
+
+struct PageStretch {
+    cid: Id<Connection>,
+    wires: Vec<(usize, Id<Connection>)>,
+    len: i128,
+    geom: StretchGeom,
+}
+
+fn stretch_geom(pts: &[Pt2]) -> (i128, StretchGeom) {
+    let len = pts.windows(2).fold(0i128, |acc, w| {
+        acc + i128::from(w[1].x.0 - w[0].x.0).abs() + i128::from(w[1].y.0 - w[0].y.0).abs()
+    });
+    let (min_x, min_y, max_x, max_y) = pts
+        .iter()
+        .fold((i64::MAX, i64::MAX, i64::MIN, i64::MIN), |(x0, y0, x1, y1), p| {
+            (x0.min(p.x.0), y0.min(p.y.0), x1.max(p.x.0), y1.max(p.y.0))
+        });
+    let a = (pts[0].x.0, pts[0].y.0);
+    let b = (pts[pts.len() - 1].x.0, pts[pts.len() - 1].y.0);
+    let (e0, e1) = if a <= b { (a, b) } else { (b, a) };
+    (len, (min_x, min_y, max_x, max_y, e0, e1, pts.len()))
+}
+
+impl Query for PageWireNumbers {
+    type Key = Id<Page>;
+    type Value = BTreeMap<Id<Connection>, String>;
+    const FAMILY: &'static str = "page_wire_numbers";
+    const POLICY: Policy = Policy::Cold;
+
+    fn run(q: &Q, key: &Id<Page>) -> Arc<BTreeMap<Id<Connection>, String>> {
+        let numbers = q.get::<crate::WireNumbers>(());
+        let conns = q.connections();
+        let mut assigned: BTreeMap<Id<Connection>, Vec<Id<Connection>>> = BTreeMap::new();
+        let mut stretches: Vec<PageStretch> = Vec::new();
+        let mut printed: BTreeSet<Id<Connection>> = BTreeSet::new();
+        let mut on_page: Vec<(usize, Id<Connection>)> = Vec::new();
+
+        for cid in q.idx().connections_by_page(*key) {
+            let Some(c) = conns.get(cid) else {
+                continue;
+            };
+            if matches!(c.kind, ConnectionKind::Fluid(_)) {
+                continue;
+            }
+            let mut wires: Vec<(usize, Id<Connection>)> = q
+                .get::<ConnWireProps>(cid)
+                .iter()
+                .filter_map(|(w, _)| numbers.number(*w).and(numbers.position(*w)).map(|at| (at, *w)))
+                .collect();
+            wires.sort_unstable();
+            wires.dedup();
+            if wires.is_empty() {
+                continue;
+            }
+            assigned.insert(cid, vec![wires[0].1]);
+            let Some(pts) = crate::drawn_path::stretch_points(q, c, *key) else {
+                continue;
+            };
+            let (len, geom) = stretch_geom(&pts);
+            if len > 0 {
+                printed.insert(wires[0].1);
+                on_page.extend(wires.iter().copied());
+                stretches.push(PageStretch {
+                    cid,
+                    wires,
+                    len,
+                    geom,
+                });
+            }
+        }
+
+        on_page.sort_unstable();
+        on_page.dedup();
+        for (_, w) in on_page {
+            if printed.contains(&w) {
+                continue;
+            }
+            if let Some(best) = stretches
+                .iter()
+                .filter(|s| s.wires.iter().any(|(_, x)| *x == w))
+                .min_by_key(|s| (Reverse(s.len), s.geom, s.cid))
+            {
+                if let Some(list) = assigned.get_mut(&best.cid) {
+                    list.push(w);
+                }
+            }
+        }
+
+        let mut out = BTreeMap::new();
+        for (cid, ws) in assigned {
+            let labels: Vec<&str> = ws
+                .into_iter()
+                .filter_map(|w| numbers.number(w).map(|n| n.label.as_str()))
+                .collect();
+            if !labels.is_empty() {
+                out.insert(cid, labels.join(", "));
+            }
+        }
+        Arc::new(out)
+    }
 }
 
 /// The numbered physical wire a connection stands for: of the wires it belongs to (several where it is a stretch they

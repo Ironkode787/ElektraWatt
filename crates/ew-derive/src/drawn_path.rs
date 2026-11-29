@@ -122,7 +122,16 @@ pub fn on_segment(p: Pt2, a: Pt2, b: Pt2) -> bool {
 /// `None` when it is no wire there: it belongs to another page (or none), an end is not drawn on `page`, or it has no
 /// stored route (unrouted).
 pub fn drawn_path(q: &Q, c: &Connection, page: Id<Page>) -> Option<Vec<Pt2>> {
-    if c.page != Some(page) || c.route.is_empty() {
+    if c.route.is_empty() {
+        return None;
+    }
+    stretch_points(q, c, page)
+}
+
+/// The path connection `c` takes between its resolved ends on `page` along its stored route (or directly between its
+/// ends when unrouted); `None` when it belongs to another page or an end is not drawn on `page`.
+pub(crate) fn stretch_points(q: &Q, c: &Connection, page: Id<Page>) -> Option<Vec<Pt2>> {
+    if c.page != Some(page) {
         return None;
     }
     let grid = page_grid(q, page);

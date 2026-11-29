@@ -94,7 +94,6 @@ Rows for M4, manufacturing and the 2D/3D panel ([ROADMAP.md](../../ROADMAP.md)).
 - FT-2369 `fixtures`: The sample's earth stud -103W2 on page 103 shows no tag, where the stud -101W2 on page 101 and every other device show theirs.
 - FT-2372 `fixtures`: The sample's valve island -201K1 has its bus cable and its tubes and no supply: no wire brings 24 V and 0 V to its node and its coils, on page 201 or on the wire list, so a fitter leaves it unwired.
 - FT-2373 `content`: The earth stud EW-GEN-EST-6 is described as a stud "with two nuts" while the hole table gives its hole as "Ø 5.0, tap M6": a fitter reads a clearance hole with a nut behind against a tapped hole. The description says how it is fixed (screwed into its tapped hole, locked with the first nut), and in which order its lugs lie where several land on it.
-- FT-2376 `ew-derive`: A wire whose every drawn stretch is shared with a wire numbered before it prints its number nowhere on its page: the sample's 104.8 and 104.9 on page 104, whose stretches print 101.17 and 101.20. A shared stretch names the first of its wires; a wire wants its number once on the page.
 - FT-2377 `fixtures`: The sample's main switch on rail 1 and its handle in the door stand 2.7 mm apart across the cabinet (the switch's centre 140.2 mm from the enclosure's side, the handle's hole at X 137.5), so the shaft does not line up.
 
 ## M5

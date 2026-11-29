@@ -155,10 +155,10 @@ pub use index::{
 pub use ip::{IpInfoOf, IpPairing, IpPairingQ};
 // Page items and structure boxes, derived.
 pub use items::{
-    BINDABLE, CableMark, IpStructure, RepStructureBox, SYMBOL_BINDABLE, bound_text, box_caption, cable_mark,
-    cable_size_text, connection_marker, connection_number, connection_wire, effective_marker_text, free_text,
-    group_marker, grouped_connections, live_connections, marker_mode, outline_contains, shows_marker,
-    strips_named_on,
+    BINDABLE, CableMark, IpStructure, PageWireNumbers, RepStructureBox, SYMBOL_BINDABLE, bound_text,
+    box_caption, cable_mark, cable_size_text, connection_marker, connection_number, connection_wire,
+    effective_marker_text, free_text, group_marker, grouped_connections, live_connections, marker_mode,
+    outline_contains, shows_marker, strips_named_on,
 };
 pub use joins::{JoinWiring, cp_label, cp_pin, cp_tag_from, wire_join};
 pub use links::{
