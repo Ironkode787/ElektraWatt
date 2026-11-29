@@ -336,7 +336,11 @@ pub struct TemplatesDialog {
 /// as the start page's card says it ("its folder was not found"), a folder that holds no project says so.
 fn summary_words(dir: &Path) -> (String, usize, bool) {
     if !dir.is_dir() {
-        return (strings::text(key!("template-folder-missing")).to_owned(), 0, false);
+        return (
+            strings::text(key!("template-folder-missing")).to_owned(),
+            0,
+            false,
+        );
     }
     match template_summary(dir) {
         Ok(s) => (brings(&s), s.pages, true),

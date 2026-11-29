@@ -423,7 +423,11 @@ fn the_company_standards_buttons_carry_their_icons() {
     let icons = |b: &[ew_viewmodel::dialogs::DialogButton]| b.iter().map(|b| b.icon).collect::<Vec<_>>();
     done(&mut shell, "templates.open", json!({}));
     let empty = spec(shell.dialog().expect("the dialog"), &shell);
-    assert_eq!(empty.primary.icon, Some("plus"), "New company standard… of the empty state");
+    assert_eq!(
+        empty.primary.icon,
+        Some("plus"),
+        "New company standard… of the empty state"
+    );
     assert_eq!(icons(&empty.start), [Some("folder-plus")]);
     done(&mut shell, "ui.dismiss", json!({}));
     let dir = tmp.0.join("standard.ew");

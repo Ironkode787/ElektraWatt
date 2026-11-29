@@ -78,7 +78,10 @@ fn the_start_pages_bar_is_its_tab_row_and_project_shows_its_commands_as_a_popove
     settle(&mut h);
     assert!(under_the_bar(&h, &templates), "Templates in the popover");
     assert!(under_the_bar(&h, &parts), "Parts in the popover");
-    assert!(selected(&h, "Project"), "the popover's tab is marked while it shows");
+    assert!(
+        selected(&h, "Project"),
+        "the popover's tab is marked while it shows"
+    );
     h.key_press(egui::Key::Escape);
     settle(&mut h);
     assert!(!under_the_bar(&h, &templates), "Escape closes the popover");

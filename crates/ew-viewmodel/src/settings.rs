@@ -758,7 +758,9 @@ fn recent<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<RecentEntry>, D:
             let toml::Value::Table(entry) = item else {
                 return None;
             };
-            let path = (entry.get("path")?.as_str()).filter(|p| !p.trim().is_empty())?.to_owned();
+            let path = (entry.get("path")?.as_str())
+                .filter(|p| !p.trim().is_empty())?
+                .to_owned();
             let opened_ms = (entry.get("opened_ms").and_then(toml::Value::as_integer))
                 .and_then(|ms| u64::try_from(ms).ok());
             Some(RecentEntry { path, opened_ms })
