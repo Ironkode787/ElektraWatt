@@ -5,8 +5,7 @@
 //! a module part that nothing draws is listed greyed in the next project's station catalogue. Not here: making parts
 //! in the window by clicks and keys, placing them and their buses (`ew-ui`'s `own_parts.rs`).
 
-use crate::common::{Tmp, done};
-
+use crate::common::{Tmp, cursor, done, failed, grid_point, new_project as blank_project, tables};
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
@@ -97,6 +96,69 @@ fn a_variant_row_left_without_its_name_is_refused_naming_it() {
         foot.as_deref()
             .is_some_and(|f| f.starts_with("Name of the variant: Row 1")),
         "{foot:?}"
+    );
+    s.shutdown();
+}
+
+/// FT-2370: a Save in Parts refused by the project's update command reports the command's refusal in window words,
+/// never `" could not be written: command ..."` or with a missing library/file name.
+#[test]
+fn refused_part_save_reports_refusal_in_window_words_without_unnamed_write() {
+    let tmp = Tmp::new("own-parts-save-refusal");
+    let mut s = blank_project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "module"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "DI-4S"),
+        ("plc.kind", "di"),
+        ("plc.count", "4"),
+        ("plc.pin_of", "{n+1}"),
+        ("plc.l_plus", "L+"),
+        ("plc.m", "M"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "DI-4S"}));
+    for k in [(20, 20), (40, 30)] {
+        let p = grid_point(&s, k);
+        cursor(&mut s, p);
+        done(&mut s, "canvas.activate", json!({}));
+    }
+    done(&mut s, "tool.select", json!({}));
+    let p = grid_point(&s, (60, 50));
+    cursor(&mut s, p);
+    done(&mut s, "tool.place", json!({}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-PB-1", "letter": "S"}),
+    );
+    done(&mut s, "canvas.activate", json!({"alt": true}));
+    done(&mut s, "tool.select", json!({}));
+    let t = tables(&s);
+    let from = t.cps.iter().find(|c| c.label.ends_with(":L+")).expect("L+").at;
+    let to = t.cps.iter().find(|c| c.label.ends_with(":13")).expect("13").at;
+    done(&mut s, "tool.wire", json!({}));
+    for at in [from, to] {
+        cursor(&mut s, at);
+        done(&mut s, "canvas.activate", json!({}));
+    }
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "parts.open", json!({"part": "DI-4S"}));
+    done(&mut s, "parts.field", json!({"field": "plc.l_plus", "value": ""}));
+    done(&mut s, "parts.field", json!({"field": "plc.m", "value": ""}));
+    let words = failed(&mut s, "parts.save", json!({}));
+    assert!(!words.starts_with(' '), "leading space / missing name: {words:?}");
+    assert!(
+        !words.contains("could not be written") && !words.contains("command `"),
+        "raw write/command leak: {words:?}"
+    );
+    assert!(
+        words.starts_with("The update takes away pins that something is connected to;")
+            || words.starts_with("the update takes away pins that something is connected to;"),
+        "{words:?}"
     );
     s.shutdown();
 }

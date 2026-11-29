@@ -1386,6 +1386,9 @@ impl ShellModel {
         }
         let out = match session.set_draft_field(&mut open.sheet, &field, &value) {
             Err(PartDraftError::Refused(_)) => failed(key!("error-part-field"), &[&field]),
+            Err(PartDraftError::Command(e)) => Outcome::Failed {
+                message: super::tools::command_error_words(&e),
+            },
             Ok(()) | Err(PartDraftError::Field(_)) => Outcome::Done,
         };
         if out == Outcome::Done {

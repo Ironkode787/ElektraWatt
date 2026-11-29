@@ -551,10 +551,15 @@ impl Session {
         self.libraries_mut()
             .remove(library, Kind::Part, &[item])
             .map_err(|e| {
+                let lib_name = if mine.name.trim().is_empty() {
+                    self.library_name(library)
+                } else {
+                    mine.name
+                };
                 PartDraftError::Field(message(
                     "part",
                     key!("error-part-library"),
-                    &[&mine.name, &e.to_string()],
+                    &[&lib_name, &e.to_string()],
                 ))
             })?;
         let q = self.query();

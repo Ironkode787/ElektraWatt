@@ -529,7 +529,7 @@ fn the_part_editor_refuses_with_a_message() {
             d.message(field).cloned(),
             Some(match &typed {
                 PartDraftError::Field(m) => m.clone(),
-                PartDraftError::Refused(_) => panic!("a field"),
+                PartDraftError::Refused(_) | PartDraftError::Command(_) => panic!("a field"),
             })
         );
         let saved = s.part_edit_command(&d).unwrap_err();

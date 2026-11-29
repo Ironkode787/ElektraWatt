@@ -821,3 +821,31 @@ fn keep_where_my_parts_cannot_be_made_says_where_and_why() {
     assert_eq!(m.key, "error-part-keep-not-made", "{m:?}");
     assert!(m.args[0].contains("blocked"), "{m:?}");
 }
+
+/// FT-2370: a refused Save when the target library is missing from the registry's list names the library instead of
+/// leaving `{ $p0 }` empty (which printed `" could not be written: …"`).
+#[test]
+fn unwritable_unnamed_library_names_itself_on_save() {
+    let tmp = ew_testdir::Tmp::new("parts-place-unnamed-lib");
+    let mut s = project(&tmp.0);
+    terminal(&mut s, "TB-OWN-RO", true);
+    let mut sheet = s
+        .part_draft(copy_of(&s, "TB-OWN-RO"))
+        .expect("project draft of My parts copy");
+    s.set_draft_field(&mut sheet, "description", "edited")
+        .expect("description");
+    let save = s.own_parts_save(&[&sheet]).expect("planned");
+    // Drop the writable library from the registry before write_own_save runs, simulating an unmounted/gone target.
+    let gone = ew_api::library::LibraryTiers::under(
+        &tmp.0.join("gone_user"),
+        &tmp.0.join("gone_cache"),
+        vec![],
+        vec![],
+    );
+    *s.libraries_mut() = ew_api::library::Registry::open(&gone).unwrap();
+    let Err(ew_api::PartDraftError::Field(m)) = s.write_own_save(&save) else {
+        panic!("expected write error");
+    };
+    assert_eq!(m.key, "error-part-library", "{m:?}");
+    assert_eq!(m.args[0], "My parts", "{m:?}");
+}

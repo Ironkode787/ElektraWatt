@@ -1405,8 +1405,22 @@ impl ShellModel {
             .libraries()
             .into_iter()
             .find(|l| l.id == target)
-            .map(|l| l.name)
-            .unwrap_or_default();
+            .map(|l| {
+                if !l.name.trim().is_empty() {
+                    l.name
+                } else if !l.key.trim().is_empty() {
+                    l.key
+                } else {
+                    l.path
+                        .as_deref()
+                        .and_then(|p| p.file_name())
+                        .and_then(|n| n.to_str())
+                        .unwrap_or_default()
+                        .to_owned()
+                }
+            })
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| target.to_string());
         self.config.libraries = Some(tiers);
         // The libraries the place reads, the project's or (no project) its own over the libraries alone, are those it
         // was saved into: a piece takes it, the Symbols shelf lists it.

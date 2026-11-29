@@ -325,6 +325,9 @@ pub(super) fn draft_refusal(e: PartDraftError) -> Outcome {
         PartDraftError::Field(m) => Outcome::Failed {
             message: message_text(Key::run_time(m.key), &m.args),
         },
+        PartDraftError::Command(e) => Outcome::Failed {
+            message: super::tools::command_error_words(&e),
+        },
     }
 }
 

@@ -378,6 +378,7 @@ fn draft_words(e: PartDraftError) -> String {
             let args: Vec<&str> = m.args.iter().map(String::as_str).collect();
             strings::format(strings::Key::run_time(m.key), &args)
         }
+        PartDraftError::Command(e) => crate::shell::tools::command_error_words(&e),
     }
 }
 

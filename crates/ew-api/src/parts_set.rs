@@ -421,6 +421,10 @@ impl Session {
                 column: column(m),
                 message: crate::part_editor::message(&m.name(), key, &[]),
             },
+            PartDraftError::Command(e) => SetRefusal::Field {
+                column: column(m),
+                message: crate::part_editor::message(&m.name(), key!("error-part-value"), &[&e.to_string()]),
+            },
         };
         // The kind as a table spells it: any case, spaces or `-` for `_`.
         let kind = texts
@@ -534,7 +538,7 @@ impl Session {
                     .find(|m| m.name() == msg.field)
                     .cloned()
                     .unwrap_or_else(|| Member::field(&msg.field)),
-                PartDraftError::Refused(_) => Member::field("part"),
+                PartDraftError::Refused(_) | PartDraftError::Command(_) => Member::field("part"),
             };
             refused(&m, e)
         })?;

@@ -124,6 +124,8 @@ pub struct OwnSave {
     pub moved: Vec<(Uuid, Uuid)>,
     /// The documents to write, per library.
     writes: BTreeMap<Uuid, Vec<LibDocument>>,
+    /// The human-readable name of each library in `writes`, captured while the registry holds it.
+    names: BTreeMap<Uuid, String>,
 }
 
 impl Session {
@@ -196,7 +198,7 @@ impl Session {
                 item = serde_json::from_value(value).map_err(bad)?;
             }
             let failed = |e: String| {
-                let name = draft.library.clone().unwrap_or_default();
+                let name = self.library_name(lib);
                 (
                     i,
                     PartDraftError::Field(message("part", key!("error-part-library"), &[&name, &e])),
@@ -243,10 +245,7 @@ impl Session {
             .keys()
             .find(|l| !infos.iter().any(|i| i.id == **l && i.writable))
         {
-            let name = infos
-                .iter()
-                .find(|l| l.id == *lib)
-                .map_or_else(String::new, |l| l.name.clone());
+            let name = self.library_name(*lib);
             return Err((
                 0,
                 PartDraftError::Field(message(
@@ -293,6 +292,11 @@ impl Session {
         let forced: Vec<Uuid> = (kept.items.iter())
             .map(|i| ew_ids::v5::lib_copy_id::<Part>(lib, *i).as_uuid())
             .collect();
+        let target_name = writes
+            .keys()
+            .next()
+            .map(|l| self.library_name(*l))
+            .unwrap_or_else(|| self.library_name(lib));
         let (plan, command) = if held_new.is_empty() {
             let command = kept.moves.split_first().map(|(first, also)| {
                 let copies = docs.iter().filter_map(|d| serde_json::to_value(d).ok()).collect();
@@ -302,9 +306,10 @@ impl Session {
         } else {
             let plan = self
                 .update_keeping(&docs, &forced, &kept.moves, &[])
-                .map_err(|e| (0, PartDraftError::Field(self.save_error_words("", &e))))?;
+                .map_err(|e| (0, self.save_error(&target_name, &e)))?;
             (Some(plan), None)
         };
+        let names: BTreeMap<Uuid, String> = writes.keys().map(|l| (*l, self.library_name(*l))).collect();
         Ok(OwnSave {
             count,
             plan,
@@ -315,6 +320,7 @@ impl Session {
                 .collect(),
             moved: kept.moves,
             writes,
+            names,
         })
     }
 
@@ -325,13 +331,6 @@ impl Session {
     /// [`PartDraftError::Field`] on `part` when a library cannot be written; where a second library fails after the
     /// first was written, the message names the parts written and those not.
     pub fn write_own_save(&mut self, save: &OwnSave) -> Result<(), PartDraftError> {
-        let infos = self.libraries().libraries();
-        let name = |lib: &Uuid| {
-            infos
-                .iter()
-                .find(|l| l.id == *lib)
-                .map_or_else(String::new, |l| l.name.clone())
-        };
         let numbers = |docs: &[LibDocument]| -> Vec<String> {
             docs.iter()
                 .filter_map(|d| match d {
@@ -343,7 +342,13 @@ impl Session {
         let mut done: Vec<String> = Vec::new();
         for (lib, docs) in &save.writes {
             if let Err(e) = self.libraries_mut().write(*lib, docs) {
-                let why = message("part", key!("error-part-library"), &[&name(lib), &e.to_string()]);
+                let lib_name = save
+                    .names
+                    .get(lib)
+                    .filter(|s| !s.trim().is_empty())
+                    .cloned()
+                    .unwrap_or_else(|| self.library_name(*lib));
+                let why = message("part", key!("error-part-library"), &[&lib_name, &e.to_string()]);
                 let rest: Vec<String> = (save.writes.iter())
                     .skip_while(|(l, _)| *l != lib)
                     .flat_map(|(_, d)| numbers(d))

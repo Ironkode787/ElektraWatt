@@ -64,6 +64,8 @@ pub enum PartDraftError {
     Refused(&'static str),
     /// One field's message.
     Field(DraftMessage),
+    /// A command that saves or previews the edit was rejected, in the command's own keyed words.
+    Command(ew_commands::CmdError),
 }
 
 /// The sheet's draft: the editable members as texts, their messages, and the read-only members the
@@ -1337,8 +1339,8 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// As [`Session::part_edit_command`]; a refused preview is [`PartDraftError::Field`] on `part` with the
-    /// command's message.
+    /// As [`Session::part_edit_command`]; a refused preview is [`PartDraftError::Command`] with the command's
+    /// refusal.
     pub fn part_edit_plan(&self, draft: &PartSheet) -> Result<PartEditPlan, PartDraftError> {
         let command = self.part_edit_command(draft)?;
         let q = self.query();
@@ -1364,9 +1366,7 @@ impl Session {
                 ..ew_commands::EngineOptions::default()
             },
         );
-        let preview = engine.preview(&command).map_err(|e| {
-            PartDraftError::Field(message("part", key!("error-part-value"), &[&e.to_string()]))
-        })?;
+        let preview = engine.preview(&command).map_err(PartDraftError::Command)?;
         let after = self.query_over(preview.candidate());
         let (bom_removed, bom_added, bom_changed) = bom_changes(&q, &after);
         let lost = lost_sockets(&q, &after);

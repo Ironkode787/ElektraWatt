@@ -555,17 +555,33 @@ impl Session {
         })
     }
 
+    /// A non-empty human-readable name for library `lib`: its display name, else its key, else its directory file
+    /// name, else its identifier.
+    pub(crate) fn library_name(&self, lib: Uuid) -> String {
+        if let Some(info) = self.libraries().libraries().into_iter().find(|l| l.id == lib) {
+            for candidate in [
+                info.name.trim(),
+                info.key.trim(),
+                info.path
+                    .as_deref()
+                    .and_then(|p| p.file_name())
+                    .and_then(|n| n.to_str())
+                    .unwrap_or_default()
+                    .trim(),
+            ] {
+                if !candidate.is_empty() {
+                    return candidate.to_owned();
+                }
+            }
+        }
+        lib.to_string()
+    }
+
     /// Writes what `kept` keeps into My parts `lib` in one write and reads the closure of `refs` (the parts asked for)
     /// back from it: the documents a command embeds. Where the closure cannot be read, what was written is taken out
     /// again and the refusal names the part in words.
     pub(crate) fn write_kept(&mut self, lib: Uuid, kept: &Kept) -> Result<Vec<Value>, PartDraftError> {
-        let name = self
-            .libraries()
-            .libraries()
-            .into_iter()
-            .find(|l| l.id == lib)
-            .map(|l| l.name)
-            .unwrap_or_default();
+        let name = self.library_name(lib);
         if !kept.written.is_empty() {
             self.libraries_mut().write(lib, &kept.written).map_err(|e| {
                 PartDraftError::Field(message(
@@ -599,7 +615,7 @@ impl Session {
                         &[&name, &standing.join(", ")],
                     )));
                 }
-                Err(PartDraftError::Field(self.save_error_words(&name, &e)))
+                Err(self.save_error(&name, &e))
             }
         }
     }
@@ -621,6 +637,16 @@ impl Session {
                 )
             }
         })
+    }
+
+    /// Why a Save of a part could not read or update what it brings into the project: a command refusal carries the
+    /// command's own refusal ([`PartDraftError::Command`]); a library or version conflict names the part in words
+    /// ([`PartDraftError::Field`]).
+    pub(crate) fn save_error(&self, library: &str, e: &crate::ApiError) -> PartDraftError {
+        if let crate::ApiError::Cmd(cmd) = e {
+            return PartDraftError::Command(cmd.clone());
+        }
+        PartDraftError::Field(self.save_error_words(library, e))
     }
 
     /// Why a Save of a part could not read what it brings into the project, in words that name a part by its maker
