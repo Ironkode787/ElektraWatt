@@ -254,10 +254,11 @@ fn a_stale_marker_entry_is_ignored() {
     .unwrap();
     records.push(Record::PageItem(item));
     let s = crate::common::session_of(project, records, lib);
-    // The stale entry is ignored: the marker lists no live connection (102 holds no other page item).
+    // The stale entry is ignored: the marker lists no live connection (102 holds no other wire marker).
     let tables = s.page_tables("102").unwrap();
-    assert_eq!(tables.items.len(), 1);
-    assert!(tables.items[0].connections.is_empty());
+    let markers: Vec<_> = tables.items.iter().filter(|i| i.kind == "wire_marker").collect();
+    assert_eq!(markers.len(), 1);
+    assert!(markers[0].connections.is_empty());
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -472,6 +473,8 @@ fn colour_of(q: &Q, c: Id<Connection>) -> Option<String> {
 #[test]
 fn a_ticked_wire_always_prints_a_marker() {
     let mut s = sample();
+    // A project that prints no wire numbers: the sample, which prints them, with them switched off.
+    crate::common::run_cmd(&mut s, "project.settings.set", json!({"member": "drawing", "value": {"wire_numbers": null}}));
     let p101 = page_id(&s, "101");
     // A wire of folio 101 that prints no marker and states no cross-section or colour of its own.
     let (plain, what_it_is) = {
@@ -729,7 +732,8 @@ fn the_page_tables_list_items_and_boxes_by_position() {
     let kinds: Vec<&str> = tables.items.iter().map(|i| i.kind.as_str()).collect();
     assert_eq!(
         kinds,
-        ["free_text", "wire_marker", "graphic"],
+        // The sample's note at the bond stands lowest.
+        ["free_text", "wire_marker", "graphic", "free_text"],
         "by position, top first"
     );
     let primary = |r: &ew_api::Receipt| r.outcome.primary.unwrap().1.as_uuid();

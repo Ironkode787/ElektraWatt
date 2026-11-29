@@ -1,4 +1,4 @@
-page "102" "Control 24 V DC" reps 17 connections 14 junctions 2
+page "102" "Control 24 V DC" reps 17 connections 14 junctions 2 items 1 boxes 0
   rep ip "24V" direction target continues "101-H16" cell "102-B0" symbol "ew.gen.ip-target@qet10" variant "A" at 22.838 35.885 mm
     cp "24V" at 22.838 35.885 mm wires 1 potential "24V"
   rep "-102F1" cell "102-B1" symbol "ew.iec.mcb-1p@qet10" variant "H" at 38.495 35.885 mm
@@ -63,5 +63,6 @@ page "102" "Control 24 V DC" reps 17 connections 14 junctions 2
   wire junction 2 -> "-102Q1:A1" route stored bends 0 at 85.467 105.283 mm
   junction 1 cell "102-D4" at 85.467 80.248 mm style bevel wiring chain sequence "-102S2:12" "-102S1:13" "-102Q1:13"
   junction 2 cell "102-E4" at 85.467 101.124 mm style bevel wiring chain sequence "-102S1:14" "-102Q1:A1" "-102Q1:14"
+  item text cell "102-H0" at 49.186 166.265 mm "0 V bonded to PE here (PELV)"
   bridge "BR1" "-X1021:1" "-X1021:2" "-X1021:3" "-X1021:4"
   bridge "BR2" "-X1021:5" "-X1021:6" "-X1021:7" "-X1021:8"

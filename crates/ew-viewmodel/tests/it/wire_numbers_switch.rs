@@ -43,12 +43,14 @@ fn palette_crumb(s: &mut ShellModel) -> String {
 fn print_wire_numbers_is_a_row_of_the_project_with_its_state_and_a_toast() {
     let tmp = Tmp::new("wire-numbers-row");
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    // A project that prints no wire numbers: the sample, which prints them, with them switched off.
+    done(&mut s, "project.wire_numbers", json!({"on": false}));
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.project", json!({}));
     assert_eq!(
         row_under_filter(&s, "wire"),
         Some(("Show wire numbers on the pages".to_owned(), false)),
-        "the sample prints no wire numbers"
+        "the project prints no wire numbers"
     );
     assert!(
         palette_crumb(&mut s).ends_with("· Off, Enter switches it on"),

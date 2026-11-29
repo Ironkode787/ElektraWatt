@@ -262,7 +262,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `box.centre_pins` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_box_centre_pins` `crates/ew-viewmodel/src/shell/interruption.rs` | `action-box-centre-pins` |
 | `tool.text` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_tool_text` `crates/ew-viewmodel/src/shell/drawing.rs` | `action-tool-text`, `tool-text` |
 | `tool.graphic` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_tool_graphic` `crates/ew-viewmodel/src/shell/drawing.rs` | `action-tool-graphic`, `tool-graphic` |
-| `text.bind` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_text_bind` `crates/ew-viewmodel/src/shell/drawing.rs` | `action-text-bind` |
+| `text.bind` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_text_bind` `crates/ew-viewmodel/src/shell/drawing.rs` | `action-text-bind`, `field-help-page-item-kind-free-text-bind` |
 | `text.edit` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_text_edit` `crates/ew-viewmodel/src/shell/drawing.rs` | `action-text-edit`, `hint-text-edit` |
 | `strip.bridge` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_strip_bridge` `crates/ew-viewmodel/src/shell/bridge.rs` | `action-strip-bridge` |
 | `strip.edit` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_strip_edit` `crates/ew-viewmodel/src/shell/strip_editor.rs` | `action-strip-edit` |

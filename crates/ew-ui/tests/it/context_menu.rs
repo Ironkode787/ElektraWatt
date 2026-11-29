@@ -179,6 +179,9 @@ fn a_terminals_menu_is_as_wide_as_its_widest_entry() {
 fn a_wires_menu_and_two_wires_make_a_cable() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "102");
+    // A project that prints no wire numbers: the sample, which prints them, with them switched off.
+    dispatch(&mut h, "project.wire_numbers", json!({"on": false}));
+    settle(&mut h);
     let wires: Vec<String> = h
         .state()
         .shell()

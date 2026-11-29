@@ -797,7 +797,7 @@
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":22.838,"y_mm":41.104}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"x_mm":28.057,"y_mm":88.076}}
+{"action":"cursor.set","params":{"x_mm":38.495,"y_mm":88.076}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":22.838,"y_mm":35.885}}
 {"action":"canvas.activate","params":{}}
@@ -805,7 +805,7 @@
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"x_mm":22.838,"y_mm":168.972}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"x_mm":38.495,"y_mm":88.076}}
+{"action":"cursor.set","params":{"x_mm":48.933,"y_mm":88.076}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
 {"action":"select.set","params":{"refs":["wire:-X1041:1/b -> -104B1:13","wire:-104B1:14 -> -X1041:2/b"]}}
@@ -941,5 +941,13 @@
 {"action":"report_block.new","params":{"kind":"assembly_list","folio":"912"}}
 {"action":"report_block.new","params":{"kind":"cut_list","folio":"913"}}
 {"action":"report_block.new","params":{"kind":"consumables","folio":"914"}}
+{"action":"page.goto","params":{"folio":"102"}}
+{"action":"tool.text","params":{}}
+{"action":"cursor.set","params":{"x_mm":28.057,"y_mm":166.362}}
+{"action":"canvas.activate","params":{}}
+{"action":"text.input","params":{"text":"0 V bonded to PE here (PELV)"}}
+{"action":"canvas.activate","params":{}}
+{"action":"ui.dismiss","params":{}}
+{"action":"project.wire_numbers","params":{"on":true}}
 {"action":"file.save","params":{}}
 {"action":"app.quit","params":{}}

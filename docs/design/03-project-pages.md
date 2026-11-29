@@ -199,7 +199,7 @@ no stored counter table exists to merge.
 | `counter_scope` | `"page"`, `"potential"` or `"project"` | `"page"` |
 | `number_cores` | `bool` | `false` |
 | `online` | `bool`; without it new wires print "?" (FR-NUM-021) | `false` |
-| `display` | `"none"`, `"per_segment"`, `"once_per_page"` or `"both_ends"` (FR-CON-026) | `"none"` (the sample: not printed) |
+| `display` | `"none"`, `"per_segment"`, `"once_per_page"` or `"both_ends"` (FR-CON-026) | `"none"` (a new project: not printed; the sample prints them, Draw ▸ Connect ▸ Show wire numbers on the pages) |
 
 Format groups, net extension and formula tokens (1.0, 08 §5.2) are later appended members.
 
