@@ -173,7 +173,7 @@ For, the one piece it is for by its name, printed whole (the carrier by its labe
 wire by its number; the tube by its name as its markers name it, the line tag, else the two ends "-201K1:3 →
 -201X2:1": one rule for a piece that is one thing on the drawing), Pieces (1), the piece length in millimetres and the
 total in metres. No cell names more than one piece, so a name never shrinks or is cut off on the page or in the Excel
-or on the page or in the Excel file, however many pieces share a part and a length. A piece without a length prints
+file, however many pieces share a part and a length. A piece without a length prints
 "length missing"; a field wire or a tube with an end in another location (`is_site_end`) is cut on site and left out
 (from `cut_list` and `tube_cut_list` alike). A wire's length along a way that no longer holds ([12-3d](12-3d-routing-thermal.md) §8.5)
 prints after "≈", piece and total alike. The cut increment is the project's
