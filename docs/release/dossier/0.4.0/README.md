@@ -1,0 +1,78 @@
+<!--
+SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Release dossier: ElektraWatt 0.4.0
+
+The record of the fifth release: its candidates, each candidate's filled checklist and the go. It is kept at an
+early alpha's size. The procedure is [the release procedure](../../README.md); the release notes are
+[`docs/release-notes/0.4.0.md`](../../../release-notes/0.4.0.md); what the release holds and how each part was
+shown is the log of [`docs/plan/m4.md`](../../../plan/m4.md). People are named by their role only.
+
+0.4.0 is the release of M4: from the schematic to the built cabinet. A panel builder gets the workshop's lists
+from the schematic, places devices in the door, lets the program find each wire's way and length, gets the holes
+as a table, a template and a drawing, and hands all of it over as one package; Parts became one place for a part
+of every kind. Its gate is the owner's test and his go.
+
+## 1. The owner's items
+
+The items on file for 0.1.0 stand ([its dossier](../0.1.0/README.md) §1): the repository's settings, the audits,
+the statement that no employer is involved. No new item is asked for 0.4.0.
+
+Decided by the owner during M4 and on record in the plan's section 8 with their dates: every work package is
+designed before it is built; one place for parts, with a part of every kind made in the window; the title block
+and the frame's rulers; a list's Excel file in the project's language and its CSV in English; a device with
+network ports as one symbol on a bus page; a cable's shield is bare; the fitter's papers are one paper each; the
+left rail names its panels; the package of a change holds the rework list; the sample's pages print the wire
+numbers. 0.3.5 was promoted without his test, and his test of 0.4.0 stands for both.
+
+## 2. The candidates
+
+| Candidate | Cut from | Checklist | State |
+|---|---|---|---|
+| `v0.4.0-rc.1` | `release/0.4`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-11-29. Not tested by the owner yet |
+
+Before the first cut, on the tip that the release branch starts from:
+
+- **Reviews.** Each work package was reviewed by area after its build, with a fix phase; then one review read the
+  whole milestone, with one fix lane. Every later pass (below) had its own review, whose major findings went back
+  to the author and whose small ones the reviewer mended.
+- **Personas** (a model that works the program from pictures of its window, or reads its papers, as a person new
+  to it would, on a job sheet). One round of four workshop jobs on the built milestone: a designer from another
+  ECAD tool who takes a cabinet to the workshop (7 of 10), a fitter who gets only the Dutch package and builds
+  from it (5 of 10, 41 questions), a designer who makes parts of his own (4 of 10), a maintainer who changes a
+  released cabinet the day after (6 of 10). What they met was sorted by cause, not by finding, and mended in a
+  fix round; then the sample was drawn again as a job a shop could build, and three second passes followed, each
+  with its re-test: parts of one's own (7 of 10), the day after a release (7 of 10), the fitter's papers (31
+  questions, 6 of 10). A third pass on the fitter's papers and a last reading closed the round: 28 questions, 6
+  of 10. No crash and no lost work in any run.
+- **What the last reading left.** Six things still stop the fitter: the set is a draft (the sample is not
+  released, by design), the bus cable's plugs, the valve island's supply, the earth stud's description, the strip
+  tags' marker, the air inlet. Each is a row of [the backlog](../../../plan/backlog.md) and a line of the notes'
+  section 7; none was held to be a reason not to cut. The fitter's grade did not rise with the passes, although
+  the questions fell from 41 to 28: each reading went deeper once the earlier questions were gone, and what stops
+  him now is the sample's data and known rows, not the form of the papers.
+- **The exit's run.** On the tree of the code and the notes, with nothing else building: the whole workspace
+  with the deep run and the private corpus (`cargo xtask check --deep`: 8,415 of 8,415 tests, the deep run 11 of
+  11, the persona briefs, the repository rules), the format guard against 0.3.5 (0 breaking, 609 additive), the
+  guide's translation check, the generated files and the advisories pass. The candidate's commit adds documents
+  to that tree (this dossier, the plan's log), and the repository rules ran on it.
+
+The release branch `release/0.4` starts at the working branch's tip: everything since 0.3.5 on the working branch
+is this release.
+
+## 3. The release manager's decisions
+
+- No fourth pass on the fitter's papers before the cut; the rows the last reading left wait for the fix round
+  after the owner's test.
+- The air inlet of the sample's cabinet belongs to the fluid milestone: it needs an inlet port on the air unit's
+  function.
+- A renamed pin keeps what is connected to it on Update library (the plan's decision 34): the review of the third
+  pass found the update refused for every project that had the renamed supply wired, and the mend is the rule,
+  not a way round it for one part.
+- The README's download table, its "Where it stands" and its pictures stay at 0.3.5 until 0.4.0 is published.
+
+## 4. The go
+
+Not given yet.

@@ -95,7 +95,7 @@ Download the files and check them as a user would (§9).
 
 Fill [the checklist](checklist.md) for the candidate: each item with its evidence and its signature, and copy the
 filled checklist into the release's dossier. A failed item is a blocker (§8). Each release has its dossier,
-`dossier/<X.Y.Z>/` (the latest, [`dossier/0.3.5/`](dossier/0.3.5/README.md)): the checklist of each candidate as
+`dossier/<X.Y.Z>/` (the latest, [`dossier/0.4.0/`](dossier/0.4.0/README.md)): the checklist of each candidate as
 `checklist-rc.<n>.md`, the translation report, the manual tests and the go.
 
 ## 7. The promote
