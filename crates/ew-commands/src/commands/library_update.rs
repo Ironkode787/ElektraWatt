@@ -388,7 +388,9 @@ pub struct CpMapParam {
 /// `copies` or listed twice (`/cp_maps/j/copy`), a pair whose index is no CP of the held or new copy
 /// (`/cp_maps/j/map/k/0` or `/1`), two updated copies that map one function CP differently, and a CP with a
 /// connection, potential definition, bond or channel binding that the mapping leaves without a CP (the list in the
-/// refusal). **Bulk**: always previewed; the session's update plan shows the class ([`classify_update`]), the field
+/// refusal). The refusal's words are for a person at the window, who keeps those pins in the part or removes what is
+/// connected first; a script that knows where such a pin went gives that pair in `cp_maps` and runs the update again.
+/// **Bulk**: always previewed; the session's update plan shows the class ([`classify_update`]), the field
 /// diff, the devices and representations touched and the BOM rows that change. Outcome: the first copy; its notices
 /// name, per device, the connected pins taken by position ("-101G1: + is now +1, + is now +2 …").
 ///
@@ -403,7 +405,8 @@ pub struct CpMapParam {
 pub struct UpdateLibraryCopies {
     /// The new library documents (`lib/` JSON form), at least one.
     pub copies: Vec<Value>,
-    /// CP mappings, per copy.
+    /// CP mappings, per copy: the pairs that keep what is connected to a pin the automatic pairing does not find (a pin
+    /// renamed and moved, the one way past the refusal of a pin left without a CP).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cp_maps: Vec<CpMapParam>,
     /// The closure documents the new versions name that the project does not hold, embedded with the
