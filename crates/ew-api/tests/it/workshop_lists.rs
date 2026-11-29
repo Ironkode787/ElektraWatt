@@ -594,7 +594,7 @@ fn a_wire_part_row_stands_among_the_rows_of_its_size() {
 /// With the datum corner at the bottom right, every block of the assembly lists counts from that corner (doc 13 §6.1):
 /// a rail from its right end (-X1011, at 0–48.2 mm from the left end of the 470 mm rail, stands at 421.8–470), a strip's
 /// own block from the same end as its rail's (its PE terminal first, L1 last), and the door's devices from the door's
-/// right edge (-101Q1's handle, at X 137.5 of the 600 mm door from the left, at X 462.5).
+/// right edge (-101Q1's handle, at X 140.2, Y 620 of the 600 mm door from the left, at X 459.8, Y 620).
 #[test]
 fn the_assembly_lists_count_from_a_datum_corner_on_the_right() {
     let (mut project, records, lib) = common::sample_records();
@@ -640,7 +640,7 @@ fn the_assembly_lists_count_from_a_datum_corner_on_the_right() {
         .iter()
         .find(|l| l.contains(",Device,-101Q1,") && l.contains("EW-GEN-HDL-1"))
         .expect("the door's handle");
-    assert!(handle.contains("X 462.5, Y 622.5"), "{handle}");
+    assert!(handle.contains("X 459.8, Y 620"), "{handle}");
 }
 
 /// What is mounted on no rail has its block too (doc 13 §6.1): the mounting plate in its enclosure (the 520 × 720 mm
@@ -921,4 +921,41 @@ fn site_tubes_are_left_out_of_cut_lists() {
             "{kind} keeps cabinet tubes:\n{rows:#?}"
         );
     }
+}
+
+#[test]
+fn main_switch_and_its_door_handle_line_up_across_the_cabinet() {
+    let s = common::sample();
+    let q = s.query();
+    let dev_id = q
+        .devices()
+        .iter()
+        .find(|(id, _)| {
+            q.get::<ew_derive::DeviceTag>(*id)
+                .as_ref()
+                .as_ref()
+                .is_some_and(|t| t.product == "101Q1")
+        })
+        .map(|(id, _)| id)
+        .expect("-101Q1 device");
+    let mut enc: Vec<(ew_units::Pt2, ew_ids::Id<ew_schema::MountingSurface>)> = Vec::new();
+    for (_, p) in q.table::<ew_schema::Placement>().iter() {
+        if p.device != dev_id {
+            continue;
+        }
+        let geom = q.get::<ew_derive::layout::PlacementGeometry>(p.id);
+        let g = geom.as_ref().as_ref().expect("placement geometry");
+        let centre = ew_units::Pt2::new(
+            ew_units::Nm((g.footprint.min().x.0 + g.footprint.max().x.0) / 2),
+            ew_units::Nm((g.footprint.min().y.0 + g.footprint.max().y.0) / 2),
+        );
+        let at = ew_derive::layout::to_enclosure(&q, g.surface, centre).expect("enclosure coords");
+        enc.push((at, g.surface));
+    }
+    assert_eq!(enc.len(), 2, "expected switch and handle placements: {enc:?}");
+    assert_eq!(
+        (enc[0].0.x, enc[0].0.y),
+        (enc[1].0.x, enc[1].0.y),
+        "main switch and door handle must line up in enclosure coordinates: {enc:?}"
+    );
 }

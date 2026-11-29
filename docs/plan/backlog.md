@@ -91,7 +91,6 @@ Rows for M4, manufacturing and the 2D/3D panel ([ROADMAP.md](../../ROADMAP.md)).
 - FT-2363 `ew-derive, ew-reports`: What to do with a spare core and how a shield is made off: the sample's -104W1 has two spare cores (GNYE, GY) open at both ends and -103W1's shield goes bare to the motor's PE beside its GNYE core; no paper says whether a spare core is cut, ferruled, insulated or tied back, or how a shield is made off (pigtail, drain, clamp).
 - FT-2366 `content, fixtures`: The sample's compressed air enters the cabinet through no fitting: its air unit -201X1 is a source (`ew.fn.air-supply`) with one port, its outlet, so a bulkhead fitting in the bottom has nothing to feed. Its inlet needs a port of its own on the function definition and its symbol, which every project with the part sees; then the sample's air enters through a bulkhead fitting EW-GEN-BHF-6 with its hole.
 - FT-2367 `ew-schema, ew-derive, content`: A strip's tag has no marker of its own: it is printed on the terminals' marker EW-GEN-MRK-2 of 1 line of 4 characters, where the sample's "-X1011" has six, so every strip marker of the sample does not fit (Contents says so). A marker for an end bracket needs a target of its own (`MarkTarget`, a format value) and a stock part that marks it.
-- FT-2377 `fixtures`: The sample's main switch on rail 1 and its handle in the door stand 2.7 mm apart across the cabinet (the switch's centre 140.2 mm from the enclosure's side, the handle's hole at X 137.5), so the shaft does not line up.
 
 ## M5
 
