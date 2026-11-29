@@ -408,9 +408,25 @@ fn the_page_tables_of_folios_101_to_103_match_the_drawing_and_the_scene() {
         assert!(matches!(junction.style.as_str(), "dot" | "bevel"));
         assert!(!junction.sequence.is_empty());
     }
-    // A black box's outline and CPs are absolute; folio 104's three boxes, the CPU and its two cards.
+    // A black box's outline and CPs are absolute; folio 104's boxes (the PLC CPU, its two cards, and -201K1).
     let t = s.page_tables("104").unwrap();
-    assert_eq!(t.reps.iter().filter(|r| r.black_box.is_some()).count(), 3);
+    let boxes: std::collections::BTreeSet<Uuid> = t
+        .reps
+        .iter()
+        .filter_map(|r| {
+            let b = r.black_box.as_ref()?;
+            assert!(!b.outline.is_empty() && !b.cps.is_empty(), "box {}", r.id);
+            Some(r.id)
+        })
+        .collect();
+    for prefix in ["-104A1:", "-104A1-A1:", "-104A1-A2:", "-201K1:"] {
+        assert!(
+            t.cps
+                .iter()
+                .any(|c| boxes.contains(&c.rep) && c.label.starts_with(prefix)),
+            "missing black box CPs for {prefix}"
+        );
+    }
     // IPs carry their names.
     let t = s.page_tables("101").unwrap();
     let ips: Vec<&str> = t

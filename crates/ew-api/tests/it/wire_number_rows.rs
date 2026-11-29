@@ -154,7 +154,7 @@ fn every_numbered_wire_prints_its_number_at_least_once_on_its_page() {
     let has_end =
         |w: &ew_derive::PhysicalWire, target: &str| w.ends.iter().any(|e| cp_label(&q, e.cp) == target);
     let records = q.get::<WireRecordSet>(());
-    for (a_end, b_end) in [("-104A1:L+", "-X1041:1/a"), ("-104A1:M", "-104E2:X2")] {
+    for (a_end, b_end) in [("-104A1:L+", "-201K1:L+"), ("-104A1:M", "-201K1:M")] {
         let rec = records
             .iter()
             .find(|r| {
@@ -204,13 +204,20 @@ fn every_numbered_wire_prints_its_number_at_least_once_on_its_page() {
         }
     }
 
-    // Copy page 104 and verify the stretch labels match by geometry (UUID-independent).
+    // Copy page 104 (with page 201 so -201K1's channel bindings stay closed) and verify the stretch labels match
+    // by geometry (UUID-independent).
     let (project, rec_list, lib) = crate::common::sample_records();
     let mut s_copy = crate::common::session_of(project, rec_list, lib);
+    let page_201: ew_ids::Id<Page> = q
+        .pages()
+        .iter()
+        .find(|(_, p)| p.folio.number == 201)
+        .map(|(id, _)| id)
+        .expect("folio 201");
     let plan = s_copy
         .copy_pages(&ew_api::PageCopySpec {
-            pages: vec![page_104.as_uuid()],
-            folios: ew_api::CopyFolios::Offset(100),
+            pages: vec![page_104.as_uuid(), page_201.as_uuid()],
+            folios: ew_api::CopyFolios::Offset(10),
             structure: Vec::new(),
             rename: Vec::new(),
         })
@@ -221,9 +228,9 @@ fn every_numbered_wire_prints_its_number_at_least_once_on_its_page() {
     let copied_page = qc
         .pages()
         .iter()
-        .find(|(_, p)| p.folio.number == 204)
+        .find(|(_, p)| p.folio.number == 114)
         .map(|(id, _)| id)
-        .expect("copied folio 204");
+        .expect("copied folio 114");
     let mut conn_labels_on_copy: Vec<(Vec<(i64, i64)>, usize)> = Vec::new();
     let mut map_by_coords: BTreeMap<Vec<(i64, i64)>, String> = BTreeMap::new();
     for cid in qc.idx().connections_by_page(copied_page) {
@@ -249,4 +256,34 @@ fn every_numbered_wire_prints_its_number_at_least_once_on_its_page() {
         orig_counts, conn_labels_on_copy,
         "same stretch assignments on copied page: orig={conn_labels_on_104:?} copy={map_by_coords:?}"
     );
+}
+
+#[test]
+fn valve_island_has_its_24v_and_0v_supply_wired_and_routed() {
+    use ew_derive::{PotentialNameOf, WireLength, WireRecordSet, cp_label};
+
+    let s = crate::common::sample();
+    let q = s.query();
+    let records = q.get::<WireRecordSet>(());
+    for (cp, potential) in [("-201K1:L+", "24V"), ("-201K1:M", "0V")] {
+        let rec = records
+            .iter()
+            .find(|r| r.wire.ends.iter().any(|e| cp_label(&q, e.cp) == cp))
+            .unwrap_or_else(|| panic!("wire landing on {cp}"));
+        assert!(
+            matches!(rec.length, WireLength::Routed { .. }),
+            "wire at {cp} is routed on the panel layout, got {:?}",
+            rec.length
+        );
+        let pot_names: Vec<String> = rec
+            .wire
+            .potentials
+            .iter()
+            .map(|p| q.get::<PotentialNameOf>(*p).name.text.clone())
+            .collect();
+        assert!(
+            pot_names.iter().any(|n| n == potential),
+            "wire at {cp} carries potential {potential}, got {pot_names:?}"
+        );
+    }
 }

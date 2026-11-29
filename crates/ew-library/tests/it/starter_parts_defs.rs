@@ -984,8 +984,8 @@ pub(crate) fn defs() -> Vec<Def> {
                 "Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs",
                 "Ventieleiland met PROFIBUS DP-busknooppunt, 4 ventielplaatsen, 8 uitgangen",
             ],
-            cps: Vec::new(),
-            template: vec![("ew.fn.overview", true, Vec::new())],
+            cps: vec![("L+", Some("l_plus")), ("M", Some("m"))],
+            template: vec![("ew.fn.overview", true, range(0, 2))],
             contacts: Vec::new(),
             tech: vec![("rated_voltage", q("24", "V"))],
             plc: Some(json!({
@@ -1008,8 +1008,8 @@ pub(crate) fn defs() -> Vec<Def> {
                 "Valve terminal with PROFINET bus node, 4 valve positions, 8 outputs",
                 "Ventieleiland met PROFINET-busknooppunt, 4 ventielplaatsen, 8 uitgangen",
             ],
-            cps: Vec::new(),
-            template: vec![("ew.fn.overview", true, Vec::new())],
+            cps: vec![("L+", Some("l_plus")), ("M", Some("m"))],
+            template: vec![("ew.fn.overview", true, range(0, 2))],
             contacts: Vec::new(),
             tech: vec![("rated_voltage", q("24", "V"))],
             plc: Some(json!({

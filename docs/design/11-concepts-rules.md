@@ -232,7 +232,7 @@ by designation; the path itself is the FnDef's valve model). A gallery is named 
 joins (`supply1`, `exhaust3`, `exhaust5`, `pilot_exhaust82`, `pilot_exhaust84`), and `tap` is the **designation** of
 the part's port, not a CP index, so a part tapping a gallery does not depend on its FnDef's CP order. A module's
 position count is `fluid.positions`, else `plc.positions.count`. The starter parts hold a generic valve
-terminal: EW-GEN-VTM-1 (four positions, eight internal outputs, solenoid 14 on channel 2p), valve
+terminal: EW-GEN-VTM-1 (four positions, eight internal outputs, solenoid 14 on channel 2p, plus `L+` and `M` supply pins on its overview function with two-conductor clamp data), valve
 EW-GEN-VLV-3 (5/2 with an internal coil, 24 V DC) and supply plate EW-GEN-VTS-1 (taps 1, 3 and 5). EW-GEN-VTM-1 is a station part with its outputs integrated (`plc.role` `station`, the positions map),
 so that a device placed from it is a valve terminal and its own valve module: normaliser N0 gives a station whose
 part maps solenoids to valve positions the role `valve_terminal` ([10](10-plc-and-bus.md) §3.3), and its valves are
@@ -443,8 +443,8 @@ part with several sizes whose count is asked when it is made (it needs a device-
 instantiation honours, which an older build would not: not additive).
 
 **Two kinds (F15).** A valve terminal **with a bus node** is a PLC station of role `valve_terminal`
-(EW-GEN-VTM-1, "Valve terminal with bus node, 4 valve positions, 8 outputs"): its outputs drive the solenoids, nothing is
-wired per solenoid. A **multipin** valve terminal has no station ([10](10-plc-and-bus.md) §2.3): its part's
+(EW-GEN-VTM-1, "Valve terminal with bus node, 4 valve positions, 8 outputs", and EW-GEN-VTM-2 for PROFINET): their outputs drive the solenoids, nothing is
+wired per solenoid, and their overview function carries `L+` and `M` pins so placing the box on an electrical page wires the 24 V and 0 V supply. A **multipin** valve terminal has no station ([10](10-plc-and-bus.md) §2.3): its part's
 `fluid.pins [{solenoid, pin}]` (an optional member, additive) names the plug pin of each solenoid as an expression in
 the position index p, the pins being the part's CP pattern on its overview box (EW-GEN-VTP-1: eight positions, solenoid 14
 on pin 2p+1, 12 on 2p+2, the common on 25); placed on an electrical page it is that plug, wired by a cable to an output

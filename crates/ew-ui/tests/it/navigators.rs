@@ -103,7 +103,7 @@ fn the_devices_pane_and_the_chip_line() {
         h.query_by_label("Devices navigator").is_some(),
         "the Tree is named"
     );
-    // -201K1 is placed on 105 and 201, not on the page shown: reveal it by its row, then click it.
+    // -201K1 is placed on 104, 105 and 201, not on the page shown: reveal it by its row, then click it.
     let key = row_key(&h, NavKind::Devices, NavRole::Device, "-201K1");
     dispatch(&mut h, "navigator.row", json!({"kind": "devices", "key": key}));
     settle(&mut h);
@@ -125,7 +125,8 @@ fn the_devices_pane_and_the_chip_line() {
     assert_eq!(shell.current_folio(), Some("102"));
     assert_eq!(shell.selection().items.len(), 1);
     let chips: Vec<String> = shell.chips().iter().map(|c| c.text()).collect();
-    assert_eq!(chips, ["201-E2", "105-C9", "201-F2"]);
+    assert_eq!(chips, ["104-F12", "201-E2", "105-C9", "201-F2"]);
+    assert!(h.query_by_label("Go to page 104, F12").is_some());
     assert!(h.query_by_label("Go to page 201, E2").is_some());
     assert!(h.query_by_label("Go to page 105, C9").is_some());
     // The chips are doc 16a §6.24's pill jump chips, 20 px high (egui's button was the row height).
@@ -142,10 +143,10 @@ fn the_devices_pane_and_the_chip_line() {
         })
         .unwrap();
     assert_eq!(item.accesskit_node().is_selected(), Some(true));
-    // Enter opens 201 (the list has the focus after the click).
+    // Enter opens 104 (the list has the focus after the click).
     h.key_press(egui::Key::Enter);
     settle(&mut h);
-    assert_eq!(h.state().shell().current_folio(), Some("201"));
+    assert_eq!(h.state().shell().current_folio(), Some("104"));
     // A chip opens its page with the drawable selected.
     dispatch(&mut h, "page.goto", json!({"folio": "102"}));
     dispatch(

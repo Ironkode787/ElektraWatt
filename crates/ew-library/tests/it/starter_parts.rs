@@ -81,7 +81,9 @@ const VERSION: &str = "0.1.0";
 /// takes a twin ferrule (two of one size, or a twin), and the supply's output pins have names of their own
 /// (+1, +2, -1, -2) that the page prints as the lists do; the terminals take one conductor a clamp, or two in a twin
 /// ferrule, as a 5.2 mm screw terminal does.
-const LIBRARY_VERSION: &str = "0.24.0";
+/// 0.24.1 since the starter valve terminals EW-GEN-VTM-1 and EW-GEN-VTM-2 carry L+ and M supply pins and their clamp
+/// data.
+const LIBRARY_VERSION: &str = "0.24.1";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -118,7 +120,8 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-TRM-3", "0.1.3"),
     ("EW-GEN-DUCT-1", "0.1.2"),
     ("EW-GEN-CBL-1", "0.1.2"),
-    ("EW-GEN-VTM-1", "0.1.3"),
+    ("EW-GEN-VTM-1", "0.1.4"),
+    ("EW-GEN-VTM-2", "0.1.2"),
     ("EW-GEN-CBL-3", "0.1.2"),
     ("EW-GEN-PB-1", "0.1.3"),
     ("EW-GEN-PB-2", "0.1.3"),
@@ -196,9 +199,8 @@ fn clamps(number: &str, designation: &str) -> Option<Value> {
         }
         // The earth stud takes ring lugs, as many as its nuts hold.
         "EW-GEN-EST-6" => Some(json!({"clamp_type": "ring_stud"})),
-        "EW-GEN-CPU-1" | "EW-GEN-CPU-2" | "EW-GEN-DI-1" | "EW-GEN-DO-1" | "EW-GEN-RIO-1" => {
-            Some(json!({"max_conductors": 2, "twin_ferrule": true}))
-        }
+        "EW-GEN-CPU-1" | "EW-GEN-CPU-2" | "EW-GEN-DI-1" | "EW-GEN-DO-1" | "EW-GEN-RIO-1" | "EW-GEN-VTM-1"
+        | "EW-GEN-VTM-2" => Some(json!({"max_conductors": 2, "twin_ferrule": true})),
         _ => None,
     }
 }

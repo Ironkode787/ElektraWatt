@@ -22,18 +22,18 @@ What is in it
 
   SAMPLE-E V1.0 drawings.pdf                     Every page of the drawings in page order, the list pages among them.
   Lists/                                         The workshop lists, each as the list's Excel export.
-    SAMPLE-E Wire list.xlsx                      58 wires, 2 bridges.
+    SAMPLE-E Wire list.xlsx                      60 wires, 2 bridges.
     SAMPLE-E Assembly lists.xlsx                 Where each device goes: 2 rails, 4 strips.
     SAMPLE-E Cut list.xlsx                       Rails, ducts, cables, wires and tubes.
     SAMPLE-E Consumables.xlsx                    Wire, ferrules and markers to order.
     SAMPLE-E Hole table.xlsx                     3 surfaces, 26 holes.
-  Labels/                                        One file per kind of label and marker, for the label program: 172 labels.
+  Labels/                                        One file per kind of label and marker, for the label program: 176 labels.
     SAMPLE-E Cable markers EW-GEN-MRK-4.xlsx     8 labels on EW-GEN-MRK-4, Cable marker, 1 line of 12 characters. Two per cable, one at each end of its sheath, with the cable's tag.
     SAMPLE-E Device labels EW-GEN-MRK-3.xlsx     32 labels on EW-GEN-MRK-3, Device label, 1 line of 12 characters. One per device, on the device where its For column says it stands, with its tag.
     SAMPLE-E Strip markers EW-GEN-MRK-2.xlsx     4 labels on EW-GEN-MRK-2, Terminal marker for 5.2 mm terminals, 1 line of 4 characters. One at the start of each strip, in its end bracket, with the strip's tag; it is printed on the terminals' marker, as the workshop stock holds no marker for an end bracket. 4 of its texts do not fit the marker part.
     SAMPLE-E Terminal markers EW-GEN-MRK-2.xlsx  20 labels on EW-GEN-MRK-2, Terminal marker for 5.2 mm terminals, 1 line of 4 characters. One on each terminal, a level of its own on a terminal of several, with its designation.
     SAMPLE-E Tube markers EW-GEN-MRK-1.xlsx      22 labels on EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters. One at each end of a tube, naming the tube's other end (its tag where it has one).
-    SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx      86 labels on EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters. One at each end of a wire, naming the wire's other end.
+    SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx      90 labels on EW-GEN-MRK-1, Wire marker, 2 lines of 12 characters. One at each end of a wire, naming the wire's other end.
   Drilling/                                      Per surface with holes: a template to print at 100 % and lay on it, and a DXF for a machine.
     +CAB Bottom template.pdf                     7 holes on 2 sheets of A4, to print at 100 %.
     +CAB Bottom.dxf                              7 holes, for a machine; 0,0 at the surface's corner its holes are measured from.

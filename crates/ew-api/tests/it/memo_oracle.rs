@@ -207,10 +207,13 @@ impl Targets {
                     json!({"reps": [id_json(rep)], "delta": [0, step * k]}),
                 ));
             }
-            let connected = r
-                .functions
-                .iter()
-                .any(|f| !q.idx().connected_cps_of_function(*f).is_empty());
+            let connected = r.functions.iter().any(|f| {
+                q.idx()
+                    .connected_cps_of_function(*f)
+                    .into_iter()
+                    .flat_map(|(_, conns)| conns)
+                    .any(|c| q.connections().get(c).and_then(|c| c.page) == Some(r.page))
+            });
             if !connected {
                 for other in pages.iter().filter(|p| **p != r.page).take(6) {
                     move_across.push(cmd(
