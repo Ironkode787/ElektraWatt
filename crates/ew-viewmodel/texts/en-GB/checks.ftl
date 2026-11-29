@@ -112,7 +112,6 @@ approve-blocked = { $p0 ->
 approve-unacknowledged = the sign-off does not acknowledge the safety waivers in force: { $p0 }
 release-error-person = a release needs a person at the window, never a script, a replay or a plugin
 release-error-read-only = the project is open read-only
-release-error-gate = the release gate cannot run: { $p0 }
 release-error-git-consent = the project folder is in a git repository; tick “Commit and tag in git” to agree to the commit and the tag { $p0 }
 revision-release-cannot = The release cannot start: { $p0 }.
 release-error-blocked = { $p0 ->

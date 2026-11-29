@@ -300,7 +300,8 @@ fn release_words(e: &ReleaseError, paths: &[PathBuf]) -> String {
     let text = |key: Key<'_>| strings::text(key).to_owned();
     match e {
         ReleaseError::HumanOnly { .. } => text(key!("release-error-person")),
-        ReleaseError::Gate(g) => strings::format(key!("release-error-gate"), &[&gate_words(g)]),
+        // The gate's own reason: every sentence that takes a release error says already that the release did not run.
+        ReleaseError::Gate(g) => gate_words(g),
         ReleaseError::ReadOnly => text(key!("release-error-read-only")),
         ReleaseError::Blocked(list) => {
             strings::format_count(crate::count_key!("release-error-blocked"), list.len())
@@ -1642,7 +1643,7 @@ mod tests {
             ),
             (
                 ReleaseError::Gate(GateError::Unsaved),
-                "the release gate cannot run: the project has unsaved changes; save it first".to_owned(),
+                "the project has unsaved changes; save it first".to_owned(),
             ),
             (ReleaseError::ReadOnly, "the project is open read-only".to_owned()),
             (

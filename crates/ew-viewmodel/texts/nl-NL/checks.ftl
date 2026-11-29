@@ -105,7 +105,6 @@ approve-blocked = { $p0 ->
 approve-unacknowledged = de goedkeuring erkent de geldende veiligheidsvrijstellingen niet: { $p0 }
 release-error-person = een vrijgave vraagt om een persoon aan het venster, nooit een script, een herhaling of een plug-in
 release-error-read-only = het project is alleen-lezen geopend
-release-error-gate = de vrijgavepoort kan niet draaien: { $p0 }
 release-error-git-consent = de projectmap staat in een git-repository; vink “Committen en taggen in git” aan om in te stemmen met de commit en de tag { $p0 }
 revision-release-cannot = De vrijgave kan niet beginnen: { $p0 }.
 release-error-blocked = { $p0 ->

@@ -1237,3 +1237,6 @@ change here.
 - text-change: drawing a wire, a click inside a symbol right beside one of its connection points (a terminal's drawn
   circle, whose points stand at the ends of its leads) says "The click was beside a connection point, not on it: a wire
   ends on the point itself; click on its ring" where it said "A bend cannot sit inside a symbol"
+- text-change: the release's dialog says why it cannot start once: "The release cannot start: the project has unsaved
+  changes; save it first." where it said "… cannot start: the release gate cannot run: …" (also in "The release was
+  refused: …" and "The incomplete release was not settled: …")
