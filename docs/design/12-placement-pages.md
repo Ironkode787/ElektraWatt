@@ -370,7 +370,11 @@ snap_on_rail(rail, device, cursor, mode):
   field (every wire from it ends at a terminal's field side, as Give location reads it): unticked; (4) otherwise
   ticked. No data is added to a device. A script names the devices (`devices`: IDs or tags of those offered; another
   is refused in words) or, leaving them out, takes the guess. Schematic order is (page order, row, column) of each
-  device's main representation.
+  device's main representation. **`Auto-fill rail` keeps `30 mm` (`30_000_000 nm`) clear at both ends of the rail**,
+  placing items (including any leading or trailing strip end brackets) inside `[30 mm, L − 30 mm]` so auto-filled
+  devices stand clear of the default `25 mm` M5 fixing screw at each rail end ([12-3d](12-3d-routing-thermal.md) §10.3).
+  Manual placement and moves (`layout.place`, `layout.move`, `layout.place_assembly`) remain unrestricted across the
+  full rail `[0, L]`.
 
 ### 3.4 Strips, assemblies and group accessories
 
@@ -391,12 +395,24 @@ snap_on_rail(rail, device, cursor, mode):
   and the strip widths the transaction holds.
 - **Group accessories.** A group is a maximal run of abutting strip placements on one rail. Its end brackets are one
   before the run and one after each strip, each attributed to the strip it follows (the first to the run's first
-  strip), so k abutting strips need k + 1. A strip's end bracket is, first match wins: its own choice
-  (`Device.accessory_choices`), an end bracket it holds as a part use (a project made before), the `rail_group`
-  accessory of the first of its terminals whose part names one ([07](07-symbols-parts-macros.md) §2.5). An end plate
-  and an end bracket a declaration names are the project's own copy of that item where the project has corrected it
-  ([07](07-concepts.md) "Accessories"): the strip is as long and its brackets as wide as that copy, on every panel
-  page that shows it. A strip without one has no brackets and declares no width to the rail. A strip on no rail is a run of its own and takes two,
+  strip), so k abutting strips need k + 1. A strip's end bracket (`strip_bracket`) is, first match wins:
+  1. its own choice (`Device.accessory_choices`) for the `rail_group` accessory its terminals declare (an explicit
+     empty choice opts out: no bracket, stopping fallback);
+  2. an end bracket (`PartKind::EndBracket`) it holds as a part use (`Device.parts`, for projects made before
+     accessories);
+  3. the non-optional `rail_group` accessory of the first of its terminals (in strip order) whose part names one
+     ([07](07-symbols-parts-macros.md) §2.5), resolved to the project's own copy where corrected;
+  4. an end bracket added directly on the strip (`Strip.accessories` entry of kind `AccessoryKind::EndClamp` or
+     referencing a part with `PartKind::EndBracket`), promoted to the strip's rail-group bracket so `group_accessories`,
+     `strip_assembly`, and the parts list count it by the rail's k + 1 rule (two on no rail) without double-counting it
+     as an inner strip accessory;
+  5. for a strip with at least one terminal and no explicit opt-out, the first part in the project's workshop stock
+     (`WorkshopSettings.stock`) of kind `PartKind::EndBracket`.
+  An end plate and an end bracket a declaration names are the project's own copy of that item where the project has
+  corrected it ([07](07-concepts.md) "Accessories"): the strip is as long and its brackets as wide as that copy, on
+  every panel page that shows it. Only when none of these five steps yields a bracket (no stock `EndBracket`, an empty
+  strip, or an explicit opt-out) does `strip_bracket` return `None`, leaving the strip with no brackets and declaring
+  no bracket width to its rail. A strip on no rail is a run of its own and takes two,
   so the parts list and the assembly list count brackets before a layout is drawn. On the sample, -X1011, -X1021 and
   -X1031 stand on their rails between other devices: two brackets each, six in the parts list. Bridges are no
   accessory of a terminal: their parts are on their `BridgeSpec` connections ([08](08-connections-terminals-cables.md)

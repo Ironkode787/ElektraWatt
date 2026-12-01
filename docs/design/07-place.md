@@ -140,8 +140,10 @@ contact data are in the record:
   has them, the network ports (their bus symbol pictured "On a bus page", with Make my own from it…) and the PLC
   channels. The picture shows the box; Arrange… opens it as a drawing (§5.6).
 - *A terminal* is its levels and their clamps: What it is (feed-through, protective earth), Levels (1, 2 or 3), and
-  a grid with a row per level and the clamps on its left and right side by name, a second clamp on a side added by
-  a link. Each level passes through on its own.
+  a grid with a row per level ordered top to bottom (`Level 1` upper deck, `Level 2` lower deck, `Level 3` bottom deck)
+  and the clamps on its left and right side by name, a second clamp on a side added by a link. Every level writes
+  `Side1` with clamp `"a"` on its left clamp(s) and `Side2` with clamp `"b"` on its right clamp(s) into `cp_pattern`.
+  Each level passes through on its own.
 - *A cable* is drawn as its cores, which stand in its own group: how many, how they are named (numbers, colours, his
   own names), a cross-section for all or per core, the protective earth core, the shield.
 - A kind that is never drawn (a wire, a ferrule, a marker, a rail, a duct, an enclosure, a plate, an accessory) has
