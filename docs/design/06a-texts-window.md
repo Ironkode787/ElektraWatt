@@ -40,8 +40,8 @@ stand over its tag.
 | Cross-reference of a mark | under the wire on the wire's side of the arrow; above the wire there; the same past the number of the pin the mark is set on (an interruption point on a contact's pin); under and over the mark's name where the name stands | 3 |
 | Name of a terminal | right below the terminal's point; left below it | 1 |
 | Strip designation | left of the strip's first terminal, level with it; above it; above the terminal's name, where it stands over the terminal; above it, ending at its left edge; centred below it; right of it, level with it (where a wire comes to the terminal round its left and over its top) | 4 |
-| Wire number, tube tag | along the wire: on a vertical stretch right of the line, turned to read from the bottom; on a horizontal stretch above the line. Tried on each straight stretch at least the text's length plus two steps long: first level with the number of the parallel wire beside it that is already placed, then at the middle of the longest stretch, then at its quarters, then on the other side of the line | 5 |
-| Type text of a cable mark; the cable's tag | the type left of the row of ticks, the tag right of it; both right; both left | 5 |
+| Wire number, tube tag | one wire number per maximal connected run on the page sharing the same first wire (`PageWireNumbers`, [03](03-project-pages.md) §5.1), placed on that run's longest drawn segment. Along the wire (`along_wire`): on a vertical stretch right of the line, turned to read from the bottom; on a horizontal stretch above the line. Tried on each straight stretch at least the text's length plus two steps long (`NUMBER_ROOM`): first level with the number of a parallel wire beside it that is already placed (`NUMBER_LEVEL`), then at the middle and quarters (`NUMBER_AT`), then sliding offsets along the stretch down to `LABEL_CLEAR` of its ends, then the same on the other side of the line. When no stretch reaches `NUMBER_ROOM`, every straight stretch (longest first) offers sliding offsets along its clear interior (`±HALF`, `±TICKS_PER_STEP`, and tight-end bounds `lo + half(w) + LABEL_CLEAR` / `hi − half(w) − LABEL_CLEAR`, or small `±HALF` / `±TICKS_PER_STEP` shifts anchored to the stretch when shorter than `w`) before collapsing to the midpoint alone | 5 |
+| Type text of a cable mark; the cable's tag | horizontal mark (bar across vertical wires): the type left of the bar, the tag right of it; both right (tag over type); both left (tag over type); then above/below the bar ends clear of core labels. Vertical mark (bar across horizontal wires): the type centred above the bar, the tag centred below it; both below (tag over type); both above (tag over type); then left of the bar and right of it (tag over type). `m.line` is the bounding box of the bar and crossing ticks only—never unioned with core-name text boxes—so `m.line.centre()` stays on the bar axis while core names stay `FixedText` obstacles | 5 |
 
 A device's function text prints through its symbol's function-text slot and nowhere else: every symbol of the
 starter IEC and ISO sets has one, shown ([07a](07a-symbol-design-standard.md), "Text"); a slot hidden by Hide text
@@ -50,6 +50,31 @@ stays hidden, and a symbol without a slot (an imported element, a symbol of the 
 The texts of one part on one side are a block: they keep their order and stand line under line. Where tags of a
 row are wider than the row's pitch, every second one takes its "one line lower" place: two rows, as a
 draughtsman staggers them.
+
+**Cable-mark core designations (`Builder::cable_mark`, `mark_places`).** Crossings along a cable mark's bar are
+ordered along the bar (`x` ascending on a horizontal mark, `y` ascending on a vertical mark) so adjacent core pitch is
+known before core labels (`BN`, `BK`, `GNYE`) are placed:
+
+- **Horizontal mark** (bar horizontal, crossing vertical core wires): when every adjacent core pitch leaves room for
+  horizontal core text without reaching the next core wire or core label (more than 2 grid steps), each core
+  designation stands horizontally (`Angle2::ZERO`, `Align::BottomLeft`) at `(p.x + CABLE_TICK + CABLE_TEXT_GAP,
+  p.y − CABLE_TEXT_GAP)`. When adjacent core pitch is tight (1–2 grid steps, or a horizontal core name would reach the
+  next wire), core designations turn 90° reading from the bottom (`Angle2(90_000)`) beside their own vertical wire
+  (`p.x + CABLE_TEXT_GAP`) and stagger alternately above and below the bar (even index above at
+  `p.y − CABLE_TICK − CABLE_TEXT_GAP`, odd index below at `p.y + CABLE_TICK + CABLE_TEXT_GAP`); where a tight grid
+  still brings a wire behind the text box, a background wire knockout is drawn behind the core label so no wire strikes
+  through it.
+- **Vertical mark** (bar vertical, crossing horizontal core wires): each core designation reads horizontally
+  (`Angle2::ZERO`) just above its own horizontal wire (`p.y − CABLE_TEXT_GAP`). When adjacent core pitch exceeds 2 grid
+  steps, all stand right of the bar (`p.x + CABLE_TICK + CABLE_TEXT_GAP`, `Align::BottomLeft`); when adjacent core
+  pitch is 1–2 grid steps, consecutive cores stagger alternately right and left of the bar (even index right,
+  `Align::BottomLeft`; odd index left at `p.x − CABLE_TICK − CABLE_TEXT_GAP`, `Align::BottomRight`) so stacked labels
+  never collide vertically.
+- **Mark box (`m.line`) and label candidates:** `Builder::cable_mark` and `marks::draw_marks` build `m.line` from the
+  mark bar and crossing ticks (`!piece.text`) alone, keeping core-name boxes (`piece.text == true`) out of `m.line`.
+  Core-name boxes remain `FixedText` entries that `settle_labels` avoids, while `m.line.centre()` stays centred on the
+  actual bar axis for both horizontal and vertical marks so `mark_places` places `CableTag` and `CableType` cleanly
+  without colliding with core designations.
 
 ### 5.3 The choice
 
@@ -70,6 +95,20 @@ another, the next one it lay on is tried. The result does not depend on the orde
 
 A label leaves its first place only when something stands there, so a change elsewhere on the page does not move
 it.
+
+**Contact test (`geom::texts_meet`).** Two text boxes (or a text box and a part body) meet whenever their closed
+rectangles touch or overlap (`a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1`, i.e., `gap(a, b) == 0`),
+with no inward `grown(-1)` shrink. Flush contact and 1–2 tick overlaps are therefore rejected in `Ground::clear` and
+`labels_clear` and counted as clashes in `unit_cost` and `measure` (`texts_on_texts`, `texts_on_parts`).
+`measure::parts_on_parts` checks interior body overlap (`overlaps`) so abutting part outlines are not conflated with
+text collisions.
+
+**Crossing a wire vs sliding clear.** When a label has no fully clear place (`unit_cost`) or moves during repair,
+crossing any wire—and in particular crossing a wire segment leaving a pin (such as `-102K2:A1`)—costs strictly more
+than stepping down the label's candidate list to a slid clear position. The rank penalty `k * LABEL_RANK` is bounded
+strictly below `TEXT_CROSSED` (and crossing a wire segment incident to a pin carries an additional pin-wire crossing
+penalty above the full candidate list's rank span), so a label never stays across a pin's wire when a clear slid
+candidate exists further down its list.
 
 **The row rule.** Like parts that stand level (one shape: the same body and pins, their origins on one
 line) take one place for each of their texts: when the first of them comes in the order, the place the same number
@@ -451,7 +490,7 @@ No test pins the total of a growing set, a generated name or a path; each states
 
 | Row | Part | Tests |
 |---|---|---|
-| 1 | the text placer (§5) | Two parts whose tags' first places overlap: both tags are clear. A wire across a tag's first place: the tag stands at its second. A moved text and a box's pin texts are where they were. The measure counts a turn-back on a wire drawn round a caption. The name of a mark stacked under another stands in line beyond its arrow, and a mark alone keeps its author's place |
+| 1 | the text placer (§5) | Two parts whose tags' first places overlap (including flush contact and 1–2 tick overlaps): both tags are clear. A wire across a tag's first place (including a pin's wire): the tag slides clear rather than crossing the wire. A wire number on a short segment slides off the midpoint before collapsing, and a T-split trunk or chained bevel drop prints its lead wire number once. Horizontal and vertical cable marks stagger core designations at 1–2 step pitch and keep core boxes out of `m.line` so `CableTag` and `CableType` settle clear. A moved text and a box's pin texts are where they were. The measure counts a turn-back on a wire drawn round a caption. The name of a mark stacked under another stands in line beyond its arrow, and a mark alone keeps its author's place |
 | 2 | the net router and its trunks (§3.4) | A potential wired from pin to pin over three parts is one line with two drops. A T junction moves onto the trunk and keeps its three wires and its sequence. A wire the person shaped is in no page-wide plan; a broken one is, flagged. The same page with its lists shuffled gives the same plan. A plan never changes which pin a wire ends at. A junction with two drops stands over one of them and its net has no fault. A tap may stand on a line across between a pin and the pins that face it |
 | 3 | the tracks (§3.5) | Two-pole device over a two-pole device of another pitch: one pole straight, one step, no crossing. Five sensors over pins two steps apart: five wires step in and none crosses |
 | 4 | the placer (§4, §1.6) | A sensor below a card whose pin faces up stands above it after the run. A circuit that stands above the trunk that feeds it stands below it after the run; an actuator below its valve stands above it. Two circuits whose drops cross change places, two whose drops do not cross keep theirs. A part with no wire does not move. `rules_kept` holds on every plan. A second run gives an empty plan. Unticking one part gives a plan in which it has not moved and nothing overlaps. One Undo restores every place and route. The marks of a strip, scattered, stand in stacks and their wires nest: one corner each, none crossing. The parts a potential feeds from pin to pin stand level under one rail. Field devices stand in a row over their terminals, the terminals in line over their pins, the supply's riser beside the row: no crossing. On a valve terminal the cylinders stand above in the valves' order, the service unit below, no tube crossing. A part wired by a hairpin stands at its host, off the pin's line. A strip is one row for A4, a hairpin is not bound by E4, and a chain may take the chain gap and open by a row's pull and no more. When every row of the preview is unticked the toast says that nothing is left to apply |
