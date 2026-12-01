@@ -160,7 +160,10 @@ drawn in `color.accent` (P4), underlined on hover; a click or F (`props.follow`,
 keymap) shows the device's main page with its drawings selected, and the tooltip is the canvas link's hint ("Click or
 F: go to -102F1"). While an editor field has the focus F is typed. A page's scale reads and is typed "1:10";
 its connection grid is an Advanced row. The editor's text is centred as the value's; a choice list
-opens under the value cell and not at all when nothing matches; Home, End and the arrows scroll the
+opens under the value cell and not at all when nothing matches, rendered through a managed popup layer with
+backdrop/pointer capture (never a bare `Order::Foreground` `Area`, [16a-components-more](16a-components-more.md) §6.29)
+so clicking outside closes the list without reaching the canvas or neighbouring rows, Escape closes only the list, and
+an open modal dialog always stands above it; Home, End and the arrows scroll the
 cursor row into view. A pre-filled form or dialog field selects its text when it takes the focus.
 
 **A cut text and its tooltip:** a list whose rows may be
@@ -301,6 +304,19 @@ component does it (`components::overlay_backdrop`, `close_button`). A dialog tha
 
 Every dialog is drawn modal over the `color.backdrop` scrim. **In a confirmation of a destructive step (journal discard, purge) Cancel is the Primary**, so Enter keeps the data; the step is the danger button, and the Primary is drawn as a Secondary beside it. The button order on Linux and macOS has no test.
 
+**Viewport height cap and scrollable body (`dialog::show_sized`).** Every modal dialog painted through
+`dialog::show_sized` clamps its outer height to the viewport (`ctx.content_rect().height() - 2.0 * space.5`) so its
+title and footer (refusal line, `foot` error text, Primary and Cancel buttons) always stay on screen at 1080p, 125 %–300 %
+DPI and 1280 × 800. Between the fixed header (title and body paragraphs) and the fixed footer, `dialog::show_sized`
+wraps the dialog's body content in a vertical `ScrollArea` (`ScrollBarVisibility::VisibleWhenNeeded`) constrained to
+`max_height` equal to the remaining viewport height after outer margins, header and footer (dialogs with dedicated
+split-pane scroll areas such as Print and Parts chooser still obey the same outer viewport cap).
+
+**Enter submit guard.** Every dialog and form that submits on `Key::Enter` guards submission with
+`!egui::Popup::is_any_open(ctx)` checked before child widgets run (and after), so pressing Enter to confirm an item in
+an open dropdown or `ComboBox` closes and commits that popup without submitting the enclosing dialog prematurely
+([16a-components-more](16a-components-more.md) §6.29).
+
 **`color.backdrop` is per theme:** light and high-contrast light `slate-900` at 24 % (#1A1D213D), dark and high-contrast dark black at 40 % (#00000066, the alpha of the dark `elevation.1` shadow). The scrim covers the whole window, so the command bar, rail, navigator, Properties and status bar are visibly darker under a dialog in every theme (a pixel test asserts it in light and dark). **Form dialogs** lay their rows out on one fixed label column, `size.dialog.label` (160 px) then `space.3`, so the field edges line up from dialog to dialog; the fields fill the body at `size.control` height and carry no placeholder that repeats their label; a choice field shows the display words of §8 ("Multi-line", "Location", "Page-based", "User-defined") while the action receives the raw value, and a yes-or-no field is a check box named by its label. The text caret is 1 px (`border.width`).
 
 **First focus:** a form dialog's first focus is its first
@@ -332,7 +348,10 @@ a submenu. Hover and keyboard highlight use the hover overlay, not the accent; a
 icon column. Separators are 1-px `color.border.subtle` lines with `space.2` above and below. Disabled items keep their
 place and show their reason as tooltip; in a right-click menu and in a button's menu (a command bar button's, a panel's
 More) the reason also stands on a caption line under the entry, while the
-app menu keeps it in the tooltip, where a line under every greyed command would bury the tree. A row's right-click
+app menu keeps it in the tooltip, where a line under every greyed command would bury the tree. Clicking a disabled menu
+item in `menu.rs` (`item_in` / `row_item`) keeps its disabled visuals and fires `Event::DisabledClick(item.id, item.params)`
+(invoking `shell.explain_disabled` / `say_why` to show the reason toast and status-line message) and closes the menu,
+matching disabled command-bar buttons (§5.2). A row's right-click
 menu opens under its row, where the pointer was along it, or over the row where there is no room under it; it never
 covers the row it acts on.
 

@@ -445,18 +445,19 @@ The command reference lists every `layout.*` command with its parameters; what t
 
 ### 3.8 A device in the door
 
-**Opening a surface.** The Draw tab's Enclosure split (beside Mounting plate… and Fit the layout to the sheet) holds
-**Surface…**, which asks "Which surface of -UC1?" in a table of the cabinet's surfaces, one chosen: Mounting plate, Door (or
-Left door and Right door), Left side, Right side, Top, Bottom, each with its size and its page where it has one ("Door
-· 600 × 800 mm · new page"; "Mounting plate · 520 × 720 mm · page 902"). Its Primary names the act: "Draw on a new
-page" or "Go to page 902". A face whose size the part does not give shows Width and Height to type. The same act,
-`layout.surface_page {surface}`, is the panel page's context menu's **Surfaces** submenu, the Open the door offer of a
-refused drop (§3.3), and the HUD of a panel page while devices of its cabinet that go in a cut-out are unplaced ("5
-devices go in a cut-out: Door"). It goes to the page that shows the surface; where none does, it makes, in one undo
-step, the surface record if it has none, a panel layout page after the cabinet's plate page (the first free folio
-after it, as New page proposes: 904 on the sample), its view fitted to the sheet (§5.1) and its legend page (§5.4).
-The page's title is the surface's words ("Door"). Off a panel page, Surface… asks for the cabinet first, as
-Enclosure… does.
+**Opening a surface.** **Surface…** (`layout.surface_page`) stands visibly in four places: as a direct button in the
+Draw tab's `PanelLayout` group (beside Enclosure…, Rail, Duct and Place cable glands, as well as inside the Enclosure
+split menu), in a panel page's right-click context menu (`Surfaces` submenu and `Surface…`), in the **Unplaced devices**
+navigator's header toolbar, and on the panel page HUD while cut-out devices or glands wait for another face ("5 devices
+go in a cut-out: Door"). Surface… asks "Which surface of -UC1?" in a table of the cabinet's surfaces, one chosen:
+Mounting plate, Door (or Left door and Right door), Left side, Right side, Top, Bottom, each with its size and its page
+where it has one ("Door · 600 × 800 mm · new page"; "Mounting plate · 520 × 720 mm · page 902"). Its Primary names the
+act: "Draw on a new page" or "Go to page 902". A face whose size the part does not give shows Width and Height to type.
+The refused drop offer Open the door (§3.3) invokes the same action. It goes to the page that shows the surface; where
+none does, it makes, in one undo step, the surface record if it has none, a panel layout page after the cabinet's plate
+page (the first free folio after it, as New page proposes: 904 on the sample), its view fitted to the sheet (§5.1) and
+its legend page (§5.4). The page's title is the surface's words ("Door"). Off a panel page, Surface… asks for the
+cabinet first, as Enclosure… does.
 
 **Placing.** He drags a device from Unplaced devices onto the door. The footprint is the part's front; the
 features layer shows the cut-out under it (§5.2); the live chip says "-102S1, door at 270, 480 mm" (the centre,
@@ -500,14 +501,27 @@ schematic symbol.
   -103W1 (10.5 mm) both take EW-GEN-GLD-M20. Without one the cable says why: "the part EW-GEN-CBL-17 gives no
   outer diameter" or "no gland of the stock seals 23 mm", each with what to do (Edit part…, Choose gland…).
 - **The glands wait to be placed** as devices that go in a cut-out do: Unplaced devices lists them under Glands, each
-  by its cable's tag with its gland part and "gland M25", and a panel page's HUD says "2 glands to place: Bottom" (on a side's, the top's or the bottom's own page its button is Place cable glands). He drags one, or
-  several selected, onto the bottom (or the top or a side; a door and the plate refuse a gland in words: "A gland goes
-  through a wall of the cabinet: place it on the bottom, the top or a side"). Several dropped together stand in a row
-  from the drop to the right, in the list's order, each **at the pitch the program proposes so that the nuts clear each
-  other**: half of each neighbour's nut and the workshop's web between holes (`nut` absent: 1.4 × the thread). A single
-  gland snaps to the row of the glands placed already at that pitch. While the row is dragged over the page, the
-  outline of each gland's nut, in that row, floats under the pointer, as a device dragged from Unplaced floats its
-  footprint. One drop is one undo step (`layout.glands_place {surface, at, cables}`).
+  by its cable's tag with its gland part and "gland M25" (or its blocking reason when none can be proposed), and
+  **Place cable glands** (`layout.glands_place`) stands visibly in the Draw tab's `PanelLayout` group, in the panel
+  page's right-click menu, in the **Unplaced devices** navigator's header toolbar (and its Glands group context menu),
+  and on the HUD of a panel page ("2 glands to place: Bottom" on plate/door; "Place cable glands" on a side, top or
+  bottom). He drags one or several selected from Unplaced devices (in either tree or table mode, [16](16-panels.md)
+  §5.2), presses Enter or double-clicks a gland row to arm `tool.place_glands`, or clicks Place cable glands onto the
+  bottom, top or a side. Several dropped together stand in a row from the drop to the right, in the list's order, each
+  **at the pitch the program proposes so that the nuts clear each other**: half of each neighbour's nut and the
+  workshop's web between holes (`nut` absent: 1.4 × the thread). A single gland snaps to the row of the glands placed
+  already at that pitch. While the row is dragged over the page, the outline of each gland's nut, in that row, floats
+  under the pointer, as a device dragged from Unplaced floats its footprint. One drop is one undo step
+  (`layout.glands_place {surface, at, cables}`).
+- **Per-reason gland diagnostics.** Whenever `layout.glands_place` or `tool.place_glands` is disabled or refused, the
+  reason names the exact cause and remedy rather than a generic "no glands" message:
+  - *Wrong surface kind* (plate or door): `"A gland goes through a wall of the cabinet: place it on the bottom, the top or a side."`
+  - *Missing cable diameter (`NoGland::NoDiameter`)*: names the cable and part (`"-103W1's part EW-GEN-CBL-17 gives no outer diameter: set Outer diameter in Parts or choose a gland in Properties."`).
+  - *No stock gland seals the cable (`NoGland::NoneSeals { od }`)*: names the cable and outer diameter (`"No gland in workshop stock seals -103W1 (23 mm): add a matching gland to stock or choose one in Properties."`).
+  - *Location mismatch*: when the project has cables but none crosses the cabinet's location boundary (`"No cable enters or leaves +CAB: check the locations of the devices at each cable's ends."`).
+  - *Already placed*: when every crossing cable already has a placed gland (`"Every cable gland for +CAB is already placed."`).
+  - *No cables in project*: `"This project has no cables yet."`
+  When several cables are blocked for different reasons, the toast/tooltip states the first with a count of the rest ([16a](16a-components.md) §6.10).
 - **What a placed gland stores** is a `SurfaceFeature` with its `cable`, `for_cable` and its `hole`, the hole of its
   gland's thread when he placed it: a hole he has drilled is a fact, so it does not change behind him when the cable
   does (a value frozen on purpose, which the check holds against the derived one).
@@ -582,6 +596,18 @@ The page is an ordinary page of the page order: its title block, Prev and Next a
 **One page per surface.** A page is one surface at one scale with one datum, one legend and one drawing for the
 workshop: the door's page is what the fitter takes to the door. The plate behind the door shows on the door's page on
 the screen (§5.2).
+
+**No orphan panel pages (`New page… -> Panel layout`).** Creating a `panel_layout` page through `New page…` (`page.new`)
+never leaves an unbound page whose `panel_tables()` is `None` without an immediate path forward:
+- When the project already has one or more enclosures, choosing Type `Panel layout` in `New page…` shows a **Surface**
+  selector defaulting to the first cabinet surface without a page yet (such as Door or Bottom, or any other face from
+  `surface_offers`). Confirming creates the page, adds the `MountingSurface` record if that face does not yet exist,
+  copies the cabinet's structure, sets the fitted `surface_view`, and adds its legend page in one undo step.
+- When the project has no enclosure yet—or whenever a user opens an existing `panel_layout` page that holds no
+  `surface_view` (`panel_tables() == None`)—the canvas displays an inline empty-state overlay ([16a](16a-components-more.md)
+  §6.17) explaining that no cabinet surface is bound to this page, with two direct buttons: **Place enclosure…**
+  (`layout.enclosure_new`, creating the enclosure and binding its mounting plate) and **Show cabinet surface…**
+  (`layout.surface_page`, enabled when an enclosure exists, binding the chosen surface onto this page).
 
 **Projection.** A model point (u, v) of the surface maps to paper by
 `x = datum.x + u·num/den`, `y = datum.y − v·num/den` (paper y points down), computed in i128 nm with one

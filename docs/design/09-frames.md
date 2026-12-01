@@ -27,7 +27,12 @@ not used by a title block.
 - **Where it is typed.** Title block fields… (Page ▸ Frame) lists the page's fields with the page's values first,
   then the project's, each with the cell that prints it; Project properties ▸ Fields of your own holds each
   project field's value, and Page properties ▸ Fields of your own each page field's. A row's menu there has Rename…
-  and Remove.
+  and Remove. Whenever the title block prints **Company name** (`party.panel_builder.name`, the `panel_builder` party)
+  or **Notice** (`project.notice`, stored at `Project.extra["ew.company"]["notice"]`), Title block fields… includes both
+  as editable fields alongside the other project fields: Company name writes the `panel_builder` party name in
+  `fields.set_many`, and Notice writes `project.company.set {notice}` folded into the same undo step (clearing the
+  field removes the notice). Both fields also appear as plain editable rows in Project properties ([16](16-panels.md)
+  §6.3).
 - **Made, renamed, removed.** A field is made from the cell that will show it (§3.9), or with New field of your own…
   in Project properties ▸ Fields of your own (`user_prop.define`, which mints the key). Rename… changes its name
   (`user_prop.rename`). Remove (`user_prop.remove`) deletes the definition and every value in one undo step, and is
@@ -91,8 +96,20 @@ of the columns and rows or of the title block's height waits for Apply (below).
 **A cell.** A click chooses a cell (Shift adds one, for Join); Properties shows it under its printed text ("Drawing:
 SAMPLE-E", "Title block cell · prints on every page"):
 
-- **Text**, its label, in the language the project prints in; the label's other languages under More. A double-click
-  on the cell types it on the page. Tab and the arrow keys go to the next cell; Del clears the cell.
+- **Text**, its label, in the language the project prints in; the label's other languages under More. Double-clicking
+  a cell (or pressing Enter on one chosen cell) opens a **structured cell editor** popover/dialog anchored to the cell
+  or centred over the page, replacing any bare single-line text popup:
+  - **Field** (the cell's `Shows` binding): a searchable choice control offering the same grouped options as the `Shows`
+    row below (Project, Page, Revision, People, Fields of your own with New field of your own…, and Other: Company logo,
+    A picture…, Text only), preselected to the cell's current binding.
+  - **Caption** (the cell's `Text` label): a single-line text field prefilled with the cell's label in the project's
+    print language, with its text selected on open.
+  - **Actions**: explicit **Apply** (Primary; Enter when no choice list is open, and Ctrl+Enter) and **Cancel**
+    (Secondary; Escape) buttons, following the standard dialog/overlay contract ([16a](16a-components.md) §6.12).
+    Apply writes both `label` and `value` in one `form.edit` command and one undo step (forking starter forms on the
+    first change as every block edit does). Choosing New field of your own… or A picture… hands off to that form or
+    file picker cleanly without losing the caption.
+  Tab and the arrow keys move to the next cell while the editor is closed; Del clears the cell.
 - **Shows**, the value it prints, a list in words, never a path: Project (description, long description, reference,
   drawing number, object, document title, created, saved, supply, notice), Page (title, description, number,
   previous, next, `=` function, `+` location, scale, changed in revision, position, number of pages), Revision (label,

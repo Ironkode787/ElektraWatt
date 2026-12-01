@@ -32,7 +32,7 @@ hover overlay and a tooltip with the full name, library and version. Selected or
 
 | Kind | Drawing | Example |
 |---|---|---|
-| Count badge | `radius.pill`, `type.caption`, 18 px high, `space.icon` padding; the semantic subtle fill with the semantic text, or `color.surface.sunken` with `color.text.secondary`; on the chrome (a dock tab's count chip) the fill is `color.badge.on_chrome`, because `color.surface.sunken` is the chrome's own colour in light and dark | a finding count on a tree row, "3" on the Messages tab |
+| Count badge | `radius.pill`, `type.caption`, 18 px high (14 pt compact pill anchored at the icon's top right on a `RailButton`, §5.4), `space.icon` padding; the semantic subtle fill with the semantic text, or `color.surface.sunken` with `color.text.secondary`; on the chrome (a dock tab's count chip) the fill is `color.badge.on_chrome`, because `color.surface.sunken` is the chrome's own colour in light and dark | a finding count on a tree row, "3" on the Messages tab, pending library update count on the Libraries rail entry |
 | Provenance chip | `radius.pill`, `type.caption`, `color.text.tertiary`, 1-px `color.border.default`, 16 px high | "inherited", "page" (§6.8) |
 | Status badge | `radius.sm`, subtle semantic fill, icon + word in `type.caption` | "Pending", "Stale", "Read-only" |
 | Key chip | `radius.sm`, 1-px `color.border.default`, `type.caption`, `color.text.tertiary`, `space.2` padding; the keys separated by a space | "Ctrl K", "R" |
@@ -395,4 +395,44 @@ component because three lists drew a name with a line under it in three ways.
 - **Density** changes the row height only.
 
 A list of more than about a dozen things, or one a person sorts or filters, is a table (§6.7), not this.
+
+---
+
+### 6.29 Modal, popup and focus contract (`ew-ui`)
+
+Five widget-layer invariants hold across every pane, menu, popup and dialog in `ew-ui` so keyboard focus, pointer hits
+and viewport bounds never fight one another:
+
+1. **Modal viewport height cap (`dialog::show_sized`).** Every modal dialog rendered through `dialog::show_sized` clamps
+   its total height to `ctx.content_rect().height() - 2.0 * space.5` and wraps its body content between the fixed title
+   header and fixed button footer in a vertical `ScrollArea` (`ScrollBarVisibility::VisibleWhenNeeded`) with
+   `max_height` set to the remaining vertical budget. No dialog clips its title, error line or Primary/Cancel footer off
+   the bottom of a 1080p, 125 %–300 % DPI or 1280 × 800 viewport.
+2. **Popup backdrop and pointer capture (no bare `Order::Foreground` `Area`s).** Choice popups and floating editors
+   never paint a raw `egui::Area` at `Order::Foreground` without backdrop/pointer capture:
+   - `PropertiesPane::choices` (`properties.rs`) uses `egui::Popup` anchored to the value cell (or a managed popup layer
+     with a transparent pointer-capturing backdrop below it that excludes only the anchor editor rect), participating in
+     `egui::Popup::is_any_open`, outside-click dismissal and Escape-first dismissal so clicks outside never leak to the
+     canvas or neighbouring rows and modal dialogs always paint above it.
+   - `tool_options` (`app/tool_options.rs`) stays at `Order::Middle`, never elevates over an open modal dialog or popup
+     via `move_to_top`, and opens any dropdown from its fields through `egui::Popup` with backdrop/pointer capture.
+   - Other floating overlays (`text_popup.rs`, `chooser.rs`, `canvas/cards.rs`, `symbol_editor/canvas.rs`) follow the
+     same `components::overlay_backdrop` / `egui::Popup` rule.
+3. **Disabled menu clicks explain why (`menu.rs`).** Disabled entries rendered by `menu::item_in` and `menu::row_item`
+   (app menu, command-bar overflow and split menus, context menus) retain disabled styling (`color.text.disabled`, no
+   hover fill) while sensing primary clicks so clicking a disabled item emits `Event::DisabledClick(item.id, item.params)`
+   (`shell.explain_disabled` / `say_why`) and closes the menu (`ui.close()`), instead of swallowing the click silently.
+4. **Transition-only pane focus (`NavigatorPane` and sibling panes).** `NavigatorPane` (`navigator.rs`)—and sibling dock
+   panes (`PropertiesPane`, `HistoryPane`)—request egui keyboard focus (`list.request_focus()`) **only on a focus
+   transition** into that pane (when `shell.focus()` changes to this pane, tracked via a previous-focus flag or focus
+   generation), never unconditionally every frame while `ours` stays true. Every `request_focus()` call is additionally
+   guarded by `!egui::Popup::is_any_open(ctx) && shell.dialog().is_none() && !ctx.text_edit_focused()`, so opening a
+   context menu, Columns menu, app menu or `ComboBox` never has its keyboard focus stolen back on the next frame.
+5. **`!Popup::is_any_open` guard on `Enter` submit.** Every dialog, form, wizard step and inline editor that submits on
+   `Key::Enter` (`about.rs` `Dialog::Form` / `NewProject` / `GotoPage` / `SaveWorkspace`, `wizard.rs`, `text_popup.rs`,
+   `properties.rs`, `navigator.rs`, `nav_table.rs`) captures `let popup_open = egui::Popup::is_any_open(ctx)` before
+   rendering child widgets and requires `!popup_open && !egui::Popup::is_any_open(ctx)` before firing submit. Pressing
+   Enter inside an open `ComboBox` or choice popup commits and closes that popup alone without simultaneously submitting
+   the dialog or advancing the wizard.
+
 

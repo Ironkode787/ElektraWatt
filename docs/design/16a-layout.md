@@ -183,20 +183,40 @@ Show · On"). Frame statistics is drawn with its icon where its siblings show th
 
 ### 5.4 Left: the rail, the navigator and Properties
 
-- **The navigator rail** (`size.rail`, `color.surface.chrome`, a 1-px `color.border.default` on its right, `space.3`
-  top padding) shows one 32-px icon button (`radius.md`, `icon.md` in `color.text.secondary`, `space.2` apart) per
-  entry, in this order: **Project** (Pages and Devices), Terminal strips, Cables, Potentials, Structure, then
-  Connections, PLC, Interruption points, Parts and Report blocks; **History** sits at the rail's foot and
-  opens the bottom dock's History tab. The active entry has `color.accent.subtle` fill, an accent icon and a 2-px
-  accent indicator bar (`radius.mark`) 4 px left of the button, inset 8 px top and bottom. Each has an accessible
-  name and a tooltip with its key. In a window 1600 points wide and wider the rail is `size.rail_labelled` (110) and
-  names each entry under its icon, the button the rail's width less `space.2` on each side: the pane's own name in
-  `type.small`, centred, on at most two lines by one rule: words fill a line; a long word breaks where its text holds a
-  soft hyphen (the Dutch "Onderbrekings-" / "punten"), the line ending in "-"; a line still too wide is cut with "…",
-  whole in the tooltip. A narrower window (1280 × 800 among them, which only has to stay usable) keeps the 40-px rail
-  of icons, so its canvas keeps those 70 px. This replaces the overflowing tab strip: every navigator is one click and
-  one name away. Clicking the active one collapses the column (the canvas gets the width); Ctrl+1 to Ctrl+9 select by
-  position (the keys of `rail.entry`, which a keymap rebinds like any other). Messages is not on the rail; it lives in the bottom dock.
+- **The navigator rail** (`size.rail`, `color.surface.chrome`, a 1-px `color.border.default` on its right, `space.2`
+  top and bottom padding) shows one button per entry in this order: **Project** (Pages and Devices), Terminal strips,
+  Cables, Potentials, Structure, Connections, PLC, Interruption points, Parts, Report blocks, Bus, Fluid, Unplaced
+  devices, Macros and Libraries (15 entries), with **History** pinned at the rail's foot opening the bottom dock's
+  History tab. The active entry has `color.accent.subtle` fill, an accent icon and a 2-px accent indicator bar
+  (`radius.mark`) 4 px left of the button, inset `space.2` top and bottom. Each has an accessible name and a tooltip
+  with its key.
+  - **Labelled threshold (1920 × 1080 at 125 % DPI).** The left rail takes `size.rail_labelled` (110 pt) and names each
+    entry under its icon whenever the logical viewport width is at least `LABELS_FROM = 1400.0` points, or at least
+    `1280.0` logical points on a display whose physical width (`content_rect.width() * pixels_per_point`) is at least
+    `1600` px. This keeps labels visible at 1920 × 1080 @ 100 % (1920 pt), 1920 × 1080 @ 125 % DPI (1536 pt),
+    1920 × 1080 @ 150 % DPI (1280 pt, 1920 physical px) and 1600 × 900 @ 100 % (1600 pt), while a narrow 1280 × 800
+    @ 100 % window keeps the 40-pt icon rail so its canvas retains those 70 pt.
+  - **Compact labelled cell vertical metrics.** In labelled mode, each button is the rail's width less `space.2` on each
+    side, with compact vertical metrics so all 15 entries plus `History` fit within a 1080p viewport without clipping
+    Unplaced devices, Macros or Libraries (both at 100 % DPI, ~950 px rail height, and at 125 % DPI, ~753 pt rail
+    height): `space.1` (2 pt) top padding, `icon.sm` (16 pt) centred horizontally, `space.1` (2 pt) gap, the pane's
+    name in `type.caption` (11 pt, tight line height) centred on at most two lines by the soft-hyphen wrapping rule
+    (words fill a line; a long word breaks at its soft hyphen with "-"; a line still too wide cuts with "…", whole in
+    the tooltip), and `space.1` (2 pt) bottom padding, with `space.1` (2 pt) between entries (~35–37 pt per 1-line
+    entry, ~48–50 pt per 2-line entry; total ~655–700 pt for all 15 entries plus `History`). In icon-only mode each
+    button stays the 32-pt square (`size.rail_button`) with `icon.md` and `space.2` spacing.
+  - **Scroll fallback.** The entries area above `History` uses a vertical `ScrollArea` with
+    `ScrollBarVisibility::VisibleWhenNeeded` (never `AlwaysHidden`), so on shorter windows or at 200 %–300 % UI scale a
+    slim scrollbar signals overflow and keeps every entry reachable without colliding with `History`.
+  - **Optional pending-count badge (`RailButton`).** `RailButton` carries an optional `badge: Option<u32>` count. When
+    present and non-zero, the button paints a compact pill badge (`radius.pill`, `type.caption`, 14 pt high,
+    `color.accent` fill with `color.text.on_accent` text, or semantic warning subtle fill for update counts) at the
+    top-right corner of the icon (in both labelled and icon-only modes) and appends the count to its tooltip and
+    accessible name (for example, `"Libraries, 2 updates available"`). **Libraries** displays the count of project
+    library copies with pending updates available.
+  This replaces the overflowing tab strip: every navigator is one click and one name away. Clicking the active one
+  collapses the column (the canvas gets the width); Ctrl+1 to Ctrl+9 select by position (the keys of `rail.entry`,
+  which a keymap rebinds like any other). Messages is not on the rail; it lives in the bottom dock.
 - **The navigator panel** (`size.panel.left`, `color.surface.panel`, a 1-px `color.border.default` on its right): a
   `size.panel_header` header with the entry's name in `type.label` ("PROJECT") and its actions as 24-px icon buttons
   at the right ("More"); for the Project entry a **segmented control** "Pages | Devices" (§6.20) chooses the
@@ -257,7 +277,7 @@ The HUD is one status node holding the zoom control, **centred on the page-view 
 
 **The double-click rule:** the window turns a double click's second press into `tool.finish` only for a tool that finishes on a double click (`Tool::finishes_on_double_click`): Wire, Select (a free text opens for editing; the title block or the column numbers or row letters open Edit frame), the polyline and polygon graphics and Structure box. Every other tool sees two plain presses, so two quick clicks with Place place twice (for the stacked twin). A right-click on the canvas opens a context menu: over an object the selection's Arrange commands in the command bar's order, then Delete; over nothing Paste when it is enabled; no menu when there is nothing to offer. The Black box tool marks its first corner, and after an Escape its hint says that a second Escape leaves the tool.
 
-**The tool options card takes the pointer only with its controls (the band they stand in):** a click on its frame reaches the sheet beneath, and while the tool's ghost stands under the card (by the card's rectangle of the last frame) the card is drawn at 40 % opacity and is no obstacle to the canvas chips. **It is one row high and stands right under the page view's tab bar** (`space.1` below it, `space.2` padding, no title: each field carries its own label), so a fitted page's margin and its frame's band of column numbers hold it and it covers none of the drawing, at 1920 × 1080 and at 2560 × 1440; on a page zoomed in it fades as above.
+**The tool options card takes the pointer only with its controls (the band they stand in):** a click on its frame reaches the sheet beneath, and while the tool's ghost stands under the card (by the card's rectangle of the last frame) the card is drawn at 40 % opacity and is no obstacle to the canvas chips. **It is one row high and stands right under the page view's tab bar** (`space.1` below it, `space.2` padding, no title: each field carries its own label), so a fitted page's margin and its frame's band of column numbers hold it and it covers none of the drawing, at 1920 × 1080 and at 2560 × 1440; on a page zoomed in it fades as above. The card stays at `Order::Middle` beneath modal dialogs and popups (never calling `move_to_top` above an open modal or popup), and any dropdown opened from its controls uses `egui::Popup` with backdrop/pointer capture rather than a bare `Order::Foreground` `Area` ([16a-components-more](16a-components-more.md) §6.29).
 
 **A jump's
 arrival.** After a cross-reference jump the target is centred and marked by a ring of `size.control.inline` radius in

@@ -50,7 +50,7 @@ sample project, rendered with the current choices on a fork by `ew-render-cpu`.
 |---|---|---|---|
 | 1 Company | panel-builder name, logo (SVG; PNG accepted with a warning that it prints rasterised, D-07), the company's own notice text for the title-block notice cell | `Party{role: PanelBuilder}`, content-addressed asset | — |
 | 2 Frame and title block | shipped frame and title-block form; the block's cells, fields and columns are changed afterwards on a page of the template, with Edit frame ([09](09-reports-forms-output.md) §3.9) | `FormDef` copies, `FrameDefaults` | QET-compatible A4 landscape, 17 columns 0–16, rows A–H |
-| 3 Colour profile | start from a shipped profile ("EN 60204-1 machine" or "IEC 60445 installation", [08](08-connections-terminals-cables.md) §4.3) or a company convention; rows voltage class × function → IEC 60757 code and name; a mandatory "basis" text | `ColourProfile` (D-37) | the sample project's convention, "DBU/WH 24 V" (not EN 60204-1 machine, the reason is under the as-built table) |
+| 3 Colour profile | start from a shipped profile ("EN 60204-1 machine" or "IEC 60445 installation", [08](08-connections-terminals-cables.md) §4.3) or a company convention; rows voltage class × function → IEC 60757 code and name; a mandatory "basis" text | `ColourProfile` (D-37) | the sample project's convention, "DBU/WH 24 V" (not EN 60204-1 machine; see the colour-default note below) |
 | 4 Wire cross-sections | csa per circuit class; PE rule; the cover note toggle | `SizeProfile` | control 0.75 mm², mains 1.5 mm² |
 | 5 Identifiers and numbering | identifier set; device, strip and child schemes; order; wire numbering; xref format; IP pairing | `ProjectSettings` | EN 81346-2:2009 letters (ADR-0026); page-based `{page}{letter}{counter}` (tokens of [03](03-domain-model.md) §8.2) |
 | 6 Structure and sections | function and location templates, aspect signs, sections with folio ranges and dividers | `StructureNode` templates, `Section` | `=`, `+`, `-` |
@@ -64,6 +64,21 @@ The wizard keeps a draft in the user configuration directory until it finishes. 
 the basic project itself. Existing projects keep the copy they were created from; applying later company changes
 to an existing project is a previewed command planned for 1.x. NFR-UX-08 is met when the sample project's conventions
 reproduce from the shipped defaults plus the pilot's basic project made with this wizard.
+
+**Changing a company standard after creation.** Opening a company standard with Company standards… ▸ Edit, or opening
+Project ▸ Setup ▸ Project properties in any project, exposes every convention the wizard writes through structured
+editors—never raw JSON text boxes:
+
+- **Company name** (`Party{role: PanelBuilder}`) and **Notice** (`Project.extra["ew.company"]["notice"]`, written
+  through `project.company.set`) stand as plain editable fields in both Project properties and Title block fields…
+  ([09](09-frames.md) §2.10, §3.9), so a company name or legal notice is updated in place without re-running the wizard.
+- **Colour profile**, **Size profile** and **Numbering** stand as summary rows in Project properties whose activation
+  opens structured picker and form dialogs that reuse the wizard's own domain rules (`ew_viewmodel::wizard` validation,
+  the shipped colour profiles and sample conventions, and canonical `Dec3` dot-decimal formatting for cross-sections)
+  over the existing `project.settings.set` JSON members (`colour_profile`, `size_profile`, `numbering`), previewed
+  through the bulk card as every `project.settings.set` change is ([16](16-panels.md) §6.3).
+- **Frames and title blocks** are edited directly on any page with Edit frame ([09](09-frames.md) §3.9), **Text styles**
+  with Text styles… and **Check level** with Check level….
 
 **The screen.** The wizard takes the window under the tab row of the command bar (16a §5.2), in three columns. At the
 left, on `color.surface.chrome`, the step list: over it "New company standard" in `type.title` and under that the name
