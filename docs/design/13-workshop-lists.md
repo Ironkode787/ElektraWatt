@@ -69,6 +69,19 @@ is, and a strip's heading and a device's place on the rework list (§3.5 of [13]
 from the same end. A block that runs onto the next page repeats its heading at the top of it with "(continued)"
 ([09](09-reports-forms.md) §3.2), so the positions there are read from the end and the corner it names.
 
+**Mounting-order note.** Whenever the assembly list includes a rail or wiring duct on a mounting surface, its report
+`head` prints once before the first block: *"Bolt rails and wiring ducts to the plate before clipping devices on."*
+(and its Dutch wording in `lists.ftl`), reminding the fitter to fasten carrier fixing screws before mounting devices
+onto rails.
+
+**Strip end brackets and package `Contents.txt` / `Inhoud.txt`.** Each strip's end brackets follow `strip_bracket`
+([12](12-placement-pages.md) §3.4: strip choice, legacy part use, terminal-declared `rail_group`, strip-added
+`Strip.accessories` end clamp, else the first workshop-stock `PartKind::EndBracket`). In the workshop package's
+`Contents.txt` / `Inhoud.txt`, the strip-marker placement note (`ew_derive::text::label_goes` for
+`LabelSet::StripMarkers`) mentions *"in its end bracket"* / *"in de eindsteun"* **only when `strip_bracket` resolves
+`Some`** for a strip carrying strip markers; when no strip resolves an end bracket, the wording omits the end-bracket
+reference and states only that one strip marker goes at the start of each strip, printed on the terminals' marker.
+
 **The order of the blocks.** For each surface a layout page shows, in the order of its first such page:
 
 1. on a mounting plate, **the plate in its enclosure** (`plate_in_enclosure`, from the plate's frame): a heading with
