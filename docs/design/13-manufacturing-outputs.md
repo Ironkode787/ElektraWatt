@@ -324,7 +324,9 @@ marker says by the project's marking and which wires carry none where the projec
 colour codes its wires print, each code with its words in the project's language ("Colours: BK black, DBU dark blue,
 GNYE green-yellow": an IEC 60757 code by its word, two joined by a hyphen, a company code by the base and the shade
 its colour profile declares), which side of a terminal is the cabinet's and which the field's in the terminal
-diagram's words where it has strips, what is made on site where a single wire or a tube has an end in another location
+diagram's words where it has strips, the multi-level deck convention (`Level 1` = upper deck, `Level 2` = lower deck,
+`Level 3` = bottom deck) printed once when multi-level terminals exist (and likewise in the `Terminal diagram` head),
+what is made on site where a single wire or a tube has an end in another location
 (naming wires, tubes, or both, never triggered by cable cores alone; the whole wire or tube, its cabinet end too: the
 cut list leaves it out and the consumables hold a field wire's cabinet-end ferrule and marker; a shop wire's end beside it says that
 it joins on site, §4.3), and the order of the work (drill, mount, cut, wire, mark). **The sides are said from where

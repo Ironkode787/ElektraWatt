@@ -280,12 +280,22 @@ member; it refuses a `drawing` member that is not an object, an unknown value an
 `crossings` is presentation only (no derived diff); `marker_mode` is read by the derivation, so changing it changes the
 derived marker texts. The per-page marker mode of FR-CON-024 is not built.
 `wire_numbers?: bool` prints every wire's number on its pages, the PDF and print; absent (or anything but
-`true`) means no numbers. It is read by the page view (`ew_derive::connection_number`, the number of the wire a
-connection belongs to, or `ew_derive::PageWireNumbers`: a stretch several wires share, a
-star's feed arm or a chain's, prints the first of them in numbering order, and any wire that has at least one drawn
-stretch on that page whose stretches on that page are all led by earlier-numbered wires is appended after `", "` on
-its longest drawn stretch on the page, so that a copy of the page prints the same numbers; a cable's core prints none)
-and set by `project.settings.set` like the other members (`null`
+`true`) means no numbers. It is read by the page view (`ew_derive::connection_number`, which delegates paged
+electrical connections to `ew_derive::PageWireNumbers`, and unpaged connections to `ew_derive::connection_wire`).
+`PageWireNumbers` partitions all drawn electrical connections on the page (non-fluid, non-bridge, non-core
+connections carrying at least one numbered wire and having drawn length > 0) into **maximal connected runs** sharing
+the same first wire in numbering order: two segments with the same first wire belong to one run whenever they meet at
+a shared endpoint (junction or connection point) through segments of that same first wire on the page. Each maximal
+connected run prints its first wire number **once**, on its single longest drawn `Connection` segment (tie-broken
+deterministically by `stretch_geom`, then `Connection` ID); all other split segments in that run carry no label from
+`PageWireNumbers`, eliminating duplicate numbers on T-split trunks (such as `"101.2"`) and across chained bevel drops
+(such as `"101.7"`). Any numbered wire present on at least one drawn segment on the page that has no unshared stretch
+of its own (every segment it traverses on the page is led by an earlier-numbered wire) is appended once after `", "`
+(in numbering order) to the label of its longest run—the run whose segments carrying that wire have the greatest
+combined drawn length, placed on that run's label-bearing segment (tie-broken by the representative segment's length,
+geometry and ID)—so that a copy of the page prints the same numbers. A cable's core prints no wire number, and
+`ew_derive::connection_wire` still reports the lead wire of any individual connection when queried directly. It is set
+by `project.settings.set` like the other members (`null`
 removes it), in the window by Draw ▸ Connect ▸ Show wire numbers on the pages and by its checkbox in the Main group of the
 project's Properties, each with a toast that says what it now is for the whole project. It is an additive member of
 this open object (ADR-0011 decision 6): an older build keeps the member in `extra` and prints no numbers.

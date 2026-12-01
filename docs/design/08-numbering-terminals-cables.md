@@ -103,8 +103,12 @@ A `WireNumberingScheme` holds format groups, an order, a counter scope and an on
 - **Terminal CPs** come from the part's CP pattern: level, side, clamp, shaft and rail foot. PT 2.5-TWIN is level 1
   with clamp a on side 1, clamps b and c on side 2, and bridge shafts as its part data declares them (unverified).
   It has no rail foot. PT 2.5-TWIN-PE adds a rail foot.
-- **Which end is which** (0.3.5). `ew.iec.terminal` draws clamp a (side 1) at its lower end and clamp b at its upper
-  end, and looks the same turned half round, so a person could not tell the ends apart nor see what R did. While
+- **Which end is which.** Starter terminal symbols `ew.iec.terminal` and `ew.iec.terminal-pe` place Side 1 (`clamp a`,
+  `idx 0`, `fn_cp 0`) at their upper end `[0, -4_000_000]` leaving up (`dir: "up"`; `[0, -2_645_833]` on the QET 10 px
+  grid) and Side 2 (`clamp b`, `idx 1`, `fn_cp 1`) at their lower end `[0, +4_000_000]` leaving down (`dir: "down"`;
+  `[0, +2_645_833]` on the QET 10 px grid), matching strip segments (§6.7: Side 1 up, Side 2 down). Bumping the starter
+  symbol versions preserves existing saved projects' embedded `LibCopy` unchanged. Because a terminal symbol looks the
+  same turned half round (and an older embedded copy or rotated placement may place the sides differently), while
   terminals are selected, the window names the clamp at each of their drawn ends in a chip centred on the end's line
   2 mm beyond it (`a`, `b`, the letter of the end's label `-X1:1/a`; the overlay label's anchor `Centre`, which the
   chip rule leaves where it is); nothing of it prints. The letters show while at most four terminals are selected
@@ -135,7 +139,14 @@ A `WireNumberingScheme` holds format groups, an order, a counter scope and an on
 ### 6.3 Multi-level and twin terminals
 
 - **Multi-level.** A 3-level installation terminal has CPs 1a, 1b, 2a, 2b, 3a and 3b. It is one terminal with
-  three rows in the terminal diagram (FR-TRM-004). The EPLAN report-spreadsheet importer folds consecutive
+  three rows in the terminal diagram (FR-TRM-004). Level numbers map to physical decks from top to bottom: **`Level 1`
+  is the upper deck**, **`Level 2` is the lower deck** (middle deck on a 3-level terminal), and **`Level 3` is the
+  bottom deck**. In `Parts` ([07](07-place.md) §5.4), the levels grid lists decks in that top-to-bottom order (`Level 1`
+  first, then `Level 2`, then `Level 3`), and every level writes `Side1` with clamp `"a"` on its left clamp(s) and
+  `Side2` with clamp `"b"` on its right clamp(s) into `Part.cp_pattern`. Whenever a project (or a terminal diagram
+  block's strips) contains multi-level terminals, both the `Wire list` (including the package's `Contents.txt`) and the
+  `Terminal diagram` print this deck convention once in their reading notes; projects without multi-level terminals
+  omit the note. The EPLAN report-spreadsheet importer folds consecutive
   same-designation terminals with rising levels into one multi-level terminal (EW-IMP-207,
   [14](14-interop.md) §5.4), and a connection list's ends land on the levels its level columns name.
 - **A number per level.** A draughtsman draws a two-level block as two
@@ -320,7 +331,9 @@ it joins with a connection dot on each.
 `terminal_rows(strip)` (memo per strip) is the single row source for the terminal diagram (FR-REP-009, folios
 903–905), the strip overview (FR-REP-010), the line-up diagram (FR-REP-011, 1.0) and the terminal assembly list
 (FR-MFG-016, 1.0): specified; not built. The terminal diagram's rows are its report kind's, `terminal_diagram` of
-`crates/ew-reports/src/kinds/terminal_diagram.rs`, whose head names each column: per terminal (and per level of a
+`crates/ew-reports/src/kinds/terminal_diagram.rs`, whose head names each column (and prints the multi-level deck
+reading note once—`Level 1` upper deck, `Level 2` lower deck, `Level 3` bottom deck—whenever any strip in the block
+contains a multi-level terminal): per terminal (and per level of a
 block of several levels) its strip, designation, level, printed label, group, part, potential, the far ends wired to
 side 1 and side 2 (a CP without a side lists on side 1; a core with its cable), its bridge and its state.
 
