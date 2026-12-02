@@ -3,8 +3,8 @@
   "id": "efda53b5-00e3-5d5b-93b8-79b29406f3c9",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "4e265350-07b0-5508-bdda-64256bb68d05",
-  "version": "0.1.1",
-  "sha256": "sha256:da933378ffb51df2bad0fb694e0b20648115dd50b600ab4449f750d3e8907d6c",
+  "version": "0.1.2",
+  "sha256": "sha256:4d2519850665e686a1ab1abbf4b12803bfa61372c501c4f70834a6c486e00960",
   "meta": {"key": "EW-GEN-GLD-M16", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "kind": "gland",
   "manufacturer": {
@@ -14,5 +14,16 @@
   },
   "part_number": "EW-GEN-GLD-M16",
   "description": {"en": "Cable gland M16, polyamide", "nl": "Kabelwartel M16, polyamide"},
-  "sections": {"gland": {"thread": "m16", "clamp_min": 4500000, "clamp_max": 10000000, "nut": 22000000}}
+  "sections": {"gland": {"thread": "m16", "clamp_min": 4500000, "clamp_max": 10000000, "nut": 22000000}},
+  "accessories": [
+    {
+      "part": {
+        "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+        "item": "3f5a90ff-d0ee-53eb-90b7-1182bfe0b36d",
+        "version_req": "^0.1"
+      },
+      "qty": "1",
+      "per": "unit"
+    }
+  ]
 }

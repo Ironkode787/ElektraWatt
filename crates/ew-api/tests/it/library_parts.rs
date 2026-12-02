@@ -96,8 +96,10 @@ fn a_new_project_lists_the_sixteen_starter_parts_with_their_manufacturer() {
         .collect();
     assert!(!stock.is_empty());
     assert!(
-        q.parts().iter().all(|(id, _)| stock.contains(&id)),
-        "only the stock is embedded"
+        q.parts()
+            .iter()
+            .all(|(id, p)| { stock.contains(&id) || p.item.part_number.as_str().starts_with("EW-GEN-LKN-") }),
+        "only the stock and its locknut accessories are embedded"
     );
 }
 
@@ -179,11 +181,19 @@ fn embedding_a_library_part_moves_it_among_the_projects_parts() {
     let (mut s, device) = with_device();
     let before = catalogue_order(&s);
     assert!(before.len() > 2, "the starter parts are listed");
-    assert!(before.iter().all(|(_, _, held)| !held), "none is held yet");
-    let keys: Vec<(&str, &str)> = before.iter().map(|(m, n, _)| (m.as_str(), n.as_str())).collect();
+    assert!(
+        before
+            .iter()
+            .all(|(_, n, held)| !held || n.starts_with("EW-GEN-LKN-")),
+        "none is held yet (except stock locknut accessories)"
+    );
+    let keys: Vec<(bool, &str, &str)> = before
+        .iter()
+        .map(|(m, n, held)| (!held, m.as_str(), n.as_str()))
+        .collect();
     let mut sorted = keys.clone();
     sorted.sort_unstable();
-    assert_eq!(keys, sorted, "maker, then part-number order");
+    assert_eq!(keys, sorted, "held first, then maker, then part-number order");
     // A part that is not the first of its maker: embedding it brings it to the front.
     let number = before[before.len() / 2].1.clone();
     let copy = library_copy(&s, &number);
@@ -193,23 +203,29 @@ fn embedding_a_library_part_moves_it_among_the_projects_parts() {
         .expect("a library part")
         .unwrap();
     s.execute(&cmd).unwrap();
+    let held_before = before.iter().filter(|(_, _, held)| *held).count();
     let after = catalogue_order(&s);
+    let held_after = held_before + 1;
     assert_eq!(
         after.iter().filter(|(_, _, held)| *held).count(),
-        1,
+        held_after,
         "the part is held now"
     );
     assert!(
-        after.iter().any(|(_, n, held)| *held && *n == number),
-        "{number} is the held one"
+        after[..held_after].iter().any(|(_, n, _)| *n == number),
+        "{number} is among the project's own parts at the front"
     );
-    assert_eq!(after[0].1, number, "the project's own part first");
     let names = |v: &[(String, String, bool)]| -> Vec<(String, String)> {
         v.iter().map(|(m, n, _)| (m.clone(), n.clone())).collect()
     };
     let mut expected = names(&before);
     let moved = expected.remove(before.len() / 2);
-    expected.insert(0, moved);
+    let insert_at = after
+        .iter()
+        .position(|(_, n, _)| *n == number)
+        .expect("embedded part");
+    assert!(insert_at < held_after, "embedded part is in the held prefix");
+    expected.insert(insert_at, moved);
     assert_eq!(names(&after), expected, "the others keep their order");
 }
 

@@ -77,7 +77,7 @@ fn type_into_field(h: &mut Harness<'_, App>, label: &str, text: &str) {
 fn a_click_on_the_wire_marker_check_box_ticks_the_wire() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "102");
-    let w = support::wire_between(&h, "-102F1:2", "-X1021:1/a");
+    let w = support::wire_between(&h, "-102F1:2", "-X1021:1/b");
     dispatch(&mut h, "select.set", json!({"ids": [w]}));
     dispatch(&mut h, "props.show", json!({"on": true}));
     settle(&mut h);
@@ -132,7 +132,7 @@ fn a_wires_colour_through_the_editor_and_undo() {
     let mut h = support::on_sample(&tmp, "102");
     // The wire through `select.set` (the canvas picks by geometry, and the centre of a wire's
     // rectangle need not lie on the wire).
-    let w = support::wire_between(&h, "-102F1:2", "-X1021:1/a");
+    let w = support::wire_between(&h, "-102F1:2", "-X1021:1/b");
     dispatch(&mut h, "select.set", json!({"ids": [w]}));
     settle(&mut h);
     let selected: Vec<String> = h
@@ -379,7 +379,7 @@ fn a_choice_editor_option_is_picked_with_the_mouse() {
     // lower half, so the option list opens over the row, inside the window and above the status bar.
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
     settle(&mut h);
-    let w = support::wire_between(&h, "-102F1:2", "-X1021:1/a");
+    let w = support::wire_between(&h, "-102F1:2", "-X1021:1/b");
     dispatch(&mut h, "select.set", json!({ "ids": [w] }));
     settle(&mut h);
     dispatch(&mut h, "props.focus", json!({}));
@@ -1482,8 +1482,8 @@ fn enter_ends_each_edit_and_the_next_row_takes_what_is_typed() {
     assert_eq!(row(&h, "project/people.author").0, "B. Jones");
     // The date row and a read-only row below it on show, the cursor on the date row as Enter left it: a click on the
     // read-only row moves the cursor there, and what is typed is not written into the date row.
-    bring(&mut h, "project/derivation_profile");
     bring(&mut h, "project/master.created");
+    bring(&mut h, "project/derivation_profile");
     click_value(&mut h, "Derivation profile");
     assert_eq!(
         h.state().shell().properties_row().as_deref(),

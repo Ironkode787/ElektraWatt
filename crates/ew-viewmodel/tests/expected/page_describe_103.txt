@@ -24,20 +24,20 @@ page "103" "Motor" reps 15 connections 18 junctions 1 items 1 boxes 0
     cp "-102Q1:5" at 69.809 88.076 mm wires 1 potential "1L3/103F1:6"
     cp "-102Q1:6" at 69.809 95.905 mm wires 1 potential "1L3/102Q1:6"
   rep "-X1031:U" cell "103-F2" symbol "ew.iec.terminal@qet10" variant "G" at 54.152 129.829 mm
-    cp "-X1031:U/a" internal at 54.152 127.219 mm wires 1 potential "1L1/102Q1:2"
-    cp "-X1031:U/b" field at 54.152 132.438 mm wires 1 potential "1L1/102Q1:2"
+    cp "-X1031:U/a" internal at 54.152 132.438 mm wires 1 potential "1L1/102Q1:2"
+    cp "-X1031:U/b" field at 54.152 127.219 mm wires 1 potential "1L1/102Q1:2"
   rep "-X1031:V" cell "103-F3" symbol "ew.iec.terminal@qet10" variant "G" at 61.981 129.829 mm
-    cp "-X1031:V/a" internal at 61.981 127.219 mm wires 1 potential "1L2/102Q1:4"
-    cp "-X1031:V/b" field at 61.981 132.438 mm wires 1 potential "1L2/102Q1:4"
+    cp "-X1031:V/a" internal at 61.981 132.438 mm wires 1 potential "1L2/102Q1:4"
+    cp "-X1031:V/b" field at 61.981 127.219 mm wires 1 potential "1L2/102Q1:4"
   rep "-X1031:W" cell "103-F3" symbol "ew.iec.terminal@qet10" variant "G" at 69.809 129.829 mm
-    cp "-X1031:W/a" internal at 69.809 127.219 mm wires 1 potential "1L3/102Q1:6"
-    cp "-X1031:W/b" field at 69.809 132.438 mm wires 1 potential "1L3/102Q1:6"
+    cp "-X1031:W/a" internal at 69.809 132.438 mm wires 1 potential "1L3/102Q1:6"
+    cp "-X1031:W/b" field at 69.809 127.219 mm wires 1 potential "1L3/102Q1:6"
   rep "-X1031:PE" cell "103-F4" symbol "ew.iec.terminal-pe@qet10" variant "G" at 85.467 129.829 mm
-    cp "-X1031:PE/a" internal at 85.467 127.219 mm wires 1 potential "PE"
-    cp "-X1031:PE/b" field at 85.467 132.438 mm wires 1 potential "PE"
+    cp "-X1031:PE/a" internal at 85.467 132.438 mm wires 1 potential "PE"
+    cp "-X1031:PE/b" field at 85.467 127.219 mm wires 1 potential "PE"
   rep "-X1031:SH" cell "103-F5" symbol "ew.iec.terminal-pe@qet10" variant "G" at 93.295 129.829 mm
-    cp "-X1031:SH/a" internal at 93.295 127.219 mm wires 2 potential "PE"
-    cp "-X1031:SH/b" field at 93.295 132.438 mm wires 1 potential "PE"
+    cp "-X1031:SH/a" internal at 93.295 132.438 mm wires 1 potential "PE"
+    cp "-X1031:SH/b" field at 93.295 127.219 mm wires 2 potential "PE"
   rep "-103W2" cell "103-G5" symbol "ew.iec.pe@qet10" variant "A" at 103.733 140.267 mm
     cp "-103W2:PE" at 103.733 140.267 mm wires 1 potential "PE"
   rep "-103M1" cell "103-H3" symbol "ew.iec.motor-3ph@qet10" variant "A" at 61.981 171.581 mm
@@ -45,23 +45,23 @@ page "103" "Motor" reps 15 connections 18 junctions 1 items 1 boxes 0
     cp "-103M1:V1" at 61.981 168.972 mm wires 1 potential "1L2/102Q1:4"
     cp "-103M1:W1" at 67.200 168.972 mm wires 1 potential "1L3/102Q1:6"
     cp "-103M1:PE" at 67.200 176.801 mm wires 2 potential "PE"
-  wire "-102Q1:2" -> "-X1031:U/a" route stored bends 0 at 54.152 111.562 mm
-  wire "-102Q1:4" -> "-X1031:V/a" route stored bends 0 at 61.981 111.562 mm
-  wire "-102Q1:6" -> "-X1031:W/a" route stored bends 0 at 69.809 111.562 mm
+  wire "-102Q1:2" -> "-X1031:U/b" route stored bends 0 at 54.152 111.562 mm
+  wire "-102Q1:4" -> "-X1031:V/b" route stored bends 0 at 61.981 111.562 mm
+  wire "-102Q1:6" -> "-X1031:W/b" route stored bends 0 at 69.809 111.562 mm
   wire "-103F1:2" -> "-102Q1:1" route stored bends 0 at 54.152 82.857 mm
   wire "-103F1:4" -> "-102Q1:3" route stored bends 0 at 61.981 82.857 mm
   wire "-103F1:6" -> "-102Q1:5" route stored bends 0 at 69.809 82.857 mm
-  wire "-X1031:PE/b" -> "-103M1:PE" route stored bends 1 via 85.467,176.801 mm at 85.467 154.619 mm
-  wire "-X1031:SH/a" -> "-103W2:PE" route stored bends 2 via 93.295,124.610 103.733,124.610 mm at 103.733 132.438 mm
-  wire "-X1031:SH/a" -> junction 1 route stored bends 1 via 93.295,114.172 mm at 93.295 120.695 mm
-  wire "-X1031:SH/b" -> "-103M1:PE" route stored bends 3 via 93.295,179.410 69.809,179.410 69.809,176.801 mm at 93.295 155.924 mm
-  wire "-X1031:U/b" -> "-103M1:U1" route stored bends 2 via 54.152,135.048 56.762,135.048 mm at 56.762 155.190 mm
-  wire "-X1031:V/b" -> "-103M1:V1" route stored bends 0 at 61.981 155.272 mm
-  wire "-X1031:W/b" -> "-103M1:W1" route stored bends 2 via 69.809,166.362 67.200,166.362 mm at 69.809 144.100 mm
+  wire "-X1031:PE/a" -> "-103M1:PE" route stored bends 1 via 85.467,176.801 mm at 85.467 154.619 mm
+  wire "-X1031:SH/a" -> "-103M1:PE" route stored bends 3 via 93.295,179.410 69.809,179.410 69.809,176.801 mm at 93.295 157.392 mm
+  wire "-X1031:SH/b" -> "-103W2:PE" route stored bends 2 via 93.295,124.610 103.733,124.610 mm at 103.733 132.438 mm
+  wire "-X1031:SH/b" -> junction 1 route stored bends 1 via 93.295,114.172 mm at 93.295 120.695 mm
+  wire "-X1031:U/a" -> "-103M1:U1" route stored bends 2 via 54.152,135.048 56.762,135.048 mm at 56.762 155.190 mm
+  wire "-X1031:V/a" -> "-103M1:V1" route stored bends 0 at 61.981 155.272 mm
+  wire "-X1031:W/a" -> "-103M1:W1" route stored bends 2 via 69.809,166.362 67.200,166.362 mm at 69.809 144.100 mm
   wire "1L1" -> "-103F1:1" route stored bends 1 via 54.152,56.762 mm at 48.770 56.762 mm
   wire "1L2" -> "-103F1:3" route stored bends 1 via 61.981,46.324 mm at 50.238 46.324 mm
   wire "1L3" -> "-103F1:5" route stored bends 1 via 69.809,35.885 mm at 54.152 35.885 mm
   wire "PE" -> junction 1 route stored bends 1 via 85.467,25.447 mm at 85.467 69.809 mm
-  wire junction 1 -> "-X1031:PE/a" route stored bends 0 at 85.467 120.695 mm
-  junction 1 cell "103-E4" at 85.467 114.172 mm style bevel wiring chain sequence "PE" "-X1031:PE/a" "-X1031:SH/a"
-  item marker cell "103-G2" at 80.970 149.784 mm "2.5 BN BK GY GNYE"
+  wire junction 1 -> "-X1031:PE/b" route stored bends 0 at 85.467 120.695 mm
+  junction 1 cell "103-E4" at 85.467 114.172 mm style bevel wiring chain sequence "PE" "-X1031:PE/b" "-X1031:SH/b"
+  item marker cell "103-G1" at 72.279 149.955 mm "2.5 BN BK GY GNYE"

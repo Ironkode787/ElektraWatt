@@ -50,14 +50,14 @@ fn a_selected_terminal_names_its_clamps_and_a_half_turn_moves_them() {
         .map(|r| r.id.to_string())
         .expect("the terminal");
     done(&mut s, "select.set", json!({"ids": [rep]}));
-    // `ew.iec.terminal` draws clamp a (side 1) at its lower end and clamp b at its upper end.
-    assert_eq!(clamps(&s), ["b", "a"]);
+    // `ew.iec.terminal` draws clamp a (side 1) at its upper end and clamp b at its lower end.
+    assert_eq!(clamps(&s), ["a", "b"]);
     done(&mut s, "tool.rotate_cw", json!({}));
     done(&mut s, "tool.rotate_cw", json!({}));
     assert_eq!(
         clamps(&s),
-        ["a", "b"],
-        "turned half round, clamp a is the upper end"
+        ["b", "a"],
+        "turned half round, clamp a is the lower end"
     );
     done(&mut s, "select.set", json!({"ids": []}));
     assert!(clamps(&s).is_empty(), "nothing selected, no names");
@@ -69,7 +69,7 @@ fn a_selected_terminal_names_its_clamps_and_a_half_turn_moves_them() {
         .and_then(|c| c.label.split('/').next().map(str::to_owned))
         .expect("its tag");
     done(&mut s, "select.set", json!({"refs": [format!("tag:{tag}")]}));
-    assert_eq!(clamps(&s), ["a", "b"]);
+    assert_eq!(clamps(&s), ["b", "a"]);
 }
 
 /// The letters show while at most four terminals are selected (twenty-four letters hid twelve symbols), and the hint

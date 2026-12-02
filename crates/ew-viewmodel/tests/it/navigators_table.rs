@@ -718,11 +718,11 @@ fn a_fill_over_more_than_500_rows_opens_the_card() {
 // The Pos and Bridge part columns.
 const EXPECTED_X1031: &str = "\
 Strip\tPos\tTerminal\tFunction text\tGroup\tPart\tPotential\tSide 1 (clamp a)\tSide 2 (clamp b)\tBridge\tBridge part\tState\r\n\
--X1031\t4\tPE\t\t\tEW-GEN-TRM-2\tPE\t-X1031:SH/a, -101W2:PE\t-103M1:PE via -103W1 GNYE\t\t\tused\r\n\
--X1031\t5\tSH\t\t\tEW-GEN-TRM-2\tPE\t-X1031:PE/a, -103W2:PE\t-103M1:PE via -103W1 SHIELD\t\t\tused\r\n\
--X1031\t1\tU\t\t\tEW-GEN-TRM-1\t1L1/102Q1:2\t-102Q1:2\t-103M1:U1 via -103W1 BN\t\t\tused\r\n\
--X1031\t2\tV\t\t\tEW-GEN-TRM-1\t1L2/102Q1:4\t-102Q1:4\t-103M1:V1 via -103W1 BK\t\t\tused\r\n\
--X1031\t3\tW\t\t\tEW-GEN-TRM-1\t1L3/102Q1:6\t-102Q1:6\t-103M1:W1 via -103W1 GY\t\t\tused\r\n";
+-X1031\t4\tPE\t\t\tEW-GEN-TRM-2\tPE\t-103M1:PE via -103W1 GNYE\t-101W2:PE, -X1031:SH/b\t\t\tused\r\n\
+-X1031\t5\tSH\t\t\tEW-GEN-TRM-2\tPE\t-103M1:PE via -103W1 SHIELD\t-X1031:PE/b, -103W2:PE\t\t\tused\r\n\
+-X1031\t1\tU\t\t\tEW-GEN-TRM-1\t1L1/102Q1:2\t-103M1:U1 via -103W1 BN\t-102Q1:2\t\t\tused\r\n\
+-X1031\t2\tV\t\t\tEW-GEN-TRM-1\t1L2/102Q1:4\t-103M1:V1 via -103W1 BK\t-102Q1:4\t\t\tused\r\n\
+-X1031\t3\tW\t\t\tEW-GEN-TRM-1\t1L3/102Q1:6\t-103M1:W1 via -103W1 GY\t-102Q1:6\t\t\tused\r\n";
 
 /// TB8's model half: the table's describe lines (header, `columns`, rows with the cursor column, the edit, the
 /// pattern dialog), Pages in table mode, the refusal outside table mode, the six words and the 239 actions; switching
@@ -770,12 +770,12 @@ fn describe_lines_words_and_counts() {
     let d = shell.describe();
     assert!(
         d.contains(
-            "navigator \"Terminal strips\" kind strips view tree table sort \"Terminal\" ascending filter \"x1021 kind:terminal\" rows 8 showing 1 to 8\n  columns \"Strip\" \"Pos\" \"Terminal\" \"Function text\" \"Group\" \"Part\" \"Potential\" \"Side 1 (clamp a)\" \"Side 2 (clamp b)\" \"Bridge\" \"Bridge part\" \"State\"\n  row \"-X1021\" \"1\" \"1\" \"\" \"\" \"EW-GEN-TRM-1\" \"24V/102F1:2\" \"-102F1:2\" \"-102S2:11\" \"BR1\" \"EW-GEN-BRG-4\" \"used\"\n"
+            "navigator \"Terminal strips\" kind strips view tree table sort \"Terminal\" ascending filter \"x1021 kind:terminal\" rows 8 showing 1 to 8\n  columns \"Strip\" \"Pos\" \"Terminal\" \"Function text\" \"Group\" \"Part\" \"Potential\" \"Side 1 (clamp a)\" \"Side 2 (clamp b)\" \"Bridge\" \"Bridge part\" \"State\"\n  row \"-X1021\" \"1\" \"1\" \"\" \"\" \"EW-GEN-TRM-1\" \"24V/102F1:2\" \"-102S2:11\" \"-102F1:2\" \"BR1\" \"EW-GEN-BRG-4\" \"used\"\n"
         ),
         "{d}"
     );
     assert!(
-        d.contains("\n  row \"-X1021\" \"6\" \"6\" \"\" \"\" \"EW-GEN-TRM-1\" \"0V\" \"\" \"-102Q1:A2\" \"BR2\" \"EW-GEN-BRG-4\" \"used\" cursor \"Function text\"\n"),
+        d.contains("\n  row \"-X1021\" \"6\" \"6\" \"\" \"\" \"EW-GEN-TRM-1\" \"0V\" \"-102Q1:A2\" \"\" \"BR2\" \"EW-GEN-BRG-4\" \"used\" cursor \"Function text\"\n"),
         "{d}"
     );
     assert!(

@@ -1,0 +1,17 @@
+{
+  "$k": "part",
+  "id": "ea840e29-d370-54be-b605-d80f944a7b02",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "94f1f019-a707-593a-916b-bf0c4bf8f336",
+  "version": "0.1.1",
+  "sha256": "sha256:603589e2b25f93b928561c9e9c8ba9b56e7c9b0e9fd2804dd60a4164022bac47",
+  "meta": {"key": "EW-GEN-LKN-M40", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "kind": "accessory",
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-LKN-M40",
+  "description": {"en": "Locknut M40, polyamide", "nl": "Contramoer M40, polyamide"}
+}

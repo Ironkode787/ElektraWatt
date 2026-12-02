@@ -1,18 +1,20 @@
 row,Part number,Description,For,Quantity,Unit
 heading,Wire,,,,
-data,EW-GEN-WIRE-0.75-BK,"Single-core wire 0.75 mm², fine-stranded, black",2 wires,2.445,m
-data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",10 wires,6.04,m
-data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",7 wires,3.54,m
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",14 wires,5.73,m
-data,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue",2 wires,0.77,m
-data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",7 wires,5.365,m
-data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",6 wires,4.24,m
+data,EW-GEN-WIRE-0.75-BK,"Single-core wire 0.75 mm², fine-stranded, black",2 wires,2.6,m
+data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",10 wires,6.19,m
+data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",7 wires,3.25,m
+data,,0.75 mm² GNYE,1 wire,0.73,m
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",14 wires,5.765,m
+data,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue",2 wires,0.765,m
+data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",7 wires,5.485,m
+data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",5 wires,3.775,m
 heading,Ferrules and lugs,,,,
-data,EW-GEN-FER-0.75,"Ferrule 0.75 mm², insulated",0.75 mm²,20,pc
-data,EW-GEN-FER-2.5,"Ferrule 2.5 mm², insulated",2.5 mm²,50,pc
+data,EW-GEN-FER-0.75,"Ferrule 0.75 mm², insulated",0.75 mm²,21,pc
+data,EW-GEN-FER-2.5,"Ferrule 2.5 mm², insulated",2.5 mm²,49,pc
 data,EW-GEN-FER-2X0.75,"Twin ferrule 2 × 0.75 mm², insulated",2 × 0.75 mm²,10,pc
 data,EW-GEN-FER-2X2.5,"Twin ferrule 2 × 2.5 mm², insulated",2 × 2.5 mm²,6,pc
-data,EW-GEN-LUG-2.5-M6,"Ring lug 1.5 to 2.5 mm², M6, insulated",2.5 mm²,5,pc
+data,EW-GEN-LUG-2.5-M6,"Ring lug 1.5 to 2.5 mm², M6, insulated",2.5 mm²,4,pc
+data,,no ring lug found,0.75 mm²,1,pc
 heading,Markers,,,,
 data,EW-GEN-MRK-1,"Wire marker, 2 lines of 12 characters","Wire markers 90, Tube markers 22",112,pc
 data,EW-GEN-MRK-2,Terminal marker for 5.2 mm terminals,"Terminal markers 20, Strip markers 4",24,pc

@@ -5,17 +5,17 @@ page "102" "Control 24 V DC" reps 17 connections 14 junctions 2 items 1 boxes 0
     cp "-102F1:1" at 38.495 35.885 mm wires 1 potential "24V"
     cp "-102F1:2" at 48.933 35.885 mm wires 1 potential "24V/102F1:2"
   rep "-X1021:1" cell "102-B4" symbol "ew.iec.terminal@qet10" variant "G" at 85.467 46.324 mm
-    cp "-X1021:1/a" internal at 85.467 43.714 mm wires 1 potential "24V/102F1:2"
-    cp "-X1021:1/b" field at 85.467 48.933 mm wires 1 potential "24V/102F1:2"
+    cp "-X1021:1/a" internal at 85.467 48.933 mm wires 1 potential "24V/102F1:2"
+    cp "-X1021:1/b" field at 85.467 43.714 mm wires 1 potential "24V/102F1:2"
   rep "-X1021:2" cell "102-B5" symbol "ew.iec.terminal@qet10" variant "G" at 101.124 46.324 mm
-    cp "-X1021:2/a" internal at 101.124 43.714 mm wires 0 potential "24V/102F1:2"
-    cp "-X1021:2/b" field at 101.124 48.933 mm wires 0
+    cp "-X1021:2/a" internal at 101.124 48.933 mm wires 0 potential "24V/102F1:2"
+    cp "-X1021:2/b" field at 101.124 43.714 mm wires 0
   rep "-X1021:3" cell "102-B6" symbol "ew.iec.terminal@qet10" variant "G" at 116.781 46.324 mm
-    cp "-X1021:3/a" internal at 116.781 43.714 mm wires 0 potential "24V/102F1:2"
-    cp "-X1021:3/b" field at 116.781 48.933 mm wires 0
+    cp "-X1021:3/a" internal at 116.781 48.933 mm wires 0 potential "24V/102F1:2"
+    cp "-X1021:3/b" field at 116.781 43.714 mm wires 0
   rep "-X1021:4" cell "102-B7" symbol "ew.iec.terminal@qet10" variant "G" at 132.438 46.324 mm
-    cp "-X1021:4/a" internal at 132.438 43.714 mm wires 0 potential "24V/102F1:2"
-    cp "-X1021:4/b" field at 132.438 48.933 mm wires 0
+    cp "-X1021:4/a" internal at 132.438 48.933 mm wires 0 potential "24V/102F1:2"
+    cp "-X1021:4/b" field at 132.438 43.714 mm wires 0
   rep "-102S2" cell "102-C4" symbol "ew.iec.pushbutton-nc@qet10" variant "A" at 85.467 67.200 mm
     cp "-102S2:11" at 85.467 67.200 mm wires 1 potential "24V/102F1:2"
     cp "-102S2:12" at 85.467 75.028 mm wires 1 potential "24V/102S2:12"
@@ -32,32 +32,32 @@ page "102" "Control 24 V DC" reps 17 connections 14 junctions 2 items 1 boxes 0
     cp "-102E1:X1" at 101.124 108.952 mm wires 1 potential "24V/102Q1:14"
     cp "-102E1:X2" at 101.124 116.781 mm wires 1 potential "0V"
   rep "-X1021:5" cell "102-G3" symbol "ew.iec.terminal@qet10" variant "A" at 69.809 140.267 mm
-    cp "-X1021:5/a" internal at 69.809 142.877 mm wires 1 potential "0V"
-    cp "-X1021:5/b" field at 69.809 137.657 mm wires 0
+    cp "-X1021:5/a" internal at 69.809 137.657 mm wires 0 potential "0V"
+    cp "-X1021:5/b" field at 69.809 142.877 mm wires 1 potential "0V"
   rep "-X1021:6" cell "102-G4" symbol "ew.iec.terminal@qet10" variant "A" at 85.467 140.267 mm
-    cp "-X1021:6/a" internal at 85.467 142.877 mm wires 0 potential "0V"
-    cp "-X1021:6/b" field at 85.467 137.657 mm wires 1 potential "0V"
+    cp "-X1021:6/a" internal at 85.467 137.657 mm wires 1 potential "0V"
+    cp "-X1021:6/b" field at 85.467 142.877 mm wires 0
   rep "-X1021:7" cell "102-G5" symbol "ew.iec.terminal@qet10" variant "A" at 101.124 140.267 mm
-    cp "-X1021:7/a" internal at 101.124 142.877 mm wires 0 potential "0V"
-    cp "-X1021:7/b" field at 101.124 137.657 mm wires 1 potential "0V"
+    cp "-X1021:7/a" internal at 101.124 137.657 mm wires 1 potential "0V"
+    cp "-X1021:7/b" field at 101.124 142.877 mm wires 0
   rep "-X1021:8" cell "102-G6" symbol "ew.iec.terminal@qet10" variant "A" at 116.781 140.267 mm
-    cp "-X1021:8/a" internal at 116.781 142.877 mm wires 1 potential "0V"
-    cp "-X1021:8/b" field at 116.781 137.657 mm wires 0
+    cp "-X1021:8/a" internal at 116.781 137.657 mm wires 0 potential "0V"
+    cp "-X1021:8/b" field at 116.781 142.877 mm wires 1 potential "0V"
   rep ip "0V" direction target continues "101-H16" cell "102-H0" symbol "ew.gen.ip-target@qet10" variant "A" at 22.838 161.143 mm
     cp "0V" at 22.838 161.143 mm wires 1 potential "0V"
   rep ip "PE" direction target continues "101-C10" cell "102-H0" symbol "ew.gen.ip-target@qet10" variant "A" at 22.838 171.581 mm
     cp "PE" at 22.838 171.581 mm wires 1 potential "PE"
-  wire "-102E1:X2" -> "-X1021:7/b" route stored bends 0 at 101.124 127.219 mm
-  wire "-102F1:2" -> "-X1021:1/a" route stored bends 1 via 85.467,35.885 mm at 67.200 35.885 mm
+  wire "-102E1:X2" -> "-X1021:7/a" route stored bends 0 at 101.124 127.219 mm
+  wire "-102F1:2" -> "-X1021:1/b" route stored bends 1 via 85.467,35.885 mm at 67.200 35.885 mm
   wire "-102Q1:13" -> junction 1 route stored bends 1 via 101.124,80.248 mm at 93.295 80.248 mm
   wire "-102Q1:14" -> "-102E1:X1" route stored bends 0 at 101.124 104.060 mm
   wire "-102Q1:14" -> junction 2 route stored bends 1 via 101.124,101.124 mm at 93.295 101.124 mm
-  wire "-102Q1:A2" -> "-X1021:6/b" route stored bends 0 at 85.467 128.524 mm
+  wire "-102Q1:A2" -> "-X1021:6/a" route stored bends 0 at 85.467 128.524 mm
   wire "-102S1:14" -> junction 2 route stored bends 0 at 85.467 98.188 mm
   wire "-102S2:12" -> junction 1 route stored bends 0 at 85.467 77.312 mm
-  wire "-X1021:1/b" -> "-102S2:11" route stored bends 0 at 85.467 58.066 mm
-  wire "-X1021:8/a" -> "PE" route stored bends 1 via 116.781,171.581 mm at 69.809 171.581 mm
-  wire "0V" -> "-X1021:5/a" route stored bends 1 via 69.809,161.143 mm at 46.324 161.143 mm
+  wire "-X1021:1/a" -> "-102S2:11" route stored bends 0 at 85.467 58.066 mm
+  wire "-X1021:8/b" -> "PE" route stored bends 1 via 116.781,171.581 mm at 69.809 171.581 mm
+  wire "0V" -> "-X1021:5/b" route stored bends 1 via 69.809,161.143 mm at 46.324 161.143 mm
   wire "24V" -> "-102F1:1" route stored bends 0 at 33.113 35.885 mm
   wire junction 1 -> "-102S1:13" route stored bends 0 at 85.467 84.407 mm
   wire junction 2 -> "-102Q1:A1" route stored bends 0 at 85.467 105.283 mm

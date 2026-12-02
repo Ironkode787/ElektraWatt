@@ -9,11 +9,15 @@ Before it went to the workshop the project was checked: the release check found 
 
 Every wire has its length in the wire list; a cable core has its cable's.
 
+The check does not judge the workshop stock. What the files lack of the stock and of its parts' data:
+  No ring lug of the workshop stock takes 0.75 mm²: those ends are listed without a part.
+  No wire part of the workshop stock matches 0.75 mm² GNYE: the lists name no part for those wires.
+
 How to read these papers
   Length mm is the length to cut: routed, the way along the ducts with 50 mm at each end and 300 mm across a door's hinge; typed, as typed.
   A wire's marker names its far end. Cable cores and wires with both ends on one device carry none.
   Colours: BK black, BN brown, BU blue, DBU dark blue, GNYE green-yellow, GY grey.
-  On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.
+  On -X1011, -X1031 and -X1041 Side 2 (clamp b) is the cabinet's wiring and Side 1 (clamp a) the field.
   On -X1021 both sides are the cabinet's wiring.
   A tube with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
   Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).

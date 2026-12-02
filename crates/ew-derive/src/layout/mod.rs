@@ -103,10 +103,10 @@ pub(crate) use mounting::{from_rail_start, rail_measured_back};
 pub use pins::{PinSpot, PinSpots, PinSpotsV, drawn_face, in_door, pin_face, placement_of_function, reach};
 pub use pose::{PoseError, PoseOn, Quarter, check_pose, clip_offset, plate_frame, rehome_pose};
 pub use queries::{
-    CarrierGeom, CarrierGeometry, Exempt, LabelMode, LayoutLabel, MountAs, Mountability, Mountable, Occupied,
-    PlacementGeom, PlacementGeometry, RailExtent, RailOccupancy, StripItem, StripItemKind, StripLayout,
-    UNKNOWN_SIDE, Unplaced, fill_candidates, is_earth_connection, is_earth_point, places_strip, primary_part,
-    rail_extent, space_of_location, unlocated, unlocated_drawn,
+    CarrierGeom, CarrierGeometry, Exempt, LabelMode, LayoutExemptDevices, LayoutLabel, MountAs, Mountability,
+    Mountable, Occupied, PlacementGeom, PlacementGeometry, RailExtent, RailOccupancy, StripItem,
+    StripItemKind, StripLayout, UNKNOWN_SIDE, Unplaced, fill_candidates, is_earth_connection, is_earth_point,
+    places_strip, primary_part, rail_extent, space_of_location, unlocated, unlocated_drawn,
 };
 pub(crate) use queries::{shown_location, strip_terminals};
 pub use snap::{

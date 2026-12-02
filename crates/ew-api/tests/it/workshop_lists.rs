@@ -192,7 +192,7 @@ fn the_cut_increment_rounds_each_piece_once() {
     assert!(
         lines(&s, "assembly_list")
             .iter()
-            .any(|l| l.starts_with("heading,-X1011 · on rail 1 from 0 to 48.2 mm · rail cut to 475 mm · ")),
+            .any(|l| l.starts_with("heading,-X1011 · on rail 1 from 30 to 78.2 mm · rail cut to 475 mm · ")),
         "the heading"
     );
 }
@@ -615,9 +615,9 @@ fn the_assembly_lists_count_from_a_datum_corner_on_the_right() {
         .iter()
         .find(|l| l.contains(",Strip,-X1011,"))
         .expect("-X1011 on its rail");
-    assert!(strip.contains(",421.8–470,"), "{strip}");
+    assert!(strip.contains(",391.8–440,"), "{strip}");
     assert!(
-        row("heading,-X1011 ").contains("on rail 1 from 421.8 to 470 mm"),
+        row("heading,-X1011 ").contains("on rail 1 from 391.8 to 440 mm"),
         "{all:#?}"
     );
     let terminals: Vec<String> = all
@@ -640,7 +640,7 @@ fn the_assembly_lists_count_from_a_datum_corner_on_the_right() {
         .iter()
         .find(|l| l.contains(",Device,-101Q1,") && l.contains("EW-GEN-HDL-1"))
         .expect("the door's handle");
-    assert!(handle.contains("X 459.8, Y 620"), "{handle}");
+    assert!(handle.contains("X 429.8, Y 620"), "{handle}");
 }
 
 /// What is mounted on no rail has its block too (doc 13 §6.1): the mounting plate in its enclosure (the 520 × 720 mm

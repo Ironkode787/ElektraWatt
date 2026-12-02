@@ -294,7 +294,7 @@ fn a_segment_drag_at_58_percent_moves_the_middle_segment() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "102");
     // The wire 102.1 from the breaker -102F1 to the strip, routed up over the drawing and along grid row 8.
-    let id = support::wire_between(&h, "-102F1:2", "-X1021:1/a");
+    let id = support::wire_between(&h, "-102F1:2", "-X1021:1/b");
     let w = connections(&h)
         .into_iter()
         .find(|c| c.id.to_string() == id)

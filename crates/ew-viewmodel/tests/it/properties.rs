@@ -16,7 +16,7 @@ use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
 
 /// A 24 V control wire of folio 102, from -102F1 to the strip -X1021, by its ends.
-const W29: &str = "wire:-102F1:2 -> -X1021:1/a";
+const W29: &str = "wire:-102F1:2 -> -X1021:1/b";
 
 /// A headless shell with a writable copy of the sample on `folio`.
 fn writable(tmp: &Tmp, folio: &str) -> ShellModel {

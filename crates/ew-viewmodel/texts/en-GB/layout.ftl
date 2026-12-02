@@ -350,6 +350,18 @@ feature-form-xy = Give X and Y in millimetres from the corner the surface is mea
 feature-form-size-missing = Give the hole's size: a diameter for a hole, M3 to M8 for a fixing, 16, 22 or 30 for a cut-out, M12 to M63 for a gland, width × height for a rectangle.
 reason-no-hole-table = The project has no hole table yet: add one with Report block… (Hole table).
 reason-no-glands = No cable gland of this cabinet waits to be placed.
+reason-glands-wrong-surface = Cable glands can only be placed on an enclosure wall, top or bottom surface.
+reason-glands-no-cables = The project has no cables yet.
+reason-glands-no-diameter = { $p0 ->
+        [one] 1 cable leaving this cabinet has no outer diameter on its part.
+       *[other] { $p0 } cables leaving this cabinet have no outer diameter on their part.
+    }
+reason-glands-none-seals = { $p0 ->
+        [one] 1 cable leaving this cabinet has an outer diameter ({ $p1 } mm) that no workshop-stock gland seals.
+       *[other] { $p0 } cables leaving this cabinet have an outer diameter that no workshop-stock gland seals.
+    }
+reason-glands-location-mismatch = All cables in the project stay inside one location or have unwired ends; none leaves this cabinet.
+reason-glands-already-placed = All cable glands of this cabinet are already placed.
 surface-chooser-title-of = Which surface of { $p0 }?
 surface-chooser-text = A surface is drawn on a page of its own, as it is seen from the side it is worked from.
 surface-chooser-field = Surface

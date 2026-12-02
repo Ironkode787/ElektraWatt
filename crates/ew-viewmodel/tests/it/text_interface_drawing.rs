@@ -147,7 +147,7 @@ fn a_wire_is_selected_by_its_printed_point_or_by_its_ends() {
     done(
         &mut s,
         "select.set",
-        json!({"refs": ["wire:-X1011:L1/a -> -101Q1:1"]}),
+        json!({"refs": ["wire:-X1011:L1/b -> -101Q1:1"]}),
     );
     done(&mut s, "edit.delete_selection", json!({}));
     assert_eq!(tables(&s).connections.len(), n - 1);
@@ -155,7 +155,7 @@ fn a_wire_is_selected_by_its_printed_point_or_by_its_ends() {
     let m = failed(
         &mut s,
         "select.set",
-        json!({"refs": ["wire:-X1011:L1/a -> -101Q1:1"]}),
+        json!({"refs": ["wire:-X1011:L1/b -> -101Q1:1"]}),
     );
     assert!(m.contains("wire:<end> -> <end>"), "{m}");
     failed(&mut s, "select.set", json!({"refs": ["wire:-101Q1:1"]}));
@@ -169,11 +169,11 @@ fn a_route_that_ends_on_a_wire_names_that_wire_by_its_ends() {
     let tmp = Tmp::new("ft485-7");
     let mut s = sample(&tmp, "101");
     let text = page_text(&mut s, "101");
-    // The two wires of the drafter's mistake run side by side through one cell (`-X1011:L1/a`, `-X1011:L2/a` to
+    // The two wires of the drafter's mistake run side by side through one cell (`-X1011:L1/b`, `-X1011:L2/b` to
     // -101Q1).
     let line = text
         .lines()
-        .find(|l| l.starts_with("  wire ") && l.contains("\"-X1011:L1/a\"") && l.contains("\"-101Q1:1\""))
+        .find(|l| l.starts_with("  wire ") && l.contains("\"-X1011:L1/b\"") && l.contains("\"-101Q1:1\""))
         .expect("the wire");
     let p = at_of(line).unwrap();
     let ends: Vec<&str> = line.split('"').skip(1).step_by(2).take(2).collect();

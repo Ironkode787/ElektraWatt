@@ -530,8 +530,8 @@ fn page_describe_lists_items_and_boxes() {
             "kind": {"free_text": {"text": "40x60", "at": [50_000_000, 100_000_000]}}}}),
     );
     let t = tables(&s);
-    let w4 = connection_between(&t, "-X1011:L1/a", "-101Q1:1");
-    let w5 = connection_between(&t, "-X1011:L2/a", "-101Q1:3");
+    let w4 = connection_between(&t, "-X1011:L1/b", "-101Q1:1");
+    let w5 = connection_between(&t, "-X1011:L2/b", "-101Q1:3");
     done(
         &mut s,
         "command.run",

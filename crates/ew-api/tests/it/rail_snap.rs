@@ -199,7 +199,7 @@ fn free_lengths_of_the_rails() {
         let items = rail_items(&q, rail);
         free_length(axis.length, &items, &brackets(&items)) * 10 / MM
     };
-    assert_eq!((free(r1), free(r2), free(rail)), (1810, 2096, 3364));
+    assert_eq!((free(r1), free(r2), free(rail)), (2210, 1296, 3364));
 }
 
 /// The sample's carriers are Rail 1, Rail 2 and Duct 1.
@@ -266,8 +266,8 @@ fn sn2_free_on_rail_1() {
     let (mut s, r1, _, _) = session();
     let f1 = dev(&s, "-102F1");
     place(&mut s, f1, r1, 3000, "free").unwrap();
-    // The gap [198.2, 280] ends 20 mm before the drop, the gap [459, 470] starts 159 mm after it.
-    assert_eq!(clip_of(&s, r1, "-102F1"), 2800 - 90);
+    // The gap [228.2, 310] ends 20 mm before the drop (clamped by min gap 10 mm -> 300).
+    assert_eq!(clip_of(&s, r1, "-102F1"), 3000);
     let (mut s, r1, _, _) = session();
     place(&mut s, f1, r1, 2400, "free").unwrap();
     assert_eq!(clip_of(&s, r1, "-102F1"), 2400);
@@ -285,10 +285,10 @@ fn sn3_push_on_rail_1() {
     let (mut s, r1, _, _) = session();
     let f1 = dev(&s, "-102F1");
     let before = clips(&s, r1);
-    place(&mut s, f1, r1, 1472, "push").unwrap();
+    place(&mut s, f1, r1, 1772, "push").unwrap();
     let after = clips(&s, r1);
-    assert_eq!(clip_of(&s, r1, "-102F1"), 1472, "the dropped device stays");
-    // -102F1 [138.2, 156.2] takes -101G1's place: -101G1 moves right by 18 mm into the gap after it; the rest stays.
+    assert_eq!(clip_of(&s, r1, "-102F1"), 1772, "the dropped device stays");
+    // -102F1 [168.2, 186.2] takes -101G1's place: -101G1 moves right by 18 mm into the gap after it; the rest stays.
     let moved: Vec<(String, i128)> = after
         .iter()
         .filter(|c| !before.contains(c) && c.0 != "-102F1")
@@ -307,38 +307,38 @@ fn sn3_push_on_rail_1() {
     )
     .unwrap();
     // Locked placements other than the named one are never moved.
-    let refused = refusal(place(&mut s, f1, r1, 1472, "push"));
+    let refused = refusal(place(&mut s, f1, r1, 1772, "push"));
     assert_eq!(refused, "Pushing would move -101G1, which is locked.");
 
     let (mut s, r1, _, _) = session();
     widen_f1(&mut s);
     let refused = refusal(place(&mut s, f1, r1, 4300, "push"));
     assert!(
-        refused.starts_with("Pushing would move -201X1 past the rail end by "),
+        refused.starts_with("-102F1 would pass the rail end by "),
         "{refused}"
     );
 }
 
-/// -101F1 [102.2, 138.2] dropped onto -102Q1 trades places with it within the span they bound: -102Q1 at clip 124.7 mm,
-/// -101G1 after it at clip 177.2, -101F1 at clip 307, and nothing else moves; two valves on rail 2 swap; a swap onto
+/// -101F1 [132.2, 168.2] dropped onto -102Q1 trades places with it within the span they bound: -102Q1 at clip 154.7 mm,
+/// -101G1 after it at clip 207.2, -101F1 at clip 337, and nothing else moves; two valves on rail 2 swap; a swap onto
 /// another rail or onto an empty spot is refused.
 #[test]
 fn swap_on_rail_1_and_rail_2() {
     let (mut s, r1, r2, _) = session();
     let before = clips(&s, r1);
     let (f1, q1) = (placement_of(&s, "-101F1"), placement_of(&s, "-201K1-Q1"));
-    mv(&mut s, f1, 2900, "swap").unwrap();
+    mv(&mut s, f1, 3200, "swap").unwrap();
     let after = clips(&s, r1);
     let changed: Vec<(String, i128)> = after.iter().filter(|c| !before.contains(c)).cloned().collect();
-    let want: Vec<(String, i128)> = [("-102Q1", 1247), ("-101G1", 1772), ("-101F1", 3070)]
+    let want: Vec<(String, i128)> = [("-102Q1", 1547), ("-101G1", 2072), ("-101F1", 3370)]
         .iter()
         .map(|(t, c)| ((*t).to_owned(), *c))
         .collect();
     assert_eq!(changed, want, "nothing else moved");
     let r2_before = clips(&s, r2);
-    mv(&mut s, q1, 2050, "swap").unwrap();
-    assert_eq!(clip_of(&s, r2, "-201K1-Q1"), 2050);
-    assert_eq!(clip_of(&s, r2, "-201K1-Q2"), 1950);
+    mv(&mut s, q1, 2332, "swap").unwrap();
+    assert_eq!(clip_of(&s, r2, "-201K1-Q1"), 2332);
+    assert_eq!(clip_of(&s, r2, "-201K1-Q2"), 3232);
     let changed: Vec<_> = clips(&s, r2)
         .into_iter()
         .filter(|c| !r2_before.contains(c))
@@ -355,7 +355,7 @@ fn swap_on_rail_1_and_rail_2() {
         "Swap works within one rail; use push or free to place it there."
     );
     assert_eq!(
-        refusal(mv(&mut s, f1, 2100, "swap")),
+        refusal(mv(&mut s, f1, 100, "swap")),
         "Drop onto a placement to swap with it."
     );
 }

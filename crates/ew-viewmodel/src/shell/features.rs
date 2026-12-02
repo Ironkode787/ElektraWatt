@@ -158,7 +158,35 @@ impl ShellModel {
                 .collect(),
         };
         if cables.is_empty() {
-            return Err(Outcome::refused(key!("reason-no-glands")));
+            let reason: ew_api::Text = if list.is_none() {
+                let diag = session.gland_diagnostics(surface);
+                if diag.wrong_surface_kind.is_some() {
+                    key!("reason-glands-wrong-surface").into()
+                } else if diag.no_cables_in_project {
+                    key!("reason-glands-no-cables").into()
+                } else if !diag.no_diameter.is_empty() {
+                    ew_api::Text::bare(strings::format_count(
+                        crate::count_key!("reason-glands-no-diameter"),
+                        diag.no_diameter.len(),
+                    ))
+                } else if !diag.none_seals.is_empty() {
+                    let od_mm = format!("{:.1}", diag.none_seals[0].1 as f64 / 1_000_000.0);
+                    ew_api::Text::bare(strings::format_counted(
+                        crate::count_key!("reason-glands-none-seals"),
+                        diag.none_seals.len(),
+                        &[&od_mm],
+                    ))
+                } else if !diag.already_placed.is_empty() {
+                    key!("reason-glands-already-placed").into()
+                } else if !diag.location_mismatch.is_empty() {
+                    key!("reason-glands-location-mismatch").into()
+                } else {
+                    key!("reason-no-glands").into()
+                }
+            } else {
+                key!("reason-no-glands").into()
+            };
+            return Err(Outcome::Refused { reason });
         }
         Ok(cables)
     }

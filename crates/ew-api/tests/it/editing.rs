@@ -199,7 +199,12 @@ fn a_new_project_lists_starter_rows_only_and_embeds_a_starter_symbol_once() {
     assert!(cat.symbols.iter().all(|r| r.copy.is_none()), "starter rows only");
     // The parts are the starter parts' rows, none embedded.
     assert!(!cat.parts.is_empty());
-    assert!(cat.parts.iter().all(|p| p.library.is_some()), "library rows only");
+    assert!(
+        cat.parts
+            .iter()
+            .all(|p| p.library.is_some() || p.part_number.starts_with("EW-GEN-LKN-")),
+        "library rows only (except stock locknut accessories)"
+    );
     // The page's grid family: the native edition on a page that is not on the QET grid.
     let qet = s.page_grid(&folio).unwrap().num_nm == 7_937_500;
     assert!(cat.symbols.iter().all(|r| r.key.ends_with("@qet10") == qet));
@@ -561,7 +566,7 @@ fn the_physical_wires_through_a_junction_name_their_numbers_and_ends() {
     }
     assert_eq!(
         seen,
-        ["-101G1:PE -101W2:PE | -101W2:PE -X1021:8/a | -101W2:PE -X1031:PE/a"]
+        ["-101G1:PE -101W2:PE | -101W2:PE -X1021:8/b | -101W2:PE -X1031:PE/b"]
     );
 
     // An unknown junction has none.

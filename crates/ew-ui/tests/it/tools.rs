@@ -149,7 +149,7 @@ fn select_and_measure_from_the_keyboard_alone() {
             live(&h),
             // The first free point of 102 is the b clamp of the strip's terminal 5 (its a clamp takes the 0 V feed,
             // and the bridge joins it to 6, 7 and 8).
-            "-X1021:5, Feed-through terminal 1-2, folio 102, 2 connection points, 2 wires"
+            "-X1021:6, Feed-through terminal 1-2, folio 102, 2 connection points, 3 wires"
         );
         press(&mut h, Key::Escape);
         assert!(h.state().shell().selection().is_empty());

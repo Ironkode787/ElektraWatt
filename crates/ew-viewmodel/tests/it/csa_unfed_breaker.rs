@@ -13,7 +13,7 @@ use ew_viewmodel::shell::Mode;
 use serde_json::json;
 
 /// A 24 V control wire of folio 102, from the C16 breaker -102F1 to the strip -X1021, by its ends.
-const W29: &str = "wire:-102F1:2 -> -X1021:1/a";
+const W29: &str = "wire:-102F1:2 -> -X1021:1/b";
 
 fn csa_via(shell: &ew_viewmodel::shell::ShellModel) -> ew_viewmodel::ew_api::Text {
     let sheet = shell.properties().sheet().expect("a sheet");

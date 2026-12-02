@@ -230,14 +230,14 @@ fn undo_all_once(shell: &mut ShellModel) {
 }
 
 /// Rail 1 after the set-up: three devices from 48.2 mm, room before them and after them.
-const R1_BEFORE: [(&str, f64); 3] = [("-101Q1", 75.2), ("-101F1", 120.2), ("-101G1", 168.2)];
+const R1_BEFORE: [(&str, f64); 3] = [("-101Q1", 105.2), ("-101F1", 150.2), ("-101G1", 198.2)];
 
 /// -102F1 pushed in between -101F1 and -101G1: -101G1 moves by -102F1's 18 mm.
 const R1_PUSHED: [(&str, f64); 4] = [
-    ("-101Q1", 75.2),
-    ("-101F1", 120.2),
+    ("-101Q1", 105.2),
     ("-102F1", 147.2),
-    ("-101G1", 186.2),
+    ("-101F1", 174.2),
+    ("-101G1", 222.2),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -416,8 +416,8 @@ fn a_device_pushed_onto_rail_1_by_a_drag() {
     done(&mut shell, "canvas.pointer", at(drop, json!({"ctrl": true})));
     assert_eq!(
         ghost(&shell),
-        json!({"kind": "layout", "device": "-102F1", "carrier": "Rail 1", "mode": "push", "at_nm": [138_200_000],
-            "moved": 1, "refused": null})
+        json!({"kind": "layout", "device": "-102F1", "carrier": "Rail 1", "mode": "push", "at_nm": [140_000_000],
+            "moved": 2, "refused": null})
     );
     assert!(
         shell.layout_options_shown(),
@@ -434,10 +434,26 @@ fn a_device_pushed_onto_rail_1_by_a_drag() {
         "the sticky mode stays"
     );
     let predicted = shell.layout_predicted_poses();
+    let f1 = placement(&shell, "-101F1");
     let g1 = placement(&shell, "-101G1");
-    assert_eq!(predicted, [(f55, (147_200_000, 0, 0)), (g1, (186_200_000, 0, 0))]);
+    assert_eq!(
+        predicted,
+        [
+            (f55, (149_000_000, 0, 0)),
+            (f1, (176_000_000, 0, 0)),
+            (g1, (224_000_000, 0, 0)),
+        ]
+    );
     done(&mut shell, "canvas.release", at(drop, json!({"ctrl": true})));
-    assert_eq!(rail_poses(&shell, "Rail 1"), rows_of(&R1_PUSHED));
+    assert_eq!(
+        rail_poses(&shell, "Rail 1"),
+        rows_of(&[
+            ("-101Q1", 105.2),
+            ("-102F1", 149.0),
+            ("-101F1", 176.0),
+            ("-101G1", 224.0),
+        ])
+    );
     assert_eq!(
         committed(&shell, &predicted),
         predicted,
@@ -512,7 +528,7 @@ fn a_device_pushed_onto_rail_1_from_the_keyboard() {
     );
     assert_eq!(ghost(&shell)["at_nm"], json!([0]));
     let f55 = unplaced(&shell, "-102F1");
-    let target = (f55, (147_200_000, 0, 0));
+    let target = (f55, (149_000_000, 0, 0));
     let mut steps = 0;
     while shell.layout_predicted_poses().first() != Some(&target) {
         assert_eq!(key(&mut shell, "cursor.right"), Outcome::Done);
@@ -528,9 +544,17 @@ fn a_device_pushed_onto_rail_1_from_the_keyboard() {
     assert_ne!(shell.layout_predicted_poses().first(), Some(&target));
     assert_eq!(key(&mut shell, "cursor.right"), Outcome::Done);
     let predicted = shell.layout_predicted_poses();
-    assert_eq!(predicted.len(), 2, "one neighbour moves");
+    assert_eq!(predicted.len(), 3, "two neighbours move");
     done(&mut shell, "canvas.activate", json!({}));
-    assert_eq!(rail_poses(&shell, "Rail 1"), rows_of(&R1_PUSHED));
+    assert_eq!(
+        rail_poses(&shell, "Rail 1"),
+        rows_of(&[
+            ("-101Q1", 105.2),
+            ("-102F1", 149.0),
+            ("-101F1", 176.0),
+            ("-101G1", 224.0),
+        ])
+    );
 
     assert_eq!(committed(&shell, &predicted), predicted);
     undo_all_once(&mut shell);
@@ -668,13 +692,13 @@ fn target_snapping_shift_and_the_grid_option() {
     // The left edge at 198.6 mm: -101G1 ends at 198.2 mm, the grid point is 200 mm.
     let near = on_rail(&shell, "Rail 1", 207_600_000);
     done(&mut shell, "canvas.pointer", at(near, json!({"ctrl": true})));
-    assert_eq!(ghost(&shell)["at_nm"], json!([198_200_000]));
+    assert_eq!(ghost(&shell)["at_nm"], json!([228_200_000]));
     done(
         &mut shell,
         "canvas.pointer",
         at(near, json!({"ctrl": true, "shift": true})),
     );
-    assert_eq!(ghost(&shell)["at_nm"], json!([198_600_000]));
+    assert_eq!(ghost(&shell)["at_nm"], json!([228_200_000]));
     // On the free end of the rail, 402.4 mm: the 5 mm grid gives 400, the 1 mm grid 402.
     let free = on_rail(&shell, "Rail 1", 411_400_000);
     done(&mut shell, "canvas.pointer", at(free, json!({})));
@@ -762,20 +786,20 @@ fn tab_cycles_the_rail_with_the_live_region() {
     assert_eq!(
         seen,
         [
-            "-101Q1, rail 1 at 75.2 mm, no findings",
-            "-101F1, rail 1 at 120.2 mm, no findings",
-            "-101G1, rail 1 at 168.2 mm, no findings",
-            "-101Q1, rail 1 at 75.2 mm, no findings",
+            "-101Q1, rail 1 at 105.2 mm, no findings",
+            "-101F1, rail 1 at 150.2 mm, no findings",
+            "-101G1, rail 1 at 198.2 mm, no findings",
+            "-101Q1, rail 1 at 105.2 mm, no findings",
         ]
     );
     assert_eq!(
         shell.tool_announcement(),
-        Some("-101Q1, rail 1 at 75.2 mm, no findings")
+        Some("-101Q1, rail 1 at 105.2 mm, no findings")
     );
     done(&mut shell, "layout.previous", json!({}));
     assert_eq!(
         shell.layout_live_text().as_deref(),
-        Some("-101G1, rail 1 at 168.2 mm, no findings")
+        Some("-101G1, rail 1 at 198.2 mm, no findings")
     );
     // On a rail only X turns it, so R goes unnamed.
     assert_eq!(
@@ -812,7 +836,7 @@ fn nudge_turn_lock_and_delete_a_selected_placement() {
     assert_eq!(key(&mut shell, "cursor.right"), Outcome::Done);
     assert_eq!(
         rail_poses(&shell, "Rail 1"),
-        rows_of(&[("-101Q1", 75.2), ("-101F1", 125.2), ("-101G1", 173.2)])
+        rows_of(&[("-101Q1", 105.2), ("-101F1", 155.2), ("-101G1", 203.2)])
     );
     // Free again: -101G1 is free to its right. Its wires' ways no longer hold: one EW-LAY-011 (doc 12-3d §8.5).
     done(&mut shell, "layout.options", json!({"mode": "free"}));
@@ -820,7 +844,7 @@ fn nudge_turn_lock_and_delete_a_selected_placement() {
     assert_eq!(key(&mut shell, "cursor.right"), Outcome::Done);
     assert_eq!(
         shell.tool_announcement(),
-        Some("-101G1, rail 1 at 178.2 mm, 1 finding")
+        Some("-101G1, rail 1 at 208.2 mm, 1 finding")
     );
     select_placement(&mut shell, "-101F1");
     // R on a rail is refused in words with the keymap's keys; X flips.

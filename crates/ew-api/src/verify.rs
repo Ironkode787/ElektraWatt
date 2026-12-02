@@ -188,6 +188,7 @@ pub fn sweep(memo: &Q, cold: Option<&Q>) -> Sweep {
     check::<ew_derive::FluidTubes>(memo, cold, [()], o);
     check::<ew_derive::MediumZones>(memo, cold, [()], o);
     check::<ew_derive::TubePropsOf>(memo, cold, keys.fluid_lines.iter().copied(), o);
+    check::<ew_derive::layout::LayoutExemptDevices>(memo, cold, [()], o);
     check::<ew_derive::TubeRows>(memo, cold, [()], o);
     check::<ew_derive::ValveTerminalRows>(memo, cold, [()], o);
     check::<ew_derive::MediumRows>(memo, cold, [()], o);

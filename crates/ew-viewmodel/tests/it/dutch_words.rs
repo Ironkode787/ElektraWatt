@@ -1477,7 +1477,7 @@ fn every_phrase_of_a_properties_chip_reads_in_dutch() {
     done(
         &mut shell,
         "select.set",
-        json!({"refs": ["wire:-102F1:2 -> -X1021:1/a"]}),
+        json!({"refs": ["wire:-102F1:2 -> -X1021:1/b"]}),
     );
     done(&mut shell, "view.language", json!({ "value": "nl" }));
     let chip = {

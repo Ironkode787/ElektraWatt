@@ -208,14 +208,24 @@
 {"action":"junction.open","params":{}}
 {"action":"junction.wiring","params":{"wiring":"star"}}
 {"action":"ui.dismiss","params":{}}
-{"action":"potential.draw","params":{"name":"L1","type":"L1","voltage":"400 V AC","at":"-X1011:L1/b"}}
-{"action":"potential.draw","params":{"name":"L2","type":"L2","voltage":"400 V AC","at":"-X1011:L2/b"}}
-{"action":"potential.draw","params":{"name":"L3","type":"L3","voltage":"400 V AC","at":"-X1011:L3/b"}}
-{"action":"potential.draw","params":{"name":"N","type":"N","voltage":"","at":"-X1011:N/b"}}
-{"action":"potential.draw","params":{"name":"PE","type":"PE","voltage":"","at":"-X1011:PE/b"}}
+{"action":"canvas.press","params":{"x_mm":150.705,"y_mm":171.581}}
+{"action":"canvas.release","params":{"x_mm":150.705,"y_mm":171.581}}
+{"action":"junction.open","params":{}}
+{"action":"junction.member","params":{"from":1,"to":0}}
+{"action":"ui.dismiss","params":{}}
+{"action":"canvas.press","params":{"x_mm":161.143,"y_mm":161.143}}
+{"action":"canvas.release","params":{"x_mm":161.143,"y_mm":161.143}}
+{"action":"junction.open","params":{}}
+{"action":"junction.member","params":{"from":1,"to":0}}
+{"action":"ui.dismiss","params":{}}
+{"action":"potential.draw","params":{"name":"L1","type":"L1","voltage":"400 V AC","at":"-X1011:L1/a"}}
+{"action":"potential.draw","params":{"name":"L2","type":"L2","voltage":"400 V AC","at":"-X1011:L2/a"}}
+{"action":"potential.draw","params":{"name":"L3","type":"L3","voltage":"400 V AC","at":"-X1011:L3/a"}}
+{"action":"potential.draw","params":{"name":"N","type":"N","voltage":"","at":"-X1011:N/a"}}
+{"action":"potential.draw","params":{"name":"PE","type":"PE","voltage":"","at":"-X1011:PE/a"}}
 {"action":"potential.draw","params":{"name":"24V","type":"L+","voltage":"24 V DC","at":"-101G1:+1"}}
 {"action":"potential.draw","params":{"name":"0V","type":"M","voltage":"","at":"-101G1:-1"}}
-{"action":"select.set","params":{"refs":["wire:L1 -> -X1011:L1/b","wire:L2 -> -X1011:L2/b","wire:L3 -> -X1011:L3/b","wire:N -> -X1011:N/b","wire:PE -> -X1011:PE/b"]}}
+{"action":"select.set","params":{"refs":["wire:L1 -> -X1011:L1/a","wire:L2 -> -X1011:L2/a","wire:L3 -> -X1011:L3/a","wire:N -> -X1011:N/a","wire:PE -> -X1011:PE/a"]}}
 {"action":"cable.new","params":{"part":"EW-GEN-CBL-17"}}
 {"action":"cable.from_wires","params":{"tag":"-W1","type":"5G2.5","cores":"BN BK GY BU GNYE"}}
 {"action":"select.set","params":{"refs":["tag:-101W1"]}}
@@ -371,7 +381,7 @@
 {"action":"strip.bridge","params":{}}
 {"action":"select.set","params":{"refs":["-X1021:5","-X1021:6","-X1021:7","-X1021:8"]}}
 {"action":"strip.bridge","params":{}}
-{"action":"bond.draw","params":{"kind":"pelv_0v_pe","a":"-X1021:8/a","b":"PE"}}
+{"action":"bond.draw","params":{"kind":"pelv_0v_pe","a":"-X1021:8/b","b":"PE"}}
 {"action":"preview.apply","params":{}}
 {"action":"page.new","params":{"folio":"103","title":"Motor","type":"multi_line","section":"1"}}
 {"action":"page.goto","params":{"folio":"103"}}
@@ -524,7 +534,7 @@
 {"action":"cursor.set","params":{"x_mm":67.2,"y_mm":176.801}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
-{"action":"select.set","params":{"refs":["wire:-X1031:U/b -> -103M1:U1","wire:-X1031:V/b -> -103M1:V1","wire:-X1031:W/b -> -103M1:W1","wire:-X1031:PE/b -> -103M1:PE"]}}
+{"action":"select.set","params":{"refs":["wire:-X1031:U/a -> -103M1:U1","wire:-X1031:V/a -> -103M1:V1","wire:-X1031:W/a -> -103M1:W1","wire:-X1031:PE/a -> -103M1:PE"]}}
 {"action":"cable.new","params":{"part":"EW-GEN-CBL-25"}}
 {"action":"cable.from_wires","params":{"tag":"-W1","type":"4G2.5","cores":"BN BK GY GNYE"}}
 {"action":"select.set","params":{"refs":["tag:-103W1"]}}
@@ -541,7 +551,7 @@
 {"action":"cursor.set","params":{"x_mm":85.467,"y_mm":114.172}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
-{"action":"select.set","params":{"refs":["wire:-X1031:SH/b -> -103M1:PE"]}}
+{"action":"select.set","params":{"refs":["wire:-X1031:SH/a -> -103M1:PE"]}}
 {"action":"cable.from_wires","params":{"tag":"-103W1","type":"4G2.5","cores":"SHIELD"}}
 {"action":"cursor.set","params":{"x_mm":103.734,"y_mm":140.267}}
 {"action":"tool.place","params":{}}
@@ -808,7 +818,7 @@
 {"action":"cursor.set","params":{"x_mm":48.933,"y_mm":88.076}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
-{"action":"select.set","params":{"refs":["wire:-X1041:1/b -> -104B1:13","wire:-104B1:14 -> -X1041:2/b"]}}
+{"action":"select.set","params":{"refs":["wire:-X1041:1/a -> -104B1:13","wire:-104B1:14 -> -X1041:2/a"]}}
 {"action":"cable.new","params":{"part":"EW-GEN-CBL-6"}}
 {"action":"cable.from_wires","params":{"tag":"-W1","type":"4G0.75","cores":"BN BK"}}
 {"action":"select.set","params":{"refs":["tag:-104W1"]}}
@@ -925,7 +935,6 @@
 {"action":"navigator.show","params":{"kind":"potentials"}}
 {"action":"navigator.table","params":{"kind":"potentials","on":true}}
 {"action":"table.set","params":{"kind":"potentials","column":"cross_section","value":"2.5","rows":["L1","L2","L3","N","1L1","1L2","1L3"]}}
-{"action":"table.set","params":{"kind":"connections","column":"cross_section","value":"2.5","rows":["101.5"]}}
 {"action":"page.goto","params":{"folio":"902"}}
 {"action":"layout.route","params":{}}
 {"action":"preview.apply","params":{}}
@@ -977,8 +986,8 @@
 {"action":"ui.dismiss","params":{}}
 {"action":"page.goto","params":{"folio":"902"}}
 {"action":"tool.place_layout","params":{"device":"tag:-101W2"}}
-{"action":"canvas.pointer","params":{"x_mm":174.06,"y_mm":162.19}}
-{"action":"canvas.release","params":{"x_mm":174.06,"y_mm":162.19}}
+{"action":"canvas.pointer","params":{"x_mm":180.06,"y_mm":162.19}}
+{"action":"canvas.release","params":{"x_mm":180.06,"y_mm":162.19}}
 {"action":"ui.dismiss","params":{}}
 {"action":"table.set","params":{"kind":"connections","column":"cross_section","value":"2.5","rows":["101.4"]}}
 {"action":"layout.route","params":{}}
@@ -1012,7 +1021,7 @@
 {"action":"tool.select","params":{}}
 {"action":"canvas.press","params":{"x_mm":115.895,"y_mm":50.472}}
 {"action":"canvas.release","params":{"x_mm":115.895,"y_mm":50.472}}
-{"action":"props.set","params":{"row":"placement/derived.centre_x","value":"140.2"}}
+{"action":"props.set","params":{"row":"placement/derived.centre_x","value":"170.2"}}
 {"action":"props.set","params":{"row":"placement/derived.centre_y","value":"620"}}
 {"action":"ui.dismiss","params":{}}
 {"action":"file.save","params":{}}

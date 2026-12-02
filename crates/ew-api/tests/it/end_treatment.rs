@@ -54,8 +54,8 @@ fn over_capacity(s: &Session) -> Vec<String> {
 fn two_wires_of_one_size_on_one_clamp_share_a_twin_ferrule() {
     let mut s = common::sample();
     let keys = ["to_end", "to_part", "to_strip"];
-    let from_stud = common::wire_between(&s, "-101W2,PE", "-X1031:PE,a");
-    let on = common::wire_between(&s, "-X1031:PE,a", "-X1031:SH,a");
+    let from_stud = common::wire_between(&s, "-101W2,PE", "-X1031:PE,b");
+    let on = common::wire_between(&s, "-X1031:PE,b", "-X1031:SH,b");
     assert_eq!(
         cells(&s, &from_stud, &keys),
         [
@@ -258,8 +258,8 @@ fn two_wires_at_one_clamp_keep_their_own_ends() {
     let mut s = common::sample();
     let star = [
         common::wire_between(&s, "-101W2,PE", "-101G1,PE"),
-        common::wire_between(&s, "-101W2,PE", "-X1021:8,a"),
-        common::wire_between(&s, "-101W2,PE", "-X1031:PE,a"),
+        common::wire_between(&s, "-101W2,PE", "-X1021:8,b"),
+        common::wire_between(&s, "-101W2,PE", "-X1031:PE,b"),
     ];
     let star: Vec<&str> = star.iter().map(String::as_str).collect();
     let shared: Vec<String> = {
@@ -286,7 +286,7 @@ fn two_wires_at_one_clamp_keep_their_own_ends() {
     }
     assert_eq!(
         ends(&s, &star, "from_end"),
-        ["ferrule 2.5, blue collar", "ring lug M6", "bare"]
+        ["ferrule 2.5, blue collar", "ring lug", "bare"]
     );
     // The wire to -X1021:8 is pulled: the connections no other wire stands for go, the star keeps two wires.
     let gone: Vec<String> = {
@@ -629,7 +629,7 @@ fn properties_of_a_shared_stretch_are_read_only() {
     let mut s = common::sample();
     let arms = [
         common::wire_between(&s, "-101W2,PE", "-101G1,PE"),
-        common::wire_between(&s, "-101W2,PE", "-X1031:PE,a"),
+        common::wire_between(&s, "-101W2,PE", "-X1031:PE,b"),
     ];
     let (shared, own) = {
         let q = s.query();

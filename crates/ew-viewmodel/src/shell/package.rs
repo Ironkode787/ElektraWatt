@@ -198,6 +198,15 @@ impl ShellModel {
         path: Option<PathBuf>,
         old: Option<&PackageDialog>,
     ) -> Option<PackageDialog> {
+        self.package_dialog_with_plan(ask, path, old).map(|(d, _)| d)
+    }
+
+    fn package_dialog_with_plan(
+        &self,
+        ask: &ew_api::PackageAsk,
+        path: Option<PathBuf>,
+        old: Option<&PackageDialog>,
+    ) -> Option<(PackageDialog, ew_api::PackagePlan)> {
         let project = self.project.as_ref()?;
         let session = &project.session;
         let plan = session.package_plan(ask);
@@ -322,20 +331,23 @@ impl ShellModel {
             .filter(|n| !n.in_a_finding())
             .map(|n| strings::render(&n.line()))
             .collect();
-        Some(PackageDialog {
-            lengths,
-            rows,
-            clean: findings.is_empty(),
-            ready,
-            findings,
-            draft: plan.draft(),
-            revision,
-            personal_note,
-            personal: ask.omit_personal,
-            path,
-            refused,
-            asks_replace: false,
-        })
+        Some((
+            PackageDialog {
+                lengths,
+                rows,
+                clean: findings.is_empty(),
+                ready,
+                findings,
+                draft: plan.draft(),
+                revision,
+                personal_note,
+                personal: ask.omit_personal,
+                path,
+                refused,
+                asks_replace: false,
+            },
+            plan,
+        ))
     }
 
     /// `package.export {leave_out?, personal?, path?, replace?, wait?}` (Output ▸ Workshop ▸ Package…): in the window
@@ -370,7 +382,7 @@ impl ShellModel {
             Ok(Some(path)) => Some(absolute_target(PathBuf::from(path))),
             Ok(None) => None,
         };
-        let Some(d) = self.package_dialog(&ask, path, old.as_ref()) else {
+        let Some((d, plan)) = self.package_dialog_with_plan(&ask, path, old.as_ref()) else {
             return Outcome::refused(key!("reason-no-project"));
         };
         if let Some(why) = &d.refused {
@@ -400,7 +412,7 @@ impl ShellModel {
         {
             return Outcome::refused(key!("reason-export-running"));
         }
-        let job = match project.session.package_job(&ask) {
+        let job = match project.session.package_job_with_plan(&ask, plan) {
             Ok(j) => j,
             Err(e) => {
                 return Outcome::Failed {

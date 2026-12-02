@@ -221,7 +221,16 @@ fn the_device_browsers_rows_stay_in_place_once_a_part_is_used() {
     let tmp = Tmp::new();
     let mut d = new_project(&tmp);
     let (before, tree) = browser_rows(&mut d);
-    assert!(!tree.contains(&Node::Project), "{tree:?}");
+    assert!(tree.contains(&Node::Project), "{tree:?}");
+    let held_before = d
+        .shell_mut()
+        .picker()
+        .expect("the browser")
+        .catalogue
+        .parts
+        .iter()
+        .filter(|c| c.library.is_none())
+        .count();
     // The relay's row by its words: the starter parts run past the window's height.
     d.input(&typed("Relay with four"));
     d.settle();
@@ -249,11 +258,11 @@ fn the_device_browsers_rows_stay_in_place_once_a_part_is_used() {
         .iter()
         .filter(|c| c.library.is_none())
         .count();
-    assert!(held > 0, "the relay is the project's now");
+    assert!(held > held_before, "the relay is the project's now");
     assert_eq!(after, before, "the rows keep their order");
     assert_eq!(again[0], Node::All);
     assert_eq!(again[1], Node::Project, "In this project, below All: {again:?}");
-    assert_eq!(again[2..], tree[1..], "and the rest of the tree");
+    assert_eq!(again[2..], tree[2..], "and the rest of the tree");
     d.shell_mut().shutdown();
 }
 

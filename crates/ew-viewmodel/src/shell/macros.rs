@@ -834,10 +834,19 @@ impl ShellModel {
         if plan.copies.is_empty() {
             return Outcome::refused(key!("reason-no-updates"));
         }
-        self.preview_host_card(
+        let mut rows = plan.diff_summary;
+        if !plan.device_tags.is_empty() {
+            rows.push(strings::format(
+                key!("preview-library-devices"),
+                &[&plan.device_tags.join(", ")],
+            ));
+        }
+        let origin = crate::properties::CardOrigin::Bulk { rows, lead: None };
+        self.preview_host_card_as(
             &plan.command.name,
             plan.command.params,
             key!("reason-library-update"),
+            origin,
         )
     }
 

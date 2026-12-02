@@ -430,8 +430,8 @@ fn a_pe_branch_deleted_leaves_one_pe_island() {
         };
         let (psu, x1031, stud) = (
             records(&common::wire_between(&s, "-101W2,PE", "-101G1,PE")),
-            records(&common::wire_between(&s, "-101W2,PE", "-X1031:PE,a")),
-            records(&common::wire_between(&s, "-X1031:SH,a", "-103W2,PE")),
+            records(&common::wire_between(&s, "-101W2,PE", "-X1031:PE,b")),
+            records(&common::wire_between(&s, "-X1031:SH,b", "-103W2,PE")),
         );
         psu.iter()
             .filter(|r| x1031.contains(r))

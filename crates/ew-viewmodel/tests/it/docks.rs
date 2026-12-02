@@ -30,7 +30,7 @@ fn the_groups_labels_and_advanced_rows() {
         ("101", json!({"refs": []})),
         ("101", json!({"refs": ["tag:-101F1"]})),
         ("102", json!({"refs": ["tag:-X1021:1"]})),
-        ("103", json!({"refs": ["wire:-X1031:SH/b -> -103M1:PE"]})),
+        ("103", json!({"refs": ["wire:-X1031:SH/a -> -103M1:PE"]})),
     ] {
         done(&mut shell, "page.goto", json!({ "folio": folio }));
         done(&mut shell, "select.set", select.clone());

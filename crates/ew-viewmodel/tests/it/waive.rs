@@ -288,7 +288,7 @@ fn the_conflict_overlay_lists_the_merged_potentials_wires_until_the_bond_is_decl
     done(
         &mut shell,
         "select.set",
-        json!({"refs": ["wire:-X1021:8/a -> PE"]}),
+        json!({"refs": ["wire:-X1021:8/b -> PE"]}),
     );
     done(&mut shell, "bond.draw", json!({}));
     done(&mut shell, "preview.apply", json!({}));

@@ -1,0 +1,17 @@
+{
+  "$k": "part",
+  "id": "a32a76ec-3705-57f4-b99f-f68700c8dd3b",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "300b4928-b84b-5d26-8242-0284ee11b7bc",
+  "version": "0.1.1",
+  "sha256": "sha256:7ebb0866fe617e8a110aa3e7e16ede3f6c45242852f95d454a20819308723491",
+  "meta": {"key": "EW-GEN-LKN-M32", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "kind": "accessory",
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-LKN-M32",
+  "description": {"en": "Locknut M32, polyamide", "nl": "Contramoer M32, polyamide"}
+}

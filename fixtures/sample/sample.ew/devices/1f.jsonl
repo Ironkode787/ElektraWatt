@@ -2,4 +2,4 @@
 {"$k":"device","id":"019b76da-a91f-7000-8000-00000000011f","tag":{"letter":"X","counter":5},"parts":[{"part":{"copy":"470bd50f-b778-5bf5-ad21-d98c797c63b4"},"qty":"1"}]}
 {"$k":"function","id":"019b76da-a820-7000-8000-000000000020","device":"019b76da-a81f-7000-8000-00000000001f","def":"4a2f9ef1-5675-5510-9b47-ca86a6a84cce"}
 {"$k":"function","id":"019b76da-a920-7000-8000-000000000120","device":"019b76da-a91f-7000-8000-00000000011f","def":"508ad053-eccb-5c17-82a8-cdaab270c20e","template_entry":0}
-{"$k":"potential_def","id":"019b76da-a85a-7000-8000-00000000005a","at":{"cp":["019b76da-a820-7000-8000-000000000020",1]},"name":"N","ptype":"n","props":{"csa":"2.5"}}
+{"$k":"potential_def","id":"019b76da-a85a-7000-8000-00000000005a","at":{"cp":["019b76da-a820-7000-8000-000000000020",0]},"name":"N","ptype":"n","props":{"csa":"2.5"}}

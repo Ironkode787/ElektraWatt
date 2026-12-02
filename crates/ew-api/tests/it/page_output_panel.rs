@@ -493,8 +493,8 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
     assert_eq!(
         footprint_902(&s, "-101Q1"),
         Rect::from_points(
-            Pt2::new(Nm(102_349_556), Nm(36_728_152)),
-            Pt2::new(Nm(113_299_765), Nm(53_964_592))
+            Pt2::new(Nm(108_433_005), Nm(36_728_152)),
+            Pt2::new(Nm(119_383_214), Nm(53_964_592))
         )
     );
 
@@ -994,15 +994,15 @@ fn a_move_rebuilds_902s_layers_and_the_assembly_lists_and_a_footprint_picks_its_
         .count();
     let assembly_pages = u64::try_from(assembly_pages).expect("a count");
     drop(q);
-    // The assembly lists' tables: those of the pages whose rows the move changes, at least the first and at most all.
+    // The assembly lists' tables (plus the enclosure legend page if rail positions changed): at least the first and at most all.
     let mut runs = runs;
     let tables = runs.remove(TablesLayer::FAMILY).unwrap_or_default();
     assert!(
-        (1..=assembly_pages).contains(&tables),
+        (1..=assembly_pages + 1).contains(&tables),
         "{tables} of {assembly_pages}"
     );
     let expected: BTreeMap<&str, u64> = BTreeMap::from([
-        (FrameLayer::FAMILY, 0),
+        (FrameLayer::FAMILY, 1),
         (SymbolsLayer::FAMILY, 0),
         (WiresLayer::FAMILY, 0),
         (LabelsLayer::FAMILY, drawn_pages),

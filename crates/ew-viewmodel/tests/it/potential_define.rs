@@ -186,8 +186,8 @@ const W4_W5: [(&str, &str); 2] = [("-101F1:2", "-101G1:L"), ("-101F1:4", "-101G1
 /// The 24 V wire into -102F1 and two 0 V wires of folio 102, as its page text names their ends.
 const W20_TO_W23: [(&str, &str); 3] = [
     ("24V", "-102F1:1"),
-    ("0V", "-X1021:5/a"),
-    ("-102Q1:A2", "-X1021:6/b"),
+    ("0V", "-X1021:5/b"),
+    ("-102Q1:A2", "-X1021:6/a"),
 ];
 
 /// L, N, 24 V and 0 V of folios drawn without definitions print BK, BU,
@@ -201,7 +201,7 @@ fn named_and_typed_drawn_potentials_colour_their_wires() {
     let l = potential_at(&mut shell, "101", "-101G1:L");
     let n = potential_at(&mut shell, "101", "-101G1:N");
     let plus = potential_at(&mut shell, "102", "-102F1:1");
-    let zero = potential_at(&mut shell, "102", "-X1021:5/a");
+    let zero = potential_at(&mut shell, "102", "-X1021:5/b");
     let before_101 = marker_text(&mut shell, "101", &W4_W5);
     let before_102 = marker_text(&mut shell, "102", &W20_TO_W23);
     // The pins' roles type L and N already, and an N of unknown voltage is of the mains class as L is; both

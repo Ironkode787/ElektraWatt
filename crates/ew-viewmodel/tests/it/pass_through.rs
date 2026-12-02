@@ -123,8 +123,8 @@ fn a_vertical_run_through_a_terminal_draws_two_connections_in_one_undo_step() {
     assert_eq!(
         new,
         [
-            ["-103S1:14".to_owned(), "-X1031:70/b".to_owned()],
-            ["-X1031:70/a".to_owned(), "-103K1:A1".to_owned()],
+            ["-103S1:14".to_owned(), "-X1031:70/a".to_owned()],
+            ["-X1031:70/b".to_owned(), "-103K1:A1".to_owned()],
         ],
         "switch to the terminal's top, the terminal's bottom to the coil"
     );
@@ -151,7 +151,7 @@ fn a_run_over_one_free_cp_of_another_symbol_stays_one_connection() {
     let tmp = Tmp::new("ft705-tee");
     // The coil stands four grid steps to the left, so the run leaves the line at the terminal's middle.
     let mut s = circuit(&tmp, (56, 40));
-    let (switch, top, coil) = (cp(&s, "-103S1:14"), cp(&s, "-X1031:70/b"), cp(&s, "-103K1:A1"));
+    let (switch, top, coil) = (cp(&s, "-103S1:14"), cp(&s, "-X1031:70/a"), cp(&s, "-103K1:A1"));
     let before = tables(&s);
     let rev = s.revision();
     done(&mut s, "tool.wire", json!({}));
@@ -298,7 +298,7 @@ fn two_clicks_through_a_terminal_in_line_connect_it_in_one_undo_step() {
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one commit");
     assert_eq!(
         new_ends(&before, &s),
-        [pair("-103S1:14", "-X1031:70/b"), pair("-X1031:70/a", "-103K1:A1")],
+        [pair("-103S1:14", "-X1031:70/a"), pair("-X1031:70/b", "-103K1:A1")],
         "the contact to the terminal's top, the terminal's bottom to the coil"
     );
     for c in new_connections(&before, &tables(&s)) {
@@ -365,9 +365,9 @@ fn two_terminals_in_line_are_both_passed() {
     assert_eq!(
         new_ends(&before, &s),
         [
-            pair("-103S1:14", "-X1031:70/b"),
-            pair("-X1031:70/a", "-X1031:71/b"),
-            pair("-X1031:71/a", "-103K1:A1"),
+            pair("-103S1:14", "-X1031:70/a"),
+            pair("-X1031:70/b", "-X1031:71/a"),
+            pair("-X1031:71/b", "-103K1:A1"),
         ]
     );
 }
@@ -493,7 +493,7 @@ fn the_through_route_passes_a_black_box_whose_caption_stands_beside_the_line() {
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one commit");
     assert_eq!(
         new_ends(&before, &s),
-        [pair("-103S1:14", "-X1031:70/b"), pair("-X1031:70/a", "-103K1:A1")],
+        [pair("-103S1:14", "-X1031:70/a"), pair("-X1031:70/b", "-103K1:A1")],
         "through the terminal in line"
     );
     for c in new_connections(&before, &tables(&s)) {
@@ -680,8 +680,8 @@ fn a_terminal_dropped_on_a_wire_says_it_is_in_the_circuit() {
     assert_eq!(
         split_at_terminal_71(&s),
         [
-            ["-103S1:14".to_owned(), "-X1031:71/b".to_owned()],
-            ["-X1031:71/a".to_owned(), "-103K1:A1".to_owned()],
+            ["-103S1:14".to_owned(), "-X1031:71/a".to_owned()],
+            ["-X1031:71/b".to_owned(), "-103K1:A1".to_owned()],
         ],
         "the wire is split at the terminal"
     );
@@ -733,8 +733,8 @@ fn a_terminal_dropped_on_an_autoconnected_wire_is_split_into_it() {
     assert_eq!(
         split_at_terminal_71(&s),
         [
-            ["-103K1:A1".to_owned(), "-X1031:71/a".to_owned()],
-            ["-X1031:71/b".to_owned(), "-103S1:14".to_owned()],
+            ["-103K1:A1".to_owned(), "-X1031:71/b".to_owned()],
+            ["-X1031:71/a".to_owned(), "-103S1:14".to_owned()],
         ],
         "the wire is split at the terminal, the coil's part keeping the wire"
     );

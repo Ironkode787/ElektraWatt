@@ -19,7 +19,7 @@ use ew_viewmodel::wire_colours::{DASH_NM, iec_rgb};
 use serde_json::json;
 
 /// The bonded wire between 0 V and PE on folio 102 (GNYE), as the page text names it.
-const PELV_WIRE: &str = "wire:-X1021:8/a -> PE";
+const PELV_WIRE: &str = "wire:-X1021:8/b -> PE";
 
 /// The settings of a user who comes from QET, and of one who comes from EPLAN (TOML).
 const FROM_QET: &str = "version = 1\nfirst_run_done = true\ncomes_from = \"qet\"\n";

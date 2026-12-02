@@ -344,6 +344,7 @@ preview-xrefs-count = { $p0 ->
         [one] 1 kruisverwijzingstekst
        *[other] { $p0 } kruisverwijzingsteksten
     }
+preview-library-devices = Betroffen apparaten: { $p0 }
 preview-changes-count = { $p0 ->
         [one] 1 wijziging
        *[other] { $p0 } wijzigingen

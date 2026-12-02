@@ -197,6 +197,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `rep.exchange` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_rep_exchange` `crates/ew-viewmodel/src/shell/editing/actions.rs` | `action-rep-exchange` |
 | `tool.finish` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_tool_finish` `crates/ew-viewmodel/src/shell.rs` | `action-tool-finish` |
 | `text.input` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_text_input` `crates/ew-viewmodel/src/shell.rs` | `action-text-input` |
+| `frame.cell_shows` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_frame_cell_shows` `crates/ew-viewmodel/src/shell/frame_edit.rs` | `action-frame-cell-shows` |
 | `tool.wire` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_tool_wire` `crates/ew-viewmodel/src/shell/wiring.rs` | `action-tool-wire`, `tool-wire` |
 | `tool.fluid_line` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_tool_fluid_line` `crates/ew-viewmodel/src/shell/creation/forms.rs` | `action-tool-fluid-line` |
 | `fluid.tube_kind` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_fluid_tube_kind` `crates/ew-viewmodel/src/shell/creation/forms.rs` | `action-fluid-tube-kind` |
@@ -268,6 +269,8 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `strip.edit` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_strip_edit` `crates/ew-viewmodel/src/shell/strip_editor.rs` | `action-strip-edit` |
 | `strip.insert` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_strip_insert` `crates/ew-viewmodel/src/shell/strip_editor.rs` | `action-strip-insert`, `refusal-strip-insert-count` |
 | `strip.move` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_strip_move` `crates/ew-viewmodel/src/shell/strip_editor.rs` | `action-strip-move`, `reason-strip-move-none` |
+| `strip.move_up` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `new` `crates/ew-viewmodel/src/shell.rs` | `action-strip-move-up` |
+| `strip.move_down` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `new` `crates/ew-viewmodel/src/shell.rs` | `action-strip-move-down` |
 | `strip.add_accessory` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_strip_add_accessory` `crates/ew-viewmodel/src/shell/strip_editor.rs` | `action-strip-add-accessory` |
 | `strip.unbridge` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_strip_unbridge` `crates/ew-viewmodel/src/shell/bridge.rs` | `action-strip-unbridge` |
 | `cable.swap_cores` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_cable_swap_cores` `crates/ew-viewmodel/src/shell/row_ops.rs` | `action-cable-swap-cores` |
@@ -453,6 +456,9 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `cp.unused` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_cp_unused` `crates/ew-viewmodel/src/shell/properties/rows.rs` | `action-cp-unused`, `canvas-cp-unused`, `props-cp-unused`, `toast-fix-all-fix-mark-cp-unused` |
 | `preview.apply` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_preview_apply` `crates/ew-viewmodel/src/shell/properties/rows.rs` | `action-preview-apply`, `preview-apply` |
 | `preview.cancel` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_preview_cancel` `crates/ew-viewmodel/src/shell/properties/rows.rs` | `action-preview-cancel`, `preview-cancel` |
+| `project.size_profile` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_project_size_profile` `crates/ew-viewmodel/src/shell/properties/edit.rs` | `action-project-size-profile` |
+| `project.colour_profile` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_project_colour_profile` `crates/ew-viewmodel/src/shell/properties/edit.rs` | `action-project-colour-profile` |
+| `project.numbering` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_project_numbering` `crates/ew-viewmodel/src/shell/properties/edit.rs` | `action-project-numbering` |
 | `preview.take_file` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_preview_take_file` `crates/ew-viewmodel/src/shell/table_file.rs` | `action-preview-take-file` |
 | `preview.show` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_preview_show` `crates/ew-viewmodel/src/shell/bulk.rs` | `action-preview-show`, `preview-show` |
 | `history.row` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_history_row` `crates/ew-viewmodel/src/shell/undo_panel.rs` | `action-history-row` |

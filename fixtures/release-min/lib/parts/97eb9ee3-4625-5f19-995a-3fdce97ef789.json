@@ -1,0 +1,23 @@
+{
+  "$k": "part",
+  "id": "97eb9ee3-4625-5f19-995a-3fdce97ef789",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "c1fad770-d8c9-53f6-ae44-08e9b56f714e",
+  "version": "0.1.1",
+  "sha256": "sha256:d8fd935b88f5d23fd303da541af67c0c17a8b294c080f9409ae0c893e31e3186",
+  "meta": {
+    "key": "EW-GEN-FER-0.25",
+    "licence": "CC0-1.0",
+    "sources": ["ew.original"],
+    "confidence": {"part": "test", "sections.ferrule": "unverified"}
+  },
+  "kind": "ferrule",
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-FER-0.25",
+  "description": {"en": "Ferrule 0.25 mm², insulated", "nl": "Adereindhuls 0,25 mm², geïsoleerd"},
+  "sections": {"ferrule": {"csa_min": "0.25", "csa_max": "0.25", "insulated": true, "sleeve": 8000000, "colour": ["VT"]}}
+}

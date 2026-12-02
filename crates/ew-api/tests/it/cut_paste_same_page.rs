@@ -79,7 +79,7 @@ fn wires_to_terminals_cut_and_pasted_two_steps_aside_end_at_their_pins() {
             &mut s,
             "connection.draw",
             json!({"page": page, "a": {"cp": {"function": l.to_string(), "idx": 1}},
-                "b": {"cp": {"function": t.to_string(), "idx": 1}}, "route": [at(col, 13), at(col, 19)]}),
+                "b": {"cp": {"function": t.to_string(), "idx": 0}}, "route": [at(col, 13), at(col, 19)]}),
         );
         terminals.push(t);
     }

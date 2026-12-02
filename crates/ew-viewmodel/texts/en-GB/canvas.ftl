@@ -376,6 +376,7 @@ preview-xrefs-count = { $p0 ->
         [one] 1 cross-reference text
        *[other] { $p0 } cross-reference texts
     }
+preview-library-devices = Affected devices: { $p0 }
 preview-changes-count = { $p0 ->
         [one] 1 change
        *[other] { $p0 } changes

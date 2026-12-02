@@ -1,0 +1,17 @@
+{
+  "$k": "part",
+  "id": "22ce5971-ce36-51b1-9ab1-c88a3373ee3f",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "3f5a90ff-d0ee-53eb-90b7-1182bfe0b36d",
+  "version": "0.1.1",
+  "sha256": "sha256:4f06129a4cb2327fc82a7ea092460d9865750dfc478d2490e975c7eebb46cfcc",
+  "meta": {"key": "EW-GEN-LKN-M16", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "kind": "accessory",
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-LKN-M16",
+  "description": {"en": "Locknut M16, polyamide", "nl": "Contramoer M16, polyamide"}
+}

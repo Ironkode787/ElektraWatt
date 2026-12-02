@@ -810,7 +810,7 @@ fn a_wire_drawn_anew_to_another_pin_is_one_moved_end() {
     assert_eq!(shorter.len(), 1, "{shorter:?}");
     assert!(
         shorter[0].starts_with("data,Move end,104.5,")
-            && shorter[0].contains("end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays")
+            && shorter[0].contains("end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/b stays")
             && !shorter[0].contains("is not known"),
         "{shorter:?}"
     );

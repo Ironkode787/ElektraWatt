@@ -16,7 +16,7 @@ use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
 
 /// The 0 V–PE wire on folio 102 (from the strip -X1021 to the PE mark), as the page text names it.
-const PELV_WIRE: &str = "wire:-X1021:8/a -> PE";
+const PELV_WIRE: &str = "wire:-X1021:8/b -> PE";
 
 fn failed(shell: &mut ShellModel, action: &str, params: Value) -> String {
     match shell.dispatch(action, &params) {
@@ -169,15 +169,15 @@ fn the_cp_form_the_kinds_and_the_refusals() {
         refused(&mut shell, "bond.draw", json!({})),
         "reason-bond-selection"
     );
-    let m = failed(&mut shell, "bond.draw", json!({"a": "-X1021:8/a", "b": "-X9:9"}));
+    let m = failed(&mut shell, "bond.draw", json!({"a": "-X1021:8/b", "b": "-X9:9"}));
     assert!(m.contains("-X9:9"), "{m}");
     let m = failed(
         &mut shell,
         "bond.draw",
-        json!({"a": "-X1021:8/a", "b": "-X1021:8/a"}),
+        json!({"a": "-X1021:8/b", "b": "-X1021:8/b"}),
     );
     assert!(m.contains("two different"), "{m}");
-    failed(&mut shell, "bond.draw", json!({"a": "-X1021:8/a"}));
+    failed(&mut shell, "bond.draw", json!({"a": "-X1021:8/b"}));
     // Without a selection and without ends the action is disabled before its parameters are read.
     assert_eq!(
         refused(&mut shell, "bond.draw", json!({"kind": "copper"})),
@@ -191,7 +191,7 @@ fn the_cp_form_the_kinds_and_the_refusals() {
     done(
         &mut shell,
         "bond.draw",
-        json!({"a": "-X1021:8/a", "b": "PE", "kind": "equipotential"}),
+        json!({"a": "-X1021:8/b", "b": "PE", "kind": "equipotential"}),
     );
     let card = shell.properties().card().expect("the card");
     assert_eq!(card.preview.command["kind"], "equipotential");

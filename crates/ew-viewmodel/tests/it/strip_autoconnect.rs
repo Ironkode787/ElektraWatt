@@ -84,7 +84,7 @@ fn feed(tmp: &Tmp) -> ShellModel {
     place(&mut s, terminal("-X1031", "70"), (60, 28), "canvas.activate");
     assert_eq!(
         connections(&s),
-        [pair("-103S1:14", "-X1031:70/b")],
+        [pair("-103S1:14", "-X1031:70/a")],
         "terminal 1 is connected to the switch"
     );
     s
@@ -107,7 +107,7 @@ fn a_terminal_placed_under_one_of_its_strip_is_not_connected_to_it() {
     );
     assert_eq!(
         connections(&s),
-        [pair("-103S1:14", "-X1031:70/b")],
+        [pair("-103S1:14", "-X1031:70/a")],
         "the placement made no connection"
     );
     assert_eq!(toast(&s), "Placed -X1031 terminal 71 at 103-E9.");
@@ -126,15 +126,15 @@ fn a_terminal_of_another_strip_in_that_line_is_proposed_and_connected() {
     assert_eq!(
         connections(&s),
         [
-            pair("-103S1:14", "-X1031:70/b"),
-            pair("-X1031:70/a", "-X1032:90/b"),
+            pair("-103S1:14", "-X1031:70/a"),
+            pair("-X1031:70/b", "-X1032:90/a"),
         ]
     );
     // After the toast of the feed's terminal, still up: a placement's wires are said until read.
     let t = toast(&s);
     assert!(
         t.ends_with(
-            " Placed -X1032 terminal 90 at 103-E9 and connected -X1032 terminal 90 to -X1031:70/a. Alt+Click or \
+            " Placed -X1032 terminal 90 at 103-E9 and connected -X1032 terminal 90 to -X1031:70/b. Alt+Click or \
              Ctrl+Enter places without connecting."
         ),
         "{t}"
@@ -187,6 +187,6 @@ fn a_terminal_moved_under_one_of_its_strip_proposes_nothing() {
     // The other strip's terminal dragged to the same point is proposed, and the move connects it.
     assert_eq!(
         drag_proposals(&mut s, (70, 40), (-10, -6)).as_deref(),
-        Some("canvas proposals 1 \"90/b\" -> \"-X1031:70/a\" connect all")
+        Some("canvas proposals 1 \"90/a\" -> \"-X1031:70/b\" connect all")
     );
 }

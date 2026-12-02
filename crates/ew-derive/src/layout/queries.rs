@@ -234,7 +234,7 @@ fn mountability(q: &Q, dev: Id<Device>) -> Mountability {
 /// Memoised set of device IDs that are the device of an `Enclosure` or a `MountingSurface`, so `Mountable`
 /// avoids scanning both tables for every device queried.
 #[derive(Debug)]
-struct LayoutExemptDevices;
+pub struct LayoutExemptDevices;
 
 impl Query for LayoutExemptDevices {
     type Key = ();

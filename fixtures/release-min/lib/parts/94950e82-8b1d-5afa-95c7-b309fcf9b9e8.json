@@ -3,8 +3,8 @@
   "id": "94950e82-8b1d-5afa-95c7-b309fcf9b9e8",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "4d2f9701-da81-5ccf-b37d-255d11e68d9e",
-  "version": "0.1.1",
-  "sha256": "sha256:f1c8241f88168bac58df422a1e1ce6429d100680de7b98cc5d6b1683fd502513",
+  "version": "0.1.2",
+  "sha256": "sha256:15869050db546953dd7dcd0c18e4d35286f42526b721607948bc4d4293c6d233",
   "meta": {"key": "EW-GEN-GLD-M25", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "kind": "gland",
   "manufacturer": {
@@ -14,5 +14,16 @@
   },
   "part_number": "EW-GEN-GLD-M25",
   "description": {"en": "Cable gland M25, polyamide", "nl": "Kabelwartel M25, polyamide"},
-  "sections": {"gland": {"thread": "m25", "clamp_min": 9000000, "clamp_max": 16000000, "nut": 33000000}}
+  "sections": {"gland": {"thread": "m25", "clamp_min": 9000000, "clamp_max": 16000000, "nut": 33000000}},
+  "accessories": [
+    {
+      "part": {
+        "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+        "item": "2db92303-940b-56ad-9a2d-71bce5f8cb2d",
+        "version_req": "^0.1"
+      },
+      "qty": "1",
+      "per": "unit"
+    }
+  ]
 }
