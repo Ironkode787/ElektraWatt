@@ -435,6 +435,90 @@ fn label_file_row(q: &Q, built: &mut Vec<Built>) {
     built.insert(at.unwrap_or(built.len()), row);
 }
 
+/// Editable title-block Notice row (`project/[ew.company].notice`) backed by `project.company.set`.
+fn company_notice_row(q: &Q, cx: &SheetCx<'_>, built: &mut Vec<Built>) {
+    const PATH: &str = "[ew.company].notice";
+    built.retain(|b| b.row.path != PATH);
+    let notice = q
+        .project()
+        .extra
+        .get(ew_schema::COMPANY_MEMBER)
+        .and_then(|c| c.get("notice"))
+        .filter(|v| !v.is_null() && !matches!(v, Value::Object(m) if m.is_empty()));
+    let value = match notice {
+        Some(n) => RowValue::One {
+            json: n.clone(),
+            text: format_with(cx, &FieldType::MlText, n),
+        },
+        None => RowValue::Absent,
+    };
+    let route = Session::editable(Kind::Project, PATH);
+    let mut actions = Vec::new();
+    if route.is_editable() {
+        actions.push(RowAction::Edit);
+        if value != RowValue::Absent {
+            actions.push(RowAction::Clear);
+        }
+    }
+    built.push(Built {
+        row: PropRow {
+            key: format!("project/{PATH}"),
+            path: PATH.to_owned(),
+            category: Category::Texts,
+            depth: 0,
+            ty: FieldType::MlText,
+            value,
+            provenance: Provenance::Authored,
+            actions,
+            route,
+            identifier: false,
+            source: None,
+            named_reference: false,
+            label: None,
+            link: None,
+            note: None,
+            words: Vec::new(),
+        },
+        derived: false,
+    });
+}
+
+/// Editable Company name row (`party.panel_builder.name`) backed by `fields.set` on `parties`.
+fn company_name_row(q: &Q, cx: &SheetCx<'_>, built: &mut Vec<Built>) {
+    let party = q
+        .project()
+        .parties
+        .iter()
+        .find(|p| p.role == ew_schema::PartyRole::PanelBuilder);
+    let name = party.map(|p| &p.name).filter(|n| !n.is_empty());
+    let value = match name {
+        Some(ml) => {
+            let json = serde_json::to_value(ml).unwrap_or(Value::Null);
+            let text = format_with(cx, &FieldType::MlText, &json);
+            RowValue::One { json, text }
+        }
+        None => RowValue::Absent,
+    };
+    let route = Session::editable(Kind::Project, "party.panel_builder.name");
+    let mut actions = Vec::new();
+    if route.is_editable() {
+        actions.push(RowAction::Edit);
+        if value != RowValue::Absent {
+            actions.push(RowAction::Clear);
+        }
+    }
+    built.push(derived(DerivedRow {
+        kind: "project",
+        name: "company_name",
+        partner: Some(("party.panel_builder.name", route, false)),
+        category: Category::Identity,
+        ty: FieldType::MlText,
+        value,
+        provenance: Provenance::Authored,
+        actions,
+    }));
+}
+
 /// The library provenance of a part reference: the embedded copy's library, item and version.
 fn library_provenance(q: &Q, json: &Value) -> Option<Provenance> {
     let copy = Uuid::parse_str(json.get("copy")?.as_str()?).ok()?;
@@ -628,6 +712,8 @@ impl Session {
         if kind == Kind::Project {
             workshop_defaults(cx, &mut built);
             label_file_row(q, &mut built);
+            company_notice_row(q, cx, &mut built);
+            company_name_row(q, cx, &mut built);
         }
         // A valve's position is its derived row, not the stored member a second time; an aspect's structure row (with
         // Override and Reset) stands for its stored member likewise, so two rows never share a label.

@@ -101,7 +101,7 @@ pub(super) fn unplaced_table(q: &Q, b: &mut Builder) {
                 Some(u) => (
                     format!("device:{}:{}", d.as_uuid(), u.copy.as_uuid()),
                     format!("{label} \u{b7} {}", ew_derive::printed_number(q, u)),
-                    vec![d.as_uuid(), u.copy.as_uuid()],
+                    vec![d.as_uuid()],
                 ),
                 None => (format!("device:{}", d.as_uuid()), label, vec![d.as_uuid()]),
             };

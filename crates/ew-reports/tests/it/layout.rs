@@ -68,3 +68,46 @@ fn the_house_layout_holds_23_rows() {
     let l = PageLayout::house(form(1));
     assert_eq!(l.rows, 23);
 }
+
+/// A report block whose form copy is absent falls back to the bundled no-grid starter form.
+#[test]
+fn missing_block_form_resolves_to_nogrid_starter_form() {
+    let block: ew_schema::ReportBlock = serde_json::from_value(serde_json::json!({
+        "id": Uuid::from_u128(0x55).hyphenated().to_string(),
+        "source": {"kind": "parts"},
+        "form": Uuid::from_u128(0x9999).hyphenated().to_string(),
+        "folio": 906,
+    }))
+    .unwrap();
+    let project: Project = serde_json::from_str(
+        r#"{"id":"7f0c2a91-5d3e-7b48-9a61-0e2f4c8d1b37","derivation_profile":"2027.1"}"#,
+    )
+    .unwrap();
+    let nogrid: LibDocument = serde_json::from_value(serde_json::json!({
+        "$k": "form",
+        "id": Uuid::from_u128(0xF1).hyphenated().to_string(),
+        "library_id": Uuid::from_u128(0x7000).hyphenated().to_string(),
+        "item_id": Uuid::from_u128(0x10F1).hyphenated().to_string(),
+        "version": "1.0.0",
+        "sha256": format!("sha256:{}", "ab".repeat(32)),
+        "meta": {"key": ew_schema::starter::NOGRID_FRAME},
+        "kind": "report",
+        "sheet": {"width": 297_000_000, "height": 210_000_000},
+    }))
+    .unwrap();
+    let m = ew_model::Model::from_records(project, [], [nogrid]).unwrap();
+    let q = Q::new(&m).with_report_pages(ew_reports::engine());
+    let expected = ew_derive::starter_form(&q, ew_schema::starter::NOGRID_FRAME)
+        .expect("bundled NOGRID_FRAME starter form");
+    assert_eq!(expected, form(0xF1));
+    let layouts = Layouts::of_block(&q, &block);
+    assert_eq!(layouts.chain[0].form, expected);
+    let set = ew_reports::Registry::builtin()
+        .by_name("parts_list")
+        .unwrap()
+        .rows(&q, &block);
+    let cell = |_: &ew_reports::Row, _: usize| String::new();
+    let measure = ew_reports::lines::ListMeasure::of(&q, &block, &set, &layouts, &cell);
+    // ListMeasure succeeded using the NOGRID_FRAME starter form's columns and font.
+    assert!(measure.page_lines(&set, 0, 0..0) == 0);
+}

@@ -191,6 +191,8 @@ impl CableRows {
                     core: core.trim().to_owned(),
                     colour: own_colour(colour),
                     csa: size.map(|s| s.to_string()),
+                    shield: false,
+                    pair: None,
                 })
                 .collect(),
             _ => crate::window::written_cores(n, self.pe, csa),

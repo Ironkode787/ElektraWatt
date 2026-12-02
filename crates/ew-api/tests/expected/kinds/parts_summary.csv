@@ -32,13 +32,13 @@ data,30,1,pc,Generic,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,-UC1-U1,902
 data,31,0.94,m,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,-UC1,902
 data,32,0.47,m,Generic,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,-UC1,902
 data,33,2,pc,Generic,EW-GEN-BRG-4,"Plug-in bridge, 4 poles, for 5.2 mm terminals",-X1021,102
-data,34,0.8,m,Generic,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded",-105W1,
-data,35,6,m,Generic,EW-GEN-CBL-6,"Cable 4G0.75 mm², cores brown, black, grey and green-yellow",-104W1,
-data,36,10,m,Generic,EW-GEN-CBL-17,"Cable 5G2.5 mm², cores brown, black, grey, blue and green-yellow",-101W1,
-data,37,5,m,Generic,EW-GEN-CBL-25,"Cable 4G2.5 mm², cores brown, black, grey and green-yellow, shielded",-103W1,
+data,34,0.8,m,Generic,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded",-105W1,105
+data,35,6,m,Generic,EW-GEN-CBL-6,"Cable 4G0.75 mm², cores brown, black, grey and green-yellow",-104W1,104
+data,36,10,m,Generic,EW-GEN-CBL-17,"Cable 5G2.5 mm², cores brown, black, grey, blue and green-yellow",-101W1,101
+data,37,5,m,Generic,EW-GEN-CBL-25,"Cable 4G2.5 mm², cores brown, black, grey and green-yellow, shielded",-103W1,103
 data,38,0.47,m,Generic,EW-GEN-COV-40,"Duct cover, 40 mm wide",-UC1,902
 data,39,8,pc,Generic,EW-GEN-EB-1,End bracket for TS 35,"-X1011, -X1021, -X1031, -X1041",902
 data,40,4,pc,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,"-X1011, -X1021, -X1031, -X1041",101–104
-data,41,1,pc,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",-104W1,
-data,42,2,pc,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide","-101W1, -103W1",
+data,41,1,pc,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",-104W1,905
+data,42,2,pc,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide","-101W1, -103W1",905
 data,43,2,pc,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination","-104A1, -201K1","104, 201"

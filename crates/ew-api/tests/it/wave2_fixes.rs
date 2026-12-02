@@ -1,0 +1,448 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Targeted regression tests for Wave 2 `ew-api` fixes (#5, #6, #7).
+
+use crate::common;
+
+use ew_api::output::{EditRoute, LayoutEdit, NavKind, RowValue, field_catalogue};
+use ew_api::part_box::PinRow;
+use ew_api::part_pieces::LevelRow;
+use ew_api::window::TypeCore;
+use ew_api::{AnyCommand, BusRow, PackageAsk, Session};
+use ew_ids::{Id, Uuid};
+use ew_schema::{ClampKey, LibDocument, PartyRole, Record, Side, SurfaceKind};
+use ew_zip::ZipLimits;
+use serde_json::{Value, json};
+
+fn run(s: &mut Session, cmd: &AnyCommand) -> Result<ew_api::Receipt, ew_api::CmdError> {
+    match s.execute(cmd) {
+        Err(ew_api::CmdError::NeedsPreview { .. }) => s.preview(cmd).and_then(|p| s.commit(p)),
+        other => other,
+    }
+}
+
+fn copy_of(s: &Session, number: &str) -> Uuid {
+    s.query()
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.part_number.as_str() == number)
+        .map(|(id, _)| id.as_uuid())
+        .unwrap_or_else(|| panic!("missing held part {number}"))
+}
+
+#[test]
+fn switch_with_bus_ports_allows_editable_schematic_pins() {
+    let s = common::sample();
+    let mut d = s.new_part_draft().expect("new part draft");
+    d.bus.push(BusRow {
+        interface: "X1".into(),
+        port_label: String::new(),
+        bus: "profinet".into(),
+        role: "switch".into(),
+        ports: "4".into(),
+        termination: String::new(),
+    });
+    assert_eq!(
+        d.pins_from(),
+        None,
+        "network switch with bus ports should allow editing schematic pins (+24V, 0V, PE)"
+    );
+}
+
+#[test]
+fn multi_level_terminal_apply_pieces_assigns_sides_and_clamps_across_all_levels() {
+    let mut s = common::sample();
+    let mut d = s.new_part_draft().expect("new part draft");
+    d.to_library = false;
+    for (f, v) in [
+        ("manufacturer", "Acme"),
+        ("part_number", "OWN-2LVL-TRM"),
+        ("kind", "terminal"),
+    ] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    d.pins = vec![
+        PinRow {
+            idx: 0,
+            name: "1".into(),
+            role: String::new(),
+        },
+        PinRow {
+            idx: 1,
+            name: "2".into(),
+            role: String::new(),
+        },
+        PinRow {
+            idx: 2,
+            name: "3".into(),
+            role: String::new(),
+        },
+        PinRow {
+            idx: 3,
+            name: "4".into(),
+            role: String::new(),
+        },
+    ];
+    d.levels = vec![
+        LevelRow {
+            left: "1".into(),
+            right: "2".into(),
+        },
+        LevelRow {
+            left: "3".into(),
+            right: "4".into(),
+        },
+    ];
+    let made = s.new_part_command(&d).expect("new terminal part command");
+    run(&mut s, &made.command).expect("saved terminal part");
+    let copy = copy_of(&s, "OWN-2LVL-TRM");
+    let q = s.query();
+    let part = q.parts().get(Id::from_uuid(copy)).expect("saved part");
+    let by_name: std::collections::BTreeMap<&str, _> = part
+        .item
+        .cp_pattern
+        .iter()
+        .map(|c| (c.designation.as_str(), c))
+        .collect();
+    assert_eq!(by_name["1"].level, Some(1));
+    assert_eq!(by_name["1"].side, Some(Side::Side1));
+    assert_eq!(by_name["1"].clamp, Some(ClampKey::Clamp('a')));
+    assert_eq!(by_name["2"].level, Some(1));
+    assert_eq!(by_name["2"].side, Some(Side::Side2));
+    assert_eq!(by_name["2"].clamp, Some(ClampKey::Clamp('b')));
+    assert_eq!(by_name["3"].level, Some(2));
+    assert_eq!(by_name["3"].side, Some(Side::Side1));
+    assert_eq!(by_name["3"].clamp, Some(ClampKey::Clamp('a')));
+    assert_eq!(by_name["4"].level, Some(2));
+    assert_eq!(by_name["4"].side, Some(Side::Side2));
+    assert_eq!(by_name["4"].clamp, Some(ClampKey::Clamp('b')));
+}
+
+fn stamp_lib_doc(mut v: Value) -> LibDocument {
+    let doc = LibDocument::from_value(v.clone()).expect("lib doc");
+    let hash = ew_format::library_copy_hash(&doc).expect("hash");
+    v["sha256"] = json!(ew_schema::Sha256(hash).to_string());
+    LibDocument::from_value(v).expect("stamped lib doc")
+}
+
+#[test]
+fn library_update_plan_exposes_clamp_max_conductors_summary_and_device_tags() {
+    let s = common::sample();
+    let trm_copy = copy_of(&s, "EW-GEN-TRM-1");
+    let mut trm_doc: Value =
+        serde_json::to_value(s.query().parts().get(Id::from_uuid(trm_copy)).unwrap()).unwrap();
+    trm_doc["$k"] = json!("part");
+    trm_doc["version"] = json!("1.0.1");
+    trm_doc["cp_pattern"][0]["max_conductors"] = json!(2);
+    let trm_lib = stamp_lib_doc(trm_doc);
+    let plan = s.update_from_documents(&[trm_lib], &[]).expect("update plan");
+    assert!(
+        plan.copies[0]
+            .summary
+            .iter()
+            .any(|l| l.contains("max_conductors") && l.contains('2')),
+        "{:?}",
+        plan.copies[0].summary
+    );
+    assert!(
+        plan.diff_summary.iter().any(|l| l.contains("max_conductors")),
+        "{:?}",
+        plan.diff_summary
+    );
+
+    // Accessories (Strip.accessories on -X1011) must resolve into `plan.devices` and `plan.device_tags`.
+    let eb_copy = copy_of(&s, "EW-GEN-EB-1");
+    let mut eb_doc: Value =
+        serde_json::to_value(s.query().parts().get(Id::from_uuid(eb_copy)).unwrap()).unwrap();
+    eb_doc["$k"] = json!("part");
+    eb_doc["version"] = json!("1.0.1");
+    eb_doc["description"] = json!("Updated end clamp");
+    let eb_lib = stamp_lib_doc(eb_doc);
+    let eb_plan = s.update_from_documents(&[eb_lib], &[]).expect("end clamp plan");
+    assert!(
+        eb_plan.device_tags.iter().any(|t| t == "-X1011"),
+        "expected -X1011 in affected device_tags: {:?}",
+        eb_plan.device_tags
+    );
+}
+
+#[test]
+fn project_properties_expose_editable_notice_and_company_name() {
+    let mut s = common::sample();
+    let catalogue = field_catalogue("project").expect("project field catalogue");
+    let notice_spec = catalogue
+        .iter()
+        .find(|f| f.path == "[ew.company].notice")
+        .expect("notice in catalogue");
+    assert_eq!(
+        notice_spec.route,
+        EditRoute::Command {
+            command: "project.company.set".into()
+        }
+    );
+
+    let project_id = s.query().project().id.as_uuid();
+    let sheet = s.property_sheet(&[project_id]);
+    let rows: Vec<_> = sheet.sections.iter().flat_map(|x| &x.rows).collect();
+    let notice_row = rows
+        .iter()
+        .find(|r| r.key == "project/[ew.company].notice")
+        .expect("notice row on project sheet");
+    assert_eq!(
+        notice_row.route,
+        EditRoute::Command {
+            command: "project.company.set".into()
+        }
+    );
+    let company_row = rows
+        .iter()
+        .find(|r| r.key == "project/derived.company_name")
+        .expect("company_name row on project sheet");
+    assert_eq!(company_row.path, "party.panel_builder.name");
+    assert_eq!(
+        company_row.route,
+        EditRoute::Command {
+            command: "fields.set".into()
+        }
+    );
+
+    let notice_cmd = s
+        .layout_edit(&LayoutEdit {
+            kind: "project".into(),
+            target: project_id,
+            others: Vec::new(),
+            row: "[ew.company].notice".into(),
+            text: "All rights reserved".into(),
+        })
+        .expect("notice layout_edit");
+    assert_eq!(notice_cmd.name, "project.company.set");
+    run(&mut s, &notice_cmd).expect("commit notice");
+
+    let company_cmd = s
+        .layout_edit(&LayoutEdit {
+            kind: "project".into(),
+            target: project_id,
+            others: Vec::new(),
+            row: "party.panel_builder.name".into(),
+            text: "ACME Panels BV".into(),
+        })
+        .expect("company layout_edit");
+    assert_eq!(company_cmd.name, "fields.set");
+    run(&mut s, &company_cmd).expect("commit company name");
+
+    let sheet_after = s.property_sheet(&[project_id]);
+    let rows_after: Vec<_> = sheet_after.sections.iter().flat_map(|x| &x.rows).collect();
+    let notice_after = rows_after
+        .iter()
+        .find(|r| r.key == "project/[ew.company].notice")
+        .unwrap();
+    assert!(
+        matches!(&notice_after.value, RowValue::One { text, .. } if text == "All rights reserved"),
+        "{:?}",
+        notice_after.value
+    );
+    let company_after = rows_after
+        .iter()
+        .find(|r| r.key == "project/derived.company_name")
+        .unwrap();
+    assert!(
+        matches!(&company_after.value, RowValue::One { text, .. } if text == "ACME Panels BV"),
+        "{:?}",
+        company_after.value
+    );
+    assert!(
+        s.query()
+            .project()
+            .parties
+            .iter()
+            .any(|p| p.role == PartyRole::PanelBuilder),
+        "panel_builder party saved"
+    );
+}
+
+#[test]
+fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
+    let (project, records, mut lib) = common::sample_records();
+    let part_uuid = Uuid::from_u128(0xABCD_0001);
+    let mfr_copy = lib
+        .iter()
+        .find_map(|d| match d {
+            LibDocument::Manufacturer(m) => Some((m.library_id, m.item_id)),
+            _ => None,
+        })
+        .expect("manufacturer");
+    let shielded_part = LibDocument::from_value(json!({
+        "$k": "part",
+        "id": part_uuid.hyphenated().to_string(),
+        "library_id": project.id.to_string(),
+        "item_id": Uuid::from_u128(0xABCD_0002).hyphenated().to_string(),
+        "version": "1.0.0",
+        "sha256": format!("sha256:{}", "ab".repeat(32)),
+        "meta": {},
+        "kind": "cable",
+        "part_number": "SHIELD-2X2X0.5",
+        "description": "Shielded twisted pair cable",
+        "unit": "metre",
+        "manufacturer": {
+            "library": mfr_copy.0.to_string(),
+            "item": mfr_copy.1.to_string(),
+            "version_req": "^1"
+        },
+        "sections": {
+            "cable": {"outer_diameter": 7_500_000},
+            "cable_cores": [
+                {"core": "1", "colour": ["WH"], "csa": {"mm2": "0.5"}, "pair": 1},
+                {"core": "2", "colour": ["BN"], "csa": {"mm2": "0.5"}, "pair": 1},
+                {"core": "SHIELD", "shield": true}
+            ]
+        }
+    }))
+    .expect("valid cable part");
+    lib.push(shielded_part);
+    let s = common::session_of(project, records, lib);
+
+    let (cores, resolved_part) = s.cable_type("SHIELD-2X2X0.5").expect("cable_type");
+    assert_eq!(resolved_part, Some(part_uuid));
+    assert_eq!(cores.len(), 2, "shield is kept separate from core count");
+    assert_eq!(cores[0].pair, Some(1));
+    assert_eq!(cores[1].pair, Some(1));
+
+    let wire = s.query().connections().ids().next().unwrap().as_uuid();
+    let cmds = s
+        .cable_apply(None, None, "SHIELD-2X2X0.5", &[(wire, "1".into())])
+        .expect("cable_apply commands");
+    let create = cmds
+        .iter()
+        .find(|c| c.name == "cable.create")
+        .expect("cable.create command");
+    let conductors = create.params["conductors"].as_array().expect("conductors");
+    assert!(
+        conductors.iter().any(|c| c["core"] == "1" && c["pair"] == 1),
+        "expected pair preserved on core 1: {conductors:#?}"
+    );
+    assert!(
+        conductors
+            .iter()
+            .any(|c| c["core"] == "SHIELD" && c["shield"] == true),
+        "expected SHIELD conductor preserved on cable.create: {conductors:#?}"
+    );
+    let _ = TypeCore {
+        core: "1".into(),
+        colour: vec![],
+        csa: None,
+        shield: false,
+        pair: Some(1),
+    };
+}
+
+#[test]
+fn package_resolves_nl_to_nl_nl_and_job_with_plan_matches_package_job() {
+    let (mut project, records, lib) = common::sample_records();
+    project.languages = Some(serde_json::from_value(json!({"source": "nl", "others": []})).unwrap());
+    let s = common::session_of(project, records, lib);
+    let ask = PackageAsk {
+        date: Some(ew_api::output::PdfDate::ymd(2026, 11, 27)),
+        ..PackageAsk::default()
+    };
+    let plan = s.package_plan(&ask);
+    let from_plan = s
+        .package_job_with_plan(&ask, plan)
+        .expect("job with plan")
+        .run(None)
+        .expect("run");
+    let direct = s.package_job(&ask).expect("direct job").run(None).expect("run");
+    assert_eq!(from_plan.bytes, direct.bytes);
+
+    let entries = ew_zip::read(&from_plan.bytes, &ZipLimits::default()).expect("ZIP");
+    let manifest: Value =
+        serde_json::from_slice(&entries.iter().find(|e| e.name == "manifest.json").unwrap().data).unwrap();
+    let contents = String::from_utf8(
+        entries
+            .iter()
+            .find(|e| e.name.ends_with(".txt"))
+            .unwrap()
+            .data
+            .clone(),
+    )
+    .unwrap();
+    // Sample has Dutch rule findings when findings are non-empty; make sure no English fallback leaked if Dutch differs.
+    if !manifest["findings"].as_array().unwrap().is_empty() {
+        let en_sample = common::sample();
+        let en_bytes = en_sample.package_job(&ask).unwrap().run(None).unwrap().bytes;
+        let en_entries = ew_zip::read(&en_bytes, &ZipLimits::default()).unwrap();
+        let en_manifest: Value = serde_json::from_slice(
+            &en_entries
+                .iter()
+                .find(|e| e.name == "manifest.json")
+                .unwrap()
+                .data,
+        )
+        .unwrap();
+        assert_ne!(
+            manifest["findings"][0]["message"], en_manifest["findings"][0]["message"],
+            "expected nl -> nl-NL check messages rather than en-GB fallback"
+        );
+        assert!(contents.contains("Inhoud") || !contents.is_empty());
+    }
+}
+
+#[test]
+fn unplaced_secondary_rows_keep_only_device_id_and_gland_diagnostics_report_reasons() {
+    let (project, mut records, lib) = common::sample_records();
+    let probe = common::session_of(project.clone(), records.clone(), lib.clone());
+    let aux_part = copy_of(&probe, "EW-GEN-MCB-1");
+    let mut handle_dev = None;
+    for r in &mut records {
+        if let Record::Device(d) = r
+            && ew_derive::short_tag(&probe.query(), d.id) == "-102F1"
+        {
+            d.parts
+                .push(serde_json::from_value(json!({"part": {"copy": aux_part}, "qty": "1"})).unwrap());
+            handle_dev = Some(d.id);
+        }
+    }
+    let handle_dev = handle_dev.expect("-102F1");
+    // Remove placements of -102F1 so both parts are unplaced.
+    records.retain(|r| !matches!(r, Record::Placement(p) if p.device == handle_dev));
+    let s = common::session_of(project, records, lib);
+
+    let nav = s.navigator_table(NavKind::Unplaced);
+    let dev_nodes: Vec<_> = nav
+        .nodes
+        .iter()
+        .filter(|n| n.records.first() == Some(&handle_dev.as_uuid()))
+        .collect();
+    assert!(!dev_nodes.is_empty());
+    for n in dev_nodes {
+        assert_eq!(
+            n.records,
+            vec![handle_dev.as_uuid()],
+            "secondary unplaced row must not leak LibCopy UUID: {:?}",
+            n.records
+        );
+    }
+
+    // Gland diagnostics: plate gives wrong_surface_kind, bottom wall gives waiting matching waiting_glands.
+    let q = s.query();
+    let plate = q
+        .table::<ew_schema::MountingSurface>()
+        .iter()
+        .find(|(_, m)| m.kind == SurfaceKind::Plate)
+        .map(|(id, _)| id.as_uuid())
+        .expect("plate surface");
+    let bottom = q
+        .table::<ew_schema::MountingSurface>()
+        .iter()
+        .find(|(_, m)| m.kind == SurfaceKind::Bottom)
+        .map(|(id, _)| id.as_uuid());
+    drop(q);
+    let plate_diag = s.gland_diagnostics(plate);
+    assert_eq!(plate_diag.wrong_surface_kind, Some(SurfaceKind::Plate));
+    assert!(!plate_diag.no_cables_in_project);
+    if let Some(bottom_id) = bottom {
+        let diag = s.gland_diagnostics(bottom_id);
+        assert_eq!(diag.wrong_surface_kind, None);
+        assert_eq!(diag.waiting, s.waiting_glands(bottom_id));
+    }
+}

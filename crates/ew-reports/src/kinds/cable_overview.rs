@@ -11,7 +11,7 @@ use ew_ids::Id;
 use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{Conductor, Device, Function, LengthSource, ReportBlock, ReportKind};
 
-use super::conn::{Wires, colour_cell, csa_cell, end_text, text_cell, words_cell};
+use super::conn::{Wires, colour_cell, csa_cell, end_mltext, text_cell, words_cell};
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, Row, RowId, RowKey, RowKind, RowSet};
 
@@ -53,11 +53,12 @@ impl ReportKindDef for CableOverview {
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let columns = self.columns();
         let wires = Wires::of(q);
-        let by_core: BTreeMap<Id<Conductor>, &WireRecord> = wires
-            .wires
-            .iter()
-            .filter_map(|w| Some((w.wire.core?, w)))
-            .collect();
+        let mut by_core: BTreeMap<Id<Conductor>, Vec<&WireRecord>> = BTreeMap::new();
+        for w in wires.wires.iter() {
+            if let Some(c) = w.wire.core {
+                by_core.entry(c).or_default().push(w);
+            }
+        }
 
         let mut cables: Vec<(NaturalKey, Id<Device>)> = q
             .devices()
@@ -101,9 +102,7 @@ impl ReportKindDef for CableOverview {
                 .collect();
             cores.sort();
             for (_, _, _, id) in cores {
-                if let Some(row) = core_row(q, *cable, id, &by_core) {
-                    set.rows.push(row);
-                }
+                set.rows.extend(core_rows(q, *cable, id, &by_core));
             }
         }
         set
@@ -204,7 +203,7 @@ fn bus_line_ports(q: &Q, cable: Id<Device>) -> [Option<Id<Function>>; 2] {
     ew_derive::cable_bus_line(q, cable).map_or([None, None], |l| [l.a.function(), l.b.function()])
 }
 
-fn cable_row(q: &Q, cable: Id<Device>, by_core: &BTreeMap<Id<Conductor>, &WireRecord>) -> Row {
+fn cable_row(q: &Q, cable: Id<Device>, by_core: &BTreeMap<Id<Conductor>, Vec<&WireRecord>>) -> Row {
     let (mut a, mut b) = (Vec::new(), Vec::new());
     // A bus cable's ends are the devices of its line's ports.
     let [pa, pb] = bus_line_ports(q, cable);
@@ -218,22 +217,24 @@ fn cable_row(q: &Q, cable: Id<Device>, by_core: &BTreeMap<Id<Conductor>, &WireRe
     };
     let (point_a, point_b) = (point(pa), point(pb));
     for c in q.idx().conductors_of_cable(cable) {
-        if let Some(w) = by_core.get(&c) {
-            // A terminal end is its strip: end A of -106W1 is `-X1031, -X1032`, not the single terminals.
-            let dev = |i: usize| {
-                super::conn::device_of(q, w.wire.ends[i].cp.function).map(|d| {
-                    q.devices()
-                        .get(d)
-                        .and_then(|x| x.aspects.terminal.as_ref().map(|t| t.strip))
-                        .unwrap_or(d)
-                })
-            };
-            // A core whose wire runs the other way (a switch's return beside its feed) counts at the cable's same ends.
-            let (d0, d1) = (dev(0), dev(1));
-            let turned = d1.is_some_and(|d| a.contains(&d)) || d0.is_some_and(|d| b.contains(&d));
-            let (x, y) = if turned { (d1, d0) } else { (d0, d1) };
-            a.extend(x);
-            b.extend(y);
+        if let Some(ws) = by_core.get(&c) {
+            for w in ws {
+                // A terminal end is its strip: end A of -106W1 is `-X1031, -X1032`, not the single terminals.
+                let dev = |i: usize| {
+                    super::conn::device_of(q, w.wire.ends[i].cp.function).map(|d| {
+                        q.devices()
+                            .get(d)
+                            .and_then(|x| x.aspects.terminal.as_ref().map(|t| t.strip))
+                            .unwrap_or(d)
+                    })
+                };
+                // A core whose wire runs the other way (a switch's return beside its feed) counts at the cable's same ends.
+                let (d0, d1) = (dev(0), dev(1));
+                let turned = d1.is_some_and(|d| a.contains(&d)) || d0.is_some_and(|d| b.contains(&d));
+                let (x, y) = if turned { (d1, d0) } else { (d0, d1) };
+                a.extend(x);
+                b.extend(y);
+            }
         }
     }
     let part = part_number(q, cable);
@@ -262,14 +263,34 @@ fn cable_row(q: &Q, cable: Id<Device>, by_core: &BTreeMap<Id<Conductor>, &WireRe
     r
 }
 
-fn core_row(
+fn core_rows(
     q: &Q,
     cable: Id<Device>,
     core: Id<Conductor>,
-    by_core: &BTreeMap<Id<Conductor>, &WireRecord>,
-) -> Option<Row> {
-    let c = q.conductors().get(core)?;
-    let wire = by_core.get(&core);
+    by_core: &BTreeMap<Id<Conductor>, Vec<&WireRecord>>,
+) -> Vec<Row> {
+    let Some(c) = q.conductors().get(core) else {
+        return Vec::new();
+    };
+    let wires = by_core.get(&core).map(Vec::as_slice).unwrap_or(&[]);
+    if wires.is_empty() {
+        return vec![one_core_row(q, cable, core, c, None, 0)];
+    }
+    wires
+        .iter()
+        .enumerate()
+        .map(|(idx, wire)| one_core_row(q, cable, core, c, Some(*wire), idx))
+        .collect()
+}
+
+fn one_core_row(
+    q: &Q,
+    cable: Id<Device>,
+    core: Id<Conductor>,
+    c: &Conductor,
+    wire: Option<&WireRecord>,
+    branch_index: usize,
+) -> Row {
     let colour = wire
         .and_then(|w| w.colour.as_ref().map(|p| p.value.clone()))
         .or_else(|| c.colour.clone());
@@ -284,13 +305,19 @@ fn core_row(
         [None, None]
     };
     let end = |i: usize| match wire {
-        Some(w) => end_text(q, &w.wire.ends[i]),
-        None => bus[i].clone().unwrap_or_default(),
+        Some(w) => Cell::Text(end_mltext(q, &w.wire.ends[i])),
+        None => text_cell(bus[i].clone().unwrap_or_default()),
     };
     // A core that no wire and no bus line uses is a spare core of the cable: its From cell says so.
     let spare = wire.is_none() && bus.iter().all(Option::is_none);
+    let mut row_id = RowId::entity(cable).with(RowKey::Entity(core.as_uuid()));
+    if branch_index > 0
+        && let Some(w) = wire
+    {
+        row_id = row_id.with(RowKey::Entity(w.wire.id.as_uuid()));
+    }
     let mut r = Row::data(
-        RowId::entity(cable).with(RowKey::Entity(core.as_uuid())),
+        row_id,
         vec![
             Cell::Tag(cable),
             Cell::Empty,
@@ -308,12 +335,12 @@ fn core_row(
             if spare {
                 words_cell(&text!("cell-spare"))
             } else {
-                text_cell(end(0))
+                end(0)
             },
-            text_cell(end(1)),
+            end(1),
             Cell::Empty,
         ],
     );
     r.sources = vec![cable.cast()];
-    Some(r)
+    r
 }

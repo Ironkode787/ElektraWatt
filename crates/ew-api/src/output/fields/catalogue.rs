@@ -448,6 +448,24 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
         );
     }
     // 5. The members other commands own.
+    if kind == "project" && path == "[ew.company].notice" {
+        return through(
+            "project.company.set",
+            Some("the template wizard (Project ▸ New template…)"),
+            EditRoute::Command {
+                command: "project.company.set".to_owned(),
+            },
+        );
+    }
+    if kind == "project" && path == "party.panel_builder.name" {
+        return through(
+            "fields.set",
+            None,
+            EditRoute::Command {
+                command: "fields.set".to_owned(),
+            },
+        );
+    }
     if let Some((_, _, command, action)) = OTHER_COMMANDS
         .iter()
         .find(|(k, p, _, _)| *k == kind && (*p == "*" || under(path, p)))
@@ -526,6 +544,14 @@ pub(super) fn walk_kind(
                 f.ty = FieldType::Json;
             }
         }
+        // Notice (`[ew.company].notice`) lives under `ew.company` in `extra` and edits cleanly via `project.company.set`.
+        out.push(spec(
+            name,
+            "[ew.company].notice",
+            FieldType::MlText,
+            Category::Texts,
+            exposure,
+        ));
     }
     if name == "page" || name == "report_block" {
         // The form a page or a block prints on is one of the project's forms, chosen by its name (doc 09 §3.8).

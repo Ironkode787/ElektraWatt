@@ -10,8 +10,9 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_mltext::{Ident, MlText, NaturalKey, natural_key};
 use ew_schema::{
-    BomBasis, Carrier, Device, DeviceState, Enclosure, LibRef, MountingSurface, OrderUnit, Page, PageType,
-    Part, PartKind, PartRef, RepType, Representation,
+    AccessoryKind, AccessoryPer, BomBasis, Carrier, ConnectionKind, Device, DeviceState, Enclosure,
+    LengthSource, LibRef, MountingSurface, OrderUnit, Page, PageType, Part, PartKind, PartRef, RepType,
+    Representation, SurfaceFeature,
 };
 use ew_units::Dec3;
 
@@ -177,11 +178,18 @@ impl Query for DevicePartLines {
             _ => None,
         });
         // A cable with a length entered counts its part sold by the metre by that length (a bus cable of 12.5 m
-        // was one metre in the parts list).
+        // was one metre in the parts list); a cable without a length yet (`LengthSource::Missing`) stays at 0
+        // instead of falling back to `PartUse.qty` (`1 m`).
         let cable_metres = match dev.aspects.cable.as_ref().map(|c| &c.length) {
-            Some(ew_schema::LengthSource::Manual(n)) => Some(metres_of_nm(i128::from(n.0))),
+            Some(LengthSource::Manual(n)) => Some(metres_of_nm(i128::from(n.0))),
+            Some(LengthSource::Missing) => Some(Dec3::ZERO),
             _ => None,
         };
+        let part_accessories = q.get::<PartAccessories>(*key);
+        let promoted_bracket_part = strip_bracket(q, dev)
+            .filter(|b| !matches!(b.from, BracketFrom::PartUse(_)))
+            .filter(|_| part_accessories.iter().any(|a| a.per == AccessoryPer::RailGroup))
+            .map(|b| b.part.copy);
         for (i, u) in dev.parts.iter().enumerate() {
             let by_metre = parts
                 .get(u.part.copy)
@@ -215,6 +223,15 @@ impl Query for DevicePartLines {
         }
         if let Some(strip) = &dev.aspects.strip {
             for a in &strip.accessories {
+                let is_end_clamp = a.kind == AccessoryKind::EndClamp
+                    || parts
+                        .get(a.part.copy)
+                        .is_some_and(|c| c.item.kind == PartKind::EndBracket);
+                // When `strip_bracket` promotes an end clamp into `PartAccessories` (`RailGroup`), do not
+                // double-count it as a `StripAccessory` line.
+                if is_end_clamp && promoted_bracket_part == Some(a.part.copy) {
+                    continue;
+                }
                 push(&a.part, Dec3::ONE, LineSource::StripAccessory);
             }
             for g in q.get::<StripBridges>(*key).iter() {
@@ -241,11 +258,11 @@ impl Query for DevicePartLines {
         for r in tubes.iter() {
             if tube_owner(r) == Some(*key)
                 && let Some(part) = &r.props.part
+                && let Some(n) = r.length
             {
-                let nm = r.length.map_or(0, |n| n.0);
                 push(
                     &PartRef::new(part.value),
-                    metres_of_nm(i128::from(nm)),
+                    metres_of_nm(i128::from(n.0)),
                     LineSource::Tube,
                 );
             }
@@ -325,8 +342,8 @@ impl Query for DevicePartLines {
                 }
             }
         }
-        for a in q.get::<PartAccessories>(*key).iter() {
-            let rail_group = a.per == ew_schema::AccessoryPer::RailGroup;
+        for a in part_accessories.iter() {
+            let rail_group = a.per == AccessoryPer::RailGroup;
             push(&a.part, a.qty, LineSource::Accessory { rail_group });
         }
         Arc::new(lines)
@@ -455,6 +472,24 @@ fn line_surfaces(q: &Q, line: &PartLine) -> BTreeSet<Id<MountingSurface>> {
             .map(|g| g.surfaces)
             .unwrap_or_default();
     }
+    if line.source == LineSource::Gland {
+        let features = q.table::<SurfaceFeature>();
+        let mut out = BTreeSet::new();
+        for s in q.table::<ew_schema::LayoutSpace>().ids() {
+            for g in q.get::<crate::layout::CableGlands>(s).iter() {
+                if g.cable == line.device
+                    && g.part
+                        .as_ref()
+                        .is_ok_and(|p| p.copy == line.part && p.variant == line.variant)
+                    && let Some(fid) = g.placed
+                    && let Some(f) = features.get(fid)
+                {
+                    out.insert(f.surface);
+                }
+            }
+        }
+        return out;
+    }
     let mut out: BTreeSet<Id<MountingSurface>> = enclosure_surfaces(q, line.device).into_iter().collect();
     out.extend(
         q.table::<MountingSurface>()
@@ -581,6 +616,8 @@ impl Query for BomRows {
         let order = q.get::<DrawnPageOrder>(());
         let parts = q.parts();
         let views = surface_views(q);
+        let devices = q.devices();
+        let cable_pages = std::cell::OnceCell::new();
 
         // Aggregate.
         let mut acc: BTreeMap<(bool, BomRowKey), Acc> = BTreeMap::new();
@@ -592,7 +629,7 @@ impl Query for BomRows {
             let e = acc.entry((l.line.configured, k)).or_default();
             e.qty = Dec3(e.qty.0.saturating_add(l.line.qty.0));
             e.devices.insert(l.line.device);
-            if !is_bracket_line(l.line.source) {
+            if !is_bracket_line(l.line.source) && l.line.source != LineSource::Gland {
                 e.drawn.insert(l.line.device);
             }
             e.covers.extend(l.covers.iter().copied());
@@ -601,6 +638,14 @@ impl Query for BomRows {
             }
             if l.line.source == LineSource::Plug {
                 e.line_pages.extend(plug_pages(q, l.line.device, l.line.part));
+            }
+            if l.line.source == LineSource::Device
+                && devices
+                    .get(l.line.device)
+                    .is_some_and(|d| d.aspects.cable.is_some())
+                && let Some(ps) = cable_pages.get_or_init(|| cable_pages_map(q)).get(&l.line.device)
+            {
+                e.line_pages.extend(ps.iter().copied());
             }
         }
 
@@ -723,6 +768,51 @@ fn plug_pages(q: &Q, device: Id<Device>, part: Id<Part>) -> Vec<Id<Page>> {
             here.then_some(c.page).flatten()
         })
         .collect()
+}
+
+/// The drawn pages where each cable's cores, bus lines, or cable markers appear, for the BOM `Folios` cell.
+fn cable_pages_map(q: &Q) -> BTreeMap<Id<Device>, BTreeSet<Id<Page>>> {
+    let conductors = q.conductors();
+    let mut out: BTreeMap<Id<Device>, BTreeSet<Id<Page>>> = BTreeMap::new();
+    for (_, c) in q.connections().iter() {
+        let Some(page) = c.page else {
+            continue;
+        };
+        match &c.kind {
+            ConnectionKind::Core(k) => {
+                if let Some(cond) = conductors.get(*k) {
+                    out.entry(cond.cable).or_default().insert(page);
+                }
+            }
+            ConnectionKind::Bus(line) => {
+                if let Some(cable) = line.cable {
+                    out.entry(cable).or_default().insert(page);
+                }
+            }
+            _ => {}
+        }
+    }
+    for (_, item) in q.page_items().iter() {
+        if item.kind.wire_marker().is_none() {
+            continue;
+        }
+        for c in crate::items::live_connections(q, item) {
+            match &c.kind {
+                ConnectionKind::Core(k) => {
+                    if let Some(cond) = conductors.get(*k) {
+                        out.entry(cond.cable).or_default().insert(item.page);
+                    }
+                }
+                ConnectionKind::Bus(line) => {
+                    if let Some(cable) = line.cable {
+                        out.entry(cable).or_default().insert(item.page);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    out
 }
 
 /// A part line after the mode filter, with the devices it covers (a config line) or none.

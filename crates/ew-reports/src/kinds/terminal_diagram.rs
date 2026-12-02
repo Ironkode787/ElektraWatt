@@ -7,11 +7,13 @@ use ew_derive::{
     Cp, CpRef, DevicePartLines, FunctionCps, PotentialNameOf, PotentialPartition, Q, WireRecord, short_tag,
 };
 use ew_ids::Id;
-use ew_mltext::{NaturalKey, natural_key};
+use ew_l10n::Text;
+use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{Device, Endpoint, ReportBlock, ReportKind, Side};
 
 use super::conn::{
-    Bridge, Wires, bridges, end_text, terminal_state, terminal_wired, text_cell, wires_by_cp, words_cell,
+    Bridge, Wires, bridges, end_mltext, multi_level_deck_note, terminal_state, terminal_wired, wires_by_cp,
+    words_cell,
 };
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
@@ -56,6 +58,10 @@ impl ReportKindDef for TerminalDiagram {
             ColumnDef::new("bridge", CellType::Ident, text!("column-bridge")).weighted(6),
             ColumnDef::new("state", CellType::Text, text!("column-state")).weighted(7),
         ]
+    }
+
+    fn head(&self, q: &Q) -> Vec<Text> {
+        multi_level_deck_note(q).into_iter().collect()
     }
 
     fn rows(&self, q: &Q, block: &ReportBlock) -> RowSet {
@@ -155,8 +161,8 @@ impl ReportKindDef for TerminalDiagram {
                             // The block's one part, on its first row.
                             if first { part.clone() } else { Cell::Empty },
                             potential,
-                            text_cell(side1.join(", ")),
-                            text_cell(side2.join(", ")),
+                            text_cell_ml(side1),
+                            text_cell_ml(side2),
                             bridge.map_or(Cell::Empty, |b| Cell::Ident(b.label.clone())),
                             words_cell(&state.words()),
                         ],
@@ -208,20 +214,38 @@ pub(super) fn strips_of(q: &Q, block: &ReportBlock) -> Vec<Id<Device>> {
 }
 
 /// What the wire `rec` ending at `at` leads to: the far end, and the cable and core when it is a core.
-fn target_text(q: &Q, rec: &WireRecord, at: CpRef) -> String {
+fn target_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
     let far = rec
         .wire
         .ends
         .iter()
         .find(|e| e.cp != at)
         .or_else(|| rec.wire.ends.first());
-    let mut text = far.map(|e| end_text(q, e)).unwrap_or_default();
+    let text = far
+        .map(|e| end_mltext(q, e))
+        .unwrap_or_else(|| MlText::neutral(""));
     if let Some(core) = rec.wire.core.and_then(|c| q.conductors().get(c)) {
-        text.push_str(&format!(
-            " via {} {}",
-            short_tag(q, core.cable),
-            core.core.as_str()
-        ));
+        let via = format!(" via {} {}", short_tag(q, core.cable), core.core.as_str());
+        ew_derive::map_ml(&text, |s| format!("{s}{via}"))
+    } else {
+        text
     }
-    text
+}
+
+fn text_cell_ml(items: Vec<MlText>) -> Cell {
+    if items.is_empty() {
+        return Cell::Empty;
+    }
+    if items.iter().all(|m| m.as_neutral().is_some()) {
+        let joined: Vec<&str> = items.iter().filter_map(|m| m.as_neutral()).collect();
+        return Cell::Text(MlText::neutral(&joined.join(", ")));
+    }
+    let mut langs = std::collections::BTreeSet::new();
+    for m in &items {
+        langs.extend(m.languages().cloned());
+    }
+    Cell::Text(MlText::from_langs(langs.into_iter().map(|lang| {
+        let joined: Vec<&str> = items.iter().map(|m| ew_derive::text_in(m, Some(&lang))).collect();
+        (lang, joined.join(", "))
+    })))
 }

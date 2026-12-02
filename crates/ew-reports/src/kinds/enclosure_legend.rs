@@ -130,7 +130,12 @@ fn legend_rows(q: &Q, surface: Id<MountingSurface>, set: &mut RowSet) {
                 Cell::Text(copy.item.description.clone()),
                 copy.item.unit.clone(),
             ),
-            None => (Cell::Empty, Cell::Empty, Cell::Empty, OrderUnit::Piece),
+            None => strip_summary(q, row.device).unwrap_or((
+                Cell::Empty,
+                Cell::Empty,
+                Cell::Empty,
+                OrderUnit::Piece,
+            )),
         };
         // A carrier's quantity is its length, so its unit is the metre whatever the part's order unit.
         let unit = if carrier { OrderUnit::Metre } else { unit };
@@ -161,4 +166,43 @@ fn legend_rows(q: &Q, surface: Id<MountingSurface>, set: &mut RowSet) {
         }
         set.rows.push(r);
     }
+}
+
+/// Summary cells for a placed terminal strip (which holds no single part of its own): distinct terminal part
+/// numbers and a localized strip summary (`"Terminal strip, N terminals"` / `"Klemmenstrook, N klemmen"`).
+fn strip_summary(q: &Q, device: Option<Id<ew_schema::Device>>) -> Option<(Cell, Cell, Cell, OrderUnit)> {
+    let dev_id = device?;
+    let devices = q.devices();
+    devices.get(dev_id)?.aspects.strip.as_ref()?;
+    let mut terminals: Vec<(u32, Id<ew_schema::Device>, &ew_schema::Device)> = q
+        .idx()
+        .terminals_of_strip(dev_id)
+        .filter_map(|t| {
+            let d = devices.get(t)?;
+            Some((d.aspects.terminal.as_ref()?.seq, t, d.as_ref()))
+        })
+        .collect();
+    terminals.sort_by_key(|(seq, id, _)| (*seq, *id));
+    let mut part_numbers: Vec<String> = Vec::new();
+    for (_, _, t) in &terminals {
+        if let Some(u) = t.parts.first()
+            && let Some(copy) = ew_derive::printed_part(q, &u.part)
+        {
+            let num = copy.item.part_number.as_str();
+            if !num.is_empty() && !part_numbers.iter().any(|p| p == num) {
+                part_numbers.push(num.to_owned());
+            }
+        }
+    }
+    let part_number = if part_numbers.is_empty() {
+        super::conn::words_cell(&text!("cell-terminal-strip"))
+    } else {
+        Cell::Ident(part_numbers.join(", "))
+    };
+    let count = i64::try_from(terminals.len()).unwrap_or(i64::MAX);
+    let description = super::conn::words_cell(
+        &crate::words::selecting(key!("cell-strip-summary"))
+            .with("terminals", ew_l10n::TextArg::Number(count)),
+    );
+    Some((Cell::Empty, part_number, description, OrderUnit::Piece))
 }

@@ -299,8 +299,6 @@ impl PartSheet {
             .is_some_and(|s| !matches!(s.role, ew_schema::PlcRole::Unknown(_)));
         if card || !self.plc.role.trim().is_empty() {
             Some(PinsFrom::Channels)
-        } else if !self.bus.is_empty() {
-            Some(PinsFrom::Ports)
         } else if self.fndef.is_some() || !(self.box_part || self.original.function_template.is_empty()) {
             Some(PinsFrom::Symbol)
         } else {

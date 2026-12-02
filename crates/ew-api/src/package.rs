@@ -22,7 +22,7 @@ use serde::Serialize;
 
 use crate::labels::drawing_stem;
 use crate::output::print::{PrintOptions, in_print_language, print_set_hooked};
-use crate::output::{DrillingAsk, ListFormat, PdfDate, RowExport, RowsOutput, list_output};
+use crate::output::{DrillingAsk, DrillingSurface, ListFormat, PdfDate, RowExport, RowsOutput, list_output};
 use crate::{LabelScope, Session, checks};
 
 /// One member of the package (doc 13-package §8.2), declared once: the dialog's rows, the manifest's kinds, the lines
@@ -407,13 +407,12 @@ fn part_lacks(
     parts: impl Iterator<Item = ew_ids::Id<ew_schema::Part>>,
     features: &[PartFeature],
 ) -> Vec<PackageLack> {
-    let mut seen = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
     let mut out = Vec::new();
     for id in parts {
-        if seen.contains(&id) {
+        if !seen.insert(id) {
             continue;
         }
-        seen.push(id);
         let Some(copy) = q.parts().get(id) else {
             continue;
         };
@@ -469,13 +468,13 @@ fn without_length(q: &Q) -> Vec<NoLength> {
     } else {
         let mut laid_by_route = std::collections::BTreeSet::new();
         for space in spaces {
-            let wires: Vec<_> = cabinet_wires(q, space)
+            let wires: std::collections::BTreeSet<_> = cabinet_wires(q, space)
                 .into_iter()
                 .filter(|(r, k)| *k == CabinetWire::Routed && r.length == WireLength::Missing)
                 .map(|(r, _)| r.wire.id)
                 .collect();
-            laid_by_route.extend(wires.iter().copied());
             let of_cabinet = records.iter().filter(|r| wires.contains(&r.wire.id)).collect();
+            laid_by_route.extend(wires);
             out.extend(group(
                 NoLengthWhy::NotLaid,
                 Some(cabinet_name(q, space)),
@@ -548,11 +547,16 @@ impl Session {
         // The release behind the project the rework list compares with: a release package's own revision is no change.
         let behind = self.rework_behind(revision.as_deref().filter(|_| release));
         let rework = behind.clone().flatten();
+        let drilling_surfaces: std::cell::OnceCell<Vec<DrillingSurface>> = std::cell::OnceCell::new();
         let members = PackageMember::all()
             .into_iter()
             .filter(|m| m.optional())
             .filter(|m| *m != PackageMember::Rework || behind.is_some())
-            .map(|m| self.planned(&q, m, rework.as_ref()))
+            .map(|m| {
+                self.planned(&q, m, rework.as_ref(), &|| {
+                    drilling_surfaces.get_or_init(|| self.drilling_surfaces(ew_derive::layout::Paper::A4))
+                })
+            })
             .collect();
         let personal = q
             .project()
@@ -620,16 +624,17 @@ impl Session {
     }
 
     /// The member `m` as the package would hold it; the rework list against `rework` ([`PackagePlan::rework`]).
-    fn planned(
+    fn planned<'a>(
         &self,
         q: &Q,
         m: PackageMember,
         rework: Option<&(std::path::PathBuf, String)>,
+        surfaces: &dyn Fn() -> &'a [DrillingSurface],
     ) -> PlannedMember {
         let mut lacks = Vec::new();
         let (holds, why_not) = match m {
             PackageMember::Contents | PackageMember::Pages => (Some(text!("package-holds-pages")), None),
-            PackageMember::List(kind) => match self.list_holds(q, kind) {
+            PackageMember::List(kind) => match self.list_holds(q, kind, surfaces) {
                 Ok(holds) => {
                     if kind == "wire_list" {
                         lacks = wire_list_lacks(q);
@@ -663,7 +668,7 @@ impl Session {
                 Err(e) => (None, Some(Text::bare(e.to_string()))),
             },
             PackageMember::Drilling => {
-                let surfaces = self.drilling_surfaces(ew_derive::layout::Paper::A4);
+                let surfaces = surfaces();
                 if surfaces.is_empty() {
                     (None, Some(text!("package-no-holes")))
                 } else {
@@ -705,7 +710,12 @@ impl Session {
 
     /// What the workshop list `kind` holds, in words ("54 wires, 2 bridges"; "3 strips"; "3 surfaces, 20 holes"), else
     /// its rows; `Err` with why it is not written, for a list without rows.
-    fn list_holds(&self, q: &Q, kind: &str) -> Result<Text, Text> {
+    fn list_holds<'a>(
+        &self,
+        q: &Q,
+        kind: &str,
+        surfaces: &dyn Fn() -> &'a [DrillingSurface],
+    ) -> Result<Text, Text> {
         use ew_schema::ReportKind as K;
         let kind = K::from_name(kind);
         let rows = kind
@@ -745,13 +755,36 @@ impl Session {
                 }
             }
             Some(K::HoleTable) => {
-                let surfaces = self.drilling_surfaces(ew_derive::layout::Paper::A4);
+                let surfaces = surfaces();
                 let holes: usize = surfaces.iter().map(|s| s.holes).sum();
                 counted2(key!("package-holds-hole-table"), surfaces.len(), holes)
             }
             Some(K::CutList) => text!("package-holds-cut-list"),
             Some(K::Consumables) => text!("package-holds-consumables"),
             _ => counted(key!("package-holds-rows"), rows),
+        })
+    }
+
+    /// The package of the current snapshot as a job using an already-computed [`PackagePlan`] (avoids
+    /// computing `package_plan` twice when the caller already planned it).
+    ///
+    /// # Errors
+    ///
+    /// [`PackageError::Refused`] with the errors.
+    pub fn package_job_with_plan(
+        &self,
+        ask: &PackageAsk,
+        plan: PackagePlan,
+    ) -> Result<PackageJob, PackageError> {
+        if plan.refused() {
+            return Err(PackageError::Refused(
+                plan.errors().into_iter().cloned().collect(),
+            ));
+        }
+        Ok(PackageJob {
+            model: self.world().model,
+            ask: ask.clone(),
+            plan,
         })
     }
 
@@ -764,16 +797,7 @@ impl Session {
     /// [`PackageError::Refused`] with the errors.
     pub fn package_job(&self, ask: &PackageAsk) -> Result<PackageJob, PackageError> {
         let plan = self.package_plan(ask);
-        if plan.refused() {
-            return Err(PackageError::Refused(
-                plan.errors().into_iter().cloned().collect(),
-            ));
-        }
-        Ok(PackageJob {
-            model: self.world().model,
-            ask: ask.clone(),
-            plan,
-        })
+        self.package_job_with_plan(ask, plan)
     }
 }
 
@@ -1277,8 +1301,7 @@ fn contents_txt(
         lines.push(words(&text!("package-contents-ready")));
     } else {
         lines.push(words(&counted(key!("package-contents-stood"), findings.len())));
-        let tag = lang.map(ToString::to_string);
-        let tag = tag.as_deref().unwrap_or(checks::messages::DEFAULT_LANGUAGE);
+        let tag = ew_l10n::render::language_for(lang, checks::messages::LANGUAGES);
         for f in findings {
             lines.push(format!(
                 "  {} {}: {}",
@@ -1447,8 +1470,7 @@ fn manifest_json(
     omit_personal: bool,
     lang: Option<&LangTag>,
 ) -> String {
-    let tag = lang.map(ToString::to_string);
-    let tag = tag.as_deref().unwrap_or(checks::messages::DEFAULT_LANGUAGE);
+    let tag = ew_l10n::render::language_for(lang, checks::messages::LANGUAGES);
     let m = Manifest {
         format: "elektrawatt-package/1",
         made_by: format!("ElektraWatt {}", env!("CARGO_PKG_VERSION")),

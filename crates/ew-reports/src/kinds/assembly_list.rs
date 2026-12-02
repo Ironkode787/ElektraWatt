@@ -58,6 +58,19 @@ impl ReportKindDef for AssemblyList {
         true
     }
 
+    fn head(&self, q: &Q) -> Vec<Text> {
+        let has_carriers = surfaces_in_page_order(q).into_iter().any(|(surface, _)| {
+            carrier_labels(q, surface)
+                .iter()
+                .any(|(_, l)| matches!(l.kind, CarrierLabelKind::Rail | CarrierLabelKind::Duct))
+        });
+        if has_carriers {
+            vec![text!("read-assembly-mounting-order")]
+        } else {
+            Vec::new()
+        }
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("pos", CellType::Number, text!("column-pos")).weighted(3),

@@ -188,6 +188,7 @@ fn the_catalogue_follows_the_registry() {
                 EditRoute::FieldsSet { .. }
                 | EditRoute::SettingsMember { .. }
                 | EditRoute::SupplyMember { .. }
+                | EditRoute::Command { .. }
                 | EditRoute::ReadOnly(FieldReadOnly::Command { .. } | FieldReadOnly::HumanOnly { .. }) => {
                     assert_eq!(
                         h.route,
