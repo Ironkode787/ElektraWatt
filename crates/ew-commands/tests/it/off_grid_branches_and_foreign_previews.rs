@@ -109,9 +109,10 @@ fn a_wire_between_off_grid_cps_can_be_branched_on_its_constant_coordinate() {
     let j = row(&e, junctions[0]);
     assert_eq!(j.at, pt(2 * G, Y_CP));
     assert_eq!(j.sequence.len(), 3);
-    assert_eq!(row(&e, w).route, vec![pt(0, Y_CP), pt(2 * G, Y_CP)]);
-    let second = row(&e, j.sequence[1]);
-    assert_eq!(second.route, vec![pt(2 * G, Y_CP), pt(4 * G, Y_CP)]);
+    let first = row(&e, j.sequence[0]);
+    assert_eq!(first.route, vec![pt(0, Y_CP), pt(2 * G, Y_CP)]);
+    assert_eq!(j.sequence[1], w);
+    assert_eq!(row(&e, w).route, vec![pt(2 * G, Y_CP), pt(4 * G, Y_CP)]);
 }
 
 #[test]
@@ -179,7 +180,7 @@ fn a_hint_onto_the_wire_takes_the_same_rule() {
         .map(|k| typed::<Junction>(*k))
         .expect("a junction");
     assert_eq!(row(&e, junction).at, pt(2 * G, Y_CP));
-    assert_eq!(row(&e, w).route, vec![pt(0, Y_CP), pt(2 * G, Y_CP)]);
+    assert_eq!(row(&e, w).route, vec![pt(2 * G, Y_CP), pt(4 * G, Y_CP)]);
 }
 
 // ---------------------------------------------------------------------------------------------------------

@@ -1090,3 +1090,51 @@ fn per_potential_every_wire_of_a_potential_prints_its_code() {
     assert_eq!(label(&rows, 0x2005).as_deref(), Some("X9"));
     assert_eq!(rule(&m, 0x2005), None, "its potential has no code");
 }
+
+/// `PageWireNumbers` prints each lead wire number once per maximal connected run on the longest
+/// segment of that run, rather than repeating it on every collinear/adjacent segment.
+#[test]
+fn page_wire_numbers_prints_once_per_maximal_connected_run() {
+    let mut fx = fixture();
+    // Source A -> J (short, 20 mm) -> B (long, 80 mm) and J -> C (branch, 40 mm), bevel junction.
+    node(&mut fx, 0x1001, P1, 1, 0);
+    node(&mut fx, 0x1011, P1, 5, 0);
+    node(&mut fx, 0x1012, P1, 5, 4);
+    fx.push(json!({
+        "$k": "junction", "id": uid(0x3001), "page": uid(P1), "at": [20_000_000, 0],
+        "style": {"bevel": {}}, "sequence": [uid(0x2001), uid(0x2002), uid(0x2003)]
+    }));
+    // Arm 0 (feed): A -> J, 20 mm
+    fx.push(json!({
+        "$k": "connection", "id": uid(0x2001), "page": uid(P1),
+        "a": {"cp": [uid(0x1001), 0]}, "b": {"junction": uid(0x3001)},
+        "route": [[0, 0], [20_000_000, 0]], "kind": "wire"
+    }));
+    // Arm 1: J -> B, 80 mm (longest segment carrying lead wire 101.1)
+    fx.push(json!({
+        "$k": "connection", "id": uid(0x2002), "page": uid(P1),
+        "a": {"junction": uid(0x3001)}, "b": {"cp": [uid(0x1011), 0]},
+        "route": [[20_000_000, 0], [100_000_000, 0]], "kind": "wire"
+    }));
+    // Arm 2: J -> C, 40 mm (carries second wire 101.2)
+    fx.push(json!({
+        "$k": "connection", "id": uid(0x2003), "page": uid(P1),
+        "a": {"junction": uid(0x3001)}, "b": {"cp": [uid(0x1012), 0]},
+        "route": [[20_000_000, 0], [20_000_000, 40_000_000]], "kind": "wire"
+    }));
+    let m = fx.build();
+    let q = Q::new(&m);
+    let page_nums = q.get::<ew_derive::PageWireNumbers>(id(P1));
+    // Arm 0 and Arm 1 share lead wire 101.1 across J: printed ONCE on the longer segment (0x2002), NOT on 0x2001.
+    assert_eq!(page_nums.get(&id(0x2001)), None, "short feed arm suppressed");
+    assert_eq!(
+        page_nums.get(&id(0x2002)).map(String::as_str),
+        Some("101.1"),
+        "longest segment of lead run prints 101.1"
+    );
+    assert_eq!(
+        page_nums.get(&id(0x2003)).map(String::as_str),
+        Some("101.2"),
+        "branch carries its own lead wire 101.2"
+    );
+}

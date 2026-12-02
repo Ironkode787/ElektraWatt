@@ -188,13 +188,27 @@ pub fn strip_accessories(q: &Q, strip: &Device) -> Vec<DerivedAccessory> {
 /// Where a strip's end bracket comes from ([`strip_bracket`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BracketFrom {
-    /// The strip's choice of the bracket its terminals' parts declare.
+    /// Step 1: the strip's choice of the bracket its terminals' parts declare.
     Choice,
-    /// A part use of kind `end_bracket` (a project made before accessories), its index in `Device.parts`: the rails
-    /// count it on that part use's line, as before.
+    /// Step 2: a part use of kind `end_bracket` (a project made before accessories), its index in `Device.parts`:
+    /// the rails count it on that part use's line, as before.
     PartUse(usize),
-    /// The `rail_group` accessory of the first of its terminals whose part names one.
+    /// Step 3: the `rail_group` accessory of the first of its terminals whose part names one.
     Declared,
+    /// Step 4: an end clamp entry in `Strip.accessories` (`AccessoryKind::EndClamp` or a `PartKind::EndBracket`
+    /// part), its index in `Strip.accessories`, promoted to the strip's rail-group bracket without double-counting.
+    StripAccessory(usize),
+    /// Step 5: the first `PartKind::EndBracket` in the project's workshop stock (`WorkshopSettings.stock`).
+    Stock,
+}
+
+/// Whether a strip's own accessory entry `a` is an end bracket (`AccessoryKind::EndClamp` or a part of kind
+/// `PartKind::EndBracket`).
+pub fn is_strip_end_bracket_accessory(q: &Q, a: &ew_schema::StripAccessory) -> bool {
+    a.kind == AccessoryKind::EndClamp
+        || q.table::<LibCopy<Part>>()
+            .get(a.part.copy)
+            .is_some_and(|c| c.item.kind == PartKind::EndBracket)
 }
 
 /// A strip's end bracket ([`strip_bracket`]).
@@ -206,8 +220,8 @@ pub struct StripBracket {
     pub width: i128,
     /// Where it comes from.
     pub from: BracketFrom,
-    /// The declaration it answers (`None` for the older part use): its accessory copy, quantity per bracket, kind and
-    /// the part it comes with.
+    /// The declaration it answers (`None` for the older part use, a promoted strip accessory, or workshop stock):
+    /// its accessory copy, quantity per bracket, kind and the part it comes with.
     pub declared: Option<DeclaredBracket>,
 }
 
@@ -224,13 +238,19 @@ pub struct DeclaredBracket {
     pub with: Id<Part>,
 }
 
-/// `strip_bracket(strip)`: the end bracket of a strip (doc 12 §3.4), first match wins: the strip's choice of the
-/// bracket its terminals declare (a choice without a part: no bracket), an end bracket it holds as a part use (a
-/// project made before accessories), the `rail_group` accessory of the first of its terminals (in strip order) whose
-/// part names one, as the part that declaration counts ([`accessory_part`]). `None` for a strip without one, which then has no brackets and declares no width to its rail, and for
-/// a device that is not a strip.
+/// `strip_bracket(strip)`: the end bracket of a strip (doc 12 §3.4), 5-step first match wins:
+/// 1. the strip's choice of the bracket its terminals declare (an explicit empty choice opts out: `None`);
+/// 2. an end bracket it holds as a part use (a project made before accessories);
+/// 3. the non-optional `rail_group` accessory of the first of its terminals (in strip order) whose part names one,
+///    resolved via [`accessory_part`];
+/// 4. an end bracket in `Strip.accessories` (`AccessoryKind::EndClamp` or `PartKind::EndBracket`), promoted without
+///    double-counting;
+/// 5. for a non-empty strip without an explicit empty `accessory_choices` opt-out, the first workshop-stock
+///    `PartKind::EndBracket`.
+///
+/// `None` when none of the five steps yields a bracket, or for a device that is not a strip.
 pub fn strip_bracket(q: &Q, strip: &Device) -> Option<StripBracket> {
-    strip.aspects.strip.as_ref()?;
+    let strip_aspect = strip.aspects.strip.as_ref()?;
     let parts = q.table::<LibCopy<Part>>();
     let width = |p: Id<Part>| {
         parts
@@ -239,7 +259,8 @@ pub fn strip_bracket(q: &Q, strip: &Device) -> Option<StripBracket> {
             .and_then(|m| m.width)
             .map_or(0, |w| i128::from(w.0).max(0))
     };
-    let declared = strip_terminals(q, strip.id).into_iter().find_map(|t| {
+    let terminals = strip_terminals(q, strip.id);
+    let declared = terminals.iter().find_map(|t| {
         t.parts.iter().find_map(|u| {
             let copy = parts.get(u.part.copy)?;
             let a = copy
@@ -250,6 +271,7 @@ pub fn strip_bracket(q: &Q, strip: &Device) -> Option<StripBracket> {
             Some((a.clone(), u.part.copy))
         })
     });
+    // Step 1: explicit choice on a declared rail_group accessory (None part opts out completely).
     if let Some((a, with)) = &declared {
         let of = accessory_copy(a);
         if let Some(choice) = strip.accessory_choices.iter().find(|c| c.of == of) {
@@ -268,6 +290,7 @@ pub fn strip_bracket(q: &Q, strip: &Device) -> Option<StripBracket> {
             });
         }
     }
+    // Step 2: older part use of kind EndBracket.
     let older = strip.parts.iter().position(|u| {
         parts
             .get(u.part.copy)
@@ -282,23 +305,70 @@ pub fn strip_bracket(q: &Q, strip: &Device) -> Option<StripBracket> {
             declared: None,
         });
     }
-    let (a, with) = declared?;
-    if a.optional {
+    // Step 3: non-optional declared rail_group accessory.
+    if let Some((a, with)) = declared {
+        if !a.optional {
+            let of = accessory_copy(&a);
+            let counted = accessory_part(q, &a);
+            if parts.get(counted).is_some() {
+                return Some(StripBracket {
+                    part: PartRef::new(counted),
+                    width: width(counted),
+                    from: BracketFrom::Declared,
+                    declared: Some(DeclaredBracket {
+                        of,
+                        qty: a.qty,
+                        kind: a.kind.clone(),
+                        with,
+                    }),
+                });
+            }
+        }
+    }
+    // Step 4: end clamp / end bracket added directly in Strip.accessories.
+    if let Some((i, a)) = strip_aspect
+        .accessories
+        .iter()
+        .enumerate()
+        .find(|(_, a)| is_strip_end_bracket_accessory(q, a) && parts.get(a.part.copy).is_some())
+    {
+        return Some(StripBracket {
+            width: width(a.part.copy),
+            part: a.part.clone(),
+            from: BracketFrom::StripAccessory(i),
+            declared: None,
+        });
+    }
+    // Step 5: first workshop-stock PartKind::EndBracket for a non-empty strip without an explicit opt-out.
+    if terminals.is_empty() {
         return None;
     }
-    let of = accessory_copy(&a);
-    let counted = accessory_part(q, &a);
-    parts.get(counted)?;
+    let opted_out = strip.accessory_choices.iter().any(|c| {
+        c.part.is_none()
+            && parts
+                .get(c.of)
+                .is_some_and(|p| p.item.kind == PartKind::EndBracket)
+    });
+    if opted_out {
+        return None;
+    }
+    let stock_part = q
+        .project()
+        .settings
+        .workshop
+        .stock
+        .iter()
+        .find(|r| {
+            parts
+                .get(r.copy)
+                .is_some_and(|c| c.item.kind == PartKind::EndBracket)
+        })?
+        .clone();
     Some(StripBracket {
-        part: PartRef::new(counted),
-        width: width(counted),
-        from: BracketFrom::Declared,
-        declared: Some(DeclaredBracket {
-            of,
-            qty: a.qty,
-            kind: a.kind.clone(),
-            with,
-        }),
+        width: width(stock_part.copy),
+        part: stock_part,
+        from: BracketFrom::Stock,
+        declared: None,
     })
 }
 
@@ -356,26 +426,59 @@ impl Query for PartAccessories {
             .iter()
             .flat_map(|u| unit_accessories(q, u.part.copy, u.qty, &dev.accessory_choices))
             .collect();
+        // Unit accessories of a cable's derived glands (e.g. metric locknuts paired with cable glands).
+        if dev.aspects.cable.is_some() {
+            let mut spaces: Vec<Id<ew_schema::LayoutSpace>> =
+                q.table::<ew_schema::LayoutSpace>().ids().collect();
+            spaces.sort();
+            for s in spaces {
+                for g in q
+                    .get::<crate::layout::CableGlands>(s)
+                    .iter()
+                    .filter(|g| g.cable == *key)
+                {
+                    if let Ok(part) = &g.part {
+                        for a in unit_accessories(q, part.copy, Dec3::ONE, &dev.accessory_choices) {
+                            match out.iter_mut().find(|o| o.part == a.part && o.of == a.of) {
+                                Some(o) => o.qty = Dec3(o.qty.0.saturating_add(a.qty.0)),
+                                None => out.push(a),
+                            }
+                        }
+                    }
+                }
+            }
+        }
         out.extend(carrier_accessories(
             q,
             &dev,
             &crate::bom::enclosure_carriers(q, *key),
         ));
         out.extend(strip_accessories(q, &dev));
-        if let Some(b) = strip_bracket(q, &dev)
-            && let Some(DeclaredBracket { of, qty, kind, with }) = b.declared
-        {
+        if let Some(b) = strip_bracket(q, &dev) {
             let n = placed_brackets(q, *key).map_or(2, |(n, _)| n);
             let n = Dec3::from_int(i64::try_from(n).unwrap_or(i64::MAX)).unwrap_or(Dec3(i64::MAX));
-            out.push(DerivedAccessory {
-                part: b.part,
-                of,
-                qty: qty.checked_mul(n).unwrap_or(Dec3(i64::MAX)),
-                with: vec![with],
-                per: AccessoryPer::RailGroup,
-                kind,
-                after: None,
-            });
+            if let Some(DeclaredBracket { of, qty, kind, with }) = b.declared {
+                out.push(DerivedAccessory {
+                    part: b.part,
+                    of,
+                    qty: qty.checked_mul(n).unwrap_or(Dec3(i64::MAX)),
+                    with: vec![with],
+                    per: AccessoryPer::RailGroup,
+                    kind,
+                    after: None,
+                });
+            } else if matches!(b.from, BracketFrom::Stock) {
+                let of = b.part.copy;
+                out.push(DerivedAccessory {
+                    part: b.part,
+                    of,
+                    qty: n,
+                    with: Vec::new(),
+                    per: AccessoryPer::RailGroup,
+                    kind: Some(AccessoryKind::EndClamp),
+                    after: None,
+                });
+            }
         }
         Arc::new(out)
     }

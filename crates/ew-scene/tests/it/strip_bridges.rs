@@ -36,7 +36,7 @@ fn symbol() -> (Id<SymbolDef>, Arc<SymbolDef>) {
     }
 }
 
-/// Terminal `n` (function `0xF0 + n`) at grid `(x, y)`, unturned: its clamp 0 one step below its centre, leaving down.
+/// Terminal `n` (function `0xF0 + n`) at grid `(x, y)`, unturned: its clamp 0 one step above its centre, leaving up.
 fn terminal(n: u128, x: i64, y: i64) -> RepView {
     let (id, def) = symbol();
     let rep = serde_json::from_value(json!({
@@ -64,9 +64,9 @@ fn bridge(ns: &[u128]) -> BridgeView {
     }
 }
 
-/// Half way along terminal `(x, y)`'s lower lead, from its centre to its clamp 0 one step below.
+/// Half way along terminal `(x, y)`'s upper lead, from its centre to its clamp 0 one step above.
 fn mid(x: i64, y: i64) -> Pt2 {
-    Pt2::new(Nm(g(x)), Nm(g(y) + (g(y + 1) - g(y)).div_euclid(2)))
+    Pt2::new(Nm(g(x)), Nm(g(y) + (g(y - 1) - g(y)).div_euclid(2)))
 }
 
 /// The bridge lines (paths without an entity, stroked, from their first point to their last; a hop's apex off the

@@ -495,6 +495,52 @@ impl Query for TubePropsOf {
             set(&spec, TubeSource::Part(p), &mut out);
         }
         set(&line.tube, TubeSource::Override, &mut out);
+        // Match (material, od, id) against workshop-stock PartKind::Tube when no tube part was explicitly named.
+        if out.part.is_none() {
+            if let (Some(mat), Some(od), Some(id)) = (&out.material, &out.od, &out.id) {
+                let parts = q.table::<LibCopy<Part>>();
+                if let Some((stock_id, t)) = q.project().settings.workshop.stock.iter().find_map(|r| {
+                    let c = parts.get(r.copy)?;
+                    if c.item.kind != ew_schema::PartKind::Tube {
+                        return None;
+                    }
+                    let t = c.item.sections.fluid.as_ref()?.tube.as_ref()?;
+                    (t.material.as_ref() == Some(&mat.value)
+                        && t.od == Some(od.value)
+                        && t.id == Some(id.value))
+                    .then(|| (r.copy, t.clone()))
+                }) {
+                    out.part = Some(Sourced {
+                        value: stock_id,
+                        source: TubeSource::Part(stock_id),
+                    });
+                    if out.colour.is_none() {
+                        if let Some(c) = t.colour {
+                            out.colour = Some(Sourced {
+                                value: c,
+                                source: TubeSource::Part(stock_id),
+                            });
+                        }
+                    }
+                    if out.p_rating.is_none() {
+                        if let Some(p) = t.p_rating {
+                            out.p_rating = Some(Sourced {
+                                value: p,
+                                source: TubeSource::Part(stock_id),
+                            });
+                        }
+                    }
+                    if out.t_range.is_none() {
+                        if let Some(r) = t.t_range {
+                            out.t_range = Some(Sourced {
+                                value: r,
+                                source: TubeSource::Part(stock_id),
+                            });
+                        }
+                    }
+                }
+            }
+        }
         Arc::new(out)
     }
 }

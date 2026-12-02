@@ -158,27 +158,28 @@ fn draw_on_a_connection_creates_a_junction_and_splits() {
         .collect();
     assert_eq!(junctions.len(), 1);
     let j = row(&e, junctions[0]);
-    let w2 = r
+    let w1 = r
         .created
         .iter()
         .filter(|k| k.0 == Kind::Connection)
         .map(|k| typed::<Connection>(*k))
         .find(|c| *c != new)
-        .expect("W''");
+        .expect("W'");
     assert_eq!(j.page, PAGE_102);
     assert_eq!(j.at, pt(2 * G, 0));
     // A wire ended on a wire is joined in the bevel form (docs/design/06a-drafting.md §7.6): a chain.
     assert!(matches!(j.style, JunctionStyle::Bevel(_)), "{:?}", j.style);
     assert_eq!(j.wiring, None);
-    assert_eq!(j.sequence, vec![W, w2, new]);
-    let w1 = row(&e, W);
-    assert_eq!(w1.a, cp(FN_102F2, 4));
-    assert_eq!(w1.b, Endpoint::Junction(j.id));
-    assert_eq!(w1.route, vec![pt(0, 0), pt(2 * G, 0)]);
-    let w2 = row(&e, w2);
-    assert_eq!(w2.a, Endpoint::Junction(j.id));
-    assert_eq!(w2.b, cp(FN_102F2, 5));
-    assert_eq!(w2.route, vec![pt(2 * G, 0), pt(4 * G, 0)]);
+    // W keeps its ID on the carrier half (J -> end CP) so PhysicalWire.id and CommittedRoute survive the split.
+    assert_eq!(j.sequence, vec![w1, W, new]);
+    let first = row(&e, w1);
+    assert_eq!(first.a, cp(FN_102F2, 4));
+    assert_eq!(first.b, Endpoint::Junction(j.id));
+    assert_eq!(first.route, vec![pt(0, 0), pt(2 * G, 0)]);
+    let second = row(&e, W);
+    assert_eq!(second.a, Endpoint::Junction(j.id));
+    assert_eq!(second.b, cp(FN_102F2, 5));
+    assert_eq!(second.route, vec![pt(2 * G, 0), pt(4 * G, 0)]);
     let n = row(&e, new);
     assert_eq!(n.a, Endpoint::Junction(j.id));
     assert_eq!(n.b, cp(FN_T2, 1));

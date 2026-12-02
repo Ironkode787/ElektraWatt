@@ -190,31 +190,59 @@ pub fn slot_short(s: Slot) -> Option<String> {
     }
 }
 
-/// A channel's derived address as printed: the profile's drawing form (`Q0.1`) or `TBD`; `None` for a channel without
-/// one (excluded or not derivable), which a list and a grid leave empty and a sentence words as
+/// The open-item placeholder (`value-tbd`: `"TBD"` in en-GB, `"n.t.b."` in nl-NL) rendered in `lang`.
+pub fn tbd_in(lang: Option<&ew_mltext::LangTag>) -> String {
+    let t = text!("value-tbd");
+    crate::catalogue().text_for(&t, lang)
+}
+
+/// The default-language open-item placeholder (`value-tbd`) as a `&'static str`.
+fn tbd_default() -> &'static str {
+    static VALUE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    VALUE.get_or_init(|| tbd_in(None)).as_str()
+}
+
+/// A channel's derived address as printed: the profile's drawing form (`Q0.1`) or the `value-tbd` text; `None` for
+/// a channel without one (excluded or not derivable), which a list and a grid leave empty and a sentence words as
 /// [`channel_address_words`] does.
 pub fn channel_address(a: &ChannelAddr) -> Option<&str> {
     match a {
         ChannelAddr::At { text, .. } => Some(text),
-        ChannelAddr::Tbd => Some("TBD"),
+        ChannelAddr::Tbd => Some(tbd_default()),
         ChannelAddr::Excluded | ChannelAddr::Unresolved => None,
     }
 }
 
-/// A channel's derived address in a sentence, in the reader's language: its printed form ([`channel_address`]), else
-/// "no address" (a channel without an entry, excluded or not derivable).
-pub fn channel_address_words(a: Option<&ChannelAddr>) -> TextArg {
-    match a.and_then(channel_address) {
-        Some(printed) => printed.into(),
-        None => text!("channel-no-address").into(),
+/// [`channel_address`] rendered in `lang` (falling back to en-GB).
+pub fn channel_address_in(a: &ChannelAddr, lang: Option<&ew_mltext::LangTag>) -> Option<String> {
+    match a {
+        ChannelAddr::At { text, .. } => Some(text.clone()),
+        ChannelAddr::Tbd => Some(tbd_in(lang)),
+        ChannelAddr::Excluded | ChannelAddr::Unresolved => None,
     }
 }
 
-/// A bus address as printed: `TBD`, or the address's text ([`net_address_text`]); `None` for a port without one or an
-/// address of a newer format.
-pub fn bus_address(a: &AddrValue) -> Option<String> {
+/// A channel's derived address in a sentence, in the reader's language: its printed form ([`channel_address`]), the
+/// localized `value-tbd` text for an open item, else "no address" (a channel without an entry, excluded or not
+/// derivable).
+pub fn channel_address_words(a: Option<&ChannelAddr>) -> TextArg {
     match a {
-        AddrValue::Tbd => Some("TBD".to_owned()),
+        Some(ChannelAddr::At { text, .. }) => text.as_str().into(),
+        Some(ChannelAddr::Tbd) => text!("value-tbd").into(),
+        _ => text!("channel-no-address").into(),
+    }
+}
+
+/// A bus address as printed: the `value-tbd` text, or the address's text ([`net_address_text`]); `None` for a port
+/// without one or an address of a newer format.
+pub fn bus_address(a: &AddrValue) -> Option<String> {
+    bus_address_in(a, None)
+}
+
+/// [`bus_address`] rendered in `lang` (falling back to en-GB).
+pub fn bus_address_in(a: &AddrValue, lang: Option<&ew_mltext::LangTag>) -> Option<String> {
+    match a {
+        AddrValue::Tbd => Some(tbd_in(lang)),
         AddrValue::Value(a) => net_address_text(a),
         AddrValue::NotApplicable | AddrValue::Unknown(_) => None,
     }
@@ -1766,7 +1794,17 @@ pub fn label_goes(q: &crate::Q, set: crate::labels::LabelSet) -> Text {
             Marking::Destination | Marking::Unknown(_) => text!("label-goes-wire"),
         },
         S::TerminalMarkers => text!("label-goes-terminal"),
-        S::StripMarkers => text!("label-goes-strip"),
+        S::StripMarkers => {
+            let has_bracket = q
+                .devices()
+                .iter()
+                .any(|(_, d)| d.aspects.strip.is_some() && crate::strip_bracket(q, d).is_some());
+            if has_bracket {
+                text!("label-goes-strip")
+            } else {
+                text!("label-goes-strip-no-bracket")
+            }
+        }
         S::CableMarkers => text!("label-goes-cable"),
         S::DeviceLabels => match ws.device_labels {
             DeviceLabels::OnDeviceAndBeside => text!("label-goes-device-beside"),

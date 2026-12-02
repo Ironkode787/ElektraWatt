@@ -1049,8 +1049,14 @@ rule-ew-pot-009 = { $cp_shared ->
     .hint = Open the message: its page opens with the device selected. Draw a wire to the connection point, or right-click it and choose Mark not used when it stays free on purpose.
 
 rule-ew-pot-010 = { $form ->
-        [size] { $cp } takes { $range } mm²; { $wire } of { $csa } mm² lands on it
-       *[count] { $cp } takes { $max ->
+        [size] { $cp }{ $has_part ->
+            [yes] { " (" }{ $part_number }{ ")" }
+           *[no] { "" }
+        } takes { $range } mm²; { $wire } of { $csa } mm² lands on it
+       *[count] { $cp }{ $has_part ->
+            [yes] { " (" }{ $part_number }{ ")" }
+           *[no] { "" }
+        } takes { $max ->
             [one] 1 conductor
            *[other] { $max } conductors
         }; { $count } land on it

@@ -269,7 +269,8 @@ fn invalid(r: Result<ew_commands::Receipt, CmdError>) -> (String, String) {
 }
 
 /// The layout of the fixture: the space of +J-E-2416, -UC1's enclosure and plate, rail 1 (y = 800 mm) and rail 2
-/// (y = 600 mm), both TS 35 and 600 mm long, a 30 mm TS 35 rail 3 (y = 400 mm) and a duct.
+/// (y = 600 mm), both TS 35 and 600 mm long, a 90 mm TS 35 rail 3 (y = 400 mm; 30 mm usable after 30 mm end
+/// clearances, fitting one 18 mm MCB) and a duct.
 struct Fx {
     e: Engine,
     space: Id<LayoutSpace>,
@@ -286,7 +287,7 @@ fn fx_with(spec: &Spec) -> Fx {
     let (space, enclosure, surface) = space_with_enclosure(&mut e, DEV_UC1, None);
     let rail1 = made(e.execute(&rail_cmd(surface, 800, 600)).unwrap());
     let rail2 = made(e.execute(&rail_cmd(surface, 600, 600)).unwrap());
-    let rail3 = made(e.execute(&rail_cmd(surface, 400, 30)).unwrap());
+    let rail3 = made(e.execute(&rail_cmd(surface, 400, 90)).unwrap());
     let duct = made(
         e.execute(&AddCarrier {
             surface,
@@ -562,7 +563,7 @@ fn auto_fill_next_fits_and_reports() {
         ))
         .unwrap();
     assert_eq!(r.outcome.primary, Some((Kind::Carrier, f.rail1.cast())));
-    assert_eq!(clips(&f.e, &[k(1), k(3)]), vec![9, 27]);
+    assert_eq!(clips(&f.e, &[k(1), k(3)]), vec![39, 57]);
     assert_eq!(
         r.outcome.notices,
         vec![
@@ -577,14 +578,14 @@ fn auto_fill_next_fits_and_reports() {
     // Placed items never move: the next fill starts after them.
     f.e.execute(&fill(f.rail1, Some(vec![k(4)]), FillOrder::Dt))
         .unwrap();
-    assert_eq!(clip10(&f.e, k(4)), 450);
+    assert_eq!(clip10(&f.e, k(4)), 750);
 }
 
 /// A part's clearance pads space the fill: 18 mm + 5 mm pads.
 #[test]
 fn the_pads_space_the_fill() {
     let mut f = fx();
-    f.e.execute(&place(k(8), f.rail1, 9)).unwrap(); // [0, 18]
+    f.e.execute(&place(k(8), f.rail1, 39)).unwrap(); // [30, 48]
     let padded = ew_commands::commands::AssignPart {
         devices: vec![k(1)],
         part: copy_id(ITEM_PAD),
@@ -597,8 +598,8 @@ fn the_pads_space_the_fill() {
     f.e.execute(&padded).unwrap();
     f.e.execute(&fill(f.rail1, Some(vec![k(1), k(2)]), FillOrder::Dt))
         .unwrap();
-    // K1 after K8 plus its 5 mm pad: [23, 41]; K2 after K1's 5 mm pad: [46, 64].
-    assert_eq!(clips(&f.e, &[k(1), k(2)]), vec![32, 55]);
+    // K1 after K8 plus its 5 mm pad: [53, 71]; K2 after K1's 5 mm pad: [76, 94].
+    assert_eq!(clips(&f.e, &[k(1), k(2)]), vec![62, 85]);
 }
 
 /// An item that fits nowhere is left with a notice and the fill continues; nothing placed at all, a
@@ -609,7 +610,7 @@ fn auto_fill_refusals() {
     let r =
         f.e.execute(&fill(f.rail3, Some(vec![k(1), k(2)]), FillOrder::Dt))
             .unwrap();
-    assert_eq!(clip10(&f.e, k(1)), 90);
+    assert_eq!(clip10(&f.e, k(1)), 390);
     assert_eq!(r.outcome.notices, vec!["-?K2: no room left on rail 3".to_owned()]);
     assert_eq!(
         reason(f.e.execute(&fill(f.rail1, Some(vec![DEV_X5, k(1)]), FillOrder::Dt))),
@@ -703,7 +704,7 @@ fn as4_schematic_order() {
     // K5 (page 101), the two of page 102 by cell, then K7, K8 by DT.
     assert_eq!(
         clips(&f.e, &[k(5), first, second, k(7), k(8)]),
-        vec![9, 27, 45, 63, 81]
+        vec![39, 57, 75, 93, 111]
     );
 }
 
@@ -720,7 +721,7 @@ fn an_assembly_stays_one_block() {
     // DT: -?A1 first, so its unit (A1, M3, M2 in member order) goes first; -?M2 and -?M3 do not wait for their tags.
     assert_eq!(
         clips(&f.e, &[DEV_A1, DEV_M3, DEV_M2, k(1), k(2)]),
-        vec![9, 27, 45, 63, 81]
+        vec![39, 57, 75, 93, 111]
     );
 }
 
@@ -1218,7 +1219,7 @@ fn finding1_a_concurrent_new_unplaced_device_reruns_auto_fill() {
     assert!(placed(&f.e, DEV_A1), "the re-run placed -?A1");
     assert_eq!(
         clips(&f.e, &[DEV_A1, DEV_M3, DEV_M1, DEV_M2]),
-        vec![9, 27, 45, 63]
+        vec![39, 57, 75, 93]
     );
 }
 
@@ -1263,7 +1264,7 @@ fn finding1_a_concurrent_re_tag_reruns_auto_fill() {
         "the fill read the pages behind the tags"
     );
     f.e.commit(preview).unwrap();
-    assert_eq!(clips(&f.e, &[k(4), k(5)]), vec![9, 27], "-100K4 before -101K5");
+    assert_eq!(clips(&f.e, &[k(4), k(5)]), vec![39, 57], "-100K4 before -101K5");
 }
 
 fn face(enclosure: Id<Enclosure>, kind: FaceParam, door: Option<u16>) -> AddSurface {
@@ -1364,4 +1365,27 @@ fn of_two_doors_each_is_made_once() {
         reason(f.e.execute(&face(f.enclosure, FaceParam::Door, Some(1)))),
         "-UC1 right door is made already"
     );
+}
+
+/// `layout.auto_fill` reserves 30 mm at both ends of a DIN rail, while manual `layout.place` remains
+/// unrestricted at s = 0.
+#[test]
+fn auto_fill_reserves_30mm_at_both_rail_ends_while_manual_place_is_unrestricted() {
+    let mut f = fx();
+    // 75 mm rail: 30 + 18 + 30 = 78 mm > 75 mm, so auto_fill cannot fit even one 18 mm MCB.
+    let short_rail = made(f.e.execute(&rail_cmd(f.surface, 200, 75)).unwrap());
+    assert!(
+        f.e.execute(&fill(short_rail, Some(vec![k(1)]), FillOrder::Dt))
+            .is_err(),
+        "75 mm rail has only 15 mm usable after 30 mm end clearances"
+    );
+    // Manual place at clip = 9 mm ([0, 18]) still succeeds on the same rail.
+    f.e.execute(&place(k(1), short_rail, 9)).unwrap();
+    assert_eq!(clip10(&f.e, k(1)), 90);
+
+    // 78 mm rail: 30 + 18 + 30 = 78 mm fits exactly one 18 mm MCB at [30, 48] (clip = 39 mm).
+    let exact_rail = made(f.e.execute(&rail_cmd(f.surface, 100, 78)).unwrap());
+    f.e.execute(&fill(exact_rail, Some(vec![k(2)]), FillOrder::Dt))
+        .unwrap();
+    assert_eq!(clip10(&f.e, k(2)), 390);
 }

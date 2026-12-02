@@ -345,3 +345,134 @@ fn a_variant_prints_its_own_number_on_its_own_row() {
         ]
     );
 }
+
+/// 5-step `strip_bracket` chain (`Strip.accessories` end clamp promoted without double-counting in
+/// `StripLayout`, and workshop-stock `PartKind::EndBracket` fallback), `label_goes` conditional
+/// `"in its end bracket"` / `"in de eindsteun"`, and `PartAccessories` deriving gland locknuts.
+#[test]
+fn gland_accessories_five_step_strip_bracket_and_label_goes() {
+    use ew_derive::text::label_goes;
+    use ew_derive::{BracketFrom, LabelSet};
+    use ew_mltext::LangTag;
+
+    // 1. Strip without declared bracket and without stock bracket: strip_bracket is None and label_goes omits bracket.
+    let mut fx = base();
+    strip(&mut fx, 0xa0, 1, &[(0xa1, T_B)], json!({}));
+    let m0 = fx.build();
+    let q0 = Q::new(&m0);
+    let x1 = q0.devices().get(common::id(0xa0)).cloned().unwrap();
+    assert_eq!(strip_bracket(&q0, &x1), None);
+    let en = LangTag::parse_lenient("en-GB").unwrap();
+    let nl = LangTag::parse_lenient("nl-NL").unwrap();
+    let goes_en_0 = ew_derive::catalogue().text_for(&label_goes(&q0, LabelSet::StripMarkers), Some(&en));
+    let goes_nl_0 = ew_derive::catalogue().text_for(&label_goes(&q0, LabelSet::StripMarkers), Some(&nl));
+    assert!(!goes_en_0.contains("end bracket"), "{goes_en_0}");
+    assert!(!goes_nl_0.contains("eindsteun"), "{goes_nl_0}");
+
+    // 2. Step 4: Strip.accessories holds an end_clamp entry -> BracketFrom::StripAccessory(0), not double-counted in StripLayout.
+    let mut fx_acc = base();
+    strip(
+        &mut fx_acc,
+        0xa0,
+        1,
+        &[(0xa1, T_B)],
+        json!({"strip": {"accessories": [{"kind": "end_clamp", "after_seq": 0, "part": {"copy": copy(EB_OLD).to_string()}}]}}),
+    );
+    let m_acc = fx_acc.build();
+    let q_acc = Q::new(&m_acc);
+    let x1_acc = q_acc.devices().get(common::id(0xa0)).cloned().unwrap();
+    let b_acc = strip_bracket(&q_acc, &x1_acc).expect("step 4 strip accessory bracket");
+    assert_eq!(b_acc.from, BracketFrom::StripAccessory(0));
+    assert_eq!(b_acc.part.copy, copy(EB_OLD));
+    let sl = q_acc.get::<StripLayout>(common::id(0xa0));
+    assert!(
+        !sl.iter().any(|it| matches!(it.kind, StripItemKind::Own(_))),
+        "promoted end_clamp is not duplicated as an interior StripLayout own accessory"
+    );
+    let goes_en_1 = ew_derive::catalogue().text_for(&label_goes(&q_acc, LabelSet::StripMarkers), Some(&en));
+    let goes_nl_1 = ew_derive::catalogue().text_for(&label_goes(&q_acc, LabelSet::StripMarkers), Some(&nl));
+    assert!(goes_en_1.contains("end bracket"), "{goes_en_1}");
+    assert!(goes_nl_1.contains("eindsteun"), "{goes_nl_1}");
+
+    // 3. Step 5: Workshop stock holds an EndBracket -> BracketFrom::Stock, emitting AccessoryPer::RailGroup.
+    let mut fx_stock = base();
+    fx_stock.project_set(
+        "settings",
+        json!({"workshop": {"stock": [{"copy": copy(EB).to_string()}]}}),
+    );
+    strip(&mut fx_stock, 0xa0, 1, &[(0xa1, T_B)], json!({}));
+    let m_stock = fx_stock.build();
+    let q_stock = Q::new(&m_stock);
+    let x1_stock = q_stock.devices().get(common::id(0xa0)).cloned().unwrap();
+    let b_stock = strip_bracket(&q_stock, &x1_stock).expect("step 5 stock bracket");
+    assert_eq!(b_stock.from, BracketFrom::Stock);
+    assert_eq!(b_stock.part.copy, copy(EB));
+    let accs = q_stock.get::<PartAccessories>(common::id(0xa0));
+    assert!(
+        accs.iter().any(|a| a.part.copy == copy(EB)
+            && a.per == AccessoryPer::RailGroup
+            && a.qty == Dec3::from_int(2).unwrap()),
+        "stock bracket emitted on PartAccessories: {accs:?}"
+    );
+
+    // 4. CableGlands: gland part declaring a required locknut derives it in PartAccessories for the cable device.
+    const GLD: u128 = 0x120;
+    const LKN: u128 = 0x121;
+    const CBL_PART: u128 = 0x122;
+    const CABLE: u128 = 0x130;
+    const LOC_OUT: u128 = 0x11;
+    const PAGE: u128 = 0x30;
+    const FNDEF: u128 = 0x50;
+    let mut fx_g = base();
+    part(&mut fx_g, LKN, "accessory", 2, json!([]));
+    part(
+        &mut fx_g,
+        GLD,
+        "gland",
+        20,
+        json!([{"part": libref(LKN), "qty": "1", "per": "unit", "required": true}]),
+    );
+    fx_g.lib
+        .iter_mut()
+        .find(|d| d["id"] == json!(copy(GLD).to_string()))
+        .unwrap()["sections"] =
+        json!({"gland": {"clamp_min": 4_000_000, "clamp_max": 10_000_000, "thread": "M16"}});
+    part(&mut fx_g, CBL_PART, "cable", 6, json!([]));
+    fx_g.lib
+        .iter_mut()
+        .find(|d| d["id"] == json!(copy(CBL_PART).to_string()))
+        .unwrap()["sections"] = json!({"cable": {"outer_diameter": 6_000_000}});
+    fx_g.project_set(
+        "settings",
+        json!({"workshop": {"stock": [{"copy": copy(GLD).to_string()}]}}),
+    );
+    fx_g.node(LOC_OUT, "location", "B", None)
+        .page(PAGE, 1, None, "multi_line", &[], "p1")
+        .fndef(FNDEF, ["Terminal", "Terminal", "Terminal"], &[(0, "1")]);
+    // Cable -W1 with OD 6 mm running from device in LOC (inside cabinet) to device in LOC_OUT (outside).
+    fx_g.device(0x131, "X", Some(1))
+        .with("structure", json!({"location": uid(LOC)}))
+        .function(0x141, Some(0x131), FNDEF, true);
+    fx_g.device(0x132, "M", Some(1))
+        .with("structure", json!({"location": uid(LOC_OUT)}))
+        .function(0x142, Some(0x132), FNDEF, true);
+    fx_g.device(CABLE, "W", Some(1)).with("cable", json!({})).with(
+        "parts",
+        json!([{"part": {"copy": copy(CBL_PART).to_string()}, "qty": "1"}]),
+    );
+    fx_g.push(json!({"$k": "conductor", "id": uid(0x135), "cable": uid(CABLE), "core": "1"}));
+    fx_g.push(json!({
+        "$k": "connection", "id": uid(0x136), "page": uid(PAGE),
+        "a": {"cp": [uid(0x141), 0]}, "b": {"cp": [uid(0x142), 0]},
+        "kind": {"core": uid(0x135)}
+    }));
+    let m_g = fx_g.build();
+    let q_g = Q::new(&m_g);
+    let cable_accs = q_g.get::<PartAccessories>(common::id(CABLE));
+    assert!(
+        cable_accs
+            .iter()
+            .any(|a| a.part.copy == copy(LKN) && a.qty == Dec3::ONE),
+        "locknut derived from gland in PartAccessories: {cable_accs:?}"
+    );
+}

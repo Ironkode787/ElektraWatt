@@ -397,3 +397,139 @@ fn the_name_of_a_mark_stacked_under_another_stands_in_line_beyond_its_arrow() {
     assert!(r.x1 <= s(8) && r.y0 < s(12) && s(12) < r.y1, "{r:?}");
     assert_eq!(find(&settled, alone).rect.top_left(), p(10, 22).plus(above));
 }
+
+/// Wire labels along short segments slide to clear obstacles and fall back to secondary straight stretches
+/// when the longest stretch is blocked.
+#[test]
+fn wire_label_slides_on_short_segment_and_tries_secondary_stretch() {
+    let mut b = Page::new(60, 40);
+    let (a, c) = (b.junction("a", p(10, 10)), b.junction("c", p(16, 14)));
+    // L-shaped wire: horizontal stretch 6 steps (96 ticks), vertical stretch 4 steps (64 ticks < 36 + NUMBER_ROOM).
+    let w = b.wire("w", a, c, &[p(10, 10), p(16, 10), p(16, 14)]);
+    let lbl = b.label(
+        Owner::Wire(w),
+        0,
+        LabelKind::WireNumber,
+        (36, 10),
+        Places::AlongWire,
+    );
+    // Block the entire horizontal stretch (both above and below) while leaving the shorter vertical stretch clear.
+    b.page.fixed_texts.push(FixedText {
+        owner: id("blk"),
+        rect: Rect::new(p(9, 8), p(15, 12)),
+    });
+    let settled = settle_labels(&b.page);
+    let placed = find(&settled, lbl);
+    // Must have moved onto the shorter vertical stretch, clear of the blocker.
+    assert!(
+        !b.page.fixed_texts[0].rect.overlaps(placed.rect),
+        "label fell back to secondary stretch: {placed:?}"
+    );
+    assert!(
+        placed.turned,
+        "placed vertically on secondary stretch: {placed:?}"
+    );
+}
+
+/// A wire label whose preferred place crosses a pin-incident wire moves to a clear higher-rank slid place
+/// rather than sitting across the pin wire.
+#[test]
+fn wire_label_avoids_pin_incident_wire_crossing() {
+    let mut b = Page::new(60, 40);
+    // Horizontal wire whose midpoint sits right where a pin-incident vertical wire leaves K1's pin.
+    b.device("K1", p(20, 10));
+    let k1_pin = b.pin("K1", "1"); // at (20, 10)
+    let j_top = b.junction("jt", p(20, 4));
+    b.wire("pinw", k1_pin, j_top, &[p(20, 10), p(20, 4)]);
+
+    let (jl, jr) = (b.junction("jl", p(14, 7)), b.junction("jr", p(26, 7)));
+    let hw = b.wire("hw", jl, jr, &[p(14, 7), p(26, 7)]);
+    let lbl = b.label(
+        Owner::Wire(hw),
+        0,
+        LabelKind::WireNumber,
+        (32, 10),
+        Places::AlongWire,
+    );
+    let settled = settle_labels(&b.page);
+    let placed = find(&settled, lbl);
+    // The pin wire runs along x = s(20) for y in [s(4), s(10)]: the settled label must not straddle x = s(20).
+    assert!(
+        placed.rect.x1 < s(20) || placed.rect.x0 > s(20),
+        "wire label slid clear of pin-incident wire at x={}: {placed:?}",
+        s(20)
+    );
+}
+
+/// `draw_marks` keeps `piece.text` out of `Mark.line` (putting it in `fixed_texts`), and `mark_places`
+/// offers above/below fallback places when both ends of a horizontal mark bar are blocked.
+#[test]
+fn draw_marks_excludes_text_pieces_from_line_and_mark_places_has_fallbacks() {
+    let mut b = Page::new(60, 40);
+    let (a1, c1) = (b.junction("a1", p(18, 10)), b.junction("c1", p(18, 30)));
+    let (a2, c2) = (b.junction("a2", p(24, 10)), b.junction("c2", p(24, 30)));
+    let w1 = b.wire("w1", a1, c1, &[p(18, 10), p(18, 30)]);
+    let w2 = b.wire("w2", a2, c2, &[p(24, 10), p(24, 30)]);
+    let m = ew_drafting::MarkId(id("m1"));
+    b.page.marks.push(ew_drafting::Mark {
+        id: m,
+        line: Rect::new(p(17, 20), p(25, 20)),
+        wires: vec![w1, w2],
+        horizontal: true,
+        follow: Some(ew_drafting::Follow {
+            at: ew_drafting::MarkAt::Point(p(21, 20)),
+            pieces: vec![
+                ew_drafting::Piece {
+                    anchor: ew_drafting::Anchor::First,
+                    rect: Rect::new(Pt::new(-16, 0), Pt::new(0, 0)),
+                    text: false,
+                },
+                ew_drafting::Piece {
+                    anchor: ew_drafting::Anchor::Last,
+                    rect: Rect::new(Pt::new(0, 0), Pt::new(16, 0)),
+                    text: false,
+                },
+                // Tall rotated core text piece: must go into fixed_texts, NOT bloat Mark.line!
+                ew_drafting::Piece {
+                    anchor: ew_drafting::Anchor::Crossing(w1),
+                    rect: Rect::new(Pt::new(2, -40), Pt::new(12, -4)),
+                    text: true,
+                },
+            ],
+        }),
+    });
+    let tag = b.label(
+        Owner::Mark(m),
+        0,
+        LabelKind::CableTag,
+        (36, 10),
+        Places::At(Vec::new()),
+    );
+    ew_drafting::marks::draw_marks(&mut b.page);
+    // Mark.line must stay at y = s(20) (bar only), not expand up to y = s(20) - 40.
+    assert_eq!(b.page.marks[0].line.y0, s(20));
+    assert_eq!(b.page.marks[0].line.y1, s(20));
+    assert!(
+        b.page
+            .fixed_texts
+            .iter()
+            .any(|t| t.owner == m.0 && t.rect.y0 == s(20) - 40),
+        "text piece registered as fixed_text: {:?}",
+        b.page.fixed_texts
+    );
+    // Block left and right ends of the bar (clear of the bar itself): mark_places must fall back above or below!
+    b.page.fixed_texts.push(FixedText {
+        owner: id("blk_l"),
+        rect: Rect::new(Pt::new(s(12), s(19)), Pt::new(s(17) - 1, s(21))),
+    });
+    b.page.fixed_texts.push(FixedText {
+        owner: id("blk_r"),
+        rect: Rect::new(Pt::new(s(25) + 1, s(19)), Pt::new(s(30), s(21))),
+    });
+    let settled = settle_labels(&b.page);
+    let placed = find(&settled, tag);
+    assert!(
+        placed.rect.y1 < s(20) || placed.rect.y0 > s(20),
+        "tag used above/below fallback place: {placed:?}"
+    );
+}

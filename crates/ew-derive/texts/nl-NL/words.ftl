@@ -320,6 +320,7 @@ label-goes-wire-both = Eén aan elk eind van een draad, met het eind waar hij zi
 label-goes-wire-potential = Eén aan elk eind van een draad, met de naam van zijn potentiaal.
 label-goes-terminal = Eén op elke klem, op een klem met meer etages één per etage, met de aanduiding.
 label-goes-strip = Eén aan het begin van elke klemmenstrook, in de eindsteun, met het kenmerk van de strook; hij wordt op de merker van de klemmen gedrukt, want de werkplaatsvoorraad heeft geen merker voor een eindsteun.
+label-goes-strip-no-bracket = Eén aan het begin van elke klemmenstrook, met het kenmerk van de strook; hij wordt op de merker van de klemmen gedrukt.
 label-goes-cable = Twee per kabel, één aan elk eind van de mantel, met het kenmerk van de kabel.
 label-goes-device = Eén per apparaat, op het apparaat waar de kolom For zegt dat het staat, met het kenmerk.
 label-goes-device-beside = Twee per apparaat, één op het apparaat en één ernaast op de plaat, waar de kolom For zegt dat het staat, met het kenmerk.
@@ -455,3 +456,8 @@ place-on-unknown = op een ander apparaat, dat het project niet noemt
 ## A bus station's address as a drawing prints it, its address after the word
 bus-node = Knooppunt { $p0 }
 bus-node-tbd = Knooppunt TBD
+
+## An open item's placeholder value and non-device wire marker end prefixes
+value-tbd = n.t.b.
+marker-end-ext = ext. { $p0 }
+marker-end-open = open { $p0 }

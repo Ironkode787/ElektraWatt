@@ -101,16 +101,27 @@ pub(crate) fn split_at(
         source_ref: None,
         extra: Extra::new(),
     })?;
-    let second = split_connection(
+    let (keep_second, feed_first) = crate::normalise::branch_split_plan(tx, connection);
+    let other = split_connection(
         tx,
         connection,
         at,
         Endpoint::Junction(junction),
         at,
         Endpoint::Junction(junction),
-        false,
+        keep_second,
     )?;
-    tx.update::<Junction>(junction, |j| j.sequence = vec![connection, second, new_wire])?;
+    let (first_half, second_half) = if keep_second {
+        (other, connection)
+    } else {
+        (connection, other)
+    };
+    let sequence = if feed_first {
+        vec![first_half, second_half, new_wire]
+    } else {
+        vec![second_half, first_half, new_wire]
+    };
+    tx.update::<Junction>(junction, |j| j.sequence = sequence)?;
     Ok(junction)
 }
 

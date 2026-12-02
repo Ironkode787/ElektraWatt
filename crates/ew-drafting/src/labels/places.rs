@@ -386,23 +386,35 @@ fn mark_places(ground: &Ground<'_>, unit: &Unit, mark: MarkId) -> Vec<Rect> {
                 bx(after, c.y - half(h), size),
                 bx(after, c.y - half(g) - h, size),
                 bx(before, c.y - half(g) - h, size),
+                bx(l.x1 - w, l.y0 - g - h, size),
+                bx(l.x1 - w, l.y1 + g, size),
+                bx(l.x0, l.y0 - g - h, size),
+                bx(l.x0, l.y1 + g, size),
             ]
         } else {
             vec![
                 bx(before, c.y - half(h), size),
                 bx(after, c.y + half(g), size),
                 bx(before, c.y + half(g), size),
+                bx(l.x0, l.y1 + g, size),
+                bx(l.x0, l.y0 - g - h, size),
+                bx(l.x1 - w, l.y1 + g, size),
+                bx(l.x1 - w, l.y0 - g - h, size),
             ]
         }
     } else if tag {
         vec![
             bx(c.x - half(w), l.y1 + g, size),
             bx(c.x - half(w), l.y0 - 2 * g - other.1 - h, size),
+            bx(l.x0 - g - w, c.y - half(g) - h, size),
+            bx(l.x1 + g, c.y - half(g) - h, size),
         ]
     } else {
         vec![
             bx(c.x - half(w), l.y0 - g - h, size),
             bx(c.x - half(w), l.y1 + 2 * g + other.1, size),
+            bx(l.x0 - g - w, c.y + half(g), size),
+            bx(l.x1 + g, c.y + half(g), size),
         ]
     }
 }
@@ -410,8 +422,10 @@ fn mark_places(ground: &Ground<'_>, unit: &Unit, mark: MarkId) -> Vec<Rect> {
 /// The places of a wire's number along its route (§5.2): on each straight stretch at least the text's length and two
 /// steps long, longest first: right of a vertical stretch turned to read from the bottom, above a horizontal one;
 /// first level with the number of a parallel wire beside it placed before (within [`TRACK_PITCH`](crate::consts)
-/// twice), then at the stretch's middle, then at its quarters; then the same on the other side of the line. With no
-/// stretch so long, the middle of the longest. Each with whether it is turned.
+/// twice), then at the stretch's middle and quarters, then sliding offsets down to [`LABEL_CLEAR`] of its ends;
+/// then the same on the other side of the line. With no stretch so long, every straight stretch longest-first offers
+/// sliding offsets across its clear interior (`±HALF`, `±TICKS_PER_STEP`, and tight ends) before collapsing to the
+/// midpoint. Each with whether it is turned.
 fn along_wire(route: &[Pt], (w, h): (Tick, Tick), placed: &[(Rect, bool, Seg)]) -> Vec<(Rect, bool)> {
     let g = LABEL_CLEAR;
     let mut stretches: Vec<(usize, Seg)> = geom::runs(&geom::clean(route))
@@ -426,11 +440,11 @@ fn along_wire(route: &[Pt], (w, h): (Tick, Tick), placed: &[(Rect, bool, Seg)]) 
         .filter(|(_, s)| geom::length(*s) >= need)
         .map(|(_, s)| *s)
         .collect();
-    let chosen: Vec<Seg> = if long.is_empty() {
-        stretches.first().map(|(_, s)| vec![*s]).unwrap_or_default()
-    } else {
-        long
-    };
+    let short: Vec<Seg> = stretches
+        .iter()
+        .filter(|(_, s)| geom::length(*s) < need)
+        .map(|(_, s)| *s)
+        .collect();
     // The box centred at `along` on a stretch, on the primary side (`far` false) or the other.
     let place = |(a, b): Seg, along: Tick, far: bool| -> (Rect, bool) {
         if a.x == b.x {
@@ -443,42 +457,64 @@ fn along_wire(route: &[Pt], (w, h): (Tick, Tick), placed: &[(Rect, bool, Seg)]) 
         }
     };
     let mut out: Vec<(Rect, bool)> = Vec::new();
-    for far in [false, true] {
-        for &s in &chosen {
-            let (a, b) = s;
-            let vertical = a.x == b.x;
-            let (lo, hi) = if vertical {
-                (a.y.min(b.y), a.y.max(b.y))
-            } else {
-                (a.x.min(b.x), a.x.max(b.x))
-            };
-            let line = if vertical { a.x } else { a.y };
-            // Level with a number placed beside it on a parallel stretch.
-            let mut level: Vec<(Tick, Tick)> = placed
-                .iter()
-                .filter(|(_, turned, _)| *turned == vertical)
-                .filter_map(|(r, _, (pa, _))| {
-                    let other = if vertical { pa.x } else { pa.y };
-                    let gap = (other - line).abs();
-                    let centre = if vertical { r.centre().y } else { r.centre().x };
-                    (gap > 0 && gap <= NUMBER_LEVEL && centre - half(w) >= lo && centre + half(w) <= hi)
-                        .then_some((gap, centre))
-                })
-                .collect();
-            level.sort_unstable();
-            out.extend(level.into_iter().map(|(_, c)| place(s, c, far)));
-            let len = hi - lo;
-            let margin = half(w) + TICKS_PER_STEP;
-            let clamp = |c: Tick| {
-                if hi - margin < lo + margin {
-                    lo + half(len)
+    for group in [&long, &short] {
+        for far in [false, true] {
+            for &s in group {
+                let (a, b) = s;
+                let vertical = a.x == b.x;
+                let (lo, hi) = if vertical {
+                    (a.y.min(b.y), a.y.max(b.y))
                 } else {
-                    c.clamp(lo + margin, hi - margin)
+                    (a.x.min(b.x), a.x.max(b.x))
+                };
+                let line = if vertical { a.x } else { a.y };
+                // Level with a number placed beside it on a parallel stretch.
+                let mut level: Vec<(Tick, Tick)> = placed
+                    .iter()
+                    .filter(|(_, turned, _)| *turned == vertical)
+                    .filter_map(|(r, _, (pa, _))| {
+                        let other = if vertical { pa.x } else { pa.y };
+                        let gap = (other - line).abs();
+                        let centre = if vertical { r.centre().y } else { r.centre().x };
+                        (gap > 0 && gap <= NUMBER_LEVEL && centre - half(w) >= lo && centre + half(w) <= hi)
+                            .then_some((gap, centre))
+                    })
+                    .collect();
+                level.sort_unstable();
+                out.extend(level.into_iter().map(|(_, c)| place(s, c, far)));
+                let len = hi - lo;
+                let mid = lo + half(len);
+                let margin = half(w) + TICKS_PER_STEP;
+                let tight = half(w) + LABEL_CLEAR;
+                let t_lo = lo + tight;
+                let t_hi = hi - tight;
+                if lo + margin <= hi - margin {
+                    for (n, d) in NUMBER_AT {
+                        let c = lo + Tick::try_from(i64::from(len) * n / d).unwrap_or(0);
+                        out.push(place(s, c.clamp(lo + margin, hi - margin), far));
+                    }
+                    for d in [HALF, -HALF, TICKS_PER_STEP, -TICKS_PER_STEP] {
+                        out.push(place(s, (mid + d).clamp(t_lo, t_hi), far));
+                    }
+                    out.push(place(s, t_lo, far));
+                    out.push(place(s, t_hi, far));
+                } else {
+                    out.push(place(s, mid, far));
+                    if t_lo <= t_hi {
+                        for d in [HALF, -HALF, TICKS_PER_STEP, -TICKS_PER_STEP] {
+                            let c = mid + d;
+                            if (t_lo..=t_hi).contains(&c) {
+                                out.push(place(s, c, far));
+                            }
+                        }
+                        out.push(place(s, t_lo, far));
+                        out.push(place(s, t_hi, far));
+                    } else {
+                        for d in [HALF, -HALF, TICKS_PER_STEP, -TICKS_PER_STEP] {
+                            out.push(place(s, mid + d, far));
+                        }
+                    }
                 }
-            };
-            for (n, d) in NUMBER_AT {
-                let c = lo + Tick::try_from(i64::from(len) * n / d).unwrap_or(0);
-                out.push(place(s, clamp(c), far));
             }
         }
     }

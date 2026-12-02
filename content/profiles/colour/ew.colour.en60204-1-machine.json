@@ -52,7 +52,7 @@
     {
       "colour": ["BU"],
       "colour_name": {"en": "Blue"},
-      "function": {"en": "0 V (verify)"},
+      "function": {"en": "0 V"},
       "group": {"en": "DC control"},
       "potential_type": {"en": "M"},
       "select": {"ac_dc": "dc", "ptype": ["m"]}

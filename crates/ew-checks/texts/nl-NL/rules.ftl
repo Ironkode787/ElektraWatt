@@ -1040,8 +1040,14 @@ rule-ew-pot-009 = { $cp_shared ->
     .hint = Open de melding: de pagina opent met het apparaat geselecteerd. Teken een draad naar het aansluitpunt, of klik er met rechts op en kies Markeren als niet gebruikt als het bewust vrij blijft.
 
 rule-ew-pot-010 = { $form ->
-        [size] { $cp } neemt { $range } mm²; { $wire } van { $csa } mm² komt erop
-       *[count] { $cp } neemt { $max ->
+        [size] { $cp }{ $has_part ->
+            [yes] { " (" }{ $part_number }{ ")" }
+           *[no] { "" }
+        } neemt { $range } mm²; { $wire } van { $csa } mm² komt erop
+       *[count] { $cp }{ $has_part ->
+            [yes] { " (" }{ $part_number }{ ")" }
+           *[no] { "" }
+        } neemt { $max ->
             [one] 1 geleider
            *[other] { $max } geleiders
         }; er komen er { $count } op

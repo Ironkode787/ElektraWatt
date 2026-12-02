@@ -491,12 +491,17 @@ fn text_box(at: (i64, i64), align: &Align, angle: Angle2, width: i64, height: i6
         })
 }
 
-/// The address a bus symbol's compartment prints for `port` (a `bus_address` slot that names its interface): "TBD"
-/// for the open item, a PROFINET device name and its IP address on two lines, any other address as the reports print
-/// it ([`crate::net_address_text`]); `None` for a port without an address.
+/// The address a bus symbol's compartment prints for `port` (a `bus_address` slot that names its interface): the
+/// `value-tbd` text for the open item, a PROFINET device name and its IP address on two lines, any other address as
+/// the reports print it ([`crate::net_address_text`]); `None` for a port without an address.
 pub fn compartment_address(port: &BusPort) -> Option<String> {
+    compartment_address_in(port, None)
+}
+
+/// [`compartment_address`] rendered in `lang` (falling back to en-GB).
+pub fn compartment_address_in(port: &BusPort, lang: Option<&ew_mltext::LangTag>) -> Option<String> {
     match &port.address {
-        ew_schema::AddrValue::Tbd => Some("TBD".to_owned()),
+        ew_schema::AddrValue::Tbd => Some(crate::text::tbd_in(lang)),
         ew_schema::AddrValue::Value(ew_schema::NetAddress::Profinet(p)) => Some(match p.ip {
             Some(ip) => format!("{}\n{ip}", p.name),
             None => p.name.to_string(),

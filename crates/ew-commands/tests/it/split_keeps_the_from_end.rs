@@ -89,3 +89,91 @@ fn the_part_with_the_from_end_keeps_the_wire_and_its_number() {
         );
     }
 }
+
+/// Branching onto a wire via `connection.draw` preserves the original `Id<Connection>` as the
+/// physical wire's carrier (`PhysicalWire.id`), so `NumberSpec::Frozen` and `CommittedRoute`
+/// (`v5::route_id(wire.id)`) are never orphaned across a split.
+#[test]
+fn branch_split_preserves_wire_id_frozen_number_and_committed_route() {
+    use ew_commands::commands::{Connect, EndpointParam};
+    use ew_schema::{CommittedRoute, ConnectionKind, Extra, LayoutSpace, MountingSurface, RouteEnd};
+    use ew_units::Nm;
+
+    let wire: Id<Connection> = id(0x4100);
+    let space: Id<LayoutSpace> = id(0x4200);
+    let surface: Id<MountingSurface> = id(0x4201);
+    let route_id = ew_ids::v5::route_id(wire);
+
+    let (p, mut records, _) = mini_project_parts();
+    let mut original = connection(wire, Some(PAGE_102), cp(FN_102F2, 4), cp(FN_102F2, 5));
+    original.route = vec![pt(0, 0), pt(4 * G, 0)];
+    original.number = NumberSpec::Frozen(ident("W-FRZ-1"));
+    records.push(Record::Connection(original));
+    records.push(Record::LayoutSpace(LayoutSpace {
+        id: space,
+        v: 1,
+        location: LOC,
+        name: Default::default(),
+        extra: Extra::new(),
+    }));
+    records.push(Record::CommittedRoute(CommittedRoute {
+        id: route_id,
+        v: 1,
+        wire,
+        space,
+        ends: [
+            RouteEnd {
+                cp: (FN_102F2, 4),
+                surface,
+                at: pt(0, 0),
+                h: Nm::ZERO,
+                extra: Extra::new(),
+            },
+            RouteEnd {
+                cp: (FN_102F2, 5),
+                surface,
+                at: pt(100_000_000, 0),
+                h: Nm::ZERO,
+                extra: Extra::new(),
+            },
+        ],
+        way: Vec::new(),
+        run: Nm(100_000_000),
+        extra: Extra::new(),
+    }));
+
+    let model = Model::from_records(p, records, library()).expect("valid model");
+    let mut e = engine(model);
+    e.execute(&Connect {
+        a: EndpointParam::OnConnection {
+            connection: wire,
+            at: pt(2 * G, 0),
+        },
+        b: EndpointParam::Cp {
+            function: FN_T2,
+            idx: 1,
+        },
+        page: None,
+        route: Vec::new(),
+        kind: ConnectionKind::Wire,
+        computed: false,
+        dot: false,
+    })
+    .expect("branch split");
+
+    let q = ew_derive::Q::new(e.model());
+    let part = q.get::<ew_derive::PotentialPartition>(());
+    let pot = part
+        .potential_at(EndpointKey::Cp(FN_102F2, 5))
+        .expect("potential");
+    let wires = q.get::<ew_derive::PhysicalWiresOf>(pot.id);
+    let kept_wire = wires
+        .get(wire)
+        .expect("original wire ID stays PhysicalWire.id after branch split");
+    assert_eq!(kept_wire.id, wire);
+    assert_eq!(row(&e, wire).number, NumberSpec::Frozen(ident("W-FRZ-1")));
+    assert!(
+        ew_derive::layout::stored_way(&q, kept_wire).is_some(),
+        "CommittedRoute keyed by v5::route_id(wire) still resolves"
+    );
+}

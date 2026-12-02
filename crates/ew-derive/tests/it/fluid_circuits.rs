@@ -510,3 +510,43 @@ fn a_throttle_does_not_end_the_path_to_the_driven_device() {
     let q = Q::new(&m);
     assert_eq!(reached_device(&q, id(V)), Some(id(C1)));
 }
+
+/// `TubePropsOf` matches `(material, od, id)` against workshop-stock `PartKind::Tube` parts when no
+/// explicit tube part is assigned on the connection or medium.
+#[test]
+fn tube_props_matches_workshop_stock_tube_part() {
+    const STOCK_TUBE: u128 = 0x890;
+    let mut fx = base();
+    fx.lib_item(
+        "part",
+        STOCK_TUBE,
+        json!({
+            "meta": {}, "kind": "tube", "part_number": "EW-GEN-TUB-PU-6X4",
+            "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1"},
+            "sections": {"fluid": {"tube": {"od": 6_000_000, "id": 4_000_000, "material": "pu", "p_rating": "10", "colour": ["BU"]}}}
+        }),
+    );
+    fx.project_set(
+        "settings",
+        json!({"workshop": {"stock": [{"copy": uid(STOCK_TUBE)}]}}),
+    );
+    dev(&mut fx, V, "Q", 1, VALVE);
+    dev(&mut fx, C1, "M", 1, CYL);
+    // Tube specifies (material=pu, od=6mm, id=4mm) with no explicit part.
+    line(
+        &mut fx,
+        0xb80,
+        at(V, 1),
+        at(C1, 0),
+        json!({"tube": {"od": 6_000_000, "id": 4_000_000, "material": "pu"}}),
+    );
+    let m = fx.build();
+    let q = Q::new(&m);
+    let props = q.get::<TubePropsOf>(id(0xb80));
+    assert_eq!(props.part.as_ref().map(|p| p.value), Some(id(STOCK_TUBE)));
+    assert_eq!(
+        props.p_rating.as_ref().map(|p| p.value),
+        Some(Dec3::from_int(10).unwrap())
+    );
+    assert!(props.colour.is_some());
+}

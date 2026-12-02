@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::consts::{LABEL_CLASH, LABEL_CLEAR, LABEL_RANK, TEXT_CROSSED, TEXT_STEP, TICKS_PER_STEP};
 use crate::geom::{self, Buckets, Seg};
 use crate::model::{
-    DraftPage, LabelId, LabelKind, Owner, Part, PartId, PinId, Places, Pt, Rect, Side, Tick, WireId,
+    DraftPage, End, LabelId, LabelKind, Owner, Part, PartId, PinId, Places, Pt, Rect, Side, Tick, WireId,
 };
 
 mod places;
@@ -60,7 +60,8 @@ struct Ground<'a> {
     wired: BTreeSet<PinId>,
     bodies: Vec<(PartId, Rect)>,
     body_grid: Buckets,
-    segs: Vec<(WireId, Seg)>,
+    /// Wire segments, each with whether an endpoint meets a pin (pin-leaving wire segment).
+    segs: Vec<(WireId, Seg, bool)>,
     seg_grid: Buckets,
     fixed: Vec<Rect>,
     fixed_grid: Buckets,
@@ -87,9 +88,18 @@ impl<'a> Ground<'a> {
         let mut wires: Vec<_> = page.wires.iter().collect();
         wires.sort_by_key(|w| w.id);
         for w in wires {
+            let pin_ends: Vec<Pt> = w
+                .ends
+                .iter()
+                .filter_map(|e| match e {
+                    End::Pin(pin) => pins.get(pin).map(|(p, _, _)| *p),
+                    End::Junction(_) => None,
+                })
+                .collect();
             for s in geom::segments(&geom::clean(&w.route)) {
+                let incident_pin = pin_ends.contains(&s.0) || pin_ends.contains(&s.1);
                 seg_grid.insert(segs.len(), geom::seg_box(s));
-                segs.push((w.id, s));
+                segs.push((w.id, s, incident_pin));
             }
         }
         let mut fixed: Vec<Rect> = page.fixed_texts.iter().map(|t| t.rect).collect();
@@ -190,26 +200,33 @@ impl<'a> Ground<'a> {
             .body_grid
             .near(r)
             .into_iter()
-            .filter(|&i| Some(self.bodies[i].0) != own && self.bodies[i].1.overlaps(r))
+            .filter(|&i| Some(self.bodies[i].0) != own && geom::texts_meet(self.bodies[i].1, r))
             .count() as i64;
         clashes += self
             .fixed_grid
             .near(r)
             .into_iter()
-            .filter(|&i| self.fixed[i].overlaps(r))
+            .filter(|&i| geom::texts_meet(self.fixed[i], r))
             .count() as i64;
         // A wire nearer than LABEL_CLEAR runs across the text as a reader sees it (§1.3): one along its edge too.
+        // Crossing a segment incident to a pin carries an extra penalty so sliding clear always beats crossing a
+        // pin wire (§5.3).
         let g = r.grown(LABEL_CLEAR);
-        let mut across: BTreeMap<WireId, i64> = BTreeMap::new();
+        let mut across: BTreeMap<WireId, (i64, bool)> = BTreeMap::new();
         for i in self.seg_grid.near(g) {
             if let Some(s) = geom::stretch_inside(self.segs[i].1, g) {
-                *across.entry(self.segs[i].0).or_default() += geom::length(s);
+                let entry = across.entry(self.segs[i].0).or_default();
+                entry.0 += geom::length(s);
+                entry.1 |= self.segs[i].2;
             }
         }
         clashes * LABEL_CLASH * step
             + across
                 .values()
-                .map(|t| TEXT_CROSSED * step + TEXT_STEP * t)
+                .map(|&(t, pin_wire)| {
+                    let pin_extra = if pin_wire { TEXT_CROSSED * step } else { 0 };
+                    TEXT_CROSSED * step + pin_extra + TEXT_STEP * t
+                })
                 .sum::<i64>()
     }
 }
@@ -712,7 +729,10 @@ fn unit_cost(
                 })
         })
         .count() as i64;
-    ground.cost(units[u].owner, r) + on_labels * LABEL_CLASH * step + k as i64 * LABEL_RANK * step
+    // Bound rank penalty strictly below TEXT_CROSSED so sliding clear along a candidate list always beats
+    // crossing any wire (§5.3); ties at the cap still prefer earlier ranks via `min_by_key(..., k)`.
+    let rank_cost = (k as i64 * LABEL_RANK * step).min(TEXT_CROSSED * step - 1);
+    ground.cost(units[u].owner, r) + on_labels * LABEL_CLASH * step + rank_cost
 }
 
 /// The labels' cost on the page, every placed unit at its place.

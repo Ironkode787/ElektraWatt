@@ -683,3 +683,236 @@ fn the_line_kind_of_a_fluid_line_is_set_and_undone() {
         "a connection is not a tube"
     );
 }
+
+/// Moving a slotted valve-terminal manifold box moves its seated child valve and supply
+/// representations along with it (both by delta and by grid steps), and undo restores them.
+#[test]
+fn moving_a_slotted_manifold_box_moves_seated_valves_and_supply() {
+    use ew_commands::commands::MoveReps;
+    use ew_schema::{
+        BoxSlots, BoxSpec, Extra, PartRef, PartUse, PlcConfigProject, PlcStation, RepType, Representation,
+        StationRole,
+    };
+    use ew_units::{Dec3, Nm, Orient2, Pt2};
+
+    let box_rep: Id<Representation> = id(0x7901);
+    let valve_rep: Id<Representation> = id(0x7902);
+    let fn_terminal: Id<Function> = id(0x7909);
+    let supply_dev: Id<Device> = id(0x7910);
+    let supply_fn: Id<Function> = id(0x7911);
+    let supply_rep: Id<Representation> = id(0x7903);
+    let cfg: Id<PlcConfigProject> = id(0x7920);
+    let vt_part: Id<Part> = id(0x7921);
+    let sup_part: Id<Part> = id(0x7922);
+
+    let (project, mut recs, _) = mini_project_parts();
+    let mut base_lib = library();
+    base_lib.push(LibDocument::Fndef(role_fndef(
+        VALVE_DEF,
+        ew_schema::ContactKind::Valve,
+        &["supply1", "working2", "exhaust3", "working4", "exhaust5"],
+    )));
+    base_lib.push(
+        serde_json::from_value(json!({
+            "$k": "part", "id": vt_part.to_string(), "library_id": id::<Part>(1).to_string(),
+            "item_id": vt_part.to_string(), "version": "1.0.0",
+            "sha256": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
+            "meta": {}, "kind": "device", "part_number": "VT-2",
+            "manufacturer": {"library": id::<Part>(1).to_string(), "item": id::<Part>(2).to_string(), "version_req": "^1"},
+            "sections": {"fluid": {"positions": 2}}
+        }))
+        .expect("vt part"),
+    );
+    base_lib.push(
+        serde_json::from_value(json!({
+            "$k": "part", "id": sup_part.to_string(), "library_id": id::<Part>(1).to_string(),
+            "item_id": sup_part.to_string(), "version": "1.0.0",
+            "sha256": "sha256:0000000000000000000000000000000000000000000000000000000000000002",
+            "meta": {}, "kind": "device", "part_number": "SUP-1",
+            "manufacturer": {"library": id::<Part>(1).to_string(), "item": id::<Part>(2).to_string(), "version_req": "^1"},
+            "sections": {"fluid": {"galleries": [{"gallery": "supply1", "tap": "1"}]}}
+        }))
+        .expect("supply plate part"),
+    );
+    recs.push(
+        serde_json::from_value(json!({
+            "$k": "plc_config_project", "id": cfg.to_string(), "name": "PLC1", "profile": "siemens-tia-intl@2027.1"
+        }))
+        .expect("cfg"),
+    );
+    let mut term = device(TERMINAL, "U", 61);
+    term.aspects.plc_station = Some(PlcStation {
+        config_project: cfg,
+        role: StationRole::ValveTerminal,
+        order: None,
+        firmware: None,
+        extra: Extra::new(),
+    });
+    term.parts.push(PartUse {
+        part: PartRef::new(vt_part),
+        qty: Dec3::ONE,
+        extra: Extra::new(),
+    });
+    recs.push(Record::Device(term));
+    recs.push(Record::Function(function(
+        fn_terminal,
+        TERMINAL,
+        VALVE_DEF,
+        FnRole::Main,
+    )));
+    let mut valve = device(VALVE, "Q", 61);
+    valve.parent = Some(TERMINAL);
+    valve.position = Some(1);
+    recs.push(Record::Device(valve));
+    recs.push(Record::Function(function(
+        FN_VALVE,
+        VALVE,
+        VALVE_DEF,
+        FnRole::Main,
+    )));
+    let mut sup_d = device(supply_dev, "U", 62);
+    sup_d.parent = Some(TERMINAL);
+    sup_d.parts.push(PartUse {
+        part: PartRef::new(sup_part),
+        qty: Dec3::ONE,
+        extra: Extra::new(),
+    });
+    recs.push(Record::Device(sup_d));
+    recs.push(Record::Function(function(
+        supply_fn,
+        supply_dev,
+        VALVE_DEF,
+        FnRole::Main,
+    )));
+
+    let make_rep =
+        |rid: Id<Representation>, f: Id<Function>, pos: Pt2, box_: Option<BoxSpec>| Representation {
+            id: rid,
+            v: 1,
+            functions: vec![f],
+            page: PAGE_102,
+            symbol: SYM_TWO,
+            pos,
+            orient: Orient2::R0,
+            rep_type: RepType::MultiLine,
+            variant: 0,
+            pin_map: Default::default(),
+            text_slots: Default::default(),
+            box_,
+            anchor: None,
+            arrangement: None,
+            locked: false,
+            source_ref: None,
+            extra: Extra::new(),
+        };
+
+    // Manifold box at (10G, 10G), outline [0,0]..[12G, 8G], slotted with pitch 6G.
+    recs.push(Record::Representation(make_rep(
+        box_rep,
+        fn_terminal,
+        pt(10 * G, 10 * G),
+        Some(BoxSpec {
+            outline: vec![pt(0, 0), pt(12 * G, 0), pt(12 * G, 8 * G), pt(0, 8 * G)],
+            cps: Vec::new(),
+            inner: Vec::new(),
+            slots: Some(BoxSlots {
+                pitch: Nm(6 * G),
+                extra: Extra::new(),
+            }),
+            extra: Extra::new(),
+        }),
+    )));
+    // Seated valve rep inside slot 1.
+    recs.push(Record::Representation(make_rep(
+        valve_rep,
+        FN_VALVE,
+        pt(13 * G, 14 * G),
+        None,
+    )));
+    // Supply rep seated on the manifold box.
+    recs.push(Record::Representation(make_rep(
+        supply_rep,
+        supply_fn,
+        pt(10 * G, 14 * G),
+        None,
+    )));
+
+    let m = Model::from_records(project, recs, base_lib).expect("manifold model");
+    let mut e = engine(m);
+
+    // Move ONLY the manifold box by delta (+4G, +2G).
+    e.execute(&MoveReps {
+        reps: vec![box_rep],
+        delta: pt(4 * G, 2 * G),
+        steps: None,
+        page: None,
+        items: Vec::new(),
+        routes: Vec::new(),
+        connect: Vec::new(),
+        into: None,
+        keep: Default::default(),
+    })
+    .expect("move by delta");
+    assert_eq!(
+        row::<Representation>(&e, box_rep).unwrap().pos,
+        pt(14 * G, 12 * G)
+    );
+    assert_eq!(
+        row::<Representation>(&e, valve_rep).unwrap().pos,
+        pt(17 * G, 16 * G),
+        "seated child valve moved with manifold box"
+    );
+    assert_eq!(
+        row::<Representation>(&e, supply_rep).unwrap().pos,
+        pt(14 * G, 16 * G),
+        "supply rep moved with manifold box"
+    );
+
+    // Also move by grid steps (+2, 0) on PAGE_102 (QET_10PX grid step).
+    let step = row::<ew_schema::Page>(&e, PAGE_102)
+        .unwrap()
+        .grid
+        .at(2)
+        .unwrap()
+        .0;
+    e.execute(&MoveReps {
+        reps: vec![box_rep],
+        delta: pt(0, 0),
+        steps: Some([2, 0]),
+        page: None,
+        items: Vec::new(),
+        routes: Vec::new(),
+        connect: Vec::new(),
+        into: None,
+        keep: Default::default(),
+    })
+    .expect("move by steps");
+    assert_eq!(
+        row::<Representation>(&e, box_rep).unwrap().pos,
+        pt(14 * G + step, 12 * G)
+    );
+    assert_eq!(
+        row::<Representation>(&e, valve_rep).unwrap().pos,
+        pt(17 * G + step, 16 * G)
+    );
+    assert_eq!(
+        row::<Representation>(&e, supply_rep).unwrap().pos,
+        pt(14 * G + step, 16 * G)
+    );
+
+    // Undo restores all three reps.
+    e.undo(&Origin::Gui).expect("undo steps");
+    e.undo(&Origin::Gui).expect("undo delta");
+    assert_eq!(
+        row::<Representation>(&e, box_rep).unwrap().pos,
+        pt(10 * G, 10 * G)
+    );
+    assert_eq!(
+        row::<Representation>(&e, valve_rep).unwrap().pos,
+        pt(13 * G, 14 * G)
+    );
+    assert_eq!(
+        row::<Representation>(&e, supply_rep).unwrap().pos,
+        pt(10 * G, 14 * G)
+    );
+}

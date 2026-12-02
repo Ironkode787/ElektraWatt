@@ -943,7 +943,7 @@ impl MoveReps {
             ));
         }
         let items = self.moved_items(tx)?;
-        let ids: BTreeSet<Id<Representation>> = self.reps.iter().copied().collect();
+        let ids = expand_manifold_reps(tx, &self.reps)?;
         let mut reps: Vec<Arc<Representation>> = Vec::new();
         let mut moved: Vec<Representation> = Vec::new();
         for id in &ids {
@@ -1269,7 +1269,7 @@ impl MoveReps {
             Some(page) => Some(tx.require::<Page>(page)?),
             None => None,
         };
-        let ids: BTreeSet<Id<Representation>> = self.reps.iter().copied().collect();
+        let ids = expand_manifold_reps(tx, &self.reps)?;
         let mut reps: Vec<Arc<Representation>> = Vec::new();
         let mut moved: Vec<Representation> = Vec::new();
         for id in &ids {
@@ -2147,8 +2147,22 @@ pub(crate) fn check_box(
     Ok(())
 }
 
+/// Expands `reps` with any seated child valve and supply representations of any moved valve-terminal
+/// slotted manifold box, so moving a manifold box carries its seated valves and supply along with it.
+fn expand_manifold_reps(
+    tx: &TxBuilder<'_>,
+    reps: &[Id<Representation>],
+) -> Result<BTreeSet<Id<Representation>>, CmdError> {
+    let mut ids: BTreeSet<Id<Representation>> = reps.iter().copied().collect();
+    for id in reps {
+        let rep = tx.require::<Representation>(*id)?;
+        ids.extend(super::assembly::seated_reps_of_box(tx, &rep));
+    }
+    Ok(ids)
+}
+
 // The functions a representation draws: its `functions` and the functions of its pin map.
-fn drawn_functions(rep: &Representation) -> BTreeSet<Id<Function>> {
+pub(crate) fn drawn_functions(rep: &Representation) -> BTreeSet<Id<Function>> {
     rep.functions
         .iter()
         .copied()

@@ -288,3 +288,24 @@ fn mfg001_is_quiet_in_a_project_without_a_layout() {
     let m = clamp(&json!({}), 2);
     assert!(findings_of(&m, "EW-MFG-001").is_empty());
 }
+
+#[test]
+fn pot010_includes_part_number_in_en_and_nl() {
+    let m_count = clamp(&json!({"clamp_type": "screw", "max_conductors": 1}), 2);
+    let f_count = findings_of(&m_count, "EW-POT-010");
+    assert_eq!(f_count.len(), 1);
+    assert!(f_count[0].message().contains("BOX-1"), "{}", f_count[0].message());
+    let nl_count = ew_checks::messages::render(&f_count[0], "nl");
+    assert!(nl_count.contains("BOX-1"), "{nl_count}");
+
+    let m_csa = clamp_with(
+        &json!({"clamp_type": "screw", "csa_min": "0.5", "csa_max": "1.5"}),
+        1,
+        &json!({"overrides": {"csa": "2.5"}}),
+    );
+    let f_csa = findings_of(&m_csa, "EW-POT-010");
+    assert_eq!(f_csa.len(), 1);
+    assert!(f_csa[0].message().contains("BOX-1"), "{}", f_csa[0].message());
+    let nl_csa = ew_checks::messages::render(&f_csa[0], "nl");
+    assert!(nl_csa.contains("BOX-1"), "{nl_csa}");
+}

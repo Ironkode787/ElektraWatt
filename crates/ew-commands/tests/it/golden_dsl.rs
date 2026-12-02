@@ -346,10 +346,10 @@ fn build(seed: u64) -> (Dsl, Ids) {
     let wire = ConnectionKind::Wire;
     let w11a: Id<Connection> = primary(&d.draw(ep(f101f1, 1), ep(ip101, 0), Some(p101), wire.clone()));
     let w11b: Id<Connection> = primary(&d.draw(ep(ip102, 0), ep(f102g1, 0), Some(p102), wire.clone()));
-    let j5_in: Id<Connection> = primary(&d.draw(ep(f102g1, 5), ep(f102f2, 2), Some(p102), wire.clone()));
+    let w22: Id<Connection> = primary(&d.draw(ep(f102g1, 5), ep(f102f2, 2), Some(p102), wire.clone()));
     let r = d.draw(
         EndpointParam::OnConnection {
-            connection: j5_in,
+            connection: w22,
             at: pt0(),
         },
         ep(ft[1], 0),
@@ -358,10 +358,10 @@ fn build(seed: u64) -> (Dsl, Ids) {
     );
     let w27: Id<Connection> = primary(&r);
     let j5: Id<Junction> = created::<Junction>(&r, Kind::Junction)[0];
-    let w22: Id<Connection> = *created::<Connection>(&r, Kind::Connection)
+    let j5_in: Id<Connection> = *created::<Connection>(&r, Kind::Connection)
         .iter()
         .find(|c| **c != w27)
-        .expect("the split part");
+        .expect("the feed half");
     let w29: Id<Connection> = primary(&d.draw(ep(f102f2, 6), ep(ft[0], 0), Some(p102), wire));
     let br1: Id<Connection> = primary(&d.draw(
         ep(ft[0], 0),

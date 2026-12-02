@@ -6,7 +6,7 @@
 //! diameter; placed, it is a `SurfaceFeature` of the cable. [`cable_outer_diameter`] is the one reader of a cable's
 //! outer diameter.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_ids::Id;
@@ -181,18 +181,42 @@ fn cable_glands(q: &Q, space: Id<LayoutSpace>) -> Vec<CableGland> {
             .and_then(|s| enclosures.get(s.enclosure))
             .is_some_and(|e| e.space == space)
     };
+    // Pre-index WireRecordSet by cable ID (whether the cable has an end inside and an end outside this location)
+    // and SurfaceFeature by cable ID (lowest feature ID in this space), avoiding O(C * (W + F)) scans.
+    let conductors = q.conductors();
+    let mut cable_ends: BTreeMap<Id<Device>, (bool, bool)> = BTreeMap::new();
+    for r in records.iter() {
+        let Some(cable) = r.wire.core.and_then(|c| conductors.get(c)).map(|c| c.cable) else {
+            continue;
+        };
+        let entry = cable_ends.entry(cable).or_insert((false, false));
+        for e in &r.wire.ends {
+            match super::end_place(q, e, location) {
+                super::EndPlace::Inside => entry.0 = true,
+                super::EndPlace::Outside(_) => entry.1 = true,
+                super::EndPlace::Unknown => {}
+            }
+        }
+    }
+    let mut placed_by_cable: BTreeMap<Id<Device>, Id<SurfaceFeature>> = BTreeMap::new();
+    for (id, f) in features.iter() {
+        if let Some(cable) = f.cable {
+            if in_space(f.surface) {
+                placed_by_cable
+                    .entry(cable)
+                    .and_modify(|cur| {
+                        if id < *cur {
+                            *cur = id;
+                        }
+                    })
+                    .or_insert(id);
+            }
+        }
+    }
     for (_, cable) in cables {
-        let cores: BTreeSet<_> = q.idx().conductors_of_cable(cable).collect();
         // Where its cores' ends lie, as for every wire of the cabinet: it leaves the cabinet where one is inside and
         // another outside; an unfinished end (open, or on a device without a location) is neither.
-        let places: Vec<super::EndPlace> = records
-            .iter()
-            .filter(|r| r.wire.core.is_some_and(|c| cores.contains(&c)))
-            .flat_map(|r| r.wire.ends.iter().map(|e| super::end_place(q, e, location)))
-            .collect();
-        if !places.contains(&super::EndPlace::Inside)
-            || !places.iter().any(|p| matches!(p, super::EndPlace::Outside(_)))
-        {
+        if cable_ends.get(&cable).copied() != Some((true, true)) {
             continue;
         }
         let Some(device) = q.devices().get(cable) else {
@@ -205,11 +229,7 @@ fn cable_glands(q: &Q, space: Id<LayoutSpace>) -> Vec<CableGland> {
         };
         // Its gland in this cabinet: a hole made for it on a surface of this space. A cable that leaves two cabinets
         // has a gland in each, and placing one says nothing about the other.
-        let placed = features
-            .iter()
-            .filter(|(_, f)| f.cable == Some(cable) && in_space(f.surface))
-            .map(|(id, _)| id)
-            .min();
+        let placed = placed_by_cable.get(&cable).copied();
         out.push(CableGland {
             cable,
             part,

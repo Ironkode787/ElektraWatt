@@ -448,3 +448,74 @@ fn a_rail_is_measured_from_the_end_nearest_the_datum_corner() {
         "a device not placed has no place"
     );
 }
+
+/// A valve-terminal head module with `sections.fluid.positions` reserves full slot width on its DIN rail
+/// even when valve positions are empty, and updates width without moving the head clip when valves seat.
+#[test]
+fn valve_island_reserves_empty_positions_on_rail() {
+    let mut fx = fixture(false);
+    const P_VT: u128 = 0x690;
+    const P_VLV: u128 = 0x691;
+    const D_VT: u128 = 0x692;
+    const D_V1: u128 = 0x693;
+    const PL_VT: u128 = 0x694;
+
+    fx.lib_item(
+        "part",
+        P_VT,
+        json!({
+            "meta": {"key": "VT-HEAD"}, "part_number": "VT-HEAD",
+            "manufacturer": {"library": uid(common::LIBRARY), "item": uid(0x9000), "version_req": "^1"},
+            "mech": {"width": mm(40), "height": mm(90), "mount_kind": "ts35x7_5"},
+            "sections": {"fluid": {"positions": 4}}
+        }),
+    );
+    part(
+        &mut fx,
+        P_VLV,
+        "VLV-14",
+        Some(json!({"width": mm(14), "height": mm(60), "mount_kind": "ts35x7_5"})),
+    );
+    fx.device(D_VT, "U", Some(9))
+        .with("structure", json!({"location": uid(LOC_A)}))
+        .with("parts", json!([{"part": {"copy": uid(P_VT)}, "qty": "1"}]));
+    fx.push(json!({
+        "$k": "placement", "id": uid(PL_VT), "device": uid(D_VT),
+        "carrier": {"carrier": uid(RAIL_H)}, "pose": pose([mm(200), 0], 0)
+    }));
+
+    // 0 valves seated: 40 mm head + 4 * 10 mm default empty slot width = 80 mm total; clip stays at head centre (20 mm).
+    let m0 = fx.build();
+    let q0 = Q::new(&m0);
+    let (r0, unknown0) = footprint(&q0, PL_VT);
+    assert!(!unknown0);
+    assert_eq!(
+        r0.width(),
+        Nm(mm(80)),
+        "head 40 mm + 4 empty slots * 10 mm: {r0:?}"
+    );
+    assert_eq!(r0.min().x, Nm(mm(180)), "head clip anchored at 200 - 20 = 180 mm");
+    assert_eq!(r0.max().x, Nm(mm(260)));
+
+    // Seat one 14 mm valve at position 1: 40 mm head + 14 mm seated + 3 * 14 mm empty = 96 mm total; min.x unchanged.
+    const FNDEF_VLV: u128 = 0x695;
+    fx.lib_item(
+        "fndef",
+        FNDEF_VLV,
+        json!({"meta": {}, "category": ["Valve", "Directional", "5/2"], "contact_kind": "valve", "cps": []}),
+    );
+    fx.device(D_V1, "Q", Some(1))
+        .with("parent", json!(uid(D_VT)))
+        .with("position", json!(1))
+        .with("parts", json!([{"part": {"copy": uid(P_VLV)}, "qty": "1"}]))
+        .function(0x696, Some(D_V1), FNDEF_VLV, true);
+    let m1 = fx.build();
+    let q1 = Q::new(&m1);
+    let (r1, _) = footprint(&q1, PL_VT);
+    assert_eq!(r1.width(), Nm(mm(96)), "head 40 + 1*14 + 3*14 = 96 mm: {r1:?}");
+    assert_eq!(
+        r1.min().x,
+        Nm(mm(180)),
+        "head left edge does not shift when valves seat"
+    );
+}

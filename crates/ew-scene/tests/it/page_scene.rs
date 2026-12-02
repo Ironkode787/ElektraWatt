@@ -95,7 +95,7 @@ fn view() -> PageView {
         .unwrap(),
     );
     let junction = json!({ "junction": uuid(0x31) });
-    // The terminals' CPs: idx 0 one grid step below the origin, idx 1 one above, where the routes end on them.
+    // The terminals' CPs: idx 0 one grid step above the origin, idx 1 one below, where the routes end on them.
     let xy = |p: Pt2| (p.x.0, p.y.0);
     let (below, above) = (
         |x: i64, y: i64| xy(pin(x, y + 1)),
@@ -155,8 +155,8 @@ fn view() -> PageView {
             ConnectionView {
                 connection: routed(
                     0x23,
-                    cp(0xF1, 0),
-                    cp(0xF2, 0),
+                    cp(0xF1, 1),
+                    cp(0xF2, 1),
                     &[below(10, 20), (g(10), below(50, 50).1), below(50, 50)],
                 ),
                 marker: Some("2.5 BU".into()),
@@ -165,7 +165,7 @@ fn view() -> PageView {
             ConnectionView {
                 connection: routed(
                     0x21,
-                    cp(0xF1, 1),
+                    cp(0xF1, 0),
                     junction.clone(),
                     &[above(10, 20), (g(40), above(10, 20).1), (g(40), g(20))],
                 ),
@@ -176,7 +176,7 @@ fn view() -> PageView {
                 connection: routed(
                     0x22,
                     junction,
-                    cp(0xF2, 1),
+                    cp(0xF2, 0),
                     &[(g(40), g(20)), (above(50, 50).0, g(20)), above(50, 50)],
                 ),
                 marker: None,
@@ -235,7 +235,7 @@ fn wires_run_between_the_drawn_cps_and_junction_arms_meet_at_the_junction() {
     // Sorted by connection ID; 0x24 is unresolved (function 0xF9 is not on the page).
     let ids: Vec<u128> = lines.iter().map(|(u, _)| u.as_u128()).collect();
     assert_eq!(ids, [0x21, 0x22, 0x23]);
-    // Terminal CPs: idx 0 one grid step below the origin, idx 1 above.
+    // Terminal CPs: idx 0 one grid step above the origin, idx 1 below.
     let below = |x: i64, y: i64| pin(x, y + 1);
     let above = |x: i64, y: i64| pin(x, y - 1);
     // F1 top (the CP at y = 20 - 1 step) → junction, along their stored routes.
@@ -270,10 +270,10 @@ fn wires_run_between_the_drawn_cps_and_junction_arms_meet_at_the_junction() {
 #[test]
 fn a_page_stored_by_an_older_build_draws_the_same_and_measures_without_a_fault() {
     let t = symbol(TERMINAL);
-    // The terminals' pins as the older build added them up: idx 0 one step below F1, idx 1 one step above F2.
+    // The terminals' pins as the older build added them up: idx 1 one step below F1, idx 0 one step above F2.
     let (from, to) = ((g(10), g(20) + 2_645_833), (g(50), g(50) - 2_645_833));
     let route = [from, (from.0, g(30)), (to.0, g(30)), to];
-    let stored = routed(0x61, cp(0xF1, 0), cp(0xF2, 1), &route);
+    let stored = routed(0x61, cp(0xF1, 1), cp(0xF2, 0), &route);
     let v = PageView {
         reps: [(0x11, 0xF1, 10, 20), (0x12, 0xF2, 50, 50)]
             .into_iter()
@@ -296,8 +296,8 @@ fn a_page_stored_by_an_older_build_draws_the_same_and_measures_without_a_fault()
     // The pins' points are the grid's own numbers, 1 nm beside the route's ends.
     let pins = ew_scene::page::cp_points(&v);
     let (a, b) = (
-        pins[&(Uuid::from_u128(0xF1), 0)],
-        pins[&(Uuid::from_u128(0xF2), 1)],
+        pins[&(Uuid::from_u128(0xF1), 1)],
+        pins[&(Uuid::from_u128(0xF2), 0)],
     );
     assert_eq!((a, b), (pin(10, 21), pin(50, 49)));
     assert!(a != Pt2::new(Nm(from.0), Nm(from.1)) && b != Pt2::new(Nm(to.0), Nm(to.1)));

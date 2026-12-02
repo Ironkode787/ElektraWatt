@@ -2038,6 +2038,20 @@ pub(crate) fn defs() -> Vec<Def> {
             unit: None,
         },
         ferrule(
+            "EW-GEN-FER-0.25",
+            ["Ferrule 0.25 mm², insulated", "Adereindhuls 0,25 mm², geïsoleerd"],
+            "0.25",
+            false,
+            "VT",
+        ),
+        ferrule(
+            "EW-GEN-FER-0.34",
+            ["Ferrule 0.34 mm², insulated", "Adereindhuls 0,34 mm², geïsoleerd"],
+            "0.34",
+            false,
+            "TQ",
+        ),
+        ferrule(
             "EW-GEN-FER-0.5",
             ["Ferrule 0.5 mm², insulated", "Adereindhuls 0,5 mm², geïsoleerd"],
             "0.5",
@@ -2212,6 +2226,32 @@ pub(crate) fn defs() -> Vec<Def> {
             ("18", "25"),
             "50",
         ),
+        // Metric locknuts paired as required unit accessories with EW-GEN-GLD-M16..M40.
+        accessory(
+            "EW-GEN-LKN-M16",
+            ["Locknut M16, polyamide", "Contramoer M16, polyamide"],
+            None,
+        ),
+        accessory(
+            "EW-GEN-LKN-M20",
+            ["Locknut M20, polyamide", "Contramoer M20, polyamide"],
+            None,
+        ),
+        accessory(
+            "EW-GEN-LKN-M25",
+            ["Locknut M25, polyamide", "Contramoer M25, polyamide"],
+            None,
+        ),
+        accessory(
+            "EW-GEN-LKN-M32",
+            ["Locknut M32, polyamide", "Contramoer M32, polyamide"],
+            None,
+        ),
+        accessory(
+            "EW-GEN-LKN-M40",
+            ["Locknut M40, polyamide", "Contramoer M40, polyamide"],
+            None,
+        ),
         // A generic cable, so that a new project creates a cable from the starter set alone (tutorial 2).
         Def {
             number: "EW-GEN-CBL-1",
@@ -2373,7 +2413,7 @@ fn accessory(number: &'static str, description: [&'static str; 2], mech: Option<
 /// A generic insulated ferrule (DIN 46228-4) for `csa` mm² (`twin`: two wires of that size): its colour that of the
 /// standard (flagged unverified), its sleeve 8 mm up to 1.5 mm² and 10 mm from 2.5 mm².
 fn ferrule(number: &'static str, description: [&'static str; 2], csa: &str, twin: bool, colour: &str) -> Def {
-    let sleeve = if matches!(csa, "0.5" | "0.75" | "1" | "1.5") {
+    let sleeve = if matches!(csa, "0.25" | "0.34" | "0.5" | "0.75" | "1" | "1.5") {
         "8"
     } else {
         "10"

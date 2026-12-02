@@ -684,6 +684,10 @@ impl Command for AutoFill {
             }
         }
         sort_candidates(tx, &q, self.order, &mut candidates);
+        /// Clearance reserved at both ends of a DIN rail by `layout.auto_fill` (30 mm past the 25 mm M5 fixing
+        /// screw, doc 12 §3.3). Manual `layout.place`/`move`/`place_assembly` remain unrestricted across `[0, L]`.
+        const AUTO_FILL_END_CLEARANCE: i128 = 30_000_000;
+        let usable_end = axis.length.saturating_sub(AUTO_FILL_END_CLEARANCE);
         let mut mem = rail_items(&q, carrier);
         let mut last: Option<RailItem> = None;
         let mut placed: Vec<(Member, Pose3)> = Vec::new();
@@ -693,8 +697,11 @@ impl Command for AutoFill {
                 .map(|(_, d)| measure(tx, &q, std::sync::Arc::clone(d)))
                 .collect();
             let (offsets, item) = block_of(measured.iter().map(|m| &m.item));
-            let floor = last.map_or(i128::MIN, |l| l.s1.saturating_add(min_gap(&l, &item)));
-            let Some(s) = next_fit(&mem, axis.length, &item, floor) else {
+            let start_floor = AUTO_FILL_END_CLEARANCE.saturating_add(min_gap(&BARE, &item));
+            let floor = last.map_or(start_floor, |l| {
+                l.s1.saturating_add(min_gap(&l, &item)).max(start_floor)
+            });
+            let Some(s) = next_fit(&mem, usable_end, &item, floor) else {
                 for (i, d) in &unit {
                     notices[*i] = Some(text!("refusal-layout-fill-no-room", tag(tx, d.id), rail.clone()));
                 }

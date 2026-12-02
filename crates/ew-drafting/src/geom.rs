@@ -314,10 +314,10 @@ impl Buckets {
     }
 }
 
-/// Whether two boxes of texts (or a text's and a body's) meet: their insides overlap by more than the tick each was
-/// rounded outward by (§2.1).
+/// Whether two boxes of texts (or a text's and a body's) meet: their closed rectangles touch or overlap
+/// (`gap(a, b) == 0`, §5.3).
 pub fn texts_meet(a: Rect, b: Rect) -> bool {
-    a.grown(-1).overlaps(b.grown(-1))
+    a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1
 }
 
 /// Whether two boxes stand one over the other rather than side by side: their heights overlap by at most half the

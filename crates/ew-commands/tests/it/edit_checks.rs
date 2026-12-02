@@ -564,13 +564,21 @@ fn off_grid_positions_are_rejected() {
         rejection(e.execute(&split(pt(3 * G + 1, G)))),
         off("the branch point", "x 23.8, y 7.9 mm")
     );
-    e.execute(&split(pt(3 * G, G))).expect("on-grid split point");
+    let split_r = e.execute(&split(pt(3 * G, G))).expect("on-grid split point");
+    let split_branch: Id<Connection> = typed(split_r.outcome.primary.expect("primary"));
+    let first_part: Id<Connection> = split_r
+        .created
+        .iter()
+        .filter(|k| k.0 == Kind::Connection)
+        .map(|k| typed::<Connection>(*k))
+        .find(|c| *c != split_branch)
+        .expect("feed half");
 
     // connection.route on the first part (from the CP of A to the junction at 3G)
-    let c = row(&e, w);
+    let c = row(&e, first_part);
     assert_eq!(c.a, cp(fa, 0));
     let route = |vs: Vec<Pt2>| RouteConnection {
-        connection: w,
+        connection: first_part,
         route: vs,
     };
     let last = *c.route.last().expect("a route");

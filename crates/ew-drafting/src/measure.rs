@@ -155,7 +155,7 @@ pub fn parts_on_parts(page: &DraftPage) -> Vec<(PartId, Option<PartId>)> {
             out.push((p.id, None));
         }
         for o in &solid[i + 1..] {
-            if geom::texts_meet(p.bounds(), o.bounds()) && !pin_on_pin(p, o) {
+            if p.bounds().overlaps(o.bounds()) && !pin_on_pin(p, o) {
                 out.push((p.id, Some(o.id)));
             }
         }

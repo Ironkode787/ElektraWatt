@@ -62,12 +62,20 @@ pub fn wire_marker_part(q: &Q) -> Option<(Option<u8>, Option<u8>)> {
 /// A wire end as a marker names it, seen from the end `from` (doc 13 §5.2): its device or terminal without the
 /// structure the two ends share, and a device's pin (`-101Q1:1`, `-101G1:+#1`); a terminal by its tag alone, its clamp
 /// and side never printed; an end outside the project as the wire list names it (doc 13 §3.2): `ext. L1`, and an open
-/// end `open L1`.
+/// end `open L1` (resolved through `words.ftl` in the project's print language).
 pub fn marker_end_text(q: &Q, end: CpRef, kind: EndKind, from: CpRef) -> String {
     match kind {
         EndKind::Device => {}
-        EndKind::External => return format!("ext. {}", crate::joins::cp_label(q, end)),
-        EndKind::Open => return format!("open {}", crate::joins::cp_label(q, end)),
+        EndKind::External => {
+            let lang = crate::print_language(q);
+            let t = text!("marker-end-ext", crate::joins::cp_label(q, end));
+            return crate::catalogue().text_for(&t, lang.as_ref());
+        }
+        EndKind::Open => {
+            let lang = crate::print_language(q);
+            let t = text!("marker-end-open", crate::joins::cp_label(q, end));
+            return crate::catalogue().text_for(&t, lang.as_ref());
+        }
     }
     let tag = cp_tag_from(q, end, Some(from));
     let terminal = q

@@ -332,6 +332,28 @@ impl Rule for ClampCapacity {
         functions.sort();
         let records = q.get::<WireRecordSet>(());
         let counts = clamp_conductors(&records);
+        let part_number = q
+            .devices()
+            .get(device)
+            .and_then(|d| {
+                d.parts
+                    .iter()
+                    .find_map(|u| {
+                        let printed = ew_derive::printed_part(q, &u.part)?;
+                        let has_clamp = printed.item.cp_pattern.iter().any(|c| {
+                            c.max_conductors.is_some() || c.csa_min.is_some() || c.csa_max.is_some()
+                        });
+                        has_clamp.then(|| printed.item.part_number.as_str().to_owned())
+                    })
+                    .or_else(|| {
+                        d.parts.first().and_then(|u| {
+                            ew_derive::printed_part(q, &u.part)
+                                .map(|p| p.item.part_number.as_str().to_owned())
+                        })
+                    })
+            })
+            .unwrap_or_default();
+        let has_part = if part_number.is_empty() { "no" } else { "yes" };
         let mut out = Vec::new();
         for f in functions {
             for cp in q.get::<FunctionCps>(f).iter() {
@@ -348,6 +370,8 @@ impl Rule for ClampCapacity {
                         label.clone(),
                     )
                     .arg("cp", label.clone())
+                    .arg("has_part", has_part)
+                    .arg("part_number", part_number.clone())
                     .arg("form", form)
                 };
                 let count = counts.get(&at).copied().unwrap_or(0);

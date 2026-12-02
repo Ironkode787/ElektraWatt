@@ -324,6 +324,7 @@ label-goes-wire-both = One at each end of a wire, naming the end it sits on, the
 label-goes-wire-potential = One at each end of a wire, with the name of its potential.
 label-goes-terminal = One on each terminal, a level of its own on a terminal of several, with its designation.
 label-goes-strip = One at the start of each strip, in its end bracket, with the strip's tag; it is printed on the terminals' marker, as the workshop stock holds no marker for an end bracket.
+label-goes-strip-no-bracket = One at the start of each strip, with the strip's tag; it is printed on the terminals' marker.
 label-goes-cable = Two per cable, one at each end of its sheath, with the cable's tag.
 label-goes-device = One per device, on the device where its For column says it stands, with its tag.
 label-goes-device-beside = Two per device, one on the device and one beside it on the plate, where its For column says it stands, with its tag.
@@ -459,3 +460,8 @@ place-on-unknown = on another device, which the project does not name
 ## A bus station's address as a drawing prints it, its address after the word
 bus-node = Node { $p0 }
 bus-node-tbd = Node TBD
+
+## An open item's placeholder value and non-device wire marker end prefixes
+value-tbd = TBD
+marker-end-ext = ext. { $p0 }
+marker-end-open = open { $p0 }

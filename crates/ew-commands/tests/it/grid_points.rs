@@ -244,7 +244,7 @@ fn a_wire_ended_on_an_older_drawing_s_wire_joins_it() {
         .map(|k| typed(*k))
         .expect("a junction");
     assert_eq!(row(&e, junction).at, at);
-    assert_eq!(row(&e, OLD).route, vec![pt(0, Y_GRID), at]);
+    assert_eq!(row(&e, OLD).route, vec![at, pt(8 * G, Y_GRID)]);
 }
 
 /// A command that does not write the wire of an older drawing leaves its numbers as stored.

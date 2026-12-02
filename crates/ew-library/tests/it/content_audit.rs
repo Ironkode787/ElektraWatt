@@ -366,3 +366,78 @@ fn the_audit_names_each_failure_whole() {
         ]
     );
 }
+
+#[test]
+fn starter_terminals_ferrules_locknuts_and_colour_profiles() {
+    let root = repo();
+    // Terminal symbols put CP 0 / Side 1 at the top (y < 0, dir "up") and CP 1 / Side 2 at the bottom.
+    for rel_path in [
+        "content/symbols/ew.iec.terminal.json",
+        "content/symbols/ew.iec.terminal-pe.json",
+        "content/symbols/qet10/ew.iec.terminal@qet10.json",
+        "content/symbols/qet10/ew.iec.terminal-pe@qet10.json",
+    ] {
+        let doc = &records(&root.join(rel_path))[0];
+        let cps = doc["cps"].as_array().expect("terminal cps");
+        assert_eq!(cps.len(), 2, "{rel_path}");
+        assert_eq!(cps[0]["idx"], 0, "{rel_path}");
+        assert_eq!(cps[0]["fn_cp"], 0, "{rel_path}");
+        assert_eq!(cps[0]["dir"], "up", "{rel_path}");
+        assert!(cps[0]["pos"][1].as_i64().unwrap() < 0, "{rel_path}");
+        assert_eq!(cps[1]["idx"], 1, "{rel_path}");
+        assert_eq!(cps[1]["fn_cp"], 1, "{rel_path}");
+        assert_eq!(cps[1]["dir"], "down", "{rel_path}");
+        assert!(cps[1]["pos"][1].as_i64().unwrap() > 0, "{rel_path}");
+    }
+
+    // Colour profiles have no "(verify)" notes remaining.
+    let mut colour_files = Vec::new();
+    files(&root.join("content/profiles/colour"), &mut colour_files);
+    assert!(!colour_files.is_empty());
+    for p in colour_files {
+        let text = std::fs::read_to_string(&p).expect("colour profile");
+        assert!(
+            !text.contains("(verify)"),
+            "{} still contains (verify)",
+            p.display()
+        );
+    }
+
+    // Starter parts ship 0.25/0.34 mm² ferrules, M16..M40 locknuts, and required gland locknut accessories.
+    let mut lib_files = Vec::new();
+    files(
+        &root.join("content/libraries/ew-starter-parts.ewlib/parts"),
+        &mut lib_files,
+    );
+    let mut by_pn: std::collections::BTreeMap<String, Value> = std::collections::BTreeMap::new();
+    for p in lib_files {
+        for doc in records(&p) {
+            if let Some(pn) = doc["part_number"].as_str() {
+                by_pn.insert(pn.to_owned(), doc);
+            }
+        }
+    }
+    for (pn, csa) in [("EW-GEN-FER-0.25", "0.25"), ("EW-GEN-FER-0.34", "0.34")] {
+        let doc = by_pn.get(pn).unwrap_or_else(|| panic!("missing {pn}"));
+        assert_eq!(doc["kind"], "ferrule");
+        assert_eq!(doc["sections"]["ferrule"]["csa_min"], csa);
+        assert_eq!(doc["sections"]["ferrule"]["csa_max"], csa);
+    }
+    for size in ["M16", "M20", "M25", "M32", "M40"] {
+        let lkn_pn = format!("EW-GEN-LKN-{size}");
+        let gld_pn = format!("EW-GEN-GLD-{size}");
+        let lkn = by_pn.get(&lkn_pn).unwrap_or_else(|| panic!("missing {lkn_pn}"));
+        assert_eq!(lkn["kind"], "accessory");
+        let lkn_item_id = lkn["id"].as_str().expect("locknut id");
+        let gld = by_pn.get(&gld_pn).unwrap_or_else(|| panic!("missing {gld_pn}"));
+        let accs = gld["accessories"].as_array().expect("gland accessories");
+        assert!(
+            accs.iter().any(|a| {
+                a["part"]["item"].as_str() == Some(lkn_item_id)
+                    && a.get("required").and_then(Value::as_bool).unwrap_or(true)
+                    && a["per"] == "unit"
+            }),
+            "{gld_pn} does not declare required unit locknut {lkn_pn}: {accs:?}"
+        );
+    }
+}

@@ -193,9 +193,10 @@ pub fn draw_marks(page: &mut DraftPage) {
         for piece in &follow.pieces {
             let Some(at) = a.at(piece.anchor) else { continue };
             let r = piece.rect.moved(at);
-            line = line.union(r);
             if piece.text {
                 texts.push(r);
+            } else {
+                line = line.union(r);
             }
         }
         drawn.push((k, line, texts));

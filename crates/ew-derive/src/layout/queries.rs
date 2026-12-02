@@ -10,6 +10,7 @@
 //! never. Nothing here is stored: a footprint, a label, the unplaced list and an occupancy are derived from the
 //! placement records and the part data each time (doc 12 §2.3, "what is never stored").
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ew_ids::Id;
@@ -230,15 +231,35 @@ fn mountability(q: &Q, dev: Id<Device>) -> Mountability {
     mountability_of_kind(q, dev, &device)
 }
 
+/// Memoised set of device IDs that are the device of an `Enclosure` or a `MountingSurface`, so `Mountable`
+/// avoids scanning both tables for every device queried.
+#[derive(Debug)]
+struct LayoutExemptDevices;
+
+impl Query for LayoutExemptDevices {
+    type Key = ();
+    type Value = BTreeSet<Id<Device>>;
+    const FAMILY: &'static str = "layout_exempt_devices";
+    const POLICY: Policy = Policy::Memo;
+
+    fn run(q: &Q, _: &()) -> Arc<BTreeSet<Id<Device>>> {
+        let mut out = BTreeSet::new();
+        for (_, e) in q.table::<Enclosure>().iter() {
+            out.insert(e.device);
+        }
+        for (_, s) in q.table::<MountingSurface>().iter() {
+            if let Some(d) = s.device {
+                out.insert(d);
+            }
+        }
+        Arc::new(out)
+    }
+}
+
 /// Steps 2 to 9 of [`Mountable`]: what the device is mountable as, wherever it is located.
 fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability {
     // 2
-    let encloses = q.table::<Enclosure>().iter().any(|(_, e)| e.device == dev);
-    let surface = q
-        .table::<MountingSurface>()
-        .iter()
-        .any(|(_, s)| s.device == Some(dev));
-    if encloses || surface {
+    if q.get::<LayoutExemptDevices>(()).contains(&dev) {
         return Mountability::Exempt(Exempt::Layout);
     }
     // 3
@@ -665,6 +686,12 @@ impl Query for StripLayout {
             return Arc::new(out);
         }
         // A strip's own accessories by the terminal they follow: the last whose `seq` is not above their `after_seq`.
+        // Skip end-bracket entries promoted to `strip_bracket` (`BracketFrom::StripAccessory`) so they are not
+        // double-counted inside the strip's own width as well as by `GroupAccessories`.
+        let promoted_bracket = matches!(
+            crate::strip_bracket(q, &strip).map(|b| b.from),
+            Some(crate::BracketFrom::StripAccessory(_))
+        );
         let seqs: Vec<u32> = terminals
             .iter()
             .map(|t| t.aspects.terminal.as_ref().map_or(0, |a| a.seq))
@@ -678,6 +705,9 @@ impl Query for StripLayout {
                     .accessories
                     .iter()
                     .enumerate()
+                    .filter(|(_, x)| {
+                        !promoted_bracket || !crate::accessories::is_strip_end_bracket_accessory(q, x)
+                    })
                     .map(|(i, x)| (i, seqs.iter().rposition(|s| *s <= x.after_seq), x.part.clone()))
                     .collect();
                 v.sort_by_key(|(i, at, _)| (at.map_or(0, |k| k + 1), *i));
@@ -733,7 +763,34 @@ fn shape(q: &Q, device: &Device, part: Option<&PartRef>) -> Shape {
         None => primary_part(q, device),
     };
     let mech = part.as_ref().and_then(|p| mech_of(q, p.copy));
-    let size = mech.and_then(|m| Some((i128::from(m.width?.0), i128::from(m.height?.0))));
+    // Reserve full `sections.fluid.positions` width on DIN rails when valve slots are empty (EW-FL-013), so a
+    // partially populated valve island still reserves rail width for its empty positions without shifting when
+    // valves are later seated (clip offset stays at the head module's own `clip_offset`).
+    let extra_valve_width = part
+        .as_ref()
+        .and_then(|p| q.parts().get(p.copy))
+        .and_then(|c| {
+            c.item
+                .sections
+                .fluid
+                .as_ref()
+                .and_then(|f| f.positions)
+                .or_else(|| {
+                    c.item
+                        .sections
+                        .plc
+                        .as_ref()
+                        .and_then(|p| p.positions.as_ref())
+                        .map(|p| p.count)
+                })
+        })
+        .map_or(0i128, |_| empty_valve_slots_width(q, device.id));
+    let size = mech.and_then(|m| {
+        Some((
+            i128::from(m.width?.0).saturating_add(extra_valve_width),
+            i128::from(m.height?.0),
+        ))
+    });
     Shape {
         size,
         clip: if size.is_some() { clip_offset(mech) } else { (0, 0) },
@@ -750,6 +807,43 @@ fn shape(q: &Q, device: &Device, part: Option<&PartRef>) -> Shape {
         },
         part,
     }
+}
+
+/// Extra DIN-rail width reserved for all valve positions on a valve-terminal module (`sections.fluid.positions`,
+/// EW-FL-013): seated valve/blanking-plate children (which mount `on_parent`) take their own part width (else the
+/// slot width), and each empty slot reserves the width of a seated valve child (or 10 mm default when no valve child
+/// carries a width), so empty slots are never overwritten by neighbouring devices on the rail and filling slots never
+/// shrinks or shifts the head module.
+fn empty_valve_slots_width(q: &Q, module: Id<Device>) -> i128 {
+    const DEFAULT_VALVE_SLOT_WIDTH: i128 = 10_000_000;
+    let slots = q.get::<crate::ValveSlots>(module);
+    if slots.count == 0 {
+        return 0;
+    }
+    let child_width = |d_id: Id<Device>| -> Option<i128> {
+        let d = q.devices().get(d_id)?;
+        let p = primary_part(q, d)?;
+        let w = mech_of(q, p.copy)?.width?.0;
+        (w > 0).then(|| i128::from(w))
+    };
+    let slot_w = slots
+        .slots
+        .iter()
+        .find_map(|s| match s {
+            crate::ValveSlot::Valve { device: v, .. } => child_width(*v),
+            _ => None,
+        })
+        .unwrap_or(DEFAULT_VALVE_SLOT_WIDTH);
+    slots
+        .slots
+        .iter()
+        .map(|s| match s {
+            crate::ValveSlot::Valve { device: d, .. } | crate::ValveSlot::Blank { device: d } => {
+                child_width(*d).unwrap_or(slot_w)
+            }
+            crate::ValveSlot::Empty => slot_w,
+        })
+        .fold(0i128, i128::saturating_add)
 }
 
 /// A point of i128 coordinates as a `Pt2`, `None` outside the `Nm` range.

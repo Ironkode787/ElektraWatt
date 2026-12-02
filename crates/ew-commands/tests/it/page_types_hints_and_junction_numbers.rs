@@ -213,17 +213,17 @@ fn a_hint_onto_a_wire_splits_it_with_a_junction() {
         .filter(|k| k.0 == Kind::Connection)
         .map(|k| typed(*k))
         .collect();
-    assert_eq!(new_wires.len(), 2, "the second half of W and the hint's wire");
+    assert_eq!(new_wires.len(), 2, "the feed half of W and the hint's wire");
     assert_eq!(j.sequence.len(), 3);
-    assert_eq!(j.sequence[0], W);
-    assert!(j.sequence[1..].iter().all(|c| new_wires.contains(c)));
+    assert_eq!(j.sequence[1], W);
+    assert!(new_wires.contains(&j.sequence[0]) && new_wires.contains(&j.sequence[2]));
     let hint_wire = row(&e, j.sequence[2]);
     assert_eq!(hint_wire.b, at_junction(junctions[0]));
     assert_eq!(hint_wire.page, Some(PAGE_102));
-    let first = row(&e, W);
+    let first = row(&e, j.sequence[0]);
     assert_eq!(first.b, at_junction(junctions[0]));
     assert_eq!(first.route, vec![pt(0, 0), pt(2 * G, 0)]);
-    let second = row(&e, j.sequence[1]);
+    let second = row(&e, W);
     assert_eq!(second.a, at_junction(junctions[0]));
     assert_eq!(second.b, cp(FN_102F2, 5));
 }

@@ -90,6 +90,71 @@ pub fn split_connection(
     Ok(new_id)
 }
 
+/// Plans a branch split of `connection` at a new junction (doc 08 §3.8): returns `(keep_second, feed_first)`.
+///
+/// - `keep_second`: `false` keeps `connection`'s ID on `w.a → J`, `true` keeps it on `J → w.b`.
+/// - `feed_first`: `true` puts the `w.a → J` half first (arm 0, feed arm) in the new junction's sequence,
+///   `false` puts `J → w.b` first.
+///
+/// A wire resolved at a hub is carried by its non-feed arm's connection touching the physical end
+/// (`arm.path.conns.last()`). Keeping `connection`'s ID on the arm-1 half that touches an end CP preserves
+/// `PhysicalWire.id` (`carrier`) across a branch split so `CommittedRoute` (`v5::route_id(wire.id)`) and
+/// frozen wire numbers on `connection` are never orphaned.
+pub(crate) fn branch_split_plan(tx: &TxBuilder<'_>, connection: Id<Connection>) -> (bool, bool) {
+    let Some(w) = tx.get::<Connection>(connection) else {
+        return (true, true);
+    };
+    let is_junction = |e: &Endpoint| match e {
+        Endpoint::Junction(j) => Some(*j),
+        _ => None,
+    };
+    let is_feed_of = |j: Id<Junction>| {
+        tx.get::<Junction>(j)
+            .is_some_and(|row| row.sequence.first() == Some(&connection))
+    };
+    let is_transparent_ip = |e: &Endpoint| match e {
+        Endpoint::Cp(f, _) => tx.get::<ew_schema::Function>(*f).is_some_and(|func| {
+            matches!(
+                &func.kind,
+                ew_schema::FunctionKind::Ip(spec) if spec.external.is_none()
+            )
+        }),
+        _ => false,
+    };
+    match (is_junction(&w.a), is_junction(&w.b)) {
+        (Some(ja), None) => {
+            if is_feed_of(ja) {
+                (true, false)
+            } else {
+                (true, true)
+            }
+        }
+        (None, Some(jb)) => {
+            if is_feed_of(jb) {
+                (false, true)
+            } else {
+                (false, false)
+            }
+        }
+        (Some(ja), Some(jb)) => {
+            if is_feed_of(jb) {
+                (false, true)
+            } else if is_feed_of(ja) {
+                (true, false)
+            } else {
+                (false, true)
+            }
+        }
+        (None, None) => {
+            if is_transparent_ip(&w.b) && !is_transparent_ip(&w.a) {
+                (false, false)
+            } else {
+                (true, true)
+            }
+        }
+    }
+}
+
 /// Whether the From end of the physical wire that `connection` is part of (doc 08 §3.8: the end its number is
 /// counted from) lies beyond the connection's `b` end, in the snapshot before the transaction. A device put onto
 /// the wire then leaves the wire's record on the part to `b`, so that its number stays where the page printed it

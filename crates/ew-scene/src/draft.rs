@@ -1087,7 +1087,7 @@ impl Builder<'_> {
         let horizontal = m.angle != Angle2(90_000);
         let cps = crate::page::cp_map(view);
         let page = page_rect(view);
-        let crossings: Vec<(WireId, Nm, &str)> = mark
+        let mut crossings: Vec<(WireId, Nm, &str)> = mark
             .cores
             .iter()
             .filter_map(|(id, core)| {
@@ -1097,6 +1097,7 @@ impl Builder<'_> {
                 Some((WireId(id.as_uuid()), along, core.as_str()))
             })
             .collect();
+        crossings.sort_by_key(|(wire, along, _)| (*along, *wire));
         let mine = if horizontal { m.at.x } else { m.at.y };
         let lo = crossings.iter().map(|c| c.1).min().unwrap_or(mine) - MARKER_REACH;
         let hi = crossings.iter().map(|c| c.1).max().unwrap_or(mine) + MARKER_REACH;
@@ -1107,6 +1108,31 @@ impl Builder<'_> {
                 Pt2::new(m.at.x, along)
             }
         };
+        let step_nm = i128::from(view.grid.num()) / i128::from(view.grid.den());
+        let min_pitch = crossings
+            .windows(2)
+            .map(|w| i128::from(w[1].1.0 - w[0].1.0).abs())
+            .filter(|&d| d > 0)
+            .min();
+        let tight_horiz = horizontal
+            && (min_pitch.is_some_and(|p| p <= 2 * step_nm)
+                || crossings.windows(2).any(|w| {
+                    if w[0].2.is_empty() {
+                        return false;
+                    }
+                    let p = on_line(w[0].1);
+                    let probe = Text::plain(
+                        w[0].2,
+                        Pt2::new(p.x + CABLE_TICK + CABLE_TEXT_GAP, p.y - CABLE_TEXT_GAP),
+                        Angle2::ZERO,
+                        Align::BottomLeft,
+                        MARKER_STYLE,
+                        entity,
+                    );
+                    self.box_of(&probe)
+                        .is_some_and(|b| b.max().x + CABLE_TEXT_GAP >= w[1].1)
+                }));
+        let tight_vert = !horizontal && min_pitch.is_some_and(|p| p <= 2 * step_nm);
         let stroke = wire_stroke(view.grid);
         let (start, end) = (on_line(lo), on_line(hi));
         ctx.ops.push(Op::Path(
@@ -1114,6 +1140,7 @@ impl Builder<'_> {
         ));
         let mut line = Rect::from_points(start, end);
         // It follows its wires: its line's ends past the outer crossings, a tick and a core name at each crossing.
+        // Core-name boxes stay out of `line` (they remain FixedText obstacles so `m.line.centre()` stays on the bar).
         let mut pieces = vec![
             (
                 Anchor::First,
@@ -1126,6 +1153,7 @@ impl Builder<'_> {
                 false,
             ),
         ];
+        let mut core_idx: usize = 0;
         for (wire, along, core) in &crossings {
             let p = on_line(*along);
             let (a, b) = (
@@ -1141,18 +1169,44 @@ impl Builder<'_> {
             if core.is_empty() {
                 continue;
             }
-            // Beside its own wire, just past the stroke's upper end.
-            let name = Text::plain(
-                core,
-                Pt2::new(p.x + CABLE_TICK + CABLE_TEXT_GAP, p.y - CABLE_TEXT_GAP),
-                Angle2::ZERO,
-                Align::BottomLeft,
-                MARKER_STYLE,
-                entity,
-            )
-            .of_mark();
+            let odd = core_idx % 2 == 1;
+            core_idx += 1;
+            let (at, angle, align, knockout) = if tight_horiz {
+                if odd {
+                    (
+                        Pt2::new(p.x + CABLE_TEXT_GAP, p.y + CABLE_TICK + CABLE_TEXT_GAP),
+                        Angle2(90_000),
+                        Align::TopRight,
+                        true,
+                    )
+                } else {
+                    (
+                        Pt2::new(p.x + CABLE_TEXT_GAP, p.y - CABLE_TICK - CABLE_TEXT_GAP),
+                        Angle2(90_000),
+                        Align::TopLeft,
+                        true,
+                    )
+                }
+            } else if tight_vert && odd {
+                (
+                    Pt2::new(p.x - CABLE_TICK - CABLE_TEXT_GAP, p.y - CABLE_TEXT_GAP),
+                    Angle2::ZERO,
+                    Align::BottomRight,
+                    false,
+                )
+            } else {
+                (
+                    Pt2::new(p.x + CABLE_TICK + CABLE_TEXT_GAP, p.y - CABLE_TEXT_GAP),
+                    Angle2::ZERO,
+                    Align::BottomLeft,
+                    false,
+                )
+            };
+            let mut name = Text::plain(core, at, angle, align, MARKER_STYLE, entity);
+            if !knockout {
+                name = name.of_mark();
+            }
             if let Some(b) = self.box_of(&name) {
-                line = line.union(b);
                 pieces.push((Anchor::Crossing(*wire), b, true));
             }
             self.fixed(ctx, name, None);

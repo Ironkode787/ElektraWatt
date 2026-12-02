@@ -497,6 +497,43 @@ fn drawn(tx: &TxBuilder<'_>, f: Id<ew_schema::Function>) -> bool {
     !tx.reps_of_function(f).is_empty()
 }
 
+/// The seated child valve and supply representations on `rep.page` that belong to a valve-terminal slotted
+/// manifold box `rep` (empty for any other representation). Used by `rep.move` so moving a manifold box
+/// moves its seated valves and supply together with their attached tubes.
+pub(crate) fn seated_reps_of_box(tx: &TxBuilder<'_>, rep: &Representation) -> Vec<Id<Representation>> {
+    if !rep.box_.as_ref().is_some_and(|b| b.slots.is_some()) {
+        return Vec::new();
+    }
+    let Some(terminal) = crate::commands::device::drawn_functions(rep)
+        .into_iter()
+        .filter_map(|f| tx.get::<ew_schema::Function>(f).and_then(|func| func.device))
+        .find(|d| is_terminal(tx, *d))
+    else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (_, _, holder) in cells_in(tx, terminal) {
+        let Some(valve) = holder.filter(|h| is_valve_device(tx, *h)) else {
+            continue;
+        };
+        for r in reps_on(tx, valve, rep.page, true) {
+            out.push(r.id);
+        }
+    }
+    if let Some(supply) = supply_of(tx, terminal) {
+        let mut reps = tx.reps_of_function(supply);
+        reps.sort();
+        if let Some(r) = reps
+            .into_iter()
+            .filter_map(|r| tx.get::<Representation>(r))
+            .find(|r| r.page == rep.page && r.box_.is_none())
+        {
+            out.push(r.id);
+        }
+    }
+    out
+}
+
 /// The symbols of a valve terminal's valves and its supply on the pages where the terminal is drawn as its positions:
 /// the valves' functions made first, as normaliser N-FL-1 makes them, so that a valve that has just taken
 /// a position is drawn in the same step. On each such page every representation of a valve function of the valve

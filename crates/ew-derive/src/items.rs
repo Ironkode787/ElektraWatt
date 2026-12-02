@@ -490,9 +490,13 @@ pub fn connection_number(q: &Q, c: Id<Connection>) -> Option<String> {
 }
 
 /// `page_wire_numbers(page)`: the printed wire number label of each electrical connection on `page`
-/// (`drawing.wire_numbers` aside, read by [`connection_number`]). Every connection keeps the first wire it stands for
-/// in numbering order, and any wire that has at least one drawn stretch on `page` whose stretches are all led by
-/// earlier-numbered wires is appended after `", "` on its longest drawn stretch on `page`. Policy Cold.
+/// (`drawing.wire_numbers` aside, read by [`connection_number`]). Drawn electrical connections on `page`
+/// (`len > 0`, non-fluid, non-core, non-bridge, with at least one numbered wire) are partitioned into maximal
+/// connected runs sharing the same first wire in numbering order (joined at shared endpoints). Each run prints
+/// its first wire number once, on its single longest drawn segment (tie-broken by `stretch_geom`, then ID).
+/// Any numbered wire present on `page` that is never a run's lead wire is appended once after `", "` (in
+/// numbering order) to the label-bearing segment of the run whose segments carrying that wire have the greatest
+/// combined drawn length. Policy Cold.
 #[derive(Debug)]
 pub struct PageWireNumbers;
 
@@ -500,9 +504,11 @@ type StretchGeom = (i64, i64, i64, i64, (i64, i64), (i64, i64), usize);
 
 struct PageStretch {
     cid: Id<Connection>,
+    lead: Id<Connection>,
     wires: Vec<(usize, Id<Connection>)>,
     len: i128,
     geom: StretchGeom,
+    ends: [Option<ew_model::EndpointKey>; 2],
 }
 
 fn stretch_geom(pts: &[Pt2]) -> (i128, StretchGeom) {
@@ -529,16 +535,17 @@ impl Query for PageWireNumbers {
     fn run(q: &Q, key: &Id<Page>) -> Arc<BTreeMap<Id<Connection>, String>> {
         let numbers = q.get::<crate::WireNumbers>(());
         let conns = q.connections();
-        let mut assigned: BTreeMap<Id<Connection>, Vec<Id<Connection>>> = BTreeMap::new();
         let mut stretches: Vec<PageStretch> = Vec::new();
-        let mut printed: BTreeSet<Id<Connection>> = BTreeSet::new();
         let mut on_page: Vec<(usize, Id<Connection>)> = Vec::new();
 
         for cid in q.idx().connections_by_page(*key) {
             let Some(c) = conns.get(cid) else {
                 continue;
             };
-            if matches!(c.kind, ConnectionKind::Fluid(_)) {
+            if matches!(
+                c.kind,
+                ConnectionKind::Fluid(_) | ConnectionKind::Core(_) | ConnectionKind::Bridge(_)
+            ) {
                 continue;
             }
             let mut wires: Vec<(usize, Id<Connection>)> = q
@@ -551,20 +558,63 @@ impl Query for PageWireNumbers {
             if wires.is_empty() {
                 continue;
             }
-            assigned.insert(cid, vec![wires[0].1]);
             let Some(pts) = crate::drawn_path::stretch_points(q, c, *key) else {
                 continue;
             };
             let (len, geom) = stretch_geom(&pts);
             if len > 0 {
-                printed.insert(wires[0].1);
                 on_page.extend(wires.iter().copied());
                 stretches.push(PageStretch {
                     cid,
+                    lead: wires[0].1,
                     wires,
                     len,
                     geom,
+                    ends: [ew_model::EndpointKey::of(&c.a), ew_model::EndpointKey::of(&c.b)],
                 });
+            }
+        }
+
+        // Partition drawn stretches into maximal connected runs sharing the same lead wire.
+        let mut by_end: BTreeMap<(Id<Connection>, ew_model::EndpointKey), Vec<usize>> = BTreeMap::new();
+        for (i, s) in stretches.iter().enumerate() {
+            for end in s.ends.into_iter().flatten() {
+                by_end.entry((s.lead, end)).or_default().push(i);
+            }
+        }
+        let mut visited = vec![false; stretches.len()];
+        let mut runs: Vec<(usize, Vec<usize>)> = Vec::new();
+        let mut assigned: BTreeMap<Id<Connection>, Vec<Id<Connection>>> = BTreeMap::new();
+        let mut printed: BTreeSet<Id<Connection>> = BTreeSet::new();
+        for start in 0..stretches.len() {
+            if visited[start] {
+                continue;
+            }
+            let lead = stretches[start].lead;
+            let mut stack = vec![start];
+            let mut comp = Vec::new();
+            visited[start] = true;
+            while let Some(i) = stack.pop() {
+                comp.push(i);
+                for end in stretches[i].ends.into_iter().flatten() {
+                    if let Some(nbrs) = by_end.get(&(lead, end)) {
+                        for &j in nbrs {
+                            if !visited[j] {
+                                visited[j] = true;
+                                stack.push(j);
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(rep) = comp
+                .iter()
+                .copied()
+                .min_by_key(|&i| (Reverse(stretches[i].len), stretches[i].geom, stretches[i].cid))
+            {
+                assigned.insert(stretches[rep].cid, vec![lead]);
+                printed.insert(lead);
+                runs.push((rep, comp));
             }
         }
 
@@ -574,12 +624,26 @@ impl Query for PageWireNumbers {
             if printed.contains(&w) {
                 continue;
             }
-            if let Some(best) = stretches
+            if let Some((rep, _)) = runs
                 .iter()
-                .filter(|s| s.wires.iter().any(|(_, x)| *x == w))
-                .min_by_key(|s| (Reverse(s.len), s.geom, s.cid))
+                .filter_map(|(rep, members)| {
+                    let sum: i128 = members
+                        .iter()
+                        .filter(|&&i| stretches[i].wires.iter().any(|(_, x)| *x == w))
+                        .map(|&i| stretches[i].len)
+                        .sum();
+                    (sum > 0).then_some((*rep, sum))
+                })
+                .min_by_key(|&(rep, sum)| {
+                    (
+                        Reverse(sum),
+                        Reverse(stretches[rep].len),
+                        stretches[rep].geom,
+                        stretches[rep].cid,
+                    )
+                })
             {
-                if let Some(list) = assigned.get_mut(&best.cid) {
+                if let Some(list) = assigned.get_mut(&stretches[rep].cid) {
                     list.push(w);
                 }
             }

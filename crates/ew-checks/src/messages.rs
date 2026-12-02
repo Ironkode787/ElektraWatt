@@ -66,15 +66,19 @@ fn bundle_with(lang: &str, comma: Option<bool>) -> Option<&'static Language> {
         Some(true) => (1, |_, text| ew_l10n::render::decimal_with_comma(text)),
         Some(false) => (2, |_, text| text.to_owned()),
     };
-    CATALOGUES[i]
-        .get_or_init(|| {
-            ew_l10n::render::Catalogue::new(
-                &[crate::SOURCES, ew_derive::SOURCES],
-                &[("DECIMAL", decimal)],
-                true,
-            )
-        })
-        .language(lang)
+    let catalogue = CATALOGUES[i].get_or_init(|| {
+        ew_l10n::render::Catalogue::new(
+            &[crate::SOURCES, ew_derive::SOURCES],
+            &[("DECIMAL", decimal)],
+            true,
+        )
+    });
+    let resolved = lang
+        .parse::<ew_mltext::LangTag>()
+        .ok()
+        .map(|t| ew_l10n::render::language_for(Some(&t), LANGUAGES))
+        .unwrap_or(lang);
+    catalogue.language(resolved)
 }
 
 /// The parse errors of the shipped resources, per language (empty when every resource parses): for the tests.

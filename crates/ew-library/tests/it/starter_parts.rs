@@ -84,7 +84,9 @@ const VERSION: &str = "0.1.0";
 /// 0.24.1 since the starter valve terminals EW-GEN-VTM-1 and EW-GEN-VTM-2 carry L+ and M supply pins and their clamp
 /// data.
 /// 0.24.2 since the earth stud EW-GEN-EST-6 says it is fixed in a tapped hole M6.
-const LIBRARY_VERSION: &str = "0.24.2";
+/// 0.25.0 since the 0.25 and 0.34 mm² ferrules and M16–M40 locknuts were added and EW-GEN-GLD-M16..M40 name their
+/// required locknut accessories.
+const LIBRARY_VERSION: &str = "0.25.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -140,10 +142,15 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-VLV-3", "0.1.2"),
     ("EW-GEN-AIR-1", "0.1.2"),
     ("EW-GEN-EST-6", "0.1.3"),
+    ("EW-GEN-GLD-M16", "0.1.2"),
+    ("EW-GEN-GLD-M20", "0.1.2"),
+    ("EW-GEN-GLD-M25", "0.1.2"),
+    ("EW-GEN-GLD-M32", "0.1.2"),
+    ("EW-GEN-GLD-M40", "0.1.2"),
 ];
 
 /// The accessories of part `number` (doc 07 §2.5, §9.2): the terminals' end plate per strip and end bracket per rail
-/// group, the duct's cover per metre.
+/// group, the duct's cover per metre, and each cable gland's required metric locknut.
 fn accessories(number: &str) -> Option<Value> {
     let acc = |part: &str, per: &str, kind: Option<&str>| {
         let mut a = json!({"part": part_ref(part), "qty": "1", "per": per});
@@ -162,6 +169,11 @@ fn accessories(number: &str) -> Option<Value> {
             acc("EW-GEN-EB-1", "rail_group", Some("end_clamp")),
         ])),
         "EW-GEN-DUCT-1" => Some(json!([acc("EW-GEN-COV-40", "unit", None)])),
+        "EW-GEN-GLD-M16" => Some(json!([acc("EW-GEN-LKN-M16", "unit", None)])),
+        "EW-GEN-GLD-M20" => Some(json!([acc("EW-GEN-LKN-M20", "unit", None)])),
+        "EW-GEN-GLD-M25" => Some(json!([acc("EW-GEN-LKN-M25", "unit", None)])),
+        "EW-GEN-GLD-M32" => Some(json!([acc("EW-GEN-LKN-M32", "unit", None)])),
+        "EW-GEN-GLD-M40" => Some(json!([acc("EW-GEN-LKN-M40", "unit", None)])),
         _ => None,
     }
 }

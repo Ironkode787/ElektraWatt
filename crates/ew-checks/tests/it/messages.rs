@@ -705,3 +705,13 @@ fn nl_nl_words_the_uniqueness_rules_the_bus_ends_and_the_conflicts() {
         )
     );
 }
+
+#[test]
+fn short_language_tag_nl_resolves_to_nl_nl() {
+    let m = model(vec![strip(1, 1), terminal(2, 1, 1, "1"), terminal(3, 1, 2, "1")]);
+    let dup = one(&m, "EW-TERM-002");
+    assert_eq!(render(&dup, "nl"), render(&dup, "nl-NL"));
+    assert_eq!(title("EW-TERM-002", "nl"), title("EW-TERM-002", "nl-NL"));
+    assert_eq!(hint("EW-TERM-002", "nl"), hint("EW-TERM-002", "nl-NL"));
+    assert_eq!(render(&dup, "en"), render(&dup, "en-GB"));
+}

@@ -243,3 +243,49 @@ fn qualities_compare_by_faults_then_unrouted_then_cost() {
     assert!(good.better_than(&unrouted));
     assert!(!unrouted.better_than(&good));
 }
+
+/// Closed-box `texts_meet` flags flush (zero-gap) contact between texts as a clash, while `parts_on_parts`
+/// allows abutting part bodies that only share an edge.
+#[test]
+fn closed_box_texts_meet_and_abutting_parts_do_not_fault() {
+    let mut b = Page::new(60, 40);
+    // Two parts whose bodies share x = s(11) without interior overlap.
+    b.part("A", p(10, 10), (p(-1, 0), p(1, 4)), &[]);
+    b.part("B", p(12, 10), (p(-1, 0), p(1, 4)), &[]);
+    let q_parts = measure(&b.page);
+    assert_eq!(
+        q_parts.findings.parts_on_parts,
+        Vec::new(),
+        "abutting parts share only a boundary"
+    );
+
+    // A label flush against a fixed text (a.x1 == b.x0, zero gap): closed-box texts_meet flags it as a clash.
+    let mut t = Page::new(60, 40);
+    let k1 = t.part("K1", p(10, 10), (p(-1, 0), p(1, 2)), &[]);
+    let lbl = t.label(
+        ew_drafting::Owner::Part(k1),
+        0,
+        ew_drafting::LabelKind::Data,
+        (40, 12),
+        ew_drafting::Places::At(vec![ew_drafting::Pt::new(-60, 0)]),
+    );
+    let at = p(10, 10).plus(ew_drafting::Pt::new(-60, 0));
+    // Cover all fallback places except the flush spot by making a fixed text flush at right edge `at.x + 40`,
+    // and check directly via `ew_drafting::measure`: if we put fixed texts on all alternatives, flush is counted.
+    t.page.fixed_texts.push(FixedText {
+        owner: id("flush"),
+        rect: Rect {
+            x0: at.x + 40,
+            y0: at.y,
+            x1: at.x + 80,
+            y1: at.y + 12,
+        },
+    });
+    // Because the first place touches `flush` at x = at.x + 40, settle_labels moves the label away from rank 0!
+    let settled = ew_drafting::settle_labels(&t.page);
+    let moved = settled.iter().find(|s| s.id == lbl).expect("settled");
+    assert!(
+        moved.rank > 0,
+        "flush contact (x1 == x0) must reject rank 0 under closed-box texts_meet: {moved:?}"
+    );
+}

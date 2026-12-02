@@ -326,3 +326,157 @@ fn an_image_item_is_drawn_in_the_symbols_layer_without_bytes() {
     let labels = page_display_list(&v, Layer::Labels, bundled(), builtin());
     assert!(labels.list.items.is_empty(), "an image has no label");
 }
+
+/// Tight-pitch horizontal cable mark rotates core names 90°, staggers them above/below the bar with no overlap,
+/// emits wire knockouts for the core labels, and keeps core text boxes out of the draft `Mark.line`.
+#[test]
+fn tight_pitch_cable_mark_rotates_core_names_emits_knockouts_and_excludes_from_mark_line() {
+    use ew_scene::page::{ConnectionView, JunctionView};
+    use ew_schema::{Connection, Junction};
+    use ew_units::{Angle2, Pt2, Rect};
+
+    let step = Grid::QET_10PX.at(1).expect("step").0; // 2_645_833 nm (tight 1-step pitch)
+    let x0 = Grid::QET_10PX.at(30).unwrap().0;
+    let y_bar = Grid::QET_10PX.at(20).unwrap().0;
+    let y_top = Grid::QET_10PX.at(10).unwrap().0;
+    let y_bot = Grid::QET_10PX.at(30).unwrap().0;
+
+    let mut conns = Vec::new();
+    let mut junctions = Vec::new();
+    let mut cores = Vec::new();
+    for (i, name) in ["BK", "BU", "GNYE"].into_iter().enumerate() {
+        let cid = 0x51 + i as u128;
+        let ja = 0x60 + i as u128;
+        let jb = 0x70 + i as u128;
+        let x = x0 + (i as i64) * step;
+        for (jid, y) in [(ja, y_top), (jb, y_bot)] {
+            let j: Junction = serde_json::from_value(json!({
+                "id": uuid(jid), "page": uuid(PAGE), "at": [x, y], "style": "dot", "sequence": [uuid(cid)],
+            }))
+            .unwrap();
+            junctions.push(JunctionView {
+                junction: Arc::new(j),
+                symbol: None,
+            });
+        }
+        let c: Connection = serde_json::from_value(json!({
+            "id": uuid(cid),
+            "page": uuid(PAGE),
+            "a": {"junction": uuid(ja)},
+            "b": {"junction": uuid(jb)},
+            "route": [[x, y_top], [x, y_bot]],
+        }))
+        .unwrap();
+        conns.push(ConnectionView {
+            connection: Arc::new(c),
+            marker: None,
+            number: None,
+        });
+        cores.push((ew_ids::Id::from_uuid(Uuid::from_u128(cid)), name.to_owned()));
+    }
+
+    let mut iv = item(
+        0x41,
+        json!({"wire_marker": {"connections": [uuid(0x51), uuid(0x52), uuid(0x53)], "at": [x0 + step, y_bar], "fields": []}}),
+        "",
+        true,
+    );
+    iv.cable = Some(ew_derive::CableMark {
+        tag: "-1W1".to_owned(),
+        kind: "3G1.5".to_owned(),
+        cores,
+    });
+    let v = PageView {
+        connections: conns,
+        junctions,
+        items: vec![iv],
+        ..blank_page(PAGE)
+    };
+    let labels = page_display_list(&v, Layer::Labels, bundled(), builtin());
+
+    let core_runs: Vec<_> = labels
+        .list
+        .items
+        .iter()
+        .filter_map(|i| match &i.kind {
+            ItemKind::Glyphs(run) if ["BK", "BU", "GNYE"].contains(&run.text.as_str()) => Some(run),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(core_runs.len(), 3, "all three core names drawn");
+    for run in &core_runs {
+        assert_eq!(
+            run.transform.angle,
+            Angle2(90_000),
+            "tight-pitch core {} rotated 90°",
+            run.text
+        );
+    }
+    // Staggered above/below bar: BK and GNYE above (max.y < y_bar), BU below (min.y > y_bar), and pairwise disjoint.
+    let boxes: Vec<(&str, Rect)> = core_runs
+        .iter()
+        .map(|run| {
+            let b = run
+                .layout_quad()
+                .into_iter()
+                .map(Rect::from_point)
+                .reduce(Rect::union)
+                .unwrap();
+            (run.text.as_str(), b)
+        })
+        .collect();
+    let box_of = |name: &str| boxes.iter().find(|(n, _)| *n == name).unwrap().1;
+    assert!(box_of("BK").max().y < Nm(y_bar), "BK above bar");
+    assert!(box_of("BU").min().y > Nm(y_bar), "BU below bar");
+    assert!(box_of("GNYE").max().y < Nm(y_bar), "GNYE above bar");
+    for (i, (na, a)) in boxes.iter().enumerate() {
+        for (nb, b) in &boxes[i + 1..] {
+            let disjoint = a.max().x <= b.min().x
+                || b.max().x <= a.min().x
+                || a.max().y <= b.min().y
+                || b.max().y <= a.min().y;
+            assert!(disjoint, "core texts {na} and {nb} overlap: {a:?} vs {b:?}");
+        }
+    }
+    // Add a horizontal wire behind BK's rotated label to confirm tight-pitch core labels emit wire knockouts.
+    let cross_y = (box_of("BK").min().y.0 + box_of("BK").max().y.0) / 2;
+    let mut v_cross = v.clone();
+    for (jid, x) in [(0x81u128, x0 - step), (0x82u128, x0 + 4 * step)] {
+        let j: Junction = serde_json::from_value(json!({
+            "id": uuid(jid), "page": uuid(PAGE), "at": [x, cross_y], "style": "dot", "sequence": [uuid(0x80)],
+        }))
+        .unwrap();
+        v_cross.junctions.push(JunctionView {
+            junction: Arc::new(j),
+            symbol: None,
+        });
+    }
+    let cross_c: Connection = serde_json::from_value(json!({
+        "id": uuid(0x80),
+        "page": uuid(PAGE),
+        "a": {"junction": uuid(0x81)},
+        "b": {"junction": uuid(0x82)},
+        "route": [[x0 - step, cross_y], [x0 + 4 * step, cross_y]],
+    }))
+    .unwrap();
+    v_cross.connections.push(ConnectionView {
+        connection: Arc::new(cross_c),
+        marker: None,
+        number: None,
+    });
+    let labels_cross = page_display_list(&v_cross, Layer::Labels, bundled(), builtin());
+    assert!(
+        !labels_cross.knockouts.is_empty(),
+        "tight-pitch core names should emit wire knockouts when a wire passes behind them"
+    );
+    // Draft Mark.line must stay at bar+tick height (±CABLE_TICK ≈ 8 ticks), not inflated by tall rotated core labels.
+    let draft = labels.draft.as_ref().expect("draft page");
+    assert_eq!(draft.marks.len(), 1);
+    let ticks = ew_scene::ticks::Ticks::of(v.grid);
+    let bar_y = ticks.point(Pt2::new(Nm(x0), Nm(y_bar))).0.y;
+    assert!(
+        (draft.marks[0].line.y0 - bar_y).abs() <= 10 && (draft.marks[0].line.y1 - bar_y).abs() <= 10,
+        "Mark.line inflated by core texts: {:?} vs bar_y={bar_y}",
+        draft.marks[0].line
+    );
+}
