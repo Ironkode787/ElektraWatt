@@ -39,7 +39,6 @@ what the owner's test of 0.3.5 finds is added here.
 
 #### A command's words
 
-- FT-2138 `ew-scene, ew-library`: A strip segment draws a terminal's side 1 at the top, a terminal drawn alone has side 1 at the bottom. Left in the backlog round (2026-11-25): turning either side moves side 1 under the wires already drawn to it, the strip segment's on every project's strip pages, the starter symbols' (`ew.iec.terminal`, `ew.iec.terminal-pe`, a new version) on the sample's 18 terminals of pages 101 to 103, whose supply wires would then enter on the far side; it needs a decision on redrawing those.
 
 ### The placer and the router
 
