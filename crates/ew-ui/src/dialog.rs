@@ -139,7 +139,12 @@ pub(crate) fn show_sized(
             let title = ui.label(crate::components::title(&t, &spec.title));
             let name = spec.title.clone();
             title.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &name));
-            let fixed = ui.cursor().top() - top + footer_height;
+            let refusal_height = if refusal.is_some() {
+                t.size_row + t.space_3
+            } else {
+                0.0
+            };
+            let fixed = ui.cursor().top() - top + footer_height + refusal_height;
             egui::ScrollArea::vertical()
                 .id_salt("ew-dialog-body")
                 .max_height(body_height(max_height, t.space_5, fixed, t.size_row))

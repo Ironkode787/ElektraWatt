@@ -487,14 +487,29 @@ impl ShellModel {
         self.commit_text(&key, &value, choice)
     }
 
+    /// Current JSON value of `project.settings.extra[member]`, if a project is open and holds it.
+    fn project_setting_extra(&self, member: &str) -> Option<Value> {
+        let project = self.project.as_ref()?;
+        project
+            .session
+            .query()
+            .project()
+            .settings
+            .extra
+            .get(member)
+            .cloned()
+    }
+
     /// Opens a structured picker/form dialog for `project/settings.size_profile`, `colour_profile`, or `numbering`
     /// (doc 16 §9.2), pre-populated from the current value instead of raw JSON editing.
     fn open_standard_editor(&mut self, key: &str, current: &RowValue) -> Outcome {
         use crate::shell::{Dialog, FormDialog, FormField, choices};
-        let json = match current {
-            RowValue::One { json, .. } => Some(json),
-            _ => None,
+        let member = key.strip_prefix("project/settings.").unwrap_or("");
+        let owned = match current {
+            RowValue::One { json, .. } => Some(json.clone()),
+            _ => self.project_setting_extra(member),
         };
+        let json = owned.as_ref().filter(|v| !v.is_null());
         let form = match key {
             "project/settings.size_profile" => {
                 let mut control = "0.75".to_owned();
@@ -510,11 +525,27 @@ impl ShellModel {
                         }
                     }
                 }
+                let profile_value = if json.is_some() { "sample" } else { "default" };
+                let options = [
+                    ("sample", key!("choice-size-sample")),
+                    ("default", key!("choice-size-default")),
+                ]
+                .into_iter()
+                .map(|(v, k)| (v.to_owned(), strings::text(k).to_owned()))
+                .collect();
                 FormDialog {
                     action: "project.size_profile",
                     title_key: key!("wizard-field-size"),
                     ok_key: key!("dialog-apply"),
                     fields: vec![
+                        FormField {
+                            label: None,
+                            name: "profile".into(),
+                            label_key: key!("wizard-field-size"),
+                            choices: &choices::NONE,
+                            options,
+                            value: profile_value.to_owned(),
+                        },
                         FormField {
                             label: None,
                             name: "csa_control".into(),
@@ -540,14 +571,15 @@ impl ShellModel {
                 let current_key = json
                     .and_then(|v| v.get("key"))
                     .and_then(Value::as_str)
-                    .unwrap_or("default");
+                    .unwrap_or("");
                 let selected = match current_key {
+                    "" | "default" if json.is_none() => "default",
                     k if k.contains("60204") => "en60204-machine",
                     k if k.contains("60445") => "iec60445-installation",
-                    "" | "default" => "default",
-                    _ => "sample",
+                    "ew.sample" | "sample" => "sample",
+                    _ => "custom",
                 };
-                let options = [
+                let mut options: Vec<(String, String)> = [
                     ("sample", key!("choice-colour-sample")),
                     ("en60204-machine", key!("choice-colour-en60204-machine")),
                     (
@@ -559,6 +591,16 @@ impl ShellModel {
                 .into_iter()
                 .map(|(v, k)| (v.to_owned(), strings::text(k).to_owned()))
                 .collect();
+                if selected == "custom" {
+                    let custom_label = json
+                        .and_then(|v| v.get("name"))
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .or((!current_key.is_empty()).then_some(current_key))
+                        .unwrap_or("custom")
+                        .to_owned();
+                    options.insert(0, ("custom".to_owned(), custom_label));
+                }
                 FormDialog {
                     action: "project.colour_profile",
                     title_key: key!("wizard-field-colour"),
@@ -576,10 +618,16 @@ impl ShellModel {
                 }
             }
             "project/settings.numbering" => {
-                let scheme = json
-                    .and_then(|v| v.get("schemes"))
-                    .and_then(Value::as_array)
-                    .and_then(|a| a.first());
+                let default_key = json.and_then(|v| v.get("default")).and_then(Value::as_str);
+                let schemes = json.and_then(|v| v.get("schemes")).and_then(Value::as_array);
+                let scheme = schemes.and_then(|a| {
+                    default_key
+                        .and_then(|dk| {
+                            a.iter()
+                                .find(|s| s.get("key").and_then(Value::as_str) == Some(dk))
+                        })
+                        .or_else(|| a.first())
+                });
                 let device_format = scheme
                     .and_then(|s| s.get("format"))
                     .and_then(Value::as_str)
@@ -588,10 +636,17 @@ impl ShellModel {
                 let strip_format = scheme
                     .and_then(|s| s.get("rules"))
                     .and_then(Value::as_array)
-                    .and_then(|a| a.first())
+                    .and_then(|a| {
+                        a.iter().find(|r| {
+                            r.get("select")
+                                .and_then(|sel| sel.get("aspect"))
+                                .and_then(Value::as_str)
+                                == Some("strip")
+                        })
+                    })
                     .and_then(|r| r.get("format"))
                     .and_then(Value::as_str)
-                    .unwrap_or("X{counter}")
+                    .unwrap_or("{letter}{page}{counter}")
                     .to_owned();
                 FormDialog {
                     action: "project.numbering",
@@ -624,34 +679,44 @@ impl ShellModel {
         self.open_dialog(Dialog::Form(form))
     }
 
-    /// `project.size_profile {csa_control, csa_mains}`: validates canonical dot-decimal `Dec3` cross-sections and
-    /// previews `project.settings.set { member: "size_profile" }`.
+    /// `project.size_profile {profile?, csa_control, csa_mains}`: validates canonical dot-decimal `Dec3`
+    /// cross-sections and previews `project.settings.set { member: "size_profile" }`, preserving all other rows,
+    /// rules, and unknown additive members.
     pub(crate) fn act_project_size_profile(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "project.size_profile";
         if p.is_empty() && !self.in_form_of(ACTION) {
             return self.open_standard_editor("project/settings.size_profile", &RowValue::Absent);
         }
-        let control = match string_param(p, "csa_control") {
-            Ok(Some(v)) => v.to_owned(),
-            Ok(None) => return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned()),
+        let profile = match string_param(p, "profile") {
+            Ok(v) => v.unwrap_or("sample").to_owned(),
             Err(e) => return e,
         };
-        let mains = match string_param(p, "csa_mains") {
-            Ok(Some(v)) => v.to_owned(),
-            Ok(None) => return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned()),
-            Err(e) => return e,
+        let value = if profile == "default" {
+            Value::Null
+        } else {
+            let control = match string_param(p, "csa_control") {
+                Ok(Some(v)) => v.to_owned(),
+                Ok(None) => {
+                    return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned());
+                }
+                Err(e) => return e,
+            };
+            let mains = match string_param(p, "csa_mains") {
+                Ok(Some(v)) => v.to_owned(),
+                Ok(None) => {
+                    return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned());
+                }
+                Err(e) => return e,
+            };
+            let Some(control) = crate::wizard::canonical_csa(&control) else {
+                return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned());
+            };
+            let Some(mains) = crate::wizard::canonical_csa(&mains) else {
+                return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned());
+            };
+            let existing = self.project_setting_extra("size_profile");
+            patch_size_profile(existing, &control, &mains)
         };
-        let Some(control) = crate::wizard::canonical_csa(&control) else {
-            return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned());
-        };
-        let Some(mains) = crate::wizard::canonical_csa(&mains) else {
-            return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned());
-        };
-        let mut draft = crate::wizard::Draft::default();
-        let _ = draft.set("size", "sample");
-        let _ = draft.set("csa_control", &control);
-        let _ = draft.set("csa_mains", &mains);
-        let value = draft.size_value().unwrap_or(Value::Null);
         let out = self.preview_host_card(
             "project.settings.set",
             json!({ "member": "size_profile", "value": value }),
@@ -660,7 +725,8 @@ impl ShellModel {
         self.form_done(ACTION, out)
     }
 
-    /// `project.colour_profile {profile}`: previews `project.settings.set { member: "colour_profile" }`.
+    /// `project.colour_profile {profile}`: previews `project.settings.set { member: "colour_profile" }`,
+    /// preserving custom profiles when selected and carrying forward unknown top-level additive members.
     pub(crate) fn act_project_colour_profile(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "project.colour_profile";
         if p.is_empty() && !self.in_form_of(ACTION) {
@@ -671,11 +737,22 @@ impl ShellModel {
             Ok(None) => "default".to_owned(),
             Err(e) => return e,
         };
-        let mut draft = crate::wizard::Draft::default();
-        if let Err(why) = draft.set("colour", &profile) {
-            return self.form_failed(ACTION, why.words());
-        }
-        let value = draft.colour_value().unwrap_or(Value::Null);
+        let existing = self.project_setting_extra("colour_profile");
+        let value = if profile == "custom" {
+            existing.unwrap_or(Value::Null)
+        } else {
+            let mut draft = crate::wizard::Draft::default();
+            if let Err(why) = draft.set("colour", &profile) {
+                return self.form_failed(ACTION, why.words());
+            }
+            match draft.colour_value() {
+                Some(mut fresh) => {
+                    preserve_unknown_members(existing.as_ref(), &mut fresh);
+                    fresh
+                }
+                None => Value::Null,
+            }
+        };
         let out = self.preview_host_card(
             "project.settings.set",
             json!({ "member": "colour_profile", "value": value }),
@@ -685,7 +762,7 @@ impl ShellModel {
     }
 
     /// `project.numbering {device_format, strip_format}`: validates formats with `wizard::is_format` and previews
-    /// `project.settings.set { member: "numbering" }`.
+    /// `project.settings.set { member: "numbering" }`, patching only the default scheme's format and its strip rule.
     pub(crate) fn act_project_numbering(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "project.numbering";
         if p.is_empty() && !self.in_form_of(ACTION) {
@@ -708,10 +785,8 @@ impl ShellModel {
         if !crate::wizard::is_format(&device_format) || !crate::wizard::is_format(&strip_format) {
             return self.form_failed(ACTION, strings::text(key!("wizard-error-format")).to_owned());
         }
-        let mut draft = crate::wizard::Draft::default();
-        let _ = draft.set("device_format", &device_format);
-        let _ = draft.set("strip_format", &strip_format);
-        let value = draft.numbering_value();
+        let existing = self.project_setting_extra("numbering");
+        let value = patch_numbering(existing, &device_format, &strip_format);
         let out = self.preview_host_card(
             "project.settings.set",
             json!({ "member": "numbering", "value": value }),
@@ -719,4 +794,104 @@ impl ShellModel {
         );
         self.form_done(ACTION, out)
     }
+}
+
+/// Copies top-level keys present in `existing` that are not in `fresh` so additive future-format members survive.
+fn preserve_unknown_members(existing: Option<&Value>, fresh: &mut Value) {
+    let (Some(Value::Object(old)), Value::Object(new)) = (existing, fresh) else {
+        return;
+    };
+    for (k, v) in old {
+        if !new.contains_key(k) {
+            new.insert(k.clone(), v.clone());
+        }
+    }
+}
+
+/// Patches only the `control` and `mains` rows' `"csa"` strings on `existing`, falling back to `Draft::size_value()`
+/// when absent. Preserves all other rows, rules, and unknown additive members.
+fn patch_size_profile(existing: Option<Value>, control: &str, mains: &str) -> Value {
+    let mut base = match existing {
+        Some(v) if v.is_object() => v,
+        _ => {
+            let mut draft = crate::wizard::Draft::default();
+            let _ = draft.set("size", "sample");
+            let _ = draft.set("csa_control", control);
+            let _ = draft.set("csa_mains", mains);
+            return draft.size_value().unwrap_or(Value::Null);
+        }
+    };
+    let rows = base
+        .as_object_mut()
+        .expect("object")
+        .entry("rows")
+        .or_insert_with(|| Value::Array(Vec::new()));
+    if let Some(arr) = rows.as_array_mut() {
+        for (class, csa) in [("control", control), ("mains", mains)] {
+            if let Some(row) = arr
+                .iter_mut()
+                .find(|r| r.get("class").and_then(Value::as_str) == Some(class))
+                && let Some(obj) = row.as_object_mut()
+            {
+                obj.insert("csa".into(), Value::String(csa.to_owned()));
+            } else {
+                arr.push(json!({ "class": class, "csa": csa }));
+            }
+        }
+    }
+    base
+}
+
+/// Patches only the default scheme's `"format"` and its `select.aspect == "strip"` rule's `"format"` on `existing`,
+/// falling back to `Draft::numbering_value()` when absent.
+fn patch_numbering(existing: Option<Value>, device_format: &str, strip_format: &str) -> Value {
+    let mut base = match existing {
+        Some(v)
+            if v.get("schemes")
+                .and_then(Value::as_array)
+                .is_some_and(|a| !a.is_empty()) =>
+        {
+            v
+        }
+        _ => {
+            let mut draft = crate::wizard::Draft::default();
+            let _ = draft.set("device_format", device_format);
+            let _ = draft.set("strip_format", strip_format);
+            let mut fresh = draft.numbering_value();
+            preserve_unknown_members(existing.as_ref(), &mut fresh);
+            return fresh;
+        }
+    };
+    let default_key = base.get("default").and_then(Value::as_str).map(str::to_owned);
+    if let Some(schemes) = base.get_mut("schemes").and_then(Value::as_array_mut) {
+        let target_idx = default_key
+            .as_deref()
+            .and_then(|dk| {
+                schemes
+                    .iter()
+                    .position(|s| s.get("key").and_then(Value::as_str) == Some(dk))
+            })
+            .unwrap_or(0);
+        if let Some(scheme) = schemes.get_mut(target_idx).and_then(Value::as_object_mut) {
+            scheme.insert("format".into(), Value::String(device_format.to_owned()));
+            let rules = scheme.entry("rules").or_insert_with(|| Value::Array(Vec::new()));
+            if let Some(arr) = rules.as_array_mut() {
+                if let Some(rule) = arr.iter_mut().find(|r| {
+                    r.get("select")
+                        .and_then(|sel| sel.get("aspect"))
+                        .and_then(Value::as_str)
+                        == Some("strip")
+                }) && let Some(obj) = rule.as_object_mut()
+                {
+                    obj.insert("format".into(), Value::String(strip_format.to_owned()));
+                } else {
+                    arr.push(json!({
+                        "select": { "aspect": "strip" },
+                        "format": strip_format,
+                    }));
+                }
+            }
+        }
+    }
+    base
 }

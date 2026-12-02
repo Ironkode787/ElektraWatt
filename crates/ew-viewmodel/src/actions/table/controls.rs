@@ -569,7 +569,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         |s, _| s.act_preview_cancel(),
     ))),
     with_params(
-        "csa_control?:text, csa_mains?:text",
+        "profile?:text, csa_control?:text, csa_mains?:text",
         hidden(act(
             "project.size_profile",
             Command,

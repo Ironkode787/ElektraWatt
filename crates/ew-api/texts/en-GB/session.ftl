@@ -1038,3 +1038,26 @@ route-ways-removed = { $count ->
         [one] 1 way of a wire { $cabinet } no longer lays is removed: { $wires }
        *[many] { $n } ways of wires { $cabinet } no longer lays are removed: { $wires }
     }
+# Library update preview card diff lines (`UpdatePlan.diff_summary`).
+library-diff-cp-added = Added connection point { $p0 } ({ $p1 })
+library-diff-cp-removed = Removed connection point { $p0 } ({ $p1 })
+library-diff-cp-designation = Connection point { $p0 } designation: { $p1 } → { $p2 }
+library-diff-cp-max-conductors = Connection point { $p0 } ({ $p1 }) maximum wires: { $p2 } → { $p3 }
+library-diff-cp-csa = Connection point { $p0 } ({ $p1 }) cross-section: { $p2 } → { $p3 }
+library-diff-cp-clamp-type = Connection point { $p0 } ({ $p1 }) clamp type: { $p2 } → { $p3 }
+library-diff-cp-terminal-layout = Connection point { $p0 } ({ $p1 }) terminal layout: { $p2 } → { $p3 }
+library-diff-cp-twin-ferrule = Connection point { $p0 } ({ $p1 }) twin ferrule: { $p2 } → { $p3 }
+library-diff-field = { $p0 }: { $p1 } → { $p2 }
+library-diff-value-none = none
+library-diff-value-default = default
+library-diff-value-yes = yes
+library-diff-value-no = no
+library-diff-clamp-screw = screw
+library-diff-clamp-spring = spring
+library-diff-clamp-push-in = push-in
+library-diff-clamp-idc = IDC
+library-diff-clamp-ring-stud = ring stud
+library-diff-clamp-plug = plug
+library-diff-side-1 = side 1
+library-diff-side-2 = side 2
+library-diff-terminal-layout-parts = level { $p0 }, { $p1 }, clamp { $p2 }

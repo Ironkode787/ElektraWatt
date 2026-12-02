@@ -686,12 +686,11 @@ impl Query for StripLayout {
             return Arc::new(out);
         }
         // A strip's own accessories by the terminal they follow: the last whose `seq` is not above their `after_seq`.
-        // Skip end-bracket entries promoted to `strip_bracket` (`BracketFrom::StripAccessory`) so they are not
-        // double-counted inside the strip's own width as well as by `GroupAccessories`.
-        let promoted_bracket = matches!(
-            crate::strip_bracket(q, &strip).map(|b| b.from),
-            Some(crate::BracketFrom::StripAccessory(_))
-        );
+        // Skip end-bracket entries promoted to `strip_bracket` (`StripAccessory`, `Declared`, or `Stock`) so they are
+        // not double-counted inside the strip's own width as well as by `GroupAccessories` (matching `bom.rs`).
+        let promoted_bracket_part = crate::strip_bracket(q, &strip)
+            .filter(|b| !matches!(b.from, crate::BracketFrom::PartUse(_)))
+            .map(|b| b.part.copy);
         let seqs: Vec<u32> = terminals
             .iter()
             .map(|t| t.aspects.terminal.as_ref().map_or(0, |a| a.seq))
@@ -706,7 +705,8 @@ impl Query for StripLayout {
                     .iter()
                     .enumerate()
                     .filter(|(_, x)| {
-                        !promoted_bracket || !crate::accessories::is_strip_end_bracket_accessory(q, x)
+                        !(promoted_bracket_part == Some(x.part.copy)
+                            && crate::accessories::is_strip_end_bracket_accessory(q, x))
                     })
                     .map(|(i, x)| (i, seqs.iter().rposition(|s| *s <= x.after_seq), x.part.clone()))
                     .collect();

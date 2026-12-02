@@ -165,17 +165,19 @@ impl ShellModel {
                 } else if diag.no_cables_in_project {
                     key!("reason-glands-no-cables").into()
                 } else if !diag.no_diameter.is_empty() {
-                    ew_api::Text::bare(strings::format_count(
+                    strings::counted(
                         crate::count_key!("reason-glands-no-diameter"),
                         diag.no_diameter.len(),
-                    ))
+                        Vec::new(),
+                    )
                 } else if !diag.none_seals.is_empty() {
-                    let od_mm = format!("{:.1}", diag.none_seals[0].1 as f64 / 1_000_000.0);
-                    ew_api::Text::bare(strings::format_counted(
+                    let tenths = (diag.none_seals[0].1.max(0) + 50_000) / 100_000;
+                    let od_mm = strings::decimal(&format!("{}.{}", tenths / 10, tenths % 10));
+                    strings::counted(
                         crate::count_key!("reason-glands-none-seals"),
                         diag.none_seals.len(),
-                        &[&od_mm],
-                    ))
+                        vec![od_mm.into()],
+                    )
                 } else if !diag.already_placed.is_empty() {
                     key!("reason-glands-already-placed").into()
                 } else if !diag.location_mismatch.is_empty() {

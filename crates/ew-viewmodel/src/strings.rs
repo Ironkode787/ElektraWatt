@@ -875,6 +875,14 @@ pub fn keyed(key: Key<'static>, args: Vec<ew_api::TextArg>) -> ew_api::Text {
     ew_api::Text::checked_by_macro(key.as_str(), source_text(key.as_str()).unwrap_or("?"), None, args)
 }
 
+/// The text of a counted key `key` (`count_key!`) with `$count` (`one` / `many`), `$n` and positional `args`.
+pub fn counted(key: CountKey, n: usize, args: Vec<ew_api::TextArg>) -> ew_api::Text {
+    let form = if n == 1 { "one" } else { "many" };
+    ew_api::Text::checked_by_macro(key.as_str(), source_text(key.as_str()).unwrap_or("?"), None, args)
+        .with("count", form)
+        .with("n", n.to_string())
+}
+
 /// A key as its text without arguments ([`keyed`]).
 impl From<Key<'static>> for ew_api::Text {
     fn from(key: Key<'static>) -> ew_api::Text {

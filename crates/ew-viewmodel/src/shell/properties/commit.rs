@@ -294,6 +294,7 @@ impl ShellModel {
             let text = match &value {
                 Value::String(s) => s.clone(),
                 Value::Bool(b) => b.to_string(),
+                Value::Null if matches!(row.ty, ew_api::output::FieldType::MlText) => "{}".to_owned(),
                 Value::Null => String::new(),
                 other => other.to_string(),
             };

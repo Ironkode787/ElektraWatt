@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Targeted regression tests for Wave 2 `ew-api` fixes (#5, #6, #7).
+//! Regression tests for cable shield/pair conductors, panel/gland diagnostics, library update diffs,
+//! multi-level terminals, custom devices with bus ports, and project company/notice properties.
 
 use crate::common;
 
@@ -141,14 +142,33 @@ fn library_update_plan_exposes_clamp_max_conductors_summary_and_device_tags() {
         plan.copies[0]
             .summary
             .iter()
-            .any(|l| l.contains("max_conductors") && l.contains('2')),
+            .any(|l| l.key() == "library-diff-cp-max-conductors"),
         "{:?}",
         plan.copies[0].summary
     );
+    let cat = ew_api::catalogue();
+    let en: Vec<String> = plan
+        .diff_summary
+        .iter()
+        .map(|t| cat.text_or_english(t, "en-GB"))
+        .collect();
+    let nl: Vec<String> = plan
+        .diff_summary
+        .iter()
+        .map(|t| cat.text_or_english(t, "nl-NL"))
+        .collect();
     assert!(
-        plan.diff_summary.iter().any(|l| l.contains("max_conductors")),
-        "{:?}",
-        plan.diff_summary
+        en.iter().any(|s| s.contains("maximum wires") && s.contains('2')),
+        "{en:?}"
+    );
+    assert!(
+        nl.iter().any(|s| s.contains("max. draden") && s.contains('2')),
+        "{nl:?}"
+    );
+    assert!(
+        en.iter()
+            .all(|s| !s.contains("max_conductors") && !s.contains("Some(")),
+        "{en:?}"
     );
 
     // Accessories (Strip.accessories on -X1011) must resolve into `plan.devices` and `plan.device_tags`.
@@ -304,7 +324,15 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
 
     let (cores, resolved_part) = s.cable_type("SHIELD-2X2X0.5").expect("cable_type");
     assert_eq!(resolved_part, Some(part_uuid));
-    assert_eq!(cores.len(), 2, "shield is kept separate from core count");
+    assert_eq!(
+        cores.iter().filter(|c| !c.shield).count(),
+        2,
+        "two non-shield signal cores"
+    );
+    assert!(
+        cores.iter().any(|c| c.shield && c.core == "SHIELD"),
+        "shield conductor is retained in cable_type so existing cables keep it too"
+    );
     assert_eq!(cores[0].pair, Some(1));
     assert_eq!(cores[1].pair, Some(1));
 

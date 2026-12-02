@@ -1023,3 +1023,26 @@ route-ways-removed = { $count ->
         [one] 1 loop van een draad die { $cabinet } niet meer legt, wordt verwijderd: { $wires }
        *[many] { $n } lopen van draden die { $cabinet } niet meer legt, worden verwijderd: { $wires }
     }
+# Voorbeeldkaart bibliotheekbijwerking (`UpdatePlan.diff_summary`).
+library-diff-cp-added = Aansluitpunt { $p0 } ({ $p1 }) toegevoegd
+library-diff-cp-removed = Aansluitpunt { $p0 } ({ $p1 }) verwijderd
+library-diff-cp-designation = Aansluitpunt { $p0 } aanduiding: { $p1 } → { $p2 }
+library-diff-cp-max-conductors = Aansluitpunt { $p0 } ({ $p1 }) max. draden: { $p2 } → { $p3 }
+library-diff-cp-csa = Aansluitpunt { $p0 } ({ $p1 }) doorsnede: { $p2 } → { $p3 }
+library-diff-cp-clamp-type = Aansluitpunt { $p0 } ({ $p1 }) klemtype: { $p2 } → { $p3 }
+library-diff-cp-terminal-layout = Aansluitpunt { $p0 } ({ $p1 }) klemlayout: { $p2 } → { $p3 }
+library-diff-cp-twin-ferrule = Aansluitpunt { $p0 } ({ $p1 }) dubbele adereindhuls: { $p2 } → { $p3 }
+library-diff-field = { $p0 }: { $p1 } → { $p2 }
+library-diff-value-none = geen
+library-diff-value-default = standaard
+library-diff-value-yes = ja
+library-diff-value-no = nee
+library-diff-clamp-screw = schroef
+library-diff-clamp-spring = veer
+library-diff-clamp-push-in = push-in
+library-diff-clamp-idc = IDC
+library-diff-clamp-ring-stud = bout met kabelschoen
+library-diff-clamp-plug = stekker
+library-diff-side-1 = zijde 1
+library-diff-side-2 = zijde 2
+library-diff-terminal-layout-parts = niveau { $p0 }, { $p1 }, klem { $p2 }

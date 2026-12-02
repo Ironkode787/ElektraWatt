@@ -206,7 +206,6 @@ impl Session {
             .and_then(Value::as_array)
             .into_iter()
             .flatten()
-            .filter(|c| c.get("shield") != Some(&Value::Bool(true)))
             .map(|c| TypeCore {
                 core: c["core"].as_str().unwrap_or_default().to_owned(),
                 colour: c["colour"]
@@ -217,7 +216,7 @@ impl Session {
                     .map(str::to_owned)
                     .collect(),
                 csa: c["csa"].as_str().map(str::to_owned),
-                shield: false,
+                shield: c.get("shield") == Some(&Value::Bool(true)),
                 pair: c
                     .get("pair")
                     .and_then(Value::as_u64)
@@ -559,6 +558,12 @@ impl Session {
             if now.as_ref() != Some(&target) {
                 let value = serde_json::to_value(&target).unwrap_or_default();
                 edits.push(edit("connection", wire.to_string(), "kind", value));
+            }
+        }
+        // Carry shield conductors from the chosen cable part onto existing cables too.
+        for t in cores.iter().filter(|t| t.shield) {
+            if !existing.iter().any(|c| c.shield || c.core.as_str() == t.core) {
+                added.push(spec(t));
             }
         }
         let mut out = Vec::new();

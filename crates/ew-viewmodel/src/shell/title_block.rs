@@ -671,24 +671,21 @@ impl ShellModel {
                 Value::Array(project_props),
             ));
         }
+        let mut committed = false;
         if !edits.is_empty() {
             let cmd = AnyCommand {
                 name: "fields.set_many".to_owned(),
                 params: json!({ "edits": edits }),
             };
             match self.run_commit(&cmd) {
-                Outcome::Done => {}
+                Outcome::Done => committed = true,
                 Outcome::Failed { message } => return self.form_failed(TITLE_BLOCK, message),
                 other => return other,
             }
         }
         let mut steps = Vec::new();
         if let Some(notice) = new_notice {
-            let notice_val = if notice.is_empty() {
-                Value::Null
-            } else {
-                Value::String(notice)
-            };
+            let notice_val = self.merge_project_notice_value(&notice);
             steps.push(AnyCommand {
                 name: "project.company.set".to_owned(),
                 params: json!({ "notice": notice_val }),
@@ -708,8 +705,18 @@ impl ShellModel {
         }
         for cmd in steps {
             match self.run_commit(&cmd) {
-                Outcome::Done => {}
-                Outcome::Failed { message } => return self.form_failed(TITLE_BLOCK, message),
+                Outcome::Done => {
+                    if committed && let Some(p) = self.project.as_mut() {
+                        p.session.fold_last_step();
+                    }
+                    committed = true;
+                }
+                Outcome::Failed { message } => {
+                    if committed {
+                        let _ = self.dispatch("edit.undo", &json!({}));
+                    }
+                    return self.form_failed(TITLE_BLOCK, message);
+                }
                 other => return other,
             }
         }
@@ -717,5 +724,38 @@ impl ShellModel {
             self.dialog = None;
         }
         Outcome::Done
+    }
+
+    /// Merges a source-language `project.notice` edit into the existing `ew.company.notice` `MlText` JSON so other
+    /// translations survive; returns `Value::String("")` when cleared so `project.company.set` removes the member.
+    fn merge_project_notice_value(&self, notice: &str) -> Value {
+        let Some(project) = self.project.as_ref() else {
+            return Value::String(notice.to_owned());
+        };
+        let q = project.session.query();
+        let prj = q.project();
+        let source = prj.languages.as_ref().map(|l| l.source.as_str().to_owned());
+        let existing = prj.extra.get("ew.company").and_then(|c| c.get("notice")).cloned();
+        drop(q);
+        match (existing, source) {
+            (Some(Value::Object(mut map)), Some(lang)) => {
+                if notice.is_empty() {
+                    map.remove(&lang);
+                } else {
+                    map.insert(lang, Value::String(notice.to_owned()));
+                }
+                if map.is_empty() {
+                    Value::String(String::new())
+                } else {
+                    Value::Object(map)
+                }
+            }
+            (_, Some(lang)) if !notice.is_empty() => {
+                let mut map = Map::new();
+                map.insert(lang, Value::String(notice.to_owned()));
+                Value::Object(map)
+            }
+            _ => Value::String(notice.to_owned()),
+        }
     }
 }

@@ -1113,11 +1113,22 @@ fn open_error_key(e: &OpenError) -> Key<'static> {
     }
 }
 
-/// The user-facing reason of an [`OpenError`]: includes `io::ErrorKind` for [`OpenError::Io`] without leaking local
-/// filesystem paths into user-facing error messages.
+/// The user-facing reason of an [`OpenError`]: maps common `io::ErrorKind` variants to localized text without
+/// leaking local filesystem paths or Rust `Debug` names.
 pub(super) fn open_error_text(e: &OpenError) -> String {
     match e {
-        OpenError::Io { error, .. } => format!("{} ({:?})", strings::text(key!("openerr-io")), error.kind()),
+        OpenError::Io { error, .. } => {
+            use std::io::ErrorKind as K;
+            let k = match error.kind() {
+                K::NotFound => key!("openerr-io-not-found"),
+                K::PermissionDenied => key!("openerr-io-permission"),
+                K::AlreadyExists => key!("openerr-io-already-exists"),
+                K::InvalidInput => key!("openerr-io-invalid-input"),
+                K::TimedOut => key!("openerr-io-timed-out"),
+                _ => key!("openerr-io"),
+            };
+            strings::text(k).to_owned()
+        }
         _ => strings::text(open_error_key(e)).to_owned(),
     }
 }

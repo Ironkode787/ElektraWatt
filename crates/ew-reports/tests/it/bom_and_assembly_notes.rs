@@ -1,12 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Targeted regression tests for Wave 2 `ew-reports` fixes:
-//! - `wire_list::side_notes` internal vs field / open-side ordering and multi-level deck reading note
-//! - `terminal_diagram::head` multi-level deck note and localized `conn::end_mltext`
-//! - `assembly_list::head` mounting-order note when rails/ducts are present
-//! - `cable_overview_diagrams` branched cores preserving all `WireRecord`s
-//! - `enclosure_legend` strip summary text when `row.part` is `None`
+//! Regression tests for wire-list side notes, multi-level deck reading notes, assembly-list mounting-order notes,
+//! branched cable overview cores, and enclosure-legend strip summaries.
 
 use ew_derive::Q;
 use ew_ids::Uuid;

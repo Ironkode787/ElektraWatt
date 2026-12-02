@@ -164,8 +164,8 @@ pub struct CopyUpdate {
     pub fields: Vec<FieldChange>,
     /// Why the change is major.
     pub major_reasons: Vec<String>,
-    /// Human-readable summary of changes (including part/clamp `max_conductors` and field changes).
-    pub summary: Vec<String>,
+    /// Structured localized summary of changes (including part/clamp capacity and field changes).
+    pub summary: Vec<ew_l10n::Text>,
 }
 
 /// What [`Session::update_from_library`] would change (the card): the command to preview and commit, the copies with
@@ -181,8 +181,8 @@ pub struct UpdatePlan {
     pub devices: Vec<Id<Device>>,
     /// The printed tags of those affected devices in natural order (e.g. `-X1011`).
     pub device_tags: Vec<String>,
-    /// Flattened human-readable diff summary lines across `copies`.
-    pub diff_summary: Vec<String>,
+    /// Flattened structured localized diff summary lines across `copies`.
+    pub diff_summary: Vec<ew_l10n::Text>,
     /// The representations of those devices' functions and of a changed symbol (in ID order).
     pub representations: Vec<Id<Representation>>,
     /// The component BOM's rows that go, each as its columns, in BOM order; empty when they pair with the rows that
@@ -1053,7 +1053,7 @@ impl Session {
             .collect();
         device_tags.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
         device_tags.dedup();
-        let diff_summary: Vec<String> = plan_copies
+        let diff_summary: Vec<ew_l10n::Text> = plan_copies
             .iter()
             .flat_map(|c| c.summary.iter().cloned())
             .collect();
@@ -1076,39 +1076,102 @@ impl Session {
     }
 }
 
-fn short_val(v: Option<&serde_json::Value>) -> String {
+fn short_val_text(v: Option<&serde_json::Value>) -> ew_l10n::Text {
     match v {
-        None => "none".to_owned(),
-        Some(serde_json::Value::Null) => "null".to_owned(),
-        Some(serde_json::Value::Bool(b)) => b.to_string(),
-        Some(serde_json::Value::Number(n)) => n.to_string(),
-        Some(serde_json::Value::String(s)) => s.clone(),
-        Some(other) => other.to_string(),
+        None | Some(serde_json::Value::Null) => text!("library-diff-value-none"),
+        Some(serde_json::Value::Bool(true)) => text!("library-diff-value-yes"),
+        Some(serde_json::Value::Bool(false)) => text!("library-diff-value-no"),
+        Some(serde_json::Value::Number(n)) => ew_l10n::Text::bare(n.to_string()),
+        Some(serde_json::Value::String(s)) => ew_l10n::Text::bare(s.clone()),
+        Some(other) => ew_l10n::Text::bare(other.to_string()),
     }
 }
 
-fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<String> {
+fn clamp_type_text(c: Option<&ew_schema::ClampType>) -> ew_l10n::Text {
+    use ew_schema::ClampType as C;
+    match c {
+        None => text!("library-diff-value-none"),
+        Some(C::Screw) => text!("library-diff-clamp-screw"),
+        Some(C::Spring) => text!("library-diff-clamp-spring"),
+        Some(C::PushIn) => text!("library-diff-clamp-push-in"),
+        Some(C::Idc) => text!("library-diff-clamp-idc"),
+        Some(C::RingStud) => text!("library-diff-clamp-ring-stud"),
+        Some(C::Plug) => text!("library-diff-clamp-plug"),
+        Some(C::Unknown(v)) => short_val_text(Some(v)),
+    }
+}
+
+fn terminal_side_text(s: Option<&ew_schema::Side>) -> ew_l10n::Text {
+    match s {
+        Some(ew_schema::Side::Side1) => text!("library-diff-side-1"),
+        Some(ew_schema::Side::Side2) => text!("library-diff-side-2"),
+        Some(ew_schema::Side::Unknown(v)) => short_val_text(Some(v)),
+        None => text!("library-diff-value-none"),
+    }
+}
+
+fn clamp_key_text(c: Option<&ew_schema::ClampKey>) -> ew_l10n::Text {
+    match c {
+        None => text!("library-diff-value-none"),
+        Some(ew_schema::ClampKey::Clamp(ch)) => ew_l10n::Text::bare(ch.to_string()),
+        Some(ew_schema::ClampKey::Shaft(n)) => ew_l10n::Text::bare(format!("S{n}")),
+        Some(ew_schema::ClampKey::RailFoot) => ew_l10n::Text::bare("PE"),
+        Some(ew_schema::ClampKey::Unknown(v)) => short_val_text(Some(v)),
+    }
+}
+
+fn terminal_layout_text(cp: &ew_schema::CpData) -> ew_l10n::Text {
+    let level = cp.level.map_or_else(
+        || text!("library-diff-value-none"),
+        |l| ew_l10n::Text::bare(l.to_string()),
+    );
+    let side = terminal_side_text(cp.side.as_ref());
+    let clamp = clamp_key_text(cp.clamp.as_ref());
+    text!("library-diff-terminal-layout-parts", level, side, clamp)
+}
+
+fn field_display_name(member: &str) -> String {
+    let leaf = member.rsplit('.').next().unwrap_or(member);
+    let spaced = leaf.replace('_', " ");
+    let mut chars = spaced.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
+fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<ew_l10n::Text> {
     let mut lines = Vec::new();
     let old_by_idx: std::collections::BTreeMap<u16, &ew_schema::CpData> =
         before.cp_pattern.iter().map(|c| (c.idx, c)).collect();
     let new_by_idx: std::collections::BTreeMap<u16, &ew_schema::CpData> =
         after.cp_pattern.iter().map(|c| (c.idx, c)).collect();
     for (idx, new) in &new_by_idx {
-        let label = format!("CP {idx} ({})", new.designation);
+        let idx_s = idx.to_string();
+        let desig = new.designation.as_str().to_owned();
         let Some(old) = old_by_idx.get(idx) else {
-            lines.push(format!("added {label}"));
+            lines.push(text!("library-diff-cp-added", idx_s, desig));
             continue;
         };
         if old.designation != new.designation {
-            lines.push(format!(
-                "{label} designation: {} -> {}",
-                old.designation, new.designation
+            lines.push(text!(
+                "library-diff-cp-designation",
+                idx_s.clone(),
+                old.designation.as_str().to_owned(),
+                desig.clone()
             ));
         }
         if old.max_conductors != new.max_conductors {
-            let fmt = |v: Option<u8>| v.map_or_else(|| "default".to_owned(), |n| n.to_string());
-            lines.push(format!(
-                "{label} max_conductors: {} -> {}",
+            let fmt = |v: Option<u8>| {
+                v.map_or_else(
+                    || text!("library-diff-value-default"),
+                    |n| ew_l10n::Text::bare(n.to_string()),
+                )
+            };
+            lines.push(text!(
+                "library-diff-cp-max-conductors",
+                idx_s.clone(),
+                desig.clone(),
                 fmt(old.max_conductors),
                 fmt(new.max_conductors)
             ));
@@ -1116,39 +1179,61 @@ fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<St
         if old.csa_min != new.csa_min || old.csa_max != new.csa_max {
             let fmt = |a: Option<ew_units::Dec3>, b: Option<ew_units::Dec3>| {
                 format!(
-                    "{}..{}",
-                    a.map_or_else(|| "-".to_owned(), |x| x.to_string()),
-                    b.map_or_else(|| "-".to_owned(), |x| x.to_string())
+                    "{}–{}",
+                    a.map_or_else(|| "—".to_owned(), |x| x.to_string()),
+                    b.map_or_else(|| "—".to_owned(), |x| x.to_string())
                 )
             };
-            lines.push(format!(
-                "{label} csa: {} -> {}",
+            lines.push(text!(
+                "library-diff-cp-csa",
+                idx_s.clone(),
+                desig.clone(),
                 fmt(old.csa_min, old.csa_max),
                 fmt(new.csa_min, new.csa_max)
             ));
         }
         if old.clamp_type != new.clamp_type {
-            lines.push(format!(
-                "{label} clamp_type: {:?} -> {:?}",
-                old.clamp_type, new.clamp_type
+            lines.push(text!(
+                "library-diff-cp-clamp-type",
+                idx_s.clone(),
+                desig.clone(),
+                clamp_type_text(old.clamp_type.as_ref()),
+                clamp_type_text(new.clamp_type.as_ref())
             ));
         }
         if old.side != new.side || old.clamp != new.clamp || old.level != new.level {
-            lines.push(format!(
-                "{label} terminal layout: (level {:?}, side {:?}, clamp {:?}) -> (level {:?}, side {:?}, clamp {:?})",
-                old.level, old.side, old.clamp, new.level, new.side, new.clamp
+            lines.push(text!(
+                "library-diff-cp-terminal-layout",
+                idx_s.clone(),
+                desig.clone(),
+                terminal_layout_text(old),
+                terminal_layout_text(new)
             ));
         }
         if old.twin_ferrule != new.twin_ferrule {
-            lines.push(format!(
-                "{label} twin_ferrule: {} -> {}",
-                old.twin_ferrule, new.twin_ferrule
+            let fmt = |b: bool| {
+                if b {
+                    text!("library-diff-value-yes")
+                } else {
+                    text!("library-diff-value-no")
+                }
+            };
+            lines.push(text!(
+                "library-diff-cp-twin-ferrule",
+                idx_s,
+                desig,
+                fmt(old.twin_ferrule),
+                fmt(new.twin_ferrule)
             ));
         }
     }
     for (idx, old) in &old_by_idx {
         if !new_by_idx.contains_key(idx) {
-            lines.push(format!("removed CP {idx} ({})", old.designation));
+            lines.push(text!(
+                "library-diff-cp-removed",
+                idx.to_string(),
+                old.designation.as_str().to_owned()
+            ));
         }
     }
     lines
@@ -1159,7 +1244,7 @@ fn copy_diff_summary(
     lib: &LibDocument,
     fields: &[FieldChange],
     reasons: &[String],
-) -> Vec<String> {
+) -> Vec<ew_l10n::Text> {
     let mut out = Vec::new();
     let has_clamp_details = if let (LibDocument::Part(before), LibDocument::Part(after)) = (held, lib) {
         let clamp = part_clamp_diffs(&before.item, &after.item);
@@ -1173,17 +1258,15 @@ fn copy_diff_summary(
         if has_clamp_details && fc.member == "cp_pattern" {
             continue;
         }
-        out.push(format!(
-            "{}: {} -> {}",
-            fc.member,
-            short_val(fc.old.as_ref()),
-            short_val(fc.new.as_ref())
+        out.push(text!(
+            "library-diff-field",
+            field_display_name(&fc.member),
+            short_val_text(fc.old.as_ref()),
+            short_val_text(fc.new.as_ref())
         ));
     }
     for r in reasons {
-        if !out.iter().any(|line| line.contains(r.as_str())) {
-            out.push(r.clone());
-        }
+        out.push(ew_l10n::Text::bare(r.clone()));
     }
     out
 }

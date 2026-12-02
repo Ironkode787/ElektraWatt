@@ -834,7 +834,7 @@ impl ShellModel {
         if plan.copies.is_empty() {
             return Outcome::refused(key!("reason-no-updates"));
         }
-        let mut rows = plan.diff_summary;
+        let mut rows: Vec<String> = plan.diff_summary.iter().map(strings::render).collect();
         if !plan.device_tags.is_empty() {
             rows.push(strings::format(
                 key!("preview-library-devices"),

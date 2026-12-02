@@ -190,16 +190,15 @@ pub fn slot_short(s: Slot) -> Option<String> {
     }
 }
 
-/// The open-item placeholder (`value-tbd`: `"TBD"` in en-GB, `"n.t.b."` in nl-NL) rendered in `lang`.
-pub fn tbd_in(lang: Option<&ew_mltext::LangTag>) -> String {
-    let t = text!("value-tbd");
-    crate::catalogue().text_for(&t, lang)
-}
-
 /// The default-language open-item placeholder (`value-tbd`) as a `&'static str`.
-fn tbd_default() -> &'static str {
+pub(crate) fn tbd_default() -> &'static str {
     static VALUE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    VALUE.get_or_init(|| tbd_in(None)).as_str()
+    VALUE
+        .get_or_init(|| {
+            let t = text!("value-tbd");
+            crate::catalogue().text_for(&t, None)
+        })
+        .as_str()
 }
 
 /// A channel's derived address as printed: the profile's drawing form (`Q0.1`) or the `value-tbd` text; `None` for
@@ -209,15 +208,6 @@ pub fn channel_address(a: &ChannelAddr) -> Option<&str> {
     match a {
         ChannelAddr::At { text, .. } => Some(text),
         ChannelAddr::Tbd => Some(tbd_default()),
-        ChannelAddr::Excluded | ChannelAddr::Unresolved => None,
-    }
-}
-
-/// [`channel_address`] rendered in `lang` (falling back to en-GB).
-pub fn channel_address_in(a: &ChannelAddr, lang: Option<&ew_mltext::LangTag>) -> Option<String> {
-    match a {
-        ChannelAddr::At { text, .. } => Some(text.clone()),
-        ChannelAddr::Tbd => Some(tbd_in(lang)),
         ChannelAddr::Excluded | ChannelAddr::Unresolved => None,
     }
 }
@@ -236,13 +226,8 @@ pub fn channel_address_words(a: Option<&ChannelAddr>) -> TextArg {
 /// A bus address as printed: the `value-tbd` text, or the address's text ([`net_address_text`]); `None` for a port
 /// without one or an address of a newer format.
 pub fn bus_address(a: &AddrValue) -> Option<String> {
-    bus_address_in(a, None)
-}
-
-/// [`bus_address`] rendered in `lang` (falling back to en-GB).
-pub fn bus_address_in(a: &AddrValue, lang: Option<&ew_mltext::LangTag>) -> Option<String> {
     match a {
-        AddrValue::Tbd => Some(tbd_in(lang)),
+        AddrValue::Tbd => Some(tbd_default().to_owned()),
         AddrValue::Value(a) => net_address_text(a),
         AddrValue::NotApplicable | AddrValue::Unknown(_) => None,
     }

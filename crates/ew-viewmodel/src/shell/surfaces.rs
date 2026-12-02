@@ -216,7 +216,8 @@ impl ShellModel {
     /// setting `surface_view`, adding its legend and folding into one undo step (doc 12 §3.8).
     pub(super) fn bind_surface_to_current_page(&mut self, given: &str, prior_steps: usize) -> Outcome {
         let Some(offer) = self.surface_named(given) else {
-            return Outcome::Done;
+            self.take_back(prior_steps);
+            return Outcome::refused(key!("reason-unknown-surface"));
         };
         let plate_page = self
             .surface_offers()

@@ -1570,14 +1570,48 @@ pub struct GlandDiagnostics {
     pub no_cables_in_project: bool,
 }
 
-pub(super) fn edit_project_notice(q: &Q, text: &str) -> crate::AnyCommand {
-    let notice = if text.is_empty() {
-        serde_json::Value::String(String::new())
-    } else if let Some(lang) = q.project().languages.as_ref().map(|l| l.source.clone()) {
-        let ml = ew_mltext::MlText::from_langs([(lang, text)]);
-        serde_json::to_value(&ml).unwrap_or_else(|_| serde_json::Value::String(text.to_owned()))
+/// Merges a plain-text or JSON-encoded `MlText` edit into an existing `MlText`, preserving other languages.
+fn merge_mltext(
+    existing: Option<&ew_mltext::MlText>,
+    source: Option<&ew_mltext::LangTag>,
+    input: &str,
+) -> ew_mltext::MlText {
+    if input.trim() == "{}" {
+        return ew_mltext::MlText::default();
+    }
+    if input.trim_start().starts_with('{')
+        && let Ok(ml) = serde_json::from_str::<ew_mltext::MlText>(input)
+    {
+        return ml;
+    }
+    let mut ml = existing.cloned().unwrap_or_default();
+    if let Some(lang) = source {
+        if input.is_empty() {
+            ml.remove_lang(lang);
+        } else {
+            ml.set_lang(lang.clone(), input);
+        }
+    } else if input.is_empty() {
+        ml = ew_mltext::MlText::default();
     } else {
-        serde_json::Value::String(text.to_owned())
+        ml = ew_mltext::MlText::neutral(input);
+    }
+    ml
+}
+
+pub(super) fn edit_project_notice(q: &Q, text: &str) -> crate::AnyCommand {
+    let existing: Option<ew_mltext::MlText> = q
+        .project()
+        .extra
+        .get("ew.company")
+        .and_then(|c| c.get("notice"))
+        .and_then(|v| serde_json::from_value(v.clone()).ok());
+    let source = q.project().languages.as_ref().map(|l| &l.source);
+    let ml = merge_mltext(existing.as_ref(), source, text);
+    let notice = if ml.is_empty() {
+        serde_json::Value::String(String::new())
+    } else {
+        serde_json::to_value(&ml).unwrap_or_else(|_| serde_json::Value::String(text.to_owned()))
     };
     crate::AnyCommand {
         name: "project.company.set".into(),
@@ -1586,20 +1620,19 @@ pub(super) fn edit_project_notice(q: &Q, text: &str) -> crate::AnyCommand {
 }
 
 pub(super) fn edit_panel_builder_name(q: &Q, target: Uuid, text: &str) -> crate::AnyCommand {
-    let ml = if text.is_empty() {
-        ew_mltext::MlText::default()
-    } else if let Some(lang) = q.project().languages.as_ref().map(|l| l.source.clone()) {
-        ew_mltext::MlText::from_langs([(lang, text)])
-    } else {
-        ew_mltext::MlText::neutral(text)
-    };
     let mut parties = q.project().parties.clone();
+    let existing = parties
+        .iter()
+        .find(|p| p.role == ew_schema::PartyRole::PanelBuilder)
+        .map(|p| &p.name);
+    let source = q.project().languages.as_ref().map(|l| &l.source);
+    let ml = merge_mltext(existing, source, text);
     if let Some(p) = parties
         .iter_mut()
         .find(|p| p.role == ew_schema::PartyRole::PanelBuilder)
     {
         p.name = ml;
-    } else if !text.is_empty() {
+    } else if !ml.is_empty() {
         parties.push(ew_schema::Party {
             role: ew_schema::PartyRole::PanelBuilder,
             name: ml,

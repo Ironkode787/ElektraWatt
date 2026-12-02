@@ -277,23 +277,11 @@ fn a_caption_prints_its_external_reference() {
 /// in both `en-GB` and `nl-NL`.
 #[test]
 fn l10n_tbd_and_marker_end_texts() {
-    use ew_derive::text::{bus_address_in, channel_address_in, channel_address_words, tbd_in};
+    use ew_derive::text::channel_address_words;
     use ew_derive::{ChannelAddr, CpRef, EndKind, marker_end_text};
     use ew_mltext::LangTag;
-    use ew_schema::AddrValue;
 
-    let en = LangTag::parse_lenient("en-GB").unwrap();
     let nl = LangTag::parse_lenient("nl-NL").unwrap();
-    assert_eq!(tbd_in(Some(&en)), "TBD");
-    assert_eq!(tbd_in(Some(&nl)), "n.t.b.");
-    assert_eq!(
-        channel_address_in(&ChannelAddr::Tbd, Some(&nl)).as_deref(),
-        Some("n.t.b.")
-    );
-    assert_eq!(
-        bus_address_in(&AddrValue::Tbd, Some(&nl)).as_deref(),
-        Some("n.t.b.")
-    );
     let tbd_word = ew_l10n::Text::bare(channel_address_words(Some(&ChannelAddr::Tbd)));
     assert_eq!(ew_derive::catalogue().text_for(&tbd_word, Some(&nl)), "n.t.b.");
 
