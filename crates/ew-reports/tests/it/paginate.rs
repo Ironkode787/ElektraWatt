@@ -257,6 +257,35 @@ fn an_absent_section_stays_absent() {
     assert_eq!(pages[0].section, None);
 }
 
+#[test]
+fn continuation_pages_append_continued_when_unnumbered_and_without_carried_heading() {
+    let en: ew_mltext::LangTag = "en-GB".parse().unwrap();
+    let nl: ew_mltext::LangTag = "nl-NL".parse().unwrap();
+    let mut s = spec(906);
+    s.title = MlText::from_langs([(en.clone(), "Wire list"), (nl.clone(), "Draadlijst")]);
+    let pages = paged(&data_set(30), &s, &house());
+    assert_eq!(pages.len(), 2);
+    assert_eq!(pages[0].title.get(&en), Some("Wire list"));
+    assert_eq!(pages[0].title.get(&nl), Some("Draadlijst"));
+    assert_eq!(pages[1].title.get(&en), Some("Wire list (continued)"));
+    assert_eq!(pages[1].title.get(&nl), Some("Draadlijst (vervolg)"));
+
+    // Numbered titles already identify each sheet and must not get "(continued)".
+    let mut numbered = spec(906);
+    numbered.title = MlText::from_langs([(en.clone(), "Parts {n}/{count}")]);
+    let pages = paged(&data_set(30), &numbered, &house());
+    assert_eq!(pages[1].title.get(&en), Some("Parts 2/2"));
+
+    // A carried heading marks the split group directly on the continuation page.
+    let mut set = data_set(25);
+    let mut h = data_set(1).rows.pop().unwrap();
+    h.kind = RowKind::Heading;
+    set.rows.insert(0, h);
+    let pages = paged(&set, &s, &house());
+    assert_eq!(pages.len(), 2);
+    assert_eq!(pages[1].title.get(&en), Some("Wire list"));
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Empty and not-derived sets
 

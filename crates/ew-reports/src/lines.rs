@@ -169,16 +169,22 @@ impl ListMeasure {
         let geometry: Vec<(ListArea, SheetMap)> = layouts
             .chain
             .iter()
-            .map(|l| match q.forms().get(l.form) {
-                Some(c) => {
-                    let title_block = c.item.title_block.and_then(|t| q.forms().get(t));
-                    (
-                        c.item
-                            .list_area(title_block.as_ref().map(|t| &t.item), caption, legend),
-                        SheetMap::of(&c.item),
-                    )
+            .map(|l| {
+                let form = q.forms().get(l.form).or_else(|| {
+                    ew_derive::starter_form(q, ew_schema::starter::NOGRID_FRAME)
+                        .and_then(|id| q.forms().get(id))
+                });
+                match form {
+                    Some(c) => {
+                        let title_block = c.item.title_block.and_then(|t| q.forms().get(t));
+                        (
+                            c.item
+                                .list_area(title_block.as_ref().map(|t| &t.item), caption, legend),
+                            SheetMap::of(&c.item),
+                        )
+                    }
+                    None => (ListArea::house(caption, legend), SheetMap::IDENTITY),
                 }
-                None => (ListArea::house(caption, legend), SheetMap::IDENTITY),
             })
             .collect();
         let form = PageForm::of(block, set, lang.as_ref());

@@ -594,7 +594,14 @@ fn a_strip_side_without_a_wire_is_said_by_the_strip_s_setting() {
     assert!(
         says(
             &notes,
-            "On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field."
+            "On -X1011 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) has no wire."
+        ),
+        "{notes:#?}"
+    );
+    assert!(
+        says(
+            &notes,
+            "On -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field."
         ),
         "{notes:#?}"
     );

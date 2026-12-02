@@ -337,6 +337,11 @@ pub fn number(slices: &[Slice], set: &RowSet, spec: &BlockSpec, layouts: &Layout
             let n = (k + 1).to_string();
             let total = count.to_string();
             let title = map_ml(&spec.title, |t| fill_title(t, &n, &total, &group_text));
+            let title = if s.sub > 0 && carried_heading(set, s.rows.start).is_none() {
+                continue_title(&spec.title, title)
+            } else {
+                title
+            };
             GeneratedPage {
                 id: v5::report_page_id(spec.block, k),
                 block: spec.block,
@@ -457,6 +462,43 @@ pub fn fill_title(format: &str, n: &str, count: &str, group: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// Whether `format` contains an unescaped `{n}` or `{count}` placeholder.
+fn has_page_placeholder(format: &str) -> bool {
+    let mut rest = format;
+    while let Some(pos) = rest.find('{') {
+        let tail = &rest[pos..];
+        if let Some(r) = tail.strip_prefix("{{") {
+            rest = r;
+        } else if tail.starts_with("{n}") || tail.starts_with("{count}") {
+            return true;
+        } else {
+            rest = &tail[1..];
+        }
+    }
+    false
+}
+
+/// Appends `(continued)` / `(vervolg)` to continuation page titles whose format has no `{n}`/`{count}`.
+fn continue_title(format: &MlText, filled: MlText) -> MlText {
+    if let Some(raw) = format.as_neutral() {
+        let text = filled.as_neutral().unwrap_or_default();
+        if text.is_empty() || has_page_placeholder(raw) {
+            return filled;
+        }
+        return crate::words::in_languages(&text!("list-heading-continued", text.to_owned()));
+    }
+    MlText::from_langs(filled.languages().map(|lang| {
+        let raw = format.get(lang).unwrap_or_default();
+        let text = filled.get(lang).unwrap_or_default();
+        let next = if text.is_empty() || has_page_placeholder(raw) {
+            text.to_owned()
+        } else {
+            crate::words::text(&text!("list-heading-continued", text.to_owned()), Some(lang))
+        };
+        (lang.clone(), next)
+    }))
 }
 
 fn len_u32(n: usize) -> u32 {

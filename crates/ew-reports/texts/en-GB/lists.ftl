@@ -481,3 +481,16 @@ cell-no-ferrule = no ferrule found
 cell-no-twin-ferrule = no twin ferrule found
 cell-no-ring-lug = no ring lug found
 cell-no-marker = no marker found
+read-terminal-decks = { $three ->
+        [yes] Multi-level terminals: Level 1 is upper deck, Level 2 lower deck, Level 3 bottom deck.
+       *[no] Multi-level terminals: Level 1 is upper deck, Level 2 lower deck.
+    }
+read-assembly-mounting-order = Bolt rails and wiring ducts to the plate before clipping devices on.
+cell-terminal-strip = Terminal strip
+cell-strip-summary = { $terminals ->
+        [0] Terminal strip
+        [one] Terminal strip, 1 terminal
+       *[other] Terminal strip, { $terminals } terminals
+    }
+cell-end-external = ext. { $p0 }
+cell-end-open = open { $p0 }

@@ -416,16 +416,25 @@ impl Session {
                 .find(|c| c.designation.as_str() == name)
                 .map(|c| c.idx)
         };
-        if draft.drawn_as_levels() && !draft.levels.is_empty() && draft.levels != levels_of(&draft.original) {
+        if draft.drawn_as_levels()
+            && !draft.levels.is_empty()
+            && (draft.new || draft.levels != levels_of(&draft.original))
+        {
             let def = crate::output::starter_fndef_by_key(ew_schema::starter::FN_TERMINAL)
                 .ok_or(PartDraftError::Refused(key!("error-part-field")))?;
             let mut cps = Vec::new();
             for (level, row) in draft.levels.iter().enumerate() {
-                for name in split(&row.left).chain(split(&row.right)) {
+                let left =
+                    split(&row.left).map(|n| (n, ew_schema::Side::Side1, ew_schema::ClampKey::Clamp('a')));
+                let right =
+                    split(&row.right).map(|n| (n, ew_schema::Side::Side2, ew_schema::ClampKey::Clamp('b')));
+                for (name, side, clamp) in left.chain(right) {
                     if let Some(idx) = idx_of(p, name) {
                         cps.push(idx);
                         if let Some(mut c) = p.cp_pattern.iter().find(|c| c.idx == idx).cloned() {
                             c.level = Some(u8::try_from(level + 1).unwrap_or(u8::MAX));
+                            c.side = Some(side);
+                            c.clamp = Some(clamp);
                             p.cp_pattern.insert(c);
                         }
                     }

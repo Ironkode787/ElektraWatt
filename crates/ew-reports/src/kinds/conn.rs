@@ -195,24 +195,50 @@ pub(super) fn end_cells(q: &Q, end: &WireEnd, other: &WireEnd) -> (Cell, Cell) {
             Cell::ident(&cp_pin(q, end.cp)),
         ),
         EndKind::External => (
-            Cell::Ident(format!("ext. {}", ip_name(q, end.cp.function))),
+            words_cell(&text!("cell-end-external", ip_name(q, end.cp.function))),
             Cell::Empty,
         ),
         EndKind::Open => (
-            Cell::Ident(format!("open {}", ip_name(q, end.cp.function))),
+            words_cell(&text!("cell-end-open", ip_name(q, end.cp.function))),
             Cell::Empty,
         ),
     }
 }
 
-/// A wire end as one text: `-101F1:2`, a repeated pin `-101G1:+#1`, a terminal `-X1031:1/b` (`ew_derive::cp_label`),
-/// `ext. J-E-206-L`.
-pub(super) fn end_text(q: &Q, end: &WireEnd) -> String {
+/// A wire end as multi-language text: `-101F1:2`, a repeated pin `-101G1:+#1`, a terminal `-X1031:1/b`
+/// (`ew_derive::cp_label`), or localized `ext. <name>` / `open <name>`.
+pub(super) fn end_mltext(q: &Q, end: &WireEnd) -> MlText {
     match end.kind {
-        EndKind::Device => cp_label(q, end.cp),
-        EndKind::External => format!("ext. {}", ip_name(q, end.cp.function)),
-        EndKind::Open => format!("open {}", ip_name(q, end.cp.function)),
+        EndKind::Device => MlText::neutral(&cp_label(q, end.cp)),
+        EndKind::External => {
+            crate::words::in_languages(&text!("cell-end-external", ip_name(q, end.cp.function)))
+        }
+        EndKind::Open => crate::words::in_languages(&text!("cell-end-open", ip_name(q, end.cp.function))),
     }
+}
+
+/// The deck reading note for multi-level terminals (`Level 1` upper, `Level 2` lower, and `Level 3` bottom when any
+/// terminal has 3+ levels), `None` when the project has no multi-level terminal.
+pub(super) fn multi_level_deck_note(q: &Q) -> Option<Text> {
+    let mut has_multi = false;
+    let mut has_three = false;
+    for (id, d) in q.devices().iter() {
+        if d.aspects.terminal.is_none() {
+            continue;
+        }
+        let levels = ew_derive::terminal_levels(q, id);
+        if levels.len() >= 2 {
+            has_multi = true;
+            if levels.iter().any(|l| matches!(l, Some(n) if *n >= 3)) || levels.len() >= 3 {
+                has_three = true;
+                break;
+            }
+        }
+    }
+    has_multi.then(|| {
+        crate::words::selecting(key!("read-terminal-decks"))
+            .with("three", if has_three { "yes" } else { "no" })
+    })
 }
 
 /// How a wire is joined (doc 08 §3.2, FR-CON-005, FR-CON-006; D-20), as the Via column prints it: the junction it

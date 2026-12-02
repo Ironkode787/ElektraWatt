@@ -1083,6 +1083,21 @@ fn unplaced_of(q: &Q, space: Id<LayoutSpace>, carriers: &[PanelCarrier]) -> Vec<
     let devices = q.devices();
     let parts = q.table::<LibCopy<Part>>();
     let placements = q.table::<Placement>();
+    // Pre-index each rail's placed items by device once instead of scanning `c.items` per assembly member.
+    let items_by_rail: Vec<(Uuid, _)> = carriers
+        .iter()
+        .filter(|c| c.axis.is_some())
+        .map(|c| {
+            let mut by_dev: std::collections::BTreeMap<Id<Device>, Vec<RailItem>> =
+                std::collections::BTreeMap::new();
+            for item in &c.items {
+                if let Some(dev) = item.placement.and_then(|p| placements.get(p)).map(|p| p.device) {
+                    by_dev.entry(dev).or_default().push(*item);
+                }
+            }
+            (c.id, by_dev)
+        })
+        .collect();
     let mut out = Vec::new();
     for (d, use_part) in q.get::<Unplaced>(space).iter() {
         let d = *d;
@@ -1123,34 +1138,26 @@ fn unplaced_of(q: &Q, space: Id<LayoutSpace>, carriers: &[PanelCarrier]) -> Vec<
                 locked: false,
                 placement: None,
             };
-            for c in carriers.iter().filter(|c| c.axis.is_some()) {
-                let items_of = |member: Id<Device>| -> Vec<RailItem> {
-                    c.items
-                        .iter()
-                        .filter(|i| {
-                            i.placement
-                                .and_then(|p| placements.get(p))
-                                .is_some_and(|p| p.device == member)
-                        })
-                        .copied()
-                        .collect()
+            for (cid, by_dev) in &items_by_rail {
+                let items_of = |member: Id<Device>| -> &[RailItem] {
+                    by_dev.get(&member).map_or(&[][..], Vec::as_slice)
                 };
                 // As `layout.place_assembly` inserts a member: after its nearest earlier member on the
                 // rail, else before its first later one.
                 let pred = order[..at]
                     .iter()
                     .rev()
-                    .find_map(|m| items_of(*m).into_iter().max_by_key(|i| (i.s1, i.s0)));
+                    .find_map(|m| items_of(*m).iter().max_by_key(|i| (i.s1, i.s0)).copied());
                 let succ = match pred {
                     Some(_) => None,
                     None => order
                         .get(at + 1..)
                         .unwrap_or_default()
                         .iter()
-                        .find_map(|m| items_of(*m).into_iter().min_by_key(|i| (i.s0, i.s1))),
+                        .find_map(|m| items_of(*m).iter().min_by_key(|i| (i.s0, i.s1)).copied()),
                 };
                 if pred.is_some() || succ.is_some() {
-                    slots.push((c.id, member_slot(pred.as_ref(), succ.as_ref(), &item)));
+                    slots.push((*cid, member_slot(pred.as_ref(), succ.as_ref(), &item)));
                 }
             }
         }
@@ -1487,5 +1494,128 @@ impl crate::Session {
             return None;
         };
         panel_tables_of(&q, folio, page)
+    }
+
+    /// Structured per-reason diagnostics explaining which cables await glands on `surface` and why others cannot
+    /// be placed here yet (`wrong_surface_kind`, `no_diameter`, `none_seals`, `already_placed`, `location_mismatch`,
+    /// `no_cables_in_project`).
+    pub fn gland_diagnostics(&self, surface: Uuid) -> GlandDiagnostics {
+        let q = self.query();
+        let mut diag = GlandDiagnostics::default();
+        let all_cables: Vec<Id<Device>> = q
+            .devices()
+            .iter()
+            .filter(|(_, d)| d.aspects.cable.is_some())
+            .map(|(id, _)| id)
+            .collect();
+        diag.no_cables_in_project = all_cables.is_empty();
+        let Some(surf) = q.table::<MountingSurface>().get(Id::from_uuid(surface)) else {
+            return diag;
+        };
+        if !matches!(
+            surf.kind,
+            ew_schema::SurfaceKind::Left
+                | ew_schema::SurfaceKind::Right
+                | ew_schema::SurfaceKind::Top
+                | ew_schema::SurfaceKind::Bottom
+        ) {
+            diag.wrong_surface_kind = Some(surf.kind.clone());
+        }
+        let Some(space) = q.table::<Enclosure>().get(surf.enclosure).map(|e| e.space) else {
+            return diag;
+        };
+        let glands = q.get::<ew_derive::layout::CableGlands>(space);
+        let mut seen_cables: std::collections::BTreeSet<Id<Device>> = std::collections::BTreeSet::new();
+        for g in glands.iter() {
+            seen_cables.insert(g.cable);
+            if g.placed.is_some() {
+                diag.already_placed.push(g.cable.as_uuid());
+                continue;
+            }
+            match &g.part {
+                Ok(_) => diag.waiting.push(g.cable.as_uuid()),
+                Err(ew_derive::layout::NoGland::NoDiameter) => {
+                    diag.no_diameter.push(g.cable.as_uuid());
+                }
+                Err(ew_derive::layout::NoGland::NoneSeals { od }) => {
+                    diag.none_seals.push((g.cable.as_uuid(), i128::from(od.0)));
+                }
+            }
+        }
+        for cable in all_cables {
+            if !seen_cables.contains(&cable) {
+                diag.location_mismatch.push(cable.as_uuid());
+            }
+        }
+        diag
+    }
+}
+
+/// Structured per-reason gland diagnostics for one surface ([`Session::gland_diagnostics`]).
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct GlandDiagnostics {
+    /// Cables waiting to have their gland placed on a wall/top/bottom surface (same IDs as `waiting_glands`).
+    pub waiting: Vec<Uuid>,
+    /// Present when the surface itself cannot carry cable glands (a mounting plate or a door).
+    pub wrong_surface_kind: Option<ew_schema::SurfaceKind>,
+    /// Cables leaving this cabinet whose part gives no outer diameter (`NoGland::NoDiameter`).
+    pub no_diameter: Vec<Uuid>,
+    /// Cables leaving this cabinet whose outer diameter no workshop-stock gland seals (`NoGland::NoneSeals { od }`).
+    pub none_seals: Vec<(Uuid, i128)>,
+    /// Cables leaving this cabinet whose gland is already placed on a surface.
+    pub already_placed: Vec<Uuid>,
+    /// Cables in the project that do not cross this cabinet's location.
+    pub location_mismatch: Vec<Uuid>,
+    /// True when the project holds no cable device at all.
+    pub no_cables_in_project: bool,
+}
+
+pub(super) fn edit_project_notice(q: &Q, text: &str) -> crate::AnyCommand {
+    let notice = if text.is_empty() {
+        serde_json::Value::String(String::new())
+    } else if let Some(lang) = q.project().languages.as_ref().map(|l| l.source.clone()) {
+        let ml = ew_mltext::MlText::from_langs([(lang, text)]);
+        serde_json::to_value(&ml).unwrap_or_else(|_| serde_json::Value::String(text.to_owned()))
+    } else {
+        serde_json::Value::String(text.to_owned())
+    };
+    crate::AnyCommand {
+        name: "project.company.set".into(),
+        params: serde_json::json!({ "notice": notice }),
+    }
+}
+
+pub(super) fn edit_panel_builder_name(q: &Q, target: Uuid, text: &str) -> crate::AnyCommand {
+    let ml = if text.is_empty() {
+        ew_mltext::MlText::default()
+    } else if let Some(lang) = q.project().languages.as_ref().map(|l| l.source.clone()) {
+        ew_mltext::MlText::from_langs([(lang, text)])
+    } else {
+        ew_mltext::MlText::neutral(text)
+    };
+    let mut parties = q.project().parties.clone();
+    if let Some(p) = parties
+        .iter_mut()
+        .find(|p| p.role == ew_schema::PartyRole::PanelBuilder)
+    {
+        p.name = ml;
+    } else if !text.is_empty() {
+        parties.push(ew_schema::Party {
+            role: ew_schema::PartyRole::PanelBuilder,
+            name: ml,
+            address: None,
+            personal_data: true,
+            extra: ew_schema::Extra::new(),
+        });
+    }
+    let value = serde_json::to_value(&parties).unwrap_or_else(|_| serde_json::Value::Array(Vec::new()));
+    crate::AnyCommand {
+        name: "fields.set".into(),
+        params: serde_json::json!({
+            "kind": "project",
+            "targets": [target.to_string()],
+            "path": "parties",
+            "value": value,
+        }),
     }
 }

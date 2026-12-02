@@ -473,3 +473,16 @@ cell-no-ferrule = geen adereindhuls gevonden
 cell-no-twin-ferrule = geen tweelingadereindhuls gevonden
 cell-no-ring-lug = geen ringkabelschoen gevonden
 cell-no-marker = geen merker gevonden
+read-terminal-decks = { $three ->
+        [yes] Meerlaagsklemmen: Etage 1 is bovendek, Etage 2 onderdek, Etage 3 bodemdek.
+       *[no] Meerlaagsklemmen: Etage 1 is bovendek, Etage 2 onderdek.
+    }
+read-assembly-mounting-order = Bout rails en kabelgoten op de montageplaat vast voordat u componenten vastklikt.
+cell-terminal-strip = Klemmenstrook
+cell-strip-summary = { $terminals ->
+        [0] Klemmenstrook
+        [one] Klemmenstrook, 1 klem
+       *[other] Klemmenstrook, { $terminals } klemmen
+    }
+cell-end-external = extern { $p0 }
+cell-end-open = open { $p0 }

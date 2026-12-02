@@ -16,14 +16,14 @@ data,901,Partlist 1,,+CAB
 data,901.1,Partlist 2,,+CAB
 data,902,Panel layout,,+CAB
 data,902.1,Legend of layout 902,,+CAB
-data,902.2,Legend of layout 902,,+CAB
+data,902.2,Legend of layout 902 (continued),,+CAB
 data,903,Terminal Diagram 1,,+CAB
 data,904,Door,,+CAB
 data,904.1,Legend of layout 904,,+CAB
 data,905,Bottom,,+CAB
 data,905.1,Legend of layout 905,,+CAB
 data,906,Cable Overview and Diagrams,,+CAB
-data,906.1,Cable Overview and Diagrams,,+CAB
+data,906.1,Cable Overview and Diagrams (continued),,+CAB
 data,907,Wire List 1,,+CAB
 data,907.1,Wire List 2,,+CAB
 data,907.2,Wire List 3,,+CAB
@@ -33,7 +33,7 @@ data,907.5,Wire List 6,,+CAB
 data,908,PLC Overview 1,,+CAB
 data,908.1,PLC Overview 2,,+CAB
 data,909,Potential Overview,,+CAB
-data,909.1,Potential Overview,,+CAB
+data,909.1,Potential Overview (continued),,+CAB
 data,910,Device Tag Overview 1,,+CAB
 data,910.1,Device Tag Overview 2,,+CAB
 data,911,Revision Overview,,+CAB

@@ -83,15 +83,23 @@ impl Layouts {
             if chain.len() >= MAX_CHAIN || chain.iter().any(|l| l.form == id) {
                 break;
             }
-            let copy = q.forms().get(id);
+            let (resolved, copy) = match q.forms().get(id) {
+                Some(c) => (id, Some(c)),
+                None => match ew_derive::starter_form(q, ew_schema::starter::NOGRID_FRAME)
+                    .and_then(|fid| q.forms().get(fid).map(|c| (fid, c)))
+                {
+                    Some((fid, c)) => (fid, Some(c)),
+                    None => (id, None),
+                },
+            };
             let rows = match copy {
                 Some(c) => list_rows(q, &c.item, caption, legend),
                 None => ListArea::house(caption, legend).rows,
             };
             let layout = if rows < 1 {
-                PageLayout::house(id)
+                PageLayout::house(resolved)
             } else {
-                PageLayout::listed(id, rows)
+                PageLayout::listed(resolved, rows)
             };
             chain.push(layout);
             next = copy.and_then(|c| c.item.continuation);

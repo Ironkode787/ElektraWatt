@@ -126,7 +126,7 @@ pub struct SurfaceOffer {
     pub page: Option<Uuid>,
 }
 
-/// What the closed-door check judged of one cabinet with a door ([`Session::door_judgements`]).
+/// Why the closed-door check judged of one cabinet with a door ([`Session::door_judgements`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct DoorJudgement {
     /// The cabinet's tag (`-UC1`).
@@ -2362,6 +2362,10 @@ impl Session {
                     params["labels"] = json!(labels_param(show));
                 }
                 command("page.surface_view.set", params)
+            }
+            ("project", "[ew.company].notice") => Ok(super::panel::edit_project_notice(&q, text)),
+            ("project", "party.panel_builder.name") => {
+                Ok(super::panel::edit_panel_builder_name(&q, edit.target, text))
             }
             _ => invalid(text!("refusal-layout-row-not-here")),
         }

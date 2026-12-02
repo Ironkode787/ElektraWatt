@@ -11,7 +11,7 @@ use ew_units::Dec3;
 
 use super::conn::{
     Bridge, Wires, bridge_span, bridges, colour_cell, csa_cell, device_of, end_cells, ip_name, join_texts,
-    pages_cell, put, source_text, words_cell,
+    multi_level_deck_note, pages_cell, put, source_text, words_cell,
 };
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
@@ -475,6 +475,9 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
         ));
     }
     out.extend(side_notes(q, &records));
+    if let Some(note) = multi_level_deck_note(q) {
+        out.push(note);
+    }
     let site_wire = any(&|r| r.wire.core.is_none() && r.flags.field);
     let site_tube = q.get::<ew_derive::TubeRows>(()).iter().any(|t| t.site);
     match (site_wire, site_tube) {
@@ -511,7 +514,7 @@ enum Sides {
 fn side_notes(q: &Q, records: &[WireRecord]) -> Vec<Text> {
     use std::collections::{BTreeMap, BTreeSet};
     let devices = q.devices();
-    // Per strip, per terminal: (a wire on side 1, on side 2, a field wire on side 1, on side 2).
+    // Per strip, per terminal: (internal !site wire on side 1, on side 2, field site wire on side 1, on side 2).
     let mut terminals: BTreeMap<Id<Device>, BTreeMap<Id<Device>, [bool; 4]>> = BTreeMap::new();
     for (id, d) in devices.iter() {
         if let Some(t) = &d.aspects.terminal {
@@ -534,8 +537,11 @@ fn side_notes(q: &Q, records: &[WireRecord]) -> Vec<Text> {
                 .any(|c| c.idx == end.cp.idx && c.side == Some(ew_schema::Side::Side2));
             let k = usize::from(side2);
             let seen = terminals.entry(strip).or_default().entry(terminal).or_default();
-            seen[k] = true;
-            seen[2 + k] |= r.ends[1 - i].site;
+            if r.ends[1 - i].site {
+                seen[2 + k] = true;
+            } else {
+                seen[k] = true;
+            }
         }
     }
     // The strips of each kind, in natural order of their tags.
@@ -548,31 +554,36 @@ fn side_notes(q: &Q, records: &[WireRecord]) -> Vec<Text> {
             continue;
         }
         let any = |k: usize| of.values().any(|t| t[k]);
+        let (int_1, int_2, fld_1, fld_2) = (any(0), any(1), any(2), any(3));
+        let (wired_1, wired_2) = (int_1 || fld_1, int_2 || fld_2);
         let field_on_1 = matches!(setting.field_side, ew_schema::Side::Side1);
-        // A side is the field's by its wires where it has any, else by the setting.
-        let field = [
-            if any(0) { any(2) } else { field_on_1 },
-            if any(1) { any(3) } else { !field_on_1 },
-        ];
-        let kind = match (field, any(0), any(1)) {
-            ([false, true], ..) => Sides::Field(true),
-            ([true, false], ..) => Sides::Field(false),
-            ([f, _], true, false) | ([_, f], false, true) => Sides::Open {
-                field: f,
-                on_2: !any(0),
-            },
-            ([false, false], ..) => Sides::Cabinet,
-            ([true, true], ..) => {
-                let on = |k: usize| -> BTreeSet<Id<Device>> {
-                    of.iter().filter(|(_, t)| t[k]).map(|(id, _)| *id).collect()
-                };
-                let (one, two) = (on(2), on(3));
-                if one == two {
-                    Sides::BothField
-                } else {
+        let kind = match (wired_1, wired_2) {
+            (false, false) => Sides::Field(!field_on_1),
+            (true, false) | (false, true) => {
+                let on_2 = !wired_1;
+                let (has_int, has_fld) = if on_2 { (int_2, fld_2) } else { (int_1, fld_1) };
+                if has_int && has_fld {
                     Sides::Mixed
+                } else {
+                    Sides::Open { field: has_fld, on_2 }
                 }
             }
+            (true, true) => match (int_1, int_2, fld_1, fld_2) {
+                (true, false, false, true) => Sides::Field(true),
+                (false, true, true, false) => Sides::Field(false),
+                (true, true, false, false) => Sides::Cabinet,
+                (false, false, true, true) => {
+                    let on = |k: usize| -> BTreeSet<Id<Device>> {
+                        of.iter().filter(|(_, t)| t[k]).map(|(id, _)| *id).collect()
+                    };
+                    if on(2) == on(3) {
+                        Sides::BothField
+                    } else {
+                        Sides::Mixed
+                    }
+                }
+                _ => Sides::Mixed,
+            },
         };
         let tag = short_tag(q, strip);
         kinds

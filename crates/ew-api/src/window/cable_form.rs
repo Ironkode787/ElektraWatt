@@ -41,6 +41,10 @@ pub struct TypeCore {
     pub colour: Vec<String>,
     /// Its cross-section, when the type gives one.
     pub csa: Option<String>,
+    /// Whether this conductor is a cable shield.
+    pub shield: bool,
+    /// Optional twisted-pair index.
+    pub pair: Option<u8>,
 }
 
 /// What the Cable form shows for a selection ([`Session::cable_form`]).
@@ -124,6 +128,8 @@ pub(crate) fn written_cores(count: usize, pe: bool, csa: Dec3) -> Vec<TypeCore> 
             core: (*c).to_owned(),
             colour: colour_of(c),
             csa: Some(csa.to_string()),
+            shield: false,
+            pair: None,
         })
         .collect()
 }
@@ -138,6 +144,8 @@ pub(crate) fn numbered_cores(count: usize, pe: bool, csa: Dec3) -> Vec<TypeCore>
             core: n.to_string(),
             colour: vec!["BK".to_owned()],
             csa: csa.clone(),
+            shield: false,
+            pair: None,
         })
         .collect();
     if pe {
@@ -145,6 +153,8 @@ pub(crate) fn numbered_cores(count: usize, pe: bool, csa: Dec3) -> Vec<TypeCore>
             core: "GNYE".to_owned(),
             colour: colour_of("GNYE"),
             csa,
+            shield: false,
+            pair: None,
         });
     }
     cores
@@ -207,6 +217,11 @@ impl Session {
                     .map(str::to_owned)
                     .collect(),
                 csa: c["csa"].as_str().map(str::to_owned),
+                shield: false,
+                pair: c
+                    .get("pair")
+                    .and_then(Value::as_u64)
+                    .and_then(|n| u8::try_from(n).ok()),
             })
             .collect();
         Some((cores, Some(part)))
@@ -461,6 +476,12 @@ impl Session {
             if let Some(csa) = &c.csa {
                 s["csa"] = json!(csa);
             }
+            if c.shield {
+                s["shield"] = json!(true);
+            }
+            if let Some(pair) = c.pair {
+                s["pair"] = json!(pair);
+            }
             s
         };
         let Some(cable) = cable else {
@@ -468,7 +489,25 @@ impl Session {
                 Some(command) => command.params,
                 None => json!({}),
             };
-            params["conductors"] = Value::Array(cores.iter().map(spec).collect());
+            let mut conductors: Vec<Value> = cores.iter().map(spec).collect();
+            // Preserve shield conductors offered by the cable part when creating a new cable.
+            if let Some(offered) = params.get("conductors").and_then(Value::as_array) {
+                for c in offered
+                    .iter()
+                    .filter(|c| c.get("shield") == Some(&Value::Bool(true)))
+                {
+                    let core = c.get("core").and_then(Value::as_str).unwrap_or_default();
+                    if cores.iter().any(|existing| existing.core == core) {
+                        continue;
+                    }
+                    let mut entry = c.clone();
+                    if let Some(obj) = entry.as_object_mut() {
+                        obj.insert("wires".into(), json!(wires_of(core)));
+                    }
+                    conductors.push(entry);
+                }
+            }
+            params["conductors"] = Value::Array(conductors);
             if let Some(tag) = frozen_tag {
                 params["frozen_tag"] = tag;
             }
@@ -579,7 +618,7 @@ fn assign_cores(
     for i in others {
         if let Some(t) = cores
             .iter()
-            .find(|t| !green_yellow(t) && !taken.contains(&t.core))
+            .find(|t| !t.shield && !green_yellow(t) && !taken.contains(&t.core))
         {
             taken.insert(t.core.clone());
             out[i].1 = t.core.clone();

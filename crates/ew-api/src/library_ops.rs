@@ -164,6 +164,8 @@ pub struct CopyUpdate {
     pub fields: Vec<FieldChange>,
     /// Why the change is major.
     pub major_reasons: Vec<String>,
+    /// Human-readable summary of changes (including part/clamp `max_conductors` and field changes).
+    pub summary: Vec<String>,
 }
 
 /// What [`Session::update_from_library`] would change (the card): the command to preview and commit, the copies with
@@ -177,6 +179,10 @@ pub struct UpdatePlan {
     pub copies: Vec<CopyUpdate>,
     /// The devices that use a changed copy (in ID order).
     pub devices: Vec<Id<Device>>,
+    /// The printed tags of those affected devices in natural order (e.g. `-X1011`).
+    pub device_tags: Vec<String>,
+    /// Flattened human-readable diff summary lines across `copies`.
+    pub diff_summary: Vec<String>,
     /// The representations of those devices' functions and of a changed symbol (in ID order).
     pub representations: Vec<Id<Representation>>,
     /// The component BOM's rows that go, each as its columns, in BOM order; empty when they pair with the rows that
@@ -389,7 +395,11 @@ fn where_used(q: &Q, doc: &LibDocument) -> (Vec<Id<Device>>, Vec<Id<Representati
     match doc {
         LibDocument::Part(c) => {
             for (id, d) in q.devices().iter() {
-                if d.parts.iter().any(|u| u.part.copy == c.id) {
+                if d.parts.iter().any(|u| u.part.copy == c.id)
+                    || q.get::<ew_derive::DevicePartLines>(id)
+                        .iter()
+                        .any(|l| l.part == c.id)
+                {
                     devices.insert(id);
                 }
             }
@@ -981,6 +991,8 @@ impl Session {
             let (d, rp) = where_used(q, &held_doc);
             devices.extend(d);
             reps.extend(rp);
+            let major_reasons: Vec<String> = diff.major_reasons.iter().map(ToString::to_string).collect();
+            let summary = copy_diff_summary(&held_doc, &lib, &diff.fields, &major_reasons);
             plan_copies.push(CopyUpdate {
                 kind,
                 copy,
@@ -988,7 +1000,8 @@ impl Session {
                 to,
                 class: diff.class,
                 fields: diff.fields,
-                major_reasons: diff.major_reasons.iter().map(ToString::to_string).collect(),
+                major_reasons,
+                summary,
             });
             docs.push(lib);
         }
@@ -1032,10 +1045,24 @@ impl Session {
         let boxes = crate::part_editor::redrawn_boxes(q, &after);
         let symbols = crate::part_editor::redrawn_symbols(q, &after);
         let own_symbols = crate::part_editor::own_symbol_gaps(q, &after);
+        let devices: Vec<Id<Device>> = devices.into_iter().collect();
+        let mut device_tags: Vec<String> = devices
+            .iter()
+            .filter_map(|&d| q.devices().get(d).map(|_| ew_derive::short_tag(q, d)))
+            .filter(|t| !t.is_empty())
+            .collect();
+        device_tags.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+        device_tags.dedup();
+        let diff_summary: Vec<String> = plan_copies
+            .iter()
+            .flat_map(|c| c.summary.iter().cloned())
+            .collect();
         Ok(UpdatePlan {
             command,
             copies: plan_copies,
-            devices: devices.into_iter().collect(),
+            devices,
+            device_tags,
+            diff_summary,
             representations: reps.into_iter().collect(),
             bom_removed,
             bom_added,
@@ -1047,4 +1074,116 @@ impl Session {
             derived,
         })
     }
+}
+
+fn short_val(v: Option<&serde_json::Value>) -> String {
+    match v {
+        None => "none".to_owned(),
+        Some(serde_json::Value::Null) => "null".to_owned(),
+        Some(serde_json::Value::Bool(b)) => b.to_string(),
+        Some(serde_json::Value::Number(n)) => n.to_string(),
+        Some(serde_json::Value::String(s)) => s.clone(),
+        Some(other) => other.to_string(),
+    }
+}
+
+fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<String> {
+    let mut lines = Vec::new();
+    let old_by_idx: std::collections::BTreeMap<u16, &ew_schema::CpData> =
+        before.cp_pattern.iter().map(|c| (c.idx, c)).collect();
+    let new_by_idx: std::collections::BTreeMap<u16, &ew_schema::CpData> =
+        after.cp_pattern.iter().map(|c| (c.idx, c)).collect();
+    for (idx, new) in &new_by_idx {
+        let label = format!("CP {idx} ({})", new.designation);
+        let Some(old) = old_by_idx.get(idx) else {
+            lines.push(format!("added {label}"));
+            continue;
+        };
+        if old.designation != new.designation {
+            lines.push(format!(
+                "{label} designation: {} -> {}",
+                old.designation, new.designation
+            ));
+        }
+        if old.max_conductors != new.max_conductors {
+            let fmt = |v: Option<u8>| v.map_or_else(|| "default".to_owned(), |n| n.to_string());
+            lines.push(format!(
+                "{label} max_conductors: {} -> {}",
+                fmt(old.max_conductors),
+                fmt(new.max_conductors)
+            ));
+        }
+        if old.csa_min != new.csa_min || old.csa_max != new.csa_max {
+            let fmt = |a: Option<ew_units::Dec3>, b: Option<ew_units::Dec3>| {
+                format!(
+                    "{}..{}",
+                    a.map_or_else(|| "-".to_owned(), |x| x.to_string()),
+                    b.map_or_else(|| "-".to_owned(), |x| x.to_string())
+                )
+            };
+            lines.push(format!(
+                "{label} csa: {} -> {}",
+                fmt(old.csa_min, old.csa_max),
+                fmt(new.csa_min, new.csa_max)
+            ));
+        }
+        if old.clamp_type != new.clamp_type {
+            lines.push(format!(
+                "{label} clamp_type: {:?} -> {:?}",
+                old.clamp_type, new.clamp_type
+            ));
+        }
+        if old.side != new.side || old.clamp != new.clamp || old.level != new.level {
+            lines.push(format!(
+                "{label} terminal layout: (level {:?}, side {:?}, clamp {:?}) -> (level {:?}, side {:?}, clamp {:?})",
+                old.level, old.side, old.clamp, new.level, new.side, new.clamp
+            ));
+        }
+        if old.twin_ferrule != new.twin_ferrule {
+            lines.push(format!(
+                "{label} twin_ferrule: {} -> {}",
+                old.twin_ferrule, new.twin_ferrule
+            ));
+        }
+    }
+    for (idx, old) in &old_by_idx {
+        if !new_by_idx.contains_key(idx) {
+            lines.push(format!("removed CP {idx} ({})", old.designation));
+        }
+    }
+    lines
+}
+
+fn copy_diff_summary(
+    held: &LibDocument,
+    lib: &LibDocument,
+    fields: &[FieldChange],
+    reasons: &[String],
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let has_clamp_details = if let (LibDocument::Part(before), LibDocument::Part(after)) = (held, lib) {
+        let clamp = part_clamp_diffs(&before.item, &after.item);
+        let any = !clamp.is_empty();
+        out.extend(clamp);
+        any
+    } else {
+        false
+    };
+    for fc in fields {
+        if has_clamp_details && fc.member == "cp_pattern" {
+            continue;
+        }
+        out.push(format!(
+            "{}: {} -> {}",
+            fc.member,
+            short_val(fc.old.as_ref()),
+            short_val(fc.new.as_ref())
+        ));
+    }
+    for r in reasons {
+        if !out.iter().any(|line| line.contains(r.as_str())) {
+            out.push(r.clone());
+        }
+    }
+    out
 }

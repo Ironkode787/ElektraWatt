@@ -796,3 +796,248 @@ fn a_mixed_kind_group_takes_the_kind_of_its_first_connection_in_seq_order() {
         assert_eq!(groups[0].kind, BridgeKind::PlugIn, "first {first:#x}");
     }
 }
+
+#[test]
+fn missing_length_cable_uses_zero_and_missing_tube_adds_no_line() {
+    let mut fx = base();
+    const P_CBL_M: u128 = 0x620;
+    const P_TUBE_M: u128 = 0x621;
+    const FN_FLUID: u128 = 0x520;
+    const SYM_FLUID: u128 = 0x521;
+    part(&mut fx, P_CBL_M, "CBL-M", "cable", "m", "Control cable");
+    part(&mut fx, P_TUBE_M, "TUBE-M", "tube", "m", "Pneumatic tube");
+    fx.lib_item(
+        "fndef",
+        FN_FLUID,
+        json!({
+            "meta": {},
+            "category": ["Fluid", "Fluid", "Test"],
+            "contact_kind": "valve",
+            "cps": [
+                {"idx": 0, "designation": "1", "discipline": "pneumatic", "port_role": "supply1"},
+                {"idx": 1, "designation": "2", "discipline": "pneumatic", "port_role": "working2"},
+            ],
+        }),
+    );
+    fx.symbol(
+        SYM_FLUID,
+        FN_FLUID,
+        json!("origin"),
+        &[(0, 0, 0, 0), (1, 1, 0, 16_000_000)],
+    );
+    // Cable with missing length: must not fall back to PartUse.qty (1 m).
+    fx.push(json!({
+        "$k": "device", "id": uid(0x5000), "tag": {"letter": "W", "counter": 1},
+        "cable": {"length": "missing"},
+        "parts": part_uses(&[(P_CBL_M, "1")]),
+    }));
+    // Cable with manual length 2.5 m.
+    fx.push(json!({
+        "$k": "device", "id": uid(0x5001), "tag": {"letter": "W", "counter": 2},
+        "cable": {"length": {"manual": 2_500_000_000_i64}},
+        "parts": part_uses(&[(P_CBL_M, "1")]),
+    }));
+    // Two valves and a tube without a length: must not emit a 0 m LineSource::Tube line.
+    dev(&mut fx, 0x5100, "Q1", false, &[(P_VALVE, "1")], None);
+    fx.function(0x5101, Some(0x5100), FN_FLUID, true).rep(
+        0x5102,
+        PAGE201,
+        SYM_FLUID,
+        &[0x5101],
+        40_000_000,
+        40_000_000,
+    );
+    dev(&mut fx, 0x5110, "Q2", false, &[(P_VALVE, "1")], None);
+    fx.function(0x5111, Some(0x5110), FN_FLUID, true).rep(
+        0x5112,
+        PAGE201,
+        SYM_FLUID,
+        &[0x5111],
+        60_000_000,
+        40_000_000,
+    );
+    fx.push(json!({
+        "$k": "connection", "id": uid(0x5200),
+        "a": {"cp": [uid(0x5101), 0]}, "b": {"cp": [uid(0x5111), 0]},
+        "page": uid(PAGE201),
+        "kind": {"fluid": {"line_kind": "working", "tube": {"part": {"copy": uid(P_TUBE_M)}}, "length": "missing"}},
+    }));
+
+    let m = fx.build();
+    let q = Q::new(&m);
+    let w1_lines = q.get::<DevicePartLines>(id(0x5000));
+    assert_eq!(w1_lines.len(), 1);
+    assert_eq!(w1_lines[0].qty, Dec3::ZERO);
+    let w2_lines = q.get::<DevicePartLines>(id(0x5001));
+    assert_eq!(w2_lines[0].qty, Dec3(2_500));
+
+    let bom = rows(&fx, BomMode::Component);
+    assert_eq!(row(&bom, "CBL-M").qty, Dec3(2_500));
+    assert!(bom.iter().all(|r| r.part_number != "TUBE-M"));
+    assert!(
+        q.get::<DevicePartLines>(id(0x5100))
+            .iter()
+            .all(|l| l.source != LineSource::Tube)
+    );
+}
+
+#[test]
+fn cable_and_gland_folios_populate_from_cores_markers_and_surface_views() {
+    let mut fx = base();
+    const P_CBL: u128 = 0x630;
+    const P_GLAND: u128 = 0x631;
+    const PAGE_PANEL: u128 = 0x902;
+    const LOC_CAB: u128 = 0x700;
+    const LOC_FLD: u128 = 0x701;
+    const SPACE: u128 = 0x710;
+    const ENC: u128 = 0x711;
+    const WALL: u128 = 0x712;
+    const FEAT: u128 = 0x713;
+    const CBL: u128 = 0x720;
+    const COND: u128 = 0x721;
+    const D_CAB: u128 = 0x730;
+    const D_FLD: u128 = 0x740;
+
+    fx.page(PAGE_PANEL, 902, None, "panel_layout", &[], "Panel");
+    fx.lib_item(
+        "part",
+        P_CBL,
+        json!({
+            "meta": {},
+            "kind": "cable",
+            "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1"},
+            "part_number": "CBL-OD8",
+            "description": "Field cable",
+            "unit": "m",
+            "sections": {"cable": {"outer_diameter": 8_000_000}},
+        }),
+    );
+    fx.lib_item(
+        "part",
+        P_GLAND,
+        json!({
+            "meta": {},
+            "kind": "gland",
+            "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1"},
+            "part_number": "GLAND-M20",
+            "description": "Gland M20",
+            "unit": "piece",
+            "sections": {"gland": {"thread": "m20", "clamp_min": 6_000_000, "clamp_max": 12_000_000}},
+        }),
+    );
+    fx.node(LOC_CAB, "location", "CAB", None);
+    fx.node(LOC_FLD, "location", "FLD", None);
+    fx.push(json!({"$k": "layout_space", "id": uid(SPACE), "location": uid(LOC_CAB)}));
+    dev(&mut fx, 0x719, "UC1", false, &[(P_ENCLOSURE, "1")], None);
+    fx.push(json!({
+        "$k": "enclosure", "id": uid(ENC), "space": uid(SPACE), "device": uid(0x719),
+        "pose": {"t": [0, 0, 0], "q": [1_000_000_000, 0, 0, 0]},
+    }));
+    fx.push(json!({
+        "$k": "mounting_surface", "id": uid(WALL), "enclosure": uid(ENC), "kind": "bottom",
+        "frame": {"t": [0, 0, 0], "q": [1_000_000_000, 0, 0, 0]},
+        "usable": [[0, 0], [300_000_000, 0], [300_000_000, 200_000_000], [0, 200_000_000]],
+    }));
+    fx.push(json!({
+        "$k": "page_item", "id": uid(0x714), "page": uid(PAGE_PANEL),
+        "kind": {"surface_view": {"surface": uid(WALL), "datum_at": [0, 0]}},
+    }));
+    // Cable without a MainRep: core 1 on PAGE101 and core 2 + cable marker on PAGE103.
+    fx.push(json!({
+        "$k": "device", "id": uid(CBL), "tag": {"letter": "W", "counter": 1},
+        "cable": {"length": {"manual": 5_000_000_000_i64}},
+        "gland": {"copy": uid(P_GLAND)},
+        "parts": part_uses(&[(P_CBL, "1")]),
+    }));
+    fx.push(json!({"$k": "conductor", "id": uid(COND), "cable": uid(CBL), "core": "BN"}));
+    fx.push(json!({"$k": "conductor", "id": uid(COND + 1), "cable": uid(CBL), "core": "BK"}));
+    dev(&mut fx, D_CAB, "F1", false, &[], Some(PAGE101));
+    fx.record(D_CAB)["structure"] = json!({"location": uid(LOC_CAB)});
+    dev(&mut fx, D_FLD, "B1", false, &[], Some(PAGE101));
+    fx.record(D_FLD)["structure"] = json!({"location": uid(LOC_FLD)});
+    fx.push(json!({
+        "$k": "connection", "id": uid(0x750),
+        "a": {"cp": [uid(D_CAB + 1), 0]}, "b": {"cp": [uid(D_FLD + 1), 0]},
+        "page": uid(PAGE101),
+        "route": [[0, 0], [40_000_000, 0]],
+        "kind": {"core": uid(COND)},
+    }));
+    dev(&mut fx, D_CAB + 4, "F2", false, &[], Some(PAGE103));
+    fx.record(D_CAB + 4)["structure"] = json!({"location": uid(LOC_CAB)});
+    dev(&mut fx, D_FLD + 4, "B2", false, &[], Some(PAGE103));
+    fx.record(D_FLD + 4)["structure"] = json!({"location": uid(LOC_FLD)});
+    fx.push(json!({
+        "$k": "connection", "id": uid(0x752),
+        "a": {"cp": [uid(D_CAB + 5), 0]}, "b": {"cp": [uid(D_FLD + 5), 0]},
+        "page": uid(PAGE103),
+        "route": [[0, 0], [40_000_000, 0]],
+        "kind": {"core": uid(COND + 1)},
+    }));
+    // Cable marker on PAGE103 crossing connection 0x752.
+    fx.push(json!({
+        "$k": "page_item", "id": uid(0x751), "page": uid(PAGE103),
+        "kind": {"wire_marker": {"at": [20_000_000, 0], "fields": ["csa", "colour"], "connections": [uid(0x752)]}},
+    }));
+    // Placed gland feature on WALL.
+    fx.push(json!({
+        "$k": "surface_feature", "id": uid(FEAT), "surface": uid(WALL),
+        "at": [50_000_000, 50_000_000], "hole": {"gland": "m20"},
+        "cable": uid(CBL), "for_cable": true,
+    }));
+
+    let bom = rows(&fx, BomMode::Component);
+    assert_eq!(
+        row(&bom, "CBL-OD8").pages,
+        vec![PageRef::Drawn(id(PAGE101)), PageRef::Drawn(id(PAGE103))]
+    );
+    assert_eq!(row(&bom, "GLAND-M20").pages, vec![PageRef::Drawn(id(PAGE_PANEL))]);
+}
+
+#[test]
+fn promoted_strip_bracket_does_not_double_count_strip_accessory_end_clamp() {
+    let mut fx = base();
+    const P_TRM_WITH_EB: u128 = 0x640;
+    fx.lib_item(
+        "part",
+        P_TRM_WITH_EB,
+        json!({
+            "meta": {},
+            "kind": "terminal",
+            "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1"},
+            "part_number": "TRM-EB",
+            "description": "Terminal with declared bracket",
+            "unit": "piece",
+            "accessories": [{
+                "part": {"library": uid(LIBRARY), "item": uid(P_END_BRACKET), "version_req": "^1"},
+                "qty": "1",
+                "per": "rail_group",
+                "kind": "end_clamp",
+            }],
+        }),
+    );
+    // Align copy ID of P_END_BRACKET to lib_copy_id(LIBRARY, P_END_BRACKET) so accessory_part resolves it.
+    let eb_copy = ew_ids::v5::lib_copy_id(
+        ew_ids::Uuid::from_u128(LIBRARY),
+        ew_ids::Uuid::from_u128(P_END_BRACKET),
+    );
+    fx.lib(json!({
+        "$k": "part", "id": eb_copy.to_string(), "library_id": uid(LIBRARY), "item_id": uid(P_END_BRACKET),
+        "version": "1.0.0", "sha256": common::sha(7), "kind": "end_bracket",
+        "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1"},
+        "part_number": "EB-DECL", "description": "End bracket", "unit": "piece",
+    }));
+    // Strip with both a terminal declaring the rail_group bracket and a Strip.accessories end_clamp for it.
+    fx.push(json!({
+        "$k": "device", "id": uid(0x8000), "tag": {"letter": "X", "frozen": {"text": "X50"}},
+        "strip": {"accessories": [{"after_seq": 1, "kind": "end_clamp", "part": {"copy": eb_copy.to_string()}}]},
+    }));
+    terminal(&mut fx, 0x8010, 0x8000, 1, "1", P_TRM_WITH_EB, PAGE103);
+
+    let m = fx.build();
+    let q = Q::new(&m);
+    let lines = q.get::<DevicePartLines>(id(0x8000));
+    let eb_lines: Vec<_> = lines.iter().filter(|l| l.part == eb_copy).collect();
+    assert_eq!(eb_lines.len(), 1);
+    assert_eq!(eb_lines[0].source, LineSource::Accessory { rail_group: true });
+    assert_eq!(eb_lines[0].qty, Dec3(2_000));
+}
