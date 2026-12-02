@@ -710,9 +710,12 @@ pub(crate) fn keys(ui: &Ui, nav: &Navigator, card: bool, events: &mut Vec<Event>
         if card {
             events.push(Event::Action("navigator.apply", Value::Null));
         }
-    } else if pressed(Modifiers::NONE, Key::Enter) {
+    } else if pressed(Modifiers::NONE, Key::Enter) && crate::dialog::enter_may_submit(ui.ctx()) {
         if let Some(k) = nav.cursor_key()
-            && nav.node_of(&k).is_some_and(|(_, n)| n.open.is_some())
+            && nav.node_of(&k).is_some_and(|(_, n)| {
+                n.open.is_some()
+                    || (nav.kind == NavKind::Unplaced && matches!(n.role, NavRole::Device | NavRole::Cable))
+            })
         {
             events.push(Event::Action("navigator.open", json!({"kind": kind, "key": k})));
         }
@@ -1239,7 +1242,35 @@ impl TableDelegate for Delegate<'_> {
         let channel = (node.role == NavRole::Channel)
             .then(|| node.records.first())
             .flatten();
-        let sense = if unplaced.is_some() || channel.is_some() {
+        // Unplaced devices table rows mirror tree mode: devices drag as DeviceDrag (`<device>` / `<device>/<part>`)
+        // and cable glands drag as GlandDrag (marked cable IDs comma-separated).
+        let unplaced_device = (self.kind == NavKind::Unplaced && node.role == NavRole::Device)
+            .then(|| {
+                node.records.first().map(|r| match node.records.get(1) {
+                    Some(part) => format!("{r}/{part}"),
+                    None => r.to_string(),
+                })
+            })
+            .flatten();
+        let unplaced_gland = (self.kind == NavKind::Unplaced && node.role == NavRole::Cable).then(|| {
+            let marked = self.marked.contains(&node.key);
+            let cables: Vec<String> = self
+                .table
+                .nodes
+                .iter()
+                .filter(|m| {
+                    m.role == NavRole::Cable
+                        && (m.key == node.key || (marked && self.marked.contains(&m.key)))
+                })
+                .filter_map(|m| m.records.first().map(|r| format!("id:{r}")))
+                .collect();
+            cables.join(",")
+        });
+        let sense = if unplaced.is_some()
+            || channel.is_some()
+            || unplaced_device.is_some()
+            || unplaced_gland.is_some()
+        {
             Sense::click_and_drag()
         } else {
             Sense::click()
@@ -1250,6 +1281,14 @@ impl TableDelegate for Delegate<'_> {
         }
         if let Some(record) = channel {
             response.dnd_set_drag_payload(crate::navigator::ChannelDrag(record.to_string()));
+        }
+        if let Some(id) = unplaced_device {
+            response.dnd_set_drag_payload(crate::navigator::DeviceDrag(id));
+        }
+        if let Some(cables) = unplaced_gland
+            && !cables.is_empty()
+        {
+            response.dnd_set_drag_payload(crate::navigator::GlandDrag(cables));
         }
         // Doc 16a §6.21: text in `type.small`, primary (a derived cell secondary), `space.4` padding, cut with an
         // ellipsis at the column.
@@ -1341,6 +1380,12 @@ impl TableDelegate for Delegate<'_> {
                 self.events.push(Event::Action(
                     "table.edit",
                     json!({"kind": word, "row": node.key, "column": key}),
+                ));
+            } else if self.kind == NavKind::Unplaced && matches!(node.role, NavRole::Device | NavRole::Cable)
+            {
+                self.events.push(Event::Action(
+                    "navigator.open",
+                    json!({"kind": word, "key": node.key}),
                 ));
             }
         } else if response.clicked() {

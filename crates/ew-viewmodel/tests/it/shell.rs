@@ -299,7 +299,7 @@ fn a_failed_open_leaves_no_path_in_the_message_and_names_a_gone_recent_as_not_fo
     }
     // It stays kept, named in the Not found line, and the banner says why it did not open.
     assert!(names(&shell).is_empty());
-    assert_eq!(shell.start_page().missing, ["g.ew"]);
+    assert_eq!(shell.start_page().missing_names(), ["g.ew"]);
     assert_eq!(shell.settings().recent.len(), 1, "still kept");
     assert!(
         shell.banner().is_some_and(|b| b.contains("Cannot open g.ew")),

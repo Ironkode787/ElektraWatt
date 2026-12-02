@@ -184,8 +184,11 @@ impl App {
                     ui.allocate_space(band_size);
                 });
             });
-        // The controls stand over the frame, which was shown after them.
-        ctx.move_to_top(band.response.layer_id);
+        // The controls stand over the frame, which was shown after them, unless a modal dialog or popup is open
+        // (doc 16a §6.29 item 2: never elevate tool options over modals or popups).
+        if self.shell.dialog().is_none() && !egui::Popup::is_any_open(ctx) {
+            ctx.move_to_top(band.response.layer_id);
+        }
         // The keys go back to the tool when the pointer goes back to the sheet: with a name typed and the pointer
         // moved to where the point goes, D turns the direction and is not typed into the name.
         let to_sheet = ctx.input(|i| {

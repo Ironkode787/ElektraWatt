@@ -661,7 +661,11 @@ impl ShellModel {
                             marked: n.marked().contains(&node.key),
                             current: false,
                             openable: node.open.is_some()
-                                || (k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Device),
+                                || (k == NavKind::Unplaced
+                                    && matches!(
+                                        node.role,
+                                        ew_api::output::NavRole::Device | ew_api::output::NavRole::Cable
+                                    )),
                             drag,
                             finding,
                         }
@@ -1166,14 +1170,20 @@ impl ShellModel {
                 }
             }
             // A row selects the records of its own kind (its first stated kind): a channel row lists its module for
-            // the edits of the module's cells, and selects the channel alone.
+            // the edits of the module's cells, and selects the channel alone. In Unplaced devices a secondary part-use
+            // row carries the LibCopy UUID in records[1] for placement; select only records[0] (the Device) so
+            // Properties never leaks a LibCopy UUID.
             k => match self.generic(k).and_then(|n| n.node_of(key)) {
                 Some((_, node)) => {
-                    let own = |i: usize| node.kinds.get(i).is_none_or(|k| Some(k) == node.kinds.first());
-                    let records = (0..node.records.len())
-                        .filter(|i| own(*i))
-                        .map(|i| node.records[i])
-                        .collect();
+                    let records = if k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Device {
+                        node.records.first().copied().into_iter().collect()
+                    } else {
+                        let own = |i: usize| node.kinds.get(i).is_none_or(|k| Some(k) == node.kinds.first());
+                        (0..node.records.len())
+                            .filter(|i| own(*i))
+                            .map(|i| node.records[i])
+                            .collect()
+                    };
                     (records, node.drawables.clone())
                 }
                 None => (Vec::new(), Vec::new()),
@@ -1660,7 +1670,8 @@ impl ShellModel {
                 Value::String(station.to_string()),
             )]));
         }
-        // Enter on an Unplaced devices row arms the layout place tool on the focused panel page.
+        // Enter on an Unplaced devices row arms the layout place tool (Device) or gland place tool (Cable) on the
+        // focused panel page.
         if kind == NavKind::Unplaced
             && node.role == ew_api::output::NavRole::Device
             && let Some(device) = node.records.first().copied()
@@ -1668,6 +1679,15 @@ impl ShellModel {
             let part = node.records.get(1).copied();
             self.set_cursor(kind, &key);
             return self.place_layout_device(device, part);
+        }
+        if kind == NavKind::Unplaced
+            && node.role == ew_api::output::NavRole::Cable
+            && let Some(cable) = node.records.first().copied()
+        {
+            self.set_cursor(kind, &key);
+            let mut q = Map::new();
+            q.insert("cables".into(), Value::String(format!("id:{cable}")));
+            return self.act_place_glands(&q);
         }
         // Enter on an unplaced terminal row arms the Place tool with its terminal's main function on the
         // page of the focused tab (the drop of the row onto a canvas does the same).

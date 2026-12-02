@@ -688,6 +688,65 @@ impl CanvasHost {
         self.paint_arrival(ui, rect, ppp, &transform, canvas, group, shell.reduce_motion());
         // A locked placement's lock icon, a selected kept symbol's pin, over the page on either backend.
         self.locks[group] = paint_locks(ui, rect, ppp, &transform, canvas, shell);
+        // Inline empty-state overlay on a panel layout page with no cabinet surface yet (doc 12 §3.8).
+        if shell.area().map(|a| a.focused) == Some(group)
+            && shell.dialog().is_none()
+            && shell.panel_tables().is_none()
+            && shell
+                .page_rows()
+                .get(shell.page_index())
+                .is_some_and(|r| r.kind == ew_viewmodel::ew_api::PageType::PanelLayout)
+        {
+            let t = crate::theme::current(ui.ctx());
+            let has_surfaces = shell.has_surface_offers();
+            egui::Area::new(egui::Id::unique(("panel-empty-overlay", group)))
+                .order(egui::Order::Middle)
+                .fixed_pos(rect.center() - egui::vec2(170.0, 56.0))
+                .show(ui.ctx(), |ui| {
+                    crate::components::card_frame(&t).show(ui, |ui| {
+                        ui.set_width(340.0);
+                        ui.vertical_centered(|ui| {
+                            ui.spacing_mut().item_spacing.y = t.space_3;
+                            ui.label(crate::components::body_strong(
+                                &t,
+                                ew_viewmodel::strings::text(ew_viewmodel::key!("hud-layout-start")),
+                            ));
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = t.space_3;
+                                if crate::components::button(
+                                    ui,
+                                    crate::components::Kind::Primary,
+                                    ew_viewmodel::strings::text(ew_viewmodel::key!(
+                                        "action-layout-enclosure-new"
+                                    )),
+                                    None,
+                                    0.0,
+                                )
+                                .clicked()
+                                {
+                                    events
+                                        .push(Event::Action("layout.enclosure_new", serde_json::Value::Null));
+                                }
+                                if has_surfaces
+                                    && crate::components::button(
+                                        ui,
+                                        crate::components::Kind::Secondary,
+                                        ew_viewmodel::strings::text(ew_viewmodel::key!(
+                                            "action-layout-surface-page"
+                                        )),
+                                        None,
+                                        0.0,
+                                    )
+                                    .clicked()
+                                {
+                                    events
+                                        .push(Event::Action("layout.surface_page", serde_json::Value::Null));
+                                }
+                            });
+                        });
+                    });
+                });
+        }
         // A hovered link that leads somewhere is underlined.
         if shell.tool().wants_hover() {
             paint_link_underline(ui, rect, ppp, &transform, canvas);

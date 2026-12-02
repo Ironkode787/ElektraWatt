@@ -206,6 +206,11 @@ wizard-error-node = A node code has up to 20 letters, digits, - or _.
 wizard-error-sections = One section per line: number, first-last folio, title. Numbers and folio ranges must not repeat or overlap.
 wizard-error-revision = A revision label has the form V1.0: V, the major number, a point, the minor number.
 wizard-error-text = That text is too long.
+wizard-error-company-name = Enter a company name before continuing.
+toast-libraries-updated = { $p0 ->
+        [one] 1 library copy updated
+       *[other] { $p0 } library copies updated
+    }.
 wizard-error-command = The command { $p0 } was refused: { $p1 }
 wizard-kept = not in the company standard
 wizard-review-line = { $p0 }: { $p1 }

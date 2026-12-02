@@ -105,7 +105,8 @@ fn start_page(model: &ShellModel, lines: &mut Vec<String>) {
         lines.push(button(key!("start-first-tutorial")));
         lines.push(button(key!("start-first-new")));
     }
-    for name in &page.missing {
+    // The names only: a transcript holds no folder.
+    for name in page.missing_names() {
         lines.push(format!("  not found \"{name}\""));
     }
     if !page.missing.is_empty() {

@@ -63,7 +63,7 @@ pub const THEMES: [&str; 5] = ["system", "light", "dark", "hc-dark", "hc-light"]
 pub const DENSITIES: [&str; 2] = ["comfortable", "compact"];
 
 /// What the user comes from (first-run step 2, doc 16 section 9.1); the empty text is "not answered".
-pub const ORIGINS: [&str; 4] = ["eplan", "qet", "kicad", "other"];
+pub const ORIGINS: [&str; 5] = ["eplan", "qet", "kicad", "none", "other"];
 
 /// The word of `option` among the choices of the setting `setting` that the first run and the start page offer
 /// ([`LANGUAGES`] by their own names, [`ORIGINS`] for `comes_from`, [`THEMES`], [`KEYMAPS`]); `?` for any other.
@@ -75,6 +75,7 @@ pub fn choice_word(setting: &str, option: &str) -> &'static str {
         ("comes_from", "eplan") => key!("origin-eplan"),
         ("comes_from", "qet") => key!("origin-qet"),
         ("comes_from", "kicad") => key!("origin-kicad"),
+        ("comes_from", "none") => key!("origin-none"),
         ("comes_from", "other") => key!("origin-other"),
         ("theme", "system") => key!("theme-system"),
         ("theme", "light") => key!("theme-light"),

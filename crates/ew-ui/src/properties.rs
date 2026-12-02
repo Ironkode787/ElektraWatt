@@ -180,13 +180,16 @@ impl PropertiesPane {
             props.edit().is_some() && (props.choices().is_none() || options) && props.popup().is_none();
         let headings = std::mem::take(&mut self.headings);
         let heading_focused = ui.memory(|m| m.focused()).is_some_and(|f| headings.contains(&f));
-        if ours
+        let want_focus = ours
             && !editing
-            && !pane.has_focus()
             && !heading_focused
+            && !egui::Popup::is_any_open(ui.ctx())
             && !ui.ctx().text_edit_focused()
-            && shell.dialog().is_none()
-        {
+            && shell.dialog().is_none();
+        let was_want_id = pane_id.with("was-want-focus");
+        let was_want = ui.data(|d| d.get_temp::<bool>(was_want_id).unwrap_or(false));
+        ui.data_mut(|d| d.insert_temp(was_want_id, want_focus));
+        if want_focus && !pane.has_focus() && (!was_want || ui.memory(|m| m.focused().is_none())) {
             pane.request_focus();
         }
         if pane.has_focus() {
@@ -1381,53 +1384,67 @@ impl PropertiesPane {
         let pad = t.space_2 + t.border_width;
         let (pos, max_height) = choices_placement(anchor, bound, width, content, pad, t.space_1);
         let list_id = ui.scope_id().with(("prop-choices", key));
-        let area = egui::Area::new(list_id.with("area"))
-            .order(egui::Order::Foreground)
-            .fixed_pos(pos)
-            .constrain_to(bound)
-            .show(ui.ctx(), |ui| {
-                crate::components::popover_frame(t).show(ui, |ui| {
-                    ui.set_width(width - 2.0 * pad);
-                    let list_name = strings::format(key!("props-options"), &[label]);
-                    let paint = |ui: &Ui, i: usize, r: egui::Rect| {
-                        let text = &c.items[i].0;
-                        if let Some(detail) = c.details.get(i) {
-                            let top = r.top() + t.space_1;
-                            ui.painter().text(
-                                egui::pos2(r.left() + t.space_2, top),
-                                egui::Align2::LEFT_TOP,
-                                text,
-                                crate::theme::font(&t.type_body),
-                                t.text_primary.color32(),
-                            );
-                            ui.painter().text(
-                                egui::pos2(r.left() + t.space_2, top + t.type_body.line),
-                                egui::Align2::LEFT_TOP,
-                                detail,
-                                crate::theme::font(&t.type_small),
-                                t.text_secondary.color32(),
-                            );
-                        } else {
-                            ui.painter().text(
-                                egui::pos2(r.left() + t.space_2, r.center().y),
-                                egui::Align2::LEFT_CENTER,
-                                text,
-                                crate::theme::font(&t.type_body),
-                                t.text_primary.color32(),
-                            );
-                        }
-                    };
-                    let sizes = (width - 2.0 * pad, max_height, row_height);
-                    let rows = (c.items.len(), c.index);
-                    let name = |i: usize| c.items[i].0.clone();
-                    if let Some(i) =
-                        crate::components::chooser_list(ui, t, list_id, &list_name, sizes, rows, name, paint)
-                    {
-                        events.push(Event::Action("props.choose", json!({ "index": i })));
-                    }
-                });
-            });
-        self.choices_rect = Some((key.to_owned(), area.response.rect));
+        let mut chose = false;
+        // Managed egui::Popup anchored at `pos` (doc 16a §6.29 item 2): participates in Popup::is_any_open,
+        // outside-click dismissal and Escape-first dismissal, so clicks outside never leak to the canvas and
+        // modal dialogs paint above it.
+        let shown = egui::Popup::new(
+            list_id.with("popup"),
+            ui.ctx().clone(),
+            egui::PopupAnchor::Position(pos),
+            ui.layer_id(),
+        )
+        .open(true)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .frame(crate::components::popover_frame(t))
+        .width(width - 2.0 * pad)
+        .show(|ui| {
+            let list_name = strings::format(key!("props-options"), &[label]);
+            let paint = |ui: &Ui, i: usize, r: egui::Rect| {
+                let text = &c.items[i].0;
+                if let Some(detail) = c.details.get(i) {
+                    let top = r.top() + t.space_1;
+                    ui.painter().text(
+                        egui::pos2(r.left() + t.space_2, top),
+                        egui::Align2::LEFT_TOP,
+                        text,
+                        crate::theme::font(&t.type_body),
+                        t.text_primary.color32(),
+                    );
+                    ui.painter().text(
+                        egui::pos2(r.left() + t.space_2, top + t.type_body.line),
+                        egui::Align2::LEFT_TOP,
+                        detail,
+                        crate::theme::font(&t.type_small),
+                        t.text_secondary.color32(),
+                    );
+                } else {
+                    ui.painter().text(
+                        egui::pos2(r.left() + t.space_2, r.center().y),
+                        egui::Align2::LEFT_CENTER,
+                        text,
+                        crate::theme::font(&t.type_body),
+                        t.text_primary.color32(),
+                    );
+                }
+            };
+            let sizes = (width - 2.0 * pad, max_height, row_height);
+            let rows = (c.items.len(), c.index);
+            let name = |i: usize| c.items[i].0.clone();
+            if let Some(i) =
+                crate::components::chooser_list(ui, t, list_id, &list_name, sizes, rows, name, paint)
+            {
+                chose = true;
+                events.push(Event::Action("props.choose", json!({ "index": i })));
+            }
+        });
+        self.choices_rect = shown.as_ref().map(|s| (key.to_owned(), s.response.rect));
+        if !chose
+            && shown.is_some_and(|s| s.response.should_close())
+            && !ui.input(|i| i.pointer.interact_pos().is_some_and(|p| anchor.contains(p)))
+        {
+            events.push(Event::Action("props.cancel", json!({})));
+        }
     }
 
     /// The row's editor: a text input labelled by the field. Enter, Tab and leaving it commit; Escape cancels the edit

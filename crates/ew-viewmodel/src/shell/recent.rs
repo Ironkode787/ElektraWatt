@@ -27,18 +27,35 @@ use crate::strings;
 pub struct StartPage {
     /// The recent projects whose folder was found (every one until the look answered), most recent first.
     pub recent: Vec<RecentRow>,
-    /// The names of the recent projects whose folder was not found, most recent first.
-    pub missing: Vec<String>,
+    /// The paths of the recent projects whose folder was not found, most recent first: the page names each by its
+    /// folder's name and holds the whole path for its tooltip (never in a transcript), so two projects of one name on
+    /// two drives can be told apart.
+    pub missing: Vec<PathBuf>,
     /// What new projects start from.
     pub starts_from: StartsFrom,
 }
 
 impl StartPage {
+    /// The names of the projects not found, most recent first: each its folder's name, as the title bar has it.
+    pub fn missing_names(&self) -> Vec<String> {
+        self.missing.iter().map(|p| dir_name(p)).collect()
+    }
+
     /// The Not found line, "Not found: Cold store doors, Mixer 7 retrofit": the names joined by the list form of the
     /// reader's language (architecture §18); `None` when every folder was found.
     pub fn missing_line(&self) -> Option<String> {
-        let names = names_list(self.missing.iter().cloned())?;
+        let names = names_list(self.missing_names().into_iter())?;
         Some(strings::format(key!("start-missing"), &[&names]))
+    }
+
+    /// The Not found line's tooltip: the whole path of each project not found, one per line, most recent first;
+    /// `None` when every folder was found.
+    pub fn missing_tip(&self) -> Option<String> {
+        if self.missing.is_empty() {
+            return None;
+        }
+        let paths: Vec<String> = self.missing.iter().map(|p| p.display().to_string()).collect();
+        Some(paths.join("\n"))
     }
 }
 
@@ -142,11 +159,11 @@ impl ShellModel {
         let mut missing = Vec::new();
         for (index, entry) in self.settings.recent.iter().enumerate() {
             let path = Path::new(&entry.path);
-            let name = dir_name(path);
             if !found(&entry.path) {
-                missing.push(name);
+                missing.push(path.to_path_buf());
                 continue;
             }
+            let name = dir_name(path);
             let opened = match (entry.opened_ms.map(|ms| i64::try_from(ms / DAY_MS)), today) {
                 (Some(Ok(day)), Some(t)) if day == t => LastOpened::Today,
                 (Some(Ok(day)), Some(t)) if day + 1 == t => LastOpened::Yesterday,

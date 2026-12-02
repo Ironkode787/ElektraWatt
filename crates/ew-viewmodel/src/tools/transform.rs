@@ -7,6 +7,8 @@
 //! Delete commits `edit.delete` with every entity of the selection the page tables resolve. Transforms act on
 //! representations only; a move takes the selection's representations, page items and structure boxes.
 
+use std::collections::BTreeSet;
+
 use ew_api::AnyCommand;
 use ew_api::geometry::orient_then;
 use ew_dl::EntityRef;
@@ -37,19 +39,45 @@ pub fn selected_movable(selection: &Selection, page: &CanvasPage) -> Vec<EntityR
 
 /// `moved` and, after them, the other boxes of each device whose interface's box on a bus-topology page it holds
 /// (doc 10 §2.7): a device with several bus interfaces stands there as a box per interface, and its boxes move
-/// together, as one box for such a device would.
+/// together, as one box for such a device would. A valve terminal's box drawn as its positions brings the
+/// representations seated in it along: each valve standing in a cell and the supply standing in its supply end,
+/// so the terminal never moves out from under its valves.
 pub fn with_its_boxes(tables: &ew_api::output::PageTables, mut moved: Vec<EntityRef>) -> Vec<EntityRef> {
+    let mut held: BTreeSet<EntityRef> = moved.iter().copied().collect();
     let port_box = |r: &&ew_api::output::TableRep| r.rep_type == "topology" && r.black_box.is_some();
-    let devices: Vec<_> = tables
+    let devices: BTreeSet<_> = tables
         .reps
         .iter()
         .filter(port_box)
-        .filter(|r| moved.contains(&EntityRef(r.id)))
+        .filter(|r| held.contains(&EntityRef(r.id)))
         .filter_map(|r| r.device)
         .collect();
     for r in tables.reps.iter().filter(port_box) {
-        if r.device.is_some_and(|d| devices.contains(&d)) && !moved.contains(&EntityRef(r.id)) {
+        if r.device.is_some_and(|d| devices.contains(&d)) && held.insert(EntityRef(r.id)) {
             moved.push(EntityRef(r.id));
+        }
+    }
+    // The cells and supply ends of the moved terminal boxes drawn as their positions.
+    let seats: Vec<[i64; 4]> = tables
+        .reps
+        .iter()
+        .filter(|r| held.contains(&EntityRef(r.id)))
+        .filter_map(|r| r.black_box.as_ref())
+        .filter(|b| b.valve_terminal && !b.cells.is_empty())
+        .flat_map(|b| b.cells.iter().map(|c| c.rect).chain(b.supply_end))
+        .collect();
+    if !seats.is_empty() {
+        let inside = |p: (i64, i64), [x0, y0, x1, y1]: [i64; 4]| {
+            (x0.min(x1)..=x0.max(x1)).contains(&p.0) && (y0.min(y1)..=y0.max(y1)).contains(&p.1)
+        };
+        for r in &tables.reps {
+            // A seated valve or supply is a symbol of its own, never another box.
+            if r.black_box.is_none()
+                && seats.iter().any(|s| inside(r.pos, *s))
+                && held.insert(EntityRef(r.id))
+            {
+                moved.push(EntityRef(r.id));
+            }
         }
     }
     moved
@@ -115,6 +143,63 @@ pub fn delete_command(selection: &Selection, page: &CanvasPage) -> Option<Box<An
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ew_api::output::{SlotCell, TableBox, TableRep, Uuid};
+
+    fn rep(id: u128, pos: (i64, i64), black_box: Option<TableBox>) -> TableRep {
+        TableRep {
+            id: Uuid::from_u128(id),
+            functions: Vec::new(),
+            device: Some(Uuid::from_u128(id + 1000)),
+            symbol: Uuid::from_u128(1),
+            symbol_key: String::new(),
+            orient: 0,
+            rep_type: "multi_line".to_owned(),
+            pos,
+            body: [0; 4],
+            tag_at: None,
+            ip: None,
+            black_box,
+            terminal: false,
+            locked: false,
+        }
+    }
+
+    /// Moving a valve terminal drawn as its positions takes the valves in its cells and the supply in its supply end
+    /// with it; a symbol beside the box stays.
+    #[test]
+    fn a_terminal_box_moves_with_the_valves_and_supply_seated_in_it() {
+        let cell = |position, x0| SlotCell {
+            module: Uuid::from_u128(1010),
+            position,
+            rect: [x0, 0, x0 + 10, 20],
+            holder: None,
+            blank: false,
+        };
+        let terminal = TableBox {
+            outline: Vec::new(),
+            cps: Vec::new(),
+            valve_terminal: true,
+            cells: vec![cell(1, 10), cell(2, 20)],
+            supply_end: Some([0, 0, 10, 20]),
+            own_pins: false,
+            names: Vec::new(),
+            room: (0, 0),
+        };
+        let mut tables = crate::canvas::empty_tables("1");
+        tables.reps = vec![
+            rep(10, (5, 5), Some(terminal)),
+            rep(11, (15, 10), None),  // a valve in cell 1
+            rep(12, (25, 10), None),  // a valve in cell 2
+            rep(13, (5, 10), None),   // the supply
+            rep(14, (100, 10), None), // beside the box
+        ];
+        let moved = with_its_boxes(&tables, vec![EntityRef(Uuid::from_u128(10))]);
+        let ids: Vec<u128> = moved.iter().map(|e| e.0.as_u128()).collect();
+        assert_eq!(ids, vec![10, 11, 12, 13]);
+        // A seated valve alone moves alone (it leaves its cell, as a drag of it means).
+        let alone = with_its_boxes(&tables, vec![EntityRef(Uuid::from_u128(11))]);
+        assert_eq!(alone, vec![EntityRef(Uuid::from_u128(11))]);
+    }
 
     #[test]
     fn the_next_variant_is_reached_by_one_transform_from_every_letter() {

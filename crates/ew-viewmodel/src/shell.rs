@@ -1113,6 +1113,15 @@ fn open_error_key(e: &OpenError) -> Key<'static> {
     }
 }
 
+/// The user-facing reason of an [`OpenError`]: includes `io::ErrorKind` for [`OpenError::Io`] without leaking local
+/// filesystem paths into user-facing error messages.
+pub(super) fn open_error_text(e: &OpenError) -> String {
+    match e {
+        OpenError::Io { error, .. } => format!("{} ({:?})", strings::text(key!("openerr-io")), error.kind()),
+        _ => strings::text(open_error_key(e)).to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod choice_word_tests {
     use crate::strings::{self, choice_text, choice_words};
@@ -2146,6 +2155,9 @@ impl ShellModel {
 
     pub(crate) fn open_dialog(&mut self, dialog: Dialog) -> Outcome {
         self.palette = None;
+        // A modal dialog leaves the supply marks' Potential panel as Escape does (the marks stay without a
+        // potential), so one Escape later closes the dialog and no panel hides behind it.
+        self.supply_panel = None;
         self.dialog_gen += 1;
         self.dialog = Some(dialog);
         Outcome::Done
@@ -2451,8 +2463,9 @@ impl ShellModel {
     /// a tool other than Select is replaced by Select and Select's selection is cleared. A banner has a button of its
     /// own, [`ShellModel::dismiss_banner`].
     pub(crate) fn act_dismiss(&mut self) -> Outcome {
-        // Escape in the supply marks' Potential panel places the marks without a potential (H9).
-        if self.supply_panel.take().is_some() {
+        // Escape in the supply marks' Potential panel places the marks without a potential (H9). A modal dialog
+        // stands over the panel, so Escape closes the dialog first (doc 16a §6.29).
+        if self.dialog.is_none() && self.supply_panel.take().is_some() {
             return Outcome::Done;
         }
         // Escape in Parts with nothing over it is its way back (doc 07 §5.2), which asks first while the part has

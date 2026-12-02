@@ -219,7 +219,6 @@ pub fn next_on_side(
         (a.1.min(b.1), a.1.max(b.1))
     };
     let (k_lo, k_hi) = (grid.index(lo) + 1, grid.index(hi) - 1);
-    let step = 1;
     let k = grid.index(if along_x { at.0 } else { at.1 });
     let point = |k: i64| {
         if along_x {
@@ -232,11 +231,17 @@ pub fn next_on_side(
         !cps.iter()
             .any(|c| grid.index(c.1.0) == grid.index(q.0) && grid.index(c.1.1) == grid.index(q.1))
     };
-    (1..=(k_hi - k_lo + 1))
-        .flat_map(|m| [k + m * step, k - m * step])
-        .filter(|k| (k_lo..=k_hi).contains(k))
-        .map(point)
-        .find(|q| free(*q))
+    for step in [4, 1] {
+        if let Some(found) = (1..=(k_hi - k_lo + 1))
+            .flat_map(|m| [k + m * step, k - m * step])
+            .filter(|k| (k_lo..=k_hi).contains(k))
+            .map(point)
+            .find(|q| free(*q))
+        {
+            return Some(found);
+        }
+    }
+    None
 }
 
 impl Tool for PinNameTool {

@@ -473,6 +473,38 @@ pub fn shipped_renders(text: &ew_api::Text) -> Vec<String> {
         .collect()
 }
 
+/// Formats `key` with `args` in every shipped language (`en-GB`, `nl-NL`) as an `MlText` JSON object for default
+/// titles stored in the project (e.g. `"Cabinet layout …"`).
+pub fn shipped_format(key: Key<'_>, args: &[&str]) -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    for (tag, locale) in [("en-GB", en_gb()), ("nl-NL", nl_nl())] {
+        if let Some(raw) = locale.texts.get(key.0) {
+            let mut out = (*raw).to_owned();
+            for (i, arg) in args.iter().enumerate() {
+                out = out.replace(&format!("{{ $p{i} }}"), arg);
+            }
+            map.insert(tag.to_owned(), serde_json::Value::String(out));
+        }
+    }
+    serde_json::Value::Object(map)
+}
+
+/// Renders `text` in every shipped language (`en-GB`, `nl-NL`) as an `MlText` JSON object for default titles stored
+/// in the project (e.g. cabinet surface page titles).
+pub fn shipped_render_map(text: &ew_api::Text) -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    for (tag, locale) in [("en-GB", en_gb()), ("nl-NL", nl_nl())] {
+        if let Some(rendered) = locale
+            .language
+            .as_ref()
+            .and_then(|l| l.text_with(text, OnError::Miss, &|_| None))
+        {
+            map.insert(tag.to_owned(), serde_json::Value::String(rendered));
+        }
+    }
+    serde_json::Value::Object(map)
+}
+
 /// The line kinds of a fluid line (T25), in schema order: the Line kind row shows each as its
 /// `choice-<kind>` text.
 pub const LINE_KINDS: &[&str] = &["working", "pilot", "exhaust", "drain", "flexible"];

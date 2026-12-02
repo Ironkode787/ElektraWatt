@@ -180,14 +180,19 @@ fn a_refused_saves_banner_keeps_choose() {
     settle(&mut h);
     h.state_mut().dispatch_from_window("file.save", &json!({}));
     settle(&mut h);
+    dispatch(&mut h, "ui.dismiss", json!({}));
+    settle(&mut h);
+    assert!(
+        h.state().shell().dialog().is_none(),
+        "Decide later closes the reopened dialog"
+    );
     assert_eq!(
         h.state().shell().banner(),
         Some("Saving failed: the change on disk collides with your edits; choose yours or theirs first.")
     );
     let choose = strings::text(ew_viewmodel::key!("banner-external-choose"));
-    support::off_chrome(&h, choose)
-        .unwrap_or_else(|| panic!("the banner shows {choose}"))
-        .click();
+    let btn = support::off_chrome(&h, choose).unwrap_or_else(|| panic!("the banner shows {choose}"));
+    btn.click();
     settle(&mut h);
     assert!(
         matches!(h.state().shell().dialog(), Some(Dialog::ExternalChange { .. })),

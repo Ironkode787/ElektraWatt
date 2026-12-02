@@ -32,6 +32,7 @@ accessory-at-terminal = klem { $p1 } van { $p0 }
 origin-eplan = EPLAN
 origin-qet = QElectroTech
 origin-kicad = KiCad
+origin-none = Geen eerdere ECAD
 origin-other = Een ander programma
 card-line = { $p0 } { $p1 } · { $p2 }
 card-apply = Toepassen

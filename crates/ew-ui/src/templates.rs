@@ -63,7 +63,9 @@ fn text_field(
     if text != value {
         events.push(Event::Action("new_project.set", json!({ param: text })));
     }
-    edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
+    edit.lost_focus()
+        && ui.input(|i| i.key_pressed(egui::Key::Enter))
+        && crate::dialog::enter_may_submit(ui.ctx())
 }
 
 /// The New project dialog's content; `true` when Enter in a field asks for Create.
@@ -219,6 +221,7 @@ pub(crate) fn templates(ui: &mut Ui, d: &TemplatesDialog, events: &mut Vec<Event
                         line: &row.what,
                         path: false,
                         meta: None,
+                        meta_width: 0.0,
                         cursor: false,
                         focus: false,
                         place: (index, n),
@@ -268,6 +271,7 @@ pub(crate) fn templates(ui: &mut Ui, d: &TemplatesDialog, events: &mut Vec<Event
                     line: strings::text(key!("templates-none-row-what")),
                     path: false,
                     meta: None,
+                    meta_width: 0.0,
                     cursor: false,
                     focus: false,
                     place: (n, n),

@@ -478,8 +478,19 @@ pub fn parse_sections(text: &str) -> Result<Vec<SectionRow>, Key<'static>> {
     Ok(rows)
 }
 
+/// The canonical dot-decimal text of a cross-section typed with a point or a comma ("1,50" and "1.50" -> "1.5",
+/// "1.0" -> "1"): the `Dec3` form the project stores, never a locale comma. `None` when it is no cross-section
+/// ([`is_csa`] of the dotted text).
+pub fn canonical_csa(text: &str) -> Option<String> {
+    let dotted = text.trim().replace(',', ".");
+    if !is_csa(&dotted) {
+        return None;
+    }
+    ew_units::Dec3::parse_lenient(&dotted).ok().map(|d| d.to_string())
+}
+
 /// Whether `text` is a decimal number above zero with at most three decimals ("0.75").
-fn is_csa(text: &str) -> bool {
+pub(crate) fn is_csa(text: &str) -> bool {
     let (int, frac) = text.split_once('.').unwrap_or((text, ""));
     !int.is_empty()
         && int.len() <= 3
@@ -502,7 +513,7 @@ fn is_node_code(text: &str) -> bool {
 
 /// Whether `text` is a numbering format the command layer's counters keep unique: balanced `{token}`s that
 /// include `{page}`, `{letter}` and `{counter}` (`ew_derive` applies no other scheme).
-fn is_format(text: &str) -> bool {
+pub(crate) fn is_format(text: &str) -> bool {
     let mut depth = false;
     let mut token = String::new();
     let mut seen: Vec<String> = Vec::new();
@@ -715,6 +726,13 @@ impl Draft {
     /// be read, or that is no SVG, PNG or JPEG file within the asset store's limits).
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), Refusal> {
         let meta = field_meta(key).ok_or(key!("wizard-error-field"))?;
+        // A cross-section is kept in its canonical dot-decimal form ("1.0" -> "1", "1,5" -> "1.5"), so the size
+        // profile, the example and the review all show what the project stores.
+        let canonical = match key {
+            "csa_control" | "csa_mains" => canonical_csa(value),
+            _ => None,
+        };
+        let value = canonical.as_deref().unwrap_or(value);
         validate(meta, value)?;
         if key == LOGO_FIELD {
             self.logo = if value.is_empty() {
@@ -780,7 +798,7 @@ impl Draft {
 
     /// The colour profile value, or `None` for the profile default (no member): the sample project's convention or
     /// a shipped profile ([`SHIPPED_COLOUR_PROFILES`]).
-    fn colour_value(&self) -> Option<Value> {
+    pub(crate) fn colour_value(&self) -> Option<Value> {
         let text = match self.get("colour") {
             "sample" => COLOUR_PROFILE_SAMPLE,
             choice => SHIPPED_COLOUR_PROFILES
@@ -793,7 +811,7 @@ impl Draft {
 
     /// The size profile value, or `None` for the profile default. The sample profile with the draft's cross
     /// sections; with the sample's own (0.75 and 1.5) it is the sample project's profile.
-    fn size_value(&self) -> Option<Value> {
+    pub(crate) fn size_value(&self) -> Option<Value> {
         if self.get("size") != "sample" {
             return None;
         }
@@ -814,14 +832,15 @@ impl Draft {
         Some(profile)
     }
 
-    /// The numbering schemes: one scheme, `page-based`, with the strip rule.
-    fn numbering_value(&self) -> Value {
+    /// The numbering schemes: one scheme, `page-based`, named in the shipped languages, with the strip rule.
+    pub(crate) fn numbering_value(&self) -> Value {
         json!({
             "default": "page-based",
             "schemes": [{
                 "child_separator": "-",
                 "format": self.get("device_format"),
                 "key": "page-based",
+                "name": { "en-GB": "Page-based", "nl-NL": "Per pagina" },
                 "rules": [{ "format": self.get("strip_format"), "select": { "aspect": "strip" } }],
             }],
         })

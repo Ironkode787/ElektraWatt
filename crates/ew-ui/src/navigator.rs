@@ -254,6 +254,7 @@ impl NavigatorPane {
                     let own: &[&str] = match self.kind {
                         NavKind::Plc => &["plc.new_station"],
                         NavKind::Fluid => &["fluid.settings", "fluid.medium_new"],
+                        NavKind::Unplaced => &["layout.surface_page", "layout.glands_place"],
                         _ => &[],
                     };
                     for id in own {
@@ -437,7 +438,14 @@ impl NavigatorPane {
         };
         list.widget_info(|| egui::WidgetInfo::labeled(role, true, &tree_name));
         let ours = shell.focus() == Some(Focus::Navigator(self.kind));
-        if ours && !list.has_focus() && !ui.ctx().text_edit_focused() && shell.dialog().is_none() {
+        let want_focus = ours
+            && !egui::Popup::is_any_open(ui.ctx())
+            && !ui.ctx().text_edit_focused()
+            && shell.dialog().is_none();
+        let was_want_id = list_id.with("was-want-focus");
+        let was_want = ui.data(|d| d.get_temp::<bool>(was_want_id).unwrap_or(false));
+        ui.data_mut(|d| d.insert_temp(was_want_id, want_focus));
+        if want_focus && !list.has_focus() && (!was_want || ui.memory(|m| m.focused().is_none())) {
             list.request_focus();
         }
         if list.has_focus() {

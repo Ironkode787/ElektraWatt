@@ -261,6 +261,15 @@ fn item_in(ui: &mut Ui, item: &ActionItem, icons: bool, events: &mut Vec<Event>)
     } else if item.topic.is_some() {
         response = response.tip(strings::text(key!("tooltip-learn-more")));
     }
+    if !item.enabled {
+        // A greyed entry still takes a click (doc 16a §6.29 item 3): it says why on the status line and in a toast
+        // (`explain_disabled`) and closes the menu, without adding a second unnamed AccessKit node.
+        if ui.rect_contains_pointer(response.rect) && ui.input(|i| i.pointer.primary_clicked()) {
+            events.push(Event::DisabledClick(item.id, item.params.clone()));
+            ui.close();
+        }
+        return;
+    }
     if let Some(topic) = item.topic {
         crate::help::offer_for(&response, || (topic.to_owned(), item.label.clone()));
     }
@@ -390,6 +399,51 @@ mod tests {
         assert!(
             tip.min.x >= first.max.x - 1.0,
             "beside the entry: {tip:?} {first:?}"
+        );
+    }
+
+    /// A click on a greyed entry says why (`Event::DisabledClick`) rather than doing nothing; an enabled one runs.
+    #[test]
+    fn a_click_on_a_greyed_entry_says_why() {
+        use std::cell::RefCell;
+        use std::rc::Rc;
+        let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
+        let mut ready = false;
+        let seen: Rc<RefCell<Vec<crate::app::Event>>> = Rc::default();
+        let sink = Rc::clone(&seen);
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(600.0, 300.0))
+            .build_ui(move |ui| {
+                if !ready {
+                    crate::fonts::install(ui.ctx());
+                    crate::theme::install(ui.ctx(), &t);
+                    ready = true;
+                    return;
+                }
+                let mut events = Vec::new();
+                super::item_in(
+                    ui,
+                    &entry("Rotate clockwise", Some("Nothing is selected")),
+                    true,
+                    &mut events,
+                );
+                sink.borrow_mut().extend(events);
+            });
+        h.run();
+        let at = h.get_by_label_contains("Rotate clockwise").rect().center();
+        h.hover_at(at);
+        h.run();
+        h.get_by_label_contains("Rotate clockwise").click();
+        h.run();
+        let seen = seen.borrow();
+        assert!(
+            seen.iter()
+                .any(|e| matches!(e, crate::app::Event::DisabledClick("edit.paste", _))),
+            "the greyed entry said nothing"
+        );
+        assert!(
+            !seen.iter().any(|e| matches!(e, crate::app::Event::Action(..))),
+            "the greyed entry ran"
         );
     }
 

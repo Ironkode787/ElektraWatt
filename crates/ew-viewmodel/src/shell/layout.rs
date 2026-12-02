@@ -1547,7 +1547,7 @@ impl ShellModel {
         p.insert("type".into(), Value::String("panel_layout".into()));
         p.insert(
             "title".into(),
-            Value::String(strings::format(key!("enclosure-layout-title"), &[code])),
+            strings::shipped_format(key!("enclosure-layout-title"), &[code]),
         );
         self.act_page_new(&p)
     }
@@ -1832,12 +1832,12 @@ impl ShellModel {
     }
 
     /// The devices marked in the Unplaced devices navigator: what Auto-fill rail ticks where some are.
-    fn fill_devices(&self) -> Vec<Uuid> {
+    fn fill_devices(&self) -> std::collections::BTreeSet<Uuid> {
         let Some(nav) = self.nav(crate::navigators::NavKind::Unplaced) else {
-            return Vec::new();
+            return std::collections::BTreeSet::new();
         };
         let Some(table) = nav.table() else {
-            return Vec::new();
+            return std::collections::BTreeSet::new();
         };
         table
             .nodes
@@ -2120,7 +2120,7 @@ impl ShellModel {
             .count();
         // The chosen devices without a location take the cabinet's first, in the fill's undo step.
         let unlocated: Vec<Uuid> = self.project.as_ref().map_or_else(Vec::new, |p| {
-            let none = p.session.unlocated_devices();
+            let none: std::collections::BTreeSet<Uuid> = p.session.unlocated_devices().into_iter().collect();
             devices.iter().copied().filter(|d| none.contains(d)).collect()
         });
         let location = self.project.as_ref().and_then(|p| {

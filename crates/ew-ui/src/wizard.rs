@@ -145,7 +145,10 @@ fn review_field(ui: &mut Ui, label: &str, value: &str, width: f32, commit: impl 
                     .min_size(Vec2::new(0.0, t.size_control)),
             )
             .labelled_by(caption);
-        if response.lost_focus() {
+        if response.changed() && buffer != value {
+            ui.data_mut(|d| d.insert_temp(id, buffer.clone()));
+            commit(buffer);
+        } else if response.lost_focus() {
             ui.data_mut(|d| d.remove::<String>(id));
             if buffer != value {
                 commit(buffer);
@@ -189,7 +192,10 @@ fn review(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<Eve
                             .min_size(Vec2::new(0.0, t.size_control)),
                     )
                     .labelled_by(caption);
-                if response.lost_focus() {
+                if response.changed() && buffer != folder {
+                    ui.data_mut(|d| d.insert_temp(id, buffer.clone()));
+                    events.push(Event::Action("wizard.folder", json!({ "folder": buffer })));
+                } else if response.lost_focus() {
                     ui.data_mut(|d| d.remove::<String>(id));
                     if buffer != folder {
                         events.push(Event::Action("wizard.folder", json!({ "folder": buffer })));
@@ -603,12 +609,13 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, preview: &mut PageView, events: &mu
     let chrome = egui::Frame::new()
         .fill(t.surface_chrome.color32())
         .stroke(theme::stroke(t.border_width, t.border_default));
+    let mut nav_events = Vec::new();
     Panel::left("wizard-steps")
         .resizable(false)
         .exact_size(WIZARD_STEPS)
         .frame(chrome)
-        .show(ui, |ui| steps(ui, shell, wizard, events));
-    let step = |ui: &mut Ui, events: &mut Vec<Event>| {
+        .show(ui, |ui| steps(ui, shell, wizard, &mut nav_events));
+    let step = |ui: &mut Ui, events: &mut Vec<Event>, nav_events: &mut Vec<Event>| {
         let panel = egui::Frame::new().fill(t.surface_panel.color32());
         Panel::bottom("wizard-bar")
             .frame(
@@ -619,7 +626,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, preview: &mut PageView, events: &mu
                         theme::margin_px(t.space_4),
                     )),
             )
-            .show(ui, |ui| footer(ui, wizard, events));
+            .show(ui, |ui| footer(ui, wizard, nav_events));
         egui::CentralPanel::default().frame(panel).show(ui, |ui| {
             // The scroll area takes the panel's width, so its bar sits at the panel's edge and not on the fields.
             egui::ScrollArea::vertical()
@@ -642,5 +649,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, preview: &mut PageView, events: &mu
             .frame(egui::Frame::new().stroke(theme::stroke(t.border_width, t.border_default)))
             .show(ui, |ui| example(ui, shell, wizard, preview, events));
     }
-    step(ui, events);
+    step(ui, events, &mut nav_events);
+    // Flush field commits from `step_form` (lost_focus) before step navigation (`wizard.next`/`goto`/`finish`).
+    events.extend(nav_events);
 }

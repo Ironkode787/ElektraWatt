@@ -550,7 +550,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_cp_unused(p),
         )),
     ),
-    keeps_banner(hidden(in_properties(act(
+    keeps_banner(hidden(act(
         "preview.apply",
         Command,
         Menu::Edit,
@@ -558,8 +558,8 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         card_writable,
         None,
         |s, _| s.act_preview_apply(),
-    )))),
-    keeps_banner(hidden(in_properties(act(
+    ))),
+    keeps_banner(hidden(act(
         "preview.cancel",
         View,
         Menu::Edit,
@@ -567,7 +567,43 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         card_shown,
         None,
         |s, _| s.act_preview_cancel(),
-    )))),
+    ))),
+    with_params(
+        "csa_control?:text, csa_mains?:text",
+        hidden(act(
+            "project.size_profile",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.act_project_size_profile(p),
+        )),
+    ),
+    with_params(
+        "profile?:text",
+        hidden(act(
+            "project.colour_profile",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.act_project_colour_profile(p),
+        )),
+    ),
+    with_params(
+        "device_format?:text, strip_format?:text",
+        hidden(act(
+            "project.numbering",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.act_project_numbering(p),
+        )),
+    ),
     // The table import card's switch "Take the file's values".
     keeps_banner(with_params(
         "on?:bool",

@@ -68,6 +68,46 @@ pub struct RailButton {
     pub shortcut: String,
     /// Whether it is the active entry.
     pub active: bool,
+    /// A pending count the button shows as a pill at its icon's top right and adds to its name ([`badged_label`]):
+    /// on Libraries the project's library copies with an update available. `None` (or zero) shows none.
+    pub badge: Option<u32>,
+}
+
+impl RailButton {
+    /// The badge's count when there is one to show (present and not zero).
+    pub fn shown_badge(&self) -> Option<u32> {
+        self.badge.filter(|n| *n > 0)
+    }
+
+    /// The button's accessible name and its tooltip's first line: its label, with the count of its badge when it
+    /// shows one ("Libraries, 2 updates available", doc 16a §5.4).
+    pub fn badged_label(&self) -> String {
+        match self.shown_badge() {
+            Some(n) => strings::format_counted(
+                crate::count_key!("rail-badge-updates"),
+                n as usize,
+                &[&self.label],
+            ),
+            None => self.label.clone(),
+        }
+    }
+}
+
+/// The badge of the Libraries entry: how many of the project's library copies have an update available, read from
+/// the Libraries navigator's table where it has one (no session call: the rail is built several times a frame).
+/// `None` without a table, so the badge appears once the navigator has read the project's libraries; a project-wide
+/// count kept by the shell would show it before (the hook to fill).
+pub fn libraries_update_badge(model: &ShellModel) -> Option<u32> {
+    let table = model
+        .nav(NavKind::Libraries)
+        .and_then(crate::navigators::Navigator::table)?;
+    let n = table
+        .nodes
+        .iter()
+        .filter(|n| n.role == ew_api::output::NavRole::LibCopy)
+        .filter(|n| n.badges.iter().any(|b| b == "update_available"))
+        .count();
+    u32::try_from(n).ok()
 }
 
 /// The rails of the window.
@@ -204,6 +244,9 @@ pub fn rail(model: &ShellModel) -> RailModel {
                 target: RailTarget::Pane(*pane),
                 shortcut: keys.get(i).cloned().unwrap_or_default(),
                 active,
+                badge: (*word == "libraries")
+                    .then(|| libraries_update_badge(model))
+                    .flatten(),
             }
         })
         .collect();
@@ -215,6 +258,7 @@ pub fn rail(model: &ShellModel) -> RailModel {
         target: RailTarget::Action("history.show"),
         shortcut: String::new(),
         active: model.history_shown(),
+        badge: None,
     };
     let right = RIGHT
         .iter()
@@ -226,6 +270,7 @@ pub fn rail(model: &ShellModel) -> RailModel {
             target: RailTarget::Action(action),
             shortcut: String::new(),
             active: false,
+            badge: None,
         })
         .collect();
     RailModel {
@@ -260,4 +305,36 @@ pub fn describe_lines(model: &ShellModel) -> Vec<String> {
         r.right.iter().map(item).collect::<Vec<_>>().join(", ")
     );
     vec![left, right]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn libraries(badge: Option<u32>) -> RailButton {
+        RailButton {
+            word: "libraries",
+            label: "Libraries".to_owned(),
+            caption: "Libraries".to_owned(),
+            icon: "books",
+            target: RailTarget::Pane(PaneKind::Navigator(NavKind::Libraries)),
+            shortcut: String::new(),
+            active: false,
+            badge,
+        }
+    }
+
+    /// A badge with a count names it in the button's name and tooltip; none, or zero, leaves the label alone.
+    #[test]
+    fn a_badge_adds_its_count_to_the_name() {
+        assert!(strings::set_locale("en"));
+        assert_eq!(libraries(None).badged_label(), "Libraries");
+        assert_eq!(libraries(Some(0)).shown_badge(), None);
+        assert_eq!(libraries(Some(0)).badged_label(), "Libraries");
+        assert_eq!(libraries(Some(1)).badged_label(), "Libraries, 1 update available");
+        assert_eq!(
+            libraries(Some(2)).badged_label(),
+            "Libraries, 2 updates available"
+        );
+    }
 }

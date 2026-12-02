@@ -101,6 +101,8 @@ impl App {
         let (now, hide_job) = self.tick(&ctx);
 
         let mut events: Vec<Event> = Vec::new();
+        // Whether a popup was open as the frame began: Enter or a backdrop click that closes it is its own.
+        crate::dialog::note_popups(&ctx);
         self.properties.begin_frame();
         let (form_key, held_for_picker) = self.input(&ctx, &mut events);
         // The chrome paints `color.surface.chrome` itself (doc 16a §4.14); panels take `color.surface.panel`.

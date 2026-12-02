@@ -407,6 +407,7 @@ pub const SPLITS: &[(&str, &[&str])] = &[
             "layout.enclosure_new",
             "layout.choose_plate",
             "layout.surface_page",
+            "layout.glands_place",
             "layout.fit_sheet",
         ],
     ),
@@ -824,6 +825,8 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
                 }
                 i
             }));
+            // Place cable glands on this surface (doc 12 §3.9).
+            items.extend(item("layout.glands_place"));
             // The cabinet's other faces, each its page (doc 12 §3.8).
             for (label, params) in model.surface_menu() {
                 items.extend(model.menu_item("layout.surface_page").map(|mut i| {
@@ -1632,7 +1635,21 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
             Some(text)
         };
         match model.panel_tables() {
-            None => strings::text(key!("hud-layout-start")).to_owned(),
+            None => {
+                buttons.push(button(
+                    strings::text(key!("action-layout-enclosure-new")).to_owned(),
+                    "layout.enclosure_new",
+                    serde_json::Value::Null,
+                ));
+                if !model.surface_offers().is_empty() {
+                    buttons.push(button(
+                        strings::text(key!("action-layout-surface-page")).to_owned(),
+                        "layout.surface_page",
+                        serde_json::Value::Null,
+                    ));
+                }
+                strings::text(key!("hud-layout-start")).to_owned()
+            }
             // A door, a side, the top or the bottom: the glands that wait, else a door's closing the check cannot
             // judge, else Select's hint. The first steps below are the plate's.
             Some(t) if !t.plate => glands(&t, buttons)

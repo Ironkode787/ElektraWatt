@@ -45,6 +45,8 @@ enum Source {
     /// The name of the party the current revision names as its checker; only while it names one (the checker is
     /// set when the revision is approved, Check ▸ Revision ▸ Approve).
     RevisionChecker,
+    /// The project's company notice (`project.company.set { notice }`).
+    ProjectNotice,
     /// A value the program derives or another place sets (the folio, the supply, the revision's date): a cell shows
     /// it, Title block fields… does not write it.
     Derived,
@@ -57,7 +59,7 @@ const AUTHOR_ROLE: &str = "author";
 /// label and its source (doc 09 §2.6's paths): the one list. Its group is its path's scope ([`shows_group`]).
 const FIELDS: &[(&str, Key<'static>, Source)] = &[
     ("project.supply", key!("field-word-supply"), Source::Derived),
-    ("project.notice", key!("shows-notice"), Source::Derived),
+    ("project.notice", key!("shows-notice"), Source::ProjectNotice),
     ("page.folio", key!("field-word-number"), Source::Derived),
     ("page.prev", key!("shows-previous"), Source::Derived),
     ("page.next", key!("shows-next"), Source::Derived),
@@ -546,6 +548,7 @@ impl ShellModel {
         let mut edits = Vec::new();
         let mut new_revision = None;
         let mut new_author = None;
+        let mut new_notice = None;
         let mut name_party = |role: &str, text: String| name_party(&mut parties, role, text);
         // The values of the fields of the project's own, each list written whole (doc 09 §2.10).
         let props = |v: &Value| v.as_array().cloned().unwrap_or_default();
@@ -637,6 +640,9 @@ impl ShellModel {
                         _ => {}
                     }
                 }
+                Source::ProjectNotice => {
+                    new_notice = Some(text);
+                }
                 // Not a field of the form: the save sets it, or the program derives it.
                 Source::Edited | Source::Derived => {}
                 Source::RevisionLabel if text.is_empty() => {
@@ -677,6 +683,17 @@ impl ShellModel {
             }
         }
         let mut steps = Vec::new();
+        if let Some(notice) = new_notice {
+            let notice_val = if notice.is_empty() {
+                Value::Null
+            } else {
+                Value::String(notice)
+            };
+            steps.push(AnyCommand {
+                name: "project.company.set".to_owned(),
+                params: json!({ "notice": notice_val }),
+            });
+        }
         if let Some(label) = new_revision {
             steps.push(AnyCommand {
                 name: "revision.create".to_owned(),

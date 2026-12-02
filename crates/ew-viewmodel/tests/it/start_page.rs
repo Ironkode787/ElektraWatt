@@ -55,7 +55,13 @@ fn a_recent_project_whose_folder_is_gone_is_not_listed_and_comes_back_with_it() 
     std::fs::rename(&b, &away).unwrap();
     s.look_for_recent();
     assert_eq!(names(&s), ["c.ew", "a.ew"]);
-    assert_eq!(s.start_page().missing, ["b.ew"]);
+    assert_eq!(s.start_page().missing_names(), ["b.ew"]);
+    // The page keeps the whole path, for the Not found line's tooltip.
+    let page = s.start_page();
+    assert_eq!(page.missing.len(), 1);
+    assert!(page.missing[0].ends_with("b.ew"), "{:?}", page.missing);
+    assert!(page.missing[0].is_absolute(), "{:?}", page.missing);
+    assert_eq!(page.missing_tip(), Some(page.missing[0].display().to_string()));
     // A row's index is its place in the kept list: the one left out shifts no other.
     let a = s.start_page().recent[1].index;
     done(&mut s, "file.open_recent", json!({"index": a}));

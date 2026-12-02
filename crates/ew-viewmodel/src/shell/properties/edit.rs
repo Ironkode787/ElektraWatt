@@ -73,6 +73,15 @@ impl ShellModel {
         if matches!(&row.route, crate::properties::EditRoute::Command { command } if command == "bus.cable") {
             return self.act_bus_cable(&Map::new());
         }
+        // Structured editors for company-standard JSON settings (doc 16 §9.2): no raw JSON text editing.
+        if matches!(
+            key,
+            "project/settings.size_profile"
+                | "project/settings.colour_profile"
+                | "project/settings.numbering"
+        ) {
+            return self.open_standard_editor(key, &row.value);
+        }
         let shown = buffer.is_none();
         let buffer = match buffer {
             Some(b) => b,
@@ -476,5 +485,238 @@ impl ShellModel {
             return started;
         }
         self.commit_text(&key, &value, choice)
+    }
+
+    /// Opens a structured picker/form dialog for `project/settings.size_profile`, `colour_profile`, or `numbering`
+    /// (doc 16 §9.2), pre-populated from the current value instead of raw JSON editing.
+    fn open_standard_editor(&mut self, key: &str, current: &RowValue) -> Outcome {
+        use crate::shell::{Dialog, FormDialog, FormField, choices};
+        let json = match current {
+            RowValue::One { json, .. } => Some(json),
+            _ => None,
+        };
+        let form = match key {
+            "project/settings.size_profile" => {
+                let mut control = "0.75".to_owned();
+                let mut mains = "1.5".to_owned();
+                if let Some(rows) = json.and_then(|v| v.get("rows")).and_then(Value::as_array) {
+                    for r in rows {
+                        let class = r.get("class").and_then(Value::as_str);
+                        let csa = r.get("csa").and_then(Value::as_str);
+                        if let (Some("control"), Some(c)) = (class, csa) {
+                            control = c.to_owned();
+                        } else if let (Some("mains"), Some(c)) = (class, csa) {
+                            mains = c.to_owned();
+                        }
+                    }
+                }
+                FormDialog {
+                    action: "project.size_profile",
+                    title_key: key!("wizard-field-size"),
+                    ok_key: key!("dialog-apply"),
+                    fields: vec![
+                        FormField {
+                            label: None,
+                            name: "csa_control".into(),
+                            label_key: key!("wizard-field-csa-control"),
+                            choices: &choices::NONE,
+                            options: Vec::new(),
+                            value: control,
+                        },
+                        FormField {
+                            label: None,
+                            name: "csa_mains".into(),
+                            label_key: key!("wizard-field-csa-mains"),
+                            choices: &choices::NONE,
+                            options: Vec::new(),
+                            value: mains,
+                        },
+                    ],
+                    error: None,
+                    table: None,
+                }
+            }
+            "project/settings.colour_profile" => {
+                let current_key = json
+                    .and_then(|v| v.get("key"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("default");
+                let selected = match current_key {
+                    k if k.contains("60204") => "en60204-machine",
+                    k if k.contains("60445") => "iec60445-installation",
+                    "" | "default" => "default",
+                    _ => "sample",
+                };
+                let options = [
+                    ("sample", key!("choice-colour-sample")),
+                    ("en60204-machine", key!("choice-colour-en60204-machine")),
+                    (
+                        "iec60445-installation",
+                        key!("choice-colour-iec60445-installation"),
+                    ),
+                    ("default", key!("choice-colour-default")),
+                ]
+                .into_iter()
+                .map(|(v, k)| (v.to_owned(), strings::text(k).to_owned()))
+                .collect();
+                FormDialog {
+                    action: "project.colour_profile",
+                    title_key: key!("wizard-field-colour"),
+                    ok_key: key!("dialog-apply"),
+                    fields: vec![FormField {
+                        label: None,
+                        name: "profile".into(),
+                        label_key: key!("wizard-field-colour"),
+                        choices: &choices::NONE,
+                        options,
+                        value: selected.to_owned(),
+                    }],
+                    error: None,
+                    table: None,
+                }
+            }
+            "project/settings.numbering" => {
+                let scheme = json
+                    .and_then(|v| v.get("schemes"))
+                    .and_then(Value::as_array)
+                    .and_then(|a| a.first());
+                let device_format = scheme
+                    .and_then(|s| s.get("format"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("{page}{letter}{counter}")
+                    .to_owned();
+                let strip_format = scheme
+                    .and_then(|s| s.get("rules"))
+                    .and_then(Value::as_array)
+                    .and_then(|a| a.first())
+                    .and_then(|r| r.get("format"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("X{counter}")
+                    .to_owned();
+                FormDialog {
+                    action: "project.numbering",
+                    title_key: key!("wizard-step-numbering"),
+                    ok_key: key!("dialog-apply"),
+                    fields: vec![
+                        FormField {
+                            label: None,
+                            name: "device_format".into(),
+                            label_key: key!("wizard-field-device-format"),
+                            choices: &choices::NONE,
+                            options: Vec::new(),
+                            value: device_format,
+                        },
+                        FormField {
+                            label: None,
+                            name: "strip_format".into(),
+                            label_key: key!("wizard-field-strip-format"),
+                            choices: &choices::NONE,
+                            options: Vec::new(),
+                            value: strip_format,
+                        },
+                    ],
+                    error: None,
+                    table: None,
+                }
+            }
+            _ => return Outcome::Done,
+        };
+        self.open_dialog(Dialog::Form(form))
+    }
+
+    /// `project.size_profile {csa_control, csa_mains}`: validates canonical dot-decimal `Dec3` cross-sections and
+    /// previews `project.settings.set { member: "size_profile" }`.
+    pub(crate) fn act_project_size_profile(&mut self, p: &Map<String, Value>) -> Outcome {
+        const ACTION: &str = "project.size_profile";
+        if p.is_empty() && !self.in_form_of(ACTION) {
+            return self.open_standard_editor("project/settings.size_profile", &RowValue::Absent);
+        }
+        let control = match string_param(p, "csa_control") {
+            Ok(Some(v)) => v.to_owned(),
+            Ok(None) => return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned()),
+            Err(e) => return e,
+        };
+        let mains = match string_param(p, "csa_mains") {
+            Ok(Some(v)) => v.to_owned(),
+            Ok(None) => return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned()),
+            Err(e) => return e,
+        };
+        let Some(control) = crate::wizard::canonical_csa(&control) else {
+            return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned());
+        };
+        let Some(mains) = crate::wizard::canonical_csa(&mains) else {
+            return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned());
+        };
+        let mut draft = crate::wizard::Draft::default();
+        let _ = draft.set("size", "sample");
+        let _ = draft.set("csa_control", &control);
+        let _ = draft.set("csa_mains", &mains);
+        let value = draft.size_value().unwrap_or(Value::Null);
+        let out = self.preview_host_card(
+            "project.settings.set",
+            json!({ "member": "size_profile", "value": value }),
+            key!("wizard-field-size"),
+        );
+        self.form_done(ACTION, out)
+    }
+
+    /// `project.colour_profile {profile}`: previews `project.settings.set { member: "colour_profile" }`.
+    pub(crate) fn act_project_colour_profile(&mut self, p: &Map<String, Value>) -> Outcome {
+        const ACTION: &str = "project.colour_profile";
+        if p.is_empty() && !self.in_form_of(ACTION) {
+            return self.open_standard_editor("project/settings.colour_profile", &RowValue::Absent);
+        }
+        let profile = match string_param(p, "profile") {
+            Ok(Some(v)) => v.to_owned(),
+            Ok(None) => "default".to_owned(),
+            Err(e) => return e,
+        };
+        let mut draft = crate::wizard::Draft::default();
+        if let Err(why) = draft.set("colour", &profile) {
+            return self.form_failed(ACTION, why.words());
+        }
+        let value = draft.colour_value().unwrap_or(Value::Null);
+        let out = self.preview_host_card(
+            "project.settings.set",
+            json!({ "member": "colour_profile", "value": value }),
+            key!("wizard-field-colour"),
+        );
+        self.form_done(ACTION, out)
+    }
+
+    /// `project.numbering {device_format, strip_format}`: validates formats with `wizard::is_format` and previews
+    /// `project.settings.set { member: "numbering" }`.
+    pub(crate) fn act_project_numbering(&mut self, p: &Map<String, Value>) -> Outcome {
+        const ACTION: &str = "project.numbering";
+        if p.is_empty() && !self.in_form_of(ACTION) {
+            return self.open_standard_editor("project/settings.numbering", &RowValue::Absent);
+        }
+        let device_format = match string_param(p, "device_format") {
+            Ok(Some(v)) => v.to_owned(),
+            Ok(None) => {
+                return self.form_failed(ACTION, strings::text(key!("wizard-error-format")).to_owned());
+            }
+            Err(e) => return e,
+        };
+        let strip_format = match string_param(p, "strip_format") {
+            Ok(Some(v)) => v.to_owned(),
+            Ok(None) => {
+                return self.form_failed(ACTION, strings::text(key!("wizard-error-format")).to_owned());
+            }
+            Err(e) => return e,
+        };
+        if !crate::wizard::is_format(&device_format) || !crate::wizard::is_format(&strip_format) {
+            return self.form_failed(ACTION, strings::text(key!("wizard-error-format")).to_owned());
+        }
+        let mut draft = crate::wizard::Draft::default();
+        let _ = draft.set("device_format", &device_format);
+        let _ = draft.set("strip_format", &strip_format);
+        let value = draft.numbering_value();
+        let out = self.preview_host_card(
+            "project.settings.set",
+            json!({ "member": "numbering", "value": value }),
+            key!("wizard-step-numbering"),
+        );
+        self.form_done(ACTION, out)
     }
 }

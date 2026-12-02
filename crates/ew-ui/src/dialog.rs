@@ -53,6 +53,46 @@ pub(crate) fn grown(base: f32, share: f32, window: f32) -> f32 {
 /// The answer of a click on one of the dialog's buttons.
 pub(crate) type Clicked = Option<DialogAnswer>;
 
+/// The key under which the frame keeps whether a popup (a menu, a choice list) was open as the frame began.
+fn popup_was_open_id() -> Id {
+    Id::unique("ew-popup-was-open")
+}
+
+/// Notes at the start of a frame whether any popup is open, before anything painted this frame closes one: a
+/// click or Enter that closed a choice list is the list's, never a dialog's (doc 16a §6.29).
+pub(crate) fn note_popups(ctx: &egui::Context) {
+    let open = egui::Popup::is_any_open(ctx);
+    ctx.data_mut(|d| d.insert_temp(popup_was_open_id(), open));
+}
+
+/// Whether a popup was open as this frame began ([`note_popups`]).
+pub(crate) fn popup_was_open(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(popup_was_open_id()).unwrap_or(false))
+}
+
+/// Whether Enter may submit a form or press a Primary this frame: no popup was open as the frame began and none is
+/// open now (doc 16a §6.29 item 5). Enter that picks a row in a choice list stays with the list.
+pub(crate) fn enter_may_submit(ctx: &egui::Context) -> bool {
+    popup_allows(popup_was_open(ctx), egui::Popup::is_any_open(ctx))
+}
+
+/// Whether a key or a backdrop click goes past the popups: none was open as the frame began nor is open now.
+pub(crate) fn popup_allows(was_open: bool, open: bool) -> bool {
+    !was_open && !open
+}
+
+/// The tallest a dialog's frame stands in a window whose content is `content_height` tall: the window less
+/// `space.5` above and below (doc 16a §6.29 item 1), never under 0.
+pub(crate) fn max_dialog_height(content_height: f32, space_5: f32) -> f32 {
+    (content_height - 2.0 * space_5).max(0.0)
+}
+
+/// The height the dialog's scrolled body may take: the frame's inner height (`max_height` less its `space.5`
+/// padding) less what the fixed title and footer took, never under one row so a tiny window still shows a line.
+pub(crate) fn body_height(max_height: f32, space_5: f32, fixed: f32, row: f32) -> f32 {
+    (max_height - 2.0 * space_5 - fixed).max(row)
+}
+
 /// Paints the dialog of `spec` with `content` between the body and the footer, at `width` when given (the print
 /// pre-dialog's [`preview_width`]), else at the width of the spec's kind. `focus_primary` gives the Primary the
 /// keyboard focus (the frame the dialog opens, when it has no field). `refusal`: why the button pressed last did
@@ -81,19 +121,41 @@ pub(crate) fn show_sized(
     };
     let frame = crate::components::raised_frame(&t, t.space_5);
     let mut clicked = None;
-    egui::Modal::new(Id::unique("ew-dialog"))
+    // A click on the backdrop that closes a choice list is the list's (doc 16a §6.29).
+    let popup_was_open = popup_was_open(ctx) || egui::Popup::is_any_open(ctx);
+    // The frame never stands taller than the window less `space.5` above and below; the body scrolls between the
+    // fixed title and footer (doc 16a §6.29 item 1).
+    let max_height = max_dialog_height(ctx.content_rect().height(), t.space_5);
+    // The footer's row: a button with the gap over it.
+    let footer_height = t.size_row.max(ctx.global_style().spacing.interact_size.y) + t.space_2 + t.space_3;
+    let shown = egui::Modal::new(Id::unique("ew-dialog"))
         .backdrop_color(t.backdrop.color32())
         .frame(frame)
         .show(ctx, |ui| {
             ui.set_width(width - 2.0 * t.space_5);
+            ui.set_max_height((max_height - 2.0 * t.space_5).max(t.size_row));
             ui.spacing_mut().item_spacing.y = t.space_3;
+            let top = ui.cursor().top();
             let title = ui.label(crate::components::title(&t, &spec.title));
             let name = spec.title.clone();
             title.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &name));
-            for paragraph in &spec.body {
-                ui.add(egui::Label::new(crate::components::body(&t, paragraph)).wrap());
-            }
-            content(ui);
+            let fixed = ui.cursor().top() - top + footer_height;
+            egui::ScrollArea::vertical()
+                .id_salt("ew-dialog-body")
+                .max_height(body_height(max_height, t.space_5, fixed, t.size_row))
+                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = t.space_3;
+                    egui::Frame::NONE
+                        .inner_margin(egui::Margin::symmetric(0, 3))
+                        .show(ui, |ui| {
+                            for paragraph in &spec.body {
+                                ui.add(egui::Label::new(crate::components::body(&t, paragraph)).wrap());
+                            }
+                            content(ui);
+                        });
+                });
             if let Some(text) = refusal {
                 components::live_line(ui, text, true);
             }
@@ -107,6 +169,19 @@ pub(crate) fn show_sized(
                 )
                 .inner;
         });
+    // A click on the backdrop cancels as Escape does (`ui.dismiss`), unless it closed a popup or started before
+    // this modal appeared (e.g. the button click that opened the modal).
+    let backdrop_down_id = Id::unique("ew-dialog-backdrop-down");
+    let was_down = ctx.data(|d| d.get_temp::<bool>(backdrop_down_id).unwrap_or(false));
+    let is_down = shown.backdrop_response.is_pointer_button_down_on();
+    ctx.data_mut(|d| d.insert_temp(backdrop_down_id, is_down));
+    if clicked.is_none()
+        && was_down
+        && shown.backdrop_response.clicked()
+        && popup_allows(popup_was_open, egui::Popup::is_any_open(ctx))
+    {
+        clicked = Some(DialogAnswer::Dismiss);
+    }
     clicked
 }
 
@@ -286,5 +361,17 @@ mod tests {
             super::form_width(&t, 1920.0)
         );
         assert_eq!(super::fields_form_width(&t, 400.0), 400.0);
+    }
+
+    #[test]
+    fn modal_height_is_clamped_and_popup_guard_blocks_backdrop_and_enter() {
+        assert_eq!(super::max_dialog_height(800.0, 20.0), 760.0);
+        assert_eq!(super::max_dialog_height(30.0, 20.0), 0.0);
+        assert_eq!(super::body_height(760.0, 20.0, 120.0, 28.0), 600.0);
+        assert_eq!(super::body_height(100.0, 20.0, 120.0, 28.0), 28.0);
+        assert!(super::popup_allows(false, false));
+        assert!(!super::popup_allows(true, false));
+        assert!(!super::popup_allows(false, true));
+        assert!(!super::popup_allows(true, true));
     }
 }

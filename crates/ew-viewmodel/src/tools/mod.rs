@@ -501,12 +501,15 @@ pub enum HostStep {
         /// Its new place on the sheet.
         to: i64,
     },
-    /// The Edit frame tool's double click on a chosen cell: its text is typed in the free-text editor.
+    /// The Edit frame tool's double click (or Enter) on one chosen cell: the cell editor opens on its Field and Caption.
     FrameType,
-    /// The Edit frame tool's Enter after typing: the chosen cell's text becomes `text`.
+    /// The cell editor's Apply: the chosen cell's caption becomes `text` and, with `shows`, its Field that choice of
+    /// the Shows list, both in one `form.edit`.
     FrameText {
-        /// The text typed.
+        /// The caption typed.
         text: String,
+        /// The Field chosen (a value of the Shows list), if the editor holds one.
+        shows: Option<String>,
     },
 }
 
@@ -730,6 +733,12 @@ pub trait Tool {
 
     /// The tool as `Any`, for host duties that need its concrete type (the place tool's next representation type);
     /// `None` for a tool without such duties.
+    /// Downcast to a concrete tool type, when supported.
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
+
+    /// Mutable downcast to a concrete tool type, when supported.
     fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
         None
     }

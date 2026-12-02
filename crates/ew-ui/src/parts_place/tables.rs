@@ -4,14 +4,116 @@
 //! A declared table of the sheet of Parts (doc 07 §5.4): Comes with, Also sold as, the doors, the holes; its rows as
 //! cells by their value types, a row made in passing where the table names parts (New part… of Comes with).
 
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, TextEdit, Ui, vec2};
 use ew_viewmodel::shell::parts_place::table_add_word;
 use ew_viewmodel::{key, strings};
 use serde_json::json;
 
-use super::{field_message, table_cell};
+use super::{field_message, named_edit, says_yes};
 use crate::app::Event;
 use crate::theme;
+
+/// The widths of a compact table's cells (Comes with): its part numbers, choices and counts at this share of a sheet
+/// table's, so its columns, its Choose… and New part… and its remove button fit the middle column.
+pub(super) const COMPACT_CELLS: f32 = 0.65;
+
+/// One cell of a declared table, by its value type: a choice, a check box or a text field, named `name` for AccessKit.
+pub(super) fn table_cell(
+    ui: &mut Ui,
+    field: &str,
+    name: &str,
+    ty: &ew_viewmodel::ew_api::output::FieldType,
+    (text, drawn): (&str, Option<&str>),
+    events: &mut Vec<Event>,
+) {
+    table_cell_scaled(ui, field, name, ty, (text, drawn), 1.0, events);
+}
+
+/// [`table_cell`] with its width at `scale` of a sheet table's.
+pub(super) fn table_cell_scaled(
+    ui: &mut Ui,
+    field: &str,
+    name: &str,
+    ty: &ew_viewmodel::ew_api::output::FieldType,
+    (text, drawn): (&str, Option<&str>),
+    scale: f32,
+    events: &mut Vec<Event>,
+) {
+    use ew_viewmodel::ew_api::output::FieldType;
+    let t = theme::current(ui.ctx());
+    match ty.inner() {
+        FieldType::Enum { options } => {
+            let mut picked = None;
+            let choices: Vec<String> = ty
+                .is_optional()
+                .then(String::new)
+                .into_iter()
+                .chain(options.iter().cloned())
+                .collect();
+            let face = field.ends_with(".face");
+            let words = |w: &str| {
+                if w.is_empty() && face {
+                    strings::text(key!("part-face-drawing")).to_owned()
+                } else if w.is_empty() {
+                    "\u{2014}".to_owned()
+                } else {
+                    strings::field_choice_text("part", field, w)
+                }
+            };
+            let selected = match drawn.filter(|d| face && text.is_empty() && !d.is_empty()) {
+                Some(d) => RichText::new(strings::format(key!("part-face-drawn"), &[&words(d)]))
+                    .color(t.text_secondary.color32()),
+                None => RichText::new(words(text)),
+            };
+            crate::components::choice(
+                ui,
+                egui::ComboBox::from_id_salt(field)
+                    .selected_text(selected)
+                    .width(t.size_control * 5.0 * scale),
+                |ui| {
+                    for c in &choices {
+                        if ui.selectable_label(c == text, words(c)).clicked() {
+                            picked = Some(c.clone());
+                        }
+                    }
+                },
+            )
+            .response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, name));
+            if let Some(c) = picked.filter(|c| c != text) {
+                events.push(Event::Action(
+                    "parts.field",
+                    json!({ "field": field, "value": c }),
+                ));
+            }
+        }
+        FieldType::Bool => {
+            let mut on = says_yes(text);
+            if ui.checkbox(&mut on, "").on_hover_text(name).changed() {
+                events.push(Event::Action(
+                    "parts.field",
+                    json!({ "field": field, "value": on.to_string() }),
+                ));
+            }
+        }
+        other => {
+            let width = if matches!(other, FieldType::Dec3 | FieldType::Int { .. } | FieldType::Nm) {
+                t.size_control * 3.0
+            } else {
+                t.size_control * 7.0
+            } * scale;
+            let mut value = text.to_owned();
+            let r = ui.add_sized(vec2(width, t.size_row), TextEdit::singleline(&mut value));
+            r.widget_info(|| named_edit(text, &value, name));
+            if r.changed() {
+                events.push(Event::Action(
+                    "parts.field",
+                    json!({ "field": field, "value": value }),
+                ));
+            }
+        }
+    }
+}
 
 /// One declared table of the open part: the item's members as columns (the key column first, read-only), a cell per
 /// member by its value type, beside a cell that names another part the parts it can name to choose from, a remove
@@ -34,9 +136,19 @@ pub(super) fn declared_table(
     if table.rows.is_empty() {
         ui.label(RichText::new(strings::text(key!("part-table-empty"))).color(t.text_secondary.color32()));
     } else {
+        let scale = if table.path == "accessories" {
+            COMPACT_CELLS
+        } else {
+            1.0
+        };
+        let spacing = if table.path == "accessories" {
+            vec2(t.space_2, t.space_2)
+        } else {
+            vec2(t.space_3, t.space_2)
+        };
         egui::Grid::new(("part-table", table.path))
             .num_columns(table.columns.len() + 3)
-            .spacing(vec2(t.space_3, t.space_2))
+            .spacing(spacing)
             .striped(true)
             .show(ui, |ui| {
                 if let Some(k) = table.key {
@@ -57,7 +169,7 @@ pub(super) fn declared_table(
                         if editable && !open.offers(&field).is_empty() {
                             // A cell that names another part: typed by its number, or chosen among those it names.
                             ui.horizontal(|ui| {
-                                table_cell(ui, &field, &name, ty, (text, None), events);
+                                table_cell_scaled(ui, &field, &name, ty, (text, None), scale, events);
                                 super::part_picker(
                                     ui,
                                     open,
@@ -67,7 +179,7 @@ pub(super) fn declared_table(
                                 );
                             });
                         } else if editable {
-                            table_cell(ui, &field, &name, ty, (text, None), events);
+                            table_cell_scaled(ui, &field, &name, ty, (text, None), scale, events);
                         } else {
                             // A choice reads in its words.
                             let words = match ty.inner() {

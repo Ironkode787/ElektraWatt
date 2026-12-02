@@ -683,7 +683,9 @@ impl ShellModel {
                 self.frame_line_moved(line, to)
             }
             ToolOutput::Host(crate::tools::HostStep::FrameType) => self.frame_type(),
-            ToolOutput::Host(crate::tools::HostStep::FrameText { text }) => self.frame_text(&text),
+            ToolOutput::Host(crate::tools::HostStep::FrameText { text, shows }) => {
+                self.frame_text(&text, shows.as_deref())
+            }
             ToolOutput::Commit(cmd) => {
                 let cmd = self.with_terminal(self.without_held_copies(cmd));
                 let follows = self.tools.tool.follows(cmd.as_ref());
@@ -1695,6 +1697,8 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-page"));
         };
         c.set_pointer(Some(at));
+        // A press is work on the page: from now on a dock opening or closing keeps the view.
+        c.note_interaction();
         if let Some(area) = &mut self.area {
             for (k, group) in area.groups.iter_mut().enumerate() {
                 if k != g

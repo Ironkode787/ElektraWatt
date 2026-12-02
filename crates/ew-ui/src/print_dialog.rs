@@ -140,7 +140,7 @@ pub(crate) fn body(ui: &mut Ui, shell: &ShellModel, d: &PrintDialog, events: &mu
     });
     // Enter runs the Primary (doc 16a §6.12) once it can: Print….
     let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-    if enter && shell.print_set().is_some() && !egui::Popup::is_any_open(ui.ctx()) {
+    if enter && shell.print_set().is_some() && crate::dialog::enter_may_submit(ui.ctx()) {
         events.push(Event::Action("print.send", json!({ "via": "printer" })));
     }
 }

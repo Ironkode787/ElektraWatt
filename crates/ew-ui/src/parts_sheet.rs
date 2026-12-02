@@ -157,7 +157,12 @@ pub(crate) fn line(
             .add(
                 TextEdit::singleline(&mut text)
                     .hint_text(hint.unwrap_or_default())
-                    .frame(egui::Frame::NONE)
+                    .frame(
+                        egui::Frame::NONE
+                            .fill(t.surface_sunken.color32())
+                            .corner_radius(theme::radius(t.radius_sm))
+                            .inner_margin(egui::Margin::symmetric(6, 3)),
+                    )
                     .desired_width((ui.available_width() - unit_w).max(t.size_control))
                     .min_size(vec2(0.0, t.size_control)),
             )
@@ -170,10 +175,10 @@ pub(crate) fn line(
         let rect = edit.rect;
         if edit.has_focus() {
             ui.painter().rect_stroke(
-                rect.expand(2.0),
+                rect,
                 theme::radius(t.radius_sm),
                 theme::stroke(t.focus_width, t.focus),
-                egui::StrokeKind::Outside,
+                egui::StrokeKind::Inside,
             );
         } else {
             let colour = if edit.hovered() {
@@ -181,10 +186,11 @@ pub(crate) fn line(
             } else {
                 t.border_subtle
             };
-            ui.painter().hline(
-                rect.x_range(),
-                rect.bottom(),
+            ui.painter().rect_stroke(
+                rect,
+                theme::radius(t.radius_sm),
                 theme::stroke(t.border_width, colour),
+                egui::StrokeKind::Inside,
             );
         }
         if let Some(u) = unit {

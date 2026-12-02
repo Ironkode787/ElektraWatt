@@ -92,7 +92,9 @@ fn name_field(
     }
     select_all_on_focus(ui, &edit, text);
     let changed = (field != text).then(|| field.clone());
-    let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    let enter = edit.lost_focus()
+        && ui.input(|i| i.key_pressed(egui::Key::Enter))
+        && crate::dialog::enter_may_submit(ui.ctx());
     (changed, enter)
 }
 
@@ -588,7 +590,9 @@ fn form_fields(
                 if text != f.value {
                     events.push(Event::FormField(f.name.to_string(), text));
                 }
-                submit |= edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                submit |= edit.lost_focus()
+                    && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                    && crate::dialog::enter_may_submit(ui.ctx());
             } else {
                 let combo = crate::components::choice(
                     ui,
@@ -641,7 +645,11 @@ fn form_fields(
     }
     let used = ui.cursor().top() - top;
     if used < room {
-        ui.add_space(room - used);
+        // `allocate_space` extends `min_rect` so the dialog's ScrollArea keeps its height when the error clears.
+        ui.allocate_space(egui::vec2(
+            0.0,
+            (room - used - ui.spacing().item_spacing.y).max(0.0),
+        ));
     } else {
         ui.data_mut(|d| d.insert_temp(room_id, used));
     }

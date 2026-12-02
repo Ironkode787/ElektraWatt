@@ -20,7 +20,7 @@ use serde_json::{Map, Value};
 
 use super::{
     AccessMode, Dialog, HistoryMarker, Mode, Outcome, Project, Prompt, Record, ShellModel, dir_name, failed,
-    open_error_key, string_param,
+    open_error_text, string_param,
 };
 use crate::jobs::{ExportDone, JobKind, JobStatus, JobsState};
 use crate::layout::PaneKind;
@@ -1149,8 +1149,7 @@ impl ShellModel {
         let (session, report) = match opened {
             Ok(o) => o,
             Err(e) => {
-                let message =
-                    strings::format(key!("error-open"), &[&name, strings::text(open_error_key(&e))]);
+                let message = strings::format(key!("error-open"), &[&name, &open_error_text(&e)]);
                 self.banner = Some(message.clone());
                 return Outcome::Failed { message };
             }
@@ -1174,8 +1173,7 @@ impl ShellModel {
             let again = match Session::open_read_only(&dir, &self.config.app_version) {
                 Ok((session, _)) => session,
                 Err(e) => {
-                    let message =
-                        strings::format(key!("error-open"), &[&name, strings::text(open_error_key(&e))]);
+                    let message = strings::format(key!("error-open"), &[&name, &open_error_text(&e)]);
                     self.banner = Some(message.clone());
                     return Outcome::Failed { message };
                 }

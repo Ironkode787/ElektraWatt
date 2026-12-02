@@ -34,7 +34,12 @@ impl ShellModel {
     }
 
     /// The faces Surface… offers.
-    fn surface_offers(&self) -> Vec<SurfaceOffer> {
+    /// Whether any cabinet surfaces exist in the project.
+    pub fn has_surface_offers(&self) -> bool {
+        !self.surface_offers().is_empty()
+    }
+
+    pub(crate) fn surface_offers(&self) -> Vec<SurfaceOffer> {
         self.project
             .as_ref()
             .map(|p| p.session.surface_offers(self.surface_cabinet()))
@@ -106,54 +111,24 @@ impl ShellModel {
             );
         };
         let words = strings::render(&offer.words);
+        let ml_title = strings::shipped_render_map(&offer.words);
         // The record, the page, its view and its legend: one undo step.
         let mut steps = 0usize;
         let surface = match offer.record {
             Some(r) => r,
-            None => {
-                let (enclosure, face) = offer.value.split_once('/').unwrap_or_default();
-                let (kind, door) = match face.split_once(':') {
-                    Some((k, d)) => (k, d.parse::<u16>().ok()),
-                    None => (face, None),
-                };
-                let mut params = json!({"enclosure": enclosure, "kind": kind});
-                if let Some(d) = door {
-                    params["door"] = json!(d);
+            None => match self.ensure_surface_record(&offer.value) {
+                Ok(made) => {
+                    steps += 1;
+                    made
                 }
-                let before: Vec<_> = self
-                    .project
-                    .as_ref()
-                    .map(|p| {
-                        p.session
-                            .surface_choices()
-                            .into_iter()
-                            .map(|(id, _)| id)
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                let out = self.host_create("layout.surface.add", params);
-                if out != Outcome::Done {
-                    return self.layout_form_done(ACTION, out);
-                }
-                steps += 1;
-                let made = self.project.as_ref().and_then(|p| {
-                    p.session
-                        .surface_choices()
-                        .into_iter()
-                        .map(|(id, _)| id)
-                        .find(|id| !before.contains(id))
-                });
-                let Some(made) = made else {
-                    return self.layout_form_done(ACTION, Outcome::refused(key!("reason-no-project")));
-                };
-                made
-            }
+                Err(out) => return self.layout_form_done(ACTION, out),
+            },
         };
         let (folio, _) = self.new_page_proposal(Some(&format!("p:{plate_page}")), Some("panel_layout"));
         let mut page = Map::new();
         page.insert("folio".into(), Value::String(folio));
         page.insert("type".into(), Value::String("panel_layout".into()));
-        page.insert("title".into(), Value::String(words.clone()));
+        page.insert("title".into(), ml_title);
         let out = self.act_page_new(&page);
         if out != Outcome::Done {
             self.take_back(steps);
@@ -196,6 +171,102 @@ impl ShellModel {
             true,
         );
         self.layout_form_done(ACTION, Outcome::Done)
+    }
+
+    /// Creates the `MountingSurface` record described by `offer_value` (`<enclosure>/<kind>[:<door>]`).
+    fn ensure_surface_record(&mut self, offer_value: &str) -> Result<ew_api::output::Uuid, Outcome> {
+        let (enclosure, face) = offer_value.split_once('/').unwrap_or_default();
+        let (kind, door) = match face.split_once(':') {
+            Some((k, d)) => (k, d.parse::<u16>().ok()),
+            None => (face, None),
+        };
+        let mut params = json!({"enclosure": enclosure, "kind": kind});
+        if let Some(d) = door {
+            params["door"] = json!(d);
+        }
+        let before: Vec<_> = self
+            .project
+            .as_ref()
+            .map(|p| {
+                p.session
+                    .surface_choices()
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let out = self.host_create("layout.surface.add", params);
+        if out != Outcome::Done {
+            return Err(out);
+        }
+        self.project
+            .as_ref()
+            .and_then(|p| {
+                p.session
+                    .surface_choices()
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .find(|id| !before.contains(id))
+            })
+            .ok_or_else(|| Outcome::refused(key!("reason-no-project")))
+    }
+
+    /// Binds a cabinet surface (`given`, as offered in `New page…` for `panel_layout`) onto the newly created
+    /// focused panel page, creating `MountingSurface` if needed, copying structure from the enclosure's plate page,
+    /// setting `surface_view`, adding its legend and folding into one undo step (doc 12 §3.8).
+    pub(super) fn bind_surface_to_current_page(&mut self, given: &str, prior_steps: usize) -> Outcome {
+        let Some(offer) = self.surface_named(given) else {
+            return Outcome::Done;
+        };
+        let plate_page = self
+            .surface_offers()
+            .into_iter()
+            .find(|o| o.plate && o.enclosure == offer.enclosure)
+            .and_then(|o| o.page);
+        let mut steps = prior_steps;
+        let surface = match offer.record {
+            Some(r) => r,
+            None => match self.ensure_surface_record(&offer.value) {
+                Ok(made) => {
+                    steps += 1;
+                    made
+                }
+                Err(out) => {
+                    self.take_back(steps);
+                    return out;
+                }
+            },
+        };
+        if let Some(plate_page) = plate_page
+            && let Some(cmd) = self.focused_page_id().and_then(|page| {
+                self.project
+                    .as_ref()?
+                    .session
+                    .page_structure_from(plate_page, page)
+            })
+        {
+            let out = self.host_create(&cmd.name, cmd.params);
+            if out != Outcome::Done {
+                self.take_back(steps);
+                return out;
+            }
+            steps += 1;
+        }
+        let shown = self
+            .focused_page_id()
+            .is_some_and(|page| self.show_surface(page, surface));
+        if !shown {
+            self.take_back(steps);
+            return Outcome::refused(key!("reason-no-panel-page"));
+        }
+        steps += 1;
+        if let Some(p) = &mut self.project {
+            for _ in 1..steps {
+                p.session.fold_last_step();
+            }
+        }
+        self.add_view_legend();
+        Outcome::Done
     }
 
     /// Undoes the last `steps` steps of an act that could not finish (all or nothing).

@@ -148,6 +148,11 @@ rail-parts = Device browser
 rail-pages = Pages
 rail-devices = Devices
 rail-views = Pages or devices
+# A rail entry's name with its badge's count (doc 16a §5.4: the Libraries entry's copies with an update).
+rail-badge-updates = { $p0 ->
+        [one] { $p1 }, 1 update available
+       *[other] { $p1 }, { $p0 } updates available
+    }
 status-ready = Ready
 # The state field after Help ▸ Tutorials without an installed guide.
 status-guide-missing = The guide is not installed with this copy of the program
