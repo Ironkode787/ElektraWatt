@@ -18,14 +18,14 @@ cable in the Cables navigator. At the end you have a saved project whose checks 
    EW creates an empty terminal strip. It takes its tag when its first terminal is placed.
 3. Choose **Draw ▸ Place ▸ Symbol…** (`I`) and choose **terminal**. In the list of strips, choose the new strip. Click
    twice, to the right of -1E2 and level with it, to place two terminals side by side. Choose **Draw ▸ Select**.
-   The terminals -1X1:1 and -1X1:2 are on the page. Each has its cabinet side, clamp a, at the bottom and its field
-   side, clamp b, at the top. Click a terminal: the letters a and b stand at its two ends. The symbol looks the same
+   The terminals -1X1:1 and -1X1:2 are on the page. Each has its cabinet side, clamp a, at the top and its field
+   side, clamp b, at the bottom. Click a terminal: the letters a and b stand at its two ends. The symbol looks the same
    turned half round, so after **R** the letters show which end is which.
 4. Choose **Draw ▸ Place ▸ Symbol…** again, choose **lamp**, and click above and to the right of the terminals. Choose
    **Draw ▸ Select**.
    The lamp -1E3, the lamp on the machine, is on the page.
-5. Choose **Draw ▸ Wire** (`W`). Draw the cabinet side: from X1 of -1E2 to the bottom of -1X1:1, and from X2
-   of -1E2 to the bottom of -1X1:2. Then the field side: from the top of -1X1:1 to X1 of -1E3, and from the top of
+5. Choose **Draw ▸ Wire** (`W`). Draw the cabinet side: from X1 of -1E2 to the top of -1X1:1, and from X2
+   of -1E2 to the top of -1X1:2. Then the field side: from the bottom of -1X1:1 to X1 of -1E3, and from the bottom of
    -1X1:2 to X2 of -1E3. Choose **Draw ▸ Select**.
    The terminal -1X1:1 carries 24VAC and -1X1:2 carries 0VAC to the lamp on the machine.
 6. Click the field wire of -1X1:1, then Shift+click the field wire of -1X1:2. Choose **Draw ▸ Connect ▸ Cable…**
@@ -47,7 +47,7 @@ cable in the Cables navigator. At the end you have a saved project whose checks 
    The Terminal strips navigator shows the strip -1X1 as a table: terminal 1 on 24VAC, with -1E2:X1 on side 1 and
    the field wire to -1E3:X1 via -1W1 BN on side 2; terminal 2 on 0VAC, with -1E2:X2 and -1E3:X2 via -1W1 BU.
 9. Choose **Check ▸ Check project** (`F7`).
-   The toast says "Check: 0 errors, 9 warnings, 2 infos". The warnings are the devices and the cable that have no
+   The toast says "Check: 0 errors, 10 warnings, 2 infos". The warnings are the devices and the cable that have no
    part yet and the transformer's open primary pins; the infos say that no report covers the strip or the cable yet.
    The cable's warning offers **Choose a cable type…**: its part dialog lists the cable parts that fit first, and the
    others greyed with the reason.

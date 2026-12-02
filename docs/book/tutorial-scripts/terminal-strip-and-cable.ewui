@@ -32,10 +32,10 @@
 {"action":"cursor.set","params":{"pin":"-1E3:X2"}}
 {"action":"canvas.activate"}
 {"action":"tool.select"}
-{"action":"canvas.press","params":{"x_mm":226.382,"y_mm":86.771}}
-{"action":"canvas.release","params":{"x_mm":226.382,"y_mm":86.771}}
-{"action":"canvas.press","params":{"x_mm":251.173,"y_mm":103.733,"shift":true}}
-{"action":"canvas.release","params":{"x_mm":251.173,"y_mm":103.733,"shift":true}}
+{"action":"canvas.press","params":{"x_mm":226.382,"y_mm":114.172}}
+{"action":"canvas.release","params":{"x_mm":226.382,"y_mm":114.172}}
+{"action":"canvas.press","params":{"x_mm":236.820,"y_mm":114.172,"shift":true}}
+{"action":"canvas.release","params":{"x_mm":236.820,"y_mm":114.172,"shift":true}}
 {"action":"cable.from_wires","params":{"type":"3G1.5"}}
 {"action":"ui.describe"}
 {"action":"navigator.show","params":{"kind":"cables"}}

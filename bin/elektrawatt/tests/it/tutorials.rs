@@ -474,7 +474,7 @@ fn tutorial_2_a_terminal_strip_and_a_cable_runs_as_its_page_says() {
             "row level 2 conductor \"BN\"",
             "row level 2 conductor \"BU\"",
             "row level 2 conductor \"GNYE\"",
-            "toast \"Check: 0 errors, 9 warnings, 2 infos.\" show_messages",
+            "toast \"Check: 0 errors, 10 warnings, 2 infos.\" show_messages",
         ]
     );
     let items = items(&tmp);
