@@ -293,6 +293,7 @@ impl PlaceView {
         ui.scope_builder(
             UiBuilder::new().max_rect(middle.shrink2(vec2(t.space_4, t.space_3))),
             |ui| {
+                ui.set_clip_rect(middle.intersect(ui.clip_rect()));
                 self.sheet_column(ui, shell, place, wide == 1, events);
             },
         );
@@ -504,7 +505,17 @@ fn heading(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, open: &OpenSheet
                 .filter(|s| !s.trim().is_empty())
                 .collect::<Vec<_>>()
                 .join(" \u{b7} ");
-            ui.label(RichText::new(sub).color(t.text_secondary.color32()));
+            // The subtitle keeps one line's height, empty or not, so the sheet under it does not jump when the
+            // description or the maker is typed or emptied; a long one is cut to the line, leaving the chips room.
+            let row = ui.text_style_height(&egui::TextStyle::Body);
+            ui.allocate_ui_with_layout(
+                vec2(ui.available_width() * 0.6, row),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.set_min_height(row);
+                    ui.add(egui::Label::new(RichText::new(sub).color(t.text_secondary.color32())).truncate());
+                },
+            );
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
             // Right to left: where it is used last, so that it stands at the right edge.
@@ -1832,94 +1843,7 @@ fn row_cell<'a>(
     }
 }
 
-// One cell of a declared table, by its value type: a choice, a check box or a text field, named `name` for
-/// AccessKit.
-fn table_cell(
-    ui: &mut Ui,
-    field: &str,
-    name: &str,
-    ty: &ew_viewmodel::ew_api::output::FieldType,
-    (text, drawn): (&str, Option<&str>),
-    events: &mut Vec<Event>,
-) {
-    use ew_viewmodel::ew_api::output::FieldType;
-    let t = theme::current(ui.ctx());
-    match ty.inner() {
-        FieldType::Enum { options } => {
-            let mut picked = None;
-            let choices: Vec<String> = ty
-                .is_optional()
-                .then(String::new)
-                .into_iter()
-                .chain(options.iter().cloned())
-                .collect();
-            // A pin's Wired at names its empty choice "From the drawing" and, while it is empty, shows the edge the
-            // drawing gives the pin (`drawn`) in the secondary colour ("top · drawing", doc 12 §12.5).
-            let face = field.ends_with(".face");
-            let words = |w: &str| {
-                if w.is_empty() && face {
-                    strings::text(key!("part-face-drawing")).to_owned()
-                } else if w.is_empty() {
-                    "\u{2014}".to_owned()
-                } else {
-                    strings::field_choice_text("part", field, w)
-                }
-            };
-            let selected = match drawn.filter(|d| face && text.is_empty() && !d.is_empty()) {
-                Some(d) => RichText::new(strings::format(key!("part-face-drawn"), &[&words(d)]))
-                    .color(t.text_secondary.color32()),
-                None => RichText::new(words(text)),
-            };
-            crate::components::choice(
-                ui,
-                egui::ComboBox::from_id_salt(field)
-                    .selected_text(selected)
-                    .width(t.size_control * 5.0),
-                |ui| {
-                    for c in &choices {
-                        if ui.selectable_label(c == text, words(c)).clicked() {
-                            picked = Some(c.clone());
-                        }
-                    }
-                },
-            )
-            .response
-            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, name));
-            if let Some(c) = picked.filter(|c| c != text) {
-                events.push(Event::Action(
-                    "parts.field",
-                    json!({ "field": field, "value": c }),
-                ));
-            }
-        }
-        FieldType::Bool => {
-            let mut on = says_yes(text);
-            if ui.checkbox(&mut on, "").on_hover_text(name).changed() {
-                events.push(Event::Action(
-                    "parts.field",
-                    json!({ "field": field, "value": on.to_string() }),
-                ));
-            }
-        }
-        other => {
-            // A number takes a short cell, a part number or a name a long one.
-            let width = if matches!(other, FieldType::Dec3 | FieldType::Int { .. } | FieldType::Nm) {
-                t.size_control * 3.0
-            } else {
-                t.size_control * 7.0
-            };
-            let mut value = text.to_owned();
-            let r = ui.add_sized(vec2(width, t.size_row), TextEdit::singleline(&mut value));
-            r.widget_info(|| named_edit(text, &value, name));
-            if r.changed() {
-                events.push(Event::Action(
-                    "parts.field",
-                    json!({ "field": field, "value": value }),
-                ));
-            }
-        }
-    }
-}
+use tables::table_cell;
 
 /// The front (doc 07 §5.4): the Shape and the outline line with Import outline… and Remove side by side in the grid,
 /// then the Holes table with its Kind and Size cells (the pictures column draws the front). `true` when Enter was
@@ -2189,12 +2113,17 @@ fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, events: &mut V
             ))
             .wrap(),
         );
-        if !names.is_empty() {
-            ui.add(
-                egui::Label::new(RichText::new(names.join(", ")).color(t.text_secondary.color32())).wrap(),
-            );
+        // A bus device's pins (its supply and the like) are its own: its sockets alone follow its ports, so its
+        // pins are named, given what they carry, added and removed as any box part's.
+        if from != PinsFrom::Ports {
+            if !names.is_empty() {
+                ui.add(
+                    egui::Label::new(RichText::new(names.join(", ")).color(t.text_secondary.color32()))
+                        .wrap(),
+                );
+            }
+            return;
         }
-        return;
     }
     let mut roles = vec![String::new()];
     roles.extend(pin_roles());

@@ -225,9 +225,9 @@ fn a_double_click_types_a_cells_text_in_the_free_text_editor() {
     let end_user = cell(&s, "End user");
     done(&mut s, "frame.choose", json!({"cells": [end_user]}));
     done(&mut s, "tool.finish", json!({}));
-    assert_eq!(s.tool().state(), "typing");
-    let popup = s.text_popup().expect("the free-text editor");
-    assert!(popup.text.starts_with("End user"), "{}", popup.text);
+    assert_eq!(s.tool().state(), "editing");
+    let cell_ed = s.frame_cell_editor().expect("the structured cell editor");
+    assert!(cell_ed.caption.starts_with("End user"), "{}", cell_ed.caption);
     let _ = s.dispatch("ui.dismiss", &json!({}));
     assert_eq!(s.tool().state(), "cell", "Esc keeps the cell and the tool");
     assert!(printed(&s, end_user).starts_with("End user"));

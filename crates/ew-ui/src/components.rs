@@ -940,6 +940,9 @@ pub(crate) struct EntryRow<'a> {
     pub(crate) path: bool,
     /// The meta at the right end, in `type.small` with tabular digits (a day).
     pub(crate) meta: Option<&'a str>,
+    /// The meta column's fixed width, the same on every row of the list so the actions and the text cut stand in one
+    /// column whatever each row's meta says; 0 fits the column to the row's own meta.
+    pub(crate) meta_width: f32,
     /// Whether the row is the list's cursor (the Selected state).
     pub(crate) cursor: bool,
     /// Whether the list has the keyboard: the focus ring stands inside the cursor's row.
@@ -1079,7 +1082,12 @@ pub(crate) fn entry_row(ui: &mut Ui, row: &EntryRow<'_>, actions: impl FnOnce(&m
     // The meta at the right end, then the actions' room left of it.
     let small = theme::font(&t.type_small);
     let right = rect.right() - t.space_5;
-    let meta_width = row.meta.map_or(0.0, |m| text_width(ui, m, small.clone()));
+    let own_width = row.meta.map_or(0.0, |m| text_width(ui, m, small.clone()));
+    let meta_width = if row.meta.is_some() || row.meta_width > 0.0 {
+        own_width.max(row.meta_width)
+    } else {
+        0.0
+    };
     if let Some(meta) = row.meta {
         let colour = if !enabled {
             t.text_disabled
@@ -1094,7 +1102,7 @@ pub(crate) fn entry_row(ui: &mut Ui, row: &EntryRow<'_>, actions: impl FnOnce(&m
         );
         paint_text(ui, at, meta, small.clone(), colour);
     }
-    let actions_right = if row.meta.is_some() {
+    let actions_right = if meta_width > 0.0 {
         right - meta_width - t.space_4
     } else {
         right
@@ -1153,11 +1161,23 @@ pub(crate) fn entry_row(ui: &mut Ui, row: &EntryRow<'_>, actions: impl FnOnce(&m
         );
         actions(&mut child);
     }
+    // A click on the actions' room is the actions' (a row button), never the row's too: the row does not open when
+    // its remove or show button is pressed.
+    let mut response = response;
+    if click_in_actions(shows, actions_rect, response.interact_pointer_pos()) {
+        response.flags.remove(egui::response::Flags::CLICKED);
+    }
     match row.refusal {
         Some(why) => response.disabled_tip(why),
         None if row.tip.is_empty() => response,
         None => response.tip(&row.tip),
     }
+}
+
+/// Whether a row's click, pressed at `at`, fell on its actions' room while they show: the click is then a row
+/// button's and not the row's.
+fn click_in_actions(shows: bool, actions: egui::Rect, at: Option<egui::Pos2>) -> bool {
+    shows && at.is_some_and(|p| actions.contains(p))
 }
 
 /// The card of a list of entry rows (doc 16a §6.28): `color.surface.panel`, a 1-px `color.border.default`, `radius.md`,
@@ -2080,6 +2100,96 @@ pub(crate) fn cancelled(ui: &Ui) -> bool {
 mod tests {
     use super::{Kind, TIP_MAX_LINES, button_look, tip_galley};
     use crate::theme::{Density, Theme, contrast, tokens};
+
+    /// An entry row with row actions `actions_width` wide and a meta column `meta_width` wide.
+    fn entry<'a>(meta: Option<&'a str>, meta_width: f32) -> super::EntryRow<'a> {
+        super::EntryRow {
+            id: egui::Id::unique("entry"),
+            lead: super::EntryLead::Icon(crate::icons::IconId::file),
+            name: "Plant",
+            line: "C:/projects/plant",
+            path: true,
+            meta,
+            meta_width,
+            cursor: true,
+            focus: false,
+            place: (1, 1),
+            tip: String::new(),
+            refusal: None,
+            actions_width: 60.0,
+            actions_always: false,
+        }
+    }
+
+    /// Paints the entry row once with `events`, giving back whether the row was clicked and its actions' room.
+    fn entry_pass(
+        ctx: &egui::Context,
+        row: &super::EntryRow<'_>,
+        events: Vec<egui::Event>,
+    ) -> (bool, egui::Rect) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 400.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let mut seen = (false, egui::Rect::NOTHING);
+        let mut out = ctx.run_ui(input, |ui| {
+            let mut room = egui::Rect::NOTHING;
+            let r = super::entry_row(ui, row, |ui| room = ui.max_rect());
+            seen = (r.clicked(), room);
+        });
+        out.textures_delta.clear();
+        seen
+    }
+
+    /// A click on the row actions' room (beside or between its buttons) is not the row's: pressing a recent project's
+    /// remove button on the start page took it out of the list and opened it as well.
+    #[test]
+    fn a_click_on_an_entry_rows_actions_does_not_open_the_row() {
+        let ctx = egui::Context::default();
+        let row = entry(Some("Today"), 0.0);
+        let (_, room) = entry_pass(&ctx, &row, Vec::new());
+        assert!(room.is_positive());
+        let at = egui::pos2(room.center().x, room.top() + 2.0);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let _ = entry_pass(&ctx, &row, vec![egui::Event::PointerMoved(at)]);
+        let _ = entry_pass(&ctx, &row, vec![button(true)]);
+        let (clicked, _) = entry_pass(&ctx, &row, vec![button(false)]);
+        assert!(!clicked, "a click on the actions opened the row");
+        // A click on the name still opens it.
+        let name = egui::pos2(room.left() - 100.0, room.center().y);
+        let at_name = |pressed| egui::Event::PointerButton {
+            pos: name,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let _ = entry_pass(&ctx, &row, vec![egui::Event::PointerMoved(name)]);
+        let _ = entry_pass(&ctx, &row, vec![at_name(true)]);
+        let (clicked, _) = entry_pass(&ctx, &row, vec![at_name(false)]);
+        assert!(clicked, "a click on the name did not open the row");
+    }
+
+    /// With a fixed meta column the actions stand in one column whatever the day each row shows.
+    #[test]
+    fn entry_rows_with_a_fixed_meta_column_keep_their_actions_in_one_column() {
+        let ctx = egui::Context::default();
+        let (_, short) = entry_pass(&ctx, &entry(Some("Today"), 160.0), Vec::new());
+        let (_, long) = entry_pass(&ctx, &entry(Some("12 September 2026"), 160.0), Vec::new());
+        let (_, none) = entry_pass(&ctx, &entry(None, 160.0), Vec::new());
+        assert_eq!(short, long);
+        assert_eq!(short, none);
+        let (_, fitted) = entry_pass(&ctx, &entry(Some("Today"), 0.0), Vec::new());
+        assert!(fitted.right() > short.right());
+    }
 
     /// A section header scrolled above its panel paints nothing outside the panel, its count badge
     /// included, which painted over the editor's command bar.

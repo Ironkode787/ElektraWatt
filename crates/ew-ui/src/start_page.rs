@@ -142,6 +142,8 @@ pub(crate) fn keys(
         page.recent.len()
     };
     let last = n.saturating_sub(1);
+    // The list may have shrunk since the last frame (a row removed by its button, its menu, or Del).
+    view.cursor = view.cursor.min(last);
     let key = |k: egui::Key| ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, k));
     if key(egui::Key::ArrowUp) {
         view.cursor = view.cursor.saturating_sub(1);
@@ -156,6 +158,7 @@ pub(crate) fn keys(
     } else if key(egui::Key::Delete) {
         if let Some(row) = page.recent.get(view.cursor) {
             events.push(Event::Action("file.recent_remove", json!({ "index": row.index })));
+            view.cursor = after_remove(view.cursor, page.recent.len());
         }
     } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::F10)) {
         view.menu = !page.recent.is_empty();
@@ -164,6 +167,12 @@ pub(crate) fn keys(
         return false;
     }
     true
+}
+
+/// The cursor once the row at `cursor` of a list of `len` rows is removed: the row that takes its place, or the new
+/// last row when it was the last; the first step's row when the list empties.
+fn after_remove(cursor: usize, len: usize) -> usize {
+    cursor.min(len.saturating_sub(2))
 }
 
 /// Opens the list's row `i`: a recent project, or a first step.
@@ -341,6 +350,7 @@ fn list_column(
                         line: what,
                         path: false,
                         meta: None,
+                        meta_width: 0.0,
                         cursor: view.cursor == i,
                         focus: focused,
                         place: (i + 1, n),
@@ -367,8 +377,17 @@ fn list_column(
             let show = strings::text(key!("toast-show-folder"));
             let remove = strings::text(key!("start-recent-remove"));
             let mut any_open = false;
+            // The days stand in one column of the widest day's width, so the row buttons beside them stand in one
+            // column too.
+            let small = theme::font(&t.type_small);
+            let days: Vec<Option<String>> = page.recent.iter().map(|r| r.opened.words()).collect();
+            let meta_width = days
+                .iter()
+                .flatten()
+                .map(|d| components::text_width(ui, d, small.clone()))
+                .fold(0.0_f32, f32::max);
             for (i, recent) in page.recent.iter().enumerate() {
-                let day = recent.opened.words();
+                let day = days[i].clone();
                 let row = EntryRow {
                     id: list_id().with(("recent", recent.index)),
                     lead: EntryLead::Icon(IconId::file),
@@ -376,6 +395,7 @@ fn list_column(
                     line: &recent.folder,
                     path: true,
                     meta: day.as_deref(),
+                    meta_width,
                     cursor: view.cursor == i,
                     focus: focused,
                     place: (i + 1, n),
@@ -474,7 +494,11 @@ fn list_column(
                     t.text_secondary.color32(),
                     t.icon_stroke,
                 );
-                ui.label(components::small_secondary(&t, line));
+                let named = ui.label(components::small_secondary(&t, line));
+                // The whole path of each, as a recent row's tooltip has it.
+                if let Some(paths) = page.missing_tip() {
+                    let _ = named.tip(&paths);
+                }
                 ui.label(components::small_tertiary(&t, "\u{b7}"));
                 if ui
                     .link(components::styled(

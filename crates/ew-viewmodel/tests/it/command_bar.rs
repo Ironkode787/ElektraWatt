@@ -32,7 +32,8 @@ const KEY_ONLY: &[&str] = &[
     "tool.back",
     // The strip editor's row actions, reached through its row menu and keys.
     "strip.insert",
-    "strip.move",
+    "strip.move_up",
+    "strip.move_down",
     "strip.unbridge",
     // The Potential panel's Enter and Apply.
     "ip.supply_apply",

@@ -24,12 +24,20 @@ impl ShellModel {
     pub(crate) fn act_page_new(&mut self, p: &Map<String, Value>) -> Outcome {
         let mut v = Vec::new();
         for f in PAGE_NEW.fields {
+            if f.name == "title" && p.get("title").is_some_and(Value::is_object) {
+                v.push(String::new());
+                continue;
+            }
             match text_param(p, f.name) {
                 Ok(t) => v.push(t),
                 Err(e) => return e,
             }
         }
         let [folio, ty, title, section, place, grid] = <[String; 6]>::try_from(v).expect("six fields");
+        let surface = match text_param(p, "surface") {
+            Ok(t) => t,
+            Err(e) => return e,
+        };
         // The grid of the page in front; with a station's view in front (no canvas), the page tab beside it.
         let current = self.canvas().map(|c| c.page().snapper.grid()).or_else(|| {
             let page = self.current_page()?;
@@ -101,7 +109,9 @@ impl ShellModel {
             params["kind"] = Value::String(ty.clone());
         }
         let kind = if ty.is_empty() { "multi_line" } else { ty.as_str() };
-        if !title.is_empty() {
+        if let Some(obj @ Value::Object(_)) = p.get("title") {
+            params["title"] = obj.clone();
+        } else if !title.is_empty() {
             params["title"] = Value::String(title);
         }
         let grid = if grid.is_empty() {
@@ -154,6 +164,12 @@ impl ShellModel {
             // The new page holds none of the old page's selection (item 4: here, not in `show`).
             self.tools.selection.clear();
             self.show_page_by_id(&id);
+            if kind == "panel_layout" && !surface.is_empty() {
+                let bound = self.bind_surface_to_current_page(&surface, 1);
+                if bound != Outcome::Done {
+                    return bound;
+                }
+            }
             // A section made for the page is said, in a toast of its own that the toast of a command making the page
             // (a station's pages, a layout page) leaves up.
             if !notices.is_empty() {

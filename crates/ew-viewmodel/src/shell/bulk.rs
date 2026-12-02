@@ -391,14 +391,15 @@ impl ShellModel {
             return Outcome::Done;
         };
         if let Err(message) = &card.preview.result {
-            return Outcome::Failed {
-                message: message.clone(),
-            };
+            let message = message.clone();
+            self.props.card = Some(card);
+            return Outcome::Failed { message };
         }
         if card.preview.base_rev == rev {
             let toast = self
                 .plc_addressing_toast(&card)
-                .or_else(|| self.page_copy_toast(&card));
+                .or_else(|| self.page_copy_toast(&card))
+                .or_else(|| self.libraries_update_toast(&card));
             let moved_to = self.moved_to(&card);
             let Card { preview, edit, .. } = card;
             let out = self.commit(edit.name.clone(), edit.params.clone(), Kept::Card(preview, None));
@@ -415,6 +416,19 @@ impl ShellModel {
             return out;
         }
         self.preview_host_card_as(&card.edit.name, card.edit.params, card.reason, card.origin)
+    }
+
+    /// Completion toast after `library.update` applies, counting how many copies were updated.
+    fn libraries_update_toast(&self, card: &Card) -> Option<String> {
+        if card.edit.name != "library.update" {
+            return None;
+        }
+        let preview = card.preview.result.as_ref().ok()?;
+        let count = preview.diff().changes.len().max(1);
+        Some(strings::format_count(
+            crate::count_key!("toast-libraries-updated"),
+            count,
+        ))
     }
 
     /// What Apply of a PLC addressing card did, as its toast says it (after Freeze addresses it says

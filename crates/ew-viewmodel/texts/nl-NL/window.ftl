@@ -128,6 +128,10 @@ rail-parts = Apparaatkiezer
 rail-pages = Pagina's
 rail-devices = Apparaten
 rail-views = Pagina's of apparaten
+rail-badge-updates = { $p0 ->
+        [one] { $p1 }, 1 update beschikbaar
+       *[other] { $p1 }, { $p0 } updates beschikbaar
+    }
 status-ready = Gereed
 # The state field after Help ▸ Tutorials without an installed guide.
 status-guide-missing = De handleiding is niet met deze kopie van het programma geïnstalleerd

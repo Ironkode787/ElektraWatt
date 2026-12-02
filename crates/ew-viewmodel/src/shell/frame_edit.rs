@@ -962,15 +962,65 @@ impl ShellModel {
     }
 
     /// The double click on a chosen cell: the free-text editor opens on its text (the window's text popup; in a
-    /// script `text.input` and `tool.finish`).
+    /// The open title-block cell editor's state (doc 09 §3.9): the caption draft, the selected Field (`Shows`
+    /// choice value), and the available `Shows` choices `(label, value)`.
+    pub fn frame_cell_editor(&self) -> Option<FrameCellEditor> {
+        let draft = self
+            .tools
+            .tool
+            .as_any()
+            .and_then(|t| t.downcast_ref::<FrameTool>())?
+            .editor()?
+            .clone();
+        Some(FrameCellEditor {
+            caption: draft.caption,
+            shows: draft.shows,
+            choices: self
+                .shows_choices()
+                .into_iter()
+                .filter_map(|(l, v)| Some((l, v.as_str()?.to_owned())))
+                .collect(),
+        })
+    }
+
+    /// `frame.cell_shows {shows}`: sets the Field (`Shows`) choice in the open title-block cell editor.
+    pub(crate) fn act_frame_cell_shows(&mut self, p: &Map<String, Value>) -> Outcome {
+        let shows = p
+            .get("shows")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        if let Some(tool) = self
+            .tools
+            .tool
+            .as_any_mut()
+            .and_then(|t| t.downcast_mut::<FrameTool>())
+        {
+            tool.choose_shows(shows);
+        }
+        Outcome::Done
+    }
+
+    /// The double click (or Enter) on a chosen cell: opens the structured cell editor on its Field and Caption
+    /// (doc 09 §3.9).
     pub(super) fn frame_type(&mut self) -> Outcome {
-        // The text the Text row shows: the cell's label in the language the project prints in.
-        let text = self
+        let (caption, shows) = self
             .frame_facts()
             .and_then(|f| {
                 let i = *self.chosen_cells()?.first()?;
-                let label = f.block_item.as_ref()?["cells"].get(i)?.get("label")?.clone();
-                Some(label_text(&label, f.language.as_deref()))
+                let cell = f.block_item.as_ref()?["cells"].get(i)?;
+                let caption = cell
+                    .get("label")
+                    .map(|l| label_text(l, f.language.as_deref()))
+                    .unwrap_or_default();
+                let shows = match cell.get("value").and_then(Value::as_str) {
+                    Some(v) if v.starts_with('{') && v.ends_with('}') && v.len() > 2 => {
+                        Some(v[1..v.len() - 1].to_owned())
+                    }
+                    None | Some("") => Some(SHOWS_TEXT_ONLY.to_owned()),
+                    Some(_) => None,
+                };
+                Some((caption, shows))
             })
             .unwrap_or_default();
         if let Some(tool) = self
@@ -979,16 +1029,59 @@ impl ShellModel {
             .as_any_mut()
             .and_then(|t| t.downcast_mut::<FrameTool>())
         {
-            tool.type_text(text);
+            tool.open_editor(crate::tools::frame::CellDraft { caption, shows });
         }
         Outcome::Done
     }
 
-    /// Enter in the free-text editor of a cell: the cell's text written as its Text row writes it.
-    pub(super) fn frame_text(&mut self, text: &str) -> Outcome {
-        self.commit_frame_row(TEXT_ROW, &json!(text))
-            .unwrap_or_else(|| Outcome::refused(key!("reason-frame-none")))
+    /// Apply in the structured title-block cell editor: commits the cell's caption (`label`) and Field (`value`)
+    /// together in one `form.edit` step (doc 09 §3.9).
+    pub(super) fn frame_text(&mut self, text: &str, shows: Option<&str>) -> Outcome {
+        let Some(cells) = self.chosen_cells() else {
+            return Outcome::refused(key!("reason-frame-none"));
+        };
+        if matches!(shows, Some(s) if s == SHOWS_NEW_FIELD || s == SHOWS_PICTURE) {
+            let s = shows.unwrap_or_default();
+            return self
+                .commit_frame_row(SHOWS_ROW, &json!(s))
+                .unwrap_or_else(|| Outcome::refused(key!("reason-frame-none")));
+        }
+        let caption = text.to_owned();
+        let shows = shows.map(str::to_owned);
+        let language = self.frame_facts().and_then(|f| f.language.clone());
+        self.edit_block(
+            move |item| {
+                for i in &cells {
+                    let cell = Self::cell_mut(item, *i)?;
+                    if caption.trim().is_empty() {
+                        cell.as_object_mut().map(|m| m.remove("label"));
+                    } else {
+                        cell["label"] = with_label(cell.get("label"), language.as_deref(), &caption);
+                    }
+                    if let Some(s) = &shows {
+                        if s == SHOWS_TEXT_ONLY {
+                            cell.as_object_mut().map(|m| m.remove("value"));
+                        } else if !s.is_empty() {
+                            cell["value"] = json!(format!("{{{s}}}"));
+                        }
+                    }
+                }
+                Ok(())
+            },
+            Map::new(),
+        )
     }
+}
+
+/// The state of the structured title-block cell editor (doc 09 §3.9).
+#[derive(Clone, Debug)]
+pub struct FrameCellEditor {
+    /// The caption (`label`) typed so far.
+    pub caption: String,
+    /// The Field (`Shows`) choice value selected so far.
+    pub shows: Option<String>,
+    /// The choices offered by `Shows`: `(label, value)`.
+    pub choices: Vec<(String, String)>,
 }
 
 /// The rulers' rows: `frame/<axis>.<member>` for the columns and the rows, `frame/drawn` and `frame/block_height`.

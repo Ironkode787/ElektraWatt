@@ -89,7 +89,7 @@ impl ShellModel {
 
     /// The terminals of the window selection: (terminal function, terminal device) for each item — a
     /// representation with one function, a function, or a device (its function) — each terminal once, in selection
-    /// order; `None` when an item is none of these or not a terminal.
+    /// order; non-terminal rows in the selection are filtered out, and `None` is returned when no terminals remain.
     pub(super) fn selected_terminals(&self) -> Option<Vec<(Uuid, Uuid)>> {
         let project = self.project.as_ref()?;
         let q = project.session.query();
@@ -98,29 +98,46 @@ impl ShellModel {
             let text = item.0.to_string();
             let function = if let Some(rep) = text.parse().ok().and_then(|id| q.reps().get(id)) {
                 let [function] = rep.functions.as_slice() else {
-                    return None;
+                    continue;
                 };
                 *function
             } else if let Some(id) = text.parse().ok().filter(|id| q.functions().get(*id).is_some()) {
                 id
             } else {
                 // A device: its function (a terminal has one; the lowest ID when it has several).
-                let device = text.parse().ok().filter(|id| q.devices().get(*id).is_some())?;
-                q.functions()
+                let Some(device) = text.parse().ok().filter(|id| q.devices().get(*id).is_some()) else {
+                    continue;
+                };
+                let Some(id) = q
+                    .functions()
                     .iter()
                     .filter(|(_, f)| f.device == Some(device))
                     .map(|(id, _)| id)
-                    .min()?
+                    .min()
+                else {
+                    continue;
+                };
+                id
             };
-            let f = q.functions().get(function)?;
-            let device = f.device?;
-            q.devices().get(device)?.aspects.terminal.as_ref()?;
+            let Some(f) = q.functions().get(function) else {
+                continue;
+            };
+            let Some(device) = f.device else {
+                continue;
+            };
+            if q.devices()
+                .get(device)
+                .and_then(|d| d.aspects.terminal.as_ref())
+                .is_none()
+            {
+                continue;
+            }
             let pair = (function.as_uuid(), device.as_uuid());
             if !out.iter().any(|(x, _)| *x == pair.0) {
                 out.push(pair);
             }
         }
-        Some(out)
+        (!out.is_empty()).then_some(out)
     }
 
     /// The devices of the window selection: a device itself, a function's device, a representation's functions'

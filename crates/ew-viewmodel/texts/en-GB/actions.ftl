@@ -257,6 +257,12 @@ action-strip-bridge = Bridge terminals
 action-strip-edit = Strip editor
 action-strip-insert = Insert terminal
 action-strip-move = Move terminals
+action-strip-move-up = Move terminals up
+action-strip-move-down = Move terminals down
+action-frame-cell-shows = Set title block cell field
+action-project-size-profile = Wire sizes…
+action-project-colour-profile = Colour profile…
+action-project-numbering = Numbering format…
 action-strip-add-accessory = Add accessory
 action-strip-unbridge = Remove bridge
 

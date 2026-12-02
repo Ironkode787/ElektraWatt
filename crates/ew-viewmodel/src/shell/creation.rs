@@ -792,6 +792,11 @@ impl ShellModel {
             .map(|(n, t)| format!("{n} {t}"))
             .or(section)
             .unwrap_or_default();
+        let offers = if kind == "panel_layout" {
+            self.surface_offers()
+        } else {
+            Vec::new()
+        };
         let Some(Dialog::Form(form)) = &mut self.dialog else {
             return;
         };
@@ -809,6 +814,36 @@ impl ShellModel {
                     strings::format(key!("form-page-place-end"), &[&section_words]),
                 ),
             ];
+        }
+        // New page… with Type `panel_layout` adds a Surface selector when enclosures exist (doc 12 §3.8).
+        if kind == "panel_layout" && !offers.is_empty() {
+            let mut options: Vec<(String, String)> = Vec::new();
+            for o in offers.iter().filter(|o| o.page.is_none()) {
+                options.push((o.value.clone(), strings::render(&o.words)));
+            }
+            for o in offers.iter().filter(|o| o.page.is_some()) {
+                options.push((o.value.clone(), strings::render(&o.words)));
+            }
+            options.push((String::new(), "—".to_owned()));
+            let default = offers
+                .iter()
+                .find(|o| o.page.is_none())
+                .map(|o| o.value.clone())
+                .unwrap_or_default();
+            if let Some(f) = form.fields.iter_mut().find(|f| f.name == "surface") {
+                f.options = options;
+            } else {
+                form.fields.push(crate::shell::FormField {
+                    label: None,
+                    name: "surface".into(),
+                    label_key: key!("surface-chooser-field"),
+                    value: default,
+                    choices: &super::choices::NONE,
+                    options,
+                });
+            }
+        } else {
+            form.fields.retain(|f| f.name != "surface");
         }
     }
 

@@ -58,8 +58,9 @@ pub(super) fn levels_section(
             super::table_header(ui, strings::text(key!("parts-level-right")));
             super::table_header(ui, strings::text(key!("parts-level-joined")));
             ui.end_row();
-            // The upper level first, as the terminal stands.
-            for (i, row) in d.levels.iter().enumerate().rev() {
+            // Level 1 (the upper deck) first, then Level 2 and Level 3 below it, as the terminal stands and as the
+            // wire list's and terminal diagram's deck note reads them.
+            for (i, row) in d.levels.iter().enumerate() {
                 let n = (i + 1).to_string();
                 ui.label(&n);
                 for (member, value, key) in [

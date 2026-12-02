@@ -8,11 +8,11 @@
 //! States: `idle` (nothing chosen: Properties shows the frame), `cell` and `cells` (one or several cells chosen: Shift
 //! adds one), `rulers` (the column numbers or the row letters chosen), `line-drag` (a line between two cells dragged:
 //! every cell on either side grows or shrinks with it, snapped to 0.5 mm, Alt free, never narrower than 2 mm),
-//! `typing` (a chosen cell's text typed in the free-text editor, the field Text edit opens). A press hands the choice
-//! to the host ([`HostStep::FrameChoose`]), which shows it in Properties; a released drag hands the line's new place
-//! ([`HostStep::FrameLine`]), which the host writes with `form.edit`; Enter while typing hands the text
-//! ([`HostStep::FrameText`]). The drawing fades while the tool is active: the overlay's first item asks the window
-//! for it.
+//! `editing` (one chosen cell open in the cell editor: its Field and its Caption, doc 09 §3.9). A press hands the
+//! choice to the host ([`HostStep::FrameChoose`]), which shows it in Properties; a released drag hands the line's new
+//! place ([`HostStep::FrameLine`]), which the host writes with `form.edit`; the editor's Apply (`tool.finish`) hands
+//! the caption and the Field over together ([`HostStep::FrameText`]), Cancel (Escape) closes it and keeps the cell.
+//! The drawing fades while the tool is active: the overlay's first item asks the window for it.
 
 use ew_api::output::{FrameFacts, SheetRect};
 
@@ -87,14 +87,24 @@ struct LineDrag {
     free: bool,
 }
 
+/// What the cell editor holds while it is open: the caption typed so far and the Field chosen (a value of the Shows
+/// list, `None` while the cell's binding is not one of its choices and nothing was chosen).
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct CellDraft {
+    /// The caption (the cell's label) as typed so far.
+    pub caption: String,
+    /// The Field (the cell's Shows) as chosen so far.
+    pub shows: Option<String>,
+}
+
 /// The Edit frame tool.
 #[derive(Clone, Debug, Default)]
 pub struct FrameTool {
     hover: Option<FrameHit>,
     chosen: FrameChoice,
     drag: Option<LineDrag>,
-    /// The chosen cell's text as typed so far, while it is typed.
-    typing: Option<String>,
+    /// The chosen cell's editor, while it is open.
+    editor: Option<CellDraft>,
 }
 
 /// The rectangle of a sheet rectangle.
@@ -190,8 +200,8 @@ impl Tool for FrameTool {
     }
 
     fn state(&self) -> &'static str {
-        if self.typing.is_some() {
-            return "typing";
+        if self.editor.is_some() {
+            return "editing";
         }
         if self.drag.is_some() {
             return "line-drag";
@@ -209,34 +219,27 @@ impl Tool for FrameTool {
     }
 
     fn status_hint(&self) -> Hint {
-        if self.typing.is_some() {
+        if self.editor.is_some() {
             return Hint::plain(key!("hint-frame-typing"));
         }
         Hint::plain(key!("hint-frame"))
-    }
-
-    fn ghost(&self) -> Option<super::Ghost> {
-        self.typing.as_ref().map(|text| super::Ghost::Text {
-            at_nm: None,
-            text: text.clone(),
-            bind: None,
-        })
     }
 
     fn on_event(&mut self, ev: &CanvasEvent, cx: &ToolCx<'_>) -> ToolOutput {
         let Some(facts) = cx.page.frame.clone() else {
             return ToolOutput::Refused(key!("reason-frame-none"));
         };
-        // While a cell's text is typed, the field takes the keys: Enter hands the text over, Escape keeps the cell.
-        if let Some(text) = &mut self.typing {
+        // While the cell editor is open it takes the keys: Apply (Finish) hands the caption and the Field over in one,
+        // Cancel (Escape) keeps the cell as it was.
+        if let Some(draft) = &mut self.editor {
             match ev {
-                CanvasEvent::Text(t) => *text = t.clone(),
+                CanvasEvent::Text(t) => draft.caption = t.clone(),
                 CanvasEvent::Key(super::ToolKey::Finish) => {
-                    let text = std::mem::take(text);
-                    self.typing = None;
-                    return ToolOutput::Host(HostStep::FrameText { text });
+                    let CellDraft { caption, shows } = std::mem::take(draft);
+                    self.editor = None;
+                    return ToolOutput::Host(HostStep::FrameText { text: caption, shows });
                 }
-                CanvasEvent::Escape => self.typing = None,
+                CanvasEvent::Escape => self.editor = None,
                 _ => return ToolOutput::None,
             }
             return ToolOutput::Transient(self.overlay(&facts));
@@ -324,6 +327,10 @@ impl Tool for FrameTool {
         Some(&self.chosen)
     }
 
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+
     fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
         Some(self)
     }
@@ -335,8 +342,20 @@ impl FrameTool {
         self.chosen = choice;
     }
 
-    /// Starts typing the chosen cell's text, the field holding `text` (its text now).
-    pub fn type_text(&mut self, text: String) {
-        self.typing = Some(text);
+    /// Opens the cell editor on the chosen cell, holding `draft` (its caption and Field now).
+    pub fn open_editor(&mut self, draft: CellDraft) {
+        self.editor = Some(draft);
+    }
+
+    /// The open cell editor's draft, if it is open.
+    pub fn editor(&self) -> Option<&CellDraft> {
+        self.editor.as_ref()
+    }
+
+    /// The Field chosen in the open cell editor (a value of the Shows list); nothing while it is closed.
+    pub fn choose_shows(&mut self, shows: String) {
+        if let Some(d) = &mut self.editor {
+            d.shows = Some(shows);
+        }
     }
 }

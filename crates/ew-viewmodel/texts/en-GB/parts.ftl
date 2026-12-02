@@ -31,6 +31,7 @@ accessory-at-terminal = terminal { $p1 } of { $p0 }
 origin-eplan = EPLAN
 origin-qet = QElectroTech
 origin-kicad = KiCad
+origin-none = No prior ECAD
 origin-other = Another tool
 card-line = { $p0 } { $p1 } · { $p2 }
 card-apply = Apply

@@ -2241,6 +2241,15 @@ fn value_in_words(row: &mut PropRow, project: bool, yes_no: &dyn Fn(&mut String)
         (FieldType::Json, RowValue::One { json, text }) if project && text.starts_with(['{', '[']) => {
             *text = json_words(json);
         }
+        (
+            FieldType::Json,
+            RowValue::One {
+                json: Value::Null,
+                text,
+            },
+        ) if project && row.key == "project/settings.xref_format" => {
+            *text = strings::text(key!("choice-xref-qet")).to_owned();
+        }
         _ => {}
     }
 }

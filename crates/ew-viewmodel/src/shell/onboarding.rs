@@ -510,7 +510,12 @@ impl ShellModel {
     }
 
     pub(crate) fn act_wizard_step(&mut self, delta: isize) -> Outcome {
-        if let Some(w) = &self.onboarding.wizard {
+        if let Some(w) = &mut self.onboarding.wizard {
+            if delta > 0 && w.step == Step::Company && w.draft.get("company_name").trim().is_empty() {
+                let message = strings::text(key!("wizard-error-company-name")).to_owned();
+                w.error = Some(message.clone());
+                return Outcome::Failed { message };
+            }
             let index = w.step.index().saturating_add_signed(delta);
             let step = Step::from_index(index).unwrap_or(w.step);
             self.set_wizard_step(step);
@@ -587,6 +592,9 @@ impl ShellModel {
     /// ([`ShellModel::wizard_target`]), else the company's name; `None` without a wizard.
     pub fn wizard_name(&self) -> Option<String> {
         let w = self.onboarding.wizard.as_ref()?;
+        if let Some(done) = &w.finished {
+            return Some(w.name.clone().unwrap_or_else(|| dir_name(done)));
+        }
         w.name
             .clone()
             .or_else(|| self.wizard_target().map(|d| dir_name(&d)))

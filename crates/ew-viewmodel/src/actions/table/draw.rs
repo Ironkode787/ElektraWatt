@@ -515,6 +515,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_text_input(p),
         ))),
     )),
+    keeps_banner(with_params(
+        "shows:text",
+        hidden(act(
+            "frame.cell_shows",
+            View,
+            Menu::Edit,
+            &[],
+            has_pages,
+            None,
+            |s, p| s.act_frame_cell_shows(p),
+        )),
+    )),
     // The Wire tool, the proposals' Tab, route edit, the junction sequence editor and
     // the crossings setting. Begin.
     keeps_banner(in_canvas(placed(
@@ -821,7 +833,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
-    // Surface… (doc 12 §3.8): in the Enclosure split and, per face, in a panel page's context menu.
+    // Surface… (doc 12 §3.8): in the Enclosure split on Draw PanelLayout group and in a panel page's context menu.
     with_params(
         "surface?:text",
         with_icon(
@@ -1410,10 +1422,11 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Alt+Arrow Up and Alt+Arrow Down stay bound to `pages.move_up` and `pages.move_down` (the keymap test forbids a
     // second binding); while the Terminal strips navigator has the focus they run this action with `step` -1 or 1
-    // (`ShellModel::shortcut_action`).
+    // (`ShellModel::shortcut_action`). Kept hidden from Ctrl+K; explicit `strip.move_up` and `strip.move_down` stand
+    // in the palette instead.
     with_params(
         "step?:int, before?:text",
-        in_navigator(act(
+        hidden(in_navigator(act(
             "strip.move",
             Command,
             Menu::Edit,
@@ -1421,8 +1434,34 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             strips_editor,
             None,
             |s, p| s.act_strip_move(p),
-        )),
+        ))),
     ),
+    in_navigator(act(
+        "strip.move_up",
+        Command,
+        Menu::Edit,
+        &[],
+        strips_editor,
+        None,
+        |s, _| {
+            let mut m = serde_json::Map::new();
+            m.insert("step".into(), serde_json::json!(-1));
+            s.act_strip_move(&m)
+        },
+    )),
+    in_navigator(act(
+        "strip.move_down",
+        Command,
+        Menu::Edit,
+        &[],
+        strips_editor,
+        None,
+        |s, _| {
+            let mut m = serde_json::Map::new();
+            m.insert("step".into(), serde_json::json!(1));
+            s.act_strip_move(&m)
+        },
+    )),
     with_params(
         "kind?:enum(end_plate|end_clamp|partition|marker|cover), part?:text, before?:bool",
         in_navigator(act(

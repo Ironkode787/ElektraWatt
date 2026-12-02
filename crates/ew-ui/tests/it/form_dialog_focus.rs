@@ -513,7 +513,14 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     copy_dir(Path::new(RELEASE_MIN), &dir);
     let mut h = harness(&tmp, Scripted::default(), Some(dir.clone()));
     settle(&mut h);
-    for action in ["revision.approve", "revision.release", "revision.set_author"] {
+    for action in [
+        "revision.approve",
+        "revision.release",
+        "revision.set_author",
+        "project.size_profile",
+        "project.colour_profile",
+        "project.numbering",
+    ] {
         checked.insert(check_form(&mut h, action, json!({})));
     }
     dispatch(

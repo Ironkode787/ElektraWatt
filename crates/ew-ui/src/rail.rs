@@ -29,14 +29,21 @@ fn button_id(side: Side, word: &str) -> Id {
     Id::unique(("ew-rail", side.word(), word))
 }
 
-/// The window width, in points, from which the left rail names its entries under their icons. Below it, at
-/// 1280 × 800 among others, which only has to stay usable, the rail keeps its 40 px of icons and the canvas the 70 px
-/// the names would take; 1600 lets a 1600 × 900 window, the next size up, have the names.
-pub(crate) const LABELS_FROM: f32 = 1600.0;
+/// The window width, in logical points, from which the left rail always names its entries under their icons.
+pub(crate) const LABELS_FROM: f32 = 1400.0;
+
+/// Whether the left rail names its entries at `logical_width` points and `physical_width` pixels (doc 16a §5.4):
+/// true from 1400 logical pt (1600×900 @ 100 %, 1920×1080 @ 100 % and 125 %) and at 1280 logical pt on a display
+/// of at least 1600 physical px (1920×1080 @ 150 %), while keeping 1280×800 @ 100 % icon-only.
+pub(crate) fn labelled_for(logical_width: f32, physical_width: f32) -> bool {
+    logical_width >= LABELS_FROM || (logical_width >= 1280.0 && physical_width >= 1600.0)
+}
 
 /// Whether the left rail names its entries in `ctx`'s window.
 pub(crate) fn labelled(ctx: &egui::Context) -> bool {
-    ctx.content_rect().width() >= LABELS_FROM
+    let logical = ctx.content_rect().width();
+    let physical = logical * ctx.pixels_per_point();
+    labelled_for(logical, physical)
 }
 
 /// The left rail's width in `ctx`'s window: `size.rail_labelled` with its names, else `size.rail`.
@@ -105,10 +112,11 @@ pub(crate) fn caption_lines(caption: &str, fits: impl Fn(&str) -> bool) -> Vec<S
         .collect()
 }
 
-/// The name under a rail button `width` wide: `type.small`, centred, its lines by [`caption_lines`].
+/// The name under a rail button `width` wide: `type.caption`, centred, at most two lines ([`caption_lines`]), so all
+/// 15 navigator entries and History fit 1080p at 100 % and 125 % DPI without clipping (doc 16a §5.4).
 fn label_galley(ui: &Ui, t: &Tokens, b: &RailButton, width: f32) -> Arc<Galley> {
     let colour = if b.active { t.accent } else { t.text_secondary };
-    let font = theme::font(&t.type_small);
+    let font = theme::font(&t.type_caption);
     let room = width - 2.0 * t.space_1;
     let fits = |s: &str| {
         ui.painter()
@@ -123,10 +131,11 @@ fn label_galley(ui: &Ui, t: &Tokens, b: &RailButton, width: f32) -> Arc<Galley> 
     ui.painter().layout_job(job)
 }
 
-/// The height of a rail button whose name is `label`: the 32-px icon square, then the name and `space.2` below it.
+/// The height of a rail button whose name is `label`: icons-only keeps `size.rail.button`; labelled cells use
+/// compact `space.1` top, `icon.sm`, `space.1` gap, `type.caption` (≤ 2 lines), `space.1` bottom (doc 16a §5.4).
 fn cell_height(t: &Tokens, label: Option<&Arc<Galley>>) -> f32 {
     label.map_or(t.size_rail_button, |g| {
-        t.size_rail_button - t.space_1 + g.size().y + t.space_2
+        t.space_1 + t.icon_sm + t.space_1 + g.size().y + t.space_1
     })
 }
 
@@ -148,12 +157,13 @@ fn button(
     label: Option<Arc<Galley>>,
     events: &mut Vec<Event>,
 ) {
+    let accessible = b.badged_label();
     let response = button_response(
         ui,
         button_id(side, b.word),
         rect,
         Spec {
-            name: &b.label,
+            name: &accessible,
             shortcut: &b.shortcut,
             enabled: true,
             checked: Some(b.active),
@@ -165,19 +175,44 @@ fn button(
         painter.rect_filled(rect, theme::radius(t.radius_md), t.accent_subtle.color32());
         // The indicator bar: 2 px, 4 px left of the button, inset 8 px top and bottom (doc 16a §5.4).
         let bar = Rect::from_min_max(
-            pos2(rect.left() - t.space_2 - t.radius_mark, rect.top() + t.space_3),
-            pos2(rect.left() - t.space_2, rect.bottom() - t.space_3),
+            pos2(rect.left() - t.space_2 - t.radius_mark, rect.top() + t.space_2),
+            pos2(rect.left() - t.space_2, rect.bottom() - t.space_2),
         );
         painter.rect_filled(bar, theme::radius(t.radius_mark), t.accent.color32());
     }
     state_overlay(ui, t, &response, true, t.radius_md);
     let colour = if b.active { t.accent } else { t.text_secondary };
-    let square = Rect::from_min_size(rect.min, vec2(rect.width(), t.size_rail_button));
-    let icon = Rect::from_center_size(square.center(), vec2(t.icon_md, t.icon_md));
-    paint_icon(ui, b.icon, icon, colour.color32(), t.icon_stroke);
-    if let Some(g) = label {
-        let at = pos2(rect.center().x, square.bottom() - t.space_1);
+    let icon = if let Some(g) = label {
+        let icon = Rect::from_center_size(
+            pos2(rect.center().x, rect.top() + t.space_1 + t.icon_sm / 2.0),
+            vec2(t.icon_sm, t.icon_sm),
+        );
+        paint_icon(ui, b.icon, icon, colour.color32(), t.icon_stroke);
+        let at = pos2(rect.center().x, icon.bottom() + t.space_1);
         painter.galley(at, g, colour.color32());
+        icon
+    } else {
+        let square = Rect::from_min_size(rect.min, vec2(rect.width(), t.size_rail_button));
+        let icon = Rect::from_center_size(square.center(), vec2(t.icon_md, t.icon_md));
+        paint_icon(ui, b.icon, icon, colour.color32(), t.icon_stroke);
+        icon
+    };
+    if let Some(count) = b.shown_badge() {
+        let text = if count > 99 {
+            "99+".to_owned()
+        } else {
+            count.to_string()
+        };
+        let galley = painter.layout_no_wrap(text, theme::font(&t.type_caption), t.text_on_accent.color32());
+        let h = 14.0_f32;
+        let w = (galley.size().x + 6.0).max(h);
+        let pill = Rect::from_center_size(pos2(icon.right() + 2.0, icon.top() + 2.0), vec2(w, h));
+        painter.rect_filled(pill, egui::CornerRadius::same(7), t.accent.color32());
+        let at = pos2(
+            pill.center().x - galley.size().x / 2.0,
+            pill.center().y - galley.size().y / 2.0,
+        );
+        painter.galley(at, galley, t.text_on_accent.color32());
     }
     if response.has_focus() {
         painter.rect_stroke(
@@ -188,11 +223,11 @@ fn button(
         );
     }
     let tip = if b.shortcut.is_empty() {
-        b.label.clone()
+        accessible
     } else {
         ew_viewmodel::strings::format(
             ew_viewmodel::key!("name-with-key"),
-            &[&b.label, &ew_viewmodel::keymap::short_display(&b.shortcut)],
+            &[&accessible, &ew_viewmodel::keymap::short_display(&b.shortcut)],
         )
     };
     let response = response.tip(tip);
@@ -239,28 +274,30 @@ pub(crate) fn show_left(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>
     let labels: Vec<Option<Arc<Galley>>> = model.left.iter().map(label).collect();
     let foot_label = label(&model.foot);
     let foot_height = cell_height(&t, foot_label.as_ref());
+    let step_gap = if names { t.space_1 } else { t.space_2 };
+    let top_pad = if names { t.space_2 } else { t.space_3 };
     let foot = Rect::from_min_size(
         pos2(
             rect.center().x - width / 2.0,
-            rect.bottom() - t.space_3 - foot_height,
+            rect.bottom() - top_pad - foot_height,
         ),
         vec2(width, foot_height),
     );
-    let entries = Rect::from_min_max(rect.min, pos2(rect.max.x, foot.top() - t.space_2));
+    let entries = Rect::from_min_max(rect.min, pos2(rect.max.x, foot.top() - step_gap));
     let mut column = ui.new_child(egui::UiBuilder::new().max_rect(entries));
     column.set_clip_rect(entries.intersect(ui.clip_rect()));
     egui::ScrollArea::vertical()
         .id_salt("left-rail-entries")
-        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
         .show(&mut column, |ui| {
             let heights: Vec<f32> = labels.iter().map(|l| cell_height(&t, l.as_ref())).collect();
-            let height = t.space_3 + heights.iter().map(|h| h + t.space_2).sum::<f32>();
+            let height = top_pad + heights.iter().map(|h| h + step_gap).sum::<f32>();
             let (area, _) = ui.allocate_exact_size(vec2(entries.width(), height), Sense::hover());
-            let mut y = area.top() + t.space_3;
+            let mut y = area.top() + top_pad;
             for ((b, l), h) in model.left.iter().zip(labels).zip(heights) {
                 let cell = Rect::from_min_size(pos2(area.center().x - width / 2.0, y), vec2(width, h));
                 button(ui, &t, Side::Left, b, cell, l, events);
-                y += h + t.space_2;
+                y += h + step_gap;
             }
         });
     button(ui, &t, Side::Left, &model.foot, foot, foot_label, events);
@@ -338,5 +375,15 @@ mod tests {
         drop(shell);
         let _ = std::fs::remove_dir_all(&dir);
         assert!(cut.is_empty(), "{cut:?}");
+    }
+
+    /// Left-rail label visibility matches doc 16a §5.4 across 1080p @ 100%/125%/150%, 1600×900 @ 100%, and 1280×800 @ 100%.
+    #[test]
+    fn rail_label_visibility_rules_for_1080p_and_dpi() {
+        assert!(labelled_for(1920.0, 1920.0)); // 1920x1080 @ 100%
+        assert!(labelled_for(1536.0, 1920.0)); // 1920x1080 @ 125%
+        assert!(labelled_for(1280.0, 1920.0)); // 1920x1080 @ 150%
+        assert!(labelled_for(1600.0, 1600.0)); // 1600x900 @ 100%
+        assert!(!labelled_for(1280.0, 1280.0)); // 1280x800 @ 100% stays icon-only
     }
 }

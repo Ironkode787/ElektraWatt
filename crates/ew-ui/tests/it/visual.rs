@@ -1097,7 +1097,7 @@ fn the_wizard_shows_each_steps_result_by_clicks_and_keys_and_creates_the_standar
         if step == Step::Colour {
             // The colour step shows the cover page, which prints the table, and its rows follow the profile.
             assert!(d.shell_mut().wizard().unwrap().preview_is_cover());
-            press(&mut d, "EN 60204-1 machine (not yet checked)");
+            press(&mut d, "EN 60204-1 machine");
             assert!(result(&mut d, "AC control: Control red"));
             assert!(!result(&mut d, "24 VDC: Positive dark blue"));
         }

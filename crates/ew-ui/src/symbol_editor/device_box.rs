@@ -140,7 +140,8 @@ impl EditorView {
                     ui.end_row();
                     for line in &table {
                         let selected = b.selection.contains(&line.idx);
-                        // The name: typed here where the part's pins are his; a card's or a bus device's are the part's.
+                        // The name: typed here where the part's pins are his (a bus device's too); a card's are the
+                        // part's.
                         let name_cell = format!("{} {}", label(key!("box-pin-name")), line.name);
                         if from.is_none() {
                             if let Some(name) =
@@ -218,8 +219,9 @@ impl EditorView {
                     label(key!("box-pins-empty")),
                 ));
             }
-            if let Some(from) = from.as_deref() {
-                ui.add(egui::Label::new(crate::components::small_secondary(&t, from)).wrap());
+            // The sentence of where the pins come from, also a bus device's, whose pins are its own.
+            if let Some(note) = b.pins_note() {
+                ui.add(egui::Label::new(crate::components::small_secondary(&t, note)).wrap());
             }
             ui.add_space(t.space_1);
             if components::button(ui, Kind::Subtle, label(key!("box-add-pin")), from.as_deref(), 0.0)

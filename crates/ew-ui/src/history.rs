@@ -114,9 +114,17 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     pane.widget_info(|| {
         egui::WidgetInfo::labeled(egui::Role::Group, true, strings::text(key!("pane-history")))
     });
-    // The panel holds the shell's focus like the other panes (F6, a click, Tab).
+    // The panel holds the shell's focus like the other panes (F6, a click, Tab), requested only on a focus
+    // transition into the pane and never while a popup, modal or text field holds the keys (doc 16a §6.29 item 4).
     let ours = shell.focus() == Some(ew_viewmodel::shell::Focus::History);
-    if ours && !pane.has_focus() && !ui.ctx().text_edit_focused() && shell.dialog().is_none() {
+    let want_focus = ours
+        && !egui::Popup::is_any_open(ui.ctx())
+        && !ui.ctx().text_edit_focused()
+        && shell.dialog().is_none();
+    let was_want_id = pane_id.with("was-want-focus");
+    let was_want = ui.data(|d| d.get_temp::<bool>(was_want_id).unwrap_or(false));
+    ui.data_mut(|d| d.insert_temp(was_want_id, want_focus));
+    if want_focus && !pane.has_focus() && (!was_want || ui.memory(|m| m.focused().is_none())) {
         pane.request_focus();
     }
     if pane.gained_focus() && !ours {

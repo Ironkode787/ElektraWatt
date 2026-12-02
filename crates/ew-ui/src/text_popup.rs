@@ -17,8 +17,13 @@ use serde_json::json;
 
 use crate::app::Event;
 
-/// Paints the popup when the active tool has one.
+/// Paints the popup when the active tool has one (either the single-line text popup or the structured title-block
+/// cell editor of doc 09 §3.9).
 pub fn show(ctx: &egui::Context, shell: &ShellModel, buffer: &mut Option<String>, events: &mut Vec<Event>) {
+    if let Some(cell) = shell.frame_cell_editor() {
+        show_frame_cell(ctx, shell, &cell, buffer, events);
+        return;
+    }
     let Some(popup) = shell.text_popup() else {
         *buffer = None;
         return;
@@ -57,7 +62,9 @@ pub fn show(ctx: &egui::Context, shell: &ShellModel, buffer: &mut Option<String>
             if let Some(why) = &popup.error {
                 ui.add(egui::Label::new(egui::RichText::new(why).color(ui.visuals().error_fg_color)).wrap());
             }
-            let finish = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let finish = edit.lost_focus()
+                && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                && crate::dialog::enter_may_submit(ui.ctx());
             if edit.changed() || finish {
                 events.push(Event::Action("text.input", json!({ "text": text.clone() })));
             }
@@ -74,5 +81,123 @@ pub fn show(ctx: &egui::Context, shell: &ShellModel, buffer: &mut Option<String>
     // The next pin starts with an empty field, focused.
     if next {
         *buffer = None;
+    }
+}
+
+/// The structured title-block cell editor popover (doc 09 §3.9): Field (`Shows` choice list) + Caption (`Text` input,
+/// pre-selected on open) with explicit Apply (Enter when no choice popup is open / Ctrl+Enter) and Cancel (Escape).
+fn show_frame_cell(
+    ctx: &egui::Context,
+    shell: &ShellModel,
+    cell: &ew_viewmodel::shell::frame_edit::FrameCellEditor,
+    buffer: &mut Option<String>,
+    events: &mut Vec<Event>,
+) {
+    let first = buffer.is_none();
+    if first {
+        *buffer = Some(cell.caption.clone());
+    }
+    let Some(caption) = buffer.as_mut() else {
+        return;
+    };
+    let id = Id::unique("frame-cell-editor");
+    crate::components::overlay_backdrop(ctx, id, false, events);
+    let t = crate::theme::current(ctx);
+    let title = strings::text(key!("tool-frame"));
+    let ctrl_enter = ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter));
+    let mut apply = ctrl_enter;
+    Window::new(title)
+        .id(id)
+        .order(egui::Order::Foreground)
+        .title_bar(false)
+        .anchor(Align2::CENTER_TOP, [0.0, 60.0])
+        .collapsible(false)
+        .resizable(false)
+        .show(ctx, |ui| {
+            ui.set_width(360.0);
+            ui.spacing_mut().item_spacing.y = t.space_3;
+            crate::components::overlay_title(ui, title, shell, events);
+            // Field (`Shows`) selector.
+            let field_label = strings::text(key!("frame-row-shows"));
+            ui.label(crate::components::body_secondary(&t, field_label));
+            let current_shows = cell.shows.as_deref().unwrap_or("");
+            let selected_label = cell
+                .choices
+                .iter()
+                .find(|(_, v)| v == current_shows)
+                .map_or(current_shows, |(l, _)| l.as_str());
+            let _ = crate::components::choice(
+                ui,
+                egui::ComboBox::from_id_salt("frame-cell-shows")
+                    .selected_text(selected_label)
+                    .width(ui.available_width()),
+                |ui| {
+                    for (label, value) in &cell.choices {
+                        if ui.selectable_label(value == current_shows, label).clicked() {
+                            events.push(Event::Action("frame.cell_shows", json!({ "shows": value })));
+                        }
+                    }
+                },
+            );
+            // Caption (`Text`) input, pre-selected on open.
+            let caption_label = strings::text(key!("frame-row-text"));
+            ui.label(crate::components::body_secondary(&t, caption_label));
+            let edit = ui.add(
+                egui::TextEdit::singleline(caption)
+                    .desired_width(ui.available_width())
+                    .min_size(egui::vec2(0.0, t.size_control)),
+            );
+            edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, caption_label));
+            if first {
+                edit.request_focus();
+                let mut state = egui::TextEdit::load_state(ui.ctx(), edit.id).unwrap_or_default();
+                let chars = caption.chars().count();
+                state.cursor.set_char_range(Some(egui::text::CCursorRange::two(
+                    egui::text::CCursor::new(0),
+                    egui::text::CCursor::new(chars),
+                )));
+                egui::TextEdit::store_state(ui.ctx(), edit.id, state);
+            }
+            if edit.changed() {
+                events.push(Event::Action("text.input", json!({ "text": caption.clone() })));
+            }
+            if edit.lost_focus()
+                && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                && crate::dialog::enter_may_submit(ui.ctx())
+            {
+                apply = true;
+            }
+            // Explicit Apply / Cancel footer.
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = t.space_3;
+                    if crate::components::button(
+                        ui,
+                        crate::components::Kind::Primary,
+                        strings::text(key!("preview-apply")),
+                        None,
+                        t.size_button_min_width,
+                    )
+                    .clicked()
+                    {
+                        apply = true;
+                    }
+                    if crate::components::button(
+                        ui,
+                        crate::components::Kind::Secondary,
+                        strings::text(key!("dialog-cancel")),
+                        None,
+                        t.size_button_min_width,
+                    )
+                    .clicked()
+                    {
+                        events.push(Event::Action("ui.dismiss", serde_json::Value::Null));
+                    }
+                });
+            });
+        });
+    if apply {
+        events.push(Event::Action("text.input", json!({ "text": caption.clone() })));
+        events.push(Event::Action("tool.finish", json!({})));
     }
 }

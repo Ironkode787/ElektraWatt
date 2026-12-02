@@ -200,6 +200,11 @@ wizard-error-node = Een knooppuntcode heeft tot 20 letters, cijfers, - of _.
 wizard-error-sections = Eén sectie per regel: nummer, eerste-laatste folio, titel. Nummers en folio-bereiken mogen niet herhalen of overlappen.
 wizard-error-revision = Een revisielabel heeft de vorm V1.0: V, het hoofdnummer, een punt, het subnummer.
 wizard-error-text = Die tekst is te lang.
+wizard-error-company-name = Vul een bedrijfsnaam in voordat u doorgaat.
+toast-libraries-updated = { $p0 ->
+        [one] 1 bibliotheekkopie bijgewerkt
+       *[other] { $p0 } bibliotheekkopieën bijgewerkt
+    }.
 wizard-error-command = De opdracht { $p0 } is geweigerd: { $p1 }
 wizard-kept = niet in de bedrijfsstandaard
 wizard-review-line = { $p0 }: { $p1 }

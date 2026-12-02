@@ -117,8 +117,14 @@ impl DeviceBox {
         self.draft.box_steps()
     }
 
-    /// Where the pins come from when they are not added, named and removed here, in a sentence; `None` when they are.
+    /// Where the pins come from when they are not added, named and removed here, in a sentence; `None` when they are
+    /// (a bus device's pins among them: its sockets come from its ports, its other pins are its own).
     pub fn pins_from(&self) -> Option<String> {
+        names_locked(&self.draft).map(from_words)
+    }
+
+    /// The sentence that says where the pins come from, also for a bus device whose pins are named here.
+    pub fn pins_note(&self) -> Option<String> {
         self.draft.pins_from().map(from_words)
     }
 
@@ -361,6 +367,12 @@ impl SymbolEditor {
     }
 }
 
+/// Where a part's pins come from when they are not added, named and removed by the person: a PLC card's channels or
+/// a symbol. A bus device's pins are its own (its supply and the like); only its sockets follow its ports.
+pub fn names_locked(draft: &PartSheet) -> Option<PinsFrom> {
+    draft.pins_from().filter(|f| *f != PinsFrom::Ports)
+}
+
 /// Where a part's pins come from, in a sentence that says what is changed where.
 fn from_words(from: PinsFrom) -> String {
     words(match from {
@@ -476,8 +488,8 @@ impl ShellModel {
     /// adds a pin (named `name`, else the next free number); `remove` removes pin `remove`; with `pin`: `name` and
     /// `role` name it and say what it carries, `side` with `at` (millimetres along the edge) puts it there, and
     /// `side` alone moves it in the pin table's order onto that edge, before pin `before` or last. Refused in words
-    /// for a part whose pins come from its channels, its ports or its symbol, except that a card's or a bus device's
-    /// pin is put on its edge and moved along it (its name and what it carries are the part's).
+    /// for a part whose pins come from its channels or its symbol, except that a card's pin is put on its edge and
+    /// moved along it (its name and what it carries are the part's). A bus device's pins are its own.
     pub(crate) fn act_part_pin(&mut self, p: &Map<String, Value>) -> Outcome {
         let index = |name: &str| {
             p.get(name)
@@ -492,7 +504,7 @@ impl ShellModel {
         let Some(draft) = self.pin_draft() else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
-        if let Some(from) = draft.pins_from() {
+        if let Some(from) = names_locked(draft) {
             let names = p.get("add") == Some(&Value::Bool(true))
                 || p.contains_key("remove")
                 || text("name").is_some()
@@ -670,7 +682,7 @@ impl ShellModel {
             }
             "delete" => {
                 let gone = b.selection.clone();
-                if b.draft.pins_from().is_some() {
+                if names_locked(&b.draft).is_some() {
                     Err(b.pins_from().unwrap_or_default())
                 } else {
                     b.edit(|d| {
@@ -720,7 +732,7 @@ impl ShellModel {
             "scratch" => Err(words(key!("box-test-save-first"))),
             // The clipboard holds pins: their names, what they carry and their edges; a pasted pin stands last on its
             // edge, and the pasted pins are selected.
-            "copy" | "cut" | "duplicate" | "paste" if b.draft.pins_from().is_some() => {
+            "copy" | "cut" | "duplicate" | "paste" if names_locked(&b.draft).is_some() => {
                 Err(b.pins_from().unwrap_or_default())
             }
             "copy" | "cut" | "duplicate" | "paste" => {

@@ -28,7 +28,7 @@ use serde_json::{Map, Value};
 
 use super::{
     AccessMode, Dialog, HistoryMarker, Mode, Opened, Outcome, Pending, Project, Prompt, Record, ShellModel,
-    damaged_banner, dir_name, failed, flag, left_out_copies, open_error_key, revision, string_param,
+    damaged_banner, dir_name, failed, flag, left_out_copies, open_error_text, revision, string_param,
     symbol_editor, tools,
 };
 use crate::key;
@@ -213,13 +213,13 @@ impl ShellModel {
         Some(Outcome::Failed { message })
     }
 
-    /// Whether the sample project is installed.
+    /// Whether the sample project is installed (its directory exists and holds `manifest.json`).
     pub fn has_sample(&self) -> bool {
         self.config
             .resources
             .sample_dir
             .as_deref()
-            .is_some_and(Path::is_dir)
+            .is_some_and(|dir| dir.is_dir() && dir.join("manifest.json").is_file())
     }
 
     /// Makes `session` the open project: it was just written to `dir` (`Session::create`), so it holds the lock and
@@ -272,7 +272,7 @@ impl ShellModel {
                 Outcome::Done
             }
             Err(e) => {
-                let message = strings::format(failure_key, &[strings::text(open_error_key(&e))]);
+                let message = strings::format(failure_key, &[&open_error_text(&e)]);
                 self.banner = Some(message.clone());
                 Outcome::Failed { message }
             }
@@ -338,7 +338,7 @@ impl ShellModel {
                 out
             }
             Err(e) => {
-                let message = strings::format(key!("error-new"), &[strings::text(open_error_key(&e))]);
+                let message = strings::format(key!("error-new"), &[&open_error_text(&e)]);
                 self.banner = Some(message.clone());
                 Outcome::Failed { message }
             }
@@ -422,7 +422,7 @@ impl ShellModel {
         let session = match Session::new_project(from, NewProjectKind::Schematic, options) {
             Ok(s) => s,
             Err(e) => {
-                let message = strings::format(key!("error-new"), &[strings::text(open_error_key(&e))]);
+                let message = strings::format(key!("error-new"), &[&open_error_text(&e)]);
                 self.banner = Some(message.clone());
                 return Outcome::Failed { message };
             }
@@ -465,7 +465,7 @@ impl ShellModel {
     /// there. The message of a failure carries the reason, never a path.
     fn write_for_second_window(&mut self, mut session: Session, dir: &Path) -> Outcome {
         if let Err(e) = session.create(dir, self.store_options()) {
-            let message = strings::format(key!("error-new"), &[strings::text(open_error_key(&e))]);
+            let message = strings::format(key!("error-new"), &[&open_error_text(&e)]);
             self.banner = Some(message.clone());
             return Outcome::Failed { message };
         }
@@ -1171,8 +1171,7 @@ impl ShellModel {
                 Outcome::Done
             }
             Err(e) => {
-                let message =
-                    strings::format(key!("error-open"), &[&name, strings::text(open_error_key(&e))]);
+                let message = strings::format(key!("error-open"), &[&name, &open_error_text(&e)]);
                 self.banner = Some(message.clone());
                 Outcome::Failed { message }
             }
@@ -1273,8 +1272,7 @@ impl ShellModel {
         } = match opened {
             Ok(o) => o,
             Err(e) => {
-                let message =
-                    strings::format(key!("error-open"), &[&name, strings::text(open_error_key(&e))]);
+                let message = strings::format(key!("error-open"), &[&name, &open_error_text(&e)]);
                 // A listed project stays in the list: the banner says why it did not open, and one whose folder is
                 // gone joins the start page's Not found line with the next look.
                 self.banner = Some(message.clone());
@@ -1645,7 +1643,7 @@ impl ShellModel {
                 Outcome::Done
             }
             Err(e) => {
-                let message = strings::format(key!("error-save-as"), &[strings::text(open_error_key(&e))]);
+                let message = strings::format(key!("error-save-as"), &[&open_error_text(&e)]);
                 self.banner = Some(message.clone());
                 Outcome::Failed { message }
             }

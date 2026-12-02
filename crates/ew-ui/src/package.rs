@@ -222,17 +222,27 @@ fn before(ui: &mut Ui, t: &Tokens, d: &PackageDialog, events: &mut Vec<Event>) {
             events.push(Event::Action("package.messages", json!({})));
         }
     });
-    for f in &d.findings {
-        ui.add_space(t.space_2);
-        finding(ui, t, f, events);
-    }
-    // The wires without a length that no finding names, a line per reason.
-    for l in &d.lengths {
-        ui.add_space(t.space_2);
-        ui.horizontal_top(|ui| {
-            icon(ui, t, crate::icons::IconId::info_circle, t.text_secondary);
-            ui.add(egui::Label::new(components::body(t, l)).wrap());
-        });
+    if !d.findings.is_empty() || !d.lengths.is_empty() {
+        let max_h = (ui.ctx().content_rect().height() * 0.35).max(t.size_row * 6.0);
+        egui::ScrollArea::vertical()
+            .id_salt("package-before-findings")
+            .max_height(max_h)
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for f in &d.findings {
+                    ui.add_space(t.space_2);
+                    finding(ui, t, f, events);
+                }
+                // The wires without a length that no finding names, a line per reason.
+                for l in &d.lengths {
+                    ui.add_space(t.space_2);
+                    ui.horizontal_top(|ui| {
+                        icon(ui, t, crate::icons::IconId::info_circle, t.text_secondary);
+                        ui.add(egui::Label::new(components::body(t, l)).wrap());
+                    });
+                }
+            });
     }
     ui.add_space(t.space_2);
     ui.add(

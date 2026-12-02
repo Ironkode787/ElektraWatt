@@ -43,6 +43,7 @@ impl App {
             || self.shell.chooser().is_some()
             || self.shell.junction_editor().is_some()
             || self.shell.text_popup().is_some()
+            || self.shell.frame_cell_editor().is_some()
             // The notifications log is a popup too.
             || self.shell.notifications().popup_open();
         let overlay = palette_open || dialog_open || picker_open;
@@ -50,6 +51,9 @@ impl App {
         // Any open menu, a context menu among them, closes and nothing else (the selection stays).
         if egui::Popup::is_any_open(ctx) && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             egui::Popup::close_all(ctx);
+            if self.shell.properties().choices().is_some() || self.shell.properties().popup().is_some() {
+                events.push(Event::Action("props.cancel", Value::Null));
+            }
             return true;
         }
         if self.command_bar.popover_open()
