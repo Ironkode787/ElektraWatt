@@ -217,17 +217,40 @@ pub(crate) fn icon_atom(id: IconId, size: f32, colour: Option<Rgba>, stroke: f32
 }
 
 /// A choice list (doc 16a §6.13): `combo` shown with the `chevron-down` as its icon, `list` its rows, and its node
-/// says whether the list shows (egui 0.37 does not). The caller names it (`labelled_by`) and rings its focus where
-/// its form does.
+/// says whether the list shows (egui 0.37 does not). Closed with the keys, Arrow Down (or Alt+Arrow Down) opens its
+/// list, as a person expects of a closed list, and the up and down arrows stay with it rather than moving the keys to
+/// the field below. The caller names it (`labelled_by`) and rings its focus where its form does.
 pub(crate) fn choice<R>(
     ui: &mut Ui,
     combo: egui::ComboBox,
     list: impl FnOnce(&mut Ui) -> R,
 ) -> egui::InnerResponse<Option<R>> {
     let shown = combo.icon(combo_chevron).show_ui(ui, list);
-    let open = egui::ComboBox::is_open(ui.ctx(), shown.response.id);
+    let id = shown.response.id;
+    let open = egui::ComboBox::is_open(ui.ctx(), id);
+    if shown.response.has_focus() {
+        // Open, the arrows go on into its rows as egui moves the keys.
+        ui.memory_mut(|m| {
+            m.set_focus_lock_filter(
+                id,
+                egui::EventFilter {
+                    vertical_arrows: !open,
+                    ..Default::default()
+                },
+            );
+        });
+        if !open
+            && ui.input_mut(|i| {
+                i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)
+                    || i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowDown)
+            })
+        {
+            // `egui::ComboBox`'s own popup ID for its button.
+            egui::Popup::open_id(ui.ctx(), id.with("popup"));
+        }
+    }
     ui.ctx()
-        .accesskit_node_builder(shown.response.id, |n| n.set_expanded(open));
+        .accesskit_node_builder(id, |n| n.set_expanded(open));
     shown
 }
 

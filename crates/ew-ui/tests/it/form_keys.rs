@@ -208,3 +208,37 @@ fn a_refused_renumber_says_why_in_the_form_by_click_enter_and_ctrl_enter() {
     refused_in_the_form(&h, "Enter");
     h.state_mut().shell_mut().shutdown();
 }
+
+/// A closed choice list with the keys opens with Arrow Down, and the arrow does not move the keys to the field
+/// below (Terminal…'s Strip: Down went to Kind): the list of every choice of every form, one component.
+#[test]
+fn arrow_down_opens_a_closed_choice_list_and_keeps_the_keys() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "101");
+    dispatch(&mut h, "tool.place_terminal", json!({}));
+    settle(&mut h);
+    // (whether it has the keys, whether its list shows)
+    let strip = |h: &Harness<'_, App>| {
+        let n = h
+            .get_all_by_role(egui::Role::ComboBox)
+            .find(|n| n.accesskit_node().label().as_deref() == Some("Strip"))
+            .expect("the Strip list");
+        let node = n.accesskit_node();
+        (node.is_focused(), node.data().is_expanded())
+    };
+    // Shift+Tab back from How many, the field that has the keys first.
+    for _ in 0..8 {
+        if strip(&h).0 {
+            break;
+        }
+        h.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+        settle(&mut h);
+    }
+    assert_eq!(strip(&h), (true, Some(false)), "Strip has the keys, closed");
+    h.key_press(Key::ArrowDown);
+    settle(&mut h);
+    settle(&mut h);
+    assert_eq!(strip(&h).1, Some(true), "Arrow Down opens the list");
+    h.key_press(Key::Escape);
+    settle(&mut h);
+}
