@@ -282,9 +282,9 @@ mod tests {
                 ..Default::default()
             };
             let mut out = ctx.run_ui(input, |ui| {
-                let below = ui.interact(ui.max_rect(), egui::Id::new("below"), egui::Sense::drag());
+                let below = ui.interact(ui.max_rect(), egui::Id::unique("below"), egui::Sense::drag());
                 dragged |= below.drag_started() || below.dragged();
-                egui::Area::new(egui::Id::new("card"))
+                egui::Area::new(egui::Id::unique("card"))
                     .movable(false)
                     .fixed_pos(egui::pos2(100.0, 100.0))
                     .show(ui.ctx(), |ui| {
