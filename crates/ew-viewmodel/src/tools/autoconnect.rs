@@ -62,7 +62,8 @@ pub const POLE_JOG: i64 = 3;
 pub struct GhostCp {
     /// The symbol CP index (the hint's `cp`).
     pub symbol_cp: u16,
-    /// The designation of the FnDef CP it draws (the describe text names it).
+    /// The pin's name as its device names it (the describe text names it): a part's or an existing function's, else
+    /// the FnDef CP's.
     pub designation: String,
     /// Its point on the page.
     pub at: (i64, i64),

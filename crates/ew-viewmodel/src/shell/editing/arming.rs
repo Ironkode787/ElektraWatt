@@ -305,6 +305,18 @@ impl ShellModel {
         let Some(shape) = self.row_shape(&row) else {
             return Outcome::refused(key!("reason-unknown-symbol"));
         };
+        // The ghost's pins named as the device will name them: a part's template entry renames the symbol's own
+        // designations (a contactor's main contact draws the normally open contact 13-14 as its pins 1 and 2), and an
+        // unplaced function has its own; the wire proposals named "13" where the page then printed "-102K1:1".
+        let names = match &pick {
+            Pick::PartFn(..) => part_cps.clone(),
+            Pick::Function(function, _) => match (function.parse::<Uuid>(), self.project_session()) {
+                (Ok(id), Some(session)) => session.function_cp_list(id),
+                _ => Vec::new(),
+            },
+            _ => Vec::new(),
+        };
+        let shape = pins_named(shape, &names);
         // A terminal: a terminal symbol (a PE terminal's category `TerminalEarth` counts too), or any symbol or
         // part given a strip or a designation. A part-first terminal joins the strip and carries its part (G-PP
         // finding 2: the part route ignored `strip` and `designation` and made a free device).
@@ -679,4 +691,31 @@ fn drawn_as_box_words(name: &str, one_click: bool) -> String {
         key!("toast-drawn-as-box")
     };
     strings::format(key, &[name])
+}
+
+/// `shape` with each CP's designation the device's name of the function CP it draws, from `names` (function CP index,
+/// designation; `FunctionCps`' rule, which a part's template entry gives as `CatalogueTemplateFn::cps`): the one name a
+/// pin has for a person, which the page prints, the toasts, the Messages and the navigators say. A CP `names` does not
+/// list keeps the symbol's own.
+fn pins_named(shape: Arc<SymbolShape>, names: &[(u16, String)]) -> Arc<SymbolShape> {
+    let name = |fn_cp: u16| {
+        names
+            .iter()
+            .find(|(i, d)| *i == fn_cp && !d.is_empty())
+            .map(|(_, d)| d)
+    };
+    if shape
+        .cps
+        .iter()
+        .all(|cp| name(cp.fn_cp).is_none_or(|d| *d == cp.designation))
+    {
+        return shape;
+    }
+    let mut named = (*shape).clone();
+    for cp in &mut named.cps {
+        if let Some(d) = name(cp.fn_cp) {
+            cp.designation.clone_from(d);
+        }
+    }
+    Arc::new(named)
 }

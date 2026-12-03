@@ -25,7 +25,8 @@ its tag, cell, symbol and position, its `cp` lines (connection points, the wires
 - `place.pick` (or Insert, Symbol... and the picker) arms the Place tool; `nav.goto` with a cell (`101-B2`) or
   `cursor.set` moves the ghost, and `canvas.activate` (Enter) places it.
 - **Autoconnect.** When the ghost's free connection points face free connection points on the page, the ghost proposes
-  wires to them: `ui.describe` prints them as `canvas proposals <n> "<cp>" -> "<target>"`, and the status hint says that
+  wires to them: `ui.describe` prints them as `canvas proposals <n> "<cp>" -> "<target>"`, `<cp>` the pin as the device
+  will name it (a part's own pin name, not the symbol's), and the status hint says that
   Enter connects them. `canvas.activate` with `alt` (Alt+Enter, Alt+Click) places the symbol without connecting;
   `tool.next_proposal` (Tab) tries the next target along each ray. After a placement that connected, the toast names
   the wires it drew; one Undo removes the symbol with its wires. A connection point further than 20 grid steps away,

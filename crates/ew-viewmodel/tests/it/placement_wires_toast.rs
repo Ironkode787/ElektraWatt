@@ -101,6 +101,71 @@ fn a_placement_names_its_pin_as_the_page_prints_it() {
     s.shutdown();
 }
 
+/// A pin is named as its device names it wherever it is named, its part renaming the symbol's own designation: a
+/// contactor's main contact draws the normally open contact (13-14) as its pins 1 and 2. The wire proposal before the
+/// click, the toast after it, the page's label and Connections say "1", never "13".
+#[test]
+fn a_renamed_pin_is_named_as_its_device_names_it_everywhere() {
+    let tmp = Tmp::new("placement-wires-renamed");
+    let mut s = common::new_project(&tmp);
+    contact(&mut s, "101-C4", true);
+    done(&mut s, "tool.place", json!({}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-CON-1", "template": 1, "letter": "K"}),
+    );
+    done(&mut s, "nav.goto", json!({ "text": "101-E4" }));
+    // The pointer where the cursor stands, as a person points there.
+    let cursor = s.canvas().and_then(|c| c.cursor()).expect("the cursor");
+    done(&mut s, "canvas.pointer", common::at(cursor, json!({})));
+    // The wire proposal the ghost shows (the HUD's, `ui.describe`'s): the pin "1" to -101K1:14.
+    let describe = s.describe();
+    let proposals: Vec<&str> = describe
+        .lines()
+        .map(str::trim_start)
+        .filter(|l| l.starts_with("canvas proposals "))
+        .collect();
+    assert_eq!(proposals, ["canvas proposals 1 \"1\" -> \"-101K1:14\""], "{describe}");
+    done(&mut s, "canvas.activate", json!({}));
+    // The toast.
+    assert!(
+        toasts(&s).iter().any(|(t, _)| t.contains("connected -101K2:1 to -101K1:14.")),
+        "{:?}",
+        toasts(&s)
+    );
+    // The page's label of the pin.
+    let t = common::tables(&s);
+    let labels: Vec<&str> = t.cps.iter().map(|c| c.label.as_str()).filter(|l| l.starts_with("-101K2:")).collect();
+    assert!(labels.contains(&"-101K2:1") && !labels.contains(&"-101K2:13"), "{labels:?}");
+    // Messages: the free pin 2 of the placed device, selected, has no wire.
+    let describe = s.describe();
+    assert!(describe.contains("\"-101K2:2 has no wire."), "{describe}");
+    // The pointer's tooltip on that pin, the Select tool armed.
+    done(&mut s, "tool.select", json!({}));
+    let pin = t.cps.iter().find(|c| c.label == "-101K2:2").expect("pin 2").at;
+    let pin = s.canvas().expect("the page").page().snapper.page_to_sheet(pin);
+    done(&mut s, "canvas.pointer", common::at(pin, json!({})));
+    let tip = s.canvas().and_then(|c| c.hovered_cp_tip()).unwrap_or_default();
+    assert!(tip.contains("-101K2:2"), "{tip}");
+    // Connections: the wire's row names its ends so.
+    done(&mut s, "navigator.show", json!({"kind": "connections"}));
+    let rows: Vec<String> = s
+        .nav(ew_viewmodel::navigators::NavKind::Connections)
+        .and_then(|n| n.table())
+        .expect("the Connections table")
+        .nodes
+        .iter()
+        .filter(|n| n.role == ew_viewmodel::navigators::NavRole::Connection)
+        .map(|n| format!("{} {}", n.label, n.cells.join(" ")))
+        .collect();
+    assert!(
+        rows.iter().any(|r| r.contains("-101K2:1") && !r.contains("-101K2:13")),
+        "{rows:?}"
+    );
+    s.shutdown();
+}
+
 /// A Terminal… row says the wires its terminals made, though it names its last terminal.
 #[test]
 fn a_terminal_row_names_the_wires_of_its_terminals() {
