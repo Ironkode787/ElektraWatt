@@ -1081,7 +1081,12 @@ pub fn navigator_row_menu(
         (NavKind::Unplaced, NavRole::Device, Some(device))
             if node.badges.iter().any(|b| b == "unknown size") =>
         {
-            match node.records.get(1).copied().or_else(|| model.device_part(*device)) {
+            match node
+                .records
+                .get(1)
+                .copied()
+                .or_else(|| model.device_part(*device))
+            {
                 Some(copy) => item(
                     "parts.open",
                     serde_json::json!({ "part": format!("id:{copy}") }),
