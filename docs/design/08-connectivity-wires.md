@@ -136,7 +136,9 @@ groups and field side, a potential's environment (its earthing among them) and a
   level 2) and selects that level's symbol; F2 on the Bridge cell over two or more marked terminal rows bridges them,
   and on one row the cell says how a bridge is made; a single terminal's menu shows Bridge terminals greyed with
   "Select two or more terminals of one strip". **The bridge's
-  part** is the `overrides.wire_part` of its group's **carrier**: the group's first connection with a part, else its
+  part** is the `overrides.wire_part` of its group's **carrier**; Bridge terminals' toast offers Choose bridge part…
+  (`part.choose {bridge}`, the part dialog of the Bridge part cell) while the group has none. No part is proposed: a
+  terminal's part names no bridge, and a bridge part's poles are in its description alone. The carrier is the group's first connection with a part, else its
   first connection, in (lower `seq` of its two terminal ends, connection ID) order. The memoised derived query
   `strip_bridges(strip)` (`StripBridges`) groups a strip's bridge connections by `BridgeSpec.group` (a connection
   belongs to the strip of its first terminal end, `a` then `b`) and gives per group its kind, terminals (in `seq`

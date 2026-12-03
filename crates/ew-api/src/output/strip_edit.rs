@@ -192,6 +192,8 @@ pub struct BridgeRow {
     pub strip: Uuid,
     /// The terminals: (device, `-X1031:1`).
     pub terminals: Vec<(Uuid, String)>,
+    /// Whether the group has its part (a bridge without one goes to the workshop as TBD).
+    pub has_part: bool,
 }
 
 impl Session {
@@ -220,6 +222,7 @@ impl Session {
                     label,
                     strip: strip.as_uuid(),
                     terminals,
+                    has_part: g.part.is_some(),
                 }
             })
             .collect()

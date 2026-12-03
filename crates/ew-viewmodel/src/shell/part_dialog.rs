@@ -418,8 +418,8 @@ impl ShellModel {
         out
     }
 
-    /// `part.choose {target?, use?, add?, strip?}`: opens the part dialog for its target; `strip` (its ID), for
-    /// the strip's terminals without a part.
+    /// `part.choose {target?, use?, add?, strip?, cable?, bridge?}`: opens the part dialog for its target; `strip` (its
+    /// ID), for the strip's terminals without a part; `bridge` (a terminal's ID), for the part of its bridge group.
     pub(crate) fn act_part_choose(&mut self, p: &Map<String, Value>) -> Outcome {
         // A cable by its ID (Choose a cable type… on its finding): its cable parts, those that fit first.
         if let Some(cable) = or_return!(string_param(p, "cable")) {
@@ -439,6 +439,31 @@ impl ShellModel {
                 tag: Some(tag),
                 function: None,
                 kinds: vec!["cable".to_owned()],
+            });
+        }
+        // A bridge by one of its terminals (a new bridge's toast): the part of its group, as its Bridge part cell gives.
+        if let Some(terminal) = or_return!(string_param(p, "bridge")) {
+            let group = terminal.parse::<Uuid>().ok().and_then(|t| {
+                self.project_session()?
+                    .bridges()
+                    .into_iter()
+                    .find(|g| g.terminals.iter().any(|(d, _)| *d == t))
+            });
+            let Some(group) = group else {
+                return failed(key!("error-bad-param"), &["bridge"]);
+            };
+            let label = format!("{} {}", self.tag_of(group.strip), group.label);
+            return self.open_part_chooser(Target {
+                text: strings::format(key!("part-choose-target-bridge"), &[&label]),
+                target: PartTarget::BridgePart {
+                    terminals: group.terminals.iter().map(|(d, _)| *d).collect(),
+                },
+                tag: None,
+                function: None,
+                kinds: ew_api::output::accessory_part_kinds("bridge")
+                    .iter()
+                    .map(|k| (*k).to_owned())
+                    .collect(),
             });
         }
         if let Some(strip) = or_return!(string_param(p, "strip")) {

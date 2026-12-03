@@ -348,6 +348,64 @@ fn a_bridge_extends_the_group_of_an_existing_bridge() {
     );
 }
 
+/// A bridge made on the page went to the workshop without a part (TBD), its part chosen only in the strip editor: its
+/// toast offers Choose bridge part…, which opens the part dialog for the new bridge's group with the parts a bridge
+/// takes; the part chosen goes to the group. A bridge that joins a group with its part offers none.
+#[test]
+fn a_new_bridge_s_toast_offers_its_part() {
+    let tmp = Tmp::new("bridge-part-offer");
+    let mut s = actual_size(&tmp, "102");
+    common::import_parts(&mut s, &tmp, common::ACCESSORY_PARTS);
+    let e = endpoints(&s);
+    delete_connections(&mut s, &e.br1);
+    let reps = reps_of(&s, &e.x);
+    select_ids(&mut s, &[reps[0].id.to_string(), reps[1].id.to_string()]);
+    done(&mut s, "strip.bridge", json!({}));
+    let toast = s.toast().cloned().expect("the bridge toast");
+    assert!(
+        toast.actions().contains(&"choose_bridge_part"),
+        "{}: {:?}",
+        toast.text,
+        toast.actions()
+    );
+    done(
+        &mut s,
+        "notifications.run",
+        json!({"entry": toast.serial, "action": "choose_bridge_part"}),
+    );
+    let describe = s.describe();
+    let dialog: Vec<&str> = describe
+        .lines()
+        .map(str::trim_start)
+        .filter(|l| l.starts_with("dialog ") || l.starts_with("query "))
+        .collect();
+    // The bridge by its strip and its label in the strip editor (BR<n>, numbered over the project's strips).
+    assert!(
+        dialog
+            .first()
+            .is_some_and(|l| l.starts_with("dialog \"Choose a part for the bridge -X1021 BR")),
+        "{dialog:?}"
+    );
+    assert!(dialog.iter().any(|l| l.contains(" kind accessory ")), "{dialog:?}");
+    let steps = s.recorded_commands().len();
+    done(
+        &mut s,
+        "part.pick",
+        json!({ "part": "BRIDGE-1 (Generic) · Plug-in bridge" }),
+    );
+    if s.properties().card().is_some() {
+        done(&mut s, "preview.apply", json!({}));
+    }
+    assert_eq!(s.recorded_commands().len(), steps + 1);
+    let last = s.recorded_commands().last().expect("the part's step");
+    assert_eq!(last.params["path"], "overrides.wire_part", "{}", last.params);
+    // The next terminal joins the group, which has its part now: nothing to choose.
+    select_ids(&mut s, &[reps[1].id.to_string(), reps[2].id.to_string()]);
+    done(&mut s, "strip.bridge", json!({}));
+    let toast = s.toast().cloned().expect("the bridge toast");
+    assert!(!toast.actions().contains(&"choose_bridge_part"), "{}", toast.text);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // PI10: bridging twice is refused
 

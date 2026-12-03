@@ -71,7 +71,9 @@ between each two terminals that follow each other in the strip's order among the
 selecting `-X1031:1` to `:4` draws 1-2, 2-3 and 3-4, whatever order you selected them in. The bridges join the group of
 a bridge they touch, or else the strip's next free group. A bridge ends on the terminal's bridge shaft when its part
 has one; a terminal without a part (or with a part that has no shaft) is bridged at its lowest side-1 connection point,
-so you can draw the bridges before choosing the parts. A pair that is bridged already is left as it is. The command is
+so you can draw the bridges before choosing the parts. While the bridge has no part, the message after it offers
+**Choose bridge part…** (`part.choose` with `bridge`, a terminal's ID), the part dialog the strip editor's Bridge part
+cell opens. A pair that is bridged already is left as it is. The command is
 refused when fewer than two terminals are selected, when they belong to more than one strip, or when every pair is
 bridged already; the refusal names the reason.
 

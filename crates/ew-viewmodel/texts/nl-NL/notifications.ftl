@@ -405,6 +405,7 @@ toast-revision-discarded = De onvolledige vrijgave van { $p0 } verworpen.
 toast-release-troubles = De vrijgave liet onderhoudswaarschuwingen achter ({ $p0 }): zie Meldingen.
 toast-bus-line-no-cable = Buslijn getekend: er is nog geen kabel.
 note-action-choose-cable = Kabel kiezen…
+note-action-choose-bridge-part = Brugartikel kiezen…
 toast-locate-devices = Locatie { $p1 } gegeven aan { $p0 }; Ongeplaatste apparaten toont nu wat op de plaat moet.
 toast-legend-tags = Legenda toegevoegd. De apparaten tonen hun kenmerken, niet de nummers die de legenda opsomt.
 toast-devices-location = { $p0 ->

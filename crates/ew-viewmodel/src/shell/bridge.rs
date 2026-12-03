@@ -264,6 +264,10 @@ impl ShellModel {
                     .flat_map(|c| [&c["a"]["cp"]["function"], &c["b"]["cp"]["function"]])
                     .map(Value::to_string)
                     .collect();
+                let first = connections
+                    .first()
+                    .and_then(|c| c["a"]["cp"]["function"].as_str())
+                    .and_then(|f| f.parse::<Uuid>().ok());
                 let outcome = self.commit_from_host(&cmd);
                 if matches!(outcome, Outcome::Done) {
                     let bridges = connections.len();
@@ -272,7 +276,12 @@ impl ShellModel {
                         bridges,
                         &[&terminals.len().to_string()],
                     );
-                    self.notify(text, true);
+                    // A group without its part offers it where the bridge is made, as a bus line offers its cable: the
+                    // strip editor's Bridge part cell alone chose it, and a bridge went to the workshop as TBD.
+                    let choose = first.and_then(|f| self.bridge_part_offer(f));
+                    let undo = self.undo_offer();
+                    self.notes
+                        .push(crate::notifications::Note::new("edit", text).offering([undo, choose]));
                 }
                 outcome
             }
@@ -284,6 +293,31 @@ impl ShellModel {
 }
 
 impl ShellModel {
+    /// Choose bridge part…: the part dialog for the bridge group of the terminal of function `function`, offered while
+    /// the project session lasts; `None` when the group has its part.
+    fn bridge_part_offer(&self, function: Uuid) -> Option<crate::notifications::Offer> {
+        let session = self.project_session()?;
+        let device = {
+            let q = session.query();
+            q.functions()
+                .get(function.to_string().parse().ok()?)?
+                .device?
+                .as_uuid()
+        };
+        let group = session
+            .bridges()
+            .into_iter()
+            .find(|g| g.terminals.iter().any(|(d, _)| *d == device))?;
+        if group.has_part {
+            return None;
+        }
+        self.session_offer(
+            "choose_bridge_part",
+            key!("note-action-choose-bridge-part"),
+            vec![("part.choose", json!({ "bridge": device.to_string() }))],
+        )
+    }
+
     /// The level (doc 08 §6.3) of the terminal CP `idx` of function `function` as the page shown draws it; 1 for a CP
     /// without a level or one the page does not draw.
     fn cp_level(&self, function: &str, idx: u16) -> u8 {
