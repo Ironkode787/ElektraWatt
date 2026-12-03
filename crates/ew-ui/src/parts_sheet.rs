@@ -99,8 +99,7 @@ pub(crate) fn label(ui: &mut Ui, text: &str, help: Option<&str>) -> egui::Respon
     }
 }
 
-/// A sheet field (doc 16a §6.27): its label, its value read as text with a hairline under it until it is being
-/// changed (the focus ring while it is), its unit after it, and under it what follows while it is empty or why the
+/// A sheet field (doc 16a §6.27): its label, its value in the sheet's field ([`field_edit`]), its unit after it, and under it what follows while it is empty or why the
 /// text cannot be read. A part that is not the person's own shows plain text. `true` when Enter was pressed in it.
 pub(crate) fn text_value(ui: &mut Ui, v: Value<'_>, events: &mut Vec<Event>) -> bool {
     let field = v.field;
@@ -115,8 +114,8 @@ pub(crate) fn text_value(ui: &mut Ui, v: Value<'_>, events: &mut Vec<Event>) -> 
     enter
 }
 
-/// The line of a sheet field: the label, the value (an edit without a frame, a hairline under it, the focus ring while
-/// it is changed; plain text where `editable` is off) and the unit after it. The text typed, when it changed, and
+/// The line of a sheet field: the label, the value (the sheet's field, [`field_edit`]; plain text where `editable` is
+/// off) and the unit after it. The text typed, when it changed, and
 /// whether Enter was pressed in it.
 pub(crate) fn line(
     ui: &mut Ui,
@@ -153,46 +152,13 @@ pub(crate) fn line(
             }) + t.space_2
         });
         let mut text = value.to_owned();
-        let edit = ui
-            .add(
-                TextEdit::singleline(&mut text)
-                    .hint_text(hint.unwrap_or_default())
-                    .frame(
-                        egui::Frame::NONE
-                            .fill(t.surface_sunken.color32())
-                            .corner_radius(theme::radius(t.radius_sm))
-                            .inner_margin(egui::Margin::symmetric(6, 3)),
-                    )
-                    .desired_width((ui.available_width() - unit_w).max(t.size_control))
-                    .min_size(vec2(0.0, t.size_control)),
-            )
-            .labelled_by(label.id);
+        let width = (ui.available_width() - unit_w).max(t.size_control);
+        let edit = field_edit(ui, &mut text, hint.unwrap_or_default(), width).labelled_by(label.id);
         edit.widget_info(|| {
             let mut info = egui::WidgetInfo::text_edit(true, value, &text, "");
             info.label = Some(label_text.to_owned());
             info
         });
-        let rect = edit.rect;
-        if edit.has_focus() {
-            ui.painter().rect_stroke(
-                rect,
-                theme::radius(t.radius_sm),
-                theme::stroke(t.focus_width, t.focus),
-                egui::StrokeKind::Inside,
-            );
-        } else {
-            let colour = if edit.hovered() {
-                t.border_default
-            } else {
-                t.border_subtle
-            };
-            ui.painter().rect_stroke(
-                rect,
-                theme::radius(t.radius_sm),
-                theme::stroke(t.border_width, colour),
-                egui::StrokeKind::Inside,
-            );
-        }
         if let Some(u) = unit {
             ui.add_space(t.space_2);
             ui.label(RichText::new(u).color(t.text_secondary.color32()));
@@ -204,6 +170,38 @@ pub(crate) fn line(
         ((text != value).then_some(text), enter)
     })
     .inner
+}
+
+/// The sheet's one field (doc 16a §6.27): an edit `width` wide and a control high on the sunken fill, a hairline round
+/// it (stronger under the pointer) and the focus ring while it is changed; `hint` greyed while it is empty.
+pub(crate) fn field_edit(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> egui::Response {
+    let t = theme::current(ui.ctx());
+    let edit = ui.add(
+        TextEdit::singleline(text)
+            .hint_text(hint)
+            .frame(
+                egui::Frame::NONE
+                    .fill(t.surface_sunken.color32())
+                    .corner_radius(theme::radius(t.radius_sm))
+                    .inner_margin(egui::Margin::symmetric(6, 3)),
+            )
+            .desired_width(width)
+            .min_size(vec2(0.0, t.size_control)),
+    );
+    let (line, colour) = if edit.has_focus() {
+        (t.focus_width, t.focus)
+    } else if edit.hovered() {
+        (t.border_width, t.border_default)
+    } else {
+        (t.border_width, t.border_subtle)
+    };
+    ui.painter().rect_stroke(
+        edit.rect,
+        theme::radius(t.radius_sm),
+        theme::stroke(line, colour),
+        egui::StrokeKind::Inside,
+    );
+    edit
 }
 
 /// A sheet field that is a choice: `v`'s label and a combo box of `choices` by their words, `v.field` its ID; plain

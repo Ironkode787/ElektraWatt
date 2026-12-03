@@ -1699,24 +1699,9 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
                         ui.label(shown);
                         return;
                     }
-                    let edit = ui.add(
-                        TextEdit::singleline(&mut text)
-                            .frame(egui::Frame::NONE)
-                            .desired_width(t.size_control * 1.5),
-                    );
+                    // The sheet's one field, as every other value of the form.
+                    let edit = crate::parts_sheet::field_edit(ui, &mut text, "", t.size_control * 1.5);
                     edit.widget_info(|| named_edit(&row.text, &text, &name));
-                    ui.painter().hline(
-                        edit.rect.x_range(),
-                        edit.rect.bottom(),
-                        theme::stroke(
-                            t.border_width,
-                            if edit.has_focus() {
-                                t.focus
-                            } else {
-                                t.border_subtle
-                            },
-                        ),
-                    );
                     ui.add_space(t.space_1);
                     ui.label(
                         RichText::new(strings::text(key!("parts-unit-mm"))).color(t.text_secondary.color32()),
