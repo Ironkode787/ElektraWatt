@@ -223,7 +223,7 @@ fn project_properties_expose_editable_notice_and_company_name() {
     assert_eq!(
         company_row.route,
         EditRoute::Command {
-            command: "fields.set".into()
+            command: "project.company.set".into()
         }
     );
 
@@ -248,7 +248,7 @@ fn project_properties_expose_editable_notice_and_company_name() {
             text: "ACME Panels BV".into(),
         })
         .expect("company layout_edit");
-    assert_eq!(company_cmd.name, "fields.set");
+    assert_eq!(company_cmd.name, "project.company.set");
     run(&mut s, &company_cmd).expect("commit company name");
 
     let sheet_after = s.property_sheet(&[project_id]);

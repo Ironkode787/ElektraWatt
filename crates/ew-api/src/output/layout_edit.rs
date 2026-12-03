@@ -2363,9 +2363,11 @@ impl Session {
                 }
                 command("page.surface_view.set", params)
             }
-            ("project", "[ew.company].notice") => Ok(super::panel::edit_project_notice(&q, text)),
-            ("project", "party.panel_builder.name") => {
-                Ok(super::panel::edit_panel_builder_name(&q, edit.target, text))
+            ("project", row @ ("[ew.company].notice" | "party.panel_builder.name")) => {
+                match super::properties::company_edit(&q, row, text) {
+                    Some(command) => Ok(command),
+                    None => invalid(text!("refusal-layout-row-not-here")),
+                }
             }
             _ => invalid(text!("refusal-layout-row-not-here")),
         }

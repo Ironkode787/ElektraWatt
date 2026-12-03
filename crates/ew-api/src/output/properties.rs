@@ -60,6 +60,7 @@ pub(crate) use fluid_rows::source_port;
 use header::marked_cable;
 pub(super) use header::record_title;
 pub(crate) use order::{order_key, order_records};
+pub(super) use sections::company_edit;
 use sections::{Built, derived, merge, row_value};
 pub use selection::{CompanyColour, SelectionWords, WireColours, WireEnd};
 

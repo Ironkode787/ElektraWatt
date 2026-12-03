@@ -483,7 +483,7 @@ fn company_notice_row(q: &Q, cx: &SheetCx<'_>, built: &mut Vec<Built>) {
     });
 }
 
-/// Editable Company name row (`party.panel_builder.name`) backed by `fields.set` on `parties`.
+/// Editable Company name row (`party.panel_builder.name`) backed by `project.company.set` ([`company_edit`]).
 fn company_name_row(q: &Q, cx: &SheetCx<'_>, built: &mut Vec<Built>) {
     let party = q
         .project()
@@ -517,6 +517,69 @@ fn company_name_row(q: &Q, cx: &SheetCx<'_>, built: &mut Vec<Built>) {
         provenance: Provenance::Authored,
         actions,
     }));
+}
+
+/// The text typed into a company row (`input`) over the text the row holds (`existing`): set in the project's source
+/// language `source` (empty: that language removed), else the neutral text (empty: none); a text of several languages
+/// given as its JSON object whole; `{}` none.
+fn typed_mltext(
+    existing: Option<&ew_mltext::MlText>,
+    source: Option<&ew_mltext::LangTag>,
+    input: &str,
+) -> ew_mltext::MlText {
+    if input.trim() == "{}" {
+        return ew_mltext::MlText::default();
+    }
+    if input.trim_start().starts_with('{')
+        && let Ok(ml) = serde_json::from_str::<ew_mltext::MlText>(input)
+    {
+        return ml;
+    }
+    let mut ml = existing.cloned().unwrap_or_default();
+    match source {
+        Some(lang) if input.is_empty() => {
+            ml.remove_lang(lang);
+        }
+        Some(lang) => {
+            ml.set_lang(lang.clone(), input);
+        }
+        None if input.is_empty() => ml = ew_mltext::MlText::default(),
+        None => ml = ew_mltext::MlText::neutral(input),
+    }
+    ml
+}
+
+/// The edit of a company row (doc 16 §9.2): the notice (`[ew.company].notice`, [`company_notice_row`]) or the company
+/// name (`party.panel_builder.name`, [`company_name_row`]) as `text`, both through `project.company.set`, the one
+/// command of the company (an empty name keeps the party, an empty notice goes); `None` for another row.
+pub(in crate::output) fn company_edit(q: &Q, row: &str, text: &str) -> Option<crate::AnyCommand> {
+    let project = q.project();
+    let source = project.languages.as_ref().map(|l| &l.source);
+    let (member, existing) = match row {
+        "[ew.company].notice" => (
+            "notice",
+            project
+                .extra
+                .get(ew_schema::COMPANY_MEMBER)
+                .and_then(|c| c.get("notice"))
+                .and_then(|v| serde_json::from_value(v.clone()).ok()),
+        ),
+        "party.panel_builder.name" => (
+            "name",
+            project
+                .parties
+                .iter()
+                .find(|p| p.role == ew_schema::PartyRole::PanelBuilder)
+                .map(|p| p.name.clone()),
+        ),
+        _ => return None,
+    };
+    let text = typed_mltext(existing.as_ref(), source, text);
+    let value = serde_json::to_value(&text).unwrap_or_else(|_| Value::String(String::new()));
+    Some(crate::AnyCommand {
+        name: "project.company.set".into(),
+        params: serde_json::json!({ member: value }),
+    })
 }
 
 /// The library provenance of a part reference: the embedded copy's library, item and version.

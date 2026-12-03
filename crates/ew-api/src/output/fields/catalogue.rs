@@ -448,21 +448,13 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
         );
     }
     // 5. The members other commands own.
-    if kind == "project" && path == "[ew.company].notice" {
+    // The company's notice and name, through its one command (the property sheet's company rows).
+    if kind == "project" && matches!(path, "[ew.company].notice" | "party.panel_builder.name") {
         return through(
             "project.company.set",
-            Some("the template wizard (Project ▸ New template…)"),
-            EditRoute::Command {
-                command: "project.company.set".to_owned(),
-            },
-        );
-    }
-    if kind == "project" && path == "party.panel_builder.name" {
-        return through(
-            "fields.set",
             None,
             EditRoute::Command {
-                command: "fields.set".to_owned(),
+                command: "project.company.set".to_owned(),
             },
         );
     }
