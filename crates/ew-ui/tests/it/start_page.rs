@@ -105,6 +105,27 @@ fn enter_alone_opens_the_project_of_the_day_before() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// × on a row takes it out of the list as Del does, and the keys go on to the row that is drawn in its place (they went
+/// nowhere while that row was drawn chosen).
+#[test]
+fn the_rows_remove_button_leaves_the_keys_with_the_list() {
+    let tmp = Tmp::new();
+    let mut h = harness_with(
+        with_recent(&tmp, &["Alpha", "Bravo", "Charlie"]),
+        Scripted::default(),
+        None,
+    );
+    settle(&mut h);
+    h.get_by_label("Alpha").hover();
+    settle(&mut h);
+    h.get_by_label("Remove from the list (Del)").click();
+    settle(&mut h);
+    assert_eq!(recent_names(&h), ["Bravo", "Charlie"]);
+    h.key_press(egui::Key::Delete);
+    settle(&mut h);
+    assert_eq!(recent_names(&h), ["Charlie"], "Del took the row now chosen");
+}
+
 /// The names of the recent projects in the settings, most recent first.
 fn recent_names(h: &egui_kittest::Harness<'_, ew_ui::app::App>) -> Vec<String> {
     h.state()
@@ -274,27 +295,6 @@ fn a_first_start_offers_the_sample_project_first() {
     let sample = ew_viewmodel::strings::text(ew_viewmodel::key!("start-sample"));
     let row = h.get_by_role_and_label(egui::Role::ListBoxOption, sample);
     assert!(row.accesskit_node().is_disabled());
-}
-
-/// Every entry of the page before is still reached, where doc 16 §3.7's table says: New project and Open… beside the
-/// heading, the recent projects in the list, the sample project in Learn, the import and Parts in More, Templates…
-/// in the card, Tutorials and guides as a menu, Language and Keymap in the foot, the privacy line; and Templates and
-/// Parts in the bar's Project popover (`start_page_bar.rs`).
-#[test]
-fn everything_the_page_offered_is_still_reached() {
-    let tmp = Tmp::new();
-    let mut h = harness_with(with_recent(&tmp, &["Alpha"]), Scripted::default(), None);
-    settle(&mut h);
-    let label = |id: &str| ew_viewmodel::actions::find(id).unwrap().label();
-    for name in [
-        label("file.new"),
-        label("file.open"),
-        "Alpha",
-        "Open the sample project",
-        "Import a QElectroTech project…",
-        label("parts.open"),
-        label("templates.open"),
-        "Tutorials and guides",
     // It is not the row Enter opens (it was drawn chosen), and the pointer resting on it shows why it is greyed
     // (the reason never showed).
     assert_ne!(row.accesskit_node().is_selected(), Some(true));
@@ -318,6 +318,27 @@ fn everything_the_page_offered_is_still_reached() {
         support::texts(&h).iter().any(|t| t.galley.text() == why),
         "the reason {why:?} shows"
     );
+}
+
+/// Every entry of the page before is still reached, where doc 16 §3.7's table says: New project and Open… beside the
+/// heading, the recent projects in the list, the sample project in Learn, the import and Parts in More, Templates…
+/// in the card, Tutorials and guides as a menu, Language and Keymap in the foot, the privacy line; and Templates and
+/// Parts in the bar's Project popover (`start_page_bar.rs`).
+#[test]
+fn everything_the_page_offered_is_still_reached() {
+    let tmp = Tmp::new();
+    let mut h = harness_with(with_recent(&tmp, &["Alpha"]), Scripted::default(), None);
+    settle(&mut h);
+    let label = |id: &str| ew_viewmodel::actions::find(id).unwrap().label();
+    for name in [
+        label("file.new"),
+        label("file.open"),
+        "Alpha",
+        "Open the sample project",
+        "Import a QElectroTech project…",
+        label("parts.open"),
+        label("templates.open"),
+        "Tutorials and guides",
         "Language",
         "Keymap",
         "This version has no update check",

@@ -307,6 +307,50 @@ fn sample_104(tmp: &Tmp) -> Driver {
     d
 }
 
+/// A double click anywhere on a Pages row opens its page: beside its name in the indent, near the row's lower edge (a
+/// run read it as missing unless it landed on the name; its clicks had landed on the row above).
+#[test]
+fn a_double_click_anywhere_on_a_pages_row_opens_its_page() {
+    let tmp = Tmp::new();
+    let mut d = sample_104(&tmp);
+    let _ = d
+        .shell_mut()
+        .dispatch("navigator.show", &json!({"kind": "pages"}));
+    d.settle();
+    let (_, y) = starting_with(&d, "102 ");
+    // In the row's padding left of the name, near its lower edge (rows of `size.row`, 28 px, edge to edge).
+    let at = (130, y + 11);
+    d.input(&Input::DoubleClick {
+        at,
+        mods: Modifiers::NONE,
+    });
+    d.settle();
+    assert_eq!(state(&mut d)["page"], "102");
+}
+
+/// A double click on an editable row's label in Properties edits it, as a click on its value does (it chose the row
+/// only, and the "…" seemed the only way in).
+#[test]
+fn a_double_click_on_a_rows_label_edits_it() {
+    let tmp = Tmp::new();
+    let mut d = sample_104(&tmp);
+    let at = d
+        .labels()
+        .into_iter()
+        // The page's Title row in Properties, under the Pages navigator at the left.
+        .find(|(l, (x, y))| l == "Title" && *x < 600 && *y > 600)
+        .expect("the page's Title row")
+        .1;
+    d.input(&Input::DoubleClick {
+        at,
+        mods: Modifiers::NONE,
+    });
+    d.settle();
+    let props = &state(&mut d)["properties"];
+    assert_eq!(props["editing"], props["row"], "{props}");
+    assert!(!props["editing"].is_null(), "{props}");
+}
+
 /// The representation drawing the connection point `label`: its ID text and the centre of its body (page nm).
 fn rep_of(d: &mut Driver, label: &str) -> (String, (i64, i64)) {
     let tables = std::sync::Arc::clone(&d.shell_mut().canvas().unwrap().page().tables);

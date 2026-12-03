@@ -909,6 +909,10 @@ impl PropertiesPane {
             events.push(Event::Action("ui.focus", json!({"area": "properties"})));
             events.push(Event::Action("props.row", json!({"to": p.row.key})));
         }
+        // A double click on an editable row's label edits it, as a click on its value does (it chose the row only).
+        if label_button.double_clicked() && p.row.actions.contains(&RowAction::Edit) {
+            events.push(Event::Action("props.edit", json!({})));
+        }
     }
 
     /// The value cell of a row that is not being edited (a checkbox or a value) and its "…" button.

@@ -414,9 +414,11 @@ fn list_column(
                     actions_width,
                     actions_always: false,
                 };
+                let mut removed = false;
                 let response = components::entry_row(ui, &row, |ui| {
                     ui.spacing_mut().item_spacing.x = t.space_1;
                     if components::icon_button(ui, IconId::x, &format!("{remove} (Del)")).clicked() {
+                        removed = true;
                         events.push(Event::Action(
                             "file.recent_remove",
                             json!({ "index": recent.index }),
@@ -435,6 +437,12 @@ fn list_column(
                         "file.open_recent",
                         json!({ "index": recent.index }),
                     ));
+                }
+                // × takes the row out, as Del does: the keyboard goes to the list, on the row that takes its place
+                // (the button that had it goes with the row, and the keys went nowhere).
+                if removed {
+                    view.cursor = after_remove(i, page.recent.len());
+                    ui.memory_mut(|m| m.request_focus(list_id()));
                 }
                 // The row's menu, under the row as every row's menu: Open, Show in folder, Remove from the list;
                 // Shift+F10 opens the cursor's.
