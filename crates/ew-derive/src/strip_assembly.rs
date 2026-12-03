@@ -27,7 +27,8 @@ use crate::layout::{
 /// What one row of a strip's mounting order is.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum AssemblyItemKind {
-    /// An end bracket of the strip ([`strip_bracket`]); `start`: its start bracket, before its first terminal, which
+    /// An end bracket of the strip ([`strip_bracket`]); `start`: its start bracket, at the end the strip starts at on its
+    /// rail (a turned strip's last terminal stands there), which
     /// holds the strip's marker.
     EndBracket {
         /// The strip's start bracket.

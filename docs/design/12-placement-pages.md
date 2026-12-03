@@ -397,8 +397,12 @@ snap_on_rail(rail, device, cursor, mode):
   before the run and one after each strip, so k abutting strips need k + 1. Each strip owns its start bracket, the one
   before it: the bracket between two strips of a run belongs to the strip that follows (where that strip has a bracket
   part), and its strip marker goes there; the strip before it ends at its end plate, and only the run's last strip owns
-  the bracket after it. No bracket moves for it: the one between stands where the strip before it ends. A strip's end
-  bracket (`strip_bracket`) is, first match wins:
+  the bracket after it (and a strip before one without a bracket part). Every bracket stands against its own strip's
+  start, with its own part's width, so the parts list, the rail's drawing and EW-LAY-010 measure the same piece; where
+  two strips use brackets of one width nothing moves for it. Between two strips the room is the following strip's
+  bracket (`min_gap`); a bracket that does not fit there overlaps the strip before it, and EW-LAY-010 says so, naming
+  both strips ("The end bracket before -X1032 overlaps -X1031"). A strip's end bracket (`strip_bracket`) is, first match
+  wins:
   1. its own choice (`Device.accessory_choices`) for the `rail_group` accessory its terminals declare (an explicit
      empty choice opts out: no bracket, stopping fallback);
   2. an end bracket (`PartKind::EndBracket`) it holds as a part use (`Device.parts`, for projects made before

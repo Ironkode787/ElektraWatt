@@ -78,8 +78,9 @@ onto rails.
 ([12](12-placement-pages.md) §3.4: strip choice, legacy part use, terminal-declared `rail_group`, strip-added
 `Strip.accessories` end clamp, else the first workshop-stock `PartKind::EndBracket`). In the workshop package's
 `Contents.txt` / `Inhoud.txt`, the strip-marker placement note (`ew_derive::text::label_goes` for
-`LabelSet::StripMarkers`) mentions *"in its end bracket before its first terminal"* / *"in de eindsteun vóór de
-eerste klem"* (every strip owns its start bracket) **only when `strip_bracket` resolves `Some`** for a strip carrying
+`LabelSet::StripMarkers`) mentions *"at each strip's start on its rail, in the end bracket that stands there"* / *"bij
+het begin van elke klemmenstrook op de rail, in de eindsteun die daar staat"* (every strip owns its start bracket, at
+the end it starts at on the rail, a turned strip's last terminal) **only when `strip_bracket` resolves `Some`** for a strip carrying
 strip markers; when no strip resolves an end bracket, the wording omits the end-bracket reference and states only that
 one strip marker goes at the start of each strip, printed on the terminals' marker.
 

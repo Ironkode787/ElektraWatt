@@ -341,7 +341,7 @@ fn the_run_gives_no_bracket_finding_and_two_moves_give_theirs() {
     let x1031 = placement_of(&s, "-X1031");
 
     // -X1031 5 mm after -X1021 (which ends at 107.6 mm): one run, and the bracket between them, -X1031's start bracket
-    // where -X1021 ends, overlaps -X1031: it has no room for it.
+    // against its start, overlaps -X1021: it has no room for it.
     run_cmd(
         &mut s,
         "layout.move",
@@ -350,8 +350,8 @@ fn the_run_gives_no_bracket_finding_and_two_moves_give_theirs() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket before +CAB-X1031 overlaps +CAB-X1031 on rail 3.",
-            "De eindsteun vóór +CAB-X1031 overlapt +CAB-X1031 op rail 3."
+            "The end bracket before +CAB-X1031 overlaps +CAB-X1021 on rail 3.",
+            "De eindsteun vóór +CAB-X1031 overlapt +CAB-X1021 op rail 3."
         )
     );
 
@@ -445,7 +445,7 @@ fn lock(s: &mut Session, tag: &str) {
 
 /// Doc 12 §3.3's push, on the 470 mm rail: one 5.2 mm terminal inserted into -X1021 moves -X1031 from 117.6 to 122.8 mm
 /// in the same step, with no finding; 60 fit, 61 put -X1031's bracket past the rail end (one `bracket_outside`); with
-/// -X1031 locked it stays, the insert is not refused and its start bracket, where -X1021 ends, overlaps it.
+/// -X1031 locked it stays, the insert is not refused and its start bracket, against its start, overlaps -X1021.
 #[test]
 fn a_growing_strip_pushes_the_items_after_it() {
     let fresh = || session().0;
@@ -479,8 +479,8 @@ fn a_growing_strip_pushes_the_items_after_it() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket before +CAB-X1031 overlaps +CAB-X1031 on rail 3.",
-            "De eindsteun vóór +CAB-X1031 overlapt +CAB-X1031 op rail 3."
+            "The end bracket before +CAB-X1031 overlaps +CAB-X1021 on rail 3.",
+            "De eindsteun vóór +CAB-X1031 overlapt +CAB-X1021 op rail 3."
         )
     );
 }
@@ -570,7 +570,7 @@ fn turned() -> Session {
 /// Doc 12 §3.4: -X1021 turned 180° grows left, so one terminal inserted into it moves -X1011, the strip before it, from
 /// 30 to 24.8 mm in the same step, with no finding, and -X1031 after it stays; five put -X1011's bracket 6 mm past the
 /// rail's start (one `bracket_outside`); with -X1011 locked it stays, the insert is not refused and -X1021's start
-/// bracket, where -X1011 ends, overlaps -X1021.
+/// bracket, against its start, overlaps -X1011.
 #[test]
 fn a_strip_turned_half_way_pushes_the_items_before_it() {
     let mut s = turned();
@@ -604,8 +604,8 @@ fn a_strip_turned_half_way_pushes_the_items_before_it() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket before +CAB-X1021 overlaps +CAB-X1021 on rail 3.",
-            "De eindsteun vóór +CAB-X1021 overlapt +CAB-X1021 op rail 3."
+            "The end bracket before +CAB-X1021 overlaps +CAB-X1011 on rail 3.",
+            "De eindsteun vóór +CAB-X1021 overlapt +CAB-X1011 op rail 3."
         )
     );
 }

@@ -75,9 +75,11 @@ impl RailItem {
     }
 }
 
-/// The minimum gap between consecutive items `a` (left) and `b` (right).
+/// The minimum gap between consecutive items `a` (left) and `b` (right): between two strips the bracket that stands
+/// there, `b`'s start bracket where `b` has a bracket part, else the one after `a`.
 pub fn min_gap(a: &RailItem, b: &RailItem) -> i128 {
     match (a.strip, b.strip) {
+        (true, true) if b.w.is_some() => b.bw(),
         (true, true) => a.bw(),
         (true, false) => a.bw().saturating_add(b.pad_before()),
         (false, true) => a.pad_after().saturating_add(b.bw()),
@@ -150,44 +152,38 @@ pub struct BracketSpan {
     pub role: BracketRole,
 }
 
-/// The end brackets of `items`, sorted by `(s0, s1, item, role)`: per run, one at its start `[s0 − w, s0]` before its
-/// first strip, one after each strip that declares a bracket part `[s1, s1 + w]`, and one after its last. Between two
-/// strips of a run stands one bracket, and it belongs to the strip that follows, as its start bracket
-/// ([`BracketRole::Before`]), where that strip declares a bracket part (else to the strip before it): every strip has a
-/// start bracket of its own, and the strip before it ends at its end plate. A strip that declares no bracket part (`w`
-/// is `None`) puts none after it. The same rule as `group_accessories`, over any arrangement, so a tool can show the
-/// brackets of a candidate.
+/// The end brackets of `items`, sorted by `(s0, s1, item, role)`: per run, before each strip that declares a bracket
+/// part its start bracket, against its start `[s0 − w, s0]` with its own width `w` ([`BracketRole::Before`]), and after
+/// a strip `[s1, s1 + w]` where the strip that follows has no start bracket there: after the run's last, or before a
+/// strip without a bracket part ([`BracketRole::After`]). So between two strips of a run stands one bracket, the start
+/// bracket of the strip that follows, and the strip before it ends at its end plate. A bracket that does not fit between
+/// its two strips overlaps the one before (EW-LAY-010 says so). A strip that declares no bracket part (`w` is `None`)
+/// has none. The same rule as `group_accessories`, over any arrangement, so a tool can show the brackets of a candidate.
 pub fn brackets(items: &[RailItem]) -> Vec<BracketSpan> {
     let mut out = Vec::new();
     for run in runs(items) {
-        let Some(&first) = run.first() else {
-            continue;
-        };
-        let f = &items[first];
-        if f.w.is_some() {
-            out.push(BracketSpan {
-                s0: f.s0.saturating_sub(f.bw()),
-                s1: f.s0,
-                item: first,
-                role: BracketRole::Before,
-            });
-        }
         for (n, &k) in run.iter().enumerate() {
             let s = &items[k];
             if s.w.is_none() {
                 continue;
             }
-            // The bracket after it stays where it stood; the strip that follows owns it when it can hold one.
-            let (item, role) = match run.get(n + 1) {
-                Some(&next) if items[next].w.is_some() => (next, BracketRole::Before),
-                _ => (k, BracketRole::After),
-            };
+            // Its start bracket, against its start with its own width: at the run's start, or between it and the strip
+            // before it.
             out.push(BracketSpan {
-                s0: s.s1,
-                s1: s.s1.saturating_add(s.bw()),
-                item,
-                role,
+                s0: s.s0.saturating_sub(s.bw()),
+                s1: s.s0,
+                item: k,
+                role: BracketRole::Before,
             });
+            // The bracket after it, where no start bracket of the strip that follows stands there.
+            if !run.get(n + 1).is_some_and(|&next| items[next].w.is_some()) {
+                out.push(BracketSpan {
+                    s0: s.s1,
+                    s1: s.s1.saturating_add(s.bw()),
+                    item: k,
+                    role: BracketRole::After,
+                });
+            }
         }
     }
     out.sort();

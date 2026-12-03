@@ -529,36 +529,30 @@ fn every_bracket_source_counts_the_brackets_the_rail_holds() {
 }
 
 
-/// A strip on a rail whose run gives it no bracket is placed without one, not off the rail: in a run A | X | C where A
-/// declares no bracket part, the bracket after A is none, so X has no start bracket; the parts list orders none for it
-/// (where it counted the two of a strip on no rail) and its heading names no strip its bracket stands against.
+/// A strip after one without a bracket part still has its start bracket, against its own start (doc 12 §3.4): in a run
+/// A | X | C where A declares no bracket part, X, set its bracket's width after A, holds its start bracket and C its
+/// start bracket and the one after it; X's heading names no strip it abuts (A holds no bracket to share).
 #[test]
-fn a_strip_its_run_gives_no_bracket_takes_none() {
+fn a_strip_after_one_without_a_bracket_keeps_its_start_bracket() {
     let mut fx = base();
     strip(&mut fx, 0xa0, 1, &[(0xa1, T_B)], json!({}));
     strip(&mut fx, 0xb0, 2, &[(0xb1, T_A)], json!({}));
     strip(&mut fx, 0xc0, 3, &[(0xc1, T_A)], json!({}));
-    // A [20, 27], X 5 mm after it [32, 39] (one run: the gap is under X's bracket), C after X's 10 mm bracket.
+    // A [20, 27], X after its 10 mm bracket [37, 44], C after C's 10 mm bracket.
     place(&mut fx, 0x51, 0xa0, 20);
-    place(&mut fx, 0x52, 0xb0, 32);
-    place(&mut fx, 0x53, 0xc0, 49);
+    place(&mut fx, 0x52, 0xb0, 37);
+    place(&mut fx, 0x53, 0xc0, 54);
     let model = fx.build();
     let q = Q::new(&model);
     let rail = q.get::<GroupAccessories>(common::id(RAIL));
-    assert_eq!(rail.count_of(common::id(0xb0)), 0);
+    assert_eq!(rail.count_of(common::id(0xa0)), 0);
+    assert_eq!(rail.count_of(common::id(0xb0)), 1);
     assert_eq!(rail.count_of(common::id(0xc0)), 2);
     assert_eq!(
         ew_derive::placed_brackets(&q, common::id(0xb0)).map(|(n, _)| n),
-        Some(0),
-        "on the rail without a bracket"
-    );
-    assert!(
-        q.get::<DevicePartLines>(common::id(0xb0))
-            .iter()
-            .all(|l| l.part != copy(EB)),
-        "no bracket ordered for X"
+        Some(1)
     );
     let x = ew_derive::assembly_rows(&q, common::id(0xb0)).expect("X's rows");
     assert_eq!(x.on.as_ref().and_then(|o| o.abuts), None, "{x:?}");
-    assert_eq!(x.brackets, 0);
+    assert_eq!(x.brackets, 1);
 }

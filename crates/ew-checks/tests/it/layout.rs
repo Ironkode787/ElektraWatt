@@ -810,8 +810,8 @@ fn bracketed(s1031: f64, s: f64) -> Fx {
 
 #[test]
 fn a_bracket_overlapping_a_strip_in_its_run_and_a_placement() {
-    // -X1031 [58.6, 77.2], -X1032 5 mm after it [82.2, 94.6]: one run, the bracket between them [77.2, 87.2], -X1032's
-    // start bracket, overlaps -X1032: it has no room for it. K9 [40, 58] under the run-start bracket [48.6, 58.6].
+    // -X1031 [58.6, 77.2], -X1032 5 mm after it [82.2, 94.6]: one run, the bracket between them [72.2, 82.2], -X1032's
+    // start bracket against its start, overlaps -X1031: it has no room for it. K9 [40, 58] under the run-start bracket [48.6, 58.6].
     let mut fx = bracketed(58.6, 82.2);
     device(&mut fx, K9, "K", 9, LOC, &[P_MCB]);
     place(&mut fx, PL_K9, K9, Some(P_MCB), on(R2), rail_pose(49.0));
@@ -820,14 +820,14 @@ fn a_bracket_overlapping_a_strip_in_its_run_and_a_placement() {
         messages(&m, "EW-LAY-010"),
         [
             "The end bracket before +J-E-2416-X1031 overlaps +J-E-2416-K9 on rail 2.",
-            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1032 on rail 2.",
+            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2.",
         ]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-010"),
         [
             "De eindsteun vóór +J-E-2416-X1031 overlapt +J-E-2416-K9 op rail 2.",
-            "De eindsteun vóór +J-E-2416-X1032 overlapt +J-E-2416-X1032 op rail 2.",
+            "De eindsteun vóór +J-E-2416-X1032 overlapt +J-E-2416-X1031 op rail 2.",
         ]
     );
     // Each targets its strip and its placement; the bracket's side and start tell the two apart.
@@ -849,7 +849,7 @@ fn a_bracket_overlapping_a_strip_in_its_run_and_a_placement() {
         found,
         [
             ("bracket_overlap:before:48600000".to_owned(), targets),
-            ("bracket_overlap:before:77200000".to_owned(), second),
+            ("bracket_overlap:before:72200000".to_owned(), second),
         ]
     );
 }
@@ -899,6 +899,31 @@ fn brackets_with_room_give_no_finding() {
     // -X1032 10 mm after -X1031: one bracket between, nothing overlaps, nothing leaves the rail.
     let m = bracketed(58.6, 87.2).build();
     assert_eq!(messages(&m, "EW-LAY-010"), Vec::<String>::new());
+}
+
+const P_EB20: u128 = 0x60d; // a wider end bracket, 20 mm
+
+/// The bracket between two strips is the following strip's, at its own width (doc 12 §3.4): with -X1032 on a 20 mm
+/// bracket 10 mm after -X1031, its start bracket [67.2, 87.2] does not fit and overlaps -X1031, which EW-LAY-010 says
+/// naming both strips; 20 mm after -X1031 it fits.
+#[test]
+fn a_wider_bracket_of_the_following_strip_that_does_not_fit_is_said() {
+    let wider = |s: f64| {
+        let mut fx = bracketed(58.6, s);
+        fx.part(
+            P_EB20,
+            "EB 20",
+            &json!({"kind": "end_bracket", "mech": {"width": mm(20.0)}}),
+        );
+        fx.rec_mut(&us(STRIP2))["parts"] = json!([]);
+        fx.with_parts(STRIP2, &[P_EB20]);
+        fx.build()
+    };
+    assert_eq!(
+        messages(&wider(87.2), "EW-LAY-010"),
+        ["The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2."]
+    );
+    assert_eq!(messages(&wider(97.2), "EW-LAY-010"), Vec::<String>::new());
 }
 
 const P_EB0: u128 = 0x60a; // an end bracket without a width
@@ -1004,9 +1029,9 @@ fn brackets_of_no_width_never_share_a_fingerprint_and_overlap_nothing() {
 }
 
 /// 200 strips stacked on one rail at s = 100 mm, each one 6.2 mm terminal declaring the 10 mm
-/// bracket. One run: its run-start bracket [90, 100] (the first strip's) and one bracket after each strip, all at
-/// [106.2, 116.2], each overlapping the next; each is the start bracket of the strip that follows, the last the last
-/// strip's bracket after it. EW-LAY-010 gives one finding per overlapping bracket (199, no cap), and each strip's
+/// bracket. One run: each strip's start bracket against its start, all at [90, 100], each overlapping the next, and the
+/// last strip's bracket after it at [106.2, 116.2]. EW-LAY-010 gives one finding per overlapping bracket (199, no cap),
+/// and each strip's
 /// bracket line counts its own brackets (the last 2, every other 1; the BOM row 201). The speed is not measured
 /// (owner's rule).
 #[test]
@@ -1033,7 +1058,7 @@ fn a_rail_of_stacked_strips_gives_one_finding_per_bracket_and_its_bom_line() {
         );
     }
     let m = fx.build();
-    let mut expected: Vec<String> = (1..N - 1)
+    let mut expected: Vec<String> = (0..N - 1)
         .map(|i| {
             format!(
                 "The end bracket before +J-E-2416-X{} overlaps the end bracket before +J-E-2416-X{} on rail 2.",
@@ -1042,10 +1067,6 @@ fn a_rail_of_stacked_strips_gives_one_finding_per_bracket_and_its_bom_line() {
             )
         })
         .collect();
-    expected.push(format!(
-        "The end bracket before +J-E-2416-X{0} overlaps the end bracket after +J-E-2416-X{0} on rail 2.",
-        2000 + N - 1
-    ));
     expected.sort();
     assert_eq!(messages(&m, "EW-LAY-010"), expected);
 
