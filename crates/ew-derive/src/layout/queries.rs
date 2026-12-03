@@ -763,12 +763,7 @@ fn shape(q: &Q, device: &Device, part: Option<&PartRef>) -> Shape {
         None => primary_part(q, device),
     };
     let mech = part.as_ref().and_then(|p| mech_of(q, p.copy));
-    let size = mech.and_then(|m| {
-        Some((
-            i128::from(m.width?.0),
-            i128::from(m.height?.0),
-        ))
-    });
+    let size = mech.and_then(|m| Some((i128::from(m.width?.0), i128::from(m.height?.0))));
     Shape {
         size,
         clip: if size.is_some() { clip_offset(mech) } else { (0, 0) },

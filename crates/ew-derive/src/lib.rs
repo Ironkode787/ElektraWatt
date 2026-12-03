@@ -121,7 +121,8 @@ mod xref_format;
 
 pub use accessories::{
     BracketFrom, DeclaredBracket, DerivedAccessory, PartAccessories, StripBracket, accessory_copy,
-    accessory_part, bracket_count, carrier_accessories, part_brings, placed_brackets, strip_accessories, strip_bracket,
+    accessory_part, bracket_count, carrier_accessories, part_brings, placed_brackets, strip_accessories,
+    strip_bracket,
 };
 pub use assembly::{
     AssemblyBreakMarks, BreakSide, assembly_members, device_descendants, order_code_part, order_code_text,

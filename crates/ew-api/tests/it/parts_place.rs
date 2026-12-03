@@ -865,12 +865,25 @@ fn terminal_shape(p: &ew_schema::Part) -> (Vec<(String, Vec<u16>)>, Vec<String>)
     let template = p
         .function_template
         .iter()
-        .map(|t| (format!("{}:{}", t.fndef.library.as_uuid(), t.fndef.item.as_uuid()), t.cps.clone()))
+        .map(|t| {
+            (
+                format!("{}:{}", t.fndef.library.as_uuid(), t.fndef.item.as_uuid()),
+                t.cps.clone(),
+            )
+        })
         .collect();
     let mut pins: Vec<String> = p
         .cp_pattern
         .iter()
-        .map(|c| format!("{} {:?} {:?} {:?}", c.designation.as_str(), c.level, c.side, c.clamp))
+        .map(|c| {
+            format!(
+                "{} {:?} {:?} {:?}",
+                c.designation.as_str(),
+                c.level,
+                c.side,
+                c.clamp
+            )
+        })
         .collect();
     pins.sort();
     (template, pins)
@@ -912,7 +925,11 @@ fn a_terminal_made_from_another_keeps_its_functions_and_clamps() {
             .expect("part_number");
         let made = s.new_part_command(&like).expect("its command");
         run(&mut s, &made.command);
-        assert_eq!(terminal_shape(&held(&s, &again)), want, "New part like this of {what}");
+        assert_eq!(
+            terminal_shape(&held(&s, &again)),
+            want,
+            "New part like this of {what}"
+        );
     }
     // A change of the levels makes the template anew: a third clamp on the right of EW-GEN-TRM-1 takes clamp c.
     let starter = terminals
@@ -939,7 +956,10 @@ fn a_terminal_made_from_another_keeps_its_functions_and_clamps() {
         .expect("pin 3");
     assert_eq!(
         (three.side.clone(), three.clamp.clone()),
-        (Some(ew_schema::Side::Side2), Some(ew_schema::ClampKey::Clamp('c')))
+        (
+            Some(ew_schema::Side::Side2),
+            Some(ew_schema::ClampKey::Clamp('c'))
+        )
     );
     assert!(
         item.function_template[0].cps.contains(&three.idx),

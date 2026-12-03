@@ -484,34 +484,57 @@ fn gland_accessories_five_step_strip_bracket_and_label_goes() {
 /// (1, 1 and 2), and the strip's own end clamp is no line of its own beside them.
 #[test]
 fn every_bracket_source_counts_the_brackets_the_rail_holds() {
-    // (the terminal part, the strip's own members, the project's stock)
-    let sources: [(&str, u128, fn() -> Value, bool); 3] = [
+    // (what names the bracket, the terminals' part, the strip's own members, whether the stock holds the bracket)
+    type Source = (&'static str, u128, fn() -> Value, bool);
+    let sources: [Source; 3] = [
         ("declared", T_A, || json!({}), false),
-        ("the strip's own end clamp", T_B, || json!({"strip": {"accessories": [{"kind": "end_clamp", "after_seq": 0, "part": {"copy": copy(EB).to_string()}}]}}), false),
+        (
+            "the strip's own end clamp",
+            T_B,
+            || json!({"strip": {"accessories": [{"kind": "end_clamp", "after_seq": 0, "part": {"copy": copy(EB).to_string()}}]}}),
+            false,
+        ),
         ("stock", T_B, || json!({}), true),
     ];
     for (name, terminal, extra, stock) in sources {
         for run in 1..=3u128 {
             let mut fx = base();
             if stock {
-                fx.project_set("settings", json!({"workshop": {"stock": [{"copy": copy(EB).to_string()}]}}));
+                fx.project_set(
+                    "settings",
+                    json!({"workshop": {"stock": [{"copy": copy(EB).to_string()}]}}),
+                );
             }
             // Strips of one 5 mm terminal and its 2 mm end plate side by side, one 10 mm bracket between each two.
             let mut at: i64 = 20;
             for k in 0..run {
                 let s = 0xa0 + k * 0x10;
-                strip(&mut fx, s, u32::try_from(k + 1).unwrap(), &[(s + 1, terminal)], extra());
+                strip(
+                    &mut fx,
+                    s,
+                    u32::try_from(k + 1).unwrap(),
+                    &[(s + 1, terminal)],
+                    extra(),
+                );
                 place(&mut fx, 0x50 + k, s, at);
                 at += 5 + 2 + 10;
             }
             let model = fx.build();
             let q = Q::new(&model);
             let rail = q.get::<GroupAccessories>(common::id(RAIL));
-            assert_eq!(rail.len(), usize::try_from(run + 1).unwrap(), "{name}, run of {run}");
+            assert_eq!(
+                rail.len(),
+                usize::try_from(run + 1).unwrap(),
+                "{name}, run of {run}"
+            );
             for k in 0..run {
                 let s = 0xa0 + k * 0x10;
                 let want = if k + 1 == run { 2 } else { 1 };
-                assert_eq!(rail.count_of(common::id(s)), want, "{name}, run of {run}, strip {k}");
+                assert_eq!(
+                    rail.count_of(common::id(s)),
+                    want,
+                    "{name}, run of {run}, strip {k}"
+                );
                 let lines: Vec<(Dec3, LineSource)> = q
                     .get::<DevicePartLines>(common::id(s))
                     .iter()
@@ -520,14 +543,16 @@ fn every_bracket_source_counts_the_brackets_the_rail_holds() {
                     .collect();
                 assert_eq!(
                     lines,
-                    [(Dec3::from_int(i64::try_from(want).unwrap()).unwrap(), LineSource::Accessory { rail_group: true })],
+                    [(
+                        Dec3::from_int(i64::try_from(want).unwrap()).unwrap(),
+                        LineSource::Accessory { rail_group: true }
+                    )],
                     "{name}, run of {run}, strip {k}"
                 );
             }
         }
     }
 }
-
 
 /// A strip after one without a bracket part still has its start bracket, against its own start (doc 12 §3.4): in a run
 /// A | X | C where A declares no bracket part, X, set its bracket's width after A, holds its start bracket and C its

@@ -400,7 +400,11 @@ pub fn placed_brackets(q: &Q, strip: Id<Device>) -> Option<(usize, BTreeSet<Id<M
             CarrierRef::Carrier(c) => Some(c),
             _ => None,
         })
-        .filter(|c| table.get(*c).is_some_and(|rec| rec.kind == ew_schema::CarrierKind::Rail))
+        .filter(|c| {
+            table
+                .get(*c)
+                .is_some_and(|rec| rec.kind == ew_schema::CarrierKind::Rail)
+        })
         .collect();
     if carriers.is_empty() {
         return None;
