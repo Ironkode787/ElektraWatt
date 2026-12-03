@@ -63,6 +63,56 @@ fn escape_closes_every_dialog_without_its_action() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// Doc 16a §6.12: a dialog that asks keeps asking; Cancel is the way out. A click on the backdrop beside a dialog
+/// closes none of them, and a form keeps what was typed into it (a stray click on the scrim closed the form with its
+/// fields).
+#[test]
+fn a_click_on_the_backdrop_closes_no_dialog() {
+    let tmp = Tmp::new();
+    let dir = tmp.sample("s.ew");
+    let mut h = harness(&tmp, Scripted::default(), Some(dir));
+    settle(&mut h);
+    let typed = |h: &Harness<'_, App>| {
+        h.get_all_by_role(egui::Role::TextInput)
+            .any(|n| n.accesskit_node().value().is_some_and(|v| v.ends_with("x7")))
+    };
+    for action in ["help.about", "help.shortcuts", "page.new", "devices.renumber"] {
+        let _ = h.state_mut().shell_mut().dispatch(action, &json!({}));
+        settle(&mut h);
+        assert!(h.state().shell().dialog().is_some(), "{action}: its dialog");
+        let form = action == "page.new";
+        if form {
+            // Into the first field, which has the keys.
+            h.key_press(Key::End);
+            h.event(egui::Event::Text("x7".to_owned()));
+            settle(&mut h);
+            assert!(typed(&h), "{action}: typed into its first field");
+        }
+        // Beside the dialog, near the window's bottom left: on the scrim.
+        let beside = egui::pos2(8.0, h.ctx.content_rect().bottom() - 8.0);
+        h.event(egui::Event::PointerMoved(beside));
+        settle(&mut h);
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos: beside,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+            settle(&mut h);
+        }
+        assert!(
+            h.state().shell().dialog().is_some(),
+            "{action}: a click beside it closed it"
+        );
+        assert!(!form || typed(&h), "{action}: what was typed stays");
+        h.key_press(Key::Escape);
+        settle(&mut h);
+        assert!(h.state().shell().dialog().is_none(), "{action}: Escape closes it");
+    }
+    h.state_mut().shell_mut().shutdown();
+}
+
 #[test]
 fn the_toasts_stand_at_the_canvas_top_right_newest_on_top() {
     let tmp = Tmp::new();

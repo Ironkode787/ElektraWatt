@@ -76,7 +76,7 @@ pub(crate) fn enter_may_submit(ctx: &egui::Context) -> bool {
     popup_allows(popup_was_open(ctx), egui::Popup::is_any_open(ctx))
 }
 
-/// Whether a key or a backdrop click goes past the popups: none was open as the frame began nor is open now.
+/// Whether a key goes past the popups: none was open as the frame began nor is open now.
 pub(crate) fn popup_allows(was_open: bool, open: bool) -> bool {
     !was_open && !open
 }
@@ -121,14 +121,14 @@ pub(crate) fn show_sized(
     };
     let frame = crate::components::raised_frame(&t, t.space_5);
     let mut clicked = None;
-    // A click on the backdrop that closes a choice list is the list's (doc 16a §6.29).
-    let popup_was_open = popup_was_open(ctx) || egui::Popup::is_any_open(ctx);
     // The frame never stands taller than the window less `space.5` above and below; the body scrolls between the
     // fixed title and footer (doc 16a §6.29 item 1).
     let max_height = max_dialog_height(ctx.content_rect().height(), t.space_5);
     // The footer's row: a button with the gap over it.
     let footer_height = t.size_row.max(ctx.global_style().spacing.interact_size.y) + t.space_2 + t.space_3;
-    let shown = egui::Modal::new(Id::unique("ew-dialog"))
+    // The backdrop takes the pointer and answers nothing: a dialog that asks keeps asking, Cancel is the way out
+    // (doc 16a §6.12); what was typed into a form is never lost to a click beside it.
+    egui::Modal::new(Id::unique("ew-dialog"))
         .backdrop_color(t.backdrop.color32())
         .frame(frame)
         .show(ctx, |ui| {
@@ -174,19 +174,6 @@ pub(crate) fn show_sized(
                 )
                 .inner;
         });
-    // A click on the backdrop cancels as Escape does (`ui.dismiss`), unless it closed a popup or started before
-    // this modal appeared (e.g. the button click that opened the modal).
-    let backdrop_down_id = Id::unique("ew-dialog-backdrop-down");
-    let was_down = ctx.data(|d| d.get_temp::<bool>(backdrop_down_id).unwrap_or(false));
-    let is_down = shown.backdrop_response.is_pointer_button_down_on();
-    ctx.data_mut(|d| d.insert_temp(backdrop_down_id, is_down));
-    if clicked.is_none()
-        && was_down
-        && shown.backdrop_response.clicked()
-        && popup_allows(popup_was_open, egui::Popup::is_any_open(ctx))
-    {
-        clicked = Some(DialogAnswer::Dismiss);
-    }
     clicked
 }
 
@@ -369,7 +356,7 @@ mod tests {
     }
 
     #[test]
-    fn modal_height_is_clamped_and_popup_guard_blocks_backdrop_and_enter() {
+    fn modal_height_is_clamped_and_popup_guard_blocks_enter() {
         assert_eq!(super::max_dialog_height(800.0, 20.0), 760.0);
         assert_eq!(super::max_dialog_height(30.0, 20.0), 0.0);
         assert_eq!(super::body_height(760.0, 20.0, 120.0, 28.0), 600.0);
