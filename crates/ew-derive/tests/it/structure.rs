@@ -5,12 +5,13 @@
 #![allow(clippy::disallowed_methods)]
 
 //! Request-scoped settings and linear structure paths: `structure_path` is built from the parent's path,
-//! `numbering_settings` is parsed once per `Q` and a malformed member is noted.
+//! `numbering_settings` is parsed once per `Q` and a malformed member is noted; the structure a list's page prints its
+//! tags against.
 
 use crate::common;
 
 use common::{Fx, id};
-use ew_derive::{NumberingSettingsOf, Q, StructurePath};
+use ew_derive::{NumberingSettingsOf, PageRef, Q, StructurePath, list_display_structure};
 use ew_rds::Aspect;
 use ew_schema::StructureNode;
 use serde_json::json;
@@ -86,4 +87,34 @@ fn malformed_numbering_settings_are_noted() {
     let m = numbering_model(Some(json!({"schemes": 3})));
     let q = Q::new(&m);
     assert!(q.get::<NumberingSettingsOf>(()).is_none());
+}
+
+const CAB: u128 = 0x3000;
+const FLD: u128 = 0x3001;
+const PAGE_NONE: u128 = 0x3100;
+const PAGE_FLD: u128 = 0x3101;
+
+/// `list_display_structure`: a page that names a location of its own keeps it; one that names none takes the location of
+/// the project's one cabinet, and none in a project of no cabinet or of two.
+#[test]
+fn a_list_page_of_no_location_prints_against_the_projects_one_cabinet() {
+    let location = |cabinets: &[u128], page: u128| {
+        let mut fx = Fx::new();
+        fx.node(CAB, "location", "CAB", None)
+            .node(FLD, "location", "FLD", None)
+            .page(PAGE_NONE, 1, None, "multi_line", &[], "parts")
+            .page(PAGE_FLD, 2, None, "multi_line", &[("location", FLD)], "field");
+        for (k, c) in (0u128..).zip(cabinets) {
+            fx.push(json!({"$k": "layout_space", "id": common::uid(0x3200 + k), "location": common::uid(*c)}));
+        }
+        let m = fx.build();
+        let q = Q::new(&m);
+        list_display_structure(&q, PageRef::Drawn(id(page)))
+            .node(Aspect::Location)
+            .map(|n| n.as_uuid().as_u128())
+    };
+    assert_eq!(location(&[CAB], PAGE_NONE), Some(CAB), "the one cabinet");
+    assert_eq!(location(&[], PAGE_NONE), None, "no cabinet");
+    assert_eq!(location(&[CAB, FLD], PAGE_NONE), None, "two cabinets");
+    assert_eq!(location(&[CAB], PAGE_FLD), Some(FLD), "its own location");
 }
