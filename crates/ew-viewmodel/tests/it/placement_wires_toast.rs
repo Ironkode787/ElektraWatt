@@ -47,7 +47,7 @@ fn a_placement_names_its_wires_and_its_toast_stays_up() {
     assert_eq!(
         wired,
         [
-            "Placed -101K2 at 101-E4 and connected 13 to -101K1:14. Alt+Click or Ctrl+Enter places without connecting."
+            "Placed -101K2 at 101-E4 and connected -101K2:13 to -101K1:14. Alt+Click or Ctrl+Enter places without connecting."
         ]
     );
     // A placement without wires leaves it up.
@@ -55,7 +55,7 @@ fn a_placement_names_its_wires_and_its_toast_stays_up() {
     assert!(
         toasts(&s)
             .iter()
-            .any(|(t, _)| t.contains("connected 13 to -101K1:14")),
+            .any(|(t, _)| t.contains("connected -101K2:13 to -101K1:14")),
         "{:?}",
         toasts(&s)
     );
@@ -64,11 +64,39 @@ fn a_placement_names_its_wires_and_its_toast_stays_up() {
     contact(&mut s, "101-E8", false);
     assert!(
         toasts(&s).iter().any(|(t, _)| t.ends_with(
-            "-101K4 geplaatst op 101-E8 en 13 verbonden met -101K3:14. Alt+klik of Ctrl+Enter plaatst zonder te \
+            "-101K4 geplaatst op 101-E8 en -101K4:13 verbonden met -101K3:14. Alt+klik of Ctrl+Enter plaatst zonder te \
              verbinden."
         )),
         "{:?}",
         toasts(&s)
+    );
+    s.shutdown();
+}
+
+/// A contact of a part's device says the pin the page prints on it, its whole name, never the symbol's own designation:
+/// a contactor's main contact (its pins 1 and 2) said "connected 13", its auxiliary contact's.
+#[test]
+fn a_placement_names_its_pin_as_the_page_prints_it() {
+    let tmp = Tmp::new("placement-wires-pin");
+    let mut s = common::new_project(&tmp);
+    contact(&mut s, "101-C4", true);
+    done(&mut s, "tool.place", json!({}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-CON-1", "template": 1, "letter": "K"}),
+    );
+    done(&mut s, "nav.goto", json!({ "text": "101-E4" }));
+    done(&mut s, "canvas.activate", json!({}));
+    let wired: Vec<String> = toasts(&s)
+        .into_iter()
+        .filter(|(_, k)| *k == "wired")
+        .map(|(t, _)| t)
+        .collect();
+    assert_eq!(wired.len(), 1, "{wired:?}");
+    assert!(
+        wired[0].contains("and connected -101K2:1 to -101K1:14."),
+        "{wired:?}"
     );
     s.shutdown();
 }

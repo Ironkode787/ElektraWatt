@@ -398,16 +398,38 @@ impl ShellModel {
             .terminal
             .then(|| tag.rsplit_once(':').map(|(s, _)| s.to_owned()))
             .flatten();
+        // Another symbol's pin is named as the page prints it now, by the wire the placement drew to `to`
+        // ("-102K1:1"): the ghost knew the symbol's own designation only, which the device's pin map renames (a main
+        // contact of a contactor read "13", its auxiliary contact's).
+        let printed = |to: &str| {
+            let cp = |e: &ew_api::output::TableEnd| match e {
+                ew_api::output::TableEnd::Cp { function, idx } => {
+                    now.cps.iter().find(|c| c.function == *function && c.idx == *idx)
+                }
+                ew_api::output::TableEnd::Junction { .. } => None,
+            };
+            now.connections
+                .iter()
+                .filter(|c| !before.connections.iter().any(|b| b.id == c.id))
+                .find_map(|c| {
+                    let (a, b) = (cp(&c.a)?, cp(&c.b)?);
+                    let (own, other) = if a.rep == rep.id { (a, b) } else { (b, a) };
+                    (own.rep == rep.id && crate::describe::pin_in_sentence(&other.label) == to)
+                        .then(|| crate::describe::pin_in_sentence(&own.label))
+                })
+        };
         let wires = wires.map(|(tubes, list)| {
-            let own = |o: String| match (&strip, o.rsplit_once(':')) {
+            let own = |o: String, to: &str| match (&strip, o.rsplit_once(':')) {
                 (Some(strip), Some((_, number))) => {
                     crate::describe::terminal_in_sentence(&format!("{strip}:{number}"))
                 }
-                _ => o,
+                _ => printed(to).unwrap_or(o),
             };
             (
                 tubes,
-                list.into_iter().map(|(o, to)| (own(o), to)).collect::<Vec<_>>(),
+                list.into_iter()
+                    .map(|(o, to)| (own(o, &to), to))
+                    .collect::<Vec<_>>(),
             )
         });
         // A sentence names a terminal "-X1011 terminal 3", never "-X1011:3".
