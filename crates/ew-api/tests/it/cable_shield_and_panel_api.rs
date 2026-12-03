@@ -157,7 +157,8 @@ fn library_update_plan_exposes_clamp_max_conductors_summary_and_device_tags() {
         .map(|t| cat.text_or_english(t, "nl-NL"))
         .collect();
     assert!(
-        en.iter().any(|s| s.starts_with("Pin 1, wires: ") && s.ends_with(" → 2")),
+        en.iter()
+            .any(|s| s.starts_with("Pin 1, wires: ") && s.ends_with(" → 2")),
         "{en:?}"
     );
     assert!(
@@ -393,7 +394,8 @@ fn package_resolves_nl_to_nl_nl_and_job_with_plan_matches_package_job() {
         let entries = ew_zip::read(bytes, &ZipLimits::default()).expect("ZIP");
         let names = entries.iter().map(|e| e.name.clone()).collect();
         let manifest =
-            serde_json::from_slice(&entries.iter().find(|e| e.name == "manifest.json").unwrap().data).unwrap();
+            serde_json::from_slice(&entries.iter().find(|e| e.name == "manifest.json").unwrap().data)
+                .unwrap();
         (names, manifest)
     };
     let (names, manifest) = manifest_of(&from_plan.bytes);

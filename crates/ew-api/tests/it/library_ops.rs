@@ -861,13 +861,18 @@ fn the_update_plan_says_each_changed_member_by_its_declared_word() {
     let mut doc = serde_json::to_value(&*held).expect("JSON");
     doc["$k"] = serde_json::json!("part");
     doc["version"] = serde_json::json!("0.1.5");
-    doc["description"] = serde_json::json!({"en": "Feed-through terminal, grey", "nl": "Doorgangsklem, grijs"});
+    doc["description"] =
+        serde_json::json!({"en": "Feed-through terminal, grey", "nl": "Doorgangsklem, grijs"});
     doc["cp_pattern"][0]["csa_min"] = serde_json::json!("0.5");
     doc["tech_data"] = serde_json::json!([{"key": "colour", "value": "BU"}]);
     doc["meta"]["sources"] = serde_json::json!(["ew.original", "maker"]);
     let doc = LibDocument::from_value(with_hash(doc)).expect("a part document");
     let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
-    let c = plan.copies.iter().find(|c| c.copy == copy.as_uuid()).expect("its copy");
+    let c = plan
+        .copies
+        .iter()
+        .find(|c| c.copy == copy.as_uuid())
+        .expect("its copy");
     let catalogue = ew_api::catalogue();
     let lines = |language: &str| -> Vec<String> {
         c.summary
