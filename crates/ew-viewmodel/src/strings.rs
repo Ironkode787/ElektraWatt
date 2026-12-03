@@ -473,24 +473,8 @@ pub fn shipped_renders(text: &ew_api::Text) -> Vec<String> {
         .collect()
 }
 
-/// Formats `key` with `args` in every shipped language (`en-GB`, `nl-NL`) as an `MlText` JSON object for default
-/// titles stored in the project (e.g. `"Cabinet layout …"`).
-pub fn shipped_format(key: Key<'_>, args: &[&str]) -> serde_json::Value {
-    let mut map = serde_json::Map::new();
-    for (tag, locale) in [("en-GB", en_gb()), ("nl-NL", nl_nl())] {
-        if let Some(raw) = locale.texts.get(key.0) {
-            let mut out = (*raw).to_owned();
-            for (i, arg) in args.iter().enumerate() {
-                out = out.replace(&format!("{{ $p{i} }}"), arg);
-            }
-            map.insert(tag.to_owned(), serde_json::Value::String(out));
-        }
-    }
-    serde_json::Value::Object(map)
-}
-
 /// Renders `text` in every shipped language (`en-GB`, `nl-NL`) as an `MlText` JSON object for default titles stored
-/// in the project (e.g. cabinet surface page titles).
+/// in the project (a panel layout page's title, a cabinet surface page's title).
 pub fn shipped_render_map(text: &ew_api::Text) -> serde_json::Value {
     let mut map = serde_json::Map::new();
     for (tag, locale) in [("en-GB", en_gb()), ("nl-NL", nl_nl())] {
@@ -1602,6 +1586,24 @@ mod tests {
             format(key!("window-title"), &["J-E-2416.ew"]),
             "J-E-2416.ew - ElektraWatt"
         );
+    }
+
+    /// A text the program writes into the project in every shipped language takes its arguments in each: none is left
+    /// as `{0}` (a panel layout page was titled "Cabinet layout {0}").
+    #[test]
+    fn a_shipped_text_renders_every_argument_in_both_languages() {
+        let left = |s: &str| (0..ARGS.len()).any(|i| s.contains(&format!("{{{i}}}")));
+        let values: Vec<ew_api::TextArg> = (0..ARGS.len()).map(|i| format!("v{i}").into()).collect();
+        for (key, _) in texts().filter(|(_, t)| left(t)) {
+            let map = shipped_render_map(&keyed(Key::run_time(key), values.clone()));
+            for (tag, rendered) in map.as_object().expect("a map") {
+                let rendered = rendered.as_str().expect("a text");
+                assert!(!left(rendered), "{key} in {tag}: {rendered}");
+            }
+        }
+        let title = shipped_render_map(&keyed(key!("enclosure-layout-title"), vec!["CAB".into()]));
+        assert_eq!(title["en-GB"], "Cabinet layout CAB");
+        assert_eq!(title["nl-NL"], "Paneellayout CAB");
     }
 
     #[test]

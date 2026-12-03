@@ -1547,7 +1547,7 @@ impl ShellModel {
         p.insert("type".into(), Value::String("panel_layout".into()));
         p.insert(
             "title".into(),
-            strings::shipped_format(key!("enclosure-layout-title"), &[code]),
+            strings::shipped_render_map(&strings::keyed(key!("enclosure-layout-title"), vec![code.into()])),
         );
         self.act_page_new(&p)
     }

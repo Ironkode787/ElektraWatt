@@ -138,6 +138,22 @@ fn the_layout_page_of_create_enclosure_goes_to_its_section() {
     s.shutdown();
 }
 
+/// Create enclosure's layout page is titled after its location: the code stands in the title, no `{0}`.
+#[test]
+fn the_layout_page_of_create_enclosure_names_its_location() {
+    let tmp = Tmp::new("made-page-layout-title");
+    let mut s = job(&tmp);
+    done(&mut s, "layout.enclosure_new", json!({}));
+    let DialogAnswer::Action(action, params) = spec(s.dialog().unwrap(), &s).primary.answer else {
+        panic!("the Primary is its own action")
+    };
+    assert_eq!(s.dispatch(action, &params), Outcome::Done);
+    let title = &s.page_rows()[s.page_index()].title;
+    let code = title.strip_prefix("Cabinet layout ").unwrap_or_default();
+    assert!(!code.is_empty() && !code.contains('{'), "{title}");
+    s.shutdown();
+}
+
 /// Move to page's "To a new page" from the schematic page 1 makes its page in the wiring section.
 #[test]
 fn to_a_new_page_from_a_front_matter_page_goes_to_the_wiring_section() {
