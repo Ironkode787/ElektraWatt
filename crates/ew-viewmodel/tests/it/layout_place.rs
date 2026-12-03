@@ -1375,7 +1375,11 @@ fn each_part_of_a_device_is_placed_from_its_own_row() {
     );
     done(&mut shell, "canvas.activate", json!({}));
     assert_ne!(placed_part(&shell), json!(handle.to_string()), "the breaker");
-    let labels: Vec<String> = shell.shown_rows(NavKind::Unplaced).into_iter().map(|r| r.label).collect();
+    let labels: Vec<String> = shell
+        .shown_rows(NavKind::Unplaced)
+        .into_iter()
+        .map(|r| r.label)
+        .collect();
     assert!(
         !labels.iter().any(|l| l.starts_with("-102F1")),
         "both parts of -102F1 are placed: {labels:?}"
