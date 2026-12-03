@@ -1043,14 +1043,14 @@ rule-ew-pot-010 = { $form ->
         [size] { $cp }{ $has_part ->
             [yes] { " (" }{ $part_number }{ ")" }
            *[no] { "" }
-        } neemt { $range } mm²; { $wire } van { $csa } mm² komt erop
+        } neemt { $range } mm²; { $wire } van { $csa } mm² komt erop. Leg hem op een klem die voor zijn doorsnede gemaakt is.
        *[count] { $cp }{ $has_part ->
             [yes] { " (" }{ $part_number }{ ")" }
            *[no] { "" }
         } neemt { $max ->
             [one] 1 geleider
            *[other] { $max } geleiders
-        }; er komen er { $count } op
+        }; er komen er { $count } op. Leg er een op een andere klem, of geef er twee van één doorsnede een twin-adereindhuls.
     }
     .title = Klemcapaciteit overschreden
     .hint = Leg een draad op een andere klem, geef twee draden van één doorsnede een twin-adereindhuls waar de klem die neemt, of leg een draad van een andere doorsnede op een klem die ervoor gemaakt is.

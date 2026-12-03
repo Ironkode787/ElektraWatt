@@ -82,7 +82,7 @@ fn two_wires_of_one_size_on_one_clamp_share_a_twin_ferrule() {
     let over = over_capacity(&s);
     assert!(
         over.iter()
-            .any(|m| m.starts_with("-X1031:PE") && m.ends_with("takes 1 conductor; 2 land on it")),
+            .any(|m| m.starts_with("-X1031:PE") && m.contains("takes 1 conductor; 2 land on it. ")),
         "{over:?}"
     );
 }

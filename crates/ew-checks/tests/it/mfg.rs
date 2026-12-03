@@ -82,7 +82,10 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                     assert_eq!(f[0].severity, ew_checks::Severity::Error);
                     assert_eq!(f[0].targets, vec![target(Kind::Function, BOX)]);
                     assert!(
-                        f[0].message().ends_with("takes 1 conductor; 2 land on it"),
+                        f[0].message().ends_with(
+                            "takes 1 conductor; 2 land on it. Land one on another clamp, or give two of one size a \
+                             twin ferrule."
+                        ),
                         "{}",
                         f[0].message()
                     );
@@ -105,7 +108,9 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                     assert_eq!(f.len(), 1, "case {c}: {f:#?}");
                     assert!(
                         f[0].message().contains("takes 0.5–1.5 mm²; ")
-                            && f[0].message().ends_with("of 2.5 mm² lands on it"),
+                            && f[0]
+                                .message()
+                                .ends_with("of 2.5 mm² lands on it. Land it on a clamp made for its size."),
                         "{}",
                         f[0].message()
                     );

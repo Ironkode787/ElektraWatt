@@ -612,7 +612,7 @@ The rules that say before a print what the fitter would ask. They run online and
 | EW-MFG-004 | "The marker of 104.4 at -104B1:13 does not fit its marker part: +CAB-104A1-A2:L+ needs 16 characters on a line of 12", per end | warning | — |
 | EW-MFG-008 | "The end of 104.4 at -104B1:13 cannot be made: a fine-stranded wire into an insulation-displacement clamp", per end | warning | Set the end by hand |
 | EW-MFG-009 | "The end of 101.7 at -101F1:3 set by hand does not fit: a ferrule for 1.5 mm² on a 2.5 mm² wire" (also: a twin ferrule with no second wire; a ferrule of another collar colour than the stock's ferrule of that size), per end | warning | Reset to the rule |
-| EW-POT-010 | "-X1011:PE clamp a takes 1 conductor; 2 land on it", per clamp, only where the part names its capacity; "-X1011:PE clamp a takes 0.5–1.5 mm²; 101.4 of 2.5 mm² lands on it", per wire, only where the part names the range | error | — |
+| EW-POT-010 | "-X1011:PE clamp a takes 1 conductor; 2 land on it. Land one on another clamp, or give two of one size a twin ferrule.", per clamp, only where the part names its capacity; "-X1011:PE clamp a takes 0.5–1.5 mm²; 101.4 of 2.5 mm² lands on it. Land it on a clamp made for its size.", per wire, only where the part names the range | error | — |
 
 A wire part that does not match the wire is EW-MFG-022 ([07](07-symbols-parts-macros.md) §2.5). Before a package, the
 release check judges the project with these rules and the others (§8.6).

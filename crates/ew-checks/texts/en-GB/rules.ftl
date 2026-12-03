@@ -1052,14 +1052,14 @@ rule-ew-pot-010 = { $form ->
         [size] { $cp }{ $has_part ->
             [yes] { " (" }{ $part_number }{ ")" }
            *[no] { "" }
-        } takes { $range } mm²; { $wire } of { $csa } mm² lands on it
+        } takes { $range } mm²; { $wire } of { $csa } mm² lands on it. Land it on a clamp made for its size.
        *[count] { $cp }{ $has_part ->
             [yes] { " (" }{ $part_number }{ ")" }
            *[no] { "" }
         } takes { $max ->
             [one] 1 conductor
            *[other] { $max } conductors
-        }; { $count } land on it
+        }; { $count } land on it. Land one on another clamp, or give two of one size a twin ferrule.
     }
     .title = Clamp capacity exceeded
     .hint = Land a wire on another clamp, give two wires of one size a twin ferrule where the clamp takes one, or land a wire of another size on a clamp made for it.
