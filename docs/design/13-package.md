@@ -256,8 +256,10 @@ Among its findings are those that the workshop meets in its files, at their rele
 
 **A wire without a length does not stop the package or the release**: the fitter may measure it on the cabinet. The
 package says it instead: the dialog names the wires (EW-MFG-001 where a layout exists), Contents counts every wire
-without a length with its reason ("2 wires have no length: one end of each is made on site (102.8, 102.9)", the sample's door lamp moved to +FLD;
-"12 wires of +CAB have no length yet: Route on page 902 gives them one"), and the wire list prints "—" as on its page.
+without a length with its reason as the fitter reads it ("2 wires have no length: one end of each is made on site
+(102.8, 102.9)", the sample's door lamp moved to +FLD; "12 wires of +CAB have no length yet: the fitter measures
+them", where the dialog tells the designer "Route gives them one, or type it"), and the wire list prints "—" as on its
+page.
 A project without a panel layout has no EW-MFG-001; Contents still counts its wires without a length.
 
 ### 8.7 Without personal data (FR-EXP-009)
