@@ -338,6 +338,15 @@ fn a_terminal_of_two_levels_gets_a_marker_per_level() {
     );
     assert_eq!(markers(&s, five), [["5"], ["6"]]);
     assert_eq!(markers(&s, four), [["4"]], "a terminal of one level");
+    // Every deck is marked on the terminal as built, so each keeps its label, and For names the deck.
+    let q = s.query();
+    let csv = ew_api::output::row_export(&q, &ew_api::output::RowExport::Kind("labels".to_owned()), None)
+        .expect("the labels list")
+        .csv;
+    for deck in ["-X1021:5 · Level 1", "-X1021:6 · Level 2"] {
+        assert!(csv.contains(deck), "{deck}: {csv}");
+    }
+    assert!(!csv.contains("-X1021:4 · Level"), "a terminal of one level: {csv}");
 }
 
 /// A label file counts the labels to print, each row as many times as its Copies, as the consumables order them: the

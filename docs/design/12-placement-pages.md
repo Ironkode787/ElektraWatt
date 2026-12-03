@@ -747,8 +747,9 @@ page, is made without a Unit column; a count prints bare, and the CSV and XLSX w
 column. **Order:** on the plate's legend the enclosure and the plate first, the carriers (rails, ducts) next; on every
 surface's legend then its placements by tag in natural order, each with the part it realises (so -101Q1's switch is a
 row of the plate's legend and its handle a row of the door's), then the glands placed on it by their cables' tags,
-then layout-only accessories: the rails' end brackets, the carriers' covers and what the parts of the rows above
-bring (a gland's locknut), one row per part. Positions are derived and
+then layout-only accessories: the rails' end brackets, the carriers' covers, what the parts of the rows above
+bring (a gland's locknut) and the accessories that stand in its strips (their end plates, a strip's own), one row per
+part, so that the page shows every piece the assembly list fixes on its rails. Positions are derived and
 renumber when rows are added; balloons and the legend read the same query, so they cannot disagree. Rows come from the
 same `RowSet` as XLSX and CSV.
 

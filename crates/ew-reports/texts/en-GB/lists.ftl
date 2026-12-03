@@ -373,6 +373,7 @@ report-kind-unknown = Unknown kind
 cell-label-for = { $p0 } at { $p1 }
 cell-label-for-place = { $p0 } · { $p1 }
 cell-label-for-elsewhere = { $p0 } · in { $p1 }, not fitted in the cabinet
+cell-label-for-level = { $p0 } · Level { $p1 }
 cell-label-named = { $p0 } · { $p1 }
 cell-joined-on-site = { $p0 } · { $p1 } joins it on site
 cell-label-does-not-fit = does not fit its marker part

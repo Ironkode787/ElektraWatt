@@ -79,7 +79,9 @@ with the same columns. Both are lists of the report engine, so a person can prin
 labels are printed, and `ew export report --kind labels` writes them as every list. A row is what it labels: the wire or
 the tube with its end, the terminal (with its level where it has several), the strip, cable or device (a plate apart from the device's label),
 with that record as its source, so that a block leaves out the rows of a record it excludes and a row opens its record.
-The For cell names a tube in the language the list prints. A device label's For says where the label goes, from the
+The For cell names a tube in the language the list prints. Every deck of a terminal of several is marked on the
+terminal as built, a deck that carries no wire too, so each keeps its marker, and its For names the deck ("-X1021:1 ·
+Level 2"). A device label's For says where the label goes, from the
 layout's one home of a device's place (`label_place`): the place of the placement of its primary part ("-101Q1 · Rail 1
 · Mounting plate, page 902 · 48.2–102.2 mm from its left end"; the main switch's one label goes on the switch, its door
 handle's cut-out carries the device's plate), a device that mounts on another what it stands on ("-201X2 · on the tube

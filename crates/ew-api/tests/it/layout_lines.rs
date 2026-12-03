@@ -267,9 +267,9 @@ fn the_legend_of_the_plate_lists_its_rows_and_renumbers() {
         _ => false,
     };
     let placed = q.table::<Placement>().iter().filter(|(_, p)| on_plate(p)).count();
-    // The enclosure, the plate, two rails, one duct, the placements, then the duct's cover and the strips' end
-    // brackets (the layout-only accessories).
-    assert_eq!(rows.len(), 7 + placed);
+    // The enclosure, the plate, two rails, one duct, the placements, then the duct's cover, the strips' end brackets
+    // and their end plates (the layout-only accessories).
+    assert_eq!(rows.len(), 8 + placed);
     let positions: Vec<String> = rows.iter().map(|r| r.0.clone()).collect();
     assert_eq!(
         positions,
@@ -294,7 +294,7 @@ fn the_legend_of_the_plate_lists_its_rows_and_renumbers() {
         ["EW-GEN-ENC-1", "EW-GEN-PLT-1", "EW-GEN-RAIL-1", "EW-GEN-RAIL-1"]
     );
     // The placements, by DT in natural order.
-    let listed: Vec<Id<Device>> = rows[5..rows.len() - 2]
+    let listed: Vec<Id<Device>> = rows[5..rows.len() - 3]
         .iter()
         .map(|r| r.1.expect("a DT"))
         .collect();

@@ -150,7 +150,12 @@ fn label_for(
         }
         LabelTarget::Device(d) if l.set == LabelSet::DeviceLabels => device_label_for(q, *d),
         LabelTarget::Device(d) => Cell::Ident(short_tag(q, *d)),
-        LabelTarget::TerminalLevel(d, level) => Cell::Ident(ew_derive::level_short_tag(q, *d, Some(*level))),
+        // Each deck of a terminal of several carries its own marker: For names the deck.
+        LabelTarget::TerminalLevel(d, level) => words_cell(&text!(
+            "cell-label-for-level",
+            ew_derive::level_short_tag(q, *d, Some(*level)),
+            level.to_string()
+        )),
         LabelTarget::TubeEnd(tube, end) => {
             let Some(t) = tubes.get(tube) else {
                 return Cell::Empty;

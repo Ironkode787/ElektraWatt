@@ -20,7 +20,7 @@ use ew_schema::{
 use ew_units::Dec3;
 
 use super::accessories::GroupAccessories;
-use super::queries::{CarrierGeometry, primary_part};
+use super::queries::{CarrierGeometry, StripItemKind, StripLayout, primary_part};
 use crate::tag::DeviceTag;
 use crate::{Q, StructurePath};
 
@@ -266,9 +266,11 @@ fn part_use_where(q: &Q, device: &Device, pred: impl Fn(&Part) -> bool) -> Optio
 ///    order (then the device ID and the placement ID), each with the part use it realises;
 /// 5. the layout-only accessories (doc 12 §5.4's last group): one row per part (and variant) of the brackets
 ///    `group_accessories` derives on the surface's rails, of the `unit` accessories of the surface's carriers' parts
-///    (`carrier_accessories`, a duct's cover as long as the duct) and of what the parts of rows 4 and 4a bring
-///    (`part_brings`, a gland's locknut), the DT empty, the number of brackets plus the accessories' quantity as the
-///    quantity, by part number in natural order (then the part copy's ID and the variant).
+///    (`carrier_accessories`, a duct's cover as long as the duct), of what the parts of rows 4 and 4a bring
+///    (`part_brings`, a gland's locknut) and of the accessories that stand in the strips of row 4 (`strip_layout`: an
+///    end plate, a strip's own), so that the page shows every piece the assembly list fixes on its rails; the DT empty,
+///    the number of brackets plus the accessories' quantity as the quantity, by part number in natural order (then the
+///    part copy's ID and the variant).
 ///
 /// Positions are 1 … n. Free graphics are never read (FR-LAY-008). Empty for a missing surface.
 pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
@@ -366,7 +368,11 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
     keyed.dedup_by_key(|k| k.2);
     // The parts the rows of the placements and the glands stand for: what they bring is in group 5.
     let mut placed: Vec<(Id<Device>, PartRef)> = Vec::new();
+    let mut strips: Vec<Id<Device>> = Vec::new();
     for (_, device, p, part) in keyed {
+        if devices.get(device).is_some_and(|d| d.aspects.strip.is_some()) && !strips.contains(&device) {
+            strips.push(device);
+        }
         placed.extend(part.clone().map(|part| (device, part)));
         push(LegendItem::Placement(p), Some(device), part, Some(Dec3::ONE));
     }
@@ -411,6 +417,13 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
     for (device, part) in &placed {
         for a in crate::part_brings(q, *device, part) {
             add(&a.part, a.qty);
+        }
+    }
+    for strip in &strips {
+        for item in q.get::<StripLayout>(*strip).iter() {
+            if let (StripItemKind::Accessory(_) | StripItemKind::Own(_), Some(part)) = (&item.kind, &item.part) {
+                add(part, Dec3::ONE);
+            }
         }
     }
     let number = |p: &PartRef| natural_key(&crate::printed_number(q, p));

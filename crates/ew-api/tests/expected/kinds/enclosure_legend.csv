@@ -28,6 +28,7 @@ data,25,-X1031,,"EW-GEN-TRM-1, EW-GEN-TRM-2","Terminal strip, 5 terminals",1,pc
 data,26,-X1041,,EW-GEN-TRM-1,"Terminal strip, 2 terminals",1,pc
 data,27,,Generic,EW-GEN-COV-40,"Duct cover, 40 mm wide",0.47 m,m
 data,28,,Generic,EW-GEN-EB-1,End bracket for TS 35,8,pc
+data,29,,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,4,pc
 heading,Layout 904,,,,,,
 data,1,-101Q1,Generic,EW-GEN-HDL-1,Door coupling handle for a main switch,1,pc
 data,2,-102E1,Generic,EW-GEN-LMP-1,Pilot lamp,1,pc

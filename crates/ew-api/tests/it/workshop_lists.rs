@@ -1005,6 +1005,30 @@ fn a_glands_locknut_stands_under_it_and_on_its_pages() {
     assert_eq!(folios("OWN-LKN-1"), folios("OWN-GLD-1"), "{summary:#?}");
 }
 
+/// A layout page shows every piece the assembly list fixes on its rails (doc 12 §5.4): the legend of 902 lists the
+/// strips' end plates, as many as the strips' blocks of the assembly list name.
+#[test]
+fn the_layout_legend_lists_the_end_plates_the_assembly_list_fixes() {
+    let s = common::sample();
+    let plates = lines(&s, "assembly_list")
+        .iter()
+        .filter(|l| l.contains(",End plate,,,EW-GEN-EP-1,"))
+        .count();
+    assert!(plates > 0, "the sample's strips have end plates");
+    let legend: Vec<String> = lines(&s, "enclosure_legend")
+        .into_iter()
+        .skip_while(|l| !l.starts_with("heading,Layout 902"))
+        .skip(1)
+        .take_while(|l| !l.starts_with("heading,"))
+        .collect();
+    let row = legend
+        .iter()
+        .find(|l| l.contains(",EW-GEN-EP-1,"))
+        .unwrap_or_else(|| panic!("no end plate row: {legend:#?}"));
+    let cells: Vec<&str> = row.split(',').collect();
+    assert_eq!(cells[cells.len() - 2], plates.to_string(), "{row}");
+}
+
 /// Tubes with an end in another location (+CAB to +FLD) are cut and fitted on site: `cut_list` and `tube_cut_list`
 /// leave them out, while `tube_list` and cabinet tubes remain (doc 13 §9.3).
 #[test]
