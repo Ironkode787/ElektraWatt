@@ -428,9 +428,19 @@ fn a_wire_number_stands_where_no_other_wire_runs_along_it() {
         labels.map(|l| find(&settled, l).rect)
     };
     let [long, short] = settle(false);
-    assert!(long.x0 > s(22) && long.y1 < s(7), "the long wire's own part: {long:?}");
-    assert!(short.x1 < s(22) && short.y1 < s(7), "the short wire's stretch: {short:?}");
-    assert_eq!(settle(true), [long, short], "a riser beside them moves neither number");
+    assert!(
+        long.x0 > s(22) && long.y1 < s(7),
+        "the long wire's own part: {long:?}"
+    );
+    assert!(
+        short.x1 < s(22) && short.y1 < s(7),
+        "the short wire's stretch: {short:?}"
+    );
+    assert_eq!(
+        settle(true),
+        [long, short],
+        "a riser beside them moves neither number"
+    );
 }
 
 /// Wire labels along short segments slide to clear obstacles and fall back to secondary straight stretches

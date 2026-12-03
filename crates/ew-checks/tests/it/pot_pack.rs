@@ -577,7 +577,11 @@ fn untyped_phase(def: u128, sym: u128, phase_pole: bool, n_first: bool) -> Model
     fx.func_of(0x1001, FNDEF_SUPPLY, SYM_SUPPLY, P1); // CP 0 N, CP 1 the phase
     fx.func(0x1002, P1); // the load
     fx.func_of(0x1003, def, sym, P1);
-    let (n, phase) = if n_first { (0x2001, 0x2003) } else { (0x2003, 0x2001) };
+    let (n, phase) = if n_first {
+        (0x2001, 0x2003)
+    } else {
+        (0x2003, 0x2001)
+    };
     fx.conn(n, P1, cp(0x1001), Ep::Cp(0x1003, 2), &none());
     fx.conn(n + 1, P1, Ep::Cp(0x1003, 3), cp(0x1002), &none());
     if phase_pole {

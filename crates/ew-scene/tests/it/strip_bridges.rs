@@ -201,7 +201,9 @@ fn a_bridge_hops_over_a_terminal_it_passes_with_the_crossings_half_circle() {
                             .els
                             .iter()
                             .filter_map(|e| match e {
-                                PathEl::CubicTo(_, _, end) if (if across { end.x != a.x } else { end.y != a.y }) => {
+                                PathEl::CubicTo(_, _, end)
+                                    if (if across { end.x != a.x } else { end.y != a.y }) =>
+                                {
                                     Some(*end)
                                 }
                                 _ => None,
