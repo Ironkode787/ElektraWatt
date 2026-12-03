@@ -1576,11 +1576,13 @@ pub struct GlandDiagnostics {
     pub wrong_surface_kind: Option<ew_schema::SurfaceKind>,
     /// Cables leaving this cabinet whose part gives no outer diameter (`NoGland::NoDiameter`).
     pub no_diameter: Vec<Uuid>,
-    /// Cables leaving this cabinet whose outer diameter no workshop-stock gland seals (`NoGland::NoneSeals { od }`).
+    /// Cables leaving this cabinet whose outer diameter no workshop-stock gland seals (`NoGland::NoneSeals { od }`),
+    /// each with that diameter in nanometres.
     pub none_seals: Vec<(Uuid, i128)>,
     /// Cables leaving this cabinet whose gland is already placed on a surface.
     pub already_placed: Vec<Uuid>,
-    /// Cables in the project that do not cross this cabinet's location.
+    /// Cables of the project that leave no cabinet of this one's location: those between other locations, those that
+    /// run inside it only, and those with an end not connected or without cores (no gland is theirs here).
     pub location_mismatch: Vec<Uuid>,
     /// True when the project holds no cable device at all.
     pub no_cables_in_project: bool,
