@@ -73,15 +73,17 @@
 //!   clamp's point, on the lead the bridge joins: the centre of a terminal drawn alone is its insertion point, that of
 //!   a terminal a strip segment draws half way between its side-1 and side-2 points, so a segment's
 //!   bridged terminals make the bus across its leads. A symbol of a block's level from 2 (drawn through a pin map)
-//!   gives its point three quarters of the way instead, so that a block's level-1 and level-2 bridges along the same
-//!   leads run apart, each with its own dots. Points whose clamps leave the same way and that lie on one line
+//!   gives its point beyond the half-way place, towards its clamp, by [`crate::hops::HOP_RADIUS`], a dot's diameter
+//!   and the wire's width (past the clamp's point where the lead is shorter), so that a block's level-1 and level-2
+//!   bridges along the same leads, their hops and their dots never meet. Points whose clamps leave the same way and that lie on one line
 //!   across those leads (one height for leads that leave up or down, one x for leads that leave left or right) are one
 //!   row; a row of two or more is drawn as a straight line from its first point to its last in the page's
 //!   [`wire_stroke`], and a dot of [`JUNCTION_DOT_RADIUS`] at each of its points, after the junctions. A terminal of
 //!   the bridge in another row or on another page joins no line here; a terminal that is no part of the bridge and
 //!   stands between two of the row is crossed without a dot, the row hopping over its lead (alone or in a segment,
 //!   leaving up, down, left or right) with the crossings' half circle ([`crate::hops::HOP_RADIUS`]) towards the
-//!   clamps, away from that terminal's circle, so the line reads as joining only the dotted leads.
+//!   clamps, away from that terminal's circle, so the line reads as joining only the dotted leads; a drawn wire it
+//!   crosses without joining it is hopped over the same way.
 //! - **Level ties** (doc 08 §6.3): the two symbols of a block of two levels read as one block. Neighbouring symbols of
 //!   one function, one drawn through a pin map, on one height at most three grid steps apart, are joined between
 //!   their bodies, half a grid step above their middle (clear of the numbers beside the bodies and of a bridge across

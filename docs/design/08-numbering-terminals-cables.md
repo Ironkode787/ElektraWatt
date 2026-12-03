@@ -252,10 +252,12 @@ it joins with a connection dot on each.
   circle of the crossings' radius (1 mm, [06](06-tools-algorithms.md)) towards the clamps, away from that terminal's
   circle, whether the terminals stand alone or in a strip segment and whether their leads leave up, down, left or
   right, so the line never reads as joining a lead it passes (the strip's order may set a terminal that is not
-  bridged between two that are).
-- *A block of two levels* (0.3.5). The level-2 symbol's point stands three quarters of the way to its clamp instead
-  of half way, so a level-1 bridge and a level-2 bridge along the same leads run apart, each with its own dots. The
-  two symbols of a block are tied by a
+  bridged between two that are). A wire the line crosses without joining it is hopped over the same way.
+- *A block of two levels* (0.3.5). The level-2 symbol's point stands beyond the half-way place, towards its clamp, by
+  a hop's radius, a dot's diameter and the wire's width: the level-1 line's hop over a level-2 lead stays clear of the
+  level-2 line and its dots, on every terminal form. Where the lead is shorter than that (the QET terminal's lead is
+  one grid step), the level-2 line stands just past the clamp, on the wires leaving it, and hops over the wire of a
+  terminal it passes. The two symbols of a block are tied by a
   short dashed line in pen 0.13 between their bodies, half a grid step above their middle (clear of the numbers beside
   the bodies), so the block reads as one terminal.
 - *Texts keep clear of a bridge.* Each bridge line, a tick to either side, is one of the keep-outs of the layout's

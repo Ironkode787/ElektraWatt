@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use ew_dl::{Brush, Item, ItemKind, Layer, PathEl};
 use ew_ids::{Id, Uuid};
-use ew_scene::page::{BridgeView, JUNCTION_DOT_RADIUS, PageView, RepView, page_display_list};
+use ew_scene::page::{BridgeView, JUNCTION_DOT_RADIUS, PageView, RepView, cp_points, page_display_list};
 use ew_schema::{LibCopy, LibDocument, SymbolDef};
 use ew_text::{builtin, bundled};
 use ew_units::{Nm, Pt2};
@@ -168,7 +168,7 @@ fn a_bridge_hops_over_a_terminal_it_passes_with_the_crossings_half_circle() {
             true,
         ),
     ] {
-        let points = ew_scene::page::cp_points(&v);
+        let points = cp_points(&v);
         let centre = |n: u128| v.reps[n as usize - 1].rep.pos;
         let clamp = |n: u128| points[&(Uuid::from_u128(0xF0 + n), 0)];
         let half = |a: Pt2, b: Pt2| {
@@ -323,4 +323,152 @@ fn the_layout_keeps_texts_off_a_bridge() {
         ..v
     };
     assert!(!keep_out(&plain).iter().any(|k| k.holds(line)));
+}
+
+const NATIVE_TERMINAL: &str = include_str!("../../../../content/symbols/ew.iec.terminal.json");
+
+/// Two blocks of two levels, each a terminal symbol and its level-2 symbol two steps beside it (drawn through a pin
+/// map, CPs 2 and 3), the second block six steps on: `(the page with the level-1 bridge, the page with the level-2
+/// bridge, the page with both)`. Each bridge passes the other level's symbol of the first or the second block. Upright
+/// in a row, or turned a quarter in a column.
+fn two_level_blocks(terminal: &str, grid: ew_units::Grid, turned: bool) -> [PageView; 3] {
+    let LibDocument::Symbol(LibCopy { id, item, .. }) = LibDocument::from_json(terminal).unwrap() else {
+        panic!("not a symbol")
+    };
+    let def = Arc::new(item);
+    let step = grid.at(1).expect("a step").0 - grid.at(0).expect("the origin").0;
+    let rep = |n: u128, function: u128, at: i64, level_two: bool| {
+        let pos = if turned { [step * 20, step * at] } else { [step * at, step * 20] };
+        let mut rep = json!({
+            "id": uuid(n), "functions": [uuid(function)], "page": uuid(PAGE),
+            "symbol": id.as_uuid().hyphenated().to_string(), "pos": pos, "orient": if turned { "r90" } else { "r0" },
+        });
+        if level_two {
+            rep["pin_map"] = json!([
+                {"symbol_cp": 0, "function": uuid(function), "idx": 2},
+                {"symbol_cp": 1, "function": uuid(function), "idx": 3},
+            ]);
+        }
+        RepView {
+            rep: Arc::new(serde_json::from_value(rep).unwrap()),
+            symbol: Some(Arc::clone(&def)),
+            terminal: false,
+            slots: Vec::new(),
+            terminals: Vec::new(),
+            pins: Vec::new(),
+        }
+    };
+    let mut reps = vec![
+        rep(1, 0xF1, 10, false),
+        rep(2, 0xF1, 12, true),
+        rep(3, 0xF3, 16, false),
+        rep(4, 0xF3, 18, true),
+    ];
+    // Each bridged clamp's wire runs straight out of it to a terminal four leads away, as a page draws it.
+    let points = cp_points(&PageView {
+        reps: reps.clone(),
+        grid,
+        ..blank_page(PAGE)
+    });
+    let mut connections = Vec::new();
+    for (k, (f, idx)) in [(0xF1, 0), (0xF1, 2), (0xF3, 0), (0xF3, 2)].into_iter().enumerate() {
+        let (pin, centre) = (points[&(Uuid::from_u128(f), idx)], reps[k].rep.pos);
+        let out = |n: i64| Pt2::new(pin.x + Nm((pin.x.0 - centre.x.0) * n), pin.y + Nm((pin.y.0 - centre.y.0) * n));
+        let n = 0x10 + k as u128;
+        let far = out(5);
+        let mut r = (*rep(n, 0x100 + n, 0, false).rep).clone();
+        r.pos = far;
+        reps.push(RepView {
+            rep: Arc::new(r),
+            ..rep(n, 0x100 + n, 0, false)
+        });
+        let c: ew_schema::Connection = serde_json::from_value(json!({
+            "id": uuid(0x200 + n), "page": uuid(PAGE),
+            "a": {"cp": [uuid(f), idx]}, "b": {"cp": [uuid(0x100 + n), 1]},
+            "route": [[pin.x.0, pin.y.0], [out(4).x.0, out(4).y.0]],
+        }))
+        .unwrap();
+        connections.push(ew_scene::page::ConnectionView {
+            connection: Arc::new(c),
+            marker: None,
+            number: None,
+        });
+    }
+    let level = |idx: u16| BridgeView {
+        clamps: [0xF1, 0xF3]
+            .map(|f| (Id::from_uuid(Uuid::from_u128(f)), idx))
+            .to_vec(),
+    };
+    let page = |bridges: Vec<BridgeView>| PageView {
+        reps: reps.clone(),
+        connections: connections.clone(),
+        bridges,
+        grid,
+        ..blank_page(PAGE)
+    };
+    [page(vec![level(0)]), page(vec![level(2)]), page(vec![level(0), level(2)])]
+}
+
+/// The outlines of a page's bridge items (paths without an entity that are not a block's dashed tie: the bars with
+/// their hops and the dots), each grown by half the wire's stroke.
+fn bridge_items(v: &PageView) -> Vec<ew_units::Rect> {
+    let half = ew_scene::page::wire_stroke(v.grid).width.0 / 2;
+    let list = page_display_list(v, Layer::Wires, bundled(), builtin()).list;
+    list.items
+        .iter()
+        .filter(|i| i.entity.is_none())
+        .filter_map(|i| match &i.kind {
+            ItemKind::Path(p) if !p.stroke.as_ref().is_some_and(|s| s.dash.is_some()) => p.path.bounds(),
+            _ => None,
+        })
+        .map(|b| {
+            ew_units::Rect::from_points(
+                Pt2::new(b.min().x - Nm(half), b.min().y - Nm(half)),
+                Pt2::new(b.max().x + Nm(half), b.max().y + Nm(half)),
+            )
+        })
+        .collect()
+}
+
+/// A block of two levels bridged on both levels, each bridge passing the other level's symbol: no bar, hop or dot of
+/// one level meets one of the other, on the QET terminal and the native one, upright and turned; and with both drawn
+/// each still hops over the lead it passes.
+#[test]
+fn the_two_levels_of_a_bridged_block_never_meet() {
+    for (name, terminal, grid) in [
+        ("qet10", TERMINAL, ew_units::Grid::QET_10PX),
+        ("native", NATIVE_TERMINAL, ew_units::Grid::MM4),
+    ] {
+        for turned in [false, true] {
+            let [one, two, both] = two_level_blocks(terminal, grid, turned);
+            let (a, b) = (bridge_items(&one), bridge_items(&two));
+            assert!(!a.is_empty() && !b.is_empty(), "{name} turned {turned}: both levels draw");
+            for r in &a {
+                for o in &b {
+                    let apart = r.max().x < o.min().x
+                        || o.max().x < r.min().x
+                        || r.max().y < o.min().y
+                        || o.max().y < r.min().y;
+                    assert!(apart, "{name} turned {turned}: level 1 {r:?} meets level 2 {o:?}");
+                }
+            }
+            assert_eq!(
+                bridge_items(&both).len(),
+                a.len() + b.len(),
+                "{name} turned {turned}: both levels drawn together"
+            );
+            let hops = |v: &PageView| {
+                page_display_list(v, Layer::Wires, bundled(), builtin())
+                    .list
+                    .items
+                    .iter()
+                    .filter(|i| i.entity.is_none())
+                    .filter(|i| {
+                        matches!(&i.kind, ItemKind::Path(p) if p.fill.is_none() && p.path.els.iter().any(|e| matches!(e, PathEl::CubicTo(..))))
+                    })
+                    .count()
+            };
+            assert_eq!((hops(&one), hops(&two)), (1, 1), "{name} turned {turned}: a hop on each level");
+        }
+    }
 }
