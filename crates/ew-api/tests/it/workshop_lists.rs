@@ -902,8 +902,8 @@ fn placed_cable_glands_are_on_their_surfaces_assembly_list() {
 
 /// An accessory a part brings is on every paper the part is on (doc 13 §6.1): -101W1 given a gland of the person's own
 /// (OWN-GLD-1, from a library of his own) that names a locknut of his own (OWN-LKN-1) prints the locknut under its
-/// gland's row on the assembly list, with the gland it comes with, and the parts summary prints the locknut on the
-/// pages of its gland; the starter glands' locknuts stand under theirs too.
+/// gland's row on the assembly list, with the gland it comes with, the legend of the gland's page lists it, and the
+/// parts summary prints the locknut on the pages of its gland; the starter glands' locknuts stand under theirs too.
 #[test]
 fn a_glands_locknut_stands_under_it_and_on_its_pages() {
     use ew_schema::{LibDocument, Record};
@@ -968,6 +968,16 @@ fn a_glands_locknut_stands_under_it_and_on_its_pages() {
         all[starter_gland + 1].contains(",EW-GEN-LKN-M16,"),
         "{:#?}",
         &all[starter_gland..]
+    );
+    let legend: Vec<String> = lines(&s, "enclosure_legend")
+        .into_iter()
+        .skip_while(|l| !l.starts_with("heading,Layout 905"))
+        .skip(1)
+        .take_while(|l| !l.starts_with("heading,"))
+        .collect();
+    assert!(
+        legend.iter().any(|l| l.starts_with("data,") && l.contains(",OWN-LKN-1,")),
+        "the gland's page lists its locknut: {legend:#?}"
     );
     let summary = lines(&s, "parts_summary");
     let folios = |number: &str| {

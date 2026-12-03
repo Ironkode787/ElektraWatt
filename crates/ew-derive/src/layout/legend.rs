@@ -265,9 +265,10 @@ fn part_use_where(q: &Q, device: &Device, pred: impl Fn(&Part) -> bool) -> Optio
 /// 4. the placements on the surface's carriers and on the surface itself, by the device's full designation in natural
 ///    order (then the device ID and the placement ID), each with the part use it realises;
 /// 5. the layout-only accessories (doc 12 §5.4's last group): one row per part (and variant) of the brackets
-///    `group_accessories` derives on the surface's rails and of the `unit` accessories of the surface's carriers' parts
-///    (`carrier_accessories`, a duct's cover as long as the duct), the DT empty, the number of brackets plus the
-///    accessories' quantity as the quantity, by part number in natural order (then the part copy's ID and the variant).
+///    `group_accessories` derives on the surface's rails, of the `unit` accessories of the surface's carriers' parts
+///    (`carrier_accessories`, a duct's cover as long as the duct) and of what the parts of rows 4 and 4a bring
+///    (`part_brings`, a gland's locknut), the DT empty, the number of brackets plus the accessories' quantity as the
+///    quantity, by part number in natural order (then the part copy's ID and the variant).
 ///
 /// Positions are 1 … n. Free graphics are never read (FR-LAY-008). Empty for a missing surface.
 pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
@@ -363,7 +364,10 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
         .collect();
     keyed.sort_by(|a, b| (&a.0, a.1, a.2).cmp(&(&b.0, b.1, b.2)));
     keyed.dedup_by_key(|k| k.2);
+    // The parts the rows of the placements and the glands stand for: what they bring is in group 5.
+    let mut placed: Vec<(Id<Device>, PartRef)> = Vec::new();
     for (_, device, p, part) in keyed {
+        placed.extend(part.clone().map(|part| (device, part)));
         push(LegendItem::Placement(p), Some(device), part, Some(Dec3::ONE));
     }
 
@@ -377,6 +381,7 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
             else {
                 continue;
             };
+            placed.extend(g.part.clone().ok().map(|part| (g.cable, part)));
             push(
                 LegendItem::Gland(f),
                 Some(g.cable),
@@ -386,7 +391,8 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
         }
     }
 
-    // 5. The layout-only accessories, one row per part: the end brackets and the carriers' accessories.
+    // 5. The layout-only accessories, one row per part: the end brackets, the carriers' accessories and what the placed
+    // parts bring.
     let mut accessories: Vec<(PartRef, Dec3)> = Vec::new();
     let mut add = |part: &PartRef, qty: Dec3| match accessories.iter_mut().find(|(p, _)| p == part) {
         Some((_, n)) => *n = Dec3(n.0.saturating_add(qty.0)),
@@ -399,6 +405,11 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
     }
     if let Some(d) = &enclosure_device {
         for a in crate::carrier_accessories(q, d, &order) {
+            add(&a.part, a.qty);
+        }
+    }
+    for (device, part) in &placed {
+        for a in crate::part_brings(q, *device, part) {
             add(&a.part, a.qty);
         }
     }

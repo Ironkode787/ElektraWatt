@@ -43,3 +43,5 @@ data,4,-201X7,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,1,
 data,5,-101W1,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide",1,pc
 data,6,-103W1,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide",1,pc
 data,7,-104W1,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",1,pc
+data,8,,Generic,EW-GEN-LKN-M16,"Locknut M16, polyamide",1,pc
+data,9,,Generic,EW-GEN-LKN-M20,"Locknut M20, polyamide",2,pc
