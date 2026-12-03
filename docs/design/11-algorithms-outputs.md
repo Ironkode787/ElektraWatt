@@ -28,7 +28,8 @@ therefore stable under unrelated edits (as FR-CON-013 is for potentials).
   of its own (no tube value set on it, no length typed). It has no cut-list row, no tube markers and no length to be
   missing; the fitting is on the parts list by its own part and on the assembly list in its port ("in port
   -201K1:3"). A person who wants the fitting away from the port, a silencer on a tube, gives the line a tube of its own
-  in Properties (a tube part, a size or a length), and it is a tube again.
+  in Properties (a tube part, a size or a length), and it is a tube again. An interruption point is no port: a fitting
+  drawn behind one stands at the far end of the tube continued through the pair.
 
 @@@ END
 

@@ -58,7 +58,8 @@ pub fn mounts_in_port(def: &FnDef) -> bool {
 /// The end of the fluid line `c` on a fitting that mounts in the port its other end is on ([`mounts_in_port`]), when
 /// the line has no tube of its own (no tube value set on it, no length typed): such a line is the fitting screwed into
 /// that port, no tube, so it is cut, marked and counted as none. `None` for every other line; a person who wants the
-/// fitting away from the port on a tube gives the line a tube of its own.
+/// fitting away from the port on a tube gives the line a tube of its own. An interruption point is no port: a fitting
+/// drawn behind one stands at the far end of the tube that continues there.
 pub fn port_mounted(q: &Q, c: &Connection) -> Option<EndpointKey> {
     let ConnectionKind::Fluid(line) = &c.kind else {
         return None;
@@ -76,7 +77,16 @@ pub fn port_mounted(q: &Q, c: &Connection) -> Option<EndpointKey> {
             .and_then(|x| q.fndefs().get(x.def))
             .is_some_and(|d| mounts_in_port(&d.item))
     };
-    let port = |at: EndpointKey| matches!(at, EndpointKey::Cp(..)) && !fitting(at);
+    let port = |at: EndpointKey| {
+        let EndpointKey::Cp(f, _) = at else {
+            return false;
+        };
+        !fitting(at)
+            && !q
+                .functions()
+                .get(f)
+                .is_some_and(|x| matches!(x.kind, FunctionKind::Ip(_)))
+    };
     match (fitting(a), fitting(b)) {
         (true, false) if port(b) => Some(a),
         (false, true) if port(a) => Some(b),

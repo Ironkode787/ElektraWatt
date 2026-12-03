@@ -10,7 +10,7 @@ use crate::common;
 
 use common::{Fx, LIBRARY, id, uid};
 use ew_derive::{
-    DevicePartLines, Effective, FluidNets, Galleries, LineSource, MediumKey, MediumOrigin, MediumZones, Q,
+    DevicePartLines, Effective, FluidNets, FluidTubes, Galleries, LineSource, MediumKey, MediumOrigin, MediumZones, Q,
     TubePropsOf, TubeSource, node_net, reached_device,
 };
 use ew_model::EndpointKey;
@@ -549,4 +549,59 @@ fn tube_props_matches_workshop_stock_tube_part() {
         Some(Dec3::from_int(10).unwrap())
     );
     assert!(props.colour.is_some());
+}
+
+const SIL_DEF: u128 = 0x830;
+const IP_DEF: u128 = 0x831;
+const IP_SYM: u128 = 0x832;
+const PAGE_2: u128 = 0x11;
+
+/// The physical tubes (`fluid_tubes`, `port_mounted`): a silencer drawn on a valve's exhaust by a line without a tube of its own is screwed into the port, no
+/// tube; a silencer drawn behind an interruption-point pair stands at the far end of the tube continued through the
+/// pair, which an interruption point does not end as if it were a port.
+#[test]
+fn a_silencer_behind_an_interruption_point_stays_on_its_tube() {
+    let mut fx = base();
+    fx.lib_item(
+        "fndef",
+        SIL_DEF,
+        json!({"meta": {}, "category": ["FluidFitting", "Silencer", "Standard"], "contact_kind": "pole",
+               "cps": [port(0, "1", "generic")]}),
+    );
+    fx.lib_item(
+        "fndef",
+        IP_DEF,
+        json!({"meta": {}, "category": ["InterruptionPoint", "Ip", "Fluid"], "contact_kind": "pole",
+               "cps": [port(0, "1", "generic")]}),
+    );
+    fx.symbol(IP_SYM, IP_DEF, json!("origin"), &[(0, 0, 0, 0)]);
+    fx.page(PAGE_2, 2, None, "fluid", &[], "fluid 2");
+    dev(&mut fx, V, "Q", 1, VALVE);
+    dev(&mut fx, C1, "R", 1, SIL_DEF);
+    dev(&mut fx, C2, "R", 2, SIL_DEF);
+    for (n, page, dir) in [(0xd00, PAGE, "source"), (0xd01, PAGE_2, "target")] {
+        fx.push(json!({
+            "$k": "function", "id": uid(n), "def": uid(IP_DEF), "kind": {"ip": {"name": "EX", "direction": dir}},
+        }));
+        fx.rep(n + 0x10, page, IP_SYM, &[n], 0, 0);
+    }
+    // -R1 on exhaust 3, directly; -R2 behind the pair from exhaust 5.
+    line(&mut fx, 0xb10, at(V, 2), at(C1, 0), json!({}));
+    line(&mut fx, 0xb11, at(V, 4), json!({"cp": [uid(0xd00), 0]}), json!({}));
+    fx.push(json!({"$k": "connection", "id": uid(0xb12), "page": uid(PAGE_2), "a": {"cp": [uid(0xd01), 0]},
+                   "b": at(C2, 0), "kind": {"fluid": {}}}));
+    let m = fx.build();
+    let q = Q::new(&m);
+    let tubes: Vec<(Vec<ew_ids::Id<ew_schema::Connection>>, [EndpointKey; 2])> = q
+        .get::<FluidTubes>(())
+        .iter()
+        .map(|t| (t.constituents.clone(), t.ends))
+        .collect();
+    assert_eq!(tubes.len(), 1, "{tubes:?}");
+    assert_eq!(tubes[0].0, [id(0xb11), id(0xb12)], "{tubes:?}");
+    let mut ends = tubes[0].1.to_vec();
+    ends.sort();
+    let mut expected = vec![key(V, 4), key(C2, 0)];
+    expected.sort();
+    assert_eq!(ends, expected, "the tube runs from the exhaust to the silencer behind the pair");
 }
