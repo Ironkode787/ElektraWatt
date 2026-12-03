@@ -432,17 +432,20 @@ impl ShellModel {
         lines
     }
 
-    /// Opens the New project dialog: the template for new projects chosen (else the empty project), the folder of the
-    /// last project (else the projects folder) and a name no folder there has.
+    /// Opens the New project dialog: the template for new projects chosen (else the empty project), the person's
+    /// projects folder whatever was open last (a tutorial's practice project lies under `Tutorials`, where a new
+    /// project was proposed after one), else the folder of the last project, and a name no folder there has.
     pub(super) fn open_new_project(&mut self, discard: bool) -> Outcome {
         let starts = self.start_lines();
         let chosen = starts.iter().position(|l| l.star && l.ok).unwrap_or(0);
         let folder = self
-            .settings
-            .recent
-            .first()
-            .and_then(|r| Path::new(&r.path).parent().map(Path::to_path_buf))
-            .or_else(|| self.config.projects_dir.clone())
+            .config
+            .projects_dir
+            .clone()
+            .or_else(|| {
+                (self.settings.recent.first())
+                    .and_then(|r| Path::new(&r.path).parent().map(Path::to_path_buf))
+            })
             .map(|d| d.to_string_lossy().into_owned())
             .unwrap_or_default();
         let base = strings::text(key!("new-project-default-name"));

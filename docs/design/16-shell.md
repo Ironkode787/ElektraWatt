@@ -400,7 +400,8 @@ project, `not found "<name>"` for each one left out, `starts from "<name>"` or `
 their labels, the two settings with their options, and the privacy line. It prints no folder and no time, so a
 transcript is the same on every machine and day.
 
-**New project** (`file.new`): the name, the folder (Browse…, and the line saying where the project is made), and
+**New project** (`file.new`): the name, the folder (the person's projects folder whatever was open last, never a
+tutorial's `Tutorials`; Browse…, and the line saying where the project is made), and
 Start from with one radio line per start, each saying in words what it brings (Empty project; each company standard;
 Another project…); the company standard used for new projects is chosen first and carries the status badge "used for new
 projects" (16a §6.16) after its name. Also copy its pages and the devices on them appears where the chosen start

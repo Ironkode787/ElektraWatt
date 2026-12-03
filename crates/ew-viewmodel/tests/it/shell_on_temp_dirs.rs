@@ -95,6 +95,25 @@ fn a_new_project_starts_from_the_builtin_basic_project_and_is_saved_at_once() {
     assert_eq!(reopened.page_labels(), ["1", "2"]);
 }
 
+/// New project proposes the person's projects folder, whatever was open last: after a tutorial's practice project under
+/// `Tutorials` it proposed `Tutorials` (and a new project was made there).
+#[test]
+fn new_project_proposes_the_projects_folder_after_a_tutorial() {
+    let tmp = Tmp::new(STEM);
+    let mut shell = tmp.gui();
+    let projects = tmp.0.join("config").join("projects");
+    let practice = projects.join("Tutorials").join("first-page-1");
+    done(&mut shell, "file.new", json!({ "dir": path(&practice) }));
+    done(&mut shell, "file.close", json!({}));
+    done(&mut shell, "file.new", json!({}));
+    let Some(Dialog::NewProject(d)) = shell.dialog() else {
+        panic!("the New project dialog: {:?}", shell.dialog());
+    };
+    assert_eq!(Path::new(&d.folder), projects.as_path());
+    done(&mut shell, "ui.dismiss", json!({}));
+    shell.shutdown();
+}
+
 #[test]
 fn new_project_opens_its_dialog_in_the_gui_and_guards_unsaved_changes() {
     let tmp = Tmp::new(STEM);
