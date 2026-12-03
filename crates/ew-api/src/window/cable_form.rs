@@ -488,25 +488,8 @@ impl Session {
                 Some(command) => command.params,
                 None => json!({}),
             };
-            let mut conductors: Vec<Value> = cores.iter().map(spec).collect();
-            // Preserve shield conductors offered by the cable part when creating a new cable.
-            if let Some(offered) = params.get("conductors").and_then(Value::as_array) {
-                for c in offered
-                    .iter()
-                    .filter(|c| c.get("shield") == Some(&Value::Bool(true)))
-                {
-                    let core = c.get("core").and_then(Value::as_str).unwrap_or_default();
-                    if cores.iter().any(|existing| existing.core == core) {
-                        continue;
-                    }
-                    let mut entry = c.clone();
-                    if let Some(obj) = entry.as_object_mut() {
-                        obj.insert("wires".into(), json!(wires_of(core)));
-                    }
-                    conductors.push(entry);
-                }
-            }
-            params["conductors"] = Value::Array(conductors);
+            // The type's cores are the part's command's conductors, its shields among them ([`Session::cable_type`]).
+            params["conductors"] = Value::Array(cores.iter().map(spec).collect());
             if let Some(tag) = frozen_tag {
                 params["frozen_tag"] = tag;
             }
