@@ -70,12 +70,13 @@ code editors.
 |---|---|---|
 | none or `>` | actions, by label, aliases and ID | "renum" → Renumber devices… Ctrl+Shift+N |
 | `@` | objects: tags, part numbers, potentials, wire IDs (find index) | "@-102F" → -102F1, -102F2 |
-| `#` | pages by folio, title or kind, as the plain search finds them | "#pneu" → 106, 200; "#panel" → 902, 904, 905 |
+| `#` | pages by folio, title, tab or kind, as the plain search finds them | "#pneu" → 106, 200; "#panel" → 902, 904, 905 |
 | `:` | a cell in the project's xref format | ":103-A1" opens folio 103 with A1 centred (FR-UI-039) |
 | `?` | help topics and rule IDs | "?EW-POT-013" |
 
 Without a prefix the search ("Search commands and devices") ranks among the actions the panels of the left rail by
-their names ("Unplaced devices"), the pages by folio, title or kind in words ("panel" → 902, 904, 905, each saying
+their names ("Unplaced devices"), the pages by folio, title, what their tab reads (folio and title, "913 Door") or kind
+in words ("panel" → 902, 904, 905, each saying
 "Page · Panel layout") and the rows of Project properties by their words and the rows they stand under ("rail fixing",
 "hole pitch", each saying "Project properties · Workshop"; Enter shows the project's sheet filtered to the row); a
 row of Project properties ranks a step below an action of as good a match, and a command's name finds the command

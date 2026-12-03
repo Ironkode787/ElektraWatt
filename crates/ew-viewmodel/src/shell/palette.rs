@@ -50,27 +50,29 @@ fn sort(ranked: &mut [Ranked]) {
     });
 }
 
-/// A page as the search lists it, and how well `query` finds it: by its folio, its title (weighing 0.9) or its kind in
-/// words (0.9: "panel" finds 902 Panel layout, "door" the door's page); `None` where none aligns. The plain search and
-/// `#` both read it; its line says that it is a page and of what kind ("Page · Panel layout").
+/// A page as the search lists it, and how well `query` finds it: by its folio or by what its tab reads, its folio and
+/// its title ("913 Door"), by its title (weighing 0.9) or its kind in words (0.9: "panel" finds 902 Panel layout,
+/// "door" the door's page); `None` where none aligns. The plain search and `#` both read it; its line says that it is
+/// a page and of what kind ("Page · Panel layout").
 fn page_hit(query: &str, row: &PageRow) -> Option<(i64, PaletteEntry)> {
     let kind = serde_json::to_value(&row.kind)
         .ok()
         .and_then(|v| v.as_str().map(strings::choice_text))
         .unwrap_or_default();
+    let label = if row.title.is_empty() {
+        row.folio.clone()
+    } else {
+        format!("{} {}", row.folio, row.title)
+    };
     let best = [
         score(query, &row.folio).map(|s| 10 * i64::from(s)),
+        score(query, &label).map(|s| 10 * i64::from(s)),
         score(query, &row.title).map(|s| 9 * i64::from(s)),
         score(query, &kind).map(|s| 9 * i64::from(s)),
     ]
     .into_iter()
     .flatten()
     .max()?;
-    let label = if row.title.is_empty() {
-        row.folio.clone()
-    } else {
-        format!("{} {}", row.folio, row.title)
-    };
     Some((
         best,
         PaletteEntry {
