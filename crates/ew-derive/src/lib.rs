@@ -243,7 +243,7 @@ pub use strip_assembly::{AssemblyItem, AssemblyItemKind, OnRail, StripAssembly, 
 pub use strip_bridges::{BridgeGroup, StripBridges, bridge_groups};
 pub use structure::{
     DevicesByStructure, PageDisplayStructure, PageStructure, ResolvedSlot, ResolvedStructure, SlotSource,
-    StructureOf, StructurePath, would_print_location,
+    StructureOf, StructurePath, list_display_structure, would_print_location,
 };
 pub use tag::{
     DeviceTag, DisplayedTag, MainFunction, MainRep, MainRepRows, Tag, TagSource, cable_core_page,

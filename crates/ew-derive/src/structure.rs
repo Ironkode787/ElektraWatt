@@ -256,6 +256,25 @@ impl Query for PageDisplayStructure {
     }
 }
 
+/// The structure a list's page prints its tags against: its own ([`crate::PageRefStructure`], its section's), and where
+/// that names no location, the location of the project's one cabinet (its one layout space), as a drawn page takes the
+/// location it draws ([`PageDisplayStructure`]): a parts list of a project that lays out +CAB prints +CAB's devices
+/// without it and the others with their location ("+FLD-102H1"). A project of no cabinet or of two takes none.
+pub fn list_display_structure(q: &Q, page: crate::PageRef) -> ResolvedStructure {
+    let own = q.get::<crate::PageRefStructure>(page);
+    if own.node(Aspect::Location).is_some() {
+        return own.as_ref().clone();
+    }
+    let cabinets = crate::layout::laid_locations(q);
+    let mut out = own.as_ref().clone();
+    if let [cabinet] = cabinets.into_iter().collect::<Vec<_>>()[..]
+        && let Some(slot) = resolved_slot(q, cabinet, SlotSource::Explicit)
+    {
+        out.slots.insert(Aspect::Location, slot);
+    }
+    out
+}
+
 /// Whether giving `device` (a strip with its terminals) the location `location` makes its tags print that location on
 /// a page that draws them ([`PageDisplayStructure`]): a page whose own or shown location is another, or one that draws
 /// a device of another location. What Give location's preview says before Apply.
