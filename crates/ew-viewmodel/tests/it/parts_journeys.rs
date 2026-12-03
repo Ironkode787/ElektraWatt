@@ -737,3 +737,54 @@ fn the_sheet_follows_a_change_of_mounting_and_of_kind() {
         open.sheet.messages
     );
 }
+
+/// What the sheet no longer shows is not written: room kept free in front typed for a part on a rail, then Mounts on
+/// made a door cut-out, which has no room in front: Save leaves the part without it (it was written, unseen). A value
+/// the part held for such a row stays as it had it.
+#[test]
+fn a_row_the_sheet_no_longer_shows_is_not_saved() {
+    let tmp = Tmp::new("journey-hidden-row");
+    let mut s = project(&tmp);
+    let front = |s: &mut ShellModel, number: &str| {
+        saved(s, number);
+        let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("opened");
+        open.sheet
+            .row("mech.clearance.front")
+            .map(|r| r.text.clone())
+            .unwrap_or_default()
+    };
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    fill(
+        &mut s,
+        &[
+            ("manufacturer", "Example"),
+            ("part_number", "DEV-1"),
+            ("mech.mount_kind", "ts35x7_5"),
+            ("mech.clearance.front", "20"),
+            ("mech.mount_kind", "door_cutout"),
+        ],
+    );
+    done(&mut s, "parts.save", json!({}));
+    assert_eq!(front(&mut s, "DEV-1"), "", "typed, then no longer shown");
+    // One that has it on its rail keeps it when it moves into the door.
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    fill(
+        &mut s,
+        &[
+            ("manufacturer", "Example"),
+            ("part_number", "DEV-2"),
+            ("mech.mount_kind", "ts35x7_5"),
+            ("mech.clearance.front", "20"),
+        ],
+    );
+    done(&mut s, "parts.save", json!({}));
+    assert_eq!(front(&mut s, "DEV-2"), "20");
+    fill(
+        &mut s,
+        &[("mech.clearance.front", "30"), ("mech.mount_kind", "door_cutout")],
+    );
+    done(&mut s, "parts.save", json!({}));
+    // A part the project holds is saved by its card.
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(front(&mut s, "DEV-2"), "20", "as the part had it");
+}

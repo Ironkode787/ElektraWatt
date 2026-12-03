@@ -391,12 +391,7 @@ impl PartSheet {
     /// Whether the sheet shows the declared row or table `path` (`mech.width`, `accessories`): a part of the draft's
     /// kind has it.
     pub fn shows(&self, path: &str) -> bool {
-        let part = self.of_kind();
-        let list = format!("{path}[].");
-        PART_FIELDS
-            .iter()
-            .filter(|f| f.path == path || f.path.starts_with(&list))
-            .any(|f| f.has.holds(&part))
+        holds(path, &self.of_kind())
     }
 
     /// Whether the rows of group `group` may be changed: a wire's, a ferrule's and a marker's own data on a new part or
@@ -990,8 +985,31 @@ impl Session {
 
     /// The draft's declared rows and tables written into `p` (checked again): a row's value replaces the member, an
     /// empty text leaves it out; a table's rows replace the list, each over the item it was opened from so that the
-    /// members the editor does not show stay. Returns the documents the named library parts need.
+    /// members the editor does not show stay. A row or a table the part as written no longer has (Keep free in front
+    /// of a part moved into the door's cut-out, a device's rows after Kind made it an enclosure) is not written: the
+    /// sheet no longer shows it, so what was typed there is not the person's entry, and the part keeps what it had
+    /// for it. Returns the documents the named library parts need.
     pub(crate) fn apply_rows(&self, draft: &PartSheet, p: &mut Part) -> Result<Vec<Value>, PartDraftError> {
+        let base = p.clone();
+        let docs = self.write_rows(draft, p, &|_| true)?;
+        let written = p.clone();
+        let gone = |path: &str| !holds(path, &written);
+        if draft.rows.iter().any(|d| row_changed(d) && gone(d.path))
+            || draft.tables.iter().any(|d| table_changed(d) && gone(d.path))
+        {
+            *p = base;
+            return self.write_rows(draft, p, &|path| holds(path, &written));
+        }
+        Ok(docs)
+    }
+
+    /// [`Session::apply_rows`] of the rows and tables whose path `shown` takes.
+    fn write_rows(
+        &self,
+        draft: &PartSheet,
+        p: &mut Part,
+        shown: &dyn Fn(&str) -> bool,
+    ) -> Result<Vec<Value>, PartDraftError> {
         let q = self.query();
         let original = serde_json::to_value(&draft.original).unwrap_or(Value::Null);
         let mut json = serde_json::to_value(&*p).unwrap_or(Value::Null);
@@ -999,17 +1017,18 @@ impl Session {
         for d in draft
             .rows
             .iter()
-            .filter(|d| d.text != d.opened && draft.section_editable(d.group))
+            .filter(|d| row_changed(d) && draft.section_editable(d.group) && shown(d.path))
         {
             let value = self
                 .row_value(&q, d.path, &d.ty, above_zero(d.path), &d.text, &mut docs)
                 .map_err(PartDraftError::Field)?;
             set_at(&mut json, d.path, value);
         }
-        for d in draft.tables.iter().filter(|d| {
-            draft.section_editable(d.group)
-                && (d.rows != d.opened || d.origin.iter().enumerate().any(|(i, o)| *o != Some(i)))
-        }) {
+        for d in draft
+            .tables
+            .iter()
+            .filter(|d| draft.section_editable(d.group) && table_changed(d) && shown(d.path))
+        {
             let held = value_at(&original, d.path)
                 .and_then(Value::as_array)
                 .cloned()
@@ -1088,6 +1107,26 @@ impl Session {
         })?;
         Ok(docs)
     }
+}
+
+/// Whether part `part` has the declared row or table `path` (`mech.width`, `accessories`): the declaration's
+/// conditions of one of its fields hold of it.
+fn holds(path: &str, part: &Part) -> bool {
+    let list = format!("{path}[].");
+    PART_FIELDS
+        .iter()
+        .filter(|f| f.path == path || f.path.starts_with(&list))
+        .any(|f| f.has.holds(part))
+}
+
+/// Whether a row's text differs from the one it was opened with.
+fn row_changed(d: &DraftRow) -> bool {
+    d.text != d.opened
+}
+
+/// Whether a table's rows, or their order, differ from those it was opened with.
+fn table_changed(d: &DraftTable) -> bool {
+    d.rows != d.opened || d.origin.iter().enumerate().any(|(i, o)| *o != Some(i))
 }
 
 /// Whether the declared field `path` (a list's item member as `[]`) is a length that must be above zero.
