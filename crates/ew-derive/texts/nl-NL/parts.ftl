@@ -560,6 +560,7 @@ part-says-marker-size = Zonder { $p0 } slaat de controle of de tekst van een mer
 part-says-gland = Een wartel zonder { $p0 } wordt voor geen kabel voorgesteld.
 part-says-gland-nut = Zonder moermaat neemt de wartel 1,4 × zijn schroefdraad.
 part-says-coil = Zonder { $p0 } slaat de controle tegen de uitgang die hem stuurt hem over.
+part-says-positions = De ventielplaatsen van het eiland. Zijn breedte is wat het met alle plaatsen op de rail inneemt, bezet of niet: geef het eiland de breedte die het samengebouwd heeft.
 part-says-fluid = Gelezen door de pneumatische pagina's en hun lijsten.
 part-says-tube = Zonder { $p0 } slaat de controle of de slang op zijn poorten en de druk past hem over.
 part-says-tube-data = Afgedrukt in de slangenlijst.

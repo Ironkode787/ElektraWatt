@@ -449,10 +449,10 @@ fn a_rail_is_measured_from_the_end_nearest_the_datum_corner() {
     );
 }
 
-/// A valve-terminal head module with `sections.fluid.positions` reserves full slot width on its DIN rail
-/// even when valve positions are empty, and updates width without moving the head clip when valves seat.
+/// A valve terminal takes the width its part gives on its rail (doc 11 §3.2), its positions included: nothing is added
+/// for a position, empty or filled by a valve, which mounts on its parent and has no footprint of its own.
 #[test]
-fn valve_island_reserves_empty_positions_on_rail() {
+fn a_valve_terminal_takes_the_width_its_part_gives() {
     let mut fx = fixture(false);
     const P_VT: u128 = 0x690;
     const P_VLV: u128 = 0x691;
@@ -484,20 +484,16 @@ fn valve_island_reserves_empty_positions_on_rail() {
         "carrier": {"carrier": uid(RAIL_H)}, "pose": pose([mm(200), 0], 0)
     }));
 
-    // 0 valves seated: 40 mm head + 4 * 10 mm default empty slot width = 80 mm total; clip stays at head centre (20 mm).
+    // No valve seated: the part's 40 mm, its clip at its centre (20 mm).
     let m0 = fx.build();
     let q0 = Q::new(&m0);
     let (r0, unknown0) = footprint(&q0, PL_VT);
     assert!(!unknown0);
-    assert_eq!(
-        r0.width(),
-        Nm(mm(80)),
-        "head 40 mm + 4 empty slots * 10 mm: {r0:?}"
-    );
-    assert_eq!(r0.min().x, Nm(mm(180)), "head clip anchored at 200 - 20 = 180 mm");
-    assert_eq!(r0.max().x, Nm(mm(260)));
+    assert_eq!(r0.width(), Nm(mm(40)), "the part's width: {r0:?}");
+    assert_eq!(r0.min().x, Nm(mm(180)), "clip anchored at 200 - 20 = 180 mm");
+    assert_eq!(r0.max().x, Nm(mm(220)));
 
-    // Seat one 14 mm valve at position 1: 40 mm head + 14 mm seated + 3 * 14 mm empty = 96 mm total; min.x unchanged.
+    // One 14 mm valve seated at position 1: still the part's 40 mm, in the same place.
     const FNDEF_VLV: u128 = 0x695;
     fx.lib_item(
         "fndef",
@@ -512,10 +508,5 @@ fn valve_island_reserves_empty_positions_on_rail() {
     let m1 = fx.build();
     let q1 = Q::new(&m1);
     let (r1, _) = footprint(&q1, PL_VT);
-    assert_eq!(r1.width(), Nm(mm(96)), "head 40 + 1*14 + 3*14 = 96 mm: {r1:?}");
-    assert_eq!(
-        r1.min().x,
-        Nm(mm(180)),
-        "head left edge does not shift when valves seat"
-    );
+    assert_eq!((r1.min().x, r1.max().x), (Nm(mm(180)), Nm(mm(220))), "{r1:?}");
 }

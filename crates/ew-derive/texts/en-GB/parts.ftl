@@ -563,6 +563,7 @@ part-says-gland = A gland without { $p0 } is proposed for no cable.
 part-says-gland-nut = Without a nut size the gland takes 1.4 × its thread.
 part-says-coil = Without { $p0 } the check against the output that drives it skips it.
 part-says-fluid = Read by the pneumatic pages and their lists.
+part-says-positions = The valve positions the island holds. Its width is what it takes on the rail with every position, filled or not: give the island the width it has assembled.
 part-says-tube = Without { $p0 } the check that the tube fits its ports and the pressure skips it.
 part-says-tube-data = Printed in the tube list.
 part-says-plc = What the PLC configuration makes of the part.

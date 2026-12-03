@@ -625,6 +625,8 @@ const COIL: &[Reader] = &[r_on(
     Has::Solenoids,
 )];
 const FLUID: &[Reader] = &[r(Ft::Fluid, Printed, key!("part-says-fluid"))];
+/// A valve terminal's positions: its width is the part's, its positions included (doc 11 §3.2).
+const POSITIONS: &[Reader] = &[r(Ft::Fluid, Printed, key!("part-says-positions"))];
 const TUBE: &[Reader] = &[r(Ft::TubeFit, Skipped, key!("part-says-tube"))];
 const TUBE_DATA: &[Reader] = &[r(Ft::TubeFit, Printed, key!("part-says-tube-data"))];
 const PLC: &[Reader] = &[r(Ft::Plc, Printed, key!("part-says-plc"))];
@@ -1480,7 +1482,7 @@ pub static PART_FIELDS: &[PartField] = &[
         G::Valve,
         Has::Fluid,
         Shown,
-        FLUID,
+        POSITIONS,
     ),
     f(
         "sections.fluid.pins[].pin",

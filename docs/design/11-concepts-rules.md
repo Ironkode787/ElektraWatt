@@ -377,6 +377,12 @@ flowchart TB
 
   The BOM and the slot table distinguish all of them (FR-FLU-004). Channel states follow the bound coil's device
   state ([10](10-plc-and-bus.md) §3.2, FR-PLC-019).
+- **Width on the rail.** A valve terminal takes the width its part gives: a part that names its positions gives the
+  width it has assembled, every position included, and nothing is added for a position, empty or filled. A valve that
+  mounts on its terminal (`on_parent`) has no footprint of its own; a valve that is a slice on the rail beside its
+  head (the starter's EW-GEN-VLV-3 beside EW-GEN-VTM-1) stands there as an item of its own. A head part whose valves
+  are no slices of their own is given the width the island has assembled (the positions field says so in Parts); the
+  program does not compute it.
 - **Child tags.** The child rule gives `{parent}-{letter}{position}`, the letter being the valve's `TagSpec.letter`
   from the project's identifier set: Q for directional valves in the shipped EN 81346-2:2009 set, which accepts QM
   as an alternative ([03](03-domain-model.md) §8.5, ADR-0026). Normaliser N-FL-2 keeps the counter equal to the

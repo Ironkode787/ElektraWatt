@@ -763,31 +763,9 @@ fn shape(q: &Q, device: &Device, part: Option<&PartRef>) -> Shape {
         None => primary_part(q, device),
     };
     let mech = part.as_ref().and_then(|p| mech_of(q, p.copy));
-    // Reserve full `sections.fluid.positions` width on DIN rails when valve slots are empty (EW-FL-013), so a
-    // partially populated valve island still reserves rail width for its empty positions without shifting when
-    // valves are later seated (clip offset stays at the head module's own `clip_offset`).
-    let extra_valve_width = part
-        .as_ref()
-        .and_then(|p| q.parts().get(p.copy))
-        .and_then(|c| {
-            c.item
-                .sections
-                .fluid
-                .as_ref()
-                .and_then(|f| f.positions)
-                .or_else(|| {
-                    c.item
-                        .sections
-                        .plc
-                        .as_ref()
-                        .and_then(|p| p.positions.as_ref())
-                        .map(|p| p.count)
-                })
-        })
-        .map_or(0i128, |_| empty_valve_slots_width(q, device.id));
     let size = mech.and_then(|m| {
         Some((
-            i128::from(m.width?.0).saturating_add(extra_valve_width),
+            i128::from(m.width?.0),
             i128::from(m.height?.0),
         ))
     });
@@ -807,43 +785,6 @@ fn shape(q: &Q, device: &Device, part: Option<&PartRef>) -> Shape {
         },
         part,
     }
-}
-
-/// Extra DIN-rail width reserved for all valve positions on a valve-terminal module (`sections.fluid.positions`,
-/// EW-FL-013): seated valve/blanking-plate children (which mount `on_parent`) take their own part width (else the
-/// slot width), and each empty slot reserves the width of a seated valve child (or 10 mm default when no valve child
-/// carries a width), so empty slots are never overwritten by neighbouring devices on the rail and filling slots never
-/// shrinks or shifts the head module.
-fn empty_valve_slots_width(q: &Q, module: Id<Device>) -> i128 {
-    const DEFAULT_VALVE_SLOT_WIDTH: i128 = 10_000_000;
-    let slots = q.get::<crate::ValveSlots>(module);
-    if slots.count == 0 {
-        return 0;
-    }
-    let child_width = |d_id: Id<Device>| -> Option<i128> {
-        let d = q.devices().get(d_id)?;
-        let p = primary_part(q, d)?;
-        let w = mech_of(q, p.copy)?.width?.0;
-        (w > 0).then(|| i128::from(w))
-    };
-    let slot_w = slots
-        .slots
-        .iter()
-        .find_map(|s| match s {
-            crate::ValveSlot::Valve { device: v, .. } => child_width(*v),
-            _ => None,
-        })
-        .unwrap_or(DEFAULT_VALVE_SLOT_WIDTH);
-    slots
-        .slots
-        .iter()
-        .map(|s| match s {
-            crate::ValveSlot::Valve { device: d, .. } | crate::ValveSlot::Blank { device: d } => {
-                child_width(*d).unwrap_or(slot_w)
-            }
-            crate::ValveSlot::Empty => slot_w,
-        })
-        .fold(0i128, i128::saturating_add)
 }
 
 /// A point of i128 coordinates as a `Pt2`, `None` outside the `Nm` range.

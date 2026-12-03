@@ -187,7 +187,7 @@ fn the_test_rail_has_four_brackets() {
     );
 }
 
-/// The free lengths (`L − Σ items − Σ brackets`): rail 1 181 mm and rail 2 209.6 mm (470 mm less their devices,
+/// The free lengths (`L − Σ items − Σ brackets`): rail 1 181 mm and rail 2 169.6 mm (470 mm less their devices,
 /// -102F1 being unplaced and the lamps and pushbuttons in the door, and on rail 2 -X1041 with its brackets), the test
 /// rail 336.4 mm (470 mm less the three strips, 93.6 mm, and four brackets).
 #[test]
@@ -200,7 +200,7 @@ fn free_lengths_of_the_rails() {
         let items = rail_items(&q, rail);
         free_length(axis.length, &items, &brackets(&items)) * 10 / MM
     };
-    assert_eq!((free(r1), free(r2), free(rail)), (2210, 1296, 3364));
+    assert_eq!((free(r1), free(r2), free(rail)), (2210, 1696, 3364));
 }
 
 /// The sample's carriers are Rail 1, Rail 2 and Duct 1.
@@ -337,9 +337,9 @@ fn swap_on_rail_1_and_rail_2() {
         .collect();
     assert_eq!(changed, want, "nothing else moved");
     let r2_before = clips(&s, r2);
-    mv(&mut s, q1, 2332, "swap").unwrap();
-    assert_eq!(clip_of(&s, r2, "-201K1-Q1"), 2332);
-    assert_eq!(clip_of(&s, r2, "-201K1-Q2"), 3232);
+    mv(&mut s, q1, 2832, "swap").unwrap();
+    assert_eq!(clip_of(&s, r2, "-201K1-Q1"), 2832);
+    assert_eq!(clip_of(&s, r2, "-201K1-Q2"), 2732);
     let changed: Vec<_> = clips(&s, r2)
         .into_iter()
         .filter(|c| !r2_before.contains(c))

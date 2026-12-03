@@ -45,13 +45,13 @@ data,1,Strip,-X1031,,,,,48.2,30–78.2,,see -X1031 below
 data,2,Device,-104A1,,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O",,100,78.2–178.2,,
 data,3,Device,-104A1-A1,,EW-GEN-DI-1,"PLC digital input card, 8 channels",,25,178.2–203.2,,
 data,4,Device,-104A1-A2,,EW-GEN-DO-1,"PLC digital output card, 8 channels",,25,203.2–228.2,,
-data,5,Device,-201K1,,EW-GEN-VTM-1,"Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs",,80,228.2–308.2,,
-data,6,Device,-201K1-Q1,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,308.2–318.2,,
-data,7,Device,-201K1-Q2,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,318.2–328.2,,
-data,8,Device,-201K1-Q3,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,328.2–338.2,,
-data,9,Device,-201K1-Q4,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,338.2–348.2,,
-data,10,Device,-201X1,,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,,40,348.2–388.2,,
-data,,Gap,,,,,,46.8,388.2–435,,
+data,5,Device,-201K1,,EW-GEN-VTM-1,"Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs",,40,228.2–268.2,,
+data,6,Device,-201K1-Q1,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,268.2–278.2,,
+data,7,Device,-201K1-Q2,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,278.2–288.2,,
+data,8,Device,-201K1-Q3,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,288.2–298.2,,
+data,9,Device,-201K1-Q4,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,298.2–308.2,,
+data,10,Device,-201X1,,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,,40,308.2–348.2,,
+data,,Gap,,,,,,86.8,348.2–435,,
 data,11,Strip,-X1041,,,,,32.6,435–467.6,,see -X1041 below
 data,,Gap,,,,,,2.4,467.6–470,,to the rail's end
 heading,-X1031 · on rail 2 from 30 to 78.2 mm · rail cut to 470 mm · 5 terminals · 48.2 mm with its end brackets,,,,,,,,,,
@@ -73,7 +73,7 @@ heading,"Duct 1 · Mounting plate, page 902 · cut to 470 mm · its centre line 
 data,,Duct,,,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,,40,25–495,,"in holes H1, H2, H3"
 data,,Accessory,,,EW-GEN-COV-40,"Duct cover, 40 mm wide",,,,,with EW-GEN-DUCT-1
 heading,"Mounting plate, page 902, seen from the front · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
-data,1,Device,-101W2,,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",,12,"X 419.2, Y 41",,in hole H10
+data,1,Device,-101W2,,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",,12,"X 421, Y 41",,in hole H10
 data,2,Device,-103W2,,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",,12,"X 489, Y 41",,in hole H11
 heading,"Door, page 904, seen from outside · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
 data,1,Device,-101Q1,,EW-GEN-HDL-1,Door coupling handle for a main switch,,65,"X 170.2, Y 620",,"in holes H1, H2, H8"
