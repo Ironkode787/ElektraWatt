@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Integration tests for cross-layer hooks in `ew-viewmodel`:
-//! - `libraries.update` preview notices carry `UpdatePlan.diff_summary` and `UpdatePlan.device_tags`.
+//! - `libraries.update` preview notices carry each copy's summary under its name, and `UpdatePlan.device_tags`.
 //! - `layout.glands_place` refusal explains the exact `GlandDiagnostics` reason.
 //! - `package.export` produces a package through `package_job_with_plan`.
 //! - `project/[ew.company].notice` and `project/party.panel_builder.name` round-trip via `props.edit`.

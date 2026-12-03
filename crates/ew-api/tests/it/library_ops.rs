@@ -805,7 +805,7 @@ fn an_update_takes_a_renamed_pin_by_its_place_and_keeps_its_wires() {
         .iter()
         .map(ToString::to_string)
         .collect();
-    assert_eq!(notices.len(), 1, "{notices:?}");
+    assert_eq!(notices.len(), 2, "{notices:?}");
     for said in [
         "-101G1: ",
         "+ is now +1",
@@ -814,11 +814,33 @@ fn an_update_takes_a_renamed_pin_by_its_place_and_keeps_its_wires() {
     ] {
         assert!(notices[0].contains(said), "{said}: {notices:?}");
     }
+    // That what is connected stays connected is said once, after the devices.
+    assert_eq!(notices[1], "What is connected to a renamed pin stays connected.");
     s.commit(preview).unwrap();
     assert_eq!(attached_to_g1(&s), before);
     let q = s.query();
     let held = q.parts().get(Id::from_uuid(held_copy("EW-GEN-PSU-1"))).unwrap();
     assert_eq!(held.version.as_str(), "0.1.4");
+}
+
+/// Update library's preview says each thing that changes once, in its part's lines, a pin by the name a person gave it:
+/// the supply's renamed pins read "Pin + is named +1", never by their index, and not a second time as why the change
+/// is major ("CP 3 changes its designation from + to +1").
+#[test]
+fn the_update_plan_names_each_pin_change_once_by_its_name() {
+    let (s, current) = sample_with_the_old_supply();
+    let doc = LibDocument::from_value(with_hash(current)).unwrap();
+    let plan = s.update_from_documents(&[doc], &[]).unwrap();
+    let copy = &plan.copies[0];
+    assert!(copy.title.starts_with("EW-GEN-PSU-1"), "{}", copy.title);
+    let lines: Vec<String> = copy.summary.iter().map(ToString::to_string).collect();
+    assert!(lines.iter().any(|l| l == "Pin + is named +1"), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .all(|l| !l.contains("CP ") && !l.contains("Connection point")),
+        "{lines:?}"
+    );
 }
 
 /// A supply that lost a pin, or whose kept pins changed their places, has no determined place for a renamed pin:

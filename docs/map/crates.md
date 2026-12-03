@@ -1214,7 +1214,7 @@ The window of the desktop program in egui: it paints the shell model of `ew-view
 | `src/parts_place/tables.rs` |  | A declared table of the sheet of Parts (doc 07 §5.4): Comes with, Also sold as, the doors, the holes; its rows as cells by their value types, a row made in passing where the table names parts (New part… of Comes with). |
 | `src/parts_sheet.rs` |  | The components of the sheet of Parts (doc 16a §6.27), each built once: the fields' grid, a sheet field (a value with its unit, read as text until it is changed), a group's heading with its one line. |
 | `src/picker.rs` | large | The device and symbol browser: one overlay for Insert symbol, Insert device, Change symbol, Insert black box and the strip chooser, over a backdrop, the window less `space.6` on each side and most of its height. |
-| `src/preview.rs` |  | The Preview tab (FR-UI-022), restyled to doc 16a §6.23. |
+| `src/preview.rs` | large | The Preview tab (FR-UI-022), restyled to doc 16a §6.23. |
 | `src/print_dialog.rs` |  | The print pre-dialog (doc 16a §6.12): the options on the left on §6.12's form rows, the preview of the print set on the right at the page's aspect ratio, `<n> of <m>` with Previous and Next under it, the stamp visible. |
 | `src/properties.rs` | large | The property grid pane: the shell's sheet drawn as the inline preview card, the header and one block per section with collapsible groups; each row its label, its value or editor, the provenance chip (an icon glyph and words, never colour alone) and its actions. |
 | `src/properties/header.rs` |  | The Properties pane's header: the title of what is shown, its lines, and the chips of its findings by severity. |

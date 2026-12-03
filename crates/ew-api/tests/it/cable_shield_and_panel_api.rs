@@ -147,13 +147,13 @@ fn library_update_plan_exposes_clamp_max_conductors_summary_and_device_tags() {
         plan.copies[0].summary
     );
     let cat = ew_api::catalogue();
-    let en: Vec<String> = plan
-        .diff_summary
+    let en: Vec<String> = plan.copies[0]
+        .summary
         .iter()
         .map(|t| cat.text_or_english(t, "en-GB"))
         .collect();
-    let nl: Vec<String> = plan
-        .diff_summary
+    let nl: Vec<String> = plan.copies[0]
+        .summary
         .iter()
         .map(|t| cat.text_or_english(t, "nl-NL"))
         .collect();

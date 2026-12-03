@@ -1059,14 +1059,15 @@ route-ways-removed = { $count ->
        *[many] { $n } ways of wires { $cabinet } no longer lays are removed: { $wires }
     }
 # Library update preview card diff lines (`UpdatePlan.diff_summary`).
-library-diff-cp-added = Added connection point { $p0 } ({ $p1 })
-library-diff-cp-removed = Removed connection point { $p0 } ({ $p1 })
-library-diff-cp-designation = Connection point { $p0 } designation: { $p1 } → { $p2 }
-library-diff-cp-max-conductors = Connection point { $p0 } ({ $p1 }) maximum wires: { $p2 } → { $p3 }
-library-diff-cp-csa = Connection point { $p0 } ({ $p1 }) cross-section: { $p2 } → { $p3 }
-library-diff-cp-clamp-type = Connection point { $p0 } ({ $p1 }) clamp type: { $p2 } → { $p3 }
-library-diff-cp-terminal-layout = Connection point { $p0 } ({ $p1 }) terminal layout: { $p2 } → { $p3 }
-library-diff-cp-twin-ferrule = Connection point { $p0 } ({ $p1 }) twin ferrule: { $p2 } → { $p3 }
+library-diff-cp-added = Pin { $p0 } is added
+library-diff-cp-removed = Pin { $p0 } goes
+library-diff-cp-designation = Pin { $p0 } is named { $p1 }
+library-diff-cp-max-conductors = Pin { $p0 }, maximum wires: { $p1 } → { $p2 }
+library-diff-cp-csa = Pin { $p0 }, cross-section: { $p1 } → { $p2 }
+library-diff-cp-clamp-type = Pin { $p0 }, clamp type: { $p1 } → { $p2 }
+library-diff-cp-terminal-layout = Pin { $p0 }, terminal layout: { $p1 } → { $p2 }
+library-diff-cp-twin-ferrule = Pin { $p0 }, twin ferrule: { $p1 } → { $p2 }
+library-diff-pin-unnamed = { $p0 } (no name)
 library-diff-field = { $p0 }: { $p1 } → { $p2 }
 library-diff-value-none = none
 library-diff-value-default = default

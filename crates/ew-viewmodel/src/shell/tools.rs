@@ -1986,6 +1986,7 @@ pub(crate) fn preview_notices(notices: &[ew_api::Text]) -> Vec<crate::preview::P
             change: strings::render_with(t, &marked)
                 .split_once(MARK)
                 .map(|(a, b)| (a.to_owned(), b.to_owned())),
+            under: false,
         })
         .collect()
 }

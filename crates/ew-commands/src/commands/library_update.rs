@@ -625,6 +625,18 @@ pub(crate) struct PinMoveOut {
     seen_renamed: BTreeSet<(Id<Function>, u16)>,
 }
 
+impl PinMoveOut {
+    /// The notices of the pins taken by their place: one per device, then once that what is connected to them stays
+    /// connected (it was said with each device).
+    pub(crate) fn take_notices(&mut self) -> Vec<Text> {
+        let mut out = std::mem::take(&mut self.renamed);
+        if !out.is_empty() {
+            out.push(text!("notice-library-update-pins-kept"));
+        }
+        out
+    }
+}
+
 /// The moves of the pins of the functions that use the copy `held` when it becomes `new`, the patterns paired by
 /// designation (`cp_mapping`, with the explicit pairs `explicit`), then a part's or a FnDef's renamed pins by position
 /// (`position_pairs`; a symbol's CPs are named by the FnDef CP they draw, which no position renames): each endpoint
@@ -934,7 +946,8 @@ impl UpdateLibraryCopies {
                 crate::words::list(out.blocked)
             ));
         }
-        Ok((out.remap, out.renamed))
+        let notices = out.take_notices();
+        Ok((out.remap, notices))
     }
 
     /// The closure documents to embed, each checked, given once and not held; refused when a changed copy's new

@@ -168,6 +168,9 @@ pub struct PreviewNotice {
     pub words: String,
     /// The words before the arrow and after it.
     pub change: Option<(String, String)>,
+    /// Whether it stands under the notice before it, which heads it (an updated part's changes under its name): the pane
+    /// indents it.
+    pub under: bool,
 }
 
 /// The Preview tab's state: the lists of the card it was made for.

@@ -834,11 +834,21 @@ impl ShellModel {
         if plan.copies.is_empty() {
             return Outcome::refused(key!("reason-no-updates"));
         }
-        let mut rows: Vec<String> = plan.diff_summary.iter().map(strings::render).collect();
+        // One list per copy: its name, then each thing that changes in it under the name.
+        let notice = |words: String, under: bool| crate::preview::PreviewNotice {
+            words,
+            change: None,
+            under,
+        };
+        let mut rows = Vec::new();
+        for copy in plan.copies.iter().filter(|c| !c.summary.is_empty()) {
+            rows.push(notice(copy.title.clone(), false));
+            rows.extend(copy.summary.iter().map(|t| notice(strings::render(t), true)));
+        }
         if !plan.device_tags.is_empty() {
-            rows.push(strings::format(
-                key!("preview-library-devices"),
-                &[&plan.device_tags.join(", ")],
+            rows.push(notice(
+                strings::format(key!("preview-library-devices"), &[&plan.device_tags.join(", ")]),
+                false,
             ));
         }
         let origin = crate::properties::CardOrigin::Bulk { rows, lead: None };

@@ -75,7 +75,14 @@ impl ShellModel {
             (false, None, false) => return None,
         };
         // The section made for the new page is among the command's notices, which the card shows.
-        let rows = stays.into_iter().collect();
+        let rows = stays
+            .into_iter()
+            .map(|words| crate::preview::PreviewNotice {
+                words,
+                change: None,
+                under: false,
+            })
+            .collect();
         // What moves where: the card's summary leads with it and says what its count of items is made of.
         let symbols = params["reps"].as_array().map_or(0, Vec::len);
         let lead = match (name, params["number"].as_u64(), params["page"].as_str()) {

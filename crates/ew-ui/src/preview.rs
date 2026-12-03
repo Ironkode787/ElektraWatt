@@ -44,6 +44,12 @@ fn row_text(row: &Row) -> String {
 /// `size.preview_list` rows on show, then it scrolls. Returns the height its rows would take while it is closed (0
 /// while open).
 fn list(ui: &mut Ui, title: &str, rows: &[Row], open: bool) -> f32 {
+    list_under(ui, title, rows, &[], open)
+}
+
+/// [`list`] with the rows `under` marks indented under the row before them, which heads them (an updated part's
+/// changes under its name).
+fn list_under(ui: &mut Ui, title: &str, rows: &[Row], under: &[bool], open: bool) -> f32 {
     if rows.is_empty() {
         return 0.0;
     }
@@ -59,7 +65,7 @@ fn list(ui: &mut Ui, title: &str, rows: &[Row], open: bool) -> f32 {
         .auto_shrink([false, true])
         .show_rows(ui, row, rows.len(), |ui, range| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            for r in &rows[range] {
+            for (i, r) in rows.iter().enumerate().take(range.end).skip(range.start) {
                 let width = ui.available_width();
                 // Left-aligned in the row (`add_sized` centred them).
                 ui.allocate_ui_with_layout(
@@ -67,6 +73,9 @@ fn list(ui: &mut Ui, title: &str, rows: &[Row], open: bool) -> f32 {
                     Layout::left_to_right(Align::Center),
                     |ui| {
                         ui.add_space(t.space_4);
+                        if under.get(i).copied().unwrap_or(false) {
+                            ui.add_space(t.space_5);
+                        }
                         let mut job = LayoutJob::default();
                         for (s, c) in r {
                             job.append(
@@ -913,6 +922,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 None => vec![(n.words.clone(), t.text_primary)],
             })
             .collect();
+        let under: Vec<bool> = shell.preview_pane().notices().iter().map(|n| n.under).collect();
         let shown = egui::ScrollArea::vertical()
             .id_salt("preview-lists")
             .auto_shrink([false, false])
@@ -941,7 +951,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 let renumber = card.tags_first() && !tags.is_empty();
                 let mut closed = 0.0;
                 if !notices.is_empty() {
-                    closed += list(ui, strings::text(key!("preview-notices")), &notices, true);
+                    closed += list_under(ui, strings::text(key!("preview-notices")), &notices, &under, true);
                     closed += list(ui, strings::text(key!("preview-entities")), &entities, false);
                     closed += list(ui, strings::text(key!("preview-tags")), &tags, false);
                 } else if renumber {

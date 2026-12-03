@@ -263,10 +263,10 @@ pub enum CardOrigin {
     /// devices… (`numbering.renumber`); its targets and changes are the number of entity changes. Draw ▸ Bond's
     /// `bond.create` (FT row 7 of the G-PP triage) uses the same card with its own reason. Move to page's card says in
     /// `rows`, one line each in the tab's notices, what the move leaves on the page (the selected texts and boxes), and
-    /// in `lead` what moves where.
+    /// in `lead` what moves where; Update library's says in `rows` what changes, each part's lines under its name.
     Bulk {
-        /// What the command leaves as it stands, one line each.
-        rows: Vec<String>,
+        /// What the command leaves as it stands, or what it changes, one notice each.
+        rows: Vec<crate::preview::PreviewNotice>,
         /// What the command does, which the summary leads with, then what its count of items is made of.
         lead: Option<String>,
     },

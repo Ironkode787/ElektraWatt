@@ -83,7 +83,9 @@ nothing in a project changes unseen. A part only in the project is corrected in 
 
 **Update from library** (FR-SYM-016, FR-PRT-014, FR-MAC-010) is a `Cost::Bulk` command previewed on a fork. The
 preview shows:
-- the field diff per copy;
+- the field diff per copy: the copy by its name, under it one line per thing that changes, a pin by its designation
+  (its index only where it has none), a renamed pin once (not again as why the change is major); that what is
+  connected to a renamed pin stays connected is said once;
 - the rendered before/after pages for symbols;
 - the BOM and wire-list `diff_query`;
 - every representation or device touched.

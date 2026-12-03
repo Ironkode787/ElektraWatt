@@ -1044,14 +1044,15 @@ route-ways-removed = { $count ->
        *[many] { $n } lopen van draden die { $cabinet } niet meer legt, worden verwijderd: { $wires }
     }
 # Voorbeeldkaart bibliotheekbijwerking (`UpdatePlan.diff_summary`).
-library-diff-cp-added = Aansluitpunt { $p0 } ({ $p1 }) toegevoegd
-library-diff-cp-removed = Aansluitpunt { $p0 } ({ $p1 }) verwijderd
-library-diff-cp-designation = Aansluitpunt { $p0 } aanduiding: { $p1 } → { $p2 }
-library-diff-cp-max-conductors = Aansluitpunt { $p0 } ({ $p1 }) max. draden: { $p2 } → { $p3 }
-library-diff-cp-csa = Aansluitpunt { $p0 } ({ $p1 }) doorsnede: { $p2 } → { $p3 }
-library-diff-cp-clamp-type = Aansluitpunt { $p0 } ({ $p1 }) klemtype: { $p2 } → { $p3 }
-library-diff-cp-terminal-layout = Aansluitpunt { $p0 } ({ $p1 }) klemlayout: { $p2 } → { $p3 }
-library-diff-cp-twin-ferrule = Aansluitpunt { $p0 } ({ $p1 }) dubbele adereindhuls: { $p2 } → { $p3 }
+library-diff-cp-added = Aansluiting { $p0 } komt erbij
+library-diff-cp-removed = Aansluiting { $p0 } vervalt
+library-diff-cp-designation = Aansluiting { $p0 } heet nu { $p1 }
+library-diff-cp-max-conductors = Aansluiting { $p0 }, max. draden: { $p1 } → { $p2 }
+library-diff-cp-csa = Aansluiting { $p0 }, doorsnede: { $p1 } → { $p2 }
+library-diff-cp-clamp-type = Aansluiting { $p0 }, klemtype: { $p1 } → { $p2 }
+library-diff-cp-terminal-layout = Aansluiting { $p0 }, klemlayout: { $p1 } → { $p2 }
+library-diff-cp-twin-ferrule = Aansluiting { $p0 }, dubbele adereindhuls: { $p1 } → { $p2 }
+library-diff-pin-unnamed = { $p0 } (zonder naam)
 library-diff-field = { $p0 }: { $p1 } → { $p2 }
 library-diff-value-none = geen
 library-diff-value-default = standaard

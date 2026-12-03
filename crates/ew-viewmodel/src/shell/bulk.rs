@@ -202,15 +202,18 @@ impl ShellModel {
         };
         bump(calls, |c| c.preview_entities += 1);
         self.preview.entities = project.session.preview_entities(preview);
-        // A copy of pages says first what it leaves out and what continues outside it; a move what stays.
+        // A copy of pages says first what it leaves out and what continues outside it; a move what stays; an update
+        // what changes.
         self.preview.notices = match &card.origin {
-            CardOrigin::PageCopy { rows, .. } | CardOrigin::Bulk { rows, .. } => rows
+            CardOrigin::PageCopy { rows, .. } => rows
                 .iter()
                 .map(|words| crate::preview::PreviewNotice {
                     words: words.clone(),
                     change: None,
+                    under: false,
                 })
                 .collect(),
+            CardOrigin::Bulk { rows, .. } => rows.clone(),
             _ => Vec::new(),
         };
         self.preview

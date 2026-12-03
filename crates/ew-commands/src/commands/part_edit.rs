@@ -411,7 +411,7 @@ impl Command for EditPartCopy {
             b.run(tx)?;
         }
         Ok(Outcome {
-            notices: out.renamed,
+            notices: out.take_notices(),
             ..Outcome::primary((Kind::Part, primary.cast()))
         })
     }

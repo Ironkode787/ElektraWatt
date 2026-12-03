@@ -154,6 +154,8 @@ pub struct CopyUpdate {
     pub kind: Kind,
     /// The copy ID.
     pub copy: Uuid,
+    /// Its printed name: a part's `<part number> (<manufacturer>)`, else its key or name (the heading of its lines).
+    pub title: String,
     /// The held version.
     pub from: String,
     /// The library's version.
@@ -164,7 +166,8 @@ pub struct CopyUpdate {
     pub fields: Vec<FieldChange>,
     /// Why the change is major.
     pub major_reasons: Vec<String>,
-    /// Structured localized summary of changes (including part/clamp capacity and field changes).
+    /// What changes in it, one line per thing: its pins by their names, its other members, why the change is major
+    /// where no pin's line says it.
     pub summary: Vec<ew_l10n::Text>,
 }
 
@@ -181,8 +184,6 @@ pub struct UpdatePlan {
     pub devices: Vec<Id<Device>>,
     /// The printed tags of those affected devices in natural order (e.g. `-X1011`).
     pub device_tags: Vec<String>,
-    /// Flattened structured localized diff summary lines across `copies`.
-    pub diff_summary: Vec<ew_l10n::Text>,
     /// The representations of those devices' functions and of a changed symbol (in ID order).
     pub representations: Vec<Id<Representation>>,
     /// The component BOM's rows that go, each as its columns, in BOM order; empty when they pair with the rows that
@@ -992,10 +993,11 @@ impl Session {
             devices.extend(d);
             reps.extend(rp);
             let major_reasons: Vec<String> = diff.major_reasons.iter().map(ToString::to_string).collect();
-            let summary = copy_diff_summary(&held_doc, &lib, &diff.fields, &major_reasons);
+            let summary = copy_diff_summary(&held_doc, &lib, &diff.fields, &diff.major_reasons);
             plan_copies.push(CopyUpdate {
                 kind,
                 copy,
+                title: copy_title(q, &held_doc, &[]),
                 from,
                 to,
                 class: diff.class,
@@ -1053,16 +1055,11 @@ impl Session {
             .collect();
         device_tags.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
         device_tags.dedup();
-        let diff_summary: Vec<ew_l10n::Text> = plan_copies
-            .iter()
-            .flat_map(|c| c.summary.iter().cloned())
-            .collect();
         Ok(UpdatePlan {
             command,
             copies: plan_copies,
             devices,
             device_tags,
-            diff_summary,
             representations: reps.into_iter().collect(),
             bom_removed,
             bom_added,
@@ -1140,6 +1137,18 @@ fn field_display_name(member: &str) -> String {
     }
 }
 
+/// A pin as a person named it: its designation, else its index ("3 (no name)").
+fn pin_words(cp: &ew_schema::CpData) -> ew_l10n::Text {
+    let name = cp.designation.as_str();
+    if name.trim().is_empty() {
+        text!("library-diff-pin-unnamed", cp.idx.to_string())
+    } else {
+        ew_l10n::Text::bare(name.to_owned())
+    }
+}
+
+/// What changes at the pins of a part, one line per thing, each pin named as the person named it ([`pin_words`]): by
+/// the name it had where its name changes or it goes.
 fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<ew_l10n::Text> {
     let mut lines = Vec::new();
     let old_by_idx: std::collections::BTreeMap<u16, &ew_schema::CpData> =
@@ -1147,18 +1156,16 @@ fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<ew
     let new_by_idx: std::collections::BTreeMap<u16, &ew_schema::CpData> =
         after.cp_pattern.iter().map(|c| (c.idx, c)).collect();
     for (idx, new) in &new_by_idx {
-        let idx_s = idx.to_string();
-        let desig = new.designation.as_str().to_owned();
+        let pin = pin_words(new);
         let Some(old) = old_by_idx.get(idx) else {
-            lines.push(text!("library-diff-cp-added", idx_s, desig));
+            lines.push(text!("library-diff-cp-added", pin));
             continue;
         };
         if old.designation != new.designation {
             lines.push(text!(
                 "library-diff-cp-designation",
-                idx_s.clone(),
-                old.designation.as_str().to_owned(),
-                desig.clone()
+                pin_words(old),
+                new.designation.as_str().to_owned()
             ));
         }
         if old.max_conductors != new.max_conductors {
@@ -1170,8 +1177,7 @@ fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<ew
             };
             lines.push(text!(
                 "library-diff-cp-max-conductors",
-                idx_s.clone(),
-                desig.clone(),
+                pin.clone(),
                 fmt(old.max_conductors),
                 fmt(new.max_conductors)
             ));
@@ -1186,8 +1192,7 @@ fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<ew
             };
             lines.push(text!(
                 "library-diff-cp-csa",
-                idx_s.clone(),
-                desig.clone(),
+                pin.clone(),
                 fmt(old.csa_min, old.csa_max),
                 fmt(new.csa_min, new.csa_max)
             ));
@@ -1195,8 +1200,7 @@ fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<ew
         if old.clamp_type != new.clamp_type {
             lines.push(text!(
                 "library-diff-cp-clamp-type",
-                idx_s.clone(),
-                desig.clone(),
+                pin.clone(),
                 clamp_type_text(old.clamp_type.as_ref()),
                 clamp_type_text(new.clamp_type.as_ref())
             ));
@@ -1204,8 +1208,7 @@ fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<ew
         if old.side != new.side || old.clamp != new.clamp || old.level != new.level {
             lines.push(text!(
                 "library-diff-cp-terminal-layout",
-                idx_s.clone(),
-                desig.clone(),
+                pin.clone(),
                 terminal_layout_text(old),
                 terminal_layout_text(new)
             ));
@@ -1220,8 +1223,7 @@ fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<ew
             };
             lines.push(text!(
                 "library-diff-cp-twin-ferrule",
-                idx_s,
-                desig,
+                pin,
                 fmt(old.twin_ferrule),
                 fmt(new.twin_ferrule)
             ));
@@ -1229,21 +1231,19 @@ fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<ew
     }
     for (idx, old) in &old_by_idx {
         if !new_by_idx.contains_key(idx) {
-            lines.push(text!(
-                "library-diff-cp-removed",
-                idx.to_string(),
-                old.designation.as_str().to_owned()
-            ));
+            lines.push(text!("library-diff-cp-removed", pin_words(old)));
         }
     }
     lines
 }
 
+/// What changes in one copy, one line per thing: its pins ([`part_clamp_diffs`]), its other members, then why the
+/// change is major in words, but for a pin renamed or gone, which its pin's line says already (it was said twice).
 fn copy_diff_summary(
     held: &LibDocument,
     lib: &LibDocument,
     fields: &[FieldChange],
-    reasons: &[String],
+    reasons: &[ew_l10n::Text],
 ) -> Vec<ew_l10n::Text> {
     let mut out = Vec::new();
     let has_clamp_details = if let (LibDocument::Part(before), LibDocument::Part(after)) = (held, lib) {
@@ -1265,8 +1265,9 @@ fn copy_diff_summary(
             short_val_text(fc.new.as_ref())
         ));
     }
-    for r in reasons {
-        out.push(ew_l10n::Text::bare(r.clone()));
-    }
+    let said = |r: &ew_l10n::Text| {
+        has_clamp_details && matches!(r.key(), "refusal-major-cp-designation" | "refusal-major-cp-gone")
+    };
+    out.extend(reasons.iter().filter(|r| !said(r)).cloned());
     out
 }
