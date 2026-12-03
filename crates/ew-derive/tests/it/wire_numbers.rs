@@ -43,8 +43,8 @@ use std::sync::Arc;
 
 use common::{Fx, id, uid};
 use ew_derive::{
-    CpFlowDistanceOf, CpFlowDistances, CpRef, PhysicalWiresOf, PotentialPartition, Q, WireNumbers, cp_label,
-    orient_wire,
+    ConnWireProps, CpFlowDistanceOf, CpFlowDistances, CpRef, PhysicalWiresOf, PotentialPartition, Q, WireNumbers,
+    cp_label, orient_wire,
 };
 use ew_model::Model;
 use ew_units::{Grid, Pt2};
@@ -1137,4 +1137,79 @@ fn page_wire_numbers_prints_once_per_maximal_connected_run() {
         Some("101.2"),
         "branch carries its own lead wire 101.2"
     );
+}
+
+/// A plain device `n` with one CP, drawn on `page` with its CP at `(x, y)` (nm).
+fn node_at(fx: &mut Fx, n: u128, page: u128, (x, y): (i64, i64)) {
+    fx.device(n + 0x20_000, "K", Some(n as u32));
+    fx.function(n, Some(n + 0x20_000), FN_PLAIN, true);
+    fx.rep(n + REP, page, SYM_PLAIN, &[n], x, y);
+}
+
+/// A supply's wire to four coils drawn as one line with three bevel taps, as the placer leaves a feed to a row of
+/// relays: the feed from G rises to the line, the line runs on to K1, and K2, K3 and K4 each drop from a tap. The
+/// wires are G–K1, K1–K4, K4–K3 and K3–K2. K3–K2 runs through K2's drop (alone), along the line between the first two
+/// taps and through K3's drop; K4–K3 runs alone nowhere. Each wire's number prints once on the page, on a stretch that
+/// wire runs through: K3–K2 on K2's drop, not on K3's as well, and K4–K3 on K3's drop, the drop it runs through that
+/// prints nothing else.
+#[test]
+fn every_wire_of_a_tapped_line_prints_once_on_a_stretch_it_runs_through() {
+    let mut fx = fixture();
+    let y = 34_395_833;
+    let (j1, j2, j3) = (58_208_333, 63_500_000, 66_145_833);
+    node_at(&mut fx, 0x1001, P1, (23_812_500, 63_500_000));
+    for (n, x) in [(0x1011, 111_125_000), (0x1012, 148_166_667), (0x1013, 182_562_500), (0x1014, 219_604_167)] {
+        node_at(&mut fx, n, P1, (x, 55_562_500));
+    }
+    for (n, x, sequence) in [
+        (0x3001, j1, [0x2001, 0x2002, 0x2005]),
+        (0x3002, j2, [0x2002, 0x2003, 0x2006]),
+        (0x3003, j3, [0x2003, 0x2004, 0x2007]),
+    ] {
+        fx.push(json!({
+            "$k": "junction", "id": uid(n), "page": uid(P1), "at": [x, y], "style": {"bevel": {}},
+            "sequence": sequence.map(uid),
+        }));
+    }
+    let cp = |f: u128| json!({"cp": [uid(f), 0]});
+    let junction = |n: u128| json!({"junction": uid(n)});
+    for (n, a, b, route) in [
+        (0x2001, cp(0x1001), junction(0x3001), json!([[23_812_500, 63_500_000], [23_812_500, 68_791_667], [55_562_500, 68_791_667], [55_562_500, y], [j1, y]])),
+        (0x2002, junction(0x3001), junction(0x3002), json!([[j1, y], [j2, y]])),
+        (0x2003, junction(0x3002), junction(0x3003), json!([[j2, y], [j3, y]])),
+        (0x2004, junction(0x3003), cp(0x1011), json!([[j3, y], [111_125_000, y], [111_125_000, 55_562_500]])),
+        (0x2005, cp(0x1012), junction(0x3001), json!([[148_166_667, 55_562_500], [148_166_667, 50_270_833], [j1, 50_270_833], [j1, y]])),
+        (0x2006, cp(0x1013), junction(0x3002), json!([[182_562_500, 55_562_500], [182_562_500, 44_979_167], [j2, 44_979_167], [j2, y]])),
+        (0x2007, cp(0x1014), junction(0x3003), json!([[219_604_167, 55_562_500], [219_604_167, 42_333_333], [j3, 42_333_333], [j3, y]])),
+    ] {
+        fx.push(json!({
+            "$k": "connection", "id": uid(n), "page": uid(P1), "a": a, "b": b, "route": route, "kind": "wire",
+        }));
+    }
+    let m = fx.build();
+    let q = Q::new(&m);
+    let numbers = q.get::<WireNumbers>(());
+    let label = |w| numbers.number(w).map(|n| n.label.clone()).expect("a numbered wire");
+    let printed = q.get::<ew_derive::PageWireNumbers>(id(P1));
+    let through: BTreeMap<u128, Vec<String>> = (0x2001..=0x2007)
+        .map(|c| (c, q.get::<ConnWireProps>(id(c)).iter().map(|(w, _)| label(*w)).collect()))
+        .collect();
+    let wires: std::collections::BTreeSet<&String> = through.values().flatten().collect();
+    assert_eq!(wires.len(), 4, "the four wires of the chain: {through:?}");
+    let mut seen: Vec<String> = Vec::new();
+    for (c, runs) in &through {
+        for number in printed.get(&id(*c)).into_iter().flat_map(|t| t.split(", ")) {
+            assert!(runs.iter().any(|r| r == number), "{number} printed on {c:#x}, which carries {runs:?}");
+            seen.push(number.to_owned());
+        }
+    }
+    seen.sort();
+    let mut all: Vec<String> = wires.into_iter().cloned().collect();
+    all.sort();
+    assert_eq!(seen, all, "each wire once: {printed:?} over {through:?}");
+    // K2's drop carries one wire alone, and prints it; K3's drop carries that wire and K4–K3, which has no stretch
+    // of its own and prints there, the one drop without a number yet.
+    assert_eq!(printed.get(&id(0x2005)), Some(&through[&0x2005][0]), "{printed:?}");
+    let k4_k3 = through[&0x2006].iter().find(|w| **w != through[&0x2005][0]).expect("two wires");
+    assert_eq!(printed.get(&id(0x2006)), Some(k4_k3), "{printed:?} over {through:?}");
 }

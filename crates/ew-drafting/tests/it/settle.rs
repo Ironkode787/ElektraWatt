@@ -398,6 +398,41 @@ fn the_name_of_a_mark_stacked_under_another_stands_in_line_beyond_its_arrow() {
     assert_eq!(find(&settled, alone).rect.top_left(), p(10, 22).plus(above));
 }
 
+/// A chain drawn as one line: the long wire runs from 4 to 40 steps, the short one along it from 4 to 22, where it
+/// leaves down to a pin two steps below. The long wire's number stands on the part only it runs along, the short
+/// one's on the stretch it shares (its own leg is too short for it), and a third wire that rises from that pin
+/// through the line (an edit beside the long wire's own part) moves neither.
+#[test]
+fn a_wire_number_stands_where_no_other_wire_runs_along_it() {
+    let settle = |riser: bool| {
+        let mut b = Page::new(60, 40);
+        b.device("K1", p(22, 9));
+        let pin = b.pin("K1", "1");
+        let (a, c) = (b.junction("a", p(4, 7)), b.junction("c", p(40, 7)));
+        let long = b.wire("long", a, c, &[p(4, 7), p(40, 7)]);
+        let short = b.wire("short", a, pin, &[p(4, 7), p(22, 7), p(22, 9)]);
+        if riser {
+            let top = b.junction("top", p(22, 2));
+            b.wire("riser", pin, top, &[p(22, 9), p(22, 2)]);
+        }
+        let labels = [long, short].map(|w| {
+            b.label(
+                Owner::Wire(w),
+                0,
+                LabelKind::WireNumber,
+                (32, 10),
+                Places::AlongWire,
+            )
+        });
+        let settled = settle_labels(&b.page);
+        labels.map(|l| find(&settled, l).rect)
+    };
+    let [long, short] = settle(false);
+    assert!(long.x0 > s(22) && long.y1 < s(7), "the long wire's own part: {long:?}");
+    assert!(short.x1 < s(22) && short.y1 < s(7), "the short wire's stretch: {short:?}");
+    assert_eq!(settle(true), [long, short], "a riser beside them moves neither number");
+}
+
 /// Wire labels along short segments slide to clear obstacles and fall back to secondary straight stretches
 /// when the longest stretch is blocked.
 #[test]

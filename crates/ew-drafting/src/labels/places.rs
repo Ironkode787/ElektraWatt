@@ -425,8 +425,15 @@ fn mark_places(ground: &Ground<'_>, unit: &Unit, mark: MarkId) -> Vec<Rect> {
 /// twice), then at the stretch's middle and quarters, then sliding offsets down to [`LABEL_CLEAR`] of its ends;
 /// then the same on the other side of the line. With no stretch so long, every straight stretch longest-first offers
 /// sliding offsets across its clear interior (`±HALF`, `±TICKS_PER_STEP`, and tight ends) before collapsing to the
-/// midpoint. Each with whether it is turned.
-fn along_wire(route: &[Pt], (w, h): (Tick, Tick), placed: &[(Rect, bool, Seg)]) -> Vec<(Rect, bool)> {
+/// midpoint. Before all of these, the same places on the parts of the long stretches that no other wire of the page
+/// runs along (`others`: a chain drawn as one line), so that a number stands where its wire is alone. Each with
+/// whether it is turned.
+fn along_wire(
+    route: &[Pt],
+    (w, h): (Tick, Tick),
+    placed: &[(Rect, bool, Seg)],
+    others: &[Seg],
+) -> Vec<(Rect, bool)> {
     let g = LABEL_CLEAR;
     let mut stretches: Vec<(usize, Seg)> = geom::runs(&geom::clean(route))
         .into_iter()
@@ -435,6 +442,13 @@ fn along_wire(route: &[Pt], (w, h): (Tick, Tick), placed: &[(Rect, bool, Seg)]) 
         .collect();
     stretches.sort_by_key(|(i, s)| (-geom::length(*s), *i));
     let need = i64::from(w) + i64::from(NUMBER_ROOM);
+    let mut alone: Vec<(usize, Seg)> = stretches
+        .iter()
+        .flat_map(|&(i, s)| alone_parts(s, others).into_iter().map(move |p| (i, p)))
+        .filter(|(_, s)| geom::length(*s) >= need)
+        .collect();
+    alone.sort_by_key(|(i, s)| (-geom::length(*s), *i));
+    let alone: Vec<Seg> = alone.into_iter().map(|(_, s)| s).collect();
     let long: Vec<Seg> = stretches
         .iter()
         .filter(|(_, s)| geom::length(*s) >= need)
@@ -457,7 +471,7 @@ fn along_wire(route: &[Pt], (w, h): (Tick, Tick), placed: &[(Rect, bool, Seg)]) 
         }
     };
     let mut out: Vec<(Rect, bool)> = Vec::new();
-    for group in [&long, &short] {
+    for group in [&alone, &long, &short] {
         for far in [false, true] {
             for &s in group {
                 let (a, b) = s;
@@ -517,6 +531,39 @@ fn along_wire(route: &[Pt], (w, h): (Tick, Tick), placed: &[(Rect, bool, Seg)]) 
                 }
             }
         }
+    }
+    out
+}
+
+/// The parts of the straight stretch `s` that none of `others` runs along, in order along `s`: `s` itself when
+/// none does.
+fn alone_parts(s: Seg, others: &[Seg]) -> Vec<Seg> {
+    let vertical = s.0.x == s.1.x;
+    let key = |p: Pt| if vertical { p.y } else { p.x };
+    let at = |k: Tick| {
+        if vertical {
+            Pt::new(s.0.x, k)
+        } else {
+            Pt::new(k, s.0.y)
+        }
+    };
+    let mut covered: Vec<(Tick, Tick)> = others
+        .iter()
+        .filter_map(|t| geom::overlap(s, *t))
+        .map(|(a, b)| (key(a), key(b)))
+        .collect();
+    covered.sort_unstable();
+    let (lo, hi) = (key(s.0).min(key(s.1)), key(s.0).max(key(s.1)));
+    let mut out = Vec::new();
+    let mut from = lo;
+    for (a, b) in covered {
+        if a > from {
+            out.push((at(from), at(a)));
+        }
+        from = from.max(b);
+    }
+    if from < hi {
+        out.push((at(from), at(hi)));
     }
     out
 }
@@ -582,7 +629,14 @@ pub(super) fn candidates(
         Owner::Mark(m) => list.extend(mark_places(ground, unit, m).into_iter().map(|r| (r, false))),
         Owner::Wire(w) if unit.along => {
             if let Some(wire) = ground.page.wires.iter().find(|x| x.id == w) {
-                list.extend(along_wire(&wire.route, unit.size, numbers));
+                let others: Vec<Seg> = ground
+                    .page
+                    .wires
+                    .iter()
+                    .filter(|x| x.id != w)
+                    .flat_map(|x| geom::runs(&geom::clean(&x.route)))
+                    .collect();
+                list.extend(along_wire(&wire.route, unit.size, numbers, &others));
             }
         }
         Owner::Wire(_) => {}

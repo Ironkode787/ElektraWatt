@@ -285,15 +285,17 @@ electrical connections to `ew_derive::PageWireNumbers`, and unpaged connections 
 `PageWireNumbers` partitions all drawn electrical connections on the page (non-fluid, non-bridge, non-core
 connections carrying at least one numbered wire and having drawn length > 0) into **maximal connected runs** sharing
 the same first wire in numbering order: two segments with the same first wire belong to one run whenever they meet at
-a shared endpoint (junction or connection point) through segments of that same first wire on the page. Each maximal
-connected run prints its first wire number **once**, on its single longest drawn `Connection` segment (tie-broken
-deterministically by `stretch_geom`, then `Connection` ID); all other split segments in that run carry no label from
-`PageWireNumbers`, eliminating duplicate numbers on T-split trunks (such as `"101.2"`) and across chained bevel drops
-(such as `"101.7"`). Any numbered wire present on at least one drawn segment on the page that has no unshared stretch
-of its own (every segment it traverses on the page is led by an earlier-numbered wire) is appended once after `", "`
-(in numbering order) to the label of its longest run—the run whose segments carrying that wire have the greatest
-combined drawn length, placed on that run's label-bearing segment (tie-broken by the representative segment's length,
-geometry and ID)—so that a copy of the page prints the same numbers. A cable's core prints no wire number, and
+a shared endpoint (junction or connection point) through segments of that same first wire on the page. **Every wire
+prints once on the page, on a segment it runs through.** A run's first wire prints on one of its runs, one with a
+segment that wire runs alone, else the longest, on that run's single longest drawn segment (ties by `stretch_geom`,
+then `Connection` ID); its other runs print nothing of it, so neither a T-split trunk nor two drops parted by a trunk
+of another wire repeat a number. A wire that is no run's first wire (every segment it runs through on the page
+carries an earlier-numbered wire too) prints on a run that carries it, prints nothing yet and reaches a pin (a drop),
+the longest, on its longest segment there; with no such run it is appended after `", "` (in numbering order) to the
+label of the run whose segments carrying it are the longest together. The same page copied prints the same numbers.
+Where wires are drawn along one another (a chain drawn as one line), each number stands on a part of its wire's route
+that no other wire runs along, where one is long enough ([06a](06a-texts-window.md) §5.2). A cable's core prints no
+wire number, and
 `ew_derive::connection_wire` still reports the lead wire of any individual connection when queried directly. It is set
 by `project.settings.set` like the other members (`null`
 removes it), in the window by Draw ▸ Connect ▸ Show wire numbers on the pages and by its checkbox in the Main group of the

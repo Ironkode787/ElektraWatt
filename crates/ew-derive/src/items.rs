@@ -20,10 +20,9 @@
 //!   as-built rule); in a mode, the mode selects the wires and the marker prints effective values (doc 08 §4.5). A
 //!   connection a wire-marker item lists draws no marker of its own; the item draws the group whenever one of its
 //!   connections would show a marker ([`group_marker`]).
-//! - **Wire numbers on the page**: `settings.extra.drawing.wire_numbers`; on, every connection prints the
-//!   number of the wire it stands for ([`connection_number`], [`connection_wire`], [`PageWireNumbers`]), and a wire
-//!   whose stretches on the page are all led by earlier-numbered wires is appended after `", "` on its longest drawn
-//!   stretch on the page; a core prints none (its cable and core name it). A fluid line prints its line tag (FR-FLU-011)
+//! - **Wire numbers on the page**: `settings.extra.drawing.wire_numbers`; on, the page prints the number of every
+//!   wire once ([`connection_number`], [`connection_wire`], [`PageWireNumbers`]), on a stretch it runs through; a core
+//!   prints none (its cable and core name it). A fluid line prints its line tag (FR-FLU-011)
 //!   whenever it has one, under the project's line-tag scheme or frozen, as the Fluid settings promise (the tubes of a
 //!   project tagged by page and counter showed no tag on the page).
 //! - **Group text** (FR-CON-039): the distinct effective cross-sections in list order joined by `/`, then one colour
@@ -492,11 +491,12 @@ pub fn connection_number(q: &Q, c: Id<Connection>) -> Option<String> {
 /// `page_wire_numbers(page)`: the printed wire number label of each electrical connection on `page`
 /// (`drawing.wire_numbers` aside, read by [`connection_number`]). Drawn electrical connections on `page`
 /// (`len > 0`, non-fluid, non-core, non-bridge, with at least one numbered wire) are partitioned into maximal
-/// connected runs sharing the same first wire in numbering order (joined at shared endpoints). Each run prints
-/// its first wire number once, on its single longest drawn segment (tie-broken by `stretch_geom`, then ID).
-/// Any numbered wire present on `page` that is never a run's lead wire is appended once after `", "` (in
-/// numbering order) to the label-bearing segment of the run whose segments carrying that wire have the greatest
-/// combined drawn length. Policy Cold.
+/// connected runs sharing the same first wire in numbering order (joined at shared endpoints). Every wire on the
+/// page prints once, on a stretch it runs through. A run's lead prints on one of its runs, one with a stretch the lead
+/// runs alone, else the longest, on that run's longest stretch (ties by `stretch_geom`, then ID); its other runs print
+/// nothing of it. A wire that leads no run prints on a run that carries it, prints nothing yet and reaches a pin,
+/// longest first, on its longest stretch there that carries it; else it is appended after `", "` (in numbering order)
+/// to the label of the run whose stretches carrying it are the longest together. Policy Cold.
 #[derive(Debug)]
 pub struct PageWireNumbers;
 
@@ -583,9 +583,15 @@ impl Query for PageWireNumbers {
             }
         }
         let mut visited = vec![false; stretches.len()];
-        let mut runs: Vec<(usize, Vec<usize>)> = Vec::new();
-        let mut assigned: BTreeMap<Id<Connection>, Vec<Id<Connection>>> = BTreeMap::new();
-        let mut printed: BTreeSet<Id<Connection>> = BTreeSet::new();
+        // Each run: its lead, its members, and the stretch that carries its label (its longest).
+        let mut runs: Vec<(Id<Connection>, Vec<usize>, usize)> = Vec::new();
+        let longest = |members: &[usize], keep: &dyn Fn(&PageStretch) -> bool| {
+            members
+                .iter()
+                .copied()
+                .filter(|&i| keep(&stretches[i]))
+                .min_by_key(|&i| (Reverse(stretches[i].len), stretches[i].geom, stretches[i].cid))
+        };
         for start in 0..stretches.len() {
             if visited[start] {
                 continue;
@@ -607,46 +613,74 @@ impl Query for PageWireNumbers {
                     }
                 }
             }
-            if let Some(rep) = comp
-                .iter()
-                .copied()
-                .min_by_key(|&i| (Reverse(stretches[i].len), stretches[i].geom, stretches[i].cid))
-            {
-                assigned.insert(stretches[rep].cid, vec![lead]);
-                printed.insert(lead);
-                runs.push((rep, comp));
+            if let Some(rep) = longest(&comp, &|_| true) {
+                runs.push((lead, comp, rep));
             }
         }
 
+        // Every wire prints once on the page. A lead prints on one of its runs: one with a stretch it runs alone, else
+        // its longest; its other runs print nothing of it (two drops a trunk of another wire parts).
+        let mut assigned: BTreeMap<Id<Connection>, Vec<Id<Connection>>> = BTreeMap::new();
+        let mut labelled: Vec<Option<Id<Connection>>> = vec![None; runs.len()];
+        let mut printed: BTreeSet<Id<Connection>> = BTreeSet::new();
         on_page.sort_unstable();
         on_page.dedup();
-        for (_, w) in on_page {
+        for &(_, w) in &on_page {
+            let Some(r) = (0..runs.len()).filter(|&r| runs[r].0 == w).min_by_key(|&r| {
+                let alone = runs[r].1.iter().any(|&i| stretches[i].wires.len() == 1);
+                let rep = &stretches[runs[r].2];
+                (!alone, Reverse(rep.len), rep.geom, rep.cid)
+            }) else {
+                continue;
+            };
+            let cid = stretches[runs[r].2].cid;
+            assigned.insert(cid, vec![w]);
+            labelled[r] = Some(cid);
+            printed.insert(w);
+        }
+        // A wire that leads no run prints on a run that carries it: one that prints nothing yet and reaches a pin
+        // (a drop of its own), on its longest stretch that carries the wire; else appended after `", "` to the label
+        // of the run whose stretches carrying it are the longest together.
+        for &(_, w) in &on_page {
             if printed.contains(&w) {
                 continue;
             }
-            if let Some((rep, _)) = runs
-                .iter()
-                .filter_map(|(rep, members)| {
-                    let sum: i128 = members
+            let carries = |i: usize| stretches[i].wires.iter().any(|(_, x)| *x == w);
+            let chosen = (0..runs.len())
+                .filter_map(|r| {
+                    let sum: i128 = runs[r]
+                        .1
                         .iter()
-                        .filter(|&&i| stretches[i].wires.iter().any(|(_, x)| *x == w))
+                        .filter(|&&i| carries(i))
                         .map(|&i| stretches[i].len)
                         .sum();
-                    (sum > 0).then_some((*rep, sum))
+                    (sum > 0).then_some((r, sum))
                 })
-                .min_by_key(|&(rep, sum)| {
-                    (
-                        Reverse(sum),
-                        Reverse(stretches[rep].len),
-                        stretches[rep].geom,
-                        stretches[rep].cid,
-                    )
-                })
-            {
-                if let Some(list) = assigned.get_mut(&stretches[rep].cid) {
-                    list.push(w);
+                .min_by_key(|&(r, sum)| {
+                    let free_drop = labelled[r].is_none()
+                        && runs[r].1.iter().any(|&i| {
+                            stretches[i]
+                                .ends
+                                .iter()
+                                .any(|e| matches!(e, Some(ew_model::EndpointKey::Cp(..))))
+                        });
+                    let rep = &stretches[runs[r].2];
+                    (!free_drop, Reverse(sum), Reverse(rep.len), rep.geom, rep.cid)
+                });
+            let Some((r, _)) = chosen else {
+                continue;
+            };
+            match labelled[r] {
+                Some(cid) => assigned.entry(cid).or_default().push(w),
+                None => {
+                    if let Some(at) = longest(&runs[r].1, &|s| s.wires.iter().any(|(_, x)| *x == w)) {
+                        let cid = stretches[at].cid;
+                        assigned.insert(cid, vec![w]);
+                        labelled[r] = Some(cid);
+                    }
                 }
             }
+            printed.insert(w);
         }
 
         let mut out = BTreeMap::new();
