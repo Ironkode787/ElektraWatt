@@ -477,3 +477,54 @@ fn gland_accessories_five_step_strip_bracket_and_label_goes() {
         "locknut derived from gland in PartAccessories: {cable_accs:?}"
     );
 }
+
+/// One count of a strip's end brackets, whatever names the bracket part (doc 12 §3.4): the bracket its terminals
+/// declare (step 3), an end clamp added to the strip itself (step 4) and the workshop stock's (step 5) each give the parts
+/// list as many brackets as the rail holds for the strip, for a lone strip (2), a run of two (1 and 2) and a run of three
+/// (1, 1 and 2), and the strip's own end clamp is no line of its own beside them.
+#[test]
+fn every_bracket_source_counts_the_brackets_the_rail_holds() {
+    // (the terminal part, the strip's own members, the project's stock)
+    let sources: [(&str, u128, fn() -> Value, bool); 3] = [
+        ("declared", T_A, || json!({}), false),
+        ("the strip's own end clamp", T_B, || json!({"strip": {"accessories": [{"kind": "end_clamp", "after_seq": 0, "part": {"copy": copy(EB).to_string()}}]}}), false),
+        ("stock", T_B, || json!({}), true),
+    ];
+    for (name, terminal, extra, stock) in sources {
+        for run in 1..=3u128 {
+            let mut fx = base();
+            if stock {
+                fx.project_set("settings", json!({"workshop": {"stock": [{"copy": copy(EB).to_string()}]}}));
+            }
+            // Strips of one 5 mm terminal and its 2 mm end plate side by side, one 10 mm bracket between each two.
+            let mut at: i64 = 20;
+            for k in 0..run {
+                let s = 0xa0 + k * 0x10;
+                strip(&mut fx, s, u32::try_from(k + 1).unwrap(), &[(s + 1, terminal)], extra());
+                place(&mut fx, 0x50 + k, s, at);
+                at += 5 + 2 + 10;
+            }
+            let model = fx.build();
+            let q = Q::new(&model);
+            let rail = q.get::<GroupAccessories>(common::id(RAIL));
+            assert_eq!(rail.len(), usize::try_from(run + 1).unwrap(), "{name}, run of {run}");
+            for k in 0..run {
+                let s = 0xa0 + k * 0x10;
+                let want = if k + 1 == run { 2 } else { 1 };
+                assert_eq!(rail.count_of(common::id(s)), want, "{name}, run of {run}, strip {k}");
+                let lines: Vec<(Dec3, LineSource)> = q
+                    .get::<DevicePartLines>(common::id(s))
+                    .iter()
+                    .filter(|l| l.part == copy(EB))
+                    .map(|l| (l.qty, l.source))
+                    .collect();
+                assert_eq!(
+                    lines,
+                    [(Dec3::from_int(i64::try_from(want).unwrap()).unwrap(), LineSource::Accessory { rail_group: true })],
+                    "{name}, run of {run}, strip {k}"
+                );
+            }
+        }
+    }
+}
+

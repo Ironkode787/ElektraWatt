@@ -190,9 +190,9 @@ impl Query for DevicePartLines {
             _ => None,
         };
         let part_accessories = q.get::<PartAccessories>(*key);
+        // The strip's end bracket, counted by the rails as `part_accessories`' rail-group line (`bracket_count`).
         let promoted_bracket_part = strip_bracket(q, dev)
             .filter(|b| !matches!(b.from, BracketFrom::PartUse(_)))
-            .filter(|_| part_accessories.iter().any(|a| a.per == AccessoryPer::RailGroup))
             .map(|b| b.part.copy);
         for (i, u) in dev.parts.iter().enumerate() {
             let by_metre = parts
@@ -233,8 +233,7 @@ impl Query for DevicePartLines {
                     || parts
                         .get(a.part.copy)
                         .is_some_and(|c| c.item.kind == PartKind::EndBracket);
-                // When `strip_bracket` promotes an end clamp into `PartAccessories` (`RailGroup`), do not
-                // double-count it as a `StripAccessory` line.
+                // An end clamp of the strip's bracket part is counted by the rails (`RailGroup`), not once per entry.
                 if is_end_clamp && promoted_bracket_part == Some(a.part.copy) {
                     continue;
                 }

@@ -311,8 +311,8 @@ fn component_rows_are_ordered_and_numbered() {
     // Unplaced rows follow the placed ones by legend rank.
     assert!(out[7..11].iter().all(|r| r.pages.is_empty()));
     // A layout-only accessory sorts with the legend rows although its strip is placed (
-    // 26, 27); it keeps the pages of its devices.
-    assert_eq!(out[11].pages, [PageRef::Drawn(id(PAGE103))]);
+    // 26, 27); the strip's end brackets print the panel pages of the rails holding them: none, on no rail.
+    assert!(out[11].pages.is_empty(), "{:?}", out[11].pages);
 }
 
 #[test]
@@ -336,21 +336,25 @@ fn terminals_aggregate_with_devices_in_natural_tag_order() {
     assert_eq!(pt.pages, [PageRef::Drawn(id(PAGE103))]);
 }
 
+/// The strip's own end clamps are its end brackets, counted as every strip's brackets are (doc 12 §3.4): two for a strip
+/// on no rail, one line, whatever number of entries the strip holds.
 #[test]
-fn strip_accessories_are_rows_of_the_strip() {
+fn a_strips_own_end_clamps_are_its_end_brackets() {
     let m = fixture().build();
     let q = Q::new(&m);
-    let lines = q.get::<DevicePartLines>(id(0x1200));
-    assert_eq!(lines.len(), 2);
-    assert!(lines.iter().all(|l| l.source == LineSource::StripAccessory));
-    assert!(lines.iter().all(|l| l.qty == Dec3::ONE && !l.configured));
+    let lines: Vec<(Dec3, LineSource)> = q
+        .get::<DevicePartLines>(id(0x1200))
+        .iter()
+        .map(|l| (l.qty, l.source))
+        .collect();
+    assert_eq!(lines, [(Dec3(2_000), LineSource::Accessory { rail_group: true })]);
 
     let out = rows(&fixture(), BomMode::Component);
     let eb = row(&out, "C-EB");
     assert_eq!(eb.qty, Dec3(2_000));
     assert_eq!(eb.devices, [id(0x1200)]);
-    // The strip has no segment: it is placed through its first terminal (terminal 2 on page 103).
-    assert_eq!(eb.pages, [PageRef::Drawn(id(PAGE103))]);
+    // End brackets print the panel pages of their rails: none for a strip on no rail.
+    assert!(eb.pages.is_empty(), "{:?}", eb.pages);
 }
 
 #[test]

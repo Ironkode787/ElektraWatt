@@ -414,6 +414,13 @@ pub fn placed_brackets(q: &Q, strip: Id<Device>) -> Option<(usize, BTreeSet<Id<M
     (count > 0).then_some((count, surfaces))
 }
 
+/// How many end brackets a strip takes, whatever names its bracket part ([`strip_bracket`]): on a rail those its rails
+/// give it ([`placed_brackets`], 0 where its run gives it none), on no rail two. The one count of the parts list, the
+/// assembly list and the legend.
+pub fn bracket_count(q: &Q, strip: Id<Device>) -> usize {
+    placed_brackets(q, strip).map_or(2, |(n, _)| n)
+}
+
 /// `part_accessories(device)`: every accessory of a device (see the module documentation), in order: the `unit`
 /// accessories of its part uses (`Device.parts` order), those of its enclosures' carriers, then for a strip its `strip`
 /// accessories and its end brackets (`rail_group`: the brackets the rails attribute to it, two on no rail, each of the
@@ -468,8 +475,8 @@ impl Query for PartAccessories {
             &crate::bom::enclosure_carriers(q, *key),
         ));
         out.extend(strip_accessories(q, &dev));
-        if let Some(b) = strip_bracket(q, &dev) {
-            let n = placed_brackets(q, *key).map_or(2, |(n, _)| n);
+        if let Some(b) = strip_bracket(q, &dev).filter(|_| bracket_count(q, *key) > 0) {
+            let n = bracket_count(q, *key);
             let n = Dec3::from_int(i64::try_from(n).unwrap_or(i64::MAX)).unwrap_or(Dec3(i64::MAX));
             if let Some(DeclaredBracket { of, qty, kind, with }) = b.declared {
                 out.push(DerivedAccessory {
@@ -481,7 +488,7 @@ impl Query for PartAccessories {
                     kind,
                     after: None,
                 });
-            } else if matches!(b.from, BracketFrom::Stock) {
+            } else if matches!(b.from, BracketFrom::Stock | BracketFrom::StripAccessory(_)) {
                 let of = b.part.copy;
                 out.push(DerivedAccessory {
                     part: b.part,
