@@ -145,7 +145,7 @@ impl Session {
         }
     }
 
-    /// The part of the open sheet as its texts give it now, else as it was opened.
+    /// The part of the open sheet as its texts give it now, else as they last read ([`Session::reread`]).
     pub fn sheet_part(&self, sheet: &PartSheet) -> Part {
         if (sheet.new || sheet.own)
             && let Ok(p) = self.sectioned_item(sheet)
@@ -154,7 +154,15 @@ impl Session {
         }
         self.draft_part(sheet)
             .map(|(p, _)| p)
-            .unwrap_or_else(|_| sheet.original.clone())
+            .unwrap_or_else(|_| sheet.read.clone())
+    }
+
+    /// After a change of the open sheet: the part as its texts give it now becomes the one they last read, which the
+    /// sheet's rows and groups and Ready for follow; while a text does not read, the last one stays.
+    pub fn reread(&self, sheet: &mut PartSheet) {
+        if self.sheet_reads(sheet) {
+            sheet.read = self.sheet_part(sheet);
+        }
     }
 
     /// Whether the open sheet's texts read as a part: where they do not (a field typed wrong, a table row not filled

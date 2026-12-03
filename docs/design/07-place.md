@@ -197,7 +197,10 @@ cut-out); the cards are declared once, as the starts of the place, and a form th
 start (a bus cable, a plug, a station's card).
 
 The answer decides what the sheet asks for, and nothing else is asked. The kind may be changed later while no device
-uses the part; what the new kind has no field for is named before Save and goes with it.
+uses the part; what the new kind has no field for is named before Save and goes with it. The sheet follows the draft
+as it is typed: its groups, its fields and Ready for ask of the part as its texts last read (`PartSheet::read`), so a
+change of the kind, the mounting, the pins or a section shows and hides the fields that depend on it at once (a part
+moved into the door's cut-out loses Keep free in front).
 
 Two more ways start a part, and both end on the same sheet:
 

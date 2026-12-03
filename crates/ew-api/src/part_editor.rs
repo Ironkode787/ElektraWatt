@@ -146,6 +146,9 @@ pub struct PartSheet {
     /// from the network ports. Make my own from it… sets it, Use the program's symbol again empties it.
     pub bus_symbol: String,
     pub(crate) original: Part,
+    /// The part as its texts last read ([`Session::reread`]): what the declaration's conditions ask of (the rows and
+    /// groups the sheet shows, [`PartSheet::shows`]) and what Ready for reads, as the person changes the draft.
+    pub(crate) read: Part,
     pub(crate) manufacturer: (LibRef, Vec<Value>),
 }
 
@@ -931,6 +934,7 @@ impl Session {
             drawn_faces: drawn_faces(q, copy, p),
             fndef: None,
             manufacturer: (p.manufacturer.clone(), Vec::new()),
+            read: c.item.clone(),
             original: c.item,
         }
     }

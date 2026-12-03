@@ -241,9 +241,6 @@ pub struct OpenSheet {
     /// the kinds it can name ([`ew_api::kinds_named`]), his own first, the part itself not among them; each as its part
     /// number, which the field takes, and its row in words.
     pub named: Vec<(&'static str, Vec<(String, String)>)>,
-    /// The part as its texts last read: what its schematic picture shows while a field's text does not read or a table
-    /// row is not filled in yet (a hole just added emptied the picture of a new part).
-    pub read: ew_api::symbols::schema::Part,
 }
 
 impl OpenSheet {
@@ -814,15 +811,15 @@ impl ShellModel {
     }
 
     /// Opens `sheet` in the place, where it lives.
-    pub(crate) fn open_sheet(&mut self, sheet: PartSheet, bus_part: Option<BusPart>) {
+    pub(crate) fn open_sheet(&mut self, mut sheet: PartSheet, bus_part: Option<BusPart>) {
         let Some(session) = self.parts_session() else {
             return;
         };
+        session.reread(&mut sheet);
         let lives = session.sheet_lives(&sheet);
         let mine_too =
             lives == Lives::OnlyHere && sheet.source.is_some_and(|(_, item)| session.in_my_parts(item));
-        let read = session.sheet_part(&sheet);
-        let missing = missing_words(&session.names_missing(&read));
+        let missing = missing_words(&session.names_missing(sheet.read()));
         let lacks = session.sheet_lacks(&sheet);
         let ready = session.sheet_ready(&sheet);
         let used_by = if sheet.new {
@@ -864,7 +861,6 @@ impl ShellModel {
                 changed: false,
                 read_only,
                 named,
-                read,
             });
         }
     }
@@ -1288,10 +1284,10 @@ impl ShellModel {
             // While a field's text does not read, or a table row is not filled in yet, Ready for stays as it was: it
             // says what the part lacks, not what the part as it was opened lacks (and the sheet does not jump).
             if session.sheet_reads(&open.sheet) {
+                session.reread(&mut open.sheet);
                 open.lacks = session.sheet_lacks(&open.sheet);
                 open.ready = session.sheet_ready(&open.sheet);
-                open.read = session.sheet_part(&open.sheet);
-                open.missing = missing_words(&session.names_missing(&open.read));
+                open.missing = missing_words(&session.names_missing(open.sheet.read()));
             }
             open.piece_symbols = piece_symbols_of(session, &open.sheet);
         }
@@ -2077,7 +2073,7 @@ impl ShellModel {
         let last = (self.parts.as_deref())
             .and_then(|p| p.sheet.as_ref())
             .filter(|o| o.sheet.copy == sheet.copy && !session.sheet_reads(sheet))
-            .map(|o| &o.read);
+            .map(|o| o.sheet.read());
         // A part drawn as a box: its box with its pins, as the page lays it out; else its pieces' symbols.
         sheet.box_picture().or_else(|| match last {
             Some(part) => session.part_schematic(part),

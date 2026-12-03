@@ -1635,6 +1635,7 @@ fn cabinet_rows(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Eve
         .iter()
         .filter(|r| {
             r.group == Group::Cabinet
+                && d.shows(r.path)
                 && r.path != "mech.front_shape"
                 && !KEEP_FREE.iter().any(|(path, _)| *path == r.path)
         })
@@ -1657,13 +1658,15 @@ const KEEP_FREE: [(&str, strings::Key<'static>); 5] = [
 ];
 
 /// The room kept free round the part (doc 16a §6.27): one line, above, below, left, right and, for a part behind the
-/// door, in front, in millimetres; a side the part does not declare is left out.
+/// door, in front, in millimetres; a side the part does not have as its texts read now ([`ew_viewmodel::ew_api::PartSheet::shows`]) is left
+/// out.
 fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>) -> bool {
     let t = theme::current(ui.ctx());
     let d = &e.sheet;
     let sides = KEEP_FREE;
     let rows: Vec<_> = sides
         .iter()
+        .filter(|(path, _)| d.shows(path))
         .filter_map(|(path, word)| d.rows.iter().find(|r| r.path == *path).map(|r| (r, *word)))
         .collect();
     if rows.is_empty() {

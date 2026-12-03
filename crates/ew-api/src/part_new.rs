@@ -154,6 +154,7 @@ impl Session {
             drawn_faces: Vec::new(),
             fndef: None,
             manufacturer: (original.manufacturer.clone(), Vec::new()),
+            read: original.clone(),
             original,
         })
     }

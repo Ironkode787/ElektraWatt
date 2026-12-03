@@ -373,10 +373,16 @@ impl PartSheet {
             .collect()
     }
 
-    /// The part as opened, of the kind its Kind field says now: what the declaration's [`ew_derive::part_fields::Has`]
-    /// asks of it.
+    /// The part as its texts last read ([`crate::Session::reread`]).
+    pub fn read(&self) -> &Part {
+        &self.read
+    }
+
+    /// The part as its texts last read, of the kind its Kind field says now: what the declaration's
+    /// [`ew_derive::part_fields::Has`] asks of it (its kind, its mounting, its pins, its sections), so the sheet follows
+    /// a change of any of them as it is typed.
     fn of_kind(&self) -> Part {
-        let mut part = self.original.clone();
+        let mut part = self.read.clone();
         part.kind = serde_json::from_value::<PartKind>(Value::String(self.text("kind").to_owned()))
             .unwrap_or(PartKind::Unknown(Value::Null));
         part

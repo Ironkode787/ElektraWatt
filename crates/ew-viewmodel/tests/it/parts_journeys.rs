@@ -694,3 +694,43 @@ fn another_part_opened_while_a_saves_card_waits_asks_first() {
     let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("a sheet");
     assert_eq!(open.sheet.text("part_number"), "CARD-2");
 }
+
+/// A sheet follows its draft, not the part as it was opened: Mounts on made a door cut-out, the room kept free in front
+/// of the part is gone (the closed door clears only what stands behind it); Kind made Enclosure, Ready for says what a
+/// cabinet lacks at once (it kept the device's until the part was opened again).
+#[test]
+fn the_sheet_follows_a_change_of_mounting_and_of_kind() {
+    let tmp = Tmp::new("journey-follows");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    fill(
+        &mut s,
+        &[
+            ("manufacturer", "Example"),
+            ("part_number", "DEV-1"),
+            ("mech.mount_kind", "ts35x7_5"),
+        ],
+    );
+    let sheet = |s: &ShellModel| {
+        s.parts_place()
+            .and_then(|p| p.sheet.as_ref())
+            .expect("the sheet")
+            .clone()
+    };
+    assert!(sheet(&s).sheet.shows("mech.clearance.front"), "on a rail, behind the door");
+    fill(&mut s, &[("mech.mount_kind", "door_cutout")]);
+    assert!(
+        !sheet(&s).sheet.shows("mech.clearance.front"),
+        "in the door's cut-out"
+    );
+    let features = |s: &ShellModel| -> Vec<Feature> { sheet(s).ready.iter().map(|r| r.feature).collect() };
+    assert!(!features(&s).contains(&Feature::Cabinet), "{:?}", features(&s));
+    fill(&mut s, &[("kind", "enclosure")]);
+    let open = sheet(&s);
+    assert!(
+        features(&s).contains(&Feature::Cabinet) && !features(&s).contains(&Feature::RailFit),
+        "{:?} {:?}",
+        features(&s),
+        open.sheet.messages
+    );
+}
