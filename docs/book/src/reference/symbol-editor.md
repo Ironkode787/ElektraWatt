@@ -147,7 +147,7 @@ arranged once you made your own from it.
 **Done** and **To the part** give the part's sheet the box; nothing is saved until the part is. A box you arranged keeps
 its layout, so **Draw ▸ Place ▸ Device from part…** places its box with one click, laid out as you drew it; on the page its
 edges and pins can still be dragged. A box nobody arranged keeps none: the browsers picture it laid out as Arrange…
-would, Place puts it down with one click in that layout (a PLC card in its row of channels), its edges dragged
+would, Place, and Place here in a station's view, put it down with one click in that layout (a PLC card in its row of channels), its edges dragged
 afterwards, and saving another field of the part changes none of its boxes. **Draw ▸ Place ▸ Black box…** draws a
 part's box by its two corners. Where boxes of the part are drawn already, Save's card names each box it draws
 anew, and its Apply redraws them in one undo step. A PLC card takes its pins from its channels, a bus device its box on

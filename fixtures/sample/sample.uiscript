@@ -723,9 +723,11 @@
 {"action":"plc.module_place","params":{}}
 {"action":"nav.goto","params":{"text":"104-B13"}}
 {"action":"canvas.activate","params":{}}
-{"action":"nav.goto","params":{"text":"104-C15"}}
-{"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
+{"action":"canvas.activate","params":{}}
+{"action":"nav.goto","params":{"text":"104-C15"}}
+{"action":"box.grip","params":{"grip":2}}
+{"action":"select.set","params":{"refs":[]}}
 {"action":"plc.rack_editor","params":{"station":"tag:-104A1"}}
 {"action":"plc.rack_next","params":{"step":"draw","folio":"104"}}
 {"action":"ui.dismiss","params":{}}
@@ -997,9 +999,11 @@
 {"action":"plc.module_place","params":{"device":"tag:-201K1"}}
 {"action":"cursor.set","params":{"x_mm":208.114,"y_mm":129.828}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"x_mm":234.209,"y_mm":150.705}}
-{"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":234.209,"y_mm":150.705}}
+{"action":"box.grip","params":{"grip":2}}
+{"action":"select.set","params":{"refs":[]}}
 {"action":"tool.wire","params":{}}
 {"action":"cursor.set","params":{"pin":"-201K1:L+"}}
 {"action":"canvas.activate","params":{}}

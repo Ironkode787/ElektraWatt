@@ -85,7 +85,8 @@ The exchange of the hardware and the tags with the PLC software is at the end of
    PLC of the project has is refused.
 
 A part of a station that no page draws yet has **Place here** on its row in the PLC panel and on its card's menu: on
-an electrical page its box hangs on the pointer, on a bus page its bus ports, on a fluid page a valve terminal's
+an electrical page its box hangs on the pointer and one click places it, as **Draw ▸ Place ▸ Device from part…**
+places the part, on a bus page its bus ports, on a fluid page a valve terminal's
 positions. On another page the entry is greyed with the page to open.
 
 A station part placed straight from the device browser opens its rack in a tab at once; `Esc` goes back to the page,

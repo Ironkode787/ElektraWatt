@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A PLC card's box is laid out in one row whichever way it is placed (doc 10 §3.6): Insert device and Place by two
-//! corners,
-//! the Black box tool with the part, and Place here from the station view each give the box Draw on a page
-//! gives, its channel pins on one edge.
+//! A PLC card's box is laid out in one row whichever way it is placed (doc 10 §3.6): Insert device, Place and Place
+//! here from the station view by one click, the Black box tool with the part by two corners, each give the box Draw
+//! on a page gives, its channel pins on one edge.
 
 use crate::common::{Tmp, click_at, done, grid_point, new_project, tables};
 use ew_viewmodel::ew_api::geometry::Dir;
@@ -58,6 +57,13 @@ fn two_corners(s: &mut ShellModel, a: (i64, i64), b: (i64, i64)) {
     click_at(s, pa);
     click_at(s, pb);
     done(s, "tool.select", json!({}));
+}
+
+/// One click at the grid point `a`: a part that gives its box places it there.
+fn one_click(s: &mut ShellModel, a: (i64, i64)) {
+    let pa = grid_point(s, a);
+    click_at(s, pa);
+    done(s, "tool.select", json!({}));
     if s.station_tab().is_some() {
         done(s, "ui.dismiss", json!({}));
     }
@@ -85,10 +91,10 @@ fn a_card_placed_any_way_is_laid_out_in_one_row_as_draw_on_a_page_lays_it() {
         "Draw on a page puts an input card's channel pins on its upper edge: {drawn:?}"
     );
 
-    // Insert device and Place: the part has no symbol of its own, so its box is dragged by two corners.
+    // Insert device and Place: the part has no symbol of its own; its pins give its box, placed by one click.
     let before = boxes(&s);
     done(&mut s, "place.pick", json!({"part": "EW-GEN-DI-1"}));
-    two_corners(&mut s, (10, 10), (30, 14));
+    one_click(&mut s, (10, 10));
     assert_eq!(new_box(&s, &before), drawn, "Insert device and Place");
 
     // The Black box tool with the part.
@@ -109,7 +115,7 @@ fn a_card_placed_any_way_is_laid_out_in_one_row_as_draw_on_a_page_lays_it() {
     done(&mut s, "plc.rack_editor", json!({"station": "tag:-1A1"}));
     done(&mut s, "plc.rack_select", json!({"slot": 2}));
     done(&mut s, "plc.module_place", json!({}));
-    two_corners(&mut s, (10, 44), (20, 50));
+    one_click(&mut s, (10, 44));
     assert_eq!(new_box(&s, &before), drawn, "Place here");
     s.shutdown();
 }

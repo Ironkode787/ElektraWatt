@@ -313,8 +313,8 @@ pub struct BlackBoxTool {
     slots: Option<u16>,
     /// A multipin valve terminal's plug: one click places its box sized by its pins, down its two sides.
     pins: bool,
-    /// Whether a part without a symbol of its own armed the tool from the Place tool: the hint says that it is drawn as
-    /// a box.
+    /// Whether a part without a symbol of its own is placed as a device (Place, Insert device, the station view's
+    /// Place here), not drawn with the Black box tool: its pins give its box, one click places it.
     drawn_as_box: bool,
 }
 
@@ -334,7 +334,7 @@ impl BlackBoxTool {
         }
     }
 
-    /// The tool drawing a part that has no symbol of its own, armed by the Place tool: its hint says so.
+    /// The tool placing a part that has no symbol of its own as a device ([`Self::part_sized`]).
     pub fn with_drawn_as_box(mut self, drawn_as_box: bool) -> BlackBoxTool {
         self.drawn_as_box = drawn_as_box;
         self
@@ -370,12 +370,12 @@ impl BlackBoxTool {
     }
 
     /// Whether the part decides the box: a part's (or a station's device's) with a device box of its own, or a part
-    /// placed as a device (Place, Insert device: [`Self::with_drawn_as_box`]) with pins, which lay it out as a card or
-    /// half on top and half below. A box without a part, a part without a pin, and a part's box drawn with the Black
-    /// box tool, where a person draws the box, take their two corners.
+    /// placed as a device (Place, Insert device, the station view's Place here: [`Self::with_drawn_as_box`]) with pins,
+    /// which lay it out as a card or half on top and half below. One rule for every way a part is placed; a box without
+    /// a part, a part without a pin, and a part's box drawn with the Black box tool, where a person draws the box, take
+    /// their two corners.
     fn part_sized(&self) -> bool {
-        self.part_layout().is_some()
-            || (self.drawn_as_box && matches!(&self.target, BoxTarget::Part { cps, .. } if !cps.is_empty()))
+        self.part_layout().is_some() || (self.drawn_as_box && !self.cps().is_empty())
     }
 
     /// The box one click places at the armed point: its layout, and the cell width of a terminal drawn as its positions.
@@ -387,7 +387,7 @@ impl BlackBoxTool {
         let State::Armed { at: Some(at) } = &self.state else {
             return None;
         };
-        // A box of two corners has none (a station's card is laid out from its corner).
+        // A box of two corners has none (a card drawn with the Black box tool is laid out from its corner).
         if !self.one_click() {
             return None;
         }
@@ -538,7 +538,7 @@ impl BlackBoxTool {
             return None;
         };
         let grid = PageGridMap::new(cx.page.tables.grid);
-        // A station's card: its box at the rectangle's top-left corner, in the size its row needs.
+        // A card drawn with the Black box tool: its box at the rectangle's top-left corner, in the size its row needs.
         if self.card().is_some() {
             let corner = (first.0.min(at.0), first.1.min(at.1));
             return self.card_box_at(cx, corner).map(|l| vec![l]);

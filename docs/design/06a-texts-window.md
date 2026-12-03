@@ -372,7 +372,7 @@ program draws them on a box.
   `pins × CARD_PIN_PITCH` and two steps wide, the row centred (half a step to the left), `CARD_HEIGHT` (6 steps)
   high; its other pins (the supply) stand down its left side `MARK_PITCH` apart, the lowest that far above the lower
   edge of a card of inputs and the highest that far under the upper edge of a card of outputs. The CPU and any
-  device without channel pins keep their box; so does a box a person draws (Place here).
+  device without channel pins keep their box; so does a box a person draws (the Black box tool).
 - **Where it stands.** The other boxes stand from the next free place, in slot order; then each card's box takes the
   first place that keeps a gap from what the page draws, a card of inputs as near the foot as there is room and one
   of outputs as near the head, each line from the left. On its line a card of inputs takes the first place beside the

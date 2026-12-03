@@ -200,7 +200,7 @@ a symbol drawn for the entry's own function definition, such as the starter's po
 `ew.fn.psu-ac-dc` (a starter symbol that draws its pins itself; the black-box frame has none), is placed by the Place
 tool like any symbol, and the entry's function is then a normal one; an entry on the generic `ew.fn.blackbox`, one no
 own symbol draws, or one whose part holds a box its maker arranged, stays the Black box tool's; placed from the Place
-tool, a part with pins gives its box (its device box, a card's row of channels, else its pins half on top and half
+tool (or the station view's Place here), a part with pins gives its box (its device box, a card's row of channels, else its pins half on top and half
 below): the box follows the pointer as a ghost and one click places it, resized afterwards as any box; a toast says
 so as the tool changes, naming the part, or the device whose box is placed again ("EW-GEN-DI-1 has no symbol of its
 own and is drawn as a box its pins size: click where it goes; …"). A part without pins, a box without a part and the

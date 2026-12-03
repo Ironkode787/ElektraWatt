@@ -986,8 +986,11 @@ impl ShellModel {
             card,
         };
         self.tools.picker = None;
+        // Placed as a device, as Place and Insert device place a part: one click.
         self.activate_tool(Box::new(
-            crate::tools::black_box::BlackBoxTool::new(symbol.to_owned(), target).with_copies(copies),
+            crate::tools::black_box::BlackBoxTool::new(symbol.to_owned(), target)
+                .with_copies(copies)
+                .with_drawn_as_box(true),
         ));
         Outcome::Done
     }

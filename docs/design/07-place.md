@@ -238,7 +238,7 @@ what. Done returns to the sheet; nothing is saved until the part is.
   ([10](10-plc-and-bus.md) §2.7), pictured on the sheet as "On a bus page"; Make my own from it… opens that symbol as
   a drawing of his own. Done on a box arranged writes
   its layout into the sheet, so a device of it is drawn with one click; a box nobody arranged keeps none (as 0.3.5
-  left every one), is pictured laid out as Arrange… would and placed as a device (Place, Insert device) by one click
+  left every one), is pictured laid out as Arrange… would and placed as a device (Place, Insert device, the station view's Place here) by one click
   in that layout (a card's in its row of channels), resized afterwards as any box; the Black box tool draws it by its
   two corners; its part's Save draws no placed box anew. The Save of a part whose box was arranged draws the part's placed boxes anew in the same
   step (`library.update` and `part.edit_copy` carry them as `redraw`, each a `box.reshape`), and its card names each
