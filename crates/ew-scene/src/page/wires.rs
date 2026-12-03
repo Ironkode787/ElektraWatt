@@ -135,6 +135,7 @@ impl Builder<'_> {
                 on_line.then_some((c, *at, upright))
             })
             .collect();
+        let pin_leads = leads.len();
         // And every straight segment of a drawn wire: a bar that stands past a short lead's clamp crosses its wire.
         for line in lines {
             for w in line.windows(2) {
@@ -183,6 +184,24 @@ impl Builder<'_> {
                 }
             };
             self.push(Item::path(path, Some(stroke.clone()), None));
+            // A point past its clamp (a lane beyond a short lead) whose clamp no wire leaves is joined to it by the
+            // lead's line drawn on, so its dot never stands apart from the terminal it joins.
+            for p in &points {
+                let past = leads[..pin_leads].iter().find(|(c, at, u)| {
+                    let (to_pin, to_point) = (across(*at) - across(*c), across(*p) - across(*c));
+                    *u == upright
+                        && along(*at) == along(*p)
+                        && to_pin.signum() == to_point.signum()
+                        && to_point.abs() > to_pin.abs()
+                });
+                if let Some((_, at, _)) = past
+                    && !lines
+                        .iter()
+                        .any(|l| l.first() == Some(at) || l.last() == Some(at))
+                {
+                    self.push(Item::path(Path::line(*at, *p), Some(stroke.clone()), None));
+                }
+            }
             for p in points {
                 self.push(Item::path(
                     Path::circle(p, JUNCTION_DOT_RADIUS),
@@ -256,14 +275,17 @@ impl Builder<'_> {
 
     /// The lines of the page's bridges (module documentation, "Bridges"): per bridge in the view's order, per row of
     /// its terminals, the way the row's leads leave and the points it joins along the line, at least two; the line
-    /// runs from the first to the last.
+    /// runs from the first to the last. Each line stands in its lane across the leads ([`bridge_lanes`]).
     pub(crate) fn bridge_rows(view: &PageView) -> Vec<(Dir4, Vec<Pt2>)> {
         let cps = page_drawn_cps(view);
         let reps: BTreeMap<Uuid, &RepView> = view.reps.iter().map(|r| (r.rep.id.as_uuid(), r)).collect();
-        let mut out = Vec::new();
+        // Each row: the way its leads leave, its place across them (half way along a lead), its first lane, its
+        // points at that place.
+        let mut rows: Vec<(Dir4, i64, u32, Vec<Pt2>)> = Vec::new();
         for bridge in &view.bridges {
-            // Each terminal's point half way along its bridged lead, by the way the lead leaves and the line across it.
-            let mut rows: BTreeMap<(u8, i64), (Dir4, Vec<Pt2>)> = BTreeMap::new();
+            // Each terminal's point half way along its bridged lead, by the way the lead leaves, the line across it
+            // and its level: a block's level from 2 (a symbol drawn through a pin map) starts a lane further out.
+            let mut by_line: BTreeMap<(u8, i64, u32), (Dir4, Vec<Pt2>)> = BTreeMap::new();
             for (function, idx) in &bridge.clamps {
                 let Some((at, dir, rep)) = cps.get(&(function.as_uuid(), *idx)) else {
                     continue;
@@ -274,39 +296,52 @@ impl Builder<'_> {
                 let Some(c) = lead_centre(&cps, rv, function.as_uuid()) else {
                     continue;
                 };
-                // A block's level from 2 (a symbol drawn through a pin map) is bridged beyond the level-1 place by a
-                // hop, a dot's width and a line's width, towards its clamp (past the clamp's point on the wire where
-                // the lead is shorter): a level-1 bar's hop over its lead and a level-2 bar with its dots never meet.
-                let beyond = if rv.rep.pin_map.is_empty() {
-                    0
-                } else {
-                    crate::hops::HOP_RADIUS + 2 * JUNCTION_DOT_RADIUS.0 + wire_stroke(view.grid).width.0
-                };
+                let first_lane = u32::from(!rv.rep.pin_map.is_empty());
                 let mid = Pt2::new(
-                    Nm(c.x.0 + (at.x.0 - c.x.0).div_euclid(2) + beyond * (at.x.0 - c.x.0).signum()),
-                    Nm(c.y.0 + (at.y.0 - c.y.0).div_euclid(2) + beyond * (at.y.0 - c.y.0).signum()),
+                    Nm(c.x.0 + (at.x.0 - c.x.0).div_euclid(2)),
+                    Nm(c.y.0 + (at.y.0 - c.y.0).div_euclid(2)),
                 );
                 let key = match dir {
-                    Dir4::Up => (0, mid.y.0),
-                    Dir4::Down => (1, mid.y.0),
-                    Dir4::Left => (2, mid.x.0),
-                    Dir4::Right => (3, mid.x.0),
+                    Dir4::Up => (0, mid.y.0, first_lane),
+                    Dir4::Down => (1, mid.y.0, first_lane),
+                    Dir4::Left => (2, mid.x.0, first_lane),
+                    Dir4::Right => (3, mid.x.0, first_lane),
                     Dir4::Unknown(_) => continue,
                 };
-                rows.entry(key)
+                by_line
+                    .entry(key)
                     .or_insert_with(|| (dir.clone(), Vec::new()))
                     .1
                     .push(mid);
             }
-            for ((side, _), (leave, mut points)) in rows {
+            for ((side, across, first_lane), (leave, mut points)) in by_line {
                 points.sort_by_key(|p| if side < 2 { p.x } else { p.y });
                 points.dedup();
                 if points.len() >= 2 {
-                    out.push((leave, points));
+                    rows.push((leave, across, first_lane, points));
                 }
             }
         }
-        out
+        let lanes = bridge_lanes(&rows);
+        // A lane is a hop, a dot's width and a line's width further towards the clamps than the one before it.
+        let pitch = crate::hops::HOP_RADIUS + 2 * JUNCTION_DOT_RADIUS.0 + wire_stroke(view.grid).width.0;
+        rows.into_iter()
+            .zip(lanes)
+            .map(|((leave, _, _, points), lane)| {
+                let out = pitch * i64::from(lane);
+                let (dx, dy) = match leave {
+                    Dir4::Up => (0, -out),
+                    Dir4::Down => (0, out),
+                    Dir4::Left => (-out, 0),
+                    _ => (out, 0),
+                };
+                let points = points
+                    .into_iter()
+                    .map(|p| Pt2::new(p.x + Nm(dx), p.y + Nm(dy)))
+                    .collect();
+                (leave, points)
+            })
+            .collect()
     }
 
     /// The crossings of the connections `ids` drawn on the page with the line through `at` (horizontal or
@@ -326,6 +361,47 @@ impl Builder<'_> {
             .filter_map(|pts| ew_drafting::marks::crossing(&pts, at, horizontal))
             .collect()
     }
+}
+
+/// The lane of each bridge row (module documentation, "Bridges"): rows whose leads leave the same way at one place
+/// across them share a line, and of those, rows whose spans along it overlap (or meet) never share a lane. In the
+/// order of their first lane, then of their first point along the line, then of their last, each row takes the
+/// lowest lane from its first (0 for a level-1 row, 1 for a block's level from 2) that no row before it that it
+/// overlaps holds. A row alone on its line keeps its first lane.
+fn bridge_lanes(rows: &[(Dir4, i64, u32, Vec<Pt2>)]) -> Vec<u32> {
+    let side = |d: &Dir4| match d {
+        Dir4::Up => 0u8,
+        Dir4::Down => 1,
+        Dir4::Left => 2,
+        _ => 3,
+    };
+    let span = |r: &(Dir4, i64, u32, Vec<Pt2>)| {
+        let along = |p: &Pt2| if side(&r.0) < 2 { p.x.0 } else { p.y.0 };
+        let first = r.3.first().map_or(0, along);
+        let last = r.3.last().map_or(0, along);
+        (first.min(last), first.max(last))
+    };
+    let mut order: Vec<usize> = (0..rows.len()).collect();
+    order.sort_by_key(|&i| (side(&rows[i].0), rows[i].1, rows[i].2, span(&rows[i]), i));
+    let mut lanes = vec![0u32; rows.len()];
+    for (k, &i) in order.iter().enumerate() {
+        let (lo, hi) = span(&rows[i]);
+        let taken: Vec<u32> = order[..k]
+            .iter()
+            .filter(|&&j| side(&rows[j].0) == side(&rows[i].0) && rows[j].1 == rows[i].1)
+            .filter(|&&j| {
+                let (a, b) = span(&rows[j]);
+                a <= hi && lo <= b
+            })
+            .map(|&j| lanes[j])
+            .collect();
+        let mut lane = rows[i].2;
+        while taken.contains(&lane) {
+            lane += 1;
+        }
+        lanes[i] = lane;
+    }
+    lanes
 }
 
 /// The centre of the lead of `function` that `rv` draws: the insertion point of a symbol drawn alone; in a strip

@@ -253,11 +253,20 @@ it joins with a connection dot on each.
   circle, whether the terminals stand alone or in a strip segment and whether their leads leave up, down, left or
   right, so the line never reads as joining a lead it passes (the strip's order may set a terminal that is not
   bridged between two that are). A wire the line crosses without joining it is hopped over the same way.
-- *A block of two levels* (0.3.5). The level-2 symbol's point stands beyond the half-way place, towards its clamp, by
-  a hop's radius, a dot's diameter and the wire's width: the level-1 line's hop over a level-2 lead stays clear of the
-  level-2 line and its dots, on every terminal form. Where the lead is shorter than that (the QET terminal's lead is
-  one grid step), the level-2 line stands just past the clamp, on the wires leaving it, and hops over the wire of a
-  terminal it passes. The two symbols of a block are tied by a
+- *Each line in its own lane.* Two lines on one line across the leads whose spans overlap (two bridges of one level
+  whose terminals the page sets among each other, or a block's two levels) never share it: each stands in a lane of
+  its own, so each shows its own dots where it joins and its own hops where it passes. Lane 0 is the half-way place;
+  each further lane stands beyond the one before it, towards the clamps, by a hop's radius, a dot's diameter and the
+  wire's width, so a hop never reaches the next lane's line or dots. A line's first lane is 0 on level 1 and 1 on a
+  block's level 2; in the order of their first lane, then of where they begin and end along the row, each line takes
+  the lowest lane from its first that no overlapping line before it holds. A line alone on its row keeps its first
+  lane. Where the lead is shorter than a lane's distance (the QET terminal's lead is one grid step, so its lane 1 lies
+  just past the clamp and lane 2 about a grid step out), the line stands on the wires leaving the clamps, hops over
+  the wire of each terminal it passes and keeps its dots on the wires it joins; it still reads as joining only its
+  own dotted terminals. The dots are the junction dot, the one a wire's T junction prints.
+- *A block of two levels* (0.3.5). Its level-2 line starts at lane 1, by the rule above, so the level-1 line's hop
+  over a level-2 lead stays clear of the level-2 line and its dots on every terminal form. The two symbols of a block
+  are tied by a
   short dashed line in pen 0.13 between their bodies, half a grid step above their middle (clear of the numbers beside
   the bodies), so the block reads as one terminal.
 - *Texts keep clear of a bridge.* Each bridge line, a tick to either side, is one of the keep-outs of the layout's

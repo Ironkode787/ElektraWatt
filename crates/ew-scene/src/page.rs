@@ -72,12 +72,15 @@
 //!   Each clamp of a [`BridgeView`] that the page draws gives a point half way between the terminal's centre and the
 //!   clamp's point, on the lead the bridge joins: the centre of a terminal drawn alone is its insertion point, that of
 //!   a terminal a strip segment draws half way between its side-1 and side-2 points, so a segment's
-//!   bridged terminals make the bus across its leads. A symbol of a block's level from 2 (drawn through a pin map)
-//!   gives its point beyond the half-way place, towards its clamp, by [`crate::hops::HOP_RADIUS`], a dot's diameter
-//!   and the wire's width (past the clamp's point where the lead is shorter), so that a block's level-1 and level-2
-//!   bridges along the same leads, their hops and their dots never meet. Points whose clamps leave the same way and that lie on one line
+//!   bridged terminals make the bus across its leads. Points whose clamps leave the same way and that lie on one line
 //!   across those leads (one height for leads that leave up or down, one x for leads that leave left or right) are one
-//!   row; a row of two or more is drawn as a straight line from its first point to its last in the page's
+//!   row. **Lanes:** rows on one line whose spans along it overlap never share a lane; each row stands in its own,
+//!   lane `k` beyond the half-way place towards the clamps by `k` times [`crate::hops::HOP_RADIUS`], a dot's diameter
+//!   and the wire's width (past the clamp's point where the lead is shorter, on the wires leaving the clamps). In the
+//!   order of their first lane (0 for level 1, 1 for a block's level from 2, a symbol drawn through a pin map), then of
+//!   their span, each row takes the lowest lane from its first that no overlapping row before it holds, so a row alone
+//!   on its line keeps its place and no bar, hop or dot of one bridge meets another's. A row of two or more is drawn
+//!   as a straight line from its first point to its last in the page's
 //!   [`wire_stroke`], and a dot of [`JUNCTION_DOT_RADIUS`] at each of its points, after the junctions. A terminal of
 //!   the bridge in another row or on another page joins no line here; a terminal that is no part of the bridge and
 //!   stands between two of the row is crossed without a dot, the row hopping over its lead (alone or in a segment,

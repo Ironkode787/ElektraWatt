@@ -495,3 +495,250 @@ fn the_two_levels_of_a_bridged_block_never_meet() {
         }
     }
 }
+
+/// A row of single terminals of one strip, terminal `n` (function `0xF0 + n`) standing at the place `order` gives it
+/// four steps apart, each clamp 0 wired straight out to a terminal five leads away; `bridges` join clamp 0 of their
+/// terminals. Upright in a row, or turned a quarter in a column.
+fn strip_row(
+    terminal: &str,
+    grid: ew_units::Grid,
+    turned: bool,
+    order: &[u128],
+    bridges: &[&[u128]],
+) -> PageView {
+    strip_row_wired(terminal, grid, turned, order, bridges, true)
+}
+
+/// [`strip_row`], with each clamp's wire only where `wired`.
+fn strip_row_wired(
+    terminal: &str,
+    grid: ew_units::Grid,
+    turned: bool,
+    order: &[u128],
+    bridges: &[&[u128]],
+    wired: bool,
+) -> PageView {
+    let LibDocument::Symbol(LibCopy { id, item, .. }) = LibDocument::from_json(terminal).unwrap() else {
+        panic!("not a symbol")
+    };
+    let def = Arc::new(item);
+    let step = grid.at(1).expect("a step").0 - grid.at(0).expect("the origin").0;
+    let rep = |n: u128, pos: Pt2| RepView {
+        rep: Arc::new(
+            serde_json::from_value(json!({
+                "id": uuid(n), "functions": [uuid(0xF0 + n)], "page": uuid(PAGE),
+                "symbol": id.as_uuid().hyphenated().to_string(), "pos": [pos.x.0, pos.y.0],
+                "orient": if turned { "r90" } else { "r0" },
+            }))
+            .unwrap(),
+        ),
+        symbol: Some(Arc::clone(&def)),
+        terminal: false,
+        slots: Vec::new(),
+        terminals: Vec::new(),
+        pins: Vec::new(),
+    };
+    let place = |k: i64| {
+        let (along, across) = (step * (10 + 4 * k), step * 30);
+        if turned {
+            Pt2::new(Nm(across), Nm(along))
+        } else {
+            Pt2::new(Nm(along), Nm(across))
+        }
+    };
+    let mut reps: Vec<RepView> = order
+        .iter()
+        .enumerate()
+        .map(|(k, n)| rep(*n, place(k as i64)))
+        .collect();
+    let points = cp_points(&PageView {
+        reps: reps.clone(),
+        grid,
+        ..blank_page(PAGE)
+    });
+    let mut connections = Vec::new();
+    for (k, n) in order.iter().enumerate().filter(|_| wired) {
+        let (pin, centre) = (points[&(Uuid::from_u128(0xF0 + n), 0)], place(k as i64));
+        let out = |m: i64| {
+            Pt2::new(
+                pin.x + Nm((pin.x.0 - centre.x.0) * m),
+                pin.y + Nm((pin.y.0 - centre.y.0) * m),
+            )
+        };
+        reps.push(rep(0x40 + n, out(5)));
+        let c: ew_schema::Connection = serde_json::from_value(json!({
+            "id": uuid(0x200 + n), "page": uuid(PAGE),
+            "a": {"cp": [uuid(0xF0 + n), 0]}, "b": {"cp": [uuid(0x130 + n), 1]},
+            "route": [[pin.x.0, pin.y.0], [out(4).x.0, out(4).y.0]],
+        }))
+        .unwrap();
+        connections.push(ew_scene::page::ConnectionView {
+            connection: Arc::new(c),
+            marker: None,
+            number: None,
+        });
+    }
+    PageView {
+        reps,
+        connections,
+        bridges: bridges.iter().map(|b| bridge(b)).collect(),
+        grid,
+        ..blank_page(PAGE)
+    }
+}
+
+/// What a page draws of each bridge of `bridges`, its bar found by its span from its first terminal on the page to
+/// its last: its hops' places along the bar, its dots' places along it, and the outlines of the bar and its dots, each
+/// grown by half the wire's stroke.
+type Drawn = (Vec<i64>, Vec<i64>, Vec<ew_units::Rect>);
+
+fn drawn_bridges(v: &PageView, bridges: &[&[u128]], turned: bool) -> Vec<Drawn> {
+    let half = ew_scene::page::wire_stroke(v.grid).width.0 / 2;
+    let grow = |b: ew_units::Rect| {
+        ew_units::Rect::from_points(
+            Pt2::new(b.min().x - Nm(half), b.min().y - Nm(half)),
+            Pt2::new(b.max().x + Nm(half), b.max().y + Nm(half)),
+        )
+    };
+    let along = |p: Pt2| if turned { p.y.0 } else { p.x.0 };
+    let across = |p: Pt2| if turned { p.x.0 } else { p.y.0 };
+    let list = page_display_list(v, Layer::Wires, bundled(), builtin()).list;
+    let mut bars = Vec::new();
+    let mut dots = Vec::new();
+    for item in list.items.iter().filter(|i| i.entity.is_none()) {
+        let ItemKind::Path(p) = &item.kind else { continue };
+        let Some(b) = p.path.bounds() else { continue };
+        if p.fill.is_some() {
+            dots.push((Pt2::new(b.min().x + Nm(b.width().0 / 2), b.min().y + Nm(b.height().0 / 2)), b));
+        } else if !p.stroke.as_ref().is_some_and(|s| s.dash.is_some())
+            && let [PathEl::MoveTo(a), .., PathEl::LineTo(z)] = &p.path.els[..]
+        {
+            // A hop's first quarter circle ends at its apex, off the bar's line.
+            let hops: Vec<i64> = p
+                .path
+                .els
+                .iter()
+                .filter_map(|e| match e {
+                    PathEl::CubicTo(_, _, end) if across(*end) != across(*a) => Some(along(*end)),
+                    _ => None,
+                })
+                .collect();
+            bars.push((*a, *z, hops, b));
+        }
+    }
+    let points = cp_points(v);
+    let pin = |n: u128| points[&(Uuid::from_u128(0xF0 + n), 0)];
+    bridges
+        .iter()
+        .map(|b| {
+            let mut on_page: Vec<i64> = b.iter().map(|n| along(pin(*n))).collect();
+            on_page.sort_unstable();
+            let (lo, hi) = (on_page[0], on_page[on_page.len() - 1]);
+            let (a, _, hops, outline) = bars
+                .iter()
+                .find(|(a, z, _, _)| along(*a) == lo && along(*z) == hi)
+                .unwrap_or_else(|| panic!("a bar from {lo} to {hi}: {bars:?}"))
+                .clone();
+            let mine: Vec<&(Pt2, ew_units::Rect)> = dots
+                .iter()
+                .filter(|(c, _)| across(*c) == across(a) && lo <= along(*c) && along(*c) <= hi)
+                .collect();
+            let mut items = vec![grow(outline)];
+            items.extend(mine.iter().map(|(_, r)| grow(*r)));
+            (hops, mine.iter().map(|(c, _)| along(*c)).collect(), items)
+        })
+        .collect()
+}
+
+/// Bridges of one level whose spans on the page overlap (the strip's order differs from the page's) each take a lane
+/// of their own across the leads: every joined terminal has its dot on its own bridge's bar, every lead a bar passes
+/// its hop, and no bar, hop or dot of one bridge meets one of another; on the QET terminal and the native one, upright
+/// and turned. Bridges that do not overlap keep the one place a lone bridge has.
+#[test]
+fn overlapping_bridges_of_one_level_each_take_a_lane_of_their_own() {
+    let cases: [(&[u128], &[&[u128]]); 3] = [
+        // Terminals 1 to 3 bridged and 4 to 5, the page standing them 1, 4, 6, 7, 2, 5, 8, 9, 3, 10, 11.
+        (&[1, 4, 6, 7, 2, 5, 8, 9, 3, 10, 11], &[&[1, 2, 3], &[4, 5]]),
+        // Three bridges over one another.
+        (&[1, 2, 3, 4, 5, 6, 7, 8, 9], &[&[1, 4, 7], &[2, 5, 8], &[3, 6, 9]]),
+        // Two bridges side by side.
+        (&[1, 2, 3, 4, 5, 6], &[&[1, 2], &[4, 5, 6]]),
+    ];
+    for (name, terminal, grid) in [
+        ("qet10", TERMINAL, ew_units::Grid::QET_10PX),
+        ("native", NATIVE_TERMINAL, ew_units::Grid::MM4),
+    ] {
+        for turned in [false, true] {
+            for (order, bridges) in cases {
+                let v = strip_row(terminal, grid, turned, order, bridges);
+                let drawn = drawn_bridges(&v, bridges, turned);
+                let at = |n: u128| order.iter().position(|m| *m == n).unwrap();
+                for (k, (b, (hops, dots, items))) in bridges.iter().zip(&drawn).enumerate() {
+                    let case = format!("{name} turned {turned} {order:?} bridge {b:?}");
+                    // Its dots on its own bar, one at each terminal it joins.
+                    assert_eq!(dots.len(), b.len(), "{case}: {dots:?}");
+                    // A hop over every terminal between its first and its last that it does not join.
+                    let (lo, hi) = (b.iter().map(|n| at(*n)).min().unwrap(), b.iter().map(|n| at(*n)).max().unwrap());
+                    assert_eq!(hops.len(), hi - lo + 1 - b.len(), "{case}: {hops:?}");
+                    for (other, (_, _, theirs)) in drawn.iter().enumerate().filter(|(o, _)| *o != k) {
+                        for r in items {
+                            for o in theirs {
+                                let apart = r.max().x < o.min().x
+                                    || o.max().x < r.min().x
+                                    || r.max().y < o.min().y
+                                    || o.max().y < r.min().y;
+                                assert!(apart, "{case}: {r:?} meets bridge {:?}'s {o:?}", bridges[other]);
+                            }
+                        }
+                    }
+                }
+                // Bridges that do not overlap stand where each stands alone.
+                if order.len() == 6 {
+                    for b in bridges {
+                        let alone = strip_row(terminal, grid, turned, order, &[b]);
+                        let one = drawn_bridges(&alone, &[b], turned);
+                        let k = bridges.iter().position(|x| x == b).unwrap();
+                        assert_eq!(one[0].2[0], drawn[k].2[0], "{name} turned {turned}: {b:?} keeps its place");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A bridge in a lane past a short lead's clamp, on a row whose clamps no wire leaves: each of its dots is joined to its
+/// terminal's clamp by the lead drawn on, so the dot never floats apart from the terminal it joins (the QET terminal,
+/// whose lane 1 lies past its clamp).
+#[test]
+fn a_lane_past_the_clamp_draws_the_lead_on_to_its_dot() {
+    let order: &[u128] = &[1, 4, 6, 7, 2, 5, 8, 9, 3];
+    let bridges: &[&[u128]] = &[&[1, 2, 3], &[4, 5]];
+    let v = strip_row_wired(TERMINAL, ew_units::Grid::QET_10PX, false, order, bridges, false);
+    let pins = cp_points(&v);
+    let list = page_display_list(&v, Layer::Wires, bundled(), builtin()).list;
+    let stubs: Vec<(Pt2, Pt2)> = list
+        .items
+        .iter()
+        .filter(|i| i.entity.is_none())
+        .filter_map(|i| match &i.kind {
+            ItemKind::Path(p) if p.fill.is_none() => match &p.path.els[..] {
+                [PathEl::MoveTo(a), PathEl::LineTo(b)] if a.x == b.x => Some((*a, *b)),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    // The lane-1 bridge joins 4 and 5: one lead drawn on from each clamp, straight up to the dot.
+    for n in [4, 5] {
+        let pin = pins[&(Uuid::from_u128(0xF0 + n), 0)];
+        assert!(
+            stubs.iter().any(|(a, b)| *a == pin && b.x == pin.x && b.y < pin.y),
+            "terminal {n}: {stubs:?}"
+        );
+    }
+    // The lane-0 bridge stands on its leads: nothing drawn on for 1, 2 and 3.
+    for n in [1, 2, 3] {
+        let pin = pins[&(Uuid::from_u128(0xF0 + n), 0)];
+        assert!(!stubs.iter().any(|(a, _)| *a == pin), "terminal {n}: {stubs:?}");
+    }
+}
