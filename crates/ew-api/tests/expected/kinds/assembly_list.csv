@@ -15,7 +15,7 @@ data,7,Device,-102Q1,,EW-GEN-CON-1,Contactor with three main contacts and one au
 data,8,Device,-103F1,,EW-GEN-MCB-3,"Miniature circuit breaker, 3 poles",,54,355–409,,
 data,,Gap,,,,,,61,409–470,,to the rail's end
 heading,-X1011 · on rail 1 from 30 to 78.2 mm · rail cut to 470 mm · 5 terminals · 48.2 mm with its end brackets,,,,,,,,,,
-data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
+data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,-X1011,with EW-GEN-TRM-1
 data,2,Terminal,,L1,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,L1,
 data,3,Terminal,,L2,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,L2,
 data,4,Terminal,,L3,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,L3,
@@ -24,7 +24,7 @@ data,6,Terminal,,PE,EW-GEN-TRM-2,Protective earth terminal,GNYE,5.2,,PE,
 data,7,End plate,,,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,,2.2,,,"with EW-GEN-TRM-1, EW-GEN-TRM-2"
 data,8,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
 heading,-X1021 · on rail 1 from 246.2 to 310 mm · rail cut to 470 mm · 8 terminals · 63.8 mm with its end brackets,,,,,,,,,,
-data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
+data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,-X1021,with EW-GEN-TRM-1
 data,2,Terminal,,1,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,1,
 data,3,Terminal,,2,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,2,
 data,4,Terminal,,3,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,3,
@@ -55,7 +55,7 @@ data,,Gap,,,,,,46.8,388.2–435,,
 data,11,Strip,-X1041,,,,,32.6,435–467.6,,see -X1041 below
 data,,Gap,,,,,,2.4,467.6–470,,to the rail's end
 heading,-X1031 · on rail 2 from 30 to 78.2 mm · rail cut to 470 mm · 5 terminals · 48.2 mm with its end brackets,,,,,,,,,,
-data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
+data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,-X1031,with EW-GEN-TRM-1
 data,2,Terminal,,U,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,U,
 data,3,Terminal,,V,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,V,
 data,4,Terminal,,W,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,W,
@@ -64,7 +64,7 @@ data,6,Terminal,,SH,EW-GEN-TRM-2,Protective earth terminal,GNYE,5.2,,SH,
 data,7,End plate,,,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,,2.2,,,"with EW-GEN-TRM-1, EW-GEN-TRM-2"
 data,8,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
 heading,-X1041 · on rail 2 from 435 to 467.6 mm · rail cut to 470 mm · 2 terminals · 32.6 mm with its end brackets,,,,,,,,,,
-data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
+data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,-X1041,with EW-GEN-TRM-1
 data,2,Terminal,,1,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,1,
 data,3,Terminal,,2,EW-GEN-TRM-1,Feed-through terminal,GY,5.2,,2,
 data,4,End plate,,,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,,2.2,,,with EW-GEN-TRM-1

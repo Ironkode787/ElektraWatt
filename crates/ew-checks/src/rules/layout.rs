@@ -1267,10 +1267,10 @@ fn bracket_cases(q: &Q, id: Id<Carrier>, c: &Carrier, out: &mut Vec<Finding>) {
         || text!("word-the-rail-at", carrier_at(c)).into(),
         |l| ew_derive::text::carrier_in_sentence(l).into(),
     );
-    // A bracket is "before" its strip when it is its run's start bracket, as `brackets` made it, zero-length ones
+    // A bracket is "before" its strip when it is that strip's start bracket, as `brackets` made it, zero-length ones
     // included: two zero-length brackets at one point read, and fingerprint, apart.
     let side = |i: usize| match brackets.get(i).map(|b| b.role) {
-        Some(BracketRole::RunStart) => "before",
+        Some(BracketRole::Before) => "before",
         _ => "after",
     };
     // The next bracket of non-zero length after each, from one pass from the end.
@@ -1313,15 +1313,16 @@ fn bracket_cases(q: &Q, id: Id<Carrier>, c: &Carrier, out: &mut Vec<Finding>) {
             .arg("rail", rail.clone());
             shown(f, q, Some(c.surface))
         };
-        // The first placement (other than its strip's) or later bracket it overlaps, in rail order; a bracket of zero
-        // length overlaps nothing.
+        // The first placement or later bracket it overlaps, in rail order; a bracket of zero length overlaps nothing. Its
+        // own strip only touches it, unless the strip stands too close to the one before it to hold its start bracket,
+        // which stands where the strip before it ends.
         let first = if b.s1 > b.s0 {
             // A placement overlaps when it is alive (it ends after the bracket starts) and starts before it ends.
             let starting = occupancy.partition_point(|o| o.s0 < b.s1);
             let placement = alive
                 .range(..starting)
                 .map(|&k| &occupancy[k])
-                .find(|o| o.placement != b.placement)
+                .next()
                 .map(|o| ((o.s0, o.s1), Overlapped::Placement(o.placement)));
             // A later bracket starts at or after this one's start: the next of non-zero length overlaps when it starts
             // before this one ends, and when it does not, none after it does.

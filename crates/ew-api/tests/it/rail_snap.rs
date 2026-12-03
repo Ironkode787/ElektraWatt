@@ -141,15 +141,16 @@ fn owned(v: &[(i128, i128, &str)]) -> Vec<(i128, i128, String)> {
 }
 
 /// The run's brackets are exactly [20, 30], [56, 66], [107.6, 117.6], [143.6, 153.6] mm attributed
-/// -X1011, -X1011, -X1021, -X1031, each the strip's TBD end bracket part use (10 mm); -X1031 moved to s = 167.6 mm opens
-/// a run of its own, with a bracket on each side: five.
+/// -X1011, -X1021, -X1031, -X1031 (the one between two strips is the start bracket of the strip that follows), each the
+/// strip's TBD end bracket part use (10 mm); -X1031 moved to s = 167.6 mm opens a run of its own, with a bracket on each
+/// side: five, -X1021 now closing its run with the bracket after it.
 #[test]
 fn the_test_rail_has_four_brackets() {
     let (mut s, r1, r2, rail) = session();
     let four = owned(&[
         (200, 300, "-X1011"),
-        (560, 660, "-X1011"),
-        (1076, 1176, "-X1021"),
+        (560, 660, "-X1021"),
+        (1076, 1176, "-X1031"),
         (1436, 1536, "-X1031"),
     ]);
     assert_eq!(rail_brackets(&s, rail), four);
@@ -178,7 +179,7 @@ fn the_test_rail_has_four_brackets() {
         rail_brackets(&s, rail),
         owned(&[
             (200, 300, "-X1011"),
-            (560, 660, "-X1011"),
+            (560, 660, "-X1021"),
             (1076, 1176, "-X1021"),
             (1576, 1676, "-X1031"),
             (1936, 2036, "-X1031"),
@@ -382,9 +383,9 @@ fn strips_on_the_test_rail() {
         rail_brackets(&s, rail),
         owned(&[
             (200, 300, "-X1011"),
-            (560, 660, "-X1011"),
-            (1076, 1176, "-X1021"),
-            (1436, 1536, "-X1031"),
+            (560, 660, "-X1021"),
+            (1076, 1176, "-X1031"),
+            (1436, 1536, x33_tag.as_str()),
             (1796, 1896, x33_tag.as_str()),
         ])
     );

@@ -386,7 +386,10 @@ cell-assembly-heading = { $strip } · { $rail ->
            *[other] {" · "}rail afgezaagd op { $cut } mm
         }{ $abuts ->
             [none] {""}
-           *[other] {" · "}tegen de eindsteun van { $abuts }
+           *[other] {" · "}de eindsteun tegen { $abuts }
+        }{ $closed ->
+            [none] {""}
+           *[other] {" · "}afgesloten door de eindsteun van { $closed }
         }{ $turned ->
             [yes] {" · "}gedraaid, de eerste klem rechts
            *[no] {""}
@@ -395,6 +398,8 @@ cell-assembly-heading = { $strip } · { $rail ->
         [one] 1 klem
        *[other] { $terminals } klemmen
     } · { $form ->
+        [bracket] { $length } mm met de eindsteun
+        [least-bracket] minstens { $length } mm met de eindsteun
         [brackets] { $length } mm met de eindsteunen
         [least-brackets] minstens { $length } mm met de eindsteunen
         [least] minstens { $length } mm

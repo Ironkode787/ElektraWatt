@@ -439,8 +439,9 @@ fn strip_rows(s: &Session, tag: &str) -> Vec<String> {
     rows
 }
 
-/// The assembly list's heading in each of its forms (doc 13 §6.1): -X1011 put on -X1031's rail right after it starts
-/// against -X1031's end bracket and has none of its own before it; -X1021 turned half round on its rail lists its last
+/// The assembly list's heading in each of its forms (doc 13 §6.1): -X1011 put on -X1031's rail right after it owns the one
+/// bracket between them as its start bracket, which holds its marker, and -X1031 ends at its end plate, closed by
+/// -X1011's bracket; -X1021 turned half round on its rail lists its last
 /// terminal first; -X1031 taken off its rail (its placement removed) is on no rail with both its end brackets, and with
 /// its terminal SH without a part (no width) its length is "at least".
 #[test]
@@ -474,15 +475,28 @@ fn the_assembly_heading_says_against_turned_on_no_rail_and_at_least() {
         }
         assert!(matches!(rail2, CarrierRef::Carrier(_)));
     });
+    // The one bracket between -X1031 and -X1011 is -X1011's start bracket, which holds its marker; -X1031 ends at its
+    // end plate and says that -X1011's bracket closes it.
     let x1011 = strip_rows(&s, "-X1011");
     assert!(
         x1011[0].starts_with("heading,-X1011 · on rail ")
-            && x1011[0].contains(" · against the end bracket of -X1031 · 5 terminals · "),
+            && x1011[0].contains(" · its end bracket against -X1031 · 5 terminals · ")
+            && x1011[0].contains(" mm with its end brackets,"),
         "{x1011:#?}"
     );
     assert!(
-        x1011[1].starts_with("data,1,Terminal,,L1,"),
-        "no end bracket of its own before it: {x1011:#?}"
+        x1011[1].starts_with("data,1,End bracket,,,EW-GEN-EB-1,") && x1011[1].contains(",-X1011,"),
+        "its own start bracket with its marker: {x1011:#?}"
+    );
+    let x1031 = strip_rows(&s, "-X1031");
+    assert!(
+        x1031[0].contains(" · closed by the end bracket of -X1011 · ")
+            && x1031[0].contains(" mm with its end bracket,"),
+        "{x1031:#?}"
+    );
+    assert!(
+        x1031.last().is_some_and(|l| l.contains(",End plate,")),
+        "it ends at its end plate: {x1031:#?}"
     );
     let x1021 = strip_rows(&s, "-X1021");
     assert!(

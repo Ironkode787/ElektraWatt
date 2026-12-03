@@ -810,8 +810,8 @@ fn bracketed(s1031: f64, s: f64) -> Fx {
 
 #[test]
 fn a_bracket_overlapping_a_strip_in_its_run_and_a_placement() {
-    // -X1031 [58.6, 77.2], -X1032 5 mm after it [82.2, 94.6]: one run, the bracket after -X1031 [77.2, 87.2] overlaps
-    // -X1032. K9 [40, 58] under the run-start bracket [48.6, 58.6].
+    // -X1031 [58.6, 77.2], -X1032 5 mm after it [82.2, 94.6]: one run, the bracket between them [77.2, 87.2], -X1032's
+    // start bracket, overlaps -X1032: it has no room for it. K9 [40, 58] under the run-start bracket [48.6, 58.6].
     let mut fx = bracketed(58.6, 82.2);
     device(&mut fx, K9, "K", 9, LOC, &[P_MCB]);
     place(&mut fx, PL_K9, K9, Some(P_MCB), on(R2), rail_pose(49.0));
@@ -819,18 +819,18 @@ fn a_bracket_overlapping_a_strip_in_its_run_and_a_placement() {
     assert_eq!(
         messages(&m, "EW-LAY-010"),
         [
-            "The end bracket after +J-E-2416-X1031 overlaps +J-E-2416-X1032 on rail 2.",
             "The end bracket before +J-E-2416-X1031 overlaps +J-E-2416-K9 on rail 2.",
+            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1032 on rail 2.",
         ]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-010"),
         [
-            "De eindsteun na +J-E-2416-X1031 overlapt +J-E-2416-X1032 op rail 2.",
             "De eindsteun vóór +J-E-2416-X1031 overlapt +J-E-2416-K9 op rail 2.",
+            "De eindsteun vóór +J-E-2416-X1032 overlapt +J-E-2416-X1032 op rail 2.",
         ]
     );
-    // Each targets the strip and its placement; the bracket's side and start tell the two apart.
+    // Each targets its strip and its placement; the bracket's side and start tell the two apart.
     let mut found: Vec<(String, Vec<String>)> = findings_of(&m, "EW-LAY-010")
         .into_iter()
         .map(|f| {
@@ -843,11 +843,13 @@ fn a_bracket_overlapping_a_strip_in_its_run_and_a_placement() {
     found.sort();
     let mut targets = vec![us(STRIP), us(PL_STRIP)];
     targets.sort();
+    let mut second = vec![us(STRIP2), us(PL_STRIP2)];
+    second.sort();
     assert_eq!(
         found,
         [
-            ("bracket_overlap:after:77200000".to_owned(), targets.clone()),
             ("bracket_overlap:before:48600000".to_owned(), targets),
+            ("bracket_overlap:before:77200000".to_owned(), second),
         ]
     );
 }
@@ -1003,9 +1005,10 @@ fn brackets_of_no_width_never_share_a_fingerprint_and_overlap_nothing() {
 
 /// 200 strips stacked on one rail at s = 100 mm, each one 6.2 mm terminal declaring the 10 mm
 /// bracket. One run: its run-start bracket [90, 100] (the first strip's) and one bracket after each strip, all at
-/// [106.2, 116.2], each overlapping the next. EW-LAY-010 gives one finding per overlapping bracket (199, no cap), and
-/// each strip's bracket line counts its own brackets (the first 2, every other 1; the BOM row 201). The speed is not
-/// measured (owner's rule).
+/// [106.2, 116.2], each overlapping the next; each is the start bracket of the strip that follows, the last the last
+/// strip's bracket after it. EW-LAY-010 gives one finding per overlapping bracket (199, no cap), and each strip's
+/// bracket line counts its own brackets (the last 2, every other 1; the BOM row 201). The speed is not measured
+/// (owner's rule).
 #[test]
 fn a_rail_of_stacked_strips_gives_one_finding_per_bracket_and_its_bom_line() {
     const N: u32 = 200;
@@ -1030,15 +1033,19 @@ fn a_rail_of_stacked_strips_gives_one_finding_per_bracket_and_its_bom_line() {
         );
     }
     let m = fx.build();
-    let mut expected: Vec<String> = (0..N - 1)
+    let mut expected: Vec<String> = (1..N - 1)
         .map(|i| {
             format!(
-                "The end bracket after +J-E-2416-X{} overlaps the end bracket after +J-E-2416-X{} on rail 2.",
+                "The end bracket before +J-E-2416-X{} overlaps the end bracket before +J-E-2416-X{} on rail 2.",
                 2000 + i,
                 2001 + i
             )
         })
         .collect();
+    expected.push(format!(
+        "The end bracket before +J-E-2416-X{0} overlaps the end bracket after +J-E-2416-X{0} on rail 2.",
+        2000 + N - 1
+    ));
     expected.sort();
     assert_eq!(messages(&m, "EW-LAY-010"), expected);
 
@@ -1050,7 +1057,7 @@ fn a_rail_of_stacked_strips_gives_one_finding_per_bracket_and_its_bom_line() {
             .filter(|l| l.source == ew_derive::LineSource::GroupAccessory)
             .map(|l| (l.qty.to_string(), l.source))
             .collect();
-        let qty = if i == 0 { "2" } else { "1" };
+        let qty = if i == N - 1 { "2" } else { "1" };
         assert_eq!(
             lines,
             [(qty.to_owned(), ew_derive::LineSource::GroupAccessory)],

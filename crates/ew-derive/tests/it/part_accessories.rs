@@ -252,8 +252,9 @@ fn a_declared_accessory_counts_the_projects_own_copy_of_its_item() {
     assert_eq!(parts, [own(0x1e2)]);
 }
 
-/// Two abutting strips on a rail take three end brackets (k + 1), each strip's footprint holds its end plate, and
-/// a strip that holds an end bracket as a part use keeps its count on that line and asks its terminals for none.
+/// Two abutting strips on a rail take three end brackets (k + 1): the first its start bracket, the second its start
+/// bracket (the one between them) and the one after it; each strip's footprint holds its end plate, and a strip that
+/// holds an end bracket as a part use keeps its count on that line and asks its terminals for none.
 #[test]
 fn abutting_strips_take_k_plus_one_brackets_and_an_older_part_use_keeps_its_count() {
     let mut fx = base();
@@ -273,8 +274,8 @@ fn abutting_strips_take_k_plus_one_brackets_and_an_older_part_use_keeps_its_coun
     let q = Q::new(&model);
     let brackets = q.get::<GroupAccessories>(common::id(RAIL));
     assert_eq!(brackets.len(), 3);
-    assert_eq!(brackets.count_of(common::id(0xa0)), 2);
-    assert_eq!(brackets.count_of(common::id(0xb0)), 1);
+    assert_eq!(brackets.count_of(common::id(0xa0)), 1);
+    assert_eq!(brackets.count_of(common::id(0xb0)), 2);
     let rail_group = |d: u128| {
         accessories(&q, d)
             .into_iter()
@@ -282,8 +283,8 @@ fn abutting_strips_take_k_plus_one_brackets_and_an_older_part_use_keeps_its_coun
             .map(|a| a.1)
             .collect::<Vec<_>>()
     };
-    assert_eq!(rail_group(0xa0), [Dec3::from_int(2).unwrap()]);
-    assert_eq!(rail_group(0xb0), [Dec3::ONE]);
+    assert_eq!(rail_group(0xa0), [Dec3::ONE]);
+    assert_eq!(rail_group(0xb0), [Dec3::from_int(2).unwrap()]);
     // The older part use: its own line, its authored quantity on no rail, no declared bracket.
     let old = q.devices().get(common::id(0xc0)).cloned().unwrap();
     assert_eq!(strip_bracket(&q, &old).map(|b| b.part.copy), Some(copy(EB_OLD)));

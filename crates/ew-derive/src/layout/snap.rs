@@ -131,9 +131,9 @@ pub fn runs(items: &[RailItem]) -> Vec<Vec<usize>> {
 /// Where an end bracket stands relative to the strip it is attributed to.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum BracketRole {
-    /// At the start of a run, before its first strip.
-    RunStart,
-    /// After its strip.
+    /// Before its strip, its start bracket: at the start of a run, or between it and the strip before it in its run.
+    Before,
+    /// After its strip, the last of its run.
     After,
 }
 
@@ -150,9 +150,12 @@ pub struct BracketSpan {
     pub role: BracketRole,
 }
 
-/// The end brackets of `items`, sorted by `(s0, s1, item, role)`: per run, one at its start `[s0 − w, s0]` attributed
-/// to its first strip, and one after each strip `[s1, s1 + w]` attributed to it; a strip that declares no bracket part
-/// (`w` is `None`) contributes none. The same rule as `group_accessories`, over any arrangement, so a tool can show the
+/// The end brackets of `items`, sorted by `(s0, s1, item, role)`: per run, one at its start `[s0 − w, s0]` before its
+/// first strip, one after each strip that declares a bracket part `[s1, s1 + w]`, and one after its last. Between two
+/// strips of a run stands one bracket, and it belongs to the strip that follows, as its start bracket
+/// ([`BracketRole::Before`]), where that strip declares a bracket part (else to the strip before it): every strip has a
+/// start bracket of its own, and the strip before it ends at its end plate. A strip that declares no bracket part (`w`
+/// is `None`) puts none after it. The same rule as `group_accessories`, over any arrangement, so a tool can show the
 /// brackets of a candidate.
 pub fn brackets(items: &[RailItem]) -> Vec<BracketSpan> {
     let mut out = Vec::new();
@@ -166,19 +169,25 @@ pub fn brackets(items: &[RailItem]) -> Vec<BracketSpan> {
                 s0: f.s0.saturating_sub(f.bw()),
                 s1: f.s0,
                 item: first,
-                role: BracketRole::RunStart,
+                role: BracketRole::Before,
             });
         }
-        for &k in &run {
+        for (n, &k) in run.iter().enumerate() {
             let s = &items[k];
-            if s.w.is_some() {
-                out.push(BracketSpan {
-                    s0: s.s1,
-                    s1: s.s1.saturating_add(s.bw()),
-                    item: k,
-                    role: BracketRole::After,
-                });
+            if s.w.is_none() {
+                continue;
             }
+            // The bracket after it stays where it stood; the strip that follows owns it when it can hold one.
+            let (item, role) = match run.get(n + 1) {
+                Some(&next) if items[next].w.is_some() => (next, BracketRole::Before),
+                _ => (k, BracketRole::After),
+            };
+            out.push(BracketSpan {
+                s0: s.s1,
+                s1: s.s1.saturating_add(s.bw()),
+                item,
+                role,
+            });
         }
     }
     out.sort();

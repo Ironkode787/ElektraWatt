@@ -3,9 +3,9 @@
 
 //! The end brackets in the outputs (doc 12 §3), on the sample with the set-up of
 //! `common::strips_on_a_test_rail`: the test tables' TBD end bracket on each of the three strips, and the strips moved
-//! in one run onto a third rail, -X1011 at 30 mm, -X1021 at 66 mm and -X1031 at 117.6 mm, brackets [20, 30] and
-//! [56, 66] of -X1011, [107.6, 117.6] of -X1021 and [143.6, 153.6] of -X1031 (the sample's strips declare no end
-//! bracket and stand packed between other devices).
+//! in one run onto a third rail, -X1011 at 30 mm, -X1021 at 66 mm and -X1031 at 117.6 mm, brackets [20, 30] of -X1011,
+//! [56, 66] of -X1021, [107.6, 117.6] and [143.6, 153.6] of -X1031: the one between two strips is the start bracket of
+//! the strip that follows (the sample's strips declare no end bracket and stand packed between other devices).
 //!
 //! - `the_bracket_row_counts_the_derived_brackets_and_prints_902`: the BOM's bracket row reads 4 and folio 902; a fourth
 //!   strip placed in the run gives 5, its authored quantity no longer counting; removing -X1031's placement returns its
@@ -135,7 +135,8 @@ fn the_bracket_row_counts_the_derived_brackets_and_prints_902() {
     assert_eq!(folios, ["902"]);
     drop(q);
 
-    // Placed in the run right after -X1031's bracket: one derived bracket, 5 in all.
+    // Placed in the run right after -X1031's bracket: that bracket becomes its start bracket and the one after it is new,
+    // so it holds two, 5 in all.
     run_cmd(
         &mut s,
         "layout.place",
@@ -147,7 +148,7 @@ fn the_bracket_row_counts_the_derived_brackets_and_prints_902() {
             .iter()
             .filter(|b| b.strip == x33())
             .count(),
-        1
+        2
     );
     let (qty, tags, folios) = bracket_row(&q, BomMode::Component);
     assert_eq!((qty.as_str(), folios.clone()), ("5", owned(&["902"])));
@@ -167,7 +168,7 @@ fn the_bracket_row_counts_the_derived_brackets_and_prints_902() {
         .map(|l| (l.part, l.qty, l.source))
         .collect();
     assert_eq!(lines, vec![(bracket, Dec3::ONE, LineSource::Device)]);
-    // -X1011 × 2, -X1021 × 1, X33 × 2 derived, -X1031 × 1 authored.
+    // -X1011 × 1, -X1021 × 2, X33 × 2 derived, -X1031 × 1 authored.
     let (qty, _, folios) = bracket_row(&q, BomMode::Component);
     assert_eq!((qty.as_str(), folios), ("6", owned(&["103", "902"])));
     // Assembly mode reads the same lines, and 902's legend counts the derived brackets only (five), in its one
@@ -206,7 +207,7 @@ fn one_truth_every_reader_of_the_part_lines_follows() {
     let (s, _) = session();
     let q = s.query();
     let bracket = part_of(&q, "TBD end bracket");
-    for (strip, n) in [("-X1011", 2), ("-X1021", 1), ("-X1031", 1)] {
+    for (strip, n) in [("-X1011", 1), ("-X1021", 1), ("-X1031", 2)] {
         let lines: Vec<(Id<Part>, Dec3, LineSource)> = q
             .get::<DevicePartLines>(dev(&s, strip))
             .iter()
@@ -226,7 +227,7 @@ fn one_truth_every_reader_of_the_part_lines_follows() {
         .lines()
         .find(|l| l.starts_with("data,-X1011,") && l.contains("End bracket"))
         .expect("-X1011's bracket line");
-    assert_eq!(line, "data,-X1011,2,pc,TBD,TBD,End bracket");
+    assert_eq!(line, "data,-X1011,1,pc,TBD,TBD,End bracket");
     let devices = row_export(&q, &RowExport::Kind("device_list".to_owned()), None).expect("the device list");
     let line = devices
         .csv
@@ -266,8 +267,8 @@ fn eb2_902_draws_the_four_brackets_at_their_positions() {
     // (s0, s1) along the rail in tenths of a millimetre, the rail starting at u = 25 mm, with the strip it belongs to.
     let want = [
         (200, 300, strips[0]),
-        (560, 660, strips[0]),
-        (1076, 1176, strips[1]),
+        (560, 660, strips[1]),
+        (1076, 1176, strips[2]),
         (1436, 1536, strips[2]),
     ];
     let pen = Some(Stroke::pen(Pen::P026));
@@ -339,7 +340,8 @@ fn the_run_gives_no_bracket_finding_and_two_moves_give_theirs() {
     assert_eq!(bracket_findings(&s), Vec::<(String, String)>::new());
     let x1031 = placement_of(&s, "-X1031");
 
-    // -X1031 5 mm after -X1021 (which ends at 107.6 mm): one run, and the bracket after -X1021 overlaps it.
+    // -X1031 5 mm after -X1021 (which ends at 107.6 mm): one run, and the bracket between them, -X1031's start bracket
+    // where -X1021 ends, overlaps -X1031: it has no room for it.
     run_cmd(
         &mut s,
         "layout.move",
@@ -348,8 +350,8 @@ fn the_run_gives_no_bracket_finding_and_two_moves_give_theirs() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket after +CAB-X1021 overlaps +CAB-X1031 on rail 3.",
-            "De eindsteun na +CAB-X1021 overlapt +CAB-X1031 op rail 3."
+            "The end bracket before +CAB-X1031 overlaps +CAB-X1031 on rail 3.",
+            "De eindsteun vóór +CAB-X1031 overlapt +CAB-X1031 op rail 3."
         )
     );
 
@@ -443,7 +445,7 @@ fn lock(s: &mut Session, tag: &str) {
 
 /// Doc 12 §3.3's push, on the 470 mm rail: one 5.2 mm terminal inserted into -X1021 moves -X1031 from 117.6 to 122.8 mm
 /// in the same step, with no finding; 60 fit, 61 put -X1031's bracket past the rail end (one `bracket_outside`); with
-/// -X1031 locked it stays, the insert is not refused and the bracket after -X1021 overlaps it.
+/// -X1031 locked it stays, the insert is not refused and its start bracket, where -X1021 ends, overlaps it.
 #[test]
 fn a_growing_strip_pushes_the_items_after_it() {
     let fresh = || session().0;
@@ -477,8 +479,8 @@ fn a_growing_strip_pushes_the_items_after_it() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket after +CAB-X1021 overlaps +CAB-X1031 on rail 3.",
-            "De eindsteun na +CAB-X1021 overlapt +CAB-X1031 op rail 3."
+            "The end bracket before +CAB-X1031 overlaps +CAB-X1031 on rail 3.",
+            "De eindsteun vóór +CAB-X1031 overlapt +CAB-X1031 op rail 3."
         )
     );
 }
@@ -567,8 +569,8 @@ fn turned() -> Session {
 
 /// Doc 12 §3.4: -X1021 turned 180° grows left, so one terminal inserted into it moves -X1011, the strip before it, from
 /// 30 to 24.8 mm in the same step, with no finding, and -X1031 after it stays; five put -X1011's bracket 6 mm past the
-/// rail's start (one `bracket_outside`); with -X1011 locked it stays, the insert is not refused and the bracket after
-/// -X1011 overlaps -X1021.
+/// rail's start (one `bracket_outside`); with -X1011 locked it stays, the insert is not refused and -X1021's start
+/// bracket, where -X1011 ends, overlaps -X1021.
 #[test]
 fn a_strip_turned_half_way_pushes_the_items_before_it() {
     let mut s = turned();
@@ -602,8 +604,8 @@ fn a_strip_turned_half_way_pushes_the_items_before_it() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket after +CAB-X1011 overlaps +CAB-X1021 on rail 3.",
-            "De eindsteun na +CAB-X1011 overlapt +CAB-X1021 op rail 3."
+            "The end bracket before +CAB-X1021 overlaps +CAB-X1021 on rail 3.",
+            "De eindsteun vóór +CAB-X1021 overlapt +CAB-X1021 op rail 3."
         )
     );
 }

@@ -188,7 +188,7 @@ fn strip_block(q: &Q, set: &mut RowSet, a: &StripAssembly, ctx: &StripContext) {
             }
             AssemblyItemKind::Item(StripItemKind::Accessory(acc)) => with_words(q, &acc.with),
             AssemblyItemKind::Item(StripItemKind::Own(_)) => Some(text!("cell-added")),
-            AssemblyItemKind::EndBracket => {
+            AssemblyItemKind::EndBracket { .. } => {
                 dev.as_ref()
                     .and_then(|d| strip_bracket(q, d))
                     .and_then(|b| match (b.from, b.declared) {
@@ -840,26 +840,30 @@ fn heading(q: &Q, columns: &[ColumnDef], id: RowId, words: &Text) -> Row {
     }
 }
 
-/// The heading of a strip (doc 13 §6.1): its tag, where it goes, the rail's cut length, the strip it abuts, whether it is
-/// turned, its terminals and its length with its end brackets, as one text.
+/// The heading of a strip (doc 13 §6.1): its tag, where it goes, the rail's cut length, the strip its start bracket stands
+/// against and the strip whose start bracket closes it, whether it is turned, its terminals and its length with its end
+/// brackets, as one text.
 fn heading_words(q: &Q, a: &StripAssembly) -> Text {
     let none = || "none".to_owned();
-    let (rail, from, to, cut, abuts, turned) = match &a.on {
+    let (rail, from, to, cut, abuts, closed, turned) = match &a.on {
         Some(on) => (
             i64::from(on.number),
             mm_tenth_short(on.from),
             mm_tenth_short(on.to),
             on.cut.map_or_else(none, ew_derive::mm_exact),
             on.abuts.map_or_else(none, |s| short_tag(q, s)),
+            on.closed_by.map_or_else(none, |s| short_tag(q, s)),
             if on.turned { "yes" } else { "no" },
         ),
-        None => (0, String::new(), String::new(), none(), none(), "no"),
+        None => (0, String::new(), String::new(), none(), none(), none(), "no"),
     };
-    let length = match (a.width_missing, a.bracketed) {
-        (false, true) => "brackets",
-        (true, true) => "least-brackets",
-        (false, false) => "exact",
-        (true, false) => "least",
+    let length = match (a.width_missing, a.brackets) {
+        (false, 0) => "exact",
+        (true, 0) => "least",
+        (false, 1) => "bracket",
+        (true, 1) => "least-bracket",
+        (false, _) => "brackets",
+        (true, _) => "least-brackets",
     };
     selecting(key!("cell-assembly-heading"))
         .with("strip", short_tag(q, a.strip))
@@ -868,6 +872,7 @@ fn heading_words(q: &Q, a: &StripAssembly) -> Text {
         .with("to", to)
         .with("cut", cut)
         .with("abuts", abuts)
+        .with("closed", closed)
         .with("turned", turned)
         .with(
             "terminals",
@@ -886,14 +891,14 @@ fn with_words(q: &Q, with: &[Id<Part>]) -> Option<Text> {
     (!numbers.is_empty()).then(|| text!("cell-with", numbers.join(", ")))
 }
 
-/// The terminal markers' texts by terminal (`label_rows`, doc 13 §5.3), their lines joined by " / ", and so the markers
-/// of a terminal's levels.
+/// The terminal markers' texts by terminal and the strip markers' by strip (`label_rows`, doc 13 §5.3), their lines
+/// joined by " / ", and so the markers of a terminal's levels: a terminal's row and a strip's start bracket print them.
 fn terminal_markers(q: &Q) -> BTreeMap<Id<Device>, String> {
     let mut out: BTreeMap<Id<Device>, String> = BTreeMap::new();
     for l in q
         .get::<LabelRows>(())
         .iter()
-        .filter(|l| l.set == LabelSet::TerminalMarkers)
+        .filter(|l| matches!(l.set, LabelSet::TerminalMarkers | LabelSet::StripMarkers))
     {
         if let Some(d) = l.target.device() {
             let text = out.entry(d).or_default();
@@ -922,7 +927,7 @@ fn item_row(
     let mut set = |key: &str, cell: Cell| put(columns, &mut cells, key, cell);
     set("pos", Cell::Number(i64::try_from(n + 1).unwrap_or(i64::MAX)));
     let kind = match &item.kind {
-        AssemblyItemKind::EndBracket => Some(AccessoryKind::EndClamp),
+        AssemblyItemKind::EndBracket { .. } => Some(AccessoryKind::EndClamp),
         AssemblyItemKind::Item(StripItemKind::Terminal(_)) => None,
         AssemblyItemKind::Item(StripItemKind::Accessory(a)) => Some(
             a.kind
@@ -939,6 +944,11 @@ fn item_row(
         words_cell(&kind.map_or_else(|| text!("cell-terminal"), |k| ew_derive::text::accessory_kind(&k))),
     );
     let mut sources = Vec::new();
+    if let (AssemblyItemKind::EndBracket { start: true }, Some(s)) = (&item.kind, strip)
+        && let Some(m) = markers.get(&s.id)
+    {
+        set("marker", Cell::ident(m));
+    }
     if let AssemblyItemKind::Item(StripItemKind::Terminal(t)) = &item.kind {
         sources.push(t.cast());
         set("terminal", Cell::ident(&terminal_designation(q, *t)));

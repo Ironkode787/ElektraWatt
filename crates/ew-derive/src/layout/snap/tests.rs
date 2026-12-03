@@ -94,16 +94,17 @@ fn spans(items: &[RailItem]) -> Vec<(i128, i128, u128)> {
         .collect()
 }
 
-/// R2's four brackets attributed 1X1, 1X1, -X1031, -X1032; -X1032 moved to 222.6 mm (gap 60 mm ≥
-/// 20 mm) gives five; a strip without an end-bracket part use gives none; zero-width brackets join touching strips only.
+/// R2's four brackets at their places attributed 1X1, -X1031, -X1032, -X1032: the one between two strips is the start
+/// bracket of the strip that follows; -X1032 moved to 222.6 mm (gap 60 mm ≥ 20 mm) gives five; a strip without an
+/// end-bracket part use gives none; zero-width brackets join touching strips only.
 #[test]
 fn brackets_at_the_strip_boundaries() {
     assert_eq!(
         spans(&r2()),
         vec![
             (200, 300, X1),
-            (486, 586, X1),
-            (1626, 1726, X1031),
+            (486, 586, X1031),
+            (1626, 1726, X1032),
             (1986, 2086, X1032)
         ]
     );
@@ -113,7 +114,7 @@ fn brackets_at_the_strip_boundaries() {
         spans(&moved),
         vec![
             (200, 300, X1),
-            (486, 586, X1),
+            (486, 586, X1031),
             (1626, 1726, X1031),
             (2126, 2226, X1032),
             (2486, 2586, X1032)
@@ -150,7 +151,7 @@ fn brackets_at_the_strip_boundaries() {
         spans(&zero),
         vec![
             (0, 0, 1),
-            (100, 100, 1),
+            (100, 100, 2),
             (200, 200, 2),
             (201, 201, 3),
             (300, 300, 3)

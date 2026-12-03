@@ -78,9 +78,10 @@ onto rails.
 ([12](12-placement-pages.md) §3.4: strip choice, legacy part use, terminal-declared `rail_group`, strip-added
 `Strip.accessories` end clamp, else the first workshop-stock `PartKind::EndBracket`). In the workshop package's
 `Contents.txt` / `Inhoud.txt`, the strip-marker placement note (`ew_derive::text::label_goes` for
-`LabelSet::StripMarkers`) mentions *"in its end bracket"* / *"in de eindsteun"* **only when `strip_bracket` resolves
-`Some`** for a strip carrying strip markers; when no strip resolves an end bracket, the wording omits the end-bracket
-reference and states only that one strip marker goes at the start of each strip, printed on the terminals' marker.
+`LabelSet::StripMarkers`) mentions *"in its end bracket before its first terminal"* / *"in de eindsteun vóór de
+eerste klem"* (every strip owns its start bracket) **only when `strip_bracket` resolves `Some`** for a strip carrying
+strip markers; when no strip resolves an end bracket, the wording omits the end-bracket reference and states only that
+one strip marker goes at the start of each strip, printed on the terminals' marker.
 
 **The order of the blocks.** For each surface a layout page shows, in the order of its first such page:
 
@@ -126,10 +127,14 @@ the legend's order, and a heading per piece comes with placing a strip in pieces
 ([12](12-placement-pages.md) §2.3, `segment`).
 
 **Then the mounting order**, one row per item from the rail's start, the same end the rail's own block counts from
-(with the datum corner on the right, a strip's last terminal comes first): the end bracket before it (a strip that abuts
-the one before it starts against that strip's bracket and says so in its heading), the terminals by `seq`, each
-accessory at its place (an end plate after the last terminal whose part names it, the strip's own after the
-terminal it follows), the end bracket after it.
+(with the datum corner on the right, a strip's last terminal comes first): its start bracket, the end bracket before it,
+which holds its strip marker, the terminals by `seq`, each accessory at its place (an end plate after the last terminal
+whose part names it, the strip's own after the terminal it follows), and the end bracket after it where it ends its run.
+Between two strips that abut stands one bracket, and it is the start bracket of the strip that follows
+([12](12-placement-pages.md) §3.4): that strip's heading says its end bracket stands against the strip before it
+("its end bracket against -X1021"), and the strip before it ends at its end plate, its heading naming the strip whose
+bracket closes it ("closed by the end bracket of -X1031"), its length counting its one bracket ("with its end
+bracket").
 
 | Column | Holds |
 |---|---|
@@ -141,7 +146,7 @@ terminal it follows), the end bracket after it.
 | Colour | the technical value `colour`: the device's own, else its variant's, else its part's |
 | Width | the item's width in millimetres (the nut across flats for a gland); a part without one prints "width missing" and the heading's length says "at least" |
 | Position mm | on a rail from–to from its start ("0–48.2"), on a surface the centre ("X 137.5, Y 622.5"), "place missing" for a device not placed |
-| Marker | the terminal marker's text (§5.3) |
+| Marker | the terminal marker's text (§5.3); on a strip's start bracket the strip marker's |
 | Note | spare, or spare (fed); for an accessory the part it comes with ("with EW-GEN-TRM-2") or "added" for the strip's own; a strip's row in a rail's block names its block; a device or a gland on a surface its holes; a gap at a rail's start or end says so |
 
 **What a part brings stands under it.** Every row of a part (the enclosure and the plate, a rail and a duct, a device

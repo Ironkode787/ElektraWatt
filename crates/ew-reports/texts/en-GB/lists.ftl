@@ -389,7 +389,10 @@ cell-assembly-heading = { $strip } · { $rail ->
            *[other] {" · "}rail cut to { $cut } mm
         }{ $abuts ->
             [none] {""}
-           *[other] {" · "}against the end bracket of { $abuts }
+           *[other] {" · "}its end bracket against { $abuts }
+        }{ $closed ->
+            [none] {""}
+           *[other] {" · "}closed by the end bracket of { $closed }
         }{ $turned ->
             [yes] {" · "}turned, its first terminal at the right
            *[no] {""}
@@ -398,6 +401,8 @@ cell-assembly-heading = { $strip } · { $rail ->
         [one] 1 terminal
        *[other] { $terminals } terminals
     } · { $form ->
+        [bracket] { $length } mm with its end bracket
+        [least-bracket] at least { $length } mm with its end bracket
         [brackets] { $length } mm with its end brackets
         [least-brackets] at least { $length } mm with its end brackets
         [least] at least { $length } mm

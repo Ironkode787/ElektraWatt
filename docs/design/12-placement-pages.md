@@ -394,8 +394,11 @@ snap_on_rail(rail, device, cursor, mode):
   EW-LAY-010 reports `bracket_outside`. The pushes of one command cascade from one another: each reads the positions
   and the strip widths the transaction holds.
 - **Group accessories.** A group is a maximal run of abutting strip placements on one rail. Its end brackets are one
-  before the run and one after each strip, each attributed to the strip it follows (the first to the run's first
-  strip), so k abutting strips need k + 1. A strip's end bracket (`strip_bracket`) is, first match wins:
+  before the run and one after each strip, so k abutting strips need k + 1. Each strip owns its start bracket, the one
+  before it: the bracket between two strips of a run belongs to the strip that follows (where that strip has a bracket
+  part), and its strip marker goes there; the strip before it ends at its end plate, and only the run's last strip owns
+  the bracket after it. No bracket moves for it: the one between stands where the strip before it ends. A strip's end
+  bracket (`strip_bracket`) is, first match wins:
   1. its own choice (`Device.accessory_choices`) for the `rail_group` accessory its terminals declare (an explicit
      empty choice opts out: no bracket, stopping fallback);
   2. an end bracket (`PartKind::EndBracket`) it holds as a part use (`Device.parts`, for projects made before

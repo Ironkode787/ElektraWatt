@@ -103,8 +103,9 @@ impl std::ops::Deref for RailBrackets {
 }
 
 /// `group_accessories(carrier)`: the end brackets of a rail (FR-LAY-060), sorted by `s0` (then `s1`, then the
-/// strip's place in the occupancy): per run of strips, one at the run's start attributed to its first strip and one
-/// after each strip attributed to it, from [`rail_items`] and each strip's end bracket ([`crate::strip_bracket`]). Empty for a duct, a rail
+/// strip's place in the occupancy): per run of strips, one before each strip (its start bracket; between two strips the
+/// one bracket belongs to the strip that follows) and one after the run's last ([`brackets`]), from [`rail_items`] and
+/// each strip's end bracket ([`crate::strip_bracket`]). Empty for a duct, a rail
 /// without a valid axis and a rail without strips. The
 /// value also counts the brackets per strip ([`RailBrackets::count_of`]).
 #[derive(Debug)]

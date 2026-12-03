@@ -5,9 +5,10 @@
 //! long it is, then every item in the order the fitter mounts it from the rail's start.
 //!
 //! The items are `strip_layout`'s (the terminals by `seq`, the accessories their parts stand after a terminal, the
-//! strip's own) with the end brackets the rail gives the strip (`group_accessories`): one before it when it starts a
-//! run, one after it. A strip that abuts the one before it starts against that strip's bracket and names it. A strip on
-//! no rail counts two brackets, as `part_accessories` does. The items read from the rail's start, the end nearest its
+//! strip's own) with the end brackets the rail gives the strip (`group_accessories`): its start bracket before it, and
+//! one after it where it ends its run. Between two strips that abut stands one bracket, the start bracket of the strip
+//! that follows: that strip names the one its bracket stands against, and the strip before it ends at its end plate and
+//! names the strip whose bracket closes it. A strip on no rail counts two brackets, as `part_accessories` does. The items read from the rail's start, the end nearest its
 //! surface's datum corner, as the rail's own block counts (`rail_assembly`): a strip turned on its rail, or on a rail
 //! measured from its other end, lists its last terminal first. The bridges are the list's own block (`bridge_groups`), not read here.
 
@@ -19,14 +20,19 @@ use crate::accessories::{StripBracket, strip_bracket};
 use crate::cut_list::cut_to;
 use crate::layout::{
     BracketRole, CarrierLabelKind, GroupAccessories, Quarter, RailOccupancy, StripItemKind, StripLayout,
-    carrier_label, carrier_length, carrier_order, from_rail_start, places_strip, rail_measured_back,
+    carrier_label, carrier_length, carrier_order, from_rail_start, places_strip, rail_items, rail_measured_back,
+    runs,
 };
 
 /// What one row of a strip's mounting order is.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum AssemblyItemKind {
-    /// An end bracket of the strip ([`strip_bracket`]).
-    EndBracket,
+    /// An end bracket of the strip ([`strip_bracket`]); `start`: its start bracket, before its first terminal, which
+    /// holds the strip's marker.
+    EndBracket {
+        /// The strip's start bracket.
+        start: bool,
+    },
     /// An item of `strip_layout`: a terminal, an accessory its terminals' parts stand there, the strip's own.
     Item(StripItemKind),
 }
@@ -59,8 +65,10 @@ pub struct OnRail {
     pub cut: Option<i128>,
     /// The strip is turned on the rail: its first terminal stands at the right.
     pub turned: bool,
-    /// The strip it abuts: this one starts against that strip's end bracket and has none of its own before it.
+    /// The strip before it in its run: its start bracket stands against that strip's end.
     pub abuts: Option<Id<Device>>,
+    /// The strip after it in its run whose start bracket closes this one, which then has no bracket after it.
+    pub closed_by: Option<Id<Device>>,
 }
 
 /// What the assembly list prints of one strip (see the module documentation).
@@ -76,8 +84,8 @@ pub struct StripAssembly {
     pub length: i128,
     /// An item has no width, so the length is at least [`StripAssembly::length`].
     pub width_missing: bool,
-    /// Whether the strip has end brackets at all ([`strip_bracket`]).
-    pub bracketed: bool,
+    /// How many end brackets it takes: two on no rail, else those its rail gives it.
+    pub brackets: usize,
     /// The items in mounting order from the rail's start.
     pub items: Vec<AssemblyItem>,
 }
@@ -122,18 +130,27 @@ fn on_rail(
     let o = occupancy.iter().find(|o| o.placement == placement)?;
     let brackets = q.get::<GroupAccessories>(rail);
     let own: Vec<_> = brackets.iter().filter(|b| b.placement == placement).collect();
-    let before = own.iter().find(|b| b.role == BracketRole::RunStart);
+    let before = own.iter().find(|b| b.role == BracketRole::Before);
     let after = own.iter().find(|b| b.role == BracketRole::After);
-    // Without a bracket of its own before it, a strip in a run starts against the bracket after the strip before it.
-    let abuts = if before.is_none() && after.is_some() {
-        brackets
-            .iter()
-            .filter(|b| b.role == BracketRole::After && b.strip != strip && b.s0 <= o.s0)
-            .max_by_key(|b| (b.s0, b.s1))
-            .map(|b| b.strip)
-    } else {
-        None
+    // The strips before and after it in its run; the one after closes it with its start bracket where this one has no
+    // bracket after it.
+    let items = rail_items(q, rail);
+    let placements = q.table::<Placement>();
+    let neighbour = |run: &[usize], k: Option<usize>| {
+        let p = items.get(*run.get(k?)?)?.placement?;
+        Some((p, placements.get(p)?.device))
     };
+    let (abuts, next) = runs(&items)
+        .iter()
+        .find_map(|run| {
+            let at = run.iter().position(|k| items[*k].placement == Some(placement))?;
+            Some((neighbour(run, at.checked_sub(1)), neighbour(run, Some(at + 1))))
+        })
+        .unwrap_or((None, None));
+    let closed_by = next
+        .filter(|(p, _)| after.is_none() && brackets.iter().any(|b| b.placement == *p && b.role == BracketRole::Before))
+        .map(|(_, d)| d);
+    let abuts = abuts.map(|(_, d)| d).filter(|d| *d != strip);
     let flipped = q
         .table::<Placement>()
         .get(placement)
@@ -158,6 +175,7 @@ fn on_rail(
             cut: carrier_length(q, rail).map(|l| cut_to(q, l)),
             turned: flipped,
             abuts,
+            closed_by,
         },
         before.is_some(),
         after.is_some(),
@@ -175,8 +193,8 @@ pub fn assembly_rows(q: &Q, strip: Id<Device>) -> Option<StripAssembly> {
         Some((_, before, after)) => (*before, *after),
         None => (bracket.is_some(), bracket.is_some()),
     };
-    let bracket_item = || AssemblyItem {
-        kind: AssemblyItemKind::EndBracket,
+    let bracket_item = |start: bool| AssemblyItem {
+        kind: AssemblyItemKind::EndBracket { start },
         part: bracket.as_ref().map(|b| b.part.clone()),
         width: bracket.as_ref().and_then(|b| width_of(q, &b.part)),
     };
@@ -195,11 +213,11 @@ pub fn assembly_rows(q: &Q, strip: Id<Device>) -> Option<StripAssembly> {
     }
     let mut items = Vec::new();
     if bracket_before {
-        items.push(bracket_item());
+        items.push(bracket_item(true));
     }
     items.extend(middle);
     if bracket_after {
-        items.push(bracket_item());
+        items.push(bracket_item(false));
     }
     // Along the rail's path so far; from its other end where the rail is measured from there.
     if placed
@@ -213,6 +231,10 @@ pub fn assembly_rows(q: &Q, strip: Id<Device>) -> Option<StripAssembly> {
         .filter(|i| matches!(i.kind, AssemblyItemKind::Item(StripItemKind::Terminal(_))))
         .count();
     let width_missing = items.iter().any(|i| i.width.is_none());
+    let brackets = items
+        .iter()
+        .filter(|i| matches!(i.kind, AssemblyItemKind::EndBracket { .. }))
+        .count();
     let summed: i128 = items.iter().filter_map(|i| i.width).fold(0, i128::saturating_add);
     let on = placed.map(|(on, _, _)| on);
     let length = on.as_ref().map_or(summed, |on| on.to.saturating_sub(on.from));
@@ -222,7 +244,7 @@ pub fn assembly_rows(q: &Q, strip: Id<Device>) -> Option<StripAssembly> {
         terminals,
         length,
         width_missing,
-        bracketed: bracket.is_some(),
+        brackets,
         items,
     })
 }
