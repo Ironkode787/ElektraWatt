@@ -162,28 +162,14 @@ impl ShellModel {
                 let diag = session.gland_diagnostics(surface);
                 if diag.wrong_surface_kind.is_some() {
                     key!("reason-glands-wrong-surface").into()
-                } else if diag.no_cables_in_project {
-                    key!("reason-glands-no-cables").into()
-                } else if !diag.no_diameter.is_empty() {
-                    strings::counted(
-                        crate::count_key!("reason-glands-no-diameter"),
-                        diag.no_diameter.len(),
-                        Vec::new(),
-                    )
-                } else if !diag.none_seals.is_empty() {
-                    let tenths = (diag.none_seals[0].1.max(0) + 50_000) / 100_000;
-                    let od_mm = strings::decimal(&format!("{}.{}", tenths / 10, tenths % 10));
-                    strings::counted(
-                        crate::count_key!("reason-glands-none-seals"),
-                        diag.none_seals.len(),
-                        vec![od_mm.into()],
-                    )
-                } else if !diag.already_placed.is_empty() {
+                } else if !diag.already_placed.is_empty()
+                    && diag.no_diameter.is_empty()
+                    && diag.none_seals.is_empty()
+                    && !diag.no_cables_in_project
+                {
                     key!("reason-glands-already-placed").into()
-                } else if !diag.location_mismatch.is_empty() {
-                    key!("reason-glands-location-mismatch").into()
                 } else {
-                    key!("reason-no-glands").into()
+                    gland_why(&diag).unwrap_or_else(|| key!("reason-no-glands").into())
                 }
             } else {
                 key!("reason-no-glands").into()
@@ -191,6 +177,43 @@ impl ShellModel {
             return Err(Outcome::Refused { reason });
         }
         Ok(cables)
+    }
+
+    /// Why no cable gland waits on the side, the top or the bottom on show (doc 12 §3.9), where the person looks for
+    /// them (its page's HUD, Unplaced devices), with the way to its cure: a cable whose part gives no outer diameter
+    /// (Edit part… at that field), a diameter no gland of the workshop stock seals (New part… of a gland), no cable
+    /// that leaves the cabinet. `None` while a gland waits or every one is placed, and on a plate's or a door's page.
+    pub fn gland_note(&self) -> Option<(String, Option<crate::command_bar::HudButton>)> {
+        let tables = self.panel_tables()?;
+        let session = &self.project.as_ref()?.session;
+        let diag = session.gland_diagnostics(tables.surface);
+        if diag.wrong_surface_kind.is_some() || !diag.waiting.is_empty() {
+            return None;
+        }
+        let why = gland_why(&diag)?;
+        let button = |label: &str, action: &'static str, params: Value| crate::command_bar::HudButton {
+            label: label.to_owned(),
+            action,
+            params,
+        };
+        let cure = if let Some(cable) = diag.no_diameter.first() {
+            session.cable_gland_lack(*cable).map(|(copy, field)| {
+                button(
+                    strings::text(key!("action-part-edit-card")),
+                    "parts.open",
+                    json!({ "part": format!("id:{copy}"), "field": field }),
+                )
+            })
+        } else if !diag.none_seals.is_empty() {
+            Some(button(
+                strings::text(key!("gland-note-new-gland")),
+                "parts.new",
+                json!({ "start": "gland" }),
+            ))
+        } else {
+            None
+        };
+        Some((strings::render(&why), cure))
     }
 
     /// `tool.place_glands {cables}` (a gland's row of Unplaced devices dragged over a panel page, as a device's row
@@ -327,5 +350,34 @@ fn field(
         choices: &super::choices::NONE,
         options,
         value: value.to_owned(),
+    }
+}
+
+/// Why no gland of a cabinet waits to be placed, from its diagnostics on one surface: no cable in the project, a cable
+/// without an outer diameter, one that no gland of the stock seals, or no cable that leaves the cabinet; `None` where a
+/// gland waits or every one is placed (the refusal and the note say their own words for those).
+fn gland_why(diag: &ew_api::output::GlandDiagnostics) -> Option<ew_api::Text> {
+    if diag.no_cables_in_project {
+        Some(key!("reason-glands-no-cables").into())
+    } else if !diag.no_diameter.is_empty() {
+        Some(strings::counted(
+            crate::count_key!("reason-glands-no-diameter"),
+            diag.no_diameter.len(),
+            Vec::new(),
+        ))
+    } else if !diag.none_seals.is_empty() {
+        let tenths = (diag.none_seals[0].1.max(0) + 50_000) / 100_000;
+        let od_mm = strings::decimal(&format!("{}.{}", tenths / 10, tenths % 10));
+        Some(strings::counted(
+            crate::count_key!("reason-glands-none-seals"),
+            diag.none_seals.len(),
+            vec![od_mm.into()],
+        ))
+    } else if !diag.waiting.is_empty() || !diag.already_placed.is_empty() {
+        None
+    } else if !diag.location_mismatch.is_empty() {
+        Some(key!("reason-glands-location-mismatch").into())
+    } else {
+        None
     }
 }

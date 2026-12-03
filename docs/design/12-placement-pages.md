@@ -541,6 +541,10 @@ schematic symbol.
   - *Already placed*: when every crossing cable already has a placed gland (`"Every cable gland for +CAB is already placed."`).
   - *No cables in project*: `"This project has no cables yet."`
   When several cables are blocked for different reasons, the toast/tooltip states the first with a count of the rest ([16a](16a-components.md) §6.10).
+  The same reason stands without being asked where he looks for the glands, on the page of a side, the top or the
+  bottom where no gland waits and not every one is placed: the page's HUD says it, and so does a line above the rows of
+  Unplaced devices, each with the way to its cure, Edit part… at the cable's outer diameter for a cable without one,
+  New cable gland… (a gland's sheet in Parts) for a diameter no gland of the stock seals.
 - **What a placed gland stores** is a `SurfaceFeature` with its `cable`, `for_cable` and its `hole`, the hole of its
   gland's thread when he placed it: a hole he has drilled is a fact, so it does not change behind him when the cable
   does (a value frozen on purpose, which the check holds against the derived one).

@@ -1549,6 +1549,18 @@ impl crate::Session {
         }
         diag
     }
+
+    /// The part copy and the field the cable `cable`'s part lacks first for its gland (its outer diameter): Edit part…
+    /// opens it there, as the gland check's finding does; `None` for a cable without a cable part or whose part lacks
+    /// nothing for it.
+    pub fn cable_gland_lack(&self, cable: Uuid) -> Option<(Uuid, &'static str)> {
+        let q = self.query();
+        let device = q.devices().get(Id::from_uuid(cable))?;
+        let part = ew_derive::layout::cable_part_use(&q, device)?;
+        let copy = q.table::<ew_schema::LibCopy<ew_schema::Part>>().get(part.copy)?;
+        ew_derive::part_fields::PartLack::of(part.copy, &copy.item, ew_derive::part_fields::Feature::GlandChoice)
+            .map(|lack| (lack.copy.as_uuid(), lack.field))
+    }
 }
 
 /// Structured per-reason gland diagnostics for one surface ([`Session::gland_diagnostics`]).

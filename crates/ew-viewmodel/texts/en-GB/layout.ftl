@@ -362,6 +362,7 @@ reason-glands-none-seals = { $p0 ->
     }
 reason-glands-location-mismatch = All cables in the project stay inside one location or have unwired ends; none leaves this cabinet.
 reason-glands-already-placed = All cable glands of this cabinet are already placed.
+gland-note-new-gland = New cable gland…
 surface-chooser-title-of = Which surface of { $p0 }?
 surface-chooser-text = A surface is drawn on a page of its own, as it is seen from the side it is worked from.
 surface-chooser-field = Surface

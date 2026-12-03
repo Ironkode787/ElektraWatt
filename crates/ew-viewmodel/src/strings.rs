@@ -859,12 +859,12 @@ pub fn keyed(key: Key<'static>, args: Vec<ew_api::TextArg>) -> ew_api::Text {
     ew_api::Text::checked_by_macro(key.as_str(), source_text(key.as_str()).unwrap_or("?"), None, args)
 }
 
-/// The text of a counted key `key` (`count_key!`) with `$count` (`one` / `many`), `$n` and positional `args`.
+/// The text of a counted key `key` (`count_key!`) with the count `n` as its number `{ $p0 }`, whose selector gives the
+/// words for one and for any other count, and `args` as `{ $p1 }`, `{ $p2 }`, … (as [`format_counted`] has them).
 pub fn counted(key: CountKey, n: usize, args: Vec<ew_api::TextArg>) -> ew_api::Text {
-    let form = if n == 1 { "one" } else { "many" };
-    ew_api::Text::checked_by_macro(key.as_str(), source_text(key.as_str()).unwrap_or("?"), None, args)
-        .with("count", form)
-        .with("n", n.to_string())
+    let count = ew_api::TextArg::Number(i64::try_from(n).unwrap_or(i64::MAX));
+    let all = std::iter::once(count).chain(args).collect();
+    ew_api::Text::checked_by_macro(key.as_str(), source_text(key.as_str()).unwrap_or("?"), None, all)
 }
 
 /// A key as its text without arguments ([`keyed`]).

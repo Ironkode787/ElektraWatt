@@ -311,3 +311,77 @@ fn a_single_glands_outline_stands_where_its_drop_snaps_to() {
     );
     s.shutdown();
 }
+
+/// Two cables whose part is his own, made without an outer diameter: no gland waits for them on the bottom, and the
+/// bottom's page says why where the glands are looked for (its HUD, Unplaced devices' note), with Edit part… at the
+/// diameter; the diameter given, their glands wait again.
+#[test]
+fn the_bottom_says_why_no_gland_waits_for_cables_of_his_own_without_a_diameter() {
+    let tmp = Tmp::new("glands-why");
+    let mut s = tmp.sample_in(Mode::Gui, true, "905");
+    // His own cable part, made without an outer diameter.
+    common::own_open(&mut s, "EW-GEN-CBL-17", "MY-CBL-NO-OD");
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "cable.diameter", "value": ""}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    if s.properties().card().is_some() {
+        done(&mut s, "preview.apply", json!({}));
+    }
+    done(&mut s, "parts.back", json!({}));
+    // On the two cables that leave the cabinet, their glands taken off the bottom.
+    for tag in ["-101W1", "-103W1"] {
+        done(&mut s, "select.set", json!({"refs": [format!("tag:{tag}")]}));
+        done(
+            &mut s,
+            "props.set",
+            json!({"row": "device/parts[0].part", "value": "MY-CBL-NO-OD"}),
+        );
+    }
+    done(&mut s, "page.goto", json!({"folio": "905"}));
+    let t = s.panel_tables().expect("905's tables");
+    let sheet = |u: i128, v: i128| {
+        s.canvas()
+            .unwrap()
+            .page()
+            .snapper
+            .page_to_sheet(t.to_page((u * MM, v * MM)))
+    };
+    let (from, to) = (sheet(50, 155), sheet(145, 95));
+    done(&mut s, "canvas.press", at(from, json!({})));
+    done(&mut s, "canvas.pointer", at(to, json!({})));
+    done(&mut s, "canvas.release", at(to, json!({})));
+    done(&mut s, "edit.delete_selection", json!({}));
+    let why = "2 cables leaving this cabinet have no outer diameter on their part.";
+    let h = hud(&s);
+    assert_eq!(h.prompt, why);
+    assert_eq!(h.buttons.len(), 1, "{:?}", h.buttons);
+    let edit = &h.buttons[0];
+    assert_eq!(
+        (edit.label.as_str(), edit.action),
+        ("Edit part\u{2026}", "parts.open")
+    );
+    assert_eq!(edit.params["field"], "sections.cable.outer_diameter");
+    let (note, cure) = s.gland_note().expect("Unplaced devices' note");
+    assert_eq!(note, why);
+    assert_eq!(cure.as_ref(), Some(edit));
+    // Edit part… opens his part at the diameter; given, both glands wait.
+    let params = edit.params.clone();
+    done(&mut s, "parts.open", params);
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "cable.diameter", "value": "10"}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    if s.properties().card().is_some() {
+        done(&mut s, "preview.apply", json!({}));
+    }
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "905"}));
+    assert_eq!(hud(&s).prompt, "2 glands to place");
+    assert!(s.gland_note().is_none());
+    s.shutdown();
+}

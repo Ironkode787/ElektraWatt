@@ -408,6 +408,10 @@ impl NavigatorPane {
         if self.kind == NavKind::Libraries {
             crate::components::bulk_strip(ui, shell, events);
         }
+        // On the page of a side, the top or the bottom where no cable gland waits: why, with the way to its cure.
+        if self.kind == NavKind::Unplaced {
+            gland_note(ui, shell, events);
+        }
         // The table card of this navigator's gesture.
         table_card(ui, shell, self.kind, events);
         let visible = self.visible_rows(shell);
@@ -1412,6 +1416,32 @@ fn reorder_card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
         strip: true,
     };
     crate::components::inline_card(ui, shell, card, events, |_, _| {});
+}
+
+/// Why no cable gland waits on the side, the top or the bottom on show ([`ShellModel::gland_note`]), above the rows of
+/// Unplaced devices in `type.small` `color.text.secondary` with the `space.4` gutter, its cure a Secondary button
+/// after it.
+fn gland_note(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
+    let Some((why, cure)) = shell.gland_note() else {
+        return;
+    };
+    let t = crate::components::tokens(ui);
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(
+            crate::theme::margin_px(t.space_4),
+            crate::theme::margin_px(t.space_1),
+        ))
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(crate::components::small_secondary(&t, &why));
+                if let Some(cure) = cure
+                    && crate::components::button(ui, crate::components::Kind::Secondary, &cure.label, None, 0.0)
+                        .clicked()
+                {
+                    events.push(Event::Action(cure.action, cure.params));
+                }
+            });
+        });
 }
 
 /// The table card in the pane of the navigator whose gesture it holds (doc 16a §6.23): the

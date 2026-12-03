@@ -361,6 +361,7 @@ reason-glands-none-seals = { $p0 ->
     }
 reason-glands-location-mismatch = Alle kabels in het project blijven binnen één locatie of hebben onbedrade einden; geen enkele verlaat deze kast.
 reason-glands-already-placed = Alle kabelwartels van deze kast zijn al geplaatst.
+gland-note-new-gland = Nieuwe kabelwartel…
 surface-chooser-title-of = Welk vlak van { $p0 }?
 surface-chooser-text = Een vlak wordt op een eigen pagina getekend, gezien vanaf de kant waar eraan gewerkt wordt.
 surface-chooser-field = Vlak
