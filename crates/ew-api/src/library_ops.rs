@@ -993,7 +993,7 @@ impl Session {
             devices.extend(d);
             reps.extend(rp);
             let major_reasons: Vec<String> = diff.major_reasons.iter().map(ToString::to_string).collect();
-            let summary = copy_diff_summary(&held_doc, &lib, &diff.fields, &diff.major_reasons);
+            let summary = self.copy_changes(q, &held_doc, &lib, &diff.fields, &diff.major_reasons);
             plan_copies.push(CopyUpdate {
                 kind,
                 copy,
@@ -1073,201 +1073,315 @@ impl Session {
     }
 }
 
-fn short_val_text(v: Option<&serde_json::Value>) -> ew_l10n::Text {
-    match v {
-        None | Some(serde_json::Value::Null) => text!("library-diff-value-none"),
-        Some(serde_json::Value::Bool(true)) => text!("library-diff-value-yes"),
-        Some(serde_json::Value::Bool(false)) => text!("library-diff-value-no"),
-        Some(serde_json::Value::Number(n)) => ew_l10n::Text::bare(n.to_string()),
-        Some(serde_json::Value::String(s)) => ew_l10n::Text::bare(s.clone()),
-        Some(other) => ew_l10n::Text::bare(other.to_string()),
-    }
+/// The item of a library document as JSON, as the field diff reads it (`classify_update`); null for a kind it does not
+/// know.
+fn item_json(doc: &LibDocument) -> serde_json::Value {
+    let json = match doc {
+        LibDocument::Part(c) => serde_json::to_value(&c.item),
+        LibDocument::Symbol(c) => serde_json::to_value(&c.item),
+        LibDocument::Fndef(c) => serde_json::to_value(&c.item),
+        LibDocument::Form(c) => serde_json::to_value(&c.item),
+        LibDocument::Macro(c) => serde_json::to_value(&c.item),
+        LibDocument::Manufacturer(c) => serde_json::to_value(&c.item),
+        LibDocument::PlcProfile(c) => serde_json::to_value(&c.item),
+        LibDocument::Unknown(_) => Ok(serde_json::Value::Null),
+    };
+    json.unwrap_or(serde_json::Value::Null)
 }
 
-fn clamp_type_text(c: Option<&ew_schema::ClampType>) -> ew_l10n::Text {
-    use ew_schema::ClampType as C;
-    match c {
-        None => text!("library-diff-value-none"),
-        Some(C::Screw) => text!("library-diff-clamp-screw"),
-        Some(C::Spring) => text!("library-diff-clamp-spring"),
-        Some(C::PushIn) => text!("library-diff-clamp-push-in"),
-        Some(C::Idc) => text!("library-diff-clamp-idc"),
-        Some(C::RingStud) => text!("library-diff-clamp-ring-stud"),
-        Some(C::Plug) => text!("library-diff-clamp-plug"),
-        Some(C::Unknown(v)) => short_val_text(Some(v)),
-    }
+/// The value at `path` (members joined by `.`) of `v`; `None` where a member is absent or null.
+fn at<'a>(v: &'a serde_json::Value, path: &str) -> Option<&'a serde_json::Value> {
+    path.split('.')
+        .try_fold(v, |v, m| v.get(m))
+        .filter(|v| !v.is_null())
 }
 
-fn terminal_side_text(s: Option<&ew_schema::Side>) -> ew_l10n::Text {
-    match s {
-        Some(ew_schema::Side::Side1) => text!("library-diff-side-1"),
-        Some(ew_schema::Side::Side2) => text!("library-diff-side-2"),
-        Some(ew_schema::Side::Unknown(v)) => short_val_text(Some(v)),
-        None => text!("library-diff-value-none"),
-    }
-}
-
-fn clamp_key_text(c: Option<&ew_schema::ClampKey>) -> ew_l10n::Text {
-    match c {
-        None => text!("library-diff-value-none"),
-        Some(ew_schema::ClampKey::Clamp(ch)) => ew_l10n::Text::bare(ch.to_string()),
-        Some(ew_schema::ClampKey::Shaft(n)) => ew_l10n::Text::bare(format!("S{n}")),
-        Some(ew_schema::ClampKey::RailFoot) => ew_l10n::Text::bare("PE"),
-        Some(ew_schema::ClampKey::Unknown(v)) => short_val_text(Some(v)),
-    }
-}
-
-fn terminal_layout_text(cp: &ew_schema::CpData) -> ew_l10n::Text {
-    let level = cp.level.map_or_else(
-        || text!("library-diff-value-none"),
-        |l| ew_l10n::Text::bare(l.to_string()),
-    );
-    let side = terminal_side_text(cp.side.as_ref());
-    let clamp = clamp_key_text(cp.clamp.as_ref());
-    text!("library-diff-terminal-layout-parts", level, side, clamp)
-}
-
-fn field_display_name(member: &str) -> String {
-    let leaf = member.rsplit('.').next().unwrap_or(member);
-    let spaced = leaf.replace('_', " ");
-    let mut chars = spaced.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-        None => String::new(),
-    }
-}
-
-/// A pin as a person named it: its designation, else its index ("3 (no name)").
-fn pin_words(cp: &ew_schema::CpData) -> ew_l10n::Text {
-    let name = cp.designation.as_str();
-    if name.trim().is_empty() {
-        text!("library-diff-pin-unnamed", cp.idx.to_string())
-    } else {
-        ew_l10n::Text::bare(name.to_owned())
-    }
-}
-
-/// What changes at the pins of a part, one line per thing, each pin named as the person named it ([`pin_words`]): by
-/// the name it had where its name changes or it goes.
-fn part_clamp_diffs(before: &ew_schema::Part, after: &ew_schema::Part) -> Vec<ew_l10n::Text> {
-    let mut lines = Vec::new();
-    let old_by_idx: std::collections::BTreeMap<u16, &ew_schema::CpData> =
-        before.cp_pattern.iter().map(|c| (c.idx, c)).collect();
-    let new_by_idx: std::collections::BTreeMap<u16, &ew_schema::CpData> =
-        after.cp_pattern.iter().map(|c| (c.idx, c)).collect();
-    for (idx, new) in &new_by_idx {
-        let pin = pin_words(new);
-        let Some(old) = old_by_idx.get(idx) else {
-            lines.push(text!("library-diff-cp-added", pin));
-            continue;
-        };
-        if old.designation != new.designation {
-            lines.push(text!(
-                "library-diff-cp-designation",
-                pin_words(old),
-                new.designation.as_str().to_owned()
-            ));
-        }
-        if old.max_conductors != new.max_conductors {
-            let fmt = |v: Option<u8>| {
-                v.map_or_else(
-                    || text!("library-diff-value-default"),
-                    |n| ew_l10n::Text::bare(n.to_string()),
-                )
-            };
-            lines.push(text!(
-                "library-diff-cp-max-conductors",
-                pin.clone(),
-                fmt(old.max_conductors),
-                fmt(new.max_conductors)
-            ));
-        }
-        if old.csa_min != new.csa_min || old.csa_max != new.csa_max {
-            let fmt = |a: Option<ew_units::Dec3>, b: Option<ew_units::Dec3>| {
-                format!(
-                    "{}–{}",
-                    a.map_or_else(|| "—".to_owned(), |x| x.to_string()),
-                    b.map_or_else(|| "—".to_owned(), |x| x.to_string())
-                )
-            };
-            lines.push(text!(
-                "library-diff-cp-csa",
-                pin.clone(),
-                fmt(old.csa_min, old.csa_max),
-                fmt(new.csa_min, new.csa_max)
-            ));
-        }
-        if old.clamp_type != new.clamp_type {
-            lines.push(text!(
-                "library-diff-cp-clamp-type",
-                pin.clone(),
-                clamp_type_text(old.clamp_type.as_ref()),
-                clamp_type_text(new.clamp_type.as_ref())
-            ));
-        }
-        if old.side != new.side || old.clamp != new.clamp || old.level != new.level {
-            lines.push(text!(
-                "library-diff-cp-terminal-layout",
-                pin.clone(),
-                terminal_layout_text(old),
-                terminal_layout_text(new)
-            ));
-        }
-        if old.twin_ferrule != new.twin_ferrule {
-            let fmt = |b: bool| {
-                if b {
-                    text!("library-diff-value-yes")
-                } else {
-                    text!("library-diff-value-no")
+/// `v` without the member at `path` (`mech.width`, `cp_pattern[].csa_min`: in every item of the list).
+fn strip(v: &mut serde_json::Value, path: &str) {
+    match path.split_once("[].") {
+        Some((list, rest)) => {
+            if let Some(serde_json::Value::Array(items)) = path_mut(v, list) {
+                for item in items {
+                    strip(item, rest);
                 }
+            }
+        }
+        None => {
+            let (parent, last) = path.rsplit_once('.').map_or((None, path), |(p, l)| (Some(p), l));
+            let target = match parent {
+                Some(p) => path_mut(v, p),
+                None => Some(v),
             };
-            lines.push(text!(
-                "library-diff-cp-twin-ferrule",
-                pin,
-                fmt(old.twin_ferrule),
-                fmt(new.twin_ferrule)
-            ));
+            if let Some(serde_json::Value::Object(m)) = target {
+                m.remove(last);
+            }
         }
     }
-    for (idx, old) in &old_by_idx {
-        if !new_by_idx.contains_key(idx) {
-            lines.push(text!("library-diff-cp-removed", pin_words(old)));
-        }
-    }
-    lines
 }
 
-/// What changes in one copy, one line per thing: its pins ([`part_clamp_diffs`]), its other members, then why the
-/// change is major in words, but for a pin renamed or gone, which its pin's line says already (it was said twice).
-fn copy_diff_summary(
-    held: &LibDocument,
-    lib: &LibDocument,
-    fields: &[FieldChange],
-    reasons: &[ew_l10n::Text],
-) -> Vec<ew_l10n::Text> {
-    let mut out = Vec::new();
-    let has_clamp_details = if let (LibDocument::Part(before), LibDocument::Part(after)) = (held, lib) {
-        let clamp = part_clamp_diffs(&before.item, &after.item);
-        let any = !clamp.is_empty();
-        out.extend(clamp);
-        any
-    } else {
-        false
-    };
-    for fc in fields {
-        if has_clamp_details && fc.member == "cp_pattern" {
-            continue;
+/// The member at `path` of `v`, to change.
+fn path_mut<'a>(v: &'a mut serde_json::Value, path: &str) -> Option<&'a mut serde_json::Value> {
+    path.split('.').try_fold(v, |v, m| v.get_mut(m))
+}
+
+/// `v` with what holds nothing left out: a null, an empty object, and an empty object in a list, all the way down; what
+/// is left of a member once its declared values are taken out is its other data.
+fn bare(v: &mut serde_json::Value) {
+    match v {
+        serde_json::Value::Object(m) => {
+            for x in m.values_mut() {
+                bare(x);
+            }
+            m.retain(|_, x| !x.is_null() && !matches!(x, serde_json::Value::Object(o) if o.is_empty()));
         }
-        out.push(text!(
-            "library-diff-field",
-            field_display_name(&fc.member),
-            short_val_text(fc.old.as_ref()),
-            short_val_text(fc.new.as_ref())
-        ));
+        serde_json::Value::Array(items) => {
+            for x in items.iter_mut() {
+                bare(x);
+            }
+            items.retain(|x| !matches!(x, serde_json::Value::Object(o) if o.is_empty()));
+        }
+        _ => {}
     }
-    let said = |r: &ew_l10n::Text| {
-        has_clamp_details && matches!(r.key(), "refusal-major-cp-designation" | "refusal-major-cp-gone")
+}
+
+/// A copy's pins by their place, each its item, where a person names them (a part's `cp_pattern`, a function
+/// definition's `cps`), with the list's member; `None` for a kind whose pins have no names (a symbol's are its function
+/// definition's places).
+fn named_pins(
+    doc: &LibDocument,
+) -> Option<(&'static str, std::collections::BTreeMap<u64, serde_json::Value>)> {
+    let (member, items) = match doc {
+        LibDocument::Part(c) => ("cp_pattern", serde_json::to_value(&c.item.cp_pattern).ok()?),
+        LibDocument::Fndef(c) => ("cps", serde_json::to_value(&c.item.cps).ok()?),
+        _ => return None,
     };
-    out.extend(reasons.iter().filter(|r| !said(r)).cloned());
-    out
+    let pins = items
+        .as_array()?
+        .iter()
+        .filter_map(|i| Some((i.get("idx")?.as_u64()?, i.clone())))
+        .collect();
+    Some((member, pins))
+}
+
+/// A pin as a person named it: its designation, else its place ("3 (no name)").
+fn pin_words(item: &serde_json::Value) -> ew_l10n::Text {
+    match item
+        .get("designation")
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+    {
+        Some(name) if !name.is_empty() => ew_l10n::Text::bare(name.to_owned()),
+        _ => text!(
+            "library-diff-pin-unnamed",
+            item.get("idx").map(ToString::to_string).unwrap_or_default()
+        ),
+    }
+}
+
+/// The declared fields of a part (`ew_derive::part_fields`) that are one value each: no list's item member, no technical
+/// value (those are said by their key), and none another declared field lies under.
+fn part_value_fields() -> impl Iterator<Item = &'static ew_derive::part_fields::PartField> {
+    use ew_derive::part_fields::PART_FIELDS;
+    PART_FIELDS.iter().filter(|f| {
+        !f.path.contains('[')
+            && !f.path.starts_with("tech_data")
+            && !PART_FIELDS.iter().any(|g| {
+                g.path != f.path
+                    && g.path
+                        .strip_prefix(f.path)
+                        .is_some_and(|rest| rest.starts_with('.') || rest.starts_with('['))
+            })
+    })
+}
+
+/// The declared columns of a part's lists (`accessories[].qty`) as (list, member, field), the pins' and the technical
+/// values' aside, which are said by their pin and by their key.
+fn part_list_fields() -> impl Iterator<
+    Item = (
+        &'static str,
+        &'static str,
+        &'static ew_derive::part_fields::PartField,
+    ),
+> {
+    ew_derive::part_fields::PART_FIELDS.iter().filter_map(|f| {
+        let (list, member) = f.path.split_once("[].")?;
+        (list != "cp_pattern" && list != "tech_data" && !member.contains('[')).then_some((list, member, f))
+    })
+}
+
+impl Session {
+    /// The words of value `v` of the part member at `path` as the Parts form shows it ([`Session::member_text`]), in
+    /// the window's language where it is a word: "not given" where there is none, "yes" and "no".
+    fn value_words(&self, q: &Q, path: &str, v: Option<&serde_json::Value>) -> ew_l10n::Text {
+        match v {
+            None => text!("library-diff-value-none"),
+            Some(serde_json::Value::Bool(true)) => text!("library-diff-value-yes"),
+            Some(serde_json::Value::Bool(false)) => text!("library-diff-value-no"),
+            Some(v) => match self.member_text(q, path, v) {
+                t if t.is_empty() => text!("library-diff-value-none"),
+                t => ew_l10n::Text::bare(t),
+            },
+        }
+    }
+
+    /// What changes in one copy, one line per thing, by one rule (doc 07 §4.5, the field diff per copy): each pin by its
+    /// name ([`pin_words`]: added, gone, renamed, and each declared value of it that changes), each declared value of a
+    /// part by its word in the part fields' declaration and its text as the Parts form shows it, a technical value by
+    /// its word or its key, a list's row by its column's word and its place; then once what else changes ("Other data
+    /// changes: meta"), by the members the file names; then why the change is major, but for a pin renamed or gone,
+    /// which its pin's line says already.
+    fn copy_changes(
+        &self,
+        q: &Q,
+        held: &LibDocument,
+        lib: &LibDocument,
+        fields: &[FieldChange],
+        reasons: &[ew_l10n::Text],
+    ) -> Vec<ew_l10n::Text> {
+        use ew_derive::part_fields::{field, word, word_in};
+        let (mut before, mut after) = (item_json(held), item_json(lib));
+        let mut out = Vec::new();
+        let mut said: Vec<String> = Vec::new();
+        // The pins, by their place.
+        let pins = named_pins(held).zip(named_pins(lib));
+        if let Some(((member, old), (_, new))) = &pins {
+            let part = matches!(held, LibDocument::Part(_));
+            for (idx, n) in new {
+                let Some(o) = old.get(idx) else {
+                    out.push(text!("library-diff-cp-added", pin_words(n)));
+                    continue;
+                };
+                if o.get("designation") != n.get("designation") {
+                    out.push(text!(
+                        "library-diff-cp-designation",
+                        pin_words(o),
+                        n.get("designation")
+                            .and_then(serde_json::Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned()
+                    ));
+                }
+                let columns = ew_derive::part_fields::PART_FIELDS
+                    .iter()
+                    .filter(|_| part)
+                    .filter_map(|f| Some((f.path.strip_prefix("cp_pattern[].")?, f)))
+                    .filter(|(m, _)| !matches!(*m, "idx" | "designation"));
+                for (m, f) in columns {
+                    let (a, b) = (at(o, m), at(n, m));
+                    if a != b {
+                        out.push(text!(
+                            "library-diff-pin-field",
+                            pin_words(n),
+                            word_in(f.word),
+                            self.value_words(q, f.path, a),
+                            self.value_words(q, f.path, b)
+                        ));
+                    }
+                }
+            }
+            for (idx, o) in old {
+                if !new.contains_key(idx) {
+                    out.push(text!("library-diff-cp-removed", pin_words(o)));
+                }
+            }
+            said.push(format!("{member}[].idx"));
+            said.push(format!("{member}[].designation"));
+            if part {
+                said.extend(
+                    ew_derive::part_fields::PART_FIELDS
+                        .iter()
+                        .filter(|f| f.path.starts_with("cp_pattern[]."))
+                        .map(|f| f.path.to_owned()),
+                );
+            }
+        }
+        if let (LibDocument::Part(_), LibDocument::Part(_)) = (held, lib) {
+            // Each declared value of the part.
+            for f in part_value_fields() {
+                let (a, b) = (at(&before, f.path), at(&after, f.path));
+                if a != b {
+                    out.push(text!(
+                        "library-diff-field",
+                        word(f.word),
+                        self.value_words(q, f.path, a),
+                        self.value_words(q, f.path, b)
+                    ));
+                }
+                said.push(f.path.to_owned());
+            }
+            // Each declared column of a list, row by row.
+            for (list, member, f) in part_list_fields() {
+                let rows = |v: &serde_json::Value| at(v, list).and_then(serde_json::Value::as_array).cloned();
+                let (a, b) = (
+                    rows(&before).unwrap_or_default(),
+                    rows(&after).unwrap_or_default(),
+                );
+                for row in 0..a.len().max(b.len()) {
+                    let (x, y) = (
+                        a.get(row).and_then(|i| at(i, member)),
+                        b.get(row).and_then(|i| at(i, member)),
+                    );
+                    if x != y {
+                        out.push(text!(
+                            "library-diff-row-field",
+                            word(f.word),
+                            (row + 1).to_string(),
+                            self.value_words(q, f.path, x),
+                            self.value_words(q, f.path, y)
+                        ));
+                    }
+                }
+                said.push(f.path.to_owned());
+            }
+            // The technical values, by their key.
+            if let (LibDocument::Part(o), LibDocument::Part(n)) = (held, lib) {
+                let values = |p: &ew_schema::Part| -> std::collections::BTreeMap<String, String> {
+                    p.tech_data
+                        .iter()
+                        .map(|t| (t.key.as_str().to_owned(), crate::part_editor::tech_text(&t.value)))
+                        .collect()
+                };
+                let (a, b) = (values(&o.item), values(&n.item));
+                for key in a.keys().chain(b.keys()).collect::<BTreeSet<_>>() {
+                    let (x, y) = (a.get(key), b.get(key));
+                    if x != y {
+                        let named = field(&format!("tech_data.{key}"))
+                            .map_or_else(|| ew_l10n::Text::bare(key.clone()), |f| word(f.word));
+                        let words = |t: Option<&String>| {
+                            t.filter(|t| !t.is_empty()).map_or_else(
+                                || text!("library-diff-value-none"),
+                                |t| ew_l10n::Text::bare(t.clone()),
+                            )
+                        };
+                        out.push(text!("library-diff-field", named, words(x), words(y)));
+                    }
+                }
+                said.push("tech_data".to_owned());
+            }
+        }
+        // What else changes, by its members.
+        for path in &said {
+            strip(&mut before, path);
+            strip(&mut after, path);
+        }
+        bare(&mut before);
+        bare(&mut after);
+        let other: Vec<ew_l10n::TextArg> = fields
+            .iter()
+            .filter(|f| before.get(&f.member) != after.get(&f.member))
+            .map(|f| ew_l10n::TextArg::Plain(f.member.clone()))
+            .collect();
+        if !other.is_empty() {
+            let comma = || ew_l10n::Text::bare(ew_l10n::TextArg::Plain(", ".to_owned()));
+            out.push(text!(
+                "library-diff-other",
+                ew_l10n::Text::bare(ew_l10n::List::new(other, comma(), comma()))
+            ));
+        }
+        let by_pin = |r: &ew_l10n::Text| {
+            pins.is_some() && matches!(r.key(), "refusal-major-cp-designation" | "refusal-major-cp-gone")
+        };
+        out.extend(reasons.iter().filter(|r| !by_pin(r)).cloned());
+        out
+    }
 }

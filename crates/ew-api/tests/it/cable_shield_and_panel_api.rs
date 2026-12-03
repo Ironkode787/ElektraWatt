@@ -141,7 +141,7 @@ fn library_update_plan_exposes_clamp_max_conductors_summary_and_device_tags() {
         plan.copies[0]
             .summary
             .iter()
-            .any(|l| l.key() == "library-diff-cp-max-conductors"),
+            .any(|l| l.key() == "library-diff-pin-field"),
         "{:?}",
         plan.copies[0].summary
     );
@@ -157,11 +157,12 @@ fn library_update_plan_exposes_clamp_max_conductors_summary_and_device_tags() {
         .map(|t| cat.text_or_english(t, "nl-NL"))
         .collect();
     assert!(
-        en.iter().any(|s| s.contains("maximum wires") && s.contains('2')),
+        en.iter().any(|s| s.starts_with("Pin 1, wires: ") && s.ends_with(" → 2")),
         "{en:?}"
     );
     assert!(
-        nl.iter().any(|s| s.contains("max. draden") && s.contains('2')),
+        nl.iter()
+            .any(|s| s.starts_with("Aansluiting 1, draden per klem: ") && s.ends_with(" → 2")),
         "{nl:?}"
     );
     assert!(

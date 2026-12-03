@@ -843,6 +843,64 @@ fn the_update_plan_names_each_pin_change_once_by_its_name() {
     );
 }
 
+/// Update library's preview says each member of a part that changes by one rule, in the window's language: a value by
+/// its word in the part fields' declaration and its text as the Parts form shows it, a pin's value under the pin's name,
+/// a technical value by its word, a member nothing declares once by its name; never a member's raw name made into words
+/// or its JSON.
+#[test]
+fn the_update_plan_says_each_changed_member_by_its_declared_word() {
+    let s = common::sample();
+    let q = s.query();
+    let (copy, held) = q
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-TRM-1")
+        .map(|(id, c)| (id, c.clone()))
+        .expect("EW-GEN-TRM-1");
+    drop(q);
+    let mut doc = serde_json::to_value(&*held).expect("JSON");
+    doc["$k"] = serde_json::json!("part");
+    doc["version"] = serde_json::json!("0.1.5");
+    doc["description"] = serde_json::json!({"en": "Feed-through terminal, grey", "nl": "Doorgangsklem, grijs"});
+    doc["cp_pattern"][0]["csa_min"] = serde_json::json!("0.5");
+    doc["tech_data"] = serde_json::json!([{"key": "colour", "value": "BU"}]);
+    doc["meta"]["sources"] = serde_json::json!(["ew.original", "maker"]);
+    let doc = LibDocument::from_value(with_hash(doc)).expect("a part document");
+    let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
+    let c = plan.copies.iter().find(|c| c.copy == copy.as_uuid()).expect("its copy");
+    let catalogue = ew_api::catalogue();
+    let lines = |language: &str| -> Vec<String> {
+        c.summary
+            .iter()
+            .map(|t| catalogue.text_or_english(t, language))
+            .collect()
+    };
+    let (en, nl) = (lines("en-GB"), lines("nl-NL"));
+    for want in [
+        "Description: Feed-through terminal → Feed-through terminal, grey",
+        "Other data changes: meta",
+    ] {
+        assert!(en.iter().any(|l| l == want), "{want}: {en:#?}");
+    }
+    assert!(
+        en.iter()
+            .any(|l| l.starts_with("Pin 1, takes from: ") && l.ends_with(" → 0.5")),
+        "{en:#?}"
+    );
+    assert!(en.iter().any(|l| l.ends_with(": GY → BU")), "{en:#?}");
+    assert!(
+        nl.iter().any(|l| l.starts_with("Beschrijving: "))
+            && nl.iter().any(|l| l.starts_with("Aansluiting 1, neemt vanaf: ")),
+        "{nl:#?}"
+    );
+    for l in &en {
+        assert!(
+            !l.contains('{') && !l.contains('[') && !l.contains("Cp pattern") && !l.contains("Tech data"),
+            "{l}"
+        );
+    }
+}
+
 /// A supply that lost a pin, or whose kept pins changed their places, has no determined place for a renamed pin:
 /// the update is refused as before, naming the pin and its wire.
 #[test]

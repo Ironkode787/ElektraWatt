@@ -678,6 +678,26 @@ impl Session {
         display(ty, v)
     }
 
+    /// The text of value `v` of the part member at `path` (`mech.width`, `cp_pattern[].csa_min`, `accessories[].part`)
+    /// as the sheet shows it, outside the sheet (Update library's preview): its row's or its cell's text, a hole by its
+    /// size, a text of several languages in the project's language (doc 09 §4.7); a member the schema does not type as
+    /// compact JSON; empty for none.
+    pub(crate) fn member_text(&self, q: &Q, path: &str, v: &Value) -> String {
+        let ty = field_type(path).unwrap_or(FieldType::Json);
+        if v.is_null() {
+            String::new()
+        } else if path.ends_with(&format!("[].{HOLE}")) {
+            hole_cell(&serde_json::json!({ HOLE: v }), HOLE_SIZE)
+        } else if let (FieldType::MlText, Ok(text)) =
+            (ty.inner(), serde_json::from_value::<ew_mltext::MlText>(v.clone()))
+        {
+            let language = q.project().languages.as_ref().map(|l| l.source.clone());
+            ew_derive::text_in(&text, language.as_ref()).to_owned()
+        } else {
+            self.value_text(q, &ty, v)
+        }
+    }
+
     /// The declared rows and tables of part `p`, each with its texts.
     pub(crate) fn part_rows(&self, q: &Q, p: &Part) -> (Vec<DraftRow>, Vec<DraftTable>) {
         let json = serde_json::to_value(p).unwrap_or(Value::Null);

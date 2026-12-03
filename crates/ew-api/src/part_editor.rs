@@ -722,7 +722,7 @@ fn opt_text(i: Option<&Ident>) -> String {
 }
 
 /// The text of a technical value: a quantity `4 A`, an identifier verbatim.
-fn tech_text(v: &TechVal) -> String {
+pub(crate) fn tech_text(v: &TechVal) -> String {
     match v {
         TechVal::Quantity(_) | TechVal::Unknown(_) => {
             let value = serde_json::to_value(v).unwrap_or(Value::Null);
