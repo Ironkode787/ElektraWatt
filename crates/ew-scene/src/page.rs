@@ -79,9 +79,9 @@
 //!   row; a row of two or more is drawn as a straight line from its first point to its last in the page's
 //!   [`wire_stroke`], and a dot of [`JUNCTION_DOT_RADIUS`] at each of its points, after the junctions. A terminal of
 //!   the bridge in another row or on another page joins no line here; a terminal that is no part of the bridge and
-//!   stands between two of the row is crossed without a dot, a row across up or down leads hopping over its lead
-//!   (a half circle a quarter of a grid step high, towards the bodies from a level-1 row and towards the clamps from
-//!   a level-2 row), so the line reads as joining only the dotted leads.
+//!   stands between two of the row is crossed without a dot, the row hopping over its lead (alone or in a segment,
+//!   leaving up, down, left or right) with the crossings' half circle ([`crate::hops::HOP_RADIUS`]) towards the
+//!   clamps, away from that terminal's circle, so the line reads as joining only the dotted leads.
 //! - **Level ties** (doc 08 §6.3): the two symbols of a block of two levels read as one block. Neighbouring symbols of
 //!   one function, one drawn through a pin map, on one height at most three grid steps apart, are joined between
 //!   their bodies, half a grid step above their middle (clear of the numbers beside the bodies and of a bridge across

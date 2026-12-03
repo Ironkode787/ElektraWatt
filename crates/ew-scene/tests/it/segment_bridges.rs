@@ -3,7 +3,7 @@
 
 //! A strip segment draws its bridges (doc 08 §6.5): the terminals of the bridge that the segment shows are
 //! joined by a line across their bridged leads, half way between each terminal's centre and its clamp, with a dot on
-//! each; a terminal of the segment that the bridge does not join is crossed without a dot.
+//! each; a terminal of the segment that the bridge does not join is hopped over, without a dot.
 
 use std::sync::Arc;
 
@@ -55,14 +55,29 @@ fn segment() -> RepView {
     }
 }
 
-/// The bridge lines (paths without an entity, stroked, of two points) and the dots (filled, by their centres).
-fn drawn(v: &PageView) -> (Vec<(Pt2, Pt2)>, Vec<Pt2>) {
+/// A bridge line: its first point, its last and each hop's apex, in drawing order.
+type Line = (Pt2, Pt2, Vec<Pt2>);
+
+/// The bridge lines (paths without an entity, stroked) and the dots (filled, by their centres).
+fn drawn(v: &PageView) -> (Vec<Line>, Vec<Pt2>) {
     let list = page_display_list(v, Layer::Wires, bundled(), builtin()).list;
     let (mut lines, mut dots) = (Vec::new(), Vec::new());
     for item in list.items.iter().filter(|i: &&Item| i.entity.is_none()) {
         let ItemKind::Path(p) = &item.kind else { continue };
         match (&p.path.els[..], &p.fill) {
-            ([PathEl::MoveTo(a), PathEl::LineTo(b)], None) => lines.push((*a, *b)),
+            ([PathEl::MoveTo(a), .., PathEl::LineTo(b)], None) => {
+                // A hop is two quarter circles; the first ends at its apex.
+                let apexes = p
+                    .path
+                    .els
+                    .iter()
+                    .filter_map(|e| match e {
+                        PathEl::CubicTo(_, _, end) if end.y != a.y => Some(*end),
+                        _ => None,
+                    })
+                    .collect();
+                lines.push((*a, *b, apexes));
+            }
             (_, Some(fill)) if *fill == Brush::BLACK => {
                 let b = p.path.bounds().expect("a dot");
                 dots.push(Pt2::new(
@@ -97,7 +112,10 @@ fn a_strip_segment_draws_the_bus_of_its_bridge() {
     };
     let mid = |n: u128| half(half(at(n, 0), at(n, 1)), at(n, 0));
     let (lines, dots) = drawn(&v);
-    assert_eq!(lines, [(mid(1), mid(4))]);
+    // Terminal 3's lead, which the bar passes without joining it, is hopped over: a half circle of the crossings' hop
+    // radius, towards the clamps (away from the terminal's body).
+    let apex = Pt2::new(mid(3).x, mid(3).y - Nm(ew_scene::hops::HOP_RADIUS));
+    assert_eq!(lines, [(mid(1), mid(4), vec![apex])]);
     assert_eq!(dots, [mid(1), mid(2), mid(4)]);
     // The bus stands between the segment's top and its middle, across the leads.
     assert!(mid(1).y > at(1, 0).y && mid(1).y < at(1, 1).y);

@@ -114,48 +114,65 @@ impl Builder<'_> {
     /// The bridges of the page's strips (module documentation, "Bridges").
     fn bridges(&mut self, view: &PageView) {
         let stroke = wire_stroke(view.grid);
-        // The vertical leads of the symbols drawn alone: (x, the insertion point's y, the pin's y).
+        // Every drawn lead whose centre lies on its line, a terminal's alone or in a strip segment and a symbol's
+        // drawn alone: (its centre, its pin's point, whether it leaves up or down).
+        let cps = page_drawn_cps(view);
         let reps: BTreeMap<Uuid, &RepView> = view.reps.iter().map(|r| (r.rep.id.as_uuid(), r)).collect();
-        let leads: Vec<(i64, i64, i64)> = page_drawn_cps(view)
-            .values()
-            .filter(|(_, dir, _)| matches!(dir, Dir4::Up | Dir4::Down))
-            .filter_map(|(at, _, rep)| {
-                let c = reps.get(rep).filter(|r| r.terminals.is_empty())?.rep.pos;
-                (c.x == at.x && c.y != at.y).then_some((at.x.0, c.y.0, at.y.0))
+        let leads: Vec<(Pt2, Pt2, bool)> = cps
+            .iter()
+            .filter_map(|((function, _), (at, dir, rep))| {
+                let upright = match dir {
+                    Dir4::Up | Dir4::Down => true,
+                    Dir4::Left | Dir4::Right => false,
+                    Dir4::Unknown(_) => return None,
+                };
+                let c = lead_centre(&cps, reps.get(rep)?, *function)?;
+                let on_line = if upright {
+                    c.x == at.x && c.y != at.y
+                } else {
+                    c.y == at.y && c.x != at.x
+                };
+                on_line.then_some((c, *at, upright))
             })
             .collect();
-        // A hop a quarter of a grid step high, so it stays clear of the bodies and of a block's other bridge.
-        let r = view.grid.at(1).map_or(crate::hops::HOP_RADIUS, |s| s.0 / 4);
-        for points in Self::bridge_rows(view) {
+        for (leave, points) in Self::bridge_rows(view) {
             let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
                 continue;
             };
-            let y = first.y.0;
+            let upright = matches!(leave, Dir4::Up | Dir4::Down);
+            // A point's place along the bar and across it.
+            let along = |p: Pt2| if upright { p.x.0 } else { p.y.0 };
+            let across = |p: Pt2| if upright { p.y.0 } else { p.x.0 };
+            let (lo, hi, bar) = (along(first), along(last), across(first));
             // A lead the bridge does not join, crossed between its points, is hopped over.
-            let crossed: Vec<&(i64, i64, i64)> = leads
+            let mut hops: Vec<i64> = leads
                 .iter()
-                .filter(|(x, c, at)| {
-                    first.y == last.y
-                        && first.x.0 < *x
-                        && *x < last.x.0
-                        && (*c).min(*at) < y
-                        && y < (*c).max(*at)
-                        && !points.iter().any(|p| p.x.0 == *x)
+                .filter(|(c, at, u)| {
+                    *u == upright
+                        && lo < along(*at)
+                        && along(*at) < hi
+                        && across(*c).min(across(*at)) < bar
+                        && bar < across(*c).max(across(*at))
+                        && !points.iter().any(|p| along(*p) == along(*at))
                 })
+                .map(|(_, at, _)| along(*at))
                 .collect();
-            let mut xs: Vec<i64> = crossed.iter().map(|(x, _, _)| *x).collect();
-            xs.sort_unstable();
-            xs.dedup();
-            // A level-1 bridge (half way along the leads) hops towards the bodies, a level-2 bridge (nearer the clamps)
-            // towards the clamps, so the two never meet.
-            let below = crossed.first().is_some_and(|(_, c, at)| {
-                let towards_pin = (y - c).abs() > (at - y).abs();
-                (at > c) == towards_pin
-            });
-            let path = if xs.is_empty() {
+            hops.sort_unstable();
+            hops.dedup();
+            // The crossings' hop (doc 06), towards the clamps the row's leads leave to: away from a terminal's circle.
+            let below = matches!(leave, Dir4::Down | Dir4::Right);
+            let r = crate::hops::HOP_RADIUS;
+            let path = if hops.is_empty() {
                 Path::line(first, last)
+            } else if upright {
+                crate::hops::hop_path_with(&[first, last], &[(0, hops)], r, below)
             } else {
-                crate::hops::hop_path_with(&[first, last], &[(0, xs)], r, below)
+                // A bar down a column of leads: the hop drawn across x and y swapped, and swapped back.
+                let swap = |p: Pt2| Pt2::new(p.y, p.x);
+                let path = crate::hops::hop_path_with(&[swap(first), swap(last)], &[(0, hops)], r, below);
+                Path {
+                    els: path.els.into_iter().map(|e| e.map(swap)).collect(),
+                }
             };
             self.push(Item::path(path, Some(stroke.clone()), None));
             for p in points {
@@ -230,14 +247,15 @@ impl Builder<'_> {
     }
 
     /// The lines of the page's bridges (module documentation, "Bridges"): per bridge in the view's order, per row of
-    /// its terminals, the points it joins along the line, at least two; the line runs from the first to the last.
-    pub(crate) fn bridge_rows(view: &PageView) -> Vec<Vec<Pt2>> {
+    /// its terminals, the way the row's leads leave and the points it joins along the line, at least two; the line
+    /// runs from the first to the last.
+    pub(crate) fn bridge_rows(view: &PageView) -> Vec<(Dir4, Vec<Pt2>)> {
         let cps = page_drawn_cps(view);
         let reps: BTreeMap<Uuid, &RepView> = view.reps.iter().map(|r| (r.rep.id.as_uuid(), r)).collect();
         let mut out = Vec::new();
         for bridge in &view.bridges {
             // Each terminal's point half way along its bridged lead, by the way the lead leaves and the line across it.
-            let mut rows: BTreeMap<(u8, i64), Vec<Pt2>> = BTreeMap::new();
+            let mut rows: BTreeMap<(u8, i64), (Dir4, Vec<Pt2>)> = BTreeMap::new();
             for (function, idx) in &bridge.clamps {
                 let Some((at, dir, rep)) = cps.get(&(function.as_uuid(), *idx)) else {
                     continue;
@@ -245,26 +263,8 @@ impl Builder<'_> {
                 let Some(rv) = reps.get(rep) else {
                     continue;
                 };
-                // The terminal's centre: its insertion point where it is drawn alone; in a strip segment, half way
-                // between its side-1 and side-2 points.
-                let c = if rv.terminals.is_empty() {
-                    rv.rep.pos
-                } else {
-                    let Some(t) = rv.terminals.iter().find(|t| t.function == *function) else {
-                        continue;
-                    };
-                    let side = |idxs: &[u16]| {
-                        idxs.iter()
-                            .find_map(|i| cps.get(&(function.as_uuid(), *i)))
-                            .map(|(p, _, _)| *p)
-                    };
-                    let (Some(a), Some(b)) = (side(&t.side1), side(&t.side2)) else {
-                        continue;
-                    };
-                    Pt2::new(
-                        Nm(a.x.0 + (b.x.0 - a.x.0).div_euclid(2)),
-                        Nm(a.y.0 + (b.y.0 - a.y.0).div_euclid(2)),
-                    )
+                let Some(c) = lead_centre(&cps, rv, function.as_uuid()) else {
+                    continue;
                 };
                 // A block's level from 2 (a symbol drawn through a pin map) is bridged three quarters of the way to its
                 // clamp, so its bridge runs apart from the level-1 bridge along the same leads.
@@ -280,13 +280,16 @@ impl Builder<'_> {
                     Dir4::Right => (3, mid.x.0),
                     Dir4::Unknown(_) => continue,
                 };
-                rows.entry(key).or_default().push(mid);
+                rows.entry(key)
+                    .or_insert_with(|| (dir.clone(), Vec::new()))
+                    .1
+                    .push(mid);
             }
-            for ((side, _), mut points) in rows {
+            for ((side, _), (leave, mut points)) in rows {
                 points.sort_by_key(|p| if side < 2 { p.x } else { p.y });
                 points.dedup();
                 if points.len() >= 2 {
-                    out.push(points);
+                    out.push((leave, points));
                 }
             }
         }
@@ -310,6 +313,25 @@ impl Builder<'_> {
             .filter_map(|pts| ew_drafting::marks::crossing(&pts, at, horizontal))
             .collect()
     }
+}
+
+/// The centre of the lead of `function` that `rv` draws: the insertion point of a symbol drawn alone; in a strip
+/// segment, half way between the terminal's side-1 and side-2 points. `None` for a function the segment does not draw.
+fn lead_centre(cps: &BTreeMap<(Uuid, u16), (Pt2, Dir4, Uuid)>, rv: &RepView, function: Uuid) -> Option<Pt2> {
+    if rv.terminals.is_empty() {
+        return Some(rv.rep.pos);
+    }
+    let t = rv.terminals.iter().find(|t| t.function.as_uuid() == function)?;
+    let side = |idxs: &[u16]| {
+        idxs.iter()
+            .find_map(|i| cps.get(&(function, *i)))
+            .map(|(p, _, _)| *p)
+    };
+    let (a, b) = (side(&t.side1)?, side(&t.side2)?);
+    Some(Pt2::new(
+        Nm(a.x.0 + (b.x.0 - a.x.0).div_euclid(2)),
+        Nm(a.y.0 + (b.y.0 - a.y.0).div_euclid(2)),
+    ))
 }
 
 /// The arc of a flexible fluid line through the ends of its route `pts` (ISO 1219-1, a hose): a quadratic curve whose

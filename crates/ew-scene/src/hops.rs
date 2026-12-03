@@ -94,7 +94,7 @@ pub fn hop_path(line: &[Pt2], hops: &[(usize, Vec<i64>)]) -> Path {
 }
 
 /// [`hop_path`] with hops of radius `r` (nm), above the line, or below it with `below` (a strip's bridge hops towards
-/// the side its other bridges leave free).
+/// the clamps its leads leave to).
 pub fn hop_path_with(line: &[Pt2], hops: &[(usize, Vec<i64>)], r: i64, below: bool) -> Path {
     let Some(&first) = line.first() else {
         return Path::polyline(line);

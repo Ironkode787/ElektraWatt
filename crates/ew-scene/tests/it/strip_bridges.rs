@@ -137,6 +137,86 @@ fn a_bridge_across_a_row_of_terminals_is_a_line_with_a_dot_on_each() {
     assert_eq!(dots, [mid(10, 20), mid(16, 20), mid(28, 20)]);
 }
 
+/// A hop is the crossings' half circle (doc 06: 1 mm), towards the clamps, away from the passed terminal's circle,
+/// across leads that leave up as across leads that leave sideways: terminals turned a quarter in a column, the first and
+/// the third bridged, the second between them.
+#[test]
+fn a_bridge_hops_over_a_terminal_it_passes_with_the_crossings_half_circle() {
+    let turned = |n: u128, x: i64, y: i64| {
+        let mut r = terminal(n, x, y);
+        let mut rep = (*r.rep).clone();
+        rep.orient = serde_json::from_value(json!("r90")).unwrap();
+        r.rep = Arc::new(rep);
+        r
+    };
+    let r = Nm(ew_scene::hops::HOP_RADIUS);
+    for (v, across) in [
+        (
+            PageView {
+                reps: vec![terminal(1, 10, 20), terminal(2, 16, 20), terminal(3, 22, 20)],
+                bridges: vec![bridge(&[1, 3])],
+                ..blank_page(PAGE)
+            },
+            false,
+        ),
+        (
+            PageView {
+                reps: vec![turned(1, 20, 10), turned(2, 20, 16), turned(3, 20, 22)],
+                bridges: vec![bridge(&[1, 3])],
+                ..blank_page(PAGE)
+            },
+            true,
+        ),
+    ] {
+        let points = ew_scene::page::cp_points(&v);
+        let centre = |n: u128| v.reps[n as usize - 1].rep.pos;
+        let clamp = |n: u128| points[&(Uuid::from_u128(0xF0 + n), 0)];
+        let half = |a: Pt2, b: Pt2| {
+            Pt2::new(
+                Nm(a.x.0 + (b.x.0 - a.x.0).div_euclid(2)),
+                Nm(a.y.0 + (b.y.0 - a.y.0).div_euclid(2)),
+            )
+        };
+        let mid = |n: u128| half(centre(n), clamp(n));
+        // Towards the clamp: the sign of the clamp's offset from the centre, across the bar.
+        let toward = |n: u128| {
+            let (c, k) = (centre(n), clamp(n));
+            if across {
+                Pt2::new(mid(n).x + Nm(r.0 * (k.x.0 - c.x.0).signum()), centre(n).y)
+            } else {
+                Pt2::new(centre(n).x, mid(n).y + Nm(r.0 * (k.y.0 - c.y.0).signum()))
+            }
+        };
+        let list = page_display_list(&v, Layer::Wires, bundled(), builtin()).list;
+        let bars: Vec<(Pt2, Pt2, Vec<Pt2>)> = list
+            .items
+            .iter()
+            .filter(|i| i.entity.is_none())
+            .filter_map(|i| match &i.kind {
+                ItemKind::Path(p) if p.fill.is_none() => match &p.path.els[..] {
+                    [PathEl::MoveTo(a), .., PathEl::LineTo(b)] => Some((
+                        *a,
+                        *b,
+                        p.path
+                            .els
+                            .iter()
+                            .filter_map(|e| match e {
+                                PathEl::CubicTo(_, _, end) if (if across { end.x != a.x } else { end.y != a.y }) => {
+                                    Some(*end)
+                                }
+                                _ => None,
+                            })
+                            .collect(),
+                    )),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        assert_eq!(bars, [(mid(1), mid(3), vec![toward(2)])], "across: {across}");
+    }
+}
+
 /// The two symbols of a block of two levels read as one block (doc 08 §6.3): a dashed tie at their bodies' height
 /// between them; two symbols of two terminals get none.
 #[test]
