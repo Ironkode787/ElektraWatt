@@ -1076,11 +1076,12 @@ pub fn navigator_row_menu(
             .flatten()
             .collect()
         }
-        // A device the layout cannot place to size: Give it a size… opens its part in Parts (F23).
+        // A device the layout cannot place to size: Give it a size… opens the row's part in Parts (F23), a second part
+        // use's row the part it lists after the device (a door coupling handle), never the device's first part.
         (NavKind::Unplaced, NavRole::Device, Some(device))
             if node.badges.iter().any(|b| b == "unknown size") =>
         {
-            match model.device_part(*device) {
+            match node.records.get(1).copied().or_else(|| model.device_part(*device)) {
                 Some(copy) => item(
                     "parts.open",
                     serde_json::json!({ "part": format!("id:{copy}") }),

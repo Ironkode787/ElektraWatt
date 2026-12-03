@@ -1386,3 +1386,41 @@ fn each_part_of_a_device_is_placed_from_its_own_row() {
     );
     shell.shutdown();
 }
+
+/// Give it a size… on an Unplaced row of a device's second part opens that part, the one the row's "unknown size"
+/// speaks of: -102F1 given a door coupling handle, the handle's row's menu opens the handle (it opened the breaker's
+/// part, the device's first).
+#[test]
+fn give_it_a_size_on_a_second_parts_row_opens_that_part() {
+    let tmp = Tmp::new("layout-second-part-size");
+    let mut shell = writable(&tmp);
+    let f55 = unplaced(&shell, "-102F1");
+    let handle = held_copy("EW-GEN-HDL-1");
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "part.assign", "params": {
+            "devices": [f55.to_string()], "part": handle.to_string(), "mode": "append",
+        }}),
+    );
+    done(&mut shell, "navigator.show", json!({"kind": "unplaced"}));
+    done(&mut shell, "page.goto", json!({"folio": "904"}));
+    let key = shell
+        .shown_rows(NavKind::Unplaced)
+        .into_iter()
+        .find(|r| r.label == "-102F1 \u{b7} EW-GEN-HDL-1")
+        .expect("the handle's row")
+        .key;
+    let mut node = shell
+        .nav(NavKind::Unplaced)
+        .and_then(|n| n.node_of(&key))
+        .map(|(_, n)| n.clone())
+        .expect("the row's node");
+    // The handle as a part of one's own without a size would carry it; the sample's has one.
+    node.badges.push("unknown size".to_owned());
+    let menu = ew_viewmodel::command_bar::navigator_row_menu(&shell, NavKind::Unplaced, &node);
+    let open: Vec<&ActionItem> = menu.iter().filter(|i| i.id == "parts.open").collect();
+    assert_eq!(open.len(), 1, "{menu:?}");
+    assert_eq!(open[0].params["part"], json!(format!("id:{handle}")));
+    shell.shutdown();
+}
