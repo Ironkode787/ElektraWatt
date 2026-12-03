@@ -1429,8 +1429,14 @@ fn gland_note(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
             ui.horizontal_wrapped(|ui| {
                 ui.label(crate::components::small_secondary(&t, &why));
                 if let Some(cure) = cure
-                    && crate::components::button(ui, crate::components::Kind::Secondary, &cure.label, None, 0.0)
-                        .clicked()
+                    && crate::components::button(
+                        ui,
+                        crate::components::Kind::Secondary,
+                        &cure.label,
+                        None,
+                        0.0,
+                    )
+                    .clicked()
                 {
                     events.push(Event::Action(cure.action, cure.params));
                 }

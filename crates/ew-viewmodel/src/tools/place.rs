@@ -584,7 +584,12 @@ impl PlaceTool {
         let grid = super::wire::PageGridMap::new(tables.grid);
         // The terminal's span between its connection points as it is turned: wider than high, it lies across.
         let turned = {
-            let pins: Vec<(i64, i64)> = self.shape.cps.iter().map(|cp| orient_point(self.orient, cp.at)).collect();
+            let pins: Vec<(i64, i64)> = self
+                .shape
+                .cps
+                .iter()
+                .map(|cp| orient_point(self.orient, cp.at))
+                .collect();
             let span = |f: fn(&(i64, i64)) -> i64| {
                 pins.iter().map(f).max().unwrap_or(0) - pins.iter().map(f).min().unwrap_or(0)
             };

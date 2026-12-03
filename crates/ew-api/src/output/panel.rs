@@ -1558,8 +1558,12 @@ impl crate::Session {
         let device = q.devices().get(Id::from_uuid(cable))?;
         let part = ew_derive::layout::cable_part_use(&q, device)?;
         let copy = q.table::<ew_schema::LibCopy<ew_schema::Part>>().get(part.copy)?;
-        ew_derive::part_fields::PartLack::of(part.copy, &copy.item, ew_derive::part_fields::Feature::GlandChoice)
-            .map(|lack| (lack.copy.as_uuid(), lack.field))
+        ew_derive::part_fields::PartLack::of(
+            part.copy,
+            &copy.item,
+            ew_derive::part_fields::Feature::GlandChoice,
+        )
+        .map(|lack| (lack.copy.as_uuid(), lack.field))
     }
 }
 

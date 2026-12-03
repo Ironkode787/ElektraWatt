@@ -47,16 +47,28 @@ fn a_page_of_every_kind_is_found_by_its_tab_and_reached_back_and_forth() {
         // What its tab reads: its folio and its title.
         let tab = format!("{folio} {title}");
         let found = pages_found(&mut s, tab.trim());
-        assert_eq!(found.first(), Some(folio), "{kind} page {tab:?} found first: {found:?}");
+        assert_eq!(
+            found.first(),
+            Some(folio),
+            "{kind} page {tab:?} found first: {found:?}"
+        );
         done(&mut s, "page.goto", json!({"folio": "101"}));
         done(&mut s, "page.goto", json!({"folio": folio}));
         if folio == "101" {
             continue;
         }
         done(&mut s, "nav.back", json!({}));
-        assert_eq!(s.current_folio(), Some("101"), "Back from the {kind} page {folio}");
+        assert_eq!(
+            s.current_folio(),
+            Some("101"),
+            "Back from the {kind} page {folio}"
+        );
         done(&mut s, "nav.forward", json!({}));
-        assert_eq!(s.current_folio(), Some(folio.as_str()), "Forward to the {kind} page {folio}");
+        assert_eq!(
+            s.current_folio(),
+            Some(folio.as_str()),
+            "Forward to the {kind} page {folio}"
+        );
     }
     // A side's page made by Surface… from the plate's page: Back returns to the plate's.
     done(&mut s, "page.goto", json!({"folio": "902"}));

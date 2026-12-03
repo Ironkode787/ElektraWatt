@@ -5,7 +5,9 @@
 //! are placed on its edges; Done gives the sheet the layout, the part's Save keeps it and draws the placed boxes of
 //! the part anew, and a device of it is drawn that way.
 
-use crate::common::{self, Tmp, actual_size, cursor, done, grid_point, new_drawing, new_project, own_open, tables};
+use crate::common::{
+    self, Tmp, actual_size, cursor, done, grid_point, new_drawing, new_project, own_open, tables,
+};
 use ew_api::geometry::Dir;
 use ew_viewmodel::properties::CardOrigin;
 use ew_viewmodel::shell::symbol_editor::{DeviceBox, side_word};

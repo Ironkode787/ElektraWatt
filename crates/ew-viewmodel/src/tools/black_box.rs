@@ -436,7 +436,8 @@ impl BlackBoxTool {
             // corner at the pointer.
             None => {
                 let pins: Vec<u16> = self.cps().iter().map(|c| c.0).collect();
-                let steps = ew_api::part_box::steps(&pins, self.outputs(), self.part_layout(), grid.step().max(1));
+                let steps =
+                    ew_api::part_box::steps(&pins, self.outputs(), self.part_layout(), grid.step().max(1));
                 (card_on_grid(&steps, cx.page.tables.grid, at)?, None)
             }
         })

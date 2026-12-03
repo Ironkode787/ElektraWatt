@@ -1041,7 +1041,11 @@ fn a_double_click_on_a_finding_goes_to_what_it_names() {
         settle(h);
         let at = h
             .get_all_by_role(egui::Role::TreeItem)
-            .find(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with(&row.label)))
+            .find(|n| {
+                n.accesskit_node()
+                    .label()
+                    .is_some_and(|l| l.starts_with(&row.label))
+            })
             .unwrap_or_else(|| panic!("the row {}", row.label))
             .rect()
             .center();
@@ -1053,7 +1057,11 @@ fn a_double_click_on_a_finding_goes_to_what_it_names() {
     let page = drawn.open.as_ref().expect("its page").page;
     double_click(&mut h, &drawn);
     let shell = h.state().shell();
-    let folio = shell.page_rows().iter().find(|r| r.id == page).map(|r| r.folio.clone());
+    let folio = shell
+        .page_rows()
+        .iter()
+        .find(|r| r.id == page)
+        .map(|r| r.folio.clone());
     assert_eq!(shell.current_folio().map(str::to_owned), folio);
     // Drawn nowhere: the new cable selected, Properties with the keys.
     let nowhere = table_nodes(&h)

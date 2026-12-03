@@ -40,7 +40,10 @@ fn a_click_on_any_surface_drawn_over_the_sheet_never_reaches_it() {
         });
     }
     settle(&mut h);
-    assert!(!h.state().shell().notifications().visible().is_empty(), "a toast on show");
+    assert!(
+        !h.state().shell().notifications().visible().is_empty(),
+        "a toast on show"
+    );
     // The surfaces over the canvas: the visible layers above it with a rectangle on it, each with the points just
     // inside its corners that are its own (another surface may lie over a corner).
     let (_, hud, pane) = h.state().command_surface_rects();
@@ -48,15 +51,22 @@ fn a_click_on_any_surface_drawn_over_the_sheet_never_reaches_it() {
     let surfaces: Vec<(egui::LayerId, egui::Rect, Vec<egui::Pos2>)> = h.ctx.memory(|m| {
         let visible = m.areas().visible_layer_ids();
         m.layer_ids()
-            .filter(|l| visible.contains(l) && matches!(l.order, egui::Order::Middle | egui::Order::Foreground))
+            .filter(|l| {
+                visible.contains(l) && matches!(l.order, egui::Order::Middle | egui::Order::Foreground)
+            })
             .filter_map(|l| m.area_rect(l.id).map(|r| (l, r)))
             .filter(|(_, r)| r.intersects(pane))
             .map(|(l, r)| {
                 let inner = r.shrink(1.5);
-                let corners = [inner.left_top(), inner.right_top(), inner.left_bottom(), inner.right_bottom()]
-                    .into_iter()
-                    .filter(|p| canvas.contains(*p) && m.layer_id_at(*p) == Some(l))
-                    .collect();
+                let corners = [
+                    inner.left_top(),
+                    inner.right_top(),
+                    inner.left_bottom(),
+                    inner.right_bottom(),
+                ]
+                .into_iter()
+                .filter(|p| canvas.contains(*p) && m.layer_id_at(*p) == Some(l))
+                .collect();
                 (l, r, corners)
             })
             .filter(|(_, _, corners): &(_, _, Vec<_>)| !corners.is_empty())
@@ -71,9 +81,15 @@ fn a_click_on_any_surface_drawn_over_the_sheet_never_reaches_it() {
         .rect();
     let zoom_corner = egui::pos2(pane.right() - 20.0, pane.bottom() - 30.0);
     for (what, found) in [
-        ("the tool options card", surfaces.iter().any(|(_, r, _)| r.contains_rect(name))),
+        (
+            "the tool options card",
+            surfaces.iter().any(|(_, r, _)| r.contains_rect(name)),
+        ),
         ("the HUD", surfaces.iter().any(|(_, r, _)| r.intersects(hud))),
-        ("the zoom control", surfaces.iter().any(|(_, r, _)| r.contains(zoom_corner))),
+        (
+            "the zoom control",
+            surfaces.iter().any(|(_, r, _)| r.contains(zoom_corner)),
+        ),
         ("the toast", surfaces.iter().any(|(l, _, _)| l.id == toast)),
     ] {
         assert!(found, "{what} is walked: {surfaces:?}");

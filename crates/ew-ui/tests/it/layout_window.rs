@@ -185,7 +185,10 @@ fn a_device_row_dragged_from_its_indent_is_placed_on_the_plate_and_on_the_door()
             .rect();
         crate::navigators::drag(&mut h, indent, canvas.center());
         settle(&mut h);
-        assert!(placed(&h).contains(&tag), "{tag} dragged from its indent onto {folio}");
+        assert!(
+            placed(&h).contains(&tag),
+            "{tag} dragged from its indent onto {folio}"
+        );
     }
     h.state_mut().shell_mut().shutdown();
 }

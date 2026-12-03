@@ -29,7 +29,14 @@ fn placing_a_part_without_a_symbol_says_it_is_drawn_as_a_box() {
     // One click places it, the card's box as its pins lay it, and the tool gives way.
     let boxes = |s: &ew_viewmodel::shell::ShellModel| {
         s.canvas()
-            .map(|c| c.page().tables.reps.iter().filter(|r| r.black_box.is_some()).count())
+            .map(|c| {
+                c.page()
+                    .tables
+                    .reps
+                    .iter()
+                    .filter(|r| r.black_box.is_some())
+                    .count()
+            })
             .unwrap_or(0)
     };
     let before = boxes(&s);

@@ -442,7 +442,10 @@ fn a_click_on_the_tool_options_card_beside_its_controls_gives_the_name_the_keys_
     assert!(painted(&h, card_fill), "the card whole");
     assert!(!painted(&h, faded_fill));
     let edge = egui::pos2(field.center().x, card.top() + 1.0);
-    assert!(edge.y < field.top(), "the edge {edge:?} above the field {field:?}");
+    assert!(
+        edge.y < field.top(),
+        "the edge {edge:?} above the field {field:?}"
+    );
     for at in [padding, edge] {
         // The pointer on the card: the ghost stays on the sheet, the card whole.
         h.event(egui::Event::PointerMoved(at));
@@ -463,7 +466,10 @@ fn a_click_on_the_tool_options_card_beside_its_controls_gives_the_name_the_keys_
         settle(&mut h);
         settle(&mut h);
         assert_eq!(ips(&h), before, "the click at {at:?} reached the sheet");
-        assert!(h.ctx.text_edit_focused(), "the name field has the keys after a click at {at:?}");
+        assert!(
+            h.ctx.text_edit_focused(),
+            "the name field has the keys after a click at {at:?}"
+        );
         press(&mut h, Key::Tab);
         assert!(!h.ctx.text_edit_focused());
     }

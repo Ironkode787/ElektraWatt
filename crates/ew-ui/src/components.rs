@@ -249,8 +249,7 @@ pub(crate) fn choice<R>(
             egui::Popup::open_id(ui.ctx(), id.with("popup"));
         }
     }
-    ui.ctx()
-        .accesskit_node_builder(id, |n| n.set_expanded(open));
+    ui.ctx().accesskit_node_builder(id, |n| n.set_expanded(open));
     shown
 }
 

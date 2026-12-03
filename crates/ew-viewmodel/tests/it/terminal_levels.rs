@@ -139,14 +139,23 @@ fn the_join_chooser_lists_free_terminals_the_nearest_first() {
 fn a_turned_row_stands_one_under_the_other() {
     let tmp = Tmp::new("terminal-turned-row");
     let mut s = new_project(&tmp);
-    done(&mut s, "tool.place_terminal", json!({"strip": "new", "count": "3"}));
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "count": "3"}),
+    );
     done(&mut s, "tool.rotate_cw", json!({}));
     let p = {
         let sn = &s.canvas().unwrap().page().snapper;
         sn.page_to_sheet((sn.page_of_index(10), sn.page_of_index(20)))
     };
     common::click(&mut s, p, json!({"alt": true}));
-    let mut at: Vec<(i64, i64)> = tables(&s).reps.iter().filter(|r| r.terminal).map(|r| r.pos).collect();
+    let mut at: Vec<(i64, i64)> = tables(&s)
+        .reps
+        .iter()
+        .filter(|r| r.terminal)
+        .map(|r| r.pos)
+        .collect();
     at.sort_by_key(|p| p.1);
     assert_eq!(at.len(), 3, "{at:?}");
     assert!(at.iter().all(|p| p.0 == at[0].0), "one under the other: {at:?}");
@@ -166,7 +175,11 @@ fn another_strip_keeps_the_part_and_a_levels_that_misfits_says_why_it_changes() 
     let field = |s: &ShellModel, name: &str| {
         let form = common::form(s);
         let f = form.fields.iter().find(|f| f.name == name).expect(name).clone();
-        let words = f.options.iter().find(|(v, _)| *v == f.value).map(|(_, w)| w.clone());
+        let words = f
+            .options
+            .iter()
+            .find(|(v, _)| *v == f.value)
+            .map(|(_, w)| w.clone());
         (f.value, words.unwrap_or_default(), f.options)
     };
     let (strip, _, _) = field(&s, "strip");
