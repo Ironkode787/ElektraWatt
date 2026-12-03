@@ -140,6 +140,8 @@ pub enum Has {
     Placed,
     /// A part that needs holes made for it: it mounts in a cut-out of a door or a wall, or is screwed on.
     Cutout,
+    /// A placed part that stands behind a door, not in its cut-out: the closed door must clear what is in front of it.
+    Behind,
     /// A part whose devices have pins: a device, a terminal, a busbar, an accessory, a configured product.
     Pinned,
     /// A part that has pins now.
@@ -179,6 +181,13 @@ impl Has {
                 p.mech.as_ref().and_then(|m| m.mount_kind.as_ref()),
                 Some(MountKind::DoorCutout | MountKind::Screw)
             ),
+            Has::Behind => {
+                Has::Placed.holds(p)
+                    && !matches!(
+                        p.mech.as_ref().and_then(|m| m.mount_kind.as_ref()),
+                        Some(MountKind::DoorCutout)
+                    )
+            }
             Has::Pinned => matches!(
                 p.kind,
                 K::Device | K::Terminal | K::Busbar | K::Accessory | K::Configured
@@ -952,11 +961,12 @@ pub static PART_FIELDS: &[PartField] = &[
         Field,
         CLEARANCE,
     ),
+    // A part in the door's cut-out is no part the closed door must clear.
     size(
         "mech.clearance.front",
         key!("part-field-mech-clearance-front"),
         G::Cabinet,
-        Has::Placed,
+        Has::Behind,
         &[r(Ft::DoorReach, Assumed, key!("part-says-clearance-front"))],
     ),
     f(
@@ -2451,6 +2461,7 @@ impl Has {
             Has::Mounted => key!("part-not-here-mounted"),
             Has::Placed => key!("part-not-here-placed"),
             Has::Cutout => key!("part-not-here-cutout"),
+            Has::Behind => key!("part-not-here-behind"),
             Has::Pinned | Has::HasPins => key!("part-not-here-pins"),
             Has::Drawn => key!("part-not-here-drawn"),
             Has::Fluid => key!("part-not-here-fluid"),
@@ -2656,6 +2667,29 @@ mod tests {
             serde_json::json!({"sections": {"rail": {"profile": "ts35x7_5"}}}),
         );
         assert!(lacking_is_empty(&given, Feature::RailFit));
+    }
+
+    /// The room kept free in front is what the closed door must clear of a part behind it; a part in the door's cut-out
+    /// has no such field and is not warned about it (it was, and the form had no input for it).
+    #[test]
+    fn only_a_part_behind_the_door_keeps_room_in_front() {
+        let front = |p: &Part| fields_of(p).iter().any(|f| f.path == "mech.clearance.front");
+        let behind = part(
+            "device",
+            serde_json::json!({"mech": {"mount_kind": "ts35x7_5", "depth": 70_000_000}}),
+        );
+        assert!(front(&behind));
+        let reach: Vec<&str> = lacking(&behind, Feature::DoorReach)
+            .iter()
+            .map(|f| f.path)
+            .collect();
+        assert_eq!(reach, ["mech.clearance.front"]);
+        let in_door = part(
+            "device",
+            serde_json::json!({"mech": {"mount_kind": "door_cutout", "depth": 70_000_000}}),
+        );
+        assert!(!front(&in_door));
+        assert!(lacking_is_empty(&in_door, Feature::DoorReach));
     }
 
     fn lacking_is_empty(p: &Part, feature: Feature) -> bool {

@@ -604,8 +604,8 @@ fn comes_with_makes_its_part_in_passing() {
     s.shutdown();
 }
 
-/// A two-level terminal's picture draws both levels, wider than one level's; Ready for keeps what it said while a
-/// Comes with row is added and not filled in yet.
+/// A two-level terminal's picture draws both levels, wider than one level's; Ready for and the picture keep what they
+/// said while a Comes with row is added and not filled in yet.
 #[test]
 fn a_two_level_terminal_shows_its_levels_and_ready_for_holds() {
     use ew_viewmodel::ew_api::part_fields::Feature;
@@ -631,8 +631,11 @@ fn a_two_level_terminal_shows_its_levels_and_ready_for_holds() {
             .and_then(|o| o.ready.iter().find(|r| r.feature == Feature::Placing).cloned())
     };
     let before = placing(&s);
+    let two = width(&s);
     done(&mut s, "parts.row", json!({"table": "accessories"}));
     assert_eq!(placing(&s), before, "Ready for holds while the row is empty");
+    // And so does the picture of a new part (it went blank: "No symbol draws it yet").
+    assert_eq!(width(&s), two, "the picture holds while the row is empty");
     s.shutdown();
 }
 

@@ -26,7 +26,7 @@ card-size-beside-rail = Op schaal naast een rail van 35 mm
 part-size-hint-dimensions = Gezien van voren als het gemonteerd is: zo groot tekent de layout het artikel.
 part-size-hint-mount = Hoe het vastzit: op een rail, op de montageplaat geschroefd, in een deuruitsparing of niet gemonteerd.
 part-size-hint-mass = Het gewicht, voor het totaal van de kast.
-part-size-hint-clearance = De ruimte die de layout rond het artikel vrijhoudt, voor warmte of bedrading.
+part-size-hint-clearance = De ruimte die de layout rond het artikel vrijhoudt, voor warmte of bedrading; voor, de ruimte die de gesloten deur ervoor vrijhoudt.
 part-size-mount-none = Niet opgegeven
 accessory-at-terminal = klem { $p1 } van { $p0 }
 origin-eplan = EPLAN
@@ -413,6 +413,7 @@ parts-free-top = boven
 parts-free-bottom = onder
 parts-free-left = links
 parts-free-right = rechts
+parts-free-front = voor
 parts-count-line = { $p0 } · { $p1 } van mij · { $p2 } in dit project
 # The count line of Parts opened with no project.
 parts-count-line-alone = { $p0 } · { $p1 } van mij

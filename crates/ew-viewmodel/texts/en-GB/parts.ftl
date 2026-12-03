@@ -25,7 +25,7 @@ card-size-beside-rail = Drawn to scale beside a 35 mm rail
 part-size-hint-dimensions = As seen from the front when mounted: the layout draws the part this size.
 part-size-hint-mount = How it is fixed: on a rail, screwed to the plate, in a door cut-out, or not mounted.
 part-size-hint-mass = Its weight, for the panel's total.
-part-size-hint-clearance = The room the layout keeps free around the part, for heat or wiring.
+part-size-hint-clearance = The room the layout keeps free around the part, for heat or wiring; in front, the room the closed door keeps clear of it.
 part-size-mount-none = Not given
 accessory-at-terminal = terminal { $p1 } of { $p0 }
 origin-eplan = EPLAN
@@ -423,6 +423,7 @@ parts-free-top = above
 parts-free-bottom = below
 parts-free-left = left
 parts-free-right = right
+parts-free-front = in front
 parts-count-line = { $p0 } · { $p1 } mine · { $p2 } in this project
 # The count line of Parts opened with no project.
 parts-count-line-alone = { $p0 } · { $p1 } mine

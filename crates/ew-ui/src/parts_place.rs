@@ -430,8 +430,16 @@ impl PlaceView {
                         ui.vertical(|ui| {
                             heading(ui, shell, place, open, events);
                             let body = |ui: &mut Ui, groups: &[Group], events: &mut Vec<Event>| {
+                                // Each group wraps its texts at the card's width, even where a row of a group above
+                                // ran wider (a helper text ran past the card's edge, cut).
+                                let width = ui.available_width();
                                 for g in groups {
-                                    let r = ui.scope(|ui| group_body(ui, open, *g, anew, events)).response;
+                                    let r = ui
+                                        .scope(|ui| {
+                                            ui.set_max_width(width);
+                                            group_body(ui, open, *g, anew, events);
+                                        })
+                                        .response;
                                     if scroll_to == Some(*g) {
                                         r.scroll_to_me(Some(egui::Align::TOP));
                                     }
@@ -717,7 +725,8 @@ const PLATE: &str = "sections.enclosure.plate";
 /// plate…, made in passing (doc 07 §5.5), whose Save returns here with it chosen.
 fn plate_buttons(ui: &mut Ui, open: &OpenSheet, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());
-    ui.horizontal(|ui| {
+    // Wrapped, as the front's outline line: New plate… goes under Choose a plate… rather than past the card's edge.
+    ui.horizontal_wrapped(|ui| {
         ui.add_space(crate::parts_sheet::LABEL + t.space_3);
         let word = ew_viewmodel::shell::part_dialog::field_label(PLATE);
         part_picker(
@@ -1614,7 +1623,7 @@ fn cabinet_help(path: &str) -> Option<&'static str> {
     }
 }
 
-/// In the cabinet in the sheet's grid: its declared rows, the room kept free round it as one line of four, and the
+/// In the cabinet in the sheet's grid: its declared rows, the room kept free round it as one line, and the
 /// front's shape, its outline and its holes after them (the pictures column draws the front). `true` when Enter was
 /// pressed in a field.
 fn cabinet_rows(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>) -> bool {
@@ -1627,7 +1636,7 @@ fn cabinet_rows(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Eve
         .filter(|r| {
             r.group == Group::Cabinet
                 && r.path != "mech.front_shape"
-                && !r.path.starts_with("mech.clearance.")
+                && !KEEP_FREE.iter().any(|(path, _)| *path == r.path)
         })
         .map(|row| row_cell(Some(e), (row, None), editable, cabinet_help(row.path)))
         .collect();
@@ -1637,16 +1646,22 @@ fn cabinet_rows(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Eve
     save | front_section(ui, e, editable, events)
 }
 
-/// The room kept free round the part (doc 16a §6.27): one line of four, above, below, left and right, in millimetres.
+/// The sides of the room kept free round a part, in their order on its line, each with its word; a clearance the part
+/// declares besides these stands in the grid as any other field.
+const KEEP_FREE: [(&str, strings::Key<'static>); 5] = [
+    ("mech.clearance.top", key!("parts-free-top")),
+    ("mech.clearance.bottom", key!("parts-free-bottom")),
+    ("mech.clearance.left", key!("parts-free-left")),
+    ("mech.clearance.right", key!("parts-free-right")),
+    ("mech.clearance.front", key!("parts-free-front")),
+];
+
+/// The room kept free round the part (doc 16a §6.27): one line, above, below, left, right and, for a part behind the
+/// door, in front, in millimetres; a side the part does not declare is left out.
 fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>) -> bool {
     let t = theme::current(ui.ctx());
     let d = &e.sheet;
-    let sides = [
-        ("mech.clearance.top", key!("parts-free-top")),
-        ("mech.clearance.bottom", key!("parts-free-bottom")),
-        ("mech.clearance.left", key!("parts-free-left")),
-        ("mech.clearance.right", key!("parts-free-right")),
-    ];
+    let sides = KEEP_FREE;
     let rows: Vec<_> = sides
         .iter()
         .filter_map(|(path, word)| d.rows.iter().find(|r| r.path == *path).map(|r| (r, *word)))
@@ -1655,7 +1670,9 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
         return false;
     }
     let mut enter = false;
-    ui.horizontal(|ui| {
+    // Wrapped: in a narrow column (two columns at 2560 × 1440) the sides that have no room go under the others rather
+    // than past the column's edge.
+    ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         crate::parts_sheet::label(
             ui,
@@ -1857,7 +1874,8 @@ fn front_section(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Ev
     }
     cells.push(Box::new(move |ui, ev| {
         let t = theme::current(ui.ctx());
-        ui.horizontal(|ui| {
+        // Wrapped: a button that has no room left on the line goes under it, never past the card's edge.
+        ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             crate::parts_sheet::label(ui, strings::text(key!("part-front-outline")), None);
             ui.add_space(t.space_3);

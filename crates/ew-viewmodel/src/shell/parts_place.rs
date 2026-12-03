@@ -241,6 +241,9 @@ pub struct OpenSheet {
     /// the kinds it can name ([`ew_api::kinds_named`]), his own first, the part itself not among them; each as its part
     /// number, which the field takes, and its row in words.
     pub named: Vec<(&'static str, Vec<(String, String)>)>,
+    /// The part as its texts last read: what its schematic picture shows while a field's text does not read or a table
+    /// row is not filled in yet (a hole just added emptied the picture of a new part).
+    pub read: ew_api::symbols::schema::Part,
 }
 
 impl OpenSheet {
@@ -818,7 +821,8 @@ impl ShellModel {
         let lives = session.sheet_lives(&sheet);
         let mine_too =
             lives == Lives::OnlyHere && sheet.source.is_some_and(|(_, item)| session.in_my_parts(item));
-        let missing = missing_words(&session.names_missing(&session.sheet_part(&sheet)));
+        let read = session.sheet_part(&sheet);
+        let missing = missing_words(&session.names_missing(&read));
         let lacks = session.sheet_lacks(&sheet);
         let ready = session.sheet_ready(&sheet);
         let used_by = if sheet.new {
@@ -860,6 +864,7 @@ impl ShellModel {
                 changed: false,
                 read_only,
                 named,
+                read,
             });
         }
     }
@@ -1285,7 +1290,8 @@ impl ShellModel {
             if session.sheet_reads(&open.sheet) {
                 open.lacks = session.sheet_lacks(&open.sheet);
                 open.ready = session.sheet_ready(&open.sheet);
-                open.missing = missing_words(&session.names_missing(&session.sheet_part(&open.sheet)));
+                open.read = session.sheet_part(&open.sheet);
+                open.missing = missing_words(&session.names_missing(&open.read));
             }
             open.piece_symbols = piece_symbols_of(session, &open.sheet);
         }
@@ -2062,16 +2068,21 @@ impl ShellModel {
 
 impl ShellModel {
     /// The schematic picture of the open sheet's part as its texts give it now (doc 07 §5.6): its pieces drawn by
-    /// their functions' symbols.
+    /// their functions' symbols; while the texts do not read, as they last read.
     pub fn part_schematic(
         &self,
         sheet: &PartSheet,
     ) -> Option<(ew_dl::DisplayList, (ew_units::Nm, ew_units::Nm))> {
         let session = self.parts_session()?;
+        let last = (self.parts.as_deref())
+            .and_then(|p| p.sheet.as_ref())
+            .filter(|o| o.sheet.copy == sheet.copy && !session.sheet_reads(sheet))
+            .map(|o| &o.read);
         // A part drawn as a box: its box with its pins, as the page lays it out; else its pieces' symbols.
-        sheet
-            .box_picture()
-            .or_else(|| session.part_schematic(&session.sheet_part(sheet)))
+        sheet.box_picture().or_else(|| match last {
+            Some(part) => session.part_schematic(part),
+            None => session.part_schematic(&session.sheet_part(sheet)),
+        })
     }
 
     /// The open sheet's part "On a bus page" as its texts give it now (doc 10 §2.7): the bus symbol a bus page draws its

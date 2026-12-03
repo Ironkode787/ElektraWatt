@@ -81,6 +81,33 @@ fn a_new_part_takes_its_size_and_a_saved_one_changes_it_through_the_card() {
     );
 }
 
+/// The maker typed into a new part shows under its heading without moving the fields under it (the next click hit the
+/// wrong field), and the room kept free round a rail part has its five sides, in front among them.
+#[test]
+fn the_maker_typed_moves_no_field_and_every_side_kept_free_has_its_field() {
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    d.input(&key("Shift+I"));
+    d.settle();
+    press(&mut d, "New part…");
+    press(&mut d, "Device with symbols");
+    let at = |d: &ew_ui::visual::Driver, name: &str| {
+        d.labels()
+            .into_iter()
+            .rfind(|(l, _)| l == name)
+            .unwrap_or_else(|| panic!("no widget named {name:?}"))
+            .1
+    };
+    let before = at(&d, "Part number");
+    fill(&mut d, "Maker", "Acme");
+    assert_eq!(at(&d, "Part number"), before, "the maker moves no field");
+    press(&mut d, "In the cabinet section");
+    for side in ["above", "below", "left", "right", "in front"] {
+        let name = format!("Keep free {side}");
+        assert!(d.labels().iter().any(|(l, _)| *l == name), "a field for {name}");
+    }
+}
+
 /// At 1920 × 1080 a field's message of a new part, said under the sheet, moves no field.
 #[test]
 fn a_message_of_a_new_part_moves_no_field() {

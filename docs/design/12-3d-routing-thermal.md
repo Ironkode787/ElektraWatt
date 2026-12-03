@@ -791,8 +791,9 @@ them", which selects them for the Connections table).
 `project.settings.set` and one undo step, and changes the lengths and fills at once (§9).
 
 **A part's pins.** The Connections table of a part's sheet in Parts has the column Wired at: top or bottom, or empty, where the drawing
-decides and the cell shows the derived edge in the secondary colour ("top · drawing"). The Size section has the row
-Clearance in front, the Wire section the row Outer diameter.
+decides and the cell shows the derived edge in the secondary colour ("top · drawing"). The In the cabinet section's
+Keep free line has "in front" beside above, below, left and right, the room the closed door keeps clear of a part
+behind it; Ready for asks it of no part in the door's cut-out. The Wire section has the row Outer diameter.
 
 Route is one action, `layout.route`, whichever page it runs on: on a schematic, fluid or bus page it routes the drawing
 ([06a](06a-drafting.md) §7), on a panel page that shows a cabinet's plate it routes the cabinet, and elsewhere it is
