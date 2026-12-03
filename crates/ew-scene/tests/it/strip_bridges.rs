@@ -338,7 +338,11 @@ fn two_level_blocks(terminal: &str, grid: ew_units::Grid, turned: bool) -> [Page
     let def = Arc::new(item);
     let step = grid.at(1).expect("a step").0 - grid.at(0).expect("the origin").0;
     let rep = |n: u128, function: u128, at: i64, level_two: bool| {
-        let pos = if turned { [step * 20, step * at] } else { [step * at, step * 20] };
+        let pos = if turned {
+            [step * 20, step * at]
+        } else {
+            [step * at, step * 20]
+        };
         let mut rep = json!({
             "id": uuid(n), "functions": [uuid(function)], "page": uuid(PAGE),
             "symbol": id.as_uuid().hyphenated().to_string(), "pos": pos, "orient": if turned { "r90" } else { "r0" },
@@ -371,9 +375,17 @@ fn two_level_blocks(terminal: &str, grid: ew_units::Grid, turned: bool) -> [Page
         ..blank_page(PAGE)
     });
     let mut connections = Vec::new();
-    for (k, (f, idx)) in [(0xF1, 0), (0xF1, 2), (0xF3, 0), (0xF3, 2)].into_iter().enumerate() {
+    for (k, (f, idx)) in [(0xF1, 0), (0xF1, 2), (0xF3, 0), (0xF3, 2)]
+        .into_iter()
+        .enumerate()
+    {
         let (pin, centre) = (points[&(Uuid::from_u128(f), idx)], reps[k].rep.pos);
-        let out = |n: i64| Pt2::new(pin.x + Nm((pin.x.0 - centre.x.0) * n), pin.y + Nm((pin.y.0 - centre.y.0) * n));
+        let out = |n: i64| {
+            Pt2::new(
+                pin.x + Nm((pin.x.0 - centre.x.0) * n),
+                pin.y + Nm((pin.y.0 - centre.y.0) * n),
+            )
+        };
         let n = 0x10 + k as u128;
         let far = out(5);
         let mut r = (*rep(n, 0x100 + n, 0, false).rep).clone();
@@ -406,7 +418,11 @@ fn two_level_blocks(terminal: &str, grid: ew_units::Grid, turned: bool) -> [Page
         grid,
         ..blank_page(PAGE)
     };
-    [page(vec![level(0)]), page(vec![level(2)]), page(vec![level(0), level(2)])]
+    [
+        page(vec![level(0)]),
+        page(vec![level(2)]),
+        page(vec![level(0), level(2)]),
+    ]
 }
 
 /// The outlines of a page's bridge items (paths without an entity that are not a block's dashed tie: the bars with
@@ -442,7 +458,10 @@ fn the_two_levels_of_a_bridged_block_never_meet() {
         for turned in [false, true] {
             let [one, two, both] = two_level_blocks(terminal, grid, turned);
             let (a, b) = (bridge_items(&one), bridge_items(&two));
-            assert!(!a.is_empty() && !b.is_empty(), "{name} turned {turned}: both levels draw");
+            assert!(
+                !a.is_empty() && !b.is_empty(),
+                "{name} turned {turned}: both levels draw"
+            );
             for r in &a {
                 for o in &b {
                     let apart = r.max().x < o.min().x
@@ -468,7 +487,11 @@ fn the_two_levels_of_a_bridged_block_never_meet() {
                     })
                     .count()
             };
-            assert_eq!((hops(&one), hops(&two)), (1, 1), "{name} turned {turned}: a hop on each level");
+            assert_eq!(
+                (hops(&one), hops(&two)),
+                (1, 1),
+                "{name} turned {turned}: a hop on each level"
+            );
         }
     }
 }
