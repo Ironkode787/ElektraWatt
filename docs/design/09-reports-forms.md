@@ -558,7 +558,11 @@ report_pages(block):
   apply block.empty when there are no data rows
   number pages: first_folio, then SubPage (first_folio.1, .2 …) or NextFolio
   title(page n) = block.title with {n}, {count}, {group}   # "Partlist 1", "Partlist 2" (FR-PAG-011)
+  a page after the first of its folio run, whose title has no {n} or {count}: title + " (continued)"
 ```
+
+Every list kind says so the same way: "Assembly lists (continued)" on 950.1 as "Parts list (continued)" on 930.1,
+whatever row the page starts with, so that its tab and the contents read it.
 
 - **A row takes the lines it is drawn on.** `lines` counts list-area rows (6.52 mm each) as the page will draw them,
   through the one measure the page draws with (`ew_scene::table::MeasuredTable`), made once for a state of the list

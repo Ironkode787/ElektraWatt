@@ -104,7 +104,7 @@ fn the_sample_page_order_includes_the_generated_pages_with_three_toc_pages() {
     assert_eq!(order.next(toc1).map(|e| e.page), Some(toc2));
     let last = order.entries.last().unwrap().page;
     assert!(order.next(last).is_none());
-    assert_eq!(title(&q, last), "Hole table");
+    assert_eq!(title(&q, last), "Hole table (continued)");
 }
 
 /// A generated page of a block outside every section (the TOC) takes the structure all drawn pages share: with the

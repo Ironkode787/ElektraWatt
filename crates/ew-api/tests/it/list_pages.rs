@@ -71,6 +71,39 @@ fn frame_texts(s: &Session, page: PageRef) -> Vec<String> {
     out
 }
 
+/// Every page after the first of a list's folio run says "(continued)" in its title (doc 09 §3.2), which its tab and the
+/// contents read, whatever its list kind and whatever row it starts with: the sample's generated pages walked, a title
+/// that numbers its pages ({n}) aside.
+#[test]
+fn every_continuation_page_of_every_list_says_so_in_its_title() {
+    let s = common::sample();
+    let q = s.query();
+    let order = q.get::<PageOrder>(());
+    let blocks = q.report_blocks();
+    let mut walked = 0;
+    for g in order.entries.iter().filter_map(|e| order.generated(e.page)) {
+        let Some(before) = g.index.checked_sub(1).and_then(|index| {
+            order.generated(PageRef::Generated {
+                block: g.block,
+                index,
+            })
+        }) else {
+            continue;
+        };
+        let numbered = blocks.get(g.block).is_some_and(|b| {
+            let raw = text_in(&b.title, None);
+            raw.contains("{n}") || raw.contains("{count}")
+        });
+        if before.number != g.number || numbered {
+            continue;
+        }
+        walked += 1;
+        let title = text_in(&g.title, None);
+        assert!(title.ends_with(" (continued)"), "{}: {title}", g.label);
+    }
+    assert!(walked > 0, "the sample's lists run onto further pages");
+}
+
 /// A block's own columns print in its order, each with its width and its heading (or the kind's), and its
 /// caption and legend print on every page; the CSV keeps every column of the kind.
 #[test]

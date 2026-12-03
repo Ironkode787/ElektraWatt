@@ -337,7 +337,9 @@ pub fn number(slices: &[Slice], set: &RowSet, spec: &BlockSpec, layouts: &Layout
             let n = (k + 1).to_string();
             let total = count.to_string();
             let title = map_ml(&spec.title, |t| fill_title(t, &n, &total, &group_text));
-            let title = if s.sub > 0 && carried_heading(set, s.rows.start).is_none() {
+            // Every page after the first of a folio run says in its title that the list continues, whatever its first
+            // row is: the contents and the page's tab read the title.
+            let title = if s.sub > 0 {
                 continue_title(&spec.title, title)
             } else {
                 title

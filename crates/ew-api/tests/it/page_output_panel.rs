@@ -933,7 +933,8 @@ fn pick(entities: &[(EntityRef, Rect)], at: Pt2) -> Option<EntityRef> {
 /// A `layout.move` of -101G1 runs 902's placements, labels and carriers layers again (the carriers are cut around the
 /// labels, so they read the labels' fit) and the tables of the assembly lists, which print where -101G1 stands; the
 /// gap the move opens on rail 1 is a row more there, so the page order is read again, and with it the labels of the
-/// drawn pages. No other layer runs, and the second export equals the cold one; a press at a footprint's centre picks
+/// drawn pages. No other layer runs (a list page's title says "(continued)" whatever row it starts with, so no frame
+/// prints another title), and the second export equals the cold one; a press at a footprint's centre picks
 /// its placement. Without the sample's stored ways: with them, the move stales the ways of -101G1's wires, and the
 /// lists that print their lengths with "≈" rebuild their tables as well.
 #[test]
@@ -1002,7 +1003,7 @@ fn a_move_rebuilds_902s_layers_and_the_assembly_lists_and_a_footprint_picks_its_
         "{tables} of {assembly_pages}"
     );
     let expected: BTreeMap<&str, u64> = BTreeMap::from([
-        (FrameLayer::FAMILY, 1),
+        (FrameLayer::FAMILY, 0),
         (SymbolsLayer::FAMILY, 0),
         (WiresLayer::FAMILY, 0),
         (LabelsLayer::FAMILY, drawn_pages),

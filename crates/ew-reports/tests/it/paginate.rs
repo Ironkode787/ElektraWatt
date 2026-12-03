@@ -258,7 +258,7 @@ fn an_absent_section_stays_absent() {
 }
 
 #[test]
-fn continuation_pages_append_continued_when_unnumbered_and_without_carried_heading() {
+fn continuation_pages_append_continued_when_unnumbered() {
     let en: ew_mltext::LangTag = "en-GB".parse().unwrap();
     let nl: ew_mltext::LangTag = "nl-NL".parse().unwrap();
     let mut s = spec(906);
@@ -276,14 +276,14 @@ fn continuation_pages_append_continued_when_unnumbered_and_without_carried_headi
     let pages = paged(&data_set(30), &numbered, &house());
     assert_eq!(pages[1].title.get(&en), Some("Parts 2/2"));
 
-    // A carried heading marks the split group directly on the continuation page.
+    // A page that repeats the heading of its block says it continues in its title too: one rule for every page.
     let mut set = data_set(25);
     let mut h = data_set(1).rows.pop().unwrap();
     h.kind = RowKind::Heading;
     set.rows.insert(0, h);
     let pages = paged(&set, &s, &house());
     assert_eq!(pages.len(), 2);
-    assert_eq!(pages[1].title.get(&en), Some("Wire list"));
+    assert_eq!(pages[1].title.get(&en), Some("Wire list (continued)"));
 }
 
 // ---------------------------------------------------------------------------------------------------------
