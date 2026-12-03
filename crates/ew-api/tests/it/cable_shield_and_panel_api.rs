@@ -9,7 +9,6 @@ use crate::common;
 use ew_api::output::{EditRoute, LayoutEdit, NavKind, RowValue, field_catalogue};
 use ew_api::part_box::PinRow;
 use ew_api::part_pieces::LevelRow;
-use ew_api::window::TypeCore;
 use ew_api::{AnyCommand, BusRow, PackageAsk, Session};
 use ew_ids::{Id, Uuid};
 use ew_schema::{ClampKey, LibDocument, PartyRole, Record, Side, SurfaceKind};
@@ -355,20 +354,25 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
             .any(|c| c["core"] == "SHIELD" && c["shield"] == true),
         "expected SHIELD conductor preserved on cable.create: {conductors:#?}"
     );
-    let _ = TypeCore {
-        core: "1".into(),
-        colour: vec![],
-        csa: None,
-        shield: false,
-        pair: Some(1),
-    };
 }
 
 #[test]
 fn package_resolves_nl_to_nl_nl_and_job_with_plan_matches_package_job() {
-    let (mut project, records, lib) = common::sample_records();
-    project.languages = Some(serde_json::from_value(json!({"source": "nl", "others": []})).unwrap());
-    let s = common::session_of(project, records, lib);
+    // The sample with one device taken off its panel, so the check before export finds something to say.
+    let session = |language: Option<&str>| {
+        let (mut project, mut records, lib) = common::sample_records();
+        let placed = records.iter().find_map(|r| match r {
+            Record::Placement(p) => Some(p.device),
+            _ => None,
+        });
+        records.retain(|r| !matches!(r, Record::Placement(p) if Some(p.device) == placed));
+        if let Some(language) = language {
+            project.languages =
+                Some(serde_json::from_value(json!({"source": language, "others": []})).unwrap());
+        }
+        common::session_of(project, records, lib)
+    };
+    let s = session(Some("nl"));
     let ask = PackageAsk {
         date: Some(ew_api::output::PdfDate::ymd(2026, 11, 27)),
         ..PackageAsk::default()
@@ -382,37 +386,26 @@ fn package_resolves_nl_to_nl_nl_and_job_with_plan_matches_package_job() {
     let direct = s.package_job(&ask).expect("direct job").run(None).expect("run");
     assert_eq!(from_plan.bytes, direct.bytes);
 
-    let entries = ew_zip::read(&from_plan.bytes, &ZipLimits::default()).expect("ZIP");
-    let manifest: Value =
-        serde_json::from_slice(&entries.iter().find(|e| e.name == "manifest.json").unwrap().data).unwrap();
-    let contents = String::from_utf8(
-        entries
-            .iter()
-            .find(|e| e.name.ends_with(".txt"))
-            .unwrap()
-            .data
-            .clone(),
-    )
-    .unwrap();
-    // Sample has Dutch rule findings when findings are non-empty; make sure no English fallback leaked if Dutch differs.
-    if !manifest["findings"].as_array().unwrap().is_empty() {
-        let en_sample = common::sample();
-        let en_bytes = en_sample.package_job(&ask).unwrap().run(None).unwrap().bytes;
-        let en_entries = ew_zip::read(&en_bytes, &ZipLimits::default()).unwrap();
-        let en_manifest: Value = serde_json::from_slice(
-            &en_entries
-                .iter()
-                .find(|e| e.name == "manifest.json")
-                .unwrap()
-                .data,
-        )
-        .unwrap();
-        assert_ne!(
-            manifest["findings"][0]["message"], en_manifest["findings"][0]["message"],
-            "expected nl -> nl-NL check messages rather than en-GB fallback"
-        );
-        assert!(contents.contains("Inhoud") || !contents.is_empty());
-    }
+    // A project in "nl" writes its package in Dutch: Contents is Inhoud.txt, and the check's findings are its Dutch
+    // messages, not the English ones.
+    let manifest_of = |bytes: &[u8]| -> (Vec<String>, Value) {
+        let entries = ew_zip::read(bytes, &ZipLimits::default()).expect("ZIP");
+        let names = entries.iter().map(|e| e.name.clone()).collect();
+        let manifest =
+            serde_json::from_slice(&entries.iter().find(|e| e.name == "manifest.json").unwrap().data).unwrap();
+        (names, manifest)
+    };
+    let (names, manifest) = manifest_of(&from_plan.bytes);
+    assert!(names.iter().any(|n| n == "Inhoud.txt"), "{names:?}");
+    let english = session(None).package_job(&ask).unwrap().run(None).unwrap();
+    let (_, en_manifest) = manifest_of(&english.bytes);
+    let first = &manifest["findings"][0];
+    assert!(first["rule"].is_string(), "{manifest:#}");
+    assert_eq!(first["rule"], en_manifest["findings"][0]["rule"], "{manifest:#}");
+    assert_ne!(
+        first["message"], en_manifest["findings"][0]["message"],
+        "expected nl -> nl-NL check messages rather than en-GB fallback"
+    );
 }
 
 #[test]
