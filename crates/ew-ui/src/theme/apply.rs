@@ -112,6 +112,10 @@ pub fn style_of(t: &Tokens) -> Style {
     ]
     .into();
     style.animation_time = t.motion_fast as f32 / 1000.0;
+    // A press is the widget's it lands on, as on every desktop platform: with egui's interaction radius the widgets of
+    // the layer under a floating surface (a menu, a popup, a toast, a card) took a drag that started within that many
+    // points inside its edge, a navigator row or the canvas behind it, and a press beside a widget took the nearest.
+    style.interaction.interact_radius = 0.0;
     style
 }
 
@@ -259,6 +263,52 @@ mod tests {
             Vec2::ZERO,
             "nothing after it"
         );
+    }
+
+    /// egui's hit test lets the widgets under a floating surface take a drag that starts within its interaction
+    /// radius inside the surface's edge: a navigator row under a menu or a toast, the canvas under a card, began a drag
+    /// there. With the window's style a drag that starts inside a surface stays on it, however near its edge.
+    #[test]
+    fn a_drag_inside_a_floating_surface_s_edge_stays_on_it() {
+        let ctx = egui::Context::default();
+        apply_setting("light", "comfortable", 0, false, &ctx);
+        // Two points inside the left edge of a card at x = 100.
+        let (press, to) = (egui::pos2(102.0, 150.0), egui::pos2(140.0, 150.0));
+        let mut dragged = false;
+        let mut frame = |events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::splat(400.0))),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                let below = ui.interact(ui.max_rect(), egui::Id::new("below"), egui::Sense::drag());
+                dragged |= below.drag_started() || below.dragged();
+                egui::Area::new(egui::Id::new("card"))
+                    .movable(false)
+                    .fixed_pos(egui::pos2(100.0, 100.0))
+                    .show(ui.ctx(), |ui| {
+                        ui.set_min_size(Vec2::splat(100.0));
+                    });
+            });
+            out.textures_delta.clear();
+        };
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(Vec::new());
+        frame(vec![egui::Event::PointerMoved(press)]);
+        frame(vec![button(press, true)]);
+        for k in 1..=4 {
+            frame(vec![egui::Event::PointerMoved(
+                press + (to - press) * (k as f32 / 4.0),
+            )]);
+        }
+        frame(vec![button(to, false)]);
+        assert!(!dragged, "the widget under the card took the drag");
     }
 
     #[test]

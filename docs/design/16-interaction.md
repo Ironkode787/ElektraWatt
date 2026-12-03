@@ -57,7 +57,10 @@ preview and link preview cleared) on any change of the focused group, tab or pag
 takes the primary button's presses and releases from egui's pointer-button events in order, each with its own position
 and modifiers, so a press and a release in one frame (a touchpad tap, a slow frame) still click. A press counts as the
 tool's only when the canvas's widget response got the primary button (egui's widget hit test), so the splitter's grab
-area between two groups (about 5 points into each pane) never starts a band. The middle button and Space+drag still
+area between two groups (about 5 points into each pane) never starts a band. A press is the widget's it lands on: the
+window's style sets egui's interaction radius to 0, which let the widgets under a floating surface (a menu, a popup, a
+toast, a card) take a drag that started within 5 points inside its edge and a press beside a widget take the nearest.
+The middle button and Space+drag still
 pan, and a primary press focuses its group first. A group hidden while a press is held (side by side turned off, or
 its last tab closed by keyboard) is not handled.
 
