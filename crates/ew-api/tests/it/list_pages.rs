@@ -114,7 +114,9 @@ fn a_list_page_prints_a_device_of_another_location_with_its_location() {
     let page = pages_of(&s, 901)[0];
     let q = s.query();
     let device = |tag: &str| {
-        ew_ids::Id::<ew_schema::Device>::from_uuid(s.resolve_reference(&format!("tag:{tag}")).expect("the device"))
+        ew_ids::Id::<ew_schema::Device>::from_uuid(
+            s.resolve_reference(&format!("tag:{tag}")).expect("the device"),
+        )
     };
     let on = |page: Option<PageRef>, tag: &str| {
         let opts = RenderOptions {

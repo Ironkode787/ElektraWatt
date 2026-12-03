@@ -769,7 +769,8 @@ fn the_plate_the_duct_and_what_mounts_on_another_device_have_their_place() {
     assert!(row.contains("in holes H"), "{row}");
     assert!(
         all.iter()
-            .any(|l| l == "heading,\"Mounted on another device, on a tube's end or in a port in +CAB\",,,,,,,,,,"),
+            .any(|l| l
+                == "heading,\"Mounted on another device, on a tube's end or in a port in +CAB\",,,,,,,,,,"),
         "{all:#?}"
     );
     let on_tube = |all: &[String], silencer: &str| {
@@ -1067,7 +1068,9 @@ fn a_glands_locknut_stands_under_it_and_on_its_pages() {
         .take_while(|l| !l.starts_with("heading,"))
         .collect();
     assert!(
-        legend.iter().any(|l| l.starts_with("data,") && l.contains(",OWN-LKN-1,")),
+        legend
+            .iter()
+            .any(|l| l.starts_with("data,") && l.contains(",OWN-LKN-1,")),
         "the gland's page lists its locknut: {legend:#?}"
     );
     let summary = lines(&s, "parts_summary");
@@ -1133,7 +1136,9 @@ fn a_silencer_drawn_on_a_port_is_screwed_into_it() {
     };
     assert_eq!(ids.len(), 2, "one line to each silencer");
     assert!(
-        lines(&sample, "cut_list").iter().any(|l| l.contains("-201K1:3 → -201X2:1")),
+        lines(&sample, "cut_list")
+            .iter()
+            .any(|l| l.contains("-201K1:3 → -201X2:1")),
         "on a tube of its own it is a tube"
     );
     drop(sample);
@@ -1151,7 +1156,9 @@ fn a_silencer_drawn_on_a_port_is_screwed_into_it() {
     for kind in ["cut_list", "tube_list", "labels"] {
         let rows = lines(&s, kind);
         assert!(
-            !rows.iter().any(|l| l.contains("-201X2:1") || l.contains("-201X3:1")),
+            !rows
+                .iter()
+                .any(|l| l.contains("-201X2:1") || l.contains("-201X3:1")),
             "{kind}: {rows:#?}"
         );
     }
@@ -1164,7 +1171,9 @@ fn a_silencer_drawn_on_a_port_is_screwed_into_it() {
     );
     let parts = lines(&s, "parts_list");
     assert!(
-        parts.iter().any(|l| l.starts_with("data,-201X2,1,pc,") && l.contains("EW-GEN-SIL-1")),
+        parts
+            .iter()
+            .any(|l| l.starts_with("data,-201X2,1,pc,") && l.contains("EW-GEN-SIL-1")),
         "{parts:#?}"
     );
     let q = s.query();

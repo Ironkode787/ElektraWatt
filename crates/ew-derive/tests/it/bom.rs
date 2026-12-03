@@ -872,7 +872,10 @@ fn missing_length_cable_and_tube_count_none_and_say_so() {
     assert_eq!(w1_lines.len(), 1);
     assert_eq!((w1_lines[0].qty, w1_lines[0].length_missing), (Dec3::ZERO, true));
     let w2_lines = q.get::<DevicePartLines>(id(0x5001));
-    assert_eq!((w2_lines[0].qty, w2_lines[0].length_missing), (Dec3(2_500), false));
+    assert_eq!(
+        (w2_lines[0].qty, w2_lines[0].length_missing),
+        (Dec3(2_500), false)
+    );
 
     let bom = rows(&fx, BomMode::Component);
     let cable = row(&bom, "CBL-M");

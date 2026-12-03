@@ -297,15 +297,22 @@ fn contents_speaks_to_the_fitter_not_to_the_designer() {
         .expect("EW-MFG-001");
     let title = ew_checks::messages::title("EW-MFG-001", "en-GB").expect("a title");
     assert!(
-        contents.contains(&format!("  EW-MFG-001 info: {title}: {}", finding.subject_in("en-GB"))),
+        contents.contains(&format!(
+            "  EW-MFG-001 info: {title}: {}",
+            finding.subject_in("en-GB")
+        )),
         "{contents}"
     );
     for designer in ["Route gives", "type it", "type them", "right-click"] {
         assert!(!contents.contains(designer), "{designer}: {contents}");
     }
-    assert!(contents.contains("have no length yet: the fitter measures them"), "{contents}");
     assert!(
-        contents.contains("Their columns keep the names the label program reads: Text 1 (line 1 of the label)"),
+        contents.contains("have no length yet: the fitter measures them"),
+        "{contents}"
+    );
+    assert!(
+        contents
+            .contains("Their columns keep the names the label program reads: Text 1 (line 1 of the label)"),
         "{contents}"
     );
     drop(plan);

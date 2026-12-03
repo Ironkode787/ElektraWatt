@@ -20,8 +20,8 @@ use crate::accessories::{StripBracket, strip_bracket};
 use crate::cut_list::cut_to;
 use crate::layout::{
     BracketRole, CarrierLabelKind, GroupAccessories, Quarter, RailOccupancy, StripItemKind, StripLayout,
-    carrier_label, carrier_length, carrier_order, from_rail_start, places_strip, rail_items, rail_measured_back,
-    runs,
+    carrier_label, carrier_length, carrier_order, from_rail_start, places_strip, rail_items,
+    rail_measured_back, runs,
 };
 
 /// What one row of a strip's mounting order is.
@@ -148,7 +148,12 @@ fn on_rail(
         })
         .unwrap_or((None, None));
     let closed_by = next
-        .filter(|(p, _)| after.is_none() && brackets.iter().any(|b| b.placement == *p && b.role == BracketRole::Before))
+        .filter(|(p, _)| {
+            after.is_none()
+                && brackets
+                    .iter()
+                    .any(|b| b.placement == *p && b.role == BracketRole::Before)
+        })
         .map(|(_, d)| d);
     let abuts = abuts.map(|(_, d)| d).filter(|d| *d != strip);
     let flipped = q

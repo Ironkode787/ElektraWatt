@@ -421,7 +421,9 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
     }
     for strip in &strips {
         for item in q.get::<StripLayout>(*strip).iter() {
-            if let (StripItemKind::Accessory(_) | StripItemKind::Own(_), Some(part)) = (&item.kind, &item.part) {
+            if let (StripItemKind::Accessory(_) | StripItemKind::Own(_), Some(part)) =
+                (&item.kind, &item.part)
+            {
                 add(part, Dec3::ONE);
             }
         }

@@ -395,10 +395,7 @@ pub fn on_what(q: &Q, device: Id<Device>) -> Option<OnWhat> {
         }
     });
     let port = || crate::fluid::mounted_port(q, device).map(|at| crate::fluid_rows::tube_end(q, at, None));
-    Some(far.map_or_else(
-        || port().map_or(OnWhat::Unknown, OnWhat::Port),
-        OnWhat::Tube,
-    ))
+    Some(far.map_or_else(|| port().map_or(OnWhat::Unknown, OnWhat::Port), OnWhat::Tube))
 }
 
 /// `on_parents(space)`: the devices of the cabinet `space` whose every part mounts on another device ([`on_what`]), in

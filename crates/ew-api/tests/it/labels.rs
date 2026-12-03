@@ -346,7 +346,10 @@ fn a_terminal_of_two_levels_gets_a_marker_per_level() {
     for deck in ["-X1021:5 · Level 1", "-X1021:6 · Level 2"] {
         assert!(csv.contains(deck), "{deck}: {csv}");
     }
-    assert!(!csv.contains("-X1021:4 · Level"), "a terminal of one level: {csv}");
+    assert!(
+        !csv.contains("-X1021:4 · Level"),
+        "a terminal of one level: {csv}"
+    );
 }
 
 /// A label file counts the labels to print, each row as many times as its Copies, as the consumables order them: the

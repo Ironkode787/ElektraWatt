@@ -51,7 +51,8 @@ pub fn is_fitting(def: &FnDef) -> bool {
 /// (its category `FluidFitting`, which connects or closes a line) with one fluid port, so that it closes the port it
 /// stands in, as a silencer, a plug and an open exhaust do. Its line to that port is no tube ([`port_mounted`]).
 pub fn mounts_in_port(def: &FnDef) -> bool {
-    def.category.0.as_str() == "FluidFitting" && def.cps.iter().filter(|c| is_fluid(&c.discipline)).count() == 1
+    def.category.0.as_str() == "FluidFitting"
+        && def.cps.iter().filter(|c| is_fluid(&c.discipline)).count() == 1
 }
 
 /// The end of the fluid line `c` on a fitting that mounts in the port its other end is on ([`mounts_in_port`]), when
