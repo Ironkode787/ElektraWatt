@@ -5,7 +5,7 @@
 //!
 //! - `the_rework_list_since_v1_0_lists_the_fitters_work`: a copy of the sample released as V1.0, compared with the
 //!   sample changed afterwards (-104E2 removed with its wires, 104.5 moved from the DI module's input 2 to 4, 101.7
-//!   made 2.5 mm², 103.2's length 650 mm, a pushbutton -102S3 added with two wires): the rows are
+//!   made 2.5 mm², 103.2's length typed 900 mm, longer than its way, a pushbutton -102S3 added with two wires): the rows are
 //!   `tests/expected/rework.csv` (`EW_BLESS=1` writes it). 104.8, which takes 104.6's number, is no row.
 //! - `the_release_is_found_by_its_revision`: the released copy finds V1.0's archive beside it, and a file of that name
 //!   that is another archive is refused in words.
@@ -207,7 +207,7 @@ fn changed_sample() -> Session {
             } else if c.id == thicker {
                 c.overrides.csa = Some(ew_schema::Csa::Mm2(Dec3(2_500)));
             } else if c.id == longer {
-                c.overrides.length = Some(Nm(650_000_000));
+                c.overrides.length = Some(Nm(900_000_000));
             }
         }
     }
