@@ -126,7 +126,7 @@ pub struct SurfaceOffer {
     pub page: Option<Uuid>,
 }
 
-/// Why the closed-door check judged of one cabinet with a door ([`Session::door_judgements`]).
+/// What the closed-door check judged of one cabinet with a door ([`Session::door_judgements`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct DoorJudgement {
     /// The cabinet's tag (`-UC1`).

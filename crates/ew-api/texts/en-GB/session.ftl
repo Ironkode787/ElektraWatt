@@ -1058,7 +1058,7 @@ route-ways-removed = { $count ->
         [one] 1 way of a wire { $cabinet } no longer lays is removed: { $wires }
        *[many] { $n } ways of wires { $cabinet } no longer lays are removed: { $wires }
     }
-# Library update preview card diff lines (`UpdatePlan.diff_summary`).
+# Update library's preview: what changes in a copy, one line each (`CopyUpdate::summary`).
 library-diff-cp-added = Pin { $p0 } is added
 library-diff-cp-removed = Pin { $p0 } goes
 library-diff-cp-designation = Pin { $p0 } is named { $p1 }

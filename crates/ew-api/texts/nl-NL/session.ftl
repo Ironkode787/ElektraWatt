@@ -1043,7 +1043,7 @@ route-ways-removed = { $count ->
         [one] 1 loop van een draad die { $cabinet } niet meer legt, wordt verwijderd: { $wires }
        *[many] { $n } lopen van draden die { $cabinet } niet meer legt, worden verwijderd: { $wires }
     }
-# Voorbeeldkaart bibliotheekbijwerking (`UpdatePlan.diff_summary`).
+# Voorbeeld van Bibliotheek bijwerken: wat in een kopie verandert, één regel elk (`CopyUpdate::summary`).
 library-diff-cp-added = Aansluiting { $p0 } komt erbij
 library-diff-cp-removed = Aansluiting { $p0 } vervalt
 library-diff-cp-designation = Aansluiting { $p0 } heet nu { $p1 }
