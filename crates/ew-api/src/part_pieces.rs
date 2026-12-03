@@ -152,25 +152,50 @@ fn piece_entries(p: &Part) -> Vec<(PieceRow, usize)> {
         .collect()
 }
 
-/// The levels of terminal `p`: its pins by their level (a pin without one at the first), the first two of each.
+/// The levels of terminal `p`: its wire clamps by their level (a pin without one at the first), each level's pins of
+/// side 1 on its left and of side 2 on its right, every one of them (a twin's two right clamps); a pin without a side
+/// stands left where the level has none there yet, else right. A rail foot and a bridge shaft are no wire clamp of a
+/// level and are not listed.
 pub(crate) fn levels_of(p: &Part) -> Vec<LevelRow> {
     if p.kind != PartKind::Terminal {
         return Vec::new();
     }
-    let mut by_level: std::collections::BTreeMap<u8, Vec<String>> = std::collections::BTreeMap::new();
+    let mut by_level: std::collections::BTreeMap<u8, (Vec<String>, Vec<String>)> =
+        std::collections::BTreeMap::new();
     for c in p.cp_pattern.iter() {
-        by_level
-            .entry(c.level.unwrap_or(1))
-            .or_default()
-            .push(c.designation.as_str().to_owned());
+        if matches!(
+            c.clamp,
+            Some(ew_schema::ClampKey::RailFoot | ew_schema::ClampKey::Shaft(_))
+        ) {
+            continue;
+        }
+        let (left, right) = by_level.entry(c.level.unwrap_or(1)).or_default();
+        let name = c.designation.as_str().to_owned();
+        match c.side {
+            Some(ew_schema::Side::Side1) => left.push(name),
+            Some(ew_schema::Side::Side2) => right.push(name),
+            _ if left.is_empty() => left.push(name),
+            _ => right.push(name),
+        }
     }
     by_level
         .into_values()
-        .map(|n| LevelRow {
-            left: n.first().cloned().unwrap_or_default(),
-            right: n.get(1).cloned().unwrap_or_default(),
+        .map(|(left, right)| LevelRow {
+            left: left.join(", "),
+            right: right.join(", "),
         })
         .collect()
+}
+
+/// The clamp a pin of side `side` takes at a level whose pins hold the clamps `used`: `a` on side 1 and `b` on side 2
+/// where free, else the next letter no pin of the level holds (a twin's second right clamp `c`).
+fn next_clamp(side: &ew_schema::Side, used: &[char]) -> ew_schema::ClampKey {
+    let first = if *side == ew_schema::Side::Side1 { 'a' } else { 'b' };
+    let letter = std::iter::once(first)
+        .chain('a'..='z')
+        .find(|l| !used.contains(l))
+        .unwrap_or(first);
+    ew_schema::ClampKey::Clamp(letter)
 }
 
 /// The names a pins' text gives (`A1, A2`): each trimmed, the empty ones left out.
@@ -416,25 +441,42 @@ impl Session {
                 .find(|c| c.designation.as_str() == name)
                 .map(|c| c.idx)
         };
-        if draft.drawn_as_levels()
-            && !draft.levels.is_empty()
-            && (draft.new || draft.levels != levels_of(&draft.original))
-        {
+        // A part made from another (Make my own, New part like this) keeps the template the other holds while its levels
+        // are as the other's: only a change of the levels makes the template anew.
+        if draft.drawn_as_levels() && !draft.levels.is_empty() && draft.levels != levels_of(&draft.original) {
             let def = crate::output::starter_fndef_by_key(ew_schema::starter::FN_TERMINAL)
                 .ok_or(PartDraftError::Refused(key!("error-part-field")))?;
             let mut cps = Vec::new();
             for (level, row) in draft.levels.iter().enumerate() {
-                let left =
-                    split(&row.left).map(|n| (n, ew_schema::Side::Side1, ew_schema::ClampKey::Clamp('a')));
-                let right =
-                    split(&row.right).map(|n| (n, ew_schema::Side::Side2, ew_schema::ClampKey::Clamp('b')));
-                for (name, side, clamp) in left.chain(right) {
+                let left = split(&row.left).map(|n| (n, ew_schema::Side::Side1));
+                let right = split(&row.right).map(|n| (n, ew_schema::Side::Side2));
+                let names: Vec<(&str, ew_schema::Side)> = left.chain(right).collect();
+                // A pin keeps the side and the clamp it has; a new one takes its row's side and the next free letter.
+                let mut used: Vec<char> = names
+                    .iter()
+                    .filter_map(|(n, _)| {
+                        let idx = idx_of(p, n)?;
+                        match p.cp_pattern.iter().find(|c| c.idx == idx)?.clamp {
+                            Some(ew_schema::ClampKey::Clamp(l)) => Some(l),
+                            _ => None,
+                        }
+                    })
+                    .collect();
+                for (name, side) in names {
                     if let Some(idx) = idx_of(p, name) {
                         cps.push(idx);
                         if let Some(mut c) = p.cp_pattern.iter().find(|c| c.idx == idx).cloned() {
                             c.level = Some(u8::try_from(level + 1).unwrap_or(u8::MAX));
-                            c.side = Some(side);
-                            c.clamp = Some(clamp);
+                            if c.side.is_none() {
+                                c.side = Some(side.clone());
+                            }
+                            if !matches!(c.clamp, Some(ew_schema::ClampKey::Clamp(_))) {
+                                let clamp = next_clamp(c.side.as_ref().unwrap_or(&side), &used);
+                                if let ew_schema::ClampKey::Clamp(l) = clamp {
+                                    used.push(l);
+                                }
+                                c.clamp = Some(clamp);
+                            }
                             p.cp_pattern.insert(c);
                         }
                     }

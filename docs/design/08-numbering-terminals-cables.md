@@ -142,8 +142,8 @@ A `WireNumberingScheme` holds format groups, an order, a counter scope and an on
   three rows in the terminal diagram (FR-TRM-004). Level numbers map to physical decks from top to bottom: **`Level 1`
   is the upper deck**, **`Level 2` is the lower deck** (middle deck on a 3-level terminal), and **`Level 3` is the
   bottom deck**. In `Parts` ([07](07-place.md) §5.4), the levels grid lists decks in that top-to-bottom order (`Level 1`
-  first, then `Level 2`, then `Level 3`), and every level writes `Side1` with clamp `"a"` on its left clamp(s) and
-  `Side2` with clamp `"b"` on its right clamp(s) into `Part.cp_pattern`. Whenever a project (or a terminal diagram
+  first, then `Level 2`, then `Level 3`), and a level's left clamp is `Side1` with clamp `"a"`, its right clamps
+  `Side2` with clamps `"b"` and `"c"` (§6.2), each pin keeping the side and the clamp it has, in `Part.cp_pattern`. Whenever a project (or a terminal diagram
   block's strips) contains multi-level terminals, both the `Wire list` (including the package's `Contents.txt`) and the
   `Terminal diagram` print this deck convention once in their reading notes; projects without multi-level terminals
   omit the note. The EPLAN report-spreadsheet importer folds consecutive

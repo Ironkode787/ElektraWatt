@@ -849,3 +849,101 @@ fn unwritable_unnamed_library_names_itself_on_save() {
     assert_eq!(m.key, "error-part-library", "{m:?}");
     assert_eq!(m.args[0], "My parts", "{m:?}");
 }
+
+/// The part the project holds numbered `number`.
+fn held(s: &Session, number: &str) -> ew_schema::Part {
+    s.query()
+        .parts()
+        .get(ew_ids::Id::from_uuid(copy_of(s, number)))
+        .map(|c| c.item.clone())
+        .expect("held")
+}
+
+/// What a terminal part's template and pins hold, to compare two parts: each template entry's function and pins, each
+/// pin's designation, level, side and clamp.
+fn terminal_shape(p: &ew_schema::Part) -> (Vec<(String, Vec<u16>)>, Vec<String>) {
+    let template = p
+        .function_template
+        .iter()
+        .map(|t| (format!("{}:{}", t.fndef.library.as_uuid(), t.fndef.item.as_uuid()), t.cps.clone()))
+        .collect();
+    let mut pins: Vec<String> = p
+        .cp_pattern
+        .iter()
+        .map(|c| format!("{} {:?} {:?} {:?}", c.designation.as_str(), c.level, c.side, c.clamp))
+        .collect();
+    pins.sort();
+    (template, pins)
+}
+
+/// A terminal part made from another keeps what the other holds (doc 07 §5.4): Make my own of every terminal part of
+/// the starter content, saved and opened again, and New part like this of that one, hold the starter part's functions
+/// (a protective earth terminal's own), pins, levels, sides and clamps (its rail foot, a twin's third clamp); a change
+/// of the levels makes the template anew, a new pin taking the next free clamp.
+#[test]
+fn a_terminal_made_from_another_keeps_its_functions_and_clamps() {
+    let tmp = ew_testdir::Tmp::new("parts-place-own-terminal");
+    let mut s = project(&tmp.0);
+    let terminals: Vec<_> = s
+        .library_parts()
+        .into_iter()
+        .filter(|c| c.item.kind == ew_schema::PartKind::Terminal)
+        .collect();
+    assert!(!terminals.is_empty(), "the starter content has terminal parts");
+    for (n, starter) in terminals.iter().enumerate() {
+        let want = terminal_shape(&starter.item);
+        let what = starter.item.part_number.as_str().to_owned();
+        let sheet = s
+            .library_part_draft(starter.library_id.as_uuid(), starter.item_id.as_uuid())
+            .expect("its sheet");
+        let mut own = s.new_part_draft_copying(&sheet).expect("Make my own");
+        let number = format!("MY-T{n}");
+        for (f, v) in [("manufacturer", "Example"), ("part_number", number.as_str())] {
+            s.set_draft_field(&mut own, f, v).expect(f);
+        }
+        let made = s.new_part_command(&own).expect("its command");
+        run(&mut s, &made.command);
+        let copy = copy_of(&s, &number);
+        assert_eq!(terminal_shape(&held(&s, &number)), want, "Make my own of {what}");
+        let reopened = s.part_draft(copy).expect("opened again");
+        let mut like = s.new_part_draft_copying(&reopened).expect("New part like this");
+        let again = format!("{number}-2");
+        s.set_draft_field(&mut like, "part_number", &again)
+            .expect("part_number");
+        let made = s.new_part_command(&like).expect("its command");
+        run(&mut s, &made.command);
+        assert_eq!(terminal_shape(&held(&s, &again)), want, "New part like this of {what}");
+    }
+    // A change of the levels makes the template anew: a third clamp on the right of EW-GEN-TRM-1 takes clamp c.
+    let starter = terminals
+        .iter()
+        .find(|c| c.item.part_number.as_str() == "EW-GEN-TRM-1")
+        .expect("the starter terminal");
+    let sheet = s
+        .library_part_draft(starter.library_id.as_uuid(), starter.item_id.as_uuid())
+        .expect("its sheet");
+    let mut own = s.new_part_draft_copying(&sheet).expect("Make my own");
+    let right = own.levels[0].right.clone();
+    s.set_draft_field(&mut own, "levels[0].right", &format!("{right}, 3"))
+        .expect("a third clamp");
+    for (f, v) in [("manufacturer", "Example"), ("part_number", "MY-T3C")] {
+        s.set_draft_field(&mut own, f, v).expect(f);
+    }
+    let made = s.new_part_command(&own).expect("its command");
+    run(&mut s, &made.command);
+    let item = held(&s, "MY-T3C");
+    let three = item
+        .cp_pattern
+        .iter()
+        .find(|c| c.designation.as_str() == "3")
+        .expect("pin 3");
+    assert_eq!(
+        (three.side.clone(), three.clamp.clone()),
+        (Some(ew_schema::Side::Side2), Some(ew_schema::ClampKey::Clamp('c')))
+    );
+    assert!(
+        item.function_template[0].cps.contains(&three.idx),
+        "the template made anew holds it: {:?}",
+        item.function_template
+    );
+}
