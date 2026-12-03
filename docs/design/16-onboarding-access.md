@@ -91,7 +91,8 @@ pane with `space.6` around it. At 1920 × 1080 the sheet is 984 wide, so the tit
 read: the example is the largest thing on the screen because it is what the choices are for.
 
 Ten steps, numbered 1 to 10 on the screen (the table's step 10 is 1.0, so Review and create shows as 10), each with its
-fields validated as typed; the draft `ew.wizard-draft/1` lives in the configuration directory until the wizard finishes;
+fields validated as typed (a text a field refuses stays in it with why under it, and Next, Back and the step list
+keep to the step until the field holds a value it takes); the draft `ew.wizard-draft/1` lives in the configuration directory until the wizard finishes;
 the right column, **Example**, renders the cover page and a schematic page (folio 102 of the sample project) with the
 current choices on a fork, and never names the sample project: without it, the column is left out rather than saying it
 has nothing to show. **Each step explains itself:** under its title one or two sentences say what it is and what the

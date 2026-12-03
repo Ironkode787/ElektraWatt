@@ -1341,6 +1341,56 @@ fn the_wizard_keeps_a_draft_until_it_finishes() {
     done(&mut shell, "wizard.cancel", json!({}));
 }
 
+/// A numbering format the wizard refuses stays in its field with why, and the wizard stays on its step until the field
+/// holds a format it takes (Next put the earlier format back without a word).
+#[test]
+fn a_refused_format_keeps_the_wizard_on_its_step() {
+    use ew_viewmodel::wizard::Step;
+    let tmp = Tmp::new(STEM);
+    let mut shell = tmp.shell();
+    done(&mut shell, "tools.company_standard", json!({}));
+    done(
+        &mut shell,
+        "wizard.goto",
+        json!({"step": Step::Numbering.index()}),
+    );
+    let out = run(
+        &mut shell,
+        "wizard.set",
+        json!({"field": "strip_format", "value": "{letter}{counter}"}),
+    );
+    let Outcome::Failed { message } = out else {
+        panic!("{out:?}")
+    };
+    for (action, params) in [
+        ("wizard.next", json!({})),
+        ("wizard.back", json!({})),
+        ("wizard.goto", json!({"step": Step::Review.index()})),
+    ] {
+        assert_eq!(
+            run(&mut shell, action, params),
+            Outcome::Failed {
+                message: message.clone()
+            },
+            "{action}"
+        );
+    }
+    let w = shell.wizard().unwrap();
+    assert_eq!(w.step(), Step::Numbering);
+    assert_eq!(w.refused(), Some(("strip_format", "{letter}{counter}")));
+    assert_eq!(w.error(), Some(message.as_str()));
+    assert_eq!(w.draft().get("strip_format"), "{letter}{page}{counter}");
+    done(
+        &mut shell,
+        "wizard.set",
+        json!({"field": "strip_format", "value": "{letter}-{page}{counter}"}),
+    );
+    assert_eq!(shell.wizard().unwrap().refused(), None);
+    done(&mut shell, "wizard.next", json!({}));
+    assert_eq!(shell.wizard().unwrap().step(), Step::Structure);
+    done(&mut shell, "wizard.cancel", json!({}));
+}
+
 #[test]
 fn the_wizard_writes_a_basic_project_that_new_projects_start_from() {
     let tmp = Tmp::new(STEM);

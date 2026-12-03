@@ -1406,6 +1406,9 @@ pub struct Wizard {
     preview: Option<Preview>,
     preview_rev: u64,
     pub(crate) error: Option<String>,
+    /// A field's text the draft refused (field, text): the field keeps showing it with [`Wizard::error`] under it, and
+    /// the wizard stays on its step until the field holds a value it takes.
+    pub(crate) refused: Option<(String, String)>,
     /// The template directory once `wizard.finish` wrote it; the wizard then stays on the review step.
     pub(crate) finished: Option<PathBuf>,
     /// Whether new projects start from the template once it is made (the last step's box, on at first).
@@ -1436,6 +1439,7 @@ impl Wizard {
             preview: None,
             preview_rev: 0,
             error: None,
+            refused: None,
             finished: None,
             use_for_new: true,
             folder: None,
@@ -1528,6 +1532,11 @@ impl Wizard {
     /// The text of the last refused edit or failed finish, if any.
     pub fn error(&self) -> Option<&str> {
         self.error.as_deref()
+    }
+
+    /// The field whose text the draft refused, with that text (the field shows it, the error under it).
+    pub fn refused(&self) -> Option<(&str, &str)> {
+        self.refused.as_ref().map(|(f, t)| (f.as_str(), t.as_str()))
     }
 
     /// Whether the preview shows the cover (else the sample page).

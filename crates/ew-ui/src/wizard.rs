@@ -10,7 +10,7 @@
 //!
 //! Every control dispatches a `wizard.*` action. A text field commits when it loses the keyboard focus (Enter or a
 //! click elsewhere), so the example page, which is rebuilt from its project, follows each committed value; the
-//! Result follows each key.
+//! Result follows each key. A text the field refuses stays in it, with why under it.
 
 use egui::{Align, Layout, Panel, RichText, TextEdit, Ui, Vec2};
 use ew_viewmodel::key;
@@ -323,7 +323,9 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
     }
     let mut typed: Option<(&str, String)> = None;
     for meta in fields_of(step) {
-        let value = wizard.draft().get(meta.key).to_owned();
+        // A refused text stays in its field, with why under it.
+        let refused = wizard.refused().filter(|(f, _)| *f == meta.key);
+        let value = refused.map_or_else(|| wizard.draft().get(meta.key).to_owned(), |(_, t)| t.to_owned());
         match meta.kind {
             FieldKind::Choice(choices) => choice_field(ui, events, meta, choices, &value),
             FieldKind::Text | FieldKind::Multiline => {
@@ -332,9 +334,17 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
                 }
             }
         }
+        if refused.is_some()
+            && let Some(error) = wizard.error()
+        {
+            ui.add_space(t.space_1);
+            ui.add(egui::Label::new(RichText::new(error).color(t.error.color32())).wrap());
+        }
         ui.add_space(t.space_5);
     }
-    if let Some(error) = wizard.error() {
+    if wizard.refused().is_none()
+        && let Some(error) = wizard.error()
+    {
         ui.colored_label(t.error.color32(), error);
         ui.add_space(t.space_4);
     }

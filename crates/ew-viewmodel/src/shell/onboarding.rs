@@ -489,16 +489,30 @@ impl ShellModel {
         match w.draft.set(&field, &value) {
             Ok(()) => {
                 w.error = None;
+                w.refused = None;
                 self.persist_draft();
                 self.wizard_prepare_preview();
                 Outcome::Done
             }
+            // The field keeps the text with why under it; the draft keeps its value.
             Err(why) => {
                 let message = why.words();
                 w.error = Some(message.clone());
+                w.refused = Some((field, value));
+                self.said_at(super::said::Said::Wizard);
                 Outcome::Failed { message }
             }
         }
+    }
+
+    /// While a field's text is refused the wizard stays on its step, saying why under the field (a refused text was
+    /// put back silently when Next followed the click that refused it).
+    fn wizard_refused(&mut self) -> Option<Outcome> {
+        let w = self.onboarding.wizard.as_ref()?;
+        w.refused.as_ref()?;
+        let message = w.error.clone().unwrap_or_default();
+        self.said_at(super::said::Said::Wizard);
+        Some(Outcome::Failed { message })
     }
 
     fn set_wizard_step(&mut self, step: Step) {
@@ -510,6 +524,9 @@ impl ShellModel {
     }
 
     pub(crate) fn act_wizard_step(&mut self, delta: isize) -> Outcome {
+        if let Some(out) = self.wizard_refused() {
+            return out;
+        }
         if let Some(w) = &mut self.onboarding.wizard {
             if delta > 0 && w.step == Step::Company && w.draft.get("company_name").trim().is_empty() {
                 let message = strings::text(key!("wizard-error-company-name")).to_owned();
@@ -527,6 +544,9 @@ impl ShellModel {
         let Some(index) = p.get("step").and_then(Value::as_u64) else {
             return failed(key!("error-missing-param"), &["step"]);
         };
+        if let Some(out) = self.wizard_refused() {
+            return out;
+        }
         match usize::try_from(index).ok().and_then(Step::from_index) {
             Some(step) => {
                 self.set_wizard_step(step);
@@ -679,6 +699,9 @@ impl ShellModel {
             .is_some_and(|w| w.finished.is_some())
         {
             return Outcome::refused(key!("reason-wizard-finished"));
+        }
+        if let Some(out) = self.wizard_refused() {
+            return out;
         }
         let dir = match string_param(p, "dir") {
             Err(e) => return e,
