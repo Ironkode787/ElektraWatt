@@ -564,9 +564,10 @@ impl PlaceTool {
     }
 
     /// The insertion point of a placement at `at`: a new terminal on a page point
-    /// where a terminal of the same strip already sits moves to the right, [`Self::with_spacing`]'s grid steps at a
-    /// time (two unless set), until the point is
-    /// free. A terminal of the same strip is
+    /// where a terminal of the same strip already sits moves across the terminal, [`Self::with_spacing`]'s grid steps
+    /// at a time (two unless set), until the point is free: to the right of an upright terminal, down from one turned a
+    /// quarter (its connection points side by side), so that a turned row stands one under the other as an upright row
+    /// stands side by side, never end to end. A terminal of the same strip is
     /// told by [`is_strip_terminal`] (its connection points print `<strip>:…`; autoconnect tells it the same way); every other target, and a terminal of another strip, stays at `at`.
     fn stacked_pos(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> (i64, i64) {
         let PlaceTarget::Terminal { strip_tag, .. } = &self.target else {
@@ -581,13 +582,25 @@ impl PlaceTool {
         };
         // By grid index, so that the point stays on a grid of a fractional step (QET's 10 px).
         let grid = super::wire::PageGridMap::new(tables.grid);
+        // The terminal's span between its connection points as it is turned: wider than high, it lies across.
+        let turned = {
+            let pins: Vec<(i64, i64)> = self.shape.cps.iter().map(|cp| orient_point(self.orient, cp.at)).collect();
+            let span = |f: fn(&(i64, i64)) -> i64| {
+                pins.iter().map(f).max().unwrap_or(0) - pins.iter().map(f).min().unwrap_or(0)
+            };
+            span(|p| p.0) > span(|p| p.1)
+        };
         let mut pos = at;
         // Bounded by the page's representations: each step passes at most one of them.
         for _ in 0..=tables.reps.len() {
             if !taken(pos) {
                 break;
             }
-            pos.0 = grid.coord(grid.index(pos.0) + i64::from(self.spacing));
+            if turned {
+                pos.1 = grid.coord(grid.index(pos.1) + i64::from(self.spacing));
+            } else {
+                pos.0 = grid.coord(grid.index(pos.0) + i64::from(self.spacing));
+            }
         }
         pos
     }
