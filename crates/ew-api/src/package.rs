@@ -181,12 +181,14 @@ impl NoLength {
 
     /// The reason as the fitter reads it in Contents, without its wires: what he does about it, never what the designer
     /// does at the window ("4 wires of +CAB have no length yet: the fitter measures them"; "3 wires have no length: one
-    /// end of each is made on site").
+    /// end of each is made on site"); a wire of no cabinet the package builds (both ends in another location, or an end
+    /// not connected) is not his to measure, and the line says where it lies.
     pub fn for_fitter(&self) -> Text {
         let key = match (self.why, &self.cabinet) {
             (NoLengthWhy::Site, _) => key!("package-no-length-site"),
             (NoLengthWhy::NotLaid, Some(_)) => key!("package-no-length-measure-in"),
-            (NoLengthWhy::NotLaid, None) | (NoLengthWhy::NoLayout, _) => key!("package-no-length-measure"),
+            (NoLengthWhy::NotLaid, None) => key!("package-no-length-elsewhere"),
+            (NoLengthWhy::NoLayout, _) => key!("package-no-length-measure"),
             (NoLengthWhy::Stale, _) => key!("package-no-length-stale-check"),
         };
         counted(key, self.count).with("cabinet", self.cabinet.clone().unwrap_or_default())

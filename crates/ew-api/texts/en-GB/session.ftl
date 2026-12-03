@@ -1019,6 +1019,10 @@ package-no-length-measure = { $count ->
         [one] 1 wire has no length yet: the fitter measures it
        *[many] { $n } wires have no length yet: the fitter measures them
     }
+package-no-length-elsewhere = { $count ->
+        [one] 1 wire has no length: its ends do not both lie in a cabinet this package builds
+       *[many] { $n } wires have no length: their ends do not both lie in a cabinet this package builds
+    }
 package-no-length-stale-check = { $count ->
         [one] 1 wire has a length along a way that has changed since, printed after "≈": check it
        *[many] { $n } wires have a length along a way that has changed since, printed after "≈": check them

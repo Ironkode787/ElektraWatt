@@ -1004,6 +1004,10 @@ package-no-length-measure = { $count ->
         [one] 1 draad heeft nog geen lengte: de monteur meet hem
        *[many] { $n } draden hebben nog geen lengte: de monteur meet ze
     }
+package-no-length-elsewhere = { $count ->
+        [one] 1 draad heeft geen lengte: zijn einden liggen niet allebei in een kast die dit pakket bouwt
+       *[many] { $n } draden hebben geen lengte: hun einden liggen niet allebei in een kast die dit pakket bouwt
+    }
 package-no-length-stale-check = { $count ->
         [one] 1 draad heeft een lengte langs een weg die sindsdien veranderd is, afgedrukt na "≈": controleer hem
        *[many] { $n } draden hebben een lengte langs een weg die sindsdien veranderd is, afgedrukt na "≈": controleer ze

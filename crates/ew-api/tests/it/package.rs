@@ -336,6 +336,73 @@ fn contents_speaks_to_the_fitter_not_to_the_designer() {
     }
 }
 
+/// A wire of no cabinet the package builds is not the fitter's to measure (doc 13-package §8.6): with the door's push
+/// buttons -102S1 and -102S2 moved to +FLD and no way laid, their wire 102.3 runs inside +FLD, and Contents says where
+/// it lies, in English and in Dutch, where the cabinet's wires say the fitter measures them.
+#[test]
+fn contents_says_a_wire_outside_the_built_cabinets_is_not_the_fitters_to_measure() {
+    let in_field = |language: Option<&str>| {
+        let probe = common::sample();
+        let q = probe.query();
+        let buttons: Vec<_> = q
+            .devices()
+            .iter()
+            .filter(|(d, _)| ["-102S1", "-102S2"].contains(&ew_derive::short_tag(&q, *d).as_str()))
+            .map(|(d, _)| d)
+            .collect();
+        assert_eq!(buttons.len(), 2, "the sample's door push buttons");
+        let field = q
+            .structure_nodes()
+            .iter()
+            .find(|(_, n)| n.code.as_str() == "FLD")
+            .map(|(id, _)| id)
+            .expect("+FLD");
+        drop(q);
+        let (mut project, mut records, lib) = common::sample_records();
+        records.retain(|r| !matches!(r, Record::CommittedRoute(_)));
+        for r in &mut records {
+            if let Record::Device(d) = r
+                && buttons.contains(&d.id)
+            {
+                d.structure.location = Some(ew_schema::Slot::Node(field));
+            }
+        }
+        if let Some(language) = language {
+            project.languages =
+                Some(serde_json::from_value(serde_json::json!({"source": language, "others": []})).unwrap());
+        }
+        common::session_of(project, records, lib)
+    };
+    let s = in_field(None);
+    let elsewhere = s
+        .package_plan(&ask())
+        .without_length
+        .into_iter()
+        .find(|n| n.why == ew_api::NoLengthWhy::NotLaid && n.cabinet.is_none())
+        .expect("wires of no cabinet");
+    assert!(elsewhere.numbers.iter().any(|n| n == "102.3"), "{elsewhere:?}");
+    let (_, entries) = package(&s, &ask());
+    let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
+    let line = contents
+        .lines()
+        .find(|l| l.contains("102.3"))
+        .expect("the line of 102.3");
+    assert!(
+        line.ends_with(&format!(
+            "not both lie in a cabinet this package builds ({}).",
+            elsewhere.numbers.join(", ")
+        )),
+        "{contents}"
+    );
+    assert!(!line.contains("the fitter measures"), "{line}");
+    let (_, entries) = package(&in_field(Some("nl-NL")), &ask());
+    let inhoud = String::from_utf8(entry(&entries, |n| n == "Inhoud.txt").data.clone()).expect("UTF-8");
+    assert!(
+        inhoud.contains("liggen niet allebei in een kast die dit pakket bouwt"),
+        "{inhoud}"
+    );
+}
+
 /// Without personal data no entry names a party marked as personal data (the sample's panel builder, and its end user
 /// marked so here, whom the title blocks print); with them kept, the drawings name the end user; the session keeps both.
 #[test]

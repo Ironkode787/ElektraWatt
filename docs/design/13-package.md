@@ -258,8 +258,9 @@ Among its findings are those that the workshop meets in its files, at their rele
 package says it instead: the dialog names the wires (EW-MFG-001 where a layout exists), Contents counts every wire
 without a length with its reason as the fitter reads it ("2 wires have no length: one end of each is made on site
 (102.8, 102.9)", the sample's door lamp moved to +FLD; "12 wires of +CAB have no length yet: the fitter measures
-them", where the dialog tells the designer "Route gives them one, or type it"), and the wire list prints "—" as on its
-page.
+them", where the dialog tells the designer "Route gives them one, or type it"; a wire of no cabinet the package builds,
+both its ends in another location or an end not connected, "1 wire has no length: its ends do not both lie in a cabinet
+this package builds"), and the wire list prints "—" as on its page.
 A project without a panel layout has no EW-MFG-001; Contents still counts its wires without a length.
 
 ### 8.7 Without personal data (FR-EXP-009)
