@@ -46,6 +46,7 @@ layout-wrong-rail = { $p0 } mounts on a { $p2 } rail and does not fit { $p1 }: d
 layout-off-rail = { $p0 } mounts on a { $p1 } rail; drop it on a rail.
 layout-wrong-turn = { $p0 } turns a placement on the plate; { $p1 } flips one on a rail.
 layout-blocked = Blocked by { $p0 }
+layout-one-at-a-time = The arrow keys and the turn keys move one placement at a time, and { $p0 } items are selected: click one, or type each one's X and Y in Properties.
 layout-rail-end = At the rail end
 layout-live-rail = { $p0 }, { $p1 } at { $p2 } mm, { $p3 }
 layout-live-plate = { $p0 }, plate at { $p1 }, { $p2 } mm

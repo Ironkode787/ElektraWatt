@@ -548,6 +548,7 @@ reason-no-unplaced-device = Choose a device in Unplaced devices
 reason-no-placement = Select a placement on a rail or the plate
 reason-layout-turn = Turn a placement on the plate; flip one on a rail
 reason-layout-blocked = The placement cannot move further that way
+reason-layout-one-at-a-time = The keys move one placement at a time: select one
 reason-layout-refused = The drop is refused; nothing changed
 reason-no-plate = Create an enclosure first: Enclosure… brings its mounting plate
 reason-locate-nothing = Every device on the wiring pages has a location already

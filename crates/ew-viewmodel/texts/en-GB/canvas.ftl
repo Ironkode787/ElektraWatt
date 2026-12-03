@@ -497,7 +497,7 @@ hint-layout-idle = Drag a device from Unplaced devices onto the page
 hud-layout-place = Place { $p0 } · Ctrl pushes · Alt swaps · Shift no snap · { $p1 } done
 
 # Each key only where the selected placement takes it.
-hud-layout-selected = { $p0 } selected · arrows nudge · { $p1 } deletes
+hud-layout-selected = { $p0 } selected · { $p1 } deletes
 hud-layout-selected-plate = { $p0 } selected · arrows nudge · { $p1 } rotates · { $p2 } deletes
 hud-layout-selected-rail = { $p0 } selected · arrows nudge · { $p1 } flips · { $p2 } deletes
 hud-layout-place-next = Next: drag a device from Unplaced devices onto the plate, or fill a rail at once

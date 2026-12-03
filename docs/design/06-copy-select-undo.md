@@ -250,9 +250,11 @@ One user gesture is one transaction (ARCH §5.3, G3). The history panel names ea
 
 Escape cancels any tool without a model change (FR-UI-016, NFR-UX-07).
 
-The "Coalescing" column above is not
-built: **there is no undo coalescing**, so each keyboard nudge, each rotate press and each junction reorder
-is one undo step, in the window and headless alike. Headless commits go through `run_script`, which carries no
+The "Coalescing" column above is built for one gesture: the arrow nudges of one placement on a panel page, one way
+after each other (a held key), are one undo step; the shell folds them in the window and headless alike, and its
+record keeps the last nudge, whose pose holds the others. The arrows and the turn keys of a panel page act on one
+placement: a selection of more items is refused in words. Otherwise **there is no undo coalescing**, so each other
+keyboard nudge, each rotate press and each junction reorder is one undo step, in the window and headless alike. Headless commits go through `run_script`, which carries no
 coalescing key, and equal undo stacks in the two front ends weigh more than the merging; merging would come to the
 window and to headless together, with a key that `run_script` also carries. The other rows hold: a drag, a placement with its autoconnect connections and a wire with bend clicks are one transaction
 each.

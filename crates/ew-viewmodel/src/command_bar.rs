@@ -1511,10 +1511,12 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
         strings::format(key!("hud-stack"), &[&stack.to_string()])
     } else if selected > 0 && model.selected_placements() > 0 {
         // A placement selected on a panel page (doc 16a §5.5), its keys from the keymap.
-        // Only the keys the selected placement takes: R on the plate, X on a rail, Delete always.
+        // Only the keys the selected placement takes: R on the plate, X on a rail, Delete always; the arrows and the
+        // turn keys move one placement, so a selection of more items names Delete alone.
         let delete = key_name(model, "edit.delete_selection");
         let on_rail = model
             .selected_placement()
+            .filter(|_| selected == 1)
             .map(|(panel, row)| row.carrier.and_then(|c| panel.carrier(c)).is_some());
         match on_rail {
             Some(true) => strings::format(
@@ -1801,9 +1803,9 @@ mod tests {
         assert_eq!(
             strings::format(
                 key!("hud-layout-selected"),
-                &["1", &key_name(&model, "layout.nudge")]
+                &["2", &key_name(&model, "layout.nudge")]
             ),
-            "1 selected \u{b7} arrows nudge \u{b7} (no key) deletes"
+            "2 selected \u{b7} (no key) deletes"
         );
     }
 

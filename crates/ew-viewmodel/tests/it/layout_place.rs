@@ -1256,7 +1256,7 @@ fn the_selected_placements_hud_names_only_its_keys() {
     );
     assert_eq!(
         ew_viewmodel::strings::format(key!("hud-layout-selected"), &["2", "Del"]),
-        "2 selected · arrows nudge · Del deletes"
+        "2 selected · Del deletes"
     );
     shell.shutdown();
 }
@@ -1294,6 +1294,57 @@ fn blocked_by_clears_on_lock_unlock_and_enter() {
         prompts.push(prompt);
     }
     assert_eq!(prompts, [selected; 3]);
+    shell.shutdown();
+}
+
+/// The arrows and the turn keys move one placement: with two selected they are refused in words, nothing moves and
+/// the HUD offers no arrows; one placement nudged three times the same way (a held key) is one undo step.
+#[test]
+fn the_arrows_move_one_placement_and_a_held_key_is_one_undo_step() {
+    let tmp = Tmp::new("layout-nudge-one");
+    let mut shell = writable(&tmp);
+    let (f1, g1) = (placement(&shell, "-101F1"), placement(&shell, "-101G1"));
+    done(
+        &mut shell,
+        "select.set",
+        json!({"ids": [f1.to_string(), g1.to_string()]}),
+    );
+    rest_away(&mut shell);
+    assert_eq!(hud(&shell).prompt, "2 selected · Del deletes");
+    for action in ["cursor.right", "cursor.down", "tool.mirror_x"] {
+        assert_eq!(
+            key(&mut shell, action),
+            Outcome::refused(key!("reason-layout-one-at-a-time")),
+            "{action}"
+        );
+        assert_eq!(
+            shell.tool_announcement(),
+            Some(
+                "The arrow keys and the turn keys move one placement at a time, and 2 items are selected: click \
+                 one, or type each one's X and Y in Properties."
+            )
+        );
+    }
+    assert_eq!(rail_poses(&shell, "Rail 1"), rows_of(&R1_BEFORE));
+    assert!(!shell.can_undo(), "nothing moved");
+
+    select_placement(&mut shell, "-101G1");
+    let lines = shell.recorded_commands().len();
+    for _ in 0..3 {
+        assert_eq!(key(&mut shell, "cursor.right"), Outcome::Done);
+    }
+    assert_eq!(
+        rail_poses(&shell, "Rail 1"),
+        rows_of(&[("-101Q1", 105.2), ("-101F1", 150.2), ("-101G1", 213.2)])
+    );
+    assert_eq!(
+        shell.recorded_commands().len(),
+        lines + 1,
+        "the record keeps the last nudge, whose pose holds the others"
+    );
+    undo_all_once(&mut shell);
+    assert_eq!(shell.recorded_commands().len(), lines);
+    assert_eq!(rail_poses(&shell, "Rail 1"), rows_of(&R1_BEFORE));
     shell.shutdown();
 }
 

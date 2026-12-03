@@ -46,6 +46,7 @@ layout-wrong-rail = { $p0 } wordt op een rail { $p2 } gemonteerd en past niet op
 layout-off-rail = { $p0 } wordt op een rail { $p1 } gemonteerd; zet het op een rail.
 layout-wrong-turn = { $p0 } draait een plaatsing op de plaat; { $p1 } keert er een om op een rail.
 layout-blocked = Geblokkeerd door { $p0 }
+layout-one-at-a-time = De pijltoetsen en de draaitoetsen verplaatsen één plaatsing tegelijk, en er zijn { $p0 } items geselecteerd: klik er één aan, of typ van elk de X en Y in Eigenschappen.
 layout-rail-end = Aan het einde van de rail
 layout-live-rail = { $p0 }, { $p1 } op { $p2 } mm, { $p3 }
 layout-live-plate = { $p0 }, plaat op { $p1 }, { $p2 } mm

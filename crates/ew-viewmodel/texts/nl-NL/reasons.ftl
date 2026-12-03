@@ -514,6 +514,7 @@ reason-no-unplaced-device = Kies een apparaat in Ongeplaatste apparaten
 reason-no-placement = Selecteer een plaatsing op een rail of de plaat
 reason-layout-turn = Draai een plaatsing op de plaat; keer er een om op een rail
 reason-layout-blocked = De plaatsing kan niet verder die kant op
+reason-layout-one-at-a-time = De toetsen verplaatsen één plaatsing tegelijk: selecteer er één
 reason-layout-refused = Het neerzetten is geweigerd; er is niets gewijzigd
 reason-no-plate = Maak eerst een kast: Kast… brengt zijn montageplaat mee
 reason-locate-nothing = Elk apparaat op de schemapagina's heeft al een locatie

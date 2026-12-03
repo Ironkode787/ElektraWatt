@@ -227,6 +227,9 @@ pub(crate) struct ToolHost {
     /// Whether a `layout.*` commit of this dispatch announces the selected placement's live text once the page is
     /// read again (at the end of the dispatch).
     pub layout_announce: bool,
+    /// The last arrow nudge of a placement: the placement, its direction and the revision it left. The next nudge of
+    /// it that way from that revision (a held key) folds into its undo step.
+    pub last_nudge: Option<(ew_api::output::Uuid, (i64, i64), Option<u64>)>,
     /// The schematic Place tool committed: at the end of the dispatch the representations it made are the selection.
     pub placed: bool,
     /// The device a layout drop placed: at the end of the dispatch its placement is the selection.

@@ -463,14 +463,28 @@ impl ShellModel {
         Outcome::Done
     }
 
+    /// The keys of a selected placement (the arrows, R and X) move one placement: a selection of more items (several
+    /// placements, a placement with glands or holes) is refused in words, and nothing moves.
+    fn refuse_many_selected(&mut self) -> Option<Outcome> {
+        let n = self.tools.selection.items.len();
+        (n > 1).then(|| {
+            let text = strings::format(key!("layout-one-at-a-time"), &[&n.to_string()]);
+            self.refuse_with(text, key!("reason-layout-one-at-a-time"))
+        })
+    }
+
     /// `layout.nudge {dx, dy}` (the arrow keys with a placement selected): one grid step in the sticky mode. On a rail
     /// the arrow along the rail moves it; free stops where it would touch a neighbour at its minimum gap ("Blocked by
-    /// -102F2") or the rail end, push pushes. On the plate it moves by the step in the arrow's direction.
+    /// -102F2") or the rail end, push pushes. On the plate it moves by the step in the arrow's direction. Nudges of one
+    /// placement one way after each other (a held key) are one undo step.
     pub(crate) fn act_layout_nudge(&mut self, p: &Map<String, Value>) -> Outcome {
         let dir = |name: &str| p.get(name).and_then(Value::as_i64).unwrap_or(0).signum();
         let (dx, dy) = (dir("dx"), dir("dy"));
         if self.tools.tool.layout_gesture().is_some() {
             return self.step_layout_ghost(dx, dy);
+        }
+        if let Some(refused) = self.refuse_many_selected() {
+            return refused;
         }
         let Some((panel, row)) = self.selected_placement() else {
             return Outcome::refused(key!("reason-no-placement"));
@@ -532,7 +546,23 @@ impl ShellModel {
             }),
         };
         let said = strings::format(key!("toast-layout-moved"), &[&row.tag]);
-        self.commit_layout_said("layout.move", cmd, Some(said))
+        let before = self.revision();
+        let out = self.commit_layout_said("layout.move", cmd, Some(said));
+        let after = self.revision();
+        if out == Outcome::Done && after != before {
+            let run = (row.id, (dx, dy), before);
+            if self.tools.last_nudge == Some(run)
+                && let Some(p) = &mut self.project
+                && p.session.fold_last_step()
+            {
+                // The record keeps the last nudge alone: its pose holds the earlier ones, and one undo takes one line.
+                let last = self.record.steps.pop();
+                self.record.steps.pop();
+                self.record.steps.extend(last);
+            }
+            self.tools.last_nudge = Some((row.id, (dx, dy), after));
+        }
+        out
     }
 
     /// `layout.rotate` (R) and `layout.flip` (X) on a panel page: to a floating ghost, its turn; to the selected
@@ -541,6 +571,9 @@ impl ShellModel {
     pub(crate) fn act_layout_turn(&mut self, key: ToolKey) -> Outcome {
         if matches!(self.tools.tool.ghost(), Some(crate::tools::Ghost::Layout { .. })) {
             return self.send_tool(&CanvasEvent::Key(key));
+        }
+        if let Some(refused) = self.refuse_many_selected() {
+            return refused;
         }
         let Some((panel, row)) = self.selected_placement() else {
             return Outcome::refused(key!("reason-no-placement"));
