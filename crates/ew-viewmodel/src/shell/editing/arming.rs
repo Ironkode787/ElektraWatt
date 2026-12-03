@@ -460,19 +460,19 @@ impl ShellModel {
                 .and_then(|d| project.session.device_tag(d.as_uuid()))
         };
         self.tools.picker = None;
-        self.activate_tool(Box::new(
-            BlackBoxTool::new(copy.to_string(), target)
-                .with_copies(copies)
-                .with_slots(slots)
-                .with_pins(pins)
-                .with_drawn_as_box(drawn_as_box),
-        ));
+        let tool = BlackBoxTool::new(copy.to_string(), target)
+            .with_copies(copies)
+            .with_slots(slots)
+            .with_pins(pins)
+            .with_drawn_as_box(drawn_as_box);
+        let one_click = tool.one_click();
+        self.activate_tool(Box::new(tool));
         if drawn_as_box
             && slots.is_none()
             && !pins
             && let Some(tag) = tag
         {
-            self.notify(strings::format(key!("toast-drawn-as-box"), &[&tag]), false);
+            self.notify(drawn_as_box_words(&tag, one_click), false);
         }
         Outcome::Done
     }
@@ -549,19 +549,19 @@ impl ShellModel {
             let cells = project.session.cell_copies(None, &[], Some(c.page().tables.page));
             crate::shell::fluid::extend_copies(&mut copies, cells);
         }
-        self.activate_tool(Box::new(
-            BlackBoxTool::new(copy.to_string(), target)
-                .with_copies(copies)
-                .with_rep_type(rep_type)
-                .with_slots(slots)
-                .with_drawn_as_box(drawn_as_box),
-        ));
+        let tool = BlackBoxTool::new(copy.to_string(), target)
+            .with_copies(copies)
+            .with_rep_type(rep_type)
+            .with_slots(slots)
+            .with_drawn_as_box(drawn_as_box);
+        let one_click = tool.one_click();
+        self.activate_tool(Box::new(tool));
         // The hint alone went unread: the first click came before it.
         if drawn_as_box
             && slots.is_none()
             && let Some(number) = named
         {
-            self.notify(strings::format(key!("toast-drawn-as-box"), &[&number]), false);
+            self.notify(drawn_as_box_words(&number, one_click), false);
         }
         Outcome::Done
     }
@@ -668,4 +668,15 @@ impl ShellModel {
         self.tools.overlay = overlay;
         Outcome::Done
     }
+}
+
+/// What the toast says of the part `name` drawn as a box because it has no symbol of its own: placed by one click where
+/// its pins give its box (`one_click`), else by its two corners.
+fn drawn_as_box_words(name: &str, one_click: bool) -> String {
+    let key = if one_click {
+        key!("toast-drawn-as-box-click")
+    } else {
+        key!("toast-drawn-as-box")
+    };
+    strings::format(key, &[name])
 }

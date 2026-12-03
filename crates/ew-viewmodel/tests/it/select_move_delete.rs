@@ -384,14 +384,9 @@ fn a_two_fndef_part_places_with_its_missing_fndef_in_one_step() {
     assert_eq!(s.revision(), rev, "the arm commits nothing");
     assert_eq!(s.tool().name(), "black_box");
     assert_eq!(s.tool().state(), "armed");
-    // Two corners with the grid cursor and Enter.
-    let (kx, ky) = (60, 40);
-    let first = grid_sheet(&s, (kx, ky));
+    // One click with the grid cursor and Enter: a part placed as a device gives its box.
+    let first = grid_sheet(&s, (60, 40));
     done(&mut s, "cursor.set", at(first, json!({})));
-    done(&mut s, "canvas.activate", json!({}));
-    assert_eq!(s.tool().state(), "outline");
-    let second = grid_sheet(&s, (kx + 6, ky + 4));
-    done(&mut s, "cursor.set", at(second, json!({})));
     let rev = s.revision();
     done(&mut s, "canvas.activate", json!({}));
     assert_eq!(s.revision(), rev.map(|r| r + 1), "box.black, one undo step");

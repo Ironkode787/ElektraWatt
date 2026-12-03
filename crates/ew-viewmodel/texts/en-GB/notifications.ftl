@@ -20,6 +20,7 @@ toast-box-pin-part = The pins of a part's box are the part's: they are arranged 
 toast-box-pin-not-yours = The pins of this box are its part's, and the part is not yours: Make my own from it, then Arrange… to change them.
 toast-box-pin-side-full = This side of the box has no free point for another pin; make the box larger or add the pin on another side.
 toast-drawn-as-box = { $p0 } has no symbol of its own and is drawn as a box, by the Black box tool: click its first corner, then its opposite corner.
+toast-drawn-as-box-click = { $p0 } has no symbol of its own and is drawn as a box its pins size: click where it goes; drag its edges afterwards to resize it.
 toast-accessory-left-off = Left { $p0 } off { $p1 }. Its terminals' parts still name it for the other strips.
 notice-ip-not-placed = Not placed: { $p0 }
 

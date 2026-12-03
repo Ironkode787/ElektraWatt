@@ -360,13 +360,22 @@ impl BlackBoxTool {
         }
     }
 
-    /// Whether one click places the box, sized by what it draws (a terminal's positions, a plug's pins, a part's
-    /// device box); the host then ends the tool.
+    /// Whether one click places the box, sized by what it draws (a terminal's positions, a plug's pins, a part's box:
+    /// [`Self::part_sized`]); the host then ends the tool, and the box is resized afterwards as any box.
     pub fn one_click(&self) -> bool {
         self.slots.is_some()
             || self.pins
-            || self.part_layout().is_some()
+            || self.part_sized()
             || matches!(self.target, BoxTarget::Ports { .. })
+    }
+
+    /// Whether the part decides the box: a part's (or a station's device's) with a device box of its own, or a part
+    /// placed as a device (Place, Insert device: [`Self::with_drawn_as_box`]) with pins, which lay it out as a card or
+    /// half on top and half below. A box without a part, a part without a pin, and a part's box drawn with the Black
+    /// box tool, where a person draws the box, take their two corners.
+    fn part_sized(&self) -> bool {
+        self.part_layout().is_some()
+            || (self.drawn_as_box && matches!(&self.target, BoxTarget::Part { cps, .. } if !cps.is_empty()))
     }
 
     /// The box one click places at the armed point: its layout, and the cell width of a terminal drawn as its positions.
@@ -378,6 +387,10 @@ impl BlackBoxTool {
         let State::Armed { at: Some(at) } = &self.state else {
             return None;
         };
+        // A box of two corners has none (a station's card is laid out from its corner).
+        if !self.one_click() {
+            return None;
+        }
         let grid = PageGridMap::new(cx.page.tables.grid);
         let ((pos, outline, cps), pitch) = self.box_at(cx, grid, *at)?;
         match fit_in_area(super::ip::drawing_area(cx.page), grid, pos, &outline) {
@@ -417,27 +430,14 @@ impl BlackBoxTool {
                 ((pos, outline, Vec::new()), Some(pitch))
             }
             None if self.pins => (pin_layout(grid, at, self.cps())?, None),
-            // A part with a device box: the box as the part lays it out, its top-left corner at the pointer.
+            // A card: its box as Draw on a page lays it, its channels in a row.
+            None if self.card().is_some() => (self.card_box_at(cx, at)?, None),
+            // Another part's box: as its device box lays it out, else its pins half on top and half below; its top-left
+            // corner at the pointer.
             None => {
-                use ew_api::part_box::Dir4;
-                let layout = self.part_layout()?;
                 let pins: Vec<u16> = self.cps().iter().map(|c| c.0).collect();
-                let (pos, outline, cps) =
-                    ew_api::part_box::steps(&pins, self.outputs(), Some(layout), grid.step().max(1))
-                        .on_grid(cx.page.tables.grid, at)?;
-                let cps = cps
-                    .into_iter()
-                    .map(|(idx, p, dir)| {
-                        let dir = match dir {
-                            Dir4::Up => Dir::Up,
-                            Dir4::Down => Dir::Down,
-                            Dir4::Left => Dir::Left,
-                            _ => Dir::Right,
-                        };
-                        (idx, p, dir)
-                    })
-                    .collect();
-                ((pos, outline, cps), None)
+                let steps = ew_api::part_box::steps(&pins, self.outputs(), self.part_layout(), grid.step().max(1));
+                (card_on_grid(&steps, cx.page.tables.grid, at)?, None)
             }
         })
     }
@@ -452,6 +452,18 @@ impl BlackBoxTool {
     pub fn with_copies(mut self, copies: Vec<Value>) -> BlackBoxTool {
         self.copies = copies;
         self
+    }
+
+    /// A card's box as Draw on a page lays it (doc 10 §3.6), its top-left corner at the grid point nearest `at`, in the
+    /// size its row needs; a row wider than the drawing area from there is its first box, the rest drawn later. `None`
+    /// for a target that is no card.
+    fn card_box_at(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> Option<BoxLayout> {
+        let card = self.card()?;
+        let grid = PageGridMap::new(cx.page.tables.grid);
+        let right = super::ip::drawing_area(cx.page).map_or(i64::MAX, |a| a[2]);
+        let room = grid.index(right).saturating_sub(grid.index(at.0));
+        let steps = card.boxes(room).into_iter().next()?;
+        card_on_grid(&steps, cx.page.tables.grid, at)
     }
 
     /// The armed target.
@@ -525,14 +537,10 @@ impl BlackBoxTool {
             return None;
         };
         let grid = PageGridMap::new(cx.page.tables.grid);
-        // A card: its box as Draw on a page lays it (doc 10 §3.6), its top-left corner at the rectangle's, in the size
-        // its row needs; a row wider than the drawing area from there is its first box, the rest drawn later.
-        if let Some(card) = self.card() {
+        // A station's card: its box at the rectangle's top-left corner, in the size its row needs.
+        if self.card().is_some() {
             let corner = (first.0.min(at.0), first.1.min(at.1));
-            let right = super::ip::drawing_area(cx.page).map_or(i64::MAX, |a| a[2]);
-            let room = grid.index(right).saturating_sub(grid.index(corner.0));
-            let steps = card.boxes(room).into_iter().next()?;
-            return card_on_grid(&steps, cx.page.tables.grid, corner).map(|l| vec![l]);
+            return self.card_box_at(cx, corner).map(|l| vec![l]);
         }
         layout(grid, first, at, self.cps(), self.outputs()).map(|l| vec![l])
     }
@@ -764,7 +772,7 @@ impl BlackBoxTool {
 }
 
 /// A box `steps` on the page's grid `page_grid` (num, den), its top-left corner at the grid point nearest `at`, as a
-/// [`BoxLayout`]: how a card's box is put on a page (Draw on a page and the black box tool alike).
+/// [`BoxLayout`]: how a part's box is put on a page (Draw on a page and the black box tool alike).
 pub fn card_on_grid(
     steps: &ew_api::part_box::BoxSteps,
     page_grid: (i64, i64),

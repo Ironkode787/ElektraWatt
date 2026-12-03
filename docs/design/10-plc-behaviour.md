@@ -321,10 +321,10 @@ cells.
 card's box out, `CardPins::boxes` over `part_box::card_box`: its inputs' pins in one row on the upper edge of a box,
 its outputs' in one row on the lower edge of another, its supply down the first box's left side, a row wider than the
 drawing area split as below. Every path that makes or redraws a card's box calls it: Draw on a page, Draw the card in
-one row, the Device tool and Insert device's Place of a card part that has no device box of its own (its box dragged
-by two corners takes the card's box at the first corner, in the size its row needs; a card of inputs and outputs gets
-its inputs' box, and its outputs' waits in the station view's To do), the Black box tool with such a part, and Place
-here; arranging a card's box in Parts starts it with every pin in one box (`CardPins::one_box`: its channels in one
+one row, the Device tool and Insert device's Place of a card part that has no device box of its own (its box
+placed by one click, a ghost at the pointer, in the size its row needs; a card of inputs and outputs gets its inputs'
+box, and its outputs' waits in the station view's To do), the Black box tool with such a part (its box dragged by two
+corners takes the card's box at the first corner), and Place here; arranging a card's box in Parts starts it with every pin in one box (`CardPins::one_box`: its channels in one
 row, the inputs' then the outputs'), and the device browser shows the box the Device tool places. Not a card's form,
 and so not changed: a part's own device box, which may put pins on several edges (doc 07 §2.5), a station's head and
 any other box without channel pins (its supply and bus pins laid by the black box tool, a source's outputs along the

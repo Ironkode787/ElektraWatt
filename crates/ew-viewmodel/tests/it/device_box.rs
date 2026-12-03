@@ -5,7 +5,7 @@
 //! are placed on its edges; Done gives the sheet the layout, the part's Save keeps it and draws the placed boxes of
 //! the part anew, and a device of it is drawn that way.
 
-use crate::common::{Tmp, actual_size, cursor, done, grid_point, new_drawing, new_project, own_open, tables};
+use crate::common::{self, Tmp, actual_size, cursor, done, grid_point, new_drawing, new_project, own_open, tables};
 use ew_api::geometry::Dir;
 use ew_viewmodel::properties::CardOrigin;
 use ew_viewmodel::shell::symbol_editor::{DeviceBox, side_word};
@@ -466,14 +466,13 @@ fn a_box_nobody_arranged_is_saved_without_a_layout_and_redraws_no_placed_box() {
         "Save wrote no layout into a box nobody arranged"
     );
     leave_parts(&mut s);
-    // His box, drawn by its two corners in a shape of his own, as 0.3.5 drew a box nobody arranged.
+    // His box, placed by one click (the part gives its size), then drawn in a shape of his own: its bottom-right
+    // corner dragged out to grid point (50, 40).
     done(&mut s, "tool.place", json!({}));
     done(&mut s, "place.pick", json!({"part": "CPU-OLD"}));
-    for k in [(10, 10), (50, 40)] {
-        let at = grid_point(&s, k);
-        cursor(&mut s, at);
-        done(&mut s, "canvas.activate", json!({}));
-    }
+    let at = grid_point(&s, (10, 10));
+    cursor(&mut s, at);
+    done(&mut s, "canvas.activate", json!({}));
     done(&mut s, "ui.dismiss", json!({}));
     let drawn = |s: &ShellModel| -> Vec<ew_api::output::TableBox> {
         tables(s)
@@ -482,6 +481,24 @@ fn a_box_nobody_arranged_is_saved_without_a_layout_and_redraws_no_placed_box() {
             .filter_map(|r| r.black_box.clone())
             .collect()
     };
+    let rep = tables(&s)
+        .reps
+        .iter()
+        .find(|r| r.black_box.is_some())
+        .map(|r| r.id.to_string())
+        .expect("his box");
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "select.set", json!({"ids": [rep]}));
+    let corner = *drawn(&s)[0]
+        .outline
+        .iter()
+        .max_by_key(|p| (p.1, p.0))
+        .expect("a corner");
+    let sheet = |s: &ShellModel, p: (i64, i64)| common::sheet(s, p);
+    let (from, to) = (sheet(&s, corner), sheet(&s, grid_point(&s, (50, 40))));
+    done(&mut s, "canvas.press", common::at(from, json!({})));
+    done(&mut s, "canvas.pointer", common::at(to, json!({})));
+    done(&mut s, "canvas.release", common::at(to, json!({})));
     let before = drawn(&s);
     assert_eq!(before.len(), 1, "one box: {before:?}");
     done(&mut s, "parts.open", json!({"part": "CPU-OLD"}));

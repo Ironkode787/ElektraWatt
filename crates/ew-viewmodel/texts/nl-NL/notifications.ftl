@@ -19,6 +19,7 @@ toast-box-pin-part = De aansluitingen van de kast van een artikel zijn die van h
 toast-box-pin-not-yours = De aansluitingen van deze kast zijn die van zijn artikel, en het artikel is niet van u: Mijn eigen ervan maken, dan Schikken… om ze te wijzigen.
 toast-box-pin-side-full = Deze zijde van de box heeft geen vrij punt voor nog een aansluiting; maak de box groter of zet de aansluiting op een andere zijde.
 toast-drawn-as-box = { $p0 } heeft geen eigen symbool en wordt als kader getekend, met het gereedschap Black box: klik op de eerste hoek en dan op de tegenoverliggende hoek.
+toast-drawn-as-box-click = { $p0 } heeft geen eigen symbool en wordt getekend als een box op de maat van zijn aansluitingen: klik waar hij moet komen; sleep daarna aan de randen om de maat te wijzigen.
 toast-accessory-left-off = { $p0 } weggelaten op { $p1 }. De artikelen van de klemmen noemen het nog voor de andere klemmenstroken.
 notice-ip-not-placed = Niet geplaatst: { $p0 }
 notice-ip-on-ip = Niet geplaatst: het onderbrekingspunt { $p0 } staat hier al; plaats het op een pin of een vrij rasterpunt
