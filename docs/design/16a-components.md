@@ -81,7 +81,10 @@ structure levels) look like other rows with a folder icon and their child count.
 `type.body.strong`. Selected rows take the Selected state; selection synchronisation with the canvas (doc 16 §5.4)
 shows the same accent in both. Pending or muted rows use `color.text.tertiary` and an outline icon. The whole row
 takes a click, a right-click and a drag, its indent and the room beside a short title included: a row that drags (an
-unplaced device, a gland, a page, a channel) drags from anywhere on it.
+unplaced device, a gland, a page, a channel) drags from anywhere on it. A double click on a row does what Enter does
+(`navigator.open`, the row's Go to): its place on its page, a finding's place (or where it is mended), the placing of
+an unplaced row, a group's rows shown or hidden; a row with nothing to open says that it is drawn on no page. In a
+navigator's table a double click edits a cell that is typed into and opens the row on any other.
 
 **A single click on a page row opens that page** in the focused
 canvas tab, as a double click does (which still opens); Ctrl-click and Shift-click mark rows without opening, so a

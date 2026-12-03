@@ -1018,3 +1018,56 @@ fn two_findings_of_one_fingerprint_are_two_rows_of_their_own() {
     assert_ne!(rows[0].0, rows[1].0, "a key each");
     assert_ne!(rows[0].1, rows[1].1, "a port each");
 }
+
+/// A double click on a row of Messages does what Enter and F8 do: a finding on a page opens its place there; one that
+/// no page draws (a cable made but not drawn, without its length) opens where it is mended, its record selected and
+/// Properties with the keys. Every navigator's row has one rule for it.
+#[test]
+fn a_double_click_on_a_finding_goes_to_what_it_names() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, Scripted::default());
+    dispatch(&mut h, "page.goto", json!({"folio": "101"}));
+    wait_for_page(&mut h);
+    a_cable_without_length(&mut h);
+    dispatch(&mut h, "cable.new", json!({"part": "EW-GEN-CBL-17"}));
+    settle(&mut h);
+    dispatch(&mut h, "messages.show", json!({"on": true}));
+    settle(&mut h);
+    settle(&mut h);
+    // The row brought into view, then double-clicked.
+    let double_click = |h: &mut Harness<'_, App>, row: &NavNode| {
+        dispatch(h, "navigator.row", json!({"kind": "messages", "key": row.key}));
+        settle(h);
+        settle(h);
+        let at = h
+            .get_all_by_role(egui::Role::TreeItem)
+            .find(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with(&row.label)))
+            .unwrap_or_else(|| panic!("the row {}", row.label))
+            .rect()
+            .center();
+        crate::bus_navigator::double_click(h, at);
+        settle(h);
+    };
+    // On a page: the cable -103W1's page, the cable selected.
+    let drawn = finding(&h, "EW-CORE-033", "-103W1");
+    let page = drawn.open.as_ref().expect("its page").page;
+    double_click(&mut h, &drawn);
+    let shell = h.state().shell();
+    let folio = shell.page_rows().iter().find(|r| r.id == page).map(|r| r.folio.clone());
+    assert_eq!(shell.current_folio().map(str::to_owned), folio);
+    // Drawn nowhere: the new cable selected, Properties with the keys.
+    let nowhere = table_nodes(&h)
+        .into_iter()
+        .find(|n| n.role == NavRole::Finding && n.cells[1] == "EW-CORE-033" && n.open.is_none())
+        .expect("the new cable's finding, on no page");
+    double_click(&mut h, &nowhere);
+    let shell = h.state().shell();
+    let selected: Vec<String> = shell.selection().items.iter().map(|e| e.0.to_string()).collect();
+    assert!(
+        nowhere.records.iter().any(|r| selected.contains(&r.to_string())),
+        "{selected:?} holds {:?}",
+        nowhere.records
+    );
+    assert_eq!(shell.focus(), Some(Focus::Properties));
+    h.state_mut().shell_mut().shutdown();
+}

@@ -1711,6 +1711,15 @@ impl ShellModel {
                 self.set_cursor(kind, &key);
                 return self.open_finding_elsewhere(&key);
             }
+            // A group shows or hides its rows; a row with nothing to open says that it is drawn nowhere (Enter or a
+            // double click on it was refused as an unknown row).
+            if !self
+                .shown_rows(kind)
+                .iter()
+                .any(|r| r.key == key && r.expanded.is_some())
+            {
+                return Outcome::refused(key!("reason-nav-not-placed"));
+            }
             let mut q = Map::new();
             q.insert("kind".into(), Value::from(kind.word()));
             q.insert("key".into(), Value::String(key));

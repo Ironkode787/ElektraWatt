@@ -1376,13 +1376,14 @@ impl TableDelegate for Delegate<'_> {
             }
         }
         if response.double_clicked() {
+            // A cell that is typed into is edited; on any other a double click does what Enter does
+            // (`navigator.open`), as on a row of the tree.
             if self.writable && reason.is_none() {
                 self.events.push(Event::Action(
                     "table.edit",
                     json!({"kind": word, "row": node.key, "column": key}),
                 ));
-            } else if self.kind == NavKind::Unplaced && matches!(node.role, NavRole::Device | NavRole::Cable)
-            {
+            } else {
                 self.events.push(Event::Action(
                     "navigator.open",
                     json!({"kind": word, "key": node.key}),

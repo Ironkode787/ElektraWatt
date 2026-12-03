@@ -1360,16 +1360,10 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
             open(events, kind, pages, &row.key, true);
         }
     } else if response.double_clicked() {
-        if row.openable {
-            open(events, kind, pages, &row.key, false);
-        } else if row.expanded.is_some() {
-            let action = if pages {
-                ("pages.toggle", json!({"key": row.key}))
-            } else {
-                ("navigator.toggle", json!({"kind": word, "key": row.key}))
-            };
-            events.push(Event::Action(action.0, action.1));
-        }
+        // A double click does what Enter does (`navigator.open`): the row's place on its page, a finding's place or
+        // where it is mended, the placing of an unplaced row, a group's rows shown or hidden; one rule for every
+        // navigator's rows.
+        open(events, kind, pages, &row.key, false);
     } else if response.clicked() {
         events.push(Event::Action(
             "ui.focus",
