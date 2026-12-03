@@ -155,7 +155,8 @@ fn on_rail(
                     .any(|b| b.placement == *p && b.role == BracketRole::Before)
         })
         .map(|(_, d)| d);
-    let abuts = abuts.map(|(_, d)| d).filter(|d| *d != strip);
+    // The strip before it in its run, against whose end its start bracket stands; none without a start bracket.
+    let abuts = abuts.map(|(_, d)| d).filter(|d| *d != strip && before.is_some());
     let flipped = q
         .table::<Placement>()
         .get(placement)

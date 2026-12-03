@@ -387,10 +387,12 @@ pub fn strip_bracket(q: &Q, strip: &Device) -> Option<StripBracket> {
 }
 
 /// The end brackets the rails attribute to a strip (`group_accessories`), over every rail its placements are on, with
-/// the surfaces of those rails; `None` when no placement of it holds a bracket (not placed, or placed on a surface or a
-/// duct).
+/// the surfaces of the rails that hold them; `None` when it stands on no rail (not placed, or placed on a surface or a
+/// duct). A strip on a rail whose run gives it no bracket (the strip before it declares none) holds 0: placed without a
+/// bracket is not off the rail.
 pub fn placed_brackets(q: &Q, strip: Id<Device>) -> Option<(usize, BTreeSet<Id<MountingSurface>>)> {
     let placements = q.table::<Placement>();
+    let table = q.table::<Carrier>();
     let carriers: BTreeSet<Id<Carrier>> = q
         .idx()
         .placements_of_device(strip)
@@ -398,8 +400,11 @@ pub fn placed_brackets(q: &Q, strip: Id<Device>) -> Option<(usize, BTreeSet<Id<M
             CarrierRef::Carrier(c) => Some(c),
             _ => None,
         })
+        .filter(|c| table.get(*c).is_some_and(|rec| rec.kind == ew_schema::CarrierKind::Rail))
         .collect();
-    let table = q.table::<Carrier>();
+    if carriers.is_empty() {
+        return None;
+    }
     let mut count = 0usize;
     let mut surfaces = BTreeSet::new();
     for c in carriers {
@@ -411,7 +416,7 @@ pub fn placed_brackets(q: &Q, strip: Id<Device>) -> Option<(usize, BTreeSet<Id<M
             }
         }
     }
-    (count > 0).then_some((count, surfaces))
+    Some((count, surfaces))
 }
 
 /// How many end brackets a strip takes, whatever names its bracket part ([`strip_bracket`]): on a rail those its rails
