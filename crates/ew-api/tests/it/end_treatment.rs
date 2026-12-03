@@ -286,7 +286,7 @@ fn two_wires_at_one_clamp_keep_their_own_ends() {
     }
     assert_eq!(
         ends(&s, &star, "from_end"),
-        ["ferrule 2.5, blue collar", "ring lug", "bare"]
+        ["ferrule 2.5, blue collar", "ring lug M6", "bare"]
     );
     // The wire to -X1021:8 is pulled: the connections no other wire stands for go, the star keeps two wires.
     let gone: Vec<String> = {

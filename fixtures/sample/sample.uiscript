@@ -991,7 +991,7 @@
 {"action":"canvas.pointer","params":{"x_mm":180.06,"y_mm":162.19}}
 {"action":"canvas.release","params":{"x_mm":180.06,"y_mm":162.19}}
 {"action":"ui.dismiss","params":{}}
-{"action":"table.set","params":{"kind":"connections","column":"cross_section","value":"2.5","rows":["101.4"]}}
+{"action":"table.set","params":{"kind":"connections","column":"cross_section","value":"2.5","rows":["101.4","101.11"]}}
 {"action":"layout.route","params":{}}
 {"action":"preview.apply","params":{}}
 {"action":"project.wire_numbers","params":{"on":true}}
