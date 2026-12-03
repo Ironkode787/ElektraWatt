@@ -334,6 +334,28 @@ impl ShellModel {
         self.preview_host_card_as(name, params, reason, origin)
     }
 
+    /// A value of the company standard set in its own form (Colour profile, Wire cross-sections, Numbering): committed
+    /// at once when its whole effect is that value (the project record alone, no tag, cross-reference text or wire
+    /// number changes), as a Properties row is; else its card, which names what else changes.
+    pub(super) fn set_standard(&mut self, name: &str, params: Value, reason: Key<'static>) -> Outcome {
+        let out = self.preview_host_card(name, params, reason);
+        let alone = self.props.card().is_some_and(|c| {
+            c.changes <= 1
+                && c.preview.derived.is_empty()
+                && c.preview
+                    .result
+                    .as_ref()
+                    .is_ok_and(|p| p.outcome().notices.is_empty())
+        });
+        match self.props.card.take() {
+            Some(card) if out == Outcome::Done && alone => self.apply_bulk_card(card),
+            card => {
+                self.props.card = card;
+                out
+            }
+        }
+    }
+
     /// [`ShellModel::preview_host_card`] with the card's origin (the part card).
     pub(super) fn preview_host_card_as(
         &mut self,

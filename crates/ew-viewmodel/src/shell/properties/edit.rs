@@ -680,8 +680,8 @@ impl ShellModel {
     }
 
     /// `project.size_profile {profile?, csa_control, csa_mains}`: validates canonical dot-decimal `Dec3`
-    /// cross-sections and previews `project.settings.set { member: "size_profile" }`, preserving all other rows,
-    /// rules, and unknown additive members.
+    /// cross-sections and sets `project.settings.set { member: "size_profile" }` ([`ShellModel::set_standard`]),
+    /// preserving all other rows, rules, and unknown additive members.
     pub(crate) fn act_project_size_profile(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "project.size_profile";
         if p.is_empty() && !self.in_form_of(ACTION) {
@@ -717,7 +717,7 @@ impl ShellModel {
             let existing = self.project_setting_extra("size_profile");
             patch_size_profile(existing, &control, &mains)
         };
-        let out = self.preview_host_card(
+        let out = self.set_standard(
             "project.settings.set",
             json!({ "member": "size_profile", "value": value }),
             key!("wizard-field-size"),
@@ -725,8 +725,9 @@ impl ShellModel {
         self.form_done(ACTION, out)
     }
 
-    /// `project.colour_profile {profile}`: previews `project.settings.set { member: "colour_profile" }`,
-    /// preserving custom profiles when selected and carrying forward unknown top-level additive members.
+    /// `project.colour_profile {profile}`: sets `project.settings.set { member: "colour_profile" }`
+    /// ([`ShellModel::set_standard`]), preserving custom profiles when selected and carrying forward unknown top-level
+    /// additive members.
     pub(crate) fn act_project_colour_profile(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "project.colour_profile";
         if p.is_empty() && !self.in_form_of(ACTION) {
@@ -753,7 +754,7 @@ impl ShellModel {
                 None => Value::Null,
             }
         };
-        let out = self.preview_host_card(
+        let out = self.set_standard(
             "project.settings.set",
             json!({ "member": "colour_profile", "value": value }),
             key!("wizard-field-colour"),
@@ -761,8 +762,9 @@ impl ShellModel {
         self.form_done(ACTION, out)
     }
 
-    /// `project.numbering {device_format, strip_format}`: validates formats with `wizard::is_format` and previews
-    /// `project.settings.set { member: "numbering" }`, patching only the default scheme's format and its strip rule.
+    /// `project.numbering {device_format, strip_format}`: validates formats with `wizard::is_format` and sets
+    /// `project.settings.set { member: "numbering" }` ([`ShellModel::set_standard`]: a format that renames devices
+    /// shows its card), patching only the default scheme's format and its strip rule.
     pub(crate) fn act_project_numbering(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "project.numbering";
         if p.is_empty() && !self.in_form_of(ACTION) {
@@ -787,7 +789,7 @@ impl ShellModel {
         }
         let existing = self.project_setting_extra("numbering");
         let value = patch_numbering(existing, &device_format, &strip_format);
-        let out = self.preview_host_card(
+        let out = self.set_standard(
             "project.settings.set",
             json!({ "member": "numbering", "value": value }),
             key!("wizard-step-numbering"),

@@ -504,6 +504,14 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     dispatch(&mut h, "ui.dismiss", json!({}));
     checked.insert(check_form(&mut h, "frame.adopt", json!({})));
     dispatch(&mut h, "ui.dismiss", json!({}));
+    // The company standard's forms, whose value Enter sets at once.
+    for action in [
+        "project.size_profile",
+        "project.colour_profile",
+        "project.numbering",
+    ] {
+        checked.insert(check_form(&mut h, action, json!({})));
+    }
     h.state_mut().shell_mut().shutdown();
     drop(h);
 
@@ -513,14 +521,7 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     copy_dir(Path::new(RELEASE_MIN), &dir);
     let mut h = harness(&tmp, Scripted::default(), Some(dir.clone()));
     settle(&mut h);
-    for action in [
-        "revision.approve",
-        "revision.release",
-        "revision.set_author",
-        "project.size_profile",
-        "project.colour_profile",
-        "project.numbering",
-    ] {
+    for action in ["revision.approve", "revision.release", "revision.set_author"] {
         checked.insert(check_form(&mut h, action, json!({})));
     }
     dispatch(

@@ -150,6 +150,8 @@ banner-workspace-bad = The workspace file { $p0 } could not be read; the built-i
 banner-workspace-write = The workspace file could not be written.
 banner-wizard-done = The company standard was written to { $p0 }. New projects start from it.
 toast-set = Set { $p0 } on { $p1 } { $p2 }.
+# A Properties card left without Apply (another selection): $p0 the command's title.
+toast-preview-left = The preview of { $p0 } was left without Apply: nothing was changed.
 toast-tag-proposal = Tag { $p0 }: online numbering gave counter { $p1 }.
 toast-joined = Joined { $p0 } ({ $p1 }) at { $p2 }.
 toast-joined-dropped = { $p0 }; { $p1 }.

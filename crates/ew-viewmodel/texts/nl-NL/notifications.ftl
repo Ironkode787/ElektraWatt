@@ -131,6 +131,7 @@ banner-workspace-bad = Het werkruimtebestand { $p0 } kon niet worden gelezen; de
 banner-workspace-write = Het werkruimtebestand kon niet worden geschreven.
 banner-wizard-done = De bedrijfsstandaard is geschreven naar { $p0 }. Nieuwe projecten beginnen ermee.
 toast-set = { $p0 } ingesteld op { $p1 } { $p2 }.
+toast-preview-left = Het voorbeeld van { IN_SENTENCE($p0) } is verlaten zonder Toepassen: er is niets gewijzigd.
 toast-tag-proposal = Kenmerk { $p0 }: online nummering gaf teller { $p1 }.
 toast-joined = Bij { $p0 } ({ $p1 }) gevoegd op { $p2 }.
 toast-joined-dropped = { $p0 }; { $p1 }.

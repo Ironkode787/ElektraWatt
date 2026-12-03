@@ -426,14 +426,14 @@ impl ShellModel {
             self.props.tag_proposal = None;
             self.props.choices = None;
             self.props.popup = None;
-            // The grid's card goes; a replace card is the find pane's and does not follow the selection.
-            if self
+            // The grid's card goes, and says so; a replace card is the find pane's and does not follow the selection.
+            if let Some(card) = self
                 .props
                 .card
-                .as_ref()
-                .is_some_and(|c| matches!(c.origin, CardOrigin::Properties))
+                .take_if(|c| matches!(c.origin, CardOrigin::Properties))
             {
-                self.props.card = None;
+                let text = strings::format(key!("toast-preview-left"), &[card.command()]);
+                self.notify(text, false);
             }
             self.props.row = None;
             self.props.notes.clear();

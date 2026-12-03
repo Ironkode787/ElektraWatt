@@ -23,8 +23,10 @@ or Enter on it, folds the category. The pointer resting on a row's label explain
 names where it comes from, such as the profile or the potential. A row's menu holds the actions of that member, such
 as Choose part on the Parts row, Go to source on a derived value, and Mark not used on a device's connection point. A
 wire and an interruption point show their potential's definition, where its type and voltage are set, or Define
-potential… when it has none. View ▸ Panels ▸ Properties shows it; Edit ▸ Properties of selection moves the focus to
-it. See [Choose parts](../../how-to/choose-parts.md).
+potential… when it has none. An edit counts once you leave the field, and Ctrl+Z takes it back; an edit that changes
+more than its field, such as a numbering format that renames devices, first shows in Preview what changes and waits
+for Apply. View ▸ Panels ▸ Properties shows it; Edit ▸ Properties of selection moves the focus to it. See [Choose
+parts](../../how-to/choose-parts.md).
 
 ### Find
 

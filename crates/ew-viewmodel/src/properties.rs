@@ -42,16 +42,18 @@ pub enum Decision {
 }
 
 /// The edit policy (FR-UI-044, §6.6): `targets` the command's targets, `identifier` whether the row is an outgoing
-/// identifier, `tags` how many tags the preview's derived diff changes, `cost` the command's cost, `ok` whether the
-/// preview succeeded. Above [`ew_api::BULK_ABOVE`] targets an edit always goes through the card (FR-UI-044 rule 1).
-pub fn policy(targets: usize, identifier: bool, tags: usize, cost: Cost, ok: bool) -> Decision {
+/// identifier, `tags` how many tags the preview's derived diff changes, `cost` the command's cost, `alone` whether
+/// the preview changes the edited records only, no derived text (no tag, cross-reference text or wire number) and its
+/// command says nothing besides (no notice), `ok` whether the preview succeeded. Above [`ew_api::BULK_ABOVE`] targets an edit always goes through the card
+/// (FR-UI-044 rule 1); a `Bulk` command's edit whose whole effect is the field itself commits as any other.
+pub fn policy(targets: usize, identifier: bool, tags: usize, cost: Cost, alone: bool, ok: bool) -> Decision {
     if !ok {
         Decision::Error
     } else if targets > ew_api::BULK_ABOVE {
         Decision::Card(key!("reason-bulk"))
     } else if (identifier && targets > 1) || tags > 1 {
         Decision::Card(key!("reason-identifiers"))
-    } else if cost == Cost::Bulk {
+    } else if cost == Cost::Bulk && !alone {
         Decision::Card(key!("reason-bulk-command"))
     } else {
         Decision::Direct
@@ -2768,26 +2770,40 @@ mod tests {
 
     #[test]
     fn the_policy_follows_fr_ui_044() {
-        assert_eq!(policy(1, false, 0, Cost::Interactive, true), Decision::Direct);
-        assert_eq!(policy(12, false, 0, Cost::Interactive, true), Decision::Direct);
         assert_eq!(
-            policy(501, false, 0, Cost::Interactive, true),
+            policy(1, false, 0, Cost::Interactive, true, true),
+            Decision::Direct
+        );
+        assert_eq!(
+            policy(12, false, 0, Cost::Interactive, true, true),
+            Decision::Direct
+        );
+        assert_eq!(
+            policy(501, false, 0, Cost::Interactive, true, true),
             Decision::Card(key!("reason-bulk"))
         );
         assert_eq!(
-            policy(2, true, 0, Cost::Interactive, true),
-            Decision::Card(key!("reason-identifiers"))
-        );
-        assert_eq!(policy(1, true, 1, Cost::Interactive, true), Decision::Direct);
-        assert_eq!(
-            policy(1, false, 2, Cost::Interactive, true),
+            policy(2, true, 0, Cost::Interactive, true, true),
             Decision::Card(key!("reason-identifiers"))
         );
         assert_eq!(
-            policy(1, false, 0, Cost::Bulk, true),
+            policy(1, true, 1, Cost::Interactive, false, true),
+            Decision::Direct
+        );
+        assert_eq!(
+            policy(1, false, 2, Cost::Interactive, false, true),
+            Decision::Card(key!("reason-identifiers"))
+        );
+        // A bulk command's edit: at once when the field is its whole effect, else the card says what else changes.
+        assert_eq!(policy(1, false, 0, Cost::Bulk, true, true), Decision::Direct);
+        assert_eq!(
+            policy(1, false, 0, Cost::Bulk, false, true),
             Decision::Card(key!("reason-bulk-command"))
         );
-        assert_eq!(policy(1, false, 0, Cost::Interactive, false), Decision::Error);
+        assert_eq!(
+            policy(1, false, 0, Cost::Interactive, true, false),
+            Decision::Error
+        );
     }
 
     #[test]

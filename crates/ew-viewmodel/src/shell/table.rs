@@ -614,6 +614,9 @@ impl ShellModel {
                 c.identifier,
                 derived.tags.len(),
                 meta.cost,
+                changes <= c.targets.max(1)
+                    && derived.is_empty()
+                    && result.as_ref().is_ok_and(|p| p.outcome().notices.is_empty()),
                 result.is_ok(),
             )
         };

@@ -242,7 +242,8 @@ fn standard_editors_preserve_unknown_members_and_extra_rules() {
         "project.size_profile",
         json!({ "profile": "sample", "csa_control": "1.0", "csa_mains": "4.0" }),
     );
-    done(&mut shell, "preview.apply", json!({}));
+    // The value is the edit's whole effect: set at once, no card.
+    assert!(shell.properties().card().is_none());
     let size_after = project_row_json(&mut shell, "project/settings.size_profile");
     assert_eq!(size_after["future_size_flag"], 42);
     assert_eq!(size_after["pe_class"], "pe");
@@ -260,7 +261,6 @@ fn standard_editors_preserve_unknown_members_and_extra_rules() {
         "project.size_profile",
         json!({ "profile": "default" }),
     );
-    done(&mut shell, "preview.apply", json!({}));
     assert!(project_row_json(&mut shell, "project/settings.size_profile").is_null());
 
     // 2) Colour profile: custom profile is preserved when opened and applied; switching preserves unknown top-level key.
@@ -274,7 +274,6 @@ fn standard_editors_preserve_unknown_members_and_extra_rules() {
         "project.colour_profile",
         json!({ "profile": "custom" }),
     );
-    done(&mut shell, "preview.apply", json!({}));
     let col_same = project_row_json(&mut shell, "project/settings.colour_profile");
     assert_eq!(col_same["key"], "custom.colour");
     done(
@@ -282,7 +281,6 @@ fn standard_editors_preserve_unknown_members_and_extra_rules() {
         "project.colour_profile",
         json!({ "profile": "en60204-machine" }),
     );
-    done(&mut shell, "preview.apply", json!({}));
     let col_switched = project_row_json(&mut shell, "project/settings.colour_profile");
     assert_eq!(col_switched["future_colour_meta"], true);
 
@@ -298,6 +296,7 @@ fn standard_editors_preserve_unknown_members_and_extra_rules() {
         "project.numbering",
         json!({ "device_format": "{letter}{page}{counter}", "strip_format": "{page}{letter}{counter}" }),
     );
+    // The format renames devices: the card shows them first.
     done(&mut shell, "preview.apply", json!({}));
     let num_after = project_row_json(&mut shell, "project/settings.numbering");
     assert_eq!(num_after["default"], "custom-scheme");

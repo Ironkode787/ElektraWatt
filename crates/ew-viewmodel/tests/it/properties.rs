@@ -324,7 +324,7 @@ fn the_policy_card_and_its_stale_rule() {
     assert_eq!(st["properties"]["error"]["row"], "device/tag.counter");
     assert_eq!(st["properties"]["buffer"], "8");
     done(&mut shell, "props.cancel", json!({}));
-    // project.settings.set always opens the card.
+    // project.settings.set, a bulk command, commits at once where the field is its whole effect.
     done(&mut shell, "select.set", json!({"ids": []}));
     done(&mut shell, "props.project", json!({}));
     let sheet = shell.properties().sheet().unwrap();
@@ -336,6 +336,7 @@ fn the_policy_card_and_its_stale_rule() {
     else {
         panic!("the sample has a colour profile");
     };
+    let colour = colour.clone();
     let mut renamed = colour.clone();
     renamed["name"] = json!({"en": "DBU/WH 24 V (renamed)"});
     done(
@@ -343,16 +344,27 @@ fn the_policy_card_and_its_stale_rule() {
         "props.set",
         json!({"row": "project/settings.colour_profile", "value": renamed.to_string()}),
     );
-    assert_eq!(
-        shell.properties().card().unwrap().reason,
-        key!("reason-bulk-command")
-    );
-    done(&mut shell, "preview.apply", json!({}));
     assert!(shell.properties().card().is_none());
     assert_eq!(
         shell.recorded_commands().last().unwrap().cmd,
         "project.settings.set"
     );
+    assert_eq!(json_of(&shell, "project/settings.colour_profile"), renamed);
+    done(&mut shell, "edit.undo", json!({}));
+    assert_eq!(json_of(&shell, "project/settings.colour_profile"), colour);
+    // A numbering format that renames devices shows them on the card first.
+    let before = steps(&shell);
+    done(
+        &mut shell,
+        "project.numbering",
+        json!({"device_format": "{page}-{letter}{counter}", "strip_format": "{letter}{page}{counter}"}),
+    );
+    let card = shell.properties().card().expect("the card");
+    assert_eq!(card.reason, key!("wizard-step-numbering"));
+    assert!(!shell.preview_pane().tags().is_empty());
+    assert_eq!(steps(&shell), before, "nothing applied yet");
+    done(&mut shell, "preview.apply", json!({}));
+    assert_eq!(steps(&shell), before + 1);
     shell.shutdown();
 }
 
@@ -782,11 +794,10 @@ fn a_new_project_sets_its_size_profile_from_the_grid() {
         "props.set",
         json!({"row": "project/settings.size_profile", "value": size.to_string()}),
     );
-    assert_eq!(
-        shell.properties().card().unwrap().reason,
-        key!("reason-bulk-command")
+    assert!(
+        shell.properties().card().is_none(),
+        "the field is its whole effect"
     );
-    done(&mut shell, "preview.apply", json!({}));
     assert_eq!(
         shell.recorded_commands().last().unwrap().cmd,
         "project.settings.set"
@@ -1406,6 +1417,71 @@ fn a_changed_fixing_lists_the_reset_holes_on_its_card_before_apply() {
     assert_eq!(
         text(&shell, "project/settings.workshop.rail_fixing.pitch"),
         "200 mm"
+    );
+    shell.shutdown();
+}
+
+/// The company's notice edited in Properties is one edit: it commits at once and Ctrl+Z takes it back, as the panel
+/// builder's name beside it (it opened a card that needed a second Apply).
+#[test]
+fn the_notice_commits_at_once_as_every_row() {
+    let tmp = Tmp::new("props-notice");
+    let mut shell = writable(&tmp, "101");
+    done(&mut shell, "props.project", json!({}));
+    let old = text(&shell, "project/[ew.company].notice");
+    let before = steps(&shell);
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "project/[ew.company].notice", "value": "Property of the workshop"}),
+    );
+    assert!(shell.properties().card().is_none());
+    assert_eq!(steps(&shell), before + 1);
+    assert_eq!(
+        text(&shell, "project/[ew.company].notice"),
+        "Property of the workshop"
+    );
+    done(&mut shell, "edit.undo", json!({}));
+    assert_eq!(text(&shell, "project/[ew.company].notice"), old);
+    shell.shutdown();
+}
+
+/// A card that another selection takes away says in a toast that nothing was changed (it went without a word).
+#[test]
+fn a_card_left_without_apply_says_nothing_was_changed() {
+    let tmp = Tmp::new("props-card-left");
+    let mut shell = writable(&tmp, "902");
+    let rail = shell
+        .panel_tables()
+        .expect("902's panel tables")
+        .carriers
+        .iter()
+        .find(|c| c.label == "Rail 1")
+        .expect("Rail 1")
+        .id;
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "layout.hole_choice", "params": {"carrier": rail.to_string(), "index": 1,
+            "offset": [5_000_000, 0]}}),
+    );
+    done(&mut shell, "props.project", json!({}));
+    let before = steps(&shell);
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "project/settings.workshop.rail_fixing.pitch", "value": "200"}),
+    );
+    assert!(shell.properties().card().is_some());
+    done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
+    assert!(shell.properties().card().is_none());
+    assert_eq!(steps(&shell), before);
+    assert!(
+        shell
+            .notifications()
+            .entries()
+            .any(|e| e.text.ends_with("was left without Apply: nothing was changed.")),
+        "the toast says so"
     );
     shell.shutdown();
 }

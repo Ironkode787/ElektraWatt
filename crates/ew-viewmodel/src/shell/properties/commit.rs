@@ -644,7 +644,18 @@ impl ShellModel {
                 .and_then(|k| self.props_find(&k))
                 .is_some_and(|(_, r)| r.identifier);
         let targets = edit.targets.len().max(1);
-        let decision = policy(targets, identifier, derived.tags.len(), meta.cost, result.is_ok());
+        // The edit's whole effect is the field itself: its records, no derived text and nothing the command says besides.
+        let alone = changes <= targets
+            && derived.is_empty()
+            && result.as_ref().is_ok_and(|p| p.outcome().notices.is_empty());
+        let decision = policy(
+            targets,
+            identifier,
+            derived.tags.len(),
+            meta.cost,
+            alone,
+            result.is_ok(),
+        );
         let section = self.props_find(&row).map(|(s, _)| s);
         match (decision, result) {
             (Decision::Error, Err(e)) => {

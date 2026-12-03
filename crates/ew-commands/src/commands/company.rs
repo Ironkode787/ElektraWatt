@@ -88,7 +88,8 @@ pub(crate) fn store_image(
 /// An absent member leaves its value as it is; at least one member must be given (else invalid at the root).
 /// Rejected: a project row whose [`COMPANY_MEMBER`] is not an object (a newer or damaged format; the command never
 /// overwrites it). Only the project record changes. Bulk: the name and the notice are printed in every title
-/// block, so front-ends preview the change. Undoable as one step. Outcome: none.
+/// block; the window's property grid commits it at once all the same, since its whole effect is the edited value.
+/// Undoable as one step. Outcome: none.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetCompany {
