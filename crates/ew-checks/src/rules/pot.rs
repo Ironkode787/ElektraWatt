@@ -2057,9 +2057,9 @@ fn opening_pairs(q: &Q, f: Id<Function>) -> Vec<OpeningPair> {
 /// (doc 08 §8.2, FR-CHK-019, D-13).
 ///
 /// For each function with an opening pair whose upstream side (by the flow) is the potential `p` of type N or PEN:
-/// it is accepted when the function also opens a pair whose upstream type is L, L1, L2 or L3 (its poles are one
-/// mechanism: a two- or four-pole breaker or switch opens phase and neutral together, whatever its definition's
-/// `switches_n_with_l` says), or when another function of its device opens such a pair and the device's poles open
+/// it is accepted when the function also opens a pair whose upstream type is L, L1, L2 or L3, or that has no type
+/// (a phase named on the page without a definition; its poles are one mechanism: a two- or four-pole breaker or
+/// switch opens phase and neutral together, whatever its definition's `switches_n_with_l` says), or when another function of its device opens such a pair and the device's poles open
 /// the line of every load the N pole feeds (a 1P+N breaker drawn as a phase pole and a neutral pole; not a relay
 /// whose other contact switches another load's line); a neutral-isolating terminal (`n_isolation`) is an info; otherwise an
 /// error. The loads are the devices with a CP in the downstream potential whose line CPs lie in a potential the
@@ -2094,10 +2094,12 @@ impl Rule for NSwitching {
             };
             let flags = q.fndefs().get(function.def).map(|d| d.item.flags.clone());
             let isolating = flags.as_ref().is_some_and(|x| x.n_isolation);
+            // A pole whose upstream is a line, or a conductor that carries no type at all (phases drawn with a
+            // name only, no definition), opens the phase: only a type other than a line (N, PE, M…) says it is not.
             let line_pole = |pairs: &[OpeningPair]| {
                 pairs
                     .iter()
-                    .any(|x| final_type(q, x.up).as_ref().is_some_and(is_line))
+                    .any(|x| final_type(q, x.up).as_ref().is_none_or(is_line))
             };
             let opens_line = line_pole(&pairs);
             // The poles of a device drawn as one function per pole (a 1P+N breaker's phase pole and neutral pole) are

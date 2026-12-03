@@ -543,7 +543,7 @@ references and adds overcurrent coordination (I_b ≤ I_n ≤ I_z, EW-EN60204-00
 for each function f, for each PassThrough pair p = (u, d, opens = true) of f.def.internal:
   P_up = upstream side of p (potential_flow)
   if ptype(P_up) ∈ {N, PEN}:
-     ok = f has an opening pair whose upstream type ∈ {L, L1, L2, L3}   // its poles are one mechanism
+     ok = f has an opening pair whose upstream type ∈ {L, L1, L2, L3, none}   // its poles are one mechanism
        or (another function of f's device has one and loads(P_d, S) = ∅, S = the downstream potentials of all
            the device's opening pairs)   // a 1P+N breaker drawn as a pole per function
      if f.def.flags.n_isolation: report info "N isolating terminal" and continue
@@ -561,7 +561,10 @@ for each function f, for each PassThrough pair p = (u, d, opens = true) of f.def
   S56 is reported: pair 13–14 opens N-55 into N-55S, and E56:X2 stays on L-55.
 - **Not reported:** S51 (2-pole, opens L as well) and the MCBs -101F1 and F55 (1P+N). A function that opens a line
   pair as well switches its neutral with it (its poles are one mechanism), so a two- or four-pole breaker or switch of
-  any definition is accepted, flag or not; the starter `ew.fn.mcb-1pn` sets `flags.switches_n_with_l`. The message says why and what to do: "-1F1 opens the neutral N → N/1F1:4 without
+  any definition is accepted, flag or not; the starter `ew.fn.mcb-1pn` sets `flags.switches_n_with_l`. A pole whose
+  upstream potential has no type counts as the phase: phases drawn with a name only (interruption points L1–L3, no
+  potential definition) beside a defined N are the common case, and only a type other than a line says that the
+  other pole is not one. The message says why and what to do: "-1F1 opens the neutral N → N/1F1:4 without
   the phase: what is behind it stays live while it looks switched off. Put the contact in the phase, or use a device
   that opens phase and neutral together, such as a two-pole breaker."
 - **Message:** "T55 switches the neutral N-55 → N-55T; load E55 stays connected to L-55." There is no automatic

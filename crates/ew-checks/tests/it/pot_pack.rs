@@ -548,6 +548,78 @@ fn relay() -> Model {
     fx.build()
 }
 
+/// A 1P+N breaker of one's own, as the starter's: pole 1→2 for the phase, pole N→N with the neutral role, and the
+/// flag that it opens N with the phase.
+const FNDEF_1PN: u128 = 0x50b;
+const SYM_1PN: u128 = 0x51b;
+
+/// A supply whose phase carries no type (named on the page only, no definition), whose N is defined, through the
+/// breaker `def` (phase pole 0→1, neutral pole 2→3) to the load -K4098 (CP 1 phase, CP 0 neutral). With
+/// `phase_pole` false the load's CP 1 is on the supply's phase directly. `n_first` wires the neutral before the
+/// phase (the lower connection IDs).
+fn untyped_phase(def: u128, sym: u128, phase_pole: bool, n_first: bool) -> Model {
+    let mut fx = base(&none());
+    fx.fndef_with(
+        FNDEF_1PN,
+        SYM_1PN,
+        &[
+            (0, "1", Value::Null),
+            (1, "2", Value::Null),
+            (2, "N", json!({"potential_role": "n"})),
+            (3, "N", json!({"potential_role": "n"})),
+        ],
+        &json!([
+            {"a": 0, "b": 1, "kind": {"pass_through": {"opens": true}}},
+            {"a": 2, "b": 3, "kind": {"pass_through": {"opens": true}}},
+        ]),
+        &json!({"flags": {"switches_n_with_l": true}}),
+    );
+    fx.func_of(0x1001, FNDEF_SUPPLY, SYM_SUPPLY, P1); // CP 0 N, CP 1 the phase
+    fx.func(0x1002, P1); // the load
+    fx.func_of(0x1003, def, sym, P1);
+    let (n, phase) = if n_first { (0x2001, 0x2003) } else { (0x2003, 0x2001) };
+    fx.conn(n, P1, cp(0x1001), Ep::Cp(0x1003, 2), &none());
+    fx.conn(n + 1, P1, Ep::Cp(0x1003, 3), cp(0x1002), &none());
+    if phase_pole {
+        fx.conn(phase, P1, Ep::Cp(0x1001, 1), cp(0x1003), &none());
+        fx.conn(phase + 1, P1, Ep::Cp(0x1003, 1), Ep::Cp(0x1002, 1), &none());
+    } else {
+        fx.conn(phase, P1, Ep::Cp(0x1001, 1), Ep::Cp(0x1002, 1), &none());
+    }
+    fx.def(0x5001, cp(0x1001), &n_def());
+    fx.build()
+}
+
+#[test]
+fn pot013_a_phase_without_a_type_is_the_phase_of_its_pole() {
+    rule_table(
+        "EW-POT-013",
+        vec![
+            Case::silent(
+                "a 1P+N breaker of one's own, the neutral wired first",
+                untyped_phase(FNDEF_1PN, SYM_1PN, true, true),
+            ),
+            Case::silent(
+                "a 1P+N breaker of one's own, the phase wired first",
+                untyped_phase(FNDEF_1PN, SYM_1PN, true, false),
+            ),
+            Case::silent(
+                "a two-pole breaker without the flag",
+                untyped_phase(FNDEF_2P, SYM_2P, true, true),
+            ),
+            Case::reports(
+                "a 1P+N breaker whose phase pole is left out opens the neutral alone",
+                untyped_phase(FNDEF_1PN, SYM_1PN, false, true),
+                |c, f| {
+                    assert_eq!(f.len(), 1, "case {c}: {f:#?}");
+                    assert_eq!(f[0].severity, Severity::Error, "case {c}");
+                    assert_eq!(f[0].discriminator, "pair:2-3", "case {c}");
+                },
+            ),
+        ],
+    );
+}
+
 #[test]
 fn pot013_cases() {
     let flags = json!({"switches_n_with_l": true});

@@ -185,7 +185,7 @@ continuation through -X1031:1). Overview connections never take part.
 - **Type:** the definition's type; else the `potential_role` of member CPs (PSU "+" → L+, "−" → M, a PE pin → PE);
   else the type propagated across a `PassThrough` pair from the upstream potential. Passing a pair with
   `opens: true` sets `switched`. T55's contact 5–3 is `PassThrough{opens: true}`, so N-55T (T55:3, E55:N) is
-  "N, switched", and EW-POT-013 reports D-13 unless the FnDef declares `switches_n_with_l` (FR-CHK-019).
+  "N, switched", and EW-POT-013 reports D-13 unless the function also opens the phase (doc 08 §8.2, FR-CHK-019).
 - **Conflicts** (two types, two voltages, PE joined to M without a bond) are findings, never silent merges
   (FR-CHK-028).
 
