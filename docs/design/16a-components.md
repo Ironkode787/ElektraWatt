@@ -97,8 +97,15 @@ shows the same accent in both. Pending or muted rows use `color.text.tertiary` a
 takes a click, a right-click and a drag, its indent and the room beside a short title included: a row that drags (an
 unplaced device, a gland, a page, a channel) drags from anywhere on it. A double click on a row does what Enter does
 (`navigator.open`, the row's Go to): its place on its page, a finding's place (or where it is mended), the placing of
-an unplaced row, a group's rows shown or hidden; a row with nothing to open says that it is drawn on no page. In a
-navigator's table a double click edits a cell that is typed into and opens the row on any other.
+an unplaced row, a group's rows shown or hidden; a row with nothing to open says that it is drawn on no page.
+
+**In a table, a link goes and a value is edited.** A cell in the link colour names a thing: the row's first cell names
+the row's own (a channel's address, a terminal, a wire's number, a tag), and others name what the row points at (a
+channel's target, its module, a page, a part). A double click on such a cell, or Enter with the cursor on it, goes to
+that thing (§6.7; the Go to of [16](16-ux-ui.md) §3.5). Every other cell holds a value: a double click on it edits
+it where it is typed into, and opens the row where it is not. F2 and typing edit any cell that is typed into, a link
+cell too, so a channel's address or a terminal's number is still changed in its cell. One rule for every table of
+the window: the navigators in table mode, the PLC grid, the strip editor, the station view's tables.
 
 **A single click on a page row opens that page** in the focused
 canvas tab, as a double click does (which still opens); Ctrl-click and Shift-click mark rows without opening, so a
@@ -111,7 +118,7 @@ selection of pages is made without leaving the page on show.
 Header row 24 px on `color.surface.sunken`, `type.small` SemiBold in `color.text.secondary`, sticky, with a
 `color.border.subtle` line under it and a sort indicator icon; body rows `size.row` in `type.small` with `space.4`
 cell padding and one 1-px `color.border.subtle` line under each row; cells that name an object are links in
-`color.accent`; no vertical lines,
+`color.accent`, the row's first cell among them, and a double click or Enter on one goes to what it names (§6.6); no vertical lines,
 no zebra stripes (the line and the hover are enough at this density); numbers right-aligned with tabular digits;
 editable cells show a field on focus or double-click; the selected row takes the Selected state; the focused cell a
 focus ring.
@@ -390,16 +397,16 @@ thing; one that cannot run now is disabled with its reason, as the command row's
 |---|---|
 | A connection point | Mark not used, or Mark used |
 | One wire | Route, Wire annotation, Define potential…, Cable… (a core's own cable), Show wire numbers on the pages (checked when on) |
-| Several selected wires | Make cable from the selection… |
+| Several selected wires | Make cable from the selection…, Renumber these wires… |
 | A junction | Define potential… |
 | An interruption point | Supply comes in here… (Remove the supply mark on a marked point), Go to partner (its cross-reference's cell; disabled while it has none or the point is external), Direction: Source, Direction: Target (the current one checked), Continue on page… |
 | Several interruption points | Supply comes in here… for them all |
-| A terminal | Add terminal (its strip, its own kind, the next free number, floating at the pointer), Edit strip, Define potential… |
-| Several selected terminals | Choose part… for them all, Bridge terminals (two of one strip), Spacing… |
+| A terminal | Add terminal (its strip, its own kind, the next free number, floating at the pointer), Bridge terminals (greyed with "Select two or more terminals of one strip"), Take out of the bridge (a terminal a bridge joins), Swap sides, Edit strip, Define potential… |
+| Several selected terminals | Bridge terminals (two or more of one strip; the entry says what it will do, "Bridge terminals 1 and 3 (passes 2)"), Take out of the bridge, Choose part… for them all, Swap sides, Spacing… |
 | A symbol of a device | on a coil Add contact per free contact of its device by name (each floats its symbol; disabled with the way round when there is none), on a contact Go to coil; Join device… where another device can take its function (a contact a relay's or a contactor's, a function a device that lists it unplaced; never otherwise); Choose part…; Edit symbol (disabled with the reason a symbol can only be copied), Copy and edit; Define potential… on a symbol of one connection point |
 | A placement of a panel page | Turn, Flip, Lock or Unlock, Delete (and nothing general) |
 | The frame or the title block | Title block fields…, then an empty spot's entries |
-| An empty spot | Paste, Paste in place, Page properties, New page…, Show wire numbers on the pages (not on a panel page) |
+| An empty spot | Paste, Paste in place, Page properties, New page…, Show wire numbers on the pages and Renumber this page's wires… (neither on a panel page) |
 
 After an object's own entries come the general ones, where they can apply:
 

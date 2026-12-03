@@ -275,7 +275,13 @@ has shown, and arrival on a page restores the tab's remembered viewport, else fi
 cross-reference, Go to, the navigator's Open) pushes the current page and viewport on the back list and clears the
 forward list; a jump to the page and viewport already shown records nothing; Alt+Left and Alt+Right restore the exact
 view, and a fitted entry refits to the pane. A jump to a point zooms to at least twice the fit of the target page and
-centres the point. `cycle_tabs_with_keyboard` is false (§3.4).
+centres the point. **Every Go to lands on its thing.** Wherever the window goes to a thing (a row's Go to and its
+double click, a link in a table or in Properties, a finding's jump, the command search, a button of the canvas's
+"Not on this page" line), it is a jump to the thing's place: the page opens with the thing in the middle of the part
+of the page view that is on show, the thing is selected, so that Properties shows it, and the **locate ring** marks
+it, the accent's colour drawn round the thing's bounds, 2 px with a soft halo, for 1.5 s on the window's clock or until
+the next press. A thing with no symbol of its own to select (a channel, a clamp) is ringed at its place, a channel at
+its pin on its card, and Properties shows its record. Nothing lands at a page's top with nothing marked. `cycle_tabs_with_keyboard` is false (§3.4).
 
 ### 3.6 Status bar
 

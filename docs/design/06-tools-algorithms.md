@@ -249,6 +249,11 @@ proposals(rep_ghost):
 A terminal's CP never proposes a CP of a terminal of its own strip: two terminals of one strip are joined by a bridge,
 never by an autoconnected wire.
 
+**Which side of a terminal a proposal lands on** is [08](08-connections-terminals-cables.md) §6.3's. The proposal is the
+facing end, as above. Where the terminal has no connection yet and the wire's other end asks for the other side, the
+commit turns the terminal, and the unwired terminals of its strip in its row, in the same undo step; the stub's end
+carries a chip with the clamp and its side while the part is on the pointer.
+
 - **On placement**, accepted proposals are committed by default; Alt suppresses them for one placement.
 - **On move**, proposals for free CPs are shown and committed with the move; Alt at the release suppresses them and
   `C` turns the behaviour off or on for the session (FR-CON-004).
@@ -269,12 +274,9 @@ setting.
 
 Dropping a symbol with two facing CPs onto connection W (between A and B) replaces W by W′ (A → c1) and
 W″ (c2 → B):
-- the part toward the From end of W's physical wire (doc 08 §3.8, the end its number is counted from, as the
-  drawing stood before the drop) keeps W's UUID, so the original wire number and a frozen number stay with it
-  (FR-NUM-023); a derived number is counted from the From end, so it stays on that part too unless the part's new
-  To end moves it in the count (§5.2 of doc 08). W′ keeps the UUID where the From end cannot be told;
-- the other part gets a new UUIDv7 and, with online wire numbering on, the next number of the scheme (FR-NUM-019);
-  otherwise it stays unassigned and prints "?" (FR-NUM-021);
+- the part toward the From end of W's physical wire (doc 08 §3.8, as the drawing stood before the drop) keeps W's UUID
+  and with it the wire's number (FR-NUM-023). W′ keeps the UUID where the From end cannot be told;
+- the other part gets a new UUIDv7 and the next free number of its page (doc 08 §5.3);
 - both keep W's overrides (FR-CON-008);
 - the preview names both resulting wires (FR-CON-008).
 

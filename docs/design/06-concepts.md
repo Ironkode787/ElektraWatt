@@ -161,8 +161,9 @@ height, or of the frame a page prints on:
 
 - prints anew every cross-reference into the frame's pages (§2.8), the cursor's cell, Go to and the cell columns of
   the lists;
-- re-orders the wire numbers of a page where two wires are told apart by their cells ([08](08-connections-terminals-cables.md)
-  §5.2: page, then the cell, column before row); a frozen number keeps its own;
+- changes no wire's number: a number is kept once given ([08](08-connections-terminals-cables.md) §5.3); only the
+  order in which Renumber wires would give numbers follows the cells (§5.2 there: page, then the cell, column before
+  row);
 - prints anew a tag of a numbering scheme that prints `{column}` or `{row}` ([03](03-domain-model.md) §8.2), and a
   potential's fallback name, which is its first point by page and cell;
 - renumbers no device: a counter is stored, and online numbering orders by cell only the devices one transaction

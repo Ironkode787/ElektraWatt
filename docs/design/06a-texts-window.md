@@ -315,7 +315,8 @@ draft); when nothing is left to apply the card closes with `toast-arrange-none-l
 - **Connecting on placement and on a move** stays as it is: straight wires between pins in line, shown before the
   part is set down, never changing a connection. It needs no router. The placement's toast names the wires it made
   after what it placed, "Placed -101K2 at 101-E4 and connected 13 to -101K1:14", two or more by their count and the
-  first ("… and connected 3 wires: 13 to -101K1:14 and 2 more"), a terminal's by the terminal, and ends with the way
+  first ("… and connected 3 wires: 13 to -101K1:14 and 2 more"), a terminal's by the terminal, its clamp and, where the strip's sides are told apart, its side ("… and connected BK to
+  -X1041:3/b, its field side", [08](08-connections-terminals-cables.md) §6.3), and ends with the way
   to place without them ("Alt+Click or Ctrl+Enter places without connecting"); a Terminal… row names the wires of
   all its terminals. That toast has a key of its own, so the next placement's toast leaves it up, and the next
   placement that made wires adds its sentence to it.

@@ -151,8 +151,8 @@ and Drawn (Yes, No) for both. The paper and the title block keep their size: the
 width and the rows its height, each an exact step ([06](06-schematic-editor.md) §5.1). A count of 1 to 100 and a first
 number of 0 to 999 are taken, anything else is refused under its row in words. The page in view shows the new columns
 at once, and the Preview tab lists what prints differently ([06](06-schematic-editor.md) §2.4): every cross-reference
-into the pages of the frame ("103-C1 → 103-B1", with its page), every wire number whose order changes, every tag of a
-numbering scheme that prints a column or a row. Apply writes it as one undo step (`frame.set_grid`); Cancel leaves the
+into the pages of the frame ("103-C1 → 103-B1", with its page) and every tag of a
+numbering scheme that prints a column or a row; no wire's number changes with a frame ([08](08-connections-terminals-cables.md) §5.3). Apply writes it as one undo step (`frame.set_grid`); Cancel leaves the
 frame as it was. The title block's height is the block's, as its cells are: what a person changes is "the title
 block", and the card says every change shows on each page that prints it. So every frame that names the block takes
 the new height from its own rows, and the block ends where it ended on each (the cover's, the list pages' frame and

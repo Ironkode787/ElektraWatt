@@ -108,9 +108,10 @@ repository (asked); build and verify the archive; tag `ew/rev/<label>`; stamp Re
 failure leaves the revision Open with no archive or tag referenced.
 
 **Sign-off and freeze.** The gate compares `sign_off.content_digest` with the saved generation *before* the freeze
-(step 2), and the freeze transaction then changes stored files (frozen numbers in `Connection.number`). The freeze
+(step 2), and the freeze transaction then changes stored files (frozen tags; a wire's number is stored from the moment it is
+given, [08](08-connections-terminals-cables.md) §5, and needs no freeze). The freeze
 may therefore not change any printed value: the gate has already required fresh committed routes (EW-LAY-011 is an
-error at release), so "bring routes up to date" is a no-op, and `FreezeNumbers` only marks derived numbers as
+error at release), so "bring routes up to date" is a no-op, and `FreezeNumbers` only marks derived tags as
 frozen. EW asserts that every page digest (§5.6) is equal before and after the freeze and aborts the release
 otherwise. The sign-off keeps the approved digest; `ReleaseRecord.content_digest` is taken at generation g, after
 the freeze.

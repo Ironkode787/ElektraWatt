@@ -46,7 +46,7 @@ flowchart LR
   end
   A --> D
   WP & WN & TR & CR --> O["Display lists, reports 903-909,<br/>checks, SQL api_v1, production package (1.0)"]
-  N["ew-commands normalisers (registry: 06 §3.2):<br/>junction clean-up, clamp pick, conductor assignment,<br/>number transfer, online numbering"] -.-> A
+  N["ew-commands normalisers (registry: 06 §3.2):<br/>junction clean-up, a wire's own values,<br/>conductor assignment, wire numbering"] -.-> A
 ```
 
 ---
@@ -89,7 +89,7 @@ The members of each record, with what each holds, are its struct in `ew-schema` 
 | `Strip` aspect | A; shard |
 | `Cable` aspect | A; shard |
 | `Conductor` | A; the cable's shard |
-| `ColourProfile`, `SizeProfile`, `WireNumberingScheme` (§4.2, §5.2) | A; in `ProjectSettings` (`project.jsonl`), record shapes in [03](03-domain-model.md) §5.1 |
+| `ColourProfile`, `SizeProfile` (§4.2) | A; in `ProjectSettings` (`project.jsonl`), record shapes in [03](03-domain-model.md) §5.1 |
 | `CpDef` (library) | L; [07](07-symbols-parts-macros.md) §2.4 |
 | `FnDef` (library) | L |
 
@@ -106,24 +106,26 @@ stand-in for single-line power lines, FR-CON-044), or an internal link between C
 template that no FnDef declares. A single-line connection of several conductors, excluded from nets and mapped onto
 multi-line connections, is 1.0 (FR-CON-029). The members of a bridge (`BridgeSpec`), a clamp key, a strip's terminal
 groups and field side, a potential's environment (its earthing among them) and a wire's overrides (its manual
-`length`, which works without a layout space, moved by the number-transfer normaliser of §5.1) are the structs of
+`length`, which works without a layout space and goes with its wire, [06](06-schematic-editor.md) §3.2) are the structs of
 `ew-schema`, and the stored forms are the generated schemas (`schemas/0.1/`).
 
 - **No connection for PLC bindings.** A channel binds the coil's non-physical CP directly (`Channel.binding`,
   [10](10-plc-and-bus.md) §3.3), so wire lists and length calculations have nothing to exclude. `Internal` is kept
   for the other device-internal links: links between CPs of two functions of one part, declared by the part's
   function template ([07](07-symbols-parts-macros.md) §2.5), which no single FnDef can declare.
-- **`BridgeSpec.group`** makes a multi-pole comb one object. The Bridge connections of one group lie on one strip,
-  between consecutive `seq` values on one shaft. Only the first connection carries the bridge part. It is stored in
+- **`BridgeSpec.group`** makes a multi-pole comb one object. The Bridge connections of one group lie on one strip
+  and one shaft, each between two terminals the bridge joins; a terminal between them that it does not join is
+  passed (§6.5). Only the first connection carries the bridge part. It is stored in
   `overrides.wire_part` as in [03](03-domain-model.md) §11, but read as level-6 intrinsic data, because no profile
-  level applies to bridges. Reports print one row per group and the BOM counts the part once per group. The
-  strip editor creates BR1 (-X1031:1–4) as three connections 1–2, 2–3 and 3–4 with group 1.
+  level applies to bridges. Reports print one row per group and the BOM counts the part once per group. Bridge
+  terminals makes the sample's BR1 (-X1021, 1 to 4) as three connections 1–2, 2–3 and 3–4 with group 1, and a bridge
+  of 1 and 3 over 2 as one connection 1–3.
 - **`ClampKey`.** Wires end on clamps. Plug-in bridges end on shaft CPs. Rail-bonded PE terminals have a rail-foot
   CP for carrier bonding at 1.0. A shaft and a rail foot are joined to the level's clamps by FnDef `Short` links.
   A terminal whose part has no shaft, or that has no part yet, is bridged at
   the lowest side-1 CP of its function definition, so bridges can be drawn before parts are chosen; Bridge terminals
-  (`strip.bridge`, on the Draw tab) draws the chain over two or more selected terminals of one strip (consecutive in `seq` order) in one
-  undo step, one `connection.draw` for a pair and one `connection.draw_many` for a longer chain ([06](06-schematic-editor.md) §3.1).
+  (`strip.bridge`) draws the chain over the selected terminals of one strip in their `seq` order, passing the
+  terminals between them that are not selected (§6.5), in one undo step, one `connection.draw` for a pair and one `connection.draw_many` for a longer chain ([06](06-schematic-editor.md) §3.1).
   A bridge between terminals
   without a part shaft is stored as a plug-in bridge on shaft 1 at their lowest side-1 CPs.
   **A bridge joins terminals, not CPs**, for every editor rule: two
@@ -149,7 +151,7 @@ groups and field side, a potential's environment (its earthing among them) and a
 - **Strip groups** label ranges of terminals. The terminal's own `function_text` holds its printed label ("1+").
   So "1+" is the printed function text and "Pneumatics" is the group label.
 - **`Strip.field_side`** says which terminal side faces the field when a strip is mounted the other way round. The
-  default is Side2 (FR-TRM-012).
+  default is Side2 (FR-TRM-012). Which drawn end of a terminal is which side follows from its first wire (§6.3).
 - **Part data read here** ([07](07-symbols-parts-macros.md) §2.5, levels L1 and L2):
   - clamp data per CP: cross-section ranges, maximum conductors, twin-ferrule permission (FR-CON-028, 1.0);
   - `cable_cores`: core ID, colour, csa, shield, pair, the connector pin per end, a fixed length for pre-assembled
@@ -169,7 +171,7 @@ groups and field side, a potential's environment (its earthing among them) and a
 | CI-03 | A `Bridge` joins two terminal CPs of one strip, or of two strips on the same carrier for saddle bridges (1.0) | S | Reject |
 | CI-04 | Every connection ending at a junction is in its `sequence`, and the reverse. A junction has at least three connections | S | The junction clean-up normaliser restores it in the same transaction. A two-connection junction dissolves into one connection that keeps the lower ID ([06](06-schematic-editor.md) §3.2) |
 | CI-05 | `Core(c)`: the conductor exists. Two connections that are not parts of one physical wire do not use the same conductor | P | Strict rejects. Lenient reports EW-CORE-036 |
-| CI-06 | A Bridge group runs over consecutive `seq` on one shaft, and groups do not overlap on a shaft | P | Strict rejects. Lenient reports EW-TERM-004 |
+| CI-06 | A Bridge group lies on one shaft, and the spans of two groups do not overlap on a shaft; a group may pass a terminal (§6.5) | P | Strict rejects. Lenient reports EW-TERM-004 |
 | CI-07 | `Overview` and `SingleLine` connections never take part in nets (FR-CON-002, FR-CON-029) | S | — |
 
 Moving representations never changes an endpoint. Only routes follow (FR-CON-004). Connectivity therefore never
@@ -248,7 +250,7 @@ drag uses `page_local_nets` only.
 |---|---|---|---|
 | Net, signal | minimum member CP ID | moves, renumbering, property edits, edits elsewhere | the minimum member leaves the set |
 | Potential | minimum `PotentialDef` ID among its definitions, else the minimum member CP ID | the same, plus adding or removing other members | its last definition is removed, or the potential is split away from it |
-| Physical wire | ID of its carrier connection (§3.8) | moves, route edits, renumbering, adding unrelated wires | the carrier connection is deleted or the decomposition changes (§5.1 moves its number) |
+| Physical wire | ID of its carrier connection (§3.8) | moves, route edits, renumbering, adding unrelated wires | the carrier connection is deleted or the decomposition changes (its number goes with the wire, §5.3) |
 
 This is the rule of [03](03-domain-model.md) §9.4 and the ARCH §6.4 `PotentialId`. Taking the
 minimum definition ID keeps the identity when a user adds a second, equal definition symbol. The IDs key the

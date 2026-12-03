@@ -41,7 +41,6 @@ classDiagram
     +ip_pairing: IpPairing?
     +formatting: Formatting
     +numbering: NumberingSettings
-    +wire_numbering: WireNumberingScheme
     +xref_format: XrefFormat
     +colour_profile: ColourProfile
     +size_profile: SizeProfile
@@ -104,7 +103,7 @@ classDiagram
 | `Project`: master data, parties, supply and settings of one cabinet project | A, one row | `master{description: MlText, long_description: MlText, document_title: MlText` (added: the cover subtitle "Electrical Definition"; appended, since 0.1), `project_ref: Ident, drawing_id: Ident, object_id: Ident, manufacturing_year: u16, created: Date, edited: Date}`; `control_voltage` (V); `rated_consumption` (A); `languages{source, translations}`; `derivation_profile` ("2027.1"); `kind: Schematic \| Basic \| Macro` (FR-PRJ-026); `supply?` (absent in basic and macro projects); `user_prop_defs: Vec<UserPropDef>` (below, FR-PRJ-007); `completed?{date, by, reopen_reason?}` (added, [15](15-checks-revisions-collaboration.md) §5.10); `extra` | Created from a basic project (FR-PRJ-009); the derivation profile changes only by a previewed upgrade (FR-PRJ-011). `edited` has day precision, merges by maximum and feeds the title-block "Saved" cell; there is no stored save time (FR-PRJ-029) | S: exactly one row. Chk at release: drawing id present (FR-PRJ-002) |
 | `Party`: a person or organisation in a role | A, inside `Project` | `role: Customer \| EndUser \| PanelBuilder \| Author \| Checker \| Engineer`; `name: MlText`; `address{street, postcode, city, country}`; `personal_data: bool` (FR-PRJ-024) | Form cells and revisions refer to parties by role (FR-PRJ-003); `project.company.set` writes the first panel-builder party (§5.1) | S: a form cell binds exactly one role (D-30) |
 | `SupplySpec`: the incoming supply | A, value | `phases: u8`, `neutral`, `pe: bool`, `earthing: TN-S \| TN-C-S \| TT \| IT`, `u_nom: Dec3` (V), `frequency: Dec3` (Hz), `origin?{upstream_rating (A), ik_max (kA), source: ExternalRefId}` | Rendered by a format: "1 x 230 VAC + N + PE, 50 Hz" (FR-PRJ-004, FR-PRJ-006) | Chk: frequency 50 or 60 Hz |
-| `ProjectSettings`: named, versioned schemes | A | `identifier_set?: Ident` (EN 81346-2:2009 by default, ADR-0026); `ip_pairing?{mode: Star \| Chain, scope: Project \| Function \| Location}` (the pairing scope of every interruption point, §10); `formatting{date: DdMmYyyy \| Iso8601, decimal_separator: Point \| Comma, tag_case: Sensitive \| Insensitive}`; the schemes of §5.1: `numbering`, `wire_numbering`, `xref_format`, `colour_profile`, `size_profile`, `wire_default`, `frames`; later `checks: CheckSettings` (§19), `fluid{default_tube}` (§15), `workshop: WorkshopSettings` (§17) | Inherited from the basic project, project level wins; exportable as files (FR-PRJ-008) | — |
+| `ProjectSettings`: named, versioned schemes | A | `identifier_set?: Ident` (EN 81346-2:2009 by default, ADR-0026); `ip_pairing?{mode: Star \| Chain, scope: Project \| Function \| Location}` (the pairing scope of every interruption point, §10); `formatting{date: DdMmYyyy \| Iso8601, decimal_separator: Point \| Comma, tag_case: Sensitive \| Insensitive}`; the schemes of §5.1: `numbering`, `xref_format`, `colour_profile`, `size_profile`, `wire_default`, `frames`; later `checks: CheckSettings` (§19), `fluid{default_tube}` (§15), `workshop: WorkshopSettings` (§17) | Inherited from the basic project, project level wins; exportable as files (FR-PRJ-008) | — |
 | `UserPropDef` (added): a project-local property definition (FR-PRJ-007) | A, inside `Project.user_prop_defs`, keyed by `key` | `key: Ident` (snake_case, unique in the project); `label: MlText`; `value_kind: Text \| Number \| Bool \| Date \| Enum{options: Vec<Ident>} \| Quantity{unit: Unit}`; `scope`: a set of `Project \| Page \| Device \| Function \| Connection`; later appended: `default`, `category`, `personal_data: bool` (FR-PRJ-024, 1.0) and the part scope | Values live on the records of a scope as `user_props: Vec<UserPropValue{key, value}>`, keyed by `key`. `value` is encoded like a tech value ([05](05-project-format-and-persistence.md) §3.2): a `Quantity` object, an `MlText` for Text, otherwise a string read by the definition's kind (`Dec3` for Number, `"true"` or `"false"`, the enum option, `"YYYY-MM-DD"`). | P: a value's key is defined, the definition's scope includes the record's kind, and the value parses as the definition's kind |
 | `StructureNode`: one identifier in one aspect tree | A, `structure.jsonl` | `aspect`; `code: Ident` (atomic, FR-PRJ-017); `aliases: Vec<Ident>` (added); `parent?`; `description: MlText`; `order: u32` (defines sort order, FR-PRJ-012) | Pages, devices, layout spaces and external refs point to nodes. UUIDv7. Rename and merge are previewed commands (FR-PRJ-018) | S: parent has the same aspect; tree acyclic. P: code unique among siblings. Chk EW-RDS-002 (FR-CHK-027): a code with prefix characters, such as "J-E-2416", is reported as info in the `drafting` and `full` schemes, not in `pre-delivery` |
 | `StructureAssignment`: which node a page or device belongs to, per aspect | A, value on `Page`, `Device`, `StructureBox` | one slot per aspect: `Inherit \| None \| Node(StructureNodeId)` | Device resolution: explicit slot, else the structure box around its main representation, else the page of its main representation (FR-PRJ-019) | — |
@@ -165,7 +164,6 @@ The "one previewed command" of ADR-0008 amendment 3 has sibling commands for the
 | Member | Shape | In the sample project |
 |---|---|---|
 | `numbering` | `{default: Ident, schemes: Vec<DeviceNumberingScheme>}`, schemes keyed by `key`; `TagSpec.scheme = Named(key)` selects a non-default scheme | default `page-based` |
-| `wire_numbering` | `WireNumberingScheme`, one active scheme | connection-oriented `{page}.{counter}`, scope page, cores not numbered, not printed |
 | `xref_format` | `XrefFormat` | the QET-style preset of [06](06-schematic-editor.md) §2.8 |
 | `colour_profile` | `ColourProfile` | company "DBU/WH 24 V", 15 rows ([08](08-connections-terminals-cables.md) §4.2) |
 | `size_profile` | `SizeProfile` | "0.75/1.5": Control 0.75 mm², Mains 1.5 mm², PE by class |
@@ -189,19 +187,10 @@ The "one previewed command" of ADR-0008 amendment 3 has sibling commands for the
 Counters are not settings. The counter is `TagSpec.counter`, and "next free" is derived from the snapshot (§8.6), so
 no stored counter table exists to merge.
 
-**`WireNumberingScheme`** ([08](08-connections-terminals-cables.md) §5.2, FR-NUM-019 … FR-NUM-021):
-
-| Member | Type and encoding | Default |
-|---|---|---|
-| `key`, `name` | `Ident`, `MlText` | required, empty |
-| `orientation` | `"connection"` or `"potential"` | `"connection"` |
-| `format` | format string with the tokens of 08 §5.2 | required; the sample's `"{page}.{counter}"` |
-| `counter_scope` | `"page"`, `"potential"` or `"project"` | `"page"` |
-| `number_cores` | `bool` | `false` |
-| `online` | `bool`; without it new wires print "?" (FR-NUM-021) | `false` |
-| `display` | `"none"`, `"per_segment"`, `"once_per_page"` or `"both_ends"` (FR-CON-026) | `"none"` (a new project: not printed; the sample prints them, Draw ▸ Connect ▸ Show wire numbers on the pages) |
-
-Format groups, net extension and formula tokens (1.0, 08 §5.2) are later appended members.
+**Wire numbers** have no scheme record. A wire's number is stored on the wire
+([08](08-connections-terminals-cables.md) §5.1); what the pages print of it is two members of
+`settings.extra.drawing` below, `wire_numbering` (each wire its own number, or its potential's code) and
+`wire_numbers` (whether the pages print them).
 
 **`XrefFormat`** ([06](06-schematic-editor.md) §2.8, FR-XRF-001 … FR-XRF-004, FR-XRF-008, FR-XRF-025):
 
@@ -284,22 +273,28 @@ derived marker texts. The per-page marker mode of FR-CON-024 is not built.
 electrical connections to `ew_derive::PageWireNumbers`, and unpaged connections to `ew_derive::connection_wire`).
 `PageWireNumbers` partitions all drawn electrical connections on the page (non-fluid, non-bridge, non-core
 connections carrying at least one numbered wire and having drawn length > 0) into **maximal connected runs** sharing
-the same first wire in numbering order: two segments with the same first wire belong to one run whenever they meet at
+the same first wire in the order of the wires ([08](08-connections-terminals-cables.md) §5.2): two segments with the same first wire belong to one run whenever they meet at
 a shared endpoint (junction or connection point) through segments of that same first wire on the page. **Every wire
 prints once on the page, on a segment it runs through.** A run's first wire prints on one of its runs, one with a
 segment that wire runs alone, else the longest, on that run's single longest drawn segment (ties by `stretch_geom`,
 then `Connection` ID); its other runs print nothing of it, so neither a T-split trunk nor two drops parted by a trunk
 of another wire repeat a number. A wire that is no run's first wire (every segment it runs through on the page
 carries an earlier-numbered wire too) prints on a run that carries it, prints nothing yet and reaches a pin (a drop),
-the longest, on its longest segment there; with no such run it is appended after `", "` (in numbering order) to the
+the longest, on its longest segment there; with no such run it is appended after `", "` (in the order of the wires) to the
 label of the run whose segments carrying it are the longest together. The same page copied prints the same numbers.
 Where wires are drawn along one another (a chain drawn as one line), each number stands on a part of its wire's route
 that no other wire runs along, where one is long enough ([06a](06a-texts-window.md) §5.2). A cable's core prints no
 wire number, and
 `ew_derive::connection_wire` still reports the lead wire of any individual connection when queried directly. It is set
-by `project.settings.set` like the other members (`null`
-removes it), in the window by Draw ▸ Connect ▸ Show wire numbers on the pages and by its checkbox in the Main group of the
-project's Properties, each with a toast that says what it now is for the whole project. It is an additive member of
+by `project.settings.set` like the other members (`null` removes it). **A new project prints no numbers:** whether a
+drawing set carries them is its customer's rule, not the company's, so the setting is no part of a company standard,
+and New project asks for it with one tick, Wire numbers under On the pages, unticked every time. Afterwards a person
+meets the switch where he looks for it, each place the one action `project.wire_numbers`, with a toast that says what
+it now is for the whole project: Draw ▸ Connect ▸ Wire numbers ▸ Show on the pages (checked while on); View ▸ Wire
+numbers, beside Grid; the menus of a wire and of an empty spot; the checkbox in the Main group of the project's
+Properties; and the line under a wire's Wire number row in Properties, which says while they are off that the number
+is not shown on the pages, with Show wire numbers beside it. The transaction that makes a project's first wire while
+they are off says so once, in a toast with the same action; nothing is stored for it, and no dialog asks. It is an additive member of
 this open object (ADR-0011 decision 6): an older build keeps the member in `extra` and prints no numbers.
 
 Not shaped here, and kept in `extra`: `checks`, `fluid` ([11](11-fluid-power.md)),

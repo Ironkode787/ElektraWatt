@@ -214,7 +214,9 @@ a duct's cover), with its part and the part it comes with in Note. The parts lis
 pages of the piece it belongs to (a locknut on its gland's page).
 
 **Then the bridges**, under a heading row Bridges: one row per bridge group, its name, the terminals it joins
-("1 to 4"), its pole count and its part. A bridge is never a wire, a wire record or a machine row (FR-TRM-007). A
+("1 to 4"; "1 and 3, over 2" where it passes a terminal, [08](08-connections-terminals-cables.md) §6.5), its poles
+(the terminals it joins; "2 in 3 places" where it passes one, with the note that there is no contact at 2) and its
+part. A bridge is never a wire, a wire record or a machine row (FR-TRM-007). A
 placeholder part prints TBD and blocks release (FR-CHK-034).
 
 The XLSX and the CSV hold the same rows, the heading rows as `heading` rows as the legend's do; a strip's rows carry

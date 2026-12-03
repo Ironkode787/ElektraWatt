@@ -67,8 +67,8 @@ representations `<folio>-<cell>`; -201U3 sits at level 4, under -201U1. **Connec
 potentials, with the bridges under a group "Bridges"; a connection's drawable is the cell of its first end that is a
 CP drawn on the page; an unnumbered wire reads `<from> <cp> → <to> <cp>`; every wire and core connection appears at
 least once, shared only by junction arms. **Structure identifiers:** aspect groups in the Function and Location roles;
-aliases are filter tokens. **PLC:** a channel's label is its address, else its number; it opens its representation's
-page with nothing selected. **Report blocks:** an embedded block shows its host page as first folio, a page count of 0
+aliases are filter tokens. **PLC:** a channel's label is its address, else its number; it opens at its pin on its
+card, ringed ([16](16-ux-ui.md) §3.5). **Report blocks:** an embedded block shows its host page as first folio, a page count of 0
 and no open target; a block's section is that of its first page.
 
 **Unplaced devices (`NavKind::Unplaced`) — unified tree and table mode.** Lists every mountable unplaced part use of

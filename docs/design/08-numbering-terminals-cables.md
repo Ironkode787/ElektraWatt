@@ -6,87 +6,154 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
 
 ## 5. Wire numbering
 
+A wire's number is given once and stays. It belongs to the wire as a tag belongs to a device: nothing that is drawn,
+moved or deleted elsewhere changes it, a new wire takes the next free number of its page, and one command, Renumber
+wires, puts a page's numbers back in drawing order when a person asks for that. The markers in a built cabinet carry
+these numbers, so a number that moved under a later edit would make the drawing wrong against the cabinet.
+
 ### 5.1 Where the number lives
 
-`Connection.number: NumberSpec = Unassigned | Assigned{counter} | Frozen(Ident)` ([03](03-domain-model.md) §8.7).
+`Connection.number` (`NumberSpec`, `crates/ew-schema/src/connect.rs`) of the wire's **carrier connection** holds the
+number, in one of two forms. Every other constituent of the wire holds none and prints the wire's number.
 
-- **Carrier.** The number of a physical wire is stored on its **carrier connection**. All other constituents stay
-  `Unassigned` and print the wire's number. The number is bound to connection identity, so moves, route edits and
-  splits change it only through the numbering rule (FR-NUM-023, FR-NUM-031). A split keeps the UUID and the number
-  on the `a` part (FR-CON-008, [06](06-schematic-editor.md) §5.3).
-- **Number transfer.** An edit can change which connection carries a wire, for example a junction sequence change or
-  a redrawn IP leg. The number-transfer normaliser then moves the `NumberSpec` to the new carrier of the wire with
-  the same two end CPs, in the same transaction, and with it the wire's `WireOverrides.ends` (the per-end overrides
-  of [13](13-manufacturing-outputs.md) §2.3) and `WireOverrides.length` (a manual length). It rewrites every other
-  record keyed by the old wire ID the same way, such as `Bond.via`. Reordering J1 to
-  (E55:L, F55:2, E56:X2) is the example: W13 keeps its ends F55:2 and E55:L, but its carrier becomes the F55:2 → J1
-  connection, and its number moves there. A number that finds no matching wire stays where it is and is reported as
-  an orphaned wire number (info).
-
-### 5.2 Schemes
-
-A `WireNumberingScheme` holds format groups, an order, a counter scope and an online flag.
-
-| Element | Values | Release |
+| Stored | What it is | What it prints |
 |---|---|---|
-| Orientation | connection-oriented (each physical wire its own number); potential-oriented (one number per potential) | MVP (FR-NUM-019) |
-| Scope with net extension | signal: one number per signal, kept across terminal levels and plug pins | 1.0 (FR-NUM-020) |
-| Tokens | `{page}` `{column}` `{row}` `{counter}` `{subcounter}` `{potential}` `{signal}` `{src_tag}` `{src_cp}` `{dst_tag}` `{dst_cp}` `{prefix}` | `{subcounter}`, `{signal}` and the src/dst tokens at 1.0 |
-| Format groups | selector (circuit class, potential type, connection group, cores yes/no) → format, scope | 1.0 |
-| Counter scope | page, potential, project | MVP |
-| Formulas | sandboxed rhai (FR-NUM-026) | 1.0 |
+| `{"assigned": {"counter": n}}` | the number the program gave the wire (§5.3) | `<page>.<n>`: the folio label of the wire's page, a point, the counter |
+| `{"frozen": "<text>"}` | a number of one's own: typed in Properties or brought by an import (§5.5) | the text as written |
 
-- **Numbering order** (FR-NUM-028): the page of the wire's From end, then the From end's cell (column, then row),
-  then the To end's page and cell (the page first, then column, then row), then, among wires equal in all of these, the From end's CP label, the To end's CP label (natural order, as `cp_label` prints them) and the first route vertex of the From end's constituent read from the From end (y, then x; a wire without one after those with one), and the wire ID only for wires equal in all of them. The cell of an end is
-  the cell of the CP's drawn point on the page of the constituent that ends there, a terminal in a strip segment
-  included (§6.7). Counters are assigned once and stored. `{page}` and `{column}` are tokens
-  evaluated from the From end. A page renumber therefore changes page-based numbers only through its preview, as it
-  does for tags.
-- **Commands.** `NumberWires{scope, scheme, mode: All | Unassigned | NonConforming, include_frozen: false}` is
-  `Cost::Bulk` and runs as a previewed fork (ADR-0008). Online numbering numbers new wires at commit when the scheme
-  sets `online = true`. Otherwise they print "?" (FR-NUM-021).
-- **Excluded.** Bridges are never numbered. Cores are numbered only if the format-group selector includes them.
-- **Display** (FR-CON-026): on each segment, once per page or at both ends, with the text style `wire.number`.
-- **Example** (▲U-33): connection-oriented `{page}.{counter}` (the `{page}` token prints the folio label; it is the
-  one page token of every format), counter scope page, cores not numbered: W1–W34 receive 34 unique numbers (W29 102.10, W33 103.1); ties between wires of
-  equal cells go by what is printed, then by the wire ID. The numbers are derived by the query `wire_numbers` and printed
-  in the wire list; they are not stored (`NumberWires` is not built), and the pages print them with the drawing
-  setting `wire_numbers` ([03](03-domain-model.md) §5.1). Where wires
-  tie on their cells, the query keeps the counter range of the group (`WireNumber::tie`) beside the exact counter.
-- **By potential.** A drawing specification may ask for wire codes by potential: one code per
-  potential (0 V DC D01, 24 V DC D02, AC A01 …), a circuit number in front where a set has several circuits (6A03), every
-  wire carrying its potential's code. The project setting `drawing.wire_numbering: per_potential` (Draw ▸ Connect ▸
-  Number wires by potential; `project.settings.set`, member `drawing`) gives every wire the code of its potential: the potential's name
-  by steps 1 to 2c of §3.5 (a definition's name, an interruption point's, a supply's), exactly as written. *What it is:*
-  the person names the potentials as the specification codes them, circuit number included (`6A03`, `7A03`), and every
-  wire of the potential prints that code; a frozen number still prints in place of the code; EW-POT-015 counts the
-  potential as the unit, so the wires of one potential print one code without a finding, and two potentials of one name
-  are one. *What it is not:* it does not make the codes (D01, D02 in the order of the diagram) nor the circuit number,
-  which the model does not have; it gives no code to a potential named only by its fallback `<tag>:<cp>` (the wire
-  prints none: name the potential), to a protective earth (type PE or PEN: its colour names it) nor to a bond wire,
-  which joins two potentials; and it is not the signal scope of FR-NUM-020, nor `{potential}.{subcounter}`.
-- **Potential-oriented example** (1.0): `{potential}.{subcounter}` with net extension gives W29 and the BN core of
-  -106W1 one number, "24VDC-1.1", because terminal 1 is one signal. The WH core on terminal 2 is in another signal
-  and gets "24VDC-1.2", because bridges bound signals.
+- **The wire's page** is the page of its From end (§3.8); for a wire drawn on one page that is its page. The page is
+  not stored with the number, because the drawing says it: a page that gets another number takes the numbers of its
+  wires with it (§5.3).
+- **A counter is held once on its page.** No two wires of one page hold the same counter, and no wire holds the counter
+  of a number of one's own that prints in the page's form.
+- **Without a number:** a cable's core, which its cable and core name; a bridge (§6.5); a wire that no page draws.
+- **The carrier.** An edit can change which connection carries a wire (a junction's order, a redrawn leg of an
+  interruption point). The number goes with the wire, not with the connection: §5.3 says how a wire is known again
+  after an edit. Records keyed by the wire's ID (`Bond.via`) are rewritten in the same transaction.
+- A fluid line holds its line tag in the same member, kept by its own rule ([11](11-fluid-power.md) §4.2).
 
-### 5.3 Frozen on purpose
+### 5.2 What a wire prints
 
-- **Freezing.** `FreezeNumbers{scope}` turns `Assigned` into `Frozen(text)`. `ReleaseRevision` runs it on request
-  (FR-NUM-011, ADR-0003).
-- **Effect.** Frozen numbers survive renumbering (FR-NUM-022). The numbering report lists each one with its
-  rule-derived value (FR-REP-022), and EW-NUM-002 reports deviations as info (FR-CHK-037,
-  [15](15-checks-revisions-collaboration.md) §4.3).
-- **It prints.** A wire whose carrier holds a frozen number prints it in place of the scheme's: on the page
-  (when the project prints wire numbers), in the wire list, in `api_v1_wire.number`, in Properties' title and Number
-  row. It keeps its place in the count, so freezing one wire renumbers no other. A cable's core and a wire drawn on no
-  page stay unnumbered, frozen or not. Properties' Number row takes the number typed as the page should print it
-  (`6A03`); an empty entry unfreezes, and a text that is no identifier (a tab, a line break) is refused in words.
-- **Import.** A QET `num` imports as a frozen number (FR-IMP-012).
-- **Uniqueness.** The numbering unit is the scheme's scope: a physical wire (connection-oriented), a signal (signal
-  scope) or a potential (potential-oriented). One printed number on two units, or two numbers within one unit,
-  produce EW-POT-015 (error). Under potential orientation every wire of 24VDC-1 legitimately prints the same number.
-  The machine pre-flight EW-MFG-005 ([13](13-manufacturing-outputs.md)) repeats the duplicate test on the export
-  set, for duplicates that the export mapping creates; EW-POT-015 supersedes it per target.
+The project has one of two schemes, a drawing setting apart ([03](03-domain-model.md) §5.1):
+
+- **Each wire its own number**, the default: §5.1's table.
+- **By potential** (`drawing.wire_numbering: per_potential`; Draw ▸ Connect ▸ Wire numbers ▸ Number by potential).
+  A drawing specification may ask for wire codes by potential: one code per potential (0 V DC `D01`, 24 V DC `D02`),
+  a circuit number in front where a set has several circuits (`6A03`), every wire carrying its potential's code. Under
+  this scheme every wire prints the name of its potential by steps 1 to 2c of §3.5 (a definition's name, an
+  interruption point's, a supply's), exactly as written. *What it is:* the person names the potentials as the
+  specification codes them, circuit number included, and every wire of the potential prints that code; a number of
+  one's own still prints in place of the code; two potentials of one name are one. *What it is not:* it does not make
+  the codes nor the circuit number, which the model does not have; it gives no code to a potential named only by its
+  fallback `<tag>:<cp>` (the wire prints none: name the potential), to a protective earth (type PE or PEN: its colour
+  names it) nor to a bond wire, which joins two potentials. The counters of §5.1 stay stored underneath and print
+  again when the scheme is switched back.
+
+**The drawing order** (FR-NUM-028) is the order in which Renumber wires gives numbers (§5.4) and in which a project of
+an earlier version is read (§5.7). It never decides a number at any other moment. It is: the page of the wire's From
+end, then the From end's cell (column, then row), then the To end's page and cell (the page first, then column, then
+row), then, among wires equal in all of these, the From end's CP label, the To end's CP label (natural order, as
+`cp_label` prints them) and the first route vertex of the From end's constituent read from the From end (y, then x; a
+wire without one after those with one), and the wire ID only for wires equal in all of them. The cell of an end is the
+cell of the CP's drawn point on the page of the constituent that ends there, a terminal in a strip segment included
+(§6.7).
+
+**The order of the wires** in the wire list, in the Connections table and wherever one wire of several is taken first
+(the number a shared stretch prints, [03](03-domain-model.md) §5.1) is the page of the From end, then the number in
+natural order; a wire without a number (a cable's core) stands after the numbered wires of its page, in the drawing
+order. After Renumber wires the two orders are the same.
+
+**One number, one wire.** One printed number on two wires, or under the scheme by potential on two potentials, is
+EW-POT-015 (error). The commands keep it from happening (§5.3, §5.5); a file or an import can hold it.
+
+**On the page.** Whether the pages print the numbers is the drawing setting `wire_numbers`, and where a number stands
+on its wire is the page view's rule (both in [03](03-domain-model.md) §5.1), in the text style `wire.number`.
+
+### 5.3 When a number is given, and what keeps it
+
+The normaliser `wire_numbering` ([06](06-schematic-editor.md) §3.2) runs in every transaction that changes the wiring.
+It compares the wires before the command with the wires after it (`ew_derive::wire_changes`, as the normaliser of a
+wire's own values does, [13](13-manufacturing-outputs.md) §2.3), so the rule below holds whatever the command was: the
+Wire tool, a wire made on placing or on a move, a paste, a macro, an import, a script.
+
+| What happens | The wire's number |
+|---|---|
+| A wire is made: drawn, made on placing or on a move, pasted, duplicated, brought by a macro | The **next free number** of its page: one above the highest counter in use on the page. A gap that a deleted wire left is not filled, so a number that was pulled out of a cabinet does not come back on another wire |
+| Its route is edited, the symbols at its ends are moved on the page, the page is routed anew | Stays |
+| One end is put on another pin | Stays: it is the same wire, ended elsewhere |
+| A wire is drawn onto it (a junction), or a junction's order is changed | A wire that still joins the same two pins keeps its number; one that now joins two other pins is a new wire |
+| It is cut in two by a device placed on it | The part that keeps the wire's From end keeps the number ([06](06-schematic-editor.md) §5.3); the other part is a new wire |
+| Two wires become one: the device between them is deleted, a junction dissolves | A number of one's own if one of the two has one, else the lower of the two numbers; the other number is free |
+| It comes to another page: Move to page, cut and paste, a copied page, a change of the page of its From end | Its counter where that is free on the page it comes to, else the next free number there. A wire that stayed where it was never changes for one that arrives |
+| Its page gets another number | The counter stays and the printed number follows the page (`102.9` becomes `103.9`), as a device's tag does; the renumber's preview lists the wire numbers that change with the page |
+| It is deleted | Its number is free |
+
+"In use" counts what prints: a number of one's own in the page's form (`102.20` on page 102) holds its counter, so the
+next free number there is `102.21`. In the sample, two wires drawn from -102E1 to a second lamp take 102.10 and 102.11,
+and 102.8 and 102.9 at -102E1 stay as they are.
+
+### 5.4 Renumber wires
+
+`numbering.renumber_wires {scope, include_frozen}` gives the wires of its scope the counters 1, 2, 3 … of each page in
+the drawing order (§5.2), closing every gap. It is the one thing that changes a number a wire has.
+
+- **Scope:** the selected wires, the pages named, or the project. Counters that wires outside the scope hold on a page
+  are kept clear of.
+- **Numbers of one's own** are left as they are, their counters kept clear of, unless `include_frozen` is set: then
+  they are numbered with the others and are the program's from then on.
+- **In the window** it is `wires.renumber`: Draw ▸ Connect ▸ Wire numbers ▸ Renumber wires…, Renumber these wires… in
+  the menu of selected wires, Renumber this page's wires… in an empty spot's, and the Wire number row's menu in
+  Properties. It opens the bulk preview card at once ([16](16-ux-ui.md) §7.6), on the selected wires where wires are
+  selected, else on the page on show. The scope (The selected wires, This page, The whole project) and the tick Also
+  the numbers typed by hand are controls of the card, and changing one plans the card anew. The card lists every wire
+  whose number changes, the old number, the new one and the wire's two ends, in the order of the new numbers, then the
+  pages; its summary counts the numbers that change and those that stay, and the rows of the wire list and the wire
+  markers that change with them. Apply is one undo step.
+- **After a release.** Nothing is refused. Where the project has a released revision behind it, the card says in one
+  line that the revision was released with these numbers, that the markers in a built cabinet carry them, and that
+  the rework list names every wire to mark anew ([13](13-manufacturing-outputs.md) §3.5).
+- **Under the scheme by potential** the stored counters are renumbered all the same, and the card says that the pages
+  print the potentials' codes.
+- Running it a second time changes nothing.
+
+### 5.5 A number of one's own
+
+- **Typed.** Properties' Wire number row and the Connections table's Number cell take a number typed over the one
+  that stands there. A text in the page's own form with a counter no wire of the page holds (`102.20` on page 102) is
+  taken as that counter. Any other text (`6A03`, `W12`) is the wire's own, stored as written. An empty entry gives
+  the wire the next free number of its page. Refused in words: a text that is no identifier (a tab, a line break),
+  and a number another wire prints, with the next free number named.
+- **It stays** through every edit, through a renumbered page and through Renumber wires, unless that command is
+  asked to take it.
+- **Imported.** A QET `num` and a number of an EPLAN connection list import as numbers of their own (FR-IMP-012); a
+  wire the file gives no number takes the next free one of its page.
+- The numbering report lists the numbers of their own with their wires' ends (FR-REP-022).
+
+### 5.6 What a person sees
+
+- **Properties** has one Wire number row. A number the program gave is a plain value, with no chip, and can be typed
+  over; a number of one's own carries the chip `frozen`; under the scheme by potential the row shows the potential's
+  code with the chip `derived`. Under the row one line says what the person may not know at that moment: that the
+  number stays and Renumber wires… tidies; that a typed number stays through Renumber wires too; or, while the pages
+  print no numbers, that it is not shown on the pages, with Show wire numbers beside it ([03](03-domain-model.md)
+  §5.1).
+- **The Connections table's** Number column is a stored value: upright where a derived column is italic
+  ([16](16-ux-ui.md) §7.1).
+- **The page** marks nothing: every number is kept, so no wire carries a badge for it.
+- **The wire list** is in the order of the wires (§5.2), so a number is found where a reader looks for it, also after
+  wires were added.
+
+### 5.7 A project of an earlier version
+
+Until 0.4.0 a wire stored no counter and printed its place in the drawing order. When such a project is opened, the
+session numbers it once, before anything is shown (`ew-api`, on opening; it needs the drawing order, so it is no step
+of the format's reader): on every page none of whose wires holds a counter, each wire takes the number it printed,
+its place in the drawing order, a wire with a number of its own holding its place as it did; any other wire without a
+number is numbered as a new wire (§5.3). Every wire therefore reads as it did, and from then on it stays. The step is
+no undo step and does not mark the project as changed; the next save writes the numbers. The command line opens a
+project the same way, so an export of an old project prints the numbers the window shows.
+
+The sample's script ends with Renumber wires on the project, so the sample's numbers stand in drawing order.
 
 ---
 
@@ -103,18 +170,21 @@ A `WireNumberingScheme` holds format groups, an order, a counter scope and an on
 - **Terminal CPs** come from the part's CP pattern: level, side, clamp, shaft and rail foot. PT 2.5-TWIN is level 1
   with clamp a on side 1, clamps b and c on side 2, and bridge shafts as its part data declares them (unverified).
   It has no rail foot. PT 2.5-TWIN-PE adds a rail foot.
-- **Which end is which.** Starter terminal symbols `ew.iec.terminal` and `ew.iec.terminal-pe` place Side 1 (`clamp a`,
-  `idx 0`, `fn_cp 0`) at their upper end `[0, -4_000_000]` leaving up (`dir: "up"`; `[0, -2_645_833]` on the QET 10 px
-  grid) and Side 2 (`clamp b`, `idx 1`, `fn_cp 1`) at their lower end `[0, +4_000_000]` leaving down (`dir: "down"`;
-  `[0, +2_645_833]` on the QET 10 px grid), matching strip segments (§6.7: Side 1 up, Side 2 down). Bumping the starter
-  symbol versions preserves existing saved projects' embedded `LibCopy` unchanged. Because a terminal symbol looks the
-  same turned half round (and an older embedded copy or rotated placement may place the sides differently), while
-  terminals are selected, the window names the clamp at each of their drawn ends in a chip on the end's line beyond
-  it, its near edge `space.1` from the end at every zoom, so it covers neither the terminal nor its number beside the
-  lead (`a`, `b`, the letter of the end's label `-X1:1/a`; the overlay label's anchor `Beyond`, which the chip rule
-  leaves where it is); nothing of it prints. The letters show while at most four terminals are selected
-  (more would hide the symbols), and the hint line says which clamp is the internal side, the cabinet's wiring, and
-  which the field side, read from the first selected terminal's sides and its strip's field side (§2.1).
+- **Which end is which.** A strip has an internal side, the cabinet's wiring, and a field side (`Strip.field_side`,
+  Side 2 unless the strip says otherwise, §2.3). On a terminal with the clamps a and b, a is on side 1 and b on side 2.
+  The starter symbols `ew.iec.terminal` and `ew.iec.terminal-pe` draw side 1 (`clamp a`, `idx 0`, `fn_cp 0`) at their
+  upper end `[0, -4_000_000]` leaving up and side 2 (`clamp b`, `idx 1`, `fn_cp 1`) at their lower end
+  `[0, +4_000_000]` leaving down (`[0, ∓2_645_833]` on the QET 10 px grid), as a strip segment does (§6.7); a project
+  keeps the embedded copy it has. A terminal symbol looks the same turned half round, so a terminal drawn alone may
+  stand either way up, and the program turns it to its first wire (§6.3): the end that faces the cabinet's wiring
+  becomes the internal side and the end that faces the field the field side, without the person turning anything.
+  While terminals are selected, the window names the clamp at each of their drawn ends in a chip on the end's line
+  beyond it, its near edge `space.1` from the end at every zoom, so it covers neither the terminal nor its number
+  beside the lead (`a`, `b`, the letter of the end's label `-X1:1/a`; the overlay label's anchor `Beyond`; nothing of
+  it prints; the chips show while at most four terminals are selected). The hint line says where each side is on what is selected,
+  from the strip's wires and its setting (`strip_sides`, §6.3): "-X1011: b (above) is the field side, a (below) the
+  cabinet side". For a row that no wire has reached it adds "not wired yet: the row turns to its first wire"; for a
+  strip whose wires put the field on both sides it says so and names Swap sides.
 - **CP index space of a terminal**. A terminal function is template-origin when its
   device carries a part whose function template declares a function with the same FnDef (and role, if given); the
   template's CP pattern then defines the function's CP indexes and count, not the FnDef: the PT 2.5-TWIN
@@ -196,10 +266,37 @@ A `WireNumberingScheme` holds format groups, an order, a counter scope and an on
     levels apart; the EPLAN importer still lands every level's connections on the first level.
 - **Twin.** On PT 2.5-TWIN two wires on side 2 use clamps b and c. A third wire on side 2 needs a twin ferrule on b
   or c, which the clamp data must permit (FR-CON-028, FR-MFG-006, 1.0).
-- **Where to land a wire (clamp pick).** A wire that ends on a terminal names a clamp. If the drawing leaves it
-  open, the clamp-pick normaliser picks the first free clamp of the drawn side in clamp order and records it as a
-  `cp` endpoint. The pick is never re-run behind the user's back. On -X1031:1 it gives W29 clamp a (side 1) and the
-  BN core of -106W1 clamp b (side 2); clamp c stays free.
+- **Where a wire lands.** A wire that ends on a terminal ends on a clamp. One rule holds for a wire made on placing,
+  on a move and by the Wire tool: **the wire lands on the end it faces or is drawn to, and a terminal that has no
+  connection yet turns so that this end is the right side.**
+  - *The right side* is read from the wire's other end. A device **of the cabinet** (its effective location is the
+    strip's; none on both counts as the same) asks for the internal side. **The field** (a device of another location
+    where both have one, a cable's core, an interruption point where the supply comes in) asks for the field side.
+    Anything else (one of the two has no location) asks for nothing.
+  - *The turn.* A terminal drawn alone, with no connection of any kind, whose facing end is the other side is mirrored
+    across its leads in the same undo step, and with it the terminals of its strip that stand in its row on the page
+    and have no connection either, so that a row faces one way. The symbols read as before; only their ends change
+    places, and nothing else moves.
+  - *No turn.* A terminal that has a connection keeps its turn; a strip segment has side 1 above always (§6.7); a wire
+    whose other end asks for nothing turns nothing. The wire then lands where it faces, and what it landed on is
+    said. The pick is never run again behind the person's back: a wire that becomes a cable's core later stays on its
+    clamp.
+  - *Which clamp of the side.* The first free clamp of that side in clamp order: on a twin terminal b before c.
+  - *What is said.* While a part is on the pointer, the end its stub lands on carries a chip with the clamp and its
+    side ("b · field side", "a · cabinet side"; the clamp alone where the strip's sides are not told apart), the Wire
+    tool shows the same at the end under the pointer, and the toast of a placement names it ("… and connected BK to
+    -X1041:3/b, its field side").
+  - *By hand.* Swap sides in a terminal's menu (`terminal.swap_sides`) exchanges the two sides of the selected
+    terminals: every wire, core and bridge end on a clamp of side 1 goes to the clamp of side 2 of its level and back,
+    and the symbol is mirrored, so nothing moves on the page and the letters at its ends change places. It puts right
+    a strip that was drawn before this rule or wired against it. Refused in words: a terminal that only a strip
+    segment draws (set the strip's Field side in Properties), and a terminal whose wires of one side find no clamp
+    each on the other.
+  - *One reader.* `ew_derive::strip_sides(strip)` says of each side of a strip what its wires make it: the field where
+    a wire on it has its other end in the field, the cabinet's wiring where it has wires and none so, the strip's
+    setting where it has none; and whether the two sides are told apart. The hint, the words on the chips and the
+    wire list's legend ([13](13-manufacturing-outputs.md) §3.1) read it, so the window and the papers cannot say two
+    things of one strip.
 
 ### 6.4 PE terminals
 
@@ -222,10 +319,45 @@ The printed wire list (FR-REP-014) shows bridges as a separate block of rows of 
 `strip_bridges` (§2.3), and `bridge_groups` gives every bridge group of the project with its
 label `BR1`, `BR2` … (numbered over the strips in natural order of the strip tag, then group, then strip ID), which the
 Terminal strips navigator's Bridge column shows. Bridges are never wire rows, never wire records and never in machine files (FR-TRM-007,
-FR-TRM-026, FR-MFG-016). At 1.0
-the strip editor proposes bridges between adjacent terminals of one potential (FR-TRM-008). On a copy of -X1032
-without BR6 it proposes one 5-pole plug-in bridge over 1–5. Strip segments draw the bridges as the familiar vertical
-bus with dots. That drawing is derived from the bridge connections.
+FR-TRM-026, FR-MFG-016).
+
+**Which terminals a bridge joins.** A bridge joins the terminals its connections end on, and it may pass a terminal: a
+fitter links 1 and 3 with a jumper over 2, or with a comb whose pin at 2 is taken out. A terminal the bridge **passes**
+is one of its strip, on its level, that stands between two it joins in the strip's order and that it does not join.
+Nothing is stored for it: the bridge of 1 and 3 is one connection between those two terminals in its group, and
+`strip_bridges` gives per group the terminals it joins and the terminals it passes.
+
+**How a bridge is made.** Bridge terminals (`strip.bridge`) joins the selected terminals of one strip in the strip's
+order, whichever of them stand next to each other: with 1, 2, 3 and 4 selected it joins all four, with 1 and 3 it
+joins those two and passes 2. It stands where a person looks for it:
+
+- in the menu of selected terminals, where its entry says what it will do ("Bridge terminals 1 and 3 (passes 2)");
+- in the menu of the Terminal button on the Draw tab, with Take out of the bridge, Spacing… and Edit strip;
+- as the Bridge row of a terminal's Properties, which reads "not bridged" with the entry beside it, or the bridge's
+  name with what it joins and passes ("BR3 · joins 1 and 3, passes 2");
+- in the Terminal strips table on marked rows: F2 on the Bridge cell, and the rows' menu.
+
+Its message names what was made ("Bridged 1 and 3 of -X1022. The bridge passes 2.") with Undo and, while the bridge
+has no part, Choose bridge part…. Terminals that a bridge joins already are refused with the bridge named ("2 and 4
+are joined already, by BR1 (1 to 4)").
+
+**Taking a terminal out.** Take out of the bridge (`strip.unbridge`) takes each selected terminal out of its bridge:
+the others stay joined, and the bridge passes that terminal from then on. A bridge left with one terminal goes, so
+selecting every terminal of a bridge removes it.
+
+**What the check keeps** (EW-TERM-004, invariant CI-06 of §3.1). A bridge stays on one strip and between terminals; a
+group lies on one shaft; and two groups of one shaft do not reach over each other, because two combs do not fit one
+behind the other in one shaft: the spans from the first to the last terminal of each do not overlap. The finding names
+both groups, and an edit that would make it is refused in those words.
+
+**What the papers say.** The terminal diagram's Bridge column prints the bridge's name on each terminal it joins and
+"BR3 passes" on a terminal it passes (§6.9). The wire list's bridge row and the assembly list name the terminals it
+joins and those it passes ("1 and 3, over 2"; a run of neighbours stays "1 to 4"), and the assembly list gives its
+poles within the places it spans ("2 in 3 places") and notes that there is no contact at a passed terminal
+([13-workshop-lists](13-workshop-lists.md) §6.1). The bridge's part is chosen by the person as before: a comb with a
+pin taken out and a jumper that reaches are each one row with one part, counted once.
+
+Strip segments draw the bridges as the familiar bus with dots. That drawing is derived from the bridge connections.
 
 **A bridge on a schematic page.** Terminals drawn alone in a row with a bridge between them would stand as separate
 terminals, so the page draws the bridge as a jumper bar is drawn in IEC 60617 practice: a line across the terminals
@@ -255,8 +387,8 @@ it joins with a connection dot on each.
   not part of the bridge is crossed without a dot and hopped over, as a wire hops over a wire it crosses: a half
   circle of the crossings' radius (1 mm, [06](06-tools-algorithms.md)) towards the clamps, away from that terminal's
   circle, whether the terminals stand alone or in a strip segment and whether their leads leave up, down, left or
-  right, so the line never reads as joining a lead it passes (the strip's order may set a terminal that is not
-  bridged between two that are). A wire the line crosses without joining it is hopped over the same way.
+  right, so the line never reads as joining a lead it passes (a terminal the bridge passes, or one
+  that the page sets between two of the bridge's). A wire the line crosses without joining it is hopped over the same way.
 - *Each line in its own lane.* Two lines on one line across the leads whose spans overlap (two bridges of one level
   whose terminals the page sets among each other, or a block's two levels) never share it: each stands in a lane of
   its own, so each shows its own dots where it joins and its own hops where it passes. Lane 0 is the half-way place;
@@ -353,12 +485,8 @@ it joins with a connection dot on each.
 reading note once—`Level 1` upper deck, `Level 2` lower deck, `Level 3` bottom deck—whenever any strip in the block
 contains a multi-level terminal): per terminal (and per level of a
 block of several levels) its strip, designation, level, printed label, group, part, potential, the far ends wired to
-side 1 and side 2 (a CP without a side lists on side 1; a core with its cable), its bridge and its state.
-
-Row 1 of folio 904 in the example:
-
-> 1 · "1+" · Pneumatics · PT 2.5-TWIN · 24VDC-1 · used · side 1: -102F2:Out1 (W29), BR1 1–4 · side 2: -201U1:5 via
-> -106W1 BN
+side 1 and side 2 (a CP without a side lists on side 1; a core with its cable), its bridge (the bridge's name on a
+terminal it joins, the name and "passes" on one it passes, §6.5) and its state.
 
 Strip statistics are one value per strip. -X1031 has 20 terminals and 12 spares, its levels and parts. At 1.0 the
 strip length is the sum of terminal and accessory widths (FR-TRM-024).
@@ -528,7 +656,7 @@ p = prevent and r = release.
 | EW-POT-012 | Wires in a ring (a ring in the drawing graph of a net) | FR-CON-005, FR-CON-035 | o | warning |
 | EW-POT-013 | Opening pass-through pair carrying N without the associated L (§8.2) | FR-CHK-019 | o r | error |
 | EW-POT-014 | Physical wire with constituents on different conductors or with conflicting overrides | FR-CHK-057 | o r | error |
-| EW-POT-015 | One wire number on two numbering units, or two numbers within one unit (§5.3) | FR-NUM-019, FR-NUM-020 | o r | error |
+| EW-POT-015 | One wire number on two wires, or under the scheme by potential on two potentials (§5.2) | FR-NUM-019, FR-NUM-020 | o r | error |
 | EW-POT-016 | Override equal to the value below it | FR-CON-025 | o | info |
 | EW-POT-017 | Two definitions with different names in one potential | FR-CON-012 | o r | warning |
 | EW-POT-019 | Cross-section units mixed within one potential (mm², AWG, kcmil) (1.0) | FR-CON-032 | o | warning |
@@ -537,7 +665,7 @@ p = prevent and r = release.
 | EW-TERM-001 | Terminal without designation | FR-TRM-002, FR-CHK-016 | p o r | error |
 | EW-TERM-002 | Duplicate designation within a strip | FR-TRM-002, FR-CHK-016 | p o r | error |
 | EW-TERM-003 | Spare terminal wired on its field side | FR-TRM-009 | o | warning |
-| EW-TERM-004 | Bridge group not consecutive, overlapping, or across strips | FR-TRM-007 | p o | error |
+| EW-TERM-004 | Bridge group across strips, on two shafts, or reaching over another group on one shaft (§6.5) | FR-TRM-007 | p o | error |
 | EW-TERM-005 | `rail_bonded` set on a terminal without any PE CP | FR-TRM-017 | o | error |
 | EW-CORE-031 | Core colour not an IEC 60757 or profile code; a prevent rule, so only a lenient import stores a foreign code such as "BR", with the quick fix "use BN" | FR-CHK-032 | p o r | error |
 | EW-CORE-032 | Core differs from the cable part's core definition | FR-CHK-032 | o r | warning |
@@ -547,7 +675,7 @@ p = prevent and r = release.
 | EW-CORE-036 | Core assigned to two wires, or more assignments than cores (invariant CI-05) | FR-CBL-003, FR-CBL-011 | p o | error |
 | EW-CORE-037 | Shield connected at neither end | FR-CBL-007 | o | warning |
 
-Frozen wire numbers deviating from the scheme are reported by EW-NUM-002 (FR-CHK-037). The
+A wire's number of its own has no rule value to deviate from (§5.5), so no rule compares it. The
 PLC-specific card supply rule EW-PLC-013 supersedes EW-POT-003 at 1.0 (EF-22). The opt-in EW-EN60204 pack
 ([15](15-checks-revisions-collaboration.md) §4.7) includes EW-POT-004, -005, -006, -007 and -010 with clause
 references and adds overcurrent coordination (I_b ≤ I_n ≤ I_z, EW-EN60204-007) over the effective cross-sections of
@@ -662,7 +790,7 @@ shift by the count; the new terminals copy the reference terminal's definition a
 cell cursor in the key column: terminal rows with their symbols and wires as the page's Delete, accessory rows; never
 both at once), move (`terminal.move`: only the sequence values of the changed
 range are permuted, so groups and accessories stay where they are and a moved terminal takes the group of its new
-place), add accessory (one `fields.set` of `strip.accessories`), Bridge terminals and Remove bridge are each one
+place), add accessory (one `fields.set` of `strip.accessories`), Bridge terminals and Take out of the bridge are each one
 command and one undo step; designations never change. A terminal's Properties show its function text as "Printed
 label" and an editable "Group" row. Placing an unplaced terminal from its row (Enter, drag), bridge
 proposals (FR-TRM-008), generate levels and the strip length are not built.
@@ -683,7 +811,7 @@ Report kind names are those of [09](09-reports-forms-output.md) §2.4.
 | Strip overview `terminal_overview` | strip statistics | FR-REP-010 |
 | Cable overview and diagrams `cable_overview_diagrams` (906, `ew export cables`) | `cable_rows` | FR-REP-012, FR-REP-013 |
 | Potential overview `potential_overview` (909) | partition and flow: name, aliases, type, voltage, class, colour, default csa, switched, protected by, bonds, member counts, pages | FR-REP-016 |
-| Numbering report `numbering_report` | frozen numbers with derived values | FR-REP-022 |
+| Numbering report `numbering_report` | frozen tags with their rule's values; wires' numbers of their own with the wires' ends (§5.5) | FR-REP-022 |
 | Cover tables `profile_tables` (folio 1) | profile rows | FR-REP-028, FR-REP-038 |
 | Device connection diagram `device_connection` (1.0) | `function_cps` per device joined with `physical_wires_of` | FR-REP-015 |
 | Load summary `load_summary` (1.0) | `potential_flow` (`protected_by`), the CP role classification of `api_v1_cp.role` (`source`, `through`, `load`, `other`; [17](17-extensibility.md) §6.1, ADR-0017 amendment 3) and the optional part load current per supply CP (`i_load`, [07](07-symbols-parts-macros.md) §2.5) | FR-REP-026 |
@@ -715,7 +843,7 @@ Determinism (NFR-REL-07, FR-NUM-028) has four sources:
 - union-find edges are applied in a fixed key order;
 - every tie is broken by what is printed, then by ID;
 - profiles reject ambiguous rows at load time;
-- numbering order never uses creation order.
+- the drawing order of §5.2 never uses creation order.
 
 The oracle compares memoised results with cold recomputation after every sampled transaction (NFR-REL-08). Pinned
 derivation profiles keep wire numbers and properties byte-identical across EW releases (NFR-REL-09).
@@ -727,9 +855,8 @@ derivation profiles keep wire numbers and properties byte-identical across EW re
 1. **Two wires on one CP pair** are two physical wires with two IDs. The clamp count is 2. They are never merged.
 2. **A wire across one contact** (a jumper over a pass-through) is legal. Both sides join one potential, and flow
    treats the contact as bypassed.
-3. **A junction left with two connections** dissolves into one connection, which keeps the lower ID (CI-04). If the
-   removed connection was the carrier, the number-transfer normaliser moves the wire's number onto the survivor
-   (§5.1).
+3. **A junction left with two connections** dissolves into one connection, which keeps the lower ID (CI-04). The
+   joined wire's number is §5.3's.
 4. **Junction on junction** with disagreeing feed arms is resolved deterministically and reported (EW-POT-011).
 5. **Odd chain-mode IPs.** The unpaired point keeps its wire open-ended. The wire record is marked "open end" and is
    excluded from machine export (FR-CHK-017).
@@ -752,8 +879,8 @@ derivation profiles keep wire numbers and properties byte-identical across EW re
     flagged as a confusable (FR-NUM-016).
 11. **A strip used by mains and control** gives all its PE wires the Mains class. Individual wires can be
     overridden.
-12. **Fallback names.** A potential-oriented number built from a fallback name (`-102F2:Out1`) changes on renumber.
-    The numbering preview lists these, and an info suggests a definition point.
+12. **Fallback names.** Under the scheme by potential a wire of a potential that has only its fallback name prints
+    no code (§5.2): name the potential.
 13. **A machine without company codes** receives the base code through `export_as`. The label keeps the company code.
 14. **QET imports.** A QET junction element (one terminal, three or more conductors) becomes `Junction{Dot, Star}`
     with the info EW-IMP-118 "junction wiring assumed" ([14](14-interop.md) §4.7). "2,5" with a decimal comma parses

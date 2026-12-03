@@ -400,7 +400,8 @@ have none; in a project without a panel layout the wire list prints — and no r
 
 ### 3.4 Order and grouping
 
-The list is in the numbering order. A block may group it by the device or strip of the From end (its `group` member,
+The list is in the order of the wires ([08](08-connections-terminals-cables.md) §5.2): the page of the From end, then the
+number, a row without a number after the numbered of its page. A block may group it by the device or strip of the From end (its `group` member,
 [09](09-reports-forms-output.md) §3.3), with a heading per device, for a shop that wires device by device.
 
 ### 3.5 The rework list

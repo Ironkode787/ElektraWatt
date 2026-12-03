@@ -380,8 +380,7 @@ superseded finding is hidden, and it reappears when the superseding finding goes
 
 | Superseding rule | Superseded rule | For | Source |
 |---|---|---|---|
-| EW-PLC-012 | EW-NUM-002 | PLC addresses | 20 §18.1 |
-| EW-NUM-001 | EW-NUM-002, EW-RDS-001 | Tags, frozen tags | 20 §18.1 |
+| EW-NUM-001 | EW-RDS-001 | Tags, frozen tags | 20 §18.1 |
 | EW-PLC-013 (1.0) | EW-POT-003 | PLC supply CPs (EF-22 supersedes EF-10) | [10](10-plc-and-bus.md) |
 | EW-BUS-001 | EW-CORE-044 | `Tbd` bus addresses | §4.2, [10](10-plc-and-bus.md) §3.10 |
 | EW-PLC-015 | EW-CORE-044 | `Tbd` module start and channel addresses | §4.2 |

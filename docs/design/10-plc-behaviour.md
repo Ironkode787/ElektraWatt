@@ -464,7 +464,7 @@ request. Pack membership and the MVP subset match [15](15-checks-revisions-colla
 | EW-PLC-009 | Channel with address or symbol but no connection, not spare | module | online | warning | 1.0 | FR-PLC-046 |
 | EW-PLC-010 | Data-type width ≠ channel width (Bool on a 16-bit AI) | module | online | error | 1.0 | FR-PLC-046 |
 | EW-PLC-011 | Two modules in one slot; module in a disallowed slot; `Max_Module`; maximum I/O length | station | prevent, online | error | 1.0 | FR-PLC-028 |
-| EW-PLC-012 | Binding or address ≠ part map (discriminators `binding` and `manual`); supersedes EW-NUM-002 (FR-CHK-037) for addresses | module | online | error | MVP | FR-PLC-045 |
+| EW-PLC-012 | Binding or address ≠ part map (discriminators `binding` and `manual`); the one finding for an address that deviates from its rule (FR-CHK-037) | module | online | error | MVP | FR-PLC-045 |
 | EW-PLC-013 | Card supply group unconnected or fed from a wrong potential type (FE on PE); supersedes EW-POT-003 (FR-CHK-030) for PLC supply CPs | station | online | warning | 1.0 | FR-PLC-048 |
 | EW-PLC-014 | Summed output load (coil power from part data) > channel, group, module or feeding-channel rating | station | offline | warning | 1.0 | FR-PLC-048 |
 | EW-PLC-015 | `Tbd` module start or channel address | cfg | online (info), release (error) | error at release | MVP | FR-PLC-013 |
@@ -502,7 +502,7 @@ Q0.2 …) and "open the part's PLC section". Setting the map's confidence to `ve
 reference or the pilot's PLC program, PQ-15).
 
 **One defect, one finding.** Following the supersession table of [15](15-checks-revisions-collaboration.md) §3.6
-(FR-CHK-045): EW-PLC-012 supersedes EW-NUM-002 (FR-CHK-037) for addresses, EW-PLC-013 supersedes EW-POT-003
+(FR-CHK-045): EW-PLC-013 supersedes EW-POT-003
 (FR-CHK-030) at 1.0 (EF-10 → EF-22), EW-BUS-001 supersedes EW-CORE-044 (FR-CHK-034) for bus addresses, and
 EW-PLC-015 supersedes EW-CORE-044 for module starts and channel addresses. EW-PLC-015 covers only module starts and
 channel addresses, so it never reports the bus `Tbd`, and each `Tbd` yields exactly one finding. Every rule ID has

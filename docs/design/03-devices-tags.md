@@ -469,11 +469,11 @@ where -102F1 is missing, a new MCB on folio 102 becomes -102F1.
 
 ### 8.7 Wire numbers
 
-`Connection.number: NumberSpec = Unassigned | Assigned{counter: u32} | Frozen(Ident)`. The printed number is
-derived from the wire-numbering scheme: connection-oriented (`{page}.{counter}`) or potential-oriented
-(`{potential}.{subcounter}` with net extension: one number per signal, §9.3), FR-NUM-019/020. Unassigned
-connections print "?" (FR-NUM-021). The number binds to the connection's identity, so route edits and moves change
-it only through the rule (FR-NUM-023); `FreezeNumbers` converts derived numbers to `Frozen` at release (FR-NUM-011).
+`Connection.number: NumberSpec = Unassigned | Assigned{counter: u32} | Frozen(Ident)`. A wire's number is given once,
+when the wire is made, and stays: `Assigned` holds the counter the program gave, printed after the folio label of the
+wire's page (`102.9`), and `Frozen` a number of one's own, printed as written. Renumber wires is the one command that
+changes a number a wire has; a release freezes nothing, because nothing is derived. The rules are in
+[08](08-connections-terminals-cables.md) §5 (FR-NUM-019, FR-NUM-023).
 
 **Equivalents.** EPLAN: DT `<20010>` (displayed) and full DT, identifier sets, online and offline numbering formats,
 connection numbering with format groups and net extension. QET: `label` element info (a stored evaluated string),

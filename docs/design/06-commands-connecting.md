@@ -46,11 +46,10 @@ the same run.
 `normalise` module lists them), one pass after another until a pass changes nothing. Row 2 records nothing, because
 CPs are derived and only overrides persist. Row 4 numbers within the scope
 (page of the main representation, letter) and skips devices with a terminal aspect, a frozen tag or a scheme other
-than the page-based default. Row 7 splits by an exact integer point-on-route test; W′ keeps its ID and
-number and W″ is new and `Unassigned`. Row 8 keeps, when a junction dissolves, the member that carries an assigned
-wire number (rows 8 and 11, FR-NUM-023); if both members carry different assigned numbers the command is rejected
-rather than losing one. Row 12 leaves every new connection but a fluid line `Unassigned`: no wire-numbering scheme
-runs online. Rows 3, 13 and 14 (N1, N2, N3) are [10](10-plc-and-bus.md) §3.3's; row 3 removes no surplus channel,
+than the page-based default. Row 7 splits by an exact integer point-on-route test; W′ keeps its ID and W″ is new.
+Row 8 dissolves a junction left with two connections into the one of the lower ID. Row 12 then puts every wire's number
+with its wire ([08](08-connections-terminals-cables.md) §5.3): the part of a cut wire that keeps the From end keeps the number, and two
+wires that become one keep one of their numbers, so no command is refused for a number. Rows 3, 13 and 14 (N1, N2, N3) are [10](10-plc-and-bus.md) §3.3's; row 3 removes no surplus channel,
 because FR-PLC-053 removes them only through the preview of the Bulk command `plc.set_module_part` (§3.1). Row 5
 (N-FL-2) is not a normaliser: its counter rule is applied inside `valve.add` and `assembly.attach`, and its push
 insert is not built. Normaliser notices are merged once into the command's outcome.
@@ -83,9 +82,9 @@ and accepted only while its refusal is still under the field on the same revisio
 | 8 | **Junction clean-up** | A junction left with two connections dissolves into one connection; a junction left with one connection is deleted together with it, and the preview lists both (invariant CI-04) | this document; [08](08-connections-terminals-cables.md) §3.1 |
 | 8a | **A wire's own values** (`own_values`) | A transaction that changed the wiring puts each wire's own values back with it, from the states before and after: the same two clamps, the same values; a wire cut or joined keeps what divides and each end at its clamp, but no typed length; each value once, where the wire reads it. Runs after connection split and junction clean-up, whose wiring it reads | [13](13-manufacturing-outputs.md) §2.3 |
 | 9 | **Conductor assignment** | Wires crossed by a cable definition line become cores | [08](08-connections-terminals-cables.md) §7.2 |
-| 10 | **Clamp pick** | A wire ending on a terminal without a clamp gets the first free clamp of the drawn side | [08](08-connections-terminals-cables.md) §6.3 |
-| 11 | **Number transfer** | When an edit changes a physical wire's carrier connection, moves its `NumberSpec` to the new carrier and rewrites records keyed by the old wire ID (`Bond.via`); the wire's values are #8a's | [08](08-connections-terminals-cables.md) §5.1 |
-| 12 | **Online wire numbering** | New wires get the next number of the active wire-numbering scheme when online numbering is on, otherwise they stay `Unassigned` and print "?" (FR-NUM-019, FR-NUM-021) | [08](08-connections-terminals-cables.md) §5.2 |
+| 10 | **Clamp pick** | No normaliser. Where a wire lands on a terminal, and the turn of a terminal that has no connection yet, belong to the commands that make a wire from a proposal or a click (`device.place`, `rep.move`, `connection.draw`), so a script that names a clamp is obeyed | [08](08-connections-terminals-cables.md) §6.3 |
+| 11 | **Records keyed by a wire** | When an edit changes a physical wire's carrier connection, rewrites the records keyed by the old wire ID (`Bond.via`); the wire's values are #8a's and its number #12's | [08](08-connections-terminals-cables.md) §5.1 |
+| 12 | **Wire numbering** (`wire_numbering`) | A transaction that changed the wiring puts each wire's number with it, from the wires before and after: a new wire takes the next free number of its page; a wire that still joins its two pins keeps its number; a cut wire keeps it on the part with the From end; wires that become one keep one; a wire that comes to another page keeps its counter where that is free there. A fluid line is #12a's. Runs after #8a, on the same comparison of the wires (FR-NUM-019, FR-NUM-023) | [08](08-connections-terminals-cables.md) §5.3 |
 | 13 | **Solenoid binding** (N2 = N-FL-3) | Binds each declared solenoid's coil to the channel the part's position map assigns, if that channel is unbound and no channel binds the coil; an existing binding wins, and only the valves and channels of the transaction are considered (FR-PLC-051) | [10](10-plc-and-bus.md) §3.3 |
 | 14 | **Module pin binding** (N3) | Binds a new physical channel to the module pin whose designation the part's channel → pin map gives | [10](10-plc-and-bus.md) §3.3 |
 | 14a | **Bus ports** (N5) | On a new device or a changed bus part, or a bus-port function (FnDef contact kind `bus_port`) added to or moved onto a device with a bus part: the part's ports that no function of the device carries (by interface and label) go in list order to its port-less bus-port functions by ID, address `tbd` (`not_applicable` when passive), the part's termination, no nets. Never rewrites or removes a port; a disagreement gives a notice; a part port without a function seeds nothing. Duplicates are dropped first and unknown buses or roles filtered after, so a newer-format first port drops its whole (interface, label) pair. Runs after `module_pin_binding` | [10](10-plc-and-bus.md) §2.6 |
@@ -387,7 +386,6 @@ installed library's symbol by its key as well as by its address, before its firs
   is one `PageItem::WireMarker{connections}`, whose list order is the printed order ([03](03-domain-model.md) §6,
   FR-CON-039). Colour fields accept only IEC 60757 codes and profile-declared company codes such as DBU
   (FR-CON-019); typing "BR" offers "BN" (D-17).
-- **Wire numbers on the canvas** are derived texts placed by the project's display rule (each segment, once per
-  page or at both ends, FR-CON-026); unassigned connections show "?" (FR-NUM-021). The editor never stores the
-  printed number, so a page renumber or a route edit cannot leave a stale number behind (FR-NUM-023).
-
+- **Wire numbers on the canvas** are texts placed by the page view's rule: each wire's number once on its page
+  ([03](03-domain-model.md) §5.1). The wire stores its counter and the page gives its own number, so a page renumber
+  or a route edit cannot leave a stale number behind (FR-NUM-023).
