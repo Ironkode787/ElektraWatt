@@ -1030,9 +1030,10 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
     } = *tree;
     let is_cursor = cursor == Some(row.key.as_str());
     let mut fix_clicked = false;
-    // The whole row takes a click, not only its text (a click or a right-click beside a
-    // short name must not do nothing). It is registered before the row's widgets, so the chevron, the name and a badge
-    // stay on top of it and it answers in the gaps between them.
+    // The whole row takes a click and a drag, not only its text (a click, a right-click or a drag beside a short name
+    // must not do nothing: a device dragged from its indent onto a panel page was not placed). It is registered before
+    // the row's widgets, so the chevron, the name and a badge stay on top of it and it answers in the gaps between
+    // them.
     let gap_rect = egui::Rect::from_min_size(
         egui::pos2(ui.max_rect().left(), ui.cursor().top()),
         egui::vec2(ui.max_rect().width(), ui.spacing().interact_size.y),
@@ -1040,7 +1041,7 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
     let gap = ui.interact(
         gap_rect,
         ui.scope_id().with(("row-gap", &row.key)),
-        Sense::click(),
+        Sense::click_and_drag(),
     );
     // A pointer's convenience only: the row's node for a screen reader and the keyboard is its name.
     ui.ctx().accesskit_node_builder(gap.id, |n| n.set_hidden());
@@ -1242,7 +1243,7 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
     } else {
         response
     };
-    // The gap's clicks are the row's; the node, the drag and the menu stay the name's.
+    // The gap's clicks and drags are the row's; the node and the menu stay the name's.
     let response = response.union(gap);
     let (level, position, size, expanded, marked) =
         (row.level, row.position, row.set_size, row.expanded, row.marked);

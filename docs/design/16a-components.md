@@ -79,7 +79,9 @@ count badge, "generated" as an icon, "QET" as a caption badge) and the **meta co
 `color.text.tertiary`, tabular digits: a page's folio, a group's child count, a device's page. Group rows (sections,
 structure levels) look like other rows with a folder icon and their child count. The row of the page shown in the focused canvas tab is
 `type.body.strong`. Selected rows take the Selected state; selection synchronisation with the canvas (doc 16 §5.4)
-shows the same accent in both. Pending or muted rows use `color.text.tertiary` and an outline icon.
+shows the same accent in both. Pending or muted rows use `color.text.tertiary` and an outline icon. The whole row
+takes a click, a right-click and a drag, its indent and the room beside a short title included: a row that drags (an
+unplaced device, a gland, a page, a channel) drags from anywhere on it.
 
 **A single click on a page row opens that page** in the focused
 canvas tab, as a double click does (which still opens); Ctrl-click and Shift-click mark rows without opening, so a

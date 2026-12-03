@@ -8,7 +8,7 @@
 
 use crate::support;
 
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT as _, Queryable};
 use ew_viewmodel::ew_api::output::SnapMode;
 use serde_json::json;
 use support::{Tmp, dispatch, on_sample, settle};
@@ -123,4 +123,69 @@ fn a_locked_placement_shows_the_lock_icon() {
     dispatch(&mut h, "layout.unlock_selection", json!({}));
     settle(&mut h);
     assert!(h.state_mut().canvas_host().lock_marks(0).is_empty());
+}
+
+/// The tags placed on the panel page on show.
+fn placed(h: &egui_kittest::Harness<'_, ew_ui::app::App>) -> Vec<String> {
+    h.state()
+        .shell()
+        .panel_tables()
+        .expect("a panel page")
+        .placements
+        .iter()
+        .map(|p| p.tag.clone())
+        .collect()
+}
+
+/// A device's row of Unplaced devices dragged onto a panel page from anywhere on the row, its indent left of the name
+/// included (a run's drag from there placed nothing and said nothing), is placed where it is dropped: on the mounting
+/// plate (902) and on the door (904).
+#[test]
+fn a_device_row_dragged_from_its_indent_is_placed_on_the_plate_and_on_the_door() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "902");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    settle(&mut h);
+    for folio in ["902", "904"] {
+        dispatch(&mut h, "page.goto", json!({ "folio": folio }));
+        support::wait_for_page(&mut h);
+        let tag = placed(&h).first().cloned().expect("a placed device");
+        let id = h
+            .state()
+            .shell()
+            .panel_tables()
+            .unwrap()
+            .placements
+            .iter()
+            .find(|p| p.tag == tag)
+            .unwrap()
+            .id
+            .to_string();
+        dispatch(&mut h, "select.set", json!({ "ids": [id] }));
+        dispatch(&mut h, "edit.delete_selection", json!({}));
+        dispatch(&mut h, "navigator.show", json!({ "kind": "unplaced" }));
+        settle(&mut h);
+        assert!(!placed(&h).contains(&tag), "{tag} unplaced on {folio}");
+        let row = h
+            .get_all_by_role(egui::Role::TreeItem)
+            .find(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with(&tag)))
+            .unwrap_or_else(|| {
+                let rows: Vec<String> = h
+                    .get_all_by_role(egui::Role::TreeItem)
+                    .filter_map(|n| n.accesskit_node().label())
+                    .collect();
+                panic!("the row of {tag}: {rows:?}")
+            })
+            .rect();
+        let indent = egui::pos2(row.left() - 12.0, row.center().y);
+        let canvas = h
+            .get_all_by_role(egui::Role::Canvas)
+            .next()
+            .expect("the canvas")
+            .rect();
+        crate::navigators::drag(&mut h, indent, canvas.center());
+        settle(&mut h);
+        assert!(placed(&h).contains(&tag), "{tag} dragged from its indent onto {folio}");
+    }
+    h.state_mut().shell_mut().shutdown();
 }
