@@ -18,7 +18,7 @@ spreadsheet, the package and the machine file, so they cannot disagree.
 4. [End treatments](#4-end-treatments)
 5. [Markers and labels](13-markers-labels.md#5-markers-and-labels)
 6. [Assembly lists](13-workshop-lists.md#6-assembly-lists), with the
-   consumables summary (§3.6) and the cut lists (§9.3) in [the workshop lists](13-workshop-lists.md)
+   consumables summary (§3.6), the order list (§3.7) and the cut lists (§9.3) in [the workshop lists](13-workshop-lists.md)
 7. [Export profiles](13-package.md#7-export-profiles)
 8. [The production package](13-package.md#8-the-production-package)
 9. [Drilling data, hole tables and cut lists](#9-drilling-data-hole-tables-and-cut-lists)
@@ -495,6 +495,10 @@ is not a page of the drawing set: it compares with a file outside the project.
 ### 3.6 Consumables summary (FR-MFG-049)
 
 In [the workshop lists](13-workshop-lists.md) §3.6.
+
+### 3.7 The order list (FR-REP-025)
+
+In [the workshop lists](13-workshop-lists.md) §3.7.
 
 ---
 

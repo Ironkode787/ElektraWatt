@@ -226,19 +226,21 @@ The built kinds are the files of `ew-reports`' `src/kinds/` (one per kind or fam
 requirement. The cover is no kind: it is the `Cover` form of the drawn `TitlePage` page (FR-REP-038). Specified and not
 built:
 
-| Kind | Report | Row source (ARCH §6.4) | Group | Rel. | Requirement |
-|---|---|---|---|---|---|
-| `terminal_lineup` | Terminal line-up with accessories | strips, accessories | strip | 1.0 | FR-REP-011 |
-| `terminal_connection` | Terminal connection diagram (graphical) | `terminal_rows` | strip | 1.x | FR-REP-043 |
-| `device_connection` | Device connection diagram | `function_cps`, connections | device | 1.0 | FR-REP-015 |
-| `plug_diagram` | Plug diagram and overview | plugs | plug | 1.0 | FR-REP-024 |
-| `mounting_list` | Mounting list (EPLAN `.f32`) | placements ([12](12-panel-layout.md)) | surface | 1.0 | FR-REP-023 |
-| `load_summary` | Load per potential and protective device | part currents, potentials | potential | 1.0 | FR-REP-026 |
-| `order_list`, `manufacturer_list` | Purchasing views | `bom_rows` | supplier | 1.0 | FR-REP-025 |
-| `check_report` | Findings, waivers, packs, disclaimer | `checks` ([15](15-checks-revisions-collaboration.md)) | severity | MVP | FR-CHK-014, NFR-COMP-04 |
-| `thermal_report`, `checklist_*`, `hole_table` | Domain reports | [12](12-panel-layout.md), [13](13-manufacturing-outputs.md) | — | 1.0 | FR-THM-009, FR-MFG-029, FR-MFG-036 … FR-MFG-038 |
-| `assembly_list`, `cut_list`, `consumables` | The workshop lists | [13](13-workshop-lists.md) | strip, group | 1.0 | FR-MFG-016, FR-MFG-030, FR-MFG-049 |
-| `untranslated` | Untranslated texts per language | `MlText` fallbacks | language | 1.0 | FR-I18N-005 |
+| Kind | Report | Row source (ARCH §6.4) | Group | Requirement |
+|---|---|---|---|---|
+| `terminal_lineup` | Terminal line-up with accessories | strips, accessories | strip | FR-REP-011 |
+| `terminal_connection` | Terminal connection diagram (graphical) | `terminal_rows` | strip | FR-REP-043 |
+| `device_connection` | Device connection diagram | `function_cps`, connections | device | FR-REP-015 |
+| `plug_diagram` | Plug diagram and overview | plugs | plug | FR-REP-024 |
+| `mounting_list` | Mounting list (EPLAN `.f32`) | placements ([12](12-panel-layout.md)) | surface | FR-REP-023 |
+| `load_summary` | Load per potential and protective device | part currents, potentials | potential | FR-REP-026 |
+| `manufacturer_list` | The parts by manufacturer | `bom_rows` | manufacturer | FR-REP-025 |
+| `check_report` | Findings, waivers, packs, disclaimer | `checks` ([15](15-checks-revisions-collaboration.md)) | severity | FR-CHK-014, NFR-COMP-04 |
+| `thermal_report`, `checklist_*` | Domain reports | [12](12-panel-layout.md), [13](13-manufacturing-outputs.md) | — | FR-THM-009, FR-MFG-036 … FR-MFG-038 |
+| `untranslated` | Untranslated texts per language | `MlText` fallbacks | language | FR-I18N-005 |
+
+The order list (`order_list`, FR-REP-025), the purchaser's list of every part with its order number and what its
+quantity is counted from, is [13](13-workshop-lists.md) §3.7's.
 
 The domain kinds of 02b are registered through one row (FR-REP-045); a labour-estimate report is FR-REP-044 (1.x,
 Could).
@@ -821,8 +823,11 @@ heading?}`; on a page block too it gives the printed columns in its order, `weig
 table's width (widths in millimetres serve as shares) and `heading` (a multi-language text, optional, an additive
 member) the printed heading in place of the kind's. A key the kind does not have prints nothing (the window offers
 the kind's columns only). Empty: the columns the kind prints by default (`ReportKindDef::printed`), with their
-weights; a kind that declares none prints every column, and the wire list prints the fitter's columns (13 §3.1). The chosen
-columns are the print's: the CSV and XLSX keep every column of the kind.
+weights; a kind that declares none prints every column, and the wire list prints the fitter's columns (13 §3.1). **A
+kind may hold more columns than it prints:** the columns it does not print by default are offered, unticked, where the
+printed ones are chosen (the wire list's engineering columns; a part's order number, type and GTIN and what a quantity
+is counted from on the parts lists and the consumables, [13](13-workshop-lists.md) §3.7). The chosen columns are the
+print's and Export list…'s; `ew export report` and Export table… keep every column of the kind.
 
 **The caption and the legend.** `ReportBlock.caption` and `ReportBlock.legend` (multi-language texts, additive
 members): the caption prints in a row of its own above the header, in the style `box.title`, the legend in the row
@@ -876,8 +881,9 @@ like a person's and stays English.
 two strips' terminals 1 read apart; a block of one strip may leave the column out.
 
 **In the window.** On a page of a list, Output ▸ List columns… (the Output tab's Reports group) shows the caption, the
-legend and a row per column of the kind (its heading in the window's language): a tick to print it, a heading of its
-own, its width and its order; Apply writes them in one undo step (`fields.set_many`). **A legend takes the same
+legend and a row per column of the kind (its heading in the window's language), the printed ones first: a tick to print it, a heading of its
+own, its width and its order; under the table a line says what the column under the cursor holds and, for a value of a
+part, where it is typed and how many rows of the list lack it; Apply writes them in one undo step (`fields.set_many`). **A legend takes the same
 choice**: with a legend selected on its panel page, List columns… (also in the legend's context menu) shows
 its table without the caption and the legend line, which a legend does not print; a legend without columns of its own shows the four it prints (position, DT, quantity, part number) ticked and the description among the
 others, and keeps printing them in two flow columns until Apply writes a choice, which makes it a lookup table (§2.2).

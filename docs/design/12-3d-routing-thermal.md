@@ -668,20 +668,21 @@ Severities as registered in [15](15-checks-revisions-collaboration.md) §4.6:
 Persona P1 (engineer) works through journey J3 ([00](00-vision-and-scope.md) §6); P2 (wireman) sees the results in
 the wiring viewer ([13](13-manufacturing-outputs.md)). Shell, docking and keymaps are [16](16-ux-ui.md)'s.
 
-### 12.1 2D layout editing (MVP)
+### 12.1 2D layout editing
 
 | Tool | Behaviour |
 |---|---|
-| Place from list | drag a device from the unplaced list (FR-LAY-013) onto a rail or surface; ghost shows snap result, overlap and push effect; release commits |
-| Move | drag with snapping; Shift suspends snapping; push and swap by modifier keys (EPLAN-like preset); arrow keys nudge by the snap step |
+| Place from list | drag a device from the unplaced list (FR-LAY-013) onto a rail or surface, or place it by keys alone (§12.7); the ghost shows the snap result, overlap and push effect and its chip the place in millimetres; release or Enter commits |
+| Move | drag with snapping; Shift suspends snapping; push and swap by modifier keys (EPLAN-like preset); the arrow keys move by the snap step; several things selected move together (§12.6) |
 | Rotate, flip | R rotates 90° (surface items), X flips (rail items), the same keys as rotate and mirror on schematic pages ([06](06-schematic-editor.md)) |
 | Draw rail, draw duct | two clicks or an orthogonal polyline; length and offsets editable in the property grid |
 | Place strip, place assembly, auto-fill rail | §3.4, §3.3 |
 | Lock | lock icon; locked items stop push |
 
-The property grid of a placement shows device (link), realised part, carrier, s or (u, v) in mm, rotation, lock,
-and derived rows with provenance: label, footprint, clearance, findings. Selection is synchronised with the device
-navigator and with schematic pages ("show all representations", FR-UI-007).
+The property grid of a thing on a face opens with its place (§12.6); a device then shows its device (link), its
+realised part, its turn, its lock and the derived rows with provenance (label, footprint, clearance, findings), a
+hole its kind, its size and what it was made for. Selection is synchronised with the device navigator and with
+schematic pages ("show all representations", FR-UI-007).
 
 A refused drop writes in the
 status bar the words its ghost's chip showed: a rail device beside every rail ("-102F1 sits on rail 1 and mounts on a
@@ -725,13 +726,11 @@ are the Connections table (§8.8, §12.5): neither is a panel of its own.
 - No meaning in colour alone (NFR-A11Y-03): collisions are red plus hatch plus icon; a duct's fill is a number
   ("8 %"), and one over its limit carries the warning icon and the word "over"; a stale length prints "≈" and its
   Length from says "stale"; a stale way is drawn dashed.
-- Keyboard placement (NFR-A11Y-01): Tab cycles placements in `carrier_order`, arrows move by snap step, Enter opens
-  the property grid. The live region announces "-102F1, MCB, rail R1 at 158 mm, no findings" (NFR-A11Y-02; with
-  -102G1's clip point at s = 96 mm as in §2.3, clip points at the part centres, no lateral clearance, a 70 mm PSU
-  and two 18 mm MCBs, all widths *(unverified)*). An arrow that cannot move a placement says why ("Blocked by
-  -101G1", "At the rail end"); a Position typed in Properties that the rail cannot give goes to the nearest place
-  that fits and says so in the same words ("Blocked by -101F1: -101G1 stands at 198.2 mm."). A hole's X and Y are
-  taken as typed or refused in words.
+- Keyboard placement (NFR-A11Y-01) is §12.6 and §12.7: every act on a face has its keys. The live region announces
+  a selected device with its place and its findings, "-101G1, rail 1 at 168.2 mm, no findings" (NFR-A11Y-02), a
+  floating ghost with its centre, and a refused move in the words of §12.6. A Position typed in Properties that the
+  rail cannot give goes to the nearest place that fits and says so in the same words ("Blocked by -101F1: -101G1
+  stands at 198.2 mm.").
 - GPU-less hosts (NFR-PLAT-03): 3D runs on DX12 WARP or a software Vulkan adapter where one exists, with LOD1 or
   boxes only and frames rendered on demand; otherwise the 3D canvas is disabled with an explanation. The 2D panel
   pages stay fully available on the CPU renderer.
@@ -807,6 +806,94 @@ greyed with its reason. One button and one word serve the one intent, to route t
 two buttons named Route in one bar would ask which is which. It stands in Draw ▸ Connect, the HUD of the panel page,
 the toast of a move, EW-LAY-011's quick fix and the menus of a duct, a placement and a wire; Show on the layout page
 is the Way row's.
+
+### 12.6 The things on a face: one selection, one measure, one move
+
+A person who lays out a door or a bottom selects what stands there and moves it; he does not know, and is never told,
+that a device is one record and a cable gland another ([12](12-placement-pages.md) §2.9). The window therefore has
+one set of words, one place to read and type a measure, and one move.
+
+**The words.** A device (Dutch: apparaat), a cable gland (kabelwartel), a hole (gat), a rail and a duct (kabelgoot).
+Properties names one thing by what he calls it: a device by its tag, "Cable gland of -101W1", "Hole H3"; several by
+their kinds counted, "4 devices, 3 cable glands", with the face and its page under it ("on Bottom of -UC1 · page
+905"). No text of the window says placement or feature.
+
+**The place of one thing** is the first section of its Properties, Place:
+
+| How it is held | Which things | Its rows | Counts from |
+|---|---|---|---|
+| Free on the face | a device in a cut-out or screwed on, a cable gland, a hole of his own; on the plate as on a door, a wall, the top and the bottom | Centre X, Centre Y | the face's datum corner ([12](12-placement-pages.md) §2.8), as the hole table, the assembly list and the template count |
+| On a rail | a device, a strip | Position | the rail's start, the end the assembly list counts from ([13](13-workshop-lists.md) §6.1) |
+| A rail, a duct | | its own rows, as it has them | — |
+
+A line under the rows says where the measure counts from, in the face's own words: "Measured from the bottom-left
+corner of the bottom, seen from below (the door's edge at the top), as the hole table measures." Each row is typed in
+millimetres and the drawing follows at once; a measure that cannot be is answered in the words of the move below.
+
+**The place of several things.** With two or more things of one face selected, of one kind or mixed, Properties
+shows the section Place alone. Where every one of them stands free it holds Centre X and Centre Y: the measure they
+share, else `‹varies›` with how many values ([16](16-panels.md) §6.2). A measure typed there is given to all of them
+in one undo step (`layout.centre`), so a row is made by typing one Centre Y; there is no command to align. Where the
+selection also holds a thing on a rail, a rail or a duct, the rows give way to a sentence that names it, "Centre X
+and Centre Y are for what stands free on a face. Of these three, -101F1 stands on Rail 1: its place is its Position
+along the rail.", and the button Select the 2 that stand free. No row that belongs to one of them alone is shown.
+
+**The move.** The arrow keys and a drag of any selected thing move everything selected by the same amount
+(`layout.shift`): the arrows by the step of the tool's card (5 mm or 1 mm), a key held down as one undo step. A rail
+or a duct moves with all that stands on it, and a device whose rail is selected goes with its rail. Nothing outside
+the selection is pushed. **All of them move, or none does**, so that a row stays a row; what stops the move is said
+in the HUD and the status line, naming the first thing and counting the rest ("and 2 more"):
+
+| What cannot make the move | Said |
+|---|---|
+| A device on a rail whose rail is not selected, moved across the rail | "Nothing moved: -101F1 stands on Rail 1 and moves along it only" |
+| The same along its rail, into its neighbour or past the rail's end | "Nothing moved: -101F1 is blocked by -101G1"; "Nothing moved: -101F1 is at the end of Rail 1" |
+| A hole or a cable gland that would leave the sheet | "Nothing moved: the cable gland of -101W1 would lie off the bottom" |
+
+A device that leaves the usable area of its face moves, and EW-LAY-010 says so, as it does for one. A lock keeps a
+device from being pushed by another; a move he makes himself moves it. A legend selected with them is no thing of the
+face and stays where it is. After a move the status line says what moved ("Moved 4 devices and 3 cable glands 10 mm
+down").
+
+**Tab and Shift+Tab** select the next and the previous device, gland or hole of the face in reading order: row by row
+from the top, each row from the left, a rail's devices as one row. On a face that holds none they say so.
+
+**Taking a thing off.** Del takes a device and a cable gland off the face: both wait in Unplaced devices again, and
+the toast says so with Undo. A hole of his own is deleted. The HUD of a selection names the three acts by what they
+do to it: "7 selected · arrows move them together · Del takes them off the bottom".
+
+### 12.7 Placing by keys
+
+Everything that waits for a face can be placed without the pointer, with its place read and typed in millimetres.
+
+1. **What waits is said on the page.** With nothing selected, the HUD of a face's page counts what waits for that
+   face, "3 wait for this door", beside the button Place next with its key. What waits for another face is named with
+   the way there, as before ([12](12-placement-pages.md) §3.8, §3.9).
+2. **I places the next** (`layout.place_next`; the key of Place, which opens the symbol picker on a schematic page).
+   The first thing of Unplaced devices that goes on the face shown floats as a ghost; the Unplaced devices panel is
+   shown with its row marked "placing", and the keys stay with the page. With nothing waiting the key is answered in
+   words: "Nothing waits for this door: every device of +CAB that goes in a door is placed", or where the things wait
+   for another face, that face with Go to page.
+3. **Where the ghost starts.** Armed by a key it never starts under a pointer that lies somewhere on the page: a
+   thing for a rail starts in the first gap that takes it on the first rail it fits; a thing for the face itself to
+   the right of the thing placed last on that face, on its Centre Y and clear of it, and in the middle of an empty
+   face.
+4. **Where it stands is shown twice.** The chip at the ghost reads "-102S1 · X 370 · Y 300" (on a rail "-101F1 ·
+   Rail 1 at 168.2"). The tool's card above the page names the thing and holds the same measures as fields, Centre X
+   and Y (on a rail Position), with where they count from, "mm from the bottom-left corner", before the mode and the
+   step.
+5. **The keys while it floats.** The arrows move it by the step; R and X turn it; Tab and Shift+Tab float the next
+   and the previous waiting thing in its stead. A digit, a minus or a decimal sign starts the measure: Centre X takes
+   the keys and what is typed replaces its value, Tab goes on to Y, and the ghost follows every keystroke that reads
+   as a measure. Escape in a field gives the keys back to the page with the ghost where it stood. A measure that
+   cannot be is answered under its field and the ghost shows the refusal, as a refused drop does (§12.1).
+6. **Enter places it,** from the page and from a field. The thing is selected, the status line says where it stands
+   and what still waits ("-102S1 placed on the door at X 370, Y 300 · 2 wait"), and I floats the next.
+7. **From the list.** F6 and Shift+F6 reach the Unplaced devices panel as any pane ([16](16-interaction.md) §4.4): it
+   shows the focus ring and its row cursor, the arrows choose, and Enter arms the row as I arms the first, a row of a
+   cable gland with the glands' tool and the same card.
+8. **With the pointer** the card shows the same measures while a ghost is dragged, and a click in a field types
+   there.
 
 ---
 

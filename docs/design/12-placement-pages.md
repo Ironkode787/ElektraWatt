@@ -219,6 +219,7 @@ and lengths are [12-3d](12-3d-routing-thermal.md) §8 and §9's.
 | `surfaces(enclosure)` | the enclosure's six faces (§2.8): for each its kind, the record if it has one, its size from the part, its page | cold |
 | `behind_door(p)` | how far a placement in a door or a wall reaches behind it: its part's depth and the greatest depth of the device's `on_parent` parts | cold |
 | `cable_glands(space)` | each cable with an end in the space's location and an end outside it: its gland part (its chosen one, else the proposal) or why it has none, and the `SurfaceFeature` that holds it, if placed (§3.9) | memo |
+| `face_things(surface)` | every thing on the surface (§2.9): its kind, its record, how it is held and, where it stands free, its centre from the datum | cold |
 | `to_enclosure(surface, pt)` | a point of a surface in the enclosure's front view (`x`, `y`): a door's point lies in front of the plate's point of the same `x`, `y` | cold |
 
 **The footprint.** On a rail the clip point lies on the axis at `s`; on a surface the pose is the front's bottom-left
@@ -283,6 +284,18 @@ is drawn as a person sees it from the side it is worked from, standing in front 
 - **Seen from outside, a door lies in front of the plate as drawn:** its `x`, `y` are the plate's, shifted by the
   plate's place in the enclosure, so nothing is mirrored. The door's page shows the plate's footprints behind it on
   the screen (§5.2), and `to_enclosure` gives the depth check and the wire ways the same mapping.
+
+### 2.9 The things on a face
+
+To a person a face holds **things**: a device (on the face itself or on a rail), a rail, a duct, a cable gland and a
+hole of his own. He selects, measures and moves them alike ([12-3d](12-3d-routing-thermal.md) §12.6), and the window
+names each by its word, never by its record. They stay two records, because they are two facts: a `Placement` says
+where a part use of a device stands, and a `SurfaceFeature` says where he made a hole. A gland is a hole made for a
+cable: it has no tag, no function and no symbol, and which gland part goes in follows from the cable and the stock
+(§3.9), so a part stored with it would be a second copy of a derived one. `face_things(surface)` is the one list of
+them, with how each is held: free on the face (a device in a cut-out or screwed on, a gland, a hole), on a rail, or a
+rail or a duct itself. A free thing's place is its centre from the surface's datum, on the plate as on every other
+face: the one measure Properties, the ghost, the hole table and the assembly list give.
 
 ---
 
@@ -465,6 +478,10 @@ The command reference lists every `layout.*` command with its parameters; what t
 - `layout.hole_choice {placement | carrier, index, offset?, omit?}` moves a derived hole or leaves it out; neither
   given puts it back. Refused: an index the owner has no hole at.
 - `layout.place` and `layout.move` accept a surface of every kind, with the fit of §2.5.
+- `layout.shift {things, by}` moves the things named (placements, holes by hand and carriers of one surface) by one
+  amount in the surface's frame, all of them or none; `layout.centre {things, x?, y?}` gives every free thing named
+  the centre `x`, `y` from its surface's datum, one measure for all ([12-3d](12-3d-routing-thermal.md) §12.6). The
+  centre typed for one thing is the same command.
 
 ### 3.8 A device in the door
 
@@ -483,8 +500,9 @@ its legend page (§5.4). The page's title is the surface's words ("Door"). Off a
 cabinet first, as Enclosure… does.
 
 **Placing.** He drags a device from Unplaced devices onto the door. The footprint is the part's front; the
-features layer shows the cut-out under it (§5.2); the live chip says "-102S1, door at 270, 480 mm" (the centre,
-from the datum). Snapping lines the front up with the others' centres and edges; R turns it by a quarter turn. A
+features layer shows the cut-out under it (§5.2); the ghost's chip says "-102S1 · X 270 · Y 480" (the centre from
+the datum, which the tool's card shows and takes typed; by keys alone, [12-3d](12-3d-routing-thermal.md) §12.7).
+Snapping lines the front up with the others' centres and edges; R turns it by a quarter turn. A
 placement on a surface shows in Properties its centre from the surface's datum (Centre X, Centre Y, which he may type),
 its turn and its part; one in a cut-out adds its front, its cut-out with the hole's number and how far it reaches
 behind the door, and a section Holes ([12-3d](12-3d-routing-thermal.md) §10.6).

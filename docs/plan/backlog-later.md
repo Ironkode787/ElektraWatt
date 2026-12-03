@@ -222,6 +222,7 @@ The numbers are the old follow-up numbers (history: `5516edba4`).
 - FT-2340 `ew-schema, ew-derive, ew-reports, ew-api`: A wire file for a machine (doc 13 §7.4), when a shop with a wire machine and its published import format asks: a second kind of the export profile over the wire list's rows (`workshop.machine_profile`), with what the machine takes (sizes, end treatments, the columns it requires) and a list for the hand of every other wire with its reason, the two together every wire; with it the file's encoding (Windows-1252 for an old program), the decimal mark, values without units, a length range, an end finished by hand, value maps and keys of two cells, as that machine's format needs them; its preset with it (FT-2155).
 - FT-2341 `ew-api, ew-scene`: The draft mark on every export of an open revision (Export PDF, print, SVG and PNG; FR-OUT-021), with a project setting that switches it off; only the package's drawings carry it (doc 13 §8.4). Every expected page output of the sample changes with it.
 - FT-2342 `ew-api, ew-checks`: The import of a machine's feedback file (the lengths it cut, FR-MFG-026) and EW-MFG-011, with a machine that writes one and its published format (doc 13 §11.3, §11.4).
+- FT-2472 `ew-schema, ew-reports`: The order list by order unit: a part's pack size and reel length, and the quantity rounded up to them, with the manufacturer list (FR-REP-025). The order list prints the exact quantity; it comes with the prices and suppliers of a part.
 
 ## Revisions and release
 
@@ -360,6 +361,8 @@ The numbers are the old follow-up numbers (history: `5516edba4`).
 - FT-1829 `ew-ui`: The Text styles page builds a small list on every frame. Not measured; performance is looked at before a release.
 - FT-2378 `ew-ui`: The four steps of the first run (doc 16 §9.1) are still drawn as the start page was before its redesign, a column of buttons of unequal width on a reading measure; draw them in the block of the start page (doc 16 §3.7) with its components. Seen once in a lifetime, so it was left out of the start page's redesign.
 - FT-2379 `ew-viewmodel, ew-ui`: A recent project on the start page says its name, its folder and when it was last opened; where its revision stands ("V2.0 open") is not shown, because the page opens no project and a remembered copy is wrong after a colleague's release. Take it if the pilot asks, with the words "as last saved here".
+- FT-2470 `ew-commands, ew-viewmodel`: Space the selected things of a face evenly between the outer two, or at a pitch typed once for a row. The common Centre X and Centre Y align them (doc 12 §12.6); an equal pitch is typed thing by thing.
+- FT-2471 `ew-api, ew-viewmodel`: The other rows of several things of a face set at once (a turn, a lock, a hole's size). Several selected show their place alone (doc 12 §12.6).
 
 ## Questions the design documents left open
 

@@ -2,11 +2,12 @@
 
 A chapter of [Manufacturing outputs](13-manufacturing-outputs.md): what the panel builder hands his fitter beside
 the wire list. Where every device goes and per strip what to mount in which order (§6), for the cabinet what to cut
-(§9.3), and what to order of the parts a wire consumes (§3.6). The parts these lists print, their accessories and
+(§9.3), what the wires consume (§3.6), and for the person who buys, everything to order as one list (§3.7). The parts these lists print, their accessories and
 variants and the project's workshop stock are [07](07-symbols-parts-macros.md) §2.5; the wire records, the end treatments and the markers they
 count are §2 to §5 of [13](13-manufacturing-outputs.md).
 
-**Where they are in the window.** The Output tab's Workshop group holds Assembly lists, Cut list and Consumables. Each
+**Where they are in the window.** The Output tab's Workshop group holds Assembly lists, Cut list and Consumables, and
+Order list stands beside Parts list. Each
 opens the project's list page of that kind; a project without one opens Report block… on that kind, whose Create
 makes it (one undo step, [09](09-reports-forms-output.md) §3.8). A list page prints on the set's frame like every
 list, follows the project when it changes, and exports as a file by **Export list…** (`lists.export`), in its page's
@@ -43,11 +44,66 @@ Three groups, in this order:
 A field wire (an end outside the cabinet) is cut, laid and landed on site, its cabinet end too: it counts the ferrule
 and the markers of its cabinet end, which go with the cabinet, but not its metres. A cable's core is cut with its cable: its ends count, its metres are the cable's. The row prints the part's number and description, or the wire's size and colour as the
 lists print them; the For cell says what it serves ("12 wires", "2.5 mm²", "Wire markers"). Nothing is rounded here:
-a wire's length is the wire list's, and an order quantity belongs to the order list. A length along a way that no
+a wire's length is the wire list's, and the order list (§3.7) prints the same metres. A length along a way that no
 longer holds ([12-3d](12-3d-routing-thermal.md) §8.5) is summed as the wire list prints it, and the row's metres print
 after "≈" when one of them is such a length, beside the wires without a length too ("≈ 0.45 and 6 wires without a
 length"). Whether a length is exact is asked in one place, the wire record's length, which the wire list's "≈" reads
 as well.
+
+## 3.7 The order list (FR-REP-025)
+
+**Whose list it is.** Three people read a project's parts. The customer reads the parts list in the drawings: what
+the cabinet is made of, by device. The fitter reads the consumables: what the wires take. The person who buys needs
+neither as it is: he wants every part of the job once, with the number he orders it by and, where a count is not
+plain, what it is counted from. That is the order list (list kind `order_list`), a list of its own and no second
+count: its rows are the parts list's rows (`BomRows`, the components; [09](09-reports-forms.md) §2.4) followed by the
+consumables' rows (`consumable_rows`, §3.6) under their headings Wire, Ferrules and lugs, and Markers, numbered
+through. A project gets it when a person asks for it, as it gets a workshop list; it is no member of the package,
+which is the workshop's ([13-package](13-package.md) §8.2).
+
+| Column | Holds | Printed |
+|---|---|---|
+| Pos | 1, 2, … through the whole list | yes |
+| Qty, Unit | the quantity as its source list gives it, never rounded to a pack or a reel | yes |
+| Order number | the part's order number, its variant's where the variant has its own; empty where the part has none | yes |
+| Manufacturer, Part number, Description | as the parts list prints them | yes |
+| Counted from | what the quantity is counted from (below) | yes |
+| Type, GTIN | the part's type and its GTIN | when ticked |
+| Tags, Folios | as the parts list prints them; for a consumable what it is for, as the consumables' For says | when ticked |
+
+**Counted from** answers "why this many" in the row itself, where the rule stood only on the part's sheet. It is a
+text with arguments, one phrase for each way the row's lines are counted, joined where a row has several:
+
+| The quantity is | Phrase | On the sample |
+|---|---|---|
+| one or more per device that names the part | the tags counted, with the pieces each where that is not one | "16 tags"; "3 tags, 2 each" |
+| what a part brings with it per piece or per metre ([07](07-symbols-parts-macros.md) §2.5) | the part it comes with, the rule and what the rule counted | "with EW-GEN-GLD-M20, per piece: 2"; "with EW-GEN-DUCT-1, per metre: 0.47 m" |
+| what a terminal's part brings per strip | the same | "with EW-GEN-TRM-1 and EW-GEN-TRM-2, per strip: 4 strips" |
+| the end brackets of the strips on their rails ([12](12-placement-pages.md) §3.4) | the part, the rule in the part sheet's words, and its sum: one bracket for each strip and one more for each group | "with EW-GEN-TRM-1, per rail group: 4 strips + 4 groups" |
+| the lengths of rails or ducts of one part | how many, summed | "2 rails, lengths summed" |
+| a cable's length, a tube's | the cable, or the tubes summed | "length of -101W1"; "11 tubes, lengths summed" |
+| a gland for each cable that leaves the cabinet | the cables counted | "2 cables that leave +CAB" |
+| a bridge, a plug at a bus cable's end | what was counted | "2 bridges of -X1021"; "2 ends of the bus cable -105W1" |
+| the wires of one wire part | the wires, summed | "14 wires, lengths summed" |
+| ferrules and lugs | the ends | "50 wire ends"; "10 clamps that take two wires" |
+| markers | the labels by their set | "90 wire markers, 22 tube markers" |
+
+**A part without an order number** prints an empty cell, and the row is ordered by its part number. The window says
+how many rows that is when the list is opened by its button, "60 of the 61 parts have no order number", with Show
+them in Parts; on the page the cell, empty or not, follows to the part's Order number in Parts, where it is typed
+(the sheet's Identity group, for a part of every kind). The generic starter parts carry none, and a starter part is
+never changed: he makes his own from it and types the number there.
+
+**What the other lists offer.** The parts lists (`parts_summary`, `parts_list`) offer the columns Order number, Type
+and GTIN and the summary Counted from; the consumables offer Order number, Manufacturer and Counted from. None of them
+prints by default, so a project's pages print as they did until a column is ticked ([09](09-reports-forms.md) §3.8).
+
+**Where the choice of columns is kept.** With the list, in its block of the project, where Output ▸ List columns…
+writes it; Export list… writes the same columns. A company standard holds its lists with their columns, so what is
+ticked on a list of the standard is what every new project starts with.
+
+**What it does not do.** Round a quantity up to a pack or a reel, name a supplier or carry a price: a part holds none
+of the three.
 
 ## 6. Assembly lists
 

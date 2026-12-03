@@ -304,7 +304,7 @@ the item floating at the grid cursor (arrows move it, Enter commits).
 | Macro | page canvas | `InsertMacro` ghost with conflict list (FR-MAC-005) | Enter on the macro |
 | Unplaced function (device navigator) | page canvas | new representation of the existing function (FR-UI-007) | "Place on canvas…" |
 | PLC channel (PLC navigator) | coil or channel symbol | binds the channel (FR-PLC-020) | "Bind to…" with target picker |
-| Unplaced device (layout list) | rail or surface | placement (FR-LAY-013) | "Place device" |
+| Unplaced device (layout list) | rail or surface | placement (FR-LAY-013) | I on the face's page, or Enter on its row; its place is typed in millimetres ([12](12-3d-routing-thermal.md) §12.7) |
 | Page row (page navigator) | another position | renumber preview (FR-PAG-024) | Alt+Up, Alt+Down |
 | A file from the OS (the first dropped that is no folder) | window | the Image tool armed with it (`image.file`), the picture placed by a click; a file the asset store does not take (a `.qet`, a project, a table) is refused in the store's words and changes nothing | Insert ▸ Image |
 
