@@ -167,8 +167,8 @@ F: go to -102F1"). While an editor field has the focus F is typed. A page's scal
 its connection grid is an Advanced row. The editor's text is centred as the value's; a choice list
 opens under the value cell and not at all when nothing matches, rendered through a managed popup layer with
 backdrop/pointer capture (never a bare `Order::Foreground` `Area`, [16a-components-more](16a-components-more.md) §6.29)
-so clicking outside closes the list without reaching the canvas or neighbouring rows, Escape closes only the list, and
-an open modal dialog always stands above it; Home, End and the arrows scroll the
+so clicking outside closes the list without reaching the canvas or neighbouring rows, Escape closes the list and leaves
+the row as it was before the edit (as Escape in the field does), and an open modal dialog always stands above it; Home, End and the arrows scroll the
 cursor row into view. A pre-filled form or dialog field selects its text when it takes the focus.
 
 **A cut text and its tooltip:** a list whose rows may be
