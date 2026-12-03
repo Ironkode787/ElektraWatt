@@ -776,7 +776,9 @@ the edge of every pin his drawings do not show the way his parts are built. He p
 presses Route, applies and prints: the lengths come with the list.
 
 **The day after.** He turns -X1031 so that its inner side faces the duct. The toast of the turn says "Turned -X1031.
-The ways of 5 wires no longer hold." with Route; the HUD says it until he routes; the Connections table prints their
+The ways of 5 wires no longer hold." with Route (a nudge, a drag and a measure typed in Properties say the same; a
+way that no longer holds stays drawn dashed where it was laid while a device at its end is selected, until Route
+lays it again); the HUD says it until he routes; the Connections table prints their
 lengths "≈ 475" with Length from "stale"; Messages hold EW-LAY-011. Route then plans those five only, and the card
 lists "103.5 · 475 → 445 mm". A duct he moved, made higher or lower, shortened past a way or deleted says the same of its wires; one he only
 widened keeps their ways and lengths, and its fill chip falls.

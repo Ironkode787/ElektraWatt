@@ -1025,28 +1025,42 @@ impl ShellModel {
             name: name.into(),
             params,
         };
-        let stale = |s: &Self| {
-            s.current_folio()
-                .and_then(|f| s.project_session().and_then(|p| p.cabinet_due(f)))
-                .map_or(0, |(_, stale)| stale)
-        };
-        let before = stale(self);
+        let before = self.stale_ways();
         let out = self.commit_from_host(&cmd);
         self.tools.layout_announce |= out == Outcome::Done;
-        let after = stale(self);
-        if out == Outcome::Done && after > before {
-            let text = strings::format_count(count_key!("toast-ways-stale"), after);
-            let route = self.session_offer(
-                "route",
-                key!("action-layout-route"),
-                vec![("layout.route", Value::Null)],
-            );
-            let undo = self.undo_offer();
-            let sentences: Vec<String> = said.into_iter().chain([text]).collect();
-            self.notes
-                .push(crate::notifications::Note::of("edit", sentences).offering([undo, route]));
+        if out == Outcome::Done {
+            self.say_stale_ways(before, said);
         }
         out
+    }
+
+    /// How many wires of the cabinet of the page shown have a way that no longer holds (`Session::cabinet_due`); 0 off
+    /// a panel page.
+    pub(super) fn stale_ways(&self) -> usize {
+        self.current_folio()
+            .and_then(|f| self.project_session().and_then(|p| p.cabinet_due(f)))
+            .map_or(0, |(_, stale)| stale)
+    }
+
+    /// After a committed step of the layout (the arrows, a turn key, a drag, a measure typed in Properties): when it
+    /// left more ways no longer holding than `before`, the toast says what the step did (`said`, "Turned -X1031.") and
+    /// that, with Undo and Route (doc 12-3d §12.5: "Turned -X1031. The ways of 5 wires no longer hold."). A stale way
+    /// stays drawn dashed where it was laid until Route lays it again; the toast says why.
+    pub(super) fn say_stale_ways(&mut self, before: usize, said: Option<String>) {
+        let after = self.stale_ways();
+        if after <= before {
+            return;
+        }
+        let text = strings::format_count(count_key!("toast-ways-stale"), after);
+        let route = self.session_offer(
+            "route",
+            key!("action-layout-route"),
+            vec![("layout.route", Value::Null)],
+        );
+        let undo = self.undo_offer();
+        let sentences: Vec<String> = said.into_iter().chain([text]).collect();
+        self.notes
+            .push(crate::notifications::Note::of("edit", sentences).offering([undo, route]));
     }
 
     /// The after-commit duty of a `layout.*` commit (at the end of its dispatch, the page read again): the live region

@@ -794,9 +794,15 @@ impl ShellModel {
         } else {
             Vec::new()
         };
+        // A placement dragged or dropped says the ways it leaves no longer holding.
+        let layout = cmd.name().starts_with("layout.");
+        let stale_before = if layout { self.stale_ways() } else { 0 };
         // An earlier toast stays (its Undo expires with this commit); a new toast of key `edit` replaces it.
         let out = self.run_commit(cmd);
         let done = out == Outcome::Done;
+        if done && layout {
+            self.say_stale_ways(stale_before, None);
+        }
         // A wire without a route is said in a toast; an error it brings, said next, takes the toast's place.
         if done && follows.unrouted {
             let text = strings::format_count(crate::count_key!("toast-wires-unrouted"), 1);

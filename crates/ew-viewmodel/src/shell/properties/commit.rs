@@ -443,6 +443,11 @@ impl ShellModel {
         }
         // A new layout view gets its legend page (doc 12 §5.4).
         let new_view = row.path.ends_with("surface") && matches!(row.value, RowValue::Absent);
+        // A placement moved or turned by its rows says the ways it leaves no longer holding, as the arrows say them.
+        let moved = (cmd.name == "layout.move")
+            .then(|| self.panel_tables()?.placement(target).map(|p| p.tag.clone()))
+            .flatten();
+        let stale_before = self.stale_ways();
         let pending = PendingEdit {
             row: row.key.clone(),
             kind: section.kind.clone(),
@@ -459,6 +464,12 @@ impl ShellModel {
         let out = self.run_edit(pending, false);
         if out == Outcome::Done && new_view {
             self.add_view_legend();
+        }
+        if out == Outcome::Done
+            && let Some(tag) = moved
+        {
+            let said = strings::format(key!("toast-layout-moved"), &[&tag]);
+            self.say_stale_ways(stale_before, Some(said));
         }
         out
     }

@@ -484,3 +484,72 @@ fn the_lead_names_the_wires_made_on_site_only_where_there_are_any() {
          veranderd."
     );
 }
+
+/// The toast of a step of the layout that leaves ways no longer holding, with Undo and Route.
+fn says_stale_ways(shell: &ShellModel, start: &str) -> bool {
+    shell.notifications().visible().iter().any(|n| {
+        n.text.starts_with(start)
+            && n.text.contains(" no longer hold")
+            && n.label("route") == "Route"
+            && !n.label("undo").is_empty()
+    })
+}
+
+/// The door lamps -104E1 and -104E2 share a wire whose way runs straight between them. -104E1 moved by a typed Centre
+/// x in Properties: that way no longer holds and is drawn dashed where it was laid while a lamp at its end is
+/// selected, and the toast says so with Undo and Route, as the arrows and the turn keys do; so does -104E2 dragged.
+#[test]
+fn a_move_typed_in_properties_or_dragged_says_the_ways_it_leaves() {
+    let tmp = Tmp::new("vm-cabinet-typed-move");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "904");
+    let lamp = |shell: &ShellModel, tag: &str| {
+        shell
+            .panel_tables()
+            .expect("904's tables")
+            .placements
+            .iter()
+            .find(|p| p.tag == tag)
+            .unwrap_or_else(|| panic!("{tag}"))
+            .clone()
+    };
+    let e1 = lamp(&shell, "-104E1").id;
+    done(&mut shell, "select.set", json!({"ids": [e1.to_string()]}));
+    assert!(
+        !shell.selected_ways(0).is_empty() && shell.selected_ways(0).iter().all(|(_, stale)| !*stale),
+        "{:?}",
+        shell.selected_ways(0)
+    );
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "placement/derived.centre_x", "value": "160"}),
+    );
+    let ways = shell.selected_ways(0);
+    assert!(!ways.is_empty() && ways.iter().any(|(_, stale)| *stale), "{ways:?}");
+    assert!(
+        says_stale_ways(&shell, "Moved -104E1. The way"),
+        "{:?}",
+        toasts(&shell)
+    );
+
+    done(&mut shell, "edit.undo", json!({}));
+    let t = shell.panel_tables().expect("904's tables");
+    let before = lamp(&shell, "-104E2");
+    let fp = before.footprint;
+    let centre = (
+        (i128::from(fp.min().x.0) + i128::from(fp.max().x.0)) / 2,
+        (i128::from(fp.min().y.0) + i128::from(fp.max().y.0)) / 2,
+    );
+    let sheet = |p| shell.canvas().unwrap().page().snapper.page_to_sheet(t.to_page(p));
+    let (from, to) = (sheet(centre), sheet((centre.0, centre.1 - 100_000_000)));
+    done(&mut shell, "canvas.press", common::at(from, json!({})));
+    done(&mut shell, "canvas.pointer", common::at(to, json!({})));
+    done(&mut shell, "canvas.release", common::at(to, json!({})));
+    assert_ne!(lamp(&shell, "-104E2").pose, before.pose, "-104E2 is dragged");
+    assert!(
+        says_stale_ways(&shell, "The way"),
+        "{:?}",
+        toasts(&shell)
+    );
+    shell.shutdown();
+}
