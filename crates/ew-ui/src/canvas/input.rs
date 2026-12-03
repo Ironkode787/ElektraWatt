@@ -38,12 +38,16 @@ impl CanvasHost {
     ) {
         let mods = ui.input(|i| i.modifiers);
         // A PLC channel row dropped on this canvas binds the channel at the drop point.
+        // A release over something drawn over the sheet (a toast, the HUD, a card) is no drop on it.
         let dropped = ui.input(|i| i.pointer.any_released().then(|| i.pointer.latest_pos()).flatten());
+        let dropped = dropped.filter(|p| on_sheet(ui, response, rect, *p));
         Self::map_drops(ui, rect, canvas, group, dropped, events);
-        Self::map_device_drag(ui, rect, canvas, (group, mods), dropped, events);
+        Self::map_device_drag(ui, response, rect, canvas, (group, mods), dropped, events);
         let space = ui.input(|i| i.key_down(Key::Space));
         Self::map_back_forward(ui, response, events);
-        let hover = response.hover_pos();
+        // The pointer over something drawn over the sheet is not on the sheet: no ghost follows it there and the wheel
+        // does not zoom (egui's own hit test lets the canvas have a band along such a surface's edges).
+        let hover = response.hover_pos().filter(|p| on_sheet(ui, response, rect, *p));
         self.map_pointer(ui, rect, canvas, (group, mods), hover, events);
         self.map_buttons(ui, response, rect, canvas, (group, finishes, space), events);
         let Some(pos) = hover else {
@@ -104,6 +108,7 @@ impl CanvasHost {
     /// An Unplaced devices row dragged over this canvas, with the modifiers `mods` held.
     fn map_device_drag(
         ui: &Ui,
+        response: &egui::Response,
         rect: Rect,
         canvas: &CanvasModel,
         (group, mods): (usize, Modifiers),
@@ -122,7 +127,9 @@ impl CanvasHost {
         };
         match device.or_else(gland) {
             Some((key, arm, params)) => {
-                let over = ui.input(|i| i.pointer.latest_pos()).filter(|p| rect.contains(*p));
+                let over = ui
+                    .input(|i| i.pointer.latest_pos())
+                    .filter(|p| on_sheet(ui, response, rect, *p));
                 if let Some(pos) = over {
                     let at = Self::sheet_point(rect, canvas, pos);
                     let armed = ui.data(|d| d.get_temp::<String>(armed_id));
@@ -237,13 +244,14 @@ impl CanvasHost {
                 .collect()
         });
         // A press is the canvas's only when egui's widget hit test gave it the button (a splitter's grab area reaching
-        // into the pane takes its own presses); the positions still come from the events.
+        // into the pane takes its own presses) and nothing drawn over the sheet is under it; the positions still come
+        // from the events.
         let hit = response.is_pointer_button_down_on()
             || response.clicked_by(PointerButton::Primary)
             || response.drag_started_by(PointerButton::Primary);
         for (pos, down, m) in buttons {
             if down {
-                if !hit || !rect.contains(pos) || space {
+                if !hit || !on_sheet(ui, response, rect, pos) || space {
                     continue;
                 }
                 events.push(Event::Action(
@@ -568,6 +576,17 @@ pub const DOUBLE_CLICK_S: f64 = 0.5;
 /// How far apart in points the two presses of a double click may be, for the canvas and egui alike
 /// ([`DOUBLE_CLICK_S`]); egui also reads it as the distance a press may move and still be a click.
 pub const DOUBLE_CLICK_PT: f32 = 4.0;
+
+/// Whether the screen position `pos` is the sheet's: on this canvas (`rect`, the canvas's `response`) and under nothing
+/// drawn over it, which takes the pointer there (doc 16a §5.5): a toast, the HUD, the zoom control, a card, the tool
+/// options card. egui's hit test alone lets the canvas take a press within a few points of such a surface's edge.
+fn on_sheet(ui: &Ui, response: &egui::Response, rect: Rect, pos: Pos2) -> bool {
+    rect.contains(pos)
+        && ui
+            .ctx()
+            .layer_id_at(pos)
+            .is_none_or(|layer| layer == response.layer_id)
+}
 
 /// A sheet point in nm as millimetres.
 fn mm(p: (i64, i64)) -> (f64, f64) {

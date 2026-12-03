@@ -44,7 +44,6 @@ impl App {
             .map(|card| (card, self.shell.layout_options().grid_mm));
         if !(ip || text || marker || structure_box || layout.is_some() || draw.is_some()) {
             self.options_rect = None;
-            self.options_band = None;
             self.options_typing = false;
             return None;
         }
@@ -73,14 +72,12 @@ impl App {
             }
             _ => (None, None, None),
         };
-        // See below. The card stays whole while it is being used: the pointer on its controls, or a field of it
-        // typed into (the ghost follows the pointer, so going to the name field to type put the ghost
-        // under the card and the card at 40 %, which read as a disabled field).
+        // See below. The card stays whole while it is being used: the pointer on it, or a field of it typed into.
         let in_use = ctx.text_edit_focused()
             || self
-                .options_band
+                .options_rect
                 .zip(ctx.pointer_latest_pos())
-                .is_some_and(|(band, p)| band.contains(p));
+                .is_some_and(|(card, p)| card.contains(p));
         let faded = !in_use
             && self
                 .options_rect
@@ -101,79 +98,18 @@ impl App {
             structure_location,
             ..
         } = self;
-        // Only the controls take the pointer. The card is two layers: its frame, which lets the pointer through to
-        // the canvas beneath (a click on it reaches the sheet), and, over it, a band holding the controls, which are
-        // the card's only interactive part; the fields carry their own labels, so the card has no title. While the
-        // tool's ghost is under the card (by the rect the last frame drew, so the card never flips) it is drawn at
-        // 40 % and is no chip obstacle.
+        // The whole card takes the pointer, as everything drawn over the sheet does (the canvas takes no press, hover
+        // or wheel under it, doc 16a §5.5); the fields carry their own labels, so the card has no title. While the
+        // tool's ghost is under the card (by the rect the last frame drew, so the card never flips: the grid cursor
+        // moved there by the keys) it is drawn at 40 % and is no chip obstacle.
         let opacity = if faded { OPTIONS_FADED_OPACITY } else { 1.0 };
         let frame = crate::components::card_frame(&t)
             .inner_margin(egui::Margin::same(crate::theme::margin_px(t.space_2)))
             .shadow(crate::theme::shadow(&t.elevation_1));
-        let margin = frame.total_margin();
-        let band_at = at + egui::vec2(margin.left, margin.top);
         // The areas are named per tool, so a tool's card sizes itself on a sizing pass rather than inheriting
         // the last tool's size as its bound.
         let id = egui::Id::unique(("tool-options", tool));
-        // The band takes the pointer only on its controls. A container's hit rectangle is its clip
-        // rectangle cut to its extent, so the band's area (constrained to nothing, and not moved by it) and its row
-        // leave a clip of nothing behind them as they end: a click in a gap between the controls reaches the sheet.
-        let screen = ctx.content_rect();
-        let band = egui::Area::new(id.with("controls"))
-            .fixed_pos(band_at)
-            .order(egui::Order::Middle)
-            .constrain_to(egui::Rect::NOTHING)
-            .constrain(false)
-            .show(ctx, |ui| {
-                ui.set_clip_rect(screen);
-                ui.set_opacity(opacity);
-                ui.horizontal(|ui| {
-                    // The IP tool's name field and external-reference field.
-                    if ip {
-                        crate::tool_view::ip_fields(
-                            ui,
-                            ip_name,
-                            &crate::tool_view::IpFields {
-                                typed: ip_typed.as_deref(),
-                                proposal: ip_proposal.as_deref(),
-                                external: ip_external.as_deref(),
-                                externals: &externals,
-                                focus: ip_focus,
-                                direction: ip_direction,
-                            },
-                            events,
-                        );
-                    }
-                    // The Text tool's binding.
-                    if text {
-                        crate::tool_view::text_fields(ui, text_bind.as_deref(), events);
-                    }
-                    // The Wire marker's fields and the Structure box's style and fields.
-                    if marker {
-                        crate::tool_view::marker_fields(ui, marker_csa, marker_colours, events);
-                    }
-                    if structure_box {
-                        crate::tool_view::structure_box_fields(
-                            ui,
-                            &externals,
-                            structure_caption,
-                            structure_location,
-                            events,
-                        );
-                    }
-                    if let Some(options) = layout {
-                        crate::tool_view::layout_fields(ui, options, events);
-                    }
-                    if let Some((card, grid_mm)) = &draw {
-                        crate::tool_view::draw_fields(ui, card, *grid_mm, events);
-                    }
-                    ui.set_clip_rect(egui::Rect::NOTHING);
-                });
-                ui.set_clip_rect(egui::Rect::NOTHING);
-            });
-        let band_size = band.response.rect.size();
         let card = egui::Area::new(id)
-            .interactable(false)
             .fixed_pos(at)
             .order(egui::Order::Middle)
             .show(ctx, |ui| {
@@ -181,14 +117,49 @@ impl App {
                 // A card of doc 16a §6.9 (panel fill, a 1-px border, `radius.md`) with `elevation.1`, as it floats
                 // over the canvas, and `space.2` padding around its one row.
                 frame.show(ui, |ui| {
-                    ui.allocate_space(band_size);
+                    ui.horizontal(|ui| {
+                        // The IP tool's name field and external-reference field.
+                        if ip {
+                            crate::tool_view::ip_fields(
+                                ui,
+                                ip_name,
+                                &crate::tool_view::IpFields {
+                                    typed: ip_typed.as_deref(),
+                                    proposal: ip_proposal.as_deref(),
+                                    external: ip_external.as_deref(),
+                                    externals: &externals,
+                                    focus: ip_focus,
+                                    direction: ip_direction,
+                                },
+                                events,
+                            );
+                        }
+                        // The Text tool's binding.
+                        if text {
+                            crate::tool_view::text_fields(ui, text_bind.as_deref(), events);
+                        }
+                        // The Wire marker's fields and the Structure box's style and fields.
+                        if marker {
+                            crate::tool_view::marker_fields(ui, marker_csa, marker_colours, events);
+                        }
+                        if structure_box {
+                            crate::tool_view::structure_box_fields(
+                                ui,
+                                &externals,
+                                structure_caption,
+                                structure_location,
+                                events,
+                            );
+                        }
+                        if let Some(options) = layout {
+                            crate::tool_view::layout_fields(ui, options, events);
+                        }
+                        if let Some((draw_card, grid_mm)) = &draw {
+                            crate::tool_view::draw_fields(ui, draw_card, *grid_mm, events);
+                        }
+                    });
                 });
             });
-        // The controls stand over the frame, which was shown after them, unless a modal dialog or popup is open
-        // (doc 16a §6.29 item 2: never elevate tool options over modals or popups).
-        if self.shell.dialog().is_none() && !egui::Popup::is_any_open(ctx) {
-            ctx.move_to_top(band.response.layer_id);
-        }
         // The keys go back to the tool when the pointer goes back to the sheet: with a name typed and the pointer
         // moved to where the point goes, D turns the direction and is not typed into the name.
         let to_sheet = ctx.input(|i| {
@@ -203,12 +174,17 @@ impl App {
         {
             ctx.memory_mut(|m| m.surrender_focus(focused));
         }
-        self.options_band = Some(egui::Rect::from_min_size(band_at, band_size));
         self.options_typing = ctx.text_edit_focused()
             && ctx
                 .memory(|m| m.focused())
                 .and_then(|f| ctx.read_response(f))
-                .is_some_and(|r| r.layer_id == band.response.layer_id);
+                .is_some_and(|r| r.layer_id == card.response.layer_id);
+        // A click on the IP card beside its controls means its name: the field takes the keys, so that what is typed
+        // next is the name and Ctrl+A selects it (the keys stayed with the sheet, which selected all). Last, as a
+        // response of the field read after it in this frame would give the keys up again for the click.
+        if ip && card.response.clicked() {
+            crate::tool_view::focus_ip_name(ctx, ip_name);
+        }
         self.options_rect = Some(card.response.rect);
         Some((card.response.rect, faded))
     }

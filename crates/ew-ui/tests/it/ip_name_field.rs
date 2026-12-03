@@ -391,12 +391,12 @@ fn click_canvas_centre(h: &mut Harness<'_, App>) -> Vec<String> {
         .collect()
 }
 
-/// At 1920 × 1080 the IP tool's Tool options card takes the pointer only with its controls. A click on
-/// its frame (its free area, left of its first control) places a point on the sheet beneath; while the tool's ghost is
-/// under the card the card is drawn at 40 % opacity and is no chip obstacle, and away from it the card is whole and an
-/// obstacle again.
+/// At 1920 × 1080 the IP tool's Tool options card takes the pointer, as everything drawn over the sheet does. A
+/// click on its frame (its free area, left of its first control, and its top edge above the name field, where a run's
+/// clicks placed points on the sheet's border) places nothing on the sheet and gives the keys to the name field; with
+/// the pointer on the card the card is whole. Away from it the card is a chip obstacle.
 #[test]
-fn a_click_on_the_free_area_of_the_tool_options_card_reaches_the_sheet() {
+fn a_click_on_the_tool_options_card_beside_its_controls_gives_the_name_the_keys_and_places_nothing() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "103");
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
@@ -410,16 +410,18 @@ fn a_click_on_the_free_area_of_the_tool_options_card_reaches_the_sheet() {
         .find(|n| n.accesskit_node().value().as_deref() == Some("Interruption point name"))
         .expect("the IP name's label")
         .rect();
-    // The frame's padding left of the band, a point wide.
-    let title = egui::Rect::from_center_size(
-        egui::pos2(label.left() - t.space_2 / 2.0, label.center().y),
-        egui::Vec2::splat(1.0),
-    );
+    let field = h
+        .get_all_by_role(egui::Role::TextInput)
+        .find(|n| n.accesskit_node().label().as_deref() == Some("Interruption point name"))
+        .expect("the IP name field")
+        .rect();
+    // The frame's padding left of the first control, and a point inside the card's top edge above the field.
+    let padding = egui::pos2(label.left() - t.space_2 / 2.0, label.center().y);
     let card_fill = t.surface_panel.color32();
     let faded_fill = card_fill.gamma_multiply(0.4);
     let painted = card_painted;
     // The pointer away from the card: the card is whole and a chip obstacle (the HUD, the zoom control, the card).
-    let away = egui::pos2(title.right() + 300.0, title.center().y + 200.0);
+    let away = egui::pos2(padding.x + 300.0, padding.y + 200.0);
     h.event(egui::Event::PointerMoved(away));
     settle(&mut h);
     settle(&mut h);
@@ -433,48 +435,46 @@ fn a_click_on_the_free_area_of_the_tool_options_card_reaches_the_sheet() {
         obstacles.iter().any(|r| r.contains(zoom_corner)),
         "the zoom control: {obstacles:?}"
     );
-    assert!(
-        obstacles.iter().any(|r| r.contains(title.center())),
-        "the card: {obstacles:?}"
-    );
+    let card = *obstacles
+        .iter()
+        .find(|r| r.contains(padding))
+        .unwrap_or_else(|| panic!("the card: {obstacles:?}"));
     assert!(painted(&h, card_fill), "the card whole");
     assert!(!painted(&h, faded_fill));
-    // The pointer on the card's title: the ghost is under it.
-    h.event(egui::Event::PointerMoved(title.center()));
-    settle(&mut h);
-    settle(&mut h);
-    let (_, hud, _) = h.state().command_surface_rects();
-    let obstacles = h.state_mut().canvas_host().chrome_obstacles(0).to_vec();
-    assert!(obstacles.contains(&hud.unwrap()), "the HUD: {obstacles:?}");
-    assert!(
-        obstacles.iter().any(|r| r.contains(zoom_corner)),
-        "the zoom control: {obstacles:?}"
-    );
-    assert!(
-        !obstacles.iter().any(|r| r.contains(title.center())),
-        "no obstacle for a ghost under the card: {obstacles:?}"
-    );
-    assert!(painted(&h, faded_fill), "the card at 40 %");
-    // A click there places a point on the sheet.
-    let before = ips(&h);
-    for pressed in [true, false] {
-        h.event(egui::Event::PointerButton {
-            pos: title.center(),
-            button: egui::PointerButton::Primary,
-            pressed,
-            modifiers: egui::Modifiers::NONE,
-        });
+    let edge = egui::pos2(field.center().x, card.top() + 1.0);
+    assert!(edge.y < field.top(), "the edge {edge:?} above the field {field:?}");
+    for at in [padding, edge] {
+        // The pointer on the card: the ghost stays on the sheet, the card whole.
+        h.event(egui::Event::PointerMoved(at));
+        settle(&mut h);
+        settle(&mut h);
+        assert!(painted(&h, card_fill), "the card whole with the pointer on it");
+        assert!(!painted(&h, faded_fill));
+        // A click there places no point, and the name field takes the keys.
+        let before = ips(&h);
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }
+        settle(&mut h);
+        settle(&mut h);
+        assert_eq!(ips(&h), before, "the click at {at:?} reached the sheet");
+        assert!(h.ctx.text_edit_focused(), "the name field has the keys after a click at {at:?}");
+        press(&mut h, Key::Tab);
+        assert!(!h.ctx.text_edit_focused());
     }
-    settle(&mut h);
-    assert_eq!(ips(&h).len(), before.len() + 1, "the click reached the sheet");
     h.state_mut().shell_mut().shutdown();
 }
 
-/// At 1920 × 1080 the Tool options card's band takes the pointer only on its controls. A click in the
-/// gap between the IP name's label and its field places a point on the sheet beneath; a click on the field does not.
-/// Folio 3, whose sheet is free beneath the band (103's routed wires run there, and a point is not placed on a wire).
+/// At 1920 × 1080 a click in the gap between the IP name's label and its field places no point on the sheet beneath;
+/// the field takes its own click. Folio 3, whose sheet is free beneath the card (103's routed wires run there, and a
+/// point is not placed on a wire).
 #[test]
-fn a_click_in_a_gap_of_the_tool_options_band_reaches_the_sheet() {
+fn a_click_in_a_gap_between_the_tool_options_controls_places_nothing() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "105");
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
@@ -513,8 +513,9 @@ fn a_click_in_a_gap_of_the_tool_options_band_reaches_the_sheet() {
         ips(h).len() - before
     };
     let gap = egui::pos2((label.right() + field.left()) / 2.0, field.center().y);
-    assert_eq!(click(&mut h, gap), 1, "the click in the gap reached the sheet");
+    assert_eq!(click(&mut h, gap), 0, "the click in the gap reached the sheet");
     assert_eq!(click(&mut h, field.center()), 0, "the field takes its click");
+    assert!(h.ctx.text_edit_focused());
     h.state_mut().shell_mut().shutdown();
 }
 

@@ -298,11 +298,9 @@ pub struct App {
     station_pane: Option<egui::Rect>,
     /// The HUD's rectangle in the last frame.
     hud_rect: Option<egui::Rect>,
-    /// The tool options card's rectangle in the last frame (where the ghost is under it).
+    /// The tool options card's rectangle in the last frame (where the ghost is under it; the card does not fade while
+    /// the pointer is on it).
     options_rect: Option<egui::Rect>,
-    /// The band of the tool options card's controls in the last frame: the card does not fade while the pointer is
-    /// on it.
-    options_band: Option<egui::Rect>,
     /// Whether a field of the tool options card held the keys at the end of the last frame: Escape is then the
     /// field's, which leaves it without committing, and the tool stays.
     options_typing: bool,
@@ -397,7 +395,6 @@ impl App {
             station_pane: None,
             hud_rect: None,
             options_rect: None,
-            options_band: None,
             options_typing: false,
             window_focused: None,
             focus_repaints: 0,

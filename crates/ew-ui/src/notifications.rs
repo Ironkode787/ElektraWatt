@@ -441,12 +441,17 @@ impl ToastHost {
             self.low,
             shell.tool().name() != "select",
             place.page_pane,
-            // The tool's press decides, never a move of the pointer.
+            // The tool's press decides, never a move of the pointer, nor a press on something drawn over the sheet
+            // (the tool options card, the HUD), which the sheet does not get.
             ctx.input(|i| {
                 i.pointer
                     .any_pressed()
                     .then(|| i.pointer.interact_pos())
                     .flatten()
+            })
+            .filter(|p| {
+                ctx.layer_id_at(*p)
+                    .is_none_or(|l| l.order == egui::Order::Background)
             }),
             self.stack,
         );

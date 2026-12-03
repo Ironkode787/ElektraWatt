@@ -255,8 +255,8 @@ external change) shows them on one row while they fit.
 tool other than Select is active, its press in the canvas's top-right quarter, where the stack would stand over the
 next placing, sends the toasts to the canvas's bottom right, `space.4` above the zoom control and the HUD (§5.5) and
 `space.4` from the right edge, newest still at the top. They stay there until Select is back or a press elsewhere on
-the canvas; moving the pointer, or pressing on the stack itself, moves nothing, so a toast the user reaches for never
-moves away.
+the canvas; moving the pointer, or pressing on the stack itself or on anything else drawn over the sheet (the tool
+options card, the HUD), moves nothing, so a toast the user reaches for never moves away.
 
 **In Parts** the toasts stand at the top right of the sheet or the drawing, `space.4` under the strip that says
 where the person came from, so a save's toast never covers the way back.
