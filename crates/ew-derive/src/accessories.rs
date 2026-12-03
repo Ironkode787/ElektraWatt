@@ -113,6 +113,20 @@ fn unit_accessories(
         .collect()
 }
 
+/// What one piece of part `part` that device `device` holds brings with it: the `unit` accessories of the part with the
+/// device's choices applied, as [`PartAccessories`] counts them (a gland's locknut with the gland's cable, a terminal's
+/// with the terminal). Empty for a missing device and a device that is not fitted. The one answer every list row of a
+/// part reads to print what comes with it.
+pub fn part_brings(q: &Q, device: Id<Device>, part: &PartRef) -> Vec<DerivedAccessory> {
+    let Some(dev) = q.devices().get(device).cloned() else {
+        return Vec::new();
+    };
+    if dev.state == ew_schema::DeviceState::NotFitted {
+        return Vec::new();
+    }
+    unit_accessories(q, part.copy, Dec3::ONE, &dev.accessory_choices)
+}
+
 /// The `unit` accessories of the carriers of the device of an enclosure, by each carrier's length in metres, with the
 /// device's choices applied: a duct's cover is as long as the duct. `carriers` are the carriers to count.
 pub fn carrier_accessories(q: &Q, device: &Device, carriers: &[Id<Carrier>]) -> Vec<DerivedAccessory> {

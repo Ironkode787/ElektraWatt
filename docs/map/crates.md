@@ -923,7 +923,7 @@ Built-in report row queries (a user SQL report gives an empty row set marked not
 | `src/arrange.rs` |  | Manual selection, sorting and grouping of report rows (doc 09 §3.3, FR-REP-027, FR-I18N-010). |
 | `src/csv.rs` |  | The CSV text of a report block's rows (doc 09 §1.3; `ew export cables\|bom`). |
 | `src/kind.rs` |  | The report-kind registry (doc 09 §2.4): each built-in kind is a registered Rust row query with a column schema. |
-| `src/kinds/assembly_list.rs` |  | `assembly_list`: where every device goes and per strip the order the fitter mounts it in (doc 13 §6.1, FR-MFG-016), from `ew_derive::layout::rail_assembly`, `surface_items` and `ew_derive::assembly_rows`. |
+| `src/kinds/assembly_list.rs` | large | `assembly_list`: where every device goes and per strip the order the fitter mounts it in (doc 13 §6.1, FR-MFG-016), from `ew_derive::layout::rail_assembly`, `surface_items` and `ew_derive::assembly_rows`. |
 | `src/kinds/cable_overview.rs` |  | `cable_overview_diagrams`: the cable overview and the per-cable core lists (FR-REP-012, FR-REP-013; folio 906 of the standard layout). |
 | `src/kinds/conn.rs` |  | What the connectivity kinds (`wire_list`, `potential_overview`, `terminal_diagram`, `cable_overview_diagrams`) share: the project's physical wires with their effective properties, wire ends as cells, terminal bridges and the cell formatting of wire properties. |
 | `src/kinds/consumables.rs` |  | `consumables`: what to order of what the wires consume, beside the parts list (doc 13 §3.6, FR-MFG-049), from `ew_derive::consumable_rows`. |

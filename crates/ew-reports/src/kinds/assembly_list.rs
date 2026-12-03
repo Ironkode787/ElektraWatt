@@ -12,8 +12,8 @@ use ew_derive::layout::{
     surface_datum, surface_glands, surface_items,
 };
 use ew_derive::{
-    AssemblyItem, AssemblyItemKind, BracketFrom, LabelRows, LabelSet, Q, StripAssembly, assembly_rows,
-    mm_tenth_short, short_tag, strip_bracket,
+    AssemblyItem, AssemblyItemKind, BracketFrom, DerivedAccessory, LabelRows, LabelSet, Q, StripAssembly,
+    assembly_rows, mm_tenth_short, short_tag, strip_bracket,
 };
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
@@ -201,13 +201,16 @@ fn strip_block(q: &Q, set: &mut RowSet, a: &StripAssembly, ctx: &StripContext) {
         set.rows.push(item_row(
             q,
             &set.columns,
-            id,
+            id.clone(),
             n,
             item,
             dev.as_deref(),
             &ctx.markers,
             note,
         ));
+        if let AssemblyItemKind::Item(StripItemKind::Terminal(t)) = &item.kind {
+            brings_rows(q, set, &id, t.cast(), &device_brings(q, *t, item.part.as_ref()));
+        }
     }
     let own: Vec<&Bridge> = ctx.bridges.iter().filter(|b| b.strip == strip).collect();
     if own.is_empty() {
@@ -323,6 +326,13 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
     part_cells(q, &columns, &mut cells, r.part.as_ref());
     set.rows
         .push(sourced(id(RowKey::Name("rail".to_owned())), cells, r.rail.cast()));
+    brings_rows(
+        q,
+        set,
+        &id(RowKey::Name("rail".to_owned())),
+        r.rail.cast(),
+        &r.with,
+    );
     // A gap between two places known; `None`: after an item without a width, whose end is not known.
     let gap = |set: &mut RowSet, n: u32, span: Option<(i128, i128)>, note: Option<Text>| {
         let mut cells = vec![Cell::Empty; columns.len()];
@@ -399,6 +409,10 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
         put(&columns, &mut cells, "position", position);
         set.rows
             .push(sourced(id(RowKey::Index(n32)), cells, item.device.cast()));
+        if !strip {
+            let with = device_brings(q, item.device, item.part.as_ref());
+            brings_rows(q, set, &id(RowKey::Index(n32)), item.device.cast(), &with);
+        }
         if item.unknown {
             unknown = Some((n32, tag));
             at = None;
@@ -456,7 +470,8 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
                           part: Option<&PartRef>,
                           width: Option<i128>,
                           at_nm: (i128, i128),
-                          holes: &[u32]| {
+                          holes: &[u32],
+                          with: &[DerivedAccessory]| {
         let mut cells = vec![Cell::Empty; columns.len()];
         put(
             &columns,
@@ -474,7 +489,8 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
         if !holes.is_empty() {
             put(&columns, &mut cells, "note", words_cell(&holes_words(holes)));
         }
-        set.rows.push(sourced(row_id, cells, source));
+        set.rows.push(sourced(row_id.clone(), cells, source));
+        brings_rows(q, set, &row_id, source, with);
     };
     for (n, item) in items.iter().enumerate() {
         let n32 = u32::try_from(n).unwrap_or(u32::MAX);
@@ -488,6 +504,7 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
             item.size.map(|(w, _)| w),
             item.at,
             &item.holes,
+            &device_brings(q, item.device, item.part.as_ref()),
         );
     }
     for (g_i, gland) in glands.iter().enumerate() {
@@ -501,6 +518,7 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
             gland.width,
             gland.at,
             &gland.holes,
+            &device_brings(q, gland.cable, gland.part.as_ref()),
         );
     }
 }
@@ -552,6 +570,14 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
         cells,
         p.enclosure.cast(),
     ));
+    let with = device_brings(q, p.enclosure, device_part(q, p.enclosure).as_ref());
+    brings_rows(
+        q,
+        set,
+        &id(RowKey::Name("enclosure device".to_owned())),
+        p.enclosure.cast(),
+        &with,
+    );
     let mut cells = vec![Cell::Empty; columns.len()];
     put(
         &columns,
@@ -580,11 +606,13 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
         "note",
         words_cell(&text!("cell-plate-in", short_tag(q, p.enclosure))),
     );
-    set.rows.push(sourced(
-        id(RowKey::Name("plate".to_owned())),
-        cells,
-        p.plate.map_or_else(|| surface.cast(), |d| d.cast()),
-    ));
+    let source = p.plate.map_or_else(|| surface.cast(), |d| d.cast());
+    set.rows
+        .push(sourced(id(RowKey::Name("plate".to_owned())), cells, source));
+    if let Some(plate) = p.plate {
+        let with = device_brings(q, plate, device_part(q, plate).as_ref());
+        brings_rows(q, set, &id(RowKey::Name("plate".to_owned())), source, &with);
+    }
 }
 
 /// A duct's block (doc 13 §6.1): its heading (where it lies, measured as a rail is, and how it stands on the plate), the
@@ -642,18 +670,47 @@ fn duct_block(q: &Q, set: &mut RowSet, d: &DuctAssembly, folio: &str) {
     }
     set.rows
         .push(sourced(id(RowKey::Name("duct".to_owned())), cells, d.duct.cast()));
-    for (n, part) in d.with.iter().enumerate() {
+    brings_rows(
+        q,
+        set,
+        &id(RowKey::Name("duct".to_owned())),
+        d.duct.cast(),
+        &d.with,
+    );
+}
+
+/// What one piece of part `part` of `device` brings with it ([`ew_derive::part_brings`]); none without a part.
+fn device_brings(q: &Q, device: Id<Device>, part: Option<&PartRef>) -> Vec<DerivedAccessory> {
+    part.map(|p| ew_derive::part_brings(q, device, p))
+        .unwrap_or_default()
+}
+
+/// The rows of what the part of the row `parent` brings with it (doc 13 §6.1, doc 07 §2.5), under that row: one per
+/// accessory, with its kind, its part and the part it comes with. The one rule of every row of a part: a gland's
+/// locknut, a duct's cover, what a device's or a terminal's part names.
+fn brings_rows(q: &Q, set: &mut RowSet, parent: &RowId, source: ew_schema::AnyId, with: &[DerivedAccessory]) {
+    let columns = set.columns.clone();
+    for (n, a) in with.iter().enumerate() {
         let mut cells = vec![Cell::Empty; columns.len()];
-        let kind = AccessoryKind::Unknown(serde_json::Value::Null);
+        let kind = a
+            .kind
+            .clone()
+            .unwrap_or(AccessoryKind::Unknown(serde_json::Value::Null));
         put(
             &columns,
             &mut cells,
             "item",
             words_cell(&ew_derive::text::accessory_kind(&kind)),
         );
-        part_cells(q, &columns, &mut cells, Some(part));
-        let key = RowKey::Index(u32::try_from(n).unwrap_or(u32::MAX));
-        set.rows.push(sourced(id(key), cells, d.duct.cast()));
+        part_cells(q, &columns, &mut cells, Some(&a.part));
+        if let Some(note) = with_words(q, &a.with) {
+            put(&columns, &mut cells, "note", words_cell(&note));
+        }
+        let id = parent
+            .clone()
+            .with(RowKey::Name("with".to_owned()))
+            .with(RowKey::Index(u32::try_from(n).unwrap_or(u32::MAX)));
+        set.rows.push(sourced(id, cells, source));
     }
 }
 
@@ -711,7 +768,14 @@ fn on_parent_blocks(q: &Q, set: &mut RowSet) {
                 words_cell(&ew_derive::text::on_device(q, on)),
             );
             let key = RowKey::Name(format!("on parent {n}"));
-            set.rows.push(sourced(id(key), cells, device.cast()));
+            set.rows.push(sourced(id(key.clone()), cells, device.cast()));
+            brings_rows(
+                q,
+                set,
+                &id(key),
+                device.cast(),
+                &device_brings(q, *device, part.as_ref()),
+            );
         }
     }
 }
@@ -751,7 +815,14 @@ fn unplaced_blocks(q: &Q, set: &mut RowSet) {
                 words_cell(&text!("cell-not-placed")),
             );
             let key = RowKey::Index(u32::try_from(n).unwrap_or(u32::MAX));
-            set.rows.push(sourced(id(key), cells, device.cast()));
+            set.rows.push(sourced(id(key.clone()), cells, device.cast()));
+            brings_rows(
+                q,
+                set,
+                &id(key),
+                device.cast(),
+                &device_brings(q, *device, part.as_ref()),
+            );
         }
     }
 }

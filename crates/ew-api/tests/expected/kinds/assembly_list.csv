@@ -71,7 +71,7 @@ data,4,End plate,,,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminal
 data,5,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,,with EW-GEN-TRM-1
 heading,"Duct 1 · Mounting plate, page 902 · cut to 470 mm · its centre line at Y 440 mm, from X 25 to 495 mm, measured from the bottom-left corner · 40 mm wide on the plate, 60 mm high",,,,,,,,,,
 data,,Duct,,,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,,40,25–495,,"in holes H1, H2, H3"
-data,,Accessory,,,EW-GEN-COV-40,"Duct cover, 40 mm wide",,,,,
+data,,Accessory,,,EW-GEN-COV-40,"Duct cover, 40 mm wide",,,,,with EW-GEN-DUCT-1
 heading,"Mounting plate, page 902, seen from the front · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
 data,1,Device,-101W2,,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",,12,"X 419.2, Y 41",,in hole H10
 data,2,Device,-103W2,,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers",,12,"X 489, Y 41",,in hole H11
@@ -88,8 +88,11 @@ data,2,Device,-201X5,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,2
 data,3,Device,-201X6,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 460, Y 125",,in hole H3
 data,4,Device,-201X7,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 490, Y 125",,in hole H4
 data,5,Cable gland,-101W1,,EW-GEN-GLD-M20,"Cable gland M20, polyamide",,27,"X 80, Y 125",,in hole H6
+data,,Accessory,,,EW-GEN-LKN-M20,"Locknut M20, polyamide",,,,,with EW-GEN-GLD-M20
 data,6,Cable gland,-103W1,,EW-GEN-GLD-M20,"Cable gland M20, polyamide",,27,"X 112, Y 125",,in hole H7
+data,,Accessory,,,EW-GEN-LKN-M20,"Locknut M20, polyamide",,,,,with EW-GEN-GLD-M20
 data,7,Cable gland,-104W1,,EW-GEN-GLD-M16,"Cable gland M16, polyamide",,22,"X 141.5, Y 125",,in hole H5
+data,,Accessory,,,EW-GEN-LKN-M16,"Locknut M16, polyamide",,,,,with EW-GEN-GLD-M16
 heading,Mounted on another device or on a tube's end in +CAB,,,,,,,,,,
 data,1,Device,-201X2,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:3,,
 data,2,Device,-201X3,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:5,,

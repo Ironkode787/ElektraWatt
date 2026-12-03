@@ -184,9 +184,9 @@ fn carrier_rows(q: &Q) -> (Vec<CutRow>, Vec<CutRow>) {
     (rails, ducts)
 }
 
-/// The parts the ducts `carriers` bring with them per unit (`carrier_accessories`, the choices of the first duct's
-/// enclosure device applied), each once.
-pub(crate) fn duct_accessories(q: &Q, carriers: &[Id<Carrier>]) -> Vec<PartRef> {
+/// What the carriers `carriers` bring with them per unit (`carrier_accessories`, the choices of the first carrier's
+/// enclosure device applied): a duct's cover, whatever a rail's part names.
+pub(crate) fn carrier_brings(q: &Q, carriers: &[Id<Carrier>]) -> Vec<crate::DerivedAccessory> {
     let Some(device) = carriers.first().and_then(|c| {
         let surface = q.table::<Carrier>().get(*c)?.surface;
         let enclosure = q.table::<MountingSurface>().get(surface)?.enclosure;
@@ -195,8 +195,13 @@ pub(crate) fn duct_accessories(q: &Q, carriers: &[Id<Carrier>]) -> Vec<PartRef> 
     }) else {
         return Vec::new();
     };
+    crate::carrier_accessories(q, &device, carriers)
+}
+
+/// The parts the ducts `carriers` bring with them per unit ([`carrier_brings`]), each once.
+pub(crate) fn duct_accessories(q: &Q, carriers: &[Id<Carrier>]) -> Vec<PartRef> {
     let mut out: Vec<PartRef> = Vec::new();
-    for a in crate::carrier_accessories(q, &device, carriers) {
+    for a in carrier_brings(q, carriers) {
         if !out.contains(&a.part) {
             out.push(a.part);
         }

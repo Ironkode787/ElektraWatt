@@ -900,6 +900,87 @@ fn placed_cable_glands_are_on_their_surfaces_assembly_list() {
     );
 }
 
+/// An accessory a part brings is on every paper the part is on (doc 13 §6.1): -101W1 given a gland of the person's own
+/// (OWN-GLD-1, from a library of his own) that names a locknut of his own (OWN-LKN-1) prints the locknut under its
+/// gland's row on the assembly list, with the gland it comes with, and the parts summary prints the locknut on the
+/// pages of its gland; the starter glands' locknuts stand under theirs too.
+#[test]
+fn a_glands_locknut_stands_under_it_and_on_its_pages() {
+    use ew_schema::{LibDocument, Record};
+    let own = ew_ids::Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0f10);
+    let (gland_item, nut_item) = (
+        ew_ids::Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0f11),
+        ew_ids::Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0f12),
+    );
+    let (project, mut records, mut lib) = common::sample_records();
+    let starter = |number: &str| {
+        lib.iter()
+            .find_map(|d| match d {
+                LibDocument::Part(c) if c.item.part_number.as_str() == number => Some(c.clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("no {number}"))
+    };
+    let (mut gland, mut nut) = (starter("EW-GEN-GLD-M20"), starter("EW-GEN-LKN-M20"));
+    for (c, item, number) in [
+        (&mut gland, gland_item, "OWN-GLD-1"),
+        (&mut nut, nut_item, "OWN-LKN-1"),
+    ] {
+        c.library_id = ew_ids::Id::from_uuid(own);
+        c.item_id = ew_ids::Id::from_uuid(item);
+        c.id = ew_ids::v5::lib_copy_id(own, item);
+        c.item.part_number = number.parse().expect("a part number");
+    }
+    for a in &mut gland.item.accessories {
+        a.part.library = ew_ids::Id::from_uuid(own);
+        a.part.item = ew_ids::Id::from_uuid(nut_item);
+    }
+    let gland_copy = gland.id;
+    lib.push(LibDocument::Part(gland));
+    lib.push(LibDocument::Part(nut));
+    let cable: ew_ids::Id<ew_schema::Device> = {
+        let s = common::session_of(project.clone(), records.clone(), lib.clone());
+        device(&s, "-101W1").parse().expect("an ID")
+    };
+    for r in &mut records {
+        if let Record::Device(d) = r
+            && d.id == cable
+        {
+            d.gland = Some(ew_schema::PartRef::new(gland_copy));
+        }
+    }
+    let s = common::session_of(project, records, lib);
+    let all = lines(&s, "assembly_list");
+    let at = all
+        .iter()
+        .position(|l| l.contains(",Cable gland,-101W1,,OWN-GLD-1,"))
+        .unwrap_or_else(|| panic!("no own gland row: {all:#?}"));
+    assert!(
+        all[at + 1].starts_with("data,,Accessory,,,OWN-LKN-1,") && all[at + 1].ends_with(",with OWN-GLD-1"),
+        "the locknut under its gland: {:#?}",
+        &all[at..]
+    );
+    let starter_gland = all
+        .iter()
+        .position(|l| l.contains(",Cable gland,-104W1,,EW-GEN-GLD-M16,"))
+        .expect("the starter gland");
+    assert!(
+        all[starter_gland + 1].contains(",EW-GEN-LKN-M16,"),
+        "{:#?}",
+        &all[starter_gland..]
+    );
+    let summary = lines(&s, "parts_summary");
+    let folios = |number: &str| {
+        let row = summary
+            .iter()
+            .find(|l| l.contains(&format!(",{number},")))
+            .unwrap_or_else(|| panic!("no {number}: {summary:#?}"));
+        row.rsplit(',').next().expect("a Folios cell").to_owned()
+    };
+    assert!(!folios("OWN-GLD-1").is_empty(), "{summary:#?}");
+    assert_eq!(folios("OWN-LKN-1"), folios("OWN-GLD-1"), "{summary:#?}");
+}
+
 /// Tubes with an end in another location (+CAB to +FLD) are cut and fitted on site: `cut_list` and `tube_cut_list`
 /// leave them out, while `tube_list` and cabinet tubes remain (doc 13 §9.3).
 #[test]

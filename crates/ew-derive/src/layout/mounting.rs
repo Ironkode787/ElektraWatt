@@ -120,6 +120,8 @@ pub struct RailAssembly {
     pub number: u32,
     /// Its part.
     pub part: Option<PartRef>,
+    /// What its part brings with it per unit.
+    pub with: Vec<crate::DerivedAccessory>,
     /// Its cut length, its path rounded up to the project's cut increment.
     pub cut: Option<i128>,
     /// Its length along its path, in nanometres.
@@ -220,6 +222,7 @@ pub fn rail_assembly(q: &Q, rail: Id<Carrier>) -> Option<RailAssembly> {
         surface: surface.id,
         number,
         part: carrier.part.clone(),
+        with: crate::cut_list::carrier_brings(q, &[rail]),
         cut: carrier_length(q, rail).map(|l| cut_to(q, l)),
         length: m.axis.length,
         start: m.start,
@@ -241,8 +244,8 @@ pub struct DuctAssembly {
     pub number: u32,
     /// Its part.
     pub part: Option<PartRef>,
-    /// The parts that come with it per unit (its cover), each once.
-    pub with: Vec<PartRef>,
+    /// What its part brings with it per unit (its cover).
+    pub with: Vec<crate::DerivedAccessory>,
     /// Its cut length, its path rounded up to the project's cut increment.
     pub cut: Option<i128>,
     /// Its centre line from the datum corner's edge it runs along ([`RailAssembly::across`]).
@@ -289,7 +292,7 @@ pub fn duct_assembly(q: &Q, duct: Id<Carrier>) -> Option<DuctAssembly> {
             .filter(|l| l.kind == CarrierLabelKind::Duct)
             .map_or(0, |l| l.n),
         part: carrier.part.clone(),
-        with: crate::cut_list::duct_accessories(q, &[duct]),
+        with: crate::cut_list::carrier_brings(q, &[duct]),
         cut: carrier_length(q, duct).map(|l| cut_to(q, l)),
         across,
         ends,

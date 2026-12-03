@@ -500,6 +500,35 @@ fn line_surfaces(q: &Q, line: &PartLine) -> BTreeSet<Id<MountingSurface>> {
     out
 }
 
+/// The lines whose pages `line` prints in the Folios cell: for an accessory a part brings ([`LineSource::Accessory`],
+/// not a strip's end brackets), the device's lines of the parts it comes with, so that an accessory carries the pages of
+/// the piece it belongs to (a gland's locknut those of its gland); every other line, and an accessory whose piece is no
+/// line of the device (a strip's end plate, named by its terminals' parts), itself.
+fn page_lines(q: &Q, line: &PartLine) -> Vec<PartLine> {
+    if line.source != (LineSource::Accessory { rail_group: false }) {
+        return vec![line.clone()];
+    }
+    let with: BTreeSet<Id<Part>> = q
+        .get::<PartAccessories>(line.device)
+        .iter()
+        .filter(|a| {
+            a.per != AccessoryPer::RailGroup && a.part.copy == line.part && a.part.variant == line.variant
+        })
+        .flat_map(|a| a.with.iter().copied())
+        .collect();
+    let pieces: Vec<PartLine> = q
+        .get::<DevicePartLines>(line.device)
+        .iter()
+        .filter(|l| with.contains(&l.part) && !matches!(l.source, LineSource::Accessory { .. }))
+        .cloned()
+        .collect();
+    if pieces.is_empty() {
+        vec![line.clone()]
+    } else {
+        pieces
+    }
+}
+
 /// The panel-layout pages showing each surface ([`page_surface`]), as drawn pages.
 fn surface_views(q: &Q) -> BTreeMap<Id<MountingSurface>, Vec<PageRef>> {
     let panel: Vec<Id<Page>> = q
@@ -555,7 +584,7 @@ pub struct BomRow {
     /// The pages of the main representations of the devices with a line other than an end-bracket line and, for a part
     /// line of a layout object (the device of an enclosure or of a surface, a carrier line, an end-bracket line), the
     /// panel-layout pages whose surface view shows its surface, in page order,
-    /// without repeats.
+    /// without repeats. An accessory a part brings prints the pages of the line of that part ([`page_lines`]).
     pub pages: Vec<PageRef>,
 }
 
@@ -629,13 +658,15 @@ impl Query for BomRows {
             let e = acc.entry((l.line.configured, k)).or_default();
             e.qty = Dec3(e.qty.0.saturating_add(l.line.qty.0));
             e.devices.insert(l.line.device);
-            if !is_bracket_line(l.line.source) && l.line.source != LineSource::Gland {
-                e.drawn.insert(l.line.device);
+            for piece in page_lines(q, &l.line) {
+                if !is_bracket_line(piece.source) && piece.source != LineSource::Gland {
+                    e.drawn.insert(l.line.device);
+                }
+                if !views.is_empty() {
+                    e.surfaces.extend(line_surfaces(q, &piece));
+                }
             }
             e.covers.extend(l.covers.iter().copied());
-            if !views.is_empty() {
-                e.surfaces.extend(line_surfaces(q, &l.line));
-            }
             if l.line.source == LineSource::Plug {
                 e.line_pages.extend(plug_pages(q, l.line.device, l.line.part));
             }

@@ -41,6 +41,6 @@ data,39,8,pc,Generic,EW-GEN-EB-1,End bracket for TS 35,"-X1011, -X1021, -X1031, 
 data,40,4,pc,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,"-X1011, -X1021, -X1031, -X1041",101–104
 data,41,1,pc,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",-104W1,905
 data,42,2,pc,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide","-101W1, -103W1",905
-data,43,1,pc,Generic,EW-GEN-LKN-M16,"Locknut M16, polyamide",-104W1,
-data,44,2,pc,Generic,EW-GEN-LKN-M20,"Locknut M20, polyamide","-101W1, -103W1",
+data,43,1,pc,Generic,EW-GEN-LKN-M16,"Locknut M16, polyamide",-104W1,905
+data,44,2,pc,Generic,EW-GEN-LKN-M20,"Locknut M20, polyamide","-101W1, -103W1",905
 data,45,2,pc,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination","-104A1, -201K1","104, 201"
