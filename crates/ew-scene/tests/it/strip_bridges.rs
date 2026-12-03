@@ -609,7 +609,10 @@ fn drawn_bridges(v: &PageView, bridges: &[&[u128]], turned: bool) -> Vec<Drawn> 
         let ItemKind::Path(p) = &item.kind else { continue };
         let Some(b) = p.path.bounds() else { continue };
         if p.fill.is_some() {
-            dots.push((Pt2::new(b.min().x + Nm(b.width().0 / 2), b.min().y + Nm(b.height().0 / 2)), b));
+            dots.push((
+                Pt2::new(b.min().x + Nm(b.width().0 / 2), b.min().y + Nm(b.height().0 / 2)),
+                b,
+            ));
         } else if !p.stroke.as_ref().is_some_and(|s| s.dash.is_some())
             && let [PathEl::MoveTo(a), .., PathEl::LineTo(z)] = &p.path.els[..]
         {
@@ -660,7 +663,10 @@ fn overlapping_bridges_of_one_level_each_take_a_lane_of_their_own() {
         // Terminals 1 to 3 bridged and 4 to 5, the page standing them 1, 4, 6, 7, 2, 5, 8, 9, 3, 10, 11.
         (&[1, 4, 6, 7, 2, 5, 8, 9, 3, 10, 11], &[&[1, 2, 3], &[4, 5]]),
         // Three bridges over one another.
-        (&[1, 2, 3, 4, 5, 6, 7, 8, 9], &[&[1, 4, 7], &[2, 5, 8], &[3, 6, 9]]),
+        (
+            &[1, 2, 3, 4, 5, 6, 7, 8, 9],
+            &[&[1, 4, 7], &[2, 5, 8], &[3, 6, 9]],
+        ),
         // Two bridges side by side.
         (&[1, 2, 3, 4, 5, 6], &[&[1, 2], &[4, 5, 6]]),
     ];
@@ -678,7 +684,10 @@ fn overlapping_bridges_of_one_level_each_take_a_lane_of_their_own() {
                     // Its dots on its own bar, one at each terminal it joins.
                     assert_eq!(dots.len(), b.len(), "{case}: {dots:?}");
                     // A hop over every terminal between its first and its last that it does not join.
-                    let (lo, hi) = (b.iter().map(|n| at(*n)).min().unwrap(), b.iter().map(|n| at(*n)).max().unwrap());
+                    let (lo, hi) = (
+                        b.iter().map(|n| at(*n)).min().unwrap(),
+                        b.iter().map(|n| at(*n)).max().unwrap(),
+                    );
                     assert_eq!(hops.len(), hi - lo + 1 - b.len(), "{case}: {hops:?}");
                     for (other, (_, _, theirs)) in drawn.iter().enumerate().filter(|(o, _)| *o != k) {
                         for r in items {
@@ -698,7 +707,10 @@ fn overlapping_bridges_of_one_level_each_take_a_lane_of_their_own() {
                         let alone = strip_row(terminal, grid, turned, order, &[b]);
                         let one = drawn_bridges(&alone, &[b], turned);
                         let k = bridges.iter().position(|x| x == b).unwrap();
-                        assert_eq!(one[0].2[0], drawn[k].2[0], "{name} turned {turned}: {b:?} keeps its place");
+                        assert_eq!(
+                            one[0].2[0], drawn[k].2[0],
+                            "{name} turned {turned}: {b:?} keeps its place"
+                        );
                     }
                 }
             }
@@ -732,7 +744,9 @@ fn a_lane_past_the_clamp_draws_the_lead_on_to_its_dot() {
     for n in [4, 5] {
         let pin = pins[&(Uuid::from_u128(0xF0 + n), 0)];
         assert!(
-            stubs.iter().any(|(a, b)| *a == pin && b.x == pin.x && b.y < pin.y),
+            stubs
+                .iter()
+                .any(|(a, b)| *a == pin && b.x == pin.x && b.y < pin.y),
             "terminal {n}: {stubs:?}"
         );
     }
