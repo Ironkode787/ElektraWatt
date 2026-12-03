@@ -65,7 +65,7 @@ pub enum LineSource {
     /// (FR-FLU-028).
     Closure,
     /// The tube part of a physical tube the device owns (the device of its from end, else of its to end), by its length in metres (FR-FLU-014; a
-    /// tube without a length adds none).
+    /// tube without a length counts none, its line's length missing).
     Tube,
     /// The fitting part at a tube end on a port of the device, one piece each, and the tee part of a fluid junction,
     /// owned by the owner of the junction's lowest tube that has one (FR-FLU-031).
@@ -92,6 +92,9 @@ pub struct PartLine {
     pub source: LineSource,
     /// Whether the part is a configured product (`PartKind::Configured`).
     pub configured: bool,
+    /// The line counts metres of a piece whose length is not known (a cable without a length, a tube without one): its
+    /// quantity holds none of it, and the lists say "length missing" for it, as the cut list does.
+    pub length_missing: bool,
 }
 
 impl PartLine {
@@ -160,7 +163,7 @@ impl Query for DevicePartLines {
         }
         let parts = q.parts();
         let mut lines = Vec::new();
-        let mut push = |part: &PartRef, qty: Dec3, source: LineSource| {
+        let mut push = |part: &PartRef, qty: Dec3, source: LineSource, length_missing: bool| {
             if let Some(copy) = parts.get(part.copy) {
                 lines.push(PartLine {
                     device: *key,
@@ -169,6 +172,7 @@ impl Query for DevicePartLines {
                     qty,
                     source,
                     configured: copy.item.kind == PartKind::Configured,
+                    length_missing,
                 });
             }
         };
@@ -178,11 +182,11 @@ impl Query for DevicePartLines {
             _ => None,
         });
         // A cable with a length entered counts its part sold by the metre by that length (a bus cable of 12.5 m
-        // was one metre in the parts list); a cable without a length yet (`LengthSource::Missing`) stays at 0
-        // instead of falling back to `PartUse.qty` (`1 m`).
+        // was one metre in the parts list); a cable without a length yet (`LengthSource::Missing`) counts none and
+        // says its length is missing, instead of falling back to `PartUse.qty` (`1 m`).
         let cable_metres = match dev.aspects.cable.as_ref().map(|c| &c.length) {
-            Some(LengthSource::Manual(n)) => Some(metres_of_nm(i128::from(n.0))),
-            Some(LengthSource::Missing) => Some(Dec3::ZERO),
+            Some(LengthSource::Manual(n)) => Some((metres_of_nm(i128::from(n.0)), false)),
+            Some(LengthSource::Missing) => Some((Dec3::ZERO, true)),
             _ => None,
         };
         let part_accessories = q.get::<PartAccessories>(*key);
@@ -198,10 +202,12 @@ impl Query for DevicePartLines {
                 (Some((at, count)), _) if *at == i => {
                     let n = i64::try_from(*count).unwrap_or(i64::MAX);
                     let qty = Dec3::from_int(n).unwrap_or(Dec3(i64::MAX));
-                    push(&u.part, qty, LineSource::GroupAccessory);
+                    push(&u.part, qty, LineSource::GroupAccessory, false);
                 }
-                (_, Some(metres)) if i == 0 && by_metre => push(&u.part, metres, LineSource::Device),
-                _ => push(&u.part, u.qty, LineSource::Device),
+                (_, Some((metres, missing))) if i == 0 && by_metre => {
+                    push(&u.part, metres, LineSource::Device, missing);
+                }
+                _ => push(&u.part, u.qty, LineSource::Device, false),
             }
         }
         // A cable's glands, one where it enters each cabinet.
@@ -216,7 +222,7 @@ impl Query for DevicePartLines {
                     .filter(|g| g.cable == *key)
                 {
                     if let Ok(part) = &g.part {
-                        push(part, Dec3::ONE, LineSource::Gland);
+                        push(part, Dec3::ONE, LineSource::Gland, false);
                     }
                 }
             }
@@ -232,16 +238,16 @@ impl Query for DevicePartLines {
                 if is_end_clamp && promoted_bracket_part == Some(a.part.copy) {
                     continue;
                 }
-                push(&a.part, Dec3::ONE, LineSource::StripAccessory);
+                push(&a.part, Dec3::ONE, LineSource::StripAccessory, false);
             }
             for g in q.get::<StripBridges>(*key).iter() {
                 if let Some(part) = &g.part {
-                    push(part, Dec3::ONE, LineSource::Bridge);
+                    push(part, Dec3::ONE, LineSource::Bridge, false);
                 }
             }
         }
         for g in carrier_groups(q, *key) {
-            push(&g.part, metres_of_nm(g.nm), LineSource::Carrier);
+            push(&g.part, metres_of_nm(g.nm), LineSource::Carrier, false);
         }
         let mut functions: Vec<Id<ew_schema::Function>> = q.idx().functions_of_device(*key).collect();
         functions.sort();
@@ -249,7 +255,7 @@ impl Query for DevicePartLines {
             if let Some(func) = q.functions().get(f) {
                 for o in &func.cp_overrides {
                     if let Some(part) = o.closure.as_ref().and_then(|c| c.part.as_ref()) {
-                        push(part, Dec3::ONE, LineSource::Closure);
+                        push(part, Dec3::ONE, LineSource::Closure, false);
                     }
                 }
             }
@@ -258,12 +264,13 @@ impl Query for DevicePartLines {
         for r in tubes.iter() {
             if tube_owner(r) == Some(*key)
                 && let Some(part) = &r.props.part
-                && let Some(n) = r.length
             {
+                let metres = r.length.map(|n| metres_of_nm(i128::from(n.0)));
                 push(
                     &PartRef::new(part.value),
-                    metres_of_nm(i128::from(n.0)),
+                    metres.unwrap_or(Dec3::ZERO),
                     LineSource::Tube,
+                    metres.is_none(),
                 );
             }
         }
@@ -272,7 +279,7 @@ impl Query for DevicePartLines {
                 if end.device == Some(*key)
                     && let Some(f) = end.fitting
                 {
-                    push(&PartRef::new(f), Dec3::ONE, LineSource::Fitting);
+                    push(&PartRef::new(f), Dec3::ONE, LineSource::Fitting, false);
                 }
             }
             // A tee: owned by the owner of the lowest tube at the junction that has one.
@@ -289,7 +296,7 @@ impl Query for DevicePartLines {
                     if lowest == Some(r.id)
                         && let Some(tee) = q.junctions().get(j).and_then(|x| x.fitting.clone())
                     {
-                        push(&tee, Dec3::ONE, LineSource::Fitting);
+                        push(&tee, Dec3::ONE, LineSource::Fitting, false);
                     }
                 }
             }
@@ -311,7 +318,7 @@ impl Query for DevicePartLines {
                             && (here || end_device(q, end).is_none())
                             && plug_owner(q, conn, end) == Some(*key)
                         {
-                            push(&p.part, Dec3::ONE, LineSource::Plug);
+                            push(&p.part, Dec3::ONE, LineSource::Plug, false);
                         }
                     }
                 }
@@ -337,14 +344,14 @@ impl Query for DevicePartLines {
                     if let Some(p) = plug
                         && end_device(q, end).is_none()
                     {
-                        push(&p.part, Dec3::ONE, LineSource::Plug);
+                        push(&p.part, Dec3::ONE, LineSource::Plug, false);
                     }
                 }
             }
         }
         for a in part_accessories.iter() {
             let rail_group = a.per == AccessoryPer::RailGroup;
-            push(&a.part, a.qty, LineSource::Accessory { rail_group });
+            push(&a.part, a.qty, LineSource::Accessory { rail_group }, false);
         }
         Arc::new(lines)
     }
@@ -566,6 +573,9 @@ pub struct BomRow {
     pub configured: bool,
     /// The summed quantity.
     pub qty: Dec3,
+    /// How many of its lines count a piece whose length is not known ([`PartLine::length_missing`]): the quantity
+    /// holds none of them.
+    pub length_missing: u32,
     /// The order unit.
     pub unit: OrderUnit,
     /// The manufacturer reference.
@@ -657,6 +667,7 @@ impl Query for BomRows {
             };
             let e = acc.entry((l.line.configured, k)).or_default();
             e.qty = Dec3(e.qty.0.saturating_add(l.line.qty.0));
+            e.length_missing = e.length_missing.saturating_add(u32::from(l.line.length_missing));
             e.devices.insert(l.line.device);
             for piece in page_lines(q, &l.line) {
                 if !is_bracket_line(piece.source) && piece.source != LineSource::Gland {
@@ -685,6 +696,7 @@ impl Query for BomRows {
             (configured, k),
             Acc {
                 qty,
+                length_missing,
                 devices,
                 drawn,
                 covers,
@@ -734,6 +746,7 @@ impl Query for BomRows {
                     pos: 0,
                     configured,
                     qty,
+                    length_missing,
                     unit: part.unit.clone(),
                     manufacturer: part.manufacturer.clone(),
                     part_number,
@@ -770,6 +783,7 @@ impl Query for BomRows {
 #[derive(Default)]
 struct Acc {
     qty: Dec3,
+    length_missing: u32,
     devices: BTreeSet<Id<Device>>,
     /// The devices with a line other than an end-bracket line: their representations' pages print in the Folios cell.
     drawn: BTreeSet<Id<Device>>,
@@ -1056,6 +1070,7 @@ fn assembly_lines(q: &Q) -> (Vec<Line>, BTreeSet<Id<Device>>) {
                     qty: Dec3::ONE,
                     source: LineSource::AssemblyConfig,
                     configured: true,
+                    length_missing: false,
                 },
                 covers: covers.clone(),
             });

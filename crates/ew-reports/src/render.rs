@@ -136,6 +136,11 @@ fn tag(q: &Q, id: Id<Device>, opts: &RenderOptions) -> String {
     match (opts.tag_form, opts.page) {
         (TagForm::Full, _) => t.full.clone(),
         (TagForm::Displayed, Some(PageRef::Drawn(p))) => (*q.get::<DisplayedTag>((id, p))).clone(),
+        // A list's page omits the structure its pages print (its section's, `page_ref_structure`), so that a device
+        // of another location carries its location (`+FLD-102H1` on a list of +CAB) and reads where it sorts.
+        (TagForm::Displayed, Some(page @ PageRef::Generated { .. })) => {
+            t.displayed(&q.get::<ew_derive::PageRefStructure>(page))
+        }
         (TagForm::Displayed, _) => t.short(),
     }
 }

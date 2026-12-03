@@ -235,7 +235,7 @@ read-site = { $what ->
         [both] A wire or a tube
         [wires] A wire
        *[tubes] A tube
-    } with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
+    } with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
 read-order = Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 cell-structure = Structure
 cell-device = Device
@@ -482,6 +482,10 @@ cell-length-missing-for = length missing for { $count ->
 cell-metres-and-missing = { $metres } and { $count ->
         [one] 1 wire
        *[other] { $count } wires
+    } without a length
+cell-qty-and-missing = { $qty } and { $count ->
+        [one] 1 piece
+       *[other] { $count } pieces
     } without a length
 cell-no-ferrule = no ferrule found
 cell-no-twin-ferrule = no twin ferrule found

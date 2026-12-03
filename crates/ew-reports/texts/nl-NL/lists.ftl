@@ -235,7 +235,7 @@ read-site = { $what ->
         [both] Een draad of een slang
         [wires] Een draad
        *[tubes] Een slang
-    } met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg.
+    } met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg.
 read-order = Werk in deze volgorde: boren (boortekeningen, gatentabel), monteren (montagelijsten), knippen (afkortlijst), bedraden (draadlijst), merken (labelbestanden).
 cell-structure = Structuur
 cell-device = Apparaat
@@ -474,6 +474,10 @@ cell-length-missing-for = lengte ontbreekt voor { $count ->
 cell-metres-and-missing = { $metres } en { $count ->
         [one] 1 draad
        *[other] { $count } draden
+    } zonder lengte
+cell-qty-and-missing = { $qty } en { $count ->
+        [one] 1 stuk
+       *[other] { $count } stuks
     } zonder lengte
 cell-no-ferrule = geen adereindhuls gevonden
 cell-no-twin-ferrule = geen tweelingadereindhuls gevonden

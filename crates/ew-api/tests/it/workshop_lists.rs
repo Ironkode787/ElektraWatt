@@ -570,6 +570,83 @@ fn a_cable_with_a_length_is_cut_up_once() {
     );
 }
 
+/// A length that is not known is "length missing" on every list, as the cut list says it (doc 13 §9.3): the 10 m cable
+/// -101W1 with its length taken off prints it in the parts list and, alone on its row, in the parts summary, where they
+/// printed "0"; beside a cable of its part with a length, the summary prints that length and the piece without one.
+#[test]
+fn a_cable_without_a_length_says_so_on_every_list() {
+    use ew_schema::{LengthSource, Record};
+    let take_off = |records: &mut Vec<Record>| {
+        let cable = records
+            .iter_mut()
+            .find_map(|r| match r {
+                Record::Device(d) => d
+                    .aspects
+                    .cable
+                    .as_mut()
+                    .filter(|c| c.length == LengthSource::Manual(ew_units::Nm::from_mm(10_000))),
+                _ => None,
+            })
+            .expect("a cable of 10 m");
+        cable.length = LengthSource::Missing;
+    };
+    let s = sample_changed(|records, _| take_off(records));
+    let row = |kind: &str, number: &str| {
+        lines(&s, kind)
+            .into_iter()
+            .find(|l| l.contains(&format!(",{number},")))
+            .unwrap_or_else(|| panic!("no {number} in {kind}"))
+    };
+    let cut = lines(&s, "cut_list");
+    assert!(
+        cut.iter()
+            .any(|l| l.contains(",-101W1,") && l.contains("length missing")),
+        "{cut:#?}"
+    );
+    assert!(
+        row("parts_list", "EW-GEN-CBL-17").starts_with("data,-101W1,length missing,m,"),
+        "{}",
+        row("parts_list", "EW-GEN-CBL-17")
+    );
+    assert!(
+        row("parts_summary", "EW-GEN-CBL-17").contains(",length missing,m,Generic,EW-GEN-CBL-17,"),
+        "{}",
+        row("parts_summary", "EW-GEN-CBL-17")
+    );
+    // A second cable of the part, of 5 m: the summary prints the 5 m and the piece without a length.
+    let s = sample_changed(|records, _| {
+        let mut twin = records
+            .iter()
+            .find_map(|r| match r {
+                Record::Device(d)
+                    if d.aspects
+                        .cable
+                        .as_ref()
+                        .is_some_and(|c| c.length == LengthSource::Manual(ew_units::Nm::from_mm(10_000))) =>
+                {
+                    Some(d.clone())
+                }
+                _ => None,
+            })
+            .expect("a cable of 10 m");
+        twin.id = ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0f20));
+        if let Some(c) = twin.aspects.cable.as_mut() {
+            c.length = LengthSource::Manual(ew_units::Nm::from_mm(5_000));
+        }
+        take_off(records);
+        records.push(Record::Device(twin));
+    });
+    let summary = lines(&s, "parts_summary");
+    let row = summary
+        .iter()
+        .find(|l| l.contains(",EW-GEN-CBL-17,"))
+        .expect("the cable's row");
+    assert!(
+        row.contains(",5 and 1 piece without a length,m,Generic,EW-GEN-CBL-17,"),
+        "{row}"
+    );
+}
+
 /// A wire part of one's own first in the stock: the 2.5 mm² BK wires take it before the generic one, and its rows in
 /// the cut list and in the consumables stand among the rows of their size and colour (after those of 0.75 mm², before
 /// 2.5 mm² BU), not before every size.

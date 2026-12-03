@@ -104,6 +104,30 @@ fn every_continuation_page_of_every_list_says_so_in_its_title() {
     assert!(walked > 0, "the sample's lists run onto further pages");
 }
 
+/// A list's page prints a tag without the structure its pages print (doc 13 §3.2): on a page of the sample's parts
+/// list, whose pages are +CAB's, a device of +FLD carries its location (`+FLD-103M1`), as it sorts among +FLD's at the
+/// foot of the parts list, and a device of +CAB prints without it; a CSV, which is no page, prints both short.
+#[test]
+fn a_list_page_prints_a_device_of_another_location_with_its_location() {
+    use ew_reports::render::{RenderOptions, render};
+    let s = common::sample();
+    let page = pages_of(&s, 901)[0];
+    let q = s.query();
+    let device = |tag: &str| {
+        ew_ids::Id::<ew_schema::Device>::from_uuid(s.resolve_reference(&format!("tag:{tag}")).expect("the device"))
+    };
+    let on = |page: Option<PageRef>, tag: &str| {
+        let opts = RenderOptions {
+            page,
+            ..RenderOptions::default()
+        };
+        render(&q, &ew_reports::Cell::Tag(device(tag)), &opts)
+    };
+    assert_eq!(on(Some(page), "-103M1"), "+FLD-103M1");
+    assert_eq!(on(Some(page), "-101Q1"), "-101Q1");
+    assert_eq!(on(None, "-103M1"), "-103M1");
+}
+
 /// A block's own columns print in its order, each with its width and its heading (or the kind's), and its
 /// caption and legend print on every page; the CSV keeps every column of the kind.
 #[test]
@@ -887,7 +911,7 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     assert!(
         says(
             &en,
-            "A tube with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
+            "A tube with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
         ),
         "{en:#?}"
     );
@@ -895,7 +919,7 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     assert!(
         says(
             &nl,
-            "Een slang met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
+            "Een slang met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
         ),
         "{nl:#?}"
     );
@@ -907,14 +931,14 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     assert!(
         says(
             &en,
-            "A wire or a tube with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
+            "A wire or a tube with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
         ),
         "{en:#?}"
     );
     assert!(
         says(
             &nl,
-            "Een draad of een slang met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
+            "Een draad of een slang met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
         ),
         "{nl:#?}"
     );
@@ -927,14 +951,14 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     assert!(
         says(
             &en,
-            "A wire with an end in another location is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
+            "A wire with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
         ),
         "{en:#?}"
     );
     assert!(
         says(
             &nl,
-            "Een draad met een eind in een andere locatie wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
+            "Een draad met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
         ),
         "{nl:#?}"
     );

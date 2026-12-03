@@ -294,8 +294,13 @@ impl Query for ListMeasureQ {
             });
         };
         let rows = q.get::<crate::BlockRows>(*key);
+        // Every page of a list prints its tags against one structure, its section's: the first page's stands for all.
         let opts = crate::render::RenderOptions {
             lang: ew_derive::print_language(q),
+            page: Some(ew_derive::PageRef::Generated {
+                block: *key,
+                index: 0,
+            }),
             ..Default::default()
         };
         let late = late_column(block, &rows);

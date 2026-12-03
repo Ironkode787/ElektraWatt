@@ -111,7 +111,7 @@ impl PartsSummary {
             };
             let mut cells = vec![
                 Cell::Ident(pos),
-                qty_cell(row.qty),
+                summed_qty_cell(q, row.qty, row.length_missing),
                 unit_cell(&row.unit),
                 part_maker_cell(q, &row.manufacturer, &row.part_number),
                 part_number_cell(&row.part_number),
@@ -221,7 +221,11 @@ impl ReportKindDef for PartsList {
                     line_id(RowId::entity(device), &lines, i),
                     vec![
                         Cell::Tag(device),
-                        qty_cell(line.qty),
+                        if line.length_missing {
+                            Cell::Missing(MissingReason::Length)
+                        } else {
+                            qty_cell(line.qty)
+                        },
                         unit_cell(&part.unit),
                         part_maker_cell(q, &part.manufacturer, part.part_number.as_str()),
                         part_number_cell(part.part_number.as_str()),
@@ -265,6 +269,22 @@ type LineKey = (NaturalKey, Id<Device>, usize);
 /// "28" and "pc", not "28 pc" twice).
 pub(super) fn qty_cell(qty: Dec3) -> Cell {
     Cell::Qty(qty, QtyUnit::None)
+}
+
+/// The quantity of a parts-summary row of which `missing` lines count a piece whose length is not known: the
+/// quantity; "length missing" where every line lacks it, as the cut list says it; else the quantity known and how many
+/// pieces lack their length ("10 and 1 piece without a length").
+fn summed_qty_cell(q: &Q, qty: Dec3, missing: u32) -> Cell {
+    match missing {
+        0 => qty_cell(qty),
+        _ if qty == Dec3::ZERO => Cell::Missing(MissingReason::Length),
+        n => super::conn::measured_cell(
+            q,
+            &crate::words::selecting(key!("cell-qty-and-missing"))
+                .with("qty", qty.to_string())
+                .with("count", ew_l10n::TextArg::Number(i64::from(n))),
+        ),
+    }
 }
 
 /// The cell of an order unit's symbol (`pc`, in Dutch `st.`; `m`; `set`).
@@ -331,6 +351,7 @@ mod tests {
             qty: Dec3::from_int(1).expect("1 is a Dec3"),
             source,
             configured: false,
+            length_missing: false,
         }
     }
 

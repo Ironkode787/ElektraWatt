@@ -797,8 +797,11 @@ fn a_mixed_kind_group_takes_the_kind_of_its_first_connection_in_seq_order() {
     }
 }
 
+/// A cable and a tube without a length count none and say so (`length_missing`, which the lists print as "length
+/// missing"): the cable does not fall back to its part use's 1 m, and the tube is on the parts list with its length
+/// missing rather than left off it.
 #[test]
-fn missing_length_cable_uses_zero_and_missing_tube_adds_no_line() {
+fn missing_length_cable_and_tube_count_none_and_say_so() {
     let mut fx = base();
     const P_CBL_M: u128 = 0x620;
     const P_TUBE_M: u128 = 0x621;
@@ -837,7 +840,7 @@ fn missing_length_cable_uses_zero_and_missing_tube_adds_no_line() {
         "cable": {"length": {"manual": 2_500_000_000_i64}},
         "parts": part_uses(&[(P_CBL_M, "1")]),
     }));
-    // Two valves and a tube without a length: must not emit a 0 m LineSource::Tube line.
+    // Two valves and a tube without a length: a Tube line that counts none and says its length is missing.
     dev(&mut fx, 0x5100, "Q1", false, &[(P_VALVE, "1")], None);
     fx.function(0x5101, Some(0x5100), FN_FLUID, true).rep(
         0x5102,
@@ -867,18 +870,22 @@ fn missing_length_cable_uses_zero_and_missing_tube_adds_no_line() {
     let q = Q::new(&m);
     let w1_lines = q.get::<DevicePartLines>(id(0x5000));
     assert_eq!(w1_lines.len(), 1);
-    assert_eq!(w1_lines[0].qty, Dec3::ZERO);
+    assert_eq!((w1_lines[0].qty, w1_lines[0].length_missing), (Dec3::ZERO, true));
     let w2_lines = q.get::<DevicePartLines>(id(0x5001));
-    assert_eq!(w2_lines[0].qty, Dec3(2_500));
+    assert_eq!((w2_lines[0].qty, w2_lines[0].length_missing), (Dec3(2_500), false));
 
     let bom = rows(&fx, BomMode::Component);
-    assert_eq!(row(&bom, "CBL-M").qty, Dec3(2_500));
-    assert!(bom.iter().all(|r| r.part_number != "TUBE-M"));
-    assert!(
-        q.get::<DevicePartLines>(id(0x5100))
-            .iter()
-            .all(|l| l.source != LineSource::Tube)
-    );
+    let cable = row(&bom, "CBL-M");
+    assert_eq!((cable.qty, cable.length_missing), (Dec3(2_500), 1));
+    let tube = row(&bom, "TUBE-M");
+    assert_eq!((tube.qty, tube.length_missing), (Dec3::ZERO, 1));
+    let tubes: Vec<(Dec3, bool)> = q
+        .get::<DevicePartLines>(id(0x5100))
+        .iter()
+        .filter(|l| l.source == LineSource::Tube)
+        .map(|l| (l.qty, l.length_missing))
+        .collect();
+    assert_eq!(tubes, [(Dec3::ZERO, true)]);
 }
 
 #[test]
