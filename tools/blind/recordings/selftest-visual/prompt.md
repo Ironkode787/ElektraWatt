@@ -52,11 +52,15 @@ at it before you decide what to do next. `frames/t0000.png` is the window before
 ## The picture and the coordinates
 
 The picture's size is stated at the end of this text, at the start of the run; usually it is 1920 × 1108 pixels. The top
-strip (34 pixels in the usual picture) is the window's title bar (the project's name, and a `*` while there are unsaved
-changes); clicks there do nothing. Everything below it is the window. Coordinates are whole pixels of the normal
-picture, `x` from 0 (left) to the width less one and `y` from 0 (top) to the height less one, the title bar included:
-to click a button, read its centre off the picture and send those two numbers. A larger picture may reach you reduced:
-read its detail with `look --zoom`, whose regions are at most 768 × 497 pixels.
+strip (28 pixels in the usual picture) is the window's title bar (the project's name, and a `*` while there are unsaved
+changes); clicks there do nothing. Everything below it is the window. Coordinates are whole pixels of the picture as it
+was painted, `x` from 0 (left) to the width less one and `y` from 0 (top) to the height less one, the title bar
+included: to click a button, read its centre off the picture and send those two numbers. They are never a share of the
+picture or a place on a scale of 0 to 1000, for `x` and for `y` alike: if your reader hands you the picture smaller, or
+gives places on a scale of its own, convert both numbers to the picture's pixels with the size stated at the end. A
+check: the status bar's text stands about 14 pixels above the picture's bottom edge; if you read it at a `y` far from
+the height, your numbers are on another scale. Read detail with `look --zoom`, whose regions are at most 768 × 497
+pixels.
 
 ## The inputs
 
@@ -121,7 +125,7 @@ A refused call sends nothing to the program and counts against the refusal cap. 
 - `harness: in a visual run you act with the mouse and the keys`: a line that is not an input.
 - `harness: a visual run has no text view`: `look` with anything but `--zoom`.
 - `harness: line <n>: <what is wrong>`: an input with a missing or wrong member, a coordinate outside the picture
-  (`` `x` is outside the frame (0 to 1535) `` in the usual picture), an unknown key or input.
+  (`` `x` is outside the frame (0 to 1919) `` in the usual picture), an unknown key or input.
 - `harness: a batch has 1 to 12 inputs`, `harness: a batch waits at most 10000 ms`, `harness: look cap per turn`,
   `harness: note required for turn <n>`.
 
