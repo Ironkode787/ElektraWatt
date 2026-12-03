@@ -11,8 +11,8 @@ use egui_kittest::kittest::{NodeT as _, Queryable};
 use support::{Tmp, on_sample, settle};
 
 /// At 1920 × 1080 with the IP tool on 103 and a toast on show, every floating surface over the canvas is walked: a
-/// click a point inside each corner of each (where egui's own hit test let the canvas have the press) sends no press
-/// to the canvas. The walk takes the surfaces the window shows, by egui's layers, and holds the four by membership.
+/// click a point inside each corner of each (where egui's hit test, with its interaction radius, let the canvas have the
+/// press) sends no press to the canvas. The walk takes the surfaces the window shows, by egui's layers, and holds the four by membership.
 #[test]
 fn a_click_on_any_surface_drawn_over_the_sheet_never_reaches_it() {
     let tmp = Tmp::new();

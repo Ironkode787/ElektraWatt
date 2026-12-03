@@ -46,7 +46,7 @@ impl CanvasHost {
         let space = ui.input(|i| i.key_down(Key::Space));
         Self::map_back_forward(ui, response, events);
         // The pointer over something drawn over the sheet is not on the sheet: no ghost follows it there and the wheel
-        // does not zoom (egui's own hit test lets the canvas have a band along such a surface's edges).
+        // does not zoom.
         let hover = response.hover_pos().filter(|p| on_sheet(ui, response, rect, *p));
         self.map_pointer(ui, rect, canvas, (group, mods), hover, events);
         self.map_buttons(ui, response, rect, canvas, (group, finishes, space), events);
@@ -579,7 +579,9 @@ pub const DOUBLE_CLICK_PT: f32 = 4.0;
 
 /// Whether the screen position `pos` is the sheet's: on this canvas (`rect`, the canvas's `response`) and under nothing
 /// drawn over it, which takes the pointer there (doc 16a §5.5): a toast, the HUD, the zoom control, a card, the tool
-/// options card. egui's hit test alone lets the canvas take a press within a few points of such a surface's edge.
+/// options card. For the press and the hover egui's hit test says the same (the window's interaction radius is 0, so
+/// only the top layer under the pointer takes it); the drops and an Unplaced row's drag read the pointer's position from
+/// the input, past the hit test, and have only this rule.
 fn on_sheet(ui: &Ui, response: &egui::Response, rect: Rect, pos: Pos2) -> bool {
     rect.contains(pos)
         && ui
