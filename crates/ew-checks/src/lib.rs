@@ -74,7 +74,7 @@ pub use gate::{
 pub use messages::render;
 pub use open_items::{OPEN_ITEM_RULES, OpenItemRule, open_item_of, open_items};
 pub use registry::{rule, rules};
-pub use rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+pub use rule::{Modes, Need, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
 pub use scheme::{
     CHECKS_MEMBER, CheckMode, DRAFTING, FULL, MIGRATION, PRE_DELIVERY, SCHEMES, Scheme, project_scheme_name,
     release_scheme_of, scheme,

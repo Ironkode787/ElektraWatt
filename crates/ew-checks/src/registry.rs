@@ -63,6 +63,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::page::LayoutRule(&shipped::page::PART_ON_PART),
     &shipped::core::WaiverMatchesNothing,
     &shipped::system::RuleNotEvaluated,
+    &shipped::system::NotJudged,
     &shipped::fluid::WorkingPortOpen,
     &shipped::fluid::CoilBindings,
     &shipped::fluid::SparePositions,

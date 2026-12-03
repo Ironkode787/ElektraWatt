@@ -405,6 +405,16 @@ rule-ew-core-083 = rule { $rule } { $form ->
     .title = Rule not evaluated
     .hint = Report the defect; the rule's findings in that scope are missing until it is fixed.
 
+rule-ew-core-086 = { $form ->
+        [page] Page { $page } has no location, so the devices drawn on it have none either: { $devices }{ $more ->
+            [none] {""}
+           *[other] {" "}and { $more } more
+        }. They are in no cabinet's layout, and the check does not judge them for { $rules }. Give the page a location in its Properties.
+       *[device] { $device } has no location: it is in no cabinet's layout, and the check does not judge it for { $rules }. Give it one in its Properties, or with Location… in the Devices list.
+    }
+    .title = Not judged
+    .hint = Give the project what the check needs: a location for a page or a device.
+
 ## EW-FL: fluid power
 
 rule-ew-fl-001 = { $form ->

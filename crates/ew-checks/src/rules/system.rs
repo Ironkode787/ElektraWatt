@@ -1,25 +1,29 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The rule system's own finding (doc 15 §4.2): EW-CORE-083 "Rule not evaluated" for a rule that panicked. It is an
+//! The rule system's own findings (doc 15 §4.2): EW-CORE-083 "Rule not evaluated" for a rule that panicked. It is an
 //! integrity finding: never waivable, never pending, at warning online and error in release mode, so a silent rule
-//! failure can never look like "no findings" (doc 15 §13 pitfall 5).
+//! failure can never look like "no findings" (doc 15 §13 pitfall 5). The engine reports them ([`run`](crate::run),
+//! [`prevent`](crate::prevent)); the registered rule reports nothing per scope.
 //!
-//! The engine reports them ([`run`](crate::run), [`prevent`](crate::prevent)); the registered rules report nothing
-//! per scope.
+//! EW-CORE-086 "Not judged", an info: where a rule cannot judge for want of a datum of the project, a silent rule
+//! would look like "no findings" as well.
 //!
 //! # Determinism
 //!
 //! Texts name the rule, the scope by its printed text (a folio, a tag, a potential name) and the pack's data file;
 //! the panic's payload is left out, since it may print record IDs. IDs enter only targets and fingerprints.
 
+use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use ew_derive::{PotentialNameOf, Q, folio_label};
-use ew_schema::Kind;
+use ew_derive::{MainRep, PotentialNameOf, Q, StructureOf, folio_label};
+use ew_ids::Id;
+use ew_rds::Aspect;
+use ew_schema::{Device, Kind, Open, Page, TagScheme};
 
 use crate::finding::{Finding, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+use crate::rule::{Modes, Need, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
 use crate::rules::Named;
 use crate::rules::term::full_tag;
 
@@ -57,6 +61,131 @@ impl Rule for RuleNotEvaluated {
     fn run(&self, _q: &Q, _scope: &Scope) -> Vec<Finding> {
         Vec::new()
     }
+}
+
+/// EW-CORE-086 "Not judged" (doc 15 §4.2): completeness, o r, info, project.
+pub const NOT_JUDGED: RuleMeta = RuleMeta {
+    id: "EW-CORE-086",
+    message: key!("rule-ew-core-086"),
+    code: "105086",
+    kind: RuleKind::Completeness,
+    modes: Modes::letters("or"),
+    severity: Severity::Info,
+    release_severity: None,
+    scope: ScopeKind::Project,
+    supersedes: &[],
+    release: Release::Mvp,
+};
+
+/// EW-CORE-086: where the check cannot judge for want of a datum of the project ([`Need`]), it says so, with what to
+/// do; the rules it names are those whose [`Rule::needs`] holds the datum, a walk of the registry.
+///
+/// - **A location**, in a project that has one: one finding per page without a location whose drawn devices take
+///   theirs from it, naming those devices (targets the page and them, discriminator `location`, shown on the page),
+///   and one per other device without one (target the device, discriminator `location`). A terminal and a child-tag
+///   device take their strip's or parent's, a cable runs between locations, an earth connection is nothing to mount,
+///   and a device with neither a function nor a part is nothing yet: none of them is named for itself.
+#[derive(Clone, Copy, Debug)]
+pub struct NotJudged;
+
+/// How many devices a page's finding names; the rest are counted.
+const SHOWN_DEVICES: usize = 5;
+
+impl Rule for NotJudged {
+    fn meta(&self) -> &'static RuleMeta {
+        &NOT_JUDGED
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        if *scope != Scope::Project {
+            return Vec::new();
+        }
+        without_location(q)
+    }
+}
+
+/// The rules that need `need`, each by its title and ID in each language ("Unplaced device (EW-LAY-001)"), in rule-ID
+/// order.
+fn rules_needing(need: Need) -> ew_l10n::TextArg {
+    let names: Vec<ew_l10n::TextArg> = crate::registry::rules()
+        .iter()
+        .filter(|r| r.needs().contains(&need))
+        .map(|r| {
+            let id = r.meta().id;
+            let titles = crate::messages::LANGUAGES.iter().filter_map(|lang| {
+                let tag = lang.parse::<ew_mltext::LangTag>().ok()?;
+                Some((tag, format!("{} ({id})", crate::messages::title(id, lang)?)))
+            });
+            ew_l10n::TextArg::Ml(ew_mltext::MlText::from_langs(titles))
+        })
+        .collect();
+    crate::rules::and_listed(names)
+}
+
+/// Whether a device is named for itself when it has no location (see [`NotJudged`]).
+fn wants_location(q: &Q, d: &Device) -> bool {
+    d.aspects.terminal.is_none()
+        && d.tag.scheme != TagScheme::Child
+        && d.aspects.cable.is_none()
+        && !ew_derive::layout::is_earth_connection(q, d)
+        && (d.aspects.strip.is_some() || !d.parts.is_empty() || q.idx().functions_of_device(d.id).next().is_some())
+}
+
+/// The location findings of [`NotJudged`].
+fn without_location(q: &Q) -> Vec<Finding> {
+    let has_location = q
+        .structure_nodes()
+        .iter()
+        .any(|(_, n)| n.aspect == Open::Known(Aspect::Location));
+    if !has_location {
+        return Vec::new();
+    }
+    let mut by_page: BTreeMap<Id<Page>, Vec<(Named, Id<Device>)>> = BTreeMap::new();
+    let mut alone: Vec<(Named, Id<Device>)> = Vec::new();
+    for (id, d) in q.devices().iter() {
+        if !wants_location(q, d) || q.get::<StructureOf>(id).node(Aspect::Location).is_some() {
+            continue;
+        }
+        let name = full_tag(q, id, ew_derive::text::record(Kind::Device));
+        // A device that inherits its location takes the page's of its main representation.
+        let page = (d.structure.location.is_none())
+            .then(|| *q.get::<MainRep>(id))
+            .flatten()
+            .and_then(|r| q.reps().get(r).map(|r| r.page));
+        match page {
+            Some(p) => by_page.entry(p).or_default().push((name, id)),
+            None => alone.push((name, id)),
+        }
+    }
+    let rules = rules_needing(Need::Location);
+    let mut out = Vec::new();
+    for (page, mut devices) in by_page {
+        devices.sort_by(|a, b| a.0.order(&b.0));
+        let folio = q.pages().get(page).map(|p| folio_label(p)).unwrap_or_default();
+        let more = devices.len().saturating_sub(SHOWN_DEVICES);
+        let shown = devices.iter().take(SHOWN_DEVICES).map(|(n, _)| n.clone());
+        let targets = std::iter::once(Target::new(Kind::Page, page))
+            .chain(devices.iter().map(|(_, d)| Target::new(Kind::Device, *d)));
+        out.push(
+            Finding::new(&NOT_JUDGED, targets, "location", folio.clone())
+                .keyed_on(&[Target::new(Kind::Page, page)])
+                .on_page(page)
+                .arg("form", "page")
+                .arg("page", folio)
+                .arg("devices", crate::rules::listed(shown))
+                .arg("more", if more > 0 { more.to_string() } else { "none".to_owned() })
+                .arg("rules", rules.clone()),
+        );
+    }
+    for (name, device) in alone {
+        out.push(
+            Finding::new(&NOT_JUDGED, [Target::new(Kind::Device, device)], "location", name.clone())
+                .arg("form", "device")
+                .arg("device", name)
+                .arg("rules", rules.clone()),
+        );
+    }
+    out
 }
 
 /// The text of every data table a shipped pack's rules read, as (pack, file, text), in rule order: part of the pack's

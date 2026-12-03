@@ -101,6 +101,11 @@ EW-CORE-047 implements the first half of the rule on unplaced devices (FR-REV-00
 schematic representation always blocks release. The layout half is EW-LAY-001, which counts only where a layout
 space exists for the device's location.
 
+EW-CORE-086 "Not judged" (info, project) says where a rule cannot judge for want of a datum of the project, with what
+to do, and names the rules that need the datum (each rule declares its needs, `Rule::needs`). A location: in a project
+that has one, each page without a location whose devices take theirs from it, naming those devices, and each other
+device without one; a device in no location is in no cabinet, and EW-LAY-001 never reports it.
+
 ### 4.3 EW-IEC81346: designations and numbering
 
 The IDs follow the RD-nn check list of [standards](../research/standards.md) §1.6, so EW-RDS-00n is RD-0n. The

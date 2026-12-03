@@ -49,7 +49,7 @@ use ew_schema::{
 use ew_units::{Pt2, Rect};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rule::{Modes, Need, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::Named;
 use crate::rules::term::{full_tag, location_text};
 use ew_derive::text::mm_with_unit;
@@ -254,6 +254,11 @@ pub struct UnplacedDevice;
 impl Rule for UnplacedDevice {
     fn meta(&self) -> &'static RuleMeta {
         &UNPLACED_DEVICE
+    }
+
+    /// A device without a location belongs to no layout space, so it is never unplaced.
+    fn needs(&self) -> &'static [Need] {
+        &[Need::Location]
     }
 
     fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {

@@ -236,6 +236,14 @@ impl RuleMeta {
     }
 }
 
+/// A datum of the project a rule needs to judge, beside the records it reads: where the datum is missing the rule says
+/// nothing, and EW-CORE-086 says that it did not judge ([`Rule::needs`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Need {
+    /// A device's location (`+`): a device in none belongs to no cabinet.
+    Location,
+}
+
 /// The keys a batch put, as `(kind, id)` pairs sorted by kind then ID: the `touched` argument of a prevent
 /// evaluation (the model's `AnyKey`, which this crate does not name).
 pub type Touched = [(Kind, AnyId)];
@@ -253,6 +261,12 @@ pub trait Rule: Send + Sync + 'static {
     /// The findings of the rule in one scope of its [`ScopeKind`], each with the rule's default severity
     /// or a finding-specific one (for example info for a frozen tag). The engine sorts them.
     fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding>;
+
+    /// The data of the project the rule needs to judge ([`Need`]): EW-CORE-086 names the rule where the project lacks
+    /// one. The default needs none.
+    fn needs(&self) -> &'static [Need] {
+        &[]
+    }
 
     /// The prevent-mode evaluation (ADR-0009 decision 3): the violations that the batch from `before` to
     /// `after` creates among the `touched` keys. A violation the model already held is not reported here

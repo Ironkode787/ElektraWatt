@@ -409,6 +409,16 @@ rule-ew-core-083 = regel { $rule } { $form ->
     .title = Regel niet geëvalueerd
     .hint = Meld het defect; de bevindingen van de regel in dat bereik ontbreken tot het is verholpen.
 
+rule-ew-core-086 = { $form ->
+        [page] Pagina { $page } heeft geen locatie, dus de apparaten die erop getekend zijn hebben er ook geen: { $devices }{ $more ->
+            [none] {""}
+           *[other] {" "}en nog { $more }
+        }. Ze staan in de layout van geen enkele kast, en de controle beoordeelt ze niet op { $rules }. Geef de pagina een locatie in haar Eigenschappen.
+       *[device] { $device } heeft geen locatie: het staat in de layout van geen enkele kast, en de controle beoordeelt het niet op { $rules }. Geef het er een in zijn Eigenschappen, of met Locatie… in de lijst Apparaten.
+    }
+    .title = Niet beoordeeld
+    .hint = Geef het project wat de controle nodig heeft: een locatie voor een pagina of een apparaat.
+
 rule-ew-fl-001 = { $form ->
         [many] { $valve }: werkpoorten { $ports } zijn open; sluit ze aan, zet er een blindstop op of blind ze af
        *[one] { $valve }: werkpoort { $port } is open; sluit hem aan, zet er een blindstop op of blind hem af
