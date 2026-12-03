@@ -19,7 +19,7 @@ use ew_ids::Id;
 use ew_model::EndpointKey;
 use ew_schema::{
     Connection, ConnectionKind, ContactKind, Device, DeviceKind, DeviceState, Discipline, FluidPortRole,
-    FnDef, Function, FunctionKind, InternalKind, IpDirection, StationRole,
+    FnDef, Function, FunctionKind, InternalKind, IpDirection, LengthSource, StationRole,
 };
 
 use crate::nets::{CpRef, Dsu, NetId, ends};
@@ -45,6 +45,58 @@ pub fn is_fitting(def: &FnDef) -> bool {
         && ports
             .iter()
             .all(|c| matches!(c.port_role, Some(FluidPortRole::Generic)))
+}
+
+/// Whether the FnDef `def` is a fitting that mounts in the port its line is drawn to (doc 11 §8.2): a fluid fitting
+/// (its category `FluidFitting`, which connects or closes a line) with one fluid port, so that it closes the port it
+/// stands in, as a silencer, a plug and an open exhaust do. Its line to that port is no tube ([`port_mounted`]).
+pub fn mounts_in_port(def: &FnDef) -> bool {
+    def.category.0.as_str() == "FluidFitting" && def.cps.iter().filter(|c| is_fluid(&c.discipline)).count() == 1
+}
+
+/// The end of the fluid line `c` on a fitting that mounts in the port its other end is on ([`mounts_in_port`]), when
+/// the line has no tube of its own (no tube value set on it, no length typed): such a line is the fitting screwed into
+/// that port, no tube, so it is cut, marked and counted as none. `None` for every other line; a person who wants the
+/// fitting away from the port on a tube gives the line a tube of its own.
+pub fn port_mounted(q: &Q, c: &Connection) -> Option<EndpointKey> {
+    let ConnectionKind::Fluid(line) = &c.kind else {
+        return None;
+    };
+    if !line.tube.is_empty() || line.length != LengthSource::Missing {
+        return None;
+    }
+    let (a, b) = ends(c)?;
+    let fitting = |at: EndpointKey| {
+        let EndpointKey::Cp(f, _) = at else {
+            return false;
+        };
+        q.functions()
+            .get(f)
+            .and_then(|x| q.fndefs().get(x.def))
+            .is_some_and(|d| mounts_in_port(&d.item))
+    };
+    let port = |at: EndpointKey| matches!(at, EndpointKey::Cp(..)) && !fitting(at);
+    match (fitting(a), fitting(b)) {
+        (true, false) if port(b) => Some(a),
+        (false, true) if port(a) => Some(b),
+        _ => None,
+    }
+}
+
+/// The port the fitting `device` stands in ([`port_mounted`]): the other end of its line; `None` for a device that is
+/// no such fitting.
+pub fn mounted_port(q: &Q, device: Id<Device>) -> Option<EndpointKey> {
+    q.connections().iter().find_map(|(_, c)| {
+        let fitting = port_mounted(q, c)?;
+        let EndpointKey::Cp(f, _) = fitting else {
+            return None;
+        };
+        if q.functions().get(f)?.device != Some(device) {
+            return None;
+        }
+        let (a, b) = ends(c)?;
+        Some(if a == fitting { b } else { a })
+    })
 }
 
 /// Whether a device is a valve terminal: a PLC station of role `valve_terminal` (doc 11 §3.2, FR-DEV-024).
@@ -691,7 +743,8 @@ pub struct FluidTube {
 
 /// `fluid_tubes()` (doc 11 §5.1): the physical tubes of the project, in ID order. A fluid interruption point joins
 /// the connection at it with the connection at its one partner when each has exactly one fluid connection; any other
-/// interruption point is a tube end. Policy Memo.
+/// interruption point is a tube end. A line that is a fitting mounted in its port ([`port_mounted`]) is no tube. Policy
+/// Memo.
 #[derive(Debug)]
 pub struct FluidTubes;
 
@@ -705,7 +758,7 @@ impl Query for FluidTubes {
         let mut lines: BTreeMap<Id<Connection>, (EndpointKey, EndpointKey)> = BTreeMap::new();
         let mut at: BTreeMap<EndpointKey, Vec<Id<Connection>>> = BTreeMap::new();
         for (id, c) in q.connections().iter() {
-            if !matches!(c.kind, ConnectionKind::Fluid(_)) {
+            if !matches!(c.kind, ConnectionKind::Fluid(_)) || port_mounted(q, c).is_some() {
                 continue;
             }
             let Some((a, b)) = ends(c) else { continue };

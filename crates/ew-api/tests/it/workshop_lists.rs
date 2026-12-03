@@ -769,7 +769,7 @@ fn the_plate_the_duct_and_what_mounts_on_another_device_have_their_place() {
     assert!(row.contains("in holes H"), "{row}");
     assert!(
         all.iter()
-            .any(|l| l == "heading,Mounted on another device or on a tube's end in +CAB,,,,,,,,,,"),
+            .any(|l| l == "heading,\"Mounted on another device, on a tube's end or in a port in +CAB\",,,,,,,,,,"),
         "{all:#?}"
     );
     let on_tube = |all: &[String], silencer: &str| {
@@ -1104,6 +1104,77 @@ fn the_layout_legend_lists_the_end_plates_the_assembly_list_fixes() {
         .unwrap_or_else(|| panic!("no end plate row: {legend:#?}"));
     let cells: Vec<&str> = row.split(',').collect();
     assert_eq!(cells[cells.len() - 2], plates.to_string(), "{row}");
+}
+
+/// A silencer drawn on a valve terminal's exhaust and joined to it by a line without a tube of its own is screwed into
+/// that port (doc 11 §8.2): no cut-list row, no tube markers, no length missing; the silencer is on the parts list and
+/// on the assembly list in its port. The sample's silencers, whose lines carry a tube part and a length of their own,
+/// stay on their tubes.
+#[test]
+fn a_silencer_drawn_on_a_port_is_screwed_into_it() {
+    use ew_schema::{ConnectionKind, LengthSource, Record};
+    let sample = common::sample();
+    // The lines of the two silencers.
+    let ids: Vec<String> = {
+        let silencers = ["-201X2", "-201X3"].map(|t| device(&sample, t));
+        let q = sample.query();
+        q.connections()
+            .iter()
+            .filter(|(_, c)| matches!(c.kind, ConnectionKind::Fluid(_)))
+            .filter(|(_, c)| {
+                [&c.a, &c.b].into_iter().any(|e| {
+                    e.function()
+                        .and_then(|f| q.functions().get(f)?.device)
+                        .is_some_and(|d| silencers.contains(&d.to_string()))
+                })
+            })
+            .map(|(id, _)| id.to_string())
+            .collect()
+    };
+    assert_eq!(ids.len(), 2, "one line to each silencer");
+    assert!(
+        lines(&sample, "cut_list").iter().any(|l| l.contains("-201K1:3 → -201X2:1")),
+        "on a tube of its own it is a tube"
+    );
+    drop(sample);
+    let s = sample_changed(|records, _| {
+        for r in records.iter_mut() {
+            if let Record::Connection(c) = r
+                && ids.contains(&c.id.to_string())
+                && let ConnectionKind::Fluid(line) = &mut c.kind
+            {
+                line.tube = ew_schema::TubeSpec::default();
+                line.length = LengthSource::Missing;
+            }
+        }
+    });
+    for kind in ["cut_list", "tube_list", "labels"] {
+        let rows = lines(&s, kind);
+        assert!(
+            !rows.iter().any(|l| l.contains("-201X2:1") || l.contains("-201X3:1")),
+            "{kind}: {rows:#?}"
+        );
+    }
+    let assembly = lines(&s, "assembly_list");
+    assert!(
+        assembly
+            .iter()
+            .any(|l| l.contains(",-201X2,,EW-GEN-SIL-1,") && l.contains(",in port -201K1:3,")),
+        "{assembly:#?}"
+    );
+    let parts = lines(&s, "parts_list");
+    assert!(
+        parts.iter().any(|l| l.starts_with("data,-201X2,1,pc,") && l.contains("EW-GEN-SIL-1")),
+        "{parts:#?}"
+    );
+    let q = s.query();
+    let found: Vec<String> = ew_checks::run(&q, &FULL, CheckMode::Release)
+        .findings
+        .into_iter()
+        .map(|f| f.message().to_string())
+        .filter(|m| m.contains("-201X2") || m.contains("-201X3"))
+        .collect();
+    assert!(found.is_empty(), "{found:#?}");
 }
 
 /// Tubes with an end in another location (+CAB to +FLD) are cut and fitted on site: `cut_list` and `tube_cut_list`

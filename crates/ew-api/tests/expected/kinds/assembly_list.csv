@@ -93,6 +93,6 @@ data,6,Cable gland,-103W1,,EW-GEN-GLD-M20,"Cable gland M20, polyamide",,27,"X 11
 data,,Accessory,,,EW-GEN-LKN-M20,"Locknut M20, polyamide",,,,,with EW-GEN-GLD-M20
 data,7,Cable gland,-104W1,,EW-GEN-GLD-M16,"Cable gland M16, polyamide",,22,"X 141.5, Y 125",,in hole H5
 data,,Accessory,,,EW-GEN-LKN-M16,"Locknut M16, polyamide",,,,,with EW-GEN-GLD-M16
-heading,Mounted on another device or on a tube's end in +CAB,,,,,,,,,,
+heading,"Mounted on another device, on a tube's end or in a port in +CAB",,,,,,,,,,
 data,1,Device,-201X2,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:3,,
 data,2,Device,-201X3,,EW-GEN-SIL-1,Silencer G1/8,,,on the tube from -201K1:5,,

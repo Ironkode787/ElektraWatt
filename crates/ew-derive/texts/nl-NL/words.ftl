@@ -451,6 +451,7 @@ place-holes = , in gaten { $p0 }
 place-on-parent-at = op { $p0 }, positie { $p1 }
 place-on-parent = op { $p0 }
 place-on-tube = op de slang vanaf { $p0 }
+place-in-port = in poort { $p0 }
 place-on-unknown = op een ander apparaat, dat het project niet noemt
 
 ## A bus station's address as a drawing prints it, its address after the word

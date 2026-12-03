@@ -366,12 +366,15 @@ pub enum OnWhat {
     Parent(Id<Device>, Option<u32>),
     /// The end of its tube: a silencer, a fitting on a tube from that end.
     Tube(crate::TubeEnd),
+    /// The port it is screwed into, a fitting mounted in a port (`port_mounted`): a silencer in a valve's exhaust.
+    Port(crate::TubeEnd),
     /// Nothing the project says.
     Unknown,
 }
 
 /// What a device whose every part mounts on its parent stands on (doc 13 §6.1): its parent, else the far end of its
-/// tube; `None` for a device that mounts in its own right or is not in a cabinet's layout.
+/// tube, else the port it is mounted in; `None` for a device that mounts in its own right or is not in a cabinet's
+/// layout.
 pub fn on_what(q: &Q, device: Id<Device>) -> Option<OnWhat> {
     use super::queries::{Exempt, Mountability, Mountable};
     if *q.get::<Mountable>(device) != Mountability::Exempt(Exempt::WithParent) {
@@ -391,7 +394,11 @@ pub fn on_what(q: &Q, device: Id<Device>) -> Option<OnWhat> {
             None
         }
     });
-    Some(far.map_or(OnWhat::Unknown, OnWhat::Tube))
+    let port = || crate::fluid::mounted_port(q, device).map(|at| crate::fluid_rows::tube_end(q, at, None));
+    Some(far.map_or_else(
+        || port().map_or(OnWhat::Unknown, OnWhat::Port),
+        OnWhat::Tube,
+    ))
 }
 
 /// `on_parents(space)`: the devices of the cabinet `space` whose every part mounts on another device ([`on_what`]), in

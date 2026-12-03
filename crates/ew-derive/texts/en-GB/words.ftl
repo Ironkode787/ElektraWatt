@@ -455,6 +455,7 @@ place-holes = , in holes { $p0 }
 place-on-parent-at = on { $p0 }, position { $p1 }
 place-on-parent = on { $p0 }
 place-on-tube = on the tube from { $p0 }
+place-in-port = in port { $p0 }
 place-on-unknown = on another device, which the project does not name
 
 ## A bus station's address as a drawing prints it, its address after the word

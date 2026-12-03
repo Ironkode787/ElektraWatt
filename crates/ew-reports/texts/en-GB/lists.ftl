@@ -439,7 +439,7 @@ cell-duct-heading = { $duct } · { $surface }, page { $folio }{ $cut ->
        *[other] {" · "}cut to { $cut } mm
     } · its centre line at { $axis } { $across } mm, from { $along } { $lo } to { $hi } mm, measured from the { $corner } corner · { $width } mm wide on the plate, { $height } mm high
 cell-duct = Duct
-cell-on-parent-heading = Mounted on another device or on a tube's end in { $p0 }
+cell-on-parent-heading = Mounted on another device, on a tube's end or in a port in { $p0 }
 cell-in-holes = { $count ->
         [one] in hole { $holes }
        *[other] in holes { $holes }

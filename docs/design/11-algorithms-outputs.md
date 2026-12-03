@@ -21,7 +21,14 @@ therefore stable under unrelated edits (as FR-CON-013 is for potentials).
 **Physical tubes** (FR-FLU-031). A shop cuts tubes between ports and fittings:
 - one `Fluid` connection is one tube;
 - a tube continued through a fluid interruption-point pair is one tube with the target-side connection's ID;
-- a drawn fluid junction is a tee (`Junction.fitting`), so each branch is its own tube.
+- a drawn fluid junction is a tee (`Junction.fitting`), so each branch is its own tube;
+- **a fitting drawn on a port is screwed into it, no tube** (`port_mounted`): a line whose one end is a fitting that
+  mounts in its port, a function whose category is `FluidFitting` with one fluid port (a silencer, a plug, an open
+  exhaust: `mounts_in_port`), and whose other end is a port of another device, is no tube while the line has no tube
+  of its own (no tube value set on it, no length typed). It has no cut-list row, no tube markers and no length to be
+  missing; the fitting is on the parts list by its own part and on the assembly list in its port ("in port
+  -201K1:3"). A person who wants the fitting away from the port, a silencer on a tube, gives the line a tube of its own
+  in Properties (a tube part, a size or a length), and it is a tube again.
 
 @@@ END
 

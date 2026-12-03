@@ -111,9 +111,10 @@ one strip marker goes at the start of each strip, printed on the terminals' mark
    part, its nut width across flats, its hole centre and its hole number, in their cables' order.
 
 Then the strips on no rail, in the order of their first segment's page, then by tag; then, per cabinet, **the devices
-that mount on another** (`on_parents`: every part of the device mounts on its parent) under "Mounted on another device
-or on a tube's end in +CAB", each with what it stands on in its Position cell: its parent at its position ("on -201K1, position 2"), else
-the far end of its tube (the sample's silencers, "on the tube from -201K1:3"), whatever part it has, one of one's own
+that mount on another** (`on_parents`: every part of the device mounts on its parent) under "Mounted on another device,
+on a tube's end or in a port in +CAB", each with what it stands on in its Position cell: its parent at its position ("on -201K1, position 2"), else
+the far end of its tube (the sample's silencers, "on the tube from -201K1:3"), else the port it is screwed into ("in port
+-201K1:3", a fitting drawn on a port, [11](11-algorithms-outputs.md) §5.1), whatever part it has, one of one's own
 too; then, per cabinet, **the devices not placed** (`unplaced`) under "Not placed in the layout of +CAB", each with "place missing" in its Position cell. A
 device without a width says "width missing", and its Position the centre of the placeholder the page draws ("centre
 at 437.2"). A block that chooses its strips (Report block…) lists those strips and the rails they stand on, and no

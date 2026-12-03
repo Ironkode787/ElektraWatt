@@ -1665,6 +1665,7 @@ pub fn on_device(q: &crate::Q, on: &crate::layout::OnWhat) -> Text {
         OnWhat::Parent(p, Some(n)) => text!("place-on-parent-at", crate::short_tag(q, *p), n.to_string()),
         OnWhat::Parent(p, None) => text!("place-on-parent", crate::short_tag(q, *p)),
         OnWhat::Tube(end) => text!("place-on-tube", end.arg()),
+        OnWhat::Port(end) => text!("place-in-port", end.arg()),
         OnWhat::Unknown => text!("place-on-unknown"),
     }
 }

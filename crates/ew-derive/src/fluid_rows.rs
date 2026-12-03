@@ -163,7 +163,8 @@ pub fn line_tag(q: &Q, c: &Connection) -> String {
     }
 }
 
-fn tube_end(q: &Q, at: EndpointKey, fitting: Option<Id<Part>>) -> TubeEnd {
+/// The end `at` of a tube, with the fitting part at it.
+pub(crate) fn tube_end(q: &Q, at: EndpointKey, fitting: Option<Id<Part>>) -> TubeEnd {
     match at {
         EndpointKey::Cp(f, idx) => {
             let device = q.functions().get(f).and_then(|x| x.device);
