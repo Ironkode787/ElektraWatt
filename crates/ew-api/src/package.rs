@@ -166,8 +166,8 @@ pub struct NoLength {
 }
 
 impl NoLength {
-    /// The reason in a sentence without its wires ("3 wires have no length: one end of each is made on site"): the one
-    /// home of the words Contents writes, after which it lists the wires, and the dialog shows.
+    /// The reason in a sentence without its wires, for the designer, as the dialog shows it ("4 wires of +CAB have no
+    /// length yet: Route gives them one, or type it").
     pub fn sentence(&self) -> Text {
         let key = match (self.why, &self.cabinet) {
             (NoLengthWhy::Site, _) => key!("package-no-length-site"),
@@ -175,6 +175,19 @@ impl NoLength {
             (NoLengthWhy::NotLaid, None) => key!("package-no-length-not-laid"),
             (NoLengthWhy::NoLayout, _) => key!("package-no-length-no-layout"),
             (NoLengthWhy::Stale, _) => key!("package-no-length-stale"),
+        };
+        counted(key, self.count).with("cabinet", self.cabinet.clone().unwrap_or_default())
+    }
+
+    /// The reason as the fitter reads it in Contents, without its wires: what he does about it, never what the designer
+    /// does at the window ("4 wires of +CAB have no length yet: the fitter measures them"; "3 wires have no length: one
+    /// end of each is made on site").
+    pub fn for_fitter(&self) -> Text {
+        let key = match (self.why, &self.cabinet) {
+            (NoLengthWhy::Site, _) => key!("package-no-length-site"),
+            (NoLengthWhy::NotLaid, Some(_)) => key!("package-no-length-measure-in"),
+            (NoLengthWhy::NotLaid, None) | (NoLengthWhy::NoLayout, _) => key!("package-no-length-measure"),
+            (NoLengthWhy::Stale, _) => key!("package-no-length-stale-check"),
         };
         counted(key, self.count).with("cabinet", self.cabinet.clone().unwrap_or_default())
     }
@@ -1173,6 +1186,35 @@ fn label_file_about(q: &Q, f: &crate::labels::LabelFile, lang: Option<&LangTag>)
     }
 }
 
+/// The label files' columns as the export profile names them, each with what it holds, in the project's language: the
+/// names stay those the label program reads (doc 13 §5.4), so the sentence says in words what each is ("Copies (how
+/// many to print)").
+fn label_columns_sentence(q: &Q) -> Text {
+    use ew_derive::LabelColumn as C;
+    let columns: Vec<ew_l10n::TextArg> = ew_derive::label_profile(q)
+        .columns
+        .iter()
+        .filter_map(|c| {
+            let holds = match C::parse(&c.key)? {
+                C::Set => text!("label-column-holds-set"),
+                C::For => text!("label-column-holds-for"),
+                C::Text1 => text!("label-column-holds-line", "1"),
+                C::Text2 => text!("label-column-holds-line", "2"),
+                C::Text3 => text!("label-column-holds-line", "3"),
+                C::Copies => text!("label-column-holds-copies"),
+                C::MarkerPart => text!("label-column-holds-marker"),
+                C::Note => text!("label-column-holds-note"),
+            };
+            Some(text!("package-label-column", c.heading.clone(), holds).into())
+        })
+        .collect();
+    let comma = || Text::bare(ew_l10n::TextArg::Plain(", ".to_owned()));
+    text!(
+        "package-about-label-columns",
+        Text::bare(ew_l10n::List::new(columns, comma(), comma()))
+    )
+}
+
 /// Which cabinet the package builds and what lies elsewhere, from the locations (doc 13-package §8.2): the cabinets of
 /// the layout ("+CAB", "+CAB and +UP"), and per other location the devices with a part (on the parts list and in the
 /// label files) that the cabinets' fitter does not fit ("the devices of +FLD (-103M1, -104B1)"): a location of no
@@ -1301,13 +1343,21 @@ fn contents_txt(
         lines.push(words(&text!("package-contents-ready")));
     } else {
         lines.push(words(&counted(key!("package-contents-stood"), findings.len())));
+        // Each by what it is and what it is about: its message, which tells the designer what to do at the window,
+        // stays in the check and the package dialog, where he reads it.
         let tag = ew_l10n::render::language_for(lang, checks::messages::LANGUAGES);
         for f in findings {
+            let title = checks::messages::title(f.rule, tag).unwrap_or_else(|| checks::render(f, tag));
+            let subject = f.subject_in(tag);
+            let what = if subject.is_empty() {
+                title
+            } else {
+                format!("{title}: {subject}")
+            };
             lines.push(format!(
-                "  {} {}: {}",
+                "  {} {}: {what}",
                 f.rule,
                 ew_reports::words::text(&ew_reports::words::severity(f.severity), lang),
-                checks::render(f, tag)
             ));
         }
     }
@@ -1315,7 +1365,7 @@ fn contents_txt(
     for n in &plan.without_length {
         lines.push(words(&text!(
             "package-contents-no-length",
-            n.sentence(),
+            n.for_fitter(),
             n.numbers.join(", ")
         )));
     }
@@ -1370,7 +1420,7 @@ fn contents_txt(
                 if folder != Some(dir) {
                     let about = if dir == folder_of(PackageMember::Labels) {
                         // The whole files' labels and the change's apart, each named; one count where one is none.
-                        match (labels, rework) {
+                        (match (labels, rework) {
                             ((whole, changed), Some((since, _))) if whole > 0 && changed > 0 => words(
                                 &counted2(key!("package-about-labels-folder-change"), whole, changed)
                                     .with("since", since.clone()),
@@ -1378,7 +1428,8 @@ fn contents_txt(
                             ((whole, changed), _) => {
                                 words(&counted(key!("package-about-labels-folder"), whole + changed))
                             }
-                        }
+                        }) + " "
+                            + &words(&label_columns_sentence(q))
                     } else if dir == folder_of(PackageMember::Drilling) {
                         words(&text!("package-about-drilling-folder"))
                     } else {

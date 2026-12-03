@@ -280,6 +280,55 @@ fn a_drafts_pages_carry_the_mark_and_a_releases_none() {
     assert_eq!(manifest["date"], "2026-11-28", "the release's date");
 }
 
+/// Contents speaks to the fitter (doc 13-package §8.2): a finding stands by its rule's title and what it is about, its
+/// message with what the designer does at the window staying in the check; the wires without a length say what the
+/// fitter does; the label files' columns are said in words beside their names, which stay the label program's. The
+/// release whose wires have no ways (EW-MFG-001), in English and in Dutch.
+#[test]
+fn contents_speaks_to_the_fitter_not_to_the_designer() {
+    let release = released(|_, _| {}, true);
+    let (_, entries) = package(&release, &ask());
+    let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
+    let plan = release.package_plan(&ask());
+    let finding = plan
+        .findings()
+        .into_iter()
+        .find(|f| f.rule == "EW-MFG-001")
+        .expect("EW-MFG-001");
+    let title = ew_checks::messages::title("EW-MFG-001", "en-GB").expect("a title");
+    assert!(
+        contents.contains(&format!("  EW-MFG-001 info: {title}: {}", finding.subject_in("en-GB"))),
+        "{contents}"
+    );
+    for designer in ["Route gives", "type it", "type them", "right-click"] {
+        assert!(!contents.contains(designer), "{designer}: {contents}");
+    }
+    assert!(contents.contains("have no length yet: the fitter measures them"), "{contents}");
+    assert!(
+        contents.contains("Their columns keep the names the label program reads: Text 1 (line 1 of the label)"),
+        "{contents}"
+    );
+    drop(plan);
+
+    let mut dutch = released(|_, _| {}, true);
+    common::run_cmd(
+        &mut dutch,
+        "project.settings.set",
+        serde_json::json!({"member": "languages", "value": {"source": "nl-NL"}}),
+    );
+    let (_, entries) = package(&dutch, &ask());
+    let inhoud = String::from_utf8(entry(&entries, |n| n == "Inhoud.txt").data.clone()).expect("UTF-8");
+    assert!(inhoud.contains("de monteur meet ze"), "{inhoud}");
+    assert!(
+        inhoud.contains("De kolommen houden de namen die het labelprogramma leest:")
+            && inhoud.contains("For (waar het hoort)"),
+        "{inhoud}"
+    );
+    for designer in ["Routeren geeft", "typ ze", "klik er met rechts"] {
+        assert!(!inhoud.contains(designer), "{designer}: {inhoud}");
+    }
+}
+
 /// Without personal data no entry names a party marked as personal data (the sample's panel builder, and its end user
 /// marked so here, whom the title blocks print); with them kept, the drawings name the end user; the session keeps both.
 #[test]
@@ -526,7 +575,7 @@ fn a_project_without_a_layout_counts_its_wires_without_a_length() {
     let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
     assert!(
         contents.contains(&format!(
-            "{} wires have no length: this project has no panel layout",
+            "{} wires have no length yet: the fitter measures them",
             none.count
         )),
         "{contents}"

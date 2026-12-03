@@ -996,12 +996,32 @@ package-no-length-stale = { $count ->
         [one] 1 draad heeft een lengte langs een weg die niet meer klopt, afgedrukt na "≈": Routeren geeft hem een nieuwe
        *[many] { $n } draden hebben een lengte langs een weg die niet meer klopt, afgedrukt na "≈": Routeren geeft ze nieuwe
     }
+package-no-length-measure-in = { $count ->
+        [one] 1 draad van { $cabinet } heeft nog geen lengte: de monteur meet hem
+       *[many] { $n } draden van { $cabinet } hebben nog geen lengte: de monteur meet ze
+    }
+package-no-length-measure = { $count ->
+        [one] 1 draad heeft nog geen lengte: de monteur meet hem
+       *[many] { $n } draden hebben nog geen lengte: de monteur meet ze
+    }
+package-no-length-stale-check = { $count ->
+        [one] 1 draad heeft een lengte langs een weg die sindsdien veranderd is, afgedrukt na "≈": controleer hem
+       *[many] { $n } draden hebben een lengte langs een weg die sindsdien veranderd is, afgedrukt na "≈": controleer ze
+    }
 package-contents-no-length = { $p0 } ({ $p1 }).
 package-no-length-line = { $p0 }.
 package-contents-every-length = Elke draad heeft zijn lengte in de draadlijst; een kabelader heeft die van zijn kabel.
 package-contents-other-lengths = Elke andere draad heeft zijn lengte in de draadlijst; een kabelader heeft die van zijn kabel.
 package-contents-lacks = De controle beoordeelt de werkplaatsvoorraad niet. Wat de bestanden missen van de voorraad en van de gegevens van zijn artikelen:
 package-contents-what = Wat erin zit
+package-about-label-columns = De kolommen houden de namen die het labelprogramma leest: { $p0 }.
+package-label-column = { $p0 } ({ $p1 })
+label-column-holds-set = de soort label
+label-column-holds-for = waar het hoort
+label-column-holds-line = regel { $p0 } van het label
+label-column-holds-copies = hoeveel u er afdrukt
+label-column-holds-marker = het merkerartikel
+label-column-holds-note = of het past
 package-about-labels-folder = Eén bestand per soort label en merker, voor het labelprogramma: { $count ->
         [one] 1 label.
        *[many] { $n } labels.

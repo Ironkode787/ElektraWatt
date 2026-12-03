@@ -781,7 +781,7 @@ fn the_package_of_a_change_holds_the_rework_list() {
         .expect("the Labels folder's line");
     assert!(
         folder.contains(" labels for the whole cabinet, and in the files named \"changed since V1.0\" ")
-            && folder.ends_with(" of the change only."),
+            && folder.contains(" of the change only. Their columns keep the names the label program reads: "),
         "{folder}"
     );
     let left_out = ew_api::PackageAsk {

@@ -1011,12 +1011,32 @@ package-no-length-stale = { $count ->
         [one] 1 wire has a length along a way that no longer holds, printed after "≈": Route gives it a new one
        *[many] { $n } wires have a length along a way that no longer holds, printed after "≈": Route gives them new ones
     }
+package-no-length-measure-in = { $count ->
+        [one] 1 wire of { $cabinet } has no length yet: the fitter measures it
+       *[many] { $n } wires of { $cabinet } have no length yet: the fitter measures them
+    }
+package-no-length-measure = { $count ->
+        [one] 1 wire has no length yet: the fitter measures it
+       *[many] { $n } wires have no length yet: the fitter measures them
+    }
+package-no-length-stale-check = { $count ->
+        [one] 1 wire has a length along a way that has changed since, printed after "≈": check it
+       *[many] { $n } wires have a length along a way that has changed since, printed after "≈": check them
+    }
 package-contents-no-length = { $p0 } ({ $p1 }).
 package-no-length-line = { $p0 }.
 package-contents-every-length = Every wire has its length in the wire list; a cable core has its cable's.
 package-contents-other-lengths = Every other wire has its length in the wire list; a cable core has its cable's.
 package-contents-lacks = The check does not judge the workshop stock. What the files lack of the stock and of its parts' data:
 package-contents-what = What is in it
+package-about-label-columns = Their columns keep the names the label program reads: { $p0 }.
+package-label-column = { $p0 } ({ $p1 })
+label-column-holds-set = the kind of label
+label-column-holds-for = where it goes
+label-column-holds-line = line { $p0 } of the label
+label-column-holds-copies = how many to print
+label-column-holds-marker = the marker part
+label-column-holds-note = whether it fits
 package-about-labels-folder = One file per kind of label and marker, for the label program: { $count ->
         [one] 1 label.
        *[many] { $n } labels.
