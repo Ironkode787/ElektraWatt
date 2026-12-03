@@ -717,7 +717,10 @@ fn the_sheet_follows_a_change_of_mounting_and_of_kind() {
             .expect("the sheet")
             .clone()
     };
-    assert!(sheet(&s).sheet.shows("mech.clearance.front"), "on a rail, behind the door");
+    assert!(
+        sheet(&s).sheet.shows("mech.clearance.front"),
+        "on a rail, behind the door"
+    );
     fill(&mut s, &[("mech.mount_kind", "door_cutout")]);
     assert!(
         !sheet(&s).sheet.shows("mech.clearance.front"),

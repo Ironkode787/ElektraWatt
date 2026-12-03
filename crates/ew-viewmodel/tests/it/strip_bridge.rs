@@ -386,7 +386,10 @@ fn a_new_bridge_s_toast_offers_its_part() {
             .is_some_and(|l| l.starts_with("dialog \"Choose a part for the bridge -X1021 BR")),
         "{dialog:?}"
     );
-    assert!(dialog.iter().any(|l| l.contains(" kind accessory ")), "{dialog:?}");
+    assert!(
+        dialog.iter().any(|l| l.contains(" kind accessory ")),
+        "{dialog:?}"
+    );
     let steps = s.recorded_commands().len();
     done(
         &mut s,

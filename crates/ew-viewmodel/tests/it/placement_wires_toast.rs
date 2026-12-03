@@ -126,18 +126,32 @@ fn a_renamed_pin_is_named_as_its_device_names_it_everywhere() {
         .map(str::trim_start)
         .filter(|l| l.starts_with("canvas proposals "))
         .collect();
-    assert_eq!(proposals, ["canvas proposals 1 \"1\" -> \"-101K1:14\""], "{describe}");
+    assert_eq!(
+        proposals,
+        ["canvas proposals 1 \"1\" -> \"-101K1:14\""],
+        "{describe}"
+    );
     done(&mut s, "canvas.activate", json!({}));
     // The toast.
     assert!(
-        toasts(&s).iter().any(|(t, _)| t.contains("connected -101K2:1 to -101K1:14.")),
+        toasts(&s)
+            .iter()
+            .any(|(t, _)| t.contains("connected -101K2:1 to -101K1:14.")),
         "{:?}",
         toasts(&s)
     );
     // The page's label of the pin.
     let t = common::tables(&s);
-    let labels: Vec<&str> = t.cps.iter().map(|c| c.label.as_str()).filter(|l| l.starts_with("-101K2:")).collect();
-    assert!(labels.contains(&"-101K2:1") && !labels.contains(&"-101K2:13"), "{labels:?}");
+    let labels: Vec<&str> = t
+        .cps
+        .iter()
+        .map(|c| c.label.as_str())
+        .filter(|l| l.starts_with("-101K2:"))
+        .collect();
+    assert!(
+        labels.contains(&"-101K2:1") && !labels.contains(&"-101K2:13"),
+        "{labels:?}"
+    );
     // Messages: the free pin 2 of the placed device, selected, has no wire.
     let describe = s.describe();
     assert!(describe.contains("\"-101K2:2 has no wire."), "{describe}");
@@ -160,7 +174,8 @@ fn a_renamed_pin_is_named_as_its_device_names_it_everywhere() {
         .map(|n| format!("{} {}", n.label, n.cells.join(" ")))
         .collect();
     assert!(
-        rows.iter().any(|r| r.contains("-101K2:1") && !r.contains("-101K2:13")),
+        rows.iter()
+            .any(|r| r.contains("-101K2:1") && !r.contains("-101K2:13")),
         "{rows:?}"
     );
     s.shutdown();
