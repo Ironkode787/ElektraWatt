@@ -173,11 +173,7 @@ impl Tip for Response {
         if under_backdrop(&self) {
             return self;
         }
-        show_tip(
-            &self.ctx,
-            egui::containers::Tooltip::for_disabled(&self),
-            &text.into(),
-        );
+        show_tip(&self.ctx, greyed_tooltip(&self), &text.into());
         self
     }
 
@@ -185,13 +181,24 @@ impl Tip for Response {
         if under_backdrop(&self) {
             return self;
         }
-        let mut tooltip = egui::containers::Tooltip::for_disabled(&self);
+        let mut tooltip = greyed_tooltip(&self);
         tooltip.popup = tooltip
             .popup
             .align(egui::RectAlign::RIGHT_START)
             .align_alternatives(&[egui::RectAlign::LEFT_START]);
         show_tip(&self.ctx, tooltip, &text.into());
         self
+    }
+}
+
+/// The tooltip of a greyed widget's reason: egui's disabled tooltip for a widget of a disabled `Ui`, and the hovered one
+/// for a row greyed by hand (one that senses hover alone in an enabled `Ui`, whose response egui calls enabled), whose
+/// reason egui's disabled tooltip never showed.
+fn greyed_tooltip(r: &Response) -> egui::containers::Tooltip<'_> {
+    if r.enabled() {
+        egui::containers::Tooltip::for_enabled(r)
+    } else {
+        egui::containers::Tooltip::for_disabled(r)
     }
 }
 

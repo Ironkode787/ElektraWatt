@@ -295,6 +295,29 @@ fn everything_the_page_offered_is_still_reached() {
         label("parts.open"),
         label("templates.open"),
         "Tutorials and guides",
+    // It is not the row Enter opens (it was drawn chosen), and the pointer resting on it shows why it is greyed
+    // (the reason never showed).
+    assert_ne!(row.accesskit_node().is_selected(), Some(true));
+    let tutorial = ew_viewmodel::strings::text(ew_viewmodel::key!("start-first-tutorial"));
+    assert_eq!(
+        h.get_by_role_and_label(egui::Role::ListBoxOption, tutorial)
+            .accesskit_node()
+            .is_selected(),
+        Some(true)
+    );
+    let why = ew_viewmodel::actions::find("file.open_sample")
+        .and_then(|m| m.enabled_now(h.state().shell()).err())
+        .map(|w| ew_viewmodel::strings::render(&w))
+        .expect("the sample project's reason");
+    h.get_by_role_and_label(egui::Role::ListBoxOption, sample).hover();
+    // The tooltip's delay passes.
+    for _ in 0..90 {
+        h.step();
+    }
+    assert!(
+        support::texts(&h).iter().any(|t| t.galley.text() == why),
+        "the reason {why:?} shows"
+    );
         "Language",
         "Keymap",
         "This version has no update check",

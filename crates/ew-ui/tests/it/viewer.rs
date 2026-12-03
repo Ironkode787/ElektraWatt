@@ -453,6 +453,29 @@ fn the_navigator_rows_are_built_once_per_revision_and_navigator_state() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// The Label file row of Properties keeps its Change… beside its value, which is cut short for it, clear of the row's
+/// "default" chip (wrapped, the value ran on and Change… stood over the chip).
+#[test]
+fn the_label_file_rows_change_stands_clear_of_its_chip() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp);
+    dispatch(&mut h, "props.project", json!({}));
+    dispatch(&mut h, "props.filter", json!({"text": "Label file"}));
+    settle(&mut h);
+    let link = h.get_by_role_and_label(egui::Role::Link, "Change…").rect();
+    let chips: Vec<egui::Rect> = support::texts(&h)
+        .iter()
+        .filter(|t| t.galley.text() == "default")
+        .map(|t| t.galley.rect.translate(t.pos.to_vec2()))
+        .filter(|r| (r.center().y - link.center().y).abs() < 30.0)
+        .collect();
+    assert!(!chips.is_empty(), "the row's chip");
+    for chip in chips {
+        assert!(!chip.intersects(link), "{chip:?} and {link:?}");
+    }
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// Doc 16a §6.6, for the canvas tabs: no canvas tab's label carries a bracketed word; the
 /// badges are the page rows' caption chips painted inside the tab, and the accessible name reads them after a comma.
 #[test]

@@ -637,7 +637,9 @@ impl PropertiesPane {
         // Doc 16a §6.8: a prose value too wide for its cell wraps at its words onto up to three
         // lines and the row grows with it; only a longer one is cut, its whole text in the tooltip.
         let editing = props.edit().is_some_and(|e| e.row == row.key);
-        let prose = (!editing && !header && !is_link(row))
+        // A value with a link beside it (Label file's Change…) stays on one line and elides, so the link keeps its place
+        // after it and before the chip: wrapped, the link stood over the chip.
+        let prose = (!editing && !header && !is_link(row) && row.link.is_none())
             .then(|| {
                 prose_layout(
                     ui,

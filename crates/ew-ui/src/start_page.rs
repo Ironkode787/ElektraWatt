@@ -335,6 +335,16 @@ fn list_column(
     heading(ui, &t, title, width, events);
     let n = if first { 3 } else { page.recent.len() };
     view.cursor = view.cursor.min(n.saturating_sub(1));
+    // A greyed first step (the sample project where none is installed) is never the row marked as the one Enter opens.
+    if first {
+        let steps = first_steps();
+        let refused = |i: usize| refusal(shell, steps[i].3).is_some();
+        if refused(view.cursor)
+            && let Some(i) = (0..n).find(|i| !refused(*i))
+        {
+            view.cursor = i;
+        }
+    }
     let focused = ui.memory(|m| m.has_focus(list_id()));
     let actions_width = 2.0 * t.size_control_inline + t.space_1;
     ui.scope(|ui| {
