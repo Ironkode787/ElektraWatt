@@ -251,18 +251,14 @@ impl Rule for PlaceholderPart {
             if users.first().map(|(_, x)| *x) != Some(device) {
                 continue;
             }
-            let what = part
-                .item
-                .description
-                .as_neutral()
-                .map(str::to_owned)
-                .or_else(|| {
-                    part.item
-                        .description
-                        .languages()
-                        .find_map(|l| part.item.description.get(l).map(str::to_owned))
-                })
-                .map_or_else(
+            // The description as the project's papers print it.
+            let what = Some(ew_derive::text_in(
+                &part.item.description,
+                ew_derive::print_language(q).as_ref(),
+            ))
+            .filter(|t| !t.is_empty())
+            .map(str::to_owned)
+            .map_or_else(
                     || ew_derive::text::record(ew_schema::Kind::Part).into(),
                     ew_l10n::TextArg::Plain,
                 );

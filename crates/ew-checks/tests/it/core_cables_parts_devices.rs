@@ -485,6 +485,26 @@ fn core043_reports_each_placeholder_part_once() {
     );
 }
 
+/// EW-CORE-043 names a placeholder part by its description in the project's language, as the papers print it.
+#[test]
+fn core043_names_the_placeholder_in_the_projects_language() {
+    let mut fx = Fx::base();
+    fx.part(
+        0x7300,
+        "TBD",
+        &json!({"kind": "duct", "description": {"en-GB": "Wiring duct", "nl-NL": "Bedradingskoker"}}),
+    );
+    fx.drawn_device(0x301, "K", Some(1), P1);
+    fx.with_parts(0x301, &[0x7300]);
+    let f = findings_of(&fx.build_in("nl-NL"), "EW-CORE-043");
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert!(
+        f[0].message().contains("\"Bedradingskoker\""),
+        "{}",
+        f[0].message()
+    );
+}
+
 /// A PLC module `-A1` with its input start `input` and channel 0's address `address`.
 fn module_fx(input: &str, address: &str) -> Fx {
     let mut fx = Fx::new();

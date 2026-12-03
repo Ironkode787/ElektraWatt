@@ -409,7 +409,8 @@ pub const TITLE_BLOCK_OVERRIDE: RuleMeta = RuleMeta {
 
 /// EW-CORE-023: a title-block value overridden on one page (FR-REP-036, D-06). The page's
 /// `description_override` replaces the bound project description in its title block; the only per-page
-/// title-block override of schema v0. One finding per page, target the page, discriminator
+/// title-block override of schema v0; the override is quoted as the page prints it (`ew_derive::text_in` in the
+/// project's language). One finding per page, target the page, discriminator
 /// `description_override`, with the quick fix "Drop override" (`fields.set` of the member to null).
 #[derive(Clone, Copy, Debug)]
 pub struct TitleBlockOverride;
@@ -430,10 +431,7 @@ impl Rule for TitleBlockOverride {
             return Vec::new();
         };
         let folio = folio_label(p);
-        let shown = ml_texts(text)
-            .first()
-            .map(|t| (*t).to_owned())
-            .unwrap_or_default();
+        let shown = ew_derive::text_in(text, ew_derive::print_language(q).as_ref()).to_owned();
         vec![
             Finding::new(
                 &TITLE_BLOCK_OVERRIDE,
@@ -676,7 +674,8 @@ pub const DESCRIPTION_LINT: RuleMeta = RuleMeta {
 /// `unit-format`): a number glued to its unit ("10A", "50hz"), a known unit in the wrong case ("50 hz",
 /// "0.75 MM²") and a space inside a unit ("0.75 mm ²"). The check of manufacturer spelling needs the
 /// manufacturer master (FR-PRT-002), which is not modelled: it is not checked. One finding per part and
-/// problem kind, target the part copy, listing every match of every language.
+/// problem kind, target the part copy, listing every match of every language; the description it quotes is the one the
+/// project's papers print (`ew_derive::text_in` in the project's language).
 #[derive(Clone, Copy, Debug)]
 pub struct DescriptionLint;
 
@@ -690,6 +689,7 @@ impl Rule for DescriptionLint {
             return Vec::new();
         }
         let mut out = Vec::new();
+        let lang = ew_derive::print_language(q);
         for (id, copy) in q.parts().iter() {
             let part = &copy.item;
             let mut ratings: Vec<String> = Vec::new();
@@ -709,7 +709,8 @@ impl Rule for DescriptionLint {
                 }
             }
             let subject = part.part_number.as_str().to_owned();
-            let shown = texts.first().copied().unwrap_or_default();
+            // The description as the project's papers print it, though the lint reads every language.
+            let shown = ew_derive::text_in(&part.description, lang.as_ref());
             if !ratings.is_empty() {
                 out.push(
                     Finding::new(

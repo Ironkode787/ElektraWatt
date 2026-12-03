@@ -14,12 +14,17 @@ use super::{project, record, us};
 
 /// The model of JSON `records` and library documents `lib` under a project with `settings`.
 pub fn model_json(settings: Value, records: &[Value], lib: &[Value]) -> Model {
+    model_under(project(settings), records, lib)
+}
+
+/// The model of JSON `records` and library documents `lib` under `project`.
+fn model_under(project: ew_schema::Project, records: &[Value], lib: &[Value]) -> Model {
     let records: Vec<Record> = records.iter().cloned().map(record).collect();
     let lib: Vec<LibDocument> = lib
         .iter()
         .map(|d| serde_json::from_value(d.clone()).unwrap_or_else(|e| panic!("lib document {d}: {e}")))
         .collect();
-    Model::from_records(project(settings), records, lib).expect("the model passes the integrity check")
+    Model::from_records(project, records, lib).expect("the model passes the integrity check")
 }
 
 /// The library of the fixtures' library copies.
@@ -495,5 +500,13 @@ impl Fx {
     /// The model.
     pub fn build(&self) -> Model {
         model_json(self.settings.clone(), &self.records, &self.lib)
+    }
+
+    /// The model of a project whose source language, the one its papers print in, is `lang`.
+    pub fn build_in(&self, lang: &str) -> Model {
+        let mut p = serde_json::to_value(project(self.settings.clone())).expect("a project record");
+        p["languages"] = json!({"source": lang});
+        let p = serde_json::from_value(p).expect("a project with its language");
+        model_under(p, &self.records, &self.lib)
     }
 }

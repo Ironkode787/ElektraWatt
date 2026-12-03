@@ -409,6 +409,32 @@ fn core023_cases() {
     );
 }
 
+/// The quoted texts of EW-CORE-023 and EW-CORE-065 in a Dutch project are its Dutch ones, as its papers print them,
+/// not the first language in tag order (English).
+#[test]
+fn core023_and_core065_quote_a_text_in_the_projects_language() {
+    let mut fx = Fx::base();
+    fx.rec_mut(&us(P1))["description_override"] = json!({"en-GB": "Power", "nl-NL": "Voeding"});
+    let m = fx.build_in("nl-NL");
+    let f = findings_of(&m, "EW-CORE-023");
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert!(f[0].message().contains("\"Voeding\""), "{}", f[0].message());
+
+    let mut fx = Fx::base();
+    fx.lib.push(part_doc(json!({
+        "en-GB": "Miniature circuit breaker, 10A C", "nl-NL": "Installatieautomaat, 10A C"
+    })));
+    let f = release_findings(&fx.build_in("nl-NL"), "EW-CORE-065");
+    assert!(!f.is_empty());
+    for finding in &f {
+        assert!(
+            finding.message().contains("\"Installatieautomaat, 10A C\""),
+            "{}",
+            finding.message()
+        );
+    }
+}
+
 // EW-CORE-053 cross-reference cell invalid.
 
 const SYM_X: u128 = 0x510;
@@ -589,15 +615,20 @@ fn core065_lint_description_table() {
     assert!(formats.contains(&"0.75 mm ²".to_owned()), "{formats:?}");
 }
 
-fn part_model(description: &str) -> ew_model::Model {
-    let mut fx = Fx::base();
-    fx.lib.push(json!({
+/// A device part `PN-1` with `description`.
+fn part_doc(description: Value) -> Value {
+    json!({
         "$k": "part", "id": us(0x8000), "library_id": us(0x7000), "item_id": us(0x1_8000),
         "version": "1.0.0", "sha256": format!("sha256:{}", "ab".repeat(32)),
         "meta": {}, "kind": "device",
         "manufacturer": {"library": us(0x7000), "item": us(0x9000), "version_req": "^1"},
         "part_number": "PN-1", "description": description, "unit": "piece",
-    }));
+    })
+}
+
+fn part_model(description: &str) -> ew_model::Model {
+    let mut fx = Fx::base();
+    fx.lib.push(part_doc(json!(description)));
     fx.build()
 }
 
