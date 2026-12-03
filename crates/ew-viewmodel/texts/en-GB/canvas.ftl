@@ -596,7 +596,6 @@ box-new-part = New part
 box-what-line = Device box · { $p0 }
 box-line = A box with pins, as a device of this part is drawn
 box-pins-from-channels = This part is a PLC card: its pins' names and what they carry come from its channels and supply pins, changed in Parts under PLC. Where each pin stands on the box, and the box's size, are arranged with Arrange….
-box-pins-from-ports = This part is a bus device: its sockets and its bus symbol on a bus page come from its interfaces and ports, changed in Parts under Network ports. Its other pins, such as its supply, are its own: named, added and removed here, and arranged on its box with Arrange….
 box-pins-from-symbol = This part is drawn with a symbol: its connection points are the symbol's. Change them in the symbol.
 box-pin-unknown = The part has no such pin.
 box-pin-on-step = The pin stands at { $p0 } mm: a pin stands on a step of { $p1 } mm, clear of the corners, and { $p2 } mm is not one.

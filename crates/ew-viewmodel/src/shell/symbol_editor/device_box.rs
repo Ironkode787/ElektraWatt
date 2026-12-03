@@ -370,14 +370,13 @@ impl SymbolEditor {
 /// Where a part's pins come from when they are not added, named and removed by the person: a PLC card's channels or
 /// a symbol. A bus device's pins are its own (its supply and the like); only its sockets follow its ports.
 pub fn names_locked(draft: &PartSheet) -> Option<PinsFrom> {
-    draft.pins_from().filter(|f| *f != PinsFrom::Ports)
+    draft.pins_from()
 }
 
 /// Where a part's pins come from, in a sentence that says what is changed where.
 fn from_words(from: PinsFrom) -> String {
     words(match from {
         PinsFrom::Channels => key!("box-pins-from-channels"),
-        PinsFrom::Ports => key!("box-pins-from-ports"),
         PinsFrom::Symbol => key!("box-pins-from-symbol"),
     })
 }

@@ -209,7 +209,7 @@ impl PartSheet {
     pub fn drawn_as_pieces(&self) -> bool {
         use crate::part_box::PinsFrom;
         self.text("kind") == "device"
-            && !matches!(self.pins_from(), Some(PinsFrom::Channels | PinsFrom::Ports))
+            && !matches!(self.pins_from(), Some(PinsFrom::Channels))
             && self.start.map_or(!self.pieces.is_empty(), |s| s.pieces)
     }
 

@@ -548,7 +548,6 @@ box-new-part = Nieuw artikel
 box-what-line = Apparaatkast · { $p0 }
 box-line = Een kast met aansluitingen, zoals een apparaat van dit artikel wordt getekend
 box-pins-from-channels = Dit artikel is een PLC-kaart: de namen van de pennen en wat ze voeren komen van de kanalen en voedingspennen, te wijzigen in Artikelen onder PLC. Waar elke pen op de kast staat, en de maat van de kast, schikt u met Schikken….
-box-pins-from-ports = Dit artikel is een busapparaat: de netwerkbussen en het bussymbool op een buspagina komen van de interfaces en poorten, te wijzigen in Artikelen onder Netwerkpoorten. De andere pennen, zoals de voeding, zijn van uzelf: hier benoemd, toegevoegd en verwijderd, en op de kast geschikt met Schikken….
 box-pins-from-symbol = Dit artikel wordt met een symbool getekend: de aansluitpunten zijn die van het symbool. Wijzig ze in het symbool.
 box-pin-unknown = Het artikel heeft die pen niet.
 box-pin-on-step = De pen staat op { $p0 } mm: een pen staat op een stap van { $p1 } mm, vrij van de hoeken, en { $p2 } mm is er geen.

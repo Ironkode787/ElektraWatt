@@ -48,8 +48,6 @@ pub struct PinRow {
 pub enum PinsFrom {
     /// The channels of its PLC section.
     Channels,
-    /// The ports of its bus interfaces.
-    Ports,
     /// The symbol it is drawn with.
     Symbol,
 }

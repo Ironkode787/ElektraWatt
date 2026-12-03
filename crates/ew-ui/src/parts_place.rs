@@ -2113,23 +2113,17 @@ fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, events: &mut V
                 &t,
                 strings::text(match from {
                     PinsFrom::Channels => key!("box-pins-from-channels"),
-                    PinsFrom::Ports => key!("box-pins-from-ports"),
                     PinsFrom::Symbol => key!("box-pins-from-symbol"),
                 }),
             ))
             .wrap(),
         );
-        // A bus device's pins (its supply and the like) are its own: its sockets alone follow its ports, so its
-        // pins are named, given what they carry, added and removed as any box part's.
-        if from != PinsFrom::Ports {
-            if !names.is_empty() {
-                ui.add(
-                    egui::Label::new(RichText::new(names.join(", ")).color(t.text_secondary.color32()))
-                        .wrap(),
-                );
-            }
-            return;
+        if !names.is_empty() {
+            ui.add(
+                egui::Label::new(RichText::new(names.join(", ")).color(t.text_secondary.color32())).wrap(),
+            );
         }
+        return;
     }
     let mut roles = vec![String::new()];
     roles.extend(pin_roles());
