@@ -79,6 +79,7 @@ form-terminal-part = Part
 form-terminal-count = How many
 form-terminal-from = From number
 form-terminal-tag = Tag of a new strip
+form-terminal-part-replaced = { $p0 } is not of this kind and number of levels: Part now proposes { $p1 }.
 form-renumber-section = Section (number, or front)
 # The line under Renumber pages' Start.
 form-renumber-start-note = Section dividers keep their numbers.

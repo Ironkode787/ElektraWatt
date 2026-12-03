@@ -78,6 +78,7 @@ form-terminal-part = Artikel
 form-terminal-count = Aantal
 form-terminal-from = Vanaf nummer
 form-terminal-tag = Kenmerk van een nieuwe klemmenstrook
+form-terminal-part-replaced = { $p0 } is niet van deze soort en dit aantal etages: Artikel stelt nu { $p1 } voor.
 form-renumber-section = Sectie (nummer, of front)
 form-renumber-start-note = Sectiescheidingen houden hun nummer.
 # De Grootte van Gat hier toevoegen… naar de gekozen soort: de eenheid en een voorbeeld.

@@ -76,6 +76,16 @@ fn two_level_part(cat: &PlaceCatalogue, i: usize) -> bool {
     cat.parts[i].words.iter().any(|w| w == "2Level")
 }
 
+/// Whether the catalogue's part `i` is one Terminal… offers for kind `kind` with `levels` levels: of the kind (a held part
+/// without a function template is of any), and of that many levels where the kind has a part of that many
+/// ([`ShellModel::terminal_part_proposal`] offers every part of the kind where none has).
+fn part_fits(cat: &PlaceCatalogue, i: usize, kind: &CatalogueSymbol, levels: u8) -> bool {
+    let of_kind = part_fndef(cat, i).is_none_or(|f| f == kind.fndef_key);
+    let two = levels == 2;
+    let any_of_levels = kind_parts(cat, kind).any(|j| two_level_part(cat, j) == two);
+    of_kind && (two_level_part(cat, i) == two || !any_of_levels)
+}
+
 /// A terminal part in Terminal…'s Part list as the part dialog names it: `<part number> (<maker>) · <description>`,
 /// without the parts it lacks.
 fn terminal_part_words(cat: &PlaceCatalogue, i: usize) -> String {
@@ -290,6 +300,7 @@ impl ShellModel {
         // used last on another page: the field terminals would join the supply page's strip).
         let page_strip: Option<String> = self.page_terminal_strip();
         if p.is_empty() && self.mode == super::Mode::Gui {
+            self.tools.terminal_part_note = None;
             let example = self.tag_example("strip", "X");
             let new_words = match &example {
                 Some(tag) => strings::format(key!("form-terminal-strip-new"), &[tag]),
@@ -702,14 +713,16 @@ impl ShellModel {
             .or_else(|| parts.first().copied())
     }
 
-    /// Terminal…'s form after a choice (`changed`, the field's name): a part chosen sets the kind it draws; another
-    /// strip, kind or number of levels proposes its part again, so that Kind and Part never contradict each
-    /// other.
+    /// Terminal…'s form after a choice (`changed`, the field's name): a part chosen sets the kind it draws; another kind
+    /// or number of levels keeps the part while it is of that kind and has that many levels, else proposes its part
+    /// again, which the line under Part says ([`ShellModel::terminal_part_note`]), so that Kind and Part never
+    /// contradict each other. Another strip changes no other field: a part fits every strip.
     pub(super) fn terminal_form_follow(&mut self, changed: &str) {
         let Some(cat) = self.catalogue() else { return };
         let Some(super::Dialog::Form(form)) = &self.dialog else {
             return;
         };
+        self.tools.terminal_part_note = None;
         let value = |name: &str| {
             form.fields
                 .iter()
@@ -736,12 +749,27 @@ impl ShellModel {
                 };
                 ("kind", k.key.clone())
             }
-            "strip" | "kind" | "levels" => {
+            "kind" | "levels" => {
                 let Some(k) = kinds.iter().find(|k| k.key == kind) else {
                     return;
                 };
+                let held = cat.parts.iter().position(|r| r.copy.to_string() == part);
+                if part == NO_PART || held.is_none_or(|i| part_fits(&cat, i, k, levels)) {
+                    return;
+                }
                 let strip = Self::catalogue_strip(&cat, &strip).map(|i| cat.strips[i].id);
                 let proposal = self.terminal_part_proposal(&cat, strip, k, levels);
+                let words = |i: Option<usize>| {
+                    i.map_or_else(
+                        || strings::text(key!("draw-options-no-part")).to_owned(),
+                        |i| cat.parts[i].part_number.clone(),
+                    )
+                };
+                let now = proposal.and_then(|c| cat.parts.iter().position(|r| r.copy == c));
+                self.tools.terminal_part_note = Some(strings::format(
+                    key!("form-terminal-part-replaced"),
+                    &[&words(held), &words(now)],
+                ));
                 (
                     "part",
                     proposal.map_or_else(|| NO_PART.to_owned(), |c| c.to_string()),
@@ -757,6 +785,12 @@ impl ShellModel {
             }
             f.value = new;
         }
+    }
+
+    /// The line under Terminal…'s Part after a choice of Kind or Levels replaced a part that was not of them: which part
+    /// it was and which it is now; `None` otherwise.
+    pub fn terminal_part_note(&self) -> Option<&str> {
+        self.tools.terminal_part_note.as_deref()
     }
 
     /// The strip tag of a terminal placement after a new revision: read from the place catalogue (cached per

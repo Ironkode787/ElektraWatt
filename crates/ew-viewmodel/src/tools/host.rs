@@ -175,6 +175,9 @@ pub(crate) struct ToolHost {
     /// pairs, the second of each the first's next level (doc 08 §6.3). Set before the Place tool is armed and kept
     /// until a row of more than one terminal takes it, past a tool that ended without one.
     pub row_levels: u8,
+    /// The line under Terminal…'s Part after a choice of Kind or Levels replaced a part that was not of them;
+    /// cleared by the next choice and when the form opens.
+    pub terminal_part_note: Option<String>,
     /// The devices the last Cut left unplaced (a terminal's strip, not the terminal), with their tags as they read
     /// before it: a paste that brings them back to another page says how their tags followed it (doc 06 §3.6). It
     /// outlives the clipboard's content: an Undo of the Cut and a later copy leave it until the next paste.
