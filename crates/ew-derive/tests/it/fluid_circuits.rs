@@ -10,8 +10,8 @@ use crate::common;
 
 use common::{Fx, LIBRARY, id, uid};
 use ew_derive::{
-    DevicePartLines, Effective, FluidNets, FluidTubes, Galleries, LineSource, MediumKey, MediumOrigin, MediumZones, Q,
-    TubePropsOf, TubeSource, node_net, reached_device,
+    DevicePartLines, Effective, FluidNets, FluidTubes, Galleries, LineSource, MediumKey, MediumOrigin,
+    MediumZones, Q, TubePropsOf, TubeSource, node_net, reached_device,
 };
 use ew_model::EndpointKey;
 use ew_schema::{FluidPortRole, Part};
@@ -587,9 +587,17 @@ fn a_silencer_behind_an_interruption_point_stays_on_its_tube() {
     }
     // -R1 on exhaust 3, directly; -R2 behind the pair from exhaust 5.
     line(&mut fx, 0xb10, at(V, 2), at(C1, 0), json!({}));
-    line(&mut fx, 0xb11, at(V, 4), json!({"cp": [uid(0xd00), 0]}), json!({}));
-    fx.push(json!({"$k": "connection", "id": uid(0xb12), "page": uid(PAGE_2), "a": {"cp": [uid(0xd01), 0]},
-                   "b": at(C2, 0), "kind": {"fluid": {}}}));
+    line(
+        &mut fx,
+        0xb11,
+        at(V, 4),
+        json!({"cp": [uid(0xd00), 0]}),
+        json!({}),
+    );
+    fx.push(
+        json!({"$k": "connection", "id": uid(0xb12), "page": uid(PAGE_2), "a": {"cp": [uid(0xd01), 0]},
+                   "b": at(C2, 0), "kind": {"fluid": {}}}),
+    );
     let m = fx.build();
     let q = Q::new(&m);
     let tubes: Vec<(Vec<ew_ids::Id<ew_schema::Connection>>, [EndpointKey; 2])> = q
@@ -603,5 +611,8 @@ fn a_silencer_behind_an_interruption_point_stays_on_its_tube() {
     ends.sort();
     let mut expected = vec![key(V, 4), key(C2, 0)];
     expected.sort();
-    assert_eq!(ends, expected, "the tube runs from the exhaust to the silencer behind the pair");
+    assert_eq!(
+        ends, expected,
+        "the tube runs from the exhaust to the silencer behind the pair"
+    );
 }

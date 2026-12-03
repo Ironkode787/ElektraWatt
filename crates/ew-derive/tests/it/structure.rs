@@ -105,7 +105,9 @@ fn a_list_page_of_no_location_prints_against_the_projects_one_cabinet() {
             .page(PAGE_NONE, 1, None, "multi_line", &[], "parts")
             .page(PAGE_FLD, 2, None, "multi_line", &[("location", FLD)], "field");
         for (k, c) in (0u128..).zip(cabinets) {
-            fx.push(json!({"$k": "layout_space", "id": common::uid(0x3200 + k), "location": common::uid(*c)}));
+            fx.push(
+                json!({"$k": "layout_space", "id": common::uid(0x3200 + k), "location": common::uid(*c)}),
+            );
         }
         let m = fx.build();
         let q = Q::new(&m);

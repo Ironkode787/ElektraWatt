@@ -259,9 +259,9 @@ impl Rule for PlaceholderPart {
             .filter(|t| !t.is_empty())
             .map(str::to_owned)
             .map_or_else(
-                    || ew_derive::text::record(ew_schema::Kind::Part).into(),
-                    ew_l10n::TextArg::Plain,
-                );
+                || ew_derive::text::record(ew_schema::Kind::Part).into(),
+                ew_l10n::TextArg::Plain,
+            );
             out.push(
                 Finding::new(
                     &PLACEHOLDER_PART,
