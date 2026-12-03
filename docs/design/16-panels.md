@@ -76,7 +76,9 @@ each cabinet location (`NavRole::Device`, including secondary cut-out part uses 
 every waiting cable gland under a **Glands** group (`NavRole::Cable`, showing the cable tag, proposed or chosen gland
 part and thread, or its blocking diagnostic when none can be proposed). Its header toolbar carries **Surface…**
 (`layout.surface_page`) and **Place cable glands** (`layout.glands_place`) beside the tree/table toggle and filter bar,
-each disabled with its specific reason when inapplicable ([12](12-placement-pages.md) §3.8, §3.9). Tree mode
+each disabled with its specific reason when inapplicable ([12](12-placement-pages.md) §3.8, §3.9). A secondary part
+use's row lists the device and then the part it places, with the record kinds `device` and `part`, so selecting the
+row selects the device alone (a row selects the records of its first kind) and Enter and a drag place that part. Tree mode
 (`navigator.rs`) and table mode (`nav_table.rs`) expose identical interaction behaviour:
 - **Drag and drop:** dragging a `Device` row emits a `DeviceDrag` payload (`<device>` or `<device>/<part>` for a
   secondary part use) accepted by a panel layout canvas (`tool.place_layout`); dragging a `Cable` gland row emits a

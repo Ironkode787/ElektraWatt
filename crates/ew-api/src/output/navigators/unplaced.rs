@@ -97,15 +97,17 @@ pub(super) fn unplaced_table(q: &Q, b: &mut Builder) {
                     .and_then(|m| m.mount_kind.as_ref())
                     .map_or_else(|| plain(String::new()), ew_derive::text::mount_kind),
             );
+            // A second part use's row names its part after the device, the part that Enter and a drag place; its
+            // stated kinds keep the row's selection to the device (Properties shows the device, never the part copy).
             let (key, words, records) = match second {
                 Some(u) => (
                     format!("device:{}:{}", d.as_uuid(), u.copy.as_uuid()),
                     format!("{label} \u{b7} {}", ew_derive::printed_number(q, u)),
-                    vec![d.as_uuid()],
+                    vec![d.as_uuid(), u.copy.as_uuid()],
                 ),
                 None => (format!("device:{}", d.as_uuid()), label, vec![d.as_uuid()]),
             };
-            b.push(
+            let n = b.push(
                 Some(lnode),
                 NavRole::Device,
                 &key,
@@ -116,6 +118,9 @@ pub(super) fn unplaced_table(q: &Q, b: &mut Builder) {
                 Some(cells),
                 vec![("kind".to_owned(), "device".to_owned())],
             );
+            if second.is_some() {
+                b.nodes[n as usize].kinds = vec!["device".to_owned(), "part".to_owned()];
+            }
         }
         let waiting: Vec<_> = q
             .get::<ew_derive::layout::CableGlands>(sid)

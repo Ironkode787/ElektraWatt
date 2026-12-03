@@ -1296,3 +1296,89 @@ fn blocked_by_clears_on_lock_unlock_and_enter() {
     assert_eq!(prompts, [selected; 3]);
     shell.shutdown();
 }
+
+/// The held copy of the sample's part numbered `number`.
+fn held_copy(number: &str) -> Uuid {
+    let (session, _) = ew_api::Session::open_read_only(std::path::Path::new(common::SAMPLE), "test")
+        .expect("the sample opens read-only");
+    session
+        .query()
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.part_number.as_str() == number)
+        .map(|(id, _)| id.as_uuid())
+        .unwrap_or_else(|| panic!("the sample holds {number}"))
+}
+
+/// The part the last `layout.place` placed.
+fn placed_part(shell: &ShellModel) -> Value {
+    let c = shell
+        .recorded_commands()
+        .iter()
+        .rev()
+        .find(|c| c.cmd == "layout.place")
+        .expect("a placement");
+    c.params["part"].clone()
+}
+
+/// A device with two parts places each from its own row: -102F1 given a door coupling handle as its second part has
+/// two rows in Unplaced devices; a drag and Enter on the second row place the handle in the door, Enter on the first
+/// the breaker on its rail. The second row named only its device, so Enter and a drag placed the breaker again.
+#[test]
+fn each_part_of_a_device_is_placed_from_its_own_row() {
+    let tmp = Tmp::new("layout-second-part");
+    let mut shell = writable(&tmp);
+    let f55 = unplaced(&shell, "-102F1");
+    let handle = held_copy("EW-GEN-HDL-1");
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "part.assign", "params": {
+            "devices": [f55.to_string()], "part": handle.to_string(), "mode": "append",
+        }}),
+    );
+    done(&mut shell, "navigator.show", json!({"kind": "unplaced"}));
+    done(&mut shell, "layout.options", json!({"mode": "push"}));
+    let row = |shell: &ShellModel, label: &str| {
+        shell
+            .shown_rows(NavKind::Unplaced)
+            .into_iter()
+            .find(|r| r.label == label)
+            .unwrap_or_else(|| panic!("no row {label}"))
+    };
+    // In the door.
+    done(&mut shell, "page.goto", json!({"folio": "904"}));
+    let second = row(&shell, "-102F1 \u{b7} EW-GEN-HDL-1");
+    let Some(ew_viewmodel::shell::DragSource::Device(dragged)) = second.drag.clone() else {
+        panic!("the row drags: {:?}", second.drag)
+    };
+    done(&mut shell, "tool.place_layout", json!({"device": dragged}));
+    done(&mut shell, "canvas.activate", json!({}));
+    assert_eq!(placed_part(&shell), json!(handle.to_string()), "the drag");
+    done(&mut shell, "edit.undo", json!({}));
+    // Enter on it places the handle too.
+    let second = row(&shell, "-102F1 \u{b7} EW-GEN-HDL-1");
+    done(
+        &mut shell,
+        "navigator.open",
+        json!({"kind": "unplaced", "key": second.key}),
+    );
+    done(&mut shell, "canvas.activate", json!({}));
+    assert_eq!(placed_part(&shell), json!(handle.to_string()), "Enter");
+    // Enter on the device's own row places the breaker on its rail.
+    done(&mut shell, "page.goto", json!({"folio": "902"}));
+    let first = row(&shell, "-102F1");
+    done(
+        &mut shell,
+        "navigator.open",
+        json!({"kind": "unplaced", "key": first.key}),
+    );
+    done(&mut shell, "canvas.activate", json!({}));
+    assert_ne!(placed_part(&shell), json!(handle.to_string()), "the breaker");
+    let labels: Vec<String> = shell.shown_rows(NavKind::Unplaced).into_iter().map(|r| r.label).collect();
+    assert!(
+        !labels.iter().any(|l| l.starts_with("-102F1")),
+        "both parts of -102F1 are placed: {labels:?}"
+    );
+    shell.shutdown();
+}

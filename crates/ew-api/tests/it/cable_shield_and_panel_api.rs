@@ -416,10 +416,11 @@ fn package_resolves_nl_to_nl_nl_and_job_with_plan_matches_package_job() {
 }
 
 #[test]
-fn unplaced_secondary_rows_keep_only_device_id_and_gland_diagnostics_report_reasons() {
+fn unplaced_secondary_rows_name_their_part_and_gland_diagnostics_report_reasons() {
     let (project, mut records, lib) = common::sample_records();
     let probe = common::session_of(project.clone(), records.clone(), lib.clone());
-    let aux_part = copy_of(&probe, "EW-GEN-MCB-1");
+    // A door coupling handle beside the breaker: a part use that goes in a cut-out is one to place.
+    let aux_part = copy_of(&probe, "EW-GEN-HDL-1");
     let mut handle_dev = None;
     for r in &mut records {
         if let Record::Device(d) = r
@@ -441,15 +442,23 @@ fn unplaced_secondary_rows_keep_only_device_id_and_gland_diagnostics_report_reas
         .iter()
         .filter(|n| n.records.first() == Some(&handle_dev.as_uuid()))
         .collect();
-    assert!(!dev_nodes.is_empty());
-    for n in dev_nodes {
-        assert_eq!(
-            n.records,
-            vec![handle_dev.as_uuid()],
-            "secondary unplaced row must not leak LibCopy UUID: {:?}",
-            n.records
-        );
-    }
+    // The device's row stands for the device; the row of its second part use names that part, which Enter and a drag
+    // place, as a record of its own kind, so the row selects the device alone.
+    let rows: Vec<(Vec<_>, Vec<String>)> = dev_nodes
+        .iter()
+        .map(|n| (n.records.clone(), n.kinds.clone()))
+        .collect();
+    assert!(
+        rows.contains(&(vec![handle_dev.as_uuid()], Vec::new())),
+        "{rows:?}"
+    );
+    assert!(
+        rows.contains(&(
+            vec![handle_dev.as_uuid(), aux_part],
+            vec!["device".to_owned(), "part".to_owned()]
+        )),
+        "{rows:?}"
+    );
 
     // Gland diagnostics: plate gives wrong_surface_kind, bottom wall gives waiting matching waiting_glands.
     let q = s.query();

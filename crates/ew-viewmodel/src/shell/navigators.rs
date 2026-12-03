@@ -1170,20 +1170,15 @@ impl ShellModel {
                 }
             }
             // A row selects the records of its own kind (its first stated kind): a channel row lists its module for
-            // the edits of the module's cells, and selects the channel alone. In Unplaced devices a secondary part-use
-            // row carries the LibCopy UUID in records[1] for placement; select only records[0] (the Device) so
-            // Properties never leaks a LibCopy UUID.
+            // the edits of the module's cells, and selects the channel alone; an Unplaced devices row of a second part
+            // use lists the part it places, and selects the device alone.
             k => match self.generic(k).and_then(|n| n.node_of(key)) {
                 Some((_, node)) => {
-                    let records = if k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Device {
-                        node.records.first().copied().into_iter().collect()
-                    } else {
-                        let own = |i: usize| node.kinds.get(i).is_none_or(|k| Some(k) == node.kinds.first());
-                        (0..node.records.len())
-                            .filter(|i| own(*i))
-                            .map(|i| node.records[i])
-                            .collect()
-                    };
+                    let own = |i: usize| node.kinds.get(i).is_none_or(|k| Some(k) == node.kinds.first());
+                    let records = (0..node.records.len())
+                        .filter(|i| own(*i))
+                        .map(|i| node.records[i])
+                        .collect();
                     (records, node.drawables.clone())
                 }
                 None => (Vec::new(), Vec::new()),
