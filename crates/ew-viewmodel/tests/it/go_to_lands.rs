@@ -35,13 +35,15 @@ fn a_channel_row_lands_on_its_pin() {
         .map(|c| c.at)
         .expect("the pin on the page");
     let c = s.canvas().expect("the page on show");
+    // The tables are in page nm; the view and its ring on the sheet, where the page draws the pin.
+    let pin = c.page().snapper.page_to_sheet(pin);
     assert_eq!(c.arrival().map(|a| a.0), Some(pin), "ringed at the pin");
     // In the visible part of the pane: centred, or as near as the page's edge lets the view go.
-    let half_width = c.pane().0 / 2.0 * 352_777.8 / c.zoom();
+    let half = |px: f64| px / 2.0 * 352_777.8 / c.zoom();
     let centre = c.centre();
-    assert_eq!(centre.1, pin.1, "the view centred on it");
     assert!(
-        ((centre.0 - pin.0) as f64).abs() < half_width,
+        ((centre.0 - pin.0) as f64).abs() < half(c.pane().0)
+            && ((centre.1 - pin.1) as f64).abs() < half(c.pane().1),
         "{centre:?} {pin:?}"
     );
     let selected: Vec<_> = s.selection().items.iter().map(|e| e.0).collect();
@@ -79,8 +81,8 @@ fn a_signal_row_goes_to_its_station() {
     let c = s.canvas().expect("a page");
     assert_eq!(
         c.arrival().map(|a| a.0),
-        Some(sensor.at),
-        "ringed at the sensor's pin"
+        Some(c.page().snapper.page_to_sheet(sensor.at)),
+        "ringed at the sensor's pin, on the sheet"
     );
     let selected: Vec<_> = s.selection().items.iter().map(|e| e.0).collect();
     assert_eq!(selected, [sensor.rep], "the sensor selected");

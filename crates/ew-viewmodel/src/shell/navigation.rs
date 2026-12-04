@@ -1392,6 +1392,9 @@ impl ShellModel {
             })?;
             Some((x0 + (x1 - x0) / 2, y0 + (y1 - y0) / 2))
         });
+        // The page tables are in page nm; the view and its ring stand on the sheet, which a page drawn at another scale
+        // (a QET page) does not share.
+        let at = at.and_then(|p| self.canvas_of(g).map(|c| c.page().snapper.page_to_sheet(p)));
         if let Some(at) = at {
             // The same page again, now at the thing: no second back-history entry.
             let zoom = self.canvas_of(g).map_or(1.0, CanvasModel::zoom);
