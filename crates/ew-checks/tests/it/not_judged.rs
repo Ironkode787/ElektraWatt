@@ -41,12 +41,18 @@ fn a_page_without_a_location_names_the_devices_that_take_theirs_from_it() {
         .iter()
         .find(|f| f.targets.iter().any(|t| t.kind == Kind::Page))
         .expect("the page's finding");
-    assert_eq!(
-        page.message(),
-        "Page 1 has no location, so the devices drawn on it have none either: -1K1, -1K2. They are in no cabinet's \
-         layout, and the check does not judge them for Unplaced device (EW-LAY-001). Give the page a location in its \
-         Properties."
+    // The rules named are those that declare the need, a walk of the registry: the list is not pinned whole.
+    let text = page.message();
+    assert!(
+        text.starts_with(
+            "Page 1 has no location, so the devices drawn on it have none either: -1K1, -1K2. They are in no cabinet's \
+             layout, and the check does not judge them for "
+        ) && text.ends_with(". Give the page a location in its Properties."),
+        "{text}"
     );
+    for rule in ["Unplaced device (EW-LAY-001)", "PE island (EW-POT-008)"] {
+        assert!(text.contains(rule), "{rule} in {text}");
+    }
     assert_eq!(
         page.page,
         Some(ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(P1)))
@@ -56,16 +62,22 @@ fn a_page_without_a_location_names_the_devices_that_take_theirs_from_it() {
         .find(|f| f.targets.len() == 1)
         .expect("the device's finding");
     assert_eq!(targets(device), vec![dev_key(0x204)]);
-    assert_eq!(
-        device.message(),
-        "-2K4 has no location: it is in no cabinet's layout, and the check does not judge it for Unplaced device \
-         (EW-LAY-001). Give it one in its Properties, or with Location… in the Devices list."
+    let text = device.message();
+    assert!(
+        text.starts_with(
+            "-2K4 has no location: it is in no cabinet's layout, and the check does not judge it for Unplaced device \
+             (EW-LAY-001)"
+        ) && text.ends_with(". Give it one in its Properties, or with Location… in the Devices list."),
+        "{text}"
     );
-    assert_eq!(
-        dutch(&m, RULE)[0],
-        "-2K4 heeft geen locatie: het staat in de layout van geen enkele kast, en de controle beoordeelt het niet op \
-         Niet geplaatst apparaat (EW-LAY-001). Geef het er een in zijn Eigenschappen, of met Locatie… in de lijst \
-         Apparaten."
+    let text = &dutch(&m, RULE)[0];
+    assert!(
+        text.starts_with(
+            "-2K4 heeft geen locatie: het staat in de layout van geen enkele kast, en de controle beoordeelt het niet \
+             op Niet geplaatst apparaat (EW-LAY-001)"
+        ) && text.contains("PE-eiland (EW-POT-008)")
+            && text.ends_with(". Geef het er een in zijn Eigenschappen, of met Locatie… in de lijst Apparaten."),
+        "{text}"
     );
 }
 
@@ -102,10 +114,14 @@ fn a_project_without_a_voltage_names_the_checks_that_need_one() {
     let f = findings_of(&wired(None).build(), RULE);
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(f[0].targets.is_empty(), "the project's finding");
-    assert_eq!(
-        f[0].message(),
-        "No potential of the project has a voltage, so the check does not judge it for Coil voltage (EW-FL-009). Set \
-         the voltage of the supply's potentials with Draw ▸ Connect ▸ Define potential… at each."
+    let text = f[0].message();
+    assert!(
+        text.starts_with("No potential of the project has a voltage, so the check does not judge it for ")
+            && text.contains("Coil voltage (EW-FL-009)")
+            && text.ends_with(
+                ". Set the voltage of the supply's potentials with Draw ▸ Connect ▸ Define potential… at each."
+            ),
+        "{text}"
     );
     assert!(
         findings_of(&wired(Some(json!({"name": "P"}))).build(), RULE).len() == 1,

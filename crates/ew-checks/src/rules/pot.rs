@@ -1558,6 +1558,11 @@ impl Rule for PeIsland {
         &PE_ISLAND
     }
 
+    /// A device without a location, in a project of two or more, joins no location's earth: its PE is not judged.
+    fn needs(&self) -> &'static [crate::rule::Need] {
+        &[crate::rule::Need::Location]
+    }
+
     fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
         if *scope != Scope::Project {
             return Vec::new();
