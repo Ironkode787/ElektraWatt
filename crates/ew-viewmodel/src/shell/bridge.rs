@@ -15,9 +15,10 @@
 //! with one function, a function, or a device; each resolves to the terminal function of a terminal device (a device:
 //! its function). No canvas and no page is needed.
 //!
-//! **Terminals, not CPs.** Two terminals are bridged when a bridge connection joins any CP of one to any
-//! CP of the other; such a pair is kept, and the command is refused when every pair is; the group rule's "touches"
-//! reads terminals. The stored CPs stay what was drawn.
+//! **Terminals, not CPs.** Two terminals are bridged when bridge connections join any CP of one to any CP of the
+//! other, directly or through other terminals (BR1 over :1 to :4 joins :2 and :4); such a pair is kept, and the
+//! command is refused when every pair is, naming the group that joins them; the group rule's "touches" reads
+//! terminals. The stored CPs stay what was drawn.
 //!
 //! **Remove bridge.** `strip.unbridge` deletes the bridge connections with both ends on the selected terminals in
 //! one `edit.delete`, and refuses when that would leave a group in two pieces.
@@ -72,11 +73,6 @@ impl Bridge {
             self.b.as_ref().map(|(f, _)| f.as_str()),
         )
     }
-
-    /// Whether it joins the terminals of functions `x` and `y` (either order).
-    fn joins(&self, x: &str, y: &str) -> bool {
-        matches!(self.ends(), (Some(a), Some(b)) if (a == x && b == y) || (a == y && b == x))
-    }
 }
 
 impl ShellModel {
@@ -84,7 +80,7 @@ impl ShellModel {
     ///
     /// `pub(crate)` because the action's enabled predicate in `actions.rs` calls it: the Draw menu evaluates it. Its
     /// cost is linear in the project's connections plus the selected terminals' keyed lookups.
-    pub(crate) fn bridge_command(&self) -> Result<AnyCommand, Key<'static>> {
+    pub(crate) fn bridge_command(&self) -> Result<AnyCommand, ew_api::Text> {
         let selection = key!("reason-bridge-selection");
         // 1. The selection's terminals: each item a representation with one function, a function or a device,
         // resolving to a terminal device's function; one terminal counts once.
@@ -96,13 +92,13 @@ impl ShellModel {
         for (function, device) in found {
             let (Ok(function_id), Ok(device_id)) = (function.to_string().parse(), device.to_string().parse())
             else {
-                return Err(selection);
+                return Err(selection.into());
             };
             let Some(device) = q.devices().get(device_id) else {
-                return Err(selection);
+                return Err(selection.into());
             };
             let Some(terminal) = device.aspects.terminal.as_ref() else {
-                return Err(selection);
+                return Err(selection.into());
             };
             let def = q.functions().get(function_id).map(|f| f.def).ok_or(selection)?;
             terminals.push(Terminal {
@@ -115,25 +111,25 @@ impl ShellModel {
             devices.push((device_id, def));
         }
         if terminals.len() < 2 {
-            return Err(selection);
+            return Err(selection.into());
         }
 
         // 2. Every terminal belongs to the same strip.
         if terminals.iter().any(|t| t.strip != terminals[0].strip) {
-            return Err(key!("reason-bridge-strips"));
+            return Err(key!("reason-bridge-strips").into());
         }
 
         // 3. Each terminal's bridge end: the lowest CP of the first part use whose copy has a shaft-1 entry, else
         // the lowest side-1 CP of the function's definition.
         for (terminal, (device_id, def)) in terminals.iter_mut().zip(&devices) {
             let Some(device) = q.devices().get(*device_id) else {
-                return Err(key!("reason-bridge-no-shaft"));
+                return Err(key!("reason-bridge-no-shaft").into());
             };
             let mut shaft = None;
             for use_ in &device.parts {
                 // A part use whose copy the project does not hold fails closed: the terminal has no usable shaft.
                 let Some(part) = q.parts().get(use_.part.copy) else {
-                    return Err(key!("reason-bridge-no-shaft"));
+                    return Err(key!("reason-bridge-no-shaft").into());
                 };
                 let lowest = part
                     .item
@@ -179,8 +175,9 @@ impl ShellModel {
         });
         let ends: Vec<CpKey> = terminals.iter().map(|t| (t.function.clone(), t.end)).collect();
 
-        // 4. A pair of terminals already joined by a bridge at the chain's level (any CP of one to any CP of the other)
-        // is kept; when every pair is, the command is refused.
+        // 4. A pair of terminals the bridges at the chain's level join already (any CP of one to any CP of the other),
+        // directly or through other terminals (BR1 over :1 to :4 joins :2 and :4), is kept; when every pair is, the
+        // command is refused, naming the group that joins the first pair.
         let level = self.cp_level(&ends[0].0, ends[0].1);
         let at_level = |bridge: &Bridge| {
             bridge
@@ -188,17 +185,38 @@ impl ShellModel {
                 .as_ref()
                 .is_some_and(|(f, i)| self.cp_level(f, *i) == level)
         };
+        let links: Vec<(&str, &str)> = bridges
+            .iter()
+            .filter(|bridge| at_level(bridge))
+            .filter_map(|bridge| match bridge.ends() {
+                (Some(a), Some(b)) => Some((a, b)),
+                _ => None,
+            })
+            .collect();
         let pairs: Vec<(&CpKey, &CpKey)> = ends
             .windows(2)
             .map(|w| (&w[0], &w[1]))
-            .filter(|(a, b)| {
-                !bridges
-                    .iter()
-                    .any(|bridge| bridge.joins(&a.0, &b.0) && at_level(bridge))
-            })
+            .filter(|(a, b)| !joined(&links, &a.0, &b.0))
             .collect();
         if pairs.is_empty() {
-            return Err(key!("reason-bridge-exists"));
+            // The group as the strip editor and the terminal diagrams name it (BR1), and the two terminals by theirs.
+            let device = |f: &str| q.functions().get(f.parse().ok()?)?.device.map(|d| d.as_uuid());
+            let (a, b) = (device(&ends[0].0), device(&ends[1].0));
+            let named = project.session.bridges().into_iter().find_map(|row| {
+                let name = |d: Option<Uuid>| row.terminals.iter().find(|(t, _)| Some(*t) == d).map(|(_, n)| n.clone());
+                Some((name(a)?, name(b)?, row.label))
+            });
+            return Err(match named {
+                Some((a, b, label)) => strings::keyed(
+                    key!("reason-bridge-joined"),
+                    vec![
+                        ew_api::TextArg::Plain(a),
+                        ew_api::TextArg::Plain(b),
+                        ew_api::TextArg::Plain(label),
+                    ],
+                ),
+                None => key!("reason-bridge-exists").into(),
+            });
         }
 
         // 5. The group: the smallest group of the strip's bridges that ends at one of the chain's ends, else the
@@ -285,11 +303,33 @@ impl ShellModel {
                 }
                 outcome
             }
-            Err(reason_key) => Outcome::Refused {
-                reason: reason_key.into(),
-            },
+            Err(reason) => Outcome::Refused { reason },
         }
     }
+}
+
+/// Whether the bridges `links` (each its two terminals' functions) join the terminals of functions `a` and `b`,
+/// directly or through other terminals.
+fn joined(links: &[(&str, &str)], a: &str, b: &str) -> bool {
+    let mut reached = vec![a];
+    let mut i = 0;
+    while let Some(&at) = reached.get(i) {
+        for &(x, y) in links {
+            let next = match (x == at, y == at) {
+                (true, _) => y,
+                (_, true) => x,
+                _ => continue,
+            };
+            if next == b {
+                return true;
+            }
+            if !reached.contains(&next) {
+                reached.push(next);
+            }
+        }
+        i += 1;
+    }
+    false
 }
 
 impl ShellModel {

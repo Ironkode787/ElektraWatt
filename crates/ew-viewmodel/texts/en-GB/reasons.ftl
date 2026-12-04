@@ -117,6 +117,7 @@ reason-bridge-selection = Select two or more terminals of one strip
 reason-bridge-strips = The selected terminals belong to more than one strip; select terminals of one strip
 reason-bridge-no-shaft = Each terminal needs a bridge shaft on its part or a side-1 connection point
 reason-bridge-exists = These terminals are bridged already
+reason-bridge-joined = Bridge { $p2 } joins { $p0 } and { $p1 } already; select terminals it does not join
 reason-not-strip-editor = Open the strip editor first
 reason-strip-mixed-rows = Mark only terminals or only accessories
 reason-strip-move-none = The terminals cannot move further

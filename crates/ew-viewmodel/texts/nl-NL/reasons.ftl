@@ -106,6 +106,7 @@ reason-bridge-selection = Selecteer twee of meer klemmen van één strook
 reason-bridge-strips = De geselecteerde klemmen horen bij meer dan één strook; selecteer klemmen van één strook
 reason-bridge-no-shaft = Elke klem heeft een brugschacht op zijn artikel nodig of een aansluitpunt aan zijde 1
 reason-bridge-exists = Deze klemmen zijn al gebrugd
+reason-bridge-joined = Brug { $p2 } verbindt { $p0 } en { $p1 } al; selecteer klemmen die hij niet verbindt
 reason-not-strip-editor = Open eerst de klemmenstrookeditor
 reason-strip-mixed-rows = Markeer alleen klemmen of alleen toebehoren
 reason-strip-move-none = De klemmen kunnen niet verder

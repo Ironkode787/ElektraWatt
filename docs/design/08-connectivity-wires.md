@@ -127,8 +127,9 @@ groups and field side, a potential's environment (its earthing among them) and a
   A bridge between terminals
   without a part shaft is stored as a plug-in bridge on shaft 1 at their lowest side-1 CPs.
   **A bridge joins terminals, not CPs**, for every editor rule: two
-  terminals are bridged when a bridge connection joins any CP of one to any CP of the other, so Bridge terminals
-  keeps such a pair and refuses when every selected pair is bridged. The stored CPs stay what was drawn (a side-1 fallback bridge stays on its clamps when a part with a shaft
+  terminals are bridged when bridge connections join any CP of one to any CP of the other, directly or through other
+  terminals (BR1 over :1 to :4 joins :2 and :4), so Bridge terminals keeps such a pair and refuses when every selected
+  pair is bridged, naming the group ("Bridge BR1 joins -X1021:2 and -X1021:4 already"). The stored CPs stay what was drawn (a side-1 fallback bridge stays on its clamps when a part with a shaft
   is chosen later); re-seating onto the shaft waits for the terminal assembly list (FR-MFG-016, 1.0). **A block's level is bridged on
   its own:** selecting the level-2 symbols bridges at the level-2 CP of the
   same side, on shaft 2 (shaft = level), and a bridge joins terminals at its own level only, so a level-1 bridge does

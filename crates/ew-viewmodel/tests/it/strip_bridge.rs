@@ -321,10 +321,10 @@ fn each_bridge_is_one_undo_step() {
     );
     // The second bridge still stands: :2 and :3 are refused.
     select_ids(&mut s, &[reps[1].id.to_string(), reps[2].id.to_string()]);
-    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-exists");
+    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-joined");
     done(&mut s, "edit.redo", json!({}));
     select_ids(&mut s, &[reps[2].id.to_string(), reps[3].id.to_string()]);
-    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-exists");
+    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-joined");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -423,14 +423,35 @@ fn bridging_twice_is_refused() {
     select_ids(&mut s, &[reps[0].id.to_string(), reps[1].id.to_string()]);
     done(&mut s, "strip.bridge", json!({}));
     let rev = s.revision();
-    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-exists");
+    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-joined");
     assert_eq!(s.revision(), rev, "a refused bridge commits nothing");
     // The sample's own BR1 1–2 counts.
     let tmp = Tmp::new("bridge-twice-sample");
     let mut s = actual_size(&tmp, "102");
     let reps = reps_of(&s, &e.x[..2]);
     select_ids(&mut s, &[reps[0].id.to_string(), reps[1].id.to_string()]);
-    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-exists");
+    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-joined");
+}
+
+/// The sample's BR1 joins -X1021:1 to :4 as 1-2, 2-3 and 3-4. Bridge terminals on :2 and :4 drew a second bridge 2-4
+/// into BR1 and said "Added 1 bridge", the terminal table unchanged: they are joined through :3, which is refused in
+/// words naming BR1.
+#[test]
+fn terminals_a_group_joins_through_another_are_refused_naming_it() {
+    let tmp = Tmp::new("bridge-through");
+    let mut s = actual_size(&tmp, "102");
+    let e = endpoints(&s);
+    let reps = reps_of(&s, &e.x);
+    select_ids(&mut s, &[reps[1].id.to_string(), reps[3].id.to_string()]);
+    let rev = s.revision();
+    match s.dispatch("strip.bridge", &json!({})) {
+        ew_viewmodel::shell::Outcome::Refused { reason } => assert_eq!(
+            reason.to_string(),
+            "Bridge BR1 joins -X1021:2 and -X1021:4 already; select terminals it does not join"
+        ),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(s.revision(), rev, "a refused bridge commits nothing");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -523,7 +544,7 @@ fn four_terminals_draw_the_chain_in_one_undo_step() {
         assert!(c.get("page").is_none() && c.get("route").is_none(), "{c}");
     }
     // Every pair is bridged now.
-    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-exists");
+    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-joined");
     // One undo takes back the whole chain: each pair can be bridged again.
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(s.recorded_commands().len(), steps);
@@ -537,7 +558,7 @@ fn four_terminals_draw_the_chain_in_one_undo_step() {
     // Redo puts it back.
     done(&mut s, "edit.redo", json!({}));
     select_ids(&mut s, &selection);
-    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-exists");
+    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-joined");
 }
 
 #[test]
@@ -736,7 +757,7 @@ fn a_part_added_after_a_partless_bridge_keeps_the_pair_bridged() {
     // The pair: bridged already (terminal identity, not the CP).
     select_ids(&mut s, &ids[..2]);
     let rev = s.revision();
-    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-exists");
+    assert_eq!(refused(&mut s, "strip.bridge", json!({})), "reason-bridge-joined");
     assert_eq!(s.revision(), rev, "nothing committed");
     // The pair and a third terminal: one connection, the second to the third, in the pair's group.
     select_ids(&mut s, &ids);
