@@ -85,3 +85,16 @@ fn rds004_fingerprint_survives_a_renumbering() {
     };
     assert_eq!(fingerprint(1), fingerprint(7));
 }
+
+/// A page numbered as a person may number it, `1.1`, gives the devices drawn on it a tag the check accepts: its
+/// `{page}` is the folio label as a designation level takes it (`-11K1`), never `-1.1K1`, which EW-RDS-001 refused.
+#[test]
+fn rds001_accepts_the_tag_of_a_page_numbered_with_a_dot() {
+    let mut fx = Fx::base();
+    fx.drawn_device(0x101, "K", Some(1), P1);
+    fx.rec_mut(&us(P1))["folio"]["label"] = json!("1.1");
+    let model = fx.build();
+    let q = ew_derive::Q::new(&model);
+    assert_eq!(ew_derive::short_tag(&q, uid(0x101).cast()), "-11K1");
+    assert!(findings_of(&model, "EW-RDS-001").is_empty());
+}

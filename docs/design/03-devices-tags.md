@@ -330,8 +330,9 @@ derived:
    separator, `letter` and `counter`; the counter scope is the parent (FR-NUM-013).
 3. **Otherwise** the active numbering scheme supplies a format, chosen by the first rule whose selector (aspect,
    letter or device kind) matches, else the default format. Tokens: `{letter}`, `{counter}`, `{subcounter}`,
-   `{page}` (folio label of the main representation's page), `{column}`, `{row}` (FR-NUM-005, FR-NUM-006). A
-   token whose value cannot be derived (no counter yet, an unplaced device) prints `?`, and an unknown token prints
+   `{page}` (folio label of the main representation's page, as a designation level takes it: its letters and digits,
+   so a page numbered `104.1` gives `-1041E1`, which EW-RDS-001 accepts; `ew_rds::level_text` is the one rule),
+   `{column}`, `{row}` (FR-NUM-005, FR-NUM-006). A token whose value cannot be derived (no counter yet, an unplaced device) prints `?`, and an unknown token prints
    verbatim. `ew-derive` applies only the
    schemes the command layer's numbering implements: a project or named scheme whose `counter_scope` is not
    `"page"`, or whose format has no `{page}` token, is not applied; the device keeps the profile's default scheme

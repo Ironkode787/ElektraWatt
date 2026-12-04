@@ -285,7 +285,8 @@ fn push_product(d: &mut Designation, product: &str, cp: Option<&str>) {
 ///    the counter (`201U3-Q1`, FR-DEV-021); the parent's structure;
 /// 5. otherwise the device's numbering scheme (the project's `settings.numbering`, else the pinned
 ///    profile's): the format of the first rule whose selector matches, else the scheme's format, with
-///    `{letter}`, `{counter}`, `{page}` (folio label of the main representation's page), `{row}` and
+///    `{letter}`, `{counter}`, `{page}` (folio label of the main representation's page as a level takes it,
+///    `ew_rds::level_text`: `104.1` is `1041`), `{row}` and
 ///    `{column}` (its anchor cell) and `{subcounter}` (empty: no sub-counter exists yet). A value that
 ///    cannot be derived prints "?" (an unnumbered or unplaced device); an unknown token prints verbatim.
 ///
@@ -629,8 +630,9 @@ fn render_format(q: &Q, id: Id<Device>, dev: &Device, format: &str) -> String {
             "letter" => out.push_str(dev.tag.letter.as_str()),
             "counter" => out.push_str(&counter_text(dev.tag.counter)),
             "subcounter" => {}
+            // The page's folio label as a designation level takes it: `104.1` prints `1041`.
             "page" => match page {
-                Some(p) => out.push_str(&folio_label(p)),
+                Some(p) => out.push_str(&ew_rds::level_text(&folio_label(p))),
                 None if pageless => {}
                 None => out.push('?'),
             },

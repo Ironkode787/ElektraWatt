@@ -196,6 +196,16 @@ fn strict_level_char(c: char) -> bool {
     c.is_ascii_uppercase() || c.is_ascii_digit()
 }
 
+/// `text` as a part of a level of a designation under the strict grammar: its ASCII letters raised to upper case, its
+/// digits, and nothing else (a page's folio label `104.1` as the `{page}` of a tag is `1041`). The one definition of
+/// what a level takes that a tag made from other texts reads.
+pub fn level_text(text: &str) -> String {
+    text.chars()
+        .map(|c| c.to_ascii_uppercase())
+        .filter(|c| strict_level_char(*c))
+        .collect()
+}
+
 fn strict_tail_char(c: char) -> bool {
     strict_level_char(c) || matches!(c, '+' | '-' | '.')
 }
