@@ -260,6 +260,9 @@ fn assign_counters(
     out
 }
 
+/// Per page, the counters a renumber keeps clear of and the wires it numbers, in the drawing order.
+type WirePlan = BTreeMap<Id<Page>, (BTreeSet<u32>, Vec<Id<Connection>>)>;
+
 /// Which wires `numbering.renumber_wires` renumbers.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -299,7 +302,7 @@ impl RenumberWires {
     }
 
     /// Per page, the counters kept clear of and the wires in scope in the drawing order.
-    fn plan(&self, q: &Q) -> BTreeMap<Id<Page>, (BTreeSet<u32>, Vec<Id<Connection>>)> {
+    fn plan(&self, q: &Q) -> WirePlan {
         let chosen: BTreeSet<Id<Connection>> = match &self.scope {
             WireScope::Selection(connections) => connections
                 .iter()
@@ -321,7 +324,7 @@ impl RenumberWires {
                     WireScope::Project => true,
                 }
         };
-        let mut pages: BTreeMap<Id<Page>, (BTreeSet<u32>, Vec<Id<Connection>>)> = BTreeMap::new();
+        let mut pages = WirePlan::new();
         for w in ew_derive::drawing_order(q) {
             let Some(page) = w.numbered_page() else { continue };
             let entry = pages.entry(page).or_default();

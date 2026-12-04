@@ -41,7 +41,11 @@ fn a_project_without_stored_numbers_opens_with_the_numbers_it_printed() {
     assert!(!opened.is_dirty(), "the numbering is no edit");
     assert!(!opened.history().can_undo(), "and no undo step");
     let again = Session::new(opened.world().model.clone(), SessionOptions::default());
-    assert_eq!(again.world().model.rev(), opened.world().model.rev(), "nothing is numbered twice");
+    assert_eq!(
+        again.world().model.rev(),
+        opened.world().model.rev(),
+        "nothing is numbered twice"
+    );
     assert_eq!(printed(&again), sample);
 }
 
@@ -58,7 +62,12 @@ fn an_older_projects_numbers_go_to_disk_with_the_first_saved_edit() {
         walk(dir)
             .into_iter()
             .filter(|p| p.extension().is_some_and(|e| e == "jsonl"))
-            .map(|p| std::fs::read_to_string(p).unwrap_or_default().matches("\"assigned\"").count())
+            .map(|p| {
+                std::fs::read_to_string(p)
+                    .unwrap_or_default()
+                    .matches("\"assigned\"")
+                    .count()
+            })
             .sum::<usize>()
     };
     assert_eq!(stored(&dir), 0, "the fixture stores no number");

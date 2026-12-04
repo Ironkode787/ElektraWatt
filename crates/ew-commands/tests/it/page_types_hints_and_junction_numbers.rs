@@ -434,10 +434,7 @@ fn delete_wc() -> DeleteSelection {
 fn dissolving_keeps_the_first_member_and_the_wire_its_number() {
     let frozen = NumberSpec::Frozen(ident("7"));
     let assigned = |n| NumberSpec::Assigned(ew_schema::AssignedNumber::new(n));
-    for (nb, kept_number) in [
-        (frozen.clone(), frozen.clone()),
-        (assigned(3), assigned(3)),
-    ] {
+    for (nb, kept_number) in [(frozen.clone(), frozen.clone()), (assigned(3), assigned(3))] {
         // The wire to CP 12 holds another number: no refusal.
         let mut e = engine(model_with_star(NumberSpec::Unassigned, nb, assigned(4)));
         e.execute(&delete_wc()).expect("edit.delete");

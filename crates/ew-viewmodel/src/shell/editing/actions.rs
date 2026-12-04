@@ -931,7 +931,8 @@ impl ShellModel {
     /// with Show wire numbers (doc 03 §5.1): every numbered wire of the project is new on the page on show. Nothing is
     /// stored: a project that has a numbered wire never says it again.
     fn say_first_wire(&mut self, before: &ew_api::output::PageTables, now: &ew_api::output::PageTables) {
-        if self.wire_numbers_on() {
+        // The page before and after the step must be one: on another page every wire would read as new.
+        if self.wire_numbers_on() || before.page != now.page {
             return;
         }
         let Some(project) = self.project.as_ref() else {
@@ -954,7 +955,12 @@ impl ShellModel {
             key!("note-action-show-wire-numbers"),
             vec![("project.wire_numbers", json!({ "on": true }))],
         );
-        self.notes.push(Note::new("wire_numbers", text).offering([show]));
+        // A toast this step said already (a placement's, Route's) ends with it; else it is a toast of its own.
+        if self.notes.newest_serial() > self.tools.notes_before {
+            self.notes.extend_newest(text, show);
+        } else {
+            self.notes.push(Note::new("wire_numbers", text).offering([show]));
+        }
     }
 
     /// A pending drag or keyboard move whose selection changed or whose representations are gone is escaped at the end

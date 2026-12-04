@@ -51,7 +51,11 @@ fn the_first_wire_says_once_that_its_number_is_not_shown() {
     let mut s = tmp.new_project_in(Mode::Headless, &[("101", "multi_line", "Power supply")]);
     done(&mut s, "page.goto", json!({"folio": "101"}));
     done(&mut s, "view.zoom_actual", json!({}));
-    done(&mut s, "place.pick", json!({"part": "EW-GEN-MCB-2", "template": 0}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-MCB-2", "template": 0}),
+    );
     let p = page_point(&s, (40, 20));
     click(&mut s, p);
     done(&mut s, "tool.select", json!({}));
@@ -69,7 +73,11 @@ fn the_first_wire_says_once_that_its_number_is_not_shown() {
         .entries()
         .find(|n| n.shown().contains("is this project's first"))
         .expect("the note");
-    assert!(note.actions().contains(&"show_wire_numbers"), "{:?}", note.actions());
+    assert!(
+        note.actions().contains(&"show_wire_numbers"),
+        "{:?}",
+        note.actions()
+    );
     let (c, d) = (pin(&s, ":1"), pin(&s, ":N"));
     click(&mut s, c.at);
     click(&mut s, d.at);

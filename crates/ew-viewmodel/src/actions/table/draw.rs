@@ -1148,7 +1148,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         "on?:bool",
         placed_beside(
             place(Group::Show, 2, CommandSize::Small, Some(key!("bar-wire-numbers"))),
-            "list-numbers",
+            "ew-wire-number",
             act(
                 "project.wire_numbers",
                 Command,
@@ -1174,26 +1174,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_wire_numbering(p),
         ),
     )),
-    // Draw ▸ Connect ▸ Wire numbers ▸ Renumber wires… (doc 08 §5.4): the menu button of the three, in Cable's column.
+    // Draw ▸ Connect ▸ Wire numbers ▸ Renumber wires (doc 08, 5.4). The design's menu button in Cable's column
+    // folds the Draw tab at 1920 in the long-text locale (16a-layout 5.3 rule 3): held back, the app menu holds the three.
     keeps_banner(with_params(
         "scope?:enum(selection|page|project), include_frozen?:bool",
-        placed(
-            place(
-                Group::Connect,
-                10,
-                CommandSize::Small,
-                Some(key!("bar-wire-numbers")),
-            ),
-            "list-numbers",
-            act(
-                "wires.renumber",
-                Command,
-                Menu::Draw,
-                &[],
-                writable,
-                grp_sub(Group::Connect, Submenu::WireNumbers),
-                |s, p| s.act_wires_renumber(p),
-            ),
+        act(
+            "wires.renumber",
+            Command,
+            Menu::Draw,
+            &[],
+            writable,
+            grp_sub(Group::Connect, Submenu::WireNumbers),
+            |s, p| s.act_wires_renumber(p),
         ),
     )),
     // End.

@@ -404,7 +404,8 @@ fn insert_delete_and_move_rows() {
     shell.shutdown();
 }
 
-/// SE9's context: every gesture refuses `reason-not-strip-editor` while the Terminal strips navigator is closed.
+/// SE9's context: every gesture refuses `reason-not-strip-editor` while the Terminal strips navigator is closed (Take
+/// out of the bridge acts on the canvas's terminals too).
 #[test]
 fn gestures_need_the_strip_editor() {
     let tmp = Tmp::new("se9-context");
@@ -413,7 +414,6 @@ fn gestures_need_the_strip_editor() {
         ("strip.insert", json!({})),
         ("strip.move", json!({"step": 1})),
         ("strip.add_accessory", json!({})),
-        ("strip.unbridge", json!({})),
     ] {
         assert_eq!(
             refused(&mut shell, action, params),

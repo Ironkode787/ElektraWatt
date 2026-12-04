@@ -618,7 +618,10 @@ fn unnumbered(model: &Model) -> (Model, bool) {
             }
             let mut bare = c.as_ref().clone();
             bare.number = ew_schema::NumberSpec::Unassigned;
-            Some(ew_model::Op::update(ew_model::AnyRow::of(c.as_ref().clone()), ew_model::AnyRow::of(bare)))
+            Some(ew_model::Op::update(
+                ew_model::AnyRow::of(c.as_ref().clone()),
+                ew_model::AnyRow::of(bare),
+            ))
         })
         .collect();
     let any = !ops.is_empty();

@@ -2005,6 +2005,7 @@ impl ShellModel {
         let before = self.epoch_rev();
         // The context before the action is kept for the history entries it commits.
         let context = self.take_context();
+        self.tools.notes_before = self.notes.newest_serial();
         let outcome = (meta.handler)(self, p);
         self.keep_contexts(context);
         // The canvases follow the pages and the revision the action left (section 6.1), and a

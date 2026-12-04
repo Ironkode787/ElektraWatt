@@ -11,7 +11,7 @@
 use super::Seg::{self, C, L, M, Q, Z};
 
 /// The number of icons in the table.
-pub const COUNT: usize = 163;
+pub const COUNT: usize = 164;
 
 /// One icon of the table, named by its key in `snake_case` (`ew_` for the project's own glyphs).
 #[allow(non_camel_case_types, missing_docs)]
@@ -86,6 +86,7 @@ pub enum IconId {
     ew_structure_box,
     ew_supply,
     ew_terminal_strip,
+    ew_wire_number,
     eye,
     file,
     file_arrow_right,
@@ -254,6 +255,7 @@ impl IconId {
         IconId::ew_structure_box,
         IconId::ew_supply,
         IconId::ew_terminal_strip,
+        IconId::ew_wire_number,
         IconId::eye,
         IconId::file,
         IconId::file_arrow_right,
@@ -422,6 +424,7 @@ pub const KEYS: [&str; COUNT] = [
     "ew-structure-box",
     "ew-supply",
     "ew-terminal-strip",
+    "ew-wire-number",
     "eye",
     "file",
     "file-arrow-right",
@@ -1659,6 +1662,19 @@ pub(super) static PATHS: [&[Seg]; COUNT] = [
         L(12.0, 20.0),
         M(17.333, 16.0),
         L(17.333, 20.0),
+    ],
+    // ew-wire-number
+    &[
+        M(3.0, 18.0),
+        L(21.0, 18.0),
+        M(7.0, 6.0),
+        L(9.0, 4.0),
+        L(9.0, 13.0),
+        M(13.0, 6.0),
+        C(13.0, 4.895, 13.895, 4.0, 15.0, 4.0),
+        C(16.105, 4.0, 17.0, 4.895, 17.0, 6.0),
+        C(17.0, 7.5, 13.0, 10.0, 13.0, 13.0),
+        L(17.0, 13.0),
     ],
     // eye
     &[

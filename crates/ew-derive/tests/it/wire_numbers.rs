@@ -1062,7 +1062,10 @@ fn a_frozen_number_prints_and_keeps_its_place_on_open() {
         "the frozen number prints, the next wire keeps 101.3"
     );
     let opened = open(&m);
-    assert_eq!(stored(&opened, 0x2002), ew_schema::NumberSpec::Frozen("6A03".parse().unwrap()));
+    assert_eq!(
+        stored(&opened, 0x2002),
+        ew_schema::NumberSpec::Frozen("6A03".parse().unwrap())
+    );
     assert_eq!(
         stored(&opened, 0x2003),
         ew_schema::NumberSpec::Assigned(ew_schema::AssignedNumber::new(3))
@@ -1088,7 +1091,12 @@ fn a_stored_counter_prints_after_the_folio_and_orders_the_wires() {
     let printed: Vec<(u128, String)> = numbers
         .wires
         .iter()
-        .map(|w| (w.wire.as_uuid().as_u128(), w.number.as_ref().unwrap().label.clone()))
+        .map(|w| {
+            (
+                w.wire.as_uuid().as_u128(),
+                w.number.as_ref().unwrap().label.clone(),
+            )
+        })
         .collect();
     assert_eq!(
         printed,
@@ -1115,7 +1123,10 @@ fn a_page_that_holds_counters_numbers_only_its_new_wires() {
     let q = Q::new(&m);
     assert_eq!(numbers_on_open(&q), [(id(0x2001), 8)]);
     let opened = open(&m);
-    assert!(numbers_on_open(&Q::new(&opened)).is_empty(), "a second open numbers nothing");
+    assert!(
+        numbers_on_open(&Q::new(&opened)).is_empty(),
+        "a second open numbers nothing"
+    );
 }
 
 #[test]

@@ -89,7 +89,11 @@ fn draw_between_two_cps_creates_one_connection_with_the_next_free_number() {
     assert_eq!(c.route, vec![pt(0, 0), pt(G, 0)]);
     assert_eq!(c.kind, ConnectionKind::Wire);
     // A new wire takes a number of its page the moment it exists (doc 08 §5.3).
-    assert!(matches!(c.number, ew_schema::NumberSpec::Assigned(_)), "{:?}", c.number);
+    assert!(
+        matches!(c.number, ew_schema::NumberSpec::Assigned(_)),
+        "{:?}",
+        c.number
+    );
 }
 
 /// A wire to a terminal that a strip segment draws ends where the page draws the terminal's side (the derivation's

@@ -383,9 +383,13 @@ fn without_a_clear_route_the_wire_stays_unrouted_and_the_tool_says_so() {
     assert_eq!(new[0].polyline, ghost, "the page draws the line the ghost showed");
     // A toast says it where the person looks, with Undo (a persona run saw the status line only).
     let toast = p.s.notifications().newest_visible().cloned().expect("a toast");
-    assert_eq!(
-        toast.text,
-        "One wire found no way and is drawn as a thin dashed line: move the items apart and choose Route."
+    // The project's first wire: the same toast says that wire numbers are off (doc 03 5.1).
+    assert!(
+        toast.text.starts_with(
+            "One wire found no way and is drawn as a thin dashed line: move the items apart and choose Route."
+        ),
+        "{}",
+        toast.text
     );
     assert_eq!(toast.action(), Some("undo"));
     // The hint stays with the drawn wire until the next one starts.

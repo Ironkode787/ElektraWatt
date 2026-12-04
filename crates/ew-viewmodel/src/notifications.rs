@@ -432,6 +432,16 @@ impl NotificationLog {
         serial
     }
 
+    /// Ends the newest notification with `sentence` and offers `offer` after its own: what one step says in one toast
+    /// (a placement's toast that also made the project's first wire).
+    pub(crate) fn extend_newest(&mut self, sentence: String, offer: Option<Offer>) {
+        if let Some(n) = self.entries.back_mut() {
+            n.text = format!("{} {sentence}", n.text);
+            n.sentences.push(sentence);
+            n.offers.extend(offer);
+        }
+    }
+
     /// Marks the offer `word` of notification `serial` spent: a `once` offer runs once.
     pub(crate) fn spend(&mut self, serial: u64, word: &str) {
         if let Some(o) = self

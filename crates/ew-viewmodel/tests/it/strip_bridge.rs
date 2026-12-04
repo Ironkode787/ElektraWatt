@@ -949,7 +949,8 @@ fn se13_take_out_of_the_bridge() {
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one undo step");
     assert_eq!(last(&s, 1), (vec!["edit.delete".to_owned()], br1.clone()));
     assert!(
-        s.describe().contains("toast \"Took 4 terminals out of their bridges.\" undo"),
+        s.describe()
+            .contains("toast \"Took 4 terminals out of their bridges.\" undo"),
         "the toast"
     );
     done(&mut s, "edit.undo", json!({}));
@@ -965,10 +966,7 @@ fn se13_take_out_of_the_bridge() {
     done(&mut s, "strip.unbridge", json!({}));
     assert_eq!(
         last(&s, 2),
-        (
-            vec!["edit.delete".to_owned(), "connection.draw".to_owned()],
-            br1
-        )
+        (vec!["edit.delete".to_owned(), "connection.draw".to_owned()], br1)
     );
     assert!(s.can_undo());
     done(&mut s, "edit.undo", json!({}));

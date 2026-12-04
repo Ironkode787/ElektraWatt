@@ -784,9 +784,12 @@ fn tutorial_a_plc_with_its_modules_runs_as_its_page_says() {
         line_of(&overview, "row level 2 page \"2\""),
         "row level 2 page \"2\" \"PLC overview\" generated current cursor"
     );
-    assert_eq!(
-        line_of(&overview, "toast"),
-        "toast \"Added the report block PLC overview from folio 2.\" undo"
+    // Among the toasts on show (the first wire's says that wire numbers are off).
+    assert!(
+        overview
+            .lines()
+            .any(|l| l == "toast \"Added the report block PLC overview from folio 2.\" undo"),
+        "{overview}"
     );
     // Step 14: the export.
     assert_eq!(

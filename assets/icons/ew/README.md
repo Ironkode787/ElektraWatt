@@ -28,4 +28,5 @@ at the token stroke). `cargo xtask gen-icons` reads them with the vendored set a
 | `shape-rectangle.svg` | `ew-shape-rectangle` | A landscape rectangle: the symbol editor's Rectangle tool |
 | `structure-box.svg` | `ew-structure-box` | A frame with a "+" in its corner: a location (structure) box |
 | `supply.svg` | `ew-supply` | Three conductors coming in from a bar on the left, each with an arrow: the supply from the mains |
+| `wire-number.svg` | `ew-wire-number` | A conductor with "12" above it: a wire's number on the page (Wire numbers beside Grid) |
 | `terminal-strip.svg` | `ew-terminal-strip` | Three terminals in a row with their leads above and below |

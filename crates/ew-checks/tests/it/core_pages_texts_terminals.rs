@@ -757,7 +757,10 @@ fn term003_reports_a_spare_terminal_wired_on_its_field_side() {
 
 /// Strip -X1 with three terminals and bridges of group 1 between the pairs `pairs` (by seq) on shaft `shaft`.
 fn bridges_fx(pairs: &[(u32, u32, u8)]) -> Fx {
-    groups_fx(3, &pairs.iter().map(|(a, b, s)| (*a, *b, *s, 1)).collect::<Vec<_>>())
+    groups_fx(
+        3,
+        &pairs.iter().map(|(a, b, s)| (*a, *b, *s, 1)).collect::<Vec<_>>(),
+    )
 }
 
 /// Strip -X1 with `n` terminals and the bridges `bridges`, each (seq, seq, shaft, group).

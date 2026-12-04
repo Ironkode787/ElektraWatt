@@ -134,6 +134,8 @@ pub(crate) struct ToolHost {
     pub last_primary: Option<String>,
     /// The page tables before the last commit, for dropping deleted records from the selection.
     pub before_commit: Option<Arc<PageTables>>,
+    /// The newest notification's serial when the action began: a toast the action said is newer.
+    pub notes_before: u64,
     /// The junction sequence editor popup, while open.
     pub junction_editor: Option<JunctionEditor>,
     /// The text of a canvas key the host or a tool refused (C, connect on move; an inside-out grip): the status bar

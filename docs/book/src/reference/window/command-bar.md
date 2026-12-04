@@ -132,8 +132,9 @@ Gives the devices new numbers by their place in the drawings (`Ctrl+Shift+N`).
 ### Renumber wires…
 
 A wire's number is given once, when the wire is made, and stays through every later edit: a new wire takes the next
-free number of its page. **Wire numbers** in Connect holds **Show on the pages** (also **Wire numbers** beside Grid on
-the View tab), **Number by potential** and **Renumber wires…**, which puts the numbers back in drawing order: its card
+free number of its page. The menu **Draw ▸ Connect ▸ Wire numbers** holds **Show on the pages** (also **Wire
+numbers** beside Grid on the View tab), **Number by potential** and **Renumber wires…**, which puts the numbers back in
+drawing order (also in the menu of selected wires and of an empty spot of the page): its card
 in the Preview tab renumbers the selected wires, this page or the whole project, leaves the numbers typed by hand
 unless you tick **Also the numbers typed by hand**, and says what changes before you press Apply. After a release
 the card says that the markers in the built cabinet carry the old numbers.

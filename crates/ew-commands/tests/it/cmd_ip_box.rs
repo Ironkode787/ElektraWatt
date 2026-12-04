@@ -241,7 +241,10 @@ fn draw_to_ip_from_a_cp_creates_function_representation_and_connection_in_one_un
     assert_eq!(c.b, cp(f.id, 0));
     assert_eq!(c.page, Some(PAGE_102));
     assert_eq!(c.route, vec![pt(0, 0), pt(6 * G, 0)]);
-    assert!(matches!(c.number, ew_schema::NumberSpec::Assigned(_)), "a new wire is numbered");
+    assert!(
+        matches!(c.number, ew_schema::NumberSpec::Assigned(_)),
+        "a new wire is numbered"
+    );
     assert_eq!(r.created.len(), 3, "function, representation, connection");
     // One undo removes all of it.
     e.undo(&Origin::Gui).expect("undo");
