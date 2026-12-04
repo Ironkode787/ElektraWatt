@@ -512,18 +512,23 @@ impl ShellModel {
             .map_or(Outcome::Done, |record| self.run_commit(record));
         if out == Outcome::Done {
             let [stations, modules, channels, tags] = export.counts;
-            let [stations, modules, channels, tags] = [
+            let [stations, modules, channels, mut tags] = [
                 strings::format_count(crate::count_key!("plc-count-stations"), stations),
                 strings::format_count(crate::count_key!("plc-count-modules"), modules),
                 strings::format_count(crate::count_key!("plc-count-channels"), channels),
-                strings::format_count(crate::count_key!("plc-count-symbols"), tags),
+                strings::format_count(crate::count_key!("plc-count-tags"), tags),
             ];
+            // The tags of connected channels without a symbol are named by their address, and the toast says so.
+            if export.by_address > 0 {
+                let named = strings::format_count(crate::count_key!("plc-count-by-address"), export.by_address);
+                tags = format!("{tags}, {named}");
+            }
             let mut text = strings::format(
                 key!("toast-plc-export"),
                 &[&name, &stations, &modules, &channels, &tags],
             );
             for w in &export.warnings {
-                text = format!("{} {w}.", strings::without_stop(&text));
+                text = format!("{} {}.", strings::without_stop(&text), strings::render(w));
             }
             self.notify(text, false);
         }

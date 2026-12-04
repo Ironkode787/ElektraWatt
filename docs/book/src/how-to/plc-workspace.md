@@ -226,6 +226,9 @@ Parts: see [Make your own parts](own-parts.md).
 1. Choose **Export to PLC** on the PLC tab (**PLC ▸ Export to PLC software…**) and pick the format: **AutomationML AR
    APC 1.4.0** (or 1.2.0) carries the stations, their modules, addresses and symbols to TIA Portal; **TIA Portal PLC
    tags (XLSX)** carries the tag table; **PLCopen XML (CODESYS)** is for CODESYS. Choose **Export**, then the file.
+   Every channel something is wired to is a tag: by its **Symbol**, else by its address (`I0_1` in TIA Portal,
+   `IX0_1` in CODESYS); the message after the export says how many are named so. Until an import from the PLC
+   software has set the module starts, the addresses are the project's own: the message says to check them there.
 2. Choose **Import from PLC** on the PLC tab (**PLC ▸ Import from PLC software…**) for the file the PLC software wrote
    back. Look through its tabs: each conflict shows the side **Apply** takes, and offers the file's value where it can
    be taken. Choose **Apply**.

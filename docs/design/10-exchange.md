@@ -129,8 +129,9 @@ the subnets, then the `InternalLink`s. Roles are `SupportedRoleClass` paths, att
 children come in the order of the CAEX 2.15 content model (attributes, interfaces, elements, the role, links), and the
 class libraries are referenced by path. A station's `TypeIdentifier` is `OrderNumber:` and the order number (else the
 part number) of its first part with a station PLC section; a module's order number is its part's, else its
-`type_ident`'s. A tag is written for every channel with a determined symbol and an address; its comment is the
-channel's, else the function text. Bus: one `CommunicationInterface` per interface name of the station's bus ports,
+`type_ident`'s. A tag is written for every channel with a determined symbol and an address, and for every connected
+(used) channel without a symbol, named by its address in the TIA notation as an identifier (`I0_1`, decided
+2026-12-04: the export holds every connected channel); its comment is the channel's, else the function text. Bus: one `CommunicationInterface` per interface name of the station's bus ports,
 with a `Node` (`Type` `Profibus` or `Ethernet`, `NetworkAddress`, `SubnetMask`, `RouterAddress`, `PnDeviceName`) for
 the port with an address and one `CommunicationPort` (`Label`) per labelled port; a logical net is a `Subnet`, linked
 to its nodes through `LogicalEndPoint` interfaces. The node's attribute names, the `LogicalEndPoint` interface class
@@ -242,7 +243,8 @@ part of the preview.
 Sheet "PLC Tags", columns exactly: Name, Path, Data Type, Logical Address, Comment, Hmi Visible, Hmi Accessible,
 Hmi Writeable, Typeobject ID, Version ID (FR-PLC-036). The workbook is written and read by a dedicated exporter and
 importer in `ew-plc`, not by a machine or label profile of [13](13-manufacturing-outputs.md) §5.4 and §7, because
-its round trip needs code. One row per channel with a determined symbol:
+its round trip needs code. One row per tag of the image (§4.3): a channel with a determined symbol, a connected one
+without named by its address (`I0_1`):
 
 | Name | Path | Data Type | Logical Address | Comment | Hmi Visible | Hmi Accessible | Hmi Writeable | Typeobject ID | Version ID |
 |---|---|---|---|---|---|---|---|---|---|
@@ -256,7 +258,9 @@ its round trip needs code. One row per channel with a determined symbol:
 - **Import** matches by Name, then by Logical Address, and previews like §4.4 with the same snapshot. Tags without a
   channel are listed, never created.
 - Because the workbook carries absolute addresses, the export warns while the module-start field group is still
-  owned by `Ecad` and the starts are `Auto`: "addresses not confirmed by the PLC configuration" (§8, item 1).
+  owned by `Ecad` and the starts are `Auto` (§8, item 1), in words a PLC programmer acts on: the addresses are the
+  project's own, no import has set the module starts, check them against the hardware configuration or import the
+  PLC software's file.
 
 The rows are made and read in `ew-plc` (`tia`); the workbook is written and read at the host.
 Addresses are always the exchange form of the built-in TIA profile (`%Q0.1`), whatever profile the project draws
@@ -267,13 +271,14 @@ a language is the text in every language; a column without a language is no valu
 a column in a language one for a comment without: such a difference is a conflict that keeps the project's comment),
 and previews and applies through the same merge and snapshot as AML. A German TIA Portal's addresses (`%A0.1`,
 `%E0.1`, `%PEW2`) are read as the international ones. A row without a channel is parked and cannot be created. The
-warning "addresses not confirmed by the PLC configuration" is given while no applied import has started the protection
-(`ownership.imported`), which a tag table's import alone does not.
+warning that the addresses are the project's own is given, for the tag table and the PLCopen file, while no applied
+import has started the protection (`ownership.imported`), which a tag table's import alone does not. The export's
+message counts the tags and says how many are named by their address.
 
 ### 4.6 PLCopen XML for CODESYS
 
-One GVL `IO_ElektraWatt` per configuration project, with one variable per used channel with a symbol
-(FR-PLC-037):
+One GVL `IO_ElektraWatt` per configuration project, with one variable per used channel, named by its symbol, else by
+its IEC address as an identifier (`IX0_1`) (FR-PLC-037):
 
 ```xml
 <globalVars name="IO_ElektraWatt">

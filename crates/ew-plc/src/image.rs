@@ -6,7 +6,8 @@
 //! The image carries the project's own identity (FR-PLC-056): a station's and a module's ID is its device's, a
 //! channel's ID the channel's (`v5(module, "channel", number)`), a tag's `v5(channel, "tag")`. Stations come in
 //! allocation order, modules by slot, channels by number, so the image, and every file written from it, is the same
-//! for the same model (FR-EXP-006). A tag is written for every channel with a determined symbol and an address.
+//! for the same model (FR-EXP-006). A tag is written for every channel with a determined symbol and an address, and
+//! for every connected (used) channel without a symbol, named by its address ([`address_name`]).
 //!
 //! As built: the modules of a station are its items, flat, whatever their rack (a rack is not an item of its own);
 //! a module's order number is its `type_ident`'s, else its part's order number, else the part number; a station's
@@ -19,7 +20,7 @@ use ew_caex::{
     XProject, XStation, XTag,
 };
 use ew_derive::{
-    ChannelAddr, DeviceTag, ModuleOrder, ModuleStarts, PlcRows, Q, Slot, Start, cp_text, module_io,
+    ChannelAddr, DeviceTag, EffectiveState, ModuleOrder, ModuleStarts, PlcRows, Q, Slot, Start, cp_text, module_io,
     module_part,
 };
 use ew_ids::Id;
@@ -42,6 +43,23 @@ pub struct TagInfo {
     pub function_text: Option<MlText>,
     /// The signal pin the channel serves, as a page prints it (`-201U3-Q1:14`).
     pub pin: Option<String>,
+    /// Whether the tag is named by its address ([`address_name`]): a connected channel without a symbol.
+    pub by_address: bool,
+}
+
+/// The reference prefix of the built-in TIA profile, whose notation names a tag without a symbol in the image (the
+/// AML file and the TIA tag table are read by TIA Portal).
+pub const TIA: &str = "siemens-tia-intl@";
+
+/// The name of a tag without a symbol: its address in the drawing form of the built-in profile whose reference
+/// starts with `profile` (`I0.1` under TIA, `%IX0.1` under IEC), as an IEC identifier (`I0_1`, `IX0_1`).
+pub fn address_name(address: &PlcAddress, profile: &str) -> String {
+    let text = ew_derive::builtin_profiles()
+        .iter()
+        .find(|p| p.reference().starts_with(profile))
+        .map(|p| p.render(address, ew_plcaddr::Purpose::Drawing))
+        .unwrap_or_default();
+    ew_derive::iec_ident(&text)
 }
 
 /// A configuration project's exchange image with what its objects are in the model.
@@ -165,8 +183,11 @@ pub fn exchange_image(
                         a.size.bits()
                     }),
                 });
-                let Some(symbol) = &row.text.symbol else {
-                    continue;
+                // A connected channel without a symbol is a tag too, named by its address (decided 2026-12-04).
+                let name = match (&row.text.symbol, address) {
+                    (Some(symbol), _) => symbol.clone(),
+                    (None, Some(a)) if row.state == EffectiveState::Used => address_name(&a, TIA),
+                    (None, _) => continue,
                 };
                 let comment = q
                     .table::<Channel>()
@@ -176,7 +197,7 @@ pub fn exchange_image(
                     .or_else(|| row.text.function_text.clone());
                 let mut tag = XTag {
                     id: String::new(),
-                    name: symbol.clone(),
+                    name,
                     data_type: row.data_type.clone(),
                     io: None,
                     address: None,
@@ -206,6 +227,7 @@ pub fn exchange_image(
                     address,
                     function_text: row.text.function_text.clone(),
                     pin: row.cp.or(row.target_pin).map(|cp| cp_text(q, cp)),
+                    by_address: row.text.symbol.is_none(),
                 });
             }
             out.targets

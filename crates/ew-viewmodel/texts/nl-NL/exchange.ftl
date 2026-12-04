@@ -96,9 +96,13 @@ plc-count-channels = { $p0 ->
         [one] 1 kanaal
        *[other] { $p0 } kanalen
     }
-plc-count-symbols = { $p0 ->
-        [one] 1 symbool
-       *[other] { $p0 } symbolen
+plc-count-tags = { $p0 ->
+        [one] 1 tag
+       *[other] { $p0 } tags
+    }
+plc-count-by-address = { $p0 ->
+        [one] waarvan 1 genoemd naar zijn adres, omdat zijn kanaal geen symboolnaam heeft
+       *[other] waarvan { $p0 } genoemd naar hun adres, omdat hun kanalen geen symboolnaam hebben
     }
 plc-import-title = { $p0 } importeren
 plc-import-summary = { $p0 } gewijzigd, { $p1 } in conflict, { $p2 } verwijderd, { $p3 } geparkeerd. Er verandert niets tot u toepast.

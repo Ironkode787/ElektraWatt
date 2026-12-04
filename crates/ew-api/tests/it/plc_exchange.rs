@@ -276,7 +276,7 @@ fn the_tag_table_and_the_gvl_hold_the_used_channels() {
         table
             .warnings
             .iter()
-            .any(|w| w.contains("not confirmed by the PLC configuration")),
+            .any(|w| w.to_string().contains("no import from the PLC software has set the module starts")),
         "{:?}",
         table.warnings
     );
@@ -1818,4 +1818,51 @@ fn the_foreign_id_of_a_removed_object_goes() {
     );
     bulk(&mut s, &back.apply);
     assert!(!named(&s), "the removed tag's foreign ID is gone");
+}
+
+/// A PLC programmer's run: the tag export of a station with wired channels held only the two named ones. Every
+/// connected channel is a tag in each of the three formats: by its symbol, else by its address in the suite's own form
+/// (`Q1_1` for TIA Portal, `QX1_1` for CODESYS), and the export counts the tags named so.
+#[test]
+fn every_connected_channel_is_a_tag_named_by_its_symbol_else_its_address() {
+    let mut s = common::sample();
+    let used: BTreeSet<(Id<Channel>, String)> = {
+        let q = s.query();
+        ew_derive::stations(&q)
+            .into_iter()
+            .flat_map(|st| q.get::<PlcRows>(st).to_vec())
+            .filter(|r| r.state == ew_derive::EffectiveState::Used && r.text.symbol.is_none())
+            .filter_map(|r| match r.address {
+                ChannelAddr::At { address, .. } => Some((r.channel, ew_plc::address_name(&address, ew_plc::TIA))),
+                _ => None,
+            })
+            .collect()
+    };
+    assert!(!used.is_empty(), "the sample has connected channels without a symbol");
+    let table = s
+        .plc_export(PlcFormat::TiaXlsx, &PlcOptions::default())
+        .expect("the tag table");
+    assert_eq!(table.by_address, used.len());
+    let rows = read_rows(
+        &table.bytes,
+        SourceFormat::Xlsx,
+        ew_plc::tia::SHEET,
+        &ew_import_catalog::table_limits(),
+    )
+    .expect("the sheet PLC Tags");
+    let named: BTreeSet<(String, String)> = rows[1..].iter().map(|r| (r[10].clone(), r[0].clone())).collect();
+    for (channel, name) in &used {
+        assert!(named.contains(&(channel.to_string(), name.clone())), "{name}: {named:?}");
+    }
+    let aml = String::from_utf8(export(&mut s, PlcFormat::Aml(ApcVersion::V1_4_0))).unwrap();
+    let image = read_aml(aml.as_bytes(), &Limits::default()).expect("the AML file");
+    let tags: BTreeSet<&str> = image.tags.iter().map(|t| t.name.as_str()).collect();
+    for (_, name) in &used {
+        assert!(tags.contains(name.as_str()), "{name} in the AML file");
+    }
+    let gvl = String::from_utf8(export(&mut s, PlcFormat::Plcopen)).unwrap();
+    for (_, name) in &used {
+        let iec = format!("<variable name=\"{}X{}\"", &name[..1], &name[1..]);
+        assert!(gvl.contains(&iec), "{iec} in the PLCopen file");
+    }
 }

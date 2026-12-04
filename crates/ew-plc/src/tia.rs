@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The TIA Portal "PLC Tags" table (doc 10 §4.5, FR-PLC-036): the rows of the sheet [`SHEET`] with exactly the
-//! columns [`COLUMNS`], one row per channel with a determined symbol and an address.
+//! columns [`COLUMNS`], one row per tag of the image: a channel with a determined symbol and an address, and a
+//! connected channel without a symbol, named by its address (`I0_1`).
 //!
 //! The table is a fixed format with a round trip, so its rows are made and read here and not by a machine profile.
 //! This module knows the rows only: the host writes them into a workbook and reads a workbook's sheet back with the

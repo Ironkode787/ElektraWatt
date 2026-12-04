@@ -123,19 +123,26 @@ pub(super) fn run_plc_export(word: &str, a: &PlcExportCli, io: &mut Io<'_>) -> i
     }
     session.close();
     for w in &export.warnings {
-        io.warning(w);
+        io.warning(&w.to_string());
     }
     let [stations, modules, channels, tags] = export.counts;
     let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+    let mut tags_held = plural(tags, "tag", "tags");
+    if export.by_address > 0 {
+        tags_held.push_str(&format!(
+            " ({} named by its address, its channel having no symbol name)",
+            export.by_address
+        ));
+    }
     let held = if matches!(format, PlcFormat::TiaXlsx | PlcFormat::Plcopen) {
-        plural(tags, "tag", "tags")
+        tags_held
     } else {
         format!(
             "{}, {}, {} and {}",
             plural(stations, "station", "stations"),
             plural(modules, "module", "modules"),
             plural(channels, "channel", "channels"),
-            plural(tags, "tag", "tags")
+            tags_held
         )
     };
     outln!(

@@ -95,6 +95,7 @@ refusal-ref-no-tag-forms = `{ $p0 }`: geen apparaat drukt dit kenmerk af; een ve
 refusal-ref-ambiguous = `{ $p0 }` is dubbelzinnig: { $p1 } apparaten drukken dit kenmerk af ({ $p2 }); noem er één bij zijn volledige aanduiding of zijn `id:<uuid>`
 refusal-ref-candidate = { $p0 } als `id:{ $p1 }`
 refusal-ref-not-text = `ref` is een tekst `<kind>:<value>`
+plc-export-unconfirmed = De adressen zijn die van dit project: nog geen import uit de PLC-software heeft de startadressen van de modules gezet, dus vergelijk ze daar met de hardwareconfiguratie, of importeer het bestand ervan met PLC ▸ Import uit PLC om de startadressen over te nemen
 refusal-input-plc-slot = `{ $p0 }` is geen slot; geef een getal (3), <rack>.<slot> (1.3) of auto
 refusal-input-metres = `{ $p0 }` is geen lengte in meters (bijvoorbeeld 12,5 m)
 # A clipboard fragment that does not read: its kind of failure and each line's reason.

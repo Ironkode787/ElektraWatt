@@ -161,10 +161,13 @@ pub struct PlcExport {
     /// `plc.record_exchange` for this file: run it once the file is written. `None` for PLCopen XML, which never
     /// comes back and so is no base of a merge.
     pub record: Option<AnyCommand>,
-    /// What the reader of the file should know (addresses not confirmed by the PLC configuration).
-    pub warnings: Vec<String>,
+    /// What the reader of the file should know (addresses no import has confirmed), by key: a window says it in its
+    /// language, the command line in English.
+    pub warnings: Vec<crate::Text>,
     /// The stations, modules, channels and tags in the file.
     pub counts: [usize; 4],
+    /// The tags among them named by their address: connected channels without a symbol.
+    pub by_address: usize,
 }
 
 /// The preview of an import with the command that applies it.
@@ -324,7 +327,18 @@ impl Session {
         let date = options.date.unwrap_or_else(|| model_date(&q));
         let name = projection.image.project.name.clone();
         let file_name = format!("{name}.{}", format.extension());
+        // A file of tags (the TIA tag table, PLCopen XML) carries addresses that the PLC's own configuration decides:
+        // until an import from the PLC software has set the module starts, they are this project's. An AML file carries
+        // the configuration itself.
+        let confirmed = q
+            .table::<PlcConfigProject>()
+            .get(cfg)
+            .and_then(|c| c.ownership.as_ref())
+            .is_some_and(|o| o.imported.is_some());
         let mut warnings = Vec::new();
+        if !confirmed && !matches!(format, PlcFormat::Aml(_)) {
+            warnings.push(text!("plc-export-unconfirmed"));
+        }
         let bytes = match format {
             PlcFormat::Aml(apc) => write_aml(
                 &projection.image,
@@ -348,17 +362,6 @@ impl Session {
             )
             .into_bytes(),
             PlcFormat::TiaXlsx => {
-                let confirmed = q
-                    .table::<PlcConfigProject>()
-                    .get(cfg)
-                    .and_then(|c| c.ownership.as_ref())
-                    .is_some_and(|o| o.imported.is_some());
-                if !confirmed {
-                    warnings.push(
-                        "addresses not confirmed by the PLC configuration: no PLC import has set the module starts"
-                            .to_owned(),
-                    );
-                }
                 let rows = ew_plc::tia::tag_rows(&projection, options.lang.as_deref());
                 ew_reports::xlsx::plain_xlsx(
                     ew_plc::tia::SHEET,
@@ -395,6 +398,7 @@ impl Session {
             record,
             warnings,
             counts: counts(&projection),
+            by_address: projection.tags.iter().filter(|t| t.by_address).count(),
         })
     }
 

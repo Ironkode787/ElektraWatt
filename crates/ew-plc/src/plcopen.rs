@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The PLCopen XML writer (doc 10 §4.6, FR-PLC-037): one global variable list [`GVL`] per configuration project,
-//! in the namespace of TC6 v2.01, with one variable per channel with a determined symbol and an address.
+//! in the namespace of TC6 v2.01, with one variable per tag of the image: a channel with a determined symbol and an
+//! address, and a connected channel without a symbol, named by its IEC address (`IX0_1`).
 //!
 //! A variable's address is always the IEC rendering (`%QX0.1`), whatever profile the project draws with; its type
 //! is the IEC elementary type of the channel's data type, a type the standard does not name a derived type; its
@@ -73,10 +74,16 @@ pub fn write_gvl(projection: &Projection, options: &GvlOptions) -> String {
         let address = iec
             .map(|p| p.render(&info.address, Purpose::Drawing))
             .unwrap_or_default();
+        // A tag without a symbol is named by its address in CODESYS's own notation (`IX0_1`).
+        let name = if info.by_address {
+            crate::image::address_name(&info.address, "iec-61131-3@")
+        } else {
+            tag.name.clone()
+        };
         let _ = writeln!(
             s,
             "            <variable name=\"{}\" address=\"{}\">",
-            escape(&tag.name),
+            escape(&name),
             escape(&address)
         );
         let data_type = tag.data_type.as_deref().unwrap_or("Bool");

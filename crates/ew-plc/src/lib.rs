@@ -30,7 +30,7 @@ pub use fields::{
     FIELD_KEYS, FieldClass, FieldName, Object, Snapshot, class, drift, field_name, object_key, objects, ours,
     snapshot,
 };
-pub use image::{Projection, TagInfo, exchange_image};
+pub use image::{Projection, TIA, TagInfo, address_name, exchange_image};
 pub use merge::{
     Change, Choice, Matched, MergeOptions, Parked, ParkedModule, Plan, State, Vocabulary, merge,
 };
