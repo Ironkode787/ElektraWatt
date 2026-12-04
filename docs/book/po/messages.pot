@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-04T14:18:07Z\n"
+"POT-Creation-Date: 2026-12-04T14:58:35Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3486,21 +3486,6 @@ msgid ""
 "row,No.,From,CP,To,CP,Potential,Colour,mm²,Source,Via,Wire part,Pages,Length "
 "mm,Length from,From end,To end,From part,To part,From strip length mm,To "
 "strip length mm,From marker,To marker\n"
-"data,-101W1 BN,ext. "
-"L1,,-X1011:L1,a,L1,BN,2.5,core,,,101,cable,cable,—,\"ferrule 2.5, blue "
-"collar\",,EW-GEN-FER-2.5,,10,,\n"
-"data,-101W1 BK,ext. "
-"L2,,-X1011:L2,a,L2,BK,2.5,core,,,101,cable,cable,—,\"ferrule 2.5, blue "
-"collar\",,EW-GEN-FER-2.5,,10,,\n"
-"data,-101W1 GY,ext. "
-"L3,,-X1011:L3,a,L3,GY,2.5,core,,,101,cable,cable,—,\"ferrule 2.5, blue "
-"collar\",,EW-GEN-FER-2.5,,10,,\n"
-"data,-101W1 GNYE,ext. "
-"PE,,-X1011:PE,a,PE,GNYE,2.5,core,,,101,cable,cable,—,\"ferrule 2.5, blue "
-"collar\",,EW-GEN-FER-2.5,,10,,\n"
-"data,-101W1 BU,ext. "
-"N,,-X1011:N,a,N,BU,2.5,core,,,101,cable,cable,—,\"ferrule 2.5, blue "
-"collar\",,EW-GEN-FER-2.5,,10,,\n"
 "data,101.1,-X1011:L1,b,-101Q1,1,L1,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,175,routed,\"ferrule "
 "2.5, blue collar\",\"ferrule 2.5, blue "
 "collar\",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:1,-X1011:L1\n"
@@ -3510,27 +3495,29 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:204
+#: src/how-to/headless-workflow.md:199
 msgid ""
-"The cores of the supply cable `-101W1` come first: each is cut with its "
-"cable, so its length says `cable`, and the end that comes in from outside "
-"(`ext. L1`) gets nothing in the cabinet. The wires 101.1 and 101.2 have the "
-"lengths Route gave them; their size, 2.5 mm², comes from their potential "
-"(`potential`), sized in the potentials table, over the rule's. A wire with a "
-"length typed for it keeps that length (`typed`): 103.8 to the plate's earth "
-"stud is typed longer than Route's way, for the loop to the stud's ring lug. "
-"Each end has its treatment, its ferrule part and its strip length, and the "
-"marker the fitter puts on it names the far end. A wire with an end outside "
-"the cabinet prints `—` with Length from `site`. `--format xlsx` writes the "
-"same rows as an Excel file. The window's wire list page prints the fitter's "
-"columns only; see [Print the workshop's lists](workshop-lists.md)."
+"The wires stand page by page in the order of their numbers; the cores of a "
+"cable follow the numbered wires of their page: each core is cut with its "
+"cable, so its length says `cable`, and the end of the supply cable `-101W1` "
+"that comes in from outside (`ext. L1`) gets nothing in the cabinet. The "
+"wires 101.1 and 101.2 have the lengths Route gave them; their size, 2.5 mm², "
+"comes from their potential (`potential`), sized in the potentials table, "
+"over the rule's. A wire with a length typed for it keeps that length "
+"(`typed`): 103.8 to the plate's earth stud is typed longer than Route's way, "
+"for the loop to the stud's ring lug. Each end has its treatment, its ferrule "
+"part and its strip length, and the marker the fitter puts on it names the "
+"far end. A wire with an end outside the cabinet prints `—` with Length from "
+"`site`. `--format xlsx` writes the same rows as an Excel file. The window's "
+"wire list page prints the fitter's columns only; see [Print the workshop's "
+"lists](workshop-lists.md)."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:213
+#: src/how-to/headless-workflow.md:208
 msgid "Step 6: export the workshop's lists"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:215
+#: src/how-to/headless-workflow.md:210
 msgid ""
 "The other lists of the workshop are report pages of the project: the "
 "assembly lists from page 912, the cut list from 913, the consumables from "
@@ -3538,11 +3525,11 @@ msgid ""
 "its first folio and writes its rows:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:226
+#: src/how-to/headless-workflow.md:221
 msgid "Open `out/holes.csv` in a text editor. It starts like this:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:228
+#: src/how-to/headless-workflow.md:223
 msgid ""
 "```text\n"
 "row,Surface,No.,X mm,Y mm,Hole,What,For\n"
@@ -3552,7 +3539,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:234
+#: src/how-to/headless-workflow.md:229
 msgid ""
 "Each surface starts with a heading row that names its page, the side it is "
 "seen from and the corner its holes are measured from; each hole has its "
@@ -3561,29 +3548,29 @@ msgid ""
 "writes the list's pages as a PDF instead, ready to print."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:239
+#: src/how-to/headless-workflow.md:234
 msgid ""
 "The rework list compares the project with a release. The sample has none "
 "yet, so it is refused:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:248
+#: src/how-to/headless-workflow.md:243
 msgid ""
 "After a release, `--since <revision>` names the release to compare with, and "
 "`--archive <file>` an archive file."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:250
+#: src/how-to/headless-workflow.md:245
 msgid "Step 7: write the label files and the drawings for drilling"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:252
+#: src/how-to/headless-workflow.md:247
 msgid ""
 "`ew export labels` writes one file per label set and marker part into a "
 "folder, which it makes when it is missing:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:258
+#: src/how-to/headless-workflow.md:253
 msgid ""
 "It prints one line per file with the number of labels to print, its copies "
 "counted, such as `SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx`, and then the "
@@ -3593,30 +3580,30 @@ msgid ""
 "labels that changed since a release."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:263
+#: src/how-to/headless-workflow.md:258
 msgid ""
 "`ew export drilling` writes, for each surface with holes, a template to "
 "print at full size and a DXF for a machine:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:272
+#: src/how-to/headless-workflow.md:267
 msgid ""
 "The door's and the bottom's files follow, and the last line counts the "
 "files. `--surface Door` takes one surface, `--template a3` prints the "
 "templates on A3, and `--no-dxf` or `--no-template` leaves one kind out."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:275
+#: src/how-to/headless-workflow.md:270
 msgid "Step 8: write the package"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:277
+#: src/how-to/headless-workflow.md:272
 msgid ""
 "`ew export package` writes the package for the workshop: one ZIP file with "
 "the drawings, the lists, the label files and the drawings for drilling."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:286
+#: src/how-to/headless-workflow.md:281
 msgid ""
 "It prints each finding of the release check (the sample has none) and then a "
 "line that says it wrote a draft package, with its number of files: the "
@@ -3635,11 +3622,11 @@ msgid ""
 "stands."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:297
+#: src/how-to/headless-workflow.md:292
 msgid "What you have done"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:299
+#: src/how-to/headless-workflow.md:294
 msgid ""
 "You checked a project and read the exit code, wrote its pages as PDF and "
 "SVG, exported a cable list and a bill of materials, queried the project in "
@@ -3649,24 +3636,24 @@ msgid ""
 "locking it and never need a display."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:304
+#: src/how-to/headless-workflow.md:299
 msgid "Where to go next"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:306
+#: src/how-to/headless-workflow.md:301
 msgid ""
 "The [command reference](../reference/commands/index.md) lists the commands "
 "that change a project, and the [rule reference](../reference/rules/index.md) "
 "the rules that `ew check` runs."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:308
+#: src/how-to/headless-workflow.md:303
 msgid ""
 "More [how-to guides](index.md) for single tasks, such as checking a project "
 "in a CI job, will follow this one."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:309
+#: src/how-to/headless-workflow.md:304
 msgid ""
 "The [explanation](../explanation/index.md) section links the design of the "
 "model and of the check engine."
@@ -5111,7 +5098,7 @@ msgstr ""
 msgid "What it is"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:25 src/reference/window/command-bar.md:153
+#: src/how-to/plc-workspace.md:25 src/reference/window/command-bar.md:165
 #: src/reference/window/panels.md:113
 msgid "PLC"
 msgstr ""
@@ -7647,75 +7634,79 @@ msgstr ""
 
 #: src/reference/window/tools.md:404
 msgid ""
-"The wires' numbers print on the page with **Draw ▸ Connect ▸ Show wire "
-"numbers on the pages** or the checkbox of that name in the project's "
+"A wire gets its number the moment it is made, the next free one of its page, "
+"and keeps it through every later edit; **Draw ▸ Connect ▸ Wire numbers ▸ "
+"Renumber wires…** puts a page's numbers back in drawing order. A number "
+"typed into the wire's Wire number row is its own and stays as written. The "
+"numbers print on the page with **Draw ▸ Connect ▸ Wire numbers ▸ Show on the "
+"pages**, **View ▸ Show ▸ Wire numbers** or the checkbox in the project's "
 "Properties, one setting for the whole project that the PDF and print follow "
 "too: each wire's number stands beside it, once, at the middle of its longest "
 "segment, and on a wire that carries its own marker the number comes first in "
 "the marker's text (`101.1 1.5 BK`). A cable's core prints no number; its "
 "cable and core name it. Each wire is one conductor with its own number: a 24 "
 "V rail tapped by four branches is four wires, each piece of the rail sharing "
-"the number of the branch it feeds. **Draw ▸ Connect ▸ Number wires by "
-"potential** gives every wire of a potential the potential's name instead, "
+"the number of the branch it feeds. **Draw ▸ Connect ▸ Wire numbers ▸ Number "
+"by potential** gives every wire of a potential the potential's name instead, "
 "one code for the whole rail."
 msgstr ""
 
-#: src/reference/window/tools.md:411
+#: src/reference/window/tools.md:416
 msgid "Text"
 msgstr ""
 
-#: src/reference/window/tools.md:413
+#: src/reference/window/tools.md:418
 msgid "Places a free text on the page. Open it with Draw ▸ Annotate ▸ Text."
 msgstr ""
 
-#: src/reference/window/tools.md:415
+#: src/reference/window/tools.md:420
 msgid "Graphic"
 msgstr ""
 
-#: src/reference/window/tools.md:417
+#: src/reference/window/tools.md:422
 msgid ""
 "Draws a graphic: a line, polyline, rectangle, circle, arc or polygon, which "
 "has no electrical meaning. Open it with Draw ▸ Annotate ▸ Graphic and the "
 "shape."
 msgstr ""
 
-#: src/reference/window/tools.md:420 src/explanation/eplan-and-ew.md:122
+#: src/reference/window/tools.md:425 src/explanation/eplan-and-ew.md:122
 msgid "Structure box"
 msgstr ""
 
-#: src/reference/window/tools.md:422
+#: src/reference/window/tools.md:427
 msgid ""
 "Draws a structure box: a dashed frame that puts what it encloses into a "
 "function or location of the project's structure. Open it with Draw ▸ "
 "Annotate ▸ Structure box."
 msgstr ""
 
-#: src/reference/window/tools.md:425
+#: src/reference/window/tools.md:430
 msgid "Image"
 msgstr ""
 
-#: src/reference/window/tools.md:427
+#: src/reference/window/tools.md:432
 msgid ""
 "Places an image file (SVG, PNG or JPEG) on the page. Open it with Draw ▸ "
 "Annotate ▸ Image…."
 msgstr ""
 
-#: src/reference/window/tools.md:429
+#: src/reference/window/tools.md:434
 msgid "Place device"
 msgstr ""
 
-#: src/reference/window/tools.md:431
+#: src/reference/window/tools.md:436
 msgid ""
 "On a panel layout page, places a device of the location on a rail or the "
 "mounting plate. Open it from the Unplaced devices navigator, which lists the "
 "devices of the location that have no place yet."
 msgstr ""
 
-#: src/reference/window/tools.md:434
+#: src/reference/window/tools.md:439
 msgid "Place glands"
 msgstr ""
 
-#: src/reference/window/tools.md:436
+#: src/reference/window/tools.md:441
 msgid ""
 "On a panel layout page of the bottom, the top or a side, places the cable "
 "glands dragged from Glands in the Unplaced devices navigator: while you "
@@ -7723,11 +7714,11 @@ msgid ""
 "stand in; let go to place them."
 msgstr ""
 
-#: src/reference/window/tools.md:440
+#: src/reference/window/tools.md:445
 msgid "Rail"
 msgstr ""
 
-#: src/reference/window/tools.md:442
+#: src/reference/window/tools.md:447
 msgid ""
 "On a panel layout page, draws a mounting rail. Open it with Draw ▸ Rail. The "
 "page shows an enclosure first: Project ▸ Setup ▸ Enclosure… puts the new "
@@ -7735,19 +7726,19 @@ msgid ""
 "layout](../../how-to/panel-layout.md))."
 msgstr ""
 
-#: src/reference/window/tools.md:445
+#: src/reference/window/tools.md:450
 msgid "Duct"
 msgstr ""
 
-#: src/reference/window/tools.md:447
+#: src/reference/window/tools.md:452
 msgid "On a panel layout page, draws a wiring duct. Open it with Draw ▸ Duct."
 msgstr ""
 
-#: src/reference/window/tools.md:449
+#: src/reference/window/tools.md:454
 msgid "Edit frame"
 msgstr ""
 
-#: src/reference/window/tools.md:451
+#: src/reference/window/tools.md:456
 msgid ""
 "Changes the page's frame and its title block on the page. Open it with Page "
 "▸ Frame ▸ Edit frame, a double click on the title block or on the column "
@@ -7769,7 +7760,7 @@ msgid ""
 "so once."
 msgstr ""
 
-#: src/reference/window/tools.md:464
+#: src/reference/window/tools.md:469
 msgid ""
 "With nothing chosen, Properties shows the frame: its paper, its title block "
 "(Shared with the other frames, or Its own: a copy of the block for this "
@@ -8052,14 +8043,35 @@ msgstr ""
 #: src/reference/window/command-bar.md:130
 msgid ""
 "Gives the devices new numbers by their place in the drawings "
-"(`Ctrl+Shift+N`)."
-msgstr ""
-
-#: src/reference/window/command-bar.md:132
-msgid "New symbol"
+"(`Ctrl+Shift+N`). On the Draw tab it is **Devices…** in the menu "
+"**Renumber**, which also holds **Wires…** (Renumber wires…) and the two "
+"switches Show wire numbers on the pages and Number wires by potential."
 msgstr ""
 
 #: src/reference/window/command-bar.md:134
+msgid "Renumber wires…"
+msgstr ""
+
+#: src/reference/window/command-bar.md:136
+msgid ""
+"A wire's number is given once, when the wire is made, and stays through "
+"every later edit: a new wire takes the next free number of its page. The "
+"menu **Draw ▸ Connect ▸ Wire numbers** holds **Show on the pages** (also "
+"**Wire numbers** beside Grid on the View tab), **Number by potential** and "
+"**Renumber wires…**, which puts the numbers back in drawing order (also in "
+"the menu of selected wires and of an empty spot of the page): its card in "
+"the Preview tab renumbers the selected wires, this page or the whole "
+"project, leaves the numbers typed by hand unless you tick **Also the numbers "
+"typed by hand**, and says what changes before you press Apply. After a "
+"release the card says that the markers in the built cabinet carry the old "
+"numbers."
+msgstr ""
+
+#: src/reference/window/command-bar.md:144
+msgid "New symbol"
+msgstr ""
+
+#: src/reference/window/command-bar.md:146
 msgid ""
 "Opens Parts on a new drawing at once, for the page in front: on its "
 "connection grid, as what you drew last, with the device tag's text where the "
@@ -8071,11 +8083,11 @@ msgid ""
 "the drawing in hand**. See [Drawing a symbol](../symbol-editor.md)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:140
+#: src/reference/window/command-bar.md:152
 msgid "Auto-fill rail…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:142
+#: src/reference/window/command-bar.md:154
 msgid ""
 "On a panel layout page, places the cabinet's devices that are not placed yet "
 "on a rail, in the order of the schematic or of their tags. Devices without a "
@@ -8083,11 +8095,11 @@ msgid ""
 "layout](../../how-to/panel-layout.md)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:146
+#: src/reference/window/command-bar.md:158
 msgid "Add pin"
 msgstr ""
 
-#: src/reference/window/command-bar.md:148
+#: src/reference/window/command-bar.md:160
 msgid ""
 "On a selected box drawn without a part, puts a new pin on its edge: the pin "
 "follows the pointer along the edge nearest it, a click puts it there, and a "
@@ -8097,363 +8109,363 @@ msgid ""
 "box](tools.md#black-box)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:155
+#: src/reference/window/command-bar.md:167
 msgid "New station…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:157
+#: src/reference/window/command-bar.md:169
 msgid ""
 "Makes a PLC station: a CPU or a head station with its rack, chosen from the "
 "catalogue. See [Make a "
 "station](../../how-to/plc-workspace.md#make-a-station)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:160
+#: src/reference/window/command-bar.md:172
 msgid "Rack…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:162
+#: src/reference/window/command-bar.md:174
 msgid ""
 "Opens the selected station's view: its rack with a card per slot, the "
 "catalogue beside it, and the module's channels. See [Read and change a "
 "rack](../../how-to/plc-workspace.md#read-and-change-a-rack)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:165
+#: src/reference/window/command-bar.md:177
 msgid "Attach modules without a station"
 msgstr ""
 
-#: src/reference/window/command-bar.md:167
+#: src/reference/window/command-bar.md:179
 msgid ""
 "Gives the modules that have no station yet (cards made on their own) the "
 "selected CPU's station."
 msgstr ""
 
-#: src/reference/window/command-bar.md:169
+#: src/reference/window/command-bar.md:181
 msgid "Preview PLC addressing"
 msgstr ""
 
-#: src/reference/window/command-bar.md:171
+#: src/reference/window/command-bar.md:183
 msgid ""
 "Shows the addresses the channels get before they are given: the old and the "
 "new address of each channel. See "
 "[Addresses](../../how-to/plc-workspace.md#addresses)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:174
+#: src/reference/window/command-bar.md:186
 msgid "Symbol policy…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:176
+#: src/reference/window/command-bar.md:188
 msgid ""
 "Sets how the channels' symbol names are made: by hand, or from a template "
 "such as `{target.dt}_{pin}`. See [The PLC grid and the "
 "symbols](../../how-to/plc-workspace.md#the-plc-grid-and-the-symbols)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:179
+#: src/reference/window/command-bar.md:191
 msgid "Process-tag scheme…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:181
+#: src/reference/window/command-bar.md:193
 msgid ""
 "Sets the form of the process tags the instrument list and the channels carry."
 msgstr ""
 
-#: src/reference/window/command-bar.md:183
+#: src/reference/window/command-bar.md:195
 msgid "Channel addresses at terminals"
 msgstr ""
 
-#: src/reference/window/command-bar.md:185
+#: src/reference/window/command-bar.md:197
 msgid ""
 "Prints a channel's address (`I0.0`) at the terminals its wire runs through, "
 "on or off for the project."
 msgstr ""
 
-#: src/reference/window/command-bar.md:187
+#: src/reference/window/command-bar.md:199
 msgid "Export to PLC software…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:189
+#: src/reference/window/command-bar.md:201
 msgid ""
 "Writes the project's stations, modules and symbols to a file the PLC "
 "software reads. See [Exchange with the PLC "
 "software](../../how-to/plc-workspace.md#exchange-with-the-plc-software)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:192
+#: src/reference/window/command-bar.md:204
 msgid "Import from PLC software…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:194
+#: src/reference/window/command-bar.md:206
 msgid ""
 "Reads a file of the PLC software and shows what it would change before it "
 "does. See [Exchange with the PLC "
 "software](../../how-to/plc-workspace.md#exchange-with-the-plc-software)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:197
+#: src/reference/window/command-bar.md:209
 msgid "Import instrument list…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:199
+#: src/reference/window/command-bar.md:211
 msgid ""
 "Reads an instrument list (a table of the field devices with their signals) "
 "and shows the channels and devices it would make before it does."
 msgstr ""
 
-#: src/reference/window/command-bar.md:202
+#: src/reference/window/command-bar.md:214
 msgid "New bus page…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:204
+#: src/reference/window/command-bar.md:216
 msgid ""
 "Makes a bus topology page, where the bus devices and their ports are drawn. "
 "See [Bus ports and nets](../../how-to/plc-workspace.md#bus-ports-and-nets)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:207
+#: src/reference/window/command-bar.md:219
 msgid "Place port"
 msgstr ""
 
-#: src/reference/window/command-bar.md:209
+#: src/reference/window/command-bar.md:221
 msgid ""
 "Places a port of a bus device that is not drawn yet on the bus page. See "
 "[Bus ports and nets](../../how-to/plc-workspace.md#bus-ports-and-nets)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:212
+#: src/reference/window/command-bar.md:224
 msgid "Bus panel"
 msgstr ""
 
-#: src/reference/window/command-bar.md:214
+#: src/reference/window/command-bar.md:226
 msgid ""
 "Shows the Bus panel: the bus nets and the ports on them. See "
 "[Bus](panels.md#bus)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:216 src/reference/window/panels.md:130
+#: src/reference/window/command-bar.md:228 src/reference/window/panels.md:130
 msgid "PLC grid"
 msgstr ""
 
-#: src/reference/window/command-bar.md:218
+#: src/reference/window/command-bar.md:230
 msgid ""
 "Shows the PLC grid in the bottom dock: every channel in a row, with its "
 "address, its symbol and its device. A column that cuts a text grows to show "
 "it. See [PLC grid](panels.md#plc-grid)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:221
+#: src/reference/window/command-bar.md:233
 msgid "PLC workspace"
 msgstr ""
 
-#: src/reference/window/command-bar.md:223
+#: src/reference/window/command-bar.md:235
 msgid ""
 "Arranges the window for PLC work: the PLC panel on the left, the PLC grid "
 "below. See [Open the "
 "workspace](../../how-to/plc-workspace.md#open-the-workspace)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:226
+#: src/reference/window/command-bar.md:238
 msgid "PLC guide"
 msgstr ""
 
-#: src/reference/window/command-bar.md:228
+#: src/reference/window/command-bar.md:240
 msgid ""
 "Opens the guide to the PLC workspace: [Work in the PLC "
 "workspace](../../how-to/plc-workspace.md)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:230 src/reference/window/panels.md:152
+#: src/reference/window/command-bar.md:242 src/reference/window/panels.md:152
 msgid "Fluid"
 msgstr ""
 
-#: src/reference/window/command-bar.md:232
+#: src/reference/window/command-bar.md:244
 msgid "New fluid page…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:234
+#: src/reference/window/command-bar.md:246
 msgid ""
 "Makes a fluid page, where the pneumatic or hydraulic circuit is drawn. See "
 "[Draw a circuit](../../how-to/fluid-workspace.md#draw-a-circuit)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:237
+#: src/reference/window/command-bar.md:249
 msgid "Fluid symbol…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:239
+#: src/reference/window/command-bar.md:251
 msgid ""
 "Places a fluid symbol on the fluid page: a valve, a cylinder, a service unit "
 "and the others. See [Valves and cylinders](things.md#valves-and-cylinders)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:242
+#: src/reference/window/command-bar.md:254
 msgid "Valve terminal…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:244
+#: src/reference/window/command-bar.md:256
 msgid ""
 "Makes a valve terminal with its positions, or draws a station's valve "
 "terminal on the fluid page. See [Valve "
 "terminals](../../how-to/fluid-workspace.md#valve-terminals)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:247
+#: src/reference/window/command-bar.md:259
 msgid "Air supply…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:249
+#: src/reference/window/command-bar.md:261
 msgid "Places the air supply: where the compressed air enters the circuit."
 msgstr ""
 
-#: src/reference/window/command-bar.md:251
+#: src/reference/window/command-bar.md:263
 msgid "Generate overview…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:253
+#: src/reference/window/command-bar.md:265
 msgid ""
 "Makes the overview page of the selected valve terminal: its positions with "
 "their valves and order codes."
 msgstr ""
 
-#: src/reference/window/command-bar.md:255
+#: src/reference/window/command-bar.md:267
 msgid "Draw the plug on an electrical page…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:257
+#: src/reference/window/command-bar.md:269
 msgid ""
 "Draws the multipin plug of the selected valve terminal on an electrical "
 "page, with a pin for each solenoid."
 msgstr ""
 
-#: src/reference/window/command-bar.md:259
+#: src/reference/window/command-bar.md:271
 msgid "Plug the open ports"
 msgstr ""
 
-#: src/reference/window/command-bar.md:261
+#: src/reference/window/command-bar.md:273
 msgid ""
 "Plugs the open working ports of the selected valves in one step, so that no "
 "port is left open."
 msgstr ""
 
-#: src/reference/window/command-bar.md:263
+#: src/reference/window/command-bar.md:275
 msgid "New medium…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:265
+#: src/reference/window/command-bar.md:277
 msgid ""
 "Defines a medium (compressed air, hydraulic oil) with its colour and "
 "pattern. See [The medium](../../how-to/fluid-workspace.md#the-medium)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:268 src/reference/window/panels.md:167
+#: src/reference/window/command-bar.md:280 src/reference/window/panels.md:167
 msgid "Medium table"
 msgstr ""
 
-#: src/reference/window/command-bar.md:270
+#: src/reference/window/command-bar.md:282
 msgid ""
 "Shows the media of the project and the tube each medium takes. See [Medium "
 "table](panels.md#medium-table)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:272 src/reference/window/panels.md:160
+#: src/reference/window/command-bar.md:284 src/reference/window/panels.md:160
 msgid "Tube table"
 msgstr ""
 
-#: src/reference/window/command-bar.md:274
+#: src/reference/window/command-bar.md:286
 msgid ""
 "Shows the tubes of the project with their medium, size and length. See [Tube "
 "table](panels.md#tube-table)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:276
+#: src/reference/window/command-bar.md:288
 msgid "Fluid settings…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:278
+#: src/reference/window/command-bar.md:290
 msgid ""
 "Sets the fluid defaults of the project: the default tube of every line and "
 "how the tubes are numbered."
 msgstr ""
 
-#: src/reference/window/command-bar.md:280
+#: src/reference/window/command-bar.md:292
 msgid "Fluid workspace"
 msgstr ""
 
-#: src/reference/window/command-bar.md:282
+#: src/reference/window/command-bar.md:294
 msgid ""
 "Arranges the window for fluid work: the Fluid panel on the left, the tube "
 "table below. See [Open the "
 "workspace](../../how-to/fluid-workspace.md#open-the-workspace)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:285
+#: src/reference/window/command-bar.md:297
 msgid "Fluid power guide"
 msgstr ""
 
-#: src/reference/window/command-bar.md:287
+#: src/reference/window/command-bar.md:299
 msgid ""
 "Opens the guide to the Fluid workspace: [Work in the Fluid "
 "workspace](../../how-to/fluid-workspace.md)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:289
+#: src/reference/window/command-bar.md:301
 msgid "Check"
 msgstr ""
 
-#: src/reference/window/command-bar.md:291
+#: src/reference/window/command-bar.md:303
 msgid "Check project"
 msgstr ""
 
-#: src/reference/window/command-bar.md:293
+#: src/reference/window/command-bar.md:305
 msgid ""
 "Checks the project now and lists the findings in the Messages panel, with "
 "the change since the last check. See [Messages](panels.md#messages)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:296
+#: src/reference/window/command-bar.md:308
 msgid "Next finding"
 msgstr ""
 
-#: src/reference/window/command-bar.md:298
+#: src/reference/window/command-bar.md:310
 msgid ""
 "Goes to the next finding of the Messages panel and selects its things on the "
 "page."
 msgstr ""
 
-#: src/reference/window/command-bar.md:300
+#: src/reference/window/command-bar.md:312
 msgid "Previous finding"
 msgstr ""
 
-#: src/reference/window/command-bar.md:302
+#: src/reference/window/command-bar.md:314
 msgid "Goes to the previous finding of the Messages panel."
 msgstr ""
 
-#: src/reference/window/command-bar.md:304
+#: src/reference/window/command-bar.md:316
 msgid "Highlight"
 msgstr ""
 
-#: src/reference/window/command-bar.md:306
+#: src/reference/window/command-bar.md:318
 msgid ""
 "Marks the thing of the selected row of a list (a potential, a wire, a "
 "medium) on the pages, in a colour, until **Clear highlights** "
 "(`Ctrl+Shift+H`)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:309
+#: src/reference/window/command-bar.md:321
 msgid "Clear highlights"
 msgstr ""
 
-#: src/reference/window/command-bar.md:311
+#: src/reference/window/command-bar.md:323
 msgid "Removes every highlight from the pages."
 msgstr ""
 
-#: src/reference/window/command-bar.md:313 src/reference/window/dialogs.md:47
+#: src/reference/window/command-bar.md:325 src/reference/window/dialogs.md:47
 msgid "Revisions"
 msgstr ""
 
-#: src/reference/window/command-bar.md:315
+#: src/reference/window/command-bar.md:327
 msgid ""
 "In the Revision group, beside **Set author**, **Approve** and **Release** "
 "([the revision dialogs](dialogs.md#revisions)) and **Rework list** ([Rework "
@@ -8464,15 +8476,15 @@ msgid ""
 "\"V2.0 open · 3 pages changed since V1.0\", and a click on it does the same."
 msgstr ""
 
-#: src/reference/window/command-bar.md:321
+#: src/reference/window/command-bar.md:333
 msgid "Output"
 msgstr ""
 
-#: src/reference/window/command-bar.md:323
+#: src/reference/window/command-bar.md:335
 msgid "Export DXF…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:325
+#: src/reference/window/command-bar.md:337
 msgid ""
 "Writes every page as an AutoCAD 2010 DXF file into a folder you choose, with "
 "the title block's picture as a file beside them: a symbol is a block, and a "
@@ -8481,11 +8493,11 @@ msgid ""
 "files in your CAD program or a converter."
 msgstr ""
 
-#: src/reference/window/command-bar.md:329
+#: src/reference/window/command-bar.md:341
 msgid "Open wire list"
 msgstr ""
 
-#: src/reference/window/command-bar.md:331
+#: src/reference/window/command-bar.md:343
 msgid ""
 "In the Workshop group. Shows the first page of the project's wire list, the "
 "fitter's sheet: how to read it, then per wire its colour, its cross-section, "
@@ -8495,11 +8507,11 @@ msgid ""
 "Report block… on the wire list."
 msgstr ""
 
-#: src/reference/window/command-bar.md:336
+#: src/reference/window/command-bar.md:348
 msgid "Open assembly lists"
 msgstr ""
 
-#: src/reference/window/command-bar.md:338
+#: src/reference/window/command-bar.md:350
 msgid ""
 "In the Workshop group. Shows the first page of the project's assembly lists: "
 "per rail where it lies and everything on it from its start with its width "
@@ -8510,11 +8522,11 @@ msgid ""
 "and holes. A project without assembly lists opens Report block… on them."
 msgstr ""
 
-#: src/reference/window/command-bar.md:344
+#: src/reference/window/command-bar.md:356
 msgid "Open cut list"
 msgstr ""
 
-#: src/reference/window/command-bar.md:346
+#: src/reference/window/command-bar.md:358
 msgid ""
 "In the Workshop group. Shows the first page of the project's cut list: the "
 "rails, the ducts with their covers, the cables, the wires and the tubes to "
@@ -8523,11 +8535,11 @@ msgid ""
 "list opens Report block… on it."
 msgstr ""
 
-#: src/reference/window/command-bar.md:350
+#: src/reference/window/command-bar.md:362
 msgid "Open consumables"
 msgstr ""
 
-#: src/reference/window/command-bar.md:352
+#: src/reference/window/command-bar.md:364
 msgid ""
 "In the Workshop group. Shows the first page of the project's consumables: "
 "the metres of each wire, the ferrules and lugs per part and the markers per "
@@ -8535,11 +8547,11 @@ msgid ""
 "Report block… on it."
 msgstr ""
 
-#: src/reference/window/command-bar.md:356
+#: src/reference/window/command-bar.md:368
 msgid "Export list…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:358
+#: src/reference/window/command-bar.md:370
 msgid ""
 "In the Workshop group, and in the menu of a list's page. Writes the list on "
 "show as a file: an Excel file in the project's language, or, for a name that "
@@ -8547,11 +8559,11 @@ msgid ""
 "report --block` writes. Greyed while no list page is shown."
 msgstr ""
 
-#: src/reference/window/command-bar.md:362
+#: src/reference/window/command-bar.md:374
 msgid "Rework list…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:364
+#: src/reference/window/command-bar.md:376
 msgid ""
 "In the Workshop group. Compares the project as it is with a release and "
 "lists what the fitter changes in the built cabinet, in the order he does it: "
@@ -8563,11 +8575,11 @@ msgid ""
 "changes… opens Labels… on the labels the list names."
 msgstr ""
 
-#: src/reference/window/command-bar.md:370
+#: src/reference/window/command-bar.md:382
 msgid "Labels…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:372
+#: src/reference/window/command-bar.md:384
 msgid ""
 "In the Workshop group. Lists the label files for your label program, one per "
 "label set (wire markers, terminal markers, device labels…) and marker part, "
@@ -8582,11 +8594,11 @@ msgid ""
 "or `=` is read as a formula, so open an Excel file there."
 msgstr ""
 
-#: src/reference/window/command-bar.md:380
+#: src/reference/window/command-bar.md:392
 msgid "Hole tables"
 msgstr ""
 
-#: src/reference/window/command-bar.md:382
+#: src/reference/window/command-bar.md:394
 msgid ""
 "In the Workshop group. Shows the first page of the project's hole table: "
 "every hole and cut-out of each surface of the cabinet (the mounting plate, a "
@@ -8596,11 +8608,11 @@ msgid ""
 "opens Report block… on the hole table."
 msgstr ""
 
-#: src/reference/window/command-bar.md:387
+#: src/reference/window/command-bar.md:399
 msgid "Drilling…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:389
+#: src/reference/window/command-bar.md:401
 msgid ""
 "In the Workshop group. Exports the drawings for drilling: for each surface "
 "with holes (ticked in a list that names its page, its holes and the sheets "
@@ -8612,11 +8624,11 @@ msgid ""
 "measure its 100 mm bar. Greyed while no surface has holes."
 msgstr ""
 
-#: src/reference/window/command-bar.md:395
+#: src/reference/window/command-bar.md:407
 msgid "Workshop settings"
 msgstr ""
 
-#: src/reference/window/command-bar.md:397
+#: src/reference/window/command-bar.md:409
 msgid ""
 "In the Workshop group. Shows the project's Properties at its Workshop rows: "
 "the stock, the ferrules, two wires in one clamp, the marker text, the "
@@ -8625,11 +8637,11 @@ msgid ""
 "fixings, the web between holes and the corner the holes are measured from."
 msgstr ""
 
-#: src/reference/window/command-bar.md:402
+#: src/reference/window/command-bar.md:414
 msgid "Package…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:404
+#: src/reference/window/command-bar.md:416
 msgid ""
 "In the Workshop group. Writes one ZIP file with what the workshop builds the "
 "cabinet from: the drawings as one PDF, each workshop list as an Excel file, "
@@ -8647,125 +8659,138 @@ msgid ""
 "folder."
 msgstr ""
 
-#: src/reference/window/command-bar.md:414
+#: src/reference/window/command-bar.md:426
 msgid "View"
 msgstr ""
 
-#: src/reference/window/command-bar.md:416
+#: src/reference/window/command-bar.md:428
 msgid "Back"
 msgstr ""
 
-#: src/reference/window/command-bar.md:418
+#: src/reference/window/command-bar.md:430
 msgid ""
 "Goes back to the place shown before the last jump (a cross-reference "
 "followed, a page opened)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:420
+#: src/reference/window/command-bar.md:432
 msgid "Forward"
 msgstr ""
 
-#: src/reference/window/command-bar.md:422
+#: src/reference/window/command-bar.md:434
 msgid "Goes forward again after **Back**."
 msgstr ""
 
-#: src/reference/window/command-bar.md:424
+#: src/reference/window/command-bar.md:436
 msgid "Follow cross-reference"
 msgstr ""
 
-#: src/reference/window/command-bar.md:426
+#: src/reference/window/command-bar.md:438
 msgid ""
 "Goes to the place the cross-reference under the pointer or selected names."
 msgstr ""
 
-#: src/reference/window/command-bar.md:428
+#: src/reference/window/command-bar.md:440
 msgid "Zoom in"
 msgstr ""
 
-#: src/reference/window/command-bar.md:430
+#: src/reference/window/command-bar.md:442
 msgid "Shows the page larger, around the middle of the view."
 msgstr ""
 
-#: src/reference/window/command-bar.md:432
+#: src/reference/window/command-bar.md:444
 msgid "Zoom out"
 msgstr ""
 
-#: src/reference/window/command-bar.md:434
+#: src/reference/window/command-bar.md:446
 msgid "Shows the page smaller."
 msgstr ""
 
-#: src/reference/window/command-bar.md:436
+#: src/reference/window/command-bar.md:448
 msgid "Actual size"
 msgstr ""
 
-#: src/reference/window/command-bar.md:438
+#: src/reference/window/command-bar.md:450
 msgid "Shows the page at its printed size."
 msgstr ""
 
-#: src/reference/window/command-bar.md:440
+#: src/reference/window/command-bar.md:452
 msgid "Fit page"
 msgstr ""
 
-#: src/reference/window/command-bar.md:442
+#: src/reference/window/command-bar.md:454
 msgid "Shows the whole page in the view."
 msgstr ""
 
-#: src/reference/window/command-bar.md:444
+#: src/reference/window/command-bar.md:456
 msgid "Side by side"
 msgstr ""
 
-#: src/reference/window/command-bar.md:446
+#: src/reference/window/command-bar.md:458
 msgid "Shows two pages side by side, each in its own group of tabs."
 msgstr ""
 
-#: src/reference/window/command-bar.md:448
+#: src/reference/window/command-bar.md:460
 msgid "Grid"
 msgstr ""
 
-#: src/reference/window/command-bar.md:450
+#: src/reference/window/command-bar.md:462
 msgid "Shows or hides the drawing grid on the page."
 msgstr ""
 
-#: src/reference/window/command-bar.md:452
+#: src/reference/window/command-bar.md:464
+msgid "Show wire numbers on the pages"
+msgstr ""
+
+#: src/reference/window/command-bar.md:466
+msgid ""
+"**Wire numbers**, beside Grid: every wire's number on every page of the "
+"project, in the PDF and in print, or on none. It is the project's setting, "
+"which the customer's drawing rules decide; a new project starts without, "
+"unless you tick **Wire numbers** in New project. The same switch is **Show "
+"on the pages** in Draw ▸ Connect ▸ Wire numbers."
+msgstr ""
+
+#: src/reference/window/command-bar.md:470
 msgid "Theme"
 msgstr ""
 
-#: src/reference/window/command-bar.md:454
+#: src/reference/window/command-bar.md:472
 msgid ""
 "Chooses the window's colours. See "
 "[Appearance](../../how-to/application-window.md#appearance)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:456
+#: src/reference/window/command-bar.md:474
 msgid "Density"
 msgstr ""
 
-#: src/reference/window/command-bar.md:458
+#: src/reference/window/command-bar.md:476
 msgid "Chooses how close the window's rows and buttons stand."
 msgstr ""
 
-#: src/reference/window/command-bar.md:460
+#: src/reference/window/command-bar.md:478
 msgid "UI scale"
 msgstr ""
 
-#: src/reference/window/command-bar.md:462
+#: src/reference/window/command-bar.md:480
 msgid "Makes the whole window larger or smaller."
 msgstr ""
 
-#: src/reference/window/command-bar.md:464
+#: src/reference/window/command-bar.md:482
 msgid "Show tips"
 msgstr ""
 
-#: src/reference/window/command-bar.md:466
+#: src/reference/window/command-bar.md:484
 msgid ""
 "Shows or hides the tips the window gives on the canvas and in empty panels."
 msgstr ""
 
-#: src/reference/window/command-bar.md:468
+#: src/reference/window/command-bar.md:486
 msgid "Frame statistics"
 msgstr ""
 
-#: src/reference/window/command-bar.md:470
+#: src/reference/window/command-bar.md:488
 msgid ""
 "Shows how long the window takes to draw each frame, for a report of a slow "
 "window."
