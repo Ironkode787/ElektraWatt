@@ -697,3 +697,42 @@ fn a_turned_strip_pushes_by_the_bracket_of_the_strip_on_its_left() {
     );
     assert_eq!(bracket_findings(&s), Vec::<(String, String)>::new());
 }
+
+/// The layout findings of a session (EW-LAY-*) but the ways that no longer hold (EW-LAY-011, which a move brings and the
+/// Replace dialog says), by rule and message, sorted.
+fn layout_findings(s: &Session) -> Vec<(String, String)> {
+    let q = s.query();
+    let mut out: Vec<(String, String)> = ew_checks::run(&q, &ew_checks::FULL, ew_checks::CheckMode::Online)
+        .findings
+        .into_iter()
+        .filter(|f| f.rule.starts_with("EW-LAY-") && f.rule != "EW-LAY-011")
+        .map(|f| (f.rule.to_string(), f.message().clone()))
+        .collect();
+    out.sort();
+    out
+}
+
+/// -102F1 on the sample's rail 1 given a breaker twice as wide (Replace part…, Move the others to make room, doc 12
+/// §3.5): the strip -X1021 after it moves with its end brackets, so no end bracket overlaps -102Q1 and the layout has
+/// no finding it did not have. The push read the room of -X1021's bracket as free and closed it.
+#[test]
+fn a_wider_part_pushes_a_strip_with_its_brackets() {
+    let mut s = crate::common::sample();
+    let copy = |s: &Session, number: &str| {
+        s.query()
+            .parts()
+            .iter()
+            .find(|(_, c)| c.item.part_number.as_str() == number)
+            .map(|(id, _)| id.to_string())
+            .expect(number)
+    };
+    let (from, to) = (copy(&s, "EW-GEN-MCB-1"), copy(&s, "EW-GEN-MCB-4"));
+    let before = layout_findings(&s);
+    let f1 = s.resolve_reference("tag:-102F1").expect("-102F1").to_string();
+    crate::common::run_cmd(
+        &mut s,
+        "part.assign",
+        serde_json::json!({"devices": [f1], "part": to, "mode": "replace", "from": from, "on_rail": "push"}),
+    );
+    assert_eq!(layout_findings(&s), before);
+}

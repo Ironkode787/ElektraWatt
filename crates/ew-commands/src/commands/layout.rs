@@ -17,7 +17,7 @@ use ew_derive::layout::{
     Fit, Mountable, PathError, PlacementGeometry, PoseError, PoseOn, Profile, Quarter, RailAxis, RailExtent,
     RailItem, Resolution, SnapError, SnapMode, Unplaced, carrier_label, cascade, cascade_mirrored,
     check_path, check_pose, clip_offset, fits_rail, member_order, member_slot, min_gap, next_fit,
-    plate_frame, rail_extent, rail_items, rehome_pose, resolve,
+    plate_frame, rail_extent, rail_items, rehome_pose, resolve, strip_size,
 };
 use ew_derive::part_fields::{Feature as PartFeature, PartLack};
 use ew_derive::{DeviceTag, DrawnPageOrder, PageRef, StructureOf, StructurePath};
@@ -1922,7 +1922,7 @@ pub(crate) fn follow_device_parts(
         let before = rail_items(&qb, c);
         // The other items where the transaction holds them; the changed ones where they stood before it.
         let mut held = before.clone();
-        in_transaction(tx, &qb, changed_here[0].0, &mut held);
+        in_transaction(tx, (&qb, &qn), changed_here[0].0, &mut held);
         let mut items: Vec<RailItem> = (held.iter().zip(&before))
             .map(|(h, b)| {
                 let mine = changed_here.iter().any(|(p, _, _)| h.placement == Some(*p));
@@ -2016,7 +2016,9 @@ pub(crate) fn follow_device_parts(
 /// - A strip whose footprint is unknown before or after (a terminal without a part or without a width and height)
 ///   pushes nothing, so `terminal.add`, which inserts terminals without a part, never pushes.
 pub(crate) fn push_after_growth(tx: &mut TxBuilder<'_>, strip: Id<Device>) -> Result<(), CmdError> {
-    let Some(width) = strip_width(tx, strip) else {
+    let now_model = tx.planning_model()?.clone();
+    let qn = Q::new(&now_model);
+    let Some((width, _)) = strip_size(&qn, strip) else {
         return Ok(());
     };
     let base_model = tx.base_model().clone();
@@ -2049,7 +2051,7 @@ pub(crate) fn push_after_growth(tx: &mut TxBuilder<'_>, strip: Id<Device>) -> Re
             note_rail_reads(tx, c, &[d.as_ref()]);
         }
         let mut items = rail_items(&q, c);
-        in_transaction(tx, &q, p, &mut items);
+        in_transaction(tx, (&q, &qn), p, &mut items);
         if turned {
             // The mirrored frame: `s` becomes `−s`, the pads swap sides, and the items before the strip come after it.
             for i in &mut items {
@@ -2100,27 +2102,13 @@ pub(crate) fn push_after_growth(tx: &mut TxBuilder<'_>, strip: Id<Device>) -> Re
     move_neighbours(tx, writes)
 }
 
-/// The width of `strip`'s terminals side by side as the transaction holds them; `None` when one has no part or no
-/// width and height.
-fn strip_width(tx: &TxBuilder<'_>, strip: Id<Device>) -> Option<i128> {
-    let mut width = 0i128;
-    for t in tx.terminals_of_strip(strip) {
-        let (w, _) = tx
-            .get::<Device>(t)
-            .and_then(|d| primary_part(tx, &d))
-            .and_then(|p| mech_of(tx, p.copy))
-            .and_then(|m| Some((m.width?, m.height?)))?;
-        width += i128::from(w.0);
-    }
-    Some(width)
-}
-
 /// The rail's items (computed on the base snapshot `q`) where the transaction holds them, so that
 /// a command that grows several strips cascades each push from the earlier ones: an item whose placement moved along
-/// the rail (its turn unchanged) moves by as much, and another strip placed as a whole takes the width of its terminals
-/// as the transaction holds them, at its clip point (its left end, turned 180° its right end). The placement `grown`
-/// keeps its width before the change, which its growth is measured against.
-fn in_transaction(tx: &TxBuilder<'_>, q: &Q, grown: Id<Placement>, items: &mut [RailItem]) {
+/// the rail (its turn unchanged) moves by as much, and another strip placed as a whole takes what it takes as the
+/// transaction holds it (`qn`: its terminals and the accessories standing in it, [`strip_size`]), at its clip point (its
+/// left end, turned 180° its right end). The placement `grown` keeps its width before the change, which its growth is
+/// measured against.
+fn in_transaction(tx: &TxBuilder<'_>, (q, qn): (&Q, &Q), grown: Id<Placement>, items: &mut [RailItem]) {
     let base = q.table::<Placement>();
     for i in items.iter_mut() {
         let Some(ip) = i.placement else {
@@ -2138,7 +2126,7 @@ fn in_transaction(tx: &TxBuilder<'_>, q: &Q, grown: Id<Placement>, items: &mut [
         if ip == grown || !i.strip {
             continue;
         }
-        let Some(w) = strip_width(tx, now.device) else {
+        let Some((w, _)) = strip_size(qn, now.device) else {
             continue;
         };
         match Quarter::of(now.pose.q) {

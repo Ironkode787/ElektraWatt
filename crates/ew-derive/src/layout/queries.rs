@@ -730,28 +730,37 @@ impl Query for StripLayout {
     }
 }
 
+/// What a strip takes on its rail as `q` holds it: its terminals and the accessories standing in it (an end plate, a
+/// partition) side by side, `(width, height)` with the terminals' largest height; `None` when a terminal has no width or
+/// height. The one reckoning of a strip's footprint: its placement's shape, and the commands that push the items after
+/// a strip or a device that grows ([`rail_extent`]).
+pub fn strip_size(q: &Q, strip: Id<Device>) -> Option<(i128, i128)> {
+    let mut width = 0i128;
+    let mut height = 0i128;
+    let mut known = true;
+    for item in q.get::<StripLayout>(strip).iter() {
+        match (&item.kind, item.width, item.height) {
+            (StripItemKind::Terminal(_), Some(w), Some(h)) => {
+                width += w;
+                height = height.max(h);
+            }
+            (StripItemKind::Terminal(_), _, _) => known = false,
+            (StripItemKind::Accessory(_) | StripItemKind::Own(_), w, _) => width += w.unwrap_or(0),
+        }
+    }
+    known.then_some((width, height))
+}
+
 /// The shape of a placement: a strip's items side by side ([`StripLayout`]: the terminals and the accessories standing
 /// in it, widths summed, the terminals' largest height, the clip point at the left end at mid-height; unknown when a
 /// terminal has no width or height), else the realised part's `W × H` with its clip point (`rail_offset`, else the
 /// centre).
 fn shape(q: &Q, device: &Device, part: Option<&PartRef>) -> Shape {
     if part.is_none() && is_strip_with_terminals(q, device) {
-        let mut width = 0i128;
-        let mut height = 0i128;
-        let mut known = true;
-        for item in q.get::<StripLayout>(device.id).iter() {
-            match (&item.kind, item.width, item.height) {
-                (StripItemKind::Terminal(_), Some(w), Some(h)) => {
-                    width += w;
-                    height = height.max(h);
-                }
-                (StripItemKind::Terminal(_), _, _) => known = false,
-                (StripItemKind::Accessory(_) | StripItemKind::Own(_), w, _) => width += w.unwrap_or(0),
-            }
-        }
+        let size = strip_size(q, device.id);
         return Shape {
-            size: known.then_some((width, height)),
-            clip: if known { (0, height / 2) } else { (0, 0) },
+            size,
+            clip: size.map_or((0, 0), |(_, h)| (0, h / 2)),
             outline: Vec::new(),
             part: None,
             round: false,
