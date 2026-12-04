@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-04T11:46:41Z\n"
+"POT-Creation-Date: 2026-12-04T12:15:47Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -4734,18 +4734,19 @@ msgid ""
 "915. The list holds every part of the job once, numbered through: the parts "
 "of the parts list under a heading per kind of part (Devices, Terminals, "
 "Rails …), then Wire, Ferrules and lugs, and Markers. Its columns are Pos, "
-"Qty, Unit, Order number, Manufacturer, Part number, Description, Counted "
-"from and Category."
+"Qty, Unit, Order number, Manufacturer, Part number, Description and Counted "
+"from; its file (**Export list…**) adds Category, the heading each row stands "
+"under, so that the rows sort and filter by it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:85
+#: src/how-to/workshop-lists.md:86
 msgid ""
 "**Counted from** says why a quantity is what it is, such as \"with "
 "EW-GEN-TRM-1, per rail group: 4 strips + 4 groups\" for the end brackets or "
 "\"2 rails, lengths summed\", so you need not open a part to trust a number."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:87
+#: src/how-to/workshop-lists.md:88
 msgid ""
 "A part's **Order number** is typed in Parts, under Identity. The generic "
 "starter parts have none: their cell stays empty and they are ordered by "
@@ -4755,7 +4756,7 @@ msgid ""
 "it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:91
+#: src/how-to/workshop-lists.md:92
 msgid ""
 "The parts list and the consumables offer the same columns: open the list's "
 "page, choose **Output ▸ List columns…** and tick Order number, Type, GTIN or "
@@ -4764,11 +4765,11 @@ msgid ""
 "and the lists of a company standard give every new project theirs."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:96
+#: src/how-to/workshop-lists.md:97
 msgid "Print the lists, or hand them over as files"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:98
+#: src/how-to/workshop-lists.md:99
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -4777,7 +4778,7 @@ msgid ""
 "sections or the pages you type; **Export…** then asks for the file."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:102
+#: src/how-to/workshop-lists.md:103
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -4791,7 +4792,7 @@ msgid ""
 "sample project](headless-workflow.md))."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:111
+#: src/how-to/workshop-lists.md:112
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
