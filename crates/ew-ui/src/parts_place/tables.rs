@@ -179,7 +179,11 @@ pub(super) fn declared_table(
         // Where the table is wider than its room, its free-text cells give way first (doc 16a §6.27): the last
         // frame's overflow is taken off them, down to two controls each.
         let full = t.size_control * TEXT_CONTROLS * scale;
-        let texts = table.columns.iter().filter(|(_, ty)| controls(ty).is_none()).count();
+        let texts = table
+            .columns
+            .iter()
+            .filter(|(_, ty)| controls(ty).is_none())
+            .count();
         let room = ui.available_width();
         let measured = ui.scope_id().with(("table-width", table.path));
         let text_width = match ui.data(|m| m.get_temp::<(f32, f32)>(measured)) {

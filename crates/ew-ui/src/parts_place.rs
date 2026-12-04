@@ -460,8 +460,12 @@ impl PlaceView {
                                         pos2(r.rect.left() + width, r.rect.bottom()),
                                     );
                                     let name = strings::text(strings::Key::run_time(g.word()));
-                                    ui.interact(room, ui.scope_id().with(("parts-group", g.name())), Sense::hover())
-                                        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Group, true, name));
+                                    ui.interact(
+                                        room,
+                                        ui.scope_id().with(("parts-group", g.name())),
+                                        Sense::hover(),
+                                    )
+                                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Group, true, name));
                                 }
                             };
                             // In two columns the groups between two that span both stand side by side, the first

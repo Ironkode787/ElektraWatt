@@ -74,10 +74,7 @@ fn every_table_stays_in_its_column_at_2560() {
     );
     dispatch(&mut h, "parts.open", json!({}));
     dispatch(&mut h, "parts.new", json!({"start": "device"}));
-    let pieces = [
-        ("ew.fn.coil", "A1, A2"),
-        ("ew.fn.contact-no", "1/L1, 2/T1"),
-    ];
+    let pieces = [("ew.fn.coil", "A1, A2"), ("ew.fn.contact-no", "1/L1, 2/T1")];
     for (i, (what, pins)) in pieces.into_iter().enumerate() {
         dispatch(&mut h, "parts.row", json!({"table": "pieces"}));
         for (field, value) in [("what", what), ("pins", pins)] {
@@ -103,7 +100,15 @@ fn every_table_stays_in_its_column_at_2560() {
     let groups: Vec<_> = nodes
         .iter()
         .filter(|(role, _, _)| *role == egui::accesskit::Role::Group)
-        .filter(|(_, label, _)| ["On the schematic", "Connection points", "Goes with it", "In the cabinet"].contains(&label.as_str()))
+        .filter(|(_, label, _)| {
+            [
+                "On the schematic",
+                "Connection points",
+                "Goes with it",
+                "In the cabinet",
+            ]
+            .contains(&label.as_str())
+        })
         .collect();
     assert_eq!(groups.len(), 4, "the groups are named regions: {groups:?}");
     let mut outside = Vec::new();
