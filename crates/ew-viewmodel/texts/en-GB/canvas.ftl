@@ -358,6 +358,7 @@ page-grid-fit-foot = Page { $p0 } holds { $p1 } items and { $p2 } wires. On the 
 terminal-form-title = Place terminals
 terminal-levels-one = 1: a terminal of one level
 terminal-levels-two = 2: a block of two levels, one terminal and one part with a number on each level
+terminal-levels-many = { $p0 }: a block of { $p0 } levels, one terminal and one part with a number on each level
 canvas-choose-part-strip = { $p0 ->
         [one] Choose part for 1 terminal without one…
        *[other] Choose part for { $p0 } terminals without one…

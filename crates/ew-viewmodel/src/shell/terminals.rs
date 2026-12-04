@@ -76,6 +76,25 @@ fn two_level_part(cat: &PlaceCatalogue, i: usize) -> bool {
     cat.parts[i].levels == 2
 }
 
+/// Terminal…'s Levels for the part `part` chosen (a copy ID, or `none`): a part's levels as its pins carry them, the one
+/// choice there is (a part cannot be another number of levels); without a part, one level or a block of two.
+fn levels_choices(cat: &PlaceCatalogue, part: &str) -> Vec<(String, String)> {
+    let word = |n: u8| match n {
+        1 => strings::text(key!("terminal-levels-one")).to_owned(),
+        2 => strings::text(key!("terminal-levels-two")).to_owned(),
+        n => strings::format(key!("terminal-levels-many"), &[&n.to_string()]),
+    };
+    let levels = cat
+        .parts
+        .iter()
+        .find(|r| r.copy.to_string() == part)
+        .map(|r| r.levels);
+    match levels {
+        Some(n) => vec![(n.to_string(), word(n))],
+        None => [1, 2].map(|n| (n.to_string(), word(n))).to_vec(),
+    }
+}
+
 /// Whether the catalogue's part `i` is one Terminal… offers for kind `kind` with `levels` levels: of the kind (a held part
 /// without a function template is of any), and of that many levels where the kind has a part of that many
 /// ([`ShellModel::terminal_part_proposal`] offers every part of the kind where none has).
@@ -355,6 +374,7 @@ impl ShellModel {
             let proposal = self.terminal_part_proposal(&cat, strip, kinds[0], 1);
             offer_part(&cat, &mut parts, proposal);
             let proposal = proposal.map_or_else(|| NO_PART.to_owned(), |c| c.to_string());
+            let levels = levels_choices(&cat, &proposal);
             let field = |name: &'static str, label_key, options: Vec<(String, String)>, value: String| {
                 super::FormField {
                     label: None,
@@ -377,21 +397,13 @@ impl ShellModel {
                         kinds.iter().map(|s| (s.key.clone(), s.name.clone())).collect(),
                         kinds[0].key.clone(),
                     ),
-                    // A block of two levels is one terminal of one part with a number on each level (doc 08 §6.3).
+                    // A block of levels is one terminal of one part with a number on each level (doc 08 §6.3); a part
+                    // chosen says how many.
                     field(
                         "levels",
                         key!("form-terminal-levels"),
-                        vec![
-                            (
-                                "1".to_owned(),
-                                strings::text(key!("terminal-levels-one")).to_owned(),
-                            ),
-                            (
-                                "2".to_owned(),
-                                strings::text(key!("terminal-levels-two")).to_owned(),
-                            ),
-                        ],
-                        "1".to_owned(),
+                        levels.clone(),
+                        levels[0].0.clone(),
                     ),
                     field("part", key!("form-terminal-part"), parts, proposal),
                     field("count", key!("form-terminal-count"), Vec::new(), "1".to_owned()),
@@ -427,12 +439,15 @@ impl ShellModel {
         let mut kind = Some(text("kind"))
             .filter(|k| !k.is_empty())
             .unwrap_or_else(|| kinds[0].key.clone());
+        let most = ew_api::part_pieces::MOST_LEVELS;
         let levels: u8 = match text("levels").as_str() {
-            "" | "1" => 1,
-            "2" => 2,
-            other => {
-                return self.form_failed(ACTION, strings::format(key!("error-terminal-levels"), &[other]));
-            }
+            "" => 1,
+            t => match t.parse::<u8>() {
+                Ok(n) if (1..=most).contains(&usize::from(n)) => n,
+                _ => {
+                    return self.form_failed(ACTION, strings::format(key!("error-terminal-levels"), &[t]));
+                }
+            },
         };
         // The part (its copy ID or its part number; `none` or empty: none): a terminal part of one of the kinds, whose
         // kind it sets (a held part without a function template keeps the kind given). Left out, the form's proposal.
@@ -746,6 +761,24 @@ impl ShellModel {
             return;
         };
         self.tools.terminal_part_note = None;
+        // A part chosen says how many levels a terminal of it has; without one, Levels offers one or two again.
+        if changed == "part"
+            && let Some(super::Dialog::Form(form)) = &mut self.dialog
+        {
+            let part = (form.fields.iter())
+                .find(|f| f.name == "part")
+                .map(|f| f.value.clone())
+                .unwrap_or_default();
+            if let Some(f) = form.fields.iter_mut().find(|f| f.name == "levels") {
+                f.options = levels_choices(&cat, &part);
+                if !f.options.iter().any(|(v, _)| *v == f.value) {
+                    f.value.clone_from(&f.options[0].0);
+                }
+            }
+        }
+        let Some(super::Dialog::Form(form)) = &self.dialog else {
+            return;
+        };
         let value = |name: &str| {
             form.fields
                 .iter()
@@ -754,7 +787,7 @@ impl ShellModel {
                 .unwrap_or_default()
         };
         let (strip, kind, part) = (value("strip"), value("kind"), value("part"));
-        let levels = if value("levels") == "2" { 2 } else { 1 };
+        let levels = value("levels").parse::<u8>().unwrap_or(1);
         let kinds = terminal_kinds(&cat);
         let (name, new) = match changed {
             "part" if part != NO_PART => {

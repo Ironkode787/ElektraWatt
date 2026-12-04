@@ -326,6 +326,7 @@ page-grid-fit-foot = Pagina { $p0 } bevat { $p1 } items en { $p2 } draden. Op he
 terminal-form-title = Klemmen plaatsen
 terminal-levels-one = 1: een klem met één etage
 terminal-levels-two = 2: een blok met twee etages, één klem en één artikel met een nummer op elke etage
+terminal-levels-many = { $p0 }: een blok met { $p0 } etages, één klem en één artikel met een nummer op elke etage
 canvas-choose-part-strip = { $p0 ->
         [one] Artikel kiezen voor 1 klem zonder artikel…
        *[other] Artikel kiezen voor { $p0 } klemmen zonder artikel…

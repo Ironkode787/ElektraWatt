@@ -252,7 +252,11 @@ The sample's script ends with Renumber wires on the project, so the sample's num
     terminal whose CP pattern gives clamps a and b on level 1 and on level 2.
   - *A part of several levels.* A terminal part's levels are the levels its CP pattern carries. Placed from the Device
     browser, the picker or Terminal…, each terminal of such a part is laid as a block of that many symbols side by side,
-    joined as above, whatever Levels says; one click lays one block and the Place tool stays for the next.
+    joined as above; one click lays one block and the Place tool stays for the next. Terminal…'s Levels follows the
+    part chosen: its levels are the one choice (a part is no other number of levels), and without a part it offers 1
+    or 2. A strip's next number is free of every terminal's and every level's number, so the next block numbers on
+    after the last one's levels (4, 5, 6 after 1, 2, 3). Not built: a terminal Insert of the Terminal strips table
+    makes a one-level terminal of such a part (FT-2500).
   - *What prints.* The symbol that draws a level prints that level's designation (or the function text, by
     `label_mode`); a wire end at a level's CP reads `-X1:2/a`; the terminal diagram has a row per level (§6.9) with the
     level's designation, its level in the Level column (empty for a terminal of one level), potential, sides, bridge

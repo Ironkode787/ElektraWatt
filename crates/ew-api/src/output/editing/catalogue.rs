@@ -1233,8 +1233,8 @@ impl Session {
     }
 }
 
-/// Every terminal strip of the project with its tag as `page` prints it and the next designation and sequence
-/// number, by tag, ties by ID.
+/// Every terminal strip of the project with its tag as `page` prints it and the next designation (free of every
+/// terminal's number and every level's of a block) and sequence number, by tag, ties by ID.
 fn strips_of(q: &Q, page: Id<Page>) -> Vec<CatalogueStrip> {
     // The decimal designations in use (the next one is the lowest number free, so a gap an Undo
     // left is filled), the width of the widest zero-padded spelling (so `01` is followed by `02`) and the largest
@@ -1243,14 +1243,17 @@ fn strips_of(q: &Q, page: Id<Page>) -> Vec<CatalogueStrip> {
     for (_, d) in q.devices().iter() {
         if let Some(t) = &d.aspects.terminal {
             let e = used.entry(t.strip).or_default();
-            let designation = t.designation.as_str();
-            if !designation.is_empty()
-                && designation.bytes().all(|b| b.is_ascii_digit())
-                && let Ok(n) = designation.parse::<u64>()
-            {
-                e.0.insert(n);
-                if designation.len() > 1 && designation.starts_with('0') {
-                    e.1 = e.1.max(designation.len());
+            // A block's levels' own numbers are the strip's too (doc 08 §6.3): the next terminal does not take one.
+            let levels = t.levels.iter().filter_map(|l| l.designation.as_ref());
+            for designation in std::iter::once(t.designation.as_str()).chain(levels.map(|d| d.as_str())) {
+                if !designation.is_empty()
+                    && designation.bytes().all(|b| b.is_ascii_digit())
+                    && let Ok(n) = designation.parse::<u64>()
+                {
+                    e.0.insert(n);
+                    if designation.len() > 1 && designation.starts_with('0') {
+                        e.1 = e.1.max(designation.len());
+                    }
                 }
             }
             e.2 = e.2.max(t.seq);

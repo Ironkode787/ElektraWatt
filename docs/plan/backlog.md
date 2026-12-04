@@ -111,6 +111,7 @@ Rows for M4, manufacturing and the 2D/3D panel ([ROADMAP.md](../../ROADMAP.md)).
 - FT-2490 `ew-api`: The technical-data rows of a device are not shown for several devices selected. They should show where the selected devices declare the same values, reading "varies" where they differ, and a value typed is given to all.
 - FT-2491 `ew-commands, ew-viewmodel`: Swap sides is refused in words for a terminal of several levels (a block of level symbols): the sides are swapped one terminal symbol at a time, and a block has no way to swap the sides of all its levels together. A person whose multi-level terminal has its field on the cabinet side moves each wire by hand.
 - FT-2492 `ew-api` (tests): The full oracle of the deep run takes seven to more than ten minutes a shard, most of it the replay of the states before a shard with every read. A shard that starts from the memo store as the shard before it left it, or states spread over more sessions, would bring the deep run back to the few minutes it took; until then its shards have a limit of their own in the runner.
+- FT-2500 `ew-api, ew-commands, ew-viewmodel`: A terminal inserted in the Terminal strips table (`strip.insert`, `terminal.insert`) copies the reference terminal's function and part but not its levels: a terminal of a part of three levels is inserted as one level, its levels 2 and 3 nowhere. The insert needs the part's levels (`part_levels`) and a number for each level from the strip's free numbers, as Terminal… and the Device browser now place a block.
 
 ## M5
 
