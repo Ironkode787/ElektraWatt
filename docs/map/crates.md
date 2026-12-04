@@ -156,6 +156,7 @@ The `Session` facade shared by every front-end.
 | `src/output/properties/page_rows.rs` |  | The derived rows of a page (its description, inherited or overridden) and of a representation (its cross-reference text). |
 | `src/output/properties/sections.rs` |  | One section of the property sheet: the catalogue's rows in order with their values over the targets, the members the schema does not list, and the derived rows merged over several targets. |
 | `src/output/properties/selection.rs` |  | The selection's live description (NFR-A11Y-02) and the wire-colour view: what the canvas says of a selected record, and a connection's physical wires with their printed numbers and colours. |
+| `src/output/properties/signal_rows.rs` |  | The Signal group (doc 10-window "Following a signal"): for a selection that lies on the way of a traced signal, one row per station of the way in its order from the card, Channel, Wire, Terminal, Cable core, Device, each a link to that station's place; the row of what is selected is plain. |
 | `src/output/rack.rs` | large | The station view's data (doc 10 §6, FR-PLC-028): a station as its head and its slots with the module in each (its part, what it gives, its addresses, the page it is drawn on, the slots its part allows), the free slots up to the station's limit, a valve terminal's positions beside its stored order codes, a module's channels, and EW-PLC-011's findings on the station. |
 | `src/output/raster.rs` |  | Page rasters (FR-EXT-004): `ew render --page <folio> --png` and `ew export png`. |
 | `src/output/revisions.rs` |  | Page digests and the page change status (doc 15 §5.6; FR-REV-004, FR-REV-012, FR-REV-022). |
@@ -459,6 +460,7 @@ All domain queries and the tracked-read context `Q` (ARCH §6, ADR-0002, ADR-000
 | `src/query.rs` |  | The [`Query`] trait and the request-scoped cold cache of [`Q`](crate::Q) (ADR-0002 decisions 1–3). |
 | `src/rework.rs` | large | The rework list (doc 13 §3.5): what the fitter changes in a built cabinet between a release and now. |
 | `src/settings.rs` |  | Project settings members as queries: `settings_member(name)` (ARCH §6.4, ADR-0002 amendment 4). |
+| `src/signal_way.rs` |  | The way of a traced signal (doc 10-window "Following a signal", doc 10 §3.5): from a channel's pin on its card through its wires, the terminals it passes and its cable cores to the pin of the device it ends at. |
 | `src/stitch.rs` |  | The stitch graph over local nets: `stitch_graph()` (ARCH §6.4, doc 08 §3.3). |
 | `src/strip_assembly.rs` |  | `assembly_rows(strip)`: what the assembly list prints of one strip (doc 13 §6.1, FR-MFG-016): where it goes and how long it is, then every item in the order the fitter mounts it from the rail's start. |
 | `src/strip_bridges.rs` |  | `strip_bridges(strip)`: the terminal bridges of one strip, grouped (doc 08 §2.3, §6.5). |

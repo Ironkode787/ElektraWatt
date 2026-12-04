@@ -616,6 +616,8 @@ fn field_help_keys(kind: &str, path: &str) -> [String; 2] {
         None if path.starts_with("derived.accessory.") => "derived.accessory".to_owned(),
         // A device's technical values share one explanation; their labels name them.
         None if path.starts_with("derived.tech.") => "derived.tech".to_owned(),
+        // The stations of a signal's way share one explanation; their labels name them.
+        None if path.starts_with("derived.signal.") => "derived.signal".to_owned(),
         None => generic_field_path(path),
     };
     let last = last_member(&generic);

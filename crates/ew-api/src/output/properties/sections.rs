@@ -900,9 +900,32 @@ impl Session {
         targets: &[Uuid],
         jsons: &[Value],
     ) -> Vec<Built> {
+        // The Signal group of a channel, a terminal or a device, a wire or a core on the way of a traced signal.
+        let one = |k: Kind| match targets {
+            [one] if k == kind => Some(*one),
+            _ => None,
+        };
+        let signal = |word: &str| {
+            super::signal_rows::signal_rows(
+                q,
+                word,
+                one(Kind::Device).map(Id::from_uuid),
+                one(Kind::Connection).map(Id::from_uuid),
+                one(Kind::Channel).map(Id::from_uuid),
+            )
+        };
         match kind {
-            Kind::Device => Self::derived_rows_of_device(q, cx, targets),
-            Kind::Connection => Self::derived_rows_of_connection(q, cx, targets),
+            Kind::Device => {
+                let mut out = Self::derived_rows_of_device(q, cx, targets);
+                out.extend(signal("device"));
+                out
+            }
+            Kind::Connection => {
+                let mut out = Self::derived_rows_of_connection(q, cx, targets);
+                out.extend(signal("connection"));
+                out
+            }
+            Kind::Channel => signal("channel"),
             Kind::Page => Self::derived_rows_of_page(q, cx, targets, jsons),
             Kind::Representation => Self::derived_rows_of_representation(q, cx, targets),
             // A network port's sockets; an interruption point's potential, as a wire's.

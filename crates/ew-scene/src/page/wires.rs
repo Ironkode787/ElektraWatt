@@ -296,7 +296,13 @@ impl Builder<'_> {
                 let Some(c) = lead_centre(&cps, rv, function.as_uuid()) else {
                     continue;
                 };
-                let first_lane = u32::from(!rv.rep.pin_map.is_empty());
+                // A block's level from 2 is drawn through a pin map onto CPs its symbol does not name; a pin map that
+                // only exchanges the symbol's own clamps (a terminal turned to its first wire) is level 1.
+                let first_lane = u32::from(rv.rep.pin_map.iter().any(|e| {
+                    rv.symbol
+                        .as_ref()
+                        .is_some_and(|def| !def.cps.iter().any(|c| c.fn_cp == e.idx))
+                }));
                 let mid = Pt2::new(
                     Nm(c.x.0 + (at.x.0 - c.x.0).div_euclid(2)),
                     Nm(c.y.0 + (at.y.0 - c.y.0).div_euclid(2)),

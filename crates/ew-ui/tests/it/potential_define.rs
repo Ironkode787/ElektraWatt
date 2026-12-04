@@ -17,21 +17,6 @@ use ew_viewmodel::shell::{Outcome, ShellModel};
 use serde_json::{Value, json};
 use support::{Scripted, Tmp, done, harness, settle, wait_for_page};
 
-/// The four pointer events of a double click at `at`, all in one frame (as `tests/it/data_grid.rs` gives them).
-fn double_click(h: &mut Harness<'static, App>, at: egui::Pos2) {
-    h.input_mut().events.push(egui::Event::PointerMoved(at));
-    h.run_ok();
-    for pressed in [true, false, true, false] {
-        h.input_mut().events.push(egui::Event::PointerButton {
-            pos: at,
-            button: PointerButton::Primary,
-            pressed,
-            modifiers: Modifiers::NONE,
-        });
-    }
-    settle(h);
-}
-
 /// The accessible name of the cell (row `node`, column labelled `label`) of the Potentials table on show.
 fn cell_name(shell: &ShellModel, node: u32, label: &str) -> String {
     let n = shell.nav(NavKind::Potentials).unwrap();
@@ -101,15 +86,28 @@ fn the_type_cell_of_an_undefined_potential_is_editable() {
         );
     }
 
+    // The Potential cell is the row's link cell: a click puts the cursor on it and F2 edits it, as every typed cell.
     let at = h.get_by_label(&name).rect().center();
-    double_click(&mut h, at);
+    h.input_mut().events.push(egui::Event::PointerMoved(at));
+    h.run_ok();
+    for pressed in [true, false] {
+        h.input_mut().events.push(egui::Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+    }
+    settle(&mut h);
+    h.key_press(egui::Key::F2);
+    settle(&mut h);
     let edit = h
         .state()
         .shell()
         .nav(NavKind::Potentials)
         .and_then(|n| n.table_mode())
         .and_then(|m| m.edit().cloned())
-        .expect("the double click opens the cell editor");
+        .expect("F2 opens the cell editor");
     assert_eq!(edit.column, "potential");
     let steps = h.state().shell().recorded_commands().len();
     let shell = h.state_mut().shell_mut();

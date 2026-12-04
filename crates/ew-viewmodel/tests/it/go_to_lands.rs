@@ -45,3 +45,30 @@ fn a_channel_row_lands_on_its_pin() {
     assert_eq!(selected, open.select, "the card selected");
     assert!(!selected.is_empty());
 }
+
+/// A link row of the Signal group goes to its station: from the terminal -X1041:2 the Device row lands on the sensor's
+/// pin, ringed, the sensor selected.
+#[test]
+fn a_signal_row_goes_to_its_station() {
+    let tmp = Tmp::new("signal-follow");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    done(&mut s, "select.set", json!({ "refs": ["tag:-X1041:2"] }));
+    let key = "device/derived.signal.device";
+    let text = s
+        .properties()
+        .sheet()
+        .and_then(|sh| sh.sections.iter().flat_map(|x| &x.rows).find(|r| r.key == key).map(|r| r.key.clone()))
+        .expect("the Signal group's Device row");
+    done(&mut s, "props.follow", json!({ "row": text }));
+    let t = tables(&s);
+    let sensor = t
+        .cps
+        .iter()
+        .find(|c| c.label.ends_with("-104B1:14"))
+        .expect("the sensor's pin on the page")
+        .clone();
+    let c = s.canvas().expect("a page");
+    assert_eq!(c.arrival().map(|a| a.0), Some(sensor.at), "ringed at the sensor's pin");
+    let selected: Vec<_> = s.selection().items.iter().map(|e| e.0).collect();
+    assert_eq!(selected, [sensor.rep], "the sensor selected");
+}

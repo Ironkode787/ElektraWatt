@@ -1089,6 +1089,33 @@ impl ShellModel {
                 ) if kind == "plug" => Some(json.clone()),
                 _ => None,
             });
+        // A station of a signal's way (the Signal group): its place, as Go to lands.
+        let place = self
+            .props_find(&key)
+            .and_then(|(_, row)| match (row.ty.inner(), &row.value) {
+                (
+                    crate::properties::FieldType::Link { kind },
+                    crate::properties::RowValue::One { json, .. },
+                ) if kind == "place" => Some(json.clone()),
+                _ => None,
+            });
+        if let Some(json) = place {
+            let uuid = |v: &Value| v.as_str().and_then(|s| s.parse::<ew_api::output::Uuid>().ok());
+            let Some(page) = uuid(&json["page"]).map(|p| PageId(Destination::Page(p))) else {
+                return Outcome::refused(key!("reason-nav-not-placed"));
+            };
+            let select: Vec<ew_api::output::Uuid> =
+                json["select"].as_array().into_iter().flatten().filter_map(uuid).collect();
+            let pin = uuid(&json["pin"][0]).zip(json["pin"][1].as_u64().and_then(|i| u16::try_from(i).ok()));
+            let Some(g) = self.area.as_ref().map(|a| a.focused) else {
+                return Outcome::Done;
+            };
+            if self.row_index(page).is_none() {
+                return Outcome::refused(key!("reason-no-page"));
+            }
+            self.land(g, page, &select, pin);
+            return Outcome::Done;
+        }
         // The electrical page a draw goes to (`page`, as the window's form asks it; a script names it).
         let page = p.get("page").cloned().unwrap_or(Value::Null);
         if let Some(json) = plug {
@@ -1206,15 +1233,7 @@ impl ShellModel {
         if self.row_index(page).is_none() {
             return Outcome::refused(key!("reason-no-page"));
         }
-        self.jump_to(g, page);
-        let items: Vec<ew_dl::EntityRef> = open.select.iter().map(|u| ew_dl::EntityRef(*u)).collect();
-        if self
-            .tools
-            .selection
-            .apply(&crate::tools::SelectionChange::Replace(items))
-        {
-            self.announce_selection();
-        }
+        self.land(g, page, &open.select, open.pin);
         Outcome::Done
     }
 

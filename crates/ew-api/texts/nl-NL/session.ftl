@@ -770,6 +770,7 @@ via-plc-station = zijn PLC-station
 via-plc-address-auto = automatisch, uit de plaats van de module in zijn station
 via-plc-output = PLC-uitgang { $p0 }
 via-no-plc-output = nog geen PLC-uitgang
+via-signal = de weg van zijn signaal vanaf de kaart
 via-plug = zijn stekker
 via-valve-part = het artikel van het ventiel
 via-medium-definition-at = medium bepaald op { $p0 }

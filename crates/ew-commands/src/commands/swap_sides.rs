@@ -5,8 +5,7 @@
 
 use ew_derive::{FunctionCps, Q};
 use ew_ids::Id;
-use ew_schema::{Connection, Device, Endpoint, Representation, Side};
-use ew_units::Orient2;
+use ew_schema::{Connection, Device, Endpoint, KeyedList, PinMapEntry, Representation, Side};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -19,10 +18,10 @@ use crate::tx::TxBuilder;
 
 /// `terminal.swap_sides` (`SwapTerminalSides`): each terminal's side 1 and side 2 change places (doc 08 §6.3). Every
 /// connection end on a side-1 clamp moves to the side-2 clamp of the same level (the n-th side-1 clamp in CP order to
-/// the n-th side-2 clamp) and back, and each representation that draws the terminal alone is mirrored so that its
-/// clamps change places: nothing on the page moves, the letters at the clamps follow the wires. Refused in words: a
-/// device that is no terminal, a terminal without a clamp on each side, one drawn in a strip segment or by a symbol
-/// whose clamps do not face each other across it. One undo step. Outcome: none.
+/// the n-th side-2 clamp) and back, and each representation that draws the terminal alone draws each clamp at its
+/// partner's pin (its pin map): nothing on the page moves, not the symbol nor its texts, and the letters at the pins
+/// follow the wires. Refused in words: a device that is no terminal, a terminal without a clamp on each side, one
+/// drawn in a strip segment or by a symbol that does not draw both clamps of a pair. One undo step. Outcome: none.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SwapTerminalSides {
@@ -73,26 +72,24 @@ impl Command for SwapTerminalSides {
                     if rep.functions.len() != 1 {
                         return tx.reject(text!("refusal-swap-sides-segment", name));
                     }
-                    let at = |rep: &Representation| -> Vec<(u16, ew_units::Pt2)> {
-                        rep_cps(tx, rep).into_iter().filter(|c| c.function == f).map(|c| (c.idx, c.pos)).collect()
-                    };
-                    let now = at(&rep);
-                    let mirrored = Orient2::ALL.into_iter().find(|o| {
-                        if o.is_mirrored() == rep.orient.is_mirrored() {
-                            return false;
-                        }
-                        let turned = Representation { orient: *o, ..(*rep).clone() };
-                        let then = at(&turned);
-                        !then.is_empty()
-                            && then.iter().all(|(i, p)| match other(*i) {
-                                Some(j) => now.iter().any(|(k, q)| *k == j && q == p),
-                                None => now.iter().any(|(k, q)| k == i && q == p),
-                            })
-                    });
-                    let Some(o) = mirrored else {
+                    // Each pin draws the partner of the clamp it drew; a pin of another function keeps its entry.
+                    let drawn = rep_cps(tx, &rep);
+                    let pairs_drawn = |i: u16| drawn.iter().any(|c| c.function == f && c.idx == i);
+                    if pairs.iter().any(|(a, b)| !pairs_drawn(*a) || !pairs_drawn(*b)) {
                         return tx.reject(text!("refusal-swap-sides-not-opposite", name));
-                    };
-                    tx.update::<Representation>(r, |rep| rep.orient = o)?;
+                    }
+                    let entries: Vec<PinMapEntry> = drawn
+                        .iter()
+                        .map(|c| PinMapEntry {
+                            symbol_cp: c.symbol_cp,
+                            function: c.function,
+                            idx: if c.function == f { other(c.idx).unwrap_or(c.idx) } else { c.idx },
+                            extra: Default::default(),
+                        })
+                        .collect();
+                    let pin_map = KeyedList::from_vec(entries)
+                        .map_err(|e| CmdError::internal(format!("terminal.swap_sides: the pin map: {e}")))?;
+                    tx.update::<Representation>(r, |rep| rep.pin_map = pin_map)?;
                 }
                 // Then every connection end on a clamp of a pair moves to the other clamp.
                 for c in tx.connections_of_function(f) {

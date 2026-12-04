@@ -274,10 +274,10 @@ The sample's script ends with Renumber wires on the project, so the sample's num
     strip's; none on both counts as the same) asks for the internal side. **The field** (a device of another location
     where both have one, a cable's core, an interruption point where the supply comes in) asks for the field side.
     Anything else (one of the two has no location) asks for nothing.
-  - *The turn.* A terminal drawn alone, with no connection of any kind, whose facing end is the other side is mirrored
-    across its leads in the same undo step, and with it the terminals of its strip that stand in its row on the page
-    and have no connection either, so that a row faces one way. The symbols read as before; only their ends change
-    places, and nothing else moves.
+  - *The turn.* A terminal drawn alone, with no connection of any kind, whose facing end is the other side turns
+    in the same undo step (`terminal.swap_sides`), and with it the terminals of its strip that stand in its row on the
+    page and have no connection either, so that a row faces one way. Its symbol draws each clamp at its partner's pin
+    (the representation's pin map): the symbol and its texts stay where they stand; only the clamps change places.
   - *No turn.* A terminal that has a connection keeps its turn; a strip segment has side 1 above always (§6.7); a wire
     whose other end asks for nothing turns nothing. The wire then lands where it faces, and what it landed on is
     said. The pick is never run again behind the person's back: a wire that becomes a cable's core later stays on its
@@ -290,7 +290,8 @@ The sample's script ends with Renumber wires on the project, so the sample's num
     *Not built:* the chip at the Wire tool's end under the pointer.
   - *By hand.* Swap sides in a terminal's menu (`terminal.swap_sides`) exchanges the two sides of the selected
     terminals: every wire, core and bridge end on a clamp of side 1 goes to the clamp of side 2 of its level and back,
-    and the symbol is mirrored, so nothing moves on the page and the letters at its ends change places. It puts right
+    and the symbol draws each clamp at its partner's pin, so nothing moves on the page, not its texts, and the
+    letters at its ends change places. It puts right
     a strip that was drawn before this rule or wired against it. Refused in words: a terminal that only a strip
     segment draws (set the strip's Field side in Properties), and a terminal whose wires of one side find no clamp
     each on the other.
@@ -375,8 +376,8 @@ it joins with a connection dot on each.
   number, no row of the wire list (the bridge keeps its bridge row there). The terminal diagram and the Terminal strips
   navigator name it (BR1); the page shows which terminals it joins and prints no name.
 - *Where it stands.* Each terminal of the bridge that the page draws by a representation of its own gives a point on
-  the lead of the clamp the bridge joins there (the connection point its connections name; on -X1021 clamp 0, the
-  upper lead of 1 to 4, which are mirrored, and the lower lead of 5 to 8; a bridge on the bridge shaft, which no symbol
+  the lead of the clamp the bridge joins there (the connection point its connections name; on -X1021 clamp 0, at
+  the lead its symbol draws it at; a bridge on the bridge shaft, which no symbol
   draws, takes the lead of the terminal's lowest side-1 clamp, where `strip.bridge` bridges a terminal without a
   shaft), half way between the terminal's centre and that clamp. Points whose leads leave the same way and lie on one line across them (one height for upright leads, one
   x for turned ones) are one row. A row of two or more is one straight line from its first point to its last in the

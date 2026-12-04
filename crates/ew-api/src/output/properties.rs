@@ -50,6 +50,7 @@ mod inputs;
 mod order;
 mod page_rows;
 mod sections;
+mod signal_rows;
 mod selection;
 pub(crate) use bus_rows::port_words;
 use connection_rows::{ip_ends, potential_defs_at, prop_via};

@@ -23,19 +23,19 @@ page "103" "Motor" reps 15 connections 18 junctions 1 items 1 boxes 0
   rep "-102Q1" cell "103-D3" symbol "ew.iec.contact-no@qet10" variant "A" at 69.809 88.076 mm
     cp "-102Q1:5" at 69.809 88.076 mm wires 1 potential "1L3/103F1:6"
     cp "-102Q1:6" at 69.809 95.905 mm wires 1 potential "1L3/102Q1:6"
-  rep "-X1031:U" cell "103-F2" symbol "ew.iec.terminal@qet10" variant "A" at 54.152 129.829 mm
+  rep "-X1031:U" cell "103-F2" symbol "ew.iec.terminal@qet10" variant "G" at 54.152 129.829 mm
     cp "-X1031:U/a" internal at 54.152 127.219 mm wires 1 potential "1L1/102Q1:2"
     cp "-X1031:U/b" field at 54.152 132.438 mm wires 1 potential "1L1/102Q1:2"
-  rep "-X1031:V" cell "103-F3" symbol "ew.iec.terminal@qet10" variant "A" at 61.981 129.829 mm
+  rep "-X1031:V" cell "103-F3" symbol "ew.iec.terminal@qet10" variant "G" at 61.981 129.829 mm
     cp "-X1031:V/a" internal at 61.981 127.219 mm wires 1 potential "1L2/102Q1:4"
     cp "-X1031:V/b" field at 61.981 132.438 mm wires 1 potential "1L2/102Q1:4"
-  rep "-X1031:W" cell "103-F3" symbol "ew.iec.terminal@qet10" variant "A" at 69.809 129.829 mm
+  rep "-X1031:W" cell "103-F3" symbol "ew.iec.terminal@qet10" variant "G" at 69.809 129.829 mm
     cp "-X1031:W/a" internal at 69.809 127.219 mm wires 1 potential "1L3/102Q1:6"
     cp "-X1031:W/b" field at 69.809 132.438 mm wires 1 potential "1L3/102Q1:6"
-  rep "-X1031:PE" cell "103-F4" symbol "ew.iec.terminal-pe@qet10" variant "A" at 85.467 129.829 mm
+  rep "-X1031:PE" cell "103-F4" symbol "ew.iec.terminal-pe@qet10" variant "G" at 85.467 129.829 mm
     cp "-X1031:PE/a" internal at 85.467 127.219 mm wires 1 potential "PE"
     cp "-X1031:PE/b" field at 85.467 132.438 mm wires 1 potential "PE"
-  rep "-X1031:SH" cell "103-F5" symbol "ew.iec.terminal-pe@qet10" variant "A" at 93.295 129.829 mm
+  rep "-X1031:SH" cell "103-F5" symbol "ew.iec.terminal-pe@qet10" variant "G" at 93.295 129.829 mm
     cp "-X1031:SH/a" internal at 93.295 127.219 mm wires 2 potential "PE"
     cp "-X1031:SH/b" field at 93.295 132.438 mm wires 1 potential "PE"
   rep "-103W2" cell "103-G5" symbol "ew.iec.pe@qet10" variant "A" at 103.733 140.267 mm

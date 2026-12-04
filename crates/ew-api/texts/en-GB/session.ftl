@@ -786,6 +786,7 @@ via-plc-station = its PLC station
 via-plc-address-auto = automatic, from the module's place in its station
 via-plc-output = PLC output { $p0 }
 via-no-plc-output = no PLC output yet
+via-signal = the way of its signal from the card
 via-plug = its plug
 via-valve-part = the valve's part
 via-medium-definition-at = medium defined at { $p0 }

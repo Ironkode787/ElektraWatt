@@ -191,6 +191,8 @@ pub enum Category {
     Cable,
     /// The PLC aspects.
     Plc,
+    /// The way of a traced signal the selection lies on (doc 10-window "Following a signal").
+    Signal,
     /// The assembly aspect.
     Assembly,
     /// With what a bus page draws a device (doc 10 §2.7).
@@ -203,7 +205,7 @@ pub enum Category {
 
 impl Category {
     /// Every category in display order.
-    pub const ALL: [Category; 19] = [
+    pub const ALL: [Category; 20] = [
         Category::Place,
         Category::Identity,
         Category::Part,
@@ -219,6 +221,7 @@ impl Category {
         Category::Terminal,
         Category::Cable,
         Category::Plc,
+        Category::Signal,
         Category::Assembly,
         Category::BusSymbol,
         Category::Other,
@@ -243,6 +246,7 @@ impl Category {
             Category::Terminal => "terminal",
             Category::Cable => "cable",
             Category::Plc => "plc",
+            Category::Signal => "signal",
             Category::Assembly => "assembly",
             Category::BusSymbol => "bus_symbol",
             Category::Other => "other",

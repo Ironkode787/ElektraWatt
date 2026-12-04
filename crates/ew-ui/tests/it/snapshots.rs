@@ -1734,7 +1734,7 @@ fn the_wire_marker_row(dev: &ew_render2d::gpu::HeadlessDevice, failures: &mut Ve
         let (mut h, recorder, tmp) = main_window(theme, "comfortable");
         act(&mut h, "page.goto", json!({"folio": "102"}));
         support::wait_for_page(&mut h);
-        let wire = support::wire_between(&h, "-102F1:2", "-X1021:1/b");
+        let wire = support::wire_between(&h, "-102F1:2", "-X1021:1/a");
         act(&mut h, "select.set", json!({"ids": [wire]}));
         act(&mut h, "props.show", json!({"on": true}));
         dismiss_toasts(&mut h);

@@ -600,7 +600,7 @@ impl ShellModel {
     }
 
     /// `terminal.swap_sides` (Swap sides, doc 08 §6.3): the selected terminals' sides change places, their wires
-    /// changing clamp and their symbols mirrored, nothing on the page moving; one undo step.
+    /// changing clamp and their symbols drawing each clamp at the other pin, nothing on the page moving; one undo step.
     pub(crate) fn act_terminal_swap_sides(&mut self) -> Outcome {
         let Some(found) = self.selected_terminals() else {
             return Outcome::refused(key!("reason-bridge-selection"));

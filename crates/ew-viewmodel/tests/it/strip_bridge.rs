@@ -973,7 +973,7 @@ fn se13_take_out_of_the_bridge() {
     assert!(!s.can_undo(), "one undo took the removal and the join back");
 }
 
-/// Swap sides on -X1021:5 (doc 08 §6.3): its wires change clamp, its symbol is mirrored, and nothing on the page
+/// Swap sides on -X1021:5 (doc 08 §6.3): its wires change clamp, its symbol draws each clamp at the other pin, and nothing on the page
 /// moves: every wire still ends where the page drew it; one undo takes it back.
 #[test]
 fn swap_sides_changes_the_clamps_and_moves_nothing() {
