@@ -196,8 +196,8 @@ the edges. The part says which pins it has and where they stand.
    no lower than its pin names need, and the status line says so. **Centre the pins** in the box's right-click menu
    centres them without a resize. The pin names of the top and bottom sides are turned a quarter, reading from bottom
    to top; those of the left and right sides are horizontal.
-4. To change the box of a device already drawn, choose **Arrange its box…** in its menu. Save's card names each box of
-   the part it draws anew, and its Apply redraws them.
+4. To change the box of a device already drawn, choose **Arrange its box…** in its menu. Where boxes of the part are
+   drawn already, Save asks first and names each box it draws anew, and **Save and change** redraws them.
 
 ## A part drawn with your own symbol
 

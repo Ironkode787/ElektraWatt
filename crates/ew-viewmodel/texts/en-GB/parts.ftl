@@ -110,9 +110,10 @@ part-choose-empty = No part matches “{ $p0 }”
 part-choose-nothing = No part to choose; change the search.
 part-edit-fork-note = Saving creates a project copy of this part; the library is not changed
 
-# The part card in the Preview tab: the field diff, the devices and the parts list rows.
+# What a part's change changes, in the Preview tab and in Save's question: the field diff, the devices and the parts
+# list rows.
 part-card-field = { $p0 }: { $p1 } → { $p2 }
-# The lead of the card of a Save of his own parts that this project holds: nothing is saved before Apply.
+# The lead of Save's question for his own parts that this project holds: nothing is saved before Save and change.
 part-save-lead = { $p0 ->
     [one] Nothing is saved yet: Save and change writes { $p1 } to My parts; Cancel writes nothing.
    *[other] Nothing is saved yet: Save and change writes these { $p0 } parts to My parts; Cancel writes nothing: { $p1 }.
