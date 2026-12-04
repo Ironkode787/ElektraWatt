@@ -97,8 +97,8 @@ plc-count-channels = { $p0 ->
        *[other] { $p0 } kanalen
     }
 plc-count-tags = { $p0 ->
-        [one] 1 tag
-       *[other] { $p0 } tags
+        [one] 1 kenmerk
+       *[other] { $p0 } kenmerken
     }
 plc-count-by-address = { $p0 ->
         [one] waarvan 1 genoemd naar zijn adres, omdat zijn kanaal geen symboolnaam heeft
