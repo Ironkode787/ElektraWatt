@@ -210,6 +210,20 @@ pub struct CataloguePart {
     pub accessories: Vec<CatalogueAccessory>,
     /// The part's variants: (key, name, number), in the part's order; empty for a part without variants.
     pub variants: Vec<(String, String, String)>,
+    /// The levels of a terminal part ([`part_levels`]); 1 for any other part.
+    pub levels: u8,
+}
+
+/// How many levels a terminal part has: the levels its pins carry (a pin without one is on level 1), at least 1. The
+/// one reading of a part's levels: a page draws a terminal once per level, and Place lays a block of that many symbols.
+pub fn part_levels(part: &Part) -> u8 {
+    if part.kind != PartKind::Terminal {
+        return 1;
+    }
+    let mut seen: Vec<u8> = part.cp_pattern.iter().map(|c| c.level.unwrap_or(1)).collect();
+    seen.sort_unstable();
+    seen.dedup();
+    u8::try_from(seen.len()).unwrap_or(u8::MAX).max(1)
 }
 
 /// One accessory of a catalogue part ([`CataloguePart::accessories`]), as the file spells its words.
@@ -856,6 +870,7 @@ fn catalogue_part(
                 )
             })
             .collect(),
+        levels: part_levels(part),
     })
 }
 
@@ -1300,14 +1315,7 @@ impl Session {
         let mut list = ew_dl::DisplayList::new();
         let (mut x, mut height) = (0i64, 0i64);
         // A terminal of several levels is drawn once per level, as a page draws each level passing through on its own.
-        let levels = if part.kind == ew_schema::PartKind::Terminal {
-            let mut seen: Vec<u8> = part.cp_pattern.iter().map(|c| c.level.unwrap_or(1)).collect();
-            seen.sort_unstable();
-            seen.dedup();
-            seen.len().max(1)
-        } else {
-            1
-        };
+        let levels = usize::from(part_levels(part));
         for entry in (part.function_template.iter()).flat_map(|e| std::iter::repeat_n(e, levels)) {
             let Some(def) = symbol_of(entry) else {
                 continue;

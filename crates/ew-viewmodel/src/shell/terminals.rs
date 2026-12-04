@@ -70,10 +70,10 @@ fn kind_parts<'a>(cat: &'a PlaceCatalogue, kind: &'a CatalogueSymbol) -> impl It
     (0..cat.parts.len()).filter(move |&i| part_fndef(cat, i) == Some(kind.fndef_key.as_str()))
 }
 
-/// Whether the catalogue's part `i` is a terminal of two levels: its category's level word says so (`2Level`, as
-/// `1Level` says one), the word Terminal…'s Levels 2 proposes a part by.
+/// Whether the catalogue's part `i` is a terminal of two levels (its pins carry two), the part Terminal…'s Levels 2
+/// proposes.
 fn two_level_part(cat: &PlaceCatalogue, i: usize) -> bool {
-    cat.parts[i].words.iter().any(|w| w == "2Level")
+    cat.parts[i].levels == 2
 }
 
 /// Whether the catalogue's part `i` is one Terminal… offers for kind `kind` with `levels` levels: of the kind (a held part
@@ -492,9 +492,9 @@ impl ShellModel {
         }
         let mut params = Map::new();
         params.insert("strip".into(), Value::String(strip));
-        params.insert("count".into(), Value::from(count * u32::from(levels)));
+        params.insert("count".into(), Value::from(count));
+        params.insert("levels".into(), Value::from(levels));
         params.insert("spacing".into(), Value::from(spacing));
-        self.tools.row_levels = levels;
         // Kept between sessions, a user setting.
         if self.settings.terminal_spacing != Some(spacing) {
             self.settings.terminal_spacing = Some(spacing);
@@ -859,8 +859,8 @@ impl ShellModel {
         if more == 0 {
             return;
         }
-        // The levels of this row (Terminal… sets them before it arms the tool).
-        let levels = std::mem::replace(&mut self.tools.row_levels, 1);
+        // The levels of each block of this row (arming the tool sets them).
+        let levels = self.tools.row_levels;
         let start = cursor(self).map(|c| c.saturating_sub(1));
         for _ in 0..more {
             if self.send_tool(&CanvasEvent::Activate) != Outcome::Done {
@@ -872,8 +872,8 @@ impl ShellModel {
             // The row is counted from its first terminal alone.
             let _ = rest(self);
         }
-        if levels == 2 {
-            self.join_row_in_pairs(first.as_deref());
+        if levels > 1 {
+            self.join_row_in_blocks(first.as_deref(), levels);
         }
         // The selection is the row's terminals and nothing else.
         self.tools.placed = false;
@@ -902,19 +902,23 @@ impl ShellModel {
         }
         self.tools.before_commit = first;
         self.tools.row_steps = start.zip(cursor(self));
-        if let Some(select) = crate::tools::tool_named("select") {
+        // One block of a part's levels is one terminal placed: the tool stays for the next, as after a terminal of one
+        // level.
+        if more + 1 > u32::from(levels)
+            && let Some(select) = crate::tools::tool_named("select")
+        {
             self.tools.tool = select;
             self.tool_epoch = self.tool_epoch.wrapping_add(1);
             self.announce_tool();
         }
     }
 
-    /// A Terminal… row of two levels (doc 08 §6.3): the terminals the row laid (those not on the page in `before`), in
-    /// their order on the strip, join in pairs, the second of each the first's next level (`rep.join_device`), so each
-    /// pair is one terminal whose levels print the two numbers (1 and 2, 3 and 4 …). The second ones first give up
-    /// their part, in one `fields.set`: the block keeps the first's, and a part of two levels on the second would
-    /// refuse the join.
-    fn join_row_in_pairs(&mut self, before: Option<&PageTables>) {
+    /// A row of blocks of `levels` levels (doc 08 §6.3): the terminals the row laid (those not on the page in
+    /// `before`), in their order on the strip, join in blocks of that many, each after the first the block's next level
+    /// (`rep.join_device`), so each block is one terminal whose levels print their numbers (1 and 2, 3 and 4 …). The
+    /// others first give up their part, in one `fields.set`: the block keeps the first's, and a part of several levels
+    /// on another would refuse the join.
+    fn join_row_in_blocks(&mut self, before: Option<&PageTables>, levels: u8) {
         let Some(tables) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
             return;
         };
@@ -938,13 +942,13 @@ impl ShellModel {
             .collect();
         drop(q);
         laid.sort_unstable();
-        let pairs: Vec<(Uuid, Uuid)> = laid.as_chunks::<2>().0.iter().map(|p| (p[0].1, p[1].2)).collect();
-        let parted: Vec<String> = laid
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .filter(|p| p[1].3)
-            .map(|p| p[1].1.to_string())
+        let blocks = laid.chunks_exact(usize::from(levels));
+        let pairs: Vec<(Uuid, Uuid)> = blocks
+            .clone()
+            .flat_map(|b| b[1..].iter().map(|t| (b[0].1, t.2)))
+            .collect();
+        let parted: Vec<String> = blocks
+            .flat_map(|b| b[1..].iter().filter(|t| t.3).map(|t| t.1.to_string()))
             .collect();
         if !parted.is_empty() {
             let params = json!({"kind": "device", "targets": parted, "path": "parts", "value": []});

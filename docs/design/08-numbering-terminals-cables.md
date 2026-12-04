@@ -177,8 +177,11 @@ A `WireNumberingScheme` holds format groups, an order, a counter scope and an on
   - *A row of blocks* (0.3.5). Draw ▸ Place ▸ Terminal…'s Levels 2 (`tool.place_terminal`'s `levels`) lays each
     terminal of the row as a block: two symbols side by side, numbered on (1 and 2, 3 and 4 …), the second of each pair joined into
     the first as above after it gave up its part, all in one undo step; How many counts the blocks. The form then
-    proposes a part of two levels, one whose category's level word is `2Level`: the starter part EW-GEN-TRM-3, a
-    feed-through terminal whose CP pattern gives clamps a and b on level 1 and on level 2.
+    proposes a part of two levels, one whose CP pattern carries two: the starter part EW-GEN-TRM-3, a feed-through
+    terminal whose CP pattern gives clamps a and b on level 1 and on level 2.
+  - *A part of several levels.* A terminal part's levels are the levels its CP pattern carries. Placed from the Device
+    browser, the picker or Terminal…, each terminal of such a part is laid as a block of that many symbols side by side,
+    joined as above, whatever Levels says; one click lays one block and the Place tool stays for the next.
   - *What prints.* The symbol that draws a level prints that level's designation (or the function text, by
     `label_mode`); a wire end at a level's CP reads `-X1:2/a`; the terminal diagram has a row per level (§6.9) with the
     level's designation, its level in the Level column (empty for a terminal of one level), potential, sides, bridge

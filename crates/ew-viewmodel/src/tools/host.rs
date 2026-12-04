@@ -171,9 +171,9 @@ pub(crate) struct ToolHost {
     /// The history entries a Terminal… row laid with one click, `(first, end)` cursor positions: Undo at `end` takes the
     /// row back whole and Redo at `first` lays it again whole; forgotten at the next other commit.
     pub row_steps: Option<(usize, usize)>,
-    /// The levels of each terminal of the next Terminal… row (its Levels, 1 or 2): with 2, the row's terminals join in
-    /// pairs, the second of each the first's next level (doc 08 §6.3). Set before the Place tool is armed and kept
-    /// until a row of more than one terminal takes it, past a tool that ended without one.
+    /// The levels of each terminal the armed Place tool lays (Terminal…'s Levels, else the levels of the terminal part
+    /// placed): with more than one, the terminals it lays join in blocks of that many, each after the first the block's
+    /// next level (doc 08 §6.3). Set each time the Place tool is armed.
     pub row_levels: u8,
     /// The line under Terminal…'s Part after a choice of Kind or Levels replaced a part that was not of them;
     /// cleared by the next choice and when the form opens.

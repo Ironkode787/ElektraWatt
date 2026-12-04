@@ -323,6 +323,10 @@ impl ShellModel {
         let terminal = row.terminal
             || p.contains_key("strip")
             || TERMINAL_DESIGNATION.iter().any(|k| p.contains_key(*k));
+        // A terminal part of several levels is placed as a block of as many symbols, one per level.
+        let levels = part_copy
+            .and_then(|c| cat.parts.iter().find(|r| r.copy == c))
+            .map_or(1, |r| r.levels);
         let target = match (pick, part) {
             (Pick::Function(function, _), _) => PlaceTarget::Function { function },
             (Pick::Join(j, _), _) => PlaceTarget::Join {
@@ -352,12 +356,12 @@ impl ShellModel {
                 PlaceTarget::NewDevice { letter }
             }
         };
-        self.arm_place_tool(shape, target, p, copies, (part_variants, chosen_variant))
+        self.arm_place_tool(shape, target, p, copies, (part_variants, chosen_variant), levels)
     }
 
     /// Arms the Place tool with `shape` for `target`: its autoconnect hints, the Join chooser where the symbol's FnDef
-    /// can be an auxiliary function, a Terminal… row's count and spacing; a part's function that a device of the part
-    /// has unplaced fills that device.
+    /// can be an auxiliary function, a Terminal… row's count, levels and spacing (a terminal part of `part_levels`
+    /// levels lays blocks of that many); a part's function that a device of the part has unplaced fills that device.
     fn arm_place_tool(
         &mut self,
         shape: Arc<SymbolShape>,
@@ -365,6 +369,7 @@ impl ShellModel {
         p: &Map<String, Value>,
         copies: Vec<Value>,
         (part_variants, chosen_variant): (Vec<(String, String, String)>, Option<String>),
+        part_levels: u8,
     ) -> Outcome {
         self.tools.picker = None;
         let autoconnect = self.page_autoconnects();
@@ -378,12 +383,20 @@ impl ShellModel {
             PlaceTarget::Part { part, template, .. } => part.parse::<Uuid>().ok().map(|p| (p, *template)),
             _ => None,
         };
-        // A terminal row of Terminal… (`count`): one click lays them all.
-        let row = match &target {
-            PlaceTarget::Terminal { .. } => p.get("count").and_then(Value::as_u64).unwrap_or(1),
-            _ => 1,
+        // A terminal row of Terminal… (`count` blocks of `levels`): one click lays them all; a terminal part of several
+        // levels is a block of its levels wherever it is placed from.
+        let (blocks, levels) = match &target {
+            PlaceTarget::Terminal { .. } => {
+                let given = p.get("levels").and_then(Value::as_u64);
+                let given = given.and_then(|l| u8::try_from(l).ok()).unwrap_or(1);
+                let blocks = p.get("count").and_then(Value::as_u64).unwrap_or(1);
+                (blocks, if part_levels > 1 { part_levels } else { given.max(1) })
+            }
+            _ => (1, 1),
         };
-        let row = u32::try_from(row).unwrap_or(1).clamp(1, TERMINAL_ROW_MAX);
+        let most = TERMINAL_ROW_MAX / u32::from(levels);
+        let row = u32::try_from(blocks).unwrap_or(1).clamp(1, most) * u32::from(levels);
+        self.tools.row_levels = levels;
         // The spacing Terminal… gave; else a strip drawn on the page keeps its pitch; else a pick's step.
         let pitch = match &target {
             PlaceTarget::Terminal { strip, .. } => self.strip_pitch(strip),

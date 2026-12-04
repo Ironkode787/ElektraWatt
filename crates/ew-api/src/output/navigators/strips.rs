@@ -310,7 +310,8 @@ fn derived_rows(q: &Q, strip: Id<Device>, terminals: &[Uuid]) -> Vec<DerivedRow>
             .unwrap_or_else(|| text!("strips-accessory"))
     };
     let last = terminals.len().checked_sub(1);
-    let index_of = |t: Id<Device>| terminals.iter().position(|x| *x == t.as_uuid());
+    // A terminal of several levels has a row per level: what stands after it stands after its last.
+    let index_of = |t: Id<Device>| terminals.iter().rposition(|x| *x == t.as_uuid());
     let mut out = Vec::new();
     let mut closing = None;
     let bracket = ew_derive::strip_bracket(q, device).filter(|b| {
