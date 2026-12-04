@@ -227,7 +227,7 @@ fn pilot_steps(dir: &Path) -> Vec<(&'static str, Value)> {
         ("props.set", json!({"row": "device/parts[0].qty", "value": "2"})),
         (
             "props.set",
-            json!({"row": "device/tech_data", "value": "[{\"key\":\"curve\",\"value\":\"C\"}]"}),
+            json!({"row": "device/derived.tech.rated_current", "value": "10 A"}),
         ),
         ("select.set", json!({"refs": ["tag:-102F1"]})),
         (

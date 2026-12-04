@@ -208,9 +208,13 @@ fn tech_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
     keys.into_iter()
         .map(|key| {
             let own = dev.tech_data.iter().find(|t| t.key.as_str() == key);
-            let of_part = part
-                .as_ref()
-                .and_then(|p| p.item.tech_data.iter().find(|t| t.key.as_str() == key).map(|t| (p, t)));
+            let of_part = part.as_ref().and_then(|p| {
+                p.item
+                    .tech_data
+                    .iter()
+                    .find(|t| t.key.as_str() == key)
+                    .map(|t| (p, t))
+            });
             let one = |text: String| RowValue::One {
                 json: Value::String(text.clone()),
                 text,

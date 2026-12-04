@@ -30,8 +30,16 @@ fn clamps(s: &ShellModel) -> Vec<String> {
         let Anchor::Beyond { towards } = anchor else {
             panic!("{text}: {anchor:?}");
         };
-        assert_eq!((at.0, towards.0), (v[0].0.0, v[0].0.0), "{text}: on the lead's line");
-        let away = if i == 0 { towards.1 < at.1 } else { towards.1 > at.1 };
+        assert_eq!(
+            (at.0, towards.0),
+            (v[0].0.0, v[0].0.0),
+            "{text}: on the lead's line"
+        );
+        let away = if i == 0 {
+            towards.1 < at.1
+        } else {
+            towards.1 > at.1
+        };
         assert!(away, "{text}: beyond its end, away from the terminal");
     }
     v.into_iter().map(|(_, t, _)| t).collect()

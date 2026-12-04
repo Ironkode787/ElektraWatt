@@ -131,7 +131,10 @@ fn a_click_on_a_lamps_body_takes_its_pin_that_carries_a_wire() {
     let holds = (body[0].min(body[2])..=body[0].max(body[2])).contains(&q.0)
         && (body[1].min(body[3])..=body[1].max(body[3])).contains(&q.1);
     assert!(holds, "{body:?} {q:?}");
-    assert!((x2.at.1 - q.1).abs() > 2_645_833, "X2 is more than a grid step away");
+    assert!(
+        (x2.at.1 - q.1).abs() > 2_645_833,
+        "X2 is more than a grid step away"
+    );
     done(&mut s, "tool.wire", json!({}));
     let q = sheet(&s, q);
     for a in ["canvas.pointer", "canvas.press", "canvas.release"] {

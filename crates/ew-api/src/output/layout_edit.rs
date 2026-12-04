@@ -1794,7 +1794,13 @@ impl Session {
             // A technical value of a device, typed in its own row: the device's own, an empty text its part's again.
             ("device", tech) if tech.starts_with("tech.") => {
                 let key = tech.trim_start_matches("tech.");
-                let list = match super::properties::tech_data_with(self, &q, Id::from_uuid(edit.target), key, text) {
+                let list = match super::properties::tech_data_with(
+                    self,
+                    &q,
+                    Id::from_uuid(edit.target),
+                    key,
+                    text,
+                ) {
                     Ok(list) => list,
                     Err(t) => return invalid(t),
                 };

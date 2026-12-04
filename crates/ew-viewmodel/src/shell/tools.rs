@@ -2038,6 +2038,11 @@ pub(crate) fn command_error_words(e: &CmdError) -> String {
 
 /// The keys [`command_error_text`] renders a command error by, one per reason: a test checks each has its
 /// text in both languages with the same arguments.
+/// Whether two rectangles overlap or touch (a shared edge or corner counts).
+fn touch(a: Rect, b: Rect) -> bool {
+    a.min().x <= b.max().x && b.min().x <= a.max().x && a.min().y <= b.max().y && b.min().y <= a.max().y
+}
+
 #[cfg(test)]
 const COMMAND_ERROR_KEYS: &[&str] = &[
     "error-command-unknown",
@@ -2451,9 +2456,4 @@ mod ft779 {
         assert!(strings::set_locale("en"));
         assert_eq!(nl, "op een gegenereerde pagina kan niets worden geplakt");
     }
-}
-
-/// Whether two rectangles overlap or touch (a shared edge or corner counts).
-fn touch(a: Rect, b: Rect) -> bool {
-    a.min().x <= b.max().x && b.min().x <= a.max().x && a.min().y <= b.max().y && b.min().y <= a.max().y
 }

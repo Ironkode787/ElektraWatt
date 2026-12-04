@@ -983,7 +983,7 @@ pub(super) fn one_free_text(m: &ShellModel) -> Result<(), Text> {
 pub(super) fn two_strip_terminals(m: &ShellModel) -> Result<(), Text> {
     // A writable project, not an editable page (the selection may be records).
     writable(m)?;
-    m.bridge_command().map(|_| ()).map_err(Into::into)
+    m.bridge_command().map(|_| ())
 }
 
 /// The strip editor's gestures: a writable project with the Terminal strips navigator open and focused

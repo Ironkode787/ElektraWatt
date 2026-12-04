@@ -1176,8 +1176,13 @@ impl Session {
 
     /// A technical value's text as its JSON form.
     fn tech_value(&self, key: &str, t: &str) -> Result<TechVal, DraftMessage> {
-        self.read_tech_value(t)
-            .map_err(|why| message(&format!("tech:{key}"), key!("error-part-tech-value"), &[key, &why]))
+        self.read_tech_value(t).map_err(|why| {
+            message(
+                &format!("tech:{key}"),
+                key!("error-part-tech-value"),
+                &[key, &why],
+            )
+        })
     }
 
     /// A technical value as a person types it, the one rule of a part's and a device's (doc 07 §2.5): a text that
@@ -1197,7 +1202,9 @@ impl Session {
             })?;
             serde_json::from_value(parsed).map_err(|e| e.to_string())
         } else {
-            Ident::from_input(t).map(TechVal::Ident).map_err(|e| e.to_string())
+            Ident::from_input(t)
+                .map(TechVal::Ident)
+                .map_err(|e| e.to_string())
         }
     }
 

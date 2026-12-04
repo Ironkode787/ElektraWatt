@@ -626,19 +626,21 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
             "group \"For your information\"",
             "kind \"2 × Label kept as a frozen tag\"",
             "kind \"2 × Tag deviates from the scheme\"",
+            // EW-CORE-086: the imported project's potentials have no voltage.
+            "kind \"1 × Not judged\"",
             "kind \"1 × Font substituted\"",
             "kind \"1 × Default folio-index formula\"",
-            "kind \"1 × Unlabelled element, tag synthesised\"",
         ]
     );
     let report = ["messages scheme", "row level 2 rule"];
     assert_eq!(
         lines_of(&imported, &report),
         [
-            "messages scheme \"Migration report\" errors 0 warnings 7 infos 7 waived 0 pending 0",
+            "messages scheme \"Migration report\" errors 0 warnings 7 infos 8 waived 0 pending 0",
             "row level 2 rule \"EW-CORE-041 Device without part\" badge \"4\" expanded",
             "row level 2 rule \"EW-IMP-119 Element without function semantics\" badge \"1\" expanded",
             "row level 2 rule \"EW-POT-009 Unconnected CP\" badge \"2\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-CORE-086 Not judged\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-006 Font substituted\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-103 Label kept as a frozen tag\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-117 Default folio-index formula\" badge \"1\" expanded",
@@ -649,13 +651,14 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
     // Step 4: the return wire drawn, the Messages pane on the project's own scheme, and EW-POT-009 gone.
     assert_eq!(
         lines_of(&wired, &["messages scheme", "row level 2 rule \"EW-POT-009"]),
-        ["messages scheme \"Drafting\" errors 0 warnings 1 infos 7 waived 0 pending 4"]
+        ["messages scheme \"Drafting\" errors 0 warnings 1 infos 8 waived 0 pending 4"]
     );
     assert_eq!(
         lines_of(&end, &report),
         [
-            "messages scheme \"Migration report\" errors 0 warnings 1 infos 7 waived 0 pending 0",
+            "messages scheme \"Migration report\" errors 0 warnings 1 infos 8 waived 0 pending 0",
             "row level 2 rule \"EW-IMP-119 Element without function semantics\" badge \"1\" expanded",
+            "row level 2 rule \"EW-CORE-086 Not judged\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-006 Font substituted\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-103 Label kept as a frozen tag\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-117 Default folio-index formula\" badge \"1\" expanded",

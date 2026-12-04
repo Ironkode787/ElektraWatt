@@ -7,7 +7,7 @@ judge and what to do:
   those devices, and each other device without a location. A terminal takes its strip's location and a device of a
   parent its parent's, so neither is named for itself; a cable, an earth connection and a device with neither a symbol
   nor a part are not named.
-- **A voltage**: a project that draws connections and none of whose potentials has a voltage, once for the project.
+- **A voltage**: a project that draws wires and none of whose potentials has a voltage, once for the project.
 
 ## Why
 

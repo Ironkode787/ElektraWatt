@@ -604,6 +604,7 @@ pub fn own_breaker(s: &ew_api::Session, amps: &str) -> (String, serde_json::Valu
         {"key": "rated_current", "value": {"value": amps, "unit": "A"}},
     ]);
     let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
-    doc["sha256"] = serde_json::json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    doc["sha256"] =
+        serde_json::json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
     (id.to_string(), doc)
 }

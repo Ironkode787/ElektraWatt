@@ -372,7 +372,12 @@ fn the_approved_fixture_passes_the_gate() {
     let (_base, _, s, integrity) = approved_copy("gate");
     let gate = s.release_gate(LABEL, &integrity).expect("the gate runs");
     assert!(gate.passes(), "{:#?}", gate.report.findings);
-    let others: Vec<_> = gate.report.findings.iter().filter(|f| f.rule != "EW-CORE-086").collect();
+    let others: Vec<_> = gate
+        .report
+        .findings
+        .iter()
+        .filter(|f| f.rule != "EW-CORE-086")
+        .collect();
     assert!(others.is_empty(), "{others:#?}");
     s.close();
 }

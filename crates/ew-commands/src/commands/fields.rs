@@ -380,7 +380,8 @@ impl Command for SetFields {
 
 /// Whether the edit sets a device's parts (its part uses, or the part of one).
 fn sets_parts(e: &SetFields) -> bool {
-    e.kind == KindName::Device && (e.path == "parts" || (e.path.starts_with("parts[") && e.path.ends_with("].part")))
+    e.kind == KindName::Device
+        && (e.path == "parts" || (e.path.starts_with("parts[") && e.path.ends_with("].part")))
 }
 
 /// A page of `targets` whose kind this command moves away from `panel_layout` (judged on the

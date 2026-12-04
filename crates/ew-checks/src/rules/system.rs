@@ -85,7 +85,7 @@ pub const NOT_JUDGED: RuleMeta = RuleMeta {
 ///   and one per other device without one (target the device, discriminator `location`). A terminal and a child-tag
 ///   device take their strip's or parent's, a cable runs between locations, an earth connection is nothing to mount,
 ///   and a device with neither a function nor a part is nothing yet: none of them is named for itself.
-/// - **A voltage**: a project that draws connections and none of whose potential definitions gives a voltage, one
+/// - **A voltage**: a project that draws wires and none of whose potential definitions gives a voltage, one
 ///   finding for the project (no target, discriminator `voltage`); the voltage is set by Draw ▸ Connect ▸ Define
 ///   potential….
 ///
@@ -113,7 +113,11 @@ impl Rule for NotJudged {
 
 /// The voltage finding of [`NotJudged`].
 fn without_voltage(q: &Q) -> Option<Finding> {
-    let drawn = q.connections().iter().next().is_some();
+    // A wire or a core joins electrical potentials; a bus line or a tube has no voltage to judge.
+    let drawn = q
+        .connections()
+        .iter()
+        .any(|(_, c)| matches!(c.kind, ew_schema::ConnectionKind::Wire | ew_schema::ConnectionKind::Core(_)));
     let voltage = q
         .table::<ew_schema::PotentialDef>()
         .iter()
@@ -149,7 +153,9 @@ fn wants_location(q: &Q, d: &Device) -> bool {
         && d.tag.scheme != TagScheme::Child
         && d.aspects.cable.is_none()
         && !ew_derive::layout::is_earth_connection(q, d)
-        && (d.aspects.strip.is_some() || !d.parts.is_empty() || q.idx().functions_of_device(d.id).next().is_some())
+        && (d.aspects.strip.is_some()
+            || !d.parts.is_empty()
+            || q.idx().functions_of_device(d.id).next().is_some())
 }
 
 /// The location findings of [`NotJudged`].
@@ -194,16 +200,28 @@ fn without_location(q: &Q) -> Vec<Finding> {
                 .arg("form", "page")
                 .arg("page", folio)
                 .arg("devices", crate::rules::listed(shown))
-                .arg("more", if more > 0 { more.to_string() } else { "none".to_owned() })
+                .arg(
+                    "more",
+                    if more > 0 {
+                        more.to_string()
+                    } else {
+                        "none".to_owned()
+                    },
+                )
                 .arg("rules", rules.clone()),
         );
     }
     for (name, device) in alone {
         out.push(
-            Finding::new(&NOT_JUDGED, [Target::new(Kind::Device, device)], "location", name.clone())
-                .arg("form", "device")
-                .arg("device", name)
-                .arg("rules", rules.clone()),
+            Finding::new(
+                &NOT_JUDGED,
+                [Target::new(Kind::Device, device)],
+                "location",
+                name.clone(),
+            )
+            .arg("form", "device")
+            .arg("device", name)
+            .arg("rules", rules.clone()),
         );
     }
     out

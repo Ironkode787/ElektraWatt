@@ -28,7 +28,11 @@ fn row(s: &ew_api::Session, key: &str) -> Option<(String, bool)> {
 }
 
 /// The command of typing `text` into -102F1's technical row `key`.
-fn typed(s: &ew_api::Session, key: &str, text: &str) -> Result<ew_api::AnyCommand, ew_api::output::LayoutEditError> {
+fn typed(
+    s: &ew_api::Session,
+    key: &str,
+    text: &str,
+) -> Result<ew_api::AnyCommand, ew_api::output::LayoutEditError> {
     let f1 = s.resolve_reference("tag:-102F1").expect("-102F1");
     s.layout_edit(&LayoutEdit {
         kind: "device".into(),
@@ -56,7 +60,11 @@ fn a_devices_technical_values_are_rows_of_their_own() {
     assert_eq!(row(&s, "power"), Some((String::new(), true)));
     let sheet = s.property_sheet(&[s.resolve_reference("tag:-102F1").expect("-102F1")]);
     assert!(
-        !sheet.sections.iter().flat_map(|x| &x.rows).any(|r| r.path.starts_with("tech_data")),
+        !sheet
+            .sections
+            .iter()
+            .flat_map(|x| &x.rows)
+            .any(|r| r.path.starts_with("tech_data")),
         "the stored list is no row of raw data"
     );
     // Typed with its unit: the device's own value.

@@ -25,8 +25,7 @@ fn located_project() -> Fx {
     fx.rec_mut(&us(0x203))["structure"] = json!({"location": us(LOC)});
     fx.drawn_device(0x204, "K", Some(4), P2);
     fx.rec_mut(&us(0x204))["structure"] = json!({"location": "none"});
-    fx.strip(0x300, 1)
-        .with("structure", json!({"location": us(LOC)}));
+    fx.strip(0x300, 1).with("structure", json!({"location": us(LOC)}));
     fx.drawn_terminal(0x301, 0x300, "1", 0x401, P1, [0, 50_000_000]);
     fx
 }
@@ -48,8 +47,14 @@ fn a_page_without_a_location_names_the_devices_that_take_theirs_from_it() {
          layout, and the check does not judge them for Unplaced device (EW-LAY-001). Give the page a location in its \
          Properties."
     );
-    assert_eq!(page.page, Some(ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(P1))));
-    let device = f.iter().find(|f| f.targets.len() == 1).expect("the device's finding");
+    assert_eq!(
+        page.page,
+        Some(ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(P1)))
+    );
+    let device = f
+        .iter()
+        .find(|f| f.targets.len() == 1)
+        .expect("the device's finding");
     assert_eq!(targets(device), vec![dev_key(0x204)]);
     assert_eq!(
         device.message(),
@@ -102,7 +107,10 @@ fn a_project_without_a_voltage_names_the_checks_that_need_one() {
         "No potential of the project has a voltage, so the check does not judge it for Coil voltage (EW-FL-009). Set \
          the voltage of the supply's potentials with Draw ▸ Connect ▸ Define potential… at each."
     );
-    assert!(findings_of(&wired(Some(json!({"name": "P"}))).build(), RULE).len() == 1, "a name alone sets no voltage");
+    assert!(
+        findings_of(&wired(Some(json!({"name": "P"}))).build(), RULE).len() == 1,
+        "a name alone sets no voltage"
+    );
     assert!(findings_of(&wired(Some(json!({"voltage": "24"}))).build(), RULE).is_empty());
     assert!(findings_of(&Fx::base().build(), RULE).is_empty());
 }

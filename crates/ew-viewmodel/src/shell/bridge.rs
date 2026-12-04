@@ -203,7 +203,12 @@ impl ShellModel {
             let device = |f: &str| q.functions().get(f.parse().ok()?)?.device.map(|d| d.as_uuid());
             let (a, b) = (device(&ends[0].0), device(&ends[1].0));
             let named = project.session.bridges().into_iter().find_map(|row| {
-                let name = |d: Option<Uuid>| row.terminals.iter().find(|(t, _)| Some(*t) == d).map(|(_, n)| n.clone());
+                let name = |d: Option<Uuid>| {
+                    row.terminals
+                        .iter()
+                        .find(|(t, _)| Some(*t) == d)
+                        .map(|(_, n)| n.clone())
+                };
                 Some((name(a)?, name(b)?, row.label))
             });
             return Err(match named {

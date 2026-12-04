@@ -24,7 +24,7 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
 2. Choose **Create project**.
    EW creates the project and opens it. The folio looks as it did in QElectroTech: the frame and the title block,
    the labels S1 and G1, and the three conductors where QElectroTech drew them. The Messages pane shows the
-   **Migration report**, chosen in its header beside the project's own scheme: no errors, 7 warnings and 7 infos.
+   **Migration report**, chosen in its header beside the project's own scheme: no errors, 7 warnings and 8 infos.
 3. Read the report, rule by rule. Some findings are the record of the import, and stay:
    - EW-IMP-119: the supply's element has no meaning EW knows, so G1 came in as a generic black box.
    - EW-IMP-103 and EW-NUM-001: the labels S1 and G1 are kept as frozen tags, because they do not follow the
@@ -47,9 +47,9 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
 8. Click the earth, choose **Edit ▸ Choose part…**, type `earth` and choose **EW-GEN-TRM-2**.
    Every device has its part, and EW-CORE-041 is gone.
 9. Choose **Check ▸ Check project** (`F7`).
-   The Messages pane shows the migration report again, with no error, 1 warning (EW-IMP-119) and 7 infos
-   (EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, EW-IMP-122 and EW-NUM-001 twice): the record of the import, nothing
-   left to fix.
+   The Messages pane shows the migration report again, with no error, 1 warning (EW-IMP-119) and 8 infos
+   (EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, EW-IMP-122 and EW-NUM-001 twice: the record of the import; and
+   EW-CORE-086: no potential has a voltage, which a potential definition would give): nothing left to fix.
 10. Choose **File ▸ Save** (`Ctrl+S`).
     The title bar no longer marks the project as changed.
 

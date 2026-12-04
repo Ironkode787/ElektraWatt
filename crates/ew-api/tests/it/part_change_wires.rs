@@ -22,7 +22,12 @@ fn notices_of_swap(s: &mut ew_api::Session, copy: &str, doc: Value) -> Vec<Strin
         }),
     };
     let preview = s.preview(&cmd).expect("the swap previews");
-    let notices = preview.outcome().notices.iter().map(ToString::to_string).collect();
+    let notices = preview
+        .outcome()
+        .notices
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     s.commit(preview).expect("the swap commits");
     notices
 }
@@ -32,11 +37,15 @@ fn a_breaker_of_another_rating_names_the_wires_it_resizes() {
     let mut s = common::sample();
     let (copy, doc) = common::own_breaker(&s, "10");
     let notices = notices_of_swap(&mut s, &copy, doc);
-    let resized: Vec<&String> = notices.iter().filter(|n| n.starts_with("with the new part, 2.5 mm²")).collect();
+    let resized: Vec<&String> = notices
+        .iter()
+        .filter(|n| n.starts_with("with the new part, 2.5 mm²"))
+        .collect();
     assert_eq!(resized.len(), 1, "{notices:#?}");
     assert!(resized[0].contains(" on wires 102."), "{notices:#?}");
     assert!(
-        resized[0].ends_with(": a part's rating sizes the wires it protects, and its pins type their potentials"),
+        resized[0]
+            .ends_with(": a part's rating sizes the wires it protects, and its pins type their potentials"),
         "{notices:#?}"
     );
 }

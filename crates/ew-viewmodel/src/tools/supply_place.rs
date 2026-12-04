@@ -138,15 +138,17 @@ impl SupplyTool {
         // The mark that is refused is named: the marks stand one under the other, so a mark below the clicked pin can
         // fall on another point (a click on a breaker's input put a lower mark on the point at its output, and the
         // words named that point as "here").
-        let text = self.names.iter().zip(self.positions(first, cx)).find_map(|(name, pos)| {
-            match self.drop_on(pos, &cx.page.tables) {
+        let text = self
+            .names
+            .iter()
+            .zip(self.positions(first, cx))
+            .find_map(|(name, pos)| match self.drop_on(pos, &cx.page.tables) {
                 DropOn::Refused(text) => Some(crate::strings::format(
                     key!("notice-supply-mark-refused"),
                     &[name, &text],
                 )),
                 DropOn::Free | DropOn::Pin(_) => None,
-            }
-        })?;
+            })?;
         Some((text, self.overlay(cx)))
     }
 

@@ -117,9 +117,16 @@ fn select_clicks_shift_and_ctrl() {
         .map(|(_, r)| *r)
         .collect();
     let outlined = shell.selected_rects(0);
-    let inside = |r: &Rect, o: &Rect| o.min().x <= r.min().x && o.min().y <= r.min().y && r.max().x <= o.max().x && r.max().y <= o.max().y;
-    assert!(rects.iter().all(|r| outlined.iter().any(|o| inside(r, o))), "{outlined:?} {rects:?}");
-    let touch = |a: &Rect, b: &Rect| a.min().x <= b.max().x && b.min().x <= a.max().x && a.min().y <= b.max().y && b.min().y <= a.max().y;
+    let inside = |r: &Rect, o: &Rect| {
+        o.min().x <= r.min().x && o.min().y <= r.min().y && r.max().x <= o.max().x && r.max().y <= o.max().y
+    };
+    assert!(
+        rects.iter().all(|r| outlined.iter().any(|o| inside(r, o))),
+        "{outlined:?} {rects:?}"
+    );
+    let touch = |a: &Rect, b: &Rect| {
+        a.min().x <= b.max().x && b.min().x <= a.max().x && a.min().y <= b.max().y && b.min().y <= a.max().y
+    };
     for (i, a) in outlined.iter().enumerate() {
         assert!(outlined[i + 1..].iter().all(|b| !touch(a, b)), "{outlined:?}");
     }

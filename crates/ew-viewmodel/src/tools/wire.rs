@@ -432,7 +432,8 @@ fn body_pin<'a>(cx: &'a ToolCx<'_>, at: (i64, i64)) -> Option<(i128, &'a ew_api:
         cx.snapper.page_to_sheet((grid.step(), 0)),
     );
     let holds = |b: [i64; 4]| {
-        (b[0].min(b[2])..=b[0].max(b[2])).contains(&page.0) && (b[1].min(b[3])..=b[1].max(b[3])).contains(&page.1)
+        (b[0].min(b[2])..=b[0].max(b[2])).contains(&page.0)
+            && (b[1].min(b[3])..=b[1].max(b[3])).contains(&page.1)
     };
     let bodies: Vec<_> = tables
         .reps

@@ -335,8 +335,14 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>) -> Result<Vec<ew_l10n::Text
         for c in q.connections().ids() {
             for (wire, props) in q.get::<ew_derive::ConnWireProps>(c).iter() {
                 out.entry(*wire).or_insert_with(|| {
-                    let csa = props.csa.as_ref().and_then(|c| ew_derive::text::csa_with_unit(&c.value));
-                    let colour = props.colour.as_ref().map(|c| ew_derive::text::colour_text(&c.value));
+                    let csa = props
+                        .csa
+                        .as_ref()
+                        .and_then(|c| ew_derive::text::csa_with_unit(&c.value));
+                    let colour = props
+                        .colour
+                        .as_ref()
+                        .map(|c| ew_derive::text::colour_text(&c.value));
                     [csa, colour].into_iter().flatten().collect::<Vec<_>>().join(" ")
                 });
             }
@@ -366,8 +372,11 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>) -> Result<Vec<ew_l10n::Text
         .map(|((was, now), mut wires)| {
             wires.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
             let more = wires.len().saturating_sub(NAMED_WIRES);
-            let mut named: Vec<ew_l10n::TextArg> =
-                wires.into_iter().take(NAMED_WIRES).map(ew_l10n::TextArg::Plain).collect();
+            let mut named: Vec<ew_l10n::TextArg> = wires
+                .into_iter()
+                .take(NAMED_WIRES)
+                .map(ew_l10n::TextArg::Plain)
+                .collect();
             if more > 0 {
                 named.push(text!("notice-part-wires-more", more.to_string()).into());
             }
