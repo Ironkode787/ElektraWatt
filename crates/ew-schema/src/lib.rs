@@ -91,8 +91,8 @@ mod json;
 mod kind;
 mod layout;
 mod library;
-mod listed;
 mod list_area;
+mod listed;
 mod medium;
 mod page;
 mod page_item;
@@ -165,8 +165,8 @@ pub use library::{
     TextSlot, ValueSet, ValveModel, ValvePath, ValveSection, VarBinding, VarDef, VarType, WrapPolicy,
     is_plain_semver, next_by_last_number, next_minor, next_patch, semver_core,
 };
-pub use listed::listed_under;
 pub use list_area::ListArea;
+pub use listed::listed_under;
 pub use medium::{FluidSettings, LineKindTube, LineTagScheme, Medium, MediumDef};
 pub use page::{
     AddedRow, BoxCp, BoxSlots, BoxSpec, ContinuationPolicy, EmbedSpec, EmptyPolicy, Folio, GroupBreak,
