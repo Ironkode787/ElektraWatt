@@ -881,3 +881,62 @@ fn a_field_says_its_unit_and_reads_a_value_typed_with_it() {
         );
     }
 }
+
+/// Listed under is the person's (doc 07 §5.4): a part saved with it empty, drawn as pieces or as a box with its pins,
+/// is listed under nothing of its own; Listed under proposes its main function's category while it is empty, and the
+/// part dialog's category still finds the part there. What he types is what Save writes.
+#[test]
+fn listed_under_is_written_only_as_the_person_names_it() {
+    use ew_api::PartOfferQuery;
+    let mut s = common::sample();
+    let made = |s: &mut Session, number: &str, fields: &[(&str, &str)], pieces: bool| {
+        let mut d = s.new_part_draft().expect("a new part");
+        d.to_library = false;
+        for (f, v) in [("manufacturer", "Acme"), ("part_number", number)]
+            .iter()
+            .chain(fields)
+        {
+            s.set_draft_field(&mut d, f, v).expect(f);
+        }
+        if pieces {
+            d.add_piece();
+            for (f, v) in [("pieces[0].what", "ew.fn.coil"), ("pieces[0].pins", "A1, A2")] {
+                s.set_draft_field(&mut d, f, v).expect(f);
+            }
+        } else {
+            for name in ["L+", "M"] {
+                d.add_pin(Some(name));
+            }
+        }
+        let cmd = s.new_part_command(&d).expect("the new part's command");
+        run(s, &cmd.command).expect("the part is made");
+        let copy = copy_of(s, number);
+        let opened = s.part_draft(copy).expect("its sheet");
+        (copy, opened.text("category").to_owned(), s.proposed_category(&opened))
+    };
+    let (coil, listed, proposed) = made(&mut s, "OWN-K-1", &[], true);
+    assert_eq!(listed, "", "nothing written of its own");
+    let proposed = proposed.expect("its coil's category proposed");
+    let (_, listed, boxed) = made(&mut s, "OWN-BOX-1", &[], false);
+    assert_eq!(listed, "");
+    assert!(boxed.is_some(), "a box proposes its black box's category");
+    // The part dialog lists the contactor under its coil's category.
+    let first = proposed.split('/').next().expect("a first level").to_owned();
+    let offers = s.part_offers(&PartOfferQuery {
+        category: vec![first],
+        ..PartOfferQuery::default()
+    });
+    assert!(
+        offers.iter().any(|o| o.part_number == "OWN-K-1"),
+        "found under {proposed}"
+    );
+    // A category typed is written as typed, and no proposal stands beside it.
+    let mut d = s.part_draft(coil).expect("its sheet");
+    s.set_draft_field(&mut d, "category", "Contactor/Power/Main")
+        .expect("a category");
+    assert_eq!(s.proposed_category(&d), None);
+    let cmd = s.part_edit_command(&d).expect("the edit");
+    run(&mut s, &cmd).expect("saved");
+    let d = s.part_draft(copy_of(&s, "OWN-K-1")).expect("its sheet");
+    assert_eq!(d.text("category"), "Contactor/Power/Main");
+}

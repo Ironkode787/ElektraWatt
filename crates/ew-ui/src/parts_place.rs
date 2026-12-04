@@ -1503,8 +1503,12 @@ fn identity_rows(ui: &mut Ui, e: &OpenSheet, just_opened: bool, events: &mut Vec
             continue;
         }
         let focus = std::mem::take(&mut first);
+        // Listed under shows where the part is listed while it names nothing, greyed: a proposal, his to type.
+        let proposed = (f == "category")
+            .then_some(e.proposed_category.as_deref())
+            .flatten();
         cells.push(identity_cell(
-            (d.text(f), None),
+            (d.text(f), proposed),
             Some(e),
             f,
             label,

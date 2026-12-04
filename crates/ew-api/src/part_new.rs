@@ -254,9 +254,6 @@ impl Session {
                     symbol: None,
                     extra: Default::default(),
                 }];
-                if p.category.is_none() {
-                    p.category = Some(def.item.category.clone());
-                }
             }
         }
         // A part made for a symbol is drawn with it: its function definition is the main template entry.
@@ -270,11 +267,6 @@ impl Session {
                 symbol: None,
                 extra: Default::default(),
             }];
-            if p.category.is_none()
-                && let Ok(LibDocument::Fndef(def)) = self.libraries().resolve(r)
-            {
-                p.category = Some(def.item.category.clone());
-            }
         }
         // A cable part's cores from its section, a section left as it was byte for byte; a new one without a
         // description reads as the cable does ("3G1.5 · BN BU GNYE").
@@ -329,9 +321,6 @@ impl Session {
                 symbol: None,
                 extra: Default::default(),
             }];
-            if p.category.is_none() {
-                p.category = Some(def.item.category.clone());
-            }
         }
         self.apply_pins(draft, &mut p)?;
         self.apply_pieces(draft, &mut p)?;

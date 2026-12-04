@@ -358,6 +358,20 @@ impl Session {
         }
     }
 
+    /// Where part `p` is listed when a part is chosen (doc 07 §5.4): its own category, else its main function's (the
+    /// first entry where none is marked main), as the browser files a part that names none. Listed under proposes it
+    /// while the person has named none ([`Session::proposed_category`]); Save writes only what he names.
+    pub(crate) fn listed_under(&self, q: &Q, p: &Part) -> Option<ew_schema::CategoryKey> {
+        p.category.clone().or_else(|| {
+            let t = p
+                .function_template
+                .iter()
+                .find(|t| t.main)
+                .or(p.function_template.first())?;
+            self.template_fndef(q, &t.fndef).map(|d| d.category)
+        })
+    }
+
     /// Whether a held part is for what the query names: its own category's first level, or its main
     /// template function's FnDef's first category level or contact kind, is among the query's purposes.
     fn held_purpose(&self, q: &Q, part: &Part, query: &PartOfferQuery) -> bool {
@@ -470,7 +484,7 @@ impl Session {
             if !q.kinds.is_empty() && !q.kinds.contains(&kind) || p.kind == PartKind::Gland && !glands {
                 continue;
             }
-            if !category_matches(p.category.as_ref(), &q.category) {
+            if !category_matches(self.listed_under(&query, p).as_ref(), &q.category) {
                 continue;
             }
             if inactive(&p.meta.status) && !q.include_inactive {

@@ -679,7 +679,7 @@ fn catalogue_part(
                 None => q.fndefs().get(def_id).cloned(),
             };
             if t.main && main_category.is_none() {
-                main_category = def.as_ref().map(|d| d.item.category.0.as_str().to_owned());
+                main_category = def.as_ref().map(|d| d.item.category.clone());
             }
             // A black box on its own FnDef (the supply's, which declares its source outputs) is drawn by the black
             // box frame, whatever FnDef the frame's symbol names (read from the starter while not embedded).
@@ -779,10 +779,15 @@ fn catalogue_part(
     if let Some((a, b, c)) = &part.category {
         words.extend([a, b, c].map(|w| w.as_str().to_owned()));
     }
-    let letter = part.category.as_ref().and_then(|(category, group, _)| {
-        set?.mapping(category.as_str(), Some(group.as_str()))
-            .map(|m| m.letter().as_str().to_owned())
-    });
+    // A part that names no category of its own is listed, and lettered, as its main function is.
+    let letter = part
+        .category
+        .as_ref()
+        .or(main_category.as_ref())
+        .and_then(|(category, group, _)| {
+            set?.mapping(category.as_str(), Some(group.as_str()))
+                .map(|m| m.letter().as_str().to_owned())
+        });
     // A valve for a valve terminal: a valve without a coil of its own to wire, and no PLC part.
     let defs: Vec<_> = part
         .function_template
@@ -821,8 +826,8 @@ fn catalogue_part(
         category: part
             .category
             .as_ref()
+            .or(main_category.as_ref())
             .map(|(c, _, _)| c.as_str().to_owned())
-            .or(main_category)
             .or_else(|| kind_group(part).map(str::to_owned))
             .unwrap_or_default(),
         interfaces: if page.kind == PageType::BusTopology {

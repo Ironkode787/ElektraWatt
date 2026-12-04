@@ -241,6 +241,9 @@ pub struct OpenSheet {
     /// the kinds it can name ([`ew_api::kinds_named`]), his own first, the part itself not among them; each as its part
     /// number, which the field takes, and its row in words.
     pub named: Vec<(&'static str, Vec<(String, String)>)>,
+    /// Where Listed under proposes the part is listed while it names nothing (`ew_api::Session::proposed_category`):
+    /// shown greyed in the empty field, the person's to type; Save writes only what he names.
+    pub proposed_category: Option<String>,
 }
 
 impl OpenSheet {
@@ -830,6 +833,7 @@ impl ShellModel {
         let manufacturers = session.part_manufacturers();
         let piece_symbols = piece_symbols_of(session, &sheet);
         let named = named_offers(session, &sheet);
+        let proposed_category = session.proposed_category(&sheet);
         // The libraries alone are his to write; a project only where it can be written.
         let read_only = !self.parts_without_project() && !self.is_writable();
         self.parts_opened = self.parts_opened.wrapping_add(1);
@@ -861,6 +865,7 @@ impl ShellModel {
                 changed: false,
                 read_only,
                 named,
+                proposed_category,
             });
         }
     }
@@ -1288,6 +1293,7 @@ impl ShellModel {
                 open.lacks = session.sheet_lacks(&open.sheet);
                 open.ready = session.sheet_ready(&open.sheet);
                 open.missing = missing_words(&session.names_missing(open.sheet.read()));
+                open.proposed_category = session.proposed_category(&open.sheet);
             }
             open.piece_symbols = piece_symbols_of(session, &open.sheet);
         }

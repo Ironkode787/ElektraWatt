@@ -167,7 +167,9 @@ cross-sections and the kind of clamp are given per pin under Connection points. 
 unit after its value or in its column's head: a length's mm, a cross-section's mm², and the unit the declaration gives
 the others (a power's W, a current's A, a voltage's V, a mass's g); a number typed with that unit is read, a named
 technical value also with k, M or m before it (7.5 kW is 7500 W), and a value of another unit is refused at its field
-in words that name the unit. **Goes with it** holds what the part brings (Comes with)
+in words that name the unit. **Listed under** is the person's: while it is empty it shows, greyed, where the part is
+listed (its main function's category, where the browser and the part dialog file a part that names none), and Save
+writes only what he types there. **Goes with it** holds what the part brings (Comes with)
 and the forms it is also sold in (Also sold as), §2.5. **About** shows where the part came from, when it was last
 changed, where it is listed, and Also stored: what a file brought that the program does not ask for.
 

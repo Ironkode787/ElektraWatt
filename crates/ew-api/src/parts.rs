@@ -175,6 +175,16 @@ impl Session {
         }
     }
 
+    /// Where Listed under proposes the open sheet's part is listed while it names nothing: its main function's
+    /// category ([`Session::listed_under`]), as `a/b/c` the field takes; `None` where it names one or has no function.
+    pub fn proposed_category(&self, sheet: &PartSheet) -> Option<String> {
+        if !sheet.text("category").trim().is_empty() {
+            return None;
+        }
+        let (a, b, c) = self.listed_under(&self.query(), sheet.read())?;
+        Some(format!("{}/{}/{}", a.as_str(), b.as_str(), c.as_str()))
+    }
+
     /// What the open sheet's part lacks, as Ready for and the fields show it.
     pub fn sheet_lacks(&self, sheet: &PartSheet) -> Vec<Lack> {
         ew_derive::part_fields::lacks(&self.sheet_part(sheet))

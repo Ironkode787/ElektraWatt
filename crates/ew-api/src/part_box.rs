@@ -573,8 +573,9 @@ pub(crate) fn pin_rows(part: &Part) -> Vec<PinRow> {
 impl Session {
     /// The draft's pins and device box over the part `p`: the CP pattern with the rows' names and potentials (a kept
     /// pin keeps its other members), the main template entry drawing every pin (a part without a template gets the
-    /// black box as its main function), and the layout. A part whose pins come from its channels or interfaces
-    /// ([`PartSheet::pins_from`]) keeps its pins and takes the layout; one drawn with a symbol is left as it is.
+    /// black box as its main function), and the layout; where it is listed stays the person's. A part whose pins come
+    /// from its channels or interfaces ([`PartSheet::pins_from`]) keeps its pins and takes the layout; one drawn with a
+    /// symbol is left as it is.
     ///
     /// # Errors
     ///
@@ -629,9 +630,6 @@ impl Session {
                         symbol: None,
                         extra: Default::default(),
                     }];
-                    if p.category.is_none() {
-                        p.category = Some(def.item.category.clone());
-                    }
                 }
             } else {
                 // The main entry draws the box: it takes the new pins; no entry keeps a pin that is gone.

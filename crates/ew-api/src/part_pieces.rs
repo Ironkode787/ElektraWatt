@@ -489,9 +489,6 @@ impl Session {
                 symbol: None,
                 extra: Default::default(),
             }];
-            if p.category.is_none() {
-                p.category = Some(def.item.category.clone());
-            }
         } else if draft.drawn_as_pieces() && draft.pieces != pieces_of(&draft.original) {
             // A piece is matched by what it is in the stored template, wherever its row now stands: one as it was keeps
             // its entry; a changed one keeps the symbol of the entry it was (also one only the project holds, which no
@@ -546,16 +543,6 @@ impl Session {
                     symbol,
                     extra: Default::default(),
                 });
-            }
-            // The part is listed under what its first piece is, unless it was listed under something of its own.
-            let boxed = crate::output::starter_fndef_by_key(ew_schema::starter::FN_BLACKBOX)
-                .map(|b| b.item.category.clone());
-            if p.category.is_none() || p.category == boxed {
-                p.category = template
-                    .first()
-                    .and_then(|t: &TemplateFn| t.fndef.extra.get("key").and_then(|k| k.as_str()))
-                    .and_then(crate::output::starter_fndef_by_key)
-                    .map(|d| d.item.category.clone());
             }
             // The first piece is the main one, unless an entry the table does not show is; those entries (the box, one
             // without a key) are written back as they were, where they stood.
