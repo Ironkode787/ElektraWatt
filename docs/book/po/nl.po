@@ -5249,13 +5249,13 @@ msgid ""
 "rail its **Position**) with the corner they count from. Type the Centre X "
 "(the first digit goes into the field), `Tab`, the Centre Y, and press "
 "`Enter`: it is placed there, and the status line says where and how many "
-"still wait. `Tab` while it floats takes the next waiting device instead, "
-"`Shift+Tab` the one before; the arrow keys move it by the grid step. From "
-"the list, `F6` reaches Unplaced devices: `Down` to a row and `Enter` floats "
-"it the same way."
+"still wait. In a field `Tab` goes to the next measure, as the HUD says; on "
+"the page `Tab` takes the next waiting device instead, `Shift+Tab` the one "
+"before, and the arrow keys move it by the grid step. From the list, `F6` "
+"reaches Unplaced devices: `Down` to a row and `Enter` floats it the same way."
 msgstr ""
 
-#: src/how-to/panel-layout.md:64
+#: src/how-to/panel-layout.md:65
 msgid ""
 "To fill a rail at once, select the rail and choose **Draw ▸ Layout ▸ "
 "Auto-fill rail…**: it lists the cabinet's unplaced devices and the devices "
@@ -5280,11 +5280,11 @@ msgstr ""
 "Ongedaan maken), en een toast zegt wat niet paste. Is er niets te plaatsen, "
 "dan zegt het venster waarom."
 
-#: src/how-to/panel-layout.md:72
+#: src/how-to/panel-layout.md:73
 msgid "Labels and the legend"
 msgstr "Labels en de legenda"
 
-#: src/how-to/panel-layout.md:74
+#: src/how-to/panel-layout.md:75
 msgid ""
 "The page's right-click menu (**Labels: Tags**, **Labels: Item numbers**, "
 "**Labels: Both**, **Labels: Tags or numbers**) and, with nothing selected, "
@@ -5307,7 +5307,7 @@ msgstr ""
 "uit elkaar, boven en onder de rij, met een lijn naar hun apparaat. Op de "
 "eigen layout van de kast laten de kenmerken de locatie van de kast weg."
 
-#: src/how-to/panel-layout.md:80
+#: src/how-to/panel-layout.md:81
 msgid ""
 "A layout without a legend gets one through **Add legend** in the page's "
 "right-click menu (also **Page ▸ Order ▸ Add legend**): in the free space "
@@ -5335,7 +5335,7 @@ msgstr ""
 "legendapagina kiest u als die van elke lijst: **Uitvoer ▸ Lijstkolommen…** "
 "op haar pagina."
 
-#: src/how-to/panel-layout.md:87
+#: src/how-to/panel-layout.md:88
 msgid ""
 "**Follow reference** (`F`) over a device, its tag or its balloon, or with "
 "the device selected, goes to its row on the legend page; a click on a row's "
@@ -5346,7 +5346,7 @@ msgstr ""
 "een klik op het kenmerk van een rij gaat terug naar het apparaat op de "
 "layout, ook in een geëxporteerde PDF."
 
-#: src/how-to/panel-layout.md:89
+#: src/how-to/panel-layout.md:90
 msgid ""
 "A label or balloon can be dragged on its own: one beside its device at once, "
 "one on its device once the device is selected (the label then shows a dashed "
@@ -5362,7 +5362,7 @@ msgstr ""
 "herstellen** in het rechtermuisknopmenu van de pagina zet elk label van de "
 "pagina terug."
 
-#: src/how-to/panel-layout.md:94
+#: src/how-to/panel-layout.md:95
 msgid ""
 "The tools are described one by one in the [tool "
 "reference](../reference/window/tools.md): Place device, Rail and Duct. The "

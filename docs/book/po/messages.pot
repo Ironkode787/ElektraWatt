@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-04T16:22:10Z\n"
+"POT-Creation-Date: 2026-12-04T18:38:48Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -4084,13 +4084,13 @@ msgid ""
 "rail its **Position**) with the corner they count from. Type the Centre X "
 "(the first digit goes into the field), `Tab`, the Centre Y, and press "
 "`Enter`: it is placed there, and the status line says where and how many "
-"still wait. `Tab` while it floats takes the next waiting device instead, "
-"`Shift+Tab` the one before; the arrow keys move it by the grid step. From "
-"the list, `F6` reaches Unplaced devices: `Down` to a row and `Enter` floats "
-"it the same way."
+"still wait. In a field `Tab` goes to the next measure, as the HUD says; on "
+"the page `Tab` takes the next waiting device instead, `Shift+Tab` the one "
+"before, and the arrow keys move it by the grid step. From the list, `F6` "
+"reaches Unplaced devices: `Down` to a row and `Enter` floats it the same way."
 msgstr ""
 
-#: src/how-to/panel-layout.md:64
+#: src/how-to/panel-layout.md:65
 msgid ""
 "To fill a rail at once, select the rail and choose **Draw ▸ Layout ▸ "
 "Auto-fill rail…**: it lists the cabinet's unplaced devices and the devices "
@@ -4104,11 +4104,11 @@ msgid ""
 "the dialog says why."
 msgstr ""
 
-#: src/how-to/panel-layout.md:72
+#: src/how-to/panel-layout.md:73
 msgid "Labels and the legend"
 msgstr ""
 
-#: src/how-to/panel-layout.md:74
+#: src/how-to/panel-layout.md:75
 msgid ""
 "The page's right-click menu (**Labels: Tags**, **Labels: Item numbers**, "
 "**Labels: Both**, **Labels: Tags or numbers**) and, with nothing selected, "
@@ -4121,7 +4121,7 @@ msgid ""
 "cabinet's own layout the tags leave out the cabinet's location."
 msgstr ""
 
-#: src/how-to/panel-layout.md:80
+#: src/how-to/panel-layout.md:81
 msgid ""
 "A layout without a legend gets one through **Add legend** in the page's "
 "right-click menu (also **Page ▸ Order ▸ Add legend**): in the free space "
@@ -4136,14 +4136,14 @@ msgid ""
 "its page."
 msgstr ""
 
-#: src/how-to/panel-layout.md:87
+#: src/how-to/panel-layout.md:88
 msgid ""
 "**Follow reference** (`F`) over a device, its tag or its balloon, or with "
 "the device selected, goes to its row on the legend page; a click on a row's "
 "tag goes back to the device on the layout, in an exported PDF too."
 msgstr ""
 
-#: src/how-to/panel-layout.md:89
+#: src/how-to/panel-layout.md:90
 msgid ""
 "A label or balloon can be dragged on its own: one beside its device at once, "
 "one on its device once the device is selected (the label then shows a dashed "
@@ -4152,7 +4152,7 @@ msgid ""
 "positions** in the page's right-click menu puts every label of the page back."
 msgstr ""
 
-#: src/how-to/panel-layout.md:94
+#: src/how-to/panel-layout.md:95
 msgid ""
 "The tools are described one by one in the [tool "
 "reference](../reference/window/tools.md): Place device, Rail and Duct. The "
