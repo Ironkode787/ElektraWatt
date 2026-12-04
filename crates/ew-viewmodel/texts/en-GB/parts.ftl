@@ -415,7 +415,7 @@ reason-part-remove-used = { $p0 ->
 ## The sheet of Parts (doc 16a §6.27): a group's one line beside its heading, and the room kept free round a part
 part-line-schematic = How the pages draw it: its pieces or its box, and its pins
 part-line-cabinet = Its size, how it mounts, its front and its holes
-part-line-connections = Pins with the same clamp stand on one row; open a row to change one pin
+part-line-connections = What a wire needs at each pin, piece by piece. A value typed on a row is every pin’s of that row
 part-line-ports = One row per interface of the data sheet
 part-line-plc = What it is in the PLC: a station with a rack, or a module in a slot
 part-line-technical = The values the program computes with
@@ -442,7 +442,9 @@ parts-lock-read-only = This project is open read-only: its parts are shown here,
 ## On the schematic as tables (doc 07 §5.4): a part's pieces and a terminal's levels
 parts-pieces-none = No piece yet: add what the part is drawn as, a coil, a contact, a lamp, each with its pins.
 parts-piece-what = What it is
-parts-piece-pins = Pins
+parts-piece-pins = Pins · one cell each, in the symbol’s order
+parts-piece-pin-of = Pin { $p0 } of piece { $p1 }
+parts-pieces-note = The first piece carries the device’s tag. A line joins the two pins of a contact. Each pin’s clamp stands below, under Connection points.
 parts-piece-symbol = Symbol
 parts-piece-choose = Choose what it is
 parts-piece-what-of = What piece { $p0 } is
@@ -456,13 +458,16 @@ parts-levels-n = { $p0 } levels
 parts-level = Level
 parts-level-left = Left clamp
 parts-level-right = Right clamp
-parts-level-joined = Joined inside
+parts-level-deck-upper = upper deck
+parts-level-deck-lower = lower deck
+parts-level-deck-bottom = bottom deck
 parts-level-left-of = Left clamp of level { $p0 }
 parts-level-right-of = Right clamp of level { $p0 }
 parts-levels-note = Each level passes through on its own. The terminal diagram prints a row per level.
 parts-filter-maker-name = Filter by maker
 parts-strip-in-passing = A new part for { $p0 }, its { $p1 }.
-parts-piece-what-none = Nothing matches "{ $p0 }": type less of it, or another word.
+parts-piece-none = Nothing here is called “{ $p0 }”. A piece is named as it is drawn: a main pole of a contactor or a switch is a normally open contact, and its pins (1/L1, 2/T1) tell it from an auxiliary contact (13, 14).
+parts-piece-found-by = { $p0 } · found by “{ $p1 }”
 parts-menu-where-used = Show where it is used
 parts-menu-unused = No device of this project uses it.
 parts-strip-in-passing-plain = A new part for { $p0 }.
@@ -560,3 +565,13 @@ parts-many-own = Make my own from { $p0 }
 parts-many-cells = They have the same pins. A cell they differ in is empty and stays as each has it.
 # A cell of the Connections table the parts selected share: the pin's name, then the column's word.
 parts-many-cell = Pin { $p0 } · { $p1 }
+# Connection points' rows (doc 07 §5.4): the All row, and what a row belongs to.
+parts-connections-all = { $p0 ->
+    [one] The { $p0 } pin
+   *[other] All { $p0 } pins
+    }
+parts-connections-level = Level { $p0 }
+parts-connections-channels = Channels
+parts-connections-supply = Supply
+parts-connections-none = No pins yet. A pin is named where the part is drawn: in the Pins cells of its pieces, above.
+parts-connections-name-pins = Name the pins

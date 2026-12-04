@@ -232,7 +232,8 @@ schematic names them, in its order and grouped as it groups them, so that the tw
 The rows are the pieces', not the values': what is typed never moves a pin to another row. While the part has no
 pin, the group says where pins come from and leads there ("No pins yet. A pin is named where the part is drawn: in
 the Pins cells of its pieces, above", with Name the pins, which puts the cursor in the first empty cell). A part
-that is never drawn and has pins (a plug, a bridge) names them in this table's first column, with Add pin under it.
+that is never drawn and has pins (a plug, a bridge) names them under On the schematic as a box's pins are named (a row
+each, Add pin under them), and they head this table's rows.
 A socket of a network port takes a plug, not a wire end, and has no row.
 
 **A field that names another part** (a cabinet's mounting plate, a Comes with row's part, a configured product's

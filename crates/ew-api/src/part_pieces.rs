@@ -17,17 +17,96 @@ use crate::Session;
 use crate::part_box::PinRow;
 use crate::part_editor::{PartDraftError, PartSheet, message};
 
-/// A piece of a part drawn with symbols: what it is, as a starter function's key (`ew.fn.coil`), its pins' names as
-/// typed (`A1, A2`), and the symbol it is drawn with.
+/// A piece of a part drawn with symbols: what it is, as a starter function's key (`ew.fn.coil`), its pins' names one
+/// per pin of the piece (`A1`, `A2`), and the symbol it is drawn with.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct PieceRow {
     /// The starter function's key; empty until chosen.
     pub what: String,
-    /// The pins' names, joined by commas.
-    pub pins: String,
+    /// The pins' names, one per pin in the symbol's order ([`piece_pins`]), empty where not named yet; more than the
+    /// function has where a text named more (a main contact of three poles typed as one piece).
+    pub pins: Vec<String>,
     /// The symbol that draws it, by its library address (`library:<library>:<item>`); empty: the first symbol of what
     /// it is, the starter's.
     pub symbol: String,
+}
+
+impl PieceRow {
+    /// The pins it names, in its order, the empty cells left out.
+    pub fn named(&self) -> impl Iterator<Item = &str> {
+        self.pins.iter().map(|n| n.trim()).filter(|n| !n.is_empty())
+    }
+
+    /// The pins it names as one text (`A1, A2`), as a list or a picture shows them.
+    pub fn pins_text(&self) -> String {
+        self.named().collect::<Vec<_>>().join(", ")
+    }
+}
+
+/// One pin of a piece as the function draws it (doc 07 §5.4, Pins): the standard's number, greyed in its empty cell, and
+/// the earlier pin of the piece it is joined to inside (the two pins of a contact), which the line between the cells
+/// shows.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PinSlot {
+    /// The standard's number (`13`, `A1`).
+    pub standard: String,
+    /// The index of the earlier slot of the piece it is joined to inside, if any.
+    pub joined_with: Option<usize>,
+}
+
+/// The pins a piece of what `key` is (a starter function's key) has, in the symbol's order: the function's connection
+/// points by their designations, each joined to the earlier one an internal link of the function joins it to (a
+/// contact's two pins, a pole's; a changeover's common pin first, joined to both). Empty for an unknown key.
+pub fn piece_pins(key: &str) -> Vec<PinSlot> {
+    let Some(def) = crate::output::starter_fndef_by_key(key) else {
+        return Vec::new();
+    };
+    let idx: Vec<u16> = def.item.cps.iter().map(|c| c.idx).collect();
+    def.item
+        .cps
+        .iter()
+        .enumerate()
+        .map(|(k, c)| PinSlot {
+            standard: c.designation.as_str().to_owned(),
+            joined_with: def.item.internal.iter().find_map(|l| {
+                let other = if l.a == c.idx {
+                    l.b
+                } else if l.b == c.idx {
+                    l.a
+                } else {
+                    return None;
+                };
+                idx.iter().position(|i| *i == other).filter(|j| *j < k)
+            }),
+        })
+        .collect()
+}
+
+/// What a group of Connection points' rows belongs to ([`PartSheet::connection_groups`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ConnOf {
+    /// A piece, by what it is (a starter function's key).
+    Piece(String),
+    /// A terminal's level, from 1.
+    Level(usize),
+    /// One pin of a box, or a pin no piece names.
+    Pin,
+    /// A PLC card's channels' pins.
+    Channels,
+    /// A PLC card's supply pins.
+    Supply,
+}
+
+/// A group of Connection points' rows: what it belongs to, its pins as its head shows them (joined by an en dash where
+/// the piece joins them inside: `1/L1 – 2/T1`), and its rows of the pins' table.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ConnGroup {
+    /// What it belongs to.
+    pub of: ConnOf,
+    /// Its pins as its head shows them.
+    pub pins: String,
+    /// Its rows of the table `cp_pattern`, from 0.
+    pub rows: Vec<usize>,
 }
 
 /// A terminal's level: the names of its left and its right clamp.
@@ -39,14 +118,24 @@ pub struct LevelRow {
     pub right: String,
 }
 
-/// What a piece can be: a starter function by its key, in words.
+/// What a piece can be: a starter function by its key, in words, with what a search for a piece reads beside them.
 #[derive(Clone, Debug)]
 pub struct PieceKind {
     /// The starter function's key.
     pub key: &'static str,
     /// Its words without pins (`Check valve`, `Coil`).
     pub words: Text,
+    /// Its function's category, its first level (`Relay`), as the part dialog's purposes name it.
+    pub category: String,
+    /// Its function's kind of contact as the file spells it (`no`), as the part dialog's purposes name it.
+    pub contact_kind: String,
+    /// The keywords of the starter symbols that draw it (`make`).
+    pub keywords: Vec<String>,
 }
+
+/// What a main pole of a contactor or a switch is drawn as: a normally open contact, its pins telling it from an
+/// auxiliary contact. The piece a search that finds nothing offers (doc 07 §5.4).
+pub const MAIN_POLE: &str = ew_schema::starter::FN_CONTACT_NO;
 
 /// The most levels a terminal is made with here.
 pub const MOST_LEVELS: usize = 3;
@@ -74,6 +163,16 @@ pub fn symbol_kinds() -> Vec<PieceKind> {
 /// Starter function `c` of key `key` in a person's words ([`piece_kinds`]).
 fn kind_of((key, c): (&'static str, &'static ew_schema::LibCopy<ew_schema::FnDef>)) -> Option<PieceKind> {
     use ew_l10n::TextArg;
+    let kind = |words: Text| PieceKind {
+        key,
+        words,
+        category: c.item.category.0.as_str().to_owned(),
+        contact_kind: serde_json::to_value(&c.item.contact_kind)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_default(),
+        keywords: crate::output::starter_function_keywords(c.id),
+    };
     // In the window's languages, each as the symbol's name reads in it.
     if let Some(name) = crate::output::starter_function_name(c.id) {
         let named: Vec<(ew_mltext::LangTag, String)> = (crate::catalogue().tags().into_iter())
@@ -85,7 +184,7 @@ fn kind_of((key, c): (&'static str, &'static ew_schema::LibCopy<ew_schema::FnDef
             })
             .collect();
         let words = Text::bare(TextArg::Ml(ew_mltext::MlText::from_langs(named)));
-        return Some(PieceKind { key, words });
+        return Some(kind(words));
     }
     let cps: Vec<String> = c
         .item
@@ -107,7 +206,7 @@ fn kind_of((key, c): (&'static str, &'static ew_schema::LibCopy<ew_schema::FnDef
         ))),
         _ => words,
     };
-    Some(PieceKind { key, words })
+    Some(kind(words))
 }
 
 /// The library address of library copy `c` (`library:<library>:<item>`), as a piece names its symbol.
@@ -115,13 +214,12 @@ pub fn library_address<T>(c: &ew_schema::LibCopy<T>) -> String {
     format!("library:{}:{}", c.library_id.as_uuid(), c.item_id.as_uuid())
 }
 
-/// The names of `p`'s pins with the indexes `cps`, joined by commas.
-fn names(p: &Part, cps: &[u16]) -> String {
+/// The names of `p`'s pins with the indexes `cps`, in their order.
+fn names(p: &Part, cps: &[u16]) -> Vec<String> {
     cps.iter()
         .filter_map(|i| p.cp_pattern.iter().find(|c| c.idx == *i))
         .map(|c| c.designation.as_str().to_owned())
-        .collect::<Vec<_>>()
-        .join(", ")
+        .collect()
 }
 
 /// The pieces part `p` is drawn as: each entry of its template but a box's, by its function's key.
@@ -234,7 +332,7 @@ impl PartSheet {
             }
         } else {
             for p in &self.pieces {
-                for n in split(&p.pins) {
+                for n in p.named() {
                     take(n);
                 }
             }
@@ -247,22 +345,91 @@ impl PartSheet {
     fn pins_from_rows(&mut self) {
         let named = self.named_pins();
         let mut next = self.pins.iter().map(|p| p.idx + 1).max().unwrap_or(0);
+        // A new name takes the place of a pin no row names any more: a pin renamed in its cell keeps its index, so a
+        // device's wires stay on it.
+        let mut gone: std::collections::VecDeque<PinRow> =
+            self.pins.iter().filter(|p| !named.contains(&p.name)).cloned().collect();
         let pins = named
             .into_iter()
             .map(|name| match self.pins.iter().find(|p| p.name == name) {
                 Some(p) => p.clone(),
-                None => {
-                    next += 1;
-                    PinRow {
-                        idx: next - 1,
-                        name,
-                        role: String::new(),
+                None => match gone.pop_front() {
+                    Some(p) => PinRow { name, ..p },
+                    None => {
+                        next += 1;
+                        PinRow {
+                            idx: next - 1,
+                            name,
+                            role: String::new(),
+                        }
                     }
-                }
+                },
             })
             .collect();
         self.pins = pins;
         self.pins_to_table();
+    }
+
+    /// The rows of Connection points by what they belong to (doc 07 §5.4), in On the schematic's order: per piece its
+    /// pins, per level of a terminal its clamps, per pin of a box that pin, a PLC card's channels' pins and its supply
+    /// pins; a pin no group names stands alone after them. The rows are the pieces', not the values': nothing typed
+    /// into a cell moves a pin to another group.
+    pub fn connection_groups(&self) -> Vec<ConnGroup> {
+        use crate::part_box::PinsFrom;
+        let Some(table) = self.table("cp_pattern") else {
+            return Vec::new();
+        };
+        let row_of = |name: &str| table.keys.iter().position(|k| k == name);
+        let mut out: Vec<ConnGroup> = Vec::new();
+        let mut group = |of: ConnOf, names: Vec<(&str, bool)>| {
+            let rows: Vec<usize> = names.iter().filter_map(|(n, _)| row_of(n)).collect();
+            if rows.is_empty() {
+                return;
+            }
+            let mut pins = String::new();
+            for (k, (n, joined)) in names.iter().enumerate() {
+                if k > 0 {
+                    pins.push_str(if *joined { " \u{2013} " } else { ", " });
+                }
+                pins.push_str(n);
+            }
+            out.push(ConnGroup { of, pins, rows });
+        };
+        if self.drawn_as_levels() {
+            for (i, l) in self.levels.iter().enumerate() {
+                let names = split(&l.left).map(|n| (n, false)).chain(split(&l.right).map(|n| (n, true)));
+                group(ConnOf::Level(i + 1), names.collect());
+            }
+        } else if self.drawn_as_pieces() {
+            for p in &self.pieces {
+                let slots = piece_pins(&p.what);
+                let names = p
+                    .pins
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| !n.trim().is_empty())
+                    .map(|(k, n)| (n.trim(), slots.get(k).is_some_and(|s| s.joined_with.is_some())))
+                    .collect();
+                group(ConnOf::Piece(p.what.clone()), names);
+            }
+        } else if self.pins_from() == Some(PinsFrom::Channels) {
+            let supply = self.plc.supply_pins();
+            let (power, channels): (Vec<&String>, Vec<&String>) =
+                table.keys.iter().partition(|k| supply.contains(&k.as_str()));
+            group(ConnOf::Channels, channels.iter().map(|k| (k.as_str(), false)).collect());
+            group(ConnOf::Supply, power.iter().map(|k| (k.as_str(), false)).collect());
+        }
+        let taken: Vec<usize> = out.iter().flat_map(|g| g.rows.clone()).collect();
+        for (i, k) in table.keys.iter().enumerate() {
+            if !taken.contains(&i) {
+                out.push(ConnGroup {
+                    of: ConnOf::Pin,
+                    pins: k.clone(),
+                    rows: vec![i],
+                });
+            }
+        }
+        out
     }
 
     /// Adds an empty piece.
@@ -333,7 +500,7 @@ impl Session {
     }
 
     /// A field of the pieces or the levels typed into the sheet: `pieces[i].what` (a starter function's key),
-    /// `pieces[i].pins` (names joined by commas), `pieces[i].symbol` (an address of [`Session::piece_symbols`], empty
+    /// `pieces[i].pins[k]` (one pin's cell), `pieces[i].pins` (names joined by commas), `pieces[i].symbol` (an address of [`Session::piece_symbols`], empty
     /// for the starter's), `levels` (how many), `levels[i].left` and `levels[i].right`. `None` for another field.
     pub(crate) fn set_piece_field(
         &self,
@@ -367,13 +534,49 @@ impl Session {
                 .flatten()
                 .unwrap_or_default();
             let row = draft.pieces.get_mut(i)?;
+            // One pin's cell (`pins[1]`): a name with no space or comma, the cells before it kept, empty ones too.
+            if let Some(k) = member
+                .strip_prefix("pins[")
+                .and_then(|r| r.strip_suffix(']'))
+            {
+                let k: usize = k.parse().ok()?;
+                let result = if t.contains([' ', ',']) {
+                    Err(PartDraftError::Field(message(
+                        field,
+                        key!("error-part-pin-cell"),
+                        &[t],
+                    )))
+                } else if let Err(why) = names_ok(t) {
+                    Err(bad(&why))
+                } else {
+                    if row.pins.len() <= k {
+                        row.pins.resize(k + 1, String::new());
+                    }
+                    t.clone_into(&mut row.pins[k]);
+                    while row.pins.last().is_some_and(String::is_empty) {
+                        row.pins.pop();
+                    }
+                    draft.pins_from_rows();
+                    Ok(())
+                };
+                draft.messages.retain(|m| m.field != field);
+                if let Err(PartDraftError::Field(m)) = &result {
+                    draft.messages.push(m.clone());
+                }
+                return Some(result);
+            }
             match member {
                 "what" if t.is_empty() || piece_kinds().iter().any(|k| k.key == t) => {
-                    // Another kind of piece is drawn by a symbol of its own function.
+                    // Another kind of piece is drawn by a symbol of its own function, with its pins.
                     if row.what != t {
                         row.symbol.clear();
+                        let slots = piece_pins(t).len();
+                        if slots > 0 && row.pins.len() > slots {
+                            row.pins.truncate(slots);
+                        }
                     }
                     t.clone_into(&mut row.what);
+                    draft.pins_from_rows();
                     Ok(())
                 }
                 "what" => Err(bad(t)),
@@ -382,9 +585,10 @@ impl Session {
                     Ok(())
                 }
                 "symbol" => Err(bad(t)),
+                // The pins as one text, joined by commas (scripts, tutorials): one name per cell.
                 "pins" => match names_ok(t) {
                     Ok(()) => {
-                        text.clone_into(&mut row.pins);
+                        row.pins = split(text).map(str::to_owned).collect();
                         draft.pins_from_rows();
                         Ok(())
                     }
@@ -435,6 +639,20 @@ impl Session {
     /// its pins (the first the main one), a terminal's levels one entry of the starter terminal with every pin, each
     /// pin at its level. A sheet whose rows are as opened leaves the template as it was.
     pub(crate) fn apply_pieces(&self, draft: &PartSheet, p: &mut Part) -> Result<(), PartDraftError> {
+        // A piece with some of its pins named and not all is refused: its function would fall back silently.
+        if draft.drawn_as_pieces() {
+            for (i, row) in draft.pieces.iter().enumerate() {
+                let slots = piece_pins(&row.what).len();
+                let named = row.named().count();
+                if named > 0 && named < slots {
+                    return Err(PartDraftError::Field(message(
+                        &format!("pieces[{i}].pins"),
+                        key!("error-part-piece-half-named"),
+                        &[&(i + 1).to_string(), &named.to_string(), &slots.to_string()],
+                    )));
+                }
+            }
+        }
         let idx_of = |p: &Part, name: &str| {
             p.cp_pattern
                 .iter()
@@ -539,7 +757,7 @@ impl Session {
                 template.push(TemplateFn {
                     fndef: crate::part_new::fndef_ref(def),
                     main: false,
-                    cps: split(&row.pins).filter_map(|n| idx_of(p, n)).collect(),
+                    cps: row.named().filter_map(|n| idx_of(p, n)).collect(),
                     symbol,
                     extra: Default::default(),
                 });

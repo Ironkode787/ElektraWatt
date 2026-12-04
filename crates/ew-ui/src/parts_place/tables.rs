@@ -34,26 +34,16 @@ pub(super) fn cell_width(
     t.size_control * controls * scale
 }
 
-/// One cell of a declared table, by its value type: a choice, a check box or a text field, named `name` for AccessKit.
-pub(super) fn table_cell(
-    ui: &mut Ui,
-    field: &str,
-    name: &str,
-    ty: &ew_viewmodel::ew_api::output::FieldType,
-    (text, drawn): (&str, Option<&str>),
-    events: &mut Vec<Event>,
-) {
-    table_cell_scaled(ui, field, name, ty, (text, drawn), 1.0, events);
-}
-
-/// [`table_cell`] with its width at `scale` of a sheet table's.
+/// One cell of a declared table, by its value type: a choice, a check box or a text field, named `name` for AccessKit,
+/// its width at `scale` of a sheet table's; `mixed` the greyed word of a cell whose pins differ,
+/// which typing replaces.
 pub(super) fn table_cell_scaled(
     ui: &mut Ui,
     field: &str,
     name: &str,
     ty: &ew_viewmodel::ew_api::output::FieldType,
     (text, drawn): (&str, Option<&str>),
-    scale: f32,
+    (scale, mixed): (f32, Option<&str>),
     events: &mut Vec<Event>,
 ) {
     use ew_viewmodel::ew_api::output::FieldType;
@@ -77,10 +67,11 @@ pub(super) fn table_cell_scaled(
                     strings::field_choice_text("part", field, w)
                 }
             };
-            let selected = match drawn.filter(|d| face && text.is_empty() && !d.is_empty()) {
-                Some(d) => RichText::new(strings::format(key!("part-face-drawn"), &[&words(d)]))
+            let selected = match (mixed, drawn.filter(|d| face && text.is_empty() && !d.is_empty())) {
+                (Some(m), _) => RichText::new(m).italics().color(t.text_disabled.color32()),
+                (None, Some(d)) => RichText::new(strings::format(key!("part-face-drawn"), &[&words(d)]))
                     .color(t.text_secondary.color32()),
-                None => RichText::new(words(text)),
+                (None, None) => RichText::new(words(text)),
             };
             crate::components::choice(
                 ui,
@@ -116,7 +107,10 @@ pub(super) fn table_cell_scaled(
         _ => {
             let width = cell_width(&t, ty, scale);
             let mut value = text.to_owned();
-            let r = ui.add_sized(vec2(width, t.size_row), TextEdit::singleline(&mut value));
+            let hint = RichText::new(mixed.unwrap_or_default())
+                .italics()
+                .color(t.text_disabled.color32());
+            let r = ui.add_sized(vec2(width, t.size_row), TextEdit::singleline(&mut value).hint_text(hint));
             r.widget_info(|| named_edit(text, &value, name));
             if r.changed() {
                 events.push(Event::Action(
@@ -191,7 +185,7 @@ pub(super) fn declared_table(
                         if editable && !open.offers(&field).is_empty() {
                             // A cell that names another part: typed by its number, or chosen among those it names.
                             ui.horizontal(|ui| {
-                                table_cell_scaled(ui, &field, &name, ty, (text, None), scale, events);
+                                table_cell_scaled(ui, &field, &name, ty, (text, None), (scale, None), events);
                                 super::part_picker(
                                     ui,
                                     open,
@@ -201,7 +195,7 @@ pub(super) fn declared_table(
                                 );
                             });
                         } else if editable {
-                            table_cell_scaled(ui, &field, &name, ty, (text, None), scale, events);
+                            table_cell_scaled(ui, &field, &name, ty, (text, None), (scale, None), events);
                         } else {
                             // A choice reads in its words.
                             let words = match ty.inner() {

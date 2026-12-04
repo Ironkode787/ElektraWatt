@@ -1299,7 +1299,14 @@ fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
                         box_sentence(ui, strings::text(key!("parts-not-drawn")));
                         return;
                     }
-                    match shell.part_schematic(&open.sheet) {
+                    // The piece whose row has the focus, in the accent colour.
+                    let mark = crate::parts_sheet::focused_field(ui.ctx())
+                        .and_then(|f| f.strip_prefix("pieces[")?.split(']').next()?.parse().ok())
+                        .map(|i: usize| {
+                            let [r, g, b, _] = t.accent.color32().to_array();
+                            (i, ew_dl::Color::from_rgb8(r, g, b))
+                        });
+                    match shell.part_schematic(&open.sheet, mark) {
                         Some((list, size)) => {
                             rendered(
                                 ui,
@@ -1938,8 +1945,6 @@ fn row_cell<'a>(
         cell
     }
 }
-
-use tables::table_cell;
 
 /// The front (doc 07 §5.4): the Shape and the outline line with Import outline… and Remove side by side in the grid,
 /// then the Holes table with its Kind and Size cells (the pictures column draws the front). `true` when Enter was
@@ -2992,6 +2997,53 @@ fn table_header(ui: &mut Ui, text: &str) {
             .font(theme::font(&t.type_small))
             .color(t.text_secondary.color32()),
     );
+}
+
+/// The width of a pin cell (doc 16a §6.27).
+const PIN_CELL: f32 = 64.0;
+
+/// A pin cell (doc 16a §6.27): 64 px wide, its text centred, a hairline round it; an empty one has a dashed frame and
+/// the standard's number `standard` greyed in it; it takes the keys where `focus` asks. Named `name`, `field` to Ready
+/// for and the picture while it has the focus; the text typed when it changed.
+pub(crate) fn pin_cell(
+    ui: &mut Ui,
+    (field, value): (&str, &str),
+    (standard, focus): (&str, bool),
+    name: &str,
+) -> Option<String> {
+    let t = theme::current(ui.ctx());
+    let mut text = value.to_owned();
+    let edit = ui.add(
+        TextEdit::singleline(&mut text)
+            .hint_text(RichText::new(standard).color(t.text_disabled.color32()))
+            .align(egui::Align2::CENTER_CENTER)
+            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(2, 3)))
+            .desired_width(PIN_CELL - 4.0)
+            .min_size(vec2(PIN_CELL, t.size_control)),
+    );
+    edit.widget_info(|| named_edit(value, &text, name));
+    if focus {
+        edit.request_focus();
+        edit.scroll_to_me(Some(egui::Align::Center));
+    }
+    crate::parts_sheet::note_focus(ui, &edit, field);
+    let r = edit.rect;
+    let radius = theme::radius(t.radius_sm);
+    if edit.has_focus() {
+        ui.painter()
+            .rect_stroke(r, radius, theme::stroke(t.focus_width, t.focus), egui::StrokeKind::Inside);
+    } else if value.is_empty() {
+        let stroke = theme::stroke(t.border_width, t.border_control);
+        let corners = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
+        for w in corners.windows(2) {
+            ui.painter()
+                .extend(egui::Shape::dashed_line(&[w[0], w[1]], stroke, 3.0, 2.0));
+        }
+    } else {
+        ui.painter()
+            .rect_stroke(r, radius, theme::stroke(t.border_width, t.border_default), egui::StrokeKind::Inside);
+    }
+    (text != value).then_some(text)
 }
 
 /// A cell's text field of a sheet table: no frame, a hairline under it, named `name`; the text typed when it changed.

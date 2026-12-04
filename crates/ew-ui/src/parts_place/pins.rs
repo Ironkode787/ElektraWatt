@@ -5,7 +5,7 @@
 //! Connections, the pins' clamps with the pins of the same clamp on one row.
 
 use egui::{RichText, Sense, Ui, vec2};
-use ew_viewmodel::{key, strings};
+use ew_viewmodel::{count_key, key, strings};
 use serde_json::json;
 
 use crate::app::Event;
@@ -50,16 +50,23 @@ pub(super) fn levels_section(
     });
     ui.add_space(t.space_2);
     egui::Grid::new("part-levels")
-        .num_columns(4)
-        .spacing(vec2(t.space_5, t.space_2))
+        .num_columns(5)
+        .spacing(vec2(t.space_3, t.space_2))
         .show(ui, |ui| {
             super::table_header(ui, strings::text(key!("parts-level")));
             super::table_header(ui, strings::text(key!("parts-level-left")));
+            ui.label("");
             super::table_header(ui, strings::text(key!("parts-level-right")));
-            super::table_header(ui, strings::text(key!("parts-level-joined")));
+            ui.label("");
             ui.end_row();
             // Level 1 (the upper deck) first, then Level 2 and Level 3 below it, as the terminal stands and as the
-            // wire list's and terminal diagram's deck note reads them.
+            // wire list's and terminal diagram's deck note reads them; the line joins a level's two clamps, which it
+            // passes through.
+            let decks = [
+                key!("parts-level-deck-upper"),
+                key!("parts-level-deck-lower"),
+                key!("parts-level-deck-bottom"),
+            ];
             for (i, row) in d.levels.iter().enumerate() {
                 let n = (i + 1).to_string();
                 ui.label(&n);
@@ -67,22 +74,26 @@ pub(super) fn levels_section(
                     ("left", &row.left, key!("parts-level-left-of")),
                     ("right", &row.right, key!("parts-level-right-of")),
                 ] {
+                    if member == "right" {
+                        let (rect, _) = ui.allocate_exact_size(vec2(14.0, t.size_control), Sense::hover());
+                        ui.painter().hline(
+                            rect.x_range(),
+                            rect.center().y,
+                            theme::stroke(t.border_width, t.text_secondary),
+                        );
+                    }
                     if editable {
                         let name = strings::format(key, &[&n]);
-                        if let Some(text) = super::table_text(ui, value, &name, t.size_control * 2.5) {
-                            events.push(Event::Action(
-                                "parts.field",
-                                json!({ "field": format!("levels[{i}].{member}"), "value": text }),
-                            ));
+                        let field = format!("levels[{i}].{member}");
+                        if let Some(text) = super::pin_cell(ui, (&field, value), ("", false), &name) {
+                            events.push(Event::Action("parts.field", json!({ "field": field, "value": text })));
                         }
                     } else {
                         ui.label(value);
                     }
                 }
-                ui.label(
-                    RichText::new(format!("{} \u{2013} {}", row.left, row.right))
-                        .color(t.text_secondary.color32()),
-                );
+                let deck = decks.get(i).map_or("", |k| strings::text(*k));
+                ui.label(components::small_secondary(&t, deck));
                 ui.end_row();
             }
         });
@@ -96,8 +107,11 @@ pub(super) fn levels_section(
     );
 }
 
-/// Connections (doc 07 §5.4, picture A): the pins' clamps, pins with the same clamp on one row (`1, 3, 5`); a value
-/// typed on such a row is every one of its pins'; a row opened shows its pins one by one, each changed on its own.
+/// Connection points (doc 07 §5.4, picture P1): the All row, whose value typed is every pin's, then a row per piece, per
+/// level, per pin of a box or per kind of a PLC card's pins, in On the schematic's order (`1/L1 – 2/T1 Contact, normally
+/// open`); a value typed on a row is every one of its pins', a cell whose pins differ reads "mixed", and a row opened
+/// shows its pins one by one, each changed on its own. The rows are the pieces', not the values': nothing typed moves
+/// a pin to another row.
 pub(super) fn connections_table(
     ui: &mut Ui,
     d: &ew_viewmodel::ew_api::PartSheet,
@@ -108,17 +122,26 @@ pub(super) fn connections_table(
     let t = theme::current(ui.ctx());
     let header = |c: &str| super::tables::column_head(table.path, c);
     if table.rows.is_empty() {
-        ui.label(RichText::new(strings::text(key!("part-table-empty"))).color(t.text_secondary.color32()));
+        // No pin yet: where pins come from, and the way there for a part drawn as pieces.
+        ui.add(
+            egui::Label::new(
+                RichText::new(strings::text(key!("parts-connections-none"))).color(t.text_secondary.color32()),
+            )
+            .wrap(),
+        );
+        if editable && d.drawn_as_pieces() && ui.link(strings::text(key!("parts-connections-name-pins"))).clicked() {
+            super::symbols::ask_first_empty_pin(ui.ctx());
+        }
         return;
     }
-    // The rows of the same clamp, in the pins' order.
-    let mut groups: Vec<(Vec<usize>, &Vec<String>)> = Vec::new();
-    for (i, cells) in table.rows.iter().enumerate() {
-        match groups.iter_mut().find(|(_, c)| *c == cells) {
-            Some((rows, _)) => rows.push(i),
-            None => groups.push((vec![i], cells)),
-        }
-    }
+    let groups = d.connection_groups();
+    let mixed = strings::text(key!("parts-many-mixed"));
+    // The text of column `c` over `rows`: theirs where they agree, else none (the cell reads mixed).
+    let shared = |rows: &[usize], c: usize| -> Option<&str> {
+        let mut texts = rows.iter().filter_map(|i| table.rows.get(*i).and_then(|r| r.get(c)));
+        let first = texts.next()?;
+        texts.all(|x| x == first).then_some(first.as_str())
+    };
     let key_text = |i: usize| table.keys.get(i).map_or("", String::as_str);
     // The pins' column takes what the other columns leave of the card, so the table never runs past it: its long
     // lists ("A1, A2, 1/L1, …") elide, whole in their tooltips.
@@ -143,8 +166,10 @@ pub(super) fn connections_table(
         None => room - others - t.icon_sm - 2.0 * t.space_3,
     }
     .clamp(least, most);
-    let cells_of = |ui: &mut Ui, rows: &[usize], cells: &Vec<String>, events: &mut Vec<Event>| {
-        for ((member, ty), text) in table.columns.iter().zip(cells) {
+    let cells_of = |ui: &mut Ui, rows: &[usize], salt: (u8, usize), events: &mut Vec<Event>| {
+        for (c, (member, ty)) in table.columns.iter().enumerate() {
+            let same = shared(rows, c);
+            let text = same.unwrap_or_default();
             let first = rows[0];
             let field = format!("{}[{first}].{member}", table.path);
             let pins: Vec<&str> = rows.iter().map(|i| key_text(*i)).collect();
@@ -154,7 +179,8 @@ pub(super) fn connections_table(
                     ew_viewmodel::ew_api::output::FieldType::Enum { .. } if !text.is_empty() => {
                         strings::field_choice_text("part", &field, text)
                     }
-                    _ => text.clone(),
+                    _ if same.is_none() => mixed.to_owned(),
+                    _ => text.to_owned(),
                 };
                 ui.label(RichText::new(words).color(t.text_secondary.color32()));
                 continue;
@@ -164,7 +190,18 @@ pub(super) fn connections_table(
             let drawn = (*member == "face")
                 .then(|| d.drawn_faces.get(first).map(String::as_str))
                 .flatten();
-            super::table_cell(ui, &field, &name, ty, (text, drawn), &mut typed);
+            // The All row, a group's row and a pin's row name the same first cell: each row a place of its own.
+            ui.push_id(("connections-cell", salt, c), |ui| {
+                super::tables::table_cell_scaled(
+                    ui,
+                    &field,
+                    &name,
+                    ty,
+                    (text, drawn),
+                    (1.0, same.is_none().then_some(mixed)),
+                    &mut typed,
+                );
+            });
             for e in typed {
                 if let Event::Action(_, v) = &e {
                     let value = v["value"].clone();
@@ -188,7 +225,17 @@ pub(super) fn connections_table(
                 super::table_header(ui, &header(c));
             }
             ui.end_row();
-            for (rows, cells) in &groups {
+            // The All row: a value typed is every pin's.
+            let all: Vec<usize> = (0..table.rows.len()).collect();
+            ui.label("");
+            ui.label(
+                RichText::new(strings::format_count(count_key!("parts-connections-all"), all.len()))
+                    .font(theme::font(&t.type_body_strong)),
+            );
+            cells_of(ui, &all, (0, 0), events);
+            ui.end_row();
+            for (gi, g) in groups.iter().enumerate() {
+                let rows = &g.rows;
                 let id = ui.scope_id().with(("connections-open", rows[0]));
                 let open = ui.data(|m| m.get_temp::<bool>(id)).unwrap_or(false);
                 let pins: Vec<&str> = rows.iter().map(|i| key_text(*i)).collect();
@@ -221,18 +268,18 @@ pub(super) fn connections_table(
                 } else {
                     ui.label("");
                 }
-                crate::parts_sheet::elided(
-                    ui,
-                    RichText::new(pins.join(", ")).font(theme::font(&t.type_body_strong)),
-                    pins_width,
-                );
-                cells_of(ui, rows, cells, events);
+                let head = match group_words(&g.of) {
+                    Some(w) => format!("{}  {w}", g.pins),
+                    None => g.pins.clone(),
+                };
+                crate::parts_sheet::elided(ui, RichText::new(head), pins_width);
+                cells_of(ui, rows, (1, gi), events);
                 ui.end_row();
                 if open {
                     for i in rows {
                         ui.label("");
                         ui.label(key_text(*i));
-                        cells_of(ui, &[*i], &table.rows[*i], events);
+                        cells_of(ui, &[*i], (2, *i), events);
                         ui.end_row();
                     }
                 }
@@ -244,5 +291,21 @@ pub(super) fn connections_table(
         if (width - room).abs() > 0.5 && pins_width > least && pins_width < most {
             ui.ctx().request_repaint();
         }
+    }
+}
+
+/// What a row of Connection points belongs to, in words: a piece's what it is, a level, a PLC card's channels or its
+/// supply; `None` for a pin of a box.
+fn group_words(of: &ew_viewmodel::ew_api::part_pieces::ConnOf) -> Option<String> {
+    use ew_viewmodel::ew_api::part_pieces::{ConnOf, piece_kinds};
+    match of {
+        ConnOf::Piece(key) => piece_kinds()
+            .into_iter()
+            .find(|k| k.key == key)
+            .map(|k| strings::render(&k.words)),
+        ConnOf::Level(n) => Some(strings::format(key!("parts-connections-level"), &[&n.to_string()])),
+        ConnOf::Channels => Some(strings::text(key!("parts-connections-channels")).to_owned()),
+        ConnOf::Supply => Some(strings::text(key!("parts-connections-supply")).to_owned()),
+        ConnOf::Pin => None,
     }
 }

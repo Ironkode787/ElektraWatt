@@ -151,6 +151,9 @@ pub enum Has {
     HasPins,
     /// A part that is drawn on a schematic page: a device, a terminal, a configured product.
     Drawn,
+    /// A part drawn with pieces whose wires land on clamps: drawn, with a piece, and no pneumatic section (whose ports
+    /// take tubes).
+    Wired,
     /// A part with a pneumatic section (a valve, a valve terminal, a regulator).
     Fluid,
     /// A part with solenoids in its pneumatic section: a solenoid valve.
@@ -198,6 +201,7 @@ impl Has {
             ),
             Has::HasPins => !p.cp_pattern.is_empty(),
             Has::Drawn => matches!(p.kind, K::Device | K::Terminal | K::Configured),
+            Has::Wired => Has::Drawn.holds(p) && !p.function_template.is_empty() && p.sections.fluid.is_none(),
             Has::Fluid => p.sections.fluid.is_some(),
             Has::Solenoids => p.sections.fluid.as_ref().is_some_and(|f| !f.solenoids.is_empty()),
             Has::Plc => p.sections.plc.is_some(),
@@ -593,6 +597,13 @@ const PIECES: &[Reader] = &[r(Ft::Placing, Refused, key!("part-says-pieces"))];
 const CONTACTS: &[Reader] = &[r(Ft::ContactImage, Printed, key!("part-says-contacts"))];
 // A part that is not drawn on a schematic page (an end plate, a bridge, a plug) has its pins for its clamps alone.
 const PINS: &[Reader] = &[r_on(Ft::Placing, Printed, key!("part-says-pins"), Has::Drawn)];
+/// A piece's pins: without them named the piece has no clamps, which the clamp check and the ferrule choice read (a
+/// piece of a pneumatic part, whose ports take tubes, is placed as it is).
+const PIECE_PINS: &[Reader] = &[
+    PINS[0],
+    r_on(Ft::ClampFit, Skipped, key!("part-says-piece-pins-clamp"), Has::Wired),
+    r_on(Ft::FerruleChoice, Skipped, key!("part-says-piece-pins-ferrule"), Has::Wired),
+];
 const LEVELS: &[Reader] = &[r(Ft::Terminals, Printed, key!("part-says-levels"))];
 const BOX: &[Reader] = &[r(Ft::Placing, Printed, key!("part-says-box"))];
 // A part without its size stands on the layout as a stand-in marked "unknown size": a gap shown, not a default a person
@@ -784,8 +795,7 @@ pub static PART_FIELDS: &[PartField] = &[
         G::Schematic,
         Has::Drawn,
         F(Form::Pieces),
-        // A piece without pins (a cylinder's, an air service unit's) is placed as it is: nothing lacks.
-        PINS,
+        PIECE_PINS,
     ),
     f(
         "function_template[].symbol",
@@ -2522,7 +2532,7 @@ impl Has {
             Has::Placed => key!("part-not-here-placed"),
             Has::Cutout => key!("part-not-here-cutout"),
             Has::Behind => key!("part-not-here-behind"),
-            Has::Pinned | Has::HasPins => key!("part-not-here-pins"),
+            Has::Pinned | Has::HasPins | Has::Wired => key!("part-not-here-pins"),
             Has::Drawn => key!("part-not-here-drawn"),
             Has::Fluid => key!("part-not-here-fluid"),
             Has::Solenoids => key!("part-not-here-solenoids"),

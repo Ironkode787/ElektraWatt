@@ -615,7 +615,7 @@ fn a_two_level_terminal_shows_its_levels_and_ready_for_holds() {
     fill(&mut s, &[("manufacturer", "Example"), ("part_number", "EX-TB-L")]);
     let width = |s: &ShellModel| {
         let o = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the sheet");
-        s.part_schematic(&o.sheet)
+        s.part_schematic(&o.sheet, None)
             .map(|(_, size)| size.0.0)
             .expect("a picture")
     };
@@ -1207,11 +1207,41 @@ fn what_it_is_narrows_as_it_is_typed() {
     let narrowed = choices(&s);
     assert!(!narrowed.is_empty() && narrowed.len() < all, "{narrowed:?}");
     assert!(
-        narrowed.iter().all(|(_, w)| w.to_lowercase().contains("coil")),
+        narrowed
+            .iter()
+            .all(|c| c.words.to_lowercase().contains("coil") || c.found_by.is_some()),
         "{narrowed:?}"
     );
-    fill(&mut s, &[("pieces[0].what", narrowed[0].0.as_str())]);
+    fill(&mut s, &[("pieces[0].what", narrowed[0].key.as_str())]);
     assert_eq!(choices(&s).len(), all, "the list is whole again");
+    s.shutdown();
+}
+
+/// What it is finds a piece by what a panel builder calls it (doc 07 §5.4): its name in either language, the keyword of
+/// the symbol that draws it, and says which word found it where that is not its name; a word that names no piece
+/// finds nothing (the window then says how a piece is named).
+#[test]
+fn what_it_is_finds_a_piece_by_its_words_in_both_languages_and_its_keywords() {
+    let tmp = Tmp::new("life-what-words");
+    let mut s = sample(&tmp);
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    fill(&mut s, &[("+pieces", "")]);
+    let found = |s: &mut ShellModel, text: &str| {
+        done(s, "parts.piece_filter", json!({"piece": 1, "text": text}));
+        let o = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the sheet");
+        o.piece_choices(0)
+    };
+    for text in ["make", "normally open", "maakcontact"] {
+        let choices = found(&mut s, text);
+        let no = choices
+            .iter()
+            .find(|c| c.key == ew_viewmodel::ew_api::part_pieces::MAIN_POLE)
+            .unwrap_or_else(|| panic!("{text}: {choices:?}"));
+        assert_eq!(no.found_by.is_some(), text == "make", "{text}: {no:?}");
+    }
+    // A main contact is no piece of its own (a main switch is: its keyword starts with "main").
+    let main = found(&mut s, "main contact");
+    assert!(main.is_empty(), "{main:?}");
     s.shutdown();
 }
 

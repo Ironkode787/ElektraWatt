@@ -155,7 +155,7 @@ fn piece_words(row: &ew_api::part_pieces::PieceRow) -> String {
         .into_iter()
         .find(|k| k.key == row.what)
         .map_or_else(|| row.what.clone(), |k| strings::render(&k.words));
-    format!("{what} {}", row.pins.trim()).trim_end().to_owned()
+    format!("{what} {}", row.pins_text()).trim_end().to_owned()
 }
 
 /// What it is, by its [`what_kinds`] word, for a drawing of `discipline`: the word given (the symbol drawn last),
@@ -723,7 +723,7 @@ impl ShellModel {
         else {
             return failed(key!("error-bad-param"), &["piece"]);
         };
-        let pins = row.pins.split(',').filter(|s| !s.trim().is_empty()).count();
+        let pins = row.named().count();
         if !crate::shell::flag(p, "apply") {
             let Some(session) = self.parts_session() else {
                 return Outcome::refused(key!("reason-no-parts-place"));

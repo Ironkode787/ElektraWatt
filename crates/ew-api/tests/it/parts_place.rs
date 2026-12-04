@@ -629,15 +629,15 @@ fn changing_one_piece_keeps_another_piece_s_symbol_the_project_alone_holds() {
         .part_draft(copy_id.expect("a part of two pieces"))
         .expect("its sheet");
     assert!(sheet.pieces.len() >= 2, "{:?}", sheet.pieces);
-    let pins: Vec<String> = sheet.pieces[1].pins.split(", ").map(str::to_owned).collect();
-    let changed = pins[..pins.len() - 1].join(", ");
-    s.set_draft_field(&mut sheet, "pieces[1].pins", &changed)
+    // Its second piece's last pin renamed (a piece keeps every pin of its function named).
+    let last = sheet.pieces[1].pins.len() - 1;
+    s.set_draft_field(&mut sheet, &format!("pieces[1].pins[{last}]"), "X99")
         .expect("its second piece's pins");
     let cmd = s.part_edit_command(&sheet).expect("the change");
     let part: ew_schema::Part = serde_json::from_value(cmd.params["part"].clone()).expect("the part");
-    assert_eq!(
-        part.function_template[1].cps.len(),
-        pins.len() - 1,
+    let renamed = part.cp_pattern.iter().find(|c| c.designation.as_str() == "X99").map(|c| c.idx);
+    assert!(
+        renamed.is_some_and(|i| part.function_template[1].cps.contains(&i)),
         "its second piece changed"
     );
     assert_eq!(
@@ -745,8 +745,8 @@ fn changing_a_piece_keeps_the_entries_the_table_does_not_show() {
     }
     assert_eq!(extra.len(), 2, "a box entry and one without a key");
     let mut sheet = s.part_draft(copy).expect("its sheet");
-    let pins: Vec<String> = sheet.pieces[1].pins.split(", ").map(str::to_owned).collect();
-    s.set_draft_field(&mut sheet, "pieces[1].pins", &pins[..pins.len() - 1].join(", "))
+    let last = sheet.pieces[1].pins.len() - 1;
+    s.set_draft_field(&mut sheet, &format!("pieces[1].pins[{last}]"), "X99")
         .expect("a piece changed");
     let part: ew_schema::Part =
         serde_json::from_value(s.part_edit_command(&sheet).expect("the change").params["part"].clone())

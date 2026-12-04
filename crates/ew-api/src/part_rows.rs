@@ -1057,10 +1057,22 @@ impl Session {
                 .map_err(PartDraftError::Field)?;
             set_at(&mut json, d.path, value);
         }
+        // A pin renamed keeps its row: its key differs from the item it was opened from.
+        let renamed = |d: &DraftTable| {
+            d.key.is_some_and(|k| {
+                let held = value_at(&original, d.path).and_then(Value::as_array);
+                d.keys.iter().enumerate().any(|(i, name)| {
+                    d.origin.get(i).copied().flatten().is_some_and(|o| {
+                        held.and_then(|h| h.get(o)).and_then(|item| item.get(k)).and_then(Value::as_str)
+                            != Some(name.as_str())
+                    })
+                })
+            })
+        };
         for d in draft
             .tables
             .iter()
-            .filter(|d| draft.section_editable(d.group) && table_changed(d) && shown(d.path))
+            .filter(|d| draft.section_editable(d.group) && (table_changed(d) || renamed(d)) && shown(d.path))
         {
             let held = value_at(&original, d.path)
                 .and_then(Value::as_array)
@@ -1072,9 +1084,8 @@ impl Session {
                 let mut item = origin
                     .and_then(|o| held.get(o).cloned())
                     .unwrap_or_else(|| Value::Object(Map::new()));
-                // A new pin's row is that pin: its index and its name, which the pins give.
-                if origin.is_none()
-                    && let Some(key) = d.key
+                // A pin's row is that pin: its index and its name, which the pins give (a new pin's, a renamed one's).
+                if let Some(key) = d.key
                     && let Some(pin) = draft.pins.iter().find(|p| d.keys.get(i) == Some(&p.name))
                 {
                     set_at(&mut item, "idx", Value::from(pin.idx));
@@ -1126,6 +1137,11 @@ impl Session {
                     )));
                 }
                 items.push(item);
+            }
+            // The pins are stored by their index, whatever order the pieces name them in (a pin named later in an
+            // earlier piece's cell).
+            if d.key.is_some() {
+                items.sort_by_key(|i| i.get("idx").and_then(Value::as_u64));
             }
             set_at(&mut json, d.path, Value::Array(items));
         }

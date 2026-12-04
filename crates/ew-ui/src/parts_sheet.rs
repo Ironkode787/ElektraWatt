@@ -231,9 +231,7 @@ pub(crate) fn field_edit(
         theme::stroke(line, colour),
         egui::StrokeKind::Inside,
     );
-    if edit.has_focus() {
-        ui.data_mut(|d| d.insert_temp(focus_id(), field.to_owned()));
-    }
+    note_focus(ui, &edit, field);
     if let Some(s) = says {
         mark_in(ui, &edit, s);
     }
@@ -291,6 +289,13 @@ pub(crate) fn focused_field(ctx: &egui::Context) -> Option<String> {
     ctx.data(|d| d.get_temp::<String>(focus_id()))
 }
 
+/// Names  as the sheet's field that has the focus while Error 0x80070006: The handle is invalid. has it ([]).
+pub(crate) fn note_focus(ui: &Ui, edit: &egui::Response, field: &str) {
+    if edit.has_focus() {
+        ui.data_mut(|d| d.insert_temp(focus_id(), field.to_owned()));
+    }
+}
+
 /// Forgets the focused field before the sheet's fields are drawn: the one that has the focus says so again.
 pub(crate) fn forget_focus(ctx: &egui::Context) {
     ctx.data_mut(|d| d.remove::<String>(focus_id()));
@@ -339,7 +344,7 @@ pub(crate) fn choice(
         if let Some(s) = &v.says {
             let rect = egui::Rect::from_center_size(
                 egui::pos2(
-                    combo.rect.right() - 2.0 * t.space_2 - 1.5 * t.icon_sm,
+                    combo.rect.right() - 2.0 * t.space_2 - t.space_3 - 1.5 * t.icon_sm,
                     combo.rect.center().y,
                 ),
                 vec2(t.icon_sm, t.icon_sm),

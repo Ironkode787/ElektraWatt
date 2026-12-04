@@ -259,17 +259,41 @@ impl OpenSheet {
             .map_or(&[], |(_, o)| o.as_slice())
     }
 
-    /// The choices of What it is of piece `piece` (from 0), each by its key and its words: every piece kind, narrowed
-    /// to those whose words hold what is typed at the list's top for that piece (case aside).
-    pub fn piece_choices(&self, piece: usize) -> Vec<(String, String)> {
-        let needle = (self.piece_filter.as_ref())
+    /// The choices of What it is of piece `piece` (from 0), each by its key, its words and, for one found by another
+    /// word than its name, that word: every piece kind, narrowed by what is typed at the list's top for that piece
+    /// (case aside) to those whose name holds it in either language, whose function is for what the text names (its
+    /// category or its kind of contact, as the part dialog reads what a part is for), or whose starter symbol has a
+    /// keyword that starts with it.
+    pub fn piece_choices(&self, piece: usize) -> Vec<PieceChoice> {
+        let typed = (self.piece_filter.as_ref())
             .filter(|(p, _)| *p == piece)
-            .map(|(_, t)| t.trim().to_lowercase())
+            .map(|(_, t)| t.trim().to_owned())
             .unwrap_or_default();
+        let needle = typed.to_lowercase();
+        let (categories, kinds) = super::part_dialog::purposes(&typed);
         ew_api::part_pieces::piece_kinds()
             .into_iter()
-            .map(|k| (k.key.to_owned(), strings::render(&k.words)))
-            .filter(|(_, w)| w.to_lowercase().contains(&needle))
+            .filter_map(|k| {
+                let words = strings::render(&k.words);
+                let names: Vec<String> = match k.words.args() {
+                    [ew_api::TextArg::Ml(m)] => m.languages().filter_map(|l| m.get(l)).map(str::to_lowercase).collect(),
+                    _ => vec![words.to_lowercase()],
+                };
+                let by = if needle.is_empty() || names.iter().any(|n| n.contains(&needle)) {
+                    None
+                } else if let Some(w) = k.keywords.iter().find(|w| w.to_lowercase().starts_with(&needle)) {
+                    Some(w.clone())
+                } else if categories.contains(&k.category) || kinds.contains(&k.contact_kind) {
+                    Some(typed.clone())
+                } else {
+                    return None;
+                };
+                Some(PieceChoice {
+                    key: k.key.to_owned(),
+                    words,
+                    found_by: by,
+                })
+            })
             .collect()
     }
 
@@ -349,6 +373,17 @@ impl OpenSheet {
             true,
         )
     }
+}
+
+/// A choice of a piece's What it is ([`OpenSheet::piece_choices`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PieceChoice {
+    /// The starter function's key.
+    pub key: String,
+    /// What it is, in the window's language.
+    pub words: String,
+    /// The word it was found by where that is not in its name (a keyword `make`, a purpose).
+    pub found_by: Option<String>,
 }
 
 /// What the sheet of Parts says at a field, a table or a form (doc 07 §5.4, §5.7).
@@ -2270,10 +2305,11 @@ impl ShellModel {
 
 impl ShellModel {
     /// The schematic picture of the open sheet's part as its texts give it now (doc 07 §5.6): its pieces drawn by
-    /// their functions' symbols; while the texts do not read, as they last read.
+    /// their functions' symbols, the piece `mark` names in its colour; while the texts do not read, as they last read.
     pub fn part_schematic(
         &self,
         sheet: &PartSheet,
+        mark: Option<(usize, ew_dl::Color)>,
     ) -> Option<(ew_dl::DisplayList, (ew_units::Nm, ew_units::Nm))> {
         let session = self.parts_session()?;
         let last = (self.parts.as_deref())
@@ -2282,8 +2318,8 @@ impl ShellModel {
             .map(|o| o.sheet.read());
         // A part drawn as a box: its box with its pins, as the page lays it out; else its pieces' symbols.
         sheet.box_picture().or_else(|| match last {
-            Some(part) => session.part_schematic(part),
-            None => session.part_schematic(&session.sheet_part(sheet)),
+            Some(part) => session.part_schematic(part, mark),
+            None => session.part_schematic(&session.sheet_part(sheet), mark),
         })
     }
 

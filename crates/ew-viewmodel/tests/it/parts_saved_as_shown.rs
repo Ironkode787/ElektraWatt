@@ -65,7 +65,7 @@ fn shown(s: &ShellModel) -> Shown {
         pieces: sheet
             .pieces
             .iter()
-            .map(|p| (p.what.clone(), p.pins.clone()))
+            .map(|p| (p.what.clone(), p.pins_text()))
             .collect(),
         pins: sheet
             .pins
@@ -73,7 +73,7 @@ fn shown(s: &ShellModel) -> Shown {
             .filter(|_| own_pins)
             .map(|p| (p.name.clone(), p.role.clone()))
             .collect(),
-        schematic: s.part_schematic(sheet).map(|(_, (w, h))| (w.0, h.0)),
+        schematic: s.part_schematic(sheet, None).map(|(_, (w, h))| (w.0, h.0)),
         bus_page: s.part_bus_symbol(sheet).map(|b| (b.size.0.0, b.size.1.0)),
     }
 }

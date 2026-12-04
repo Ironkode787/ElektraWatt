@@ -1168,7 +1168,7 @@ fn piece_head(
                     .map(|(_, n)| n.clone())
                     .unwrap_or_default()
             };
-            [what, row.pins.clone(), symbol]
+            [what, row.pins_text(), symbol]
         })
         .collect();
     let heads = [

@@ -406,7 +406,7 @@ reason-part-remove-used = { $p0 ->
 ## Het blad van Artikelen (doc 16a §6.27): de ene regel van een groep naast zijn kop, en de ruimte die vrij blijft
 part-line-schematic = Hoe de pagina's het tekenen: zijn delen of zijn blok, en zijn aansluitingen
 part-line-cabinet = Zijn maten, hoe het gemonteerd wordt, zijn voorkant en zijn gaten
-part-line-connections = Aansluitingen met dezelfde klem staan op één rij; open een rij om één aansluiting te wijzigen
+part-line-connections = Wat een draad bij elke aansluiting nodig heeft, deel voor deel. Een waarde op een rij geldt voor elke aansluiting van die rij
 part-line-ports = Eén rij per interface van het datablad
 part-line-plc = Wat het in de PLC is: een station met een rek, of een module in een sleuf
 part-line-technical = De waarden waarmee het programma rekent
@@ -432,7 +432,9 @@ parts-lock-read-only = Dit project is alleen-lezen geopend: de artikelen staan h
 ## Op het schema als tabellen (doc 07 §5.4): de delen van een artikel en de niveaus van een klem
 parts-pieces-none = Nog geen deel: voeg toe waarmee het artikel getekend wordt, een spoel, een contact, een lamp, elk met zijn aansluitingen.
 parts-piece-what = Wat het is
-parts-piece-pins = Aansluitingen
+parts-piece-pins = Aansluitingen · één cel elk, in de volgorde van het symbool
+parts-piece-pin-of = Aansluiting { $p0 } van deel { $p1 }
+parts-pieces-note = Het eerste deel draagt het kenmerk van het apparaat. Een lijn verbindt de twee aansluitingen van een contact. De klem van elke aansluiting staat hieronder, bij Aansluitpunten.
 parts-piece-symbol = Symbool
 parts-piece-choose = Kies wat het is
 parts-piece-what-of = Wat deel { $p0 } is
@@ -446,13 +448,16 @@ parts-levels-n = { $p0 } niveaus
 parts-level = Niveau
 parts-level-left = Linker klem
 parts-level-right = Rechter klem
-parts-level-joined = Binnen verbonden
+parts-level-deck-upper = bovenste etage
+parts-level-deck-lower = lagere etage
+parts-level-deck-bottom = onderste etage
 parts-level-left-of = Linker klem van niveau { $p0 }
 parts-level-right-of = Rechter klem van niveau { $p0 }
 parts-levels-note = Elk niveau verbindt op zichzelf door. Het klemmenschema drukt per niveau een rij.
 parts-filter-maker-name = Filteren op fabrikant
 parts-strip-in-passing = Een nieuw artikel voor { $p0 }, de { $p1 }.
-parts-piece-what-none = Niets past bij "{ $p0 }": typ er minder van, of een ander woord.
+parts-piece-none = Niets heet hier “{ $p0 }”. Een deel heet naar hoe het getekend wordt: een hoofdpool van een magneetschakelaar of een schakelaar is een maakcontact, en zijn aansluitingen (1/L1, 2/T1) onderscheiden het van een hulpcontact (13, 14).
+parts-piece-found-by = { $p0 } · gevonden via “{ $p1 }”
 parts-menu-where-used = Tonen waar het gebruikt wordt
 parts-menu-unused = Geen apparaat van dit project gebruikt het.
 parts-strip-in-passing-plain = Een nieuw artikel voor { $p0 }.
@@ -547,3 +552,13 @@ parts-many-parts = De geselecteerde artikelen
 parts-many-own = Mijn eigen maken van { $p0 }
 parts-many-cells = Ze hebben dezelfde aansluitingen. Een cel waarin ze verschillen is leeg en blijft zoals elk het heeft.
 parts-many-cell = Aansluiting { $p0 } · { $p1 }
+# De rijen van Aansluitpunten (doc 07 §5.4): de rij Alle, en waar een rij bij hoort.
+parts-connections-all = { $p0 ->
+    [one] De { $p0 } aansluiting
+   *[other] Alle { $p0 } aansluitingen
+    }
+parts-connections-level = Etage { $p0 }
+parts-connections-channels = Kanalen
+parts-connections-supply = Voeding
+parts-connections-none = Nog geen aansluitingen. Een aansluiting wordt benoemd waar het artikel getekend wordt: in de cellen Aansluitingen van zijn delen, hierboven.
+parts-connections-name-pins = Benoem de aansluitingen

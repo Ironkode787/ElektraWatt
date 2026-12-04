@@ -134,23 +134,38 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                                 let enter =
                                     edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                                 let choices = open.piece_choices(i);
-                                for (k, w) in &choices {
-                                    if crate::components::choice_row(ui, *k == row.what, w).clicked() {
-                                        picked = Some(k.clone());
+                                for c in &choices {
+                                    // A piece found by another word than its name says which.
+                                    let text = match &c.found_by {
+                                        Some(w) => strings::format(key!("parts-piece-found-by"), &[&c.words, w]),
+                                        None => c.words.clone(),
+                                    };
+                                    if crate::components::choice_row(ui, c.key == row.what, text).clicked() {
+                                        picked = Some(c.key.clone());
                                     }
                                 }
-                                // Nothing left: a line says so, where the list stood empty.
+                                // Nothing found: how a piece is named, where the list stood empty, with the normally
+                                // open contact a main pole is drawn as one click away.
                                 if choices.is_empty() {
-                                    ui.label(
-                                        RichText::new(strings::format(
-                                            key!("parts-piece-what-none"),
-                                            &[&typed],
-                                        ))
-                                        .color(t.text_secondary.color32()),
-                                    );
+                                    ui.set_max_width(t.size_control * 12.0);
+                                    // Left-aligned, as running text reads: the list's own layout would justify it.
+                                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                                        ui.add(
+                                            egui::Label::new(
+                                                RichText::new(strings::format(key!("parts-piece-none"), &[&typed]))
+                                                    .color(t.text_secondary.color32()),
+                                            )
+                                            .wrap(),
+                                        );
+                                    });
+                                    let no = ew_viewmodel::ew_api::part_pieces::MAIN_POLE;
+                                    if ui.link(words(no)).clicked() {
+                                        picked = Some(no.to_owned());
+                                        ui.close();
+                                    }
                                 }
                                 if enter && picked.is_none() {
-                                    picked = choices.first().map(|(k, _)| k.clone());
+                                    picked = choices.first().map(|c| c.key.clone());
                                     ui.close();
                                 }
                             },
@@ -170,16 +185,10 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                                 json!({ "field": format!("pieces[{i}].what"), "value": k }),
                             ));
                         }
-                        let name = strings::format(key!("parts-piece-pins-of"), &[&n]);
-                        if let Some(text) = table_text(ui, &row.pins, &name, t.size_control * 4.0) {
-                            events.push(Event::Action(
-                                "parts.field",
-                                json!({ "field": format!("pieces[{i}].pins"), "value": text }),
-                            ));
-                        }
+                        pin_cells(ui, row, i, events);
                     } else {
                         ui.label(words(&row.what));
-                        ui.label(&row.pins);
+                        ui.label(row.pins_text());
                     }
                     piece_symbol_cell(ui, open, i, editable, events);
                     if editable {
@@ -197,6 +206,9 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                 }
             });
     }
+    if !d.pieces.is_empty() {
+        ui.add(egui::Label::new(components::small_secondary(&t, strings::text(key!("parts-pieces-note")))).wrap());
+    }
     if editable {
         ui.add_space(t.space_2);
         if ui
@@ -206,6 +218,63 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
             events.push(Event::Action("parts.row", json!({ "table": "pieces" })));
         }
     }
+}
+
+/// The memory key of Name the pins: the first empty pin cell takes the keys when it is drawn next.
+fn first_empty_pin() -> egui::Id {
+    egui::Id::unique("parts-name-the-pins")
+}
+
+/// Name the pins of an empty Connection points (doc 07 §5.4): the first empty pin cell of On the schematic takes the
+/// keys, scrolled into sight.
+pub(super) fn ask_first_empty_pin(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(first_empty_pin(), true));
+}
+
+/// Whether the cell drawn now is to take the keys for Name the pins; the ask is spent by the first that is.
+fn take_first_empty_pin(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|d| d.remove_temp::<bool>(first_empty_pin())).unwrap_or(false)
+}
+
+/// The Pins of piece `i` (doc 07 §5.4): one cell per pin of what it is, in the symbol's order, each waiting with the
+/// standard's number greyed, a line between the cells of pins the piece joins inside; a pin typed in its cell is sent
+/// as `pieces[i].pins[k]`. A piece not chosen yet has no cells.
+fn pin_cells(ui: &mut Ui, row: &ew_viewmodel::ew_api::part_pieces::PieceRow, i: usize, events: &mut Vec<Event>) {
+    let t = theme::current(ui.ctx());
+    let slots = ew_viewmodel::ew_api::part_pieces::piece_pins(&row.what);
+    let cells = slots.len().max(row.pins.len());
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = t.space_1;
+        if cells == 0 {
+            ui.label(components::small_secondary(&t, "\u{2014}"));
+            return;
+        }
+        for k in 0..cells {
+            let slot = slots.get(k);
+            if k > 0 {
+                let (rect, _) = ui.allocate_exact_size(vec2(14.0, t.size_control), Sense::hover());
+                if slot.is_some_and(|s| s.joined_with.is_some()) {
+                    ui.painter().hline(
+                        rect.x_range(),
+                        rect.center().y,
+                        theme::stroke(t.border_width, t.text_secondary),
+                    );
+                }
+            }
+            let value = row.pins.get(k).map_or("", String::as_str);
+            let standard = slot.map_or("", |s| s.standard.as_str());
+            let name = strings::format(
+                key!("parts-piece-pin-of"),
+                &[&(k + 1).to_string(), &(i + 1).to_string()],
+            );
+            let field = format!("pieces[{i}].pins[{k}]");
+            // Name the pins of Connection points: the first empty cell takes the keys.
+            let focus = value.is_empty() && take_first_empty_pin(ui.ctx());
+            if let Some(text) = pin_cell(ui, (&field, value), (standard, focus), &name) {
+                events.push(Event::Action("parts.field", json!({ "field": field, "value": text })));
+            }
+        }
+    });
 }
 
 /// The Symbol cell of piece `i` (doc 07 §5.6): the symbol that draws it, the starter's marked as such; on a part of

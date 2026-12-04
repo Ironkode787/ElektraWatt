@@ -68,6 +68,8 @@ keys! {
     FN_TERMINAL = "ew.fn.terminal";
     /// The function definition of a PE terminal.
     FN_TERMINAL_PE = "ew.fn.terminal-pe";
+    /// The function definition of a normally open contact: what a main pole of a contactor or a switch is drawn as.
+    FN_CONTACT_NO = "ew.fn.contact-no";
     /// EW's generic black box: the function of a part's pins that no other definition maps.
     FN_BLACKBOX = "ew.fn.blackbox";
     /// The interruption point's function definition, which QElectroTech's `next_report` and `previous_report`

@@ -1284,6 +1284,24 @@ fn strips_of(q: &Q, page: Id<Page>) -> Vec<CatalogueStrip> {
     out
 }
 
+/// `items` painted in `colour`: every stroke and fill, at any depth (the piece a person is in, on a part's picture).
+fn tint(items: &mut [ew_dl::Item], colour: ew_dl::Color) {
+    for item in items {
+        match &mut item.kind {
+            ew_dl::ItemKind::Path(p) => {
+                if let Some(s) = &mut p.stroke {
+                    s.brush = ew_dl::Brush::Solid(colour);
+                }
+                if let Some(f) = &mut p.fill {
+                    *f = ew_dl::Brush::Solid(colour);
+                }
+            }
+            ew_dl::ItemKind::Group(g) => tint(&mut g.items, colour),
+            _ => {}
+        }
+    }
+}
+
 /// The gap between two pieces of a part's schematic picture: 8 mm.
 const PIECE_GAP: ew_units::Nm = ew_units::Nm(8_000_000);
 
@@ -1291,8 +1309,13 @@ impl Session {
     /// The schematic picture of `part` (doc 07 §5.6): each piece of its function template drawn by its own symbol
     /// (`TemplateFn.symbol`, from the project or an installed library), else by a symbol of its function (the project's
     /// of the lowest ID, else the starter's), left to right in template order, as a page draws a symbol's lines; with
-    /// the picture's width and height. `None` when no piece has a symbol.
-    pub fn part_schematic(&self, part: &Part) -> Option<(ew_dl::DisplayList, (ew_units::Nm, ew_units::Nm))> {
+    /// the picture's width and height; the piece `mark` names (its row among the pieces, from 0) drawn in its colour,
+    /// the row a person is in. `None` when no piece has a symbol.
+    pub fn part_schematic(
+        &self,
+        part: &Part,
+        mark: Option<(usize, ew_dl::Color)>,
+    ) -> Option<(ew_dl::DisplayList, (ew_units::Nm, ew_units::Nm))> {
         let q = self.query();
         let symbol_of = |entry: &ew_schema::TemplateFn| -> Option<SymbolDef> {
             let def = fndef_copy(&entry.fndef);
@@ -1321,11 +1344,21 @@ impl Session {
         let (mut x, mut height) = (0i64, 0i64);
         // A terminal of several levels is drawn once per level, as a page draws each level passing through on its own.
         let levels = usize::from(part_levels(part));
+        // The pieces' rows are the template's entries but a box's, in its order.
+        let mut piece = 0usize;
         for entry in (part.function_template.iter()).flat_map(|e| std::iter::repeat_n(e, levels)) {
+            let row = (entry.fndef.extra.get("key").and_then(|v| v.as_str()) != Some(ew_schema::starter::FN_BLACKBOX))
+                .then(|| {
+                    piece += 1;
+                    piece - 1
+                });
             let Some(def) = symbol_of(entry) else {
                 continue;
             };
-            let geometry = ew_scene::symbol::lower(&def, ew_units::Orient2::R0);
+            let mut geometry = ew_scene::symbol::lower(&def, ew_units::Orient2::R0);
+            if let Some((_, colour)) = mark.filter(|(m, _)| row == Some(*m)) {
+                tint(&mut geometry.graphics.items, colour);
+            }
             let b = geometry.bounds;
             let (w, h) = (b.max().x.0 - b.min().x.0, b.max().y.0 - b.min().y.0);
             if x > 0 {
@@ -1506,6 +1539,23 @@ pub(crate) fn starter_function_name(def: Id<FnDef>) -> Option<ew_mltext::MlText>
         LibDocument::Symbol(c) if fndef_copy(&c.item.fndef) == def => Some(c.item.name.clone()),
         _ => None,
     })
+}
+
+/// The search keywords of every starter symbol that draws starter FnDef `def` (`make`, `no`), each once.
+pub(crate) fn starter_function_keywords(def: Id<FnDef>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (_, _, d) in starter_docs() {
+        if let LibDocument::Symbol(c) = d
+            && fndef_copy(&c.item.fndef) == def
+        {
+            for k in c.item.keywords.iter().map(|k| k.as_str().to_owned()) {
+                if !out.contains(&k) {
+                    out.push(k);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The name of the starter symbol that draws starter FnDef `def` on a schematic page, in the language `lang`.
