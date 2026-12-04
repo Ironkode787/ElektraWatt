@@ -111,7 +111,7 @@ pub use queries::{
     StripItemKind, StripLayout, UNKNOWN_SIDE, Unplaced, fill_candidates, is_earth_connection, is_earth_point,
     places_strip, primary_part, rail_extent, space_of_location, unlocated, unlocated_drawn,
 };
-pub(crate) use queries::{shown_location, strip_terminals};
+pub(crate) use queries::{location_of, shown_location, strip_terminals};
 pub use snap::{
     BracketRole, BracketSpan, RailItem, Resolution, SnapError, SnapMode, brackets, cascade, cascade_mirrored,
     end_gap, free_length, min_gap, next_fit, resolve, runs, start_gap,

@@ -1068,6 +1068,58 @@ impl Session {
         ew_commands::derived_diff(&self.query(), &self.query_over(preview.candidate()))
     }
 
+    /// The terminals the wires `connections` just made turn (doc 08 §6.3): a terminal that had no connection before
+    /// them, drawn by a symbol of its own, whose wire lands on the side it does not want (`ew_derive::wanted_side`),
+    /// with the unwired terminals of its strip drawn in its row (the same height on its page). In ID order, each once.
+    pub fn terminals_to_turn(&self, connections: &[ew_ids::Uuid]) -> Vec<ew_ids::Uuid> {
+        use ew_schema::{ConnectionKind, Endpoint};
+        let q = self.query();
+        let mut out = std::collections::BTreeSet::new();
+        let wired = |d: ew_ids::Id<ew_schema::Device>| {
+            q.idx()
+                .functions_of_device(d)
+                .flat_map(|f| q.idx().connected_cps_of_function(f).iter().map(|(_, c)| c.len()).collect::<Vec<_>>())
+                .sum::<usize>()
+        };
+        for id in connections {
+            let Some(c) = q.connections().get(ew_ids::Id::from_uuid(*id)) else { continue };
+            let core = matches!(c.kind, ConnectionKind::Core(_));
+            if !core && !matches!(c.kind, ConnectionKind::Wire) {
+                continue;
+            }
+            for (end, other) in [(&c.a, &c.b), (&c.b, &c.a)] {
+                let Endpoint::Cp(f, i) = end else { continue };
+                let Some(t) = q.functions().get(*f).and_then(|f| f.device) else { continue };
+                let Some(strip) = q.devices().get(t).and_then(|d| d.aspects.terminal.as_ref().map(|a| a.strip)) else {
+                    continue;
+                };
+                // Only a terminal this wire is the first of, drawn alone.
+                let reps: Vec<_> = q.idx().reps_of_function(*f).filter_map(|r| q.reps().get(r)).collect();
+                if wired(t) != 1 || reps.is_empty() || reps.iter().any(|r| r.functions.len() != 1) {
+                    continue;
+                }
+                let Some(wanted) = ew_derive::wanted_side(&q, t, other, core) else { continue };
+                let side = q.get::<ew_derive::FunctionCps>(*f).iter().find(|p| p.idx == *i).and_then(|p| p.side.clone());
+                if side.is_none() || side == Some(wanted) {
+                    continue;
+                }
+                out.insert(t.as_uuid());
+                // The unwired terminals of its strip in its row.
+                let (page, y) = (reps[0].page, reps[0].pos.y);
+                for other_t in q.idx().terminals_of_strip(strip) {
+                    let alone = q.idx().functions_of_device(other_t).all(|g| {
+                        let rs: Vec<_> = q.idx().reps_of_function(g).filter_map(|r| q.reps().get(r)).collect();
+                        !rs.is_empty() && rs.iter().all(|r| r.functions.len() == 1 && r.page == page && r.pos.y == y)
+                    });
+                    if alone && wired(other_t) == 0 {
+                        out.insert(other_t.as_uuid());
+                    }
+                }
+            }
+        }
+        out.into_iter().collect()
+    }
+
     /// The printed number of every numbered wire, by its carrier connection, in the order of the wires (doc 08 §5.2).
     pub fn wire_numbers(&self) -> Vec<(ew_ids::Uuid, String)> {
         self.query()

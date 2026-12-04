@@ -63,6 +63,7 @@ mod placeholder;
 mod plc;
 mod plc_exchange;
 mod renumber;
+mod swap_sides;
 mod revision;
 mod settings;
 mod structure;
@@ -191,6 +192,7 @@ commands! {
     edit::DeleteSelection,
     renumber::RenumberDevices,
     renumber::RenumberWires,
+    swap_sides::SwapTerminalSides,
     settings::SetProjectSettings,
     assembly::AttachChildren,
     assembly::AddValve,

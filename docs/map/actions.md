@@ -277,6 +277,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `strip.move_up` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `new` `crates/ew-viewmodel/src/shell.rs` | `action-strip-move-up` |
 | `strip.move_down` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `new` `crates/ew-viewmodel/src/shell.rs` | `action-strip-move-down` |
 | `strip.add_accessory` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_strip_add_accessory` `crates/ew-viewmodel/src/shell/strip_editor.rs` | `action-strip-add-accessory` |
+| `terminal.swap_sides` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_terminal_swap_sides` `crates/ew-viewmodel/src/shell/bridge.rs` | `action-terminal-swap-sides` |
 | `strip.unbridge` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_strip_unbridge` `crates/ew-viewmodel/src/shell/bridge.rs` | `action-strip-unbridge` |
 | `cable.swap_cores` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_cable_swap_cores` `crates/ew-viewmodel/src/shell/row_ops.rs` | `action-cable-swap-cores` |
 | `navigator.delete` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_navigator_delete` `crates/ew-viewmodel/src/shell/row_ops.rs` | `action-navigator-delete` |

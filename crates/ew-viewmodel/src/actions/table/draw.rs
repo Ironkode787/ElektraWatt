@@ -1520,6 +1520,16 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_strip_add_accessory(p),
         )),
     ),
+    // Swap sides: a terminal's side 1 and side 2 change places, its wires changing clamp (doc 08 §6.3).
+    keeps_banner(in_canvas(act(
+        "terminal.swap_sides",
+        Command,
+        Menu::Draw,
+        &[],
+        two_strip_terminals_or_one,
+        None,
+        |s, _| s.act_terminal_swap_sides(),
+    ))),
     // Take out of the bridge: the canvas's terminals, the strip editor's rows (doc 08 §6.5).
     act(
         "strip.unbridge",

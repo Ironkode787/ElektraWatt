@@ -972,3 +972,104 @@ fn se13_take_out_of_the_bridge() {
     done(&mut s, "edit.undo", json!({}));
     assert!(!s.can_undo(), "one undo took the removal and the join back");
 }
+
+/// Swap sides on -X1021:5 (doc 08 §6.3): its wires change clamp, its symbol is mirrored, and nothing on the page
+/// moves: every wire still ends where the page drew it; one undo takes it back.
+#[test]
+fn swap_sides_changes_the_clamps_and_moves_nothing() {
+    let tmp = Tmp::new("swap-sides");
+    let mut s = actual_size(&tmp, "102");
+    // Each wire end at the terminal: the wire and where the page draws its end.
+    let ends = |s: &ShellModel| -> Vec<(String, (i64, i64), String)> {
+        let mut v: Vec<(String, (i64, i64), String)> = tables(s)
+            .cps
+            .iter()
+            .filter(|c| c.label.starts_with("-X1021:5"))
+            .flat_map(|c| c.connections.iter().map(move |w| (w.to_string(), c.at, c.label.clone())))
+            .collect();
+        v.sort();
+        v
+    };
+    let before = ends(&s);
+    assert!(!before.is_empty(), "the terminal is wired");
+    done(&mut s, "select.set", json!({ "refs": ["tag:-X1021:5"] }));
+    let rev = s.revision();
+    done(&mut s, "terminal.swap_sides", json!({}));
+    assert_eq!(s.revision(), rev.map(|r| r + 1), "one undo step");
+    let after = ends(&s);
+    let places = |v: &[(String, (i64, i64), String)]| v.iter().map(|(w, at, _)| (w.clone(), *at)).collect::<Vec<_>>();
+    assert_eq!(places(&after), places(&before), "nothing moved");
+    assert_ne!(after, before, "the wires changed clamp");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(ends(&s), before);
+}
+
+/// A terminal drawn alone turns to its first wire (doc 08 §6.3): a wire from the field-side clamp of a new strip's
+/// terminal 1 to a push button of the same place lands on its internal side, the unwired terminal 2 of its row turning
+/// with it, nothing moving; one undo takes the wire and the turn back. A second wire turns nothing.
+#[test]
+fn a_terminal_turns_to_its_first_wire() {
+    let tmp = Tmp::new("turn-to-wire");
+    let mut s = actual_size(&tmp, "102");
+    common::place_free_button(&mut s);
+    let reps = partless_strip(&mut s, 2);
+    let (t1, t2) = (function_of(&reps[0]), function_of(&reps[1]));
+    // Each terminal CP of `f`: its point and its side.
+    let sides = |s: &ShellModel, f: &str| -> Vec<((i64, i64), Option<&'static str>)> {
+        let mut v: Vec<_> = tables(s)
+            .cps
+            .iter()
+            .filter(|c| c.function.to_string() == f)
+            .map(|c| (c.at, c.side))
+            .collect();
+        v.sort();
+        v
+    };
+    let (before1, before2) = (sides(&s, &t1), sides(&s, &t2));
+    let cps = tables(&s).cps.clone();
+    let field = cps
+        .iter()
+        .find(|c| c.function.to_string() == t1 && c.side == Some("field"))
+        .expect("a field-side clamp")
+        .clone();
+    let button = cps.iter().find(|c| c.label == "-102S3:13").expect("the push button's CP").clone();
+    done(&mut s, "tool.wire", json!({}));
+    cursor(&mut s, field.at);
+    done(&mut s, "canvas.activate", json!({}));
+    cursor(&mut s, button.at);
+    done(&mut s, "canvas.activate", json!({}));
+    let landed = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.at == field.at && c.function.to_string() == t1)
+        .expect("the clamp at the wire's end")
+        .clone();
+    assert_eq!(landed.side, Some("internal"), "the wire landed on the internal side");
+    assert_eq!(landed.connections.len(), 1);
+    let flip = |v: &[((i64, i64), Option<&'static str>)]| -> Vec<((i64, i64), Option<&'static str>)> {
+        v.iter()
+            .map(|(at, side)| (*at, side.map(|x| if x == "field" { "internal" } else { "field" })))
+            .collect()
+    };
+    assert_eq!(sides(&s, &t1), flip(&before1), "terminal 1 turned, nothing moved");
+    assert_eq!(sides(&s, &t2), flip(&before2), "terminal 2 of its row turned with it");
+    // One undo takes the wire and the turn back.
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!((sides(&s, &t1), sides(&s, &t2)), (before1.clone(), before2.clone()));
+    assert!(tables(&s).cps.iter().all(|c| c.function.to_string() != t1 || c.connections.is_empty()));
+    done(&mut s, "edit.redo", json!({}));
+    assert_eq!(sides(&s, &t1), flip(&before1));
+    // A wired terminal does not turn again.
+    let other = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.function.to_string() == t1 && c.side == Some("field"))
+        .expect("the other clamp")
+        .clone();
+    let button2 = tables(&s).cps.iter().find(|c| c.label == "-102S3:14").expect("the other CP").clone();
+    cursor(&mut s, other.at);
+    done(&mut s, "canvas.activate", json!({}));
+    cursor(&mut s, button2.at);
+    done(&mut s, "canvas.activate", json!({}));
+    assert_eq!(sides(&s, &t1), flip(&before1), "the second wire turned nothing");
+}

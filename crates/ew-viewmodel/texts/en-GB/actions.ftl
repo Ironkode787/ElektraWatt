@@ -114,6 +114,7 @@ command-terminal-designate = Designate terminal
 command-terminal-face_card = Terminal wires to card side
 command-terminal-insert = Insert terminal
 command-terminal-move = Move terminal
+command-terminal-swap_sides = Swap terminal sides
 command-valve-add = Add valve
 command-valve-set_occupancy = Set valve position
 command-valve_terminal-generate_overview = Generate a valve terminal's overview
@@ -265,6 +266,7 @@ action-project-size-profile = Wire sizes…
 action-project-colour-profile = Colour profile…
 action-project-numbering = Numbering format…
 action-strip-add-accessory = Add accessory
+action-terminal-swap-sides = Swap sides
 action-strip-unbridge = Take out of the bridge
 
 # swap cores, and Delete and F2 in navigator trees (§7).

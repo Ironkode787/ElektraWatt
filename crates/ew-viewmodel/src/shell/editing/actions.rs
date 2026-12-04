@@ -910,6 +910,7 @@ impl ShellModel {
         }
         // Supply marks placed: their Potential panel (H9).
         self.after_supply_marks(&before, &now);
+        self.turn_new_terminals(&before, &now);
         self.say_first_wire(&before, &now);
         // The IP tool's ghost proposes its next name on the page as the commit left it (its kept direction may meet
         // the name it just placed).
@@ -925,6 +926,42 @@ impl ShellModel {
         if kept != self.tools.selection.items && self.tools.selection.apply(&SelectionChange::Replace(kept)) {
             self.announce_selection();
         }
+    }
+
+    /// A terminal drawn alone whose first wire, just drawn or made on placing, landed on the side it does not want
+    /// turns with the unwired terminals of its row (doc 08 §6.3): `terminal.swap_sides`, folded into the step that made
+    /// the wire, so one undo takes both back. A wired terminal and a strip segment never turn.
+    fn turn_new_terminals(&mut self, before: &ew_api::output::PageTables, now: &ew_api::output::PageTables) {
+        if before.page != now.page {
+            return;
+        }
+        let new: Vec<ew_api::output::Uuid> = now
+            .connections
+            .iter()
+            .filter(|c| !before.connections.iter().any(|b| b.id == c.id))
+            .map(|c| c.id)
+            .collect();
+        let Some(project) = self.project.as_ref() else { return };
+        if new.is_empty() {
+            return;
+        }
+        let turn = project.session.terminals_to_turn(&new);
+        if turn.is_empty() {
+            return;
+        }
+        let rev = self.revision();
+        let cmd = ew_api::AnyCommand {
+            name: "terminal.swap_sides".into(),
+            params: json!({ "terminals": turn.iter().map(ToString::to_string).collect::<Vec<_>>() }),
+        };
+        if self.run_commit(&cmd) == Outcome::Done
+            && self.revision() != rev
+            && let Some(p) = &mut self.project
+        {
+            p.session.fold_last_step();
+        }
+        // The canvas shows the turn (the end of the dispatch synchronised it before this commit).
+        self.sync_views();
     }
 
     /// The commit that gave the project its first numbered wires while its pages print no wire numbers says so once,

@@ -36,6 +36,8 @@ const KEY_ONLY: &[&str] = &[
     "strip.insert",
     "strip.move_up",
     "strip.move_down",
+    // Swap sides: the Terminal button's menu and the canvas menus of terminals (doc 08 §6.3).
+    "terminal.swap_sides",
     "strip.unbridge",
     // The Potential panel's Enter and Apply.
     "ip.supply_apply",
@@ -477,7 +479,7 @@ fn arming_place_names_the_tool_the_target_and_its_keys() {
     s.shutdown();
 }
 
-/// The Draw tab's Renumber reads "Renumber devices", and Route leads the Connect group, where Reroute stood beside
+/// The Draw tab's Renumber menu button reads "Renumber" (it holds Devices… and Wires…), and Route leads the Connect group, where Reroute stood beside
 /// Wire before Wire joined Select at the tabs' head (docs/design/06a-drafting.md §7.1).
 #[test]
 fn the_draw_tab_names_renumber_devices_and_offers_route_beside_wire() {
@@ -489,7 +491,7 @@ fn the_draw_tab_names_renumber_devices_and_offers_route_beside_wire() {
     let tmp = Tmp::new("id1497-10");
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     let renumber = command_bar::action_button(&s, "devices.renumber").unwrap();
-    assert_eq!(renumber.bar_label, "Renumber devices");
+    assert_eq!(renumber.bar_label, "Renumber");
     let route = command_bar::action_button(&s, "layout.route").unwrap();
     assert_eq!(route.bar_label, "Route");
     s.shutdown();

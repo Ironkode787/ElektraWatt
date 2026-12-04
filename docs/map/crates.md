@@ -339,6 +339,7 @@ Rule engine, rule packs, the `RuleImpl` trait and registry, online checks as que
 | `src/commands/structure.rs` |  | Project structure commands: `structure.create_node`, `section.create`, `report_block.create`, `external_ref.create`. |
 | `src/commands/structure_box.rs` |  | `box.structure` (`CreateStructureBox`, FR-PRJ-020): a dotted or dash-dot box that assigns a structure to the representations it encloses, and the checks `fields.set` repeats after it writes a box. |
 | `src/commands/supply.rs` |  | The members `supply.<path>` of `project.settings.set`: one member of the project's supply (doc 03 §5). |
+| `src/commands/swap_sides.rs` |  | `terminal.swap_sides` (`SwapTerminalSides`, doc 08 §6.3): the lever by hand for the side a wire lands on. |
 | `src/commands/terminal.rs` | large | Terminal and cable commands (doc 03 §11–§12): `terminal.add`, `terminal.designate`, `terminal.insert`, `terminal.move`, `cable.create`, `conductor.add`. |
 | `src/commands/typeface.rs` |  | `project.typeface.set` (`SetTypeface`): the project's typeface (doc 09 §4.8), a font file of the user's that every text of the Standard typeface prints in, held as a project asset (`assets/<sha256>.ttf` or `.otf`, doc 05 §13.3). |
 | `src/commands/user_prop.rs` |  | `user_prop.define`, `user_prop.rename` and `user_prop.remove`: the fields of the project's own, values a title block prints that the program does not know (doc 09 §2.10, FR-PRJ-007). |
@@ -463,6 +464,7 @@ All domain queries and the tracked-read context `Q` (ARCH §6, ADR-0002, ADR-000
 | `src/strip_bridges.rs` |  | `strip_bridges(strip)`: the terminal bridges of one strip, grouped (doc 08 §2.3, §6.5). |
 | `src/structure.rs` |  | Structure: node paths and the resolved structure of pages and devices (doc 03 §5, §8.1–§8.2 step 5, FR-PRJ-019, FR-NUM-002). |
 | `src/tag.rs` |  | Device tags (doc 03 §8.2–§8.5, FR-NUM-001, FR-NUM-002, FR-DEV-021, ADR-0026, D-27, D-41). |
+| `src/terminal_side.rs` |  | The side of a terminal a wire wants to land on (doc 08 §6.3): the strip's internal side for a wire to a device of the cabinet, its field side for one to the field. |
 | `src/text.rs` | large | How a value of the domain is printed as a string that no language changes (doc 04 §3.4): one function per value. |
 | `src/text_frame.rs` |  | The frame a representation's slot texts are placed in: [`text_frame`]. |
 | `src/title_block.rs` |  | Title-block values: `title_block(page)` (doc 09 §2.6–§2.7, FR-REP-033, FR-REP-036, FR-REP-037, FR-REV-003, D-05, D-06, D-30). |

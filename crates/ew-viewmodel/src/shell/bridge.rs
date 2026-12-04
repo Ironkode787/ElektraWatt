@@ -357,6 +357,11 @@ fn joined(links: &[(&str, &str)], a: &str, b: &str) -> bool {
 }
 
 impl ShellModel {
+    /// Whether the selection holds terminals.
+    pub(crate) fn has_selected_terminals(&self) -> bool {
+        self.selected_terminals().is_some_and(|t| !t.is_empty())
+    }
+
     /// The bridge group the terminal of function `function` belongs to, as the papers list it.
     fn bridge_row_of(&self, function: Uuid) -> Option<ew_api::output::BridgeRow> {
         let session = self.project_session()?;
@@ -592,6 +597,25 @@ impl ShellModel {
             }),
         }
         Ok(commands)
+    }
+
+    /// `terminal.swap_sides` (Swap sides, doc 08 §6.3): the selected terminals' sides change places, their wires
+    /// changing clamp and their symbols mirrored, nothing on the page moving; one undo step.
+    pub(crate) fn act_terminal_swap_sides(&mut self) -> Outcome {
+        let Some(found) = self.selected_terminals() else {
+            return Outcome::refused(key!("reason-bridge-selection"));
+        };
+        let terminals: Vec<String> = found.iter().map(|(_, d)| d.to_string()).collect();
+        let cmd = AnyCommand {
+            name: "terminal.swap_sides".into(),
+            params: json!({ "terminals": terminals }),
+        };
+        let outcome = self.commit_from_host(&cmd);
+        if outcome == Outcome::Done {
+            let text = strings::format_count(crate::count_key!("toast-sides-swapped"), found.len());
+            self.notify(text, true);
+        }
+        outcome
     }
 
     /// `strip.unbridge` (Take out of the bridge): the removal and the joins in one undo step, and the toast.

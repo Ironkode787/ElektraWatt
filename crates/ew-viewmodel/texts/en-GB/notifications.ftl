@@ -66,6 +66,10 @@ toast-accessories-removed = { $p0 ->
        *[other] Removed { $p0 } accessories
     }.
 toast-bridged-over = Bridged { $p0 } and { $p1 } of { $p2 }; the bridge passes { $p3 }.
+toast-sides-swapped = { $p0 ->
+        [one] Swapped the sides of 1 terminal: its wires changed clamp, nothing moved
+       *[other] Swapped the sides of { $p0 } terminals: their wires changed clamp, nothing moved
+    }.
 toast-unbridged = { $p0 ->
         [one] Took 1 terminal out of its bridge
        *[other] Took { $p0 } terminals out of their bridges

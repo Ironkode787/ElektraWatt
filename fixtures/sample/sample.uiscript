@@ -534,7 +534,7 @@
 {"action":"cursor.set","params":{"x_mm":67.2,"y_mm":176.801}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
-{"action":"select.set","params":{"refs":["wire:-X1031:U/a -> -103M1:U1","wire:-X1031:V/a -> -103M1:V1","wire:-X1031:W/a -> -103M1:W1","wire:-X1031:PE/a -> -103M1:PE"]}}
+{"action":"select.set","params":{"refs":["wire:-X1031:U/b -> -103M1:U1","wire:-X1031:V/b -> -103M1:V1","wire:-X1031:W/b -> -103M1:W1","wire:-X1031:PE/b -> -103M1:PE"]}}
 {"action":"cable.new","params":{"part":"EW-GEN-CBL-25"}}
 {"action":"cable.from_wires","params":{"tag":"-W1","type":"4G2.5","cores":"BN BK GY GNYE"}}
 {"action":"select.set","params":{"refs":["tag:-103W1"]}}
@@ -551,7 +551,7 @@
 {"action":"cursor.set","params":{"x_mm":85.467,"y_mm":114.172}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
-{"action":"select.set","params":{"refs":["wire:-X1031:SH/a -> -103M1:PE"]}}
+{"action":"select.set","params":{"refs":["wire:-X1031:SH/b -> -103M1:PE"]}}
 {"action":"cable.from_wires","params":{"tag":"-103W1","type":"4G2.5","cores":"SHIELD"}}
 {"action":"cursor.set","params":{"x_mm":103.734,"y_mm":140.267}}
 {"action":"tool.place","params":{}}
@@ -820,7 +820,7 @@
 {"action":"cursor.set","params":{"x_mm":48.933,"y_mm":88.076}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
-{"action":"select.set","params":{"refs":["wire:-X1041:1/a -> -104B1:13","wire:-104B1:14 -> -X1041:2/a"]}}
+{"action":"select.set","params":{"refs":["wire:-X1041:1/b -> -104B1:13","wire:-104B1:14 -> -X1041:2/b"]}}
 {"action":"cable.new","params":{"part":"EW-GEN-CBL-6"}}
 {"action":"cable.from_wires","params":{"tag":"-W1","type":"4G0.75","cores":"BN BK"}}
 {"action":"select.set","params":{"refs":["tag:-104W1"]}}

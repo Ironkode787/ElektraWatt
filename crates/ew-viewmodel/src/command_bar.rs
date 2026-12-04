@@ -419,6 +419,7 @@ pub const SPLITS: &[(&str, &[&str])] = &[
             "tool.place_terminal",
             "strip.bridge",
             "strip.unbridge",
+            "terminal.swap_sides",
             "terminals.spacing",
             "strip.edit",
         ],

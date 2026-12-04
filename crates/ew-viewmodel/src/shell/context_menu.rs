@@ -127,6 +127,7 @@ impl ShellModel {
                 i
             }));
             out.extend(self.menu_item("strip.unbridge"));
+            out.extend(self.menu_item("terminal.swap_sides"));
             out.extend(self.menu_item("terminals.spacing"));
             return out;
         }
@@ -364,6 +365,8 @@ impl ShellModel {
         out.extend(self.menu_item("part.choose"));
         // Bridge terminals… where a person looks for it, greyed with how a bridge is made (two or more terminals).
         out.extend(self.menu_item("strip.bridge"));
+        out.extend(self.menu_item("strip.unbridge"));
+        out.extend(self.menu_item("terminal.swap_sides"));
         let label = strings::text(key!("canvas-edit-strip")).to_owned();
         out.extend(self.aimed("strip.edit", json!({}), label));
         if self.potential_point().is_ok() {

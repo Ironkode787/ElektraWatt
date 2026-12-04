@@ -183,6 +183,7 @@
     - [`terminal.face_card`](reference/commands/terminal.face_card.md)
     - [`terminal.insert`](reference/commands/terminal.insert.md)
     - [`terminal.move`](reference/commands/terminal.move.md)
+    - [`terminal.swap_sides`](reference/commands/terminal.swap_sides.md)
     - [`user_prop.define`](reference/commands/user_prop.define.md)
     - [`user_prop.remove`](reference/commands/user_prop.remove.md)
     - [`user_prop.rename`](reference/commands/user_prop.rename.md)

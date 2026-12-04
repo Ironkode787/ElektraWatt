@@ -180,6 +180,16 @@ pub(super) fn open_revision(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
+/// The project can be written and the selection holds terminals (Swap sides).
+pub(super) fn two_strip_terminals_or_one(m: &ShellModel) -> Result<(), Text> {
+    writable(m)?;
+    if m.has_selected_terminals() {
+        Ok(())
+    } else {
+        Err(key!("reason-bridge-selection").into())
+    }
+}
+
 /// The project can be written and a bridge reaches a selected terminal (Take out of the bridge).
 pub(super) fn bridged_terminals(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;
