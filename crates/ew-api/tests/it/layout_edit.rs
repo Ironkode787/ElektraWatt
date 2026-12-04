@@ -274,10 +274,10 @@ fn a_placements_locked_and_rotation_rows_commit_their_commands() {
     assert_eq!(
         keys,
         [
+            "placement/derived.position",
             "placement/derived.device",
             "placement/derived.realised_part",
             "placement/derived.carrier",
-            "placement/derived.position",
             "placement/derived.rotation",
             "placement/derived.locked",
             "placement/derived.label",
@@ -827,13 +827,24 @@ fn position_realised_part_rotation_duct_size_and_datum_commit() {
     let cmd = edit(&s, "placement", plate, "rotation", "180°").unwrap();
     run(&mut s, &cmd);
     assert_eq!(text_of(&s, plate, "placement/derived.rotation"), "180°");
-    let at = text_of(&s, plate, "placement/derived.position");
-    let cmd = edit(&s, "placement", plate, "position", "300, 400").unwrap();
-    run(&mut s, &cmd);
+    // On the plate as on every face, its centre from the datum (doc 12-3d §12.6).
+    let at = text_of(&s, plate, "placement/derived.centre_x");
+    for (row, text) in [("centre_x", "300"), ("centre_y", "400")] {
+        let cmd = edit(&s, "placement", plate, row, text).unwrap();
+        assert_eq!(cmd.name, "layout.centre");
+        run(&mut s, &cmd);
+    }
     assert_eq!(
-        text_of(&s, plate, "placement/derived.position"),
-        "300, 400 mm",
+        (
+            text_of(&s, plate, "placement/derived.centre_x"),
+            text_of(&s, plate, "placement/derived.centre_y")
+        ),
+        ("300 mm".to_owned(), "400 mm".to_owned()),
         "from {at}"
+    );
+    assert!(
+        !rows(&s, plate).iter().any(|r| r.0 == "placement/derived.position"),
+        "a free placement has no Position"
     );
     let d1 = carrier(&s, CarrierKind::Duct, 0);
     for (row, text) in [("width", "50"), ("height", "80")] {
@@ -1206,8 +1217,16 @@ fn a_hole_by_hand_and_a_gland_have_their_sheet() {
     for id in [stud, gland] {
         let sheet = s.property_sheet(&[id]);
         assert_eq!(sheet.missing, 0, "the hole resolves");
-        assert!(sheet.header.title.starts_with('H'), "{}", sheet.header.title);
+        assert!(sheet.header.thing.is_some(), "a thing of the face is titled in words");
     }
+    // A hole by its number, a gland by its cable, each with its face and page under it.
+    let header = |id| {
+        let (title, line) = s.property_sheet(&[id]).header.thing.expect("its words");
+        (title.to_string(), line.to_string())
+    };
+    assert!(header(stud).0.starts_with("Hole H"), "{:?}", header(stud));
+    assert_eq!(header(gland).0, "Cable gland of -101W1");
+    assert!(header(gland).1.starts_with("hole H1 · on Bottom of -UC1 · page "), "{:?}", header(gland));
     let stud_rows = rows(&s, stud);
     let edited: Vec<&str> = stud_rows
         .iter()
@@ -1219,11 +1238,20 @@ fn a_hole_by_hand_and_a_gland_have_their_sheet() {
         [
             "surface_feature/derived.kind",
             "surface_feature/derived.size",
-            "surface_feature/derived.x",
-            "surface_feature/derived.y",
             "surface_feature/derived.purpose"
         ]
     );
+    // Its place first, through the one command a measure of any thing on a face takes.
+    let placed: Vec<&str> = stud_rows
+        .iter()
+        .filter(|r| r.2.as_deref() == Some("layout.centre"))
+        .map(|r| r.0.as_str())
+        .collect();
+    assert_eq!(
+        placed,
+        ["surface_feature/derived.centre_x", "surface_feature/derived.centre_y"]
+    );
+    assert_eq!(stud_rows[0].0, "surface_feature/derived.centre_x");
     assert_eq!(text_of(&s, stud, "surface_feature/derived.made"), "By hand");
     assert_eq!(
         text_of(&s, gland, "surface_feature/derived.made"),
@@ -1241,9 +1269,15 @@ fn a_hole_by_hand_and_a_gland_have_their_sheet() {
         made.actions,
         [("select.set", json!({"ids": [cable.as_uuid().to_string()]}))]
     );
-    // Typing X runs the command a drag runs.
-    let x = edit(&s, "surface_feature", stud, "x", "480").expect("X compiles");
-    assert_eq!(x.name, "layout.feature.edit");
+    // Typing Centre X gives the hole that centre.
+    let x = edit(&s, "surface_feature", stud, "centre_x", "480").expect("Centre X compiles");
+    assert_eq!(
+        (x.name.as_str(), &x.params),
+        (
+            "layout.centre",
+            &json!({"things": [stud.to_string()], "x": 480_000_000})
+        )
+    );
 }
 
 /// The sample's three glands stand in a row on the bottom, the two M20 32 mm apart (their two nuts of 27 mm and the 5 mm

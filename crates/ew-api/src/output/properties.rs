@@ -103,6 +103,10 @@ pub struct SheetHeader {
     pub filter: Option<String>,
     /// What the one selected device is; `None` for anything but one device, its function or its symbol.
     pub what: Option<SheetWhat>,
+    /// Of things on one face (doc 12-3d §12.6): the title as the program words it ("Cable gland of -101W1", "4 devices,
+    /// 3 cable glands") and the line under it ("hole H1 · on Bottom of -UC1 · page 905"), a window renders them in its
+    /// language; `None` for every other selection.
+    pub thing: Option<(crate::Text, crate::Text)>,
 }
 
 /// What the one selected device is, for the header's line under the title ("Compressed-air supply point ·
@@ -994,6 +998,12 @@ impl Session {
         }
         let generated_block = picked.iter().find_map(|p| p.generated.clone());
         let mut sections = Vec::new();
+        // Things of one face: two or more show their place alone (doc 12-3d §12.6).
+        let things = crate::output::layout_edit::face_selection(&q, ids).filter(|_| missing == 0);
+        if let Some((surface, records)) = things.as_ref().filter(|(_, r)| r.len() > 1) {
+            section_kinds.clear();
+            sections.extend(crate::output::layout_edit::things_section(&q, *surface, records));
+        }
         for kind in section_kinds {
             let targets: BTreeSet<Uuid> = picked
                 .iter()
@@ -1050,7 +1060,10 @@ impl Session {
                 }
             }
         }
-        let header = self.header(&q, &cx, &picked, &sections);
+        let mut header = self.header(&q, &cx, &picked, &sections);
+        header.thing = things.map(|(surface, records)| {
+            crate::output::layout_edit::things_header(&q, surface, &records)
+        });
         PropertySheet {
             rev,
             header,

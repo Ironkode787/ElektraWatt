@@ -47,11 +47,16 @@ fn the_holes_are_named_as_a_fitter_names_them() {
     };
     assert_eq!(
         (label("x"), label("y")),
-        ("Centre X (mm)".to_owned(), "Centre Y (mm)".to_owned())
+        ("Centre X".to_owned(), "Centre Y".to_owned())
+    );
+    // One word for the one measure: a hole's and a device's Centre X in Properties read as the form's.
+    assert_eq!(
+        ew_viewmodel::strings::field_label("surface_feature", "derived.centre_x"),
+        "Centre X"
     );
     assert_eq!(
-        ew_viewmodel::strings::field_label("surface_feature", "derived.x"),
-        "Centre X (mm)"
+        ew_viewmodel::strings::field_label("placement", "derived.centre_x"),
+        "Centre X"
     );
     done(&mut s, "ui.dismiss", json!({}));
     // A bulkhead fitting of the bottom.

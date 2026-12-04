@@ -161,6 +161,8 @@ impl FieldType {
 /// The category of a field: its top-level member's, in display order.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Category {
+    /// Where a thing on a face stands: its centre from the datum, or its position along its rail (doc 12-3d §12.6).
+    Place,
     /// Tags, names, numbers, states.
     Identity,
     /// Part uses and technical data.
@@ -181,6 +183,8 @@ pub enum Category {
     Placement,
     /// A panel page's surface view: its surface, label mode and datum.
     SurfaceView,
+    /// A hole's or a gland's own rows: its kind, its size, what it is for and how it was made.
+    Hole,
     /// The terminal and strip aspects.
     Terminal,
     /// The cable aspect.
@@ -199,7 +203,8 @@ pub enum Category {
 
 impl Category {
     /// Every category in display order.
-    pub const ALL: [Category; 17] = [
+    pub const ALL: [Category; 19] = [
+        Category::Place,
         Category::Identity,
         Category::Part,
         Category::Electrical,
@@ -210,6 +215,7 @@ impl Category {
         Category::Structure,
         Category::Placement,
         Category::SurfaceView,
+        Category::Hole,
         Category::Terminal,
         Category::Cable,
         Category::Plc,
@@ -222,6 +228,7 @@ impl Category {
     /// The machine word (`connection_points`).
     pub fn word(self) -> &'static str {
         match self {
+            Category::Place => "place",
             Category::Identity => "identity",
             Category::Part => "part",
             Category::Electrical => "electrical",
@@ -232,6 +239,7 @@ impl Category {
             Category::Structure => "structure",
             Category::Placement => "placement",
             Category::SurfaceView => "surface_view",
+            Category::Hole => "hole",
             Category::Terminal => "terminal",
             Category::Cable => "cable",
             Category::Plc => "plc",

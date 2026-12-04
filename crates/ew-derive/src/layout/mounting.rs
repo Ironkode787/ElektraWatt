@@ -450,10 +450,6 @@ fn on_surface(
     let geom = q.get::<PlacementGeometry>(p);
     let g = geom.as_ref().as_ref()?;
     let (min, max) = (g.footprint.min(), g.footprint.max());
-    let centre = (
-        (i128::from(min.x.0) + i128::from(max.x.0)) / 2,
-        (i128::from(min.y.0) + i128::from(max.y.0)) / 2,
-    );
     let mut holes: Vec<u32> = features
         .iter()
         .filter(|f| {
@@ -468,7 +464,7 @@ fn on_surface(
         device: placement.device,
         placement: p,
         part: g.part.clone(),
-        at: from_datum(q, s, centre),
+        at: super::things::centre_from_datum(q, s, g.footprint),
         size: (!g.unknown).then(|| {
             (
                 i128::from(max.x.0) - i128::from(min.x.0),

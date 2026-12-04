@@ -60,7 +60,7 @@ impl ShellModel {
                 .and_then(|s| Some(self.canvas()?.page().snapper.sheet_to_page(s)))
                 .map(|page| session.surface_measured(tables.surface, tables.to_surface(page)))
                 .unwrap_or_default();
-            let mm = |n: i128| (n + 500_000).div_euclid(1_000_000).to_string();
+            let mm = |n: i128| format!("{} mm", (n + 500_000).div_euclid(1_000_000));
             let kinds = ew_api::HoleKind::ALL
                 .iter()
                 .map(|k| {
@@ -78,8 +78,8 @@ impl ShellModel {
                 fields: vec![
                     field(KIND, key!("feature-form-kind"), kinds, "fixing"),
                     field(SIZE, key!("feature-form-size"), Vec::new(), ""),
-                    field(X, key!("feature-form-x"), Vec::new(), &mm(measured.0)),
-                    field(Y, key!("feature-form-y"), Vec::new(), &mm(measured.1)),
+                    field(X, key!("field-word-centre-x"), Vec::new(), &mm(measured.0)),
+                    field(Y, key!("field-word-centre-y"), Vec::new(), &mm(measured.1)),
                     field(PURPOSE, key!("feature-form-purpose"), Vec::new(), ""),
                 ],
                 error: None,

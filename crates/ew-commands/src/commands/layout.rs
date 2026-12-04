@@ -29,7 +29,7 @@ use ew_schema::{
     Carrier, CarrierKind, CarrierParams, CarrierRef, Corner, Device, DeviceAspects, DuctParams, Enclosure,
     EnclosureSection, Extra, FnDef, Function, Kind, LayoutSpace, LibCopy, MechData, MountKind,
     MountingSurface, Open, Page, Part, PartRef, PartUse, Placement, RailParams, Representation, Section,
-    Slot, StructureAssignment, StructureNode, SurfaceFeature, SurfaceKind, TagScheme, TagSpec,
+    Slot, StructureAssignment, StructureNode, SurfaceKind, TagScheme, TagSpec,
 };
 use ew_units::{Dec3, Nm, Pose3, Pt2};
 use schemars::JsonSchema;
@@ -49,12 +49,16 @@ mod assemblies;
 mod features;
 // Route on a panel page (doc 12 §8.5)
 mod route;
+// The things on a face moved and measured together (doc 12-3d §12.6)
+mod things;
 
 use assemblies::rail_in_sentence;
 pub use assemblies::{AutoFill, FillOrder, PlaceAssembly};
 pub(crate) use features::hole_member;
 pub use features::{AddFeature, EditFeature, HoleChoiceEdit, PlaceGlands};
 pub use route::LayoutRoute;
+pub use things::{CentreThings, ShiftThings};
+use things::shift_on_surface;
 
 /// The layout deletes are `Bulk` when they remove or rehome more than this many placements.
 pub const LAYOUT_BULK_ABOVE: usize = 200;
@@ -2396,42 +2400,6 @@ impl Command for SetEnclosurePart {
         }
         Ok(Outcome::primary((Kind::Enclosure, self.enclosure.cast())))
     }
-}
-
-/// Moves what stands on surface `surface` by `(dx, dy)` in its frame: each carrier's path, each placement on the
-/// surface itself (one on a rail goes with the rail) and each hole or gland of the surface.
-fn shift_on_surface(
-    tx: &mut TxBuilder<'_>,
-    surface: Id<MountingSurface>,
-    dx: Nm,
-    dy: Nm,
-) -> Result<(), CmdError> {
-    let moved = |p: Pt2| Pt2::new(Nm(p.x.0 + dx.0), Nm(p.y.0 + dy.0));
-    let carriers: Vec<Id<Carrier>> = (tx.iter::<Carrier>().into_iter())
-        .filter(|c| c.surface == surface)
-        .map(|c| c.id)
-        .collect();
-    for c in carriers {
-        tx.update::<Carrier>(c, |c| c.path.iter_mut().for_each(|p| *p = moved(*p)))?;
-    }
-    let placements: Vec<Id<Placement>> = (tx.iter::<Placement>().into_iter())
-        .filter(|p| p.carrier == CarrierRef::Surface(surface))
-        .map(|p| p.id)
-        .collect();
-    for p in placements {
-        tx.update::<Placement>(p, |p| {
-            p.pose.t[0] = Nm(p.pose.t[0].0 + dx.0);
-            p.pose.t[1] = Nm(p.pose.t[1].0 + dy.0);
-        })?;
-    }
-    let features: Vec<Id<SurfaceFeature>> = (tx.iter::<SurfaceFeature>().into_iter())
-        .filter(|f| f.surface == surface)
-        .map(|f| f.id)
-        .collect();
-    for f in features {
-        tx.update::<SurfaceFeature>(f, |f| f.at = moved(f.at))?;
-    }
-    Ok(())
 }
 
 /// `layout.space.edit` (`EditLayoutSpace`): renames a layout space; `name: null` clears its name. Nothing else

@@ -680,6 +680,20 @@ gland-why-no-cabinet = { $p0 } heeft geen einde in een kast: er is geen wartel n
 hole-made-by-hand = Met de hand
 hole-made-for-cable = Voor de wartel van { $p0 }
 hole-made-for-gone-cable = Voor de wartel van een kabel; de kabel is er niet meer
+# A thing on a face in Properties (doc 12-3d §12.6): its title, the line under it and where its place counts from.
+thing-title-gland = Kabelwartel van { $p0 }
+thing-title-hole = Gat H{ $p0 }
+thing-on-face = op { $p0 } van { $p1 } · pagina { $p2 }
+thing-gland-line = gat H{ $p0 } · { $p1 }
+place-measured = Gemeten vanaf de hoek { $p0 } van { $p1 }, { $p2 }, zoals de gatentabel meet.
+place-measured-many = Gemeten vanaf de hoek { $p0 } van { $p1 }, { $p2 }, zoals de gatentabel meet. Een maat die je hier typt, krijgen ze alle { $p3 }.
+place-along-rail = Gemeten langs { $p0 } vanaf het { $p1 }, zoals de montagelijst meet.
+place-not-free-rail = Midden X en Midden Y zijn voor wat vrij op een vlak staat. Van deze { $p0 } staat { $p1 } op { $p2 }: zijn plaats is zijn positie langs de rail.
+place-not-free-carrier = Midden X en Midden Y zijn voor wat vrij op een vlak staat. Van deze { $p0 } wordt { $p1 } met zijn eigen rijen geplaatst.
+place-select-free = { $count ->
+        [one] Selecteer het ene dat vrij staat
+       *[other] Selecteer de { $n } die vrij staan
+    }
 hole-cable-select = Selecteer de kabel
 
 ## De loop van een draad zoals een voorbeeld hem noemt (de kaart van Routeren, de geschiedenis)

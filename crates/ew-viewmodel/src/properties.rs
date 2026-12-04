@@ -2294,6 +2294,13 @@ fn json_words(json: &Value) -> String {
 /// line", "Werkleiding") in words, its ID row likewise, and a selection of several records by its count and kind ("2
 /// apparaten").
 pub fn header_in_words(sheet: &mut PropertySheet) {
+    // Things on one face by the words a person has for them, with their face and page under the title (doc 12-3d
+    // §12.6).
+    if let Some((title, line)) = &sheet.header.thing {
+        sheet.header.title = strings::render(title);
+        sheet.header.subtitle = Some(strings::render(line));
+        return;
+    }
     // A selection of several records is titled by its first section's count and kind in the UI
     // language ("2 apparaten"), as the card lines are (FT52i), or by its count when it has no section.
     let picked: usize = sheet.header.kinds.iter().map(|(_, n)| n).sum();

@@ -48,13 +48,13 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
    it.
 9. To add a hole of your own, right-click the surface where it goes and choose **Add hole here…**. The form "Add a
    hole to -UC1 door" asks for the **Kind** (Hole, Fixing, Round cut-out for a push-button or a lamp, Gland or
-   Rectangular cut-out for a fan or a window), the **Size**, **Centre X (mm)** and **Centre Y (mm)**, the hole's
+   Rectangular cut-out for a fan or a window), the **Size**, **Centre X** and **Centre Y** in millimetres, the hole's
    centre from the corner the surface is measured from (the point you clicked), and what it is **For**, such as
    "Earth stud". Choose **Add**. A size that does not read is refused in words: "Give the hole's size: a diameter for a
    hole, M3 to M8 for a fixing, 16, 22 or 30 for a round cut-out, M12 to M63 for a gland, width × height for a
    rectangular cut-out."
-10. A hole of your own is dragged with Select, or moved by typing its centre's X and Y in Properties, whose rows are
-   Kind, Size, Centre X, Centre Y and For, and **Made**, which says "By hand"; `Delete` removes it.
+10. A hole of your own is dragged with Select, or moved by typing its centre in Properties: **Place** holds Centre X
+   and Centre Y, **Hole** its Kind, Size, For and **Made**, which says "By hand"; `Delete` removes it.
 11. Choose **Check ▸ Check project**. **Holes too close** (EW-LAY-012) names both holes and how far apart they are,
     such as "… is 3 mm from … on …: keep at least 5 mm between holes", a hole inside a door's edge margin ("… lies
     12 mm from the edge of …, inside its 30 mm margin and the 5 mm web; move it inward"), and a hole off the sheet.

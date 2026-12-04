@@ -1361,6 +1361,32 @@ pub fn corner(c: &Corner) -> Text {
     }
 }
 
+/// Things on a face counted by the word a person has for their kind (doc 12-3d §12.6): "4 devices", "1 cable gland",
+/// "2 holes", "1 rail", "3 ducts".
+pub fn things_counted(kind: crate::layout::ThingKind, n: usize) -> Text {
+    use crate::layout::ThingKind;
+    let key = match kind {
+        ThingKind::Device => "thing-devices",
+        ThingKind::Gland => "thing-glands",
+        ThingKind::Hole => "thing-holes",
+        ThingKind::Rail => "thing-rails",
+        ThingKind::Duct => "thing-ducts",
+    };
+    Text::checked_by_macro(key, crate::text_english(key).unwrap_or("?"), Some(crate::catalogue), Vec::new())
+        .with("count", if n == 1 { "one" } else { "many" })
+        .with("n", n.to_string())
+}
+
+/// A selection of things on a face by their kinds counted, in the kinds' order: "4 devices, 3 cable glands".
+pub fn things_words(kinds: &[(crate::layout::ThingKind, usize)]) -> Text {
+    let comma = || Text::bare(TextArg::Plain(", ".to_owned()));
+    let items = kinds
+        .iter()
+        .map(|(k, n)| TextArg::from(things_counted(*k, *n)))
+        .collect();
+    Text::bare(ew_l10n::List::new(items, comma(), comma()))
+}
+
 /// A door's hinge side as a choice names it: "Left", "Right".
 pub fn hinge(h: &Hinge) -> Text {
     match h {

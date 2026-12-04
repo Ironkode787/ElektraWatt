@@ -696,6 +696,20 @@ gland-why-no-cabinet = { $p0 } has no end in a cabinet: it needs no gland.
 hole-made-by-hand = By hand
 hole-made-for-cable = For the gland of { $p0 }
 hole-made-for-gone-cable = For a cable's gland; the cable is gone
+# A thing on a face in Properties (doc 12-3d §12.6): its title, the line under it and where its place counts from.
+thing-title-gland = Cable gland of { $p0 }
+thing-title-hole = Hole H{ $p0 }
+thing-on-face = on { $p0 } of { $p1 } · page { $p2 }
+thing-gland-line = hole H{ $p0 } · { $p1 }
+place-measured = Measured from the { $p0 } corner of { $p1 }, { $p2 }, as the hole table measures.
+place-measured-many = Measured from the { $p0 } corner of { $p1 }, { $p2 }, as the hole table measures. A measure typed here is given to all { $p3 }.
+place-along-rail = Measured along { $p0 } from its { $p1 }, as the assembly list measures.
+place-not-free-rail = Centre X and Centre Y are for what stands free on a face. Of these { $p0 }, { $p1 } stands on { $p2 }: its place is its Position along the rail.
+place-not-free-carrier = Centre X and Centre Y are for what stands free on a face. Of these { $p0 }, { $p1 } is placed by its own rows.
+place-select-free = { $count ->
+        [one] Select the one that stands free
+       *[other] Select the { $n } that stand free
+    }
 hole-cable-select = Select the cable
 
 ## A wire's way as a preview names it (Route's card, the history)

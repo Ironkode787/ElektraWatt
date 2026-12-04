@@ -168,9 +168,11 @@ pub use editing::{
     PlcGroup, bus_port_symbol_key, part_interfaces,
 };
 pub use ew_derive::layout::{
-    Fit, Profile, RailExtent, RailItem, Resolution, SnapError, SnapMode, brackets, end_gap, fits_rail,
-    min_gap, resolve, start_gap,
+    FaceThing, Fit, Held, Profile, RailExtent, RailItem, Resolution, SnapError, SnapMode, ThingKind, ThingRecord,
+    brackets, end_gap, fits_rail, min_gap, resolve, start_gap,
 };
+/// The words of things on a face counted by their kinds ("4 devices, 3 cable glands", doc 12-3d §12.6).
+pub use ew_derive::text::things_words;
 /// The round trip's reader: a workbook or CSV read back as header and cell texts.
 pub use ew_import_catalog::sheet;
 pub use ew_reports::CellType;
@@ -190,7 +192,7 @@ pub use navigators::{
 };
 pub use panel::{
     LEGEND_COLUMNS, LegendOffer, PanelAxis, PanelBlock, PanelCarrier, PanelFeature, PanelPlacement,
-    PanelTables, UnplacedDevice, surface_of_page,
+    PanelTables, UnplacedDevice, surface_of_page, thing_uuid,
 };
 pub use potential_offer::PotentialOffer;
 pub(crate) use potential_offer::said_type;

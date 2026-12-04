@@ -247,7 +247,7 @@ impl ShellModel {
                     &[
                         &row.tag,
                         &strings::render(&rail.sentence),
-                        &ew_api::output::mm_words(i128::from(row.pose.0), comma),
+                        &ew_api::output::mm_words(rail.from_start(i128::from(row.pose.0)), comma),
                         &findings,
                     ],
                 ))
@@ -1166,7 +1166,7 @@ impl ShellModel {
             &[
                 &why,
                 &before.tag,
-                &ew_api::output::mm_words(now, panel.decimal_comma),
+                &ew_api::output::mm_words(rail.from_start(now), panel.decimal_comma),
             ],
         ))
     }

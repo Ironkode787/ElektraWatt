@@ -370,6 +370,27 @@ surface-seen-right = van rechts gezien
 surface-seen-above = van boven gezien, de deurkant onder
 surface-seen-below = van onderen gezien, de deurkant boven
 surface-caption = { $p0 }, { $p1 }
+# The things on a face counted by their kind (doc 12-3d §12.6): "4 devices, 3 cable glands".
+thing-devices = { $count ->
+        [one] 1 apparaat
+       *[other] { $n } apparaten
+    }
+thing-glands = { $count ->
+        [one] 1 kabelwartel
+       *[other] { $n } kabelwartels
+    }
+thing-holes = { $count ->
+        [one] 1 gat
+       *[other] { $n } gaten
+    }
+thing-rails = { $count ->
+        [one] 1 rail
+       *[other] { $n } rails
+    }
+thing-ducts = { $count ->
+        [one] 1 kabelgoot
+       *[other] { $n } kabelgoten
+    }
 corner-bottom-left = Linksonder
 corner-bottom-right = Rechtsonder
 corner-top-left = Linksboven

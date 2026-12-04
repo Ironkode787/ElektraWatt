@@ -17,6 +17,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::layout::{
+    FaceThing, Held, ThingKind, ThingRecord,
     Fit, LabelMode, LayoutLabel, PlacementGeometry, Quarter, RailAxis, brackets, carrier_labels, fits_rail,
     free_length, path_length, rail_items,
 };
@@ -504,8 +505,8 @@ fn derived_of(via: crate::Text) -> Provenance {
     Provenance::Derived { via }
 }
 
-/// The rows of a layout record; `None` for any other kind or a missing record. Rows of several records are not
-/// built: a section over several layout records shows the first one's rows read-only.
+/// The rows of a layout record; `None` for any other kind or a missing record. Several things of one face are
+/// [`things_section`]'s; a section over several other layout records shows the first one's rows read-only.
 pub(crate) fn layout_rows(q: &Q, kind: Kind, targets: &[Uuid]) -> Option<Vec<PropRow>> {
     let id = *targets.first()?;
     let mut rows = match kind {
@@ -552,6 +553,164 @@ pub(crate) fn layout_rows(q: &Q, kind: Kind, targets: &[Uuid]) -> Option<Vec<Pro
         }
     }
     Some(rows)
+}
+
+/// The things of one face a selection holds (doc 12-3d §12.6): their surface and records, when every ID names a
+/// device, a hole or gland, a rail or a duct of that one face; `None` for any other selection.
+pub(crate) fn face_selection(q: &Q, ids: &[Uuid]) -> Option<(Id<MountingSurface>, Vec<ThingRecord>)> {
+    let mut surface = None;
+    let mut records = Vec::new();
+    for id in ids {
+        let record = ew_derive::layout::thing_record(q, Id::from_uuid(*id))?;
+        let s = ew_derive::layout::thing_surface(q, record)?;
+        if *surface.get_or_insert(s) != s {
+            return None;
+        }
+        if !records.contains(&record) {
+            records.push(record);
+        }
+    }
+    Some((surface?, records))
+}
+
+/// The header of a selection of things of one face: its title in words ("Cable gland of -101W1", "Hole H3", a device's
+/// tag, "4 devices, 3 cable glands") and the line under it ("hole H1 · on Bottom of -UC1 · page 905").
+pub(crate) fn things_header(
+    q: &Q,
+    surface: Id<MountingSurface>,
+    records: &[ThingRecord],
+) -> (crate::Text, crate::Text) {
+    let things = ew_derive::layout::face_things(q, surface);
+    let chosen: Vec<&FaceThing> = things.iter().filter(|t| records.contains(&t.record)).collect();
+    let (word, folio) = ew_derive::text::surface_on_page(q, surface);
+    let cabinet = q
+        .table::<MountingSurface>()
+        .get(surface)
+        .and_then(|s| q.table::<Enclosure>().get(s.enclosure))
+        .map(|e| ew_derive::short_tag(q, e.device))
+        .unwrap_or_default();
+    let on_face = text!("thing-on-face", word, cabinet, folio);
+    match chosen.as_slice() {
+        [one] => match (one.kind, one.record) {
+            (ThingKind::Gland, ThingRecord::Feature(f)) => {
+                let no = ew_derive::layout::hole_number(q, f).map(|n| n.to_string()).unwrap_or_default();
+                (
+                    text!("thing-title-gland", one.of.map(|c| tag(q, c)).unwrap_or_default()),
+                    text!("thing-gland-line", no, on_face),
+                )
+            }
+            (ThingKind::Hole, ThingRecord::Feature(f)) => (
+                text!(
+                    "thing-title-hole",
+                    ew_derive::layout::hole_number(q, f).map(|n| n.to_string()).unwrap_or_default()
+                ),
+                on_face,
+            ),
+            (_, record) => (
+                crate::Text::bare(layout_title(q, record_kind(record), super::panel::thing_uuid(record)).unwrap_or_default()),
+                on_face,
+            ),
+        },
+        _ => {
+            let mut kinds: BTreeMap<ThingKind, usize> = BTreeMap::new();
+            for t in &chosen {
+                *kinds.entry(t.kind).or_default() += 1;
+            }
+            let kinds: Vec<(ThingKind, usize)> = kinds.into_iter().collect();
+            (ew_derive::text::things_words(&kinds), on_face)
+        }
+    }
+}
+
+/// The record kind of a thing.
+fn record_kind(record: ThingRecord) -> Kind {
+    match record {
+        ThingRecord::Placement(_) => Kind::Placement,
+        ThingRecord::Feature(_) => Kind::SurfaceFeature,
+        ThingRecord::Carrier(_) => Kind::Carrier,
+    }
+}
+
+/// The one section of two or more things of one face (doc 12-3d §12.6): Place alone. Where every one stands free,
+/// Centre X and Centre Y with the measure they share or `‹varies›`, typed through one `layout.centre` for all; else the
+/// sentence that names the first that does not stand free, with Select the ones that stand free.
+pub(crate) fn things_section(
+    q: &Q,
+    surface: Id<MountingSurface>,
+    records: &[ThingRecord],
+) -> Option<super::properties::SheetSection> {
+    let s = q.table::<MountingSurface>().get(surface)?.clone();
+    let things = ew_derive::layout::face_things(q, surface);
+    let chosen: Vec<&FaceThing> = records
+        .iter()
+        .filter_map(|r| things.iter().find(|t| t.record == *r))
+        .collect();
+    let first = *chosen.first()?;
+    let k = record_kind(first.record).name();
+    let free: Vec<&&FaceThing> = chosen.iter().filter(|t| t.held == Held::Free).collect();
+    let rows = if free.len() == chosen.len() {
+        let mut rows = Vec::new();
+        for (name, axis) in [("centre_x", 0), ("centre_y", 1)] {
+            let values: BTreeSet<i128> = free
+                .iter()
+                .filter_map(|t| t.centre.map(|c| if axis == 0 { c.0 } else { c.1 }))
+                .collect();
+            let texts: Vec<String> = values.iter().map(|v| mm_with_unit(*v, comma(q))).collect();
+            let mut r = text_row(
+                k,
+                name,
+                texts.first().cloned().unwrap_or_default(),
+                Provenance::Authored,
+                Some("layout.centre"),
+            );
+            if texts.len() > 1 {
+                r.value = RowValue::Varies {
+                    count: texts.len(),
+                    texts: texts.into_iter().take(8).collect(),
+                };
+                r.provenance = Provenance::Varies { count: values.len() };
+            }
+            r.category = Category::Place;
+            rows.push(r);
+        }
+        if let Some(last) = rows.last_mut() {
+            last.note = Some(place_note(q, &s, Some(chosen.len())));
+        }
+        rows
+    } else {
+        let not_free = chosen.iter().find(|t| t.held != Held::Free)?;
+        let count = chosen.len().to_string();
+        let sentence = match (not_free.held, not_free.record) {
+            (Held::OnRail(rail), _) => text!(
+                "place-not-free-rail",
+                count,
+                not_free.of.map(|d| tag(q, d)).unwrap_or_default(),
+                ew_derive::layout::carrier_label(q, rail)
+                    .map_or_else(|| crate::Text::bare(String::new()), ew_derive::text::carrier_label)
+            ),
+            (_, record) => text!(
+                "place-not-free-carrier",
+                count,
+                layout_title(q, record_kind(record), super::panel::thing_uuid(record)).unwrap_or_default()
+            ),
+        };
+        let mut r = phrase_row(k, "place", vec![sentence], Provenance::Authored);
+        r.category = Category::Place;
+        if !free.is_empty() {
+            let ids: Vec<String> = free.iter().map(|t| super::panel::thing_uuid(t.record).to_string()).collect();
+            r.link = Some(super::properties::RowLink {
+                label: crate::package::counted(key!("place-select-free"), free.len()),
+                actions: vec![("select.set", json!({ "ids": ids }))],
+            });
+        }
+        vec![r]
+    };
+    Some(super::properties::SheetSection {
+        kind: k.to_owned(),
+        targets: records.iter().map(|r| super::panel::thing_uuid(*r)).collect(),
+        rows,
+        port: None,
+    })
 }
 
 /// The corners a surface's Measured from row offers, by their stored names, after the project's.
@@ -661,8 +820,9 @@ fn surface_rows(q: &Q, id: Id<MountingSurface>) -> Option<Vec<PropRow>> {
     Some(rows)
 }
 
-/// A hole by hand's rows (doc 12-3d §10.6): Kind, Size, X and Y from the surface's datum and For, through
-/// `layout.feature.edit`, and Made, read-only: by hand, or for the gland of its cable, with Select the cable.
+/// A hole's or a gland's rows (doc 12-3d §10.6, §12.6): Place, its Centre X and Centre Y from the surface's datum
+/// through `layout.centre`; then Hole: Kind, Size and For through `layout.feature.edit`, and Made, read-only: by hand,
+/// or for the gland of its cable, with Select the cable.
 fn feature_rows(q: &Q, id: Id<ew_schema::SurfaceFeature>) -> Option<Vec<PropRow>> {
     let f = q.table::<ew_schema::SurfaceFeature>().get(id)?;
     let s = q.table::<MountingSurface>().get(f.surface)?;
@@ -673,7 +833,7 @@ fn feature_rows(q: &Q, id: Id<ew_schema::SurfaceFeature>) -> Option<Vec<PropRow>
         .map(|k| k.word().to_owned())
         .collect();
     let kind = f.hole.kind().map(ew_schema::HoleKind::word).unwrap_or_default();
-    let (x, y) = ew_derive::layout::from_datum(q, s, (i128::from(f.at.x.0), i128::from(f.at.y.0)));
+    let centre = ew_derive::layout::from_datum(q, s, (i128::from(f.at.x.0), i128::from(f.at.y.0)));
     let purpose = f
         .purpose
         .neutral_or_first()
@@ -690,14 +850,53 @@ fn feature_rows(q: &Q, id: Id<ew_schema::SurfaceFeature>) -> Option<Vec<PropRow>
         label: text!("hole-cable-select"),
         actions: vec![("select.set", json!({ "ids": [c.as_uuid().to_string()] }))],
     });
-    Some(vec![
+    let mut rows = place_rows(q, k, s, centre, None);
+    let mut hole = vec![
         choice_row(k, "kind", kind.to_owned(), kinds, cmd),
         text_row(k, "size", f.hole.to_string(), Provenance::Authored, cmd),
-        text_row(k, "x", mm_with_unit(x, comma(q)), Provenance::Authored, cmd),
-        text_row(k, "y", mm_with_unit(y, comma(q)), Provenance::Authored, cmd),
         text_row(k, "purpose", purpose, Provenance::Authored, cmd),
         made,
-    ])
+    ];
+    for r in &mut hole {
+        r.category = Category::Hole;
+    }
+    rows.extend(hole);
+    Some(rows)
+}
+
+/// The words under the Place rows of a free thing (doc 12-3d §12.6): where its centre is measured from, in the face's
+/// own words; with `many` things, that a measure typed there is given to all of them.
+fn place_note(q: &Q, s: &MountingSurface, many: Option<usize>) -> crate::Text {
+    let corner = ew_derive::text::corner_in_sentence(&ew_derive::layout::surface_datum(q, s));
+    let face = ew_derive::text::surface_words(q, s.id);
+    let seen = ew_derive::text::surface_seen(&s.kind);
+    match many {
+        None => text!("place-measured", corner, face, seen),
+        Some(n) => text!("place-measured-many", corner, face, seen, n.to_string()),
+    }
+}
+
+/// The Place rows of one free thing: Centre X and Centre Y from the surface's datum, through `layout.centre`, the line
+/// that says where they count from under them.
+fn place_rows(q: &Q, k: &str, s: &MountingSurface, centre: (i128, i128), many: Option<usize>) -> Vec<PropRow> {
+    let mut rows: Vec<PropRow> = [("centre_x", centre.0), ("centre_y", centre.1)]
+        .into_iter()
+        .map(|(name, v)| {
+            let mut r = text_row(
+                k,
+                name,
+                mm_with_unit(v, comma(q)),
+                Provenance::Authored,
+                Some("layout.centre"),
+            );
+            r.category = Category::Place;
+            r
+        })
+        .collect();
+    if let Some(last) = rows.last_mut() {
+        last.note = Some(place_note(q, s, many));
+    }
+    rows
 }
 
 /// The quarter turns of a pose (0 when it is no quarter turn).
@@ -713,6 +912,38 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
     let p = q.table::<Placement>().get(id)?;
     let k = "placement";
     let mut rows = Vec::new();
+    let geom = q.get::<PlacementGeometry>(id).as_ref().clone();
+    // Place first (doc 12-3d §12.6): a free placement's centre from its surface's datum, on the plate as on every face;
+    // on a rail its position along it from the end the assembly list counts from.
+    match &p.carrier {
+        CarrierRef::Surface(s) => {
+            if let (Some(s), Some(g)) = (q.table::<MountingSurface>().get(*s), &geom) {
+                let centre = ew_derive::layout::centre_from_datum(q, s, g.footprint);
+                rows.extend(place_rows(q, k, s, centre, None));
+            }
+        }
+        CarrierRef::Carrier(c) => {
+            let s = ew_derive::layout::rail_position(q, *c, i128::from(p.pose.t[0].0));
+            let mut r = text_row(
+                k,
+                "position",
+                mm_with_unit(s, comma(q)),
+                Provenance::Authored,
+                Some("layout.move"),
+            );
+            r.category = Category::Place;
+            r.note = ew_derive::layout::rail_assembly(q, *c).and_then(|a| {
+                let rail = ew_derive::layout::carrier_label(q, *c)?;
+                Some(text!(
+                    "place-along-rail",
+                    ew_derive::text::carrier_label(rail),
+                    ew_derive::text::rail_start(a.start)
+                ))
+            });
+            rows.push(r);
+        }
+        CarrierRef::Unknown(_) => {}
+    }
     // The device as a link, as the sheet's other links are: its ID the value, its tag the words.
     rows.push(row(
         k,
@@ -725,7 +956,6 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         Provenance::Authored,
         None,
     ));
-    let geom = q.get::<PlacementGeometry>(id).as_ref().clone();
     let device = q.devices().get(p.device);
     // The realised part: the placement's, else the device's primary.
     let realised = p
@@ -786,11 +1016,6 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
     }
     rows.push(carrier_row);
     if let (Some(s), Some(g)) = (&face, &geom) {
-        let (x, y) = centre_from_datum(q, s, g.footprint);
-        for (name, v) in [("centre_x", x), ("centre_y", y)] {
-            let text = mm_with_unit(v, comma(q));
-            rows.push(text_row(k, name, text, Provenance::Authored, Some("layout.move")));
-        }
         let mech = g
             .part
             .as_ref()
@@ -832,26 +1057,6 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
             }
             None => {}
         }
-    }
-    let [tx, ty, _] = p.pose.t;
-    let position = if on_rail {
-        mm_with_unit(i128::from(tx.0), comma(q))
-    } else {
-        format!(
-            "{}{}{} mm",
-            mm_text(q, i128::from(tx.0)),
-            list_sep(q),
-            mm_text(q, i128::from(ty.0))
-        )
-    };
-    if face.is_none() {
-        rows.push(text_row(
-            k,
-            "position",
-            position,
-            Provenance::Authored,
-            Some("layout.move"),
-        ));
     }
     let (rotation, options) = if on_rail {
         (
@@ -1063,16 +1268,6 @@ fn hole_rows(
         ));
     }
     rows
-}
-
-/// The centre of a footprint measured from a surface's datum corner (doc 12 §3.8): its distances from the corner's two
-/// edges, positive into the sheet.
-fn centre_from_datum(q: &Q, s: &MountingSurface, fp: ew_units::Rect) -> (i128, i128) {
-    let c = (
-        (i128::from(fp.min().x.0) + i128::from(fp.max().x.0)) / 2,
-        (i128::from(fp.min().y.0) + i128::from(fp.max().y.0)) / 2,
-    );
-    ew_derive::layout::from_datum(q, s, c)
 }
 
 /// The part copies of the device's part uses that the Realised part row offers for a placement on `on`: the
@@ -1645,6 +1840,18 @@ impl Session {
             })
         };
         match (edit.kind.as_str(), name) {
+            // The centre of a free thing on a face, or of each of several (doc 12-3d §12.6): one `layout.centre`.
+            ("placement" | "surface_feature", "centre_x" | "centre_y") => {
+                let Some(v) = parse_mm(text).and_then(|v| i64::try_from(v).ok()) else {
+                    return invalid(length_text());
+                };
+                let things: Vec<String> = std::iter::once(edit.target)
+                    .chain(edit.others.iter().copied())
+                    .map(|t| t.to_string())
+                    .collect();
+                let axis = if name == "centre_x" { "x" } else { "y" };
+                command("layout.centre", json!({ "things": things, axis: v }))
+            }
             // A wire's length typed in Properties (doc 13 §3.3), from any connection of the wire: where the Connections
             // table writes it, the wire's first own connection (`WireRecord::own`); an empty text clears it there.
             ("connection", "length") => {
@@ -1907,7 +2114,7 @@ impl Session {
                         "children": [{"device": edit.target.to_string(), "position": position}]}),
                 )
             }
-            // A hole by hand: its kind and size together, X and Y from the datum, what it is for.
+            // A hole by hand: its kind and size together, what it is for (its centre is `layout.centre`'s, above).
             ("surface_feature", n) => {
                 let fid = Id::<ew_schema::SurfaceFeature>::from_uuid(edit.target);
                 let Some(f) = q.table::<ew_schema::SurfaceFeature>().get(fid).cloned() else {
@@ -1921,25 +2128,6 @@ impl Session {
                     }
                     "size" => params["size"] = json!(text),
                     "purpose" => params["purpose"] = json!(text),
-                    "x" | "y" => {
-                        let Some(mm) = parse_mm(text) else {
-                            return invalid(length_text());
-                        };
-                        let Some(s) = q.table::<MountingSurface>().get(f.surface) else {
-                            return invalid(text!("refusal-layout-hole-row"));
-                        };
-                        let now = ew_derive::layout::from_datum(
-                            &q,
-                            s,
-                            (i128::from(f.at.x.0), i128::from(f.at.y.0)),
-                        );
-                        let measured = if n == "x" { (mm, now.1) } else { (now.0, mm) };
-                        let (u, v) = ew_derive::layout::from_datum(&q, s, measured);
-                        params["at"] = json!([
-                            i64::try_from(u).unwrap_or_default(),
-                            i64::try_from(v).unwrap_or_default()
-                        ]);
-                    }
                     _ => return invalid(text!("refusal-layout-hole-row")),
                 }
                 command("layout.feature.edit", params)
@@ -2014,61 +2202,15 @@ impl Session {
                 };
                 let turn = quarter(&p.pose);
                 match name {
-                    "position" if on_rail => {
-                        let Some(s) = parse_mm(text) else {
+                    // Along the rail from the end the assembly list counts from.
+                    "position" => {
+                        let (Some(s), CarrierRef::Carrier(rail)) = (parse_mm(text), &p.carrier) else {
                             return invalid(length_text());
                         };
+                        let s = ew_derive::layout::rail_position(&q, *rail, s);
                         command(
                             "layout.move",
                             json!({"placement": pid, "pose": {"t": [s, 0, 0], "q": q9(turn)}, "mode": "free"}),
-                        )
-                    }
-                    // The centre from the surface's datum: the pose moves by what the centre moves.
-                    "centre_x" | "centre_y" => {
-                        let Some(v) = parse_mm(text) else {
-                            return invalid(length_text());
-                        };
-                        let surface = match &p.carrier {
-                            CarrierRef::Surface(s) => q.table::<MountingSurface>().get(*s).cloned(),
-                            _ => None,
-                        };
-                        let geom = q.get::<PlacementGeometry>(p.id);
-                        let (Some(s), Some(g)) = (surface, geom.as_ref().as_ref()) else {
-                            return invalid(text!("refusal-layout-row-not-here"));
-                        };
-                        let now = centre_from_datum(&q, &s, g.footprint);
-                        // Along the datum's edge: a corner on the right or the top counts the other way.
-                        use ew_schema::Corner as C;
-                        let datum = ew_derive::layout::surface_datum(&q, &s);
-                        let (sx, sy) = match datum {
-                            C::BottomRight => (-1, 1),
-                            C::TopLeft => (1, -1),
-                            C::TopRight => (-1, -1),
-                            _ => (1, 1),
-                        };
-                        let (dx, dy) = if name == "centre_x" {
-                            (sx * (v - now.0), 0)
-                        } else {
-                            (0, sy * (v - now.1))
-                        };
-                        let (Ok(x), Ok(y)) = (
-                            i64::try_from(i128::from(tx.0) + dx),
-                            i64::try_from(i128::from(ty.0) + dy),
-                        ) else {
-                            return invalid(length_text());
-                        };
-                        command(
-                            "layout.move",
-                            json!({"placement": pid, "pose": {"t": [x, y, tz.0], "q": q9(turn)}, "mode": "free"}),
-                        )
-                    }
-                    "position" => {
-                        let Some(v) = parse_mm_list(&q, text, 2) else {
-                            return invalid(pair_text());
-                        };
-                        command(
-                            "layout.move",
-                            json!({"placement": pid, "pose": {"t": [v[0], v[1], tz.0], "q": q9(turn)}, "mode": "free"}),
                         )
                     }
                     "rotation" => {

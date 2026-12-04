@@ -39,7 +39,7 @@ fn hole_of(name: &'static str, kind: &str, size: &str) -> Result<Hole, CmdError>
 }
 
 /// Refuses a centre `at` off the sheet of `surface`.
-fn on_sheet(name: &'static str, surface: &MountingSurface, at: Pt2) -> Result<(), CmdError> {
+pub(super) fn on_sheet(name: &'static str, surface: &MountingSurface, at: Pt2) -> Result<(), CmdError> {
     let (w, h) = ew_derive::layout::sheet_size(surface).unwrap_or((Nm::ZERO, Nm::ZERO));
     if at.x < Nm::ZERO || at.y < Nm::ZERO || at.x > w || at.y > h {
         let mm = |n: Nm| ew_derive::mm_tenth_short(i128::from(n.0));

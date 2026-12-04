@@ -374,6 +374,27 @@ surface-seen-right = seen from the right
 surface-seen-above = seen from above; the door's edge at the bottom
 surface-seen-below = seen from below; the door's edge at the top
 surface-caption = { $p0 }, { $p1 }
+# The things on a face counted by their kind (doc 12-3d §12.6): "4 devices, 3 cable glands".
+thing-devices = { $count ->
+        [one] 1 device
+       *[other] { $n } devices
+    }
+thing-glands = { $count ->
+        [one] 1 cable gland
+       *[other] { $n } cable glands
+    }
+thing-holes = { $count ->
+        [one] 1 hole
+       *[other] { $n } holes
+    }
+thing-rails = { $count ->
+        [one] 1 rail
+       *[other] { $n } rails
+    }
+thing-ducts = { $count ->
+        [one] 1 duct
+       *[other] { $n } ducts
+    }
 corner-bottom-left = Bottom left
 corner-bottom-right = Bottom right
 corner-top-left = Top left

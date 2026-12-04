@@ -286,6 +286,7 @@ impl Session {
                 mark: picked.iter().all(|p| p.kind == Kind::PageItem),
                 ..sheet_what(q, d)
             }),
+            thing: None,
         }
     }
 }

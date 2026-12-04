@@ -20,9 +20,9 @@
 use std::sync::Arc;
 
 use ew_derive::layout::{
-    CarrierGeometry, GroupAccessories, LabelMode, LayoutLabel, PlacementGeometry, Profile, Quarter, RailAxis,
+    CarrierGeometry, FaceThing, GroupAccessories, LabelMode, LayoutLabel, PlacementGeometry, Profile, Quarter, RailAxis,
     RailExtent, RailItem, Unplaced, brackets, carrier_labels, free_length, location_text, member_order,
-    member_slot, primary_part, rail_extent, rail_items, runs,
+    member_slot, primary_part, rail_extent, rail_items, runs, ThingRecord,
 };
 use ew_derive::{DeviceTag, PageRef, Policy, Q, Query, Tag};
 use ew_ids::{Id, Uuid};
@@ -718,6 +718,20 @@ pub struct PanelCarrier {
     pub brackets: Vec<(i128, i128)>,
     /// A rail's free length (`free_length`): `L − Σ items − Σ brackets`.
     pub free_length: Option<i128>,
+    /// Whether a rail's start, the end its positions count from (the end nearest its surface's datum corner, as the
+    /// assembly list counts), is its path's last point.
+    pub measured_back: bool,
+}
+
+impl PanelCarrier {
+    /// A position `s` along the rail from its path's first point as from its start ([`PanelCarrier::measured_back`]),
+    /// and back: what Properties, the live region and the ghost's chip say.
+    pub fn from_start(&self, s: i128) -> i128 {
+        match self.length {
+            Some(l) if self.measured_back => l - s,
+            _ => s,
+        }
+    }
 }
 
 /// One placement on a panel page's surface, by ID.
@@ -837,6 +851,9 @@ pub struct PanelTables {
     pub blocks: Vec<PanelBlock>,
     /// The surface's holes by hand, by ID: what Delete takes off it and Select drags.
     pub features: Vec<PanelFeature>,
+    /// The things on the surface in reading order (`face_things`): what a selection of them is, Tab's walk, the
+    /// count the HUD says.
+    pub things: Vec<FaceThing>,
 }
 
 /// A hole by hand of a panel page's surface: its ID and its centre, surface nm.
@@ -875,6 +892,11 @@ impl PanelTables {
         self.placements.iter().find(|p| p.id == id)
     }
 
+    /// The thing on the surface whose record has the ID `id`.
+    pub fn thing(&self, id: Uuid) -> Option<&FaceThing> {
+        self.things.iter().find(|t| thing_uuid(t.record) == id)
+    }
+
     /// The carrier row with the ID `id`.
     pub fn carrier(&self, id: Uuid) -> Option<&PanelCarrier> {
         self.carriers.iter().find(|c| c.id == id)
@@ -899,6 +921,15 @@ impl PanelTables {
     /// The page point of the surface point `p` ([`page_of_surface`]).
     pub fn to_page(&self, p: (i128, i128)) -> (i64, i64) {
         page_of_surface(&self.projection, p)
+    }
+}
+
+/// The ID of a thing's record (`FaceThing::record`).
+pub fn thing_uuid(record: ThingRecord) -> Uuid {
+    match record {
+        ThingRecord::Placement(p) => p.as_uuid(),
+        ThingRecord::Feature(f) => f.as_uuid(),
+        ThingRecord::Carrier(c) => c.as_uuid(),
     }
 }
 
@@ -1001,6 +1032,7 @@ fn carriers_of(q: &Q, surface: Id<MountingSurface>) -> Vec<PanelCarrier> {
             items,
             brackets: spans,
             free_length: free,
+            measured_back: rail && length.is_some_and(|l| l != 0 && ew_derive::layout::rail_position(q, id, 0) == l),
         });
     }
     out
@@ -1224,6 +1256,7 @@ pub(crate) fn panel_tables_of(q: &Q, folio: &str, page: Id<Page>) -> Option<Pane
                 at: (f.at.x.0, f.at.y.0),
             })
             .collect(),
+        things: ew_derive::layout::face_things(q, surface.id),
     })
 }
 

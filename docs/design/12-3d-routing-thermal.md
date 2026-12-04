@@ -551,12 +551,13 @@ hand by its purpose ("Earth stud"), a gland by its cable ("-103W1"), else by its
   the row then says "moved" with Reset. A hole left out is drawn nowhere and listed nowhere.
 - **Add hole here…** (the panel page's context menu; `layout.feature_add`): a form, "Add a hole to the door", with
   Kind (Hole, Fixing, Round cut-out, Gland, Rectangular cut-out), Size (its choices for a named kind, a length for a hole, width ×
-  height and a corner radius for a rectangle), X and Y from the datum (the click's point, on whole millimetres) and For.
+  height and a corner radius for a rectangle), Centre X and Centre Y from the datum (the click's point, on whole
+  millimetres) and For.
   Add is one `layout.feature.add`. A hole by hand drags with Select (1 mm steps, 5 mm with the coarse grid, free with
   Shift; its outline follows the pointer, and the drop is one `layout.feature.edit` of its centre, the rules of a hole
-  running as after typing X and Y), shows Kind, Size, X, Y and For in Properties, each typed through
-  `layout.feature.edit`, and Made, read-only: "By hand", or "For the gland of -103W1" with Select the cable for a
-  cable's gland. Delete removes it.
+  running as after typing its centre), shows in Properties its Place (Centre X, Centre Y, `layout.centre`, §12.6), then
+  Kind, Size and For, each typed through `layout.feature.edit`, and Made, read-only: "By hand", or "For the gland of
+  -103W1" with Select the cable for a cable's gland. Delete removes a hole of his own and takes a gland off (§12.6).
 - **Properties of a surface** (a click on its outline or its free area): Width, Height, Hinge, Edge margin, Measured
   from (Bottom left, Bottom right, Top left, Top right, or "The project's: Bottom left"; the project's is Project
   properties ▸ Workshop ▸ Measured from), the count of its holes with Hole table, and its page.

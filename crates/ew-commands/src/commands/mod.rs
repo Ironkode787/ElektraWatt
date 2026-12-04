@@ -300,6 +300,9 @@ commands! {
     layout::EditFeature,
     layout::HoleChoiceEdit,
     layout::PlaceGlands,
+    // The things on a face moved and measured together
+    layout::ShiftThings,
+    layout::CentreThings,
     // Route on a panel page: the ways of a cabinet's wires
     layout::LayoutRoute,
 }

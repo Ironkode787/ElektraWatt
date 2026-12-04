@@ -37,6 +37,7 @@
 //! | [`DuctGraph`], [`plan_routes`], [`measure`], [`route_status`] | The ducts as a graph, Route's pass, a stored way's run and status (doc 12 §8) |
 //! | [`DuctFill`], [`WIRE_OD`], [`INNER_SHARE`] | `duct_fill(duct)`: the fill of a duct's pieces (doc 12 §8.6) |
 //! | [`reserve`], [`fill_limit`], [`door_loop`], [`routed_length`] | The shop's numbers of doc 12 §9 and a routed wire's length |
+//! | [`face_things`], [`FaceThing`], [`centre_from_datum`], [`from_centre`] | The things on a face as a person names them, how each is held, a free one's centre from the datum (doc 12 §2.9) |
 //!
 //! Frames (doc 12 §2.1): a surface's `u` grows to the right and `v` upwards; a rail's pose `t = (s, 0, 0)` is the part's
 //! clip point at distance `s` from `path[0]` along the axis; a surface pose `t = (u, v, 0)` is the part origin, the
@@ -70,6 +71,8 @@ mod surfaces;
 mod snap;
 // The template for drilling of a surface (doc 13 §9.1)
 mod template;
+// The things on a face (doc 12 §2.9)
+mod things;
 // The ways of a cabinet (doc 12 §8, §9)
 mod ways;
 
@@ -116,6 +119,10 @@ pub use snap::{
 pub use surfaces::{
     Face, behind_door, door_count, door_hinge, door_index, door_left, enclosure_section, face_of, face_size,
     from_datum, sheet_size, surface_datum, surface_frame, surface_page, surfaces, to_enclosure,
+};
+pub use things::{
+    FaceThing, Held, ThingKind, ThingRecord, centre_from_datum, face_things, from_centre, hole_number,
+    rail_position, thing_record, thing_surface,
 };
 pub use template::{
     Paper, TEMPLATE_BAND, TEMPLATE_CROSS, TEMPLATE_MARGIN, TEMPLATE_OVERLAP, TEMPLATE_PAST, TemplateSheets,
