@@ -368,6 +368,13 @@ impl ShellModel {
         self.notes.push(Note::new("edit", text).offering([undo, go_to]));
     }
 
+    /// Shows `text` as a toast of key `key` for files an export wrote to `folder`: Open, which opens `file` (the one a
+    /// person looks at first) with the system's program, and Show in folder ([`written_offers`]).
+    pub(super) fn notify_written(&mut self, text: String, key: &'static str, file: PathBuf, folder: PathBuf) {
+        self.notes
+            .push(Note::new(key, text).offering(written_offers(file, Some(folder))));
+    }
+
     /// Shows `text` as a toast of key `key` with Show in folder, which opens `folder` in the system's file manager.
     pub(super) fn notify_folder(&mut self, text: String, key: &'static str, folder: PathBuf) {
         let offer = Offer::new(
@@ -934,21 +941,8 @@ impl ShellModel {
                         &[&entry.name, &kib.to_string(), &place],
                     ),
                 };
-                let open = Offer::new(
-                    "open",
-                    strings::text(key!("toast-open")).to_owned(),
-                    Validity::Always,
-                    Run::Open(entry.path.clone()),
-                );
                 // A file's toast shows its folder too; a DXF set's Open opens its folder already.
-                let show_folder = (!dxf).then(|| {
-                    Offer::new(
-                        "show_folder",
-                        strings::text(key!("toast-show-folder")).to_owned(),
-                        Validity::Always,
-                        Run::Open(folder),
-                    )
-                });
+                let offers = written_offers(entry.path.clone(), (!dxf).then_some(folder));
                 (
                     JobStatus::Done {
                         pages: (!table).then_some(done.pages),
@@ -956,7 +950,7 @@ impl ShellModel {
                         now,
                     },
                     text,
-                    Some((open, show_folder)),
+                    Some(offers),
                     Outcome::Done,
                 )
             }
@@ -1002,10 +996,7 @@ impl ShellModel {
         if matches!(outcome, Outcome::Failed { .. }) {
             entry.unseen_failure = Some(text.clone());
         }
-        let offers = match action {
-            Some((open, second)) => [Some(open), second],
-            None => [None, None],
-        };
+        let offers = action.unwrap_or([None, None]);
         self.notes.push(Note::new("export", text).offering(offers));
         if let Some(m) = marker {
             self.markers.push(m);
@@ -1257,4 +1248,25 @@ mod tests {
         // An absolute target is kept as it is.
         assert_eq!(absolute_target(target.clone()), target);
     }
+}
+
+/// What the toast of a file an export wrote offers, the one rule of every export (PDF, DXF, a list's file, the
+/// package, the drawings for drilling, the label files): Open, which opens `file` with the system's program, and Show
+/// in folder, which opens `folder` in the file manager (`None` where Open opens a folder already, a DXF set's).
+pub(super) fn written_offers(file: PathBuf, folder: Option<PathBuf>) -> [Option<Offer>; 2] {
+    let open = Offer::new(
+        "open",
+        strings::text(key!("toast-open")).to_owned(),
+        Validity::Always,
+        Run::Open(file),
+    );
+    let show = folder.map(|f| {
+        Offer::new(
+            "show_folder",
+            strings::text(key!("toast-show-folder")).to_owned(),
+            Validity::Always,
+            Run::Open(f),
+        )
+    });
+    [Some(open), show]
 }

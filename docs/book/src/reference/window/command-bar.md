@@ -403,7 +403,7 @@ workshop stock. On the right the release check says what stands in the way: an e
 revision, a warning or an info is shown and stops nothing; Show lists a finding's wires or devices, and its button
 mends it. While a revision is open the package is a draft and every page of its drawings says so. Without personal
 data leaves out the name and the address of each party marked as personal data. The package is written as a job, as
-Export PDF is, and a toast names the file with Show in folder.
+Export PDF is, and a toast names the file with Open and Show in folder.
 
 ## View
 

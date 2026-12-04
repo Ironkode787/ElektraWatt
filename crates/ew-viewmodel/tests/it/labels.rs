@@ -106,6 +106,9 @@ fn labels_lists_the_files_changes_their_columns_and_writes_the_ticked_ones() {
         .collect();
     assert!(written.contains(&wires.name), "{written:?}");
     assert!(!written.contains(&cables), "{written:?}");
+    // The one rule of an export's toast: Open beside Show in folder.
+    let toast = s.notifications().newest_visible().cloned().expect("the toast");
+    assert_eq!(toast.actions(), ["open", "show_folder"]);
     let text = std::fs::read_to_string(dir.join(&wires.name)).expect("the wire markers' file");
     assert!(text.starts_with("\u{feff}Line\r\n-101Q1:1\r\n"), "{text}");
     // Nothing ticked: Export is refused in words.

@@ -418,7 +418,8 @@ impl ShellModel {
             .unwrap_or_default();
         let text =
             strings::format_counted(crate::count_key!("toast-labels-written"), files.len(), &[&folder]);
-        self.notify_folder(text, "edit", dir);
+        let first = files.first().map_or_else(|| dir.clone(), |f| dir.join(&f.name));
+        self.notify_written(text, "edit", first, dir);
         Outcome::Done
     }
 

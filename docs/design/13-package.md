@@ -224,7 +224,8 @@ wide as the print pre-dialog (`size.dialog.preview`: 1248 px at 1920, [16a](16a-
 
 The Primary is **Write draft package** for a draft, **Write package** for a release. It runs as a job, shown in the
 Jobs pane (View ▸ Jobs) as every export's job is; a package replaces no other export, and Jobs holds no saved export.
-Its toast: "Wrote the draft package SAMPLE-E V1.0 2026-11-27 draft package.zip: 20 files." with **Show in folder**.
+Its toast: "Wrote the draft package SAMPLE-E V1.0 2026-11-27 draft package.zip: 20 files." with **Open** and **Show
+in folder**.
 A file of that name asks first: "SAMPLE-E V1.0 2026-11-27 draft package.zip exists. Replace it?" (Replace, Cancel), as
 Export PDF asks.
 

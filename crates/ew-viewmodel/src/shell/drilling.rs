@@ -201,7 +201,14 @@ impl ShellModel {
         if self.in_form_of(ACTION) {
             self.dialog = None;
         }
-        self.notify_folder(text, "edit", dir);
+        // Open opens the first template (the drawing a person prints), else the first DXF.
+        let first = files
+            .iter()
+            .find(|f| f.name.ends_with(".pdf"))
+            .or_else(|| files.first())
+            .map(|f| dir.join(&f.name))
+            .unwrap_or_else(|| dir.clone());
+        self.notify_written(text, "edit", first, dir);
         Outcome::Done
     }
 }

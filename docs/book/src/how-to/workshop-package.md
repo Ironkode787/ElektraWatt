@@ -73,7 +73,8 @@ holes of the cabinet's surfaces ([Place devices in the door, and make holes and 
     project is marked as personal data (Project properties ▸ Parties)".
 15. Under **File**, **Choose…** sets where the ZIP goes, such as `SAMPLE-E V1.0 draft package.zip`. Choose **Write
     draft package** (or **Write package** for a release). A file of that name is asked about first ("… exists.
-    Replace it?"). The package is written as a job, and the toast names the file with **Show in folder**.
+    Replace it?"). The package is written as a job, and the toast names the file with **Open** and **Show in
+    folder**.
 
 ## What the shop finds in the ZIP
 
