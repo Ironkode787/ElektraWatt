@@ -188,11 +188,11 @@ pub struct UpdatePlan {
     pub representations: Vec<Id<Representation>>,
     /// The component BOM's rows that go, each as its columns, in BOM order; empty when they pair with the rows that
     /// come (`bom_changed`).
-    pub bom_removed: Vec<String>,
+    pub bom_removed: Vec<crate::Text>,
     /// The component BOM's rows that come, as `bom_removed`.
-    pub bom_added: Vec<String>,
+    pub bom_added: Vec<crate::Text>,
     /// As many rows go as come: each pair's columns that differ, in BOM order.
-    pub bom_changed: Vec<String>,
+    pub bom_changed: Vec<crate::Text>,
     /// The sockets a bus line ends at that the update takes away (`-3K2:P8`).
     pub lost: Vec<String>,
     /// The drawn boxes the update draws anew.
@@ -648,37 +648,6 @@ impl Session {
                 version_req: "*".to_owned(),
                 extra: ew_schema::Extra::new(),
             })
-    }
-
-    /// The Parts row's edit as `part.assign`: when the new part uses `value` (`[{part: {copy}, qty}]`, the
-    /// row's value) are exactly one use whose copy the project does not hold and a library holds
-    /// ([`Session::library_part_ref`]), the command that embeds the part with its closure and makes it the devices'
-    /// only part use (`replace_all`, the use's quantity) in one transaction; `None` otherwise (the row's own
-    /// `fields.set`). A list that names a library part beside other uses stays `fields.set`, which refuses the copy the
-    /// project does not hold.
-    pub fn part_uses_assign(
-        &self,
-        devices: &[Uuid],
-        value: &serde_json::Value,
-    ) -> Option<Result<AnyCommand, ApiError>> {
-        let [one] = value.as_array()?.as_slice() else {
-            return None;
-        };
-        let copy = one.get("part")?.get("copy")?.as_str()?.parse::<Uuid>().ok()?;
-        if self.query().parts().contains(Id::from_uuid(copy)) {
-            return None;
-        }
-        let r = self.library_part_ref(copy)?;
-        let qty = match one.get("qty") {
-            None => Dec3::ONE,
-            Some(q) => q
-                .as_str()
-                .map(str::to_owned)
-                .unwrap_or_else(|| q.to_string())
-                .parse::<Dec3>()
-                .ok()?,
-        };
-        Some(self.assign_part(devices, &r, AssignMode::ReplaceAll, qty))
     }
 
     /// `library.embed` by reference: resolves each reference with its closure from

@@ -694,3 +694,4 @@ error-frame-block-height = Typ een hoogte in mm van ten minste 2, zoals 18.
 reason-frame-no-templates = De lijst met bedrijfsstandaarden is leeg: voeg er een toe met Project ▸ Bedrijfsstandaarden…
 reason-frame-adopt = De kaders van de bedrijfsstandaard komen in de plaats van die van het project op elke pagina zonder eigen kader
 error-frame-template = De bedrijfsstandaard { $p0 } kan niet worden gelezen: { $p1 }.
+reason-part-row-typed = Een artikel kiest u in het artikelvenster, niet door het te typen: Enter op de rij opent het.

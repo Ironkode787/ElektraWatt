@@ -47,17 +47,9 @@ fn parts_text(s: &ShellModel) -> String {
     }
 }
 
-/// The texts of the open choice editor's options.
-fn choices(s: &ShellModel) -> Vec<String> {
-    s.properties()
-        .choices()
-        .map(|c| c.items.iter().map(|(t, _)| t.clone()).collect())
-        .unwrap_or_default()
-}
-
-/// Finding 1: -102S1, -101F1 and a strip terminal take their part by part number through `props.set` and through the
-/// chooser's options (`props.edit`, `props.input`, `props.choose`); the BOM lists them; a number that matches no
-/// copy answers with a sentence, never serde text.
+/// Finding 1, as the part dialog answers it (doc 07 §5.11): -102S1, -101F1 and a strip terminal take their part in the
+/// part dialog, by its number; the BOM lists them. Enter on the Parts row opens the dialog, and a part number typed
+/// into the row is refused in words (a part is never typed), never serde text.
 #[test]
 fn parts_are_chosen_by_part_number_and_reach_the_bom() {
     let tmp = Tmp::new("gpp-parts-1");
@@ -72,41 +64,21 @@ fn parts_are_chosen_by_part_number_and_reach_the_bom() {
         line_of(&cleared, "EW-GEN-PB-1").is_none(),
         "-102S1's part is gone: {cleared:?}"
     );
-    // The run's step was a bare number, which before the chooser answered "invalid type: integer `533356`, expected
-    // a sequence": a part number alone. The sample's push button -102S1 takes its own, EW-GEN-PB-1.
+    // The run's step was a bare number typed into the row: refused in words.
     done(&mut s, "select.set", json!({"refs": ["tag:-102S1"]}));
-    done(
-        &mut s,
-        "props.set",
-        json!({"row": "device/parts", "value": "EW-GEN-PB-1"}),
+    assert_eq!(
+        common::refused(&mut s, "props.set", json!({"row": "device/parts", "value": "533356"})),
+        "reason-part-row-typed"
     );
-    // -101F1 through the options: the editor lists the project's part copies, the typed text filters them.
+    common::give_part(&mut s, "EW-GEN-PB-1");
+    // -101F1 by Enter on its Parts row: the part dialog opens.
     done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
     done(&mut s, "props.edit", json!({"row": "device/parts"}));
-    let all = choices(&s);
-    assert!(all.len() >= 10, "the project's part copies: {all:?}");
-    assert!(all.iter().any(|c| c == "EW-GEN-PB-1 (Generic)"), "{all:?}");
-    done(&mut s, "props.input", json!({"text": "MCB-4"}));
-    assert_eq!(choices(&s), ["EW-GEN-MCB-4 (Generic)"]);
-    done(&mut s, "props.choose", json!({"index": 0}));
-    // A strip terminal through the text, in the row's display form.
+    assert!(matches!(s.dialog(), Some(ew_viewmodel::shell::Dialog::PartChoose(_))), "the part dialog");
+    done(&mut s, "part.pick", json!({"part": "EW-GEN-MCB-4"}));
     done(&mut s, "select.set", json!({"refs": ["tag:-X1031:U"]}));
-    done(
-        &mut s,
-        "props.set",
-        json!({"row": "device/parts", "value": "EW-GEN-TRM-1 (Generic)"}),
-    );
+    common::give_part(&mut s, "EW-GEN-TRM-1");
     assert_eq!(parts_text(&s), "EW-GEN-TRM-1 × 1");
-    // A number no copy has: a sentence of the strings table.
-    let m = failed(
-        &mut s,
-        "props.set",
-        json!({"row": "device/parts", "value": "4711"}),
-    );
-    assert_eq!(
-        m,
-        "The project has no part with the part number 4711: choose one of the project's parts from the list"
-    );
     let bom = bom(&tmp, &mut s);
     let s51 = line_of(&bom, "EW-GEN-PB-1").expect("EW-GEN-PB-1 in the BOM");
     assert!(s51.contains("-102S1"), "{s51}");
@@ -413,7 +385,7 @@ fn the_first_terminal_of_a_new_strip_from_its_part() {
     );
 }
 
-/// A direct Properties commit of one record says what its command did beside the row, as a card says it before Apply:
+/// A part chosen in the part dialog says what its command did beside the part, as a card says it before Apply:
 /// -102S1 given the PLC output card's part becomes a module of the one CPU, and the toast says "Attached to … as
 /// module …". It said nothing.
 #[test]
@@ -421,11 +393,7 @@ fn a_direct_commit_says_its_commands_notices() {
     let tmp = Tmp::new("props-notices");
     let mut s = writable(&tmp, "101");
     done(&mut s, "select.set", json!({"refs": ["tag:-102S1"]}));
-    done(
-        &mut s,
-        "props.set",
-        json!({"row": "device/parts", "value": "EW-GEN-DO-1"}),
-    );
+    common::give_part(&mut s, "EW-GEN-DO-1");
     let toast = common::toast(&s);
     assert!(
         // The station by the tag its page prints, -104A1, not its letter and counter (-A1).

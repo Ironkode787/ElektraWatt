@@ -140,7 +140,59 @@ pub fn part_confidence(copy: &LibCopy<Part>, section: &str) -> Confidence {
 
 /// The text of the technical-data slot of `device` (see the module documentation); empty without data.
 pub fn tech_data_text(q: &Q, device: Id<Device>) -> String {
-    let mut values = tech_values(q, device);
+    values_text(tech_values(q, device))
+}
+
+/// What tells a part apart from the others of its kind, as the part dialog's Data column and its now and then read it
+/// (doc 07 §5.11): its technical data as a device's symbol prints them ([`tech_data_text`]: "C16", "24 V, 9 A"); a
+/// cable part without them its cores and their cross-section ("5G1.5"); a terminal its clamps' largest cross-section
+/// ("2.5 mm²"); empty when it gives none.
+pub fn part_data_text(part: &Part) -> String {
+    let tech = values_text(
+        part.tech_data
+            .iter()
+            .map(|v| (v.key.as_str().to_owned(), v.value.clone()))
+            .collect(),
+    );
+    if !tech.is_empty() {
+        return tech;
+    }
+    let cores: Vec<_> = part.sections.cable_cores.iter().filter(|c| !c.shield).collect();
+    if !cores.is_empty() {
+        return cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())));
+    }
+    if part.kind == ew_schema::PartKind::Terminal
+        && let Some(max) = part.cp_pattern.iter().filter_map(|c| c.csa_max).max()
+    {
+        return format!("{max} mm\u{b2}");
+    }
+    String::new()
+}
+
+/// Cores in writing: their count, `G` with a green-yellow core else `X`, and their cross-section in mm² when they share
+/// one (`3G1.5`, `4X0.75`, `5G` for mixed or unknown cross-sections).
+pub(crate) fn cores_text<'a>(
+    cores: impl ExactSizeIterator<Item = (Option<&'a ew_schema::ColourSpec>, Option<&'a ew_schema::Csa>)>,
+) -> String {
+    let count = cores.len();
+    let mut pe = false;
+    let mut csas = std::collections::BTreeSet::new();
+    for (colour, csa) in cores {
+        pe |= colour.map(crate::text::colour_text).as_deref() == Some("GNYE");
+        csas.insert(match csa {
+            Some(ew_schema::Csa::Mm2(d)) => Some(d.to_string()),
+            _ => None,
+        });
+    }
+    let csa = match csas.into_iter().collect::<Vec<_>>().as_slice() {
+        [Some(one)] => one.clone(),
+        _ => String::new(),
+    };
+    format!("{count}{}{csa}", if pe { "G" } else { "X" })
+}
+
+/// Technical values in writing, in key order joined by ", " (see the module documentation).
+fn values_text(mut values: BTreeMap<String, TechVal>) -> String {
     let mut out = Vec::new();
     if let (Some(TechVal::Ident(curve)), Some(TechVal::Quantity(rated))) =
         (values.get("characteristic"), values.get("rated_current"))

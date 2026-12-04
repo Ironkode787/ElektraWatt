@@ -524,7 +524,7 @@ fn sheet_groups(open: &OpenSheet) -> Vec<Group> {
 }
 
 /// A 16-px icon in `colour` (Ready for's check and warning, a lacking field's warning): never colour alone.
-fn mark(ui: &mut Ui, id: IconId, colour: egui::Color32) {
+pub(crate) fn mark(ui: &mut Ui, id: IconId, colour: egui::Color32) {
     let t = theme::current(ui.ctx());
     let (rect, _) = ui.allocate_exact_size(vec2(t.icon_sm, t.icon_sm), Sense::hover());
     crate::icons::paint(ui.painter(), id, rect, colour, t.icon_stroke);

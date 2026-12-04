@@ -731,3 +731,4 @@ error-frame-block-height = Type a height in mm of at least 2, such as 18.
 reason-frame-no-templates = The list of company standards is empty: add one with Project ▸ Company standards…
 reason-frame-adopt = The frames of the company standard take the place of the project's on every page without a frame of its own
 error-frame-template = The company standard { $p0 } cannot be read: { $p1 }.
+reason-part-row-typed = A part is chosen in the part dialog, not typed: Enter on the row opens it.

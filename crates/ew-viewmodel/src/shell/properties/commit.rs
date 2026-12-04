@@ -586,20 +586,6 @@ impl ShellModel {
                 (String::new(), Value::Null)
             }
         };
-        // A Parts row that chooses a library's part the project does not hold assigns it with
-        // `part.assign`, which embeds the part with its closure in the same transaction.
-        let (name, params) = match self
-            .project
-            .as_ref()
-            .filter(|_| row.ty.is_part_uses())
-            .and_then(|p| {
-                p.session
-                    .part_uses_assign(&section.targets, &new)
-                    .and_then(Result::ok)
-            }) {
-            Some(cmd) => (cmd.name, cmd.params),
-            None => (name, params),
-        };
         // A module's start typed as the profile's text or a keyword goes through
         // `plc.set_start`, which reads it with the module's profile.
         let start_dir = match row.path.as_str() {
@@ -785,14 +771,7 @@ impl ShellModel {
                         ),
                     });
                 }
-                sentences.extend(self.tools.commit_notices.iter().map(|n| {
-                    let n = strings::sentence_start(n);
-                    if n.ends_with(['.', '!', '?']) {
-                        n.into_owned()
-                    } else {
-                        format!("{n}.")
-                    }
-                }));
+                sentences.extend(self.notice_sentences());
                 if let Some(before) = fixings
                     && let Some(after) = self.project_session().map(ew_api::Session::carrier_fixing_holes)
                 {
@@ -1017,6 +996,21 @@ impl ShellModel {
         }
         let proposal = self.props.tag_proposal().filter(|p| p.row == row);
         Some((message, proposal))
+    }
+
+    /// What the last commit's command did beside what was asked (its outcome's notices, which a card lists before
+    /// Apply), each a sentence of its own: the toast's lines after a direct commit.
+    pub(in crate::shell) fn notice_sentences(&self) -> Vec<String> {
+        (self.tools.commit_notices.iter())
+            .map(|n| {
+                let n = strings::sentence_start(n);
+                if n.ends_with(['.', '!', '?']) {
+                    n.into_owned()
+                } else {
+                    format!("{n}.")
+                }
+            })
+            .collect()
     }
 
     /// The toast after `rep` joined a device: "Joined -K1 (NO contact 13-14) at 102-C4", then what the removed

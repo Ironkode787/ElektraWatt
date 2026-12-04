@@ -748,11 +748,7 @@ fn a_part_added_after_a_partless_bridge_keeps_the_pair_bridged() {
     );
     for id in &ids {
         select_ids(&mut s, std::slice::from_ref(id));
-        done(
-            &mut s,
-            "props.set",
-            json!({"row": "device/parts", "value": "TRM-TWIN"}),
-        );
+        common::give_part(&mut s, "TRM-TWIN");
     }
     // The pair: bridged already (terminal identity, not the CP).
     select_ids(&mut s, &ids[..2]);

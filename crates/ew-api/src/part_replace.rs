@@ -13,8 +13,9 @@ use serde_json::Value;
 use crate::part_offers::{PartPick, PartTarget};
 use crate::{AnyCommand, Session};
 
-/// One value of the part that differs now and then, by its declared field (`tech_data`, `mech.width`,
-/// `mech.mount_kind`), each as the file spells it (the window words it).
+/// One value of the part that differs now and then: `data` (what tells parts of a kind apart,
+/// [`ew_derive::part_data_text`]), or the declared field `mech.width` or `mech.mount_kind`, each as the file spells it
+/// (the window words it).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ValueChange {
     /// The declared field.
@@ -32,6 +33,8 @@ pub struct ReplacePlan {
     pub command: AnyCommand,
     /// The values that differ now and then.
     pub values: Vec<ValueChange>,
+    /// What the part is drawn as now and then ([`Session::drawn_as`]), where it differs.
+    pub drawn: Option<(crate::Text, crate::Text)>,
     /// What happens on the layout, one sentence each: what moves by how much, what leaves its rail.
     pub layout: Vec<crate::Text>,
     /// Whether making room moves other items on the rail: the dialog then offers to take the device off its rail
@@ -40,7 +43,7 @@ pub struct ReplacePlan {
     /// The wires whose size or colour the change gives another value, with the reason (the command's notices).
     pub wires: Vec<crate::Text>,
     /// The component parts list's rows that go, come and change, as the part card words them.
-    pub bom: (Vec<String>, Vec<String>, Vec<String>),
+    pub bom: (Vec<crate::Text>, Vec<crate::Text>, Vec<crate::Text>),
 }
 
 impl Session {
@@ -71,7 +74,7 @@ impl Session {
                 return String::new();
             };
             match path {
-                "tech_data" => ew_derive::tech_data_text(q, first),
+                "data" => ew_derive::part_data_text(&part.item),
                 "mech.width" => (part.item.mech.as_ref())
                     .and_then(|m| m.width)
                     .map(|w| ew_derive::text::mm_with_unit(i128::from(w.0), false))
@@ -82,7 +85,7 @@ impl Session {
                     .unwrap_or_default(),
             }
         };
-        let values = ["tech_data", "mech.width", "mech.mount_kind"]
+        let values = ["data", "mech.width", "mech.mount_kind"]
             .into_iter()
             .map(|field| ValueChange {
                 field,
@@ -91,11 +94,19 @@ impl Session {
             })
             .filter(|v| v.now != v.then)
             .collect();
+        let drawn = |q: &ew_derive::Q| {
+            ew_derive::main_part(q, first).and_then(|p| self.drawn_as(q, &p.item))
+        };
+        let drawn = match (drawn(&q), drawn(&after)) {
+            (Some(now), Some(then)) if now != then => Some((now, then)),
+            _ => None,
+        };
         let (layout, crowded) = layout_changes(&q, &after, devices);
         let wires = preview.outcome().notices.clone();
         Some(ReplacePlan {
             command,
             values,
+            drawn,
             layout,
             crowded,
             wires,

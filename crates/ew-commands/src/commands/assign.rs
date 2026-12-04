@@ -344,7 +344,7 @@ impl Command for AssignPart {
 /// How many wires a notice of [`restyled_wires`] names; the rest are counted.
 const NAMED_WIRES: usize = 6;
 
-/// The wires whose derived size or colour the transaction changed, one notice per change ("with the new part, 2.5 mm²
+/// The wires whose derived size or colour the transaction changed, one notice per change ("With the new part, 2.5 mm²
 /// DBU becomes 1 mm² DBU on wires 102.1, 102.2 and 102.3"), in the order of the change's words. A part's rating sizes
 /// the wires it protects and its pins' roles type their potentials (doc 08 §4.2), so a part change restyles wires it
 /// does not touch, and the lists' wire rows and ferrules with them: said where the part changes (`part.assign`, a

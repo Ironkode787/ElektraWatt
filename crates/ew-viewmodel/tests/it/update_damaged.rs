@@ -170,11 +170,7 @@ fn own_part_copy(tmp: &Tmp, dir: &Path) -> (PathBuf, PathBuf) {
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     common::import_parts(&mut s, tmp, "OWN-1,Acme,OWN-1,,,Own part,piece,,,,,,,,,,,\n");
     done(&mut s, "select.set", json!({ "refs": ["tag:-101Q1"] }));
-    done(
-        &mut s,
-        "props.set",
-        json!({"row": "device/parts", "value": "OWN-1"}),
-    );
+    common::give_part(&mut s, "OWN-1");
     done(&mut s, "file.save", json!({}));
     done(&mut s, "file.close", json!({}));
     let new = |sub: &str, before: &[PathBuf]| {

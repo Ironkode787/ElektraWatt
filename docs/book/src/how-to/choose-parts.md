@@ -12,8 +12,10 @@ list.
 ## Give a device its part
 
 1. Click the device on the page, for example a lamp.
-2. Choose **Edit ▸ Choose part…**. The property grid's **Parts** row offers the same in its row menu.
-3. In the part selection, type a few letters of the part, such as `lamp`, choose the part (EW-GEN-LMP-1 for the
+2. Choose **Edit ▸ Choose part…**. Enter on the property grid's **Parts** row, or its row menu, opens the same dialog:
+   a part number is not typed there.
+3. The dialog lists the parts that can stand there, each with its data and width; **Show the … that cannot** lists the
+   others, each with why. Type a few letters of the part, such as `lamp`, choose the part (EW-GEN-LMP-1 for the
    starter lamp) and confirm with **Choose**.
 
 The device's **Parts** row now shows the part, and the warning EW-CORE-041 for the device disappears from the

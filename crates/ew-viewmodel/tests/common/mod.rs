@@ -682,3 +682,12 @@ pub fn save_asked(s: &mut ShellModel) -> Vec<String> {
     done(s, "parts.save", json!({"confirm": true}));
     said
 }
+
+/// Gives the selected device the part numbered `number` as the window does (doc 07 §5.11): the part dialog for its
+/// first part use, else a new one (`part.choose`), the part chosen by its number (`part.pick`). A device's part is
+/// never typed into Properties.
+#[allow(dead_code)]
+pub fn give_part(s: &mut ShellModel, number: &str) {
+    done(s, "part.choose", json!({}));
+    done(s, "part.pick", json!({ "part": number }));
+}

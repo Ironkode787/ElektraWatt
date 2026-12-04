@@ -206,7 +206,7 @@ pub use pages::{
     SectionStructure, drawn_page_key, folio_label, map_ml, print_language, section_ranks, text_in,
 };
 pub use part_text::{
-    main_part, manufacturer_copy, manufacturer_name, part_confidence, printed_number, printed_part,
+    main_part, manufacturer_copy, manufacturer_name, part_confidence, part_data_text, printed_number, printed_part,
     tech_data_text, tech_value,
 };
 pub use pattern::{PatternError, expand_pattern};

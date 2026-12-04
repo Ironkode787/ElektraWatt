@@ -193,6 +193,14 @@ pub struct PartOffer {
     /// Whether the part fits every device while a clamp one of them has wired has no size given (doc 07 §4.3: it takes
     /// any wire, and the offer says that its clamp sizes are not given).
     pub clamps_unsized: bool,
+    /// Whether it can stand where it is chosen for (doc 07 §5.11): it fits the target's function and at least one of
+    /// its devices, or there is no function to fit; the dialog lists these first, the others on request.
+    pub stands: bool,
+    /// What tells it apart from the others of its kind ([`ew_derive::part_data_text`]: "C16", "5G1.5"); empty when it
+    /// gives none.
+    pub data: String,
+    /// Its width on a rail ("17.5 mm"); empty when it gives none.
+    pub width: String,
     /// Whether the project holds the part.
     pub held: bool,
     /// The library the part comes from, as installed: (ID, name, tier); `None` for a project-local copy or a library
@@ -210,6 +218,14 @@ pub struct PartOffer {
     pub favourite: bool,
     /// Whether the part was used recently.
     pub recent: bool,
+}
+
+/// A part's width on a rail in writing ("17.5 mm"); empty when it gives none.
+fn width_text(p: &Part) -> String {
+    (p.mech.as_ref())
+        .and_then(|m| m.width)
+        .map(|w| ew_derive::text::mm_with_unit(i128::from(w.0), false))
+        .unwrap_or_default()
 }
 
 /// The neutral text of a description, else its first language's.
@@ -510,6 +526,9 @@ impl Session {
                 fit,
                 misfit: None,
                 clamps_unsized: false,
+                stands: true,
+                data: ew_derive::part_data_text(p),
+                width: width_text(p),
                 held: true,
                 library: item.and_then(|(l, _)| lib_of(l)),
                 item,
@@ -591,6 +610,9 @@ impl Session {
                     fit,
                     misfit: None,
                     clamps_unsized: false,
+                    stands: true,
+                    data: String::new(),
+                    width: String::new(),
                     held: false,
                     library: lib_of(h.library),
                     item,
@@ -641,6 +663,12 @@ impl Session {
         } else {
             q.devices.iter().map(|d| Id::from_uuid(*d)).collect()
         };
+        for (_, o) in rows.iter_mut().filter(|(_, o)| !o.held) {
+            if let Some(part) = self.offer_part(&o.pick) {
+                o.data = ew_derive::part_data_text(&part);
+                o.width = width_text(&part);
+            }
+        }
         if compat.is_some() && !devices.is_empty() {
             for (k, o) in &mut rows {
                 let Some(part) = self.offer_part(&o.pick) else {
@@ -666,9 +694,14 @@ impl Session {
                 }
             }
         }
-        // Only parts that fit hides what fits none of the devices; one that fits some stands greyed with its reason.
-        if q.fits_only && compat.is_some() {
-            rows.retain(|(_, o)| o.fit != Fit::Other && o.misfit.as_ref().is_none_or(|m| m.count < m.of));
+        // What fits none of the devices cannot stand there; one that fits some stands greyed with its reason.
+        if compat.is_some() {
+            for (_, o) in &mut rows {
+                o.stands = o.fit != Fit::Other && o.misfit.as_ref().is_none_or(|m| m.count < m.of);
+            }
+        }
+        if q.fits_only {
+            rows.retain(|(_, o)| o.stands);
         }
         if compat.is_none() {
             for (k, _) in &mut rows {
@@ -709,35 +742,63 @@ impl Session {
         let q = self.query();
         self.offer_part(pick)
             .map(|p| {
-                let pattern: Vec<u16> = p.cp_pattern.iter().map(|c| c.idx).collect();
-                p.function_template
-                    .iter()
-                    .filter_map(|t| {
-                        let def = self.template_fndef(&q, &t.fndef)?;
-                        let def_cps: Vec<u16> = def.cps.iter().map(|c| c.idx).collect();
-                        // The entry's CP designations, else the FnDef's, as the place catalogue reads them.
-                        let mut cps: Vec<String> = t
-                            .function_cps(&pattern, &def_cps)
-                            .iter()
-                            .filter_map(|c| p.cp_pattern.iter().find(|x| x.idx == c.pattern))
-                            .map(|c| c.designation.as_str().to_owned())
-                            .collect();
-                        if cps.is_empty() {
-                            let mut own: Vec<(u16, String)> = def
-                                .cps
-                                .iter()
-                                .map(|c| (c.idx, c.designation.as_str().to_owned()))
-                                .collect();
-                            own.sort();
-                            cps = own.into_iter().map(|(_, d)| d).collect();
-                        }
-                        crate::output::navigators::kind_text(&def, &cps)
-                            .map(|t| t.to_string())
-                            .or_else(|| def.meta.key.map(|k| k.as_str().to_owned()))
-                    })
+                (p.function_template.iter())
+                    .filter_map(|t| self.template_text(&q, &p, t).map(|t| t.to_string()))
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// One entry of part `p`'s function template in words ([`Session::part_offer_functions`]).
+    fn template_text(&self, q: &Q, p: &Part, t: &ew_schema::TemplateFn) -> Option<crate::Text> {
+        let def = self.template_fndef(q, &t.fndef)?;
+        let pattern: Vec<u16> = p.cp_pattern.iter().map(|c| c.idx).collect();
+        let def_cps: Vec<u16> = def.cps.iter().map(|c| c.idx).collect();
+        // The entry's CP designations, else the FnDef's, as the place catalogue reads them.
+        let mut cps: Vec<String> = t
+            .function_cps(&pattern, &def_cps)
+            .iter()
+            .filter_map(|c| p.cp_pattern.iter().find(|x| x.idx == c.pattern))
+            .map(|c| c.designation.as_str().to_owned())
+            .collect();
+        if cps.is_empty() {
+            let mut own: Vec<(u16, String)> = def
+                .cps
+                .iter()
+                .map(|c| (c.idx, c.designation.as_str().to_owned()))
+                .collect();
+            own.sort();
+            cps = own.into_iter().map(|(_, d)| d).collect();
+        }
+        crate::output::navigators::kind_text(&def, &cps)
+            .or_else(|| def.meta.key.map(|k| crate::Text::bare(k.as_str().to_owned())))
+    }
+
+    /// What part `p` is drawn as, in words: its main function's entry of the template, else its first
+    /// ([`Session::part_offer_functions`]); `None` for a part without one that resolves.
+    pub(crate) fn drawn_as(&self, q: &Q, p: &Part) -> Option<crate::Text> {
+        let main = p.function_template.iter().find(|t| t.main).or(p.function_template.first())?;
+        self.template_text(q, p, main)
+    }
+
+    /// The line under an offer that lacks a technical value the part in use (`in_use`, the copy replaced) gives, which
+    /// the program computes with (doc 07 §5.11: "No rated current given, so Wire sizing cannot use it."): the first
+    /// such value, by the declared field's readers; `None` where it lacks none.
+    pub fn offer_note(&self, pick: &PartPick, in_use: Uuid) -> Option<crate::Text> {
+        let now = self.query().parts().get(Id::from_uuid(in_use))?.item.clone();
+        let then = self.offer_part(pick)?;
+        now.tech_data
+            .iter()
+            .filter(|v| then.tech_data.get(&v.key).is_none())
+            .find_map(|v| {
+                let field = ew_derive::part_fields::field(&format!("tech_data.{}", v.key.as_str()))?;
+                let reader = field.readers.first()?;
+                Some(text!(
+                    "part-choose-lacks",
+                    ew_derive::part_fields::word_in(field.word),
+                    ew_derive::part_fields::word(reader.feature.word())
+                ))
+            })
     }
 
     /// Type not known yet… of the part dialog (doc 07 §3.3): `part.placeholder` giving `devices` a placeholder part

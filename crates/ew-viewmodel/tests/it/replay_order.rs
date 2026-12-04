@@ -187,7 +187,7 @@ fn steps(dir: &str, p: &Points) -> Vec<(String, Value)> {
     let list: Vec<(&str, Value)> = vec![
         ("file.open", json!({ "dir": dir })),
         ("page.goto", json!({"folio": "101"})),
-        // Three new devices; one sheet; "set all" of the varying part list prints the first target's list.
+        // Three new devices; one sheet; "set all" of their function text prints the first target's text.
         ("command.run", device(91, "1")),
         ("command.run", device(92, "2")),
         ("command.run", device(93, "3")),
@@ -196,7 +196,7 @@ fn steps(dir: &str, p: &Points) -> Vec<(String, Value)> {
             json!({"refs": ["tag:-?K93", "tag:-?K91", "tag:-?K92"]}),
         ),
         ("props.show", json!({"on": true})),
-        ("props.edit", json!({"row": "device/parts"})),
+        ("props.edit", json!({"row": "device/function_text"})),
         ("ui.describe", json!({})),
         ("props.cancel", json!({})),
         // Two placements, selected together by an enclosing band.
@@ -348,7 +348,7 @@ fn one_script_under_ascending_and_descending_ids_prints_the_same_bytes_and_recor
         "folio 102's band selects the split's records: {described:?}"
     );
     assert!(
-        a.contains("editing \\\"device/parts\\\" buffer"),
+        a.contains("editing \\\"device/function_text\\\" buffer"),
         "the set-all buffer is described"
     );
     // The junction editor of the split's junction lists the wires through it (`  wire "<n>" from … end …`).

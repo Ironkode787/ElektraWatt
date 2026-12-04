@@ -392,6 +392,24 @@ fn choose(q: &Q, what: &RowExport, block: Option<&str>) -> Result<Chosen, RowsEr
     }
 }
 
+/// The component parts list's columns, each its heading in every language, and its data rows as their printed cells:
+/// what the part card and the part dialog compare before and after a change (doc 07 §5.11); empty where the project
+/// has no parts list to derive.
+pub(crate) fn bom_rows(q: &Q) -> (Vec<ew_mltext::MlText>, Vec<Vec<String>>) {
+    let Ok(Chosen {
+        body: Body::Whole(set),
+        ..
+    }) = choose(q, &RowExport::Bom(BomMode::Component), None)
+    else {
+        return (Vec::new(), Vec::new());
+    };
+    let rows = (0..set.rows.len())
+        .filter(|i| set.rows[*i].kind == RowKind::Data)
+        .map(|i| ew_reports::csv::row_texts(q, &set, i))
+        .collect();
+    (set.columns.iter().map(|c| c.label.clone()).collect(), rows)
+}
+
 /// The CSV of the `ew` dialect of `body` and its row count (a strip's heading row included).
 fn ew_csv(q: &Q, body: &Body) -> (String, usize) {
     match body {

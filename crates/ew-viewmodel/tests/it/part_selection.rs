@@ -128,7 +128,8 @@ fn a_cable_is_offered_cable_parts_only() {
         panic!("no part dialog")
     };
     assert!(c.offers.iter().all(|o| o.kind == "cable"), "only cables");
-    done(&mut s, "part.search", json!({ "text": "EW-GEN-CBL-11" }));
+    // The cables that cannot stand there too: the dialog lists those that can first (doc 07 §5.11).
+    done(&mut s, "part.search", json!({ "text": "EW-GEN-CBL-11", "fits": false }));
     assert!(
         results(&s).contains(&"EW-GEN-CBL-11".to_owned()),
         "the 4G1.5 starter cable"
@@ -146,7 +147,7 @@ fn a_two_pole_switch_has_a_starter_part_that_fits() {
     done(&mut s, "part.choose", json!({ "use": 0 }));
     done(&mut s, "part.search", json!({ "fits": true }));
     assert_eq!(results(&s).first().map(String::as_str), Some("EW-GEN-SW-3"));
-    assert!(result_of(&s, "EW-GEN-SW-3").ends_with("compatible same-fndef"));
+    assert!(result_of(&s, "EW-GEN-SW-3").contains("compatible same-fndef"));
 }
 
 /// PS1 in the shell: the part-less 1P+N breaker -101F2's dialog lists the starter's 1P+N MCB (`same-fndef`), then its 1P MCB (`same-category`),
@@ -161,18 +162,19 @@ fn a_breaker_offers_the_same_function_first() {
     assert_eq!(lines(&s, "dialog "), ["dialog \"Another part for -101F2\""]);
     assert_eq!(
         lines(&s, "query "),
-        ["query \"\" kind all category all fits off view all inactive off"]
+        ["query \"\" kind all category all fits on view all inactive off"]
     );
     let r = results(&s);
     assert_eq!(r[..2], ["EW-GEN-MCB-2", "EW-GEN-MCB-1"], "{r:?}");
-    assert!(result_of(&s, "EW-GEN-MCB-2").ends_with("project compatible same-fndef"));
+    // The part in use first, "in use now".
+    assert!(result_of(&s, "EW-GEN-MCB-2").ends_with("project compatible same-fndef in-use"));
     assert!(result_of(&s, "EW-GEN-MCB-1").ends_with("compatible same-category"));
     assert!(result_of(&s, "EW-GEN-MCB-3").ends_with("compatible same-category"));
     assert!(result_of(&s, "EW-GEN-MCB-4").ends_with("compatible same-category"));
     // Every later offer is `other`, the held copies (source `project`) first; the power supply's part and the main
     // switch's are held. The device parts alone: the stock's wires and ferrules are held copies too, and would fill the
-    // rows shown before the first library part.
-    done(&mut s, "part.search", json!({ "kind": "device" }));
+    // rows shown before the first library part. Those that cannot stand there are shown on request.
+    done(&mut s, "part.search", json!({ "kind": "device", "fits": false }));
     let rest = &lines(&s, "result ")[4..];
     assert!(rest.iter().all(|l| l.contains(" compatible other")), "{rest:#?}");
     let first_library = rest.iter().position(|l| l.contains(" library \"")).unwrap();
@@ -259,8 +261,9 @@ fn favourites_and_recent_persist() {
     );
     select(&mut s, "-101F2");
     done(&mut s, "part.choose", json!({}));
-    // The device parts alone, so that the held copies of the stock do not fill the rows shown.
-    done(&mut s, "part.search", json!({ "kind": "device" }));
+    // The device parts alone, so that the held copies of the stock do not fill the rows shown; those that cannot stand
+    // there too.
+    done(&mut s, "part.search", json!({ "kind": "device", "fits": false }));
     let vlv = item_text(&s, "EW-GEN-VLV-1");
     let n = steps(&s);
     // The list shows its first rows only, and the starter parts grow: find the part by its number.
@@ -292,7 +295,7 @@ fn favourites_and_recent_persist() {
     let mut s = writable(&tmp);
     select(&mut s, "-101F2");
     done(&mut s, "part.choose", json!({}));
-    done(&mut s, "part.search", json!({ "kind": "device" }));
+    done(&mut s, "part.search", json!({ "kind": "device", "fits": false }));
     // In the view All the favourite leads the `other` library parts (after the held copies, before the rest).
     let other_library: Vec<String> = lines(&s, "result ")
         .into_iter()
@@ -319,7 +322,7 @@ fn favourites_and_recent_persist() {
     assert_eq!(s.settings().parts_recent, [mcb.clone(), con.clone()]);
     // The view Recent orders the most recent first.
     done(&mut s, "part.choose", json!({}));
-    done(&mut s, "part.search", json!({ "view": "recent" }));
+    done(&mut s, "part.search", json!({ "view": "recent", "fits": false }));
     assert_eq!(results(&s)[..2], ["EW-GEN-MCB-2", "EW-GEN-CON-1"]);
     s.shutdown();
     let config = tmp.0.join("config");
@@ -343,8 +346,9 @@ fn choosing_commits_one_command() {
     let before = parts_text(&s);
     let n = steps(&s);
     done(&mut s, "part.choose", json!({ "use": 0 }));
-    // The first offer of a library among the device parts (the held copies come first, the stock's among them).
-    done(&mut s, "part.search", json!({ "kind": "device" }));
+    // The first offer of a library among the device parts (the held copies come first, the stock's among them), those
+    // that cannot stand there too.
+    done(&mut s, "part.search", json!({ "kind": "device", "fits": false }));
     let i = lines(&s, "result ")
         .iter()
         .position(|l| l.contains(" library \""))
@@ -645,7 +649,7 @@ fn the_device_dialog_never_offers_a_layout_part() {
             results(&s)
         );
     }
-    done(&mut s, "part.search", json!({ "text": "EW-GEN-VLV-1" }));
+    done(&mut s, "part.search", json!({ "text": "EW-GEN-VLV-1", "fits": false }));
     assert!(
         results(&s).iter().any(|r| r == "EW-GEN-VLV-1"),
         "{:?}",
@@ -791,4 +795,46 @@ fn choose_part_names_a_parts_functions_in_words() {
         "{details:?}"
     );
     s.shutdown();
+}
+
+/// Another part for -102F1 (doc 07 §5.11): the dialog opens on the parts that can stand there, the part in use first
+/// with its Data; the others are counted and left out, yet a part named by its number is found among them; a part of
+/// his own without a rated current says what does not follow from it; the right side says that the 3-pole breaker can
+/// stand there, and what it is drawn as and its width now and then; its parts list lines read the columns in Dutch in
+/// a Dutch window.
+#[test]
+fn another_part_lists_what_can_stand_there_with_its_data() {
+    let tmp = Tmp::new("part-sel-stand");
+    let mut s = writable(&tmp);
+    common::import_parts(&mut s, &tmp, "OWN-1,Own,OWN-1,device,,Own part,piece,,,,,,,,,,,\n");
+    select(&mut s, "-102F1");
+    done(&mut s, "part.replace", json!({}));
+    let Some(Dialog::PartChoose(c)) = s.dialog() else {
+        panic!("the part dialog")
+    };
+    let c = c.clone();
+    assert!(c.is_in_use(&c.offers[0]), "the part in use first: {:?}", c.offers[0]);
+    assert_eq!(c.offers[0].data, "C16");
+    assert!(c.offers[..c.shown()].iter().all(|o| o.stands));
+    assert_eq!(lines(&s, "cannot ").len(), 1, "the others are counted");
+    let own = c.offers.iter().position(|o| o.part_number == "OWN-1").expect("OWN-1");
+    assert!(own >= c.shown(), "OWN-1 cannot stand there");
+    let note = c.notes[own].clone().unwrap_or_default();
+    assert!(note.contains("rated current"), "{note}");
+    let mcb3 = c.offers.iter().position(|o| o.part_number == "EW-GEN-MCB-3").expect("MCB-3");
+    let w = s.part_replace_words(mcb3).expect("what follows");
+    assert!(w.stands.0, "{:?}", w.stands);
+    assert!(
+        w.values.iter().any(|(what, now, then)| what == "Width" && now == "18 mm" && then == "54 mm"),
+        "{:?}",
+        w.values
+    );
+    assert!(w.values.iter().any(|(what, ..)| what == "Drawn as"), "{:?}", w.values);
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    let dutch = s.part_replace_words(mcb3).expect("what follows").lists.join(" ");
+    assert!(ew_viewmodel::strings::set_locale("en"));
+    assert!(dutch.contains("Artikelnummer") && !dutch.contains("Part number"), "{dutch}");
+    let n = steps(&s);
+    done(&mut s, "part.pick", json!({"part": "OWN-1"}));
+    assert_eq!(steps(&s), n + 1, "chosen by its number");
 }

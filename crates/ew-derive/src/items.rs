@@ -40,7 +40,7 @@ use ew_ids::Id;
 
 use ew_rds::RdsSyntax;
 use ew_schema::{
-    Connection, ConnectionKind, Csa, Device, FreeText, Function, FunctionKind, Page, PageItem, PageItemKind,
+    Connection, ConnectionKind, Device, FreeText, Function, FunctionKind, Page, PageItem, PageItemKind,
     Representation, Slot, StructureBox,
 };
 use ew_units::Pt2;
@@ -811,21 +811,7 @@ pub fn cable_size_text(q: &Q, cable: Id<Device>) -> String {
     if cores.is_empty() {
         return String::new();
     }
-    let pe = cores
-        .iter()
-        .any(|c| c.colour.as_ref().map(colour_text).as_deref() == Some("GNYE"));
-    let csas: BTreeSet<Option<String>> = cores
-        .iter()
-        .map(|c| match &c.csa {
-            Some(Csa::Mm2(d)) => Some(d.to_string()),
-            _ => None,
-        })
-        .collect();
-    let csa = match csas.into_iter().collect::<Vec<_>>().as_slice() {
-        [Some(one)] => one.clone(),
-        _ => String::new(),
-    };
-    format!("{}{}{csa}", cores.len(), if pe { "G" } else { "X" })
+    crate::part_text::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())))
 }
 
 /// The cable mark of a wire-marker item: `None` for another item, a marker without live connections, or one that

@@ -39,7 +39,7 @@ fn a_breaker_of_another_rating_names_the_wires_it_resizes() {
     let notices = notices_of_swap(&mut s, &copy, doc);
     let resized: Vec<&String> = notices
         .iter()
-        .filter(|n| n.starts_with("with the new part, 2.5 mm²"))
+        .filter(|n| n.starts_with("With the new part, 2.5 mm²"))
         .collect();
     assert_eq!(resized.len(), 1, "{notices:#?}");
     assert!(resized[0].contains(" on wires 102."), "{notices:#?}");
@@ -74,7 +74,7 @@ fn a_rating_typed_on_the_device_names_the_wires_it_resizes() {
         .collect();
     let resized: Vec<&String> = notices
         .iter()
-        .filter(|n| n.starts_with("with the new value, 2.5 mm²"))
+        .filter(|n| n.starts_with("With the new value, 2.5 mm²"))
         .collect();
     assert_eq!(resized.len(), 1, "{notices:#?}");
     assert!(resized[0].contains(" on wires 102."), "{notices:#?}");

@@ -69,6 +69,18 @@ impl ShellModel {
             self.tip_for_refused_row(&section, &row, &out);
             return out;
         }
+        // A device's part is chosen in the part dialog, never typed (doc 07 §5.11): Enter, F2, a double click or typing
+        // on its Parts row or a part use's Part row opens the dialog for that use; only emptying the Parts row (its
+        // Clear) edits the row itself.
+        if let Some(use_) = self.part_row_use(key)
+            && buffer.as_deref().is_none_or(|b| !b.is_empty())
+        {
+            let mut params = Map::new();
+            if let Some(i) = use_ {
+                params.insert("use".to_owned(), json!(i));
+            }
+            return self.act_part_choose(&params);
+        }
         // A bus line's Cable and Plugs rows open its Cable form (doc 10 §2.7).
         if matches!(&row.route, crate::properties::EditRoute::Command { command } if command == "bus.cable") {
             return self.act_bus_cable(&Map::new());
@@ -88,14 +100,6 @@ impl ShellModel {
             None => match (&row.value, self.mltext_object(&section, &row)) {
                 // A multi-language value edits its source language's text inside the object.
                 (_, Some(object)) => self.source_text(&object),
-                // The minimal part chooser edits the part numbers (`533356 × 1`), not the list's JSON.
-                (RowValue::One { json, text }, None) if row.ty.is_part_uses() => {
-                    if json.as_array().is_some_and(Vec::is_empty) {
-                        String::new()
-                    } else {
-                        text.clone()
-                    }
-                }
                 // The Connection grid is edited in its words ("4 mm"), as its choices show it.
                 (RowValue::One { text, .. }, None) if row.key == GRID_ROW || row.key == STYLE_ROW => {
                     text.clone()
@@ -464,6 +468,11 @@ impl ShellModel {
             Ok(Some(v)) => v.to_owned(),
             Ok(None) => return failed(key!("error-missing-param"), &["value"]),
         };
+        // A device's part is not typed (doc 07 §5.11): the part dialog chooses it (`part.choose`, `part.pick`), a
+        // script sends `part.assign`; emptying the Parts row stays its own edit.
+        if self.part_row_use(&key).is_some() && !value.trim().is_empty() {
+            return Outcome::refused(key!("reason-part-row-typed"));
+        }
         let choice = match p.get("choice") {
             None => None,
             Some(v) => match v.as_u64().and_then(|i| usize::try_from(i).ok()) {
@@ -485,6 +494,22 @@ impl ShellModel {
             return started;
         }
         self.commit_text(&key, &value, choice)
+    }
+
+    /// The part use a device's Parts row or a use's Part row opens the part dialog for (doc 07 §5.11): `Some(Some(i))`
+    /// for use `i` (the Part row of `parts[i]`, the Parts row of a device that has a part: its first), `Some(None)` for
+    /// the Parts row of a device without one (the dialog adds it); `None` for any other row.
+    fn part_row_use(&self, key: &str) -> Option<Option<usize>> {
+        let (section, row) = self.props_find(key)?;
+        if section.kind != "device" {
+            return None;
+        }
+        if row.ty.is_part_uses() {
+            let has_part = matches!(&row.value, RowValue::One { json, .. } if json.as_array().is_some_and(|a| !a.is_empty()));
+            return Some(has_part.then_some(0));
+        }
+        let i = row.path.strip_prefix("parts[")?.strip_suffix("].part")?.parse().ok()?;
+        Some(Some(i))
     }
 
     /// Current JSON value of `project.settings.extra[member]`, if a project is open and holds it.

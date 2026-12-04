@@ -21,9 +21,8 @@ use serde_json::Value;
 
 use crate::library::ItemQuery;
 use crate::output::{FieldType, InputError};
-use crate::output::{RowExport, row_export};
 use crate::part_offers::{PartPick, kind_word, lib_ref, text_of};
-use crate::{AnyCommand, BomMode, Session};
+use crate::{AnyCommand, Session};
 
 /// The identity fields of a draft in the sheet's order (`parts.field`'s `field`): the declaration's fields of
 /// Identity that a person types or chooses ([`ew_derive::part_fields::PART_FIELDS`]); `tech:<key>` names a technical
@@ -543,11 +542,11 @@ pub struct PartEditPlan {
     pub devices: Vec<Id<Device>>,
     /// The component BOM's rows that go, each as its columns ("Qty 1 · Unit pc · Part number SW-8P"), in BOM order;
     /// empty when they pair with the rows that come ([`PartEditPlan::bom_changed`]).
-    pub bom_removed: Vec<String>,
+    pub bom_removed: Vec<crate::Text>,
     /// The component BOM's rows that come, as [`PartEditPlan::bom_removed`].
-    pub bom_added: Vec<String>,
+    pub bom_added: Vec<crate::Text>,
     /// As many rows go as come: each pair's columns that differ ("Description: … 8 ports → … 6 ports"), in BOM order.
-    pub bom_changed: Vec<String>,
+    pub bom_changed: Vec<crate::Text>,
     /// The sockets a bus line ends at that the correction takes away (`-3K2:P8`, [`lost_sockets`]).
     pub lost: Vec<String>,
     /// The drawn boxes the correction draws anew ([`redrawn_boxes`]).
@@ -1534,71 +1533,54 @@ pub(crate) fn lost_sockets(before: &Q, after: &Q) -> Vec<String> {
 
 /// The component BOM's rows that a change from `before` to `after` takes away and adds, each as its columns ("Qty 1 ·
 /// Unit pc · Part number SW-8P"), and, when as many go as come, instead each pair's columns that differ ("Description:
-/// … 8 ports → … 6 ports"): (removed, added, changed), in BOM order.
-pub(crate) fn bom_changes(before: &Q, after: &Q) -> (Vec<String>, Vec<String>, Vec<String>) {
-    // The component BOM as its header and rows of cells.
-    let bom = |q: &Q| -> Vec<Vec<String>> {
-        let csv = row_export(q, &RowExport::Bom(BomMode::Component), None)
-            .map_or_else(|_| String::new(), |r| r.csv);
-        ew_import_catalog::sheet::read_rows(
-            csv.as_bytes(),
-            ew_import_catalog::SourceFormat::Csv,
-            "",
-            &ew_import_catalog::table_limits(),
-        )
-        .unwrap_or_default()
-    };
-    let (before, after) = (bom(before), bom(after));
-    let header: Vec<String> = before.first().or(after.first()).cloned().unwrap_or_default();
-    // A running number (the position) is left out: a row that only moved up or down is no change.
+/// … 8 ports → … 6 ports"): (removed, added, changed), in BOM order, each column under its heading in the reader's
+/// language. A running number (the position) is left out: a row that only moved up or down is no change.
+pub(crate) fn bom_changes(before: &Q, after: &Q) -> (Vec<crate::Text>, Vec<crate::Text>, Vec<crate::Text>) {
+    use ew_l10n::{List, TextArg};
+    let ((head_before, before), (head_after, after)) = (
+        crate::output::rows::bom_rows(before),
+        crate::output::rows::bom_rows(after),
+    );
+    let header = if head_before.is_empty() { head_after } else { head_before };
     let running = |i: usize| {
         [&before, &after].iter().all(|t| {
-            (t.iter().skip(1).enumerate()).all(|(k, r)| r.get(i).is_some_and(|c| *c == (k + 1).to_string()))
+            (t.iter().enumerate()).all(|(k, r)| r.get(i).is_some_and(|c| *c == (k + 1).to_string()))
         })
     };
-    let kept: Vec<bool> = (0..header.len()).map(|i| i == 0 || !running(i)).collect();
-    let strip = |r: &Vec<String>| -> Vec<String> {
-        (r.iter().zip(&kept))
-            .filter(|(_, k)| **k)
-            .map(|(c, _)| c.clone())
-            .collect()
+    let kept: Vec<usize> = (0..header.len()).filter(|i| !running(*i)).collect();
+    let strip = |r: &Vec<String>| -> Vec<String> { kept.iter().map(|i| r.get(*i).cloned().unwrap_or_default()).collect() };
+    let (before, after): (Vec<Vec<String>>, Vec<Vec<String>>) =
+        (before.iter().map(strip).collect(), after.iter().map(strip).collect());
+    let heading = |k: usize| TextArg::Ml(header[kept[k]].clone());
+    let joined = |items: Vec<TextArg>, between: crate::Text| {
+        crate::Text::bare(TextArg::List(List::new(items, between.clone(), between)))
     };
-    let (before, after): (Vec<Vec<String>>, Vec<Vec<String>>) = (
-        before.iter().map(strip).collect(),
-        after.iter().map(strip).collect(),
-    );
-    let header = strip(&header);
-    let before_rows: Vec<&Vec<String>> = before.iter().skip(1).filter(|r| !after.contains(r)).collect();
-    let after_rows: Vec<&Vec<String>> = after.iter().skip(1).filter(|r| !before.contains(r)).collect();
-    // A row as its columns: each cell after the row's kind, after its column's name ("Part number SW-8P").
-    let words = |r: &Vec<String>| -> String {
-        r.iter()
-            .zip(&header)
-            .skip(1)
-            .filter(|(c, _)| !c.trim().is_empty())
-            .map(|(c, h)| format!("{h} {c}"))
-            .collect::<Vec<_>>()
-            .join(" · ")
+    let before_rows: Vec<&Vec<String>> = before.iter().filter(|r| !after.contains(r)).collect();
+    let after_rows: Vec<&Vec<String>> = after.iter().filter(|r| !before.contains(r)).collect();
+    // A row as its columns: each cell after its column's heading ("Part number SW-8P").
+    let words = |r: &Vec<String>| -> crate::Text {
+        let cells = (r.iter().enumerate())
+            .filter(|(_, c)| !c.trim().is_empty())
+            .map(|(k, c)| TextArg::Text(text!("part-bom-cell", heading(k), c.clone())))
+            .collect();
+        joined(cells, text!("part-bom-between"))
     };
     // Rows that go and come in pairs are one row changed: its columns that differ ("Description: … → …").
     if before_rows.len() == after_rows.len() {
-        let changed = before_rows
-            .iter()
-            .zip(&after_rows)
+        let changed = (before_rows.iter().zip(&after_rows))
             .map(|(a, b)| {
-                header
-                    .iter()
-                    .enumerate()
-                    .skip(1)
-                    .filter_map(|(i, h)| {
-                        let (x, y) = (
-                            a.get(i).cloned().unwrap_or_default(),
-                            b.get(i).cloned().unwrap_or_default(),
-                        );
-                        (x != y).then(|| format!("{h}: {x} → {y}"))
+                let cells = (0..kept.len())
+                    .filter(|k| a.get(*k) != b.get(*k))
+                    .map(|k| {
+                        TextArg::Text(text!(
+                            "part-bom-change",
+                            heading(k),
+                            a.get(k).cloned().unwrap_or_default(),
+                            b.get(k).cloned().unwrap_or_default()
+                        ))
                     })
-                    .collect::<Vec<_>>()
-                    .join("; ")
+                    .collect();
+                joined(cells, text!("part-bom-changes-between"))
             })
             .collect();
         (Vec::new(), Vec::new(), changed)

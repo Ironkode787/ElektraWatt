@@ -14,12 +14,13 @@ use ew_viewmodel::dialogs::spec;
 use ew_viewmodel::shell::{Dialog, Mode, ShellModel};
 use serde_json::json;
 
-/// The part dialog of the sample's power supply -101G1 with `text` searched.
+/// The part dialog of the sample's power supply -101G1 with `text` searched among every part, those that cannot stand
+/// there too.
 fn searched(tmp: &Tmp, text: &str) -> ShellModel {
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut s, "select.set", json!({ "refs": ["tag:-101G1"] }));
     done(&mut s, "part.choose", json!({}));
-    done(&mut s, "part.search", json!({ "text": text }));
+    done(&mut s, "part.search", json!({ "text": text, "fits": false }));
     s
 }
 

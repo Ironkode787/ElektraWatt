@@ -282,11 +282,14 @@ pub(super) fn connections_table(
                 } else {
                     ui.label("");
                 }
-                let head = match group_words(&g.of) {
-                    Some(w) => format!("{}  {w}", g.pins),
-                    None => g.pins.clone(),
-                };
-                crate::parts_sheet::elided(ui, RichText::new(head), pins_width);
+                // The row's pins, and under them what it is, whole: wrapped, never cut.
+                ui.vertical(|ui| {
+                    ui.set_max_width(pins_width);
+                    crate::parts_sheet::elided(ui, RichText::new(&g.pins), pins_width);
+                    if let Some(w) = group_words(&g.of) {
+                        ui.add(egui::Label::new(crate::components::small_secondary(&t, w)).wrap());
+                    }
+                });
                 cells_of(ui, rows, (1, gi), events);
                 ui.end_row();
                 if open {

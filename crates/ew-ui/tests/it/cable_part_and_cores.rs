@@ -111,11 +111,13 @@ fn a_cables_part_row_takes_a_catalogue_cable_and_its_cores_follow() {
     assert!(page_texts(&mut d).iter().any(|t| t == "BU"), "N on blue");
     click_mark(&mut d, &pixel);
     let steps = d.shell_mut().recorded_commands().len();
+    // Enter on the Part row opens the part dialog (doc 07 §5.11); the catalogue cable is chosen there.
     assert_eq!(
-        d.shell_mut().dispatch(
-            "props.set",
-            &json!({"row": "device/parts[0].part", "value": "EW-GEN-CBL-11"})
-        ),
+        d.shell_mut().dispatch("props.edit", &json!({"row": "device/parts[0].part"})),
+        Outcome::Done
+    );
+    assert_eq!(
+        d.shell_mut().dispatch("part.pick", &json!({"part": "EW-GEN-CBL-11"})),
         Outcome::Done,
         "{}",
         banner(&mut d)
@@ -215,10 +217,8 @@ fn every_selected_wire_becomes_a_core_or_the_form_says_which_cannot() {
     d.settle();
     // The cable's Part row: a two-core cable for three wires is refused in a sentence.
     click_mark(&mut d, &pixel);
-    let out = d.shell_mut().dispatch(
-        "props.set",
-        &json!({"row": "device/parts", "value": "EW-GEN-CBL-4"}),
-    );
+    let _ = d.shell_mut().dispatch("part.choose", &json!({}));
+    let out = d.shell_mut().dispatch("part.pick", &json!({"part": "EW-GEN-CBL-4"}));
     match out {
         Outcome::Failed { message } => {
             assert!(message.contains("has only 2 cores"), "{message}");

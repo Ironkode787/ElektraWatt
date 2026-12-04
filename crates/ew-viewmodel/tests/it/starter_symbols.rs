@@ -627,8 +627,8 @@ fn parts_text(s: &ShellModel) -> String {
     }
 }
 
-/// The Parts row of a device in a new project offers the starter parts after the project's own (none
-/// here); choosing one embeds it with its closure and assigns it in one undo step.
+/// The Parts row of a device in a new project opens the part dialog, which offers the starter parts (the project
+/// holds none); choosing one embeds it with its closure and assigns it in one undo step.
 #[test]
 fn the_parts_row_takes_a_starter_part_in_one_undo_step() {
     let tmp = Tmp::new("starter-parts-row");
@@ -647,27 +647,15 @@ fn the_parts_row_takes_a_starter_part_in_one_undo_step() {
     done(&mut s, "select.set", json!({ "refs": [format!("tag:{tag}")] }));
     let empty = parts_text(&s);
     done(&mut s, "props.edit", json!({"row": "device/parts"}));
-    let options: Vec<String> = s
-        .properties()
-        .choices()
-        .map(|c| c.items.iter().map(|(t, _)| t.clone()).collect())
-        .unwrap_or_default();
+    let Some(ew_viewmodel::shell::Dialog::PartChoose(c)) = s.dialog() else {
+        panic!("the part dialog")
+    };
     assert!(
-        options.contains(&"EW-GEN-SW-1 (Generic)".to_owned()),
-        "{options:?}"
+        c.offers.iter().any(|o| o.part_number == "EW-GEN-LMP-1"),
+        "the starter lamp"
     );
-    assert!(
-        options.contains(&"EW-GEN-LMP-1 (Generic)".to_owned()),
-        "{options:?}"
-    );
-    done(&mut s, "ui.dismiss", json!({}));
-    done(&mut s, "select.set", json!({ "refs": [format!("tag:{tag}")] }));
     let rev = s.revision();
-    done(
-        &mut s,
-        "props.set",
-        json!({"row": "device/parts", "value": "EW-GEN-LMP-1"}),
-    );
+    done(&mut s, "part.pick", json!({"part": "EW-GEN-LMP-1"}));
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one commit");
     assert_eq!(parts_text(&s), "EW-GEN-LMP-1 × 1");
     done(&mut s, "edit.undo", json!({}));

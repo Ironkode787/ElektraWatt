@@ -343,8 +343,9 @@ fn a_failed_command_message_prints_the_alias() {
     shell.shutdown();
 }
 
-/// A link field's value typed back as `id:@n` resolves to `id:<uuid>`; free text with `@n` in
-/// it stays text; `select.set` `refs` and a command reference take `id:@n` too.
+/// Free text with `@n` in it stays text; `select.set` `refs` and a command reference take `id:@n`, and an alias the
+/// session never printed is refused in words. (A device's part, the link typed here before, is chosen in the part
+/// dialog: doc 07 §5.11.)
 #[test]
 fn a_typed_link_value_and_references_take_the_id_form() {
     let tmp = Tmp::new("alias-typed");
@@ -366,10 +367,6 @@ fn a_typed_link_value_and_references_take_the_id_form() {
             ("select.set", json!({"refs": ["tag:-101F1"]})),
             (
                 "props.set",
-                json!({"row": "device/parts[0].part", "value": "id:@1"}),
-            ),
-            (
-                "props.set",
                 json!({"row": "device/function_text", "value": "see id:@1 here"}),
             ),
             ("select.set", json!({"refs": ["id:@1"]})),
@@ -379,10 +376,7 @@ fn a_typed_link_value_and_references_take_the_id_form() {
                 json!({"cmd": "fields.set", "params": {"kind": "device", "targets": [{"ref": "id:@2"}],
                     "path": "function_text", "value": "by id form"}}),
             ),
-            (
-                "props.set",
-                json!({"row": "device/parts[0].part", "value": "id:@9"}),
-            ),
+            ("select.set", json!({"refs": ["id:@9"]})),
         ],
     );
     for l in &lines {
@@ -390,20 +384,19 @@ fn a_typed_link_value_and_references_take_the_id_form() {
     }
     assert_eq!(step(&lines[2])["state"]["canvas"]["selection"], json!(["@1"]));
     assert_eq!(step(&lines[3])["state"]["canvas"]["selection"], json!(["@2"]));
-    for i in [4, 5, 6, 8] {
+    for i in [4, 5, 7] {
         assert_eq!(step(&lines[i])["outcome"], "done", "{}", lines[i]);
     }
-    assert_eq!(step(&lines[6])["state"]["canvas"]["selection"], json!(["@1"]));
-    let unknown = step(&lines[9]);
+    assert_eq!(step(&lines[5])["state"]["canvas"]["selection"], json!(["@1"]));
+    let unknown = step(&lines[8]);
     assert_eq!(unknown["outcome"], "failed");
     assert_eq!(
         unknown["message"],
         "No record has the alias `@9` in this session."
     );
-    // The record: the part as the copy's UUID, the free text as typed, the command's reference as `id:<uuid>`.
+    // The record: the free text as typed, the command's reference as `id:<uuid>`.
     let device = shell.alias_uuid(2).unwrap();
     let log = script::record_log(&shell);
-    assert!(log.contains(&format!("\"copy\":\"{copy}\"")), "{log}");
     assert!(log.contains("\"see id:@1 here\""), "{log}");
     assert!(log.contains(&format!("{{\"ref\":\"id:{device}\"}}")), "{log}");
     shell.shutdown();

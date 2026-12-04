@@ -569,12 +569,12 @@ greyed, as the measure. No row is chosen for the person: a click or Down chooses
 for it.
 
 **A row shows what tells two candidates apart:** the part number, the maker, the description in the reader's
-language; **Data**, the values the device's symbol prints of the part ("C16", "24 V", "9 A, 24 V": one function,
-`ew_derive::tech_data_text`, §2.5); **Width**, of a part that mounts on a rail (the front's width × height of
-another, the cut-out of a part in a door); and where it lives (mine, in this project, starter, a library's name). A
-part that gives none of the values its kind computes with shows a dash under Data and one line under its row that
-says what does not follow from it ("No rated current given: the wires behind it would keep their size by hand
-only"). The values are entered on the part's sheet under Technical data and In the cabinet, and Open in Parts at
+language; **Data**, the values the device's symbol prints of the part ("C16", "24 V", "9 A, 24 V"), a cable's cores
+and cross-section ("5G1.5"), a terminal's largest cross-section ("2.5 mm²"): one function,
+`ew_derive::part_data_text`, the symbol's `tech_data_text` rule (§2.5); **Width**, of a part that mounts on a rail;
+and where it lives (mine, in this project, starter, a library's name). A part that gives no Data shows a dash. A part
+that lacks a value the part in use gives and a feature computes with has one line under its row that says what does
+not follow from it ("No rated current given, so Wire sizing cannot use it."), by the declared field's readers. The values are entered on the part's sheet under Technical data and In the cabinet, and Open in Parts at
 the dialog's foot leads there. The search reads what a part carries and what it is for (§4.3), favourites and
 recently used parts are scopes beside All, In this project and My parts.
 

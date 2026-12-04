@@ -70,8 +70,27 @@ card-failed-rule = Rule { $p0 }
 # The Libraries navigator's copy detail
 library-copy-kind-key = { $p0 } · { $p1 }
 library-copy-not-installed = no installed library
-part-choose-show-misfits = Show the parts that cannot stand there, each with why
 part-choose-only-fits = Only the parts that can stand there
+part-choose-column-number = Part number
+part-choose-column-maker = Maker
+part-choose-column-description = Description
+part-choose-column-data = Data
+part-choose-column-width = Width
+part-choose-column-lives = Lives
+part-choose-in-use = in use now
+part-choose-can-stand = { $p0 ->
+        [one] 1 part can stand there.
+       *[other] { $p0 } parts can stand there.
+    }
+part-choose-show-cannot = { $p0 ->
+        [one] Show the 1 that cannot, with why
+       *[other] Show the { $p0 } that cannot, each with why
+    }
+part-replace-drawn = Drawn as
+part-replace-stands-function = It can stand there: it fits { $p0 }'s function, the pins it has wired and their wires.
+part-replace-stands-category = It can stand there: of the same kind as { $p0 }, with the pins it has wired and their wires.
+part-replace-stands-any = { $p0 } has no function to fit yet: any part can stand there.
+part-replace-cannot = It cannot stand there. { $p0 }
 part-replace-now = Now
 part-replace-then = Then
 part-replace-layout = On the layout

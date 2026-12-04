@@ -448,9 +448,9 @@ fn painted_texts(h: &Harness<'_, App>) -> Vec<(String, egui::Pos2)> {
         .collect()
 }
 
-/// The minimal part chooser (G-PP run, finding 1): the main switch -101Q1's Parts row, emptied, opens a list of the
-/// project's part copies, the typed number filters it, a click on `EW-GEN-SW-3 (Generic)` commits one part use of
-/// quantity 1 in one command, and the row reads `EW-GEN-SW-3 × 1`.
+/// The Parts row opens the part dialog (G-PP run, finding 1; doc 07 §5.11): Enter on the main switch -101Q1's Parts
+/// row, emptied, opens the dialog's list, the typed number narrows it, a click on `EW-GEN-SW-3` and Enter commit one
+/// part use of quantity 1 in one command, and the row reads `EW-GEN-SW-3 × 1`.
 #[test]
 fn the_parts_row_chooses_a_part_copy_with_the_mouse() {
     let tmp = Tmp::new();
@@ -464,21 +464,20 @@ fn the_parts_row_chooses_a_part_copy_with_the_mouse() {
     settle(&mut h);
     row_to(&mut h, "device/parts");
     press(&mut h, Key::Enter);
+    settle(&mut h);
     assert!(
-        h.get_all_by_role(egui::Role::ListBoxOption).count() >= 10,
-        "the project's part copies are offered"
+        matches!(h.state().shell().dialog(), Some(ew_viewmodel::shell::Dialog::PartChoose(_))),
+        "the part dialog"
     );
-    type_into_field(&mut h, "Parts", "EW-GEN-SW-3");
-    let options: Vec<String> = h
-        .get_all_by_role(egui::Role::ListBoxOption)
-        .filter_map(|n| n.accesskit_node().label())
-        .collect();
-    assert_eq!(options, ["EW-GEN-SW-3 (Generic)"]);
+    dispatch(&mut h, "part.search", json!({"text": "EW-GEN-SW-3"}));
+    settle(&mut h);
     let before = h.state().shell().recorded_commands().len();
     h.get_all_by_role(egui::Role::ListBoxOption)
-        .find(|n| n.accesskit_node().label().as_deref() == Some("EW-GEN-SW-3 (Generic)"))
-        .expect("the option EW-GEN-SW-3")
+        .find(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("EW-GEN-SW-3 (Generic)")))
+        .expect("the offer EW-GEN-SW-3")
         .click();
+    settle(&mut h);
+    press(&mut h, Key::Enter);
     settle(&mut h);
     settle(&mut h);
     assert_eq!(

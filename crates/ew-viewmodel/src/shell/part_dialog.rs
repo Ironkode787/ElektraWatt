@@ -15,7 +15,7 @@
 //! card's changed members in words, the presets of a new station's part and a new plug's description.
 
 use ew_api::output::{NavKind, Uuid};
-use ew_api::{ApiError, AssignMode, Fit, OfferView, PartDraftError, PartOffer, PartOfferQuery, PartTarget};
+use ew_api::{ApiError, AssignMode, Fit, OfferView, PartDraftError, PartOffer, PartOfferQuery, PartPick, PartTarget};
 use serde_json::{Map, Value};
 
 use super::{Dialog, Outcome, ShellModel, failed, flag, string_param};
@@ -55,6 +55,14 @@ pub struct PartChooser {
     pub replacing: Option<String>,
     /// Whether the devices' part replaced is a part, not a placeholder (Type not known yet): the title says "Another".
     pub another: bool,
+    /// How many offers can stand there (doc 07 §5.11): the first ones of `offers`, the part in use first; with
+    /// [`PartOfferQuery::fits_only`] the list shows these alone, and says how many cannot.
+    pub standing: usize,
+    /// The copy the devices use now, its row first and greyed ("in use now"); `None` where no part is replaced.
+    pub in_use: Option<Uuid>,
+    /// The line under each offer that lacks a value the part in use gives ([`ew_api::Session::offer_note`]), in the
+    /// offers' order.
+    pub notes: Vec<Option<String>>,
 }
 
 impl PartChooser {
@@ -70,6 +78,20 @@ impl PartChooser {
             key!("dialog-part-choose-title")
         };
         strings::format(key, &[&self.target_text])
+    }
+
+    /// How many rows the list shows: those that can stand there, else every offer.
+    pub fn shown(&self) -> usize {
+        if self.query.fits_only {
+            self.standing
+        } else {
+            self.offers.len()
+        }
+    }
+
+    /// Whether `o` is the part in use now.
+    pub fn is_in_use(&self, o: &PartOffer) -> bool {
+        matches!(o.pick, PartPick::Held(copy) if Some(copy) == self.in_use)
     }
 
     /// The kind filter's word: `all`, or the kinds joined by `|`.
@@ -124,7 +146,9 @@ impl PartChooser {
 /// the row under the cursor ([`ShellModel::part_replace_words`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ReplaceWords {
-    /// The values that differ: (field, now, then).
+    /// Whether it can stand there, and the sentence that says so or why not.
+    pub stands: (bool, String),
+    /// The values that differ: (what, now, then), Data, Drawn as, Width and Mounts on.
     pub values: Vec<(String, String, String)>,
     /// What happens on the layout.
     pub layout: Vec<String>,
@@ -382,7 +406,22 @@ impl ShellModel {
         let offer = c.offers.get(i)?;
         let session = self.project_session()?;
         let plan = session.replace_plan(&c.target, &offer.pick, c.unplace)?;
-        let values = plan
+        let tag = c.tag.clone().unwrap_or_default();
+        let stands = match c.misfits.get(i).cloned().flatten() {
+            Some(why) if !offer.stands => (false, strings::format(key!("part-replace-cannot"), &[&why])),
+            _ => (
+                true,
+                strings::format(
+                    match offer.fit {
+                        Fit::SameFnDef => key!("part-replace-stands-function"),
+                        Fit::SameCategory => key!("part-replace-stands-category"),
+                        Fit::Other => key!("part-replace-stands-any"),
+                    },
+                    &[&tag],
+                ),
+            ),
+        };
+        let mut values: Vec<(String, String, String)> = plan
             .values
             .iter()
             .map(|v| {
@@ -395,26 +434,43 @@ impl ShellModel {
                         x.to_owned()
                     }
                 };
-                (field_label(v.field), word(&v.now), word(&v.then))
+                let what = if v.field == "data" {
+                    strings::text(key!("part-choose-column-data")).to_owned()
+                } else {
+                    field_label(v.field)
+                };
+                (what, word(&v.now), word(&v.then))
             })
             .collect();
+        if let Some((now, then)) = &plan.drawn {
+            let at = usize::from(plan.values.first().is_some_and(|v| v.field == "data"));
+            values.insert(
+                at,
+                (
+                    strings::text(key!("part-replace-drawn")).to_owned(),
+                    strings::render(now),
+                    strings::render(then),
+                ),
+            );
+        }
         let (removed, added, changed) = &plan.bom;
         let lists = [
             removed
                 .iter()
-                .map(|r| strings::format(key!("part-card-removed"), &[r]))
+                .map(|r| strings::format(key!("part-card-removed"), &[&strings::render(r)]))
                 .collect::<Vec<_>>(),
             added
                 .iter()
-                .map(|r| strings::format(key!("part-card-added"), &[r]))
+                .map(|r| strings::format(key!("part-card-added"), &[&strings::render(r)]))
                 .collect(),
             changed
                 .iter()
-                .map(|r| strings::format(key!("part-card-changed"), &[r]))
+                .map(|r| strings::format(key!("part-card-changed"), &[&strings::render(r)]))
                 .collect(),
         ]
         .concat();
         Some(ReplaceWords {
+            stands,
             values,
             layout: plan.layout.iter().map(strings::render).collect(),
             crowded: plan.crowded || c.unplace,
@@ -641,12 +697,14 @@ impl ShellModel {
             PartTarget::Devices { devices, .. } => devices.clone(),
             _ => Vec::new(),
         };
-        let another = match &t.target {
+        let in_use = match &t.target {
             PartTarget::Devices {
                 mode: AssignMode::Replace { from },
                 ..
-            } => (self.project.as_ref()).is_some_and(|p| p.session.placeholder_users(*from).is_none()),
-            _ => false,
+            } => Some(*from).filter(|from| {
+                (self.project.as_ref()).is_some_and(|p| p.session.placeholder_users(*from).is_none())
+            }),
+            _ => None,
         };
         let chooser = PartChooser {
             target: t.target,
@@ -656,6 +714,8 @@ impl ShellModel {
                 function: t.function,
                 devices,
                 kinds: t.kinds,
+                // The parts that can stand there; the others on request (doc 07 §5.11).
+                fits_only: true,
                 ..PartOfferQuery::default()
             },
             offers: Vec::new(),
@@ -664,7 +724,10 @@ impl ShellModel {
             naming: false,
             unplace: false,
             replacing: t.replacing,
-            another,
+            another: in_use.is_some(),
+            standing: 0,
+            in_use,
+            notes: Vec::new(),
         };
         let out = self.open_dialog(Dialog::PartChoose(Box::new(chooser)));
         self.part_refresh();
@@ -736,12 +799,13 @@ impl ShellModel {
                 .and_then(|i| usize::try_from(i).ok())
                 .filter(|i| *i >= 1)
                 .ok_or_else(|| failed(key!("error-bad-param"), &["index"]))?;
-            return c
-                .offers
-                .get(i - 1)
+            return (c.offers.get(i - 1))
+                .filter(|_| i <= c.shown())
                 .cloned()
                 .ok_or(Outcome::refused(key!("reason-part-choose-none")));
         }
+        // A part named by its number is found among every offer, those that cannot stand there too: a script names a
+        // part, not a row of the list.
         if let Some(text) = string_param(p, "part")? {
             let hits: Vec<&PartOffer> = c
                 .offers
@@ -797,6 +861,14 @@ impl ShellModel {
         let out = self.run_commit(&cmd);
         if matches!(out, Outcome::Done) {
             self.dialog = None;
+            // What the choice did beside the part, with Undo (doc 07 §5.11: wires that take another size, a card that
+            // joins a station).
+            let sentences = self.notice_sentences();
+            if !sentences.is_empty() {
+                let undo = self.undo_offer();
+                self.notes
+                    .push(crate::notifications::Note::of("edit", sentences).offering([undo]));
+            }
             if let Some(item) = offer.item {
                 self.settings.record_part_use(&item_text(item));
                 self.save_settings();

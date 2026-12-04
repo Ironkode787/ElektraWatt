@@ -342,11 +342,7 @@ fn the_bottom_says_why_no_gland_waits_for_cables_of_his_own_without_a_diameter()
     // On the two cables that leave the cabinet, their glands taken off the bottom.
     for tag in ["-101W1", "-103W1"] {
         done(&mut s, "select.set", json!({"refs": [format!("tag:{tag}")]}));
-        done(
-            &mut s,
-            "props.set",
-            json!({"row": "device/parts[0].part", "value": "MY-CBL-NO-OD"}),
-        );
+        common::give_part(&mut s, "MY-CBL-NO-OD");
     }
     done(&mut s, "page.goto", json!({"folio": "905"}));
     let t = s.panel_tables().expect("905's tables");
@@ -419,11 +415,7 @@ fn a_cable_without_its_gland_says_why_also_while_others_wait() {
     }
     done(&mut s, "parts.back", json!({}));
     done(&mut s, "select.set", json!({"refs": ["tag:-101W1"]}));
-    done(
-        &mut s,
-        "props.set",
-        json!({"row": "device/parts[0].part", "value": "MY-CBL-NO-OD"}),
-    );
+    common::give_part(&mut s, "MY-CBL-NO-OD");
     let lacks = "-101W1 has no gland: its cable part gives no outer diameter. Give the part one in Parts (Edit \
                  part\u{2026}).";
     assert_eq!(row_note(&s, "device/derived.gland"), Some(lacks.to_owned()));

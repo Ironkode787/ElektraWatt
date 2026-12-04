@@ -177,8 +177,8 @@ fn a_strips_terminals_get_a_part_in_one_command() {
     let sheet = shell.properties().sheet().unwrap();
     assert_eq!(sheet.sections.len(), 1);
     assert_eq!(sheet.sections[0].targets.len(), 8);
-    // The part picker: Enter on the part row lists the project's part copies; typing filters them; Down and Enter
-    // pick one (a part number of the project other than the terminals' own).
+    // Enter on the Part row opens the part dialog for the eight (doc 07 §5.11); the part is chosen there (a part number
+    // of the project other than the terminals' own).
     let current = text(&shell, "device/parts[0].part");
     let other = if current.starts_with("EW-GEN-TRM-1") {
         "EW-GEN-TRM-2"
@@ -188,30 +188,19 @@ fn a_strips_terminals_get_a_part_in_one_command() {
     let before = steps(&shell);
     done(&mut shell, "props.focus", json!({}));
     done(&mut shell, "props.edit", json!({"row": "device/parts[0].part"}));
-    let options = shell.properties().choices().expect("the picker's options");
-    assert!(options.items.len() >= 2, "{:?}", options.items);
-    assert_eq!(state(&shell)["properties"]["choices"], options.items.len());
-    done(&mut shell, "props.input", json!({ "text": other }));
-    let options = shell.properties().choices().expect("the filtered options");
     assert!(
-        !options.items.is_empty() && options.items.iter().all(|(t, _)| t.starts_with(other)),
-        "{:?}",
-        options.items
+        matches!(shell.dialog(), Some(ew_viewmodel::shell::Dialog::PartChoose(_))),
+        "the part dialog"
     );
-    done(&mut shell, "props.choose", json!({"step": 1}));
-    done(&mut shell, "props.choose", json!({}));
-    assert_eq!(steps(&shell), before + 1, "one fields.set");
+    done(&mut shell, "part.pick", json!({ "part": other }));
+    assert_eq!(steps(&shell), before + 1, "one part.assign");
     let step = shell.recorded_commands().last().unwrap();
-    assert_eq!(step.cmd, "fields.set");
-    assert_eq!(step.params["targets"].as_array().unwrap().len(), 8);
-    assert_eq!(step.params["path"], "parts");
-    let toast = shell.toast().expect("a toast");
-    assert_eq!(toast.text, "Set part on 8 devices.");
+    assert_eq!(step.cmd, "part.assign");
+    assert_eq!(step.params["devices"].as_array().map(Vec::len), Some(8), "{}", step.params);
     assert!(text(&shell, "device/parts[0].part").starts_with(other));
-    // Undo through the toast: one step.
-    done(&mut shell, "toast.undo", json!({}));
+    // One Undo takes the eight back.
+    done(&mut shell, "edit.undo", json!({}));
     assert_eq!(text(&shell, "device/parts[0].part"), current);
-    assert!(shell.toast().is_none());
     shell.shutdown();
 }
 
@@ -662,8 +651,8 @@ fn a_multilingual_text_keeps_its_other_languages() {
     shell.shutdown();
 }
 
-/// Enter on an untouched part row (display text `<part number> (<manufacturer>)`) writes nothing; the choice editors
-/// list their options and pick by the keyboard.
+/// Enter on a part row opens the part dialog and Escape writes nothing; the choice editors list their options and
+/// pick by the keyboard.
 #[test]
 fn choice_editors_list_options_and_untouched_rows_write_nothing() {
     let tmp = Tmp::new("props-options");
@@ -671,9 +660,9 @@ fn choice_editors_list_options_and_untouched_rows_write_nothing() {
     done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
     let before = steps(&shell);
     done(&mut shell, "props.edit", json!({"row": "device/parts[0].part"}));
-    done(&mut shell, "props.commit", json!({}));
-    assert_eq!(steps(&shell), before, "an untouched part row commits nothing");
-    assert!(shell.properties().edit().is_none());
+    assert!(shell.properties().edit().is_none(), "a part is not typed");
+    done(&mut shell, "ui.dismiss", json!({}));
+    assert_eq!(steps(&shell), before, "Escape in the part dialog commits nothing");
     // The state combo: its four words, Down twice and Enter picks the second.
     done(&mut shell, "props.edit", json!({"row": "device/state"}));
     let options: Vec<String> = shell

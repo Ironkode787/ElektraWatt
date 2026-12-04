@@ -2012,7 +2012,7 @@ fn part_choose_lines(
         q.view.word(),
         on_off(q.include_inactive)
     ));
-    let shown = c.offers.len().min(crate::shell::part_dialog::PART_ROWS);
+    let shown = c.shown().min(crate::shell::part_dialog::PART_ROWS);
     lines.push(format!("  results showing {} to {shown}", usize::from(shown > 0)));
     for (i, o) in c.offers.iter().take(shown).enumerate() {
         let source = if o.held {
@@ -2037,10 +2037,17 @@ fn part_choose_lines(
         if let Some(Some(why)) = c.misfits.get(i) {
             line.push_str(&format!(" greyed \"{}\"", user(why)));
         }
+        if c.is_in_use(o) {
+            line.push_str(" in-use");
+        }
         if c.cursor == Some(i) {
             line.push_str(" cursor");
         }
         lines.push(line);
+    }
+    // The parts that cannot stand there, counted while the list leaves them out.
+    if c.shown() < c.offers.len() {
+        lines.push(format!("  cannot {}", c.offers.len() - c.shown()));
     }
     if let Some(detail) = c.cursor.and_then(|i| model.part_offer_detail(i)) {
         lines.push(format!("  detail \"{}\"", user(&detail)));

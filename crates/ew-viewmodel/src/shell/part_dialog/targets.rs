@@ -232,7 +232,12 @@ impl ShellModel {
             (c.query.purpose_categories, c.query.purpose_kinds) = purposes(&c.query.text);
             // A part's description in the window's language, else English, else its first.
             c.query.lang = Some(strings::rule_language().to_owned());
-            c.offers = project.session.part_offers(&c.query);
+            // Every offer, those that cannot stand there after the others: the list shows them on request, and a part
+            // named by its number is found among them.
+            c.offers = project.session.part_offers(&ew_api::PartOfferQuery {
+                fits_only: false,
+                ..c.query.clone()
+            });
             // A layout kind is offered to a device only where panel layout attaches it (`chooser_takes_kind`: an
             // enclosure or a plate to a device without a main function, never an end bracket, a rail or a duct).
             if let PartTarget::Devices { devices, .. } = &c.target {
@@ -248,24 +253,34 @@ impl ShellModel {
                     .filter(|d| project.session.cables().iter().any(|(c, _, _)| c == d)),
                 _ => None,
             };
-            // What does not fit the devices says why, and for how many (doc 07 §4.3, `PartOffer::misfit`).
-            let mut rows: Vec<(Option<String>, PartOffer)> = std::mem::take(&mut c.offers)
+            // What does not fit the devices says why, and for how many (doc 07 §4.3, `PartOffer::misfit`); a cable's
+            // part that does not fit it cannot stand there.
+            let mut rows: Vec<(bool, Option<String>, PartOffer)> = std::mem::take(&mut c.offers)
                 .into_iter()
-                .map(|o| {
-                    let why = cable
+                .map(|mut o| {
+                    let cable_why = cable
                         .and_then(|cable| project.session.cable_part_misfit(cable, &o.pick))
-                        .map(|r| message_text(Key::run_time(r.key), &r.args))
-                        .or_else(|| {
-                            Some(crate::shell::text_words(
-                                &project.session.offer_misfit_text(o.misfit.as_ref()?),
-                            ))
-                        });
-                    (why, o)
+                        .map(|r| message_text(Key::run_time(r.key), &r.args));
+                    o.stands &= cable_why.is_none();
+                    let why = cable_why.or_else(|| {
+                        Some(crate::shell::text_words(
+                            &project.session.offer_misfit_text(o.misfit.as_ref()?),
+                        ))
+                    });
+                    (c.is_in_use(&o), why, o)
                 })
                 .collect();
-            rows.sort_by_key(|(why, _)| why.is_some());
-            (c.misfits, c.offers) = rows.into_iter().unzip();
-            c.cursor = c.cursor.filter(|i| *i < c.offers.len());
+            // The part in use first, then what can stand there, what fits only some of the devices last among them.
+            rows.sort_by_key(|(in_use, why, o)| (!in_use, !o.stands, why.is_some()));
+            c.standing = rows.iter().take_while(|(in_use, _, o)| *in_use || o.stands).count();
+            c.notes = (rows.iter())
+                .map(|(in_use, _, o)| {
+                    let now = c.in_use.filter(|_| !in_use)?;
+                    Some(strings::render(&project.session.offer_note(&o.pick, now)?))
+                })
+                .collect();
+            (c.misfits, c.offers) = rows.into_iter().map(|(_, why, o)| (why, o)).unzip();
+            c.cursor = c.cursor.filter(|i| *i < c.shown());
         }
     }
 

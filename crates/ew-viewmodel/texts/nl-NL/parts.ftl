@@ -67,8 +67,27 @@ card-reorder = { $p0 } · { $p1 }
 card-failed-rule = Regel { $p0 }
 library-copy-kind-key = { $p0 } · { $p1 }
 library-copy-not-installed = geen geïnstalleerde bibliotheek
-part-choose-show-misfits = De artikelen tonen die er niet kunnen staan, elk met de reden
 part-choose-only-fits = Alleen de artikelen die er kunnen staan
+part-choose-column-number = Artikelnummer
+part-choose-column-maker = Fabrikant
+part-choose-column-description = Beschrijving
+part-choose-column-data = Gegevens
+part-choose-column-width = Breedte
+part-choose-column-lives = Staat in
+part-choose-in-use = nu in gebruik
+part-choose-can-stand = { $p0 ->
+        [one] 1 artikel kan er staan.
+       *[other] { $p0 } artikelen kunnen er staan.
+    }
+part-choose-show-cannot = { $p0 ->
+        [one] Het ene tonen dat er niet kan staan, met de reden
+       *[other] De { $p0 } tonen die er niet kunnen staan, elk met de reden
+    }
+part-replace-drawn = Getekend als
+part-replace-stands-function = Het kan er staan: het past bij de functie van { $p0 }, de pennen die het bedraad heeft en hun draden.
+part-replace-stands-category = Het kan er staan: van dezelfde soort als { $p0 }, met de pennen die het bedraad heeft en hun draden.
+part-replace-stands-any = { $p0 } heeft nog geen functie om bij te passen: elk artikel kan er staan.
+part-replace-cannot = Het kan er niet staan. { $p0 }
 part-replace-now = Nu
 part-replace-then = Dan
 part-replace-layout = Op de layout
