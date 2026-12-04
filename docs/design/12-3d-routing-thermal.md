@@ -441,7 +441,7 @@ out.
 4. Check project says nothing: the starter parts carry their holes. Had his own lamp part none, EW-LAY-017: "The part
    MY-LAMP-1 of -102E1 goes in a cut-out but has no holes, so the door's hole table lacks it: give it its holes (Front view
    and holes)" with Edit part….
-5. On the part's sheet in Parts, under **In the cabinet**, he sets Front Round and adds a hole: Kind Cut-out, Size 22 mm, X 15,
+5. On the part's sheet in Parts, under **In the cabinet**, he sets Front Round and adds a hole: Kind Round cut-out, Size 22 mm, X 15,
    Y 15. The preview draws the front and its cut-out.
 6. On 902 he right-clicks near the plate's bottom-right corner: **Add hole here…** asks Kind Fixing, Size M6, For
    "Earth stud", with X and Y from the click; Add puts it there.
@@ -471,7 +471,7 @@ A part and a hole by hand name a hole by its kind ([12](12-placement-pages.md) �
 
 | Hole | Made as | Source | Checked |
 |---|---|---|---|
-| Cut-out 16, 22, 30 mm | Ø 16.2, Ø 22.3, Ø 30.5 mm | the mounting holes of control-circuit devices, IEC 60947-5-1 | no |
+| Round cut-out 16, 22, 30 mm | Ø 16.2, Ø 22.3, Ø 30.5 mm | the mounting holes of control-circuit devices, IEC 60947-5-1 | no |
 | Gland M12, M16, M20, M25, M32, M40, M50, M63 | Ø 12.5, 16.5, 20.5, 25.5, 32.5, 40.5, 50.5, 63.5 mm: the gland's thread and 0.5 mm | the clearance hole of a metric cable gland (EN 62444; ISO 261 threads) | no |
 | Fixing M3, M4, M5, M6, M8, tapped | Ø 2.5, 3.3, 4.2, 5.0, 6.8 mm and the tap | the tap drill of the coarse thread (ISO 261 pitch, DIN 336) | no |
 | Fixing, through | Ø 3.4, 4.5, 5.5, 6.6, 9.0 mm | ISO 273, medium clearance | no |
@@ -551,7 +551,7 @@ hand by its purpose ("Earth stud"), a gland by its cable ("-103W1"), else by its
   from the datum, how it is made, and Leave out. Typing X or Y moves the hole (`layout.hole_choice` with the offset);
   the row then says "moved" with Reset. A hole left out is drawn nowhere and listed nowhere.
 - **Add hole here…** (the panel page's context menu; `layout.feature_add`): a form, "Add a hole to the door", with
-  Kind (Hole, Fixing, Cut-out, Gland, Rectangle), Size (its choices for a named kind, a length for a hole, width ×
+  Kind (Hole, Fixing, Round cut-out, Gland, Rectangular cut-out), Size (its choices for a named kind, a length for a hole, width ×
   height and a corner radius for a rectangle), X and Y from the datum (the click's point, on whole millimetres) and For.
   Add is one `layout.feature.add`. A hole by hand drags with Select (1 mm steps, 5 mm with the coarse grid, free with
   Shift; its outline follows the pointer, and the drop is one `layout.feature.edit` of its centre, the rules of a hole

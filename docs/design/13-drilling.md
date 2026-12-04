@@ -79,7 +79,7 @@ page order of their layout pages, every hole in its number's order:
 | No. | H1 … Hn, the drilling order ([12-3d](12-3d-routing-thermal.md) §10.4) |
 | X mm, Y mm | the hole's centre from the surface's datum, to the 0.1 mm, half up, a whole millimetre without its ".0" (a rectangle: its centre) |
 | Hole | how it is made: "Ø 22.3", "Ø 4.2, tap M5", "Ø 4.5", "92 × 92, R 2" |
-| What | the kind and its size: "Cut-out 22 mm", "Fixing M5", "Gland M20", "Hole Ø 6", "Rectangle 92 × 92" |
+| What | the kind and its size: "Round cut-out 22 mm", "Fixing M5", "Gland M20", "Hole Ø 6", "Rectangular cut-out 92 × 92" |
 | For | its owners: device tags, "Rail 1", "Duct 1", a cable's tag for its gland ("-103W1"), a purpose typed by hand; two owners joined ("-101F1, -102F1") |
 
 Each surface opens with a heading row that names its size (width × height) and says where its numbers are measured

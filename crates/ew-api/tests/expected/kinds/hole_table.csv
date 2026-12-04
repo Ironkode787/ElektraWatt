@@ -1,5 +1,5 @@
 row,Surface,No.,X mm,Y mm,Hole,What,For
-heading,"Mounting plate 520 × 720 mm, page 902, seen from the front, measured from the bottom-left corner",,,,,,
+heading,"Mounting plate 520 × 720 mm, page 902, seen from the front, centres measured from the bottom-left corner",,,,,,
 data,Mounting plate,H1,50,440,"Ø 3.3, tap M4",Fixing M4,Duct 1
 data,Mounting plate,H2,260,440,"Ø 3.3, tap M4",Fixing M4,Duct 1
 data,Mounting plate,H3,470,440,"Ø 3.3, tap M4",Fixing M4,Duct 1
@@ -11,16 +11,16 @@ data,Mounting plate,H8,260,580,"Ø 4.2, tap M5",Fixing M5,Rail 1
 data,Mounting plate,H9,50,580,"Ø 4.2, tap M5",Fixing M5,Rail 1
 data,Mounting plate,H10,421,41,"Ø 5.0, tap M6",Fixing M6,-101W2
 data,Mounting plate,H11,489,41,"Ø 5.0, tap M6",Fixing M6,-103W2
-heading,"Door 600 × 800 mm, page 904, seen from outside, measured from the bottom-left corner",,,,,,
+heading,"Door 600 × 800 mm, page 904, seen from outside, centres measured from the bottom-left corner",,,,,,
 data,Door,H1,146.2,620,Ø 4.5,Fixing M4,-101Q1
 data,Door,H2,194.2,620,Ø 4.5,Fixing M4,-101Q1
-data,Door,H3,270,480,Ø 22.3,Cut-out 22 mm,-102S1
-data,Door,H4,330,480,Ø 22.3,Cut-out 22 mm,-102S2
-data,Door,H5,360,560,Ø 22.3,Cut-out 22 mm,-104E2
-data,Door,H6,300,560,Ø 22.3,Cut-out 22 mm,-104E1
-data,Door,H7,240,560,Ø 22.3,Cut-out 22 mm,-102E1
-data,Door,H8,170.2,620,Ø 22.3,Cut-out 22 mm,-101Q1
-heading,"Bottom 600 × 250 mm, page 905, seen from below; the door's edge at the top, measured from the bottom-left corner",,,,,,
+data,Door,H3,270,480,Ø 22.3,Round cut-out 22 mm,-102S1
+data,Door,H4,330,480,Ø 22.3,Round cut-out 22 mm,-102S2
+data,Door,H5,360,560,Ø 22.3,Round cut-out 22 mm,-104E2
+data,Door,H6,300,560,Ø 22.3,Round cut-out 22 mm,-104E1
+data,Door,H7,240,560,Ø 22.3,Round cut-out 22 mm,-102E1
+data,Door,H8,170.2,620,Ø 22.3,Round cut-out 22 mm,-101Q1
+heading,"Bottom 600 × 250 mm, page 905, seen from below; the door's edge at the top, centres measured from the bottom-left corner",,,,,,
 data,Bottom,H1,400,125,Ø 12.5,Hole Ø 12.5,-201X4
 data,Bottom,H2,430,125,Ø 12.5,Hole Ø 12.5,-201X5
 data,Bottom,H3,460,125,Ø 12.5,Hole Ø 12.5,-201X6

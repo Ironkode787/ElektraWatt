@@ -418,9 +418,9 @@ carrier-duct-in-sentence = kabelgoot { $p0 }
 
 hole-error-no-number = Geef de maat in millimeter, zoals 4,5 of 22.
 hole-error-not-a-screw = "{ $p0 }" is geen schroefmaat: typ een van { $p1 }.
-hole-error-not-a-cutout = "{ $p0 }" is geen uitsparing: typ een van { $p1 } mm.
+hole-error-not-a-cutout = "{ $p0 }" is geen ronde uitsparing: typ een van { $p1 } mm.
 hole-error-not-a-gland = "{ $p0 }" is geen wartelschroefdraad: typ een van { $p1 }.
-hole-error-not-rect = "{ $p0 }" is geen rechthoek: typ breedte × hoogte, en daarna R en de hoekstraal als die er is, zoals 92 × 92 R 2.
+hole-error-not-rect = "{ $p0 }" is geen rechthoekige uitsparing: typ breedte × hoogte, en daarna R en de hoekstraal als die er is, zoals 92 × 92 R 2.
 hole-error-not-positive = Een maat moet groter zijn dan 0 mm.
 
 ## Hoe een gat gemaakt wordt en wat het is (doc 13 §9.2)
@@ -428,15 +428,15 @@ hole-error-not-positive = Een maat moet groter zijn dan 0 mm.
 made-tap = Ø { $p0 }, { $p1 } tappen
 hole-what-round = Gat Ø { DECIMAL($p0) }
 hole-what-fixing = Bevestiging { $p0 }
-hole-what-cutout = Uitsparing { $p0 }
+hole-what-cutout = Ronde uitsparing { $p0 }
 hole-what-gland = Wartel { $p0 }
-hole-what-rect = Rechthoek { DECIMAL($p0) } × { DECIMAL($p1) }
+hole-what-rect = Rechthoekige uitsparing { DECIMAL($p0) } × { DECIMAL($p1) }
 corner-in-sentence-bottom-left = linksonder
 corner-in-sentence-bottom-right = rechtsonder
 corner-in-sentence-top-left = linksboven
 corner-in-sentence-top-right = rechtsboven
-hole-table-heading = { $p0 }, pagina { $p1 }, { $p2 }, gemeten vanaf de hoek { $p3 }
-hole-table-heading-sized = { $p0 } { $p1 } mm, pagina { $p2 }, { $p3 }, gemeten vanaf de hoek { $p4 }
+hole-table-heading = { $p0 }, pagina { $p1 }, { $p2 }, middens gemeten vanaf de hoek { $p3 }
+hole-table-heading-sized = { $p0 } { $p1 } mm, pagina { $p2 }, { $p3 }, middens gemeten vanaf de hoek { $p4 }
 
 ## Waar een apparaat staat (doc 13 §6.1)
 

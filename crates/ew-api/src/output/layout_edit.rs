@@ -810,12 +810,18 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
             };
             rows.push(text_row(k, "front", text, derived_of(text!("via-part")), None));
         }
+        // What reaches inside the cabinet: behind a door, its inside depth on a bottom, a top or a side.
+        let inside = if s.kind == ew_schema::SurfaceKind::Door {
+            "behind_door"
+        } else {
+            "inside_depth"
+        };
         match ew_derive::layout::behind_door(q, id) {
             Some(d) => {
                 let text = mm_with_unit(i128::from(d.0), comma(q));
                 rows.push(text_row(
                     k,
-                    "behind_door",
+                    inside,
                     text,
                     derived_of(text!("via-part")),
                     None,

@@ -1515,8 +1515,8 @@ pub fn made(m: &crate::layout::Made) -> Text {
     }
 }
 
-/// A hole's kind and size, as the hole table's What cell says it (doc 13 §9.2): "Cut-out 22 mm", "Fixing M5", "Gland
-/// M20", "Hole Ø 6", "Rectangle 92 × 92"; a hole of a newer format by its stored form.
+/// A hole's kind and size, as the hole table's What cell says it (doc 13 §9.2): "Round cut-out 22 mm", "Fixing M5",
+/// "Gland M20", "Hole Ø 6", "Rectangular cut-out 92 × 92"; a hole of a newer format by its stored form.
 pub fn hole_what(hole: &ew_schema::Hole) -> Text {
     use ew_schema::Hole;
     let mm = |n: Nm| mm_tenth_short(i128::from(n.0));

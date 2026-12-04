@@ -177,9 +177,9 @@ A part's members are the struct `Part` of `crates/ew-schema/src/library.rs` ([07
 |---|---|---|
 | Round | `{"round": {"d": <nm>}}` | a plain hole of a diameter |
 | Fixing | `{"fixing": "m5"}` (M3, M4, M5, M6, M8) | a hole for a screw that fixes the part: the shop's setting and the surface decide how it is made ([12-3d](12-3d-routing-thermal.md) §10.3) |
-| Cut-out | `{"cutout": "d22"}` (16, 22, 30 mm) | the round cut-out of an operator of that class |
+| Round cut-out | `{"cutout": "d22"}` (16, 22, 30 mm) | the round cut-out of an operator of that class |
 | Gland | `{"gland": "m20"}` (M12, M16, M20, M25, M32, M40, M50, M63) | the hole of a metric cable gland |
-| Rectangle | `{"rect": {"w": <nm>, "h": <nm>, "r": <nm>?}}` | a rectangular cut-out, with a corner radius |
+| Rectangular cut-out | `{"rect": {"w": <nm>, "h": <nm>, "r": <nm>?}}` | a rectangular cut-out, with a corner radius |
 
 A named hole's size comes from the program's table ([12-3d](12-3d-routing-thermal.md) §10.2), so a part names "a
 22 mm cut-out" and the hole table, the template and the DXF print the size the table gives. The text form of a hole

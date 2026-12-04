@@ -422,9 +422,9 @@ carrier-duct-in-sentence = duct { $p0 }
 
 hole-error-no-number = Give the size in millimetres, as 4.5 or 22.
 hole-error-not-a-screw = "{ $p0 }" is no screw size: type one of { $p1 }.
-hole-error-not-a-cutout = "{ $p0 }" is no cut-out: type one of { $p1 } mm.
+hole-error-not-a-cutout = "{ $p0 }" is no round cut-out: type one of { $p1 } mm.
 hole-error-not-a-gland = "{ $p0 }" is no gland thread: type one of { $p1 }.
-hole-error-not-rect = "{ $p0 }" is no rectangle: type width × height, then R and the corner radius if it has one, as 92 × 92 R 2.
+hole-error-not-rect = "{ $p0 }" is no rectangular cut-out: type width × height, then R and the corner radius if it has one, as 92 × 92 R 2.
 hole-error-not-positive = A size must be greater than 0 mm.
 
 ## How a hole is made and what it is (doc 13 §9.2)
@@ -432,15 +432,15 @@ hole-error-not-positive = A size must be greater than 0 mm.
 made-tap = Ø { $p0 }, tap { $p1 }
 hole-what-round = Hole Ø { $p0 }
 hole-what-fixing = Fixing { $p0 }
-hole-what-cutout = Cut-out { $p0 }
+hole-what-cutout = Round cut-out { $p0 }
 hole-what-gland = Gland { $p0 }
-hole-what-rect = Rectangle { $p0 } × { $p1 }
+hole-what-rect = Rectangular cut-out { $p0 } × { $p1 }
 corner-in-sentence-bottom-left = bottom-left
 corner-in-sentence-bottom-right = bottom-right
 corner-in-sentence-top-left = top-left
 corner-in-sentence-top-right = top-right
-hole-table-heading = { $p0 }, page { $p1 }, { $p2 }, measured from the { $p3 } corner
-hole-table-heading-sized = { $p0 } { $p1 } mm, page { $p2 }, { $p3 }, measured from the { $p4 } corner
+hole-table-heading = { $p0 }, page { $p1 }, { $p2 }, centres measured from the { $p3 } corner
+hole-table-heading-sized = { $p0 } { $p1 } mm, page { $p2 }, { $p3 }, centres measured from the { $p4 } corner
 
 ## Where a device stands (doc 13 §6.1)
 
