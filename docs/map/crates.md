@@ -823,8 +823,8 @@ The PLC exchange (doc 10 §4): what a configuration project exchanges with PLC s
 | `src/instrument.rs` |  | The instrument list (doc 10 §4.7, FR-PLC-050): rows of tag, description, signal type, range, field location and preferred station, read from a table, and the spare channels they are given. |
 | `src/lib.rs` |  | The PLC exchange (doc 10 §4): what a configuration project exchanges with PLC software, and how a file that comes back is matched and merged. |
 | `src/merge.rs` |  | Matching a foreign image to the project and the per-field three-way merge (doc 10 §4.4, FR-PLC-032, FR-PLC-033). |
-| `src/plcopen.rs` |  | The PLCopen XML writer (doc 10 §4.6, FR-PLC-037): one global variable list [`GVL`] per configuration project, in the namespace of TC6 v2.01, with one variable per channel with a determined symbol and an address. |
-| `src/tia.rs` |  | The TIA Portal "PLC Tags" table (doc 10 §4.5, FR-PLC-036): the rows of the sheet [`SHEET`] with exactly the columns [`COLUMNS`], one row per channel with a determined symbol and an address. |
+| `src/plcopen.rs` |  | The PLCopen XML writer (doc 10 §4.6, FR-PLC-037): one global variable list [`GVL`] per configuration project, in the namespace of TC6 v2.01, with one variable per tag of the image: a channel with a determined symbol and an address, and a connected channel without a symbol, named by its IEC address (`IX0_1`). |
+| `src/tia.rs` |  | The TIA Portal "PLC Tags" table (doc 10 §4.5, FR-PLC-036): the rows of the sheet [`SHEET`] with exactly the columns [`COLUMNS`], one row per tag of the image: a channel with a determined symbol and an address, and a connected channel without a symbol, named by its address (`I0_1`). |
 
 ## ew-plcaddr
 
