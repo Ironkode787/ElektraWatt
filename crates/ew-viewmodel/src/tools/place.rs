@@ -765,7 +765,9 @@ impl PlaceTool {
             }
             // At a wired terminal's clamp the stub lands on, its letter and side (doc 08 §6.3); an unwired terminal
             // turns to the wire, which its toast says.
-            if let ProposalTarget::Cp { function, idx, at, .. } = &p.target
+            if let ProposalTarget::Cp {
+                function, idx, at, ..
+            } = &p.target
                 && let Some(chip) = clamp_chip(&cx.page.tables, function.0, *idx)
             {
                 items.push(OverlayItem::Label {
@@ -1148,13 +1150,20 @@ impl Tool for PlaceTool {
     }
 }
 
-
 /// The chip at a terminal's clamp a proposal lands on (doc 08 §6.3): "b · field side", its letter and its side; `None`
 /// for a CP without a side or a letter, and for a terminal with no wire yet (it turns to its first wire).
 fn clamp_chip(tables: &PageTables, function: ew_api::output::Uuid, idx: u16) -> Option<String> {
-    let cp = tables.cps.iter().find(|c| c.function == function && c.idx == idx)?;
+    let cp = tables
+        .cps
+        .iter()
+        .find(|c| c.function == function && c.idx == idx)?;
     let side = cp.side?;
-    if tables.cps.iter().filter(|c| c.rep == cp.rep).all(|c| c.connections.is_empty()) {
+    if tables
+        .cps
+        .iter()
+        .filter(|c| c.rep == cp.rep)
+        .all(|c| c.connections.is_empty())
+    {
         return None;
     }
     let (_, letter) = cp.label.rsplit_once('/')?;

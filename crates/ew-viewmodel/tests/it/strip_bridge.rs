@@ -985,7 +985,11 @@ fn swap_sides_changes_the_clamps_and_moves_nothing() {
             .cps
             .iter()
             .filter(|c| c.label.starts_with("-X1021:5"))
-            .flat_map(|c| c.connections.iter().map(move |w| (w.to_string(), c.at, c.label.clone())))
+            .flat_map(|c| {
+                c.connections
+                    .iter()
+                    .map(move |w| (w.to_string(), c.at, c.label.clone()))
+            })
             .collect();
         v.sort();
         v
@@ -997,7 +1001,8 @@ fn swap_sides_changes_the_clamps_and_moves_nothing() {
     done(&mut s, "terminal.swap_sides", json!({}));
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one undo step");
     let after = ends(&s);
-    let places = |v: &[(String, (i64, i64), String)]| v.iter().map(|(w, at, _)| (w.clone(), *at)).collect::<Vec<_>>();
+    let places =
+        |v: &[(String, (i64, i64), String)]| v.iter().map(|(w, at, _)| (w.clone(), *at)).collect::<Vec<_>>();
     assert_eq!(places(&after), places(&before), "nothing moved");
     assert_ne!(after, before, "the wires changed clamp");
     done(&mut s, "edit.undo", json!({}));
@@ -1032,7 +1037,11 @@ fn a_terminal_turns_to_its_first_wire() {
         .find(|c| c.function.to_string() == t1 && c.side == Some("field"))
         .expect("a field-side clamp")
         .clone();
-    let button = cps.iter().find(|c| c.label == "-102S3:13").expect("the push button's CP").clone();
+    let button = cps
+        .iter()
+        .find(|c| c.label == "-102S3:13")
+        .expect("the push button's CP")
+        .clone();
     done(&mut s, "tool.wire", json!({}));
     cursor(&mut s, field.at);
     done(&mut s, "canvas.activate", json!({}));
@@ -1044,7 +1053,11 @@ fn a_terminal_turns_to_its_first_wire() {
         .find(|c| c.at == field.at && c.function.to_string() == t1)
         .expect("the clamp at the wire's end")
         .clone();
-    assert_eq!(landed.side, Some("internal"), "the wire landed on the internal side");
+    assert_eq!(
+        landed.side,
+        Some("internal"),
+        "the wire landed on the internal side"
+    );
     assert_eq!(landed.connections.len(), 1);
     let flip = |v: &[((i64, i64), Option<&'static str>)]| -> Vec<((i64, i64), Option<&'static str>)> {
         v.iter()
@@ -1052,16 +1065,34 @@ fn a_terminal_turns_to_its_first_wire() {
             .collect()
     };
     assert_eq!(sides(&s, &t1), flip(&before1), "terminal 1 turned, nothing moved");
-    assert_eq!(sides(&s, &t2), flip(&before2), "terminal 2 of its row turned with it");
-    let said = s.notifications().entries().map(|n| n.shown().to_owned()).collect::<Vec<_>>().join("\n");
+    assert_eq!(
+        sides(&s, &t2),
+        flip(&before2),
+        "terminal 2 of its row turned with it"
+    );
+    let said = s
+        .notifications()
+        .entries()
+        .map(|n| n.shown().to_owned())
+        .collect::<Vec<_>>()
+        .join("\n");
     assert!(
-        said.contains("The terminal turned to its first wire, which is on ") && said.contains("its cabinet side."),
+        said.contains("The terminal turned to its first wire, which is on ")
+            && said.contains("its cabinet side."),
         "{said}"
     );
     // One undo takes the wire and the turn back.
     done(&mut s, "edit.undo", json!({}));
-    assert_eq!((sides(&s, &t1), sides(&s, &t2)), (before1.clone(), before2.clone()));
-    assert!(tables(&s).cps.iter().all(|c| c.function.to_string() != t1 || c.connections.is_empty()));
+    assert_eq!(
+        (sides(&s, &t1), sides(&s, &t2)),
+        (before1.clone(), before2.clone())
+    );
+    assert!(
+        tables(&s)
+            .cps
+            .iter()
+            .all(|c| c.function.to_string() != t1 || c.connections.is_empty())
+    );
     done(&mut s, "edit.redo", json!({}));
     assert_eq!(sides(&s, &t1), flip(&before1));
     // A wired terminal does not turn again.
@@ -1071,7 +1102,12 @@ fn a_terminal_turns_to_its_first_wire() {
         .find(|c| c.function.to_string() == t1 && c.side == Some("field"))
         .expect("the other clamp")
         .clone();
-    let button2 = tables(&s).cps.iter().find(|c| c.label == "-102S3:14").expect("the other CP").clone();
+    let button2 = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.label == "-102S3:14")
+        .expect("the other CP")
+        .clone();
     cursor(&mut s, other.at);
     done(&mut s, "canvas.activate", json!({}));
     cursor(&mut s, button2.at);
@@ -1089,9 +1125,19 @@ fn the_stub_at_a_wired_terminal_names_its_clamp_and_side() {
     let reps = partless_strip(&mut s, 1);
     let t1 = function_of(&reps[0]);
     let clamp = |s: &ShellModel, side: &str| {
-        tables(s).cps.iter().find(|c| c.function.to_string() == t1 && c.side == Some(side)).cloned().expect("a clamp")
+        tables(s)
+            .cps
+            .iter()
+            .find(|c| c.function.to_string() == t1 && c.side == Some(side))
+            .cloned()
+            .expect("a clamp")
     };
-    let button = tables(&s).cps.iter().find(|c| c.label == "-102S3:13").cloned().expect("the push button's CP");
+    let button = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.label == "-102S3:13")
+        .cloned()
+        .expect("the push button's CP");
     // Wired: its first wire to the push button, on the clamp that faces it.
     done(&mut s, "tool.wire", json!({}));
     let first = clamp(&s, "field").at;
@@ -1102,7 +1148,11 @@ fn the_stub_at_a_wired_terminal_names_its_clamp_and_side() {
     done(&mut s, "ui.dismiss", json!({}));
     let free = clamp(&s, "field");
     assert!(free.connections.is_empty(), "the field side is free");
-    done(&mut s, "place.pick", json!({"symbol": "ew.iec.contact-no@qet10", "letter": "K"}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"symbol": "ew.iec.contact-no@qet10", "letter": "K"}),
+    );
     let chips = |s: &ShellModel| -> Vec<String> {
         s.tool_overlay()
             .labels()
@@ -1117,6 +1167,10 @@ fn the_stub_at_a_wired_terminal_names_its_clamp_and_side() {
         let c = chips(&s);
         (!c.is_empty()).then_some(c)
     });
-    let letter = free.label.rsplit_once('/').map(|(_, l)| l.to_owned()).expect("a lettered clamp");
+    let letter = free
+        .label
+        .rsplit_once('/')
+        .map(|(_, l)| l.to_owned())
+        .expect("a lettered clamp");
     assert_eq!(found, Some(vec![format!("{letter} \u{b7} field side")]));
 }

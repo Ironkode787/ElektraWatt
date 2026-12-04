@@ -52,7 +52,11 @@ impl Command for SwapTerminalSides {
             for f in tx.functions_of_device(*t) {
                 let cps = q.get::<FunctionCps>(f);
                 let side = |s: Side| -> Vec<u16> {
-                    let mut v: Vec<u16> = cps.iter().filter(|c| c.side == Some(s.clone())).map(|c| c.idx).collect();
+                    let mut v: Vec<u16> = cps
+                        .iter()
+                        .filter(|c| c.side == Some(s.clone()))
+                        .map(|c| c.idx)
+                        .collect();
                     v.sort_unstable();
                     v
                 };
@@ -83,7 +87,11 @@ impl Command for SwapTerminalSides {
                         .map(|c| PinMapEntry {
                             symbol_cp: c.symbol_cp,
                             function: c.function,
-                            idx: if c.function == f { other(c.idx).unwrap_or(c.idx) } else { c.idx },
+                            idx: if c.function == f {
+                                other(c.idx).unwrap_or(c.idx)
+                            } else {
+                                c.idx
+                            },
                             extra: Default::default(),
                         })
                         .collect();

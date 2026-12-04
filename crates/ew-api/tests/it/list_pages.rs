@@ -696,11 +696,8 @@ fn a_strip_without_a_wire_is_said_by_its_setting() {
     });
     unwire(&mut s, "-X1011", None);
     let notes = reading(&s, true);
-    for words in [
-        "On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.",
-    ] {
-        assert!(says(&notes, words), "{words}: {notes:#?}");
-    }
+    let words = "On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.";
+    assert!(says(&notes, words), "{words}: {notes:#?}");
 }
 
 /// A strip whose field lies on Side 1 of one terminal and on Side 2 of another says that its field side differs per

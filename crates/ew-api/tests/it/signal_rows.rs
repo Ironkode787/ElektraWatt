@@ -37,7 +37,8 @@ fn a_traced_signal_shows_its_way_from_each_station() {
     let (channel, way) = ways
         .iter()
         .find(|(_, w)| {
-            w.iter().any(|x| matches!(x, ew_derive::WayStation::Terminal { .. }))
+            w.iter()
+                .any(|x| matches!(x, ew_derive::WayStation::Terminal { .. }))
                 && w.iter().any(|x| matches!(x, ew_derive::WayStation::Core { .. }))
         })
         .map(|(c, w)| (*c, w.clone()))
@@ -57,19 +58,31 @@ fn a_traced_signal_shows_its_way_from_each_station() {
     }
     drop(q);
     let words = |rows: &[(String, String, bool)]| -> Vec<String> {
-        rows.iter().map(|(k, t, _)| format!("{} {t}", k.rsplit("derived.signal.").next().unwrap())).collect()
+        rows.iter()
+            .map(|(k, t, _)| format!("{} {t}", k.rsplit("derived.signal.").next().unwrap()))
+            .collect()
     };
     let first = signal(&s, &[from[0]]);
     assert_eq!(
         words(&first),
-        ["channel I0.1 · -104A1-A1:2", "wire 104.5", "terminal -X1041:2/a", "cable_core -104W1 BK", "device -104B1:14"],
+        [
+            "channel I0.1 · -104A1-A1:2",
+            "wire 104.5",
+            "terminal -X1041:2/a",
+            "cable_core -104W1 BK",
+            "device -104B1:14"
+        ],
         "{first:?}"
     );
     // From every station the same way, the row of what is selected plain and every other a link.
     for (k, target) in from.iter().enumerate() {
         let rows = signal(&s, &[*target]);
         assert_eq!(words(&rows), words(&first), "from station {k}");
-        assert_eq!(rows.iter().filter(|r| !r.2).count(), 1, "one plain row from station {k}: {rows:?}");
+        assert_eq!(
+            rows.iter().filter(|r| !r.2).count(),
+            1,
+            "one plain row from station {k}: {rows:?}"
+        );
         assert!(!rows[k].2, "the selected station {k} is plain: {rows:?}");
     }
 }

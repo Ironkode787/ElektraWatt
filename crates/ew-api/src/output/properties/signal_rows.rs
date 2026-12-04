@@ -21,7 +21,10 @@ pub(super) fn signal_rows(
     connection: Option<Id<Connection>>,
     channel: Option<Id<Channel>>,
 ) -> Vec<Built> {
-    let Some(way) = ew_derive::ways_of(q, device, connection, channel).into_iter().next() else {
+    let Some(way) = ew_derive::ways_of(q, device, connection, channel)
+        .into_iter()
+        .next()
+    else {
         return Vec::new();
     };
     let device_of = |pin: &ew_derive::CpRef| q.functions().get(pin.function).and_then(|f| f.device);
@@ -35,7 +38,10 @@ pub(super) fn signal_rows(
     };
     // A station's place: the page of its drawing, what to select there and the pin to land on.
     let at_pin = |pin: &ew_derive::CpRef| {
-        let rep = q.idx().reps_of_function(pin.function).find_map(|r| q.reps().get(r).map(|x| (r, x.page)));
+        let rep = q
+            .idx()
+            .reps_of_function(pin.function)
+            .find_map(|r| q.reps().get(r).map(|x| (r, x.page)));
         rep.map(|(r, page)| {
             serde_json::json!({ "page": page.as_uuid().to_string(), "select": [r.as_uuid().to_string()],
                 "pin": [pin.function.as_uuid().to_string(), pin.idx] })
@@ -63,10 +69,23 @@ pub(super) fn signal_rows(
     let mut out = Vec::new();
     for station in &way {
         let (name, text, place, here) = match station {
-            WayStation::Channel { channel: ch, pin, address } => {
+            WayStation::Channel {
+                channel: ch,
+                pin,
+                address,
+            } => {
                 let pin_text = cp_label(q, *pin);
-                let text = if address.is_empty() { pin_text } else { format!("{address} \u{b7} {pin_text}") };
-                ("signal.channel".to_owned(), text, at_pin(pin), channel == Some(*ch))
+                let text = if address.is_empty() {
+                    pin_text
+                } else {
+                    format!("{address} \u{b7} {pin_text}")
+                };
+                (
+                    "signal.channel".to_owned(),
+                    text,
+                    at_pin(pin),
+                    channel == Some(*ch),
+                )
             }
             WayStation::Wire { wire, number } => {
                 w += 1;
@@ -75,7 +94,12 @@ pub(super) fn signal_rows(
             }
             WayStation::Terminal { pin } => {
                 t += 1;
-                (name("terminal", t - 1, terminals), cp_label(q, *pin), at_pin(pin), device.is_some() && device_of(pin) == device)
+                (
+                    name("terminal", t - 1, terminals),
+                    cp_label(q, *pin),
+                    at_pin(pin),
+                    device.is_some() && device_of(pin) == device,
+                )
             }
             WayStation::Core { wire, core } => {
                 c += 1;
@@ -84,11 +108,19 @@ pub(super) fn signal_rows(
                     .get(*core)
                     .map(|k| format!("{} {}", ew_derive::short_tag(q, k.cable), k.core.as_str()))
                     .unwrap_or_default();
-                (name("cable_core", c - 1, cores), text, at_wire(*wire), carries(*wire))
+                (
+                    name("cable_core", c - 1, cores),
+                    text,
+                    at_wire(*wire),
+                    carries(*wire),
+                )
             }
-            WayStation::Device { pin } => {
-                ("signal.device".to_owned(), cp_label(q, *pin), at_pin(pin), device.is_some() && device_of(pin) == device)
-            }
+            WayStation::Device { pin } => (
+                "signal.device".to_owned(),
+                cp_label(q, *pin),
+                at_pin(pin),
+                device.is_some() && device_of(pin) == device,
+            ),
         };
         // What is selected is plain; every other station a link to its place.
         let (ty, json) = match place.filter(|_| !here) {

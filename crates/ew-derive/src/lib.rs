@@ -86,8 +86,6 @@ mod names;
 mod nets;
 mod note;
 mod numbering;
-mod terminal_side;
-mod signal_way;
 mod own_values;
 mod pages;
 pub mod part_fields;
@@ -102,11 +100,13 @@ mod q;
 mod query;
 mod rework;
 mod settings;
+mod signal_way;
 mod stitch;
 mod strip_assembly;
 mod strip_bridges;
 mod structure;
 mod tag;
+mod terminal_side;
 pub mod text;
 mod text_frame;
 mod title_block;
@@ -246,10 +246,9 @@ pub use settings::{
     DrawingSettingsQ, Member, SettingsIssue, SettingsMember, TextStyles,
     check_member as check_settings_member, company_codes, text_styles,
 };
+pub use signal_way::{WayStation, signal_ways, ways_of};
 pub use stitch::{EdgeKind, IpInfo, Level, PairMode, ShortSource, StitchGraph, StitchGraphQ};
 pub use strip_assembly::{AssemblyItem, AssemblyItemKind, OnRail, StripAssembly, assembly_rows};
-pub use signal_way::{WayStation, signal_ways, ways_of};
-pub use terminal_side::{StripSides, strip_sides, wanted_side};
 pub use strip_bridges::{BridgeGroup, StripBridges, bridge_designations, bridge_groups};
 pub use structure::{
     DevicesByStructure, PageDisplayStructure, PageStructure, ResolvedSlot, ResolvedStructure, SlotSource,
@@ -259,6 +258,7 @@ pub use tag::{
     DeviceTag, DisplayedTag, MainFunction, MainRep, MainRepRows, Tag, TagSource, cable_core_page,
     level_short_tag, main_rep_with, numbering_format, rep_level, rule_product, short_tag, tag_against,
 };
+pub use terminal_side::{StripSides, strip_sides, wanted_side};
 // How a value of the domain is printed.
 pub use labels::{
     GENERIC_PROFILE, LabelColumn, LabelRecord, LabelRows, LabelSet, LabelTarget, label_profile,

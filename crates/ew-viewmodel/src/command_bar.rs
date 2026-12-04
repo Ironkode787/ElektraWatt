@@ -428,9 +428,12 @@ pub const SPLITS: &[(&str, &[&str])] = &[
     ("plc.new_station", &["plc.new_station", "parts.new"]),
 ];
 
-/// The menu buttons whose button is an action of their own: the action, then the entries of its menu, each with the
-/// label the menu gives it (`None`: the action's own). Renumber on the Draw tab holds everything about numbers.
-pub const MENUS: &[(&str, &[(&str, Option<&str>)])] = &[(
+/// One entry of a menu button's menu: the action and the label the menu gives it (`None`: the action's own).
+pub type MenuEntry = (&'static str, Option<&'static str>);
+
+/// The menu buttons whose button is an action of their own: the action, then the entries of its menu. Renumber on the
+/// Draw tab holds everything about numbers.
+pub const MENUS: &[(&str, &[MenuEntry])] = &[(
     "devices.renumber",
     &[
         ("devices.renumber", Some("renumber-menu-devices")),

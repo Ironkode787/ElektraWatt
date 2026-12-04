@@ -427,7 +427,10 @@ fn a_copy_prints_the_wire_numbers_of_the_original() {
         };
         let preview = copy.preview(&cmd).expect("the preview");
         let (_, changed, _) = copy.renumber_wires_counts(&preview).expect("its counts");
-        assert_eq!(changed, 0, "seed {seed}: the copy's numbers stand in its drawing order");
+        assert_eq!(
+            changed, 0,
+            "seed {seed}: the copy's numbers stand in its drawing order"
+        );
     }
 }
 

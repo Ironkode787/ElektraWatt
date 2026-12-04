@@ -40,7 +40,10 @@ fn a_channel_row_lands_on_its_pin() {
     let half_width = c.pane().0 / 2.0 * 352_777.8 / c.zoom();
     let centre = c.centre();
     assert_eq!(centre.1, pin.1, "the view centred on it");
-    assert!(((centre.0 - pin.0) as f64).abs() < half_width, "{centre:?} {pin:?}");
+    assert!(
+        ((centre.0 - pin.0) as f64).abs() < half_width,
+        "{centre:?} {pin:?}"
+    );
     let selected: Vec<_> = s.selection().items.iter().map(|e| e.0).collect();
     assert_eq!(selected, open.select, "the card selected");
     assert!(!selected.is_empty());
@@ -57,7 +60,13 @@ fn a_signal_row_goes_to_its_station() {
     let text = s
         .properties()
         .sheet()
-        .and_then(|sh| sh.sections.iter().flat_map(|x| &x.rows).find(|r| r.key == key).map(|r| r.key.clone()))
+        .and_then(|sh| {
+            sh.sections
+                .iter()
+                .flat_map(|x| &x.rows)
+                .find(|r| r.key == key)
+                .map(|r| r.key.clone())
+        })
         .expect("the Signal group's Device row");
     done(&mut s, "props.follow", json!({ "row": text }));
     let t = tables(&s);
@@ -68,7 +77,11 @@ fn a_signal_row_goes_to_its_station() {
         .expect("the sensor's pin on the page")
         .clone();
     let c = s.canvas().expect("a page");
-    assert_eq!(c.arrival().map(|a| a.0), Some(sensor.at), "ringed at the sensor's pin");
+    assert_eq!(
+        c.arrival().map(|a| a.0),
+        Some(sensor.at),
+        "ringed at the sensor's pin"
+    );
     let selected: Vec<_> = s.selection().items.iter().map(|e| e.0).collect();
     assert_eq!(selected, [sensor.rep], "the sensor selected");
 }

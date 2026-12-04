@@ -634,24 +634,23 @@ fn a_bridge_that_passes_terminals_says_so_on_the_papers() {
                 .filter_map(|c| q.connections().get(*c))
                 .flat_map(|c| [c.a.clone(), c.b.clone()])
                 .find_map(|e| match e {
-                    ew_schema::Endpoint::Cp(f, i) if q.functions().get(f).and_then(|f| f.device) == Some(t) => {
+                    ew_schema::Endpoint::Cp(f, i)
+                        if q.functions().get(f).and_then(|f| f.device) == Some(t) =>
+                    {
                         Some(json!({"cp": {"function": f.to_string(), "idx": i}}))
                     }
                     _ => None,
                 })
                 .expect("a bridge end")
         };
-        let kind = serde_json::to_value(&q.connections().get(g.connections[0]).expect("a bridge").kind).unwrap();
+        let kind =
+            serde_json::to_value(&q.connections().get(g.connections[0]).expect("a bridge").kind).unwrap();
         let targets: Vec<Value> = g
             .connections
             .iter()
             .map(|c| json!({"kind": "connection", "id": c.to_string()}))
             .collect();
-        (
-            (targets, kind),
-            end(g.terminals[0]),
-            end(g.terminals[3]),
-        )
+        ((targets, kind), end(g.terminals[0]), end(g.terminals[3]))
     };
     let ((targets, kind), first, last) = (connections, first, last);
     for cmd in [
@@ -676,5 +675,8 @@ fn a_bridge_that_passes_terminals_says_so_on_the_papers() {
     assert!(wires.contains("terminals 1 and 4, over 2, 3"), "{wires}");
     let assembly = export(&q, "assembly_list").csv;
     assert!(assembly.contains("1 and 4, over 2, 3"), "{assembly}");
-    assert!(assembly.contains("2 poles in 4 places · no contact at 2, 3"), "{assembly}");
+    assert!(
+        assembly.contains("2 poles in 4 places · no contact at 2, 3"),
+        "{assembly}"
+    );
 }

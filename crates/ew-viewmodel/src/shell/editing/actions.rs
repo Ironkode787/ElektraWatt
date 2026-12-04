@@ -941,7 +941,9 @@ impl ShellModel {
             .filter(|c| !before.connections.iter().any(|b| b.id == c.id))
             .map(|c| c.id)
             .collect();
-        let Some(project) = self.project.as_ref() else { return };
+        let Some(project) = self.project.as_ref() else {
+            return;
+        };
         if new.is_empty() {
             return;
         }
@@ -963,8 +965,14 @@ impl ShellModel {
         // The canvas shows the turn (the end of the dispatch synchronised it before this commit).
         self.sync_views();
         // The step's toast says it: the clamp the first wire is on now and its side.
-        let Some(now) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else { return };
-        let turned = |rep: Uuid| now.reps.iter().any(|r| r.id == rep && r.device.is_some_and(|d| turn.contains(&d)));
+        let Some(now) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
+            return;
+        };
+        let turned = |rep: Uuid| {
+            now.reps
+                .iter()
+                .any(|r| r.id == rep && r.device.is_some_and(|d| turn.contains(&d)))
+        };
         let Some(landed) = now
             .cps
             .iter()
@@ -974,7 +982,10 @@ impl ShellModel {
         };
         let text = strings::format(
             key!("toast-terminal-turned"),
-            &[&crate::describe::pin_in_sentence(&landed.label), landed.side.unwrap_or_default()],
+            &[
+                &crate::describe::pin_in_sentence(&landed.label),
+                landed.side.unwrap_or_default(),
+            ],
         );
         if self.notes.newest_serial() > self.tools.notes_before {
             self.notes.extend_newest(text, None);

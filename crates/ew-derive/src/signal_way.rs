@@ -73,14 +73,19 @@ pub fn signal_ways(q: &Q) -> BTreeMap<Id<Channel>, Vec<WayStation>> {
             let mut way = vec![WayStation::Channel {
                 channel: row.channel,
                 pin: start,
-                address: crate::channel_address(&row.address).unwrap_or_default().to_owned(),
+                address: crate::channel_address(&row.address)
+                    .unwrap_or_default()
+                    .to_owned(),
             }];
             for step in steps {
                 way.push(match step {
                     Step::Wire(i) => {
                         let r = &records[i];
                         match r.wire.core {
-                            Some(core) => WayStation::Core { wire: r.wire.id, core },
+                            Some(core) => WayStation::Core {
+                                wire: r.wire.id,
+                                core,
+                            },
                             None => WayStation::Wire {
                                 wire: r.wire.id,
                                 number: r.number.clone(),
@@ -137,7 +142,13 @@ enum Step {
 
 /// The shortest walk from `start` to `end` along wires and through the terminals `passed` (from one clamp of a
 /// terminal to another of its function), as its steps; `None` where none joins them.
-fn walk(q: &Q, at: &BTreeMap<CpRef, Vec<(usize, CpRef)>>, start: CpRef, end: CpRef, passed: &[CpRef]) -> Option<Vec<Step>> {
+fn walk(
+    q: &Q,
+    at: &BTreeMap<CpRef, Vec<(usize, CpRef)>>,
+    start: CpRef,
+    end: CpRef,
+    passed: &[CpRef],
+) -> Option<Vec<Step>> {
     let through: Vec<_> = passed.iter().map(|p| p.function).collect();
     let mut came: BTreeMap<CpRef, (CpRef, Option<usize>)> = BTreeMap::from([(start, (start, None))]);
     let mut queue = VecDeque::from([start]);
@@ -145,14 +156,26 @@ fn walk(q: &Q, at: &BTreeMap<CpRef, Vec<(usize, CpRef)>>, start: CpRef, end: CpR
         if cp == end {
             break;
         }
-        let mut next: Vec<(CpRef, Option<usize>)> =
-            at.get(&cp).into_iter().flatten().map(|(i, o)| (*o, Some(*i))).collect();
+        let mut next: Vec<(CpRef, Option<usize>)> = at
+            .get(&cp)
+            .into_iter()
+            .flatten()
+            .map(|(i, o)| (*o, Some(*i)))
+            .collect();
         if through.contains(&cp.function) {
             next.extend(
                 q.get::<crate::FunctionCps>(cp.function)
                     .iter()
                     .filter(|c| c.idx != cp.idx)
-                    .map(|c| (CpRef { function: cp.function, idx: c.idx }, None)),
+                    .map(|c| {
+                        (
+                            CpRef {
+                                function: cp.function,
+                                idx: c.idx,
+                            },
+                            None,
+                        )
+                    }),
             );
         }
         for (n, by) in next {

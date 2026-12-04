@@ -9,8 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_ids::Id;
 use ew_schema::{Device, Endpoint, Side};
 
-use crate::{FunctionCps, Q, WireRecordSet};
 use crate::layout::location_of;
+use crate::{FunctionCps, Q, WireRecordSet};
 
 /// The side of `terminal` that a wire from it to `other` wants (doc 08 §6.3): the strip's internal side when the
 /// device at `other` has the strip's location (both none counts), its field side when both have a location and they

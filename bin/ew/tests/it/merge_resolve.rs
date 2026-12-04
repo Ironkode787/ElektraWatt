@@ -78,7 +78,7 @@ fn ew_check_release_reports_ew_core_011_once_as_an_open_error() {
         [(
             "error".to_owned(),
             "open".to_owned(),
-            "connection from -X1031:SH/a to -103M1:PE on folio 103: ours and theirs differ in overrides.colour"
+            "connection from -X1031:SH/b to -103M1:PE on folio 103: ours and theirs differ in overrides.colour"
                 .to_owned()
         )]
     );

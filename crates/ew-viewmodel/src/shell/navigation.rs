@@ -1104,8 +1104,12 @@ impl ShellModel {
             let Some(page) = uuid(&json["page"]).map(|p| PageId(Destination::Page(p))) else {
                 return Outcome::refused(key!("reason-nav-not-placed"));
             };
-            let select: Vec<ew_api::output::Uuid> =
-                json["select"].as_array().into_iter().flatten().filter_map(uuid).collect();
+            let select: Vec<ew_api::output::Uuid> = json["select"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(uuid)
+                .collect();
             let pin = uuid(&json["pin"][0]).zip(json["pin"][1].as_u64().and_then(|i| u16::try_from(i).ok()));
             let Some(g) = self.area.as_ref().map(|a| a.focused) else {
                 return Outcome::Done;
@@ -1355,7 +1359,13 @@ impl ShellModel {
     /// Go to a thing's place (doc 16 §3.5), the one landing of every Go to: group `g` shows `page` as a jump, the view
     /// centred on the connection point `pin` (function, index; a channel's pin on its card) or else on the middle of
     /// `records` drawn there, with the arrival ring, and `records` selected. One back-history entry.
-    pub(super) fn land(&mut self, g: usize, page: PageId, records: &[ew_api::output::Uuid], pin: Option<(ew_api::output::Uuid, u16)>) {
+    pub(super) fn land(
+        &mut self,
+        g: usize,
+        page: PageId,
+        records: &[ew_api::output::Uuid],
+        pin: Option<(ew_api::output::Uuid, u16)>,
+    ) {
         self.jump_to(g, page);
         let at = self.canvas_of(g).and_then(|c| {
             let t = &c.page().tables;
@@ -1376,7 +1386,9 @@ impl ShellModel {
                         .flat_map(|c| c.polyline.iter().copied()),
                 );
             let (x0, y0, x1, y1) = points.fold(None, |b: Option<(i64, i64, i64, i64)>, (x, y)| {
-                Some(b.map_or((x, y, x, y), |(a, b, c, d)| (a.min(x), b.min(y), c.max(x), d.max(y))))
+                Some(b.map_or((x, y, x, y), |(a, b, c, d)| {
+                    (a.min(x), b.min(y), c.max(x), d.max(y))
+                }))
             })?;
             Some((x0 + (x1 - x0) / 2, y0 + (y1 - y0) / 2))
         });
@@ -1388,7 +1400,11 @@ impl ShellModel {
         // The page change resets the tool now, not after the selection is set.
         self.sync_tool_context();
         let items = records.iter().map(|u| EntityRef(*u)).collect();
-        if self.tools.selection.apply(&crate::tools::SelectionChange::Replace(items)) {
+        if self
+            .tools
+            .selection
+            .apply(&crate::tools::SelectionChange::Replace(items))
+        {
             self.announce_selection();
         }
     }

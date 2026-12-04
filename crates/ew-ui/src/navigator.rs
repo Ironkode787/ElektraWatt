@@ -1146,7 +1146,11 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
                 // A station's row carries its Station view button, always shown (doc 10-window, the PLC navigator).
                 if kind == NavKind::Plc
                     && row.role == ew_viewmodel::navigators::NavRole::Station.word()
-                    && let Some(station) = row.key.rsplit('/').next().and_then(|s| s.strip_prefix("station:"))
+                    && let Some(station) = row
+                        .key
+                        .rsplit('/')
+                        .next()
+                        .and_then(|s| s.strip_prefix("station:"))
                 {
                     let label = strings::text(key!("nav-station-view"));
                     let button = ui.add(egui::Button::new(
