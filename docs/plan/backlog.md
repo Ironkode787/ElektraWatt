@@ -101,6 +101,8 @@ Rows for M4, manufacturing and the 2D/3D panel ([ROADMAP.md](../../ROADMAP.md)).
 - FT-2476 `ew-api`: A cable gland's Properties show its Hole section without the Gland row of the design (mock-up v4 of the third fix round's cabinet design: the gland's part, "proposed for 11 mm" when the program chose it by the cable's diameter); the part is in the order list's rows only.
 - FT-2477 `ew-viewmodel`: The toast of Order list where parts lack an order number offers Parts, which opens on no part: Parts cannot narrow its list to a set of parts, so the parts that lack one are found by their empty cells, each a link to the part's Order number.
 - FT-2478 `ew-api, ew-commands`: Two PLC channels of one module with the same number (data that bypassed the `v5(module, "channel", number)` rule) both take `v5(new module, number)` in a project made from a basic project, a paste, a copy of pages or a macro, so their IDs collide in the copy.
+- FT-2489 `ew-ui`: Properties draws its own cell editor beside `paint_cell_editor`, with another inset and text margin. One editor for every grid of the window, its look chosen from two pictures.
+- FT-2490 `ew-api`: The technical-data rows of a device are not shown for several devices selected. They should show where the selected devices declare the same values, reading "varies" where they differ, and a value typed is given to all.
 
 ## M5
 
