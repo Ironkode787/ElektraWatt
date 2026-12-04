@@ -64,7 +64,8 @@ pixels apart (a card's or a strip's row) a click a little off takes the neighbou
 
 **What the system does for you.** You have no file dialog of your own: when the program asks the system for a folder or
 a file name, the answer is given for you, always inside your work folder. A new, opened or saved project is the folder
-`project`; an exported PDF is `project.pdf`; a file to open (an import, an image, an archive) is the one an
+`project`; a file to save takes the name the program proposes, as a person who keeps it (an exported PDF the
+drawings' name, a list the drawing's and the list's name); a file to open (an import, an image, an archive) is the one an
 `answer_open` named before it (each names one file, for one choice), and without one the choice is cancelled; an
 import from PLC software takes the file you exported to PLC software before (without one it is cancelled); a link to a
 web page does not open. A finding cannot be waived in a run: the program takes a waiver from a person at the window only. You have no clipboard from outside the program, cannot drop files on the window and cannot resize it.

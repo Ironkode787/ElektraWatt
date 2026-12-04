@@ -1112,11 +1112,16 @@ fn the_image_hint_follows_the_file_answer_without_a_pointer_move() {
 struct ThreadedImage(std::path::PathBuf);
 
 impl ew_ui::app::Platform for ThreadedImage {
-    fn pick(&mut self, _: ew_viewmodel::shell::Prompt) -> ew_ui::app::Pick {
+    fn pick(&mut self, _: ew_viewmodel::shell::Prompt, _: Option<String>) -> ew_ui::app::Pick {
         panic!("a threaded platform is asked through start_pick");
     }
 
-    fn start_pick(&mut self, _: ew_viewmodel::shell::Prompt, ctx: &egui::Context) -> ew_ui::app::PickReply {
+    fn start_pick(
+        &mut self,
+        _: ew_viewmodel::shell::Prompt,
+        _: Option<String>,
+        ctx: &egui::Context,
+    ) -> ew_ui::app::PickReply {
         let path = self.0.clone();
         ew_ui::app::PickReply::Later(
             ew_ui::app::spawn_pick(ctx, move || ew_ui::app::Pick::Path(path)).unwrap(),

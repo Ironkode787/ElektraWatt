@@ -692,6 +692,9 @@ pub struct PromptRequest {
     pub param: &'static str,
     /// The other parameters of the action (the `discard` of an Open that already passed the dialog).
     pub params: Value,
+    /// The file name a save dialog proposes where the action knows one (a list's, the project's drawings', as the
+    /// package names them); `None`: the prompt's own ([`Prompt::spec`]).
+    pub file_name: Option<String>,
 }
 
 /// The command palette, while it is open.
@@ -2222,10 +2225,26 @@ impl ShellModel {
                     prompt,
                     param,
                     params: Value::Object(rest),
+                    file_name: None,
                 });
                 Outcome::Done
             }
         }
+    }
+
+    /// A missing path of a file to write: as [`Self::need_path`], its save dialog proposing `name`.
+    fn need_path_named(
+        &mut self,
+        action: &'static str,
+        prompt: Prompt,
+        p: &Map<String, Value>,
+        name: String,
+    ) -> Outcome {
+        let out = self.need_path(action, prompt, "path", p);
+        if let Some(request) = &mut self.prompt {
+            request.file_name = Some(name);
+        }
+        out
     }
 
     /// A record named by parameter `name`: its UUID, or a reference (`tag:-201U1`, `id:<uuid>`).

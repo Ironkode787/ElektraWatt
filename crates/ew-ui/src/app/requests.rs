@@ -79,7 +79,10 @@ impl App {
             let Some(request) = self.shell.take_prompt() else {
                 return;
             };
-            match self.platform.start_pick(request.prompt, ctx) {
+            match self
+                .platform
+                .start_pick(request.prompt, request.file_name.clone(), ctx)
+            {
                 PickReply::Now(pick) => self.answer_prompt(ctx, request, pick),
                 PickReply::Later(rx) => self.pending_pick = Some((request, rx)),
             }

@@ -660,7 +660,11 @@ impl ShellModel {
             Ok(None) => {
                 let mut rest = p.clone();
                 rest.insert("replace".to_owned(), Value::Bool(true));
-                return self.need_path("file.export_pdf", Prompt::SavePdf, "path", &rest);
+                let name = self.project_session().map(ew_api::Session::drawings_file_name);
+                return match name {
+                    Some(name) => self.need_path_named("file.export_pdf", Prompt::SavePdf, &rest, name),
+                    None => self.need_path("file.export_pdf", Prompt::SavePdf, "path", &rest),
+                };
             }
         };
         let (replace, wait) = match (bool_param(p, "replace", false), bool_param(p, "wait", true)) {

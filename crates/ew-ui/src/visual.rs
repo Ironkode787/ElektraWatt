@@ -235,7 +235,8 @@ fn hundredths(text: &str) -> Option<u32> {
 }
 
 /// The file dialogs answered without a dialog: bare names in the working directory (the run's `work/`;
-/// a test names its own folder): a project `project`, a PDF `project.pdf`, a DXF set `dxf`; an import or an image is
+/// a test names its own folder): a save the name its dialog proposes, as a person who takes the proposal (a list's
+/// "SAMPLE-E Parts list.xlsx"); else a project `project`, a PDF `project.pdf`, a DXF set `dxf`; an import or an image is
 /// cancelled, unless
 /// an `answer_open` input named the file the next open dialog answers with, and the system browser opens
 /// nothing (the trait's default). An import from PLC software takes the file the run itself exported there
@@ -247,7 +248,10 @@ struct VisualPlatform {
 }
 
 impl Platform for VisualPlatform {
-    fn pick(&mut self, prompt: Prompt) -> Pick {
+    fn pick(&mut self, prompt: Prompt, file_name: Option<String>) -> Pick {
+        if let Some(name) = file_name {
+            return Pick::Path(self.base.join(name));
+        }
         match prompt {
             Prompt::OpenFolder | Prompt::NewFolder => Pick::Path(self.base.join("project")),
             Prompt::SavePdf => Pick::Path(self.base.join("project.pdf")),

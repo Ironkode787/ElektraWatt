@@ -144,15 +144,16 @@ pub fn spawn_pick(
 /// The operating system's file dialogs and browser, which the application binary provides (`rfd` and the system's
 /// opener) and tests replace.
 pub trait Platform {
-    /// Asks the user for a path: a project directory, a new directory, a PDF file or a QElectroTech file.
-    fn pick(&mut self, prompt: Prompt) -> Pick;
+    /// Asks the user for a path: a project directory, a new directory, a PDF file or a QElectroTech file; a save dialog
+    /// proposes `file_name` where the request names one (else the prompt's own, [`Prompt::spec`]).
+    fn pick(&mut self, prompt: Prompt, file_name: Option<String>) -> Pick;
 
     /// Starts the file dialog of `prompt` and says how its answer comes. The default answers at once with
     /// [`Platform::pick`]; the application binary runs its native dialogs through [`spawn_pick`], so the window keeps
     /// its event loop while a dialog is open. `ctx` is the context to repaint when the answer is there.
-    fn start_pick(&mut self, prompt: Prompt, ctx: &egui::Context) -> PickReply {
+    fn start_pick(&mut self, prompt: Prompt, file_name: Option<String>, ctx: &egui::Context) -> PickReply {
         let _ = ctx;
-        PickReply::Now(self.pick(prompt))
+        PickReply::Now(self.pick(prompt, file_name))
     }
 
     /// Opens a URL in the system browser: a `file://` URL of the installed user guide, or the repository's
@@ -215,7 +216,7 @@ pub enum PrintReply {
 pub struct NoPlatform;
 
 impl Platform for NoPlatform {
-    fn pick(&mut self, _: Prompt) -> Pick {
+    fn pick(&mut self, _: Prompt, _: Option<String>) -> Pick {
         Pick::Cancelled
     }
 }

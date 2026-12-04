@@ -502,7 +502,9 @@ one file per page, to <the folder's whole path>: <pages>, <size> KiB." with Open
 folder is replaced writes nothing. A PDF's or a table's end names the file and the folder it is in ("Exported set.pdf:
 <pages>, <size> KiB, in <folder>.") with Open (the file) and Show in folder. Every export that writes a file a person
 looks at says so in one rule: the package, the drawings for drilling (Open the first template) and the label files
-offer Open beside Show in folder too.
+offer Open beside Show in folder too. The save dialog proposes the name the package gives the file, in the
+project's language: Export PDF the drawings' ("SAMPLE-E drawings.pdf"), Export list… the drawing's and the list's
+("SAMPLE-E Parts summary.xlsx"), so that two lists never land on one name.
 
 **Proven** by reading the files back, never by their bytes (`crates/ew-api/tests/it/dxf_as_pdf.rs`): on every page of
 the sample and on a small project of the test's own (a coil on one page and its contact on another, an input card

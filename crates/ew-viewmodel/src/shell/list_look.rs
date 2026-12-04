@@ -168,7 +168,12 @@ impl ShellModel {
             Ok(None) => {
                 let mut rest = p.clone();
                 rest.insert("replace".to_owned(), Value::Bool(true));
-                return self.need_path("lists.export", Prompt::SaveTable, "path", &rest);
+                // The list's own name, as the package names its file: two lists never land on one name.
+                let name = self.project_session().and_then(|s| s.list_file_name(block));
+                return match name {
+                    Some(name) => self.need_path_named("lists.export", Prompt::SaveTable, &rest, name),
+                    None => self.need_path("lists.export", Prompt::SaveTable, "path", &rest),
+                };
             }
         };
         let replace = match bool_param(p, "replace", false) {

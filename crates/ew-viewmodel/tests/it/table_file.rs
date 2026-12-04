@@ -981,3 +981,28 @@ fn export_list_writes_the_list_on_show() {
     );
     shell.shutdown();
 }
+
+/// The save dialog of Export list… proposes the list's own name and that of Export PDF the project's drawings, as the
+/// package names its files: two lists never land on one name (it proposed "table.xlsx" for every list and
+/// "project.pdf").
+#[test]
+fn an_export_proposes_its_own_name() {
+    let tmp = Tmp::new("export-names");
+    let mut shell = tmp.sample_in(Mode::Gui, true, "101");
+    let mut names = Vec::new();
+    for list in ["lists.parts", "lists.consumables", "lists.wires"] {
+        done(&mut shell, list, json!({}));
+        done(&mut shell, "lists.export", json!({}));
+        let prompt = shell.take_prompt().expect("the save dialog");
+        names.push(prompt.file_name.expect("a name proposed"));
+    }
+    assert_eq!(names[0], "SAMPLE-E Parts summary.xlsx", "as the package names it");
+    let mut unique = names.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), names.len(), "{names:?}");
+    done(&mut shell, "file.export_pdf", json!({}));
+    let prompt = shell.take_prompt().expect("the save dialog");
+    assert_eq!(prompt.file_name.as_deref(), Some("SAMPLE-E drawings.pdf"));
+    shell.shutdown();
+}

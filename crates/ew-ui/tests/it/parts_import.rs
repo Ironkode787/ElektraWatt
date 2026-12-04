@@ -156,7 +156,7 @@ struct DialogPlatform {
 }
 
 impl Platform for DialogPlatform {
-    fn pick(&mut self, _: Prompt) -> Pick {
+    fn pick(&mut self, _: Prompt, _: Option<String>) -> Pick {
         if let Some(ctx) = self.ctx.borrow().as_ref() {
             self.pass.set(ctx.cumulative_pass_nr());
         }
@@ -234,11 +234,11 @@ struct ThreadedPlatform {
 }
 
 impl Platform for ThreadedPlatform {
-    fn pick(&mut self, _: Prompt) -> Pick {
+    fn pick(&mut self, _: Prompt, _: Option<String>) -> Pick {
         panic!("a threaded platform is asked through start_pick");
     }
 
-    fn start_pick(&mut self, _: Prompt, _: &egui::Context) -> PickReply {
+    fn start_pick(&mut self, _: Prompt, _: Option<String>, _: &egui::Context) -> PickReply {
         let (tx, rx) = std::sync::mpsc::channel();
         *self.answer.borrow_mut() = Some(tx);
         self.started.set(self.started.get() + 1);

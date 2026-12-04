@@ -520,6 +520,46 @@ fn file_words(name: &str) -> String {
         .join(" ")
 }
 
+/// The file of the drawings of the project named `stem` (`SAMPLE-E V1.0`), in the project's language: "SAMPLE-E V1.0
+/// drawings.pdf". The package's drawings and Export PDF's proposed name.
+fn drawings_file(q: &Q, stem: &str) -> String {
+    let lang = print_language(q);
+    file_words(&in_print_language(
+        &text!("package-drawings-file", stem.to_owned()),
+        lang.as_ref(),
+    ))
+}
+
+/// The file of the list of `kind` without its folder, in the project's language (`tag`): the drawing's name and the
+/// list's, "SAMPLE-E Parts list.xlsx". The package's lists and Export list…'s proposed name.
+fn list_file(q: &Q, kind: &str, tag: &str) -> String {
+    let words = ew_reports::words::kind_name(kind, tag).unwrap_or_else(|| kind.to_owned());
+    format!("{}.xlsx", file_words(&format!("{} {words}", drawing_stem(q))))
+}
+
+/// The project's language as a tag of the text files (`nl-NL`), which names a list's file.
+fn file_tag(q: &Q) -> String {
+    ew_l10n::render::language_for(print_language(q).as_ref(), &crate::catalogue().tags()).to_owned()
+}
+
+impl Session {
+    /// The file name Export PDF proposes: the drawings named as the package names them, "SAMPLE-E drawings.pdf".
+    pub fn drawings_file_name(&self) -> String {
+        let q = self.query();
+        drawings_file(&q, &drawing_stem(&q))
+    }
+
+    /// The file name Export list… proposes for the list of the report block `block`: as the package names it,
+    /// "SAMPLE-E Parts list.xlsx", so that two lists never land on one name. `None` for a block without a report kind.
+    pub fn list_file_name(&self, block: ew_ids::Uuid) -> Option<String> {
+        let q = self.query();
+        let ew_schema::ReportSource::Kind(kind) = &q.report_blocks().get(ew_ids::Id::from_uuid(block))?.source else {
+            return None;
+        };
+        Some(list_file(&q, kind.name()?, &file_tag(&q)))
+    }
+}
+
 /// `words` as a sentence: its first letter upper-case, a full stop at its end.
 fn sentence(words: &str) -> String {
     let mut chars = words.chars();
@@ -893,7 +933,7 @@ impl PackageJob {
         let lang = print_language(&q);
         let words = |t: &Text| in_print_language(t, lang.as_ref());
         // The project's language as a tag of the text files, which names a list's file.
-        let tag = ew_l10n::render::language_for(lang.as_ref(), &crate::catalogue().tags()).to_owned();
+        let tag = file_tag(&q);
         let left_out = |m: PackageMember| self.ask.leave_out.contains(&m);
         let mut entries: Vec<Entry> = Vec::new();
         // The labels the label files hold, which Contents counts.
@@ -918,7 +958,7 @@ impl PackageJob {
                 },
             )?;
             entries.push(Entry {
-                path: file_words(&words(&text!("package-drawings-file", stem.clone()))),
+                path: drawings_file(&q, &stem),
                 kind: PackageMember::Pages.key(),
                 bytes: set.pdf,
                 about: words(&text!("package-about-pages")),
@@ -945,9 +985,8 @@ impl PackageJob {
                 continue;
             };
             let folder = m.member.folder(lang.as_ref()).unwrap_or_default();
-            let name = format!("{} {}", drawing_stem(&q), m.member.words(&tag));
             entries.push(Entry {
-                path: format!("{folder}/{}.xlsx", file_words(&name)),
+                path: format!("{folder}/{}", list_file(&q, kind, &tag)),
                 kind: m.member.key(),
                 bytes,
                 about: sentence(&m.holds.as_ref().map_or_else(|| m.member.words(&tag), words)),

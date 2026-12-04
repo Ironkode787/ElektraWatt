@@ -211,11 +211,11 @@ impl RfdPlatform {
     }
 
     /// The dialog of `prompt`, built on the window's thread (its texts are the window's) from the shell's table of
-    /// prompts ([`Prompt::spec`]).
-    fn dialog(&self, prompt: Prompt) -> (rfd::FileDialog, PickKind) {
+    /// prompts ([`Prompt::spec`]), a save proposing `file_name` where the request names one.
+    fn dialog(&self, prompt: Prompt, file_name: Option<String>) -> (rfd::FileDialog, PickKind) {
         let spec = prompt.spec();
         let mut dialog = self.base.clone().set_title(spec.title);
-        if let Some(name) = spec.file_name {
+        if let Some(name) = file_name.or(spec.file_name) {
             dialog = dialog.set_file_name(name);
         }
         for (name, extensions) in &spec.filters {
@@ -236,25 +236,25 @@ impl RfdPlatform {
 }
 
 impl Platform for RfdPlatform {
-    fn pick(&mut self, prompt: Prompt) -> Pick {
+    fn pick(&mut self, prompt: Prompt, file_name: Option<String>) -> Pick {
         if !Self::available() {
             return Pick::Unavailable;
         }
-        let (dialog, kind) = self.dialog(prompt);
+        let (dialog, kind) = self.dialog(prompt, file_name);
         Self::run(dialog, kind)
     }
 
     /// Every dialog runs on a thread of its own, so the window's event loop keeps running and the answer is painted
     /// at once.
-    fn start_pick(&mut self, prompt: Prompt, ctx: &egui::Context) -> PickReply {
+    fn start_pick(&mut self, prompt: Prompt, file_name: Option<String>, ctx: &egui::Context) -> PickReply {
         if !Self::available() {
             return PickReply::Now(Pick::Unavailable);
         }
-        let (dialog, kind) = self.dialog(prompt);
+        let (dialog, kind) = self.dialog(prompt, file_name.clone());
         match spawn_pick(ctx, move || Self::run(dialog, kind)) {
             Ok(rx) => PickReply::Later(rx),
             // Without a thread for it the dialog runs on the window's thread.
-            Err(_) => PickReply::Now(self.pick(prompt)),
+            Err(_) => PickReply::Now(self.pick(prompt, file_name)),
         }
     }
 

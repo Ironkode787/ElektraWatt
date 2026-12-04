@@ -70,7 +70,7 @@ pub struct Scripted {
 }
 
 impl Platform for Scripted {
-    fn pick(&mut self, prompt: Prompt) -> Pick {
+    fn pick(&mut self, prompt: Prompt, _: Option<String>) -> Pick {
         self.asked.borrow_mut().push(prompt);
         self.answers.borrow_mut().pop_front().unwrap_or(Pick::Cancelled)
     }
