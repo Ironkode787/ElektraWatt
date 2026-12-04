@@ -1143,15 +1143,9 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
                 .sum();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(t.space_4);
-                // A station's row carries its Station view button, always shown (doc 10-window, the PLC navigator).
-                if kind == NavKind::Plc
-                    && row.role == ew_viewmodel::navigators::NavRole::Station.word()
-                    && let Some(station) = row
-                        .key
-                        .rsplit('/')
-                        .next()
-                        .and_then(|s| s.strip_prefix("station:"))
-                {
+                // A station's row carries its Station view button, always shown (doc 10-window, the PLC navigator), and so
+                // does a valve terminal's row of the Fluid navigator that is a PLC station.
+                if let Some(station) = &row.station {
                     let label = strings::text(key!("nav-station-view"));
                     let button = ui.add(egui::Button::new(
                         egui::RichText::new(label).font(crate::theme::font(&t.type_small)),

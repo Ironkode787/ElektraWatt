@@ -957,3 +957,35 @@ fn the_start_address_and_the_address_rows_print_and_read_addresses() {
         "the example of an input: {why}"
     );
 }
+
+/// The Station view button (doc 10-window): every station's row of the PLC panel carries it, and in the Fluid panel the
+/// row of the sample's valve terminal -201K1, a PLC station by its bus node; it opens that station's view.
+#[test]
+fn a_station_and_a_valve_terminal_on_a_bus_carry_station_view() {
+    let tmp = Tmp::new("station-view-rows");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    done(&mut s, "navigator.show", json!({"kind": "plc", "on": true}));
+    let stations: Vec<_> = s
+        .shown_rows(NavKind::Plc)
+        .into_iter()
+        .filter(|r| r.role == "station")
+        .collect();
+    assert!(!stations.is_empty(), "the sample has stations");
+    assert!(stations.iter().all(|r| r.station.is_some()), "{stations:?}");
+    done(&mut s, "navigator.show", json!({"kind": "fluid", "on": true}));
+    let rows = s.shown_rows(NavKind::Fluid);
+    let terminal = rows
+        .iter()
+        .find(|r| r.label == "-201K1")
+        .expect("the valve terminal's row");
+    let station = terminal.station.clone().expect("its Station view");
+    assert!(
+        stations.iter().any(|r| r.station.as_ref() == Some(&station)),
+        "the station of the PLC panel's row"
+    );
+    assert!(
+        rows.iter().filter(|r| r.station.is_some()).count() == 1,
+        "only the valve terminal's row"
+    );
+    done(&mut s, "plc.rack_editor", json!({ "station": station }));
+}

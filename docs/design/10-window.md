@@ -26,7 +26,7 @@ The PLC navigator's tree is configuration project → station (role word) → ra
 
 **The station's view.** A station opens as **a view in a canvas tab**
 beside the page tabs (`area::StationTab` on a `Tab`; the tab keeps the page it was opened from, shows no canvas, and
-`ShellModel::canvas` is `None` there, so no tool draws on a page that is not on show). It opens from the Station view button of a station's row and of the PLC panel's head, Rack… (the PLC
+`ShellModel::canvas` is `None` there, so no tool draws on a page that is not on show). It opens from the Station view button of a station's row, of a valve terminal's row in the Fluid panel (a valve terminal on a bus) and of the PLC panel's head, Rack… (the PLC
 tab, a station's menu), a double click on a station in the PLC panel, placing a station's part, and New station…; a
 jump to a page from the view (a link, Go to page, Draw on a page…) shows the page in a page tab and leaves the
 station's tab in the strip, and `Esc` in the view goes back to the page (with a tag field or a channel cell open it

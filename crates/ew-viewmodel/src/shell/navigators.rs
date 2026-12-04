@@ -156,6 +156,9 @@ pub struct ShownRow {
     pub drag: Option<DragSource>,
     /// A finding row of the Messages navigator: its severity and whether it is pending.
     pub finding: Option<FindingLook>,
+    /// The station whose Station view the row's button opens (its ID text): a station's row of the PLC panel, and a
+    /// valve terminal's row of the Fluid panel where the terminal is a PLC station (its bus node).
+    pub station: Option<String>,
 }
 
 /// How a finding row is painted (doc 16a §6.24, FR-UI-025): the severity's icon and colour, muted and outlined when pending.
@@ -541,6 +544,7 @@ impl ShellModel {
                             openable,
                             drag,
                             finding: None,
+                            station: None,
                         }
                     })
                     .collect()
@@ -552,6 +556,7 @@ impl ShellModel {
                 let Some(t) = n.table() else { return Vec::new() };
                 // A pending finding row carries the badge `pending` after its others.
                 let editing = (k == NavKind::Messages).then(|| self.editing_folio()).flatten();
+                let query = self.project.as_ref().map(|p| p.session.query());
                 n.visible()
                     .iter()
                     .map(|v| {
@@ -651,6 +656,29 @@ impl ShellModel {
                                 .then(|| node.records.first().map(|r| DragSource::Station(r.to_string())))
                                 .flatten()
                         });
+                        // The Station view button (doc 10-window): a station's row of the PLC panel, and a valve
+                        // terminal's row of the Fluid panel when the terminal is a PLC station.
+                        let station = match k {
+                            NavKind::Plc => node.role == ew_api::output::NavRole::Station,
+                            NavKind::Fluid => {
+                                node.role == ew_api::output::NavRole::Device
+                                    && node
+                                        .parent
+                                        .is_some_and(|p| t.nodes[p as usize].key == "fluid:terminals")
+                                    && node.records.first().is_some_and(|r| {
+                                        query.as_ref().is_some_and(|q| {
+                                            r.to_string()
+                                                .parse()
+                                                .ok()
+                                                .and_then(|id| q.devices().get(id))
+                                                .is_some_and(|d| d.aspects.plc_station.is_some())
+                                        })
+                                    })
+                            }
+                            _ => false,
+                        }
+                        .then(|| node.records.first().map(ToString::to_string))
+                        .flatten();
                         ShownRow {
                             key: node.key.clone(),
                             parent: node.parent.map(|p| t.nodes[p as usize].key.clone()),
@@ -674,6 +702,7 @@ impl ShellModel {
                                     )),
                             drag,
                             finding,
+                            station,
                         }
                     })
                     .collect()
