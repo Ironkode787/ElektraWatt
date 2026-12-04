@@ -52,6 +52,7 @@ layout-way-left = naar links
 layout-way-down = omlaag
 layout-way-up = omhoog
 layout-moved-things = { $p0 } mm { $p1 } verschoven: { $p2 }.
+layout-moved-over-edge = Nu over de rand of in de randmarge, wat de controle meldt: { $p0 }.
 layout-drag-readout = dx { $p0 } · dy { $p1 } mm
 layout-chip-face = { $p0 } · X { $p1 } · Y { $p2 }
 layout-chip-rail = { $p0 } · { $p1 } op { $p2 }

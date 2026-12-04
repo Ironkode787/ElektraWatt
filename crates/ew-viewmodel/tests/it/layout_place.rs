@@ -1957,4 +1957,40 @@ fn the_realised_part_row_offers_replace_part() {
         panic!("the part dialog: {:?}", shell.dialog());
     };
     assert_eq!(c.tag.as_deref(), Some("-102S1"));
+
+/// The bottom's seven things moved down by the arrows towards the door's edge (rc2h, the enclosure fitter): the move
+/// stays allowed, and the status line of the step that brings them into the edge margin or over the edge says so at
+/// once, from the check's own findings; a step that brings nothing new there says only the move.
+#[test]
+fn a_move_into_the_edge_margin_says_so_at_once() {
+    let tmp = Tmp::new("layout-edge-margin");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "905");
+    let things: Vec<String> = panel(&shell)
+        .things
+        .iter()
+        .map(|t| ew_api::output::thing_uuid(t.record).to_string())
+        .collect();
+    done(&mut shell, "select.set", json!({ "ids": things }));
+    let mut notes = Vec::new();
+    // From a centre 125 mm off the edge, a step of 5 mm each, until the face refuses.
+    for _ in 0..30 {
+        if key(&mut shell, "cursor.down") != Outcome::Done {
+            break;
+        }
+        notes.push(shell.status_note().unwrap_or_default().to_owned());
+    }
+    assert!(
+        notes.iter().all(|n| n.starts_with("Moved 5 mm down")),
+        "{notes:#?}"
+    );
+    assert!(
+        notes.iter().any(|n| !n.contains("edge margin")),
+        "a step that brings nothing new there says only the move: {notes:#?}"
+    );
+    let said: Vec<&String> = notes
+        .iter()
+        .filter(|n| n.contains("Now over the edge or in the edge margin"))
+        .collect();
+    assert!(!said.is_empty(), "{notes:#?}");
+    assert!(said[0].contains("cable gland"), "{said:?}");
 }

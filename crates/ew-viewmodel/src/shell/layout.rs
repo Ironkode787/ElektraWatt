@@ -278,6 +278,31 @@ impl ShellModel {
         }
     }
 
+    /// Of `things`, by their records, those the online check of this revision reports over the edge of their face or
+    /// in its edge margin: the open findings of EW-LAY-010 `outside` and `outside_margin` (a device) and EW-LAY-012
+    /// `edge` and `off` (a hole or a gland) that target them, the rules' own reading.
+    fn over_edge(&self, things: &[ew_api::output::FaceThing]) -> Vec<ew_api::output::FaceThing> {
+        let Some(project) = self.project.as_ref() else {
+            return Vec::new();
+        };
+        let report = project
+            .session
+            .check(project.session.online_scheme(), CheckMode::Online);
+        let hit: std::collections::BTreeSet<Uuid> = (report.findings.iter())
+            .filter(|f| matches!(f.state, FindingState::Open))
+            .filter(|f| match f.rule {
+                "EW-LAY-010" => matches!(f.discriminator.as_str(), "outside" | "outside_margin"),
+                "EW-LAY-012" => f.discriminator.starts_with("edge:") || f.discriminator.starts_with("off:"),
+                _ => false,
+            })
+            .flat_map(|f| f.targets.iter().map(|t| t.id.as_uuid()))
+            .collect();
+        (things.iter())
+            .filter(|t| hit.contains(&ew_api::output::thing_uuid(t.record)))
+            .cloned()
+            .collect()
+    }
+
     /// The number of open findings of the online check of this revision that target any of `ids`.
     fn findings_of(&self, ids: &[Uuid]) -> usize {
         let Some(project) = self.project.as_ref() else {
@@ -798,6 +823,7 @@ impl ShellModel {
             ],
         );
         let before = self.revision();
+        let edge_before: Vec<_> = self.over_edge(things).iter().map(|t| t.record).collect();
         let out = self.commit_layout_said(
             "layout.shift",
             json!({"things": ids, "by": by}),
@@ -806,6 +832,29 @@ impl ShellModel {
         let after = self.revision();
         match out {
             Outcome::Done if after != before => {
+                // The move itself stays allowed, the check judges the margin; what it brought over an edge or into
+                // an edge margin is said at once, from the rules' own findings, not only later in Messages.
+                let mut came: Vec<(ew_api::output::ThingKind, usize)> = Vec::new();
+                for t in self
+                    .over_edge(things)
+                    .iter()
+                    .filter(|t| !edge_before.contains(&t.record))
+                {
+                    match came.iter_mut().find(|(k, _)| *k == t.kind) {
+                        Some((_, n)) => *n += 1,
+                        None => came.push((t.kind, 1)),
+                    }
+                }
+                came.sort();
+                let said = if came.is_empty() {
+                    said
+                } else {
+                    let edge = strings::format(
+                        key!("layout-moved-over-edge"),
+                        &[&strings::render(&ew_api::output::things_words(&came))],
+                    );
+                    format!("{said} {edge}")
+                };
                 self.tools.announcement = Some(said.clone());
                 let first = ew_api::output::thing_uuid(things[0].record);
                 self.fold_nudge(first, (dx, dy), before, after);

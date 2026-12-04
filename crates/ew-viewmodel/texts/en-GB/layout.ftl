@@ -52,6 +52,7 @@ layout-way-left = to the left
 layout-way-down = down
 layout-way-up = up
 layout-moved-things = Moved { $p0 } mm { $p1 }: { $p2 }.
+layout-moved-over-edge = Now over the edge or in the edge margin, which the check reports: { $p0 }.
 layout-drag-readout = dx { $p0 } · dy { $p1 } mm
 layout-chip-face = { $p0 } · X { $p1 } · Y { $p2 }
 layout-chip-rail = { $p0 } · { $p1 } at { $p2 }
