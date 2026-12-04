@@ -15,11 +15,11 @@ calculation and the 3D view, which come later. It elaborates the LAY and THM row
 
 | Section | File |
 |---|---|
-| [§1. Scope and position](12-placement-pages.md#1-scope-and-position) | [placement, layout checks and 2D panel pages](12-placement-pages.md) |
-| [§2. Concepts and data](12-placement-pages.md#2-concepts-and-data) | [placement, layout checks and 2D panel pages](12-placement-pages.md) |
-| [§3. Placement behaviour and rules](12-placement-pages.md#3-placement-behaviour-and-rules) | [placement, layout checks and 2D panel pages](12-placement-pages.md) |
-| [§4. Layout checks (EW-LAYOUT)](12-placement-pages.md#4-layout-checks-ew-layout) | [placement, layout checks and 2D panel pages](12-placement-pages.md) |
-| [§5. 2D panel pages](12-placement-pages.md#5-2d-panel-pages) | [placement, layout checks and 2D panel pages](12-placement-pages.md) |
+| [§1. Scope and position](12-placement-pages.md#1-scope-and-position) | [placement and layout checks](12-placement-pages.md) |
+| [§2. Concepts and data](12-placement-pages.md#2-concepts-and-data) | [placement and layout checks](12-placement-pages.md) |
+| [§3. Placement behaviour and rules](12-placement-pages.md#3-placement-behaviour-and-rules) | [placement and layout checks](12-placement-pages.md) |
+| [§4. Layout checks (EW-LAYOUT)](12-placement-pages.md#4-layout-checks-ew-layout) | [placement and layout checks](12-placement-pages.md) |
+| [§5. 2D panel pages](12-panel-pages.md#5-2d-panel-pages) | [2D panel pages](12-panel-pages.md) |
 | [§6. 3D scene, STEP pipeline and panel macros](12-3d-routing-thermal.md#6-3d-scene-step-pipeline-and-panel-macros) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
 | [§7. Collision and clearance](12-3d-routing-thermal.md#7-collision-and-clearance) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
 | [§8. Routing](12-3d-routing-thermal.md#8-routing) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |

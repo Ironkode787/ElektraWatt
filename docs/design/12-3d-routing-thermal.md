@@ -544,7 +544,7 @@ hand by its purpose ("Earth stud"), a gland by its cable ("-103W1"), else by its
 
 ### 10.6 Where he sees and changes holes
 
-- **On the page**, the features layer draws every hole ([12](12-placement-pages.md) §5.2); a click on a hole by hand
+- **On the page**, the features layer draws every hole ([12](12-panel-pages.md) §5.2); a click on a hole by hand
   selects it, a click on a derived one selects its owner, whose holes are drawn highlighted.
 - **Properties of a placement or a carrier** has a section Holes: one row per hole of its pattern, its number, X and Y
   from the datum, how it is made, and Leave out. Typing X or Y moves the hole (`layout.hole_choice` with the offset);
