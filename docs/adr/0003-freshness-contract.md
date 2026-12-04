@@ -48,7 +48,7 @@ Values that must stay stable but come from an expensive computation are **author
 pub struct Committed<T> { value: T, input_hash: InputHash, rev: Rev }   // hash of every input the command read
 ```
 
-- Producers: `RouteWires` (paths and lengths), `FreezeNumbers` (frozen wire numbers) and `ReleaseRevision`
+- Producers: `RouteWires` (paths and lengths), `FreezeNumbers` (frozen tags; a wire's number is stored when it is given, doc 08 §5) and `ReleaseRevision`
   (released report snapshots).
 - When the hash of the current inputs no longer equals `input_hash`, a check flags the value: **EW-LAY-011** for
   routes, EW-MFG-001 for lengths, EW-THM-005 for thermal results, and **EW-REL-002** for any other committed value

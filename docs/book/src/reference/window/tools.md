@@ -401,12 +401,17 @@ colour is every marked wire's, and a list (`BK, BU`) gives each wire its own in 
 colour the project does not know is refused with the codes it knows. The marker prints a short line across the wires
 and its text beyond the line's end, clear of the wires.
 
-The wires' numbers print on the page with **Draw ▸ Connect ▸ Show wire numbers on the pages** or the checkbox of that name in the
-project's Properties, one setting for the whole project that the PDF and print follow too: each wire's number stands beside it, once, at the middle of its longest segment, and on a
+A wire gets its number the moment it is made, the next free one of its page, and keeps it through every later edit;
+**Draw ▸ Connect ▸ Wire numbers ▸ Renumber wires…** puts a page's numbers back in drawing order. A number typed into
+the wire's Wire number row is its own and stays as written. The numbers print on the page with **Draw ▸ Connect ▸ Wire
+numbers ▸ Show on the pages**, **View ▸ Show ▸ Wire numbers** or the checkbox in the project's Properties, one setting
+for the whole project that the PDF and print follow too: each wire's number stands beside it, once, at the middle of
+its longest segment, and on a
 wire that carries its own marker the number comes first in the marker's text (`101.1 1.5 BK`). A cable's core prints
 no number; its cable and core name it. Each wire is one conductor with its own number: a 24 V rail tapped by four
-branches is four wires, each piece of the rail sharing the number of the branch it feeds. **Draw ▸ Connect ▸ Number
-wires by potential** gives every wire of a potential the potential's name instead, one code for the whole rail.
+branches is four wires, each piece of the rail sharing the number of the branch it feeds. **Draw ▸ Connect ▸ Wire
+numbers ▸ Number by potential** gives every wire of a potential the potential's name instead, one code for the whole
+rail.
 
 ## Text
 
