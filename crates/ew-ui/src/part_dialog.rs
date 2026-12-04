@@ -13,15 +13,15 @@
 //! named "Parts" whose rows are `ListBoxOption`s with position and set size.
 
 use egui::{Key, RichText, ScrollArea, Sense, TextEdit, Ui, vec2};
-use ew_viewmodel::{count_key, key};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::part_dialog::{PART_ROWS, PartChooser};
 use ew_viewmodel::strings;
+use ew_viewmodel::{count_key, key};
 use serde_json::json;
 
 use crate::app::Event;
-use crate::icons::IconId;
 use crate::components::Tip as _;
+use crate::icons::IconId;
 use crate::theme;
 use crate::theme::shares::PART_LIST_SHARE;
 
@@ -373,7 +373,11 @@ impl Columns {
             key!("part-choose-column-lives"),
         ];
         for (k, word) in words.into_iter().enumerate() {
-            let align = if k == 4 { egui::Align2::RIGHT_CENTER } else { egui::Align2::LEFT_CENTER };
+            let align = if k == 4 {
+                egui::Align2::RIGHT_CENTER
+            } else {
+                egui::Align2::LEFT_CENTER
+            };
             ui.painter().text(
                 egui::pos2(rect.left() + self.x[k], rect.center().y),
                 align,
@@ -418,12 +422,19 @@ fn offer_row(
         egui::Button::new(if o.favourite { "\u{2605}" } else { "\u{2606}" }).frame(false),
     );
     star.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Button, true, strings::text(key!("part-choose-favourite")))
+        egui::WidgetInfo::labeled(
+            egui::Role::Button,
+            true,
+            strings::text(key!("part-choose-favourite")),
+        )
     });
     if star.clicked() {
         events.push(Event::Action("part.favourite", json!({ "index": i + 1 })));
     }
-    let rect = egui::Rect::from_min_size(top + vec2(columns.x[0], 0.0), vec2(columns.width - columns.x[0], tall));
+    let rect = egui::Rect::from_min_size(
+        top + vec2(columns.x[0], 0.0),
+        vec2(columns.width - columns.x[0], tall),
+    );
     let row = ui.interact(rect, ui.scope_id().with(("part-offer", i)), Sense::click());
     ui.advance_cursor_after_rect(egui::Rect::from_min_size(top, vec2(columns.width, tall)));
     let fill = if selected {
@@ -449,11 +460,35 @@ fn offer_row(
     };
     let dash = "\u{2014}".to_owned();
     let cells: [(String, &egui::FontId, egui::Color32); 6] = [
-        (o.part_number.clone(), &theme::font(&t.type_body_strong), primary.color32()),
-        (o.manufacturer.clone(), &theme::font(&t.type_body), secondary.color32()),
-        (o.description.clone(), &theme::font(&t.type_body), secondary.color32()),
-        (if o.data.is_empty() { dash.clone() } else { o.data.clone() }, &theme::font(&t.type_body), primary.color32()),
-        (if o.width.is_empty() { dash } else { o.width.clone() }, &theme::font(&t.type_body), secondary.color32()),
+        (
+            o.part_number.clone(),
+            &theme::font(&t.type_body_strong),
+            primary.color32(),
+        ),
+        (
+            o.manufacturer.clone(),
+            &theme::font(&t.type_body),
+            secondary.color32(),
+        ),
+        (
+            o.description.clone(),
+            &theme::font(&t.type_body),
+            secondary.color32(),
+        ),
+        (
+            if o.data.is_empty() {
+                dash.clone()
+            } else {
+                o.data.clone()
+            },
+            &theme::font(&t.type_body),
+            primary.color32(),
+        ),
+        (
+            if o.width.is_empty() { dash } else { o.width.clone() },
+            &theme::font(&t.type_body),
+            secondary.color32(),
+        ),
         (lives, &theme::font(&t.type_small), t.text_tertiary.color32()),
     ];
     let left = rect.left() - columns.x[0];
@@ -479,13 +514,17 @@ fn offer_row(
         } else {
             (left + columns.x[k], egui::Align2::LEFT_CENTER)
         };
-        ui.painter().text(egui::pos2(x, y), align, shown, (*font).clone(), *colour);
+        ui.painter()
+            .text(egui::pos2(x, y), align, shown, (*font).clone(), *colour);
     }
     if let Some(under) = &under {
         let font = theme::font(&t.type_small);
         let room = columns.width - columns.x[1] - t.space_2;
         let shown = elide_to(under, room, |s| {
-            ui.painter().layout_no_wrap(s.to_owned(), font.clone(), theme::NONE).size().x
+            ui.painter()
+                .layout_no_wrap(s.to_owned(), font.clone(), theme::NONE)
+                .size()
+                .x
         });
         cut |= shown != *under;
         ui.painter().text(
@@ -498,11 +537,15 @@ fn offer_row(
     }
     let name = format!("{} ({}) \u{b7} {}", o.part_number, o.manufacturer, o.description);
     let row = if cut {
-        let whole = [Some(name.clone()), (!o.data.is_empty()).then(|| o.data.clone()), under]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join("\n");
+        let whole = [
+            Some(name.clone()),
+            (!o.data.is_empty()).then(|| o.data.clone()),
+            under,
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("\n");
         row.tip(&whole)
     } else {
         row

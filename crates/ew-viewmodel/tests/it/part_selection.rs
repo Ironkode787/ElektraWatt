@@ -129,7 +129,11 @@ fn a_cable_is_offered_cable_parts_only() {
     };
     assert!(c.offers.iter().all(|o| o.kind == "cable"), "only cables");
     // The cables that cannot stand there too: the dialog lists those that can first (doc 07 §5.11).
-    done(&mut s, "part.search", json!({ "text": "EW-GEN-CBL-11", "fits": false }));
+    done(
+        &mut s,
+        "part.search",
+        json!({ "text": "EW-GEN-CBL-11", "fits": false }),
+    );
     assert!(
         results(&s).contains(&"EW-GEN-CBL-11".to_owned()),
         "the 4G1.5 starter cable"
@@ -649,7 +653,11 @@ fn the_device_dialog_never_offers_a_layout_part() {
             results(&s)
         );
     }
-    done(&mut s, "part.search", json!({ "text": "EW-GEN-VLV-1", "fits": false }));
+    done(
+        &mut s,
+        "part.search",
+        json!({ "text": "EW-GEN-VLV-1", "fits": false }),
+    );
     assert!(
         results(&s).iter().any(|r| r == "EW-GEN-VLV-1"),
         "{:?}",
@@ -806,34 +814,59 @@ fn choose_part_names_a_parts_functions_in_words() {
 fn another_part_lists_what_can_stand_there_with_its_data() {
     let tmp = Tmp::new("part-sel-stand");
     let mut s = writable(&tmp);
-    common::import_parts(&mut s, &tmp, "OWN-1,Own,OWN-1,device,,Own part,piece,,,,,,,,,,,\n");
+    common::import_parts(
+        &mut s,
+        &tmp,
+        "OWN-1,Own,OWN-1,device,,Own part,piece,,,,,,,,,,,\n",
+    );
     select(&mut s, "-102F1");
     done(&mut s, "part.replace", json!({}));
     let Some(Dialog::PartChoose(c)) = s.dialog() else {
         panic!("the part dialog")
     };
     let c = c.clone();
-    assert!(c.is_in_use(&c.offers[0]), "the part in use first: {:?}", c.offers[0]);
+    assert!(
+        c.is_in_use(&c.offers[0]),
+        "the part in use first: {:?}",
+        c.offers[0]
+    );
     assert_eq!(c.offers[0].data, "C16");
     assert!(c.offers[..c.shown()].iter().all(|o| o.stands));
     assert_eq!(lines(&s, "cannot ").len(), 1, "the others are counted");
-    let own = c.offers.iter().position(|o| o.part_number == "OWN-1").expect("OWN-1");
+    let own = c
+        .offers
+        .iter()
+        .position(|o| o.part_number == "OWN-1")
+        .expect("OWN-1");
     assert!(own >= c.shown(), "OWN-1 cannot stand there");
     let note = c.notes[own].clone().unwrap_or_default();
     assert!(note.contains("rated current"), "{note}");
-    let mcb3 = c.offers.iter().position(|o| o.part_number == "EW-GEN-MCB-3").expect("MCB-3");
+    let mcb3 = c
+        .offers
+        .iter()
+        .position(|o| o.part_number == "EW-GEN-MCB-3")
+        .expect("MCB-3");
     let w = s.part_replace_words(mcb3).expect("what follows");
     assert!(w.stands.0, "{:?}", w.stands);
     assert!(
-        w.values.iter().any(|(what, now, then)| what == "Width" && now == "18 mm" && then == "54 mm"),
+        w.values
+            .iter()
+            .any(|(what, now, then)| what == "Width" && now == "18 mm" && then == "54 mm"),
         "{:?}",
         w.values
     );
-    assert!(w.values.iter().any(|(what, ..)| what == "Drawn as"), "{:?}", w.values);
+    assert!(
+        w.values.iter().any(|(what, ..)| what == "Drawn as"),
+        "{:?}",
+        w.values
+    );
     assert!(ew_viewmodel::strings::set_locale("nl"));
     let dutch = s.part_replace_words(mcb3).expect("what follows").lists.join(" ");
     assert!(ew_viewmodel::strings::set_locale("en"));
-    assert!(dutch.contains("Artikelnummer") && !dutch.contains("Part number"), "{dutch}");
+    assert!(
+        dutch.contains("Artikelnummer") && !dutch.contains("Part number"),
+        "{dutch}"
+    );
     let n = steps(&s);
     done(&mut s, "part.pick", json!({"part": "OWN-1"}));
     assert_eq!(steps(&s), n + 1, "chosen by its number");

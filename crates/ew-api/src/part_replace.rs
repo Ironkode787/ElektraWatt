@@ -94,9 +94,7 @@ impl Session {
             })
             .filter(|v| v.now != v.then)
             .collect();
-        let drawn = |q: &ew_derive::Q| {
-            ew_derive::main_part(q, first).and_then(|p| self.drawn_as(q, &p.item))
-        };
+        let drawn = |q: &ew_derive::Q| ew_derive::main_part(q, first).and_then(|p| self.drawn_as(q, &p.item));
         let drawn = match (drawn(&q), drawn(&after)) {
             (Some(now), Some(then)) if now != then => Some((now, then)),
             _ => None,

@@ -272,7 +272,10 @@ impl ShellModel {
                 .collect();
             // The part in use first, then what can stand there, what fits only some of the devices last among them.
             rows.sort_by_key(|(in_use, why, o)| (!in_use, !o.stands, why.is_some()));
-            c.standing = rows.iter().take_while(|(in_use, _, o)| *in_use || o.stands).count();
+            c.standing = rows
+                .iter()
+                .take_while(|(in_use, _, o)| *in_use || o.stands)
+                .count();
             c.notes = (rows.iter())
                 .map(|(in_use, _, o)| {
                     let now = c.in_use.filter(|_| !in_use)?;

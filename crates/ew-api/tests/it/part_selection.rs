@@ -505,7 +505,12 @@ fn another_part_is_planned_before_it_is_chosen() {
     );
     assert!(plan.crowded, "others move: {layout:?}");
     let (gone, come, changed) = &plan.bom;
-    let all: Vec<String> = gone.iter().chain(come).chain(changed).map(ToString::to_string).collect();
+    let all: Vec<String> = gone
+        .iter()
+        .chain(come)
+        .chain(changed)
+        .map(ToString::to_string)
+        .collect();
     assert!(all.iter().any(|l| l.contains("EW-GEN-MCB-1")), "{all:?}");
     assert!(
         all.iter().all(|l| l.contains("EW-GEN-MCB-")),

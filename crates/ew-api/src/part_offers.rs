@@ -777,7 +777,11 @@ impl Session {
     /// What part `p` is drawn as, in words: its main function's entry of the template, else its first
     /// ([`Session::part_offer_functions`]); `None` for a part without one that resolves.
     pub(crate) fn drawn_as(&self, q: &Q, p: &Part) -> Option<crate::Text> {
-        let main = p.function_template.iter().find(|t| t.main).or(p.function_template.first())?;
+        let main = p
+            .function_template
+            .iter()
+            .find(|t| t.main)
+            .or(p.function_template.first())?;
         self.template_text(q, p, main)
     }
 

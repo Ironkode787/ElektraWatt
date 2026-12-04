@@ -14,7 +14,7 @@
 {"action":"ui.dismiss","params":{}}
 {"action":"part.choose","params":{}}
 {"action":"part.search","params":{"text":"A9F78116"}}
-{"action":"part.pick","params":{"index":1}}
+{"action":"part.pick","params":{"part":"A9F78116"}}
 {"action":"tool.black_box","params":{"part":"MICO 4.10","letter":"F"}}
 {"action":"cursor.set","params":{"x_mm":129.829,"y_mm":101.124}}
 {"action":"canvas.activate","params":{}}

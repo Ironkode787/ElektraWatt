@@ -466,14 +466,21 @@ fn the_parts_row_chooses_a_part_copy_with_the_mouse() {
     press(&mut h, Key::Enter);
     settle(&mut h);
     assert!(
-        matches!(h.state().shell().dialog(), Some(ew_viewmodel::shell::Dialog::PartChoose(_))),
+        matches!(
+            h.state().shell().dialog(),
+            Some(ew_viewmodel::shell::Dialog::PartChoose(_))
+        ),
         "the part dialog"
     );
     dispatch(&mut h, "part.search", json!({"text": "EW-GEN-SW-3"}));
     settle(&mut h);
     let before = h.state().shell().recorded_commands().len();
     h.get_all_by_role(egui::Role::ListBoxOption)
-        .find(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("EW-GEN-SW-3 (Generic)")))
+        .find(|n| {
+            n.accesskit_node()
+                .label()
+                .is_some_and(|l| l.starts_with("EW-GEN-SW-3 (Generic)"))
+        })
         .expect("the offer EW-GEN-SW-3")
         .click();
     settle(&mut h);

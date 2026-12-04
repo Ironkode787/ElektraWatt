@@ -1541,16 +1541,26 @@ pub(crate) fn bom_changes(before: &Q, after: &Q) -> (Vec<crate::Text>, Vec<crate
         crate::output::rows::bom_rows(before),
         crate::output::rows::bom_rows(after),
     );
-    let header = if head_before.is_empty() { head_after } else { head_before };
+    let header = if head_before.is_empty() {
+        head_after
+    } else {
+        head_before
+    };
     let running = |i: usize| {
-        [&before, &after].iter().all(|t| {
-            (t.iter().enumerate()).all(|(k, r)| r.get(i).is_some_and(|c| *c == (k + 1).to_string()))
-        })
+        [&before, &after]
+            .iter()
+            .all(|t| (t.iter().enumerate()).all(|(k, r)| r.get(i).is_some_and(|c| *c == (k + 1).to_string())))
     };
     let kept: Vec<usize> = (0..header.len()).filter(|i| !running(*i)).collect();
-    let strip = |r: &Vec<String>| -> Vec<String> { kept.iter().map(|i| r.get(*i).cloned().unwrap_or_default()).collect() };
-    let (before, after): (Vec<Vec<String>>, Vec<Vec<String>>) =
-        (before.iter().map(strip).collect(), after.iter().map(strip).collect());
+    let strip = |r: &Vec<String>| -> Vec<String> {
+        kept.iter()
+            .map(|i| r.get(*i).cloned().unwrap_or_default())
+            .collect()
+    };
+    let (before, after): (Vec<Vec<String>>, Vec<Vec<String>>) = (
+        before.iter().map(strip).collect(),
+        after.iter().map(strip).collect(),
+    );
     let heading = |k: usize| TextArg::Ml(header[kept[k]].clone());
     let joined = |items: Vec<TextArg>, between: crate::Text| {
         crate::Text::bare(TextArg::List(List::new(items, between.clone(), between)))

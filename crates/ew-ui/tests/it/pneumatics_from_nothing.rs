@@ -1290,9 +1290,17 @@ fn the_starter_parts_answer_the_cylinder_and_the_air_supply() {
             .dispatch("select.set", &json!({ "ids": [device.to_string()] }));
         d.settle();
         // The part dialog, the part chosen by its number (doc 07 §5.11).
-        assert_eq!(d.shell_mut().dispatch("part.choose", &json!({})), Outcome::Done, "{part}");
+        assert_eq!(
+            d.shell_mut().dispatch("part.choose", &json!({})),
+            Outcome::Done,
+            "{part}"
+        );
         let pick = json!({"part": part});
-        assert_eq!(d.shell_mut().dispatch("part.pick", &pick), Outcome::Done, "{part}");
+        assert_eq!(
+            d.shell_mut().dispatch("part.pick", &pick),
+            Outcome::Done,
+            "{part}"
+        );
     }
     assert_eq!(no_part(&mut d), 0, "both have their starter part");
     d.shell_mut().shutdown();

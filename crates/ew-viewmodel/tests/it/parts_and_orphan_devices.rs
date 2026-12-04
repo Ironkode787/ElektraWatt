@@ -67,14 +67,21 @@ fn parts_are_chosen_by_part_number_and_reach_the_bom() {
     // The run's step was a bare number typed into the row: refused in words.
     done(&mut s, "select.set", json!({"refs": ["tag:-102S1"]}));
     assert_eq!(
-        common::refused(&mut s, "props.set", json!({"row": "device/parts", "value": "533356"})),
+        common::refused(
+            &mut s,
+            "props.set",
+            json!({"row": "device/parts", "value": "533356"})
+        ),
         "reason-part-row-typed"
     );
     common::give_part(&mut s, "EW-GEN-PB-1");
     // -101F1 by Enter on its Parts row: the part dialog opens.
     done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
     done(&mut s, "props.edit", json!({"row": "device/parts"}));
-    assert!(matches!(s.dialog(), Some(ew_viewmodel::shell::Dialog::PartChoose(_))), "the part dialog");
+    assert!(
+        matches!(s.dialog(), Some(ew_viewmodel::shell::Dialog::PartChoose(_))),
+        "the part dialog"
+    );
     done(&mut s, "part.pick", json!({"part": "EW-GEN-MCB-4"}));
     done(&mut s, "select.set", json!({"refs": ["tag:-X1031:U"]}));
     common::give_part(&mut s, "EW-GEN-TRM-1");

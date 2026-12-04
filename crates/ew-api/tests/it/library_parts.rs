@@ -6,7 +6,9 @@
 //! that the command replays without a library.
 
 use ew_api::library::LibraryTiers;
-use ew_api::{AnyCommand, AssignMode, NewProjectKind, PartPick, PartTarget, ProjectTemplate, Session, SessionOptions};
+use ew_api::{
+    AnyCommand, AssignMode, NewProjectKind, PartPick, PartTarget, ProjectTemplate, Session, SessionOptions,
+};
 use ew_ids::Uuid;
 use ew_schema::LibRef;
 use serde_json::json;

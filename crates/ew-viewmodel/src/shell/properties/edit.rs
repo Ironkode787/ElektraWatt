@@ -508,7 +508,12 @@ impl ShellModel {
             let has_part = matches!(&row.value, RowValue::One { json, .. } if json.as_array().is_some_and(|a| !a.is_empty()));
             return Some(has_part.then_some(0));
         }
-        let i = row.path.strip_prefix("parts[")?.strip_suffix("].part")?.parse().ok()?;
+        let i = row
+            .path
+            .strip_prefix("parts[")?
+            .strip_suffix("].part")?
+            .parse()
+            .ok()?;
         Some(Some(i))
     }
 

@@ -196,7 +196,12 @@ fn a_strips_terminals_get_a_part_in_one_command() {
     assert_eq!(steps(&shell), before + 1, "one part.assign");
     let step = shell.recorded_commands().last().unwrap();
     assert_eq!(step.cmd, "part.assign");
-    assert_eq!(step.params["devices"].as_array().map(Vec::len), Some(8), "{}", step.params);
+    assert_eq!(
+        step.params["devices"].as_array().map(Vec::len),
+        Some(8),
+        "{}",
+        step.params
+    );
     assert!(text(&shell, "device/parts[0].part").starts_with(other));
     // One Undo takes the eight back.
     done(&mut shell, "edit.undo", json!({}));
