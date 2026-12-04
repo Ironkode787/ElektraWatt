@@ -947,21 +947,17 @@ impl ShellModel {
         if new.is_empty() {
             return;
         }
-        let turn = project.session.terminals_to_turn(&new);
-        if turn.is_empty() {
+        let all = project.session.terminals_to_turn(&new);
+        if all.is_empty() {
             return;
         }
-        let rev = self.revision();
-        let cmd = ew_api::AnyCommand {
-            name: "terminal.swap_sides".into(),
-            params: json!({ "terminals": turn.iter().map(ToString::to_string).collect::<Vec<_>>() }),
+        // The row turns in one step; where a terminal of it cannot turn (its symbol's clamps do not face each other
+        // across it), each turns alone, so that one holds back no other. What turned is what the toast says.
+        let turn: Vec<_> = if self.swap_folded(&all) {
+            all
+        } else {
+            all.iter().copied().filter(|t| self.swap_folded(&[*t])).collect()
         };
-        if self.run_commit(&cmd) == Outcome::Done
-            && self.revision() != rev
-            && let Some(p) = &mut self.project
-        {
-            p.session.fold_last_step();
-        }
         // The canvas shows the turn (the end of the dispatch synchronised it before this commit).
         self.sync_views();
         // The step's toast says it: the clamp the first wire is on now and its side.
@@ -992,6 +988,21 @@ impl ShellModel {
         } else {
             self.notes.push(Note::new("terminal_turned", text));
         }
+    }
+
+    /// `terminal.swap_sides` of `terminals`, folded into the step before it (the one that made the wire); whether they
+    /// turned. A refusal changes nothing and says nothing: the wire stands where it was drawn.
+    fn swap_folded(&mut self, terminals: &[Uuid]) -> bool {
+        let rev = self.revision();
+        let cmd = ew_api::AnyCommand {
+            name: "terminal.swap_sides".into(),
+            params: json!({ "terminals": terminals.iter().map(ToString::to_string).collect::<Vec<_>>() }),
+        };
+        let turned = self.run_commit(&cmd) == Outcome::Done && self.revision() != rev;
+        if turned && let Some(p) = &mut self.project {
+            p.session.fold_last_step();
+        }
+        turned
     }
 
     /// The commit that gave the project its first numbered wires while its pages print no wire numbers says so once,

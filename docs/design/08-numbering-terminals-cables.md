@@ -279,7 +279,8 @@ The sample's script ends with Renumber wires on the project, so the sample's num
     page and have no connection either, so that a row faces one way. Its symbol draws each clamp at its partner's pin
     (the representation's pin map): the symbol and its texts stay where they stand; only the clamps change places.
   - *No turn.* A terminal that has a connection keeps its turn; a strip segment has side 1 above always (§6.7); a wire
-    whose other end asks for nothing turns nothing. The wire then lands where it faces, and what it landed on is
+    whose other end asks for nothing turns nothing; a terminal drawn by a symbol whose clamps do not face each other
+    across it cannot turn and stays, the others of its row turning without it, and nothing is said of it. The wire then lands where it faces, and what it landed on is
     said. The pick is never run again behind the person's back: a wire that becomes a cable's core later stays on its
     clamp.
   - *Which clamp of the side.* The first free clamp of that side in clamp order: on a twin terminal b before c.

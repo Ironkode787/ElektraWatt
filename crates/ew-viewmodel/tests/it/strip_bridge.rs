@@ -1167,6 +1167,86 @@ fn a_terminal_turns_to_its_first_wire() {
     assert_eq!(sides(&s, &t1), flip(&before1), "the second wire turned nothing");
 }
 
+/// A terminal of the row drawn by a symbol that cannot turn (its clamps do not face each other across it) keeps the
+/// others from nothing (doc 08 §6.3): the terminal the first wire lands on still turns, the one that cannot stays, and
+/// the toast says only what happened.
+#[test]
+fn a_row_terminal_that_cannot_turn_holds_back_no_other() {
+    let tmp = Tmp::new("turn-not-all");
+    let mut s = actual_size(&tmp, "102");
+    common::place_free_button(&mut s);
+    done(&mut s, "strip.new", json!({"letter": "X"}));
+    done(&mut s, "place.pick", json!({"symbol": TERMINAL_SYMBOL}));
+    let strip = s
+        .picker()
+        .expect("the strip chooser")
+        .catalogue
+        .strips
+        .iter()
+        .find(|st| st.next_designation == "1")
+        .expect("the new strip")
+        .id
+        .to_string();
+    done(&mut s, "ui.dismiss", json!({}));
+    let before: Vec<_> = tables(&s).reps.iter().map(|r| r.id).collect();
+    let points = free_row(&s, 2);
+    place_terminal_at(&mut s, points[0], json!({"symbol": TERMINAL_SYMBOL, "strip": strip}));
+    // Its clamps one above the other from the symbol's origin: no mirror changes their places.
+    place_terminal_at(
+        &mut s,
+        points[1],
+        json!({"symbol": "ew.iec.contact-no@qet10", "strip": strip}),
+    );
+    let reps: Vec<TableRep> = tables(&s)
+        .reps
+        .iter()
+        .filter(|r| !before.contains(&r.id))
+        .cloned()
+        .collect();
+    assert_eq!(reps.len(), 2, "two terminals in the row");
+    let t1 = function_of(&reps[0]);
+    let field = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.function.to_string() == t1 && c.side == Some("field"))
+        .expect("a field-side clamp")
+        .clone();
+    let button = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.label == "-102S3:13")
+        .expect("the push button's CP")
+        .clone();
+    done(&mut s, "tool.wire", json!({}));
+    cursor(&mut s, field.at);
+    done(&mut s, "canvas.activate", json!({}));
+    cursor(&mut s, button.at);
+    done(&mut s, "canvas.activate", json!({}));
+    let landed = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.at == field.at && c.function.to_string() == t1)
+        .expect("the clamp at the wire's end")
+        .clone();
+    assert_eq!(
+        landed.side,
+        Some("internal"),
+        "the terminal the wire landed on turned"
+    );
+    let said = s
+        .notifications()
+        .entries()
+        .map(|n| n.shown().to_owned())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        said.contains("The terminal turned to its first wire, which is on ")
+            && said.contains("its cabinet side."),
+        "{said}"
+    );
+    assert!(!said.contains("do not face"), "the turn that could not be says nothing: {said}");
+}
+
 /// A contact placed above a wired terminal shows, at the clamp its stub lands on, the clamp's letter and side (doc 08
 /// §6.3): "· field side" where the wire comes from the field side.
 #[test]
