@@ -402,3 +402,40 @@ fn only_an_editing_migrated_session_is_dirty() {
     s.close();
     assert_eq!(files(&vfs), disk);
 }
+
+/// A project of an earlier version (the 0.1 format fixture) opened and given one edit that has nothing to do with its
+/// parts (a new page): no placement moves and no part's copy changes. The normaliser that makes a placement follow
+/// its part (`part_placements`) runs on every step and must leave a project it did not change alone.
+#[test]
+fn an_earlier_project_given_an_unrelated_edit_moves_no_placement_and_changes_no_part() {
+    let path = crate::common::repo().join("fixtures/format/0.1/J-E-2416.ew");
+    let (mut s, _) = Session::open_read_only(&path, "test").expect("the 0.1 project opens");
+    let held = |s: &Session| -> (Vec<String>, Vec<String>) {
+        let q = s.query();
+        let rows = |v: Vec<String>| {
+            let mut v = v;
+            v.sort();
+            v
+        };
+        (
+            rows(
+                (q.table::<ew_schema::Placement>().iter())
+                    .map(|(_, p)| serde_json::to_string(p).expect("JSON"))
+                    .collect(),
+            ),
+            rows(
+                (q.parts().iter())
+                    .map(|(_, c)| serde_json::to_string(c).expect("JSON"))
+                    .collect(),
+            ),
+        )
+    };
+    let before = held(&s);
+    assert!(!before.0.is_empty(), "the fixture has a layout");
+    s.execute(&AnyCommand {
+        name: "page.create".into(),
+        params: serde_json::json!({"kind": "multi_line", "after": crate::common::first_page(&s).to_string()}),
+    })
+    .expect("a page is added");
+    assert_eq!(held(&s), before);
+}
