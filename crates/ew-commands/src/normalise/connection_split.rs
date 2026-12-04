@@ -18,8 +18,8 @@ use crate::tx::TxBuilder;
 ///
 /// - the kept part keeps W's ID, so its wire number (assigned or frozen) stays (FR-NUM-023): W′, or W″ with
 ///   `keep_second`; W′'s route is W's route up to `first_at`, W″'s from `second_at`;
-/// - the other part gets a new ID, W's kind, page and overrides and `NumberSpec::Unassigned` (online wire numbering
-///   is off in v0); it takes W's place in the sequence of a junction at its far end;
+/// - the other part gets a new ID, W's kind, page and overrides and `NumberSpec::Unassigned` (`wire_numbering`
+///   numbers it as a new wire); it takes W's place in the sequence of a junction at its far end;
 /// - bonds realised by W keep naming the kept part.
 ///
 /// `first_at` and `second_at` must lie on W's route in that order (they may be equal, for a junction). A
