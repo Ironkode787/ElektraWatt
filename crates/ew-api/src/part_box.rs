@@ -594,13 +594,15 @@ pub(crate) fn merged_pins(held: &[PinRow], formed: &[CpData]) -> Vec<PinRow> {
     };
     let mut out: Vec<PinRow> = held
         .iter()
-        .map(|p| match formed.iter().find(|c| c.designation.as_str() == p.name) {
-            Some(cp) if p.role.is_empty() => PinRow {
-                role: carries(cp),
-                ..p.clone()
+        .map(
+            |p| match formed.iter().find(|c| c.designation.as_str() == p.name) {
+                Some(cp) if p.role.is_empty() => PinRow {
+                    role: carries(cp),
+                    ..p.clone()
+                },
+                _ => p.clone(),
             },
-            _ => p.clone(),
-        })
+        )
         .collect();
     let mut next = held.iter().map(|p| p.idx + 1).max().unwrap_or(0);
     for cp in formed {

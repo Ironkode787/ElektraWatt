@@ -424,7 +424,11 @@ impl PartSheet {
             let channel_pins: Vec<String> = (self.plc.pins().unwrap_or_default().into_iter())
                 .map(|(_, pin)| pin)
                 .collect();
-            let power: Vec<&String> = table.keys.iter().filter(|k| supply.contains(&k.as_str())).collect();
+            let power: Vec<&String> = table
+                .keys
+                .iter()
+                .filter(|k| supply.contains(&k.as_str()))
+                .collect();
             let channels: Vec<&String> = table.keys.iter().filter(|k| channel_pins.contains(*k)).collect();
             group(
                 ConnOf::Channels,
