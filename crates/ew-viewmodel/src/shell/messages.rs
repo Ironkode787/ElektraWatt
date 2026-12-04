@@ -502,7 +502,8 @@ impl ShellModel {
                     )
                 });
             // The closed-door check's own judgement (doc 12 §7): a cabinet whose door it judged whole and found clear
-            // is said so, so that silence never stands for it.
+            // is said so, as a pass that cannot be read as a fault, with the least room it found, so that silence never
+            // stands for it.
             let closes = self
                 .project
                 .as_ref()
@@ -510,7 +511,10 @@ impl ShellModel {
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|j| j.closes)
-                .map(|j| strings::format(key!("toast-check-door-closes"), &[&j.cabinet]));
+                .map(|j| match &j.least_room {
+                    Some(room) => strings::format(key!("toast-check-door-clear-by"), &[&j.cabinet, room]),
+                    None => strings::format(key!("toast-check-door-closes"), &[&j.cabinet]),
+                });
             self.notes.push(
                 crate::notifications::Note::of(
                     "edit",

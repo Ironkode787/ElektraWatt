@@ -141,6 +141,9 @@ pub struct DoorJudgement {
     pub unjudged: Vec<(Uuid, String)>,
     /// The part copy and the field the first of what is not judged lacks (Edit part… opens it there).
     pub lack: Option<(Uuid, &'static str)>,
+    /// The smallest room left between what stands behind the door and the closed door, in millimetres ("42"); `None`
+    /// where nothing was judged.
+    pub least_room: Option<String>,
 }
 
 /// The stored word of a surface kind (`door`), as `layout.surface.add` takes it.
@@ -2683,6 +2686,7 @@ impl Session {
                     closes: v.closes(),
                     unjudged: v.unjudged.iter().map(|d| (d.as_uuid(), tag(&q, *d))).collect(),
                     lack: v.lack.map(|l| (l.copy.as_uuid(), l.field)),
+                    least_room: v.least_room.map(|n| mm_text(&q, i128::from(n.0))),
                 })
             })
             .collect()

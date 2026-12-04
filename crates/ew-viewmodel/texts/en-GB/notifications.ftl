@@ -271,7 +271,8 @@ toast-bridged = { $p0 ->
         [one] Added 1 bridge between { $p1 } terminals
        *[other] Added { $p0 } bridges between { $p1 } terminals
     }.
-toast-check-door-closes = The door of { $p0 } closes over what stands behind it.
+toast-check-door-closes = The door of { $p0 } closes clear: nothing behind it reaches the closed door.
+toast-check-door-clear-by = The door of { $p0 } closes clear: what stands behind it keeps at least { $p1 } mm from the closed door.
 toast-check = Check: { $p0 }.
 toast-marker-count = { $p0 ->
         [one] 1 wire carries an annotation

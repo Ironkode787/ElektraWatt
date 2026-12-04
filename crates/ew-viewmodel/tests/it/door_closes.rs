@@ -31,10 +31,11 @@ fn the_door_says_whether_it_closes() {
     done(&mut s, "select.set", json!({"ids": []}));
     done(&mut s, "messages.check", json!({}));
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(
-        toast.ends_with("The door of -UC1 closes over what stands behind it."),
-        "{toast}"
-    );
+    // A pass that cannot be read as a fault, with the least room the check found.
+    let (_, clear) = toast
+        .split_once("The door of -UC1 closes clear: what stands behind it keeps at least ")
+        .unwrap_or_else(|| panic!("{toast}"));
+    assert!(clear.ends_with(" mm from the closed door."), "{toast}");
 
     // His own pilot lamp, made without a depth, on a new device of the cabinet placed in its door.
     own_of(&mut s, "EW-GEN-LMP-1", "PL-NO-DEPTH");
@@ -99,6 +100,9 @@ fn the_door_says_whether_it_closes() {
     done(&mut s, "layout.surface_page", json!({"surface": "door"}));
     done(&mut s, "messages.check", json!({}));
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.ends_with("closes over what stands behind it."), "{toast}");
+    assert!(
+        toast.ends_with("closes clear: nothing behind it reaches the closed door."),
+        "{toast}"
+    );
     s.shutdown();
 }

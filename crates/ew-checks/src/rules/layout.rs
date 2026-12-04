@@ -847,6 +847,9 @@ pub struct DoorVerdict {
     pub lack: Option<PartLack>,
     /// How many collisions with the closed door it found.
     pub hits: usize,
+    /// The smallest room it found left between what stands behind the door and the closed door, over what it judged
+    /// (a device or duct of the plate alone, and with a door's device in front of it); `None` where it judged nothing.
+    pub least_room: Option<ew_units::Nm>,
 }
 
 impl DoorVerdict {
@@ -906,6 +909,7 @@ fn closed_door(q: &Q) -> (Vec<Finding>, Vec<DoorVerdict>) {
                             .as_ref(),
                     ),
                     hits: 0,
+                    least_room: None,
                 });
             }
             continue;
@@ -956,8 +960,12 @@ fn closed_door(q: &Q) -> (Vec<Finding>, Vec<DoorVerdict>) {
                 }
             }
         }
+        // The room left to the closed door, at its least: of what stands on the plate alone, and with a door's device.
+        let mut least: Option<i64> = None;
+        let mut left = |free: i64| least = Some(least.map_or(free, |l| l.min(free)));
         let mut reached: BTreeSet<Vec<Target>> = BTreeSet::new();
         for (targets, name, s, _, take) in &plate {
+            left(room.0.saturating_sub(take.0));
             if take.0 > room.0 && reached.insert(targets.clone()) {
                 let f = Finding::new(&COLLISION, targets.clone(), "door_reach", name.clone())
                     .arg("form", "door_reach")
@@ -985,6 +993,9 @@ fn closed_door(q: &Q) -> (Vec<Finding>, Vec<DoorVerdict>) {
                 };
                 for (targets, name, s, r, take) in &plate {
                     let meets = in_front(q, *s, *r).is_some_and(|p| overlaps(p, front));
+                    if meets {
+                        left(room.0.saturating_sub(take.0.saturating_add(behind.0)));
+                    }
                     if !meets
                         || take.0.saturating_add(behind.0) <= room.0
                         || !met.insert((targets.clone(), id))
@@ -1018,6 +1029,7 @@ fn closed_door(q: &Q) -> (Vec<Finding>, Vec<DoorVerdict>) {
                 lack: unjudged.first().and_then(|(_, lack)| *lack),
                 unjudged: unjudged.into_iter().map(|(d, _)| d).collect(),
                 hits: reached.len() + met.len(),
+                least_room: least.map(ew_units::Nm),
             });
         }
     }

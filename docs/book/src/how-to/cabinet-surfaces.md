@@ -30,7 +30,8 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
 5. Whether the door closes over what stands behind it is judged from the parts' depths. Where a part has no depth,
    the door's page says so in its HUD, such as "The closed door is not judged for 7 devices without a depth, -201X1
    first", with **Edit part…**, which opens the first part at its depth. Choose **Check ▸ Check project**: a door the
-   check judged whole and found clear is said so in its toast, "The door of -UC1 closes over what stands behind it."
+   check judged whole and found clear is said so in its toast, with the least room it found, "The door of -UC1
+   closes clear: what stands behind it keeps at least 82.5 mm from the closed door."
 
 ## Holes and cut-outs
 
