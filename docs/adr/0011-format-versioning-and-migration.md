@@ -239,6 +239,14 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    above its own stay. Every kind, member and variant is of format 0.1 today, so no manifest changes by a byte.
    From the next format step on, an older build refuses a project that a newer build saved even when its files
    use nothing new, where the computed stamp would have let it open.
+10. **Until 1.0 the format changes where a design needs it** (2026-12-04, the project owner: "it is still not 1.0, so
+   we can change the format however much we want to"). It lifts decision 6's lock: a change need not be additive,
+   and it needs no new format version with a migration chain.
+   - What still holds without exception is decision 8's promise: a project made by an earlier release opens in this
+     build and loses nothing. Where a change needs it, a step on open brings an older project's data to the new
+     form (a wire's number, 0.4.0), tested with the fixture of the format it comes from.
+   - Each change is said in the release notes' format section and by its `format-variant` line, which
+     `cargo xtask api-guard` reads.
 
 ## Consequences
 
