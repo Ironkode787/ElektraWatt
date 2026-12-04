@@ -267,6 +267,6 @@ fn an_edited_copy_of_a_builtin_profile_prints_and_parses_in_its_own_notation() {
     let e = set(&mut s, "Q4.6").unwrap_err();
     assert_eq!(
         refusal(&e),
-        "`Q4.6` is not an address of profile siemens-tia-intl@2027.1: expected an address like A0.1"
+        "`Q4.6` is not an address: type one such as A0.1"
     );
 }

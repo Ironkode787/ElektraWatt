@@ -15,7 +15,7 @@ use ew_model::EndpointKey;
 use ew_schema::Kind;
 use serde_json::Value;
 
-use super::bus_rows::{binding_in_words, bus_address_in_words};
+use super::bus_rows::{binding_in_words, bus_address_in_words, plc_addresses_in_words};
 use super::connection_rows::{ip_ends, potential_row, route_in_cells};
 use super::context::SheetCx;
 use super::fluid_rows::fluid_line_rows;
@@ -753,6 +753,7 @@ impl Session {
         if kind == Kind::Channel || kind == Kind::LogicalNet {
             binding_in_words(q, &mut built);
         }
+        plc_addresses_in_words(q, cx, kind, &targets, &mut built);
         if kind == Kind::PotentialDef {
             definition_point_in_words(q, &targets, &mut built);
         }

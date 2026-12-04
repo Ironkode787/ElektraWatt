@@ -519,7 +519,7 @@ fn channel_values_outside_the_profile_and_this_build_are_refused() {
     let (mut e, _, c0) = station_with_card();
     let (path, message) = invalid(e.execute(&set(KindName::Channel, c0.cast(), "address", json!("I4.9"))));
     assert_eq!(path, "/value");
-    assert!(message.contains("expected an address like Q0.1"), "{message}");
+    assert!(message.contains("type one such as I0.1"), "{message}");
     for (p, v) in [
         ("state", json!("broken")),
         ("address", json!({"later": {"x": 1}})),

@@ -749,6 +749,7 @@ via-no-terminal = on no valve terminal
 via-valve-positions = its valve positions
 via-with = with { $p0 }
 via-plc-station = its PLC station
+via-plc-address-auto = automatic, from the module's place in its station
 via-plc-output = PLC output { $p0 }
 via-no-plc-output = no PLC output yet
 via-plug = its plug

@@ -35,6 +35,79 @@ pub(super) fn binding_in_words(q: &Q, built: &mut [Built]) {
     }
 }
 
+/// The PLC address rows in words: a module's Start address rows (input and output) and a channel's Address row print
+/// the address the profile renders ("I10.0"), never the stored value's JSON; an automatic one prints the address the
+/// module or the channel has, derived ("automatic"), as the sheet marks a proposed value; `excluded` and `TBD` as they
+/// are. Each is typed into as text (`plc.set_start`, `fields.set` read it).
+pub(super) fn plc_addresses_in_words(
+    q: &Q,
+    cx: &SheetCx<'_>,
+    kind: ew_schema::Kind,
+    targets: &[Uuid],
+    built: &mut [Built],
+) {
+    use ew_derive::ChannelAddr;
+    use ew_schema::{AddrSpec, Kind};
+    let spec_provenance = |spec: Option<&AddrSpec>| match spec {
+        None | Some(AddrSpec::Auto) => Provenance::Derived {
+            via: text!("via-plc-address-auto"),
+        },
+        Some(_) => Provenance::Authored,
+    };
+    // The row and, for a module's start, whether it is the input's.
+    let rows: &[(&str, Option<bool>)] = match kind {
+        Kind::Device => &[
+            ("plc_module.start.input", Some(true)),
+            ("plc_module.start.output", Some(false)),
+        ],
+        Kind::Channel => &[("address", None)],
+        _ => return,
+    };
+    for (path, input) in rows {
+        let Some(b) = built.iter_mut().find(|b| !b.derived && b.row.path == *path) else {
+            continue;
+        };
+        let per: Vec<(Option<Value>, Provenance)> = targets
+            .iter()
+            .map(|t| match input {
+                Some(input) => {
+                    let d: Id<ew_schema::Device> = Id::from_uuid(*t);
+                    let spec = q
+                        .devices()
+                        .get(d)
+                        .and_then(|x| x.aspects.plc_module.clone())
+                        .map(|m| if *input { m.start.input } else { m.start.output });
+                    let text = ew_derive::module_start_text(q, d, *input).unwrap_or_default();
+                    (Some(Value::String(text)), spec_provenance(spec.as_ref()))
+                }
+                // A channel's address as its module's addresses render it.
+                None => {
+                    let c: Id<ew_schema::Channel> = Id::from_uuid(*t);
+                    let Some(channel) = q.table::<ew_schema::Channel>().get(c) else {
+                        return (None, Provenance::Authored);
+                    };
+                    let text = q
+                        .get::<ew_derive::ChannelAddresses>(channel.module)
+                        .iter()
+                        .find(|e| e.channel == c)
+                        .map(|e| match &e.address {
+                            ChannelAddr::At { text, .. } => text.clone(),
+                            ChannelAddr::Excluded => "excluded".to_owned(),
+                            ChannelAddr::Tbd => "TBD".to_owned(),
+                            ChannelAddr::Unresolved => String::new(),
+                        })
+                        .unwrap_or_default();
+                    (Some(Value::String(text)), spec_provenance(Some(&channel.address)))
+                }
+            })
+            .collect();
+        let (value, provenance) = merge(cx, &FieldType::Text, per);
+        b.row.value = value;
+        b.row.provenance = provenance;
+        b.row.ty = FieldType::Text;
+    }
+}
+
 /// The Sockets row of one network port's function (doc 10 §2.7): the sockets its interface has on the bus symbol, as
 /// the part's network ports give them ("P1 · P2"), the interface's name for its one socket; `None` for anything else.
 pub(super) fn sockets_row(q: &Q, targets: &[Uuid]) -> Option<Built> {

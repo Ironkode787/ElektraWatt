@@ -488,13 +488,13 @@ pub fn ident_error_text(e: &ew_mltext::TextError) -> Text {
 }
 
 /// An address text (`start` false) or a module-start text (`start` true) of `profile` that does not parse, by key:
-/// the profile not at hand, else the text with the profile's example. Its English is the text of
-/// `ew_derive::parse_plc_address` and `ew_derive::parse_plc_start`.
+/// the profile not at hand, else the text with an example of the field's area `area` in the profile's notation. Its
+/// English is the text of `ew_derive::parse_plc_address` and `ew_derive::parse_plc_start`.
 pub(crate) fn plc_text_refusal(
     at_hand: &[std::sync::Arc<ew_plcaddr::AddressProfile>],
     profile: &str,
     typed: &str,
-    start: bool,
+    (start, area): (bool, ew_plcaddr::Area),
 ) -> Text {
     match ew_derive::pinned_profile(at_hand, profile) {
         None if start => text!("refusal-plc-start-profile-gone", profile),
@@ -503,10 +503,13 @@ pub(crate) fn plc_text_refusal(
         Some(p) if start => text!(
             "refusal-plc-start-text",
             typed,
-            profile,
-            ew_derive::start_example(&p, ew_plcaddr::Area::Q)
+            ew_derive::start_address_example(&p, area)
         ),
-        Some(p) => text!("refusal-plc-address-text", typed, profile, p.example()),
+        Some(p) => text!(
+            "refusal-plc-address-text",
+            typed,
+            ew_derive::address_example(&p, area)
+        ),
     }
 }
 
@@ -827,10 +830,12 @@ mod tests {
         let at_hand = ew_derive::builtin_profiles();
         let profile = ew_derive::default_profile();
         for (profile, typed) in [(profile.as_str(), "X9"), ("nope@1", "Q1")] {
-            let e = ew_derive::parse_plc_address(at_hand, profile, typed).unwrap_err();
-            assert_eq!(plc_text_refusal(at_hand, profile, typed, false).to_string(), e);
-            let e = ew_derive::parse_plc_start(at_hand, profile, typed).unwrap_err();
-            assert_eq!(plc_text_refusal(at_hand, profile, typed, true).to_string(), e);
+            for area in [ew_plcaddr::Area::I, ew_plcaddr::Area::Q] {
+                let e = ew_derive::parse_plc_address(at_hand, profile, area, typed).unwrap_err();
+                assert_eq!(plc_text_refusal(at_hand, profile, typed, (false, area)).to_string(), e);
+                let e = ew_derive::parse_plc_start(at_hand, profile, area, typed).unwrap_err();
+                assert_eq!(plc_text_refusal(at_hand, profile, typed, (true, area)).to_string(), e);
+            }
         }
     }
 }

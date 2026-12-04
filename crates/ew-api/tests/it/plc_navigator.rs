@@ -55,7 +55,8 @@ fn set(s: &mut Session, targets: &[&NavNode], path: &str, value: Value) {
 
 /// The stored form of an address text of the sample's profile.
 fn parsed(text: &str) -> Value {
-    let a = ew_derive::parse_plc_address(ew_derive::builtin_profiles(), "siemens-tia-intl@2027.1", text)
+    let area = ew_derive::channel_area(&ew_schema::ChannelKind::Di);
+    let a = ew_derive::parse_plc_address(ew_derive::builtin_profiles(), "siemens-tia-intl@2027.1", area, text)
         .expect("an address of the profile");
     serde_json::to_value(a).unwrap()
 }

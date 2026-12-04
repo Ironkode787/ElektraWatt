@@ -211,11 +211,12 @@ pub use part_text::{
 pub use pattern::{PatternError, expand_pattern};
 pub use plc::{
     AddressIndex, AddressUse, ChannelAddr, ChannelAddresses, ChannelStates, ChannelTargets, ChannelTexts,
+    address_example, channel_area, start_address_example,
     ChannelsByTarget, EffectiveState, ModuleOrder, ModuleStart, ModuleStartOf, ModuleStarts, PlcAddressText,
     PlcAddressTexts, PlcRow, PlcRows, Slot, SolenoidPositions, SolenoidSlot, Start, address_profile,
     address_profile_named, auto_address, builtin_profiles, canonical, channel_data_type, channel_kind_word,
     channel_pin, coil_cp, coil_host, default_profile, driven_device, iec_ident, iolink_device, is_iec_ident,
-    module_io, module_part, not_a_module, parse_plc_address, parse_plc_start, pin_pattern_error,
+    module_io, module_part, module_start_text, not_a_module, parse_plc_address, parse_plc_start, pin_pattern_error,
     pinned_profile, port_windows, process_tag_parts, process_tag_scheme, profile_of, profiles_at_hand,
     solenoid_channel, solenoid_coil, start_example, station_of, station_tree, stations, stored,
     symbol_template_error, unreadable_profile, valve_solenoids,

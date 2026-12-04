@@ -83,7 +83,7 @@ use ew_l10n::{Text, TextArg};
 /// channel's `address` takes `auto`, `excluded`, `tbd` or an address text in the notation of the channel's
 /// configuration project's profile (the shipped default profile while the module has no station), stored as a
 /// `manual` address: `"I4.0"`; a text that does not parse is refused at `/value` with the profile's example
-/// (`expected an address like Q0.1`). The stored JSON form is accepted as well. A value of a newer format
+/// in the channel's own area (`type one such as I0.1`). The stored JSON form is accepted as well. A value of a newer format
 /// (an unknown state, area, size or link kind) is refused at `/value`: an edit writes only what this build knows.
 ///
 /// The bus model: a function's `bus_port` is set as a whole (a JSON object adds or replaces the
@@ -915,9 +915,10 @@ fn channel_address_value(
     let c = tx.require::<Channel>(channel)?;
     let profile = channel_profile(tx, c.module);
     let at_hand = profiles_in(tx);
-    // The parser's refusal by key.
-    let address = ew_derive::parse_plc_address(&at_hand, &profile, text).map_err(|_| {
-        let why = crate::error::plc_text_refusal(&at_hand, &profile, text, false);
+    // The parser's refusal by key, its example in the channel's own area.
+    let area = ew_derive::channel_area(&c.kind);
+    let address = ew_derive::parse_plc_address(&at_hand, &profile, area, text).map_err(|_| {
+        let why = crate::error::plc_text_refusal(&at_hand, &profile, text, (false, area));
         CmdError::invalid_params(SetFields::NAME, "/value", text!("refusal-params-detail", why))
     })?;
     serde_json::to_value(AddrSpec::Manual(address))

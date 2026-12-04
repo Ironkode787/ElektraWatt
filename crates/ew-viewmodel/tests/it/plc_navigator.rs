@@ -881,3 +881,57 @@ fn a_channel_of_a_module_drawn_nowhere_says_how_to_draw_it() {
     }
     assert_eq!(s.revision(), rev, "nothing written");
 }
+
+/// A PLC programmer's run: a card's Start ▸ Input field showed "—" while the card sat at I0.0, refused a bare `10` with
+/// an output's example and the profile's internal name, and showed the start typed as raw JSON; the property filter
+/// found it neither by "address" nor by "start". The Input start address row prints the address the card has,
+/// marked derived while it is automatic; a byte alone is the byte of the field's own area; a typed start prints as an
+/// address; a text that is no start is refused with an example of the field's area, without the profile's name. A
+/// channel's Address row reads the same way.
+#[test]
+fn the_start_address_and_the_address_rows_print_and_read_addresses() {
+    use ew_viewmodel::ew_api::output::{PropRow, Provenance, RowValue};
+    use ew_viewmodel::properties::{find_row, row_matches};
+    let tmp = Tmp::new("plcnav-start-address");
+    let mut s = new_project(&tmp);
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));
+    done(&mut s, "plc.rack_add", json!({"part": "EW-GEN-DI-1"}));
+    done(&mut s, "plc.rack_create", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "navigator.show", json!({"kind": "plc"}));
+    let row = |s: &ShellModel, key: &str| -> (PropRow, bool) {
+        let sheet = s.properties().sheet().cloned().expect("Properties");
+        let (section, row) = find_row(&sheet, key).unwrap_or_else(|| panic!("no row {key}"));
+        let found = ["address", "start"].iter().all(|f| row_matches(section, row, f));
+        (row.clone(), found)
+    };
+    let text = |r: &PropRow| match &r.value {
+        RowValue::One { text, .. } => text.clone(),
+        other => panic!("{other:?}"),
+    };
+    let module = module_id(&s);
+    done(&mut s, "select.set", json!({ "ids": [module] }));
+    let key = "device/plc_module.start.input";
+    let (start, found) = row(&s, key);
+    assert_eq!(text(&start), "I0.0", "the start the card has");
+    assert!(matches!(start.provenance, Provenance::Derived { .. }), "{:?}", start.provenance);
+    assert!(found, "the filter finds it by address and by start");
+    // A byte alone is the input byte 10.
+    done(&mut s, "props.set", json!({"row": key, "value": "10"}));
+    let (start, _) = row(&s, key);
+    assert_eq!(text(&start), "I10.0");
+    assert_eq!(start.provenance, Provenance::Authored);
+    let why = common::failed(&mut s, "props.set", json!({"row": key, "value": "X9"}));
+    assert!(why.contains("type its byte, such as 10, or its address, such as I10.0"), "{why}");
+    assert!(!why.contains('@'), "no profile name: {why}");
+    // The channel's Address row: the address the grid shows, automatic.
+    let (channel, label) = channel_rows(&s).first().cloned().expect("the card's channels");
+    assert_eq!(label, "I10.0");
+    done(&mut s, "select.set", json!({ "ids": [channel] }));
+    let (address, _) = row(&s, "channel/address");
+    assert_eq!(text(&address), "I10.0");
+    assert!(matches!(address.provenance, Provenance::Derived { .. }), "{:?}", address.provenance);
+    let why = common::failed(&mut s, "props.set", json!({"row": "channel/address", "value": "X9"}));
+    assert!(why.contains("type one such as I0.1"), "the example of an input: {why}");
+}

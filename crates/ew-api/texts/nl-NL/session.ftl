@@ -734,6 +734,7 @@ via-no-terminal = op geen ventieleiland
 via-valve-positions = zijn ventielplaatsen
 via-with = met { $p0 }
 via-plc-station = zijn PLC-station
+via-plc-address-auto = automatisch, uit de plaats van de module in zijn station
 via-plc-output = PLC-uitgang { $p0 }
 via-no-plc-output = nog geen PLC-uitgang
 via-plug = zijn stekker

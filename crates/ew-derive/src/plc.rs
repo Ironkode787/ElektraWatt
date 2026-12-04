@@ -233,11 +233,13 @@ pub fn default_profile() -> String {
 
 /// An address text in the notation of the profile `profile` (`id@version`) at hand (`at_hand`), in the stored form
 /// of a channel's `Manual` address: `"I4.0"` under the TIA profile is input byte 4, bit 0. The error
-/// is the message a refusal shows: the profile's example (`expected an address like Q0.1`) for a text that does not
-/// parse, or that the profile is not one at hand ("not an address profile of this build or of the project").
+/// is the message a refusal shows: an example address of the channel's own area `area` in the profile's notation
+/// (`type one such as I0.1`) for a text that does not parse, or that the profile is not one at hand ("not an address
+/// profile of this build or of the project").
 pub fn parse_plc_address(
     at_hand: &[Arc<AddressProfile>],
     profile: &str,
+    area: Area,
     text: &str,
 ) -> Result<ew_schema::PlcAddress, String> {
     let Some(p) = pinned_profile(at_hand, profile) else {
@@ -251,11 +253,28 @@ pub fn parse_plc_address(
     }
     let Some(a) = p.parse(text) else {
         return Err(format!(
-            "`{text}` is not an address of profile {profile}: expected an address like {}",
-            p.example()
+            "`{text}` is not an address: type one such as {}",
+            address_example(&p, area)
         ));
     };
     Ok(stored(a))
+}
+
+/// The example address of `area` in profile `p` that a refusal names (`I0.1` under TIA, `%IX0.1` under IEC): bit 1 of
+/// byte 0, rendered for the drawing.
+pub fn address_example(p: &AddressProfile, area: Area) -> String {
+    p.render(&ew_plcaddr::PlcAddress::bit(area, 0, 1), Purpose::Drawing)
+}
+
+/// The example start of `area` in profile `p` that a refusal names (`I10.0` under TIA, `%IX10.0` under IEC): bit 0 of
+/// byte 10, as the start prints ([`module_start_text`]).
+pub fn start_address_example(p: &AddressProfile, area: Area) -> String {
+    p.render(&ew_plcaddr::PlcAddress::bit(area, 10, 0), Purpose::Drawing)
+}
+
+/// The area of a channel of kind `kind`: inputs for `di`, `ai` and counters, outputs for every other kind.
+pub fn channel_area(kind: &ChannelKind) -> Area {
+    dir_of(kind).as_ref().and_then(dir_area).unwrap_or(Area::Q)
 }
 
 /// Why a tag-based profile reads no address text (FR-PLC-009).
@@ -286,11 +305,14 @@ pub fn stored(a: ew_plcaddr::PlcAddress) -> ew_schema::PlcAddress {
 
 /// A module-start text in the notation of the profile `profile` (`id@version`) at hand (`at_hand`), in the stored
 /// form of a `Manual` start (`plc.set_start`): the area and the byte, no size and no bit (`"Q10"`,
-/// `"Q10.0"` and `"QB10"` under the TIA profile are output byte 10; see [`AddressProfile::parse_start`]). The error is
-/// the message a refusal shows, naming the profile's example start (`expected a start like Q0`).
+/// `"Q10.0"` and `"QB10"` under the TIA profile are output byte 10; see [`AddressProfile::parse_start`]); a byte
+/// number alone (`"10"`) is that byte in the area `area` of the field it is typed into. The error is the message a
+/// refusal shows, naming an example start of `area` in the profile's notation (`type its byte, such as 10, or its
+/// address, such as I10.0`).
 pub fn parse_plc_start(
     at_hand: &[Arc<AddressProfile>],
     profile: &str,
+    area: Area,
     text: &str,
 ) -> Result<ew_schema::PlcAddress, String> {
     let Some(p) = pinned_profile(at_hand, profile) else {
@@ -302,10 +324,14 @@ pub fn parse_plc_start(
     if !p.absolute {
         return Err(tag_based(profile));
     }
-    let Some((area, byte)) = p.parse_start(text) else {
+    let bare = text.trim();
+    let byte_alone = (!bare.is_empty() && bare.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| bare.parse::<u32>().ok().map(|byte| (area, byte)))
+        .flatten();
+    let Some((area, byte)) = byte_alone.or_else(|| p.parse_start(text)) else {
         return Err(format!(
-            "`{text}` is not a start of profile {profile}: expected a start like {}",
-            start_example(&p, Area::Q)
+            "`{text}` is not a start: type its byte, such as 10, or its address, such as {}",
+            start_address_example(&p, area)
         ));
     };
     Ok(ew_schema::PlcAddress {
@@ -825,6 +851,27 @@ impl Query for ModuleStartOf {
     fn run(q: &Q, key: &Self::Key) -> Arc<Option<ModuleStart>> {
         let start = module_cfg(q, *key).and_then(|(_, cfg)| q.get::<ModuleStarts>(cfg).get(key).copied());
         Arc::new(start)
+    }
+}
+
+/// The start of `module` in direction `input` (else output) as the profile of its configuration project prints an
+/// address: bit 0 of its start byte (`I10.0`, `%IX10.0`), `excluded`, `TBD`. `None` for a module without a range in
+/// that direction or a start that does not resolve (no profile, a tag-based one).
+pub fn module_start_text(q: &Q, module: Id<Device>, input: bool) -> Option<String> {
+    let start = (*q.get::<ModuleStartOf>(module))?;
+    let (start, area) = if input {
+        (start.input?, Area::I)
+    } else {
+        (start.output?, Area::Q)
+    };
+    match start {
+        Start::At(byte) => {
+            let p = profile_of(q, module_cfg(q, module)?.1).filter(|p| p.absolute)?;
+            Some(p.render(&ew_plcaddr::PlcAddress::bit(area, byte, 0), Purpose::Drawing))
+        }
+        Start::Excluded => Some("excluded".to_owned()),
+        Start::Tbd => Some("TBD".to_owned()),
+        Start::Unresolved => None,
     }
 }
 
