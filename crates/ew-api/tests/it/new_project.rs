@@ -405,6 +405,32 @@ fn a_copy_derives_the_page_texts_of_the_original() {
     }
 }
 
+/// A copy under any new project ID prints the wire numbers of its original, and they stand in the copy's drawing order
+/// as in the original's: Renumber wires on the copy changes no number (doc 08 §5.2; the drawing order falls to the
+/// wire ID only last, which a copy keeps in the original's order).
+#[test]
+fn a_copy_prints_the_wire_numbers_of_the_original() {
+    let sample = open_sample();
+    let labels = |s: &Session| {
+        let mut l: Vec<String> = s.wire_numbers().into_iter().map(|(_, n)| n).collect();
+        l.sort();
+        l
+    };
+    let original = labels(&sample);
+    assert!(!original.is_empty());
+    for seed in 1..=8 {
+        let mut copy = copy_of_sample(seed);
+        assert_eq!(labels(&copy), original, "seed {seed}");
+        let cmd = ew_api::AnyCommand {
+            name: "numbering.renumber_wires".into(),
+            params: serde_json::json!({ "scope": "project" }),
+        };
+        let preview = copy.preview(&cmd).expect("the preview");
+        let (_, changed, _) = copy.renumber_wires_counts(&preview).expect("its counts");
+        assert_eq!(changed, 0, "seed {seed}: the copy's numbers stand in its drawing order");
+    }
+}
+
 /// The page texts of `a` and `b`, page by page, are the same.
 fn page_texts_agree(
     sample: &Session,
