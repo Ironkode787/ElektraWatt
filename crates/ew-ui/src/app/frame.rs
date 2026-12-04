@@ -114,6 +114,7 @@ impl App {
         self.over_page(&ctx, (page_pane, hud_strip, canvas_shown), &mut events);
         self.popups(&ctx, held_for_picker, &mut events);
         self.said_and_asked(&ctx, &tokens, form_key, &mut events);
+        self.keys_to_sheet_after_command(&ctx, &mut events);
         self.dispatch_events(&ctx, &tokens, canvas_shown, events);
         self.platform_requests(&ctx);
         self.end_frame(&ctx, new_layout);
@@ -588,6 +589,47 @@ impl App {
         };
         for group in 0..crate::canvas::GROUPS {
             self.canvas.set_chrome_obstacles(group, chrome.clone());
+        }
+    }
+
+    /// After a click on a command (a button of the command bar or its quick-access row, of the collapsed bar's command
+    /// row, of the HUD, of a toast) the keyboard is the sheet's again where a page is shown: the click gave the button
+    /// egui's focus, and the shell's stayed where it was (Properties, after a measure typed there), so the keys that
+    /// followed went to neither and moved nothing, unsaid (rc2h: Undo clicked, then twenty arrows). The one place for
+    /// every command surface: the focus goes to the page before the command runs, so a command that takes the keys
+    /// itself (a navigator it shows, a dialog it opens) still has them. A field a person types in keeps them (the
+    /// command search), and so does a menu the click opened, a dialog, the palette.
+    fn keys_to_sheet_after_command(&self, ctx: &egui::Context, events: &mut Vec<Event>) {
+        let Some(at) = ctx.input(|i| {
+            i.pointer
+                .primary_released()
+                .then(|| i.pointer.interact_pos())
+                .flatten()
+        }) else {
+            return;
+        };
+        let surfaces = [
+            egui::Id::unique("tool-hud"),
+            egui::Id::unique("command-row-popover"),
+            egui::Id::unique(crate::notifications::TOASTS_AREA),
+        ];
+        let on_command = self.command_bar.bar_rect().is_some_and(|r| r.contains(at))
+            || ctx.layer_id_at(at).is_some_and(|l| surfaces.contains(&l.id));
+        if !on_command
+            || self.page_pane.is_none()
+            || ctx.text_edit_focused()
+            || egui::Popup::is_any_open(ctx)
+            || self.shell.dialog().is_some()
+            || self.shell.palette().is_some()
+        {
+            return;
+        }
+        if let Some(button) = ctx.memory(|m| m.focused()) {
+            ctx.memory_mut(|m| m.surrender_focus(button));
+        }
+        // The shell's focus on the page already: the canvas takes egui's back itself, nothing to say.
+        if !matches!(self.shell.focus(), Some(Focus::Canvas(_))) {
+            events.insert(0, Event::Action("ui.focus", json!({ "area": "canvas" })));
         }
     }
 

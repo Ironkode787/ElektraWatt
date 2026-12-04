@@ -197,3 +197,70 @@ fn a_device_row_dragged_from_its_indent_is_placed_on_the_plate_and_on_the_door()
     }
     h.state_mut().shell_mut().shutdown();
 }
+
+/// After a click on a command the keyboard is the sheet's again (rc2h, the enclosure fitter): the seven things of the
+/// bottom selected, a measure typed in Properties, Undo clicked in the quick-access row, the arrow key moves them (the
+/// keys went to the button, and nothing moved or was said).
+#[test]
+fn after_undo_clicked_the_arrows_move_the_selection() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "905");
+    let things: Vec<String> = (h
+        .state()
+        .shell()
+        .panel_tables()
+        .expect("a panel page")
+        .things
+        .iter())
+    .map(|t| ew_viewmodel::ew_api::output::thing_uuid(t.record).to_string())
+    .collect();
+    dispatch(&mut h, "select.set", json!({ "ids": things }));
+    dispatch(&mut h, "ui.focus", json!({"area": "canvas", "group": 0}));
+    settle(&mut h);
+    h.key_press(egui::Key::ArrowUp);
+    settle(&mut h);
+    assert!(
+        h.state()
+            .shell()
+            .status_note()
+            .is_some_and(|n| n.starts_with("Moved")),
+        "{:?}",
+        h.state().shell().status_note()
+    );
+    // A measure typed in Properties, as he did: Centre Y's field, its text, Enter.
+    let centre_y = (h
+        .state()
+        .shell()
+        .properties()
+        .sheet()
+        .expect("a sheet")
+        .sections
+        .iter())
+    .flat_map(|s| &s.rows)
+    .map(|r| r.key.clone())
+    .find(|k| k.ends_with("/derived.centre_y"))
+    .expect("Centre Y");
+    dispatch(&mut h, "props.edit", json!({ "row": centre_y }));
+    settle(&mut h);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text("100".to_owned()));
+    settle(&mut h);
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    let undo: Vec<_> = h.query_all_by_label("Undo").collect();
+    assert!(!undo.is_empty(), "the quick-access row's Undo");
+    undo[0].click();
+    settle(&mut h);
+    settle(&mut h);
+    assert_eq!(h.state().shell().status_note(), None, "undone");
+    h.key_press(egui::Key::ArrowDown);
+    settle(&mut h);
+    assert!(
+        h.state()
+            .shell()
+            .status_note()
+            .is_some_and(|n| n.starts_with("Moved")),
+        "the arrow moved the selection after the click: {:?}",
+        h.state().shell().status_note()
+    );
+}
