@@ -364,6 +364,8 @@ reason-not-multipin = That is no multipin valve terminal: only a multipin valve 
 reason-plug-ports-select = Select a valve whose working ports are open
 reason-solenoid-no-output = No output drives this solenoid yet: bind a channel of the valve terminal to it
 reason-drop-on-cp = Drop the channel on a connection point
+# A channel dropped while its module stands on no schematic page.
+reason-bind-module-undrawn = The channel's module stands on no schematic page yet: right-click it in the PLC panel and choose Place here
 
 # FX38d: a CP off the channel's card, refused in words before the commit.
 reason-bind-off-card = The connection point is not on the channel's module: a channel binds a pin of its module or the coil of a valve on it

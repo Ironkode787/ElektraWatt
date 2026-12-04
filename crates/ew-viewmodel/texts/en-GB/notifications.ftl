@@ -357,6 +357,7 @@ toast-ports-plugged = Plugged the open working ports of { $p0 }.
 # The words say what to do.
 toast-bind-off-card = { $p0 } is not on the module { $p1 }: wire { $p0 } to a pin of { $p1 } first; the channel binds the module's pin.
 toast-bind-off-card-untagged = The connection point is not on the module { $p0 }: a channel binds a pin of its module or the coil of a valve on it.
+toast-bind-module-undrawn = { $p0 } stands on no schematic page yet, so none of its pins is there to take the channel: right-click { $p0 } in the PLC panel and choose Place here on a schematic page, then drop the channel on its pin.
 toast-bind-wired-pins = { $p0 } is wired to { $p2 } pins of { $p1 } ({ $p3 }): drop the channel on the module's pin you mean.
 toast-bind-no-position = { $p0 } cannot go on the valve terminal { $p1 }: no valve position is free, or { $p0 } sits on another assembly.
 toast-bind-done = Bound { $p0 } to { $p1 }.

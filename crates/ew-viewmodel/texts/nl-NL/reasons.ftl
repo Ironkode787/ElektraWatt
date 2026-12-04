@@ -341,6 +341,7 @@ reason-not-multipin = Dat is geen multipol ventieleiland: alleen een multipol ve
 reason-plug-ports-select = Selecteer een ventiel waarvan werkpoorten open zijn
 reason-solenoid-no-output = Er stuurt nog geen uitgang deze magneetspoel aan: koppel er een kanaal van het ventieleiland aan
 reason-drop-on-cp = Zet het kanaal neer op een aansluitpunt
+reason-bind-module-undrawn = De module van het kanaal staat nog op geen schemapagina: klik er in het PLC-paneel met rechts op en kies Hier plaatsen
 reason-bind-off-card = Het aansluitpunt ligt niet op de module van het kanaal: een kanaal koppelt een pen van zijn module of de spoel van een ventiel erop
 reason-no-cards-without-cpu = Geen PLC-module is zonder station
 reason-rack-closed = Er is geen rek van een station open: open er een met Rek op het tabblad PLC

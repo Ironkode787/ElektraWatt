@@ -592,10 +592,26 @@ impl ShellModel {
         })
     }
 
+    /// The refusal of a channel drop whose module no electrical page draws yet: none of its pins is on a page to bind,
+    /// so the toast says how the module gets onto one (its row's Place here). `None` for a module drawn on one.
+    fn refuse_undrawn_module(&mut self, channel: ew_api::output::Uuid) -> Option<Outcome> {
+        let session = self.project_session()?;
+        let module = session.channel_module(channel)?;
+        let station = session.plc_station_of(module)?;
+        if !session.off_electrical_pages(station).contains(&module) {
+            return None;
+        }
+        let tag = session.device_tag(module).unwrap_or_default();
+        let text = strings::format(key!("toast-bind-module-undrawn"), &[&tag]);
+        self.notify_toned(text, crate::notifications::NoteTone::Warning);
+        Some(Outcome::refused(key!("reason-bind-module-undrawn")))
+    }
+
     /// `navigator.bind {channel, x_mm, y_mm, group?}` (FR-PLC-020): a PLC channel row dropped on the
     /// canvas at the sheet point. The connection point under it, resolved as the Wire tool resolves its targets (the
     /// nearest CP within [`crate::pointer::CP_SNAP_PT`] screen points), takes the channel: one `plc.bind_channel` with `endpoint: {cp: {function,
-    /// idx}}`, whose own rules decide. A drop with no CP under it is refused with `reason-drop-on-cp`.
+    /// idx}}`, whose own rules decide. A drop with no CP under it is refused with `reason-drop-on-cp`; for a channel
+    /// whose module no electrical page draws yet, with the way to draw it ([`Self::refuse_undrawn_module`]).
     ///
     /// A CP off the channel's card (`Session::off_card_bind`) is reached in the model's terms: a device
     /// **wired** to one channel pin of the card binds the channel to that pin (wired to two or more, the drop is
@@ -640,7 +656,9 @@ impl ShellModel {
         let crate::tools::wire::WireTarget::Cp { function, idx, .. } =
             crate::tools::wire::resolve_target(&cx, at, false)
         else {
-            return Outcome::refused(key!("reason-drop-on-cp"));
+            return self
+                .refuse_undrawn_module(ch)
+                .unwrap_or_else(|| Outcome::refused(key!("reason-drop-on-cp")));
         };
         let pr = or_return!(crate::shell::gated(&self.project));
         // (where the channel binds, the device wired to that card pin, the attachment: device, tag, card, card tag,
@@ -689,6 +707,9 @@ impl ShellModel {
                     card,
                     valve_terminal,
                 }) => {
+                    if let Some(out) = self.refuse_undrawn_module(ch) {
+                        return out;
+                    }
                     let text = match (device.is_empty(), valve_terminal) {
                         (true, _) => strings::format(key!("toast-bind-off-card-untagged"), &[&card]),
                         (false, false) => strings::format(key!("toast-bind-off-card"), &[&device, &card]),

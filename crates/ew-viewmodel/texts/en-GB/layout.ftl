@@ -171,6 +171,7 @@ rack-page-choice = { $p0 } { $p1 }
 put-station-title = Put a station on this page
 put-station-here = Put { $p0 } here
 put-station-new = A new station
+put-station-new-module = A new module
 
 # A station's view: its rack as a tab beside the page tabs (doc 10 §6).
 station-tab-title = { $p0 } · rack

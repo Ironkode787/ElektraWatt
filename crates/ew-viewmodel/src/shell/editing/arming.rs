@@ -173,19 +173,31 @@ impl ShellModel {
             Pick::PartFn(pi, _) | Pick::PartSymbol(pi, _) => cat.parts[*pi].variants.clone(),
             _ => Vec::new(),
         };
+        // A station or module of this part that the project has and that no page of this page's kind draws yet comes
+        // first (Device ▸ Place must not make a second, empty CPU beside the one drawn with its cards, nor a second
+        // remote I/O head beside the one on the bus page): Put -1A1 here, or a new one. On an electrical page the
+        // device browser asks; its "A new station" places the part by `place.pick`, which does not ask again.
+        if let Pick::PartFn(pi, _) | Pick::PartSymbol(pi, _) = &pick
+            && self.mode == crate::shell::Mode::Gui
+        {
+            let part = &cat.parts[*pi];
+            let template = match &pick {
+                Pick::PartFn(_, fi) => Some(part.functions[*fi].index),
+                _ => None,
+            };
+            let asks = !part.interfaces.is_empty() || (self.tools.picker.is_some() && template.is_some());
+            if asks && !self.stations_off_page(Some(part.copy)).is_empty() {
+                let template = template.unwrap_or_default();
+                self.tools.picker = None;
+                return self.ask_put_station(Some((part.copy, letter_param, template)));
+            }
+        }
         // On a bus-topology page a part with bus interfaces is placed with its bus symbol, every interface with its
         // sockets (doc 10 §2.7): a station as a switch or a drive, its supply pins left to its place on a schematic
         // page.
         if let Pick::PartFn(pi, _) | Pick::PartSymbol(pi, _) = &pick
             && !cat.parts[*pi].interfaces.is_empty()
         {
-            // A station of this part that the project has and this page does not show comes first (Device ▸ Place must not
-            // make a second, empty CPU beside the one drawn with its cards): Put -1A1 here, or a new one.
-            let copy = cat.parts[*pi].copy;
-            if self.mode == crate::shell::Mode::Gui && !self.stations_off_page(Some(copy)).is_empty() {
-                self.tools.picker = None;
-                return self.ask_put_station(Some((copy, letter_param)));
-            }
             return self.arm_part_ports(&cat, *pi, letter_param);
         }
         let mut box_cps: Option<Vec<(u16, String)>> = None;

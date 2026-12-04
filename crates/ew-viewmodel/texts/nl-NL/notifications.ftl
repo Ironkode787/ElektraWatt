@@ -316,6 +316,7 @@ toast-plug-draw = Klik waar de stekker van { $p0 } komt op pagina { $p1 }.
 toast-ports-plugged = Blindstoppen op de open werkpoorten van { $p0 } gezet.
 toast-bind-off-card = { $p0 } ligt niet op de module { $p1 }: bedraad { $p0 } eerst met een pen van { $p1 }; het kanaal koppelt de pen van de module.
 toast-bind-off-card-untagged = Het aansluitpunt ligt niet op de module { $p0 }: een kanaal koppelt een pen van zijn module of de spoel van een ventiel erop.
+toast-bind-module-undrawn = { $p0 } staat nog op geen schemapagina, dus er is geen pen die het kanaal kan nemen: klik in het PLC-paneel met rechts op { $p0 } en kies Hier plaatsen op een schemapagina; zet het kanaal daarna op zijn pen.
 toast-bind-wired-pins = { $p0 } is met { $p2 } pennen van { $p1 } bedraad ({ $p3 }): zet het kanaal op de pen van de module die u bedoelt.
 toast-bind-no-position = { $p0 } kan niet op het ventieleiland { $p1 }: er is geen ventielplaats vrij, of { $p0 } zit op een andere samenstelling.
 toast-bind-done = { $p0 } gekoppeld aan { $p1 }.

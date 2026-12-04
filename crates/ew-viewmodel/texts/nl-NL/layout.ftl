@@ -170,6 +170,7 @@ rack-page-choice = { $p0 } { $p1 }
 put-station-title = Station op deze pagina zetten
 put-station-here = { $p0 } hier zetten
 put-station-new = Een nieuw station
+put-station-new-module = Een nieuwe module
 
 # A station's view: its rack as a tab beside the page tabs (doc 10 §6).
 station-tab-title = { $p0 } · rek

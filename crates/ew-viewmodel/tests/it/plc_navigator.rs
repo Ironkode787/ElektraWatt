@@ -830,3 +830,54 @@ fn a_target_that_names_no_device_is_refused_in_the_window_language() {
     done(&mut s, "view.language", json!({ "value": "en" }));
     assert!(nl.contains("`-Q99`: geen apparaat drukt dit kenmerk af"), "{nl}");
 }
+
+/// A parts librarian's run: a channel of a station drawn on no schematic page, dragged onto paper and onto a terminal,
+/// was refused with "Drop the channel on a connection point" and "wire it to a pin first", with no word on how a pin
+/// of the module gets onto a sheet. A channel of a module drawn nowhere (a card of one's own in a station made in its
+/// rack) is refused on the paper and on a device's pin alike with the way to draw it: Place here on its row.
+#[test]
+fn a_channel_of_a_module_drawn_nowhere_says_how_to_draw_it() {
+    let tmp = Tmp::new("plcnav-undrawn");
+    let mut s = new_project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "module"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "DI8-OWN"),
+        ("plc.kind", "di"),
+        ("plc.count", "8"),
+        ("plc.pin_of", "{n+1}"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));
+    done(&mut s, "plc.rack_add", json!({"part": "DI8-OWN"}));
+    done(&mut s, "plc.rack_create", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-MCB-1", "template": 0}));
+    cursor_k(&mut s, (20, 20));
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "navigator.show", json!({"kind": "plc"}));
+    let (channel, _) = channel_rows(&s).first().cloned().expect("the card's channels");
+    let cp = tables(&s).cps.first().expect("the breaker's pin").at;
+    let rev = s.revision();
+    for at in [(cp.0 + 40_000_000, cp.1 + 40_000_000), (cp.0, cp.1)] {
+        let (x, y) = sheet_mm(&s, at);
+        assert_eq!(
+            refused(
+                &mut s,
+                "navigator.bind",
+                json!({"channel": channel, "x_mm": x, "y_mm": y})
+            ),
+            "reason-bind-module-undrawn"
+        );
+        let said = common::toast(&s);
+        assert!(
+            said.contains("stands on no schematic page yet") && said.contains("Place here"),
+            "{said}"
+        );
+    }
+    assert_eq!(s.revision(), rev, "nothing written");
+}

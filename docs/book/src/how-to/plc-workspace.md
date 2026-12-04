@@ -87,7 +87,10 @@ The exchange of the hardware and the tags with the PLC software is at the end of
 A part of a station that no page draws yet has **Place here** on its row in the PLC panel and on its card's menu: on
 an electrical page its box hangs on the pointer and one click places it, as **Draw ▸ Place ▸ Device from part…**
 places the part, on a bus page its bus ports, on a fluid page a valve terminal's
-positions. On another page the entry is greyed with the page to open.
+positions. On another page the entry is greyed with the page to open. Placing the same part from the device browser on
+an electrical page asks first while such a station or card waits for its box: **Put -102A1 here** draws that one, **A
+new station** makes another. A channel of a card that no electrical page draws yet has no pin to drop it on: its
+refusal says to place the card first.
 
 A station part placed straight from the device browser opens its rack in a tab at once; `Esc` goes back to the page,
 and the tab stays beside it.

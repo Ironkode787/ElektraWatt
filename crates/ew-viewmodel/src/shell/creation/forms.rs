@@ -185,14 +185,19 @@ impl ShellModel {
     /// every interface of the station or bus device `station` (its tag or ID) that the page does not draw yet, a box
     /// each, as the rack's Put it on a bus page puts it: on the pointer, or at the sheet point `x_mm`, `y_mm` (a row
     /// dropped on the page). `new` places what the asking placement waited with (a part from the device browser), else
-    /// opens the black-box picker. Without `station` the window asks which.
+    /// opens the black-box picker. Without `station` the window asks which. On an electrical page it answers the device
+    /// browser's question only: the station or module chosen is placed as Place here places it, `new` places the part.
     pub(crate) fn act_bus_put_station(&mut self, p: &Map<String, Value>) -> Outcome {
         let station = match text_param(p, "station") {
             Ok(t) => t,
             Err(e) => return e,
         };
+        let kind = self.page_rows().get(self.page_index()).map(|r| r.kind.clone());
+        if kind.as_ref().is_some_and(ew_api::PageType::is_schematic) && self.tools.put_station_part.is_some() {
+            return self.put_on_electrical_page(&station);
+        }
         // In words, as a failure: a row dropped on another page says why (the window shows a failure in its banner).
-        if self.page_rows().get(self.page_index()).map(|r| &r.kind) != Some(&ew_api::PageType::BusTopology) {
+        if kind != Some(ew_api::PageType::BusTopology) {
             return Outcome::Failed {
                 message: strings::text(key!("reason-put-station-bus-page")).to_owned(),
             };
@@ -209,7 +214,7 @@ impl ShellModel {
         let _ = self.form_done(PUT_STATION.action, Outcome::Done);
         let pending = self.tools.put_station_part.take();
         if station == "new" {
-            let Some((part, letter)) = pending else {
+            let Some((part, letter, _)) = pending else {
                 return self.act_open_picker(crate::tools::PickerMode::BlackBox);
             };
             let Some(cat) = self.catalogue() else {
@@ -284,14 +289,47 @@ impl ShellModel {
         self.arm_ports(&cat, target, tag, &interfaces, shape, None)
     }
 
+    /// The device browser's question answered on an electrical page: the station or module `station` (its tag or ID)
+    /// placed as its Place here places it, its box on the pointer; `new` the part the browser was placing, as a new
+    /// device (`place.pick`, which does not ask again).
+    fn put_on_electrical_page(&mut self, station: &str) -> Outcome {
+        let _ = self.form_done(PUT_STATION.action, Outcome::Done);
+        let Some((part, letter, template)) = self.tools.put_station_part.take() else {
+            return Outcome::refused(key!("reason-no-station-off-page"));
+        };
+        if station == "new" {
+            let mut params = json!({ "part": part.to_string(), "template": template });
+            if let Some(letter) = letter {
+                params["letter"] = Value::String(letter);
+            }
+            return self.dispatch("place.pick", &params);
+        }
+        let device = match self.join_device_ref(station) {
+            Ok(id) => id,
+            Err(reason) => return failed(key!("error-join-device"), &[station, &reason]),
+        };
+        self.dispatch("plc.module_place", &json!({ "device": device.to_string() }))
+    }
+
     /// The form Put a station on this page: "Put -1A1 here" for each station or bus device the bus page does not draw
-    /// yet (with `pending`, each PLC station of its part copy), the first chosen, then "A new station". `pending` is the
-    /// placement that asked (the part and the letter given), which "A new station" goes on with.
+    /// yet (with `pending`, each PLC station of its part copy; on an electrical page each station or module of its part
+    /// copy no electrical page draws), the first chosen, then "A new station" ("A new module" where only modules are
+    /// offered). `pending` is the placement that asked (the part, the letter given and the template entry), which "A new
+    /// station" goes on with.
     pub(in crate::shell) fn ask_put_station(
         &mut self,
-        pending: Option<(ew_api::output::Uuid, Option<String>)>,
+        pending: Option<(ew_api::output::Uuid, Option<String>, u16)>,
     ) -> Outcome {
-        let offered = self.stations_off_page(pending.as_ref().map(|(part, _)| *part));
+        let offered = self.stations_off_page(pending.as_ref().map(|(part, _, _)| *part));
+        let modules = !offered.is_empty()
+            && self
+                .project_session()
+                .is_some_and(|s| offered.iter().all(|(id, _)| s.plc_station_of(*id) != Some(*id)));
+        let new = if modules {
+            key!("put-station-new-module")
+        } else {
+            key!("put-station-new")
+        };
         self.tools.put_station_part = pending;
         let out = self.open_dialog(Dialog::Form(PUT_STATION.dialog(&Map::new())));
         if let Some(Dialog::Form(form)) = &mut self.dialog
@@ -302,10 +340,7 @@ impl ShellModel {
                 f.options = offered
                     .iter()
                     .map(|(id, tag)| (id.to_string(), strings::format(key!("put-station-here"), &[tag])))
-                    .chain([(
-                        "new".to_owned(),
-                        strings::text(key!("put-station-new")).to_owned(),
-                    )])
+                    .chain([("new".to_owned(), strings::text(new).to_owned())])
                     .collect();
                 f.value = offered
                     .first()

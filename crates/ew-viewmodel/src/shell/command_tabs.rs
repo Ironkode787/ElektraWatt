@@ -119,8 +119,9 @@ impl ShellModel {
 
     /// On a bus-topology page in front, the stations and bus devices of the project with a bus interface that page
     /// does not draw yet, with their tags, in natural order of the tag: what Put a station on this page lists.
-    /// With `part`, only the PLC stations of that part copy (the device browser placing it asks first). Empty on any
-    /// other page.
+    /// With `part`, only the PLC stations of that part copy (the device browser placing it asks first); on an
+    /// electrical page in front, with `part`, the PLC stations and modules of that part copy that no electrical page
+    /// draws yet (one drawn so far on a bus page only, or made in a rack). Empty on any other page.
     pub(crate) fn stations_off_page(
         &self,
         part: Option<ew_api::output::Uuid>,
@@ -128,25 +129,37 @@ impl ShellModel {
         let Some(session) = self.project_session() else {
             return Vec::new();
         };
-        let Some(folio) = self
-            .page_rows()
-            .get(self.page_index())
-            .filter(|r| r.kind == ew_api::PageType::BusTopology)
-            .map(|r| r.folio.clone())
-        else {
+        let Some(row) = self.page_rows().get(self.page_index()) else {
             return Vec::new();
         };
-        let mut out: Vec<(ew_api::output::Uuid, String)> = session
+        // The devices of the part (every device without one), each with whether it is a PLC station.
+        let devices: Vec<(ew_api::output::Uuid, bool)> = session
             .query()
             .devices()
             .iter()
-            .filter(|(_, d)| {
-                part.is_none_or(|part| {
-                    d.aspects.plc_station.is_some() && d.parts.iter().any(|u| u.part.copy.as_uuid() == part)
+            .filter(|(_, d)| part.is_none_or(|part| d.parts.iter().any(|u| u.part.copy.as_uuid() == part)))
+            .map(|(id, d)| (id.as_uuid(), d.aspects.plc_station.is_some()))
+            .collect();
+        let ids: Vec<ew_api::output::Uuid> = match (&row.kind, part) {
+            (ew_api::PageType::BusTopology, _) => devices
+                .into_iter()
+                .filter(|(_, station)| part.is_none() || *station)
+                .map(|(id, _)| id)
+                .filter(|id| !session.undrawn_interfaces(*id, &row.folio).is_empty())
+                .collect(),
+            (k, Some(_)) if k.is_schematic() => devices
+                .into_iter()
+                .map(|(id, _)| id)
+                .filter(|id| {
+                    session
+                        .plc_station_of(*id)
+                        .is_some_and(|station| session.off_electrical_pages(station).contains(id))
                 })
-            })
-            .map(|(id, _)| id.as_uuid())
-            .filter(|id| !session.undrawn_interfaces(*id, &folio).is_empty())
+                .collect(),
+            _ => return Vec::new(),
+        };
+        let mut out: Vec<(ew_api::output::Uuid, String)> = ids
+            .into_iter()
             .map(|id| (id, session.device_tag(id).unwrap_or_default()))
             .collect();
         out.sort_by(|a, b| super::natural_cmp(&a.1, &b.1));
