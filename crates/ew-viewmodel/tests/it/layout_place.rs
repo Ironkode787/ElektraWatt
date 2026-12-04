@@ -412,6 +412,11 @@ fn a_device_pushed_onto_rail_1_by_a_drag() {
         hud(&shell).prompt,
         "Place -102F1 · type a measure or use the arrows · Enter places · Tab next waiting · Esc done"
     );
+    // With a measure field of the card holding the keys, the prompt says what they do there.
+    assert_eq!(
+        hud(&shell).field_prompt.as_deref(),
+        Some("Place -102F1 · Tab next measure · Enter places · Esc back to the page")
+    );
     let drop = on_rail(&shell, "Rail 1", 147_200_000);
     done(&mut shell, "canvas.pointer", at(drop, json!({"ctrl": true})));
     assert_eq!(

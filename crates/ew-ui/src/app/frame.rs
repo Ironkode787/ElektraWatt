@@ -571,7 +571,13 @@ impl App {
         }
         if let Some(pane) = self.page_pane {
             if let Some(strip) = hud_strip {
-                self.hud_rect = Some(crate::hud::show(ctx, &self.shell, strip, events));
+                self.hud_rect = Some(crate::hud::show(
+                    ctx,
+                    &self.shell,
+                    strip,
+                    self.options_typing,
+                    events,
+                ));
             }
             crate::hud::show_zoom(ctx, &self.shell, pane, events);
             options_card = self.tool_options(ctx, pane, events);

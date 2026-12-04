@@ -57,11 +57,18 @@ pub(crate) fn hud_rect(t: &Tokens, strip: Rect, width: f32) -> Rect {
 }
 
 /// Paints the HUD of `shell` in its band `pane` over the canvas's foot and returns its rectangle.
-pub(crate) fn show(ctx: &egui::Context, shell: &ShellModel, pane: Rect, events: &mut Vec<Event>) -> Rect {
+pub(crate) fn show(
+    ctx: &egui::Context,
+    shell: &ShellModel,
+    pane: Rect,
+    card_typing: bool,
+    events: &mut Vec<Event>,
+) -> Rect {
     let t = theme::current(ctx);
     let mut h = hud(shell);
-    // While the IP tool's name field holds the keys, D is a letter of the name: the prompt says so.
-    if ctx.memory(|m| m.has_focus(crate::tool_view::ip_name_field_id()))
+    // While a field of the tool's card holds the keys (`card_typing`, the IP tool's name field among them) the prompt
+    // says what the keys do there: D is a letter of the name, Tab goes to the next measure.
+    if (card_typing || ctx.memory(|m| m.has_focus(crate::tool_view::ip_name_field_id())))
         && let Some(prompt) = h.field_prompt.take()
     {
         h.prompt = prompt;

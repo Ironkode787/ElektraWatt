@@ -1259,9 +1259,9 @@ pub struct HudModel {
     pub prompt: String,
     /// How many objects a click under the pointer can pick (the pick stack; Select only, else 0).
     pub stack: usize,
-    /// The prompt while the IP tool's name field holds the keys: its key part says that Enter ends the name first,
-    /// since D is then a letter of the name, not the tool's key. `None` for
-    /// another tool, or while a refusal stands in the prompt.
+    /// The prompt while a field of the tool's card holds the keys: the IP tool's name field (Enter ends the name first,
+    /// since D is then a letter of the name, not the tool's key), a placing's measure (Tab goes to the next measure, not
+    /// to the next waiting device). `None` for another tool, or while a refusal stands in the prompt.
     pub field_prompt: Option<String>,
     /// The ways on the prompt names, as buttons after it:
     /// a layout page's Give location…, Unplaced devices and Auto-fill rail…, a list's pages beside.
@@ -1432,15 +1432,19 @@ pub fn hud(model: &ShellModel) -> HudModel {
         Some(Ghost::Image { asset }) => {
             format!("{} \u{b7} {}", asset.unwrap_or_else(|| "-".to_owned()), hint())
         }
-        // The placing prompt (doc 16a §5.5); a refused drop's text stands in its chip.
-        Some(Ghost::Layout { device, .. }) => strings::format(
-            key!("hud-layout-place"),
-            &[
-                &device,
-                &key_name(model, "tool.next_proposal"),
-                &key_name(model, crate::tools::ESCAPE),
-            ],
-        ),
+        // The placing prompt (doc 16a §5.5); a refused drop's text stands in its chip. While a measure field of the
+        // card holds the keys, they are the field's: Tab goes to the next measure, Escape back to the page.
+        Some(Ghost::Layout { device, .. }) => {
+            let escape = key_name(model, crate::tools::ESCAPE);
+            field_prompt = Some(strings::format(
+                key!("hud-layout-place-field"),
+                &[&device, &escape],
+            ));
+            strings::format(
+                key!("hud-layout-place"),
+                &[&device, &key_name(model, "tool.next_proposal"), &escape],
+            )
+        }
         // The draw tools' line; the length stands at the line.
         Some(Ghost::Line { .. }) => hint(),
     };

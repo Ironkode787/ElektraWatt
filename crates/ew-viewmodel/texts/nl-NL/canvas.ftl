@@ -467,6 +467,7 @@ hint-layout-place = Klik of laat los om te plaatsen; { $p0 } stopt
 hint-gland-place = Laat los om de wartels te plaatsen; { $p0 } stopt
 hint-layout-idle = Sleep een apparaat uit Ongeplaatste apparaten naar de pagina
 hud-layout-place = { $p0 } plaatsen · typ een maat of gebruik de pijltoetsen · Enter plaatst · { $p1 } volgende · { $p2 } klaar
+hud-layout-place-field = { $p0 } plaatsen · Tab volgende maat · Enter plaatst · { $p1 } terug naar de pagina
 hud-layout-selected = { $p0 } geselecteerd · pijltoetsen verschuiven ze samen · { $p1 }: { $p2 }
 hud-layout-selected-plate = { $p0 } geselecteerd · pijltoetsen verschuiven het · { $p1 } draait · { $p2 }: { $p3 }
 hud-layout-selected-rail = { $p0 } geselecteerd · pijltoetsen verschuiven het langs de rail · { $p1 } keert om · { $p2 }: { $p3 }

@@ -512,6 +512,8 @@ hint-layout-place = Click or release to place; { $p0 } ends
 hint-gland-place = Release to place the glands; { $p0 } ends
 hint-layout-idle = Drag a device from Unplaced devices onto the page
 hud-layout-place = Place { $p0 } · type a measure or use the arrows · Enter places · { $p1 } next waiting · { $p2 } done
+# The same while a measure field of the card holds the keys: $p0 the device, $p1 the key that gives them back to the page.
+hud-layout-place-field = Place { $p0 } · Tab next measure · Enter places · { $p1 } back to the page
 
 # Each key only where the selected placement takes it.
 hud-layout-selected = { $p0 } selected · arrows move them together · { $p1 }: { $p2 }
