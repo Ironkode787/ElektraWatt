@@ -83,3 +83,40 @@ fn a_devices_technical_values_are_rows_of_their_own() {
     common::run_cmd(&mut s, &cmd.name, cmd.params);
     assert_eq!(row(&s, "rated_current"), Some(("10 A".to_owned(), false)));
 }
+
+/// A value typed that equals the part's is not the device's own: it takes the part's back, as an empty row does, so a
+/// later part change is followed.
+#[test]
+fn a_value_typed_equal_to_the_parts_follows_a_later_part_change() {
+    let mut s = common::sample();
+    let f1 = s.resolve_reference("tag:-102F1").expect("-102F1").to_string();
+    // The sample's own C16 breaker, for the swap back.
+    let c16 = s
+        .query()
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-1")
+        .map(|(id, _)| id.to_string())
+        .expect("the sample's breaker");
+    let (copy, doc) = common::own_breaker(&s, "10");
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [f1.clone()], "path": "parts",
+               "value": [{"part": {"copy": copy}, "qty": "1"}], "copies": [doc]}),
+    );
+    let cmd = typed(&s, "rated_current", "16 A").expect("16 A reads");
+    common::run_cmd(&mut s, &cmd.name, cmd.params);
+    assert_eq!(row(&s, "rated_current"), Some(("16 A".to_owned(), true)));
+    // The part's own value typed: the part's again.
+    let cmd = typed(&s, "rated_current", "10 A").expect("10 A reads");
+    common::run_cmd(&mut s, &cmd.name, cmd.params);
+    assert_eq!(row(&s, "rated_current"), Some(("10 A".to_owned(), false)));
+    // Another part: its value is read.
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [f1], "path": "parts", "value": [{"part": {"copy": c16}, "qty": "1"}]}),
+    );
+    assert_eq!(row(&s, "rated_current"), Some(("16 A".to_owned(), false)));
+}

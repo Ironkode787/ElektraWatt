@@ -291,8 +291,9 @@ fn tech_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
 }
 
 /// The device's technical data with the value `key` typed as `text`, as `fields.set` of `tech_data` takes it: the value
-/// in its place (a new one where its key sorts), an empty text taking the device's own value out (its part's applies
-/// again).
+/// in its place (a new one where its key sorts), an empty text or the part's own value taking the device's own value
+/// out (its part's applies again): a device holds a value of its own only where it differs from its part's, so a
+/// later part change is followed.
 pub(crate) fn tech_data_with(
     s: &Session,
     q: &Q,
@@ -305,15 +306,27 @@ pub(crate) fn tech_data_with(
     };
     let mut list: Vec<ew_schema::TechValue> = dev.tech_data.iter().cloned().collect();
     let at = list.iter().position(|t| t.key.as_str() == key);
-    if text.is_empty() {
-        if let Some(i) = at {
-            list.remove(i);
+    let value = match text {
+        "" => None,
+        typed => Some(
+            s.read_tech_value(typed)
+                .map_err(|why| text!("refusal-tech-value", typed.to_owned(), why))?,
+        ),
+    };
+    let of_part = ew_derive::main_part(q, device).and_then(|p| {
+        p.item
+            .tech_data
+            .iter()
+            .find(|t| t.key.as_str() == key)
+            .map(|t| t.value.clone())
+    });
+    match value.filter(|v| of_part.as_ref() != Some(v)) {
+        None => {
+            if let Some(i) = at {
+                list.remove(i);
+            }
         }
-    } else {
-        let value = s
-            .read_tech_value(text)
-            .map_err(|why| text!("refusal-tech-value", text.to_owned(), why))?;
-        match at {
+        Some(value) => match at {
             Some(i) => list[i].value = value,
             None => {
                 list.push(ew_schema::TechValue {
@@ -325,7 +338,7 @@ pub(crate) fn tech_data_with(
                 // A keyed list is stored in the order of its keys.
                 list.sort_by(|a, b| a.key.cmp(&b.key));
             }
-        }
+        },
     }
     serde_json::to_value(&list).map_err(|e| text!("refusal-tech-value", text.to_owned(), e.to_string()))
 }

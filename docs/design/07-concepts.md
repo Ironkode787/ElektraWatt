@@ -412,7 +412,8 @@ Any other value is a free row of a name and a value; it prints at the symbol lik
 show its technical data as Parts shows a part's, one row per value with its word and unit (`device/derived.tech.<key>`):
 the values its part's kind declares, set or not, then every other its part or it holds; the part's value until the
 device has its own. A text typed there is the device's own, read by the rule of Parts (a number with its unit, else a
-word); an empty one takes the part's back. The stored list is no row of its own. A slot text follows
+word); an empty one, or one equal to the part's value, takes the part's back, so the device holds a value of its own
+only where it differs from its part and a later part change is followed. The stored list is no row of its own. A slot text follows
 these rules: a device's own value wins over its variant's, which wins over its part's; a circuit breaker prints
 characteristic and rated current composed; other values print as value and unit ("40 A", "15 °C"); several values
 are joined with ", " in key order (`tech_data_text`, `main_part` and `manufacturer_name` of `ew-derive`). **What a
