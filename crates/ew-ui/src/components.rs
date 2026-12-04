@@ -245,7 +245,7 @@ pub(crate) fn choice<R>(
         // Just opened: the keys go into its list, at its row of the value.
         shown.response.request_focus();
         ui.ctx()
-            .data_mut(|d| d.insert_temp(egui::Id::new(JUST_OPENED), ()));
+            .data_mut(|d| d.insert_temp(egui::Id::unique(JUST_OPENED), ()));
     }
     if shown.response.has_focus() {
         // Open, the arrows go on into its rows as egui moves the keys.
@@ -287,7 +287,7 @@ pub(crate) fn choice_row(ui: &mut Ui, selected: bool, text: impl Into<egui::Widg
     if selected
         && ui
             .ctx()
-            .data_mut(|d| d.remove_temp::<()>(egui::Id::new(JUST_OPENED)))
+            .data_mut(|d| d.remove_temp::<()>(egui::Id::unique(JUST_OPENED)))
             .is_some()
     {
         r.request_focus();

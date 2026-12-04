@@ -137,7 +137,7 @@ pub(super) fn connections_table(
     let room = ui.available_width();
     let (least, most) = (t.size_control * 2.0, t.size_control * 6.0);
     // The columns' own widths are known after a frame: the last frame's overflow past the card is taken off the pins.
-    let measured = ui.id().with(("connections-width", table.path));
+    let measured = ui.scope_id().with(("connections-width", table.path));
     let pins_width = match ui.data(|m| m.get_temp::<(f32, f32)>(measured)) {
         Some((pins, width)) => pins - (width - room),
         None => room - others - t.icon_sm - 2.0 * t.space_3,

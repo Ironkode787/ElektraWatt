@@ -208,11 +208,14 @@ fn drawn_with_a_symbol(s: &mut ShellModel, number: &str) {
     fields(s, &[("manufacturer", "Example"), ("part_number", number)]);
 }
 
+/// A way to make a part on the open project: a start and its fields, under a part number.
+type Make = fn(&mut ShellModel, &str);
+
 #[test]
 fn every_way_a_part_is_drawn_is_saved_as_shown_and_placed() {
     let tmp = Tmp::new("parts-saved-as-shown");
     let mut s = project(&tmp);
-    let ways: [(&str, fn(&mut ShellModel, &str)); 4] = [
+    let ways: [(&str, Make); 4] = [
         ("BOX", a_box),
         ("PCS", pieces),
         ("CARD", card),
