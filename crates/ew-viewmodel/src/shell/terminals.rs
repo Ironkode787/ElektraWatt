@@ -757,9 +757,9 @@ impl ShellModel {
     /// contradict each other. Another strip changes no other field: a part fits every strip.
     pub(super) fn terminal_form_follow(&mut self, changed: &str) {
         let Some(cat) = self.catalogue() else { return };
-        let Some(super::Dialog::Form(form)) = &self.dialog else {
+        if !matches!(self.dialog, Some(super::Dialog::Form(_))) {
             return;
-        };
+        }
         self.tools.terminal_part_note = None;
         // A part chosen says how many levels a terminal of it has; without one, Levels offers one or two again.
         if changed == "part"
