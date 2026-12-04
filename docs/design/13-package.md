@@ -109,7 +109,7 @@ In the project's language, in a folder per kind; the sample's names (drawing num
 - **Names** are in the project's language, as the label files' are ([13](13-manufacturing-outputs.md) §5.4): the
   folders Lists, Labels and Drilling (Lijsten, Labels, Boortekeningen); the drawings, Contents and the manifest at the
   top. A program never reads a name: the manifest names each member's kind.
-- **The package of a change** (decision 31 of the [M4 plan](../plan/m4.md)). Where a release is behind the project,
+- **The package of a change.** Where a release is behind the project,
   the newest whose archive is found beside it and not the package's own revision, the package offers the rework list
   as one more member, ticked: its Excel file, with the lists, in the project's language, the order of work and each
   step as heading rows ([13](13-manufacturing-outputs.md) §3.5); and the label files of its change, beside the whole

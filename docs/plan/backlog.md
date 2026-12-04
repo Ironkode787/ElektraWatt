@@ -7,8 +7,8 @@ and the work breakdown's Appendix B).
 ## What a person meets, and the placer
 
 Rows from the owner's tests, the first production job and the persona runs on 0.3.0 and 0.3.5. Each sub-heading
-holds rows that share a cause or the files they touch. [m4.md](m4.md), section 6, says which of them M4 takes;
-what the owner's test of 0.3.5 finds is added here.
+holds rows that share a cause or the files they touch. What the owner's own use of 0.4.0 finds is
+added here.
 
 ### What a person at the window meets
 
@@ -78,9 +78,11 @@ behaviour only where it says so):
 - FT-2198 `ew-schema, ew-store, ew-api`: The provisional members of the project settings are untyped JSON, their names written twice and parsed by hand. The program's typed readers of these members keep part of them (the colour profile's `key` and `rows`, the size profile's `key`, `class_rules` and `rows`, the numbering's `default` and `schemes`) and write in declaration order where a stored member is in byte order at every depth, so typed members on them change the sample's project line on its next save. A form that keeps every byte needs new types at every level with their unknown members and a writer that sorts, several times the row's size; else it is a format step, the schema steward's to decide.
 - FT-2200 `ew-reports, ew-viewmodel, ew-commands, docs`: What the yardstick fix of step 15 still writes twice (a new optional member of a record that a list prints): the column's heading in the list's texts and again as the Properties row's word, because the label lookup of the window does not see the list's texts; the member's path in the table of settable members (`ew-commands/src/commands/fields.rs`), which decides that a member may be set and so stays a line, in a file a lane reads whole to find it; the member in three design documents beside the generated schema; the guide's CSV sample of the cable list. One heading for a member wherever it shows, the table found without reading its file, and the documents pointing to the schema. Left by the M4 step 0 fix lane as larger than its text: the headings written twice are 21 `column-*` keys of `ew-api`'s session texts that `ew-reports`' list texts hold too (2 more, `column-colour` and `column-size`, with other words), and 26 `field-word-*` keys of the window equal to a list's column heading, in both languages; one copy each needs `ew-api`'s and the window's compile-time key checks and text sources to take `ew-reports`' keys first.
 
-## M4
+## What 0.4.0 left
 
-Rows for M4, manufacturing and the 2D/3D panel ([ROADMAP.md](../../ROADMAP.md)).
+Rows from the builds, the reviews and the persona runs of 0.4.0, from the schematic to the built cabinet
+([ROADMAP.md](../../ROADMAP.md)). Which milestone takes each is not decided; a row a person meets at the window
+goes before a row of the code.
 
 - FT-2485 `ew-viewmodel, ew-derive`: The rest of the side a wire lands on (doc 08 §6.3): the chip at a terminal's end under the Wire tool's pointer.
 - FT-2486 `ew-ui, ew-api`: The rest of following a signal (doc 10-window): the PLC grid's Target and Module cells as link cells (today only a row's first cell is one), and the module rows' "slot n · I0.0–I0.7" in the PLC panel.

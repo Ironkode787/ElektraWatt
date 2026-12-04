@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 The record of the fifth release: its candidates, each candidate's filled checklist and the go. It is kept at an
 early alpha's size. The procedure is [the release procedure](../../README.md); the release notes are
 [`docs/release-notes/0.4.0.md`](../../../release-notes/0.4.0.md); what the release holds and how each part was
-shown is the log of [`docs/plan/m4.md`](../../../plan/m4.md). People are named by their role only.
+shown is the log of [`docs/plan/m4.md`](https://github.com/Ironkode787/ElektraWatt/blob/724e53a3181bc7957ad38ec102ab2cae1b32c329/docs/plan/m4.md). People are named by their role only.
 
 0.4.0 is the release of M4: from the schematic to the built cabinet. A panel builder gets the workshop's lists
 from the schematic, places devices in the door, lets the program find each wire's way and length, gets the holes
