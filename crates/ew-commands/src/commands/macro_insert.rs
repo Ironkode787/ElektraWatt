@@ -6,8 +6,9 @@
 //! exactly on a machine with no library installed.
 //!
 //! The macro's variant is a project fragment (`#ew-fragment v1` in its object form, widened for macros by ADR-0011
-//! amendment 5); the insertion itself is `edit.paste`'s engine with three differences: the new IDs are
-//! `v5(instance, local ID)` (a channel `plc_channel_id(new module, number)`), frozen tags stay (saving a macro clears
+//! amendment 5); the insertion itself is `edit.paste`'s engine with three differences: the new IDs are the set of
+//! `v5(instance, local ID)`, handed out in the order of the local IDs (a channel `plc_channel_id(new module, number)`),
+//! frozen tags stay (saving a macro clears
 //! them unless marked keep), and a tag counter a variable sets stays, as does a child tag's counter under a parent that
 //! comes along.
 
@@ -507,8 +508,9 @@ fn drop_records(fragment: &mut Fragment, dropped: &mut BTreeSet<Uuid>) {
 /// its whole grid steps from the anchor, any other its nanometres; a representation's orientation becomes `orient`
 /// after its own, so its text-slot overrides and black-box outline, which are relative to it, turn with it; route
 /// vertices, junctions, page items and structure-box outlines turn as points, an arc's start and a free text's angle as
-/// directions, a wire marker stays along its wire; a route end then meets its CP's new point); each record's new ID is
-/// `v5(instance, local ID)` and a channel's `plc_channel_id(new module, number)` (ADR-0004 amendment 2); frozen tags
+/// directions, a wire marker stays along its wire; a route end then meets its CP's new point); the records take the set
+/// of `v5(instance, local ID)` in the order of their local IDs (`ew_ids::v5::in_order`) and a channel
+/// `plc_channel_id(new module, number)` (ADR-0004 amendment 2); frozen tags
 /// stay; a tag counter a variable sets stays, and a child tag's counter when its parent comes along (online numbering
 /// numbers page-based tags only); a reference to a project device that a `device_ref` variable names stays
 /// (the assembly head a module is added to, doc 07 §2.7), where a paste would clear it; a page macro's pages get folios

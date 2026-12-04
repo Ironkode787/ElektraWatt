@@ -627,7 +627,7 @@ plans it from a preview on a throwaway engine. It does not yet embed the new ver
 flowchart TB
   A["InsertMacro{macro, variant, at, orient, value_set, instance_id}"] --> B["Pick variant by page rep_type<br/>(refuse if none)"]
   B --> C["Apply value set: typed coercion per VarDef,<br/>formulas (rhai, pure) after literals, include flags"]
-  C --> D["Remap ids: new = v5(instance_id, local_id),<br/>rewrite every reference inside the fragment"]
+  C --> D["Remap ids: the set of v5(instance_id, local_id)<br/>in the order of the local ids,<br/>rewrite every reference inside the fragment"]
   D --> E["Rebind structure: PageRelative → target page,<br/>Code → node by (aspect, code) or alias, unknown → listed"]
   E --> F["Transform geometry by at + orient (§4.1),<br/>check fragment grid = page grid"]
   F --> G["Clear tag counters, embed library closure<br/>(one copy per library item, §2.1),<br/>remap channel bindings, MacroInstance record"]

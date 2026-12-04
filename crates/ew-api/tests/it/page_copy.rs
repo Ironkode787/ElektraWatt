@@ -319,3 +319,32 @@ fn a_copy_whose_points_would_join_their_originals_or_whose_folios_are_taken_is_r
         other => panic!("refused: {other:?}"),
     }
 }
+
+/// The valve terminal -201K1 is drawn on 104 (its bus node) and on 201, where its first representation stands, so its
+/// tag counts on 201. Copied with both pages, its copy keeps that order: its main page is 201's copy, and its tag the
+/// scheme's there, whichever page the copy lists first.
+#[test]
+fn a_device_drawn_on_two_copied_pages_keeps_its_main_page() {
+    let mut s = sample();
+    let k1: Id<Device> = Id::from_uuid(s.resolve_reference("tag:-201K1").expect("-201K1"));
+    let spec = PageCopySpec {
+        pages: ["104", "201"].iter().map(|f| page(&s, f).as_uuid()).collect(),
+        folios: CopyFolios::Offset(10),
+        structure: Vec::new(),
+        rename: Vec::new(),
+    };
+    let plan = s.copy_pages(&spec).expect("the copy composes");
+    run(&mut s, &plan.command).expect("the copy commits");
+    let q = s.query();
+    assert_eq!(main_folio(&q, k1).as_deref(), Some("201"));
+    let (a, b) = (drawn(&q, page(&s, "201")), drawn(&q, page(&s, "211")));
+    let at = a
+        .iter()
+        .find(|(_, d)| **d == k1)
+        .map(|(at, _)| *at)
+        .expect("-201K1 on 201");
+    let copy = b[&at];
+    assert_ne!(copy, k1);
+    assert_eq!(main_folio(&q, copy).as_deref(), Some("211"));
+    assert_eq!(short_tag(&q, copy), short_tag(&q, k1).replacen("201", "211", 1));
+}

@@ -317,9 +317,27 @@ pub fn macro_thumbnail_instance_id(copy: Uuid) -> Uuid {
     Uuid::new_v5(&copy, b"thumbnail")
 }
 
-/// The ID that `macro.insert` gives the record of local ID `local` in `instance`: `v5(instance, local)`.
+/// The ID `macro.insert` makes for the record of local ID `local` in `instance`: `v5(instance, local)`. The records of
+/// an instance take these IDs in the order of their local IDs ([`in_order`]).
 pub fn instance_member_id(instance: Uuid, local: Uuid) -> Uuid {
     Uuid::new_v5(&instance, local.hyphenated().to_string().as_bytes())
+}
+
+/// The new IDs `new` handed out to the records `old` of a copy in their order: the smallest new ID to the smallest
+/// key, the next to the next, so that of two copied records the one with the smaller old ID has the smaller new ID.
+/// Every copy of records takes its IDs through this (a project made from a basic project, a paste, a copy of pages,
+/// a macro inserted): the rules that take "the smallest ID" read it as "made first" (a device's main representation,
+/// and with it the page in its tag), and a copy derives what its original derives. `old` is read as a set (sorted,
+/// repeats once); `new` holds one ID for each of its keys, in any order. Not a formula of the file format: which IDs a
+/// copy makes is its caller's, this only orders them.
+pub fn in_order<K: Ord>(
+    old: impl IntoIterator<Item = K>,
+    new: impl IntoIterator<Item = Uuid>,
+) -> Vec<(K, Uuid)> {
+    let old: std::collections::BTreeSet<K> = old.into_iter().collect();
+    let mut new: Vec<Uuid> = new.into_iter().collect();
+    new.sort_unstable();
+    old.into_iter().zip(new).collect()
 }
 
 /// The ID of the `drives` link a fluid line adds from `valve` to `device`: `v5(valve, "drives", device)`.
@@ -347,6 +365,16 @@ pub fn valve_position_entity(rep: Uuid, position: usize) -> Uuid {
 
 #[cfg(test)]
 mod tests {
+    /// The smallest new ID goes to the smallest key, whatever order either comes in.
+    #[test]
+    fn in_order_hands_out_the_smallest_to_the_smallest() {
+        let id = |n: u128| uuid::Uuid::from_u128(n);
+        let got = super::in_order([3, 1, 2], [id(30), id(10), id(20)]);
+        assert_eq!(got, [(1, id(10)), (2, id(20)), (3, id(30))]);
+        let hashed = super::in_order(["b", "a"], [id(7), id(5)]);
+        assert_eq!(hashed, [("a", id(5)), ("b", id(7))]);
+    }
+
     use super::*;
 
     struct K;

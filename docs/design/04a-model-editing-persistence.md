@@ -332,8 +332,9 @@ migration chain exists. `edit.paste` takes the whole fragment as its parameters,
 command log; references are remapped and judged by `ew_model::LINKS` and their delete policy. Trade-off: one
 format to keep stable across versions and instances, against a macro format free to diverge.
 
-- The records follow in (kind rank, position, ID) order, not by ID; `edit.paste` mints in (kind rank, fragment
-  order) and numbers the pasted devices in that order.
+- The records follow in (kind rank, position, ID) order, not by ID; `edit.paste` hands its minted IDs out in the
+  order of the records' own IDs, as every copy of records does (`ew_ids::v5::in_order`), so a copy derives what its
+  original derives; online numbering numbers the pasted devices by the place of their main representations.
 - The fragment carries raw UUIDs as data (it is clipboard content, not the shell's machine text, so the alias
   `@n` does not apply); a leading byte-order mark is skipped; a record's import lineage (`source_ref`) is dropped.
 - The fragment also carries page items and structure boxes (ranks 43 and 44); marker associations retain and

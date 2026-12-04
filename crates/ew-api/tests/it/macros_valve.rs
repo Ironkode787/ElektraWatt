@@ -73,6 +73,19 @@ fn run(s: &mut Session, name: &str, params: Value) {
     s.commit(preview).unwrap();
 }
 
+/// The new ID of each record the macro instance `inst` inserted, by its local ID (`MacroInstance.members`: the IDs
+/// `v5(instance, local)` handed out in the order of the local IDs).
+fn members(s: &Session, inst: Uuid) -> BTreeMap<Uuid, Uuid> {
+    s.query()
+        .table::<ew_schema::MacroInstance>()
+        .get(Id::from_uuid(inst))
+        .expect("the instance")
+        .members
+        .iter()
+        .map(|(local, new)| (local.as_uuid(), new.as_uuid()))
+        .collect()
+}
+
 fn commit(s: &mut Session, cmd: &AnyCommand) {
     let preview = s.preview(cmd).unwrap_or_else(|e| panic!("{e:?}"));
     s.commit(preview).unwrap();
@@ -274,12 +287,15 @@ fn the_card_typical_inserts_turned_about_its_anchor() {
     commit(&mut s, &cmd);
     let q = s.query();
     let p104 = page_of(&s, "104");
+    let m = members(&s, inst);
     let mut turned = 0;
     for (old_id, old) in &originals {
         if old.page.as_uuid() != p104 {
             continue;
         }
-        let new_id = Uuid::new_v5(&inst, old_id.hyphenated().to_string().as_bytes());
+        let Some(new_id) = m.get(old_id).copied() else {
+            continue;
+        };
         let Some(new) = q.reps().get(Id::from_uuid(new_id)) else {
             continue;
         };
@@ -296,7 +312,7 @@ fn the_card_typical_inserts_turned_about_its_anchor() {
         );
     }
     assert_eq!(turned, 2, "the card and the switch");
-    let new_card = Uuid::new_v5(&inst, card.hyphenated().to_string().as_bytes());
+    let new_card = m[&card];
     let d = q.devices().get(Id::from_uuid(new_card)).unwrap();
     assert_eq!(d.position, Some(9));
     assert_eq!(d.parent.map(|p| p.as_uuid()), Some(station));
@@ -377,7 +393,8 @@ fn a_window_macro_at_90_degrees_keeps_its_wires_on_their_cps() {
         let (o, a, t) = (k(p), k(anchor), k(at));
         [t[0] - (o[1] - a[1]), t[1] + (o[0] - a[0])]
     };
-    let new_of = |old: Uuid| Uuid::new_v5(&inst, old.hyphenated().to_string().as_bytes());
+    let m = members(&s, inst);
+    let new_of = |old: Uuid| m[&old];
     let records: Vec<Value> = fragment["records"].as_array().unwrap().clone();
     // the junction normalisers may merge or split the inserted wires, so the wires are compared by what they
     // connect and where they run, not by ID

@@ -326,8 +326,8 @@ pub(super) fn part_edit_copy(live: &Live, rng: &mut SplitMix64) -> Option<Step> 
 }
 
 /// `macro.insert`: a window macro of one device with its main function drawn by an embedded symbol,
-/// carried in the command and inserted at a grid point of a page that takes it; the new device's ID is
-/// v5(instance, local). Refused: the macro not carried, no anchor, an unknown value set, a fragment of another grid,
+/// carried in the command and inserted at a grid point of a page that takes it; the new device's ID is its share of the
+/// set of v5(instance, local), handed out in the order of the local IDs. Refused: the macro not carried, no anchor, an unknown value set, a fragment of another grid,
 /// a point off the grid, a macro whose hash is not its item's.
 pub(super) fn macro_insert(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     let pages = pages_taking_reps(live);
@@ -399,7 +399,15 @@ pub(super) fn macro_insert(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
         _ => {
             let local: ew_ids::Uuid = d.parse().ok()?;
             let inst: ew_ids::Uuid = instance.parse().ok()?;
-            let new = ew_ids::Uuid::new_v5(&inst, local.hyphenated().to_string().as_bytes());
+            let locals: Vec<ew_ids::Uuid> = [&d, &f, &r].iter().filter_map(|u| u.parse().ok()).collect();
+            let made: Vec<ew_ids::Uuid> = locals
+                .iter()
+                .map(|l| ew_ids::Uuid::new_v5(&inst, l.hyphenated().to_string().as_bytes()))
+                .collect();
+            let new = ew_ids::v5::in_order(locals, made)
+                .into_iter()
+                .find(|(l, _)| *l == local)
+                .map(|(_, n)| n)?;
             Some(
                 cmd(params(json!([good])))
                     .counts(&[(Table::Devices, 1), (Table::Functions, 1), (Table::Reps, 1)])
@@ -408,7 +416,7 @@ pub(super) fn macro_insert(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                             .devices()
                             .contains(ew_ids::Id::from_uuid(new))
                             .then_some(())
-                            .ok_or_else(|| "the device is not v5(instance, local)".to_owned())
+                            .ok_or_else(|| "the device has not its share of v5(instance, local)".to_owned())
                     }),
             )
         }

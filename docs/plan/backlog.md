@@ -100,6 +100,7 @@ Rows for M4, manufacturing and the 2D/3D panel ([ROADMAP.md](../../ROADMAP.md)).
 - FT-2475 `ew-viewmodel, ew-ui`: A cable gland placed by keys takes no typed measure: Place next floats the waiting cable's gland with the gland tool and Enter places it where it floats, but the tool options card shows no Centre X and Centre Y for it (doc 12-3d §12.7 item 5), as the gland tool has no gesture the card reads. Left by the cabinet build lane of the third fix round before 0.4.0-rc.2.
 - FT-2476 `ew-api`: A cable gland's Properties show its Hole section without the Gland row of the design (mock-up v4 of the third fix round's cabinet design: the gland's part, "proposed for 11 mm" when the program chose it by the cable's diameter); the part is in the order list's rows only.
 - FT-2477 `ew-viewmodel`: The toast of Order list where parts lack an order number offers Parts, which opens on no part: Parts cannot narrow its list to a set of parts, so the parts that lack one are found by their empty cells, each a link to the part's Order number.
+- FT-2478 `ew-api, ew-commands`: Two PLC channels of one module with the same number (data that bypassed the `v5(module, "channel", number)` rule) both take `v5(new module, number)` in a project made from a basic project, a paste, a copy of pages or a macro, so their IDs collide in the copy.
 
 ## M5
 

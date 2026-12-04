@@ -263,8 +263,8 @@ fn the_psu_block_saves_and_its_insertion_lists_the_conflicts() {
     }
 }
 
-/// The supply and its breaker inserted on folio 106 yield -106G1 and -106F1 with the IDs
-/// v5(instance, local), one undo step, no conflict.
+/// The supply and its breaker inserted on folio 106 yield -106G1 and -106F1 with IDs `v5(instance, local)` handed out
+/// in the order of the local IDs, one undo step, no conflict.
 #[test]
 fn the_psu_inserts_with_new_identities_and_derived_tags() {
     let (_root, t, lib) = user_library("ew-api-mc3");
@@ -297,14 +297,28 @@ fn the_psu_inserts_with_new_identities_and_derived_tags() {
         .table::<ew_schema::MacroInstance>()
         .get(ew_ids::Id::from_uuid(INSTANCE))
         .expect("the instance record");
-    let g1 = device(&s, "-101G1");
-    let g1_new = Uuid::new_v5(&INSTANCE, g1.hyphenated().to_string().as_bytes());
+    // The members take IDs `v5(instance, local)`, in the order of their local IDs.
     assert!(
         inst.members
             .iter()
-            .any(|(local, new)| local.as_uuid() == g1 && new.as_uuid() == g1_new),
-        "-106G1 is v5(instance, -101G1)"
+            .all(|(_, new)| new.as_uuid().get_version_num() == 5)
     );
+    let mut pairs: Vec<(Uuid, Uuid)> = inst
+        .members
+        .iter()
+        .map(|(local, new)| (local.as_uuid(), new.as_uuid()))
+        .collect();
+    pairs.sort();
+    assert!(
+        pairs.windows(2).all(|w| w[0].1 < w[1].1),
+        "in the order of the local IDs"
+    );
+    let g1 = device(&s, "-101G1");
+    let g1_new = pairs
+        .iter()
+        .find(|(local, _)| *local == g1)
+        .map(|(_, new)| *new)
+        .expect("-101G1 is a member");
     assert_eq!(device(&s, "-106G1"), g1_new);
     assert_eq!(inst.page.as_uuid(), p106);
     drop(q);
@@ -692,4 +706,65 @@ fn old_fragments_round_trip_and_new_content_is_refused_where_it_does_not_belong(
         Uuid::from_u128(10)
     );
     assert!(parse_fragment(&channel).is_err());
+}
+
+/// A page macro of 104 and 201 holds the valve terminal -201K1, drawn on both and first on 201. Inserted under several
+/// instance IDs, the copy's main page is always 201's copy, as its source's is: the members take their IDs in the
+/// order of their local IDs, whatever the hash of each.
+#[test]
+fn a_page_macro_of_a_device_on_two_pages_derives_what_its_source_derives() {
+    for (n, instance) in [0x0201_u128, 0x0202, 0x0203, 0x0204].into_iter().enumerate() {
+        let (_root, t, lib) = user_library(&format!("ew-api-mc-two-pages-{n}"));
+        let mut s = sample(Some(t));
+        let (p104, p201) = (page_of(&s, "104"), page_of(&s, "201"));
+        let spec = MacroSpec {
+            key: "bus-and-valves".into(),
+            name: MlText::neutral("Bus node and valves"),
+            description: MlText::neutral(""),
+            scope: MacroScope::Pages(vec![p104, p201]),
+            ..psu_spec(&s)
+        };
+        let saved = s.save_macro(lib, &spec).unwrap();
+        let k1 = device(&s, "-201K1");
+        let at = s
+            .page_tables("201")
+            .unwrap()
+            .reps
+            .iter()
+            .find(|r| r.device == Some(k1))
+            .map(|r| (r.pos, r.symbol))
+            .expect("-201K1 on 201");
+        let before = folios(&s);
+        let cmd = s
+            .insert_macro(
+                &saved.reference,
+                &InsertAt {
+                    page: p201,
+                    at: None,
+                    orient: ew_units::Orient2::R0,
+                },
+                &MacroValues::default(),
+                Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_0000 + instance),
+            )
+            .unwrap();
+        commit(&mut s, &cmd);
+        // The copy of 201 is the new page that draws -201K1's symbol at its place.
+        let (copy_page, copy) = folios(&s)
+            .into_iter()
+            .filter(|f| !before.contains(f))
+            .find_map(|f| {
+                let t = s.page_tables(&f)?;
+                let r = t.reps.iter().find(|r| (r.pos, r.symbol) == at)?;
+                Some((t.page, r.device?))
+            })
+            .expect("the copy of -201K1");
+        let q = s.query();
+        let main =
+            (*q.get::<ew_derive::MainRep>(ew_ids::Id::from_uuid(copy))).expect("its main representation");
+        assert_eq!(
+            q.reps().get(main).map(|r| r.page.as_uuid()),
+            Some(copy_page),
+            "instance {instance:#x}: the copy's main page is 201's copy"
+        );
+    }
 }

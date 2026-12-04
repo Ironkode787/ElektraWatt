@@ -813,20 +813,19 @@ fn copy_template(
             .and_then(Value::as_str)
             .and_then(|s| Uuid::parse_str(s).ok())
     };
-    // The new IDs keep the order of the old ones (module documentation): the set of `v5(new project, old ID)`, the
-    // smallest of them to the smallest old ID, and so on.
+    // The new IDs keep the order of the old ones (module documentation): the set of `v5(new project, old ID)`, handed
+    // out in the old IDs' order.
     let olds: std::collections::BTreeSet<Uuid> = values
         .iter()
         .zip(&records)
         .filter(|(_, record)| !matches!(record, Record::Channel(_) | Record::CommittedRoute(_)))
         .filter_map(|(v, _)| id_of(v))
         .collect();
-    let mut news: Vec<Uuid> = olds
+    let news: Vec<Uuid> = olds
         .iter()
         .map(|old| v5::imported_id::<()>(new_id.as_uuid(), &old.hyphenated().to_string()).as_uuid())
         .collect();
-    news.sort_unstable();
-    map.extend(olds.into_iter().zip(news));
+    map.extend(v5::in_order(olds, news));
     // A PLC channel's ID is derived from its module's: `v5(module, "channel", number)` (ADR-0004 amendment 2).
     for (v, record) in values.iter().zip(&records) {
         let Record::Channel(channel) = record else {

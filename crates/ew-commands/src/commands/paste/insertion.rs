@@ -33,19 +33,20 @@ pub(super) struct Plan {
 /// A fragment record to insert: its index in [`Insertion::all`], its kind and its source ID.
 pub(super) type RecordAt = (usize, Kind, Uuid);
 
-/// How the insertion engine gives the records their new IDs.
+/// How the insertion engine makes the records' new IDs; either way they are handed out in the order of the records'
+/// own IDs (`ew_ids::v5::in_order`), so a copy keeps the order its original's records were made in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum NewIds {
-    /// `edit.paste` and `page.copy`: a minted UUIDv7 per record, in (kind rank, fragment order), and a PLC channel
-    /// `plc_channel_id(new module, number)`.
+    /// `edit.paste` and `page.copy`: a minted UUIDv7 per record, and a PLC channel `plc_channel_id(new module,
+    /// number)`.
     Mint,
-    /// `macro.insert`: `v5(instance, local ID)`, and a PLC channel `plc_channel_id(new module,
-    /// number)` (ADR-0004 amendment 2), so a replay reproduces every ID.
+    /// `macro.insert`: the set of `v5(instance, local ID)`, and a PLC channel `plc_channel_id(new module, number)`
+    /// (ADR-0004 amendment 2), so a replay reproduces every ID.
     Instance(Uuid),
 }
 
 impl NewIds {
-    /// The ID of a non-channel record of local ID `local`.
+    /// A new ID for a non-channel record of local ID `local`, before the hand-out.
     fn of(self, tx: &mut TxBuilder<'_>, local: Uuid) -> Uuid {
         match self {
             NewIds::Mint => tx.mint::<()>().as_uuid(),
@@ -687,8 +688,9 @@ impl Insertion<'_> {
         kept
     }
 
-    /// The new IDs (effect 3): in (kind rank, fragment order); a PLC channel of [`NewIds::Instance`] takes
-    /// `plc_channel_id(new module, number)` once its module's ID is known (modules rank before channels).
+    /// The new IDs (effect 3): every record but a PLC channel takes one of the set [`NewIds`] makes, handed out in the
+    /// order of the records' own IDs (`ew_ids::v5::in_order`); a PLC channel takes `plc_channel_id(new module, number)`
+    /// once its module's ID is known.
     fn mint_ids(
         &self,
         tx: &mut TxBuilder<'_>,
@@ -696,6 +698,16 @@ impl Insertion<'_> {
         order: &[usize],
     ) -> Result<BTreeMap<(Kind, Uuid), Uuid>, CmdError> {
         let mut ids = BTreeMap::new();
+        let others: Vec<(Uuid, Kind)> = order
+            .iter()
+            .map(|&i| keys[i])
+            .filter(|(_, kind, _)| *kind != Kind::Channel)
+            .map(|(_, kind, old)| (old, kind))
+            .collect();
+        let made: Vec<Uuid> = others.iter().map(|(old, _)| self.ids.of(tx, *old)).collect();
+        for ((old, kind), new) in ew_ids::v5::in_order(others, made) {
+            ids.insert((kind, old), new);
+        }
         for &i in order {
             let (index, kind, old) = keys[i];
             // A PLC channel's ID is its new module's and number's in either way (a paste carries none; `page.copy`
@@ -723,7 +735,7 @@ impl Insertion<'_> {
                         }
                     }
                 }
-                _ => self.ids.of(tx, old),
+                _ => continue,
             };
             ids.insert((kind, old), new);
         }
@@ -759,7 +771,7 @@ impl Insertion<'_> {
         } else {
             BTreeSet::new()
         };
-        // Effect 3: new IDs in (kind rank, fragment order).
+        // Effect 3: the new IDs, in the order of the records' own IDs.
         let mut order: Vec<usize> = (0..keys.len()).collect();
         order.sort_by_key(|&i| (keys[i].1.rank(), keys[i].0));
         let minted: Vec<usize> = order

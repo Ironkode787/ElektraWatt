@@ -131,7 +131,8 @@ pub struct Fragment {
 /// names (the held version stays); any other is embedded. (2)
 /// Each structure node rebinds to the project's node of the same aspect and path, else to the one node of that
 /// aspect whose aliases hold the leaf code; an unmatched node clears the slots naming it (the record inherits),
-/// with a notice; no node is created. (3) Every record gets a minted ID, in (kind rank, fragment order), and loses
+/// with a notice; no node is created. (3) Every record gets a minted ID, handed out in the order of its own ID
+/// (`ew_ids::v5::in_order`: a copy keeps the order its records were made in), and loses
 /// its import lineage (`source_ref`: a pasted record is new, not imported); the references are found from
 /// `ew_model::LINKS`: one to a fragment record takes its new ID, one to a library copy stays (effect 1), a page
 /// item's or a structure box's `page` and every other page reference take the target page, a wire marker's

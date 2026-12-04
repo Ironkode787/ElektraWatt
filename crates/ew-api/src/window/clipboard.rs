@@ -21,8 +21,9 @@
 //! ID): a representation's insertion point (x, then y), a junction's point, a function's and a device's first copied
 //! representation, a connection's and a potential definition's end, a page item's anchor point (a graphic's first
 //! point, a text's or marker's `at`), a structure box's first outline vertex; library copies by (kind, part number or
-//! key, ID); nodes by (aspect, path, ID). `edit.paste` mints the new IDs in (kind rank, fragment order), so the online
-//! numbering, which numbers new devices in ID order, numbers the copies by position.
+//! key, ID); nodes by (aspect, path, ID). `edit.paste` hands its new IDs out in the order of the records' own IDs, so
+//! the copy derives what the original derives (its main representations); the online numbering numbers the copies by
+//! the place of their main representations, not by ID.
 //!
 //! **What a copy drops**: an import lineage (`source_ref`: a pasted record is new, not imported), a
 //! PLC station aspect with the station's own module (its configuration project is not copied; the paste is a station

@@ -1094,20 +1094,21 @@ fn new_devices_are_numbered_in_cell_order_not_id_order() {
 }
 
 /// A replay of the paste (the same command in a session that mints other IDs, as `ew apply` replays a command
-/// log) gives every breaker the number it had in the first session, also when the replay's IDs fall in another
-/// order (at least one of the replays below does).
+/// log) gives every breaker the number it had in the first session, and its IDs the order of the fragment's own IDs,
+/// as the first session's, whatever order the session mints them in.
 #[test]
 fn a_replay_numbers_the_new_devices_alike() {
     let g = common::sample();
     let frag = five_breakers(&g);
     let (first, first_order) = five_breakers_pasted(&frag, 7);
-    let mut other_order = 0;
     for seed in 41..49 {
         let (replayed, order) = five_breakers_pasted(&frag, seed);
         assert_eq!(replayed, first, "seed {seed}");
-        other_order += usize::from(order != first_order);
+        assert_eq!(
+            order, first_order,
+            "seed {seed}: the IDs keep the fragment's order"
+        );
     }
-    assert!(other_order > 0, "a replay mints the IDs in another order");
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1596,4 +1597,47 @@ fn a_migrated_copy_takes_its_migrated_items_hash_and_pastes_as_the_held_copy() {
     let receipt = paste(&mut s, "102", at_steps(&frag, (12, 0)), &frag).unwrap();
     assert!(created(&receipt, Kind::Part).is_empty());
     assert_eq!(s.query().parts().len(), parts, "the held part copy is reused");
+}
+
+/// -102F1's function drawn twice on one page, its first representation (the smaller ID) below right and the later one
+/// above left and first in the fragment: pasted, the copy's main representation is the copy of the first, as the
+/// original's is, not the one that comes first by place.
+#[test]
+fn a_paste_keeps_the_main_representation_of_a_device_drawn_twice() {
+    let g = common::sample();
+    let mut frag = fragment(&g, &reps_of(&g, "102", &["-102F1"]));
+    let records = frag["records"].as_array().unwrap().clone();
+    let of = |k: &str| records.iter().find(|r| r["$k"] == k).unwrap().clone();
+    let (dev, fun, rep) = (of("device"), of("function"), of("representation"));
+    let local = |n: u128| Uuid::from_u128(0x0190_a000_0000_7000_8000_0000_0000_0000 + n).to_string();
+    let mut d = dev;
+    d["id"] = json!(local(1));
+    let mut f = fun;
+    f["id"] = json!(local(2));
+    f["device"] = json!(local(1));
+    let placed = |id: u128, (kx, ky): (i64, i64)| {
+        let mut r = rep.clone();
+        r["id"] = json!(local(id));
+        r["functions"] = json!([local(2)]);
+        r["pos"] = json!([QET.at(kx).unwrap().0, QET.at(ky).unwrap().0]);
+        r.as_object_mut().unwrap().remove("orient");
+        r
+    };
+    let (first, later) = ((29, 30), (17, 14));
+    frag["records"] = json!([d, f, placed(4, later), placed(3, first)]);
+    frag["anchor"] = json!([QET.at(10).unwrap().0, QET.at(10).unwrap().0]);
+    let mut w = wizard(41);
+    let receipt = paste(&mut w, "1", at_steps(&frag, (0, 0)), &frag).expect("the paste");
+    let device: Id<Device> = Id::from_uuid(created(&receipt, Kind::Device)[0]);
+    let tables = w.page_tables("1").unwrap();
+    let pos = |r: Uuid| tables.reps.iter().find(|t| t.id == r).map(|t| t.pos).unwrap();
+    let main = (*w.query().get::<ew_derive::MainRep>(device)).expect("a main representation");
+    let reps = created(&receipt, Kind::Representation);
+    assert_eq!(reps.len(), 2);
+    let below_right = reps.iter().copied().max_by_key(|r| pos(*r)).unwrap();
+    assert_eq!(
+        main.as_uuid(),
+        below_right,
+        "the copy of the first representation is the main one"
+    );
 }
