@@ -1837,11 +1837,15 @@ impl ShellModel {
             self.tools.notice_at = None;
             return self.act_props_focus();
         }
+        // A floating layout ghost is placed where it stands (doc 12-3d §12.7), never at the grid cursor.
+        if self.tools.tool.name() == "layout_place" {
+            return self.layout_enter();
+        }
         // The paste tool commits without a grid cursor (its ghost stays where duplicate or the pointer put it), and so
         // does the Wire marker typing over the
         // wires a dragged line crossed (Enter placed nothing after a drag by the pointer).
         let marker_typing = self.tools.tool.name() == "marker" && self.tools.tool.state() == "typing";
-        if (marker_typing || matches!(self.tools.tool.name(), "paste" | "layout_place"))
+        if (marker_typing || self.tools.tool.name() == "paste")
             && self.canvas().and_then(CanvasModel::cursor).is_none()
         {
             return self.send_tool(&CanvasEvent::Activate);

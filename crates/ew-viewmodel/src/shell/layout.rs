@@ -573,6 +573,18 @@ impl ShellModel {
         Outcome::Done
     }
 
+    /// Enter while the layout place tool floats a ghost (doc 12-3d §12.7 item 6): it places where the ghost stands,
+    /// wherever the grid cursor is; a measure typed that does not read places nothing and says so under its field.
+    pub(super) fn layout_enter(&mut self) -> Outcome {
+        if let Some((_, text, Some(why))) = &self.tools.layout_measure
+            && ew_api::output::parse_mm(text).is_none()
+        {
+            let why = why.clone();
+            return self.refuse_with(why, key!("reason-layout-refused"));
+        }
+        self.send_tool(&CanvasEvent::Activate)
+    }
+
     /// The tool options card's place while a layout ghost floats (doc 12-3d §12.7 item 4): the thing, its measures as
     /// fields with their values (a typed one as typed), which has the keys, where they count from and why a typed one
     /// cannot be; `None` while nothing floats.
@@ -691,6 +703,8 @@ impl ShellModel {
         else {
             return Outcome::Done;
         };
+        // The ghost leaves the measure typed: the card shows where it stands now.
+        self.tools.layout_measure = None;
         if exact {
             // The tool resolves the step without snapping, as a pointer move with Shift held.
             let mods = crate::tools::Mods {

@@ -1828,3 +1828,63 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
     );
     shell.shutdown();
 }
+
+/// Enter places where the typed measure put the ghost (doc 12-3d §12.7 items 5 and 6): with the grid cursor shown on
+/// the page (an arrow pressed before Place next) the device still goes to the typed centre, and a measure that does
+/// not read places nothing: its words stand, the ghost floats on.
+#[test]
+fn enter_places_at_the_typed_measure_or_not_at_all() {
+    let tmp = Tmp::new("layout-keys-enter");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "904");
+    for tag in ["-102S1", "-102S2"] {
+        let p = placement(&shell, tag);
+        done(
+            &mut shell,
+            "command.run",
+            json!({"cmd": "layout.remove", "params": {"placement": p.to_string()}}),
+        );
+    }
+    done(&mut shell, "select.set", json!({"ids": []}));
+    rest_away(&mut shell);
+    assert_eq!(key(&mut shell, "cursor.right"), Outcome::Done);
+    assert!(
+        shell.canvas().and_then(|c| c.cursor()).is_some(),
+        "the grid cursor is shown"
+    );
+
+    assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);
+    let first = shell.layout_place_card().expect("the card's place").label;
+    done(&mut shell, "layout.measure", json!({"field": "x", "text": "370"}));
+    done(&mut shell, "layout.measure", json!({"field": "y", "text": "300"}));
+    done(&mut shell, "canvas.activate", json!({}));
+    let placed = placement(&shell, &first);
+    let centre = panel(&shell).thing(placed).and_then(|t| t.centre);
+    assert_eq!(
+        centre,
+        Some((370 * i128::from(MM), 300 * i128::from(MM))),
+        "placed at the typed centre, not at the grid cursor"
+    );
+
+    assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);
+    let second = shell.layout_place_card().expect("the card's place").label;
+    done(&mut shell, "layout.measure", json!({"field": "x", "text": "far"}));
+    assert_ne!(
+        shell.dispatch("canvas.activate", &json!({})),
+        Outcome::Done,
+        "a measure that does not read places nothing"
+    );
+    assert!(
+        panel(&shell).unplaced.iter().any(|u| u.label == second),
+        "{second} still waits"
+    );
+    assert_eq!(
+        shell.tool_announcement(),
+        Some("Type a length in millimetres, such as 370")
+    );
+    assert_eq!(
+        shell.layout_place_card().map(|c| c.label),
+        Some(second),
+        "the ghost floats on"
+    );
+    shell.shutdown();
+}
