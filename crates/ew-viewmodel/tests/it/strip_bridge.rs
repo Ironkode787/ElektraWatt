@@ -383,7 +383,7 @@ fn a_new_bridge_s_toast_offers_its_part() {
     assert!(
         dialog
             .first()
-            .is_some_and(|l| l.starts_with("dialog \"Choose a part for the bridge -X1021 BR")),
+            .is_some_and(|l| l.starts_with("dialog \"A part for the bridge -X1021 BR")),
         "{dialog:?}"
     );
     assert!(

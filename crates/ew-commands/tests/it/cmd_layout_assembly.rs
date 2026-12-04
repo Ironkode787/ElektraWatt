@@ -594,6 +594,7 @@ fn the_pads_space_the_fill() {
         from: Some(copy_id(ITEM_MCB)),
         qty: None,
         variant: None,
+        on_rail: Default::default(),
     };
     f.e.execute(&padded).unwrap();
     f.e.execute(&fill(f.rail1, Some(vec![k(1), k(2)]), FillOrder::Dt))

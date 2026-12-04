@@ -60,7 +60,9 @@ confirm-purge-more = and { $p0 } more
 dialog-purge = Purge
 save-macro-title = Save as macro
 dialog-save-macro = Save to library
-dialog-part-choose-title = Choose a part for { $p0 }
+dialog-part-choose-title = A part for { $p0 }
+dialog-part-choose-title-another = Another part for { $p0 }
+dialog-part-choose-title-project = Replace { $p0 } in this project
 
 # The lane's own additions beside §9.5 (proposed): the dialogs' targets and buttons, the kind, category and
 # value messages, the detail line and the favourite of a project-local part.

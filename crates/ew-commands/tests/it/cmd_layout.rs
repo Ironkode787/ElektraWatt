@@ -694,6 +694,7 @@ fn a_part_change_follows_the_placement() {
         from: Some(copy_id(ITEM_MCB)),
         qty: None,
         variant: None,
+        on_rail: Default::default(),
     })
     .unwrap();
     assert_eq!(e.history().cursor(), cursor + 1);
@@ -720,6 +721,7 @@ fn a_part_change_follows_the_placement() {
         from: None,
         qty: None,
         variant: None,
+        on_rail: Default::default(),
     })
     .unwrap();
     assert_eq!(get(&e, DEV_K2).unwrap().parts, uses(&[ITEM_MCB]));
@@ -733,7 +735,8 @@ fn a_part_change_follows_the_placement() {
 /// `replace_all` that replaces two placed part uses of one device (-K2's TS 35
 /// MCBs, placed in the opposite order to its part uses) with one new copy moves only the placement of the first
 /// replaced part use in the device's part-use order; the other keeps its `part` (EW-LAY-003 reports it), so no two
-/// placements share a key (device, part, function). Undo restores both.
+/// placements share a key (device, part, function). The new copy is a TS 32 device, which the TS 35 rail does not
+/// take: the placement that followed it leaves the rail (doc 12 §3.5). Undo restores both.
 #[test]
 fn replace_all_moves_one_placement_of_two() {
     let Layout { mut e, rail, .. } = layout();
@@ -752,14 +755,14 @@ fn replace_all_moves_one_placement_of_two() {
         from: None,
         qty: None,
         variant: None,
+        on_rail: Default::default(),
     })
     .unwrap();
     assert_eq!(e.history().cursor(), cursor + 1);
     assert_eq!(get(&e, DEV_K2).unwrap().parts, uses(&[ITEM_G_RAIL]));
-    assert_eq!(
-        get(&e, wide).unwrap().part,
-        Some(PartRef::new(copy_id(ITEM_G_RAIL))),
-        "the first replaced part use follows"
+    assert!(
+        get(&e, wide).is_none(),
+        "the first replaced part use follows, and its rail does not take it"
     );
     assert_eq!(
         get(&e, mcb).unwrap().part,
@@ -913,4 +916,84 @@ fn layout_commands_round_trip_as_json() {
     assert_eq!(v["params"], serde_json::json!({"rail": {"profile": "ts35x7_5"}}));
     assert_eq!(serde_json::from_value::<AddCarrier>(v).unwrap(), add);
     assert_eq!(PlaceDevice::NAME, "layout.place");
+}
+
+/// The pose along its rail of placement `p`, in millimetres.
+fn s_mm(e: &Engine, p: Id<Placement>) -> i64 {
+    get(e, p).unwrap().pose.t[0].0 / 1_000_000
+}
+
+/// -K1 (an 18 mm MCB) at 50 mm and -K4 (another) right after it on the TS 35 rail.
+fn k1_and_k4(e: &mut Engine, rail: Id<Carrier>) -> (Id<Placement>, Id<Placement>) {
+    let k1 = made(e.execute(&place(DEV_K1, PlaceOnParam::Carrier(rail), at(50))).unwrap());
+    let k4 = made(e.execute(&place(DEV_K4, PlaceOnParam::Carrier(rail), at(68))).unwrap());
+    (k1, k4)
+}
+
+/// `part.assign replace` of -K1's MCB by one of `to`, with `on_rail`.
+fn replace_k1(e: &mut Engine, to: u128, on_rail: ew_commands::commands::OnRail) {
+    e.execute(&AssignPart {
+        devices: vec![DEV_K1],
+        part: copy_id(to),
+        copies: vec![],
+        mode: AssignModeParam::Replace,
+        from: Some(copy_id(ITEM_MCB)),
+        qty: None,
+        variant: None,
+        on_rail,
+    })
+    .unwrap();
+}
+
+/// A part swapped by `fields.set` of a device's `parts` (as Properties' Parts rows do) moves its placement to the new
+/// copy as `part.assign` does: the normaliser every change of a device's parts passes (no EW-LAY-003 left behind).
+#[test]
+fn a_part_swapped_by_fields_set_moves_its_placement() {
+    let Layout { mut e, rail, .. } = layout();
+    let k1: Id<Placement> = made(e.execute(&place(DEV_K1, PlaceOnParam::Carrier(rail), at(50))).unwrap());
+    e.execute(&ew_commands::commands::SetFields {
+        kind: KindName::Device,
+        targets: vec![DEV_K1.cast()],
+        path: "parts".into(),
+        value: serde_json::json!([{"part": {"copy": copy_id(ITEM_MCB_WIDE).to_string()}, "qty": "1"}]),
+        copies: Vec::new(),
+    })
+    .unwrap();
+    assert_eq!(
+        get(&e, k1).unwrap().part,
+        Some(PartRef::new(copy_id(ITEM_MCB_WIDE)))
+    );
+}
+
+/// A wider part makes room on its rail (doc 12 §3.5): the items after it move by the difference (18 mm), a locked one
+/// stops the push, and one Undo puts every pose back.
+#[test]
+fn a_wider_part_pushes_the_items_after_it_by_the_difference() {
+    let Layout { mut e, rail, .. } = layout();
+    let (k1, k4) = k1_and_k4(&mut e, rail);
+    let (a, b) = (s_mm(&e, k1), s_mm(&e, k4));
+    replace_k1(&mut e, ITEM_MCB_WIDE, Default::default());
+    assert_eq!(s_mm(&e, k4), b + 18, "the next item moved by the difference");
+    assert!(s_mm(&e, k1) >= a, "the start edge stays: {a} -> {}", s_mm(&e, k1));
+    e.undo(&Origin::Gui).unwrap();
+    assert_eq!((s_mm(&e, k1), s_mm(&e, k4)), (a, b));
+    e.execute(&LockPlacement { placement: k4, locked: true }).unwrap();
+    replace_k1(&mut e, ITEM_MCB_WIDE, Default::default());
+    assert_eq!(s_mm(&e, k4), b, "a locked item stops the push");
+}
+
+/// `on_rail: unplace` takes the device off its rail and moves nothing else; a part its rail does not take (one not
+/// mounted on a rail) is unplaced whatever `on_rail` says.
+#[test]
+fn unplace_removes_the_placement_and_a_part_the_rail_does_not_take_leaves_it() {
+    let Layout { mut e, rail, .. } = layout();
+    let (k1, k4) = k1_and_k4(&mut e, rail);
+    let b = s_mm(&e, k4);
+    replace_k1(&mut e, ITEM_MCB_WIDE, ew_commands::commands::OnRail::Unplace);
+    assert!(get(&e, k1).is_none(), "taken off the rail");
+    assert_eq!(s_mm(&e, k4), b, "nothing else moved");
+    e.undo(&Origin::Gui).unwrap();
+    replace_k1(&mut e, ITEM_LABEL, Default::default());
+    assert!(get(&e, k1).is_none(), "a part the rail does not take is unplaced");
+    assert_eq!(s_mm(&e, k4), b);
 }

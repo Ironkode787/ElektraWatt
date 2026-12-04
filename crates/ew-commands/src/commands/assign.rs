@@ -37,6 +37,21 @@ pub enum AssignModeParam {
     Replace,
 }
 
+/// What a placed device on a rail does when its part changes (`part.assign`'s `on_rail`, doc 12 §3.5).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OnRail {
+    /// It stays and a wider part pushes the items after it (the default).
+    #[default]
+    Push,
+    /// Its placements on a rail are removed; nothing else moves.
+    Unplace,
+}
+
+fn is_push(o: &OnRail) -> bool {
+    *o == OnRail::Push
+}
+
 /// `part.assign` (`AssignPart`): assigns a part to devices in one undo step, embedding the
 /// library copies it needs (the command carries the documents, never reads a library).
 ///
@@ -49,11 +64,11 @@ pub enum AssignModeParam {
 /// - `replace`: every part use of the copy `from` becomes `{part, qty}` (without `qty`: the replaced use's
 ///   quantity); the variant is dropped. A device without a part use of `from` is refused.
 ///
-/// A placement of a device whose part copy leaves the device follows the one copy the command adds, in the same
-/// transaction (modes `replace` and `replace_all` when the device did not use the part before;
-/// FR-LAY-007). Otherwise it stays and EW-LAY-003 reports it: a mode that only removes the placed copy (the part was
-/// already used) is a removal, not a replacement (FR-LAY-059); `append` removes no copy; a placement that names no
-/// part (the primary) has nothing to follow. A placed strip whose terminal the change widened pushes the items after
+/// A placement of a device whose part copy leaves the device follows the one copy the change adds, and a placement on
+/// a rail keeps its edge towards the rail's start, a wider part pushing the items after it: the normaliser
+/// `part_placements`, which every change of a device's parts passes (FR-LAY-007, doc 12 §3.5). With `on_rail`
+/// `unplace`, the devices' placements on a rail are removed instead and nothing else moves; a part the rail does not
+/// take is unplaced whatever `on_rail` says. A placed strip whose terminal the change widened pushes the items after
 /// it on its rail, as a growing strip does, in every mode.
 ///
 /// `variant` names a variant the part holds (doc 07 §3.3 rule 7): the new part uses reference it. Replacing a part drops
@@ -94,6 +109,9 @@ pub struct AssignPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<IdentS>")]
     pub variant: Option<Ident>,
+    /// What a device placed on a rail does: `push` (the default) or `unplace`.
+    #[serde(default, skip_serializing_if = "is_push")]
+    pub on_rail: OnRail,
 }
 
 pub(super) fn is_append(m: &AssignModeParam) -> bool {
@@ -262,14 +280,6 @@ impl Command for AssignPart {
             extra: ew_schema::Extra::new(),
         };
         for d in &self.devices {
-            // The command adds a copy when the device did not use the part before.
-            let before: Vec<Id<Part>> = tx
-                .require::<Device>(*d)?
-                .parts
-                .iter()
-                .map(|u| u.part.copy)
-                .collect();
-            let adds_copy = !before.contains(&self.part);
             match self.mode {
                 AssignModeParam::Append => tx.update::<Device>(*d, |dev| dev.parts.push(new_use(qty)))?,
                 AssignModeParam::ReplaceAll => {
@@ -286,11 +296,22 @@ impl Command for AssignPart {
                     })?;
                 }
             }
-            if self.mode != AssignModeParam::Append && adds_copy {
-                crate::commands::layout::follow_part_change(tx, *d, self.part, &before)?;
-            }
             // A cable takes its cores from a cable part.
             crate::commands::terminal::cores_from_part(tx, *d, self.part)?;
+            if self.on_rail == OnRail::Unplace {
+                for p in tx.placements_of_device(*d) {
+                    let on_rail = tx
+                        .get::<ew_schema::Placement>(p)
+                        .and_then(|row| match row.carrier {
+                            ew_schema::CarrierRef::Carrier(c) => tx.get::<ew_schema::Carrier>(c),
+                            _ => None,
+                        })
+                        .is_some_and(|c| c.kind == ew_schema::CarrierKind::Rail);
+                    if on_rail {
+                        tx.delete((Kind::Placement, p.cast()))?;
+                    }
+                }
+            }
         }
         // A strip whose terminal the change widened pushes as a growing strip does.
         let strips: BTreeSet<Id<Device>> = self

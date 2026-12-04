@@ -60,6 +60,7 @@ impl AssignPlaceholder {
             from: self.from,
             qty: None,
             variant: None,
+            on_rail: Default::default(),
         }
     }
 }

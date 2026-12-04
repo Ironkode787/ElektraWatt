@@ -302,3 +302,16 @@ nl-NL = "Bustopologie"
 [term.definition]
 en-GB = "A page of the network: each device as its bus symbol with its ports and the bus lines between them; the Bus panel lists the nets and the ports."
 nl-NL = "Een pagina van het netwerk: elk apparaat als zijn bussymbool met zijn poorten en de buslijnen ertussen; het Bus-paneel toont de netten en de poorten."
+
+[[term]]
+ew = "Replacing a part"
+actions = ["part.replace"]
+[term.words]
+en-GB = ["replace", "swap", "exchange", "another part"]
+nl-NL = ["vervangen", "wisselen", "ruilen"]
+[term.labels]
+en-GB = "Replace part"
+nl-NL = "Artikel vervangen"
+[term.definition]
+en-GB = "Another part for a device, or for every device that uses a part (Replace in this project…): the dialog shows beside its list what follows on the layout, the wires and the lists before a part is chosen."
+nl-NL = "Een ander artikel voor een apparaat, of voor elk apparaat dat een artikel gebruikt (In dit project vervangen…): het venster toont naast zijn lijst wat volgt op de indeling, de draden en de lijsten voordat een artikel gekozen wordt."

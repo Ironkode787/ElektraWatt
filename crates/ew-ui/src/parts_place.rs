@@ -191,6 +191,8 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
         for (id, key, icon) in [
             ("parts.own", key!("parts-own"), "file-plus"),
             ("parts.keep", key!("parts-keep"), "folder-plus"),
+            // Another part for every device of this project that uses it (doc 07 §5.11).
+            ("part.replace", key!("parts-replace"), "refresh"),
             ("parts.remove", key!("parts-remove"), "trash"),
         ] {
             // With no project nothing is kept from one.

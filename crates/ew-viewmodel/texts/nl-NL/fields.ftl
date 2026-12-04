@@ -164,6 +164,7 @@ choice-project = Project
 choice-strips = Klemmenstroken
 choice-structure = Structuur
 choice-unplaced = Ongeplaatst
+choice-unplace = Van de rail halen
 choice-view = Beeld
 choice-title-page = Titelpagina
 choice-table-of-contents = Inhoudsopgave

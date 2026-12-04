@@ -181,6 +181,7 @@ fn assign(
         from,
         qty: None,
         variant: None,
+        on_rail: Default::default(),
     }
 }
 

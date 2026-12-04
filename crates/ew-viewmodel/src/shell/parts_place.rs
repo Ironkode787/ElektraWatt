@@ -784,6 +784,12 @@ impl ShellModel {
         // With no project nothing is kept from one, as the toolbar has no Keep in my parts there.
         if !self.parts_without_project() {
             items.extend(self.menu_item("parts.keep"));
+            // Another part for every device of this project that uses it (doc 07 §5.11).
+            items.extend(self.aimed(
+                "part.replace",
+                serde_json::json!({}),
+                strings::text(key!("parts-menu-replace")).to_owned(),
+            ));
         }
         items.extend(self.menu_item("parts.remove"));
         let used_by: Vec<crate::actions::ActionItem> = open

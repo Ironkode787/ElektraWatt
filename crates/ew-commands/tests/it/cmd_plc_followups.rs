@@ -378,6 +378,7 @@ fn replace(from: Id<Part>, to: Id<Part>) -> AssignPart {
         from: Some(from),
         qty: None,
         variant: None,
+        on_rail: Default::default(),
     }
 }
 

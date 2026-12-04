@@ -367,6 +367,7 @@ fn replace_part(device: Id<Device>, from: Id<Part>, to: Id<Part>) -> ew_commands
         from: Some(from),
         qty: None,
         variant: None,
+        on_rail: Default::default(),
     }
 }
 

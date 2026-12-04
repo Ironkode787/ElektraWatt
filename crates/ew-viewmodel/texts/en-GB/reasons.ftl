@@ -168,6 +168,7 @@ reason-action-not-offered = That action does not apply to this row; its menu sho
 reason-nothing-to-undo = Nothing to undo
 reason-nothing-to-redo = Nothing to redo
 reason-no-project = No project is open
+reason-part-unused-here = No device of this project uses the part: there is nothing to replace
 reason-tab-needs-project = Start a new project or open one first: New project or Open… on the start page
 reason-bar-needs-project = The command bar shows its commands with a project open
 reason-no-missing-recent = every listed project was found

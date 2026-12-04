@@ -76,6 +76,7 @@ fn assign(item: u128, mode: AssignModeParam, from: Option<u128>, variant: Option
         from: from.map(|f| lib_part_id(LIB, f)),
         qty: None,
         variant: variant.map(|v| v.parse().unwrap()),
+        on_rail: Default::default(),
     }
 }
 

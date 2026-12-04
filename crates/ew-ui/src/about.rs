@@ -145,6 +145,8 @@ pub fn show(
         // The rework list's rows take the width a wide table needs, as the text styles do.
         Dialog::Rework(_) => Some(crate::dialog::preview_width(&t, window)),
         Dialog::Labels(_) => Some(crate::dialog::form_width(&t, window)),
+        // The part dialog has two panes, the list and what follows (doc 16a §6.27), as wide as the print pre-dialog.
+        Dialog::PartChoose(_) => Some(crate::dialog::preview_width(&t, window)),
         // Package… has two panes, as wide as the print pre-dialog (doc 13-package §8.5).
         Dialog::Package(_) => Some(crate::dialog::preview_width(&t, window)),
         _ => None,

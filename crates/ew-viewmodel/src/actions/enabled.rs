@@ -1349,6 +1349,23 @@ pub(super) fn part_dialog_open(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
+/// Replace part… and Replace in this project… (doc 07 §5.11): a project open and writable; in Parts on a part, one this
+/// project uses; else a device selected, as Choose part… takes it.
+pub(super) fn part_replaceable(m: &ShellModel) -> Result<(), Text> {
+    if m.project_session().is_none() {
+        return Err(key!("reason-no-project").into());
+    }
+    writable(m)?;
+    if let Some(open) = m.parts_place().and_then(|p| p.sheet.as_ref()) {
+        return if open.used_by.is_empty() {
+            Err(key!("reason-part-unused-here").into())
+        } else {
+            Ok(())
+        };
+    }
+    Ok(())
+}
+
 /// Parts is shown (doc 07 §5).
 pub(super) fn parts_shown(m: &ShellModel) -> Result<(), Text> {
     if m.parts_place().is_some() {

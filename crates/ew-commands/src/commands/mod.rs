@@ -45,7 +45,7 @@ pub(crate) mod items;
 mod join;
 mod join_level;
 mod languages;
-mod layout;
+pub(crate) mod layout;
 pub(crate) mod library;
 mod library_update;
 mod macro_insert;
@@ -74,7 +74,7 @@ mod user_prop;
 mod workshop;
 
 pub use assembly::ChildSpec;
-pub use assign::AssignModeParam;
+pub use assign::{AssignModeParam, OnRail};
 pub use bus::{BusLineField, PlugParam};
 pub use common::{EndpointParam, KindName, TargetRef};
 pub use connection::{IpAtEnd, WiringChoice, next_in_series};

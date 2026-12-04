@@ -167,6 +167,7 @@ choice-project = Project
 choice-strips = Strips
 choice-structure = Structure
 choice-unplaced = Unplaced
+choice-unplace = Unplace
 choice-view = View
 choice-title-page = Title page
 choice-table-of-contents = Table of contents

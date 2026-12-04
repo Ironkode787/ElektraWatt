@@ -31,7 +31,7 @@ fn a_parts_menu_offers_the_toolbar_and_where_it_is_used() {
     done(&mut s, "parts.open", json!({"part": "EW-GEN-PB-1"}));
     let menu = s.part_menu().expect("the open part's menu");
     let ids: Vec<&str> = menu.items.iter().map(|i| i.id).collect();
-    assert_eq!(ids, ["parts.new", "parts.own", "parts.keep", "parts.remove"]);
+    assert_eq!(ids, ["parts.new", "parts.own", "parts.keep", "part.replace", "parts.remove"]);
     for item in menu.items.iter().filter(|i| i.id != "parts.new") {
         // As the toolbar's button: greyed with the button's reason, in its words.
         let button = ew_viewmodel::actions::find(item.id)

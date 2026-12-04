@@ -121,6 +121,7 @@ pub mod stock;
 pub use part_rows::{DraftRow, DraftTable, HOLE_KIND, HOLE_SIZE, kinds_named, unit_of};
 mod part_new;
 mod part_offers;
+pub mod part_replace;
 pub mod part_pieces;
 mod part_plc;
 pub mod parts;

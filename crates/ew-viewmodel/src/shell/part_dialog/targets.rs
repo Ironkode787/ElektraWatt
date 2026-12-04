@@ -71,6 +71,7 @@ impl ShellModel {
                         .iter()
                         .map(|k| (*k).to_owned())
                         .collect(),
+                    replacing: None,
                 })
             }
             "accessory_part" => {
@@ -102,6 +103,7 @@ impl ShellModel {
                         .iter()
                         .map(|k| (*k).to_owned())
                         .collect(),
+                    replacing: None,
                 })
             }
             _ => {
@@ -130,6 +132,7 @@ impl ShellModel {
                     tag: Some(tag),
                     function,
                     kinds: Vec::new(),
+                    replacing: None,
                 })
             }
         }
@@ -212,6 +215,7 @@ impl ShellModel {
             tag: Some(tag),
             function,
             kinds,
+            replacing: None,
         }))
     }
 
@@ -318,6 +322,7 @@ impl ShellModel {
             },
             tag: Some(tag),
             kinds: Vec::new(),
+            replacing: None,
         })
     }
 }

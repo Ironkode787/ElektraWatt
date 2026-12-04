@@ -154,6 +154,7 @@ reason-action-not-offered = Die actie geldt niet voor deze rij; haar menu toont 
 reason-nothing-to-undo = Niets om ongedaan te maken
 reason-nothing-to-redo = Niets om opnieuw te doen
 reason-no-project = Er is geen project open
+reason-part-unused-here = Geen apparaat van dit project gebruikt het artikel: er is niets te vervangen
 reason-tab-needs-project = Begin eerst een nieuw project of open er een: Nieuw project of Openen… op de startpagina
 reason-bar-needs-project = De opdrachtbalk toont haar opdrachten als er een project open is
 reason-no-missing-recent = elk project in de lijst is gevonden

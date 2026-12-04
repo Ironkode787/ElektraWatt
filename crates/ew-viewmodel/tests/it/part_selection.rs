@@ -158,7 +158,7 @@ fn a_breaker_offers_the_same_function_first() {
     let mut s = writable(&tmp);
     select(&mut s, "-101F2");
     done(&mut s, "part.choose", json!({ "use": 0 }));
-    assert_eq!(lines(&s, "dialog "), ["dialog \"Choose a part for -101F2\""]);
+    assert_eq!(lines(&s, "dialog "), ["dialog \"Another part for -101F2\""]);
     assert_eq!(
         lines(&s, "query "),
         ["query \"\" kind all category all fits off view all inactive off"]
@@ -421,7 +421,7 @@ fn the_strip_editor_cells_choose_parts() {
         json!({ "kind": "strips", "keys": [k1, k2] }),
     );
     done(&mut s, "part.choose", json!({ "target": "parts" }));
-    assert_eq!(lines(&s, "dialog "), ["dialog \"Choose a part for 2 devices\""]);
+    assert_eq!(lines(&s, "dialog "), ["dialog \"A part for 2 devices\""]);
     let n = steps(&s);
     done(&mut s, "part.pick", json!({ "part": "EW-GEN-TRM-2" }));
     assert_eq!(steps(&s), n + 1);
@@ -732,9 +732,9 @@ fn the_parts_row_menu_opens_the_dialog_and_the_editor() {
         "{labels:?}"
     );
     for (i, title) in [
-        (n - 4, "dialog \"Choose a part for -101F2\""),
-        (n - 3, "dialog \"Choose a part for -101F2\""),
-        (n - 2, "dialog \"Choose a part for -101F2\""),
+        (n - 4, "dialog \"Another part for -101F2\""),
+        (n - 3, "dialog \"Another part for -101F2\""),
+        (n - 2, "dialog \"A part for -101F2\""),
         (n - 1, "open \"EW-GEN-MCB-2\" Starter part"),
     ] {
         done(&mut s, "props.row", json!({ "to": key }));

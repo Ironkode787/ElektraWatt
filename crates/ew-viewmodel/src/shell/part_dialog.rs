@@ -48,12 +48,28 @@ pub struct PartChooser {
     pub cursor: Option<usize>,
     /// Whether Type not known yet…'s field opens with the dialog (the command search's Type not known yet…).
     pub naming: bool,
+    /// Whether a device placed on a rail is taken off it rather than making room (`part.assign`'s `on_rail`, doc 12
+    /// §3.5), as the right side offers where the part does not fit its place.
+    pub unplace: bool,
+    /// The part replaced in the whole project (Replace in this project…), by its number.
+    pub replacing: Option<String>,
+    /// Whether the devices' part replaced is a part, not a placeholder (Type not known yet): the title says "Another".
+    pub another: bool,
 }
 
 impl PartChooser {
-    /// The title (`Choose a part for F55`).
+    /// The title: "A part for -102F1", "Another part for -102F1" where a part is replaced, "Replace EW-GEN-MCB-1 in this
+    /// project".
     pub fn title(&self) -> String {
-        strings::format(key!("dialog-part-choose-title"), &[&self.target_text])
+        if let Some(number) = &self.replacing {
+            return strings::format(key!("dialog-part-choose-title-project"), &[number]);
+        }
+        let key = if self.another {
+            key!("dialog-part-choose-title-another")
+        } else {
+            key!("dialog-part-choose-title")
+        };
+        strings::format(key, &[&self.target_text])
     }
 
     /// The kind filter's word: `all`, or the kinds joined by `|`.
@@ -102,6 +118,23 @@ impl PartChooser {
             o.library.as_ref().map_or_else(String::new, |l| l.1.clone())
         }
     }
+}
+
+/// What another part for the dialog's devices would change, in words (doc 07 §5.11): the right side of the dialog for
+/// the row under the cursor ([`ShellModel::part_replace_words`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ReplaceWords {
+    /// The values that differ: (field, now, then).
+    pub values: Vec<(String, String, String)>,
+    /// What happens on the layout.
+    pub layout: Vec<String>,
+    /// Whether the right side offers to take the device off its rail instead (it leaves its rail, or the choice is
+    /// taken).
+    pub crowded: bool,
+    /// The wires whose size or colour follows another value, with the reason.
+    pub wires: Vec<String>,
+    /// The parts list's lines that change.
+    pub lists: Vec<String>,
 }
 
 /// What New bus cable… and New plug… make: a cable or a plug for a bus, and the form field it returns to.
@@ -337,9 +370,50 @@ struct Target {
     tag: Option<String>,
     function: Option<Uuid>,
     kinds: Vec<String>,
+    /// The part replaced in the whole project, by its number (Replace in this project…).
+    replacing: Option<String>,
 }
 
 impl ShellModel {
+    /// What choosing offer `i` (0-based) of the open part dialog would change, in words ([`ReplaceWords`]); `None` for a
+    /// dialog that chooses for no devices, or a choice that cannot be planned.
+    pub fn part_replace_words(&self, i: usize) -> Option<ReplaceWords> {
+        let c = self.part_chooser()?;
+        let offer = c.offers.get(i)?;
+        let session = self.project_session()?;
+        let plan = session.replace_plan(&c.target, &offer.pick, c.unplace)?;
+        let values = plan
+            .values
+            .iter()
+            .map(|v| {
+                let word = |x: &str| {
+                    if v.field == "mech.mount_kind" && !x.is_empty() {
+                        strings::field_choice_text("part", v.field, x)
+                    } else if x.is_empty() {
+                        "\u{2014}".to_owned()
+                    } else {
+                        x.to_owned()
+                    }
+                };
+                (field_label(v.field), word(&v.now), word(&v.then))
+            })
+            .collect();
+        let (removed, added, changed) = &plan.bom;
+        let lists = [
+            removed.iter().map(|r| strings::format(key!("part-card-removed"), &[r])).collect::<Vec<_>>(),
+            added.iter().map(|r| strings::format(key!("part-card-added"), &[r])).collect(),
+            changed.iter().map(|r| strings::format(key!("part-card-changed"), &[r])).collect(),
+        ]
+        .concat();
+        Some(ReplaceWords {
+            values,
+            layout: plan.layout.iter().map(strings::render).collect(),
+            crowded: plan.crowded || c.unplace,
+            wires: plan.wires.iter().map(strings::render).collect(),
+            lists,
+        })
+    }
+
     /// The open part dialog.
     fn part_chooser(&self) -> Option<&PartChooser> {
         match &self.dialog {
@@ -438,6 +512,7 @@ impl ShellModel {
                 tag: Some(tag),
                 function: None,
                 kinds: vec!["cable".to_owned()],
+                replacing: None,
             });
         }
         // A bridge by one of its terminals (a new bridge's toast): the part of its group, as its Bridge part cell gives.
@@ -463,6 +538,7 @@ impl ShellModel {
                     .iter()
                     .map(|k| (*k).to_owned())
                     .collect(),
+                replacing: None,
             });
         }
         if let Some(strip) = or_return!(string_param(p, "strip")) {
@@ -518,11 +594,50 @@ impl ShellModel {
         self.open_part_chooser(t)
     }
 
+    /// `part.replace` (Replace part… on a device, Replace in this project… on a part, doc 07 §5.11): the part dialog,
+    /// headed "Another part for …". In Parts on a part this project uses: every device that uses it, its part replaced
+    /// on each (`part.assign` mode `replace`); else the selected device's part, as `part.choose` takes it.
+    pub(crate) fn act_part_replace(&mut self, p: &Map<String, Value>) -> Outcome {
+        let open = self
+            .parts_place()
+            .and_then(|pl| pl.sheet.as_ref())
+            .map(|o| (o.sheet.copy, o.title(), o.used_by.clone()));
+        let Some((copy, number, users)) = open else {
+            return self.act_part_choose(p);
+        };
+        if users.is_empty() {
+            return Outcome::refused(key!("reason-part-unused-here"));
+        }
+        let devices: Vec<Uuid> = users.iter().map(|(d, _)| *d).collect();
+        let function = (self.project.as_ref())
+            .and_then(|pr| pr.session.main_function(devices[0]))
+            .map(|f| f.0);
+        let tag = users[0].1.clone();
+        self.open_part_chooser(Target {
+            text: tag.clone(),
+            target: PartTarget::Devices {
+                devices,
+                mode: AssignMode::Replace { from: copy },
+            },
+            tag: Some(tag),
+            function,
+            kinds: Vec::new(),
+            replacing: Some(number),
+        })
+    }
+
     /// Opens the part dialog for `t` with its offers.
     fn open_part_chooser(&mut self, t: Target) -> Outcome {
         let devices = match &t.target {
             PartTarget::Devices { devices, .. } => devices.clone(),
             _ => Vec::new(),
+        };
+        let another = match &t.target {
+            PartTarget::Devices {
+                mode: AssignMode::Replace { from },
+                ..
+            } => (self.project.as_ref()).is_some_and(|p| p.session.placeholder_users(*from).is_none()),
+            _ => false,
         };
         let chooser = PartChooser {
             target: t.target,
@@ -538,6 +653,9 @@ impl ShellModel {
             misfits: Vec::new(),
             cursor: None,
             naming: false,
+            unplace: false,
+            replacing: t.replacing,
+            another,
         };
         let out = self.open_dialog(Dialog::PartChoose(Box::new(chooser)));
         self.part_refresh();
@@ -584,6 +702,14 @@ impl ShellModel {
         }
         if let Some(v) = view {
             c.query.view = v;
+        }
+        match string_param(p, "on_rail") {
+            Ok(Some("unplace")) => c.unplace = true,
+            Ok(Some(_)) => c.unplace = false,
+            _ => {}
+        }
+        if p.contains_key("on_rail") {
+            return Outcome::Done;
         }
         c.cursor = None;
         self.part_refresh();
@@ -652,10 +778,13 @@ impl ShellModel {
                 Err(e) => api_refusal(e),
             };
         }
-        let cmd = match project.session.part_pick_command(&c.target, &offer.pick) {
+        let mut cmd = match project.session.part_pick_command(&c.target, &offer.pick) {
             Ok(cmd) => cmd,
             Err(e) => return api_refusal(e),
         };
+        if c.unplace && cmd.name == "part.assign" {
+            cmd.params["on_rail"] = Value::String("unplace".to_owned());
+        }
         let out = self.run_commit(&cmd);
         if matches!(out, Outcome::Done) {
             self.dialog = None;

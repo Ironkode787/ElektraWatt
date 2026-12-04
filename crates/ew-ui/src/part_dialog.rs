@@ -22,6 +22,9 @@ use crate::components::Tip as _;
 use crate::theme;
 use crate::theme::shares::PART_LIST_SHARE;
 
+/// The width of the right side, what follows for the row under the cursor (doc 16a §6.27).
+const PANE_WIDTH: f32 = 430.0;
+
 fn active_id() -> egui::Id {
     egui::Id::unique("part-choose-active")
 }
@@ -72,14 +75,6 @@ pub(crate) fn chooser(
     }
     ui.add_space(t.space_2);
     ui.horizontal_wrapped(|ui| {
-        let mut fits = c.query.fits_only;
-        if ui
-            .checkbox(&mut fits, strings::text(key!("part-choose-fits")))
-            .changed()
-        {
-            events.push(Event::Action("part.search", json!({ "fits": fits })));
-        }
-        ui.add_space(t.space_3);
         for v in ew_viewmodel::ew_api::OfferView::ALL {
             if ui
                 .selectable_label(c.query.view == v, strings::offer_view_words(v))
@@ -115,124 +110,146 @@ pub(crate) fn chooser(
         Some(i) if up && i > 0 => act = Some(i - 1),
         _ => {}
     }
-    let list_name = strings::text(key!("part-choose-list"));
-    // Doc 16a §2: the list takes the window's height as it grows, ten rows at the floor.
+    // The list at the left, what follows for the row under the cursor at the right (doc 16a §6.27).
+    let pane = PANE_WIDTH.min(ui.available_width() * 0.4);
+    let list_width = ui.available_width() - pane - t.space_4;
     let height = crate::dialog::grown(t.size_row * 10.0, PART_LIST_SHARE, ctx.content_rect().height());
-    let list_id = ui.scope_id().with("part-choose-list");
-    let list_rect = egui::Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), height));
-    let list = ui.interact(list_rect, list_id, Sense::hover());
-    list.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ListBox, true, list_name));
     let mut picked: Option<usize> = None;
-    ui.scope_builder(egui::UiBuilder::new().accessibility_parent(list_id), |ui| {
-        ScrollArea::vertical()
-            .id_salt("part-choose-scroll")
-            .max_height(height)
-            .min_scrolled_height(height)
-            .show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                for (i, o) in c.offers.iter().take(n).enumerate() {
-                    let selected = act == Some(i);
-                    ui.horizontal(|ui| {
-                        let star = ui.add(
-                            egui::Button::new(if o.favourite { "\u{2605}" } else { "\u{2606}" }).frame(false),
-                        );
-                        star.widget_info(|| {
-                            egui::WidgetInfo::labeled(
-                                egui::Role::Button,
-                                true,
-                                strings::text(key!("part-choose-favourite")),
-                            )
-                        });
-                        if star.clicked() {
-                            events.push(Event::Action("part.favourite", json!({ "index": i + 1 })));
-                        }
-                        let mut job = egui::text::LayoutJob::default();
-                        // A cable part that does not fit the cable is greyed, its reason among the badges.
-                        let misfit = c.misfits.get(i).cloned().flatten();
-                        let (primary, secondary) = if misfit.is_some() {
-                            (t.text_tertiary, t.text_tertiary)
-                        } else {
-                            (t.text_primary, t.text_secondary)
-                        };
-                        let strong = egui::TextFormat {
-                            font_id: theme::font(&t.type_body_strong),
-                            color: primary.color32(),
-                            ..Default::default()
-                        };
-                        let plain = egui::TextFormat {
-                            font_id: theme::font(&t.type_body),
-                            color: secondary.color32(),
-                            ..Default::default()
-                        };
-                        let small = egui::TextFormat {
-                            font_id: theme::font(&t.type_small),
-                            color: t.text_tertiary.color32(),
-                            ..Default::default()
-                        };
-                        // The badges are never cut; the description elides first, to the room the part
-                        // number, the manufacturer and the badges leave (its whole text in the row's tooltip).
-                        let mut badges = vec![PartChooser::source(o)];
-                        badges.extend(c.badge(o));
-                        badges.extend(misfit);
-                        let badge_text = format!("  {}", badges.join(" \u{b7} "));
-                        let maker = format!("  {}  ", o.manufacturer);
-                        let width = |text: &str, f: &egui::TextFormat| {
-                            ui.painter()
-                                .layout_no_wrap(text.to_owned(), f.font_id.clone(), theme::NONE)
-                                .size()
-                                .x
-                        };
-                        let room = ui.available_width()
-                            - 2.0 * ui.spacing().button_padding.x
-                            - t.space_2
-                            - width(&o.part_number, &strong)
-                            - width(&maker, &plain)
-                            - width(&badge_text, &small);
-                        let description = elide_to(&o.description, room, |s| width(s, &plain));
-                        job.append(&o.part_number, 0.0, strong);
-                        job.append(&maker, 0.0, plain.clone());
-                        job.append(&description, 0.0, plain);
-                        job.append(&badge_text, 0.0, small);
-                        let row = ui.add(
-                            egui::Button::selectable(selected, job).wrap_mode(egui::TextWrapMode::Truncate),
-                        );
-                        let row = if description != o.description {
-                            row.tip(&o.description)
-                        } else {
-                            row
-                        };
-                        let name = format!("{} ({}) \u{b7} {}", o.part_number, o.manufacturer, o.description);
-                        row.widget_info(|| {
-                            egui::WidgetInfo::selected(egui::Role::ListBoxOption, true, selected, &name)
-                        });
-                        ui.ctx().accesskit_node_builder(row.id, |node| {
-                            node.set_selected(selected);
-                            node.set_position_in_set(i + 1);
-                            node.set_size_of_set(n);
-                        });
-                        if row.clicked() {
-                            act = Some(i);
-                        }
-                        if row.double_clicked() {
-                            picked = Some(i);
-                        }
-                        if selected && (up || down) {
-                            row.scroll_to_me(None);
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(vec2(list_width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_width(list_width);
+            let list_name = strings::text(key!("part-choose-list"));
+            // Doc 16a §2: the list takes the window's height as it grows, ten rows at the floor.
+                let list_id = ui.scope_id().with("part-choose-list");
+            let list_rect = egui::Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), height));
+            let list = ui.interact(list_rect, list_id, Sense::hover());
+            list.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ListBox, true, list_name));
+                ui.scope_builder(egui::UiBuilder::new().accessibility_parent(list_id), |ui| {
+                ScrollArea::vertical()
+                    .id_salt("part-choose-scroll")
+                    .max_height(height)
+                    .min_scrolled_height(height)
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        for (i, o) in c.offers.iter().take(n).enumerate() {
+                            let selected = act == Some(i);
+                            ui.horizontal(|ui| {
+                                let star = ui.add(
+                                    egui::Button::new(if o.favourite { "\u{2605}" } else { "\u{2606}" }).frame(false),
+                                );
+                                star.widget_info(|| {
+                                    egui::WidgetInfo::labeled(
+                                        egui::Role::Button,
+                                        true,
+                                        strings::text(key!("part-choose-favourite")),
+                                    )
+                                });
+                                if star.clicked() {
+                                    events.push(Event::Action("part.favourite", json!({ "index": i + 1 })));
+                                }
+                                let mut job = egui::text::LayoutJob::default();
+                                // A cable part that does not fit the cable is greyed, its reason among the badges.
+                                let misfit = c.misfits.get(i).cloned().flatten();
+                                let (primary, secondary) = if misfit.is_some() {
+                                    (t.text_tertiary, t.text_tertiary)
+                                } else {
+                                    (t.text_primary, t.text_secondary)
+                                };
+                                let strong = egui::TextFormat {
+                                    font_id: theme::font(&t.type_body_strong),
+                                    color: primary.color32(),
+                                    ..Default::default()
+                                };
+                                let plain = egui::TextFormat {
+                                    font_id: theme::font(&t.type_body),
+                                    color: secondary.color32(),
+                                    ..Default::default()
+                                };
+                                let small = egui::TextFormat {
+                                    font_id: theme::font(&t.type_small),
+                                    color: t.text_tertiary.color32(),
+                                    ..Default::default()
+                                };
+                                // The badges are never cut; the description elides first, to the room the part
+                                // number, the manufacturer and the badges leave (its whole text in the row's tooltip).
+                                let mut badges = vec![PartChooser::source(o)];
+                                badges.extend(c.badge(o));
+                                badges.extend(misfit);
+                                let badge_text = format!("  {}", badges.join(" \u{b7} "));
+                                let maker = format!("  {}  ", o.manufacturer);
+                                let width = |text: &str, f: &egui::TextFormat| {
+                                    ui.painter()
+                                        .layout_no_wrap(text.to_owned(), f.font_id.clone(), theme::NONE)
+                                        .size()
+                                        .x
+                                };
+                                let room = ui.available_width()
+                                    - 2.0 * ui.spacing().button_padding.x
+                                    - t.space_2
+                                    - width(&o.part_number, &strong)
+                                    - width(&maker, &plain)
+                                    - width(&badge_text, &small);
+                                let description = elide_to(&o.description, room, |s| width(s, &plain));
+                                job.append(&o.part_number, 0.0, strong);
+                                job.append(&maker, 0.0, plain.clone());
+                                job.append(&description, 0.0, plain);
+                                job.append(&badge_text, 0.0, small);
+                                let row = ui.add(
+                                    egui::Button::selectable(selected, job).wrap_mode(egui::TextWrapMode::Truncate),
+                                );
+                                let row = if description != o.description {
+                                    row.tip(&o.description)
+                                } else {
+                                    row
+                                };
+                                let name = format!("{} ({}) \u{b7} {}", o.part_number, o.manufacturer, o.description);
+                                row.widget_info(|| {
+                                    egui::WidgetInfo::selected(egui::Role::ListBoxOption, true, selected, &name)
+                                });
+                                ui.ctx().accesskit_node_builder(row.id, |node| {
+                                    node.set_selected(selected);
+                                    node.set_position_in_set(i + 1);
+                                    node.set_size_of_set(n);
+                                });
+                                if row.clicked() {
+                                    act = Some(i);
+                                }
+                                if row.double_clicked() {
+                                    picked = Some(i);
+                                }
+                                if selected && (up || down) {
+                                    row.scroll_to_me(None);
+                                }
+                            });
                         }
                     });
-                }
             });
+            if n == 0 {
+                ui.label(
+                    RichText::new(strings::format(key!("part-choose-empty"), &[&c.query.text]))
+                        .color(t.text_secondary.color32()),
+                );
+            }
+            // Only the parts that can stand there are listed where there is a function to fit; the others are a click away.
+            if c.query.function.is_some() {
+                ui.add_space(t.space_2);
+                let (key, fits) = if c.query.fits_only {
+                    (key!("part-choose-show-misfits"), false)
+                } else {
+                    (key!("part-choose-only-fits"), true)
+                };
+                if ui.link(strings::text(key)).clicked() {
+                    set_active(&ctx, None);
+                    events.push(Event::Action("part.search", json!({ "fits": fits })));
+                }
+            }
+        });
+        ui.add_space(t.space_4);
+        ui.allocate_ui_with_layout(vec2(pane, height), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_width(pane);
+            what_follows(ui, shell, c, act, events);
+        });
     });
-    if n == 0 {
-        ui.label(
-            RichText::new(strings::format(key!("part-choose-empty"), &[&c.query.text]))
-                .color(t.text_secondary.color32()),
-        );
-    }
-    if let Some(detail) = act.and_then(|i| shell.part_offer_detail(i)) {
-        ui.add_space(t.space_2);
-        ui.label(crate::components::small_secondary(&t, detail));
-    }
     // A part the lists do not have is made here, and the dialog comes back on it. for devices, a part
     // whose type is not known yet is named in a few words and given as a placeholder; while its field is open, Enter
     // gives it rather than choosing the active row.
@@ -370,4 +387,88 @@ mod elide_tests {
         assert_eq!(elide_to("Contactor with coil", 8.0, m), "Contact\u{2026}");
         assert_eq!(elide_to("Contactor", 0.0, m), "\u{2026}");
     }
+}
+
+/// The right side of the dialog (doc 07 §5.11, doc 16a §6.27): for the row under the cursor, what follows before
+/// anything is chosen: the values now and then, what moves on the layout or leaves it (with the choice to take the
+/// device off its rail instead), the wires whose size or colour follows another value, and the parts list's lines.
+/// Planned once per row ([`ShellModel::part_replace_words`]), kept in the window's memory while the row stays.
+fn what_follows(ui: &mut Ui, shell: &ShellModel, c: &PartChooser, act: Option<usize>, events: &mut Vec<Event>) {
+    use ew_viewmodel::shell::part_dialog::ReplaceWords;
+    let t = theme::current(ui.ctx());
+    egui::Frame::NONE
+        .fill(t.surface_sunken.color32())
+        .inner_margin(egui::Margin::same(t.space_3 as i8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let Some(i) = act else {
+                ui.add(egui::Label::new(crate::components::small_secondary(&t, strings::text(key!("part-replace-none")))).wrap());
+                return;
+            };
+            let key = egui::Id::unique(("part-replace-words", i, c.offers.len(), c.query.text.clone(), c.unplace));
+            let words: Option<ReplaceWords> = match ui.data(|d| d.get_temp::<Option<ReplaceWords>>(key)) {
+                Some(w) => w,
+                None => {
+                    let w = shell.part_replace_words(i);
+                    ui.data_mut(|d| d.insert_temp(key, w.clone()));
+                    w
+                }
+            };
+            let Some(w) = words else {
+                return;
+            };
+            if let Some(o) = c.offers.get(i) {
+                ui.label(RichText::new(&o.part_number).font(theme::font(&t.type_body_strong)));
+                ui.add(egui::Label::new(crate::components::small_secondary(&t, &o.description)).wrap());
+            }
+            let heading = |ui: &mut Ui, key: strings::Key<'static>| {
+                ui.add_space(t.space_3);
+                ui.label(RichText::new(strings::text(key)).font(theme::font(&t.type_label)));
+            };
+            let line = |ui: &mut Ui, text: &str| {
+                ui.add(egui::Label::new(RichText::new(text).font(theme::font(&t.type_small))).wrap());
+            };
+            if !w.values.is_empty() {
+                egui::Grid::new("part-replace-values").num_columns(4).spacing(vec2(t.space_3, t.space_1)).show(ui, |ui| {
+                    ui.label("");
+                    ui.label(crate::components::small_tertiary(&t, strings::text(key!("part-replace-now"))));
+                    ui.label("");
+                    ui.label(crate::components::small_tertiary(&t, strings::text(key!("part-replace-then"))));
+                    ui.end_row();
+                    for (field, now, then) in &w.values {
+                        ui.label(crate::components::small_secondary(&t, field));
+                        ui.label(RichText::new(now).font(theme::font(&t.type_small)));
+                        ui.label(crate::components::small_tertiary(&t, "\u{2192}"));
+                        ui.label(RichText::new(then).font(theme::font(&t.type_small)));
+                        ui.end_row();
+                    }
+                });
+            }
+            heading(ui, key!("part-replace-layout"));
+            for l in &w.layout {
+                line(ui, l);
+            }
+            if w.crowded {
+                for (unplace, key) in [(false, key!("part-replace-push")), (true, key!("part-replace-unplace"))] {
+                    if ui.radio(c.unplace == unplace, strings::text(key)).clicked() && c.unplace != unplace {
+                        let on_rail = if unplace { "unplace" } else { "push" };
+                        events.push(Event::Action("part.search", json!({ "on_rail": on_rail })));
+                    }
+                }
+            }
+            heading(ui, key!("part-replace-wires"));
+            if w.wires.is_empty() {
+                line(ui, strings::text(key!("part-replace-wires-same")));
+            }
+            for l in &w.wires {
+                line(ui, l);
+            }
+            heading(ui, key!("part-replace-lists"));
+            if w.lists.is_empty() {
+                line(ui, strings::text(key!("part-replace-lists-same")));
+            }
+            for l in &w.lists {
+                line(ui, l);
+            }
+        });
 }

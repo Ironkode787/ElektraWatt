@@ -814,6 +814,7 @@ impl Session {
                     from,
                     qty: None,
                     variant: None,
+                    on_rail: Default::default(),
                 };
                 AnyCommand::of(&cmd).map_err(ApiError::Cmd)
             }
