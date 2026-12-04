@@ -292,6 +292,10 @@ The sample's script ends with Renumber wires on the project, so the sample's num
     a strip that was drawn before this rule or wired against it. Refused in words: a terminal that only a strip
     segment draws (set the strip's Field side in Properties), and a terminal whose wires of one side find no clamp
     each on the other.
+  - *A part of one's own.* A terminal's sides are its part's: each pin's Side and Clamp, entered in Parts
+    ([07](07-place.md) §5.4), or the two sides of the starter terminal definition where the terminal has no part yet.
+    A terminal whose pins name no side lands by the ends of its symbol and never turns; the chip then shows the
+    clamp alone, and the hint says that the part names no sides, with the way to its pins in Parts.
   - *One reader.* `ew_derive::strip_sides(strip)` says of each side of a strip what its wires make it: the field where
     a wire on it has its other end in the field, the cabinet's wiring where it has wires and none so, the strip's
     setting where it has none; and whether the two sides are told apart. The hint, the words on the chips and the
