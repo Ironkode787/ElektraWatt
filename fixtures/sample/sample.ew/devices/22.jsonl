@@ -2,4 +2,4 @@
 {"$k":"device","id":"019b76da-a922-7000-8000-000000000122","tag":{"letter":"X","counter":6},"parts":[{"part":{"copy":"470bd50f-b778-5bf5-ad21-d98c797c63b4"},"qty":"1"}]}
 {"$k":"function","id":"019b76da-a823-7000-8000-000000000023","device":"019b76da-a822-7000-8000-000000000022","def":"b6fcabd7-1796-5aab-82de-23ab3d0d6cd2"}
 {"$k":"function","id":"019b76da-a923-7000-8000-000000000123","device":"019b76da-a922-7000-8000-000000000122","def":"508ad053-eccb-5c17-82a8-cdaab270c20e","template_entry":0}
-{"$k":"potential_def","id":"019b76da-a85b-7000-8000-00000000005b","at":{"cp":["019b76da-a823-7000-8000-000000000023",0]},"name":"PE","ptype":"pe"}
+{"$k":"potential_def","id":"019b76da-a85b-7000-8000-00000000005b","at":{"cp":["019b76da-a823-7000-8000-000000000023",1]},"name":"PE","ptype":"pe"}

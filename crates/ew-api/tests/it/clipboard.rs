@@ -34,7 +34,8 @@ fn terminal_l1(s: &Session) -> ew_api::output::TableRep {
         .clone()
 }
 
-/// The wire on folio 101 at CP index 1 of the terminal `tag` (`-X1011:L1`): the one to the main switch -101Q1.
+/// The wire on folio 101 at CP index 0 (clamp a, the cabinet side) of the terminal `tag` (`-X1011:L1`): the one to the
+/// main switch -101Q1.
 fn wire_to_switch(s: &Session, tag: &str) -> Id<Connection> {
     let tables = s.page_tables("101").unwrap();
     let terminal = s.resolve_reference(tag).expect(tag);
@@ -44,7 +45,7 @@ fn wire_to_switch(s: &Session, tag: &str) -> Id<Connection> {
         .find(|r| r.device == Some(terminal))
         .expect("the terminal on 101")
         .functions[0];
-    let at = |e: &ew_api::output::TableEnd| matches!(e, ew_api::output::TableEnd::Cp { function: f, idx: 1 } if *f == function);
+    let at = |e: &ew_api::output::TableEnd| matches!(e, ew_api::output::TableEnd::Cp { function: f, idx: 0 } if *f == function);
     let c = tables
         .connections
         .iter()

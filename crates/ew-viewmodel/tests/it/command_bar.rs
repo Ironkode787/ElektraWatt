@@ -421,10 +421,10 @@ fn the_hud_prompts_the_selection_and_the_pick_stack() {
     assert_eq!(s.selection().items.len(), 1);
     done(&mut s, "canvas.pointer", at(empty, json!({})));
     // The terminal it is says which of its clamps is the cabinet's side, as its strip's wires make it: the supply
-    // comes in on a.
+    // comes in on b.
     assert_eq!(
         hud(&s).prompt,
-        "1 selected \u{b7} Del deletes \u{b7} R rotates \u{b7} -X1011: b (right) is the cabinet side, a (left) the \
+        "1 selected \u{b7} Del deletes \u{b7} R rotates \u{b7} -X1011: a (right) is the cabinet side, b (left) the \
          field side"
     );
     // At an overlap of two wires and a symbol (the overlap point on folio 101 at actual size).

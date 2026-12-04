@@ -82,7 +82,7 @@ behaviour only where it says so):
 
 Rows for M4, manufacturing and the 2D/3D panel ([ROADMAP.md](../../ROADMAP.md)).
 
-- FT-2485 `ew-viewmodel, ew-derive`: The rest of the side a wire lands on (doc 08 §6.3): the chip at a terminal's end under the Wire tool's pointer, and the interruption point where the supply comes in asking for the field side (`ew_derive::wanted_side` reads locations and cores only).
+- FT-2485 `ew-viewmodel, ew-derive`: The rest of the side a wire lands on (doc 08 §6.3): the chip at a terminal's end under the Wire tool's pointer.
 - FT-2486 `ew-ui, ew-api`: The rest of following a signal (doc 10-window): the PLC grid's Target and Module cells as link cells (today only a row's first cell is one), and the module rows' "slot n · I0.0–I0.7" in the PLC panel.
 - FT-2487 `ew-api, ew-viewmodel`: The rest of a bridge that passes a terminal (doc 08 §6.5): Properties' Bridge row of a terminal ("BR3 · joins 1 and 3, passes 2" with Take out of the bridge and Choose bridge part…) and the Terminal strips table's row menu with both entries.
 - FT-2488 `ew-viewmodel, ew-ui`: The rest of Renumber wires and the switch (doc 08 §5.4, §5.6): each row of the card's list with the wire's two ends, Renumber wires… in the Wire number row's menu, and a placement's toast that ends with the first wire's sentence instead of a second toast.

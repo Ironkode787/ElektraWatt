@@ -13,8 +13,7 @@ How to read these papers
   Length mm is the length to cut: routed, the way along the ducts with 50 mm at each end and 300 mm across a door's hinge; typed, as typed.
   A wire's marker names its far end. Cable cores and wires with both ends on one device carry none.
   Colours: BK black, BN brown, BU blue, DBU dark blue, GNYE green-yellow, GY grey.
-  On -X1011 Side 2 (clamp b) is the cabinet's wiring and Side 1 (clamp a) the field.
-  On -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.
+  On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.
   On -X1021 both sides are the cabinet's wiring.
   A terminal's clamp a is its Side 1 and clamp b its Side 2, as the terminal diagram draws them; the wire list writes the clamp after the terminal, as -X1:3/a.
   A tube with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.

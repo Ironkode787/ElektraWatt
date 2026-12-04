@@ -199,7 +199,7 @@ fn a_cores_marker_is_for_its_cable_and_core() {
     let fors: Vec<String> = (0..set.rows.len())
         .map(|i| ew_reports::csv::row_texts(&q, &set, i)[at].clone())
         .collect();
-    assert!(fors.iter().any(|f| f == "-101W1 BN at -X1011:L1/a"), "{fors:?}");
+    assert!(fors.iter().any(|f| f == "-101W1 BN at -X1011:L1/b"), "{fors:?}");
     assert!(fors.iter().all(|f| !f.starts_with(' ')), "{fors:?}");
 }
 

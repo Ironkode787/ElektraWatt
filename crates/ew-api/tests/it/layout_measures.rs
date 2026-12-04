@@ -51,7 +51,7 @@ fn a_wire_s_words_name_each_device_with_its_tag_s_prefix() {
         .id;
     assert_eq!(
         s.connection_words("101", wire).map(|t| t.to_string()).as_deref(),
-        Some("-X1011:L1/b → -101Q1:1")
+        Some("-X1011:L1/a → -101Q1:1")
     );
 }
 

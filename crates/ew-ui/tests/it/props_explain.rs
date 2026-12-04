@@ -253,7 +253,7 @@ fn a_wire_shows_and_sets_its_potential_and_the_source_of_its_colour() {
     let mut h = support::on_sample(&tmp, "101");
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
     dispatch(&mut h, "props.show", json!({"on": true}));
-    let wire = support::wire_between(&h, "-X1011:L1/b", "-101Q1:1");
+    let wire = support::wire_between(&h, "-X1011:L1/a", "-101Q1:1");
     dispatch(&mut h, "select.set", json!({"ids": [wire]}));
     settle(&mut h);
     let sheet = h.state().shell().properties().sheet().unwrap().clone();

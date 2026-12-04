@@ -86,8 +86,8 @@ cross-reference links:
 
 ```console
 $ ew export pdf fixtures/sample/sample.ew --out out/sample.pdf
-PDF written to out/sample.pdf: 55 pages, 252 links
-287 page findings: 287 empty fields in a frame or title block
+PDF written to out/sample.pdf: 54 pages, 251 links
+282 page findings: 282 empty fields in a frame or title block
 ```
 
 The second line, on the standard error stream, counts remarks about the rendering of single pages and says what
@@ -192,8 +192,8 @@ Open `out/wires.csv` in a text editor or a spreadsheet. It starts like this:
 
 ```text
 row,No.,From,CP,To,CP,Potential,Colour,mm²,Source,Via,Wire part,Pages,Length mm,Length from,From end,To end,From part,To part,From strip length mm,To strip length mm,From marker,To marker
-data,101.1,-X1011:L1,b,-101Q1,1,L1,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,175,routed,"ferrule 2.5, blue collar","ferrule 2.5, blue collar",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:1,-X1011:L1
-data,101.2,-X1011:L2,b,-101Q1,3,L2,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,190,routed,"ferrule 2.5, blue collar","ferrule 2.5, blue collar",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:3,-X1011:L2
+data,101.1,-X1011:L1,a,-101Q1,1,L1,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,180,routed,"ferrule 2.5, blue collar","ferrule 2.5, blue collar",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:1,-X1011:L1
+data,101.2,-X1011:L2,a,-101Q1,3,L2,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,190,routed,"ferrule 2.5, blue collar","ferrule 2.5, blue collar",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:3,-X1011:L2
 ```
 
 The wires stand page by page in the order of their numbers; the cores of a cable follow the numbered wires of their

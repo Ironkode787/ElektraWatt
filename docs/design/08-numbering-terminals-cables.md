@@ -272,8 +272,8 @@ The sample's script ends with Renumber wires on the project, so the sample's num
   connection yet turns so that this end is the right side.**
   - *The right side* is read from the wire's other end. A device **of the cabinet** (its effective location is the
     strip's; none on both counts as the same) asks for the internal side. **The field** (a device of another location
-    where both have one, a cable's core, an interruption point where the supply comes in) asks for the field side.
-    Anything else (one of the two has no location) asks for nothing.
+    where both have one, a cable's core, an external point, where the supply comes in from outside the drawing) asks
+    for the field side. Anything else (one of the two has no location, a point to another page) asks for nothing.
   - *The turn.* A terminal drawn alone, with no connection of any kind, whose facing end is the other side turns
     in the same undo step (`terminal.swap_sides`), and with it the terminals of its strip that stand in its row on the
     page and have no connection either, so that a row faces one way. Its symbol draws each clamp at its partner's pin
@@ -303,8 +303,7 @@ The sample's script ends with Renumber wires on the project, so the sample's num
     a side has its other end made on site, the cabinet's wiring where it has wires and none so, the strip's setting
     where it has none; and whether the two sides are told apart. The hint and the wire list's legend
     ([13](13-manufacturing-outputs.md) §3.1) read it, so the window and the papers cannot say two things of one strip.
-    The turn's wanted side (`ew_derive::wanted_side`) reads locations and cores; *not built:* the interruption point
-    where the supply comes in.
+    The turn's wanted side (`ew_derive::wanted_side`) reads the far end's location, a core and an external point.
 
 ### 6.4 PE terminals
 

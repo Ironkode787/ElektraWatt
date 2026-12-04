@@ -490,7 +490,7 @@ fn the_wire_lists_first_page_says_how_to_read_it_from_the_settings() {
         }
     }
     let s = common::session_of(project, records, lib);
-    let turned = "On -X1011 Side 2 (clamp b) is the cabinet's wiring and Side 1 (clamp a) the field.";
+    let turned = "On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.";
     let pages = pages_of(&s, 907);
     let first: Vec<String> = table(&s, pages[0])
         .rows
@@ -558,8 +558,7 @@ fn how_to_read_the_papers_says_what_holds_for_the_sample() {
         "BU blue",
         "DBU dark blue",
         "GNYE green-yellow",
-        "On -X1011 Side 2 (clamp b) is the cabinet's wiring and Side 1 (clamp a) the field.",
-        "On -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.",
+        "On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.",
         "On -X1021 both sides are the cabinet's wiring.",
     ] {
         assert!(says(&notes, words), "{words}: {notes:#?}");
@@ -642,26 +641,18 @@ fn unwire(s: &mut Session, tag: &str, side: Option<ew_schema::Side>) {
     common::run_cmd(s, "connection.delete", json!({ "connections": gone }));
 }
 
-/// A side of a strip without a wire is what the strip's field side setting says (the field cable not drawn yet): -X1011
-/// with its field cable deleted is still the cabinet's wiring on Side 1 and the field on Side 2, never "both sides the
-/// cabinet's wiring"; set to have its field on Side 1, which its cabinet wires contradict, Side 1 is said as wired and
-/// Side 2 as having no wire.
+/// A side of a strip without a wire is said so (the field cable not drawn yet): -X1011 with its field cable deleted is
+/// the cabinet's wiring on Side 1 and has no wire on Side 2, never "both sides the cabinet's wiring", and so it is when
+/// set to have its field on Side 1, which its cabinet wires contradict: the wires decide.
 #[test]
 fn a_strip_side_without_a_wire_is_said_by_the_strip_s_setting() {
     let mut s = common::sample();
-    unwire(&mut s, "-X1011", Some(ew_schema::Side::Side1));
+    unwire(&mut s, "-X1011", Some(ew_schema::Side::Side2));
     let notes = reading(&s, true);
     assert!(
         says(
             &notes,
-            "On -X1011 Side 2 (clamp b) is the cabinet's wiring and Side 1 (clamp a) has no wire."
-        ),
-        "{notes:#?}"
-    );
-    assert!(
-        says(
-            &notes,
-            "On -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field."
+            "On -X1011 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) has no wire."
         ),
         "{notes:#?}"
     );
@@ -670,14 +661,14 @@ fn a_strip_side_without_a_wire_is_said_by_the_strip_s_setting() {
         "{notes:#?}"
     );
     let mut s = sample_with_strip("-X1011", |d, _| {
-        d.aspects.strip.as_mut().expect("a strip").field_side = ew_schema::Side::Side2;
+        d.aspects.strip.as_mut().expect("a strip").field_side = ew_schema::Side::Side1;
     });
-    unwire(&mut s, "-X1011", Some(ew_schema::Side::Side1));
+    unwire(&mut s, "-X1011", Some(ew_schema::Side::Side2));
     let notes = reading(&s, true);
     assert!(
         says(
             &notes,
-            "On -X1011 Side 2 (clamp b) is the cabinet's wiring and Side 1 (clamp a) has no wire."
+            "On -X1011 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) has no wire."
         ),
         "{notes:#?}"
     );
@@ -760,7 +751,7 @@ fn a_strip_whose_field_side_differs_per_terminal_says_so() {
 }
 
 /// A strip of a location the package does not build is named in no sentence of the sides: -X1021 moved to +FLD with
-/// its terminals leaves the sample's other strips said by their tags.
+/// its terminals leaves the sample's other strips, which agree, said in one sentence for every terminal.
 #[test]
 fn a_strip_fitted_elsewhere_is_not_named() {
     let s = sample_with_strip("-X1021", |d, field| {
@@ -771,7 +762,7 @@ fn a_strip_fitted_elsewhere_is_not_named() {
     assert!(
         says(
             &notes,
-            "On -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field."
+            "On a terminal Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field."
         ),
         "{notes:#?}"
     );
