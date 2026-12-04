@@ -518,11 +518,10 @@ its `Hole`, how it is made, its owners and its number:
 4. **The choices** of a placement or a carrier apply: a hole moved by its `offset`, a hole left out (`omit`).
 5. **Holes that meet merge:** two holes made the same way whose centres lie within 0.5 mm of each other are one hole
    with both owners (two parts sharing a fixing).
-6. **The numbers are the drilling order:** by how the hole is made, the smallest drill first (a tapped hole by its tap
-   drill), then the named cut-outs and the glands by size, then the rectangles by size; within one tool row by row
-   from the bottom of the surface as its page shows it (a row: the holes whose centres lie at one height, to the whole
-   millimetre), the first row left to right, the next right to left, and so on. H1 … Hn; ties by the owner's ID. The
-   number follows the hole while the surface does not change, and is never stored.
+6. **The numbers run left to right:** by the centre's X on the surface as its page shows it, then by its Y from the
+   bottom, whatever tool makes the hole, so that a person reads a face's numbers in its drawing and its hole table in
+   the order they stand. H1 … Hn; ties by the owner's ID. The number follows the hole while the surface does not
+   change, and is never stored.
 
 A hole's owner is said in words: a device by its tag ("-102S1"), a rail or a duct by its label ("Rail 1"), a hole by
 hand by its purpose ("Earth stud"), a gland by its cable ("-103W1"), else by its kind ("Gland M20").

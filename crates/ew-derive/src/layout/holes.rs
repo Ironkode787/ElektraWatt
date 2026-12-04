@@ -3,7 +3,7 @@
 
 //! The holes of a surface (doc 12-3d §10): the sizes the named holes are made at ([`HOLE_SIZES`]), how a hole is made
 //! ([`made`]), a rail's and a duct's fixing holes ([`carrier_fixings`]) and [`SurfaceFeatures`], every hole of a
-//! surface with its owners, numbered in drilling order. Nothing of it is stored but the holes a person added
+//! surface with its owners, numbered left to right. Nothing of it is stored but the holes a person added
 //! (`SurfaceFeature`) and the holes he moved or left out (`hole_choices`).
 
 use std::sync::Arc;
@@ -135,17 +135,6 @@ pub enum Made {
 }
 
 impl Made {
-    /// The order of the tools (doc 12-3d §10.4, rule 6): the drills, the smallest first (a tapped hole by its tap
-    /// drill, after a plain drill of that size), then the punches by size, then the rectangles by size.
-    fn tool(&self) -> (u8, i64, i64, i64) {
-        match self {
-            Made::Drill { d } => (0, d.0, 0, 0),
-            Made::Tap { drill, .. } => (0, drill.0, 1, 0),
-            Made::Punch { d } => (1, d.0, 0, 0),
-            Made::Cut { w, h, r } => (2, w.0, h.0, r.map_or(0, |r| r.0)),
-        }
-    }
-
     /// The hole's extent across, for the gaps of EW-LAY-012: the diameter, a rectangle's width and height.
     pub fn extent(&self) -> (Nm, Nm) {
         match self {
@@ -282,7 +271,7 @@ pub enum Owner {
 /// One hole of a surface ([`SurfaceFeatures`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Feature {
-    /// Its number in the drilling order, H1 … Hn.
+    /// Its number on its surface, left to right, H1 … Hn.
     pub no: u32,
     /// Its centre in the surface frame (a rectangle's centre).
     pub at: Pt2,
@@ -382,11 +371,9 @@ pub fn placement_holes(q: &Q, p: Id<Placement>) -> Vec<(Pt2, Hole)> {
 const MEET: i128 = 500_000;
 
 /// `surface_features(surface)`: every hole of a surface (doc 12-3d §10.4) with its centre, its hole, how it is made and
-/// its owners, numbered in drilling order: the holes of the placements on it and on its carriers, the carriers' fixing
+/// its owners, numbered left to right: the holes of the placements on it and on its carriers, the carriers' fixing
 /// holes, its `SurfaceFeature`s; each owner's choices applied; two holes made alike within 0.5 mm one with both
-/// owners; then by tool (the drills by size, the punches by size, the rectangles by size), within a tool row by row
-/// from the bottom (a row: one height to the whole millimetre), the first row left to right, the next right to left;
-/// ties by the first owner. A hole whose size the table has not is not listed. Empty for a missing surface.
+/// owners; then by their centres' X, then their Y, as the surface's page shows them; ties by the first owner. A hole whose size the table has not is not listed. Empty for a missing surface.
 #[derive(Debug)]
 pub struct SurfaceFeatures;
 
@@ -475,39 +462,10 @@ fn surface_features(q: &Q, surface: Id<MountingSurface>) -> Vec<Feature> {
     holes
 }
 
-/// Puts `holes` in drilling order and numbers them (doc 12-3d §10.4, rule 6).
+/// Puts `holes` in order and numbers them (doc 12-3d §10.4, rule 6): by their centres' X, then their Y, so that a
+/// face's numbers run left to right as a person reads its drawing and its hole table.
 fn number(holes: &mut [Feature]) {
-    let row = |f: &Feature| (i128::from(f.at.y.0) + 500_000).div_euclid(1_000_000);
-    holes.sort_by(|a, b| {
-        (a.made.tool(), row(a), a.at.x, a.owners.first()).cmp(&(
-            b.made.tool(),
-            row(b),
-            b.at.x,
-            b.owners.first(),
-        ))
-    });
-    // Within a tool every other row runs right to left.
-    let mut start = 0;
-    while start < holes.len() {
-        let tool = holes[start].made.tool();
-        let end = start
-            + holes[start..]
-                .iter()
-                .take_while(|f| f.made.tool() == tool)
-                .count();
-        let mut i = start;
-        let mut reverse = false;
-        while i < end {
-            let r = row(&holes[i]);
-            let j = i + holes[i..end].iter().take_while(|f| row(f) == r).count();
-            if reverse {
-                holes[i..j].reverse();
-            }
-            reverse = !reverse;
-            i = j;
-        }
-        start = end;
-    }
+    holes.sort_by(|a, b| (a.at.x, a.at.y, a.owners.first()).cmp(&(b.at.x, b.at.y, b.owners.first())));
     for (i, f) in holes.iter_mut().enumerate() {
         f.no = u32::try_from(i + 1).unwrap_or(u32::MAX);
     }
@@ -526,6 +484,41 @@ mod tests {
         // An exact multiple of the pitch gets no extra hole; a piece no longer than twice the distance one at its middle.
         assert_eq!(at(650), [25 * MM, 325 * MM, 625 * MM]);
         assert_eq!(at(40), [20 * MM]);
+    }
+
+    /// A face's holes are numbered by their centres' X, then their Y, whatever tool makes them: the bottom's glands
+    /// at 80, 112 and 141.5 mm are H1, H2, H3 (they were H6, H7, H5 after the bulkhead fittings' drill).
+    #[test]
+    fn the_numbers_run_left_to_right_then_upwards() {
+        let at = |x: i64, y: i64| Pt2::new(Nm(x * 1_000_000), Nm(y * 1_000_000));
+        let hole = |x: i64, y: i64, made: Made| Feature {
+            no: 0,
+            at: at(x, y),
+            hole: Hole::Round { d: Nm(1) },
+            made,
+            owners: Vec::new(),
+        };
+        let gland = |d: i64| Made::Punch { d: Nm(d) };
+        let drill = Made::Drill { d: Nm(12_500_000) };
+        let mut holes = vec![
+            hole(400, 125, drill),
+            hole(141, 125, gland(16_500_000)),
+            hole(80, 125, gland(20_500_000)),
+            hole(112, 140, gland(20_500_000)),
+            hole(112, 125, gland(20_500_000)),
+        ];
+        number(&mut holes);
+        let order: Vec<(u32, Pt2)> = holes.iter().map(|f| (f.no, f.at)).collect();
+        assert_eq!(
+            order,
+            [
+                (1, at(80, 125)),
+                (2, at(112, 125)),
+                (3, at(112, 140)),
+                (4, at(141, 125)),
+                (5, at(400, 125)),
+            ]
+        );
     }
 
     #[test]

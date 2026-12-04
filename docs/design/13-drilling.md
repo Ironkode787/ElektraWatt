@@ -76,7 +76,7 @@ page order of their layout pages, every hole in its number's order:
 
 | Column | Cell |
 |---|---|
-| No. | H1 … Hn, the drilling order ([12-3d](12-3d-routing-thermal.md) §10.4) |
+| No. | H1 … Hn, left to right ([12-3d](12-3d-routing-thermal.md) §10.4) |
 | X mm, Y mm | the hole's centre from the surface's datum, to the 0.1 mm, half up, a whole millimetre without its ".0" (a rectangle: its centre) |
 | Hole | how it is made: "Ø 22.3", "Ø 4.2, tap M5", "Ø 4.5", "92 × 92, R 2" |
 | What | the kind and its size: "Round cut-out 22 mm", "Fixing M5", "Gland M20", "Hole Ø 6", "Rectangular cut-out 92 × 92" |

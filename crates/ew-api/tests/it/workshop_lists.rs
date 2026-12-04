@@ -914,15 +914,15 @@ fn placed_cable_glands_are_on_their_surfaces_assembly_list() {
     for expected in [
         (
             ",Cable gland,-101W1,,EW-GEN-GLD-M20,",
-            ",27,\"X 80, Y 125\",,in hole H6",
+            ",27,\"X 80, Y 125\",,in hole H1",
         ),
         (
             ",Cable gland,-103W1,,EW-GEN-GLD-M20,",
-            ",27,\"X 112, Y 125\",,in hole H7",
+            ",27,\"X 112, Y 125\",,in hole H2",
         ),
         (
             ",Cable gland,-104W1,,EW-GEN-GLD-M16,",
-            ",22,\"X 141.5, Y 125\",,in hole H5",
+            ",22,\"X 141.5, Y 125\",,in hole H3",
         ),
     ] {
         assert!(

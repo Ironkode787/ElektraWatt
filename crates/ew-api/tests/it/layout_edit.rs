@@ -1067,7 +1067,7 @@ fn fit_the_layout_to_the_sheet_changes_the_scale_and_the_datum_only() {
     assert!(s.sheet_fit(p902).is_none(), "a fitted page has nothing to fit");
 }
 
-/// The holes of the plate as `(x, y)` mm from its datum with their owners' kinds, in drilling order.
+/// The holes of the plate as `(x, y)` mm from its datum with their owners' kinds, in the order of their numbers.
 fn plate_holes(s: &Session) -> Vec<(i64, i64)> {
     let q = s.query();
     let plate = q

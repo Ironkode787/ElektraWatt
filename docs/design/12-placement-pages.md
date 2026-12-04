@@ -24,7 +24,7 @@ No crate is added for the layout ([04](04-architecture.md) §3.4):
 | Crate | What it holds of the layout |
 |---|---|
 | `ew-schema` | the layout records (§2.2), a part's mechanical data and the `Hole` value (§2.5) |
-| `ew-derive` (`layout`) | the queries (§2.6): geometry, fit, occupancy, labels, the legend, the features of a surface and their drilling order, the sizes of the named holes ([12-3d](12-3d-routing-thermal.md) §10); the word for a surface and a hole (`ew_derive::text`) |
+| `ew-derive` (`layout`) | the queries (§2.6): geometry, fit, occupancy, labels, the legend, the features of a surface and their numbers, the sizes of the named holes ([12-3d](12-3d-routing-thermal.md) §10); the word for a surface and a hole (`ew_derive::text`) |
 | `ew-commands` | the `layout.*` commands (§3) |
 | `ew-checks` | the pack EW-LAYOUT (§4) |
 | `ew-scene` | the panel page drawn from its view (§5), a part's front view, the sheets of a drilling template |
@@ -43,7 +43,7 @@ No crate is added for the layout ([04](04-architecture.md) §3.4):
 4. **A part says what it is; the shop says how it is made.** A part's size, mount kind, front view and holes are
    part data; how a fixing hole is made (tapped, for a self-tapping screw, or through) and where a rail is fixed are
    the workshop's settings.
-5. **Derived, never stored twice.** The features of a surface, its hole numbers and the drilling order are queries; a
+5. **Derived, never stored twice.** The features of a surface and its hole numbers are queries; a
    hole a person moved or left out is a choice stored on its owner, as an accessory's is.
 6. **Deterministic to the byte:** integer geometry, sorted iteration, ID tie-breaks.
 7. **No third-party engineering content shipped:** a maker's drawings and sizes are the user's data; the starter
@@ -215,7 +215,7 @@ and lengths are [12-3d](12-3d-routing-thermal.md) §8 and §9's.
 | `layout_label((p, page, mode))` | the label text (§5.3) | memo |
 | `carrier_geometry(carrier)` | the axis check, the length, a rail's axis and the outline | cold |
 | `layout_legend(surface)` | the legend rows (§5.4) | memo |
-| `surface_features(surface)` | every hole of the surface with its owners, numbered in drilling order ([12-3d](12-3d-routing-thermal.md) §10.4) | memo |
+| `surface_features(surface)` | every hole of the surface with its owners, numbered left to right ([12-3d](12-3d-routing-thermal.md) §10.4) | memo |
 | `surfaces(enclosure)` | the enclosure's six faces (§2.8): for each its kind, the record if it has one, its size from the part, its page | cold |
 | `behind_door(p)` | how far a placement in a door or a wall reaches behind it: its part's depth and the greatest depth of the device's `on_parent` parts | cold |
 | `cable_glands(space)` | each cable with an end in the space's location and an end outside it: its gland part (its chosen one, else the proposal) or why it has none, and the `SurfaceFeature` that holds it, if placed (§3.9) | memo |
