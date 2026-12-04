@@ -427,6 +427,18 @@ pub const SPLITS: &[(&str, &[&str])] = &[
     ("plc.new_station", &["plc.new_station", "parts.new"]),
 ];
 
+/// The menu buttons whose button is an action of their own: the action, then the entries of its menu, each with the
+/// label the menu gives it (`None`: the action's own). Renumber on the Draw tab holds everything about numbers.
+pub const MENUS: &[(&str, &[(&str, Option<&str>)])] = &[(
+    "devices.renumber",
+    &[
+        ("devices.renumber", Some("renumber-menu-devices")),
+        ("wires.renumber", Some("renumber-menu-wires")),
+        ("project.wire_numbers", None),
+        ("project.wire_numbering", None),
+    ],
+)];
+
 /// The tab's next step (doc 16a §5.2): the one Primary button at the right end of the command row.
 pub fn next_step(tab: Tab) -> Option<&'static str> {
     match tab {
@@ -624,6 +636,19 @@ fn button_of(
                 }),
         );
         ButtonKind::Split(starts)
+    } else if let Some((_, entries)) = MENUS.iter().find(|(id, _)| *id == meta.id) {
+        ButtonKind::Menu(
+            entries
+                .iter()
+                .filter_map(|(id, label)| {
+                    let mut item = actions::item_of(actions::find(id)?, model);
+                    if let Some(label) = label {
+                        item.label = strings::lookup(label).unwrap_or(&item.label).to_owned();
+                    }
+                    Some(item)
+                })
+                .collect(),
+        )
     } else if let Some((_, variants)) = SPLITS.iter().find(|(id, _)| *id == meta.id) {
         ButtonKind::Split(
             variants
@@ -966,8 +991,9 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         // Add pin stands among a box's own entries, aimed at the click, not here.
         for b in g.buttons.iter().filter(|b| b.id != "box.add_cp") {
             let variants = match &b.kind {
-                ButtonKind::Menu(_) => continue,
-                ButtonKind::Plain => &[][..],
+                // A menu button that is an action of its own (Renumber) stands as that action.
+                ButtonKind::Menu(_) if MENUS.iter().all(|(id, _)| *id != b.id) => continue,
+                ButtonKind::Plain | ButtonKind::Menu(_) => &[][..],
                 ButtonKind::Split(variants) => variants.as_slice(),
             };
             items.push(ActionItem {

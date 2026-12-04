@@ -614,3 +614,67 @@ fn a_cable_s_unused_cores_are_spare_in_the_cable_overview() {
     );
     assert!(from("BN").is_some_and(|f| f != "spare"), "{cores:?}");
 }
+
+/// A bridge that passes terminals (doc 08 §6.5): the sample's BR1 over -X1021 1 to 4 drawn again as one bridge from
+/// 1 to 4. The terminal diagram says "BR1 passes" on 2 and 3, the wire list's bridge row and the assembly list name
+/// what it joins and passes, and the assembly list its poles, its places and where it makes no contact.
+#[test]
+fn a_bridge_that_passes_terminals_says_so_on_the_papers() {
+    let mut s = Session::new(common::sample().world().model.clone(), Default::default());
+    let (connections, first, last) = {
+        let q = s.query();
+        let (_, _, g) = ew_derive::bridge_groups(&q)
+            .into_iter()
+            .find(|(l, _, _)| l == "BR1")
+            .expect("BR1");
+        assert_eq!(g.terminals.len(), 4, "BR1 joins four terminals");
+        let end = |t: Id<ew_schema::Device>| -> Value {
+            g.connections
+                .iter()
+                .filter_map(|c| q.connections().get(*c))
+                .flat_map(|c| [c.a.clone(), c.b.clone()])
+                .find_map(|e| match e {
+                    ew_schema::Endpoint::Cp(f, i) if q.functions().get(f).and_then(|f| f.device) == Some(t) => {
+                        Some(json!({"cp": {"function": f.to_string(), "idx": i}}))
+                    }
+                    _ => None,
+                })
+                .expect("a bridge end")
+        };
+        let kind = serde_json::to_value(&q.connections().get(g.connections[0]).expect("a bridge").kind).unwrap();
+        let targets: Vec<Value> = g
+            .connections
+            .iter()
+            .map(|c| json!({"kind": "connection", "id": c.to_string()}))
+            .collect();
+        (
+            (targets, kind),
+            end(g.terminals[0]),
+            end(g.terminals[3]),
+        )
+    };
+    let ((targets, kind), first, last) = (connections, first, last);
+    for cmd in [
+        AnyCommand {
+            name: "edit.delete".into(),
+            params: json!({ "targets": targets }),
+        },
+        AnyCommand {
+            name: "connection.draw".into(),
+            params: json!({ "a": first, "b": last, "kind": kind }),
+        },
+    ] {
+        s.execute(&cmd).unwrap_or_else(|e| panic!("{}: {e}", cmd.name));
+    }
+    let q = s.query();
+    let diagram = row_export(&q, &RowExport::Terminals { strip: None }, None)
+        .expect("the terminal diagram")
+        .csv;
+    let passed: Vec<&str> = diagram.lines().filter(|l| l.contains("BR1 passes")).collect();
+    assert_eq!(passed.len(), 2, "{diagram}");
+    let wires = export(&q, "wire_list").csv;
+    assert!(wires.contains("terminals 1 and 4, over 2, 3"), "{wires}");
+    let assembly = export(&q, "assembly_list").csv;
+    assert!(assembly.contains("1 and 4, over 2, 3"), "{assembly}");
+    assert!(assembly.contains("2 poles in 4 places · no contact at 2, 3"), "{assembly}");
+}

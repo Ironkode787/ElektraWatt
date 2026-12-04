@@ -127,7 +127,9 @@ Makes a cable of the selected wires, or gives a wire's cable its part, and draws
 
 ### Renumber devices…
 
-Gives the devices new numbers by their place in the drawings (`Ctrl+Shift+N`).
+Gives the devices new numbers by their place in the drawings (`Ctrl+Shift+N`). On the Draw tab it is **Devices…** in
+the menu **Renumber**, which also holds **Wires…** (Renumber wires…) and the two switches Show wire numbers on the
+pages and Number wires by potential.
 
 ### Renumber wires…
 
