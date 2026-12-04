@@ -20,6 +20,16 @@ The device's **Parts** row now shows the part, and the warning EW-CORE-041 for t
 Messages pane. **Project ▸ Parts** (`F9`) opens the part in Parts, where a part of your own is changed and a starter part is
 made your own.
 
+## Replace a device's part
+
+1. Click the device on the page, for example the breaker -102F1 of the sample.
+2. Choose **Edit ▸ Replace part…**. In Parts, **Replace** on the bar does the same for every device of the project
+   that uses the open part.
+3. Move through the list with the arrow keys. The right side says, for the part under the cursor, the values that
+   differ, what moves on the cabinet layout or leaves its rail, the wires that change and the parts list's lines.
+   Where the others on the rail would move, choose instead to take the device off the rail.
+4. Confirm with **Replace**. One **Undo** takes the part and the layout back.
+
 ## Place a device with its part
 
 When you know the part before you draw, place the device from it, so that the device has its part from the start:

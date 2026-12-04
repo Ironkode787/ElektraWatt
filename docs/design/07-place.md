@@ -587,10 +587,11 @@ recently used parts are scopes beside All, In this project and My parts.
    it along the rail by the difference, as a growing strip does ([12](12-placement-pages.md) §3.5), and the line
    names them and what the rail keeps free ("It is 18 mm wider. Strip -X1021, -103Q1 and -103F1 move 18 mm along
    rail 1. Rail 1 keeps 43 mm free at its end"); the wires whose ways Route must find again are counted. **Where
-   the part does not fit its place** the line says by how much and why ("It is 72 mm wider, and rail 1 has 61 mm
-   free after -102F1"; "-103Q1 is locked"), and the preview offers what can be done as a choice of two: **Make room
-   on the rail**, greyed with its reason where the rail cannot; **Take -102F1 off the rail**, which leaves the
-   others where they are and lists the device under Unplaced devices. A part that mounts another way (a part for a
+   making room moves other items** the right side offers a choice of two (`part.assign`'s `on_rail`): **Move the
+   others to make room**; **Take it off the rail instead**, which leaves the others where they are and lists the
+   device under Unplaced devices. A part the rail does not take at all leaves it, and the line says so; where it
+   does not fit its place the line is to say by how much and why ("It is 72 mm wider, and rail 1 has 61 mm free
+   after -102F1"; "-103Q1 is locked"). A part that mounts another way (a part for a
    cut-out where a rail part stood) leaves its place and waits in Unplaced devices, and the line says where it
    goes. On a plate or in a door the part keeps its corner, and an overlap is named with its neighbour before it is
    made. No Replace leaves a placement that names a part its device no longer has.
