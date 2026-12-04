@@ -1957,6 +1957,7 @@ fn the_realised_part_row_offers_replace_part() {
         panic!("the part dialog: {:?}", shell.dialog());
     };
     assert_eq!(c.tag.as_deref(), Some("-102S1"));
+}
 
 /// The bottom's seven things moved down by the arrows towards the door's edge: the move
 /// stays allowed, and the status line of the step that brings them into the edge margin or over the edge says so at
