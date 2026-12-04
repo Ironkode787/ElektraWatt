@@ -593,6 +593,7 @@ part-ready-given = It has { $p0 }.
 part-ready-nothing = Nothing it reads is missing.
 part-not-here-kind = It reads nothing of this kind of part.
 part-not-here-mounted = It does not stand in the cabinet by itself: this does not apply.
+part-not-here-brings = A wire uses it up, or it is counted by its length: nothing comes with it.
 part-not-here-placed = It is not placed on a rail or the plate: this does not apply.
 part-not-here-cutout = It neither goes in a cut-out nor is screwed on: it needs no holes.
 part-not-here-behind = It sits in the door's cut-out: the closed door has nothing to clear in front of it.

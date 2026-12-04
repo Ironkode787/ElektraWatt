@@ -591,6 +591,7 @@ part-ready-given = Het heeft { $p0 }.
 part-ready-nothing = Niets wat het leest, ontbreekt.
 part-not-here-kind = Het leest niets van deze soort artikel.
 part-not-here-mounted = Het staat niet op zichzelf in de kast: dit geldt niet.
+part-not-here-brings = Een draad verbruikt het, of het telt op zijn lengte: er hoort niets bij.
 part-not-here-placed = Het staat niet op een rail of de plaat: dit geldt niet.
 part-not-here-cutout = Het gaat niet in een uitsparing en wordt niet vastgeschroefd: het heeft geen gaten nodig.
 part-not-here-behind = Het zit in de uitsparing van de deur: de gesloten deur hoeft er niets voor vrij te houden.

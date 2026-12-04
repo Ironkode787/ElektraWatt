@@ -360,7 +360,7 @@ which groups of data the part has. Nothing is asked of a part that its kind does
 | Connections | per pin: the kind of clamp, the cross-sections it takes, how many wires, whether a twin ferrule, where a wire reaches it | every part with pins |
 | the kind's own | an enclosure's outer size, mounting plate, doors, edge margin and depth behind the door; a mounting plate's size; a rail's profile; a duct's outer and inner size; a cable's cores, outer diameter and the bus it is made for; a wire's cross-section, colour, class and outer diameter; a ferrule's range, sleeve, colour and stud; a marker's target, lines and characters; a gland's thread and clamping range; a valve's coil and ports; a tube's diameters, material and pressure; a PLC part's channels; a part's network ports | that kind |
 | Technical data | the values the program computes with, by name, and any other value of the maker's sheet | every part |
-| Goes with it | what it comes with, and the forms it is also sold in (below) | every part but a wire, a ferrule and a marker |
+| Goes with it | what it comes with, and the forms it is also sold in (below) | every part but a wire, a ferrule and a marker; what a tube comes with is not asked, as no list counts it |
 | About | where it came from, when it was last changed, its licence, where it is listed, and what is stored that the program does not ask for | every part |
 
 **The fields of a part are declared once** (`ew_derive::part_fields`), and everything that shows, asks for, reads

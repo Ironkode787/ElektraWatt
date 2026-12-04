@@ -142,6 +142,9 @@ pub enum Has {
     Cutout,
     /// A placed part that stands behind a door, not in its cut-out: the closed door must clear what is in front of it.
     Behind,
+    /// A part whose accessories the lists count (doc 07 §2.5): a part a device holds, a carrier's (a rail, a duct) and a
+    /// cable's gland; not a part a wire consumes, counted from the wires, nor a tube, counted by its length.
+    Brings,
     /// A part whose devices have pins: a device, a terminal, a busbar, an accessory, a configured product.
     Pinned,
     /// A part that has pins now.
@@ -188,6 +191,7 @@ impl Has {
                         Some(MountKind::DoorCutout)
                     )
             }
+            Has::Brings => !p.kind.is_consumable() && p.kind != K::Tube,
             Has::Pinned => matches!(
                 p.kind,
                 K::Device | K::Terminal | K::Busbar | K::Accessory | K::Configured
@@ -2097,7 +2101,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "accessories[].part",
         key!("part-field-accessories-part"),
         G::GoesWith,
-        Has::Mounted,
+        Has::Brings,
         Column("accessories"),
         ACCESSORIES,
     ),
@@ -2105,7 +2109,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "accessories[].kind",
         key!("part-field-accessories-kind"),
         G::GoesWith,
-        Has::Mounted,
+        Has::Brings,
         Column("accessories"),
         ACCESSORIES,
     ),
@@ -2113,7 +2117,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "accessories[].qty",
         key!("part-field-accessories-qty"),
         G::GoesWith,
-        Has::Mounted,
+        Has::Brings,
         Column("accessories"),
         ACCESSORIES,
     ),
@@ -2121,7 +2125,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "accessories[].per",
         key!("part-field-accessories-per"),
         G::GoesWith,
-        Has::Mounted,
+        Has::Brings,
         Column("accessories"),
         ACCESSORIES,
     ),
@@ -2129,7 +2133,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "accessories[].optional",
         key!("part-field-accessories-optional"),
         G::GoesWith,
-        Has::Mounted,
+        Has::Brings,
         Column("accessories"),
         ACCESSORIES,
     ),
@@ -2461,6 +2465,7 @@ impl Has {
         match self {
             Has::Every | Has::Kinds(_) => key!("part-not-here-kind"),
             Has::Mounted => key!("part-not-here-mounted"),
+            Has::Brings => key!("part-not-here-brings"),
             Has::Placed => key!("part-not-here-placed"),
             Has::Cutout => key!("part-not-here-cutout"),
             Has::Behind => key!("part-not-here-behind"),
@@ -2576,6 +2581,59 @@ mod tests {
             o.extend(m);
         }
         serde_json::from_value(v).expect("a part")
+    }
+
+    /// Every kind whose accessories a list counts (`PartAccessories`: the parts a device holds, a carrier's, a cable's
+    /// gland) has the rows of Goes with it, so that what a list counts can be entered for a part of one's own; a part a
+    /// wire uses up and a tube, which no reader asks what it brings, have none. The match names every kind, so a new
+    /// one is decided here.
+    #[test]
+    fn every_kind_whose_accessories_a_list_counts_can_name_them() {
+        use PartKind as K;
+        let kinds = [
+            K::Device,
+            K::Terminal,
+            K::Cable,
+            K::Wire,
+            K::Ferrule,
+            K::Marker,
+            K::Duct,
+            K::Rail,
+            K::Busbar,
+            K::EndBracket,
+            K::Enclosure,
+            K::MountingPlate,
+            K::Tube,
+            K::Accessory,
+            K::Configured,
+            K::Gland,
+        ];
+        for kind in kinds {
+            let counted = match kind {
+                // A device's part use, a cable's length, a carrier's length, a cable's gland.
+                K::Device
+                | K::Terminal
+                | K::Cable
+                | K::Duct
+                | K::Rail
+                | K::Busbar
+                | K::EndBracket
+                | K::Enclosure
+                | K::MountingPlate
+                | K::Accessory
+                | K::Configured
+                | K::Gland => true,
+                K::Wire | K::Ferrule | K::Marker | K::Tube | K::Unknown(_) => false,
+            };
+            let word = serde_json::to_value(&kind).expect("a kind word");
+            let p = part(word.as_str().expect("a word"), Value::Null);
+            let rows: Vec<&str> = fields_of(&p)
+                .into_iter()
+                .filter(|f| f.path.starts_with("accessories[]."))
+                .map(|f| f.path)
+                .collect();
+            assert_eq!(!rows.is_empty(), counted, "{word}: {rows:?}");
+        }
     }
 
     /// A field a person meets names what reads it, and a field nothing reads is stored and names no reader: a member

@@ -732,3 +732,68 @@ fn technical_data_stands_where_the_kind_names_a_value_or_the_part_holds_one() {
             .contains(&ew_api::part_fields::Group::Technical)
     );
 }
+
+/// A gland of one's own names the locknut of one's own it comes with in Goes with it (a gland had no rows for it, while
+/// the starter glands hold their locknuts), and the parts list counts the locknut with the gland given to -101W1.
+#[test]
+fn a_gland_of_ones_own_names_its_locknut_and_the_parts_list_counts_it() {
+    let mut s = common::sample();
+    let made = |s: &mut Session, fields: &[(&str, &str)], rows: &[(&str, &str)]| {
+        let mut d = s.new_part_draft().expect("a new part");
+        d.to_library = false;
+        for (f, v) in fields {
+            s.set_draft_field(&mut d, f, v).expect(f);
+        }
+        if !rows.is_empty() {
+            assert!(d.shows("accessories"), "Goes with it has its rows");
+            assert!(d.add_table_row("accessories"), "a row is added");
+        }
+        for (f, v) in rows {
+            s.set_draft_field(&mut d, f, v).expect(f);
+        }
+        let cmd = s.new_part_command(&d).expect("the new part's command");
+        run(s, &cmd.command).expect("the part is made");
+    };
+    made(
+        &mut s,
+        &[
+            ("manufacturer", "Acme"),
+            ("part_number", "OWN-LKN-20"),
+            ("kind", "accessory"),
+        ],
+        &[],
+    );
+    made(
+        &mut s,
+        &[
+            ("manufacturer", "Acme"),
+            ("part_number", "OWN-GLD-20"),
+            ("kind", "gland"),
+            ("sections.gland.thread", "m20"),
+            ("sections.gland.clamp_min", "10"),
+            ("sections.gland.clamp_max", "11"),
+            ("sections.gland.nut", "26"),
+        ],
+        &[
+            ("accessories[0].part", "OWN-LKN-20"),
+            ("accessories[0].qty", "1"),
+            ("accessories[0].per", "unit"),
+        ],
+    );
+    let gland = copy_of(&s, "OWN-GLD-20");
+    let cable = s.resolve_reference("tag:-101W1").expect("-101W1");
+    let set = AnyCommand {
+        name: "fields.set".into(),
+        params: json!({"kind": "device", "targets": [cable.to_string()], "path": "gland",
+            "value": {"copy": gland.to_string()}}),
+    };
+    run(&mut s, &set).expect("the cable takes the gland");
+    let q = s.query();
+    let out = ew_api::output::row_export(&q, &ew_api::output::RowExport::Kind("parts_list".to_owned()), None)
+        .expect("the parts list");
+    assert!(
+        out.csv.lines().any(|l| l.contains(",OWN-LKN-20,")),
+        "the locknut is on the parts list:\n{}",
+        out.csv
+    );
+}
