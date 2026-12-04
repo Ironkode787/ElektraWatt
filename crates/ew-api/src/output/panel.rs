@@ -28,7 +28,7 @@ use ew_derive::{DeviceTag, PageRef, Policy, Q, Query, Tag};
 use ew_ids::{Id, Uuid};
 use ew_scene::forms::SheetMap;
 use ew_scene::panel::{
-    BracketDraw, CarrierDraw, LAYOUT_LABEL_STYLE, LabelShow, PanelLabel, PanelView, PlacementDraw,
+    BracketDraw, CarrierDraw, DoorEdge, LAYOUT_LABEL_STYLE, LabelShow, PanelLabel, PanelView, PlacementDraw,
     Projection, SurfaceOutline,
 };
 use ew_schema::{
@@ -208,13 +208,16 @@ fn surface_outline(q: &Q, s: &MountingSurface) -> SurfaceOutline {
                 words(&ew_derive::text::hinge_word()),
             )
         });
-        // Seen from above, the door's edge is the page's lower one; seen from below, its upper one.
+        // Seen from above, the door's edge is the page's lower one; seen from below, its upper one; seen from the left,
+        // the right one; seen from the right, the left one (doc 12 §2.8).
         let door_edge = match s.kind {
-            ew_schema::SurfaceKind::Top => Some(false),
-            ew_schema::SurfaceKind::Bottom => Some(true),
+            ew_schema::SurfaceKind::Top => Some(DoorEdge::Lower),
+            ew_schema::SurfaceKind::Bottom => Some(DoorEdge::Upper),
+            ew_schema::SurfaceKind::Left => Some(DoorEdge::Right),
+            ew_schema::SurfaceKind::Right => Some(DoorEdge::Left),
             _ => None,
         }
-        .map(|upper| (words(&ew_derive::text::door_edge_word()), upper));
+        .map(|edge| (words(&ew_derive::text::door_edge_word()), edge));
         return SurfaceOutline {
             surface: s.id,
             enclosure: None,
@@ -1548,6 +1551,64 @@ impl crate::Session {
             }
         }
         diag
+    }
+
+    /// The folio of the panel layout page the unplaced `device` waits for (doc 12 §3.3, §3.8): its cabinet's door for a
+    /// device whose part goes in a cut-out, else its mounting plate. `None` for a device no cabinet waits for, and for a
+    /// face no page shows yet.
+    pub fn layout_folio_for(&self, device: Uuid) -> Option<String> {
+        let q = self.query();
+        let d = Id::<Device>::from_uuid(device);
+        let (space, use_part) = q.table::<LayoutSpace>().iter().find_map(|(space, _)| {
+            let unplaced = q.get::<Unplaced>(space);
+            let (_, part) = unplaced.iter().find(|(x, _)| *x == d)?;
+            Some((space, part.clone()))
+        })?;
+        let part = use_part.or_else(|| primary_part(&q, q.devices().get(d)?));
+        let cutout = part
+            .and_then(|p| q.table::<LibCopy<Part>>().get(p.copy).and_then(|c| c.item.mech.clone()))
+            .and_then(|m| m.mount_kind)
+            == Some(MountKind::DoorCutout);
+        let kind = if cutout {
+            ew_schema::SurfaceKind::Door
+        } else {
+            ew_schema::SurfaceKind::Plate
+        };
+        let enclosure = q
+            .table::<Enclosure>()
+            .iter()
+            .find(|(_, e)| e.space == space)
+            .map(|(id, _)| id)?;
+        let surface = q
+            .table::<MountingSurface>()
+            .iter()
+            .find(|(_, s)| s.enclosure == enclosure && s.kind == kind)
+            .map(|(id, _)| id)?;
+        let page = ew_derive::layout::surface_page(&q, surface)?;
+        q.get::<ew_derive::PageOrder>(())
+            .entries
+            .iter()
+            .find(|e| e.page == PageRef::Drawn(page))
+            .map(|e| e.folio.clone())
+    }
+
+    /// How many fixing holes the rails and ducts of the project make on their surfaces (doc 12-3d §10.3): what a change
+    /// of the workshop's Rail fixing or Duct fixing moves.
+    pub fn carrier_fixing_holes(&self) -> usize {
+        let q = self.query();
+        q.table::<MountingSurface>()
+            .iter()
+            .map(|(id, _)| {
+                q.get::<ew_derive::layout::SurfaceFeatures>(id)
+                    .iter()
+                    .filter(|f| {
+                        f.owners
+                            .iter()
+                            .any(|o| matches!(o, ew_derive::layout::Owner::Carrier { .. }))
+                    })
+                    .count()
+            })
+            .sum()
     }
 
     /// Why the cable `cable` has no gland, in words with what to do, as its Gland row says it in Properties; `None` for a

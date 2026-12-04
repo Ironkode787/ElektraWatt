@@ -744,6 +744,10 @@ impl ShellModel {
     /// toast.
     pub(super) fn commit_edit(&mut self, state: PreviewState, edit: &PendingEdit) -> Outcome {
         let section = self.props_find(&edit.row).map(|(s, _)| s);
+        // The workshop's Rail fixing or Duct fixing changed: the toast says how many holes followed.
+        let fixings = (edit.path.contains("rail_fixing") || edit.path.contains("duct_fixing"))
+            .then(|| self.project_session().map(ew_api::Session::carrier_fixing_holes))
+            .flatten();
         let outcome = self.commit(
             edit.name.clone(),
             edit.params.clone(),
@@ -778,6 +782,15 @@ impl ShellModel {
                         format!("{n}.")
                     }
                 }));
+                if let Some(before) = fixings
+                    && let Some(after) = self.project_session().map(ew_api::Session::carrier_fixing_holes)
+                {
+                    sentences.push(strings::format_counted(
+                        crate::count_key!("toast-fixings-followed"),
+                        after,
+                        &[&before.to_string()],
+                    ));
+                }
                 if !sentences.is_empty() {
                     let undo = self.undo_offer();
                     self.notes

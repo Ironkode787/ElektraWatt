@@ -619,6 +619,10 @@ toast-cabinet-gone = { $p0 ->
 toast-cabinet-all-hold = Every wire of { $p0 } has its way.
 toast-layout-turned = Turned { $p0 }.
 toast-layout-moved = Moved { $p0 }.
+toast-fixings-followed = { $p0 ->
+        [one] The fixing holes of the rails and ducts followed: 1 hole now, { $p1 } before.
+       *[other] The fixing holes of the rails and ducts followed: { $p0 } holes now, { $p1 } before.
+    }
 toast-ways-stale = { $p0 ->
         [one] The way of 1 wire no longer holds
        *[other] The ways of { $p0 } wires no longer hold

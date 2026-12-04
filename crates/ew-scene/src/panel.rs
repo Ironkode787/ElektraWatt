@@ -250,9 +250,23 @@ pub struct SurfaceOutline {
     pub datum: Option<(Pt2, (i8, i8), String)>,
     /// The caption under the drawing ("Door, seen from outside").
     pub caption: Option<String>,
-    /// The top's or the bottom's edge that meets the door, named outside it ("Door's edge"): its words, and whether it
-    /// is the sheet's upper edge on the page (else its lower edge).
-    pub door_edge: Option<(String, bool)>,
+    /// The edge of a side's, the top's or the bottom's sheet that meets the door, named outside it ("Door's edge"): its
+    /// words and which edge of the sheet on the page it is.
+    pub door_edge: Option<(String, DoorEdge)>,
+}
+
+/// The edge of a face's sheet on its page that meets the door (doc 12 §2.8): the top's lower edge, the bottom's upper
+/// one, a left side's right edge, a right side's left one.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DoorEdge {
+    /// The sheet's upper edge on the page.
+    Upper,
+    /// Its lower edge.
+    Lower,
+    /// Its left edge.
+    Left,
+    /// Its right edge.
+    Right,
 }
 
 /// One carrier as `carrier_geometry` gives it.
@@ -794,6 +808,12 @@ const HINGE_TICKS: i64 = 9;
 pub const DATUM_ARROW: Nm = Nm(5_000_000);
 /// The gap between the drawing and its caption on paper.
 pub const CAPTION_GAP: Nm = Nm(2_000_000);
+/// The text style of a face's caption under its drawing ("Door, seen from outside"): the drawing's normal text, read at
+/// the page's fit zoom.
+pub const FACE_CAPTION_STYLE: &str = "text.normal";
+/// The text style of the words at a face's edges and corner ("Hinge", "Door's edge", the datum's "0"): the drawing's
+/// small data text, read at the page's fit zoom.
+pub const FACE_WORD_STYLE: &str = "data.small";
 /// The colour of the plate's footprints behind a door (the design's tertiary text colour, on the screen only).
 const BEHIND: ew_dl::Color = ew_dl::Color::from_rgb8(0x95, 0x9d, 0xa8);
 
@@ -844,7 +864,7 @@ impl Builder<'_> {
                 } else {
                     &Align::BottomCentre
                 },
-                style_key: LAYOUT_LABEL_STYLE,
+                style_key: FACE_WORD_STYLE,
                 entity,
                 link: None,
                 items: &[],
@@ -883,7 +903,7 @@ impl Builder<'_> {
                 at: Pt2::new(Nm(c.x.0 - dx * off), Nm(c.y.0 - dy * off)),
                 angle: Angle2::ZERO,
                 align: &align,
-                style_key: LAYOUT_LABEL_STYLE,
+                style_key: FACE_WORD_STYLE,
                 entity,
                 link: None,
                 items: &[],
@@ -895,18 +915,37 @@ impl Builder<'_> {
             .or(s.sheet)
             .or(s.plate)
             .and_then(|r| p.rect(r));
-        if let (Some((words, upper)), Some(r)) = (&s.door_edge, s.sheet.and_then(|r| p.rect(r))) {
-            let (y, align) = if *upper {
-                (Nm(r.min().y.0 - CAPTION_GAP.0 / 2), &Align::BottomCentre)
-            } else {
-                (Nm(r.max().y.0 + CAPTION_GAP.0 / 2), &Align::TopCentre)
+        if let (Some((words, edge)), Some(r)) = (&s.door_edge, s.sheet.and_then(|r| p.rect(r))) {
+            // Outside its edge, at its middle; along a side's upright edge reading bottom to top, as the hinge's word.
+            let half = CAPTION_GAP.0 / 2;
+            let (at, angle, align) = match edge {
+                DoorEdge::Upper => (
+                    Pt2::new(centre(r).x, Nm(r.min().y.0 - half)),
+                    Angle2::ZERO,
+                    &Align::BottomCentre,
+                ),
+                DoorEdge::Lower => (
+                    Pt2::new(centre(r).x, Nm(r.max().y.0 + half)),
+                    Angle2::ZERO,
+                    &Align::TopCentre,
+                ),
+                DoorEdge::Left => (
+                    Pt2::new(Nm(r.min().x.0 - half), centre(r).y),
+                    Angle2(90_000),
+                    &Align::BottomCentre,
+                ),
+                DoorEdge::Right => (
+                    Pt2::new(Nm(r.max().x.0 + half), centre(r).y),
+                    Angle2(90_000),
+                    &Align::TopCentre,
+                ),
             };
             self.text(&TextSpec {
                 text: words,
-                at: Pt2::new(centre(r).x, y),
-                angle: Angle2::ZERO,
+                at,
+                angle,
                 align,
-                style_key: LAYOUT_LABEL_STYLE,
+                style_key: FACE_WORD_STYLE,
                 entity,
                 link: None,
                 items: &[],
@@ -918,7 +957,7 @@ impl Builder<'_> {
                 at: Pt2::new(centre(r).x, Nm(r.max().y.0 + CAPTION_GAP.0)),
                 angle: Angle2::ZERO,
                 align: &Align::TopCentre,
-                style_key: LAYOUT_LABEL_STYLE,
+                style_key: FACE_CAPTION_STYLE,
                 entity,
                 link: None,
                 items: &[],

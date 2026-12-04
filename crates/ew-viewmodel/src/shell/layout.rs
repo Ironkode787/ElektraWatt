@@ -331,6 +331,15 @@ impl ShellModel {
 
     /// Arms the layout place tool with `device` (see [`ShellModel::act_place_layout`]).
     pub(super) fn place_layout_device(&mut self, device: Uuid, part: Option<Uuid>) -> Outcome {
+        // Off a panel page, the page of the face the device waits for opens first (its cabinet's door or plate).
+        if self.panel_tables().is_none()
+            && let Some(folio) = self.project_session().and_then(|s| s.layout_folio_for(device))
+        {
+            let out = self.dispatch("page.goto", &json!({ "folio": folio }));
+            if out != Outcome::Done {
+                return out;
+            }
+        }
         let Some(panel) = self.panel_tables() else {
             let text = strings::text(key!("reason-no-panel-page")).to_owned();
             return self.refuse_with(text, key!("reason-no-panel-page"));

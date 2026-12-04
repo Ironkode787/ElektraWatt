@@ -145,7 +145,7 @@ fn a_front_s_tag_stands_outside_it_a_gland_names_its_cable_and_the_door_s_edge_i
         entity: None,
         gland: Some(("-101W1".to_owned(), Nm(24_000_000))),
     });
-    panel.surface.as_mut().unwrap().door_edge = Some(("Door's edge".to_owned(), true));
+    panel.surface.as_mut().unwrap().door_edge = Some(("Door's edge".to_owned(), ew_scene::panel::DoorEdge::Upper));
     let on_page = |r: Rect| v.panel.as_ref().unwrap().projection.rect(r).unwrap();
     let word = |t: &[(String, Rect)], s: &str| t.iter().find(|(x, _)| x == s).map(|(_, r)| *r).unwrap();
 
@@ -162,4 +162,35 @@ fn a_front_s_tag_stands_outside_it_a_gland_names_its_cable_and_the_door_s_edge_i
     // The door's edge above the sheet's upper edge (paper y 90 mm).
     let edge = word(&texts(&v, Layer::Surface), "Door's edge");
     assert!(edge.max().y <= Nm(90_000_000), "above the upper edge: {edge:?}");
+}
+
+/// A side's page names the edge that meets the door outside it, reading bottom to top (a left side's right edge, a
+/// right side's left edge), and a face's caption and its words stand in the drawing's normal and small data texts,
+/// taller than a device's label, so that they read at the page's fit zoom.
+#[test]
+fn a_side_names_its_door_s_edge_and_the_face_s_words_read_at_fit_zoom() {
+    use ew_scene::panel::DoorEdge;
+    let height = |r: Rect| r.max().y.0 - r.min().y.0;
+    let width = |r: Rect| r.max().x.0 - r.min().x.0;
+    for (edge, outside) in [(DoorEdge::Right, true), (DoorEdge::Left, false)] {
+        let mut v = door(false);
+        let surface = v.panel.as_mut().unwrap().surface.as_mut().unwrap();
+        surface.hinge = None;
+        surface.door_edge = Some(("Door's edge".to_owned(), edge));
+        let t = texts(&v, Layer::Surface);
+        let word = t.iter().find(|(x, _)| x == "Door's edge").map(|(_, r)| *r).unwrap();
+        assert!(height(word) > width(word), "{edge:?} reads bottom to top: {word:?}");
+        if outside {
+            assert!(word.min().x >= Nm(220_000_000), "right of the right edge: {word:?}");
+        } else {
+            assert!(word.max().x <= Nm(100_000_000), "left of the left edge: {word:?}");
+        }
+    }
+    let t = texts(&door(false), Layer::Surface);
+    let word = |s: &str| t.iter().find(|(x, _)| x == s).map(|(_, r)| *r).unwrap();
+    let style = |key: &str| builtin().get(key).expect(key).em.0;
+    assert!(style("text.normal") > style("data.small") && style("data.small") > style("xref.device"));
+    // The caption's ink is taller than a label's em; the "0" at least a label's.
+    assert!(height(word("Door, seen from outside")) > style("xref.device"));
+    assert!(height(word("0")) >= style("xref.device") * 9 / 10);
 }

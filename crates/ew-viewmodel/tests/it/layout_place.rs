@@ -1542,3 +1542,63 @@ fn delete_takes_a_placement_off_its_face_and_says_where_it_waits() {
     assert_eq!(delete_label(&shell).as_deref(), Some("Take off the door"));
     shell.shutdown();
 }
+
+/// Placing an unplaced device (a double click on its row of Unplaced devices, Enter there) with no panel layout page
+/// open goes to the page of the face it waits for, its cabinet's plate or door, and the ghost floats there.
+#[test]
+fn placing_from_another_page_opens_the_face_the_device_waits_for() {
+    let tmp = Tmp::new("layout-place-elsewhere");
+    let mut shell = writable(&tmp);
+    let lamp = panel(&shell).placements.iter().find(|p| p.tag == "-104E2").map(|p| p.id);
+    let lamp = match lamp {
+        Some(p) => p,
+        None => {
+            done(&mut shell, "page.goto", json!({"folio": "904"}));
+            placement(&shell, "-104E2")
+        }
+    };
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "layout.remove", "params": {"placement": lamp.to_string()}}),
+    );
+    done(&mut shell, "navigator.show", json!({"kind": "unplaced"}));
+    for (tag, folio) in [("-102F1", "902"), ("-104E2", "904")] {
+        done(&mut shell, "page.goto", json!({"folio": "101"}));
+        assert!(shell.panel_tables().is_none());
+        let key = common::row_key(&shell, NavKind::Unplaced, ew_viewmodel::navigators::NavRole::Device, tag);
+        done(&mut shell, "navigator.open", json!({"kind": "unplaced", "key": key}));
+        assert_eq!(shell.current_folio(), Some(folio), "{tag}");
+        assert_eq!(shell.tool().name(), "layout_place", "{tag}");
+        done(&mut shell, "ui.dismiss", json!({}));
+    }
+    shell.shutdown();
+}
+
+/// Changing the workshop's Rail fixing says how many fixing holes followed.
+#[test]
+fn a_changed_rail_fixing_says_how_many_holes_followed() {
+    let tmp = Tmp::new("layout-fixings-followed");
+    let mut shell = writable(&tmp);
+    done(&mut shell, "props.project", json!({}));
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "project/settings.workshop.rail_fixing.pitch", "value": "200"}),
+    );
+    if shell.properties().card().is_some() {
+        done(&mut shell, "preview.apply", json!({}));
+    }
+    let said = shell
+        .notifications()
+        .visible()
+        .iter()
+        .map(|n| n.text.clone())
+        .find(|t| t.contains("The fixing holes of the rails and ducts followed: "))
+        .expect("the toast says the holes followed");
+    let (_, numbers) = said.split_once("followed: ").unwrap();
+    let count = |s: &str| s.split(' ').next().and_then(|n| n.parse::<usize>().ok());
+    let (now, before) = numbers.split_once(" now, ").unwrap();
+    assert!(count(now) > count(before), "{said}");
+    shell.shutdown();
+}
