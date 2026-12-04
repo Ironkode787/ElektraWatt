@@ -533,6 +533,11 @@ impl Rule for CoilVoltage {
         &COIL_VOLTAGE
     }
 
+    /// A coil fed by potentials without a voltage is compared with none.
+    fn needs(&self) -> &'static [crate::rule::Need] {
+        &[crate::rule::Need::Voltage]
+    }
+
     fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
         let Scope::Device(d) = *scope else {
             return Vec::new();

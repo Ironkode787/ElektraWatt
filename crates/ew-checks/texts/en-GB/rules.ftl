@@ -410,10 +410,11 @@ rule-ew-core-086 = { $form ->
             [none] {""}
            *[other] {" "}and { $more } more
         }. They are in no cabinet's layout, and the check does not judge them for { $rules }. Give the page a location in its Properties.
+        [voltage] No potential of the project has a voltage, so the check does not judge it for { $rules }. Set the voltage of the supply's potentials with Draw ▸ Connect ▸ Define potential… at each.
        *[device] { $device } has no location: it is in no cabinet's layout, and the check does not judge it for { $rules }. Give it one in its Properties, or with Location… in the Devices list.
     }
     .title = Not judged
-    .hint = Give the project what the check needs: a location for a page or a device.
+    .hint = Give the project what the check needs: a location for a page or a device, a voltage for a potential.
 
 ## EW-FL: fluid power
 

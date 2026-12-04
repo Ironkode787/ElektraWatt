@@ -414,10 +414,11 @@ rule-ew-core-086 = { $form ->
             [none] {""}
            *[other] {" "}en nog { $more }
         }. Ze staan in de layout van geen enkele kast, en de controle beoordeelt ze niet op { $rules }. Geef de pagina een locatie in haar Eigenschappen.
+        [voltage] Geen potentiaal van het project heeft een spanning, dus de controle beoordeelt het niet op { $rules }. Zet de spanning van de potentialen van de voeding met Tekenen ▸ Verbinden ▸ Potentiaal definiëren… op elk ervan.
        *[device] { $device } heeft geen locatie: het staat in de layout van geen enkele kast, en de controle beoordeelt het niet op { $rules }. Geef het er een in zijn Eigenschappen, of met Locatie… in de lijst Apparaten.
     }
     .title = Niet beoordeeld
-    .hint = Geef het project wat de controle nodig heeft: een locatie voor een pagina of een apparaat.
+    .hint = Geef het project wat de controle nodig heeft: een locatie voor een pagina of een apparaat, een spanning voor een potentiaal.
 
 rule-ew-fl-001 = { $form ->
         [many] { $valve }: werkpoorten { $ports } zijn open; sluit ze aan, zet er een blindstop op of blind ze af

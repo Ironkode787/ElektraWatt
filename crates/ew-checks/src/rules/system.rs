@@ -85,6 +85,11 @@ pub const NOT_JUDGED: RuleMeta = RuleMeta {
 ///   and one per other device without one (target the device, discriminator `location`). A terminal and a child-tag
 ///   device take their strip's or parent's, a cable runs between locations, an earth connection is nothing to mount,
 ///   and a device with neither a function nor a part is nothing yet: none of them is named for itself.
+/// - **A voltage**: a project that draws connections and none of whose potential definitions gives a voltage, one
+///   finding for the project (no target, discriminator `voltage`); the voltage is set by Draw ▸ Connect ▸ Define
+///   potential….
+///
+/// A datum a part lacks is not said here: Parts lists what each part lacks for each feature (`ew_derive::part_fields`).
 #[derive(Clone, Copy, Debug)]
 pub struct NotJudged;
 
@@ -100,8 +105,24 @@ impl Rule for NotJudged {
         if *scope != Scope::Project {
             return Vec::new();
         }
-        without_location(q)
+        let mut out = without_location(q);
+        out.extend(without_voltage(q));
+        out
     }
+}
+
+/// The voltage finding of [`NotJudged`].
+fn without_voltage(q: &Q) -> Option<Finding> {
+    let drawn = q.connections().iter().next().is_some();
+    let voltage = q
+        .table::<ew_schema::PotentialDef>()
+        .iter()
+        .any(|(_, d)| d.voltage.is_some());
+    (drawn && !voltage).then(|| {
+        Finding::new(&NOT_JUDGED, [], "voltage", text!("word-the-project"))
+            .arg("form", "voltage")
+            .arg("rules", rules_needing(Need::Voltage))
+    })
 }
 
 /// The rules that need `need`, each by its title and ID in each language ("Unplaced device (EW-LAY-001)"), in rule-ID

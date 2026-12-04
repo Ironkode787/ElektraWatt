@@ -1,15 +1,19 @@
 ## What it checks
 
 Where a check cannot judge because the project lacks a datum, it says so as an info, with the checks that did not
-judge and what to do. In a project that has a location: each page without a location whose devices take theirs from
-it, naming those devices, and each other device without a location. A terminal takes its strip's location and a
-device of a parent its parent's, so neither is named for itself; a cable, an earth connection and a device with
-neither a symbol nor a part are not named.
+judge and what to do:
+
+- **A location**, in a project that has one: each page without a location whose devices take theirs from it, naming
+  those devices, and each other device without a location. A terminal takes its strip's location and a device of a
+  parent its parent's, so neither is named for itself; a cable, an earth connection and a device with neither a symbol
+  nor a part are not named.
+- **A voltage**: a project that draws connections and none of whose potentials has a voltage, once for the project.
 
 ## Why
 
 A check that has nothing to judge reports nothing, which looks like a clean result. A device without a location is in
-no cabinet: no layout holds it, and Unplaced device never reports it.
+no cabinet: no layout holds it, and Unplaced device never reports it. A potential without a voltage is compared with
+no voltage, so a coil of the wrong voltage goes unsaid.
 
 ## Standard
 
@@ -22,8 +26,9 @@ In a copy of the sample project, make a new page without a location, place a bre
 ## How to fix
 
 Give the page a location in its Properties; a device takes its page's. Give a device a location of its own in its
-Properties, or many at once with Location… in the Devices list. There is no quick fix.
+Properties, or many at once with Location… in the Devices list. Give the supply's potentials their voltage with Draw ▸
+Connect ▸ Define potential…. There is no quick fix.
 
 ## Waiving
 
-Waive it for a page whose devices are deliberately in no location.
+Waive it for a page whose devices are deliberately in no location, or for a project that states no voltages.

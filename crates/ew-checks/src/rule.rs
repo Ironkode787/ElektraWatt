@@ -242,6 +242,8 @@ impl RuleMeta {
 pub enum Need {
     /// A device's location (`+`): a device in none belongs to no cabinet.
     Location,
+    /// A potential's voltage, which its definition sets: a potential without one is compared with no voltage.
+    Voltage,
 }
 
 /// The keys a batch put, as `(kind, id)` pairs sorted by kind then ID: the `touched` argument of a prevent
