@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-03T18:05:19Z\n"
+"POT-Creation-Date: 2026-12-04T08:33:05Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -898,7 +898,7 @@ msgid ""
 "looks as it did in QElectroTech: the frame and the title block, the labels "
 "S1 and G1, and the three conductors where QElectroTech drew them. The "
 "Messages pane shows the **Migration report**, chosen in its header beside "
-"the project's own scheme: no errors, 7 warnings and 7 infos."
+"the project's own scheme: no errors, 7 warnings and 8 infos."
 msgstr ""
 
 #: src/tutorials/import-qet.md:28
@@ -975,9 +975,10 @@ msgstr ""
 #: src/tutorials/import-qet.md:49
 msgid ""
 "Choose **Check ▸ Check project** (`F7`). The Messages pane shows the "
-"migration report again, with no error, 1 warning (EW-IMP-119) and 7 infos "
-"(EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, EW-IMP-122 and EW-NUM-001 twice): "
-"the record of the import, nothing left to fix."
+"migration report again, with no error, 1 warning (EW-IMP-119) and 8 infos "
+"(EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, EW-IMP-122 and EW-NUM-001 twice: "
+"the record of the import; and EW-CORE-086: no potential has a voltage, which "
+"a potential definition would give): nothing left to fix."
 msgstr ""
 
 #: src/tutorials/import-qet.md:58
