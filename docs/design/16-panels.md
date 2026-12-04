@@ -160,11 +160,11 @@ A row shows its provenance chip (one word: "part", "page", "derived" …) only w
 A row shows its label, value, unit, a provenance chip and its actions:
 
 ```text
-Cross-section  0.75 mm²   f derived · potential 24VDC-1 · size profile '0.75/1.5' · class control  [Override] [Why?]
-Colour         DBU        f derived · potential 24VDC-1 · colour profile 'DBU/WH 24 V'
+Cross-section  0.75 mm²   derived · potential 24VDC-1 · size profile '0.75/1.5' · class control  [Override] [Why?]
+Colour         DBU        derived · potential 24VDC-1 · colour profile 'DBU/WH 24 V'
 Cross-section  1.5 mm²    <> override (CDP) · derived would be 0.75 mm²                            [Reset to derived]
 Tag            S51        lock frozen (sign hidden) · rule gives -101S1                            [Unfreeze…]
-Address        Q0.1       f derived · module -201U3 start Q0 (auto, slot 1) + channel 1 (533361: channel n → bit n)
+Address        Q0.1       derived · module -201U3 start Q0 (auto, slot 1) + channel 1 (533361: channel n → bit n)
 Length         810 mm     pin committed rev 212 · stale: re-route pending                          [Re-route…]
 Part           2904602    book library 'ew-parts' v3 · update available                            [Update…]
 ```

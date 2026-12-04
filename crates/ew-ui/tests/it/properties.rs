@@ -149,7 +149,7 @@ fn a_wires_colour_through_the_editor_and_undo() {
         row(&h, "connection/derived.colour"),
         (
             "DBU".to_owned(),
-            "f derived · potential 24V/102F1:2 · colour profile 'DBU/WH 24 V'".to_owned()
+            "derived · potential 24V/102F1:2 · colour profile 'DBU/WH 24 V'".to_owned()
         )
     );
     // The row's group names it with its value and chip.
@@ -192,14 +192,14 @@ fn a_wires_colour_through_the_editor_and_undo() {
     press(&mut h, Key::Enter);
     assert_eq!(
         row(&h, "connection/derived.colour"),
-        ("BU".to_owned(), "! overridden · override (CDP)".to_owned())
+        ("BU".to_owned(), "overridden · override (CDP)".to_owned())
     );
     // Undo: derived DBU again.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     settle(&mut h);
     let (text, prov) = row(&h, "connection/derived.colour");
     assert_eq!(text, "DBU");
-    assert!(prov.starts_with("f derived"), "{prov}");
+    assert!(prov.starts_with("derived"), "{prov}");
 }
 
 #[test]
@@ -213,7 +213,7 @@ fn the_description_override_from_the_keyboard() {
         row(&h, "page/derived.description"),
         (
             "Conveyor drive with a pneumatic clamp".to_owned(),
-            "^ inherited · project description".to_owned()
+            "inherited · project description".to_owned()
         )
     );
     // F6 to the grid, the description row, Enter (Override), the new text, Enter.
@@ -228,7 +228,7 @@ fn the_description_override_from_the_keyboard() {
         row(&h, "page/derived.description"),
         (
             "Control Cabinet Expansion".to_owned(),
-            "! overridden · override · project description is 'Conveyor drive with a pneumatic clamp'"
+            "overridden · override · project description is 'Conveyor drive with a pneumatic clamp'"
                 .to_owned()
         )
     );
@@ -266,7 +266,7 @@ fn the_description_override_from_the_keyboard() {
     press(&mut h, Key::Enter);
     let (text, prov) = row(&h, "page/derived.description");
     assert_eq!(text, "Conveyor drive with a pneumatic clamp");
-    assert!(prov.starts_with("^ inherited"), "{prov}");
+    assert!(prov.starts_with("inherited"), "{prov}");
     assert!(
         !h.state()
             .shell()
@@ -405,7 +405,7 @@ fn a_choice_editor_option_is_picked_with_the_mouse() {
     );
     assert_eq!(
         row(&h, "connection/derived.colour"),
-        ("BU".to_owned(), "! overridden · override (CDP)".to_owned())
+        ("BU".to_owned(), "overridden · override (CDP)".to_owned())
     );
 }
 
