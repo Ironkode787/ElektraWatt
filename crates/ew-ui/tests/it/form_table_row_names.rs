@@ -30,3 +30,32 @@ fn the_rename_table_names_its_rows_by_its_own_word() {
     }
     assert!(!labels.iter().any(|l| l.contains("value set")), "{labels:?}");
 }
+
+/// Export the drawings for drilling at 1920 × 1080: each surface's row (its page, holes, sheets and file names) stands
+/// left of its Export tick, never painted under it; the tick column is as wide as its name.
+#[test]
+fn the_drilling_rows_stand_clear_of_their_ticks() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "902");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    dispatch(&mut h, "drilling.export", json!({}));
+    settle(&mut h);
+    settle(&mut h);
+    let ticks: Vec<egui::Rect> = h
+        .get_all_by_role(egui::accesskit::Role::CheckBox)
+        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("Export, ")))
+        .map(|n| n.rect())
+        .collect();
+    assert!(!ticks.is_empty(), "the surfaces' ticks");
+    let rows: Vec<(String, egui::Rect)> = crate::support::texts(&h)
+        .iter()
+        .filter(|t| t.galley.text().contains(" · page "))
+        .map(|t| (t.galley.text().to_owned(), t.galley.rect.translate(t.pos.to_vec2())))
+        .collect();
+    assert!(!rows.is_empty(), "the surfaces' rows");
+    for (text, r) in &rows {
+        for tick in &ticks {
+            assert!(r.right() <= tick.left(), "{text:?} at {r:?} runs under the tick at {tick:?}");
+        }
+    }
+}

@@ -942,13 +942,8 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
                     mm_text(q, i128::from(r.0))
                 ),
             };
-            rows.push(text_row(
-                k,
-                "reaches",
-                reach.to_string(),
-                derived_of(text!("via-part")),
-                None,
-            ));
+            // A sentence the window words in its language and wraps as prose.
+            rows.push(phrase_row(k, "reaches", vec![reach], derived_of(text!("via-part"))));
         }
         rows.extend(ways_row(q, id));
     }

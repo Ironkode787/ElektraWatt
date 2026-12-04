@@ -2037,6 +2037,8 @@ fn value_need(
     let varies = matches!(row.value, RowValue::Varies { .. });
     let head = match shown.split_once(' ') {
         _ if varies => Some(shown.clone()),
+        // A value the program words is prose whatever its first word.
+        Some(_) if !row.words.is_empty() => return (f32::INFINITY, f32::INFINITY),
         Some((first, _)) if first.chars().any(|c| c.is_ascii_digit()) => Some(format!("{first} …")),
         Some(_) => return (f32::INFINITY, f32::INFINITY),
         // A single word is an identifier only with a digit; prose or a choice word
@@ -2088,10 +2090,11 @@ fn prose_layout(
     value_w: f32,
 ) -> Option<Prose> {
     let first = value.split_whitespace().next()?;
+    // A value the program words (`PropRow::words`: "77.5 mm from the plate; …") is prose whatever its first word.
     if matches!(row.ty.inner(), FieldType::List(_) | FieldType::Bool)
         || matches!(row.value, RowValue::Varies { .. })
         || !value.contains(char::is_whitespace)
-        || first.chars().any(|c| c.is_ascii_digit())
+        || (row.words.is_empty() && first.chars().any(|c| c.is_ascii_digit()))
     {
         return None;
     }

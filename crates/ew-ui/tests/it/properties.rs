@@ -1244,6 +1244,33 @@ fn a_prose_value_wraps_and_is_never_cut() {
     }
 }
 
+/// A placement's Reaches row ("77.5 mm from the plate; the closed door is 200 mm away") is a sentence the program
+/// words: at 1920 × 1080 it wraps at its words and stands whole, never cut in its middle as an identifier is.
+#[test]
+fn the_reaches_row_wraps_whole() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "902");
+    let x1 = h
+        .state()
+        .shell()
+        .panel_tables()
+        .expect("902's tables")
+        .placements
+        .iter()
+        .find(|p| p.tag == "-201X1")
+        .expect("-201X1")
+        .id;
+    dispatch(&mut h, "select.set", json!({"ids": [x1.to_string()]}));
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    settle(&mut h);
+    settle(&mut h);
+    let texts = texts_in_row(&h, "Reaches");
+    let painted: String = texts.iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>().join(" ");
+    assert!(texts.iter().all(|(_, cut)| !cut), "{texts:?}");
+    assert!(!painted.contains('\u{2026}'), "never cut in its middle: {painted}");
+    assert!(painted.contains("from the plate"), "{painted}");
+}
+
 /// The texts painted inside the row whose group is named `label`, each with whether it was cut (elided).
 fn texts_in_row(h: &Harness<'_, App>, label: &str) -> Vec<(String, bool)> {
     let rows: Vec<egui::Rect> = h

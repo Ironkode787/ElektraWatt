@@ -16,8 +16,11 @@
 //! column's "`<first column>`, `<row>`", the remove button "Remove `<row>`".
 //!
 //! **Given rows** ([`FormTable::fixed`], the Cable form's wires): the first column is text, not a field, as wide as
-//! its longest row (at most half the table), no row is added or removed, a column's header is its name, and a cell field is named "`<column>`, `<first column>`".
-//! A column of ticks ([`TICK`], Give location's devices) is a tick box per row, named as a cell field is.
+//! its longest row (at most half the table, or all a table of ticks leaves), no row is added or removed, a column's
+//! header is its name, and a cell field is named "`<column>`, `<first column>`". A row's text that is still wider is
+//! cut at its column's end with "…", never painted under the next column.
+//! A column of ticks ([`TICK`], Give location's devices) is a tick box per row, named as a cell field is, as wide as
+//! its header's name or its tick.
 
 use egui::{RichText, TextEdit, Ui};
 use ew_viewmodel::key;
@@ -103,8 +106,24 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) {
         ));
         return;
     }
+    // A table of ticks only (Drilling…'s surfaces) gives its tick columns their header's width and the first column the
+    // rest, so that a row's long words do not run under a tick.
+    let ticks_only = table.columns.iter().all(|(_, ty)| ty == TICK);
+    let tick_width = |name: &str| {
+        let label = ui
+            .painter()
+            .layout_no_wrap(name.to_owned(), small_strong(&t), t.text_secondary.color32())
+            .size()
+            .x;
+        (label.max(t.size_row) + 2.0 * t.space_4).ceil()
+    };
+    let ticks: f32 = if ticks_only {
+        table.columns.iter().map(|(name, _)| tick_width(name)).sum()
+    } else {
+        0.0
+    };
     // Given rows are text: the first column is as wide as its longest row, so that a long wire name does not run
-    // into the next column (the Cable form's "J-E-206-N → -1X1:2/b"), up to half the table.
+    // into the next column (the Cable form's "J-E-206-N → -1X1:2/b"), up to half the table, or all the ticks leave.
     let key_width = if table.fixed {
         let font = theme::font(&t.type_small);
         let widest = table
@@ -117,9 +136,12 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) {
                     .x
             })
             .fold(0.0_f32, f32::max);
-        (widest + 2.0 * t.space_4)
-            .max(t.size_table_column)
-            .min(ui.available_width() / 2.0)
+        let room = if ticks_only {
+            ui.available_width() - ticks
+        } else {
+            ui.available_width() / 2.0
+        };
+        (widest + 2.0 * t.space_4).max(t.size_table_column).min(room)
     } else {
         t.size_table_column
     };
@@ -129,7 +151,11 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) {
         t.size_control_inline + t.space_2
     };
     let rest = ui.available_width() - key_width - remove_width;
-    let width = column_width(rest, table.columns.len(), t.size_table_column_min);
+    let width = if ticks_only && table.fixed {
+        ticks / table.columns.len().max(1) as f32
+    } else {
+        column_width(rest, table.columns.len(), t.size_table_column_min)
+    };
     let total = key_width + width * table.columns.len() as f32 + remove_width;
     egui::ScrollArea::horizontal()
         .id_salt("form-value-table")
@@ -184,15 +210,26 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) {
                     |ui| {
                         ui.set_min_size(size);
                         if table.fixed {
-                            let (rect, _) = ui
+                            let (rect, response) = ui
                                 .allocate_exact_size(egui::vec2(key_width, t.size_row), egui::Sense::hover());
-                            ui.painter().text(
-                                egui::pos2(rect.left() + t.space_4, rect.center().y),
-                                egui::Align2::LEFT_CENTER,
-                                &row.key,
-                                theme::font(&t.type_small),
+                            // Cut at the column's end with "…", the whole text in the tooltip.
+                            let mut job = egui::text::LayoutJob::single_section(
+                                row.key.clone(),
+                                egui::TextFormat::simple(theme::font(&t.type_small), t.text_primary.color32()),
+                            );
+                            job.wrap = egui::text::TextWrapping::truncate_at_width(
+                                (key_width - 2.0 * t.space_4).max(0.0),
+                            );
+                            let galley = ui.painter().layout_job(job);
+                            let cut = galley.elided;
+                            ui.painter().galley(
+                                egui::pos2(rect.left() + t.space_4, rect.center().y - galley.size().y / 2.0),
+                                galley,
                                 t.text_primary.color32(),
                             );
+                            if cut {
+                                response.on_hover_text(&row.key);
+                            }
                         } else {
                             let mut key = row.key.clone();
                             let name = strings::format(

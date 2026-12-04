@@ -192,7 +192,8 @@ identifiers only, down to half their width.** The word floor above does not hold
 an identifier, so an identifier value (a tag, a part number, any word with a digit) can narrow the label column down to
 half of `size.property_label`, and a label whose longest word no longer fits is then cut on one line with its whole text as
 its tooltip; a nested Dutch label can therefore be cut in a narrow column beside an identifier. A prose value or choice word
-without a digit, one word or several, and a list count take no width from the labels; a mixed value (‹varies›) counts
+without a digit, one word or several, a sentence the program words (a placement's Reaches, "77.5 mm from the plate; …",
+prose whatever its first word) and a list count take no width from the labels; a mixed value (‹varies›) counts
 whole, as an identifier does. The row's "…" button counts
 in the value's width, so the selected row's identifier stays whole too.
 
