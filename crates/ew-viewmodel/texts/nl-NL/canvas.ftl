@@ -449,13 +449,28 @@ tool-gland_place = Wartels plaatsen
 hint-layout-place = Klik of laat los om te plaatsen; { $p0 } stopt
 hint-gland-place = Laat los om de wartels te plaatsen; { $p0 } stopt
 hint-layout-idle = Sleep een apparaat uit Ongeplaatste apparaten naar de pagina
-hud-layout-place = { $p0 } plaatsen · Ctrl duwt · Alt wisselt · Shift zonder snappen · { $p1 } klaar
+hud-layout-place = { $p0 } plaatsen · typ een maat of gebruik de pijltoetsen · Enter plaatst · { $p1 } volgende · { $p2 } klaar
 hud-layout-selected = { $p0 } geselecteerd · pijltoetsen verschuiven ze samen · { $p1 }: { $p2 }
 hud-layout-selected-plate = { $p0 } geselecteerd · pijltoetsen verschuiven het · { $p1 } draait · { $p2 }: { $p3 }
 hud-layout-selected-rail = { $p0 } geselecteerd · pijltoetsen verschuiven het langs de rail · { $p1 } keert om · { $p2 }: { $p3 }
 hud-layout-delete = verwijderen
 hud-layout-selected-one = { $p0 } geselecteerd · pijltoetsen verschuiven het · { $p1 }: { $p2 }
-hud-layout-place-next = Volgende stap: sleep een apparaat uit Ongeplaatste apparaten op de plaat, of vul een rail in één keer
+hud-layout-wait = { $p0 ->
+        [one] 1 wacht op { $p1 ->
+            [door] deze deur
+            [plate] deze plaat
+            [top] deze bovenkant
+            [bottom] deze onderkant
+           *[other] deze zijwand
+        }
+       *[other] { $p0 } wachten op { $p1 ->
+            [door] deze deur
+            [plate] deze plaat
+            [top] deze bovenkant
+            [bottom] deze onderkant
+           *[other] deze zijwand
+        }
+    }
 hud-layout-route-next = Volgende stap: Routeren geeft elke draad zijn loop door de kabelgoot en zijn lengte
 hud-layout-ways-stale = { $p0 ->
         [one] De loop van 1 draad klopt niet meer: Routeren geeft een nieuwe

@@ -1355,7 +1355,11 @@ pub fn hud(model: &ShellModel) -> HudModel {
         // The placing prompt (doc 16a §5.5); a refused drop's text stands in its chip.
         Some(Ghost::Layout { device, .. }) => strings::format(
             key!("hud-layout-place"),
-            &[&device, &key_name(model, crate::tools::ESCAPE)],
+            &[
+                &device,
+                &key_name(model, "tool.next_proposal"),
+                &key_name(model, crate::tools::ESCAPE),
+            ],
         ),
         // The draw tools' line; the length stands at the line.
         Some(Ghost::Line { .. }) => hint(),
@@ -1694,6 +1698,34 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
                 }
                 strings::text(key!("hud-layout-start")).to_owned()
             }
+            // What waits for this face (doc 12-3d §12.7): its count with Place next and its key, and why glands that do
+            // not wait do not (with the way to the cure).
+            Some(t) if !model.waiting_here().is_empty() => {
+                let n = model.waiting_here().len();
+                let face = model
+                    .project_session()
+                    .and_then(|s| s.surface_kind_word(t.surface))
+                    .unwrap_or("plate");
+                buttons.push(button(
+                    format!(
+                        "{} {}",
+                        strings::text(key!("action-layout-place-next")),
+                        key_name(model, "tool.place")
+                    ),
+                    "layout.place_next",
+                    serde_json::Value::Null,
+                ));
+                // The glands of a side, the top or the bottom also go in one row at once.
+                let _ = glands(&t, buttons);
+                let wait = strings::format_counted(crate::count_key!("hud-layout-wait"), n, &[face]);
+                match model.gland_note() {
+                    Some(note) => {
+                        buttons.extend(note.cure);
+                        format!("{wait} \u{b7} {}", note.summary)
+                    }
+                    None => wait,
+                }
+            }
             // A door, a side, the top or the bottom: the glands that wait and why the others do not (with the way to
             // its cure), else a door's closing the check cannot judge, else Select's hint. The first steps below are
             // the plate's.
@@ -1707,16 +1739,6 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
                     (Some(waiting), Some(why)) => format!("{waiting} \u{b7} {why}"),
                     (waiting, why) => waiting.or(why).or_else(|| door(&t, buttons)).unwrap_or_else(hint),
                 }
-            }
-            // A plate with no device on it says the next step.
-            Some(t) if t.placements.is_empty() && !t.unplaced.is_empty() => {
-                buttons.push(unplaced());
-                buttons.push(button(
-                    strings::text(key!("action-layout-auto-fill-rail")).to_owned(),
-                    "layout.auto_fill_rail",
-                    serde_json::Value::Null,
-                ));
-                strings::text(key!("hud-layout-place-next")).to_owned()
             }
             // No device of the cabinet's location yet: the location comes first (Unplaced devices lists only
             // the devices of the location), in one step for the devices drawn without one.

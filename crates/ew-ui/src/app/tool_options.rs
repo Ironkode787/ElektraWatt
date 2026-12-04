@@ -37,6 +37,27 @@ impl App {
             .shell
             .layout_options_shown()
             .then(|| self.shell.layout_card_options());
+        // Where the floating thing stands, its measures typed on the card (doc 12-3d §12.7); a digit, a minus or a
+        // decimal sign typed on the page starts the first measure.
+        let place = layout.and(self.shell.layout_place_card());
+        let start = place
+            .as_ref()
+            .filter(|_| {
+                !ctx.text_edit_focused()
+                    && matches!(self.shell.focus(), Some(ew_viewmodel::shell::Focus::Canvas(_)))
+            })
+            .and_then(|_| {
+                ctx.input_mut(|i| {
+                    let at = i.events.iter().position(|e| {
+                        matches!(e, egui::Event::Text(t)
+                            if t.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '.' | ',')))
+                    })?;
+                    match i.events.remove(at) {
+                        egui::Event::Text(t) => Some(t),
+                        _ => None,
+                    }
+                })
+            });
         // Draw rail's and Draw duct's part, grid step and duct size.
         let draw = self
             .shell
@@ -150,6 +171,9 @@ impl App {
                                 structure_location,
                                 events,
                             );
+                        }
+                        if let Some(card) = &place {
+                            crate::tool_view::place_fields(ui, card, start.clone(), events);
                         }
                         if let Some(options) = layout {
                             crate::tool_view::layout_fields(ui, options, events);

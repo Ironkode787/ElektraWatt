@@ -721,6 +721,8 @@ pub struct PanelCarrier {
     /// Whether a rail's start, the end its positions count from (the end nearest its surface's datum corner, as the
     /// assembly list counts), is its path's last point.
     pub measured_back: bool,
+    /// That end in a sentence ("left end"); `None` for a duct.
+    pub start_words: Option<crate::Text>,
 }
 
 impl PanelCarrier {
@@ -828,6 +830,13 @@ pub struct PanelTables {
     pub surface_id: Id<MountingSurface>,
     /// Whether the surface is the mounting plate (else a door, a wall, the top or the bottom).
     pub plate: bool,
+    /// The surface's kind: what goes on it itself (`fits_surface`).
+    pub face: ew_schema::SurfaceKind,
+    /// The surface's datum corner as a map: a point's measure from it is `origin + sign · p` on each axis
+    /// (`from_datum`, doc 12 §2.8), and back.
+    pub datum: ((i128, i128), (i128, i128)),
+    /// The datum corner in a sentence ("bottom-left"), which the card's measures count from.
+    pub datum_words: crate::Text,
     /// The projection the placements layer draws with (`page_surface_view`, the frame's factor included).
     pub projection: Projection,
     /// The surface's usable polygon.
@@ -890,6 +899,35 @@ impl PanelTables {
     /// The placement row with the ID `id`.
     pub fn placement(&self, id: Uuid) -> Option<&PanelPlacement> {
         self.placements.iter().find(|p| p.id == id)
+    }
+
+    /// The measure of the surface point `p` from the datum corner (`from_datum`).
+    pub fn measured(&self, p: (i128, i128)) -> (i128, i128) {
+        let ((ox, oy), (sx, sy)) = self.datum;
+        (ox + sx * p.0, oy + sy * p.1)
+    }
+
+    /// The surface point whose measure from the datum corner is `m` ([`PanelTables::measured`] back).
+    pub fn from_measured(&self, m: (i128, i128)) -> (i128, i128) {
+        let ((ox, oy), (sx, sy)) = self.datum;
+        (sx * (m.0 - ox), sy * (m.1 - oy))
+    }
+
+    /// Whether the unplaced row `u` goes on this face (doc 12-3d §12.7): its part goes on the surface itself (`fits_surface`), or
+    /// on a rail of it; a part without a mount kind on the plate.
+    pub fn waits_here(&self, u: &UnplacedDevice) -> bool {
+        use ew_derive::layout::{Fit, fits_rail, fits_surface};
+        let rail = self.carriers.iter().any(|c| {
+            c.axis.is_some()
+                && c.profile
+                    .as_ref()
+                    .is_some_and(|p| fits_rail(u.mount_kind.as_ref(), p) == Fit::Fits)
+        });
+        match fits_surface(u.mount_kind.as_ref(), &self.face) {
+            Fit::Fits => true,
+            Fit::Unknown => self.plate || rail,
+            Fit::DoesNotFit => rail,
+        }
     }
 
     /// The thing on the surface whose record has the ID `id`.
@@ -1033,6 +1071,7 @@ fn carriers_of(q: &Q, surface: Id<MountingSurface>) -> Vec<PanelCarrier> {
             brackets: spans,
             free_length: free,
             measured_back: rail && length.is_some_and(|l| l != 0 && ew_derive::layout::rail_position(q, id, 0) == l),
+            start_words: ew_derive::layout::rail_assembly(q, id).map(|a| ew_derive::text::rail_start(a.start)),
         });
     }
     out
@@ -1237,6 +1276,13 @@ pub(crate) fn panel_tables_of(q: &Q, folio: &str, page: Id<Page>) -> Option<Pane
         surface: surface.id.as_uuid(),
         surface_id: surface.id,
         plate: surface.kind == ew_schema::SurfaceKind::Plate,
+        face: surface.kind.clone(),
+        datum: {
+            let o = ew_derive::layout::from_datum(q, &surface, (0, 0));
+            let one = ew_derive::layout::from_datum(q, &surface, (1, 1));
+            (o, (one.0 - o.0, one.1 - o.1))
+        },
+        datum_words: ew_derive::text::corner_in_sentence(&ew_derive::layout::surface_datum(q, &surface)),
         projection: view.projection,
         usable: surface.usable.iter().copied().map(xy).collect(),
         location,

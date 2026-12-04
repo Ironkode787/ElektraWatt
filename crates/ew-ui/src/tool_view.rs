@@ -458,6 +458,55 @@ pub(crate) fn ip_fields(
     }
 }
 
+/// The floating thing's place on the tool options card (doc 12-3d §12.7 item 4): "Place -102S1", its measures as
+/// fields (Centre X and Y from the face's datum, on a rail its Position) with where they count from, and why a measure
+/// typed cannot be. Each keystroke sends `layout.measure`, so the ghost follows; Enter places (`canvas.activate`), Tab
+/// goes on to the next field, Escape gives the keys back to the page. `start`: what a digit typed on the page began,
+/// which the first field takes in place of its value.
+pub(crate) fn place_fields(
+    ui: &mut Ui,
+    card: &ew_viewmodel::shell::PlaceCard,
+    start: Option<String>,
+    events: &mut Vec<crate::app::Event>,
+) {
+    ui.label(strings::format(key!("layout-card-place"), &[&card.label]));
+    let measure = |field: &str, text: &str| {
+        crate::app::Event::Action(
+            "layout.measure",
+            serde_json::json!({ "field": field, "text": text }),
+        )
+    };
+    for (i, (field, label_key, value)) in card.fields.iter().enumerate() {
+        let label = strings::text(*label_key);
+        ui.label(label);
+        let mut text = value.clone();
+        let started = start.as_ref().filter(|_| i == 0);
+        if let Some(s) = started {
+            text.clone_from(s);
+        }
+        let edit = ui.add(
+            egui::TextEdit::singleline(&mut text)
+                .id(egui::Id::unique(("place-measure", *field)))
+                .desired_width(56.0),
+        );
+        edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
+        if started.is_some() {
+            edit.request_focus();
+            events.push(measure(field, &text));
+        } else if edit.changed() {
+            events.push(measure(field, &text));
+        }
+        if edit.lost_focus() && ui.input(|inp| inp.key_pressed(egui::Key::Enter)) {
+            events.push(measure(field, &text));
+            events.push(crate::app::Event::Action("canvas.activate", serde_json::json!({})));
+        }
+    }
+    ui.label(&card.from);
+    if let Some(why) = &card.error {
+        ui.label(egui::RichText::new(why).color(ui.visuals().error_fg_color));
+    }
+}
+
 /// The layout place options on the tool options card (doc 16a §5.2, §6.20): the sticky mode Free | Push | Swap and the
 /// grid step 5 mm | 1 mm, each a segmented control that sends `layout.options` with its member.
 pub(crate) fn layout_fields(ui: &mut Ui, options: tools::LayoutOptions, events: &mut Vec<crate::app::Event>) {

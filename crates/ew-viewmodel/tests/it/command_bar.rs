@@ -30,6 +30,8 @@ const KEY_ONLY: &[&str] = &[
     "parts.import",
     "canvas.activate",
     "tool.back",
+    // Place next on a panel page: its key (Place's), the HUD's button and the palette (doc 12-3d §12.7).
+    "layout.place_next",
     // The strip editor's row actions, reached through its row menu and keys.
     "strip.insert",
     "strip.move_up",

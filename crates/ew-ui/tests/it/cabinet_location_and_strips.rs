@@ -222,16 +222,17 @@ fn a_layout_page_gives_the_cabinets_devices_their_location_in_one_step() {
         unplaced.iter().any(|l| l.contains("1A1")) && !unplaced.iter().any(|l| l.contains("1A2")),
         "{unplaced:?}"
     );
-    assert_eq!(buttons(&mut d), ["Unplaced devices", "Auto-fill rail…"]);
+    // What waits is counted with Place next (doc 12-3d §12.7), which floats the first and shows Unplaced devices.
+    assert_eq!(buttons(&mut d), ["Place next I"]);
     d.input(&ew_ui::visual::Input::Wait { ms: 50 });
-    press(&mut d, "Unplaced devices");
+    press(&mut d, "Place next I");
     let rail = ew_viewmodel::rail::rail(d.shell_mut());
     let entry = rail
         .left
         .iter()
         .find(|b| b.word == "unplaced")
         .expect("the rail's entry");
-    assert!(entry.active, "the button shows the panel");
+    assert!(entry.active, "Place next shows the panel");
     assert_eq!(entry.label, "Unplaced devices", "the rail icon's tooltip");
 }
 

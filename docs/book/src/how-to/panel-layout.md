@@ -54,7 +54,14 @@ the parts list and the enclosure legend read it from there.
    one face (devices, cable glands, holes, rails, ducts) selected with a band move together: the arrow keys and a drag
    move them all, or none with the reason in the bar, and Properties gives a Centre X or Centre Y typed once to every
    one of them, so a row is made by typing one Centre Y. `Tab` and `Shift+Tab` go from thing to thing, row by row.
-7. To fill a rail at once, select the rail and choose **Draw ▸ Layout ▸ Auto-fill rail…**: it lists the cabinet's
+7. To place by keys alone: with nothing selected, the HUD counts what waits for the face ("3 wait for this door") beside
+   **Place next**. Press `I`: the first device that waits floats on the page, Unplaced devices shows its row, and the
+   card above the page holds its **Centre X** and **Centre Y** (on a rail its **Position**) with the corner they count
+   from. Type the Centre X (the first digit goes into the field), `Tab`, the Centre Y, and press `Enter`: it is placed
+   there, and the status line says where and how many still wait. `Tab` while it floats takes the next waiting device
+   instead, `Shift+Tab` the one before; the arrow keys move it by the grid step. From the list, `F6` reaches Unplaced
+   devices: `Down` to a row and `Enter` floats it the same way.
+8. To fill a rail at once, select the rail and choose **Draw ▸ Layout ▸ Auto-fill rail…**: it lists the cabinet's
    unplaced devices and the devices without a location, each with a tick. The devices you marked in the list start
    ticked; else the cabinet's own devices and those whose part goes on a rail, while sensors, cylinders, motors and
    valve terminals without a location start unticked. Untick what stands in the field and choose **Fill**: the ticked
@@ -64,22 +71,22 @@ the parts list and the enclosure legend read it from there.
 
 ## Labels and the legend
 
-8. The page's right-click menu (**Labels: Tags**, **Labels: Item numbers**, **Labels: Both**, **Labels: Tags or
+9. The page's right-click menu (**Labels: Tags**, **Labels: Item numbers**, **Labels: Both**, **Labels: Tags or
    numbers**) and, with nothing selected, the page's **Labels** row in Properties choose what each device shows: its
    tag, its item number in a balloon, both, or its tag where it fits and its balloon where it does not (what a new
    layout shows). The legend lists every item whatever the labels show. A legend added while the devices show their
    tags offers **Show item numbers**. Labels that would run into each other move apart, above and below the row, with a
    line to their device. On the cabinet's own layout the tags leave out the cabinet's location.
-9. A layout without a legend gets one through **Add legend** in the page's right-click menu (also **Page ▸ Order ▸
+10. A layout without a legend gets one through **Add legend** in the page's right-click menu (also **Page ▸ Order ▸
    Add legend**): in the free space beside the layout where every row and every text fits there whole, one table as
    wide as its block and as long as its rows; otherwise, as a toast says, on its own page after the layout page. Click
    a legend beside the layout to select it, drag it to move it, and drag one of its corners to make it wider or
    narrower. **Move the legend to its own page** in its right-click menu (also **Page ▸ Order**) makes such a legend,
    or one of a project made before, the layout's legend page, in one step of Undo. The legend page's columns and
    caption are chosen as any list's: **Output ▸ List columns…** on its page.
-10. **Follow reference** (`F`) over a device, its tag or its balloon, or with the device selected, goes to its row on
+11. **Follow reference** (`F`) over a device, its tag or its balloon, or with the device selected, goes to its row on
     the legend page; a click on a row's tag goes back to the device on the layout, in an exported PDF too.
-11. A label or balloon can be dragged on its own: one beside its device at once, one on its device once the device is
+12. A label or balloon can be dragged on its own: one beside its device at once, one on its device once the device is
     selected (the label then shows a dashed box with a handle). Its line follows it to the device.
     **Reset label position** in the device's right-click menu puts it back; **Reset label positions** in the page's
     right-click menu puts every label of the page back.

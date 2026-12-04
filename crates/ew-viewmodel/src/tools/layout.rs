@@ -177,6 +177,24 @@ pub struct Resolved {
     pub cutout: bool,
 }
 
+/// A thing that waits for the face of the panel page shown (`ShellModel::waiting_here`, doc 12-3d §12.7).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Waiting {
+    /// A device and the part use of it that waits (`None`: its first).
+    Device(Uuid, Option<Uuid>),
+    /// The gland of a cable.
+    Gland(Uuid),
+}
+
+/// Where a floating ghost stands, as its chip and the tool's card say it (doc 12-3d §12.7).
+#[derive(Clone, PartialEq, Debug)]
+pub enum Place {
+    /// Free on the face: its centre from the datum corner, surface nm.
+    Face((i128, i128)),
+    /// On a rail: the rail and its position from the rail's start, nm.
+    Rail(Uuid, i128),
+}
+
 /// Where an arrow takes a floating ghost ([`LayoutGesture::step`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Step {
@@ -294,8 +312,10 @@ pub struct LayoutGesture {
     previewed: Option<(Value, Option<String>)>,
     /// The device's tag as a sentence names it.
     label: String,
-    /// The chip's layout label: a placement's label on the page, a device's tag.
+    /// The chip: the tag and where it stands in millimetres ("-102S1 · X 270 · Y 300", "-101F1 · Rail 1 at 168.2").
     chip: String,
+    /// Where it stands, as the chip and the card say it.
+    place: Option<Place>,
     /// The pointer of the last update, surface nm (the keyboard steps from it).
     pointer: Option<(i128, i128)>,
 }
@@ -307,19 +327,14 @@ impl LayoutGesture {
             Source::Placement(p) => panel.placement(p).map_or(0, |p| p.pose.2),
             Source::Device(..) => 0,
         };
-        let (label, chip) = match source {
-            Source::Device(d, part) => {
-                let l = panel
-                    .unplaced_part(d, part)
-                    .map(|u| u.label.clone())
-                    .unwrap_or_default();
-                (l.clone(), l)
-            }
-            Source::Placement(p) => panel
-                .placement(p)
-                .map(|p| (p.tag.clone(), p.label.clone()))
+        let label = match source {
+            Source::Device(d, part) => panel
+                .unplaced_part(d, part)
+                .map(|u| u.label.clone())
                 .unwrap_or_default(),
+            Source::Placement(p) => panel.placement(p).map(|p| p.tag.clone()).unwrap_or_default(),
         };
+        let chip = label.clone();
         LayoutGesture {
             source,
             grab: None,
@@ -328,8 +343,19 @@ impl LayoutGesture {
             previewed: None,
             label,
             chip,
+            place: None,
             pointer: None,
         }
+    }
+
+    /// The thing's label: its tag ("-102S1", a second part's "-101Q1 · EW-GEN-HDL-1").
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// Where it stands now, as the chip says it.
+    pub fn place(&self) -> Option<&Place> {
+        self.place.as_ref()
     }
 
     /// Grabs a placement at the sheet point `at`: the anchor keeps its offset from the pointer.
@@ -383,6 +409,43 @@ impl LayoutGesture {
                 .iter()
                 .map(|b| sheet_rect(cx, panel, *b))
                 .collect(),
+        };
+        // Where it stands, in millimetres: its centre from the face's datum, or its position along the rail from the
+        // end the assembly list counts from.
+        let (u0, v0, u1, v1) = resolved.footprint;
+        let mm = |n: i128| ew_api::output::mm_words(n, panel.decimal_comma);
+        self.place = match &resolved.drop {
+            Drop::Rail {
+                carrier,
+                s_input,
+                s_left,
+                clip,
+                ..
+            } => panel.carrier(*carrier).map(|c| {
+                Place::Rail(
+                    *carrier,
+                    c.from_start(s_left.map_or(*s_input, |l| l + clip)),
+                )
+            }),
+            Drop::Plate { .. } => Some(Place::Face(panel.measured(((u0 + u1) / 2, (v0 + v1) / 2)))),
+        };
+        self.chip = match &self.place {
+            Some(Place::Face((x, y))) => crate::strings::format(
+                crate::key!("layout-chip-face"),
+                &[&self.label, &mm(*x), &mm(*y)],
+            ),
+            Some(Place::Rail(c, s)) => crate::strings::format(
+                crate::key!("layout-chip-rail"),
+                &[
+                    &self.label,
+                    &panel
+                        .carrier(*c)
+                        .map(|c| crate::strings::render(&c.label))
+                        .unwrap_or_default(),
+                    &mm(*s),
+                ],
+            ),
+            None => self.label.clone(),
         };
         self.current = Some(resolved);
         // A new command (or none) forgets the last preview's text; the same command keeps it.

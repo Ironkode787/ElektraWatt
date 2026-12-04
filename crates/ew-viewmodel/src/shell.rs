@@ -97,6 +97,7 @@ mod surfaces;
 // The holes of a surface: Add hole here… and Hole tables
 mod features;
 pub use features::GlandNote;
+pub use layout::PlaceCard;
 // Output ▸ Workshop ▸ Drilling… (doc 13 §9).
 mod drilling;
 // The message panel.

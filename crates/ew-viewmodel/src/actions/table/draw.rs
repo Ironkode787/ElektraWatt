@@ -638,6 +638,33 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         None,
         |s, _| s.act_layout_step(-1),
     ))),
+    // Placing by keys (doc 12-3d §12.7): the next thing that waits for this face floats; I on a panel page, Tab and
+    // Shift+Tab while it floats (`ShellModel::shortcut_action`), the HUD's button and the palette.
+    with_params(
+        "step?:int",
+        act(
+            "layout.place_next",
+            Command,
+            Menu::Draw,
+            &[],
+            panel_page,
+            None,
+            |s, p| s.act_layout_place_next(p),
+        ),
+    ),
+    // A measure typed for the floating ghost, from the tool options card's fields or a script.
+    with_params(
+        "field:text, text:text",
+        hidden(in_canvas(act(
+            "layout.measure",
+            Command,
+            Menu::Edit,
+            &[],
+            panel_page,
+            None,
+            |s, p| s.act_layout_measure(p),
+        ))),
+    ),
     with_params(
         "dx?:int, dy?:int",
         hidden(in_canvas(act(

@@ -53,6 +53,28 @@ layout-way-down = down
 layout-way-up = up
 layout-moved-things = Moved { $p0 } mm { $p1 }: { $p2 }.
 layout-drag-readout = dx { $p0 } · dy { $p1 } mm
+layout-chip-face = { $p0 } · X { $p1 } · Y { $p2 }
+layout-chip-rail = { $p0 } · { $p1 } at { $p2 }
+layout-placed = { $p0 } placed at { $p1 } · { $p2 } wait
+layout-place-rail = { $p0 } at { $p1 }
+layout-place-face = X { $p0 }, Y { $p1 }
+layout-card-place = Place { $p0 }
+layout-card-from-rail = mm along { $p0 } from its { $p1 }
+layout-card-from = mm from the { $p0 } corner
+layout-measure-unread = Type a length in millimetres, such as 370
+layout-nothing-waits-here = { $p0 ->
+        [one] Nothing waits for this face: 1 device waits for another face; its page's HUD says which
+       *[other] Nothing waits for this face: { $p0 } devices wait for another face; its page's HUD says which
+    }
+layout-nothing-waits = Nothing waits for this { $p0 ->
+        [door] door
+        [plate] plate
+        [left] side
+        [right] side
+        [top] top
+        [bottom] bottom
+       *[other] face
+    }: every device of { $p1 } that goes here is placed
 layout-rail-end = At the rail end
 layout-no-room = No room there
 layout-typed-moved = { $p0 }: { $p1 } stands at { $p2 } mm.

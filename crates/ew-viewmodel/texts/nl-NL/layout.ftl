@@ -53,6 +53,28 @@ layout-way-down = omlaag
 layout-way-up = omhoog
 layout-moved-things = { $p0 } mm { $p1 } verschoven: { $p2 }.
 layout-drag-readout = dx { $p0 } · dy { $p1 } mm
+layout-chip-face = { $p0 } · X { $p1 } · Y { $p2 }
+layout-chip-rail = { $p0 } · { $p1 } op { $p2 }
+layout-placed = { $p0 } geplaatst op { $p1 } · { $p2 } wachten nog
+layout-place-rail = { $p0 } op { $p1 }
+layout-place-face = X { $p0 }, Y { $p1 }
+layout-card-place = { $p0 } plaatsen
+layout-card-from-rail = mm langs { $p0 } vanaf het { $p1 }
+layout-card-from = mm vanaf de hoek { $p0 }
+layout-measure-unread = Typ een lengte in millimeter, zoals 370
+layout-nothing-waits-here = { $p0 ->
+        [one] Er wacht niets op dit vlak: 1 apparaat wacht op een ander vlak; de HUD van zijn pagina zegt welk
+       *[other] Er wacht niets op dit vlak: { $p0 } apparaten wachten op een ander vlak; de HUD van hun pagina zegt welk
+    }
+layout-nothing-waits = Er wacht niets op { $p0 ->
+        [door] deze deur
+        [plate] deze plaat
+        [left] deze zijwand
+        [right] deze zijwand
+        [top] deze bovenkant
+        [bottom] deze onderkant
+       *[other] dit vlak
+    }: elk apparaat van { $p1 } dat hier hoort, is geplaatst
 layout-rail-end = Aan het einde van de rail
 layout-no-room = Daar is geen ruimte
 layout-typed-moved = { $p0 }: { $p1 } staat op { $p2 } mm.

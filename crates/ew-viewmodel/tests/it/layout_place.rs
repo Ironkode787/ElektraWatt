@@ -410,7 +410,7 @@ fn a_device_pushed_onto_rail_1_by_a_drag() {
     assert_eq!(shell.tool().name(), "layout_place");
     assert_eq!(
         hud(&shell).prompt,
-        "Place -102F1 · Ctrl pushes · Alt swaps · Shift no snap · Esc done"
+        "Place -102F1 · type a measure or use the arrows · Enter places · Tab next waiting · Esc done"
     );
     let drop = on_rail(&shell, "Rail 1", 147_200_000);
     done(&mut shell, "canvas.pointer", at(drop, json!({"ctrl": true})));
@@ -1704,5 +1704,76 @@ fn a_changed_rail_fixing_says_how_many_holes_followed() {
     let count = |s: &str| s.split(' ').next().and_then(|n| n.parse::<usize>().ok());
     let (now, before) = numbers.split_once(" now, ").unwrap();
     assert!(count(now) > count(before), "{said}");
+    shell.shutdown();
+}
+
+/// Placing by keys alone (doc 12-3d §12.7, FR-LAY-013's acceptance): on the door with three devices taken off, the HUD
+/// counts what waits with Place next; I floats the first, a Centre X and a Centre Y typed move it there, Enter places
+/// it at that centre and says so; I floats the next and Tab the one after; with nothing waiting I says so in words.
+#[test]
+fn a_device_is_placed_in_the_door_by_keys_alone() {
+    let tmp = Tmp::new("layout-keys");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "904");
+    for tag in ["-102S1", "-102S2", "-104E2"] {
+        let p = placement(&shell, tag);
+        done(
+            &mut shell,
+            "command.run",
+            json!({"cmd": "layout.remove", "params": {"placement": p.to_string()}}),
+        );
+    }
+    done(&mut shell, "select.set", json!({"ids": []}));
+    rest_away(&mut shell);
+    let h = hud(&shell);
+    assert_eq!(h.prompt, "3 wait for this door");
+    assert!(
+        h.buttons.iter().any(|b| b.action == "layout.place_next"),
+        "{:?}",
+        h.buttons
+    );
+
+    assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);
+    let first = shell.layout_place_card().expect("the card's place").label;
+    done(&mut shell, "layout.measure", json!({"field": "x", "text": "370"}));
+    done(&mut shell, "layout.measure", json!({"field": "y", "text": "300"}));
+    let card = shell.layout_place_card().expect("the card's place");
+    assert_eq!(card.fields[0].2, "370");
+    assert_eq!(card.error, None);
+    assert_eq!(card.from, "mm from the bottom-left corner");
+    done(&mut shell, "canvas.activate", json!({}));
+    let placed = placement(&shell, &first);
+    let centre = panel(&shell).thing(placed).and_then(|t| t.centre);
+    assert_eq!(centre, Some((370 * i128::from(MM), 300 * i128::from(MM))));
+    assert_eq!(
+        shell.tool_announcement(),
+        Some(format!("{first} placed at X 370, Y 300 · 2 wait").as_str())
+    );
+
+    // The next floats; Tab floats the one after it in its stead; a measure that does not read is said.
+    assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);
+    let second = shell.layout_place_card().unwrap().label;
+    assert_ne!(second, first);
+    assert_eq!(key(&mut shell, "tool.next_proposal"), Outcome::Done);
+    let third = shell.layout_place_card().unwrap().label;
+    assert!(third != second && third != first, "{third}");
+    done(&mut shell, "layout.measure", json!({"field": "x", "text": "far"}));
+    assert_eq!(
+        shell.layout_place_card().unwrap().error.as_deref(),
+        Some("Type a length in millimetres, such as 370")
+    );
+    done(&mut shell, "layout.measure", json!({"field": "x", "text": "440"}));
+    done(&mut shell, "canvas.activate", json!({}));
+    assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);
+    done(&mut shell, "layout.measure", json!({"field": "x", "text": "500"}));
+    done(&mut shell, "canvas.activate", json!({}));
+    assert!(panel(&shell).unplaced.iter().all(|u| !panel(&shell).waits_here(u)));
+    assert_eq!(
+        key(&mut shell, "tool.place"),
+        Outcome::refused(key!("reason-nothing-waits"))
+    );
+    assert_eq!(
+        shell.tool_announcement(),
+        Some("Nothing waits for this door: every device of +CAB that goes here is placed")
+    );
     shell.shutdown();
 }

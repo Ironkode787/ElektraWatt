@@ -353,7 +353,13 @@ impl ShellModel {
         if self.focused_navigator().is_none() && self.panel_tables().is_some() {
             // The arrows nudge a selected placement, or step a floating layout ghost (doc 12 §12.4).
             let nudge = !self.selected_things().is_empty() || self.tools.tool.layout_gesture().is_some();
+            // While Place next floats a thing, Tab and Shift+Tab float the next and the one before (doc 12-3d §12.7).
+            let floating = self.tools.layout_waiting.is_some()
+                && matches!(self.tools.tool.name(), "layout_place" | "gland_place");
             match action {
+                "tool.place" => return ("layout.place_next", Value::Null),
+                "tool.next_proposal" if floating => return ("layout.place_next", json!({ "step": 1 })),
+                "layout.previous" if floating => return ("layout.place_next", json!({ "step": -1 })),
                 "tool.next_proposal" => return ("layout.next", Value::Null),
                 "tool.rotate_cw" => return ("layout.rotate", Value::Null),
                 "tool.mirror_x" => return ("layout.flip", Value::Null),
@@ -1673,7 +1679,7 @@ impl ShellModel {
         {
             let part = node.records.get(1).copied();
             self.set_cursor(kind, &key);
-            return self.place_layout_device(device, part);
+            return self.place_layout_device(device, part, true);
         }
         if kind == NavKind::Unplaced
             && node.role == ew_api::output::NavRole::Cable

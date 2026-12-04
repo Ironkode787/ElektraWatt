@@ -230,6 +230,11 @@ pub(crate) struct ToolHost {
     /// The last arrow nudge of a placement: the placement, its direction and the revision it left. The next nudge of
     /// it that way from that revision (a held key) folds into its undo step.
     pub last_nudge: Option<(ew_api::output::Uuid, (i64, i64), Option<u64>)>,
+    /// The measure typed for a floating layout ghost (doc 12-3d §12.7): its field (`x`, `y`, `position`), the text as
+    /// typed and why it cannot be, if it cannot; `None` while nothing is typed.
+    pub layout_measure: Option<(&'static str, String, Option<String>)>,
+    /// What Place next floats now (`layout.place_next`): Tab and Shift+Tab float the next and the one before.
+    pub layout_waiting: Option<super::layout::Waiting>,
     /// The schematic Place tool committed: at the end of the dispatch the representations it made are the selection.
     pub placed: bool,
     /// The device a layout drop placed: at the end of the dispatch its placement is the selection.

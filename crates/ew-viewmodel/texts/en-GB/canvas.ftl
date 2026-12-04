@@ -494,7 +494,7 @@ tool-gland_place = Place glands
 hint-layout-place = Click or release to place; { $p0 } ends
 hint-gland-place = Release to place the glands; { $p0 } ends
 hint-layout-idle = Drag a device from Unplaced devices onto the page
-hud-layout-place = Place { $p0 } · Ctrl pushes · Alt swaps · Shift no snap · { $p1 } done
+hud-layout-place = Place { $p0 } · type a measure or use the arrows · Enter places · { $p1 } next waiting · { $p2 } done
 
 # Each key only where the selected placement takes it.
 hud-layout-selected = { $p0 } selected · arrows move them together · { $p1 }: { $p2 }
@@ -502,7 +502,22 @@ hud-layout-selected-plate = { $p0 } selected · arrows move it · { $p1 } turns 
 hud-layout-selected-rail = { $p0 } selected · arrows move it along the rail · { $p1 } flips · { $p2 }: { $p3 }
 hud-layout-delete = delete
 hud-layout-selected-one = { $p0 } selected · arrows move it · { $p1 }: { $p2 }
-hud-layout-place-next = Next: drag a device from Unplaced devices onto the plate, or fill a rail at once
+hud-layout-wait = { $p0 ->
+        [one] 1 waits for this { $p1 ->
+            [door] door
+            [plate] plate
+            [top] top
+            [bottom] bottom
+           *[other] side
+        }
+       *[other] { $p0 } wait for this { $p1 ->
+            [door] door
+            [plate] plate
+            [top] top
+            [bottom] bottom
+           *[other] side
+        }
+    }
 hud-layout-route-next = Next: Route gives each wire its way through the ducts and its length
 hud-layout-ways-stale = { $p0 ->
         [one] The way of 1 wire no longer holds: Route gives it a new one

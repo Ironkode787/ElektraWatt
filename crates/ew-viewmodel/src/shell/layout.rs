@@ -22,7 +22,7 @@ use super::navigation::bump;
 use super::{Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::layout::{Step, Stop, mode_word, nudge_stop, quarter_quat};
+use crate::tools::layout::{Step, Stop, Waiting, mode_word, nudge_stop, quarter_quat};
 use crate::tools::{
     CanvasEvent, EntityKind, LayoutOptions, LayoutPlaceTool, SelectionChange, ToolKey, clamp64,
     page_entity_kind,
@@ -341,11 +341,12 @@ impl ShellModel {
             Some(Err(_)) => return failed(key!("error-bad-param"), &["part"]),
             None => None,
         };
-        self.place_layout_device(device, part)
+        self.place_layout_device(device, part, false)
     }
 
-    /// Arms the layout place tool with `device` (see [`ShellModel::act_place_layout`]).
-    pub(super) fn place_layout_device(&mut self, device: Uuid, part: Option<Uuid>) -> Outcome {
+    /// Arms the layout place tool with `device` (see [`ShellModel::act_place_layout`]); `by_key`: armed by a key, the
+    /// ghost starts at the start place of doc 12-3d §12.7, never under the pointer.
+    pub(super) fn place_layout_device(&mut self, device: Uuid, part: Option<Uuid>, by_key: bool) -> Outcome {
         // Off a panel page, the page of the face the device waits for opens first (its cabinet's door or plate).
         if self.panel_tables().is_none()
             && let Some(folio) = self.project_session().and_then(|s| s.layout_folio_for(device))
@@ -364,6 +365,7 @@ impl ShellModel {
             return self.refuse_with(text, key!("reason-no-unplaced-device"));
         }
         self.activate_tool(Box::new(LayoutPlaceTool::new(Some(device), part)));
+        self.tools.layout_measure = None;
         // The ghost floats at once: under the pointer when the canvas knows where it is, else at the grid cursor, else
         // at the start of the first rail it fits (on the plate's centre for a device that no rail takes); the canvas
         // takes the focus, so the arrows step it and Enter drops it (doc 16 §4.8's keyboard twin).
@@ -371,33 +373,267 @@ impl ShellModel {
             self.focus = Some(super::Focus::Canvas(g));
         }
         let canvas = self.canvas();
-        if let Some(at) = canvas.and_then(crate::canvas::CanvasModel::pointer) {
+        if by_key {
+            if let Some(at) = self.layout_start(&panel, device, part) {
+                let _ = self.send_tool(&CanvasEvent::CursorMove { at });
+            }
+        } else if let Some(at) = canvas.and_then(crate::canvas::CanvasModel::pointer) {
             let _ = self.send_tool(&CanvasEvent::PointerMove {
                 at,
                 mods: crate::tools::Mods::default(),
             });
         } else if let Some(at) = canvas
             .and_then(crate::canvas::CanvasModel::cursor)
-            .or_else(|| self.layout_start(&panel, device))
+            .or_else(|| self.layout_start(&panel, device, part))
         {
             let _ = self.send_tool(&CanvasEvent::CursorMove { at });
         }
         Outcome::Done
     }
 
-    /// Where a device armed from the keyboard floats first, as a sheet point: the clip point at the start of the first
-    /// rail (in carrier order) that the device fits, else the centre of the plate's usable area.
-    fn layout_start(&self, panel: &PanelTables, device: Uuid) -> Option<(i64, i64)> {
-        let u = panel.unplaced_device(device)?;
+    /// What waits for the face of the panel page shown (doc 12-3d §12.7), in the order of Unplaced devices: the devices
+    /// whose part goes on the face itself or on a rail of it, then the cable glands of a side, the top or the bottom.
+    pub fn waiting_here(&self) -> Vec<Waiting> {
+        let Some(t) = self.panel_tables() else {
+            return Vec::new();
+        };
+        let mut out: Vec<Waiting> = t
+            .unplaced
+            .iter()
+            .filter(|u| t.waits_here(u))
+            .map(|u| Waiting::Device(u.device, u.part))
+            .collect();
+        if !t.plate
+            && let Some(session) = self.project_session()
+        {
+            out.extend(session.waiting_glands(t.surface).into_iter().map(Waiting::Gland));
+        }
+        out
+    }
+
+    /// `layout.place_next {step?}` (Place next, the key of Place on a panel page; Tab and Shift+Tab while it floats):
+    /// floats the first thing that waits for this face (`step` 1 or −1: the one after or before the one floating) as its
+    /// row of Unplaced devices arms it, the ghost at its start place, Unplaced devices shown, the keys staying with the
+    /// page (doc 12-3d §12.7). With nothing waiting, said in words.
+    pub(crate) fn act_layout_place_next(&mut self, p: &Map<String, Value>) -> Outcome {
+        let step = p.get("step").and_then(Value::as_i64).unwrap_or(0).signum();
+        let Some(panel) = self.panel_tables() else {
+            return Outcome::refused(key!("reason-no-panel-page"));
+        };
+        let waiting = self.waiting_here();
+        let face = self
+            .project_session()
+            .and_then(|s| s.surface_kind_word(panel.surface))
+            .unwrap_or("plate");
+        if waiting.is_empty() {
+            let elsewhere = panel.unplaced.len();
+            let text = if elsewhere == 0 {
+                strings::format(key!("layout-nothing-waits"), &[face, &panel.location])
+            } else {
+                strings::format_counted(count_key!("layout-nothing-waits-here"), elsewhere, &[face])
+            };
+            return self.refuse_with(text, key!("reason-nothing-waits"));
+        }
+        // The one floating now, armed by this key.
+        let now = self
+            .tools
+            .layout_waiting
+            .filter(|_| matches!(self.tools.tool.name(), "layout_place" | "gland_place"))
+            .and_then(|w| waiting.iter().position(|x| *x == w));
+        let n = waiting.len();
+        let i = match (now, step) {
+            (Some(i), 0) => i,
+            (Some(i), s) if s > 0 => (i + 1) % n,
+            (Some(i), _) => (i + n - 1) % n,
+            (None, s) if s < 0 => n - 1,
+            (None, _) => 0,
+        };
+        let out = match waiting[i] {
+            Waiting::Device(device, part) => self.place_layout_device(device, part, true),
+            Waiting::Gland(cable) => {
+                let out = self.dispatch("tool.place_glands", &json!({ "cables": format!("id:{cable}") }));
+                if out == Outcome::Done
+                    && let Some(at) = self.gland_start(&panel, cable)
+                {
+                    let _ = self.send_tool(&CanvasEvent::PointerMove {
+                        at,
+                        mods: crate::tools::Mods {
+                            shift: true,
+                            ..crate::tools::Mods::default()
+                        },
+                    });
+                }
+                out
+            }
+        };
+        if out != Outcome::Done {
+            return out;
+        }
+        self.tools.layout_waiting = Some(waiting[i]);
+        // Unplaced devices shown with the row on the cursor; the keys stay with the page.
+        let _ = self.dispatch("navigator.show", &json!({"kind": "unplaced", "on": true}));
+        if let Some(g) = self.area.as_ref().map(|a| a.focused) {
+            self.focus = Some(super::Focus::Canvas(g));
+        }
+        Outcome::Done
+    }
+
+    /// Where a cable's gland armed by a key floats first, as a sheet point: beside the glands of its face placed
+    /// already, as its drop there snaps (`Session::gland_snap`), else 40 mm in from the datum corner.
+    fn gland_start(&self, panel: &PanelTables, cable: Uuid) -> Option<(i64, i64)> {
+        let session = self.project_session()?;
+        let at = session.gland_snap(panel.surface, cable, panel.from_measured((40_000_000, 40_000_000)));
+        Some(self.canvas()?.page().snapper.page_to_sheet(panel.to_page(at)))
+    }
+
+    /// `layout.measure {field, text}` (doc 12-3d §12.7 item 5): a measure typed for the floating ghost: `x` or `y`, its
+    /// centre from the face's datum, or `position`, along its rail from the rail's start, in millimetres. The ghost goes
+    /// there without snapping; a text that does not read, or a place the ghost cannot take, is said under the field and
+    /// nothing is placed until Enter takes a measure that can be.
+    pub(crate) fn act_layout_measure(&mut self, p: &Map<String, Value>) -> Outcome {
+        use crate::tools::layout::Place;
+        let field = match p.get("field").and_then(Value::as_str) {
+            Some("x") => "x",
+            Some("y") => "y",
+            Some("position") => "position",
+            _ => return failed(key!("error-bad-param"), &["field"]),
+        };
+        let text = p.get("text").and_then(Value::as_str).unwrap_or_default().to_owned();
+        let (Some(panel), Some(place)) = (
+            self.panel_tables(),
+            self.tools.tool.layout_gesture().and_then(|g| g.place().cloned()),
+        ) else {
+            return Outcome::refused(key!("reason-layout-no-ghost"));
+        };
+        let Some(mm) = ew_api::output::parse_mm(&text) else {
+            let why = strings::text(key!("layout-measure-unread")).to_owned();
+            self.tools.layout_measure = Some((field, text, Some(why)));
+            return Outcome::Done;
+        };
+        let surface = match place {
+            Place::Face((x, y)) => {
+                let m = match field {
+                    "x" => (mm, y),
+                    "y" => (x, mm),
+                    _ => return Outcome::refused(key!("reason-layout-no-ghost")),
+                };
+                panel.from_measured(m)
+            }
+            Place::Rail(rail, _) => {
+                let Some(c) = panel.carrier(rail) else {
+                    return Outcome::refused(key!("reason-layout-no-ghost"));
+                };
+                let Some(axis) = c.axis.filter(|_| field == "position") else {
+                    return Outcome::refused(key!("reason-layout-no-ghost"));
+                };
+                axis.point_at(c.from_start(mm))
+            }
+        };
+        let Some(at) = self
+            .canvas()
+            .map(|c| c.page().snapper.page_to_sheet(panel.to_page(surface)))
+        else {
+            return Outcome::refused(key!("reason-no-panel-page"));
+        };
+        // The measure as typed, without snapping.
+        let _ = self.send_tool(&CanvasEvent::PointerMove {
+            at,
+            mods: crate::tools::Mods {
+                shift: true,
+                ..crate::tools::Mods::default()
+            },
+        });
+        let why = self
+            .tools
+            .tool
+            .layout_gesture()
+            .and_then(crate::tools::layout::LayoutGesture::refusal)
+            .filter(|t| !t.is_empty());
+        self.tools.layout_measure = Some((field, text, why));
+        Outcome::Done
+    }
+
+    /// The tool options card's place while a layout ghost floats (doc 12-3d §12.7 item 4): the thing, its measures as
+    /// fields with their values (a typed one as typed), which has the keys, where they count from and why a typed one
+    /// cannot be; `None` while nothing floats.
+    pub fn layout_place_card(&self) -> Option<PlaceCard> {
+        use crate::tools::layout::Place;
+        let panel = self.panel_tables()?;
+        let g = self.tools.tool.layout_gesture()?;
+        let mm = |n: i128| ew_api::output::mm_words(n, panel.decimal_comma);
+        let typed = self.tools.layout_measure.as_ref();
+        let value = |field: &'static str, v: i128| match typed {
+            Some((f, text, _)) if *f == field => text.clone(),
+            _ => mm(v),
+        };
+        let (fields, from) = match g.place()? {
+            Place::Face((x, y)) => (
+                vec![
+                    ("x", key!("field-word-centre-x"), value("x", *x)),
+                    ("y", key!("field-word-centre-y"), value("y", *y)),
+                ],
+                strings::format(
+                    key!("layout-card-from"),
+                    &[&strings::render(&panel.datum_words)],
+                ),
+            ),
+            Place::Rail(rail, s) => {
+                let c = panel.carrier(*rail)?;
+                (
+                    vec![("position", key!("field-word-position"), value("position", *s))],
+                    strings::format(
+                        key!("layout-card-from-rail"),
+                        &[
+                            &strings::render(&c.label),
+                            &c.start_words.as_ref().map(strings::render).unwrap_or_default(),
+                        ],
+                    ),
+                )
+            }
+        };
+        Some(PlaceCard {
+            label: g.label().to_owned(),
+            fields,
+            from,
+            typing: typed.map(|(f, _, _)| *f),
+            error: typed.and_then(|(_, _, e)| e.clone()),
+        })
+    }
+
+    /// Where a device armed from the keyboard floats first, as a sheet point (doc 12-3d §12.7 item 3): the clip point at
+    /// the start of the first rail (in carrier order) that the device fits; for the face itself, to the right of the
+    /// device placed last there, on its centre and clear of it; else the centre of the face's usable area.
+    fn layout_start(&self, panel: &PanelTables, device: Uuid, part: Option<Uuid>) -> Option<(i64, i64)> {
+        let u = panel.unplaced_part(device, part)?;
+        // The free device placed last on the face (placements are made in time order).
+        let last = panel
+            .things
+            .iter()
+            .filter_map(|t| match (t.held, t.record) {
+                (ew_api::output::Held::Free, ew_api::output::ThingRecord::Placement(p)) => Some(p),
+                _ => None,
+            })
+            .max()
+            .and_then(|p| panel.placement(p.as_uuid()));
         let rail = panel.carriers.iter().find(|c| {
             c.axis.is_some()
                 && c.profile
                     .as_ref()
                     .is_some_and(|p| fits_rail(u.mount_kind.as_ref(), p) == Fit::Fits)
         });
-        let p = match rail.and_then(|c| c.axis) {
-            Some(axis) => axis.point_at(u.extent.clip),
-            None => {
+        let p = match (rail.and_then(|c| c.axis), last) {
+            (Some(axis), _) => axis.point_at(u.extent.clip),
+            (None, Some(last)) => {
+                let fp = last.footprint;
+                let half = u.size.map_or(10_000_000, |(w, _)| w / 2);
+                let grid = self.tools.layout_options.grid().max(1);
+                let x = i128::from(fp.max().x.0) + grid + half;
+                (
+                    (x + grid - 1).div_euclid(grid) * grid,
+                    (i128::from(fp.min().y.0) + i128::from(fp.max().y.0)) / 2,
+                )
+            }
+            (None, None) => {
                 let (us, vs): (Vec<i64>, Vec<i64>) = panel.usable.iter().copied().unzip();
                 let mid = |v: &[i64]| {
                     (i128::from(v.iter().copied().min().unwrap_or(0))
@@ -1123,6 +1359,29 @@ impl ShellModel {
         out
     }
 
+    /// Where the placement `id` stands and how many things still wait for the face, in words.
+    fn placed_said(&self, id: Uuid) -> Option<String> {
+        let panel = self.panel_tables()?;
+        let row = panel.placement(id)?;
+        let thing = panel.thing(id)?;
+        let mm = |n: i128| ew_api::output::mm_words(n, panel.decimal_comma);
+        let at = match (thing.centre, row.carrier.and_then(|c| panel.carrier(c))) {
+            (Some((x, y)), _) => strings::format(key!("layout-place-face"), &[&mm(x), &mm(y)]),
+            (None, Some(rail)) => strings::format(
+                key!("layout-place-rail"),
+                &[
+                    &strings::render(&rail.label),
+                    &mm(rail.from_start(i128::from(row.pose.0))),
+                ],
+            ),
+            (None, None) => return None,
+        };
+        Some(strings::format(
+            key!("layout-placed"),
+            &[&row.tag, &at, &self.waiting_here().len().to_string()],
+        ))
+    }
+
     /// How many wires of the cabinet of the page shown have a way that no longer holds (`Session::cabinet_due`); 0 off
     /// a panel page.
     pub(super) fn stale_ways(&self) -> usize {
@@ -1155,7 +1414,8 @@ impl ShellModel {
     /// The after-commit duty of a `layout.*` commit (at the end of its dispatch, the page read again): the live region
     /// says where the selected placement now is ("-102F1, rail 1 at 163 mm, no findings").
     pub(super) fn after_layout_commit(&mut self) {
-        // The placement a layout drop made is the selection, replacing it.
+        // The placement a layout drop made is the selection, replacing it; where it stands and what still waits is
+        // said (doc 12-3d §12.7: "-102S1 placed at X 370, Y 300 · 2 wait").
         if let Some(device) = self.tools.placed_device.take()
             && let Some(id) = self
                 .panel_tables()
@@ -1166,6 +1426,11 @@ impl ShellModel {
                 .apply(&SelectionChange::Replace(vec![EntityRef(id)]))
         {
             self.announce_selection();
+            self.tools.layout_measure = None;
+            if let Some(said) = self.placed_said(id) {
+                self.tools.layout_announce = false;
+                self.tools.announcement = Some(said);
+            }
         }
         if std::mem::take(&mut self.tools.layout_announce)
             && let Some(text) = self.layout_live_text()
@@ -1250,6 +1515,21 @@ impl ShellModel {
             ],
         ))
     }
+}
+
+/// The tool options card's place of a floating layout ghost ([`ShellModel::layout_place_card`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PlaceCard {
+    /// The thing: its tag.
+    pub label: String,
+    /// The measures: (field, its label's key, its value as shown or typed).
+    pub fields: Vec<(&'static str, Key<'static>, String)>,
+    /// Where they count from: "mm from the bottom-left corner", "mm along Rail 1 from its left end".
+    pub from: String,
+    /// The field typed into, which has the keys.
+    pub typing: Option<&'static str>,
+    /// Why the measure typed cannot be.
+    pub error: Option<String>,
 }
 
 /// The words of a stopped nudge: "Blocked by -102F2" for a neighbour's placement, "At the rail end" for the end.
