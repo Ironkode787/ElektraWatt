@@ -125,6 +125,26 @@ impl ShellModel {
         }
     }
 
+    /// The folio of the first page of the list `block` on show: the pages before the one on show that print the same
+    /// list are its earlier pages.
+    fn list_first_folio(&self, block: ew_api::output::Uuid) -> String {
+        let rows = self.page_rows();
+        let lang = strings::rule_language();
+        let same = |i: usize| {
+            rows.get(i).is_some_and(|r| {
+                r.generated
+                    && (self.project.as_ref())
+                        .and_then(|p| p.session.list_look(r.id, lang))
+                        .is_some_and(|l| l.block == block)
+            })
+        };
+        let mut first = self.page_index();
+        while first > 0 && same(first - 1) {
+            first -= 1;
+        }
+        rows.get(first).map(|r| r.folio.clone()).unwrap_or_default()
+    }
+
     /// The look of the list on show, its texts in the window's language: the list of a list page; else, with `legend`,
     /// the legend selected on its page; `None` otherwise.
     fn list_on_show(&self, legend: bool) -> Option<ListLook> {
@@ -321,7 +341,14 @@ impl ShellModel {
         } else {
             key!("toast-list-columns")
         };
-        let toast = strings::format(toast_key, &[self.current_folio().unwrap_or_default()]);
+        // A list is named by its first page, whichever of its continuation pages is on show (915, not 915.3): the
+        // change holds for the whole list. A legend by the page it stands on.
+        let folio = if legend {
+            self.current_folio().unwrap_or_default().to_owned()
+        } else {
+            self.list_first_folio(look.block)
+        };
+        let toast = strings::format(toast_key, &[&folio]);
         let Some(table) = p.get("columns").and_then(Value::as_array) else {
             return self.commit_look(COLUMNS, edits, toast);
         };

@@ -242,3 +242,29 @@ fn a_lists_form_row_reads_in_the_windows_language() {
         row.value
     );
 }
+
+/// List columns… on a continuation page of a list names the list by its first page: the change holds for the whole
+/// list. It named the continuation page ("The list 915.3 prints its columns as chosen").
+#[test]
+fn list_columns_on_a_continuation_page_names_the_list_by_its_first_page() {
+    let tmp = Tmp::new("list-cols-continued");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    let rows = s.page_rows();
+    let at = rows
+        .iter()
+        .position(|r| r.generated && r.folio.contains('.'))
+        .expect("a list that runs on over a continuation page");
+    let first = rows[..at]
+        .iter()
+        .rposition(|r| !r.folio.contains('.'))
+        .map(|i| rows[i].folio.clone())
+        .expect("its first page");
+    let folio = rows[at].folio.clone();
+    done(&mut s, "page.goto", json!({ "folio": folio }));
+    done(&mut s, "report_block.columns", json!({ "caption": "Our list" }));
+    let toast = common::toast(&s);
+    assert!(
+        toast.starts_with(&format!("The list {first} ")),
+        "{toast} (on {folio})"
+    );
+}
