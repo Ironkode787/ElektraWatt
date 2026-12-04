@@ -79,10 +79,28 @@ impl App {
         if !overlay && self.panel_keys(ctx, events) {
             return true;
         }
+        // Save from inside a text field (`file.save`'s chord, Ctrl+S): the field's text is taken first, then Save runs
+        // as its button does. A field of Parts' sheet has taken every key as it was typed; a Properties field takes its
+        // text as Enter does.
+        if !overlay && ctx.text_edit_focused() && self.save_chord(ctx) {
+            if self.properties.field_open() {
+                events.push(Event::Action("props.commit", serde_json::json!({})));
+            }
+            events.push(Event::Action("file.save", Value::Null));
+            return true;
+        }
         dialog_open
             || picker_open
             || (ctx.text_edit_focused() && !palette_open)
             || self.parts_widget_keys(ctx)
+    }
+
+    /// Whether `file.save`'s chord (Ctrl+S) was pressed, taken from the input when it was.
+    fn save_chord(&self, ctx: &egui::Context) -> bool {
+        self.bindings
+            .iter()
+            .filter(|b| b.action == "file.save" && !b.physical)
+            .any(|b| ctx.input_mut(|i| crate::keys::take_chord(i, &b.shortcut)))
     }
 
     /// Whether a widget of Parts has the keys and a key that moves in it or presses it is pressed (an arrow, Enter,

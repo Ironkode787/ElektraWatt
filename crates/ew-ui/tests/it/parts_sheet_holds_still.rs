@@ -129,3 +129,42 @@ fn ready_for_stands_while_the_front_picture_comes() {
     assert_eq!(heights(&d, &[first]), before, "the front came in its box");
     d.shell_mut().shutdown();
 }
+
+/// Ctrl+S with the cursor in a field of the sheet saves the part, the text typed in it with it (doc 07 §5.4). It did
+/// nothing until the person clicked outside the field.
+#[test]
+fn ctrl_s_in_a_field_saves_the_part() {
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    new_part(&mut d, "device");
+    let at = d.find("Description").expect("the Description field");
+    d.input(&Input::Click {
+        at,
+        button: egui::PointerButton::Primary,
+        mods: egui::Modifiers::NONE,
+    });
+    d.input(&Input::Type {
+        text: "Relay".to_owned(),
+    });
+    d.input(&Input::Key {
+        key: Some(egui::Key::S),
+        mods: egui::Modifiers {
+            ctrl: true,
+            command: true,
+            ..egui::Modifiers::NONE
+        },
+        repeat: 1,
+    });
+    d.settle();
+    let open = d
+        .shell_mut()
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .map(|o| (o.changed, o.sheet.text("description").to_owned()));
+    assert_eq!(
+        open,
+        Some((false, "Relay".to_owned())),
+        "saved with what was typed"
+    );
+    d.shell_mut().shutdown();
+}
