@@ -608,3 +608,29 @@ pub fn own_breaker(s: &ew_api::Session, amps: &str) -> (String, serde_json::Valu
         serde_json::json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
     (id.to_string(), doc)
 }
+
+/// The numbers the program gave that more than one wire prints (doc 08 §5.1: a counter is held once on its page; a file
+/// may hold a number of its own twice), and the wires drawn on a page that are no core and print none: both empty where
+/// every wire is numbered once.
+pub fn wire_numbers_twice_or_missing(s: &Session) -> (Vec<String>, usize) {
+    let q = s.query();
+    let numbers = q.get::<ew_derive::WireNumbers>(());
+    let mut seen: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let drawn: std::collections::BTreeSet<_> = ew_derive::drawing_order(&q)
+        .into_iter()
+        .filter(|d| d.numbered_page().is_some())
+        .map(|d| d.wire)
+        .collect();
+    let mut missing = 0;
+    for w in &numbers.wires {
+        match &w.number {
+            Some(n) if n.counter.is_some() => *seen.entry(n.label.clone()).or_default() += 1,
+            Some(_) => {}
+            None => missing += usize::from(drawn.contains(&w.wire)),
+        }
+    }
+    (
+        seen.into_iter().filter(|(_, n)| *n > 1).map(|(l, _)| l).collect(),
+        missing,
+    )
+}

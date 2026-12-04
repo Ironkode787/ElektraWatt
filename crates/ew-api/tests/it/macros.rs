@@ -768,3 +768,39 @@ fn a_page_macro_of_a_device_on_two_pages_derives_what_its_source_derives() {
         );
     }
 }
+
+/// A macro inserted twice on one page brings new wires (doc 08 §5.3): each takes a number of the page once, none
+/// printed twice, none left without one.
+#[test]
+fn a_macro_inserted_twice_numbers_each_wire_once() {
+    let (_root, t, lib) = user_library("ew-api-mc-numbers");
+    let mut s = sample(Some(t));
+    let saved = s.save_macro(lib, &psu_spec(&s)).unwrap();
+    let p106 = add_folio_106(&mut s);
+    let g = ew_units::Grid::QET_10PX;
+    for (n, (x, y)) in [(20, 20), (20, 60)].into_iter().enumerate() {
+        let cmd = s
+            .insert_macro(
+                &saved.reference,
+                &InsertAt {
+                    page: p106,
+                    at: Some(ew_units::Pt2::new(g.at(x).unwrap(), g.at(y).unwrap())),
+                    orient: ew_units::Orient2::R0,
+                },
+                &MacroValues::default(),
+                Uuid::from_u128(INSTANCE.as_u128() + n as u128 + 1),
+            )
+            .unwrap();
+        commit(&mut s, &cmd);
+    }
+    let on_106 = s
+        .wire_numbers()
+        .into_iter()
+        .filter(|(_, n)| n.starts_with("106."))
+        .count();
+    assert!(
+        on_106 >= 2,
+        "the two insertions' wires are numbered on 106: {on_106}"
+    );
+    assert_eq!(common::wire_numbers_twice_or_missing(&s), (Vec::new(), 0));
+}

@@ -618,3 +618,19 @@ fn synthetic_import_matches_the_tables_folios_101_and_102() {
 
     check_or_bless(&listing(&fx, &tables, &import));
 }
+
+/// A QElectroTech import (doc 08 §5.5): the file's numbers are numbers of their own, every other wire drawn on a page
+/// takes the next free number of its page, and no number the program gives is printed twice.
+#[test]
+fn an_import_numbers_every_wire_once() {
+    let fx = build();
+    let library = StarterLibrary::from_dir(&repo().join("content")).expect("the starter content");
+    let imported = import_qet("synthetic.qet", fx.text.clone().into_bytes(), &library)
+        .expect("the import reads the file");
+    let session = imported.session.as_ref().expect("the import opens");
+    assert!(!session.wire_numbers().is_empty(), "its wires are numbered");
+    assert_eq!(
+        crate::common::wire_numbers_twice_or_missing(session),
+        (Vec::new(), 0)
+    );
+}
