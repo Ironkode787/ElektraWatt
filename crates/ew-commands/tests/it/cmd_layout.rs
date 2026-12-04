@@ -37,6 +37,8 @@ const ITEM_MCB_WIDE: u128 = 0xd006;
 const ITEM_ACC: u128 = 0xd007;
 const ITEM_G_RAIL: u128 = 0xd008;
 const ITEM_LABEL: u128 = 0xd009;
+/// A TS 35 part that gives no width or height.
+const ITEM_MCB_UNSIZED: u128 = 0xd00a;
 
 /// The enclosure device (-UC1), its plate child, two MCBs, a G-rail device, a second enclosure device (-UC20, no
 /// plate child) and an empty location.
@@ -84,6 +86,14 @@ fn copies() -> Vec<LibCopy<Part>> {
         device(ITEM_ACC, mech(MountKind::OnParent, 9, 45)),
         device(ITEM_G_RAIL, mech(MountKind::Ts32, 12, 60)),
         device(ITEM_LABEL, mech(MountKind::None, 20, 10)),
+        device(
+            ITEM_MCB_UNSIZED,
+            MechData {
+                width: None,
+                height: None,
+                ..mech(MountKind::Ts35x7_5, 18, 90)
+            },
+        ),
     ]
 }
 
@@ -1037,4 +1047,19 @@ fn two_neighbours_that_both_grow_stand_side_by_side() {
         b + 18 + 9,
         "-K4 stands after -K1 and keeps its own growth"
     );
+}
+
+/// A part that gives no width moves nothing: its size is unknown, so the rail neither keeps its edge for it nor
+/// makes room (as a strip whose size is unknown pushes nothing).
+#[test]
+fn a_part_without_a_width_moves_nothing() {
+    let Layout { mut e, rail, .. } = layout();
+    let (k1, k4) = k1_and_k4(&mut e, rail);
+    let (a, b) = (s_mm(&e, k1), s_mm(&e, k4));
+    replace_k1(&mut e, ITEM_MCB_UNSIZED, Default::default());
+    assert_eq!(
+        get(&e, k1).unwrap().part,
+        Some(PartRef::new(copy_id(ITEM_MCB_UNSIZED)))
+    );
+    assert_eq!((s_mm(&e, k1), s_mm(&e, k4)), (a, b));
 }

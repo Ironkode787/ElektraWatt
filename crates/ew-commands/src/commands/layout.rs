@@ -1835,7 +1835,8 @@ type Changed = (Id<Placement>, RailExtent, RailExtent);
 /// after it by the difference, by the cascade a growing strip uses: free space first, a locked item stops it, past the
 /// rail's end the positions are written all the same (EW-LAY-010 says so). The changed placements of one rail are laid
 /// in rail order, so that a neighbour that grows too keeps the place the push gave it. A narrower part moves nothing
-/// else; on a surface nothing moves. Whether it changed anything (idempotent: a changed placement's pose is computed from the snapshot before the
+/// else; a size unknown before or after moves nothing (as a strip of unknown size pushes nothing); on a surface nothing
+/// moves. Whether it changed anything (idempotent: a changed placement's pose is computed from the snapshot before the
 /// transaction, the others' from where the transaction holds them).
 pub(crate) fn follow_device_parts(
     tx: &mut TxBuilder<'_>,
@@ -1861,6 +1862,12 @@ pub(crate) fn follow_device_parts(
             .map(|r| r.copy)
             .or_else(|| d.parts.first().map(|u| u.part.copy))?;
         q.parts().get(copy)?.item.mech.as_ref()?.mount_kind.clone()
+    };
+    let known = |q: &Q, p: Id<Placement>| {
+        q.get::<PlacementGeometry>(p)
+            .as_ref()
+            .as_ref()
+            .is_some_and(|g| !g.unknown)
     };
     // The placements whose extent along their rail changed, by rail: each with its extent before and now.
     let mut on_rails: BTreeMap<Id<Carrier>, Vec<Changed>> = BTreeMap::new();
@@ -1893,6 +1900,9 @@ pub(crate) fn follow_device_parts(
                 continue;
             }
             if Quarter::of(row.pose.q) != Some(Quarter::NONE) || row.pose.q != was.pose.q {
+                continue;
+            }
+            if !known(&qb, p) || !known(&qn, p) {
                 continue;
             }
             let ext_was = rail_extent(&qb, &was_dev, was.part.as_ref(), false);

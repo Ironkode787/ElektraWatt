@@ -9,7 +9,7 @@
 //! - **Effect.** [`crate::commands::layout::follow_device_parts`]: where one copy left and one joined, the placements
 //!   that named the one name the other; on a rail a part the rail no longer takes is unplaced, a changed footprint keeps
 //!   its edge towards the rail's start, and a wider one pushes the items after it by the cascade of a growing strip.
-//!   The changed devices of one rail are laid together, in rail order.
+//!   The changed devices of one rail are laid together, in rail order; a size unknown before or after moves nothing.
 //!
 //! Idempotent: a changed placement's pose is computed from the base snapshot, the others' from where the transaction
 //! holds them, and a placement that follows names the copy the device uses.
