@@ -394,7 +394,7 @@ pub(super) fn as_it_will_be(ui: &mut Ui, shown: &ImportSet) {
             }
         });
     ui.add_space(t.space_4);
-    super::ready_for(
+    super::pictures::ready_for(
         ui,
         &strings::format(key!("parts-set-ready-for"), &[&row.number]),
         &shown.ready,
