@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-04T14:58:35Z\n"
+"POT-Creation-Date: 2026-12-04T15:16:24Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -6036,20 +6036,25 @@ msgid ""
 "step that one **Undo** takes back; a part only in this project changes in "
 "place. The message says what was saved and which devices use it (\"CON-18-24 "
 "is saved in My parts. This project has the change: -103Q1 uses it.\"), the "
-"heading reads **Saved**, and nothing waits. **Discard** drops what you typed."
+"heading reads **Saved**, and nothing waits. **Discard** drops what you "
+"typed. **Ctrl+S** does the same while the part has changes (the app menu "
+"reads **Save part**); with nothing changed it saves the project."
 msgstr ""
 
-#: src/how-to/own-parts.md:111
+#: src/how-to/own-parts.md:113
 msgid ""
 "Where the change alters what is drawn or connected (a pin that goes or takes "
 "another name on a device that uses the part, a box drawn anew, a socket a "
 "bus line ends at), **Save** asks first, in the middle of the window: \"Save "
 "CON-18-24 and change -103Q1?\", with what changes on the pages, in the part "
 "(\"Interface X1: 8 ports → 6 ports\") and on the lists. **Save and change "
-"-103Q1** saves and changes in one step; **Cancel** writes nothing."
+"-103Q1** saves and changes in one step; **Cancel** writes nothing. Where the "
+"project cannot take the change (a pin that goes while a wire is on it), the "
+"question says so in red, naming the device, the pin and the wire, and its "
+"button stays grey: nothing is saved until the wire is moved or the pin kept."
 msgstr ""
 
-#: src/how-to/own-parts.md:115
+#: src/how-to/own-parts.md:119
 msgid ""
 "A device already drawn follows the correction: its box shows the pins and "
 "sockets the part still has, and its bus port keeps its bus, role and "
@@ -6061,7 +6066,7 @@ msgid ""
 "drawn anew and its page."
 msgstr ""
 
-#: src/how-to/own-parts.md:121
+#: src/how-to/own-parts.md:125
 msgid ""
 "A part only in this project has **Keep in my parts** in the bar: it is "
 "written into My parts with the parts only in this project that it names (its "
@@ -6075,17 +6080,17 @@ msgid ""
 "keeps its copy. **Back** returns to where you came from."
 msgstr ""
 
-#: src/how-to/own-parts.md:128
+#: src/how-to/own-parts.md:132
 msgid "Bring parts in from a file"
 msgstr ""
 
-#: src/how-to/own-parts.md:130
+#: src/how-to/own-parts.md:134
 msgid ""
 "**Import** in the bar of Parts reads a file of parts; **File ▸ Import…** "
 "goes on to Parts for one too."
 msgstr ""
 
-#: src/how-to/own-parts.md:132
+#: src/how-to/own-parts.md:136
 msgid ""
 "**A table** (CSV or Excel), such as a maker's list or a family of your own "
 "parts: Parts shows **Which column is what**, each column of the file with "
@@ -6109,7 +6114,7 @@ msgid ""
 "read the same way."
 msgstr ""
 
-#: src/how-to/own-parts.md:145
+#: src/how-to/own-parts.md:149
 msgid ""
 "**An EPLAN parts file** (an EDZ, or a parts XML): before the first EDZ of a "
 "session a notice says that the EPLAN Data Portal's terms restrict its data "
@@ -6118,20 +6123,20 @@ msgid ""
 "the changed fields before anything changes."
 msgstr ""
 
-#: src/how-to/own-parts.md:148
+#: src/how-to/own-parts.md:152
 msgid ""
 "**An outline drawing** (DXF) gives the open part its front outline, as "
 "**Import outline…** does."
 msgstr ""
 
-#: src/how-to/own-parts.md:149
+#: src/how-to/own-parts.md:153
 msgid ""
 "**A symbol file**, on the **Symbols** shelf or on the drawing: a "
 "QElectroTech element, an EPLAN symbol file or a DXF drawing opens as a "
 "drawing of your own."
 msgstr ""
 
-#: src/how-to/own-parts.md:152
+#: src/how-to/own-parts.md:156
 msgid ""
 "What a table or a parts file brings stands in the list as **This import**: "
 "each row **new**, **changed**, **the same** as the part in My parts, or "
@@ -6147,31 +6152,31 @@ msgid ""
 "**Discard** drops the set."
 msgstr ""
 
-#: src/how-to/own-parts.md:161
+#: src/how-to/own-parts.md:165
 msgid "Change many parts at once"
 msgstr ""
 
-#: src/how-to/own-parts.md:163
+#: src/how-to/own-parts.md:167
 msgid ""
 "In the list of Parts, hold **Ctrl** and click each part to take it in or out "
 "of the selection, or hold **Shift** and click to take the rows from the open "
 "part to that one."
 msgstr ""
 
-#: src/how-to/own-parts.md:165
+#: src/how-to/own-parts.md:169
 msgid ""
 "The sheet shows the fields the parts share: a value they all have, or "
 "**mixed** under a field they differ in. Where they have the same pins, the "
 "**Connections** table's cells are there too (\"Pin 1 · Clamp\")."
 msgstr ""
 
-#: src/how-to/own-parts.md:167
+#: src/how-to/own-parts.md:171
 msgid ""
 "Type a value: it goes to all of them. A field you leave **mixed** stays as "
 "each part has it."
 msgstr ""
 
-#: src/how-to/own-parts.md:168
+#: src/how-to/own-parts.md:172
 msgid ""
 "**Save** saves each part as its next version in My parts and brings the open "
 "project's copies to them in one step, which one **Undo** takes back in the "
@@ -6179,7 +6184,7 @@ msgid ""
 "connected, **Save** asks first, as for one part."
 msgstr ""
 
-#: src/how-to/own-parts.md:172
+#: src/how-to/own-parts.md:176
 msgid ""
 "A starter part among them is not yours to change: a line names it, and "
 "**Make my own from** it starts a part of your own from it. Where parts only "
@@ -6188,7 +6193,7 @@ msgid ""
 "them."
 msgstr ""
 
-#: src/how-to/own-parts.md:176
+#: src/how-to/own-parts.md:180
 msgid ""
 "**Export** in the bar of Parts writes the selected parts, or the open one, "
 "as a table (CSV, or Excel for a name ending in `.xlsx`), one column per "
@@ -6199,18 +6204,18 @@ msgid ""
 "**the same**."
 msgstr ""
 
-#: src/how-to/own-parts.md:181
+#: src/how-to/own-parts.md:185
 msgid "A device that is a box with pins"
 msgstr ""
 
-#: src/how-to/own-parts.md:183
+#: src/how-to/own-parts.md:187
 msgid ""
 "A circuit protector, a power supply, a drive: a device the program has no "
 "symbol for is drawn as a box with its pins on the edges. The part says which "
 "pins it has and where they stand."
 msgstr ""
 
-#: src/how-to/own-parts.md:186
+#: src/how-to/own-parts.md:190
 msgid ""
 "Under **On the schematic**, **Pins** lists the part's pins, each with its "
 "name and the potential it carries. **Add pin** adds one, the cross at a "
@@ -6219,7 +6224,7 @@ msgid ""
 "symbol takes that symbol's connections: the group lists them and says so."
 msgstr ""
 
-#: src/how-to/own-parts.md:190
+#: src/how-to/own-parts.md:194
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -6227,7 +6232,7 @@ msgid ""
 "part](../reference/symbol-editor.md#the-box-of-a-part))."
 msgstr ""
 
-#: src/how-to/own-parts.md:193
+#: src/how-to/own-parts.md:197
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -6240,18 +6245,18 @@ msgid ""
 "left and right sides are horizontal."
 msgstr ""
 
-#: src/how-to/own-parts.md:199
+#: src/how-to/own-parts.md:203
 msgid ""
 "To change the box of a device already drawn, choose **Arrange its box…** in "
 "its menu. Where boxes of the part are drawn already, Save asks first and "
 "names each box it draws anew, and **Save and change** redraws them."
 msgstr ""
 
-#: src/how-to/own-parts.md:202
+#: src/how-to/own-parts.md:206
 msgid "A part drawn with your own symbol"
 msgstr ""
 
-#: src/how-to/own-parts.md:204
+#: src/how-to/own-parts.md:208
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -6262,7 +6267,7 @@ msgid ""
 "symbol](../reference/symbol-editor.md))."
 msgstr ""
 
-#: src/how-to/own-parts.md:209
+#: src/how-to/own-parts.md:213
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "
