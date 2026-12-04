@@ -1404,14 +1404,19 @@ impl ShellModel {
         out
     }
 
-    /// Where the placement `id` stands and how many things still wait for the face, in words.
+    /// Where the placement `id` stands and how many things still wait for the face, in words ("-102S1 placed on the
+    /// door at X 370, Y 300 · 2 wait", doc 12-3d §12.7).
     fn placed_said(&self, id: Uuid) -> Option<String> {
         let panel = self.panel_tables()?;
         let row = panel.placement(id)?;
         let thing = panel.thing(id)?;
         let mm = |n: i128| ew_api::output::mm_words(n, panel.decimal_comma);
+        let face = self
+            .project_session()
+            .and_then(|s| s.surface_kind_word(panel.surface))
+            .unwrap_or("plate");
         let at = match (thing.centre, row.carrier.and_then(|c| panel.carrier(c))) {
-            (Some((x, y)), _) => strings::format(key!("layout-place-face"), &[&mm(x), &mm(y)]),
+            (Some((x, y)), _) => strings::format(key!("layout-place-face"), &[face, &mm(x), &mm(y)]),
             (None, Some(rail)) => strings::format(
                 key!("layout-place-rail"),
                 &[
@@ -1421,9 +1426,10 @@ impl ShellModel {
             ),
             (None, None) => return None,
         };
-        Some(strings::format(
-            key!("layout-placed"),
-            &[&row.tag, &at, &self.waiting_here().len().to_string()],
+        Some(strings::format_counted(
+            count_key!("layout-placed"),
+            self.waiting_here().len(),
+            &[&row.tag, &at],
         ))
     }
 

@@ -1787,7 +1787,7 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
     assert_eq!(centre, Some((370 * i128::from(MM), 300 * i128::from(MM))));
     assert_eq!(
         shell.tool_announcement(),
-        Some(format!("{first} placed at X 370, Y 300 · 2 wait").as_str())
+        Some(format!("{first} placed on the door at X 370, Y 300 · 2 wait").as_str())
     );
     assert_eq!(
         shell.status_note(),
@@ -1812,6 +1812,13 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
     assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);
     done(&mut shell, "layout.measure", json!({"field": "x", "text": "500"}));
     done(&mut shell, "canvas.activate", json!({}));
+    assert!(
+        shell
+            .tool_announcement()
+            .is_some_and(|s| s.ends_with("· nothing more waits here")),
+        "{:?}",
+        shell.tool_announcement()
+    );
     assert!(
         panel(&shell)
             .unplaced

@@ -55,9 +55,19 @@ layout-moved-things = { $p0 } mm { $p1 } verschoven: { $p2 }.
 layout-drag-readout = dx { $p0 } · dy { $p1 } mm
 layout-chip-face = { $p0 } · X { $p1 } · Y { $p2 }
 layout-chip-rail = { $p0 } · { $p1 } op { $p2 }
-layout-placed = { $p0 } geplaatst op { $p1 } · { $p2 } wachten nog
-layout-place-rail = { $p0 } op { $p1 }
-layout-place-face = X { $p0 }, Y { $p1 }
+layout-placed = { $p0 ->
+        [0] { $p1 } geplaatst { $p2 } · hier wacht niets meer
+        [one] { $p1 } geplaatst { $p2 } · er wacht nog 1
+       *[other] { $p1 } geplaatst { $p2 } · er wachten nog { $p0 }
+    }
+layout-place-rail = op { $p0 } bij { $p1 }
+layout-place-face = { $p0 ->
+        [door] in de deur
+        [plate] op de plaat
+        [top] op de bovenkant
+        [bottom] op de onderkant
+       *[other] op de zijwand
+    } bij X { $p1 }, Y { $p2 }
 layout-card-place = { $p0 } plaatsen
 layout-card-from-rail = mm langs { $p0 } vanaf het { $p1 }
 layout-card-from = mm vanaf de hoek { $p0 }

@@ -55,9 +55,19 @@ layout-moved-things = Moved { $p0 } mm { $p1 }: { $p2 }.
 layout-drag-readout = dx { $p0 } · dy { $p1 } mm
 layout-chip-face = { $p0 } · X { $p1 } · Y { $p2 }
 layout-chip-rail = { $p0 } · { $p1 } at { $p2 }
-layout-placed = { $p0 } placed at { $p1 } · { $p2 } wait
-layout-place-rail = { $p0 } at { $p1 }
-layout-place-face = X { $p0 }, Y { $p1 }
+layout-placed = { $p0 ->
+        [0] { $p1 } placed { $p2 } · nothing more waits here
+        [one] { $p1 } placed { $p2 } · 1 waits
+       *[other] { $p1 } placed { $p2 } · { $p0 } wait
+    }
+layout-place-rail = on { $p0 } at { $p1 }
+layout-place-face = on the { $p0 ->
+        [door] door
+        [plate] plate
+        [top] top
+        [bottom] bottom
+       *[other] side
+    } at X { $p1 }, Y { $p2 }
 layout-card-place = Place { $p0 }
 layout-card-from-rail = mm along { $p0 } from its { $p1 }
 layout-card-from = mm from the { $p0 } corner
