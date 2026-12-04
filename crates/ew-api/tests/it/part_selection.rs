@@ -504,6 +504,10 @@ fn another_part_is_planned_before_it_is_chosen() {
         "{layout:?}"
     );
     assert!(plan.crowded, "others move: {layout:?}");
+    // What moves leaves the ways of its wires stale, and the wire metres approximate, until Route: said before.
+    let wires: Vec<&str> = plan.wires.iter().map(|t| t.key()).collect();
+    assert!(wires.contains(&"replace-ways-stale"), "{wires:?}");
+    assert!(plan.lengths.is_some(), "the wire metres are approximate");
     let (gone, come, changed) = &plan.bom;
     let all: Vec<String> = gone
         .iter()

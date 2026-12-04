@@ -300,6 +300,11 @@ error-part-tech-twice = { $p0 } is given twice
 replace-moves = { $p0 } move up to { $p1 } along the rail, to make room.
 replace-leaves-rail = { $p0 } leaves its rail: it waits among the unplaced devices, the rest untouched.
 replace-layout-same = Nothing on the layout moves.
+replace-ways-stale = { $count ->
+        [one] The way of 1 wire no longer holds where items move: Route gives it a new one.
+       *[many] The ways of { $n } wires no longer hold where items move: Route gives them new ones.
+    }
+replace-lengths-approximate = The wire metres of the lists are approximate until Route lays the ways again.
 part-bom-cell = { $p0 } { $p1 }
 part-bom-between = {" · "}
 part-bom-change = { $p0 }: { $p1 } → { $p2 }

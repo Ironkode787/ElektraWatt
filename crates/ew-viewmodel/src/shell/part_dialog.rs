@@ -456,7 +456,7 @@ impl ShellModel {
             );
         }
         let (removed, added, changed) = &plan.bom;
-        let lists = [
+        let mut lists = [
             removed
                 .iter()
                 .map(|r| strings::format(key!("part-card-removed"), &[&strings::render(r)]))
@@ -471,6 +471,8 @@ impl ShellModel {
                 .collect(),
         ]
         .concat();
+        // Where ways no longer hold, the wire metres are approximate until Route (doc 07 §5.11, part 4).
+        lists.extend(plan.lengths.as_ref().map(strings::render));
         Some(ReplaceWords {
             stands,
             values,

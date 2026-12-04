@@ -4,10 +4,14 @@
 //! Another part for a device (doc 07 §5.11, doc 12 §3.5): what a choice of the part dialog would change, planned on a
 //! throwaway engine as [`Session::update_from_library`] is, so that the dialog shows it beside the list before anything
 //! is chosen: the values that differ now and then, what moves on the layout or leaves it, the wires whose size or colour
-//! follows another value (the command's own notices, with their reason), and the parts list's lines.
+//! follows another value (the command's own notices, with their reason), the wires whose ways no longer hold where
+//! items move, and the parts list's lines.
 
+use std::collections::BTreeSet;
+
+use ew_derive::layout::{CabinetWire, RouteStatus, cabinet_wires, route_status};
 use ew_ids::Id;
-use ew_schema::{CarrierRef, Device, Placement};
+use ew_schema::{CarrierRef, Connection, Device, LayoutSpace, Placement};
 use serde_json::Value;
 
 use crate::part_offers::{PartPick, PartTarget};
@@ -40,8 +44,11 @@ pub struct ReplacePlan {
     /// Whether making room moves other items on the rail: the dialog then offers to take the device off its rail
     /// instead.
     pub crowded: bool,
-    /// The wires whose size or colour the change gives another value, with the reason (the command's notices).
+    /// The wires whose size or colour the change gives another value, with the reason (the command's notices); then, where
+    /// items move, how many wires' ways no longer hold until Route, in the words of EW-LAY-011.
     pub wires: Vec<crate::Text>,
+    /// Where ways no longer hold: that the wire metres of the lists are approximate until Route.
+    pub lengths: Option<crate::Text>,
     /// The component parts list's rows that go, come and change, as the part card words them.
     pub bom: (Vec<crate::Text>, Vec<crate::Text>, Vec<crate::Text>),
 }
@@ -100,7 +107,12 @@ impl Session {
             _ => None,
         };
         let (layout, crowded) = layout_changes(&q, &after, devices);
-        let wires = preview.outcome().notices.clone();
+        let mut wires = preview.outcome().notices.clone();
+        // The ways a move leaves stale, read from the same preview the command makes.
+        let stale = stale_ways(&after).difference(&stale_ways(&q)).count();
+        if stale > 0 {
+            wires.push(crate::package::counted(key!("replace-ways-stale"), stale));
+        }
         Some(ReplacePlan {
             command,
             values,
@@ -108,9 +120,22 @@ impl Session {
             layout,
             crowded,
             wires,
+            lengths: (stale > 0).then(|| text!("replace-lengths-approximate")),
             bom: crate::part_editor::bom_changes(&q, &after),
         })
     }
+}
+
+/// The routed wires of every cabinet of `q` whose stored way no longer holds (doc 12 §8.5, as EW-LAY-011 reads it).
+fn stale_ways(q: &ew_derive::Q) -> BTreeSet<Id<Connection>> {
+    q.table::<LayoutSpace>()
+        .iter()
+        .flat_map(|(space, _)| cabinet_wires(q, space))
+        .filter(|(r, kind)| {
+            *kind == CabinetWire::Routed && matches!(route_status(q, &r.wire), RouteStatus::Stale { .. })
+        })
+        .map(|(r, _)| r.wire.id)
+        .collect()
 }
 
 /// What a change from `before` to `after` does on the layout around the `devices`' placements: each other item of their

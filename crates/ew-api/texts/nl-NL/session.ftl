@@ -288,6 +288,11 @@ error-part-tech-twice = { $p0 } is twee keer opgegeven
 replace-moves = { $p0 } schuiven tot { $p1 } op over de rail, om plaats te maken.
 replace-leaves-rail = { $p0 } verlaat zijn rail: het wacht bij de ongeplaatste apparaten, de rest blijft staan.
 replace-layout-same = Op de layout verschuift niets.
+replace-ways-stale = { $count ->
+        [one] De loop van 1 draad klopt niet meer waar iets verschuift: Routeren geeft een nieuwe.
+       *[many] De lopen van { $n } draden kloppen niet meer waar iets verschuift: Routeren geeft nieuwe.
+    }
+replace-lengths-approximate = De draadmeters van de lijsten zijn bij benadering tot Routeren de lopen opnieuw legt.
 part-bom-cell = { $p0 } { $p1 }
 part-bom-between = {" · "}
 part-bom-change = { $p0 }: { $p1 } → { $p2 }

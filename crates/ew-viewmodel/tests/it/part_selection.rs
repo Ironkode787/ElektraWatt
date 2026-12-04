@@ -813,6 +813,14 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         "{:?}",
         w.values
     );
+    // The items it moves leave their wires' ways stale and the metres approximate, said in words before the choice.
+    assert!(
+        w.wires.iter().any(|l| l.contains("no longer hold where items move"))
+            && w.lists.iter().any(|l| l.contains("approximate until Route")),
+        "{:?} {:?}",
+        w.wires,
+        w.lists
+    );
     assert!(ew_viewmodel::strings::set_locale("nl"));
     let dutch = s.part_replace_words(mcb3).expect("what follows").lists.join(" ");
     assert!(ew_viewmodel::strings::set_locale("en"));

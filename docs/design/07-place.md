@@ -607,9 +607,11 @@ recently used parts are scopes beside All, In this project and My parts.
    made. No Replace leaves a placement that names a part its device no longer has.
 3. **Wires:** the wires whose size or colour changes, counted and named, with the reason ("7 wires behind -102F1
    become 1 mm² (now 2.5 mm²): they are protected at 10 A, by the project's current table"), and what the
-   workshop stock lacks for them.
+   workshop stock lacks for them; where items move, how many wires' ways no longer hold until Route, in the words of
+   EW-LAY-011, read from the same preview the command makes.
 4. **Lists:** the lines of the parts list and of the consumables that go, come or change; the pieces of the new
-   part that wait to be placed; the accessory choices that are dropped.
+   part that wait to be placed; the accessory choices that are dropped; where ways no longer hold, that the wire
+   metres are approximate until Route.
 
 **Replace** (Enter; it reads **Choose** for a device that has no part yet) is the one Apply: one undo step for the
 parts, the placements and the neighbours that move, and a toast that says what was done, with Undo. Cancel changes nothing. For a device that had no part and stands on no
