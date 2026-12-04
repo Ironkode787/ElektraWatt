@@ -314,9 +314,11 @@ impl Session {
                 p.description.set_neutral(format!("{series} {reads}").trim());
             }
         }
-        // A plug (an accessory with a bus interface) is no device drawn by its port: it has no template.
+        // A plug (an accessory with a bus interface) is no device drawn by its port: it has no template. A part with
+        // pins of its own is drawn by them (its box, its pieces, its levels), never by its port.
         let first_port = p.sections.bus.as_ref().and_then(|b| b.ports.first());
         if p.function_template.is_empty()
+            && draft.pins.is_empty()
             && p.kind != ew_schema::PartKind::Accessory
             && let Some(def) = first_port.and_then(|port| port_fndef(&port.bus))
         {

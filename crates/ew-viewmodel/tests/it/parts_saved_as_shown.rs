@@ -1,0 +1,233 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Save in Parts keeps what the sheet showed (doc 07 §5.4, §5.6): a part of his own, made in the window for every way a
+//! part is drawn (a symbol he drew, its pieces, a box with its pins, a PLC card) and each with a network port as well,
+//! is saved, opened again and placed on every page it is for: On the schematic reads as it did before Save, and the
+//! Place tool places it on the schematic page and, with a port, on the bus page.
+
+use crate::common::{Tmp, cursor, done, grid_point, tables};
+use ew_viewmodel::ew_api::library::LibraryTiers;
+use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
+use serde_json::json;
+
+/// A shell on a new project, the person's user folder (My parts) under `tmp`.
+fn project(tmp: &Tmp) -> ShellModel {
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut s = ShellModel::new(Mode::Headless, tmp.config().with_libraries(Some(mine)));
+    done(
+        &mut s,
+        "file.new",
+        json!({"dir": tmp.0.join("p.ew"), "template": "builtin"}),
+    );
+    s
+}
+
+/// A schematic page `folio` of the 4 mm grid and a bus page `folio + 1`, for one part each.
+fn pages(s: &mut ShellModel, folio: u32) {
+    done(
+        s,
+        "command.run",
+        json!({"cmd": "page.create", "params": {
+            "number": folio, "title": "Control", "kind": "multi_line", "grid": {"num": 4_000_000, "den": 1},
+        }}),
+    );
+    done(
+        s,
+        "page.new",
+        json!({"folio": (folio + 1).to_string(), "type": "bus_topology", "title": "Network"}),
+    );
+}
+
+/// What On the schematic shows of the open sheet: its box's pins or its pieces, the pins that are his to name with
+/// what they carry, and the sizes of its pictures on the schematic and on a bus page.
+#[derive(Debug, PartialEq)]
+struct Shown {
+    as_box: bool,
+    as_pieces: bool,
+    pieces: Vec<(String, String)>,
+    pins: Vec<(String, String)>,
+    schematic: Option<(i64, i64)>,
+    bus_page: Option<(i64, i64)>,
+}
+
+fn shown(s: &ShellModel) -> Shown {
+    let sheet = &s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("a sheet open")
+        .sheet;
+    // The pins of a box are his to name; a piece's are in its row, a card's come from its channels.
+    let own_pins = sheet.drawn_as_box() && !sheet.drawn_as_pieces();
+    Shown {
+        as_box: own_pins,
+        as_pieces: sheet.drawn_as_pieces(),
+        pieces: sheet
+            .pieces
+            .iter()
+            .map(|p| (p.what.clone(), p.pins.clone()))
+            .collect(),
+        pins: sheet
+            .pins
+            .iter()
+            .filter(|_| own_pins)
+            .map(|p| (p.name.clone(), p.role.clone()))
+            .collect(),
+        schematic: s.part_schematic(sheet).map(|(_, (w, h))| (w.0, h.0)),
+        bus_page: s.part_bus_symbol(sheet).map(|b| (b.size.0.0, b.size.1.0)),
+    }
+}
+
+fn fields(s: &mut ShellModel, fields: &[(&str, &str)]) {
+    for (field, value) in fields {
+        done(s, "parts.field", json!({"field": field, "value": value}));
+    }
+}
+
+/// One PROFINET port X1 of one socket, a device on the bus, as the sheet's Network ports take it.
+fn port(s: &mut ShellModel) {
+    done(s, "parts.row", json!({"table": "bus"}));
+    fields(
+        s,
+        &[
+            ("bus.0.interface", "X1"),
+            ("bus.0.bus", "profinet"),
+            ("bus.0.role", "device"),
+            ("bus.0.ports", "1"),
+        ],
+    );
+}
+
+/// Places part `number` on page `folio` with the Place tool at grid point (10, 10) (a second click at (26, 20) where the
+/// first one only began a box): the page draws one thing more.
+fn placed(s: &mut ShellModel, number: &str, folio: &str) {
+    done(s, "page.goto", json!({"folio": folio}));
+    let before = tables(s).reps.len();
+    done(s, "tool.place", json!({}));
+    done(s, "place.pick", json!({"part": number}));
+    for k in [(10, 10), (26, 20)] {
+        if tables(s).reps.len() > before {
+            break;
+        }
+        let p = grid_point(s, k);
+        cursor(s, p);
+        let out = s.dispatch("canvas.activate", &json!({}));
+        assert_eq!(out, Outcome::Done, "{number} on page {folio} at {k:?}");
+    }
+    done(s, "ui.dismiss", json!({}));
+    done(s, "tool.select", json!({}));
+    assert!(
+        tables(s).reps.len() > before,
+        "{number} is placed on page {folio}"
+    );
+}
+
+/// Saves the open sheet of part `number`, opens it again and compares On the schematic with what it showed before
+/// Save; then places it on a schematic page `folio` of its own and, with a port, on the bus page after it.
+fn saved_and_placed(s: &mut ShellModel, number: &str, with_port: bool, folio: u32) {
+    let before = shown(s);
+    done(s, "parts.save", json!({}));
+    assert!(s.dialog().is_none(), "{number} saved: {:?}", s.dialog());
+    done(s, "parts.back", json!({}));
+    done(s, "parts.open", json!({"part": number}));
+    assert_eq!(shown(s), before, "{number} reads as the sheet showed it");
+    done(s, "parts.back", json!({}));
+    pages(s, folio);
+    placed(s, number, &folio.to_string());
+    if with_port {
+        placed(s, number, &(folio + 1).to_string());
+    }
+}
+
+/// A box with its pins L+, M and PE, as the librarian's operator panel was.
+fn a_box(s: &mut ShellModel, number: &str) {
+    done(s, "parts.new", json!({"start": "box"}));
+    fields(s, &[("manufacturer", "Example"), ("part_number", number)]);
+    for (name, role) in [("L+", "l_plus"), ("M", "m"), ("PE", "pe")] {
+        done(s, "part.pin", json!({"add": true, "name": name}));
+        let idx = s
+            .parts_place()
+            .and_then(|p| p.sheet.as_ref())
+            .and_then(|o| o.sheet.pins.iter().find(|p| p.name == name))
+            .map(|p| p.idx)
+            .expect("the pin");
+        done(s, "part.pin", json!({"pin": idx, "role": role}));
+    }
+}
+
+/// A contactor drawn as its pieces: a coil A1, A2 and a normally open contact 13, 14.
+fn pieces(s: &mut ShellModel, number: &str) {
+    done(s, "parts.new", json!({"start": "device"}));
+    fields(s, &[("manufacturer", "Example"), ("part_number", number)]);
+    for (i, what, pins) in [(0, "ew.fn.coil", "A1, A2"), (1, "ew.fn.contact-no", "13, 14")] {
+        done(s, "parts.row", json!({"table": "pieces"}));
+        fields(
+            s,
+            &[
+                (&format!("pieces[{i}].what"), what),
+                (&format!("pieces[{i}].pins"), pins),
+            ],
+        );
+    }
+}
+
+/// A PLC input card of four channels with its supply pins.
+fn card(s: &mut ShellModel, number: &str) {
+    done(s, "parts.new", json!({"start": "module"}));
+    fields(
+        s,
+        &[
+            ("manufacturer", "Example"),
+            ("part_number", number),
+            ("plc.kind", "di"),
+            ("plc.count", "4"),
+            ("plc.pin_of", "{n+1}"),
+            ("plc.l_plus", "L+"),
+            ("plc.m", "M"),
+        ],
+    );
+}
+
+/// A part drawn with a symbol he drew in Parts (a contact of two pins), made for that symbol.
+fn drawn_with_a_symbol(s: &mut ShellModel, number: &str) {
+    done(s, "parts.open", json!({}));
+    done(s, "parts.new_symbol", json!({}));
+    fields(s, &[("symbol.name", &format!("Contact of {number}"))]);
+    done(
+        s,
+        "symbol.draw",
+        json!({"tool": "line", "x": 0, "y": 0, "x2": 0, "y2": 8}),
+    );
+    for (y, d) in [(0, "1"), (8, "2")] {
+        done(s, "symbol.cp", json!({"x": 0, "y": y, "designation": d}));
+    }
+    done(s, "parts.save", json!({}));
+    let address = s.settings().symbols_recent.first().cloned().expect("saved");
+    done(s, "parts.back", json!({"discard": true}));
+    done(s, "parts.new", json!({"symbol": address}));
+    fields(s, &[("manufacturer", "Example"), ("part_number", number)]);
+}
+
+#[test]
+fn every_way_a_part_is_drawn_is_saved_as_shown_and_placed() {
+    let tmp = Tmp::new("parts-saved-as-shown");
+    let mut s = project(&tmp);
+    let ways: [(&str, fn(&mut ShellModel, &str)); 4] = [
+        ("BOX", a_box),
+        ("PCS", pieces),
+        ("CARD", card),
+        ("SYM", drawn_with_a_symbol),
+    ];
+    let mut folio = 101;
+    for (name, make) in ways {
+        for with_port in [false, true] {
+            let number = format!("{name}-{}", if with_port { "PN" } else { "1" });
+            make(&mut s, &number);
+            if with_port {
+                port(&mut s);
+            }
+            saved_and_placed(&mut s, &number, with_port, folio);
+            folio += 2;
+        }
+    }
+}

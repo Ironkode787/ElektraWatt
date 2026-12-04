@@ -330,8 +330,34 @@ impl PartSheet {
         u16::try_from(at).unwrap_or(0)
     }
 
+    /// The pins a device of the part is drawn with: a PLC card's as its form gives them while every field of it reads
+    /// (Save makes the same pins of the form, so its box is pictured before Save as after it), else the sheet's.
+    fn drawn_pins(&self) -> Vec<PinRow> {
+        let formed = matches!(self.pins_from(), Some(PinsFrom::Channels))
+            .then(|| crate::part_plc::check_plc(&self.plc).is_empty())
+            .filter(|reads| *reads)
+            .and_then(|_| crate::part_plc::plc_section(&self.plc))
+            .map(|(_, cps)| cps)
+            .filter(|cps| !cps.is_empty());
+        match formed {
+            Some(cps) => cps
+                .iter()
+                .map(|cp| PinRow {
+                    idx: cp.idx,
+                    name: cp.designation.as_str().to_owned(),
+                    role: cp
+                        .potential_role
+                        .as_ref()
+                        .map(crate::part_editor::stored_word)
+                        .unwrap_or_default(),
+                })
+                .collect(),
+            None => self.pins.clone(),
+        }
+    }
+
     fn pin_indices(&self) -> Vec<u16> {
-        self.pins.iter().map(|p| p.idx).collect()
+        self.drawn_pins().iter().map(|p| p.idx).collect()
     }
 
     /// The device box as it will be drawn, on the 4 mm grid it is edited on: as the part lays it out, else a PLC card's
@@ -355,7 +381,8 @@ impl PartSheet {
             .flatten()
             .map(|(s, _)| s);
         let plc = formed.or_else(|| self.original.sections.plc.clone())?;
-        let pairs = self.pins.iter().map(|p| (p.idx, p.name.as_str()));
+        let pins = self.drawn_pins();
+        let pairs = pins.iter().map(|p| (p.idx, p.name.as_str()));
         Some(crate::output::card_pins(&plc, pairs))
     }
 
@@ -711,7 +738,7 @@ impl PartSheet {
     /// lay it out; `None` for a part drawn with symbols or as a terminal's levels, or without pins.
     pub fn box_picture(&self) -> Option<(ew_dl::DisplayList, (ew_units::Nm, ew_units::Nm))> {
         let boxed = self.box_part || self.original.function_template.is_empty();
-        if self.drawn_as_pieces() || self.drawn_as_levels() || self.pins.is_empty() || !boxed {
+        if self.drawn_as_pieces() || self.drawn_as_levels() || self.drawn_pins().is_empty() || !boxed {
             return None;
         }
         let layout = self
