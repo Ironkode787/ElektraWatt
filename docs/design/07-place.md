@@ -94,14 +94,20 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
   parts close to the query follow under Close to it. The search reads the libraries' index and the project's own
   copies as one list.
 - **Scopes**: All, In this project (the parts the project holds, used or not), My parts. A project's workshop stock
-  and the set an import has just brought are scopes of the same list while they apply (§5.9, §5.10).
+  and the set an import has just brought are scopes of the same list while they apply (§5.9, §5.10). The line under
+  them counts the hits, those of My parts and those in use: on the parts list, as the Parts panel counts them, not
+  every copy the project holds (its stock, a starter accessory).
 - **Filters**: Kind, Maker, each a menu with the count of hits per choice, and **Lacks something**, the parts that
   lack a datum a feature reads.
 - **A row** is two lines: the part number and the maker, then the description; at its right where the part lives
-  (mine, starter, a library's name, only this project); a dot where it lacks something. With nothing searched the
+  (mine, starter, a library's name, only this project); a dot where it lacks something, whose tooltip says what in
+  Ready for's sentences. With nothing searched the
   list stands grouped by kind with counts, under Lately opened; a part is one row, so one under Lately opened is not
   listed again under its kind, whose count still counts it.
 - Enter or a click opens the row's part in the sheet. Several rows are selected with Shift and Ctrl (§5.9).
+- A part made in passing for a field (New part… of a Comes with row, New plate…) says over its sheet what for, in a
+  whole sentence ("A new part for EX-TB-9, its accessory."); a piece's What it is says so when what is typed
+  at its top matches nothing.
 
 The Symbols shelf lists symbols the same way: by name, what it is, its standard's number and keywords, with the
 scopes All, In this project and My symbols.

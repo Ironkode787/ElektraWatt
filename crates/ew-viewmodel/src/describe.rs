@@ -2112,7 +2112,7 @@ fn parts_lines(place: &crate::shell::parts_place::PartsPlace, lines: &mut Vec<St
             user(&row.offer.part_number),
             user(&row.offer.manufacturer),
             user(&crate::shell::parts_place::lives_words(&row.lives, row.mine_too)),
-            if row.lacks { " lacks" } else { "" }
+            if row.lacks_something() { " lacks" } else { "" }
         ));
     }
     if let Some(shown) = place.set.as_deref() {

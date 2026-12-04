@@ -100,7 +100,7 @@ fn a_part_lives_in_my_parts_in_the_project_alone_or_in_the_starter() {
         .into_iter()
         .find(|f| f.offer.part_number == "FT-4")
         .expect("found among the parts that lack something");
-    assert!(ft4.lacks);
+    assert!(ft4.lacks_something());
 }
 
 /// Keep in my parts (doc 07 §5.8): a part only in this project is written into My parts and the project's devices are

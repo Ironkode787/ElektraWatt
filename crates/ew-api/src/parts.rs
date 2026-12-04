@@ -94,8 +94,9 @@ pub struct PartFound {
     pub lives: Lives,
     /// The copy ID it has, or would have, in the project.
     pub copy: Uuid,
-    /// Whether a feature lacks a datum of it ([`ew_derive::part_fields::lacks`]).
-    pub lacks: bool,
+    /// What the features lack of it ([`ew_derive::part_fields::lacks`]), each in Ready for's sentence: what its row's
+    /// dot says.
+    pub lacks: Vec<Lack>,
     /// Whether My parts has it too, while the project holds it only on a copy of its own (a Keep taken back): Keep in
     /// my parts brings the project onto My parts' copy.
     pub mine_too: bool,
@@ -104,6 +105,11 @@ pub struct PartFound {
 }
 
 impl PartFound {
+    /// Whether it lacks something: a datum a feature reads, or a part a field names that no one holds.
+    pub fn lacks_something(&self) -> bool {
+        !self.lacks.is_empty() || !self.missing.is_empty()
+    }
+
     /// The part as `parts.open` names it: `id:<copy>` for a part the project holds, `lib:<library>/<item>` else.
     pub fn param(&self) -> String {
         match self.offer.pick {
@@ -190,6 +196,17 @@ impl Session {
         ew_derive::part_fields::lacks(&self.sheet_part(sheet))
     }
 
+    /// The part copies the project uses: those on its parts list (`bom_rows` in component mode), the parts the Parts
+    /// panel lists ("No parts in use yet" where there are none). A copy the project only holds (its workshop stock, a
+    /// starter accessory) is not among them.
+    pub fn parts_in_use(&self) -> std::collections::BTreeSet<Uuid> {
+        let q = self.query();
+        q.get::<ew_derive::BomRows>(ew_derive::BomMode::Component)
+            .iter()
+            .map(|r| r.key.part.as_uuid())
+            .collect()
+    }
+
     /// The devices of the project that use the held copy `copy`, each with its tag, in the tags' order.
     pub fn part_users(&self, copy: Uuid) -> Vec<(Uuid, String)> {
         let q = self.query();
@@ -265,8 +282,8 @@ impl Session {
                 continue;
             }
             let missing = self.names_missing(&part);
-            let lacks = !ew_derive::part_fields::lacks(&part).is_empty() || !missing.is_empty();
-            if lacking && !lacks {
+            let lacks = ew_derive::part_fields::lacks(&part);
+            if lacking && lacks.is_empty() && missing.is_empty() {
                 continue;
             }
             out.push(PartFound {

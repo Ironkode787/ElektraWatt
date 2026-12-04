@@ -433,7 +433,7 @@ part-field-tech-colour-in = kleur
 ## Hoort erbij
 
 part-field-accessories-part = Komt met
-part-field-accessories-part-in = komt met
+part-field-accessories-part-in = toebehoren
 part-field-accessories-kind = Waarvoor
 part-field-accessories-kind-in = waarvoor
 part-field-accessories-qty = Aantal

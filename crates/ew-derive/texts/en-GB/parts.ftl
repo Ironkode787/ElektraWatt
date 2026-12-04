@@ -435,7 +435,7 @@ part-field-tech-colour-in = colour
 ## Goes with it
 
 part-field-accessories-part = Comes with
-part-field-accessories-part-in = comes with
+part-field-accessories-part-in = accessory
 part-field-accessories-kind = What it is for
 part-field-accessories-kind-in = what it is for
 part-field-accessories-qty = Quantity

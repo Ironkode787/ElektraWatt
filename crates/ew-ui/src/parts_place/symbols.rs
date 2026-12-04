@@ -139,6 +139,16 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                                         picked = Some(k.clone());
                                     }
                                 }
+                                // Nothing left: a line says so, where the list stood empty.
+                                if choices.is_empty() {
+                                    ui.label(
+                                        RichText::new(strings::format(
+                                            key!("parts-piece-what-none"),
+                                            &[&typed],
+                                        ))
+                                        .color(t.text_secondary.color32()),
+                                    );
+                                }
                                 if enter && picked.is_none() {
                                     picked = choices.first().map(|(k, _)| k.clone());
                                     ui.close();

@@ -320,7 +320,7 @@ pub struct ListCounts {
     pub all: usize,
     /// Those of My parts.
     pub mine: usize,
-    /// Those the project holds.
+    /// Those the project uses: on its parts list, as the Parts panel counts them.
     pub project: usize,
 }
 
@@ -508,13 +508,17 @@ impl PartsPlace {
     /// The strip's sentence over the sheet: where the person came from with a purpose; `None` from the project's window.
     pub fn strip(&self) -> Option<String> {
         if let Some((under, field)) = self.under.last() {
-            let word = ew_api::part_fields::field(field)
-                .map(|f| strings::render(&ew_api::part_fields::word_in(f.word)))
-                .unwrap_or_default();
-            return Some(strings::format(
-                key!("parts-strip-in-passing"),
-                &[&under.title(), &word],
-            ));
+            // A whole sentence in every case: without the field's word, the part it is made for alone.
+            return Some(match ew_api::part_fields::field(field) {
+                Some(f) => strings::format(
+                    key!("parts-strip-in-passing"),
+                    &[
+                        &under.title(),
+                        &strings::render(&ew_api::part_fields::word_in(f.word)),
+                    ],
+                ),
+                None => strings::format(key!("parts-strip-in-passing-plain"), &[&under.title()]),
+            });
         }
         match &self.origin {
             Origin::Project | Origin::Station | Origin::Browser => None,
@@ -795,12 +799,14 @@ impl ShellModel {
         if let Some(m) = place.maker.as_ref().filter(|_| !stock) {
             found.retain(|f| &f.offer.manufacturer == m);
         }
+        // In use as the Parts panel counts it: on the parts list, not every copy the project holds.
+        let in_use = session.parts_in_use();
         place.counts = ListCounts {
             all: found.len(),
             mine: found.iter().filter(|f| f.lives == Lives::Mine).count(),
             project: found
                 .iter()
-                .filter(|f| matches!(f.offer.pick, PartPick::Held(_)))
+                .filter(|f| matches!(f.offer.pick, PartPick::Held(c) if in_use.contains(&c)))
                 .count(),
         };
         found.truncate(LIST_ROWS);

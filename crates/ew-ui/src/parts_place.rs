@@ -1129,12 +1129,20 @@ fn list_row(ui: &mut Ui, row: &PartFound, open: bool, place: Option<usize>) -> e
     let (galley, size) = components::caption_chip_layout(ui, &t, &chip);
     let chip_rect = egui::Rect::from_min_size(pos2(rect.right() - t.space_2 - size.x, top), size);
     components::paint_caption_chip(&painter, &t, chip_rect, galley);
-    if row.lacks {
-        painter.circle_filled(
-            pos2(chip_rect.left() - t.space_2 - 3.5, chip_rect.center().y),
-            3.5,
-            t.warning.color32(),
-        );
+    let mut r = r;
+    if row.lacks_something() {
+        let dot = pos2(chip_rect.left() - t.space_2 - 3.5, chip_rect.center().y);
+        painter.circle_filled(dot, 3.5, t.warning.color32());
+        // The dot says what the part lacks, in Ready for's sentences, under the pointer.
+        let over = egui::Rect::from_center_size(dot, vec2(t.size_row, t.size_row));
+        if r.hover_pos().is_some_and(|p| over.contains(p)) {
+            let mut said: Vec<String> = row.lacks.iter().map(|l| strings::render(&l.text())).collect();
+            said.extend(ew_viewmodel::shell::parts_place::missing_words(&row.missing));
+            r = r.on_hover_text(said.join(
+                "
+",
+            ));
+        }
     }
     // From where the description starts (after a stock row's place) to the row's right edge, less the room of a stock
     // row's Up, Down and Take out at the right of its second line.

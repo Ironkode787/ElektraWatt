@@ -424,7 +424,7 @@ parts-free-bottom = below
 parts-free-left = left
 parts-free-right = right
 parts-free-front = in front
-parts-count-line = { $p0 } · { $p1 } mine · { $p2 } in this project
+parts-count-line = { $p0 } · { $p1 } mine · { $p2 } in use
 # The count line of Parts opened with no project.
 parts-count-line-alone = { $p0 } · { $p1 } mine
 parts-group-recent = Lately opened
@@ -458,6 +458,8 @@ parts-level-right-of = Right clamp of level { $p0 }
 parts-levels-note = Each level passes through on its own. The terminal diagram prints a row per level.
 parts-filter-maker-name = Filter by maker
 parts-strip-in-passing = A new part for { $p0 }, its { $p1 }.
+parts-piece-what-none = Nothing matches "{ $p0 }": type less of it, or another word.
+parts-strip-in-passing-plain = A new part for { $p0 }.
 parts-new-plate = New plate…
 # Beside a field that names another part: the parts it can name, to choose from.
 parts-choose = Choose…

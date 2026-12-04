@@ -2368,9 +2368,19 @@ pub static PART_FIELDS: &[PartField] = &[
     ),
 ];
 
-/// The field at `path` (a list's item member as `[]`: `cp_pattern[].csa_min`), if one is declared.
+/// The field at `path` (a list's item member as `[]`: `cp_pattern[].csa_min`; an item's index, as a sheet's cell names
+/// it, `accessories[2].part`, reads as `[]`), if one is declared.
 pub fn field(path: &str) -> Option<&'static PartField> {
-    PART_FIELDS.iter().find(|f| f.path == path)
+    let mut declared = String::with_capacity(path.len());
+    let mut rest = path;
+    while let Some(open) = rest.find('[') {
+        declared.push_str(&rest[..=open]);
+        rest = &rest[open + 1..];
+        let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        rest = &rest[digits..];
+    }
+    declared.push_str(rest);
+    PART_FIELDS.iter().find(|f| f.path == declared)
 }
 
 /// The fields part `p` has, in the sheet's order: group by group, each group's in the declaration's order.

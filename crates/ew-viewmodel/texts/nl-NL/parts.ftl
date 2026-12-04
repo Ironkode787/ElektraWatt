@@ -414,7 +414,7 @@ parts-free-bottom = onder
 parts-free-left = links
 parts-free-right = rechts
 parts-free-front = voor
-parts-count-line = { $p0 } · { $p1 } van mij · { $p2 } in dit project
+parts-count-line = { $p0 } · { $p1 } van mij · { $p2 } in gebruik
 # The count line of Parts opened with no project.
 parts-count-line-alone = { $p0 } · { $p1 } van mij
 parts-group-recent = Pas geopend
@@ -448,6 +448,8 @@ parts-level-right-of = Rechter klem van niveau { $p0 }
 parts-levels-note = Elk niveau verbindt op zichzelf door. Het klemmenschema drukt per niveau een rij.
 parts-filter-maker-name = Filteren op fabrikant
 parts-strip-in-passing = Een nieuw artikel voor { $p0 }, de { $p1 }.
+parts-piece-what-none = Niets past bij "{ $p0 }": typ er minder van, of een ander woord.
+parts-strip-in-passing-plain = Een nieuw artikel voor { $p0 }.
 parts-new-plate = Nieuwe plaat…
 parts-choose = Kiezen…
 parts-choose-plate = Een plaat kiezen…
