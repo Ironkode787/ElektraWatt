@@ -940,6 +940,8 @@
 {"action":"page.goto","params":{"folio":"902"}}
 {"action":"layout.route","params":{}}
 {"action":"preview.apply","params":{}}
+{"action":"wires.renumber","params":{"scope":"project"}}
+{"action":"preview.apply","params":{}}
 {"action":"table.set","params":{"kind":"connections","column":"length","value":"800","rows":["103.8"]}}
 {"action":"table.set","params":{"kind":"connections","column":"to_end","value":"ring lug","rows":["103.8"]}}
 {"action":"strip.edit","params":{"strip":"-X1021"}}
@@ -991,6 +993,8 @@
 {"action":"canvas.pointer","params":{"x_mm":180.06,"y_mm":162.19}}
 {"action":"canvas.release","params":{"x_mm":180.06,"y_mm":162.19}}
 {"action":"ui.dismiss","params":{}}
+{"action":"wires.renumber","params":{"scope":"project"}}
+{"action":"preview.apply","params":{}}
 {"action":"table.set","params":{"kind":"connections","column":"cross_section","value":"2.5","rows":["101.4","101.11"]}}
 {"action":"layout.route","params":{}}
 {"action":"preview.apply","params":{}}
@@ -1028,6 +1032,8 @@
 {"action":"props.set","params":{"row":"placement/derived.centre_x","value":"170.2"}}
 {"action":"props.set","params":{"row":"placement/derived.centre_y","value":"620"}}
 {"action":"ui.dismiss","params":{}}
+{"action":"wires.renumber","params":{"scope":"project"}}
+{"action":"preview.apply","params":{}}
 {"action":"report_block.new","params":{"kind":"order_list","folio":"915"}}
 {"action":"file.save","params":{}}
 {"action":"app.quit","params":{}}

@@ -569,17 +569,27 @@ pub fn buttons_in(group: Group) -> Vec<(&'static ActionMeta, Placement)> {
     out
 }
 
-/// The actions placed first in `group`, by their order (the app menu's group).
+/// The actions placed first in `group`, by their order (the app menu's group); an action whose menu slot names another
+/// group (Wire numbers beside Grid, whose menu is Draw ▸ Connect ▸ Wire numbers) stands in that group's menu instead.
 pub fn placed_in(group: Group) -> Vec<&'static ActionMeta> {
     let mut metas: Vec<&'static ActionMeta> = ACTIONS
         .iter()
         .filter(|a| a.placement.is_some_and(|p| p.group == group))
+        .filter(|a| a.menu.is_none_or(|m| m.group.is_none_or(|g| g == group)))
         .collect();
     metas.sort_by_key(|a| a.placement.map_or(0, |p| p.order));
     metas
 }
 
-fn button_of(meta: &'static ActionMeta, model: &ShellModel, size: CommandSize) -> CommandButton {
+/// The button of `meta` placed in `group` (`None`: its first place): a split button, a menu button where the action's
+/// submenu belongs to that group (a switch of a menu placed elsewhere as well, Wire numbers beside Grid, is a plain
+/// button there), else plain.
+fn button_of(
+    meta: &'static ActionMeta,
+    model: &ShellModel,
+    size: CommandSize,
+    group: Option<Group>,
+) -> CommandButton {
     let item = actions::item_of(meta, model);
     let bar_label = match meta.placement.and_then(|p| p.bar_label) {
         Some(key) => strings::text(key).to_owned(),
@@ -610,7 +620,11 @@ fn button_of(meta: &'static ActionMeta, model: &ShellModel, size: CommandSize) -
                 .map(|m| actions::item_of(m, model))
                 .collect(),
         )
-    } else if let Some(submenu) = meta.menu.and_then(|s| s.submenu) {
+    } else if let Some(submenu) = meta
+        .menu
+        .filter(|s| s.group.is_none() || group.is_none() || s.group == group)
+        .and_then(|s| s.submenu)
+    {
         ButtonKind::Menu(actions::submenu_entries(submenu, model))
     } else {
         ButtonKind::Plain
@@ -654,7 +668,7 @@ pub fn command_bar_of(model: &ShellModel, tab: Tab) -> CommandBarModel {
         .filter_map(|group| {
             let buttons: Vec<CommandButton> = buttons_in(group)
                 .into_iter()
-                .map(|(meta, p)| button_of(meta, model, p.size))
+                .map(|(meta, p)| button_of(meta, model, p.size, Some(p.group)))
                 .collect();
             (!buttons.is_empty()).then(|| GroupModel {
                 group,
@@ -664,7 +678,7 @@ pub fn command_bar_of(model: &ShellModel, tab: Tab) -> CommandBarModel {
         })
         .collect();
     let next = next_step(tab).and_then(actions::find).map(|meta| {
-        let mut b = button_of(meta, model, CommandSize::Small);
+        let mut b = button_of(meta, model, CommandSize::Small, None);
         b.kind = ButtonKind::Plain;
         b.bar_label = strings::text(Key::run_time(&format!("next-step-{}", tab.word()))).to_owned();
         b
@@ -789,6 +803,12 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         }
         if model.canvas().is_some_and(|c| c.page().panel.is_none()) {
             items.extend(item("project.wire_numbers"));
+            // Renumber this page's wires… (doc 08 §5.4).
+            items.extend(model.menu_item("wires.renumber").map(|mut i| {
+                i.label = strings::text(key!("canvas-renumber-page-wires")).to_owned();
+                i.params = serde_json::json!({ "scope": "page" });
+                i
+            }));
         } else if model.legend_offer() != ew_api::output::LegendOffer::NoLayout {
             // A panel page offers its legend beside the layout (F21), what its devices are labelled with and
             // puts its moved labels back.
@@ -1140,7 +1160,7 @@ pub const QUICK_ACCESS: [&str; 3] = ["file.save", "edit.undo", "edit.redo"];
 pub fn action_button(model: &ShellModel, id: &str) -> Option<CommandButton> {
     let meta = actions::find(id)?;
     let size = meta.placement.map_or(CommandSize::Small, |p| p.size);
-    Some(button_of(meta, model, size))
+    Some(button_of(meta, model, size, None))
 }
 
 /// The HUD's quick tools (the mockup's Wire, Symbol and Text).

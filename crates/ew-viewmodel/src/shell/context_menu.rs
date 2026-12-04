@@ -104,6 +104,12 @@ impl ShellModel {
                     i
                 }));
                 out.extend(self.menu_item("layout.route"));
+                // Renumber these wires… (doc 08 §5.4).
+                out.extend(self.menu_item("wires.renumber").map(|mut i| {
+                    i.label = strings::text(key!("canvas-renumber-these-wires")).to_owned();
+                    i.params = serde_json::json!({ "scope": "selection" });
+                    i
+                }));
             }
             return out;
         }

@@ -38,7 +38,8 @@ fn devices() -> Fx {
     fx
 }
 
-/// The wire `n` from the first CP of `from` to the first CP of `to`, 1.5 mm² with `more` overrides.
+/// The wire `n` from the first CP of `from` to the first CP of `to`, 1.5 mm² with `more` overrides; it stores the
+/// counter of its ID's last digits (`0x2003` is 1.3).
 fn wire(fx: &mut Fx, n: u128, from: u128, to: u128, more: Value) {
     let mut overrides = json!({"csa": "1.5"});
     if let (Some(o), Some(m)) = (overrides.as_object_mut(), more.as_object()) {
@@ -47,6 +48,7 @@ fn wire(fx: &mut Fx, n: u128, from: u128, to: u128, more: Value) {
     fx.push(json!({
         "$k": "connection", "id": uid(n), "page": uid(P1),
         "a": {"cp": [uid(from), 0]}, "b": {"cp": [uid(to), 0]}, "overrides": overrides,
+        "number": {"assigned": {"counter": n & 0xff}},
     }));
 }
 

@@ -201,6 +201,7 @@ pane-glossary = Glossary
 status-driver-missing = Merge driver not configured
 status-driver-tip = Set up merge driver: git then merges this project's files record by record
 bar-cable = Cable
+bar-wire-numbers = Wire numbers
 bar-report = Report
 bar-revision-set-author = Set author
 bar-revision-approve = Approve

@@ -35,10 +35,10 @@ fn ten_columns_and_six_rows_preview_the_cross_references_they_move() {
     }
 }
 
-/// The same change lists the wire numbers whose order it changes, old → new, matched by the one matcher of wires of two
-/// states; none prints the same number before and after.
+/// The same change renumbers no wire: a wire's number is stored once it is given (doc 08 §5.3), whatever cells the
+/// frame draws.
 #[test]
-fn ten_columns_and_six_rows_preview_the_wire_numbers_they_renumber() {
+fn ten_columns_and_six_rows_renumber_no_wire() {
     let mut s = crate::common::sample();
     let facts = s.frame_facts("101").expect("page 101's frame");
     let cmd = AnyCommand {
@@ -52,11 +52,7 @@ fn ten_columns_and_six_rows_preview_the_wire_numbers_they_renumber() {
     };
     let preview = s.preview(&cmd).expect("the change previews");
     let diff = s.derived_diff(&preview);
-    assert!(
-        !diff.wires.is_empty(),
-        "a grid of other cells orders some wires anew"
-    );
-    assert!(diff.wires.iter().all(|w| w.before != w.after), "{:?}", diff.wires);
+    assert!(diff.wires.is_empty(), "{:?}", diff.wires);
 }
 
 /// A page that prints the frame without the grid because it names no frame and the project keeps no frame defaults (doc

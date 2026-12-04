@@ -1,14 +1,30 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Wire numbers: `wire_numbers()` (doc 08 §5.2, FR-NUM-019, FR-NUM-028).
+//! Wire numbers: `wire_numbers()` (doc 08 §5, FR-NUM-019, FR-NUM-028).
 //!
-//! # Rule
+//! # What a wire prints
 //!
-//! The default scheme is connection-oriented `{page}.{counter}` with the counter scope page: each physical wire
-//! gets its own number, the counters run 1, 2, … per page. Cable cores are identified by cable and core and
-//! are never numbered (FR-NUM-019); bridges are not wires. The wires are taken in the **numbering order**
-//! (FR-NUM-028):
+//! A wire's number is stored on its carrier connection (doc 08 §5.1) and given once (the normaliser
+//! `wire_numbering` of `ew-commands`, doc 08 §5.3): `NumberSpec::Assigned { counter }` prints `{page}.{counter}`,
+//! the folio label of the wire's page (the page of its From end) and the counter; `NumberSpec::Frozen`, a number of
+//! one's own, prints as written. Cable cores are identified by cable and core and are never numbered (FR-NUM-019);
+//! bridges are not wires; a wire drawn on no page has no number.
+//!
+//! Under the scheme by potential (doc 08 §5.2), the project's `drawing.wire_numbering: per_potential`, every wire
+//! prints its potential's code instead of its counter: the potential's name by steps 1 to 2c of doc 08 §3.5 (a
+//! definition's name, an interruption point's name, a supply's name). A potential named only by its fallback
+//! (`-K1:A1`), a protective earth (type PE or PEN) and a bond wire, which joins two potentials, have no code; a
+//! number of one's own still prints. The counters stay stored underneath.
+//!
+//! # The two orders
+//!
+//! **The order of the wires** ([`WireNumbersV::wires`], doc 08 §5.2): the page of the From end (the page order of
+//! the drawn pages), then the stored number in natural order (`102.9` before `102.10`); a wire without a number (a
+//! core) after the numbered wires of its page, in the drawing order; a wire drawn on no page last.
+//!
+//! **The drawing order** (FR-NUM-028, [`drawing_order`]), in which Renumber wires gives counters and a project of an
+//! earlier version is read ([`numbers_on_open`]); it decides no number at any other moment:
 //!
 //! 1. the page of the wire's From end (the page order of the drawn pages),
 //! 2. the From end's frame cell, column then row,
@@ -23,31 +39,15 @@
 //!
 //! The From end is the end [`orient_wire`] puts first (doc 08 §3.8). The cell of an end is the cell of the CP's
 //! drawn point on the page of the constituent connection that ends there ([`cp_cell`]); an end that no
-//! representation draws on that page has no cell and sorts after every cell. Where the two cells cannot
-//! separate two wires the steps 4 and 5 decide; [`WireNumber::tie`] still groups the wires of the same cells,
-//! so that a table can print "101.2–.3 (tie)".
+//! representation draws on that page has no cell and sorts after every cell.
 //!
-//! The query orders **every** physical wire (cores included, so that the wire list can use the order for its
-//! rows); only the numbered ones carry a [`WireNumber`]. A wire none of whose constituents is drawn on a page
-//! is placed last and not numbered.
+//! # Counters in use
 //!
-//! Numbers are derived, never stored in the model at this stage (the stored counters of doc 08 §5.1 and the
-//! `NumberWires` command follow with the numbering schemes of FR-NUM-020); a drawing edit that moves a CP into
-//! another cell can renumber, which is why the query is memoised over what it reads.
-//!
-//! # What a wire prints
-//!
-//! - **The scheme** (doc 08 §5.2), the project's `drawing.wire_numbering`: absent, each wire its own
-//!   `{page}.{counter}`; `per_potential`, every wire of a potential its potential's code: the potential's name by steps
-//!   1 to 2c of doc 08 §3.5 (a definition's name, an interruption point's name, a supply's name), written as the
-//!   specification codes it (`D01`, `6A03`: a circuit number is written in front of the code in the name). A
-//!   potential named only by its fallback (`-K1:A1`), a protective earth (type PE or PEN) and a bond wire, which joins
-//!   two potentials, have no code. That is [`WireNumber::rule`].
-//! - **A frozen number** (`NumberSpec::Frozen` on the wire's carrier, doc 08 §5.3) prints in place of the scheme's,
-//!   on the page, in the lists and the SQL views ([`WireNumber::label`]); the wire keeps its place in the count, so
-//!   freezing one wire renumbers no other. A core and a wire drawn on no page stay unnumbered, frozen or not.
+//! A counter is held once on its page: by a wire that stores it, or by a number of one's own written in the page's
+//! form (`102.20` on page 102 holds 20, [`page_counter`]). [`counters_on_page`] reads them; the next free number of a
+//! page is one above the highest.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ew_ids::Id;
@@ -71,25 +71,21 @@ use crate::{PageRef, PotentialPartition, Q, RepAnchorCell};
 pub struct WireNumber {
     /// The page of the From end: the `{page}` token, printed as its folio label.
     pub page: Id<Page>,
-    /// The counter on that page, from 1.
-    pub counter: u32,
-    /// The printed number: the frozen one, else the scheme's (`102.5`, `D02`).
+    /// The stored counter; `None` for a number of one's own.
+    pub counter: Option<u32>,
+    /// The printed number: the number of one's own, else the scheme's (`102.5`, `D02`).
     pub label: String,
-    /// The number the scheme gives the wire (module documentation); `None` where the per-potential scheme has no
-    /// code for it.
-    pub rule: Option<String>,
-    /// The counters (first, last) of the group of wires whose From and To cells are the same, when the group
-    /// has more than one wire: the labels, the route or the wire ID decided among them.
-    pub tie: Option<(u32, u32)>,
+    /// Whether it is a number of one's own (`NumberSpec::Frozen`).
+    pub frozen: bool,
 }
 
-/// One physical wire in the numbering order.
+/// One physical wire in the order of the wires.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct NumberedWire {
     /// The wire ID (its carrier connection).
     pub wire: Id<Connection>,
-    /// Its number; `None` for a cable core, for a wire that is drawn on no page and for one the per-potential scheme
-    /// gives no code and no frozen number names.
+    /// Its number; `None` for a cable core, for a wire that is drawn on no page or stores none, and for one the
+    /// per-potential scheme gives no code and no number of its own names.
     pub number: Option<WireNumber>,
     /// The potentials of its ends: its numbering unit under the per-potential scheme.
     pub potentials: Vec<PotentialId>,
@@ -98,7 +94,7 @@ pub struct NumberedWire {
 /// The value of [`WireNumbers`].
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct WireNumbersV {
-    /// Every physical wire of the project in the numbering order.
+    /// Every physical wire of the project in the order of the wires (module documentation).
     pub wires: Vec<NumberedWire>,
     index: BTreeMap<Id<Connection>, usize>,
 }
@@ -114,14 +110,13 @@ impl WireNumbersV {
         self.get(wire).and_then(|w| w.number.as_ref())
     }
 
-    /// The position of a wire in the numbering order (0-based).
+    /// The position of a wire in the order of the wires (0-based).
     pub fn position(&self, wire: Id<Connection>) -> Option<usize> {
         self.index.get(&wire).copied()
     }
 }
 
-/// `wire_numbers()`: the connection-oriented numbers of the physical wires (see the module documentation).
-/// Initial policy Memo.
+/// `wire_numbers()`: the numbers of the physical wires (see the module documentation). Initial policy Memo.
 #[derive(Debug)]
 pub struct WireNumbers;
 
@@ -143,9 +138,9 @@ type CellKey = (u32, u32);
 /// with one.
 type VertexKey = (bool, i64, i64);
 
-/// The sort key of a wire: From page position, From cell, To page position, To cell, then among equal cells
-/// what a person sees: the From end's CP label and the To end's (natural order), the first route vertex
-/// (y, then x), and only then the wire ID.
+/// The sort key of the drawing order: From page position, From cell, To page position, To cell, then among equal
+/// cells what a person sees: the From end's CP label and the To end's (natural order), the first route vertex (y,
+/// then x), and only then the wire ID.
 type Key = (
     usize,
     CellKey,
@@ -157,86 +152,205 @@ type Key = (
     Id<Connection>,
 );
 
-struct Entry {
-    key: Key,
-    page: Option<Id<Page>>,
-    core: bool,
-    /// The carrier's frozen number.
-    frozen: Option<String>,
-    /// The potentials of the wire's ends.
-    potentials: Vec<PotentialId>,
+/// One physical wire in the drawing order ([`drawing_order`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DrawnWire {
+    /// The wire ID (its carrier connection).
+    pub wire: Id<Connection>,
+    /// The page of its From end; `None` for a wire drawn on no page.
+    pub page: Option<Id<Page>>,
+    /// Whether it is a cable's core, which takes no number.
+    pub core: bool,
+    /// What its carrier stores.
+    pub number: NumberSpec,
+    /// The potentials of its ends.
+    pub potentials: Vec<PotentialId>,
+}
+
+impl DrawnWire {
+    /// The page whose numbers the wire takes part in: its page, for a wire that is no core.
+    pub fn numbered_page(&self) -> Option<Id<Page>> {
+        self.page.filter(|_| !self.core)
+    }
+
+    /// The counter the wire holds on its page: the stored one, or the one its number of its own names in the page's
+    /// form ([`page_counter`]).
+    pub fn counter(&self, q: &Q) -> Option<u32> {
+        let page = self.numbered_page()?;
+        match &self.number {
+            NumberSpec::Assigned(a) => Some(a.counter),
+            NumberSpec::Frozen(t) => page_counter(q, page, t.as_str()),
+            _ => None,
+        }
+    }
+}
+
+/// Every physical wire of the project in the drawing order (module documentation).
+pub fn drawing_order(q: &Q) -> Vec<DrawnWire> {
+    let partition = q.get::<PotentialPartition>(());
+    let mut by_id: BTreeMap<Id<Connection>, PhysicalWire> = BTreeMap::new();
+    for p in partition.potentials() {
+        for w in &q.get::<PhysicalWiresOf>(p.id).wires {
+            by_id.entry(w.id).or_insert_with(|| w.clone());
+        }
+    }
+    let wires: Vec<PhysicalWire> = by_id.into_values().collect();
+    in_drawing_order(q, &wires)
+}
+
+/// The wires `wires` in the drawing order (module documentation).
+pub fn in_drawing_order(q: &Q, wires: &[PhysicalWire]) -> Vec<DrawnWire> {
+    let order = q.get::<DrawnPageOrder>(());
+    let mut entries: Vec<(Key, DrawnWire)> = wires.iter().map(|w| entry(q, &order, w)).collect();
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    entries.into_iter().map(|(_, w)| w).collect()
+}
+
+/// The page whose numbers a wire takes part in (doc 08 §5.1): the page of its From end; `None` for a core and a wire
+/// drawn on no page.
+pub fn wire_page(q: &Q, wire: &PhysicalWire) -> Option<Id<Page>> {
+    let order = q.get::<DrawnPageOrder>(());
+    entry(q, &order, wire).1.numbered_page()
+}
+
+/// The counter a number written in the form of `page` names: `102.20` on page 102 is 20; `None` for another text.
+pub fn page_counter(q: &Q, page: Id<Page>, text: &str) -> Option<u32> {
+    let folio = folio_of(&q.get::<DrawnPageOrder>(()), page);
+    let n = text.strip_prefix(folio.as_str())?.strip_prefix('.')?;
+    (!n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) && !n.starts_with('0'))
+        .then(|| n.parse().ok())
+        .flatten()
+}
+
+/// The printed number of counter `counter` on `page` (`102.9`).
+pub fn counter_label(q: &Q, page: Id<Page>, counter: u32) -> String {
+    format!("{}.{counter}", folio_of(&q.get::<DrawnPageOrder>(()), page))
+}
+
+/// The counters the wires of `page` hold (module documentation), by wire.
+pub fn counters_on_page(q: &Q, page: Id<Page>) -> BTreeMap<Id<Connection>, u32> {
+    let partition = q.get::<PotentialPartition>(());
+    let mut potentials = BTreeSet::new();
+    for c in q.idx().connections_by_page(page) {
+        if let Some(conn) = q.connections().get(c) {
+            for at in [&conn.a, &conn.b]
+                .into_iter()
+                .filter_map(ew_model::EndpointKey::of)
+            {
+                if let Some(p) = partition.potential_at(at) {
+                    potentials.insert(p.id);
+                }
+            }
+        }
+    }
+    let mut by_id: BTreeMap<Id<Connection>, PhysicalWire> = BTreeMap::new();
+    for p in potentials {
+        for w in &q.get::<PhysicalWiresOf>(p).wires {
+            by_id.entry(w.id).or_insert_with(|| w.clone());
+        }
+    }
+    let wires: Vec<PhysicalWire> = by_id.into_values().collect();
+    in_drawing_order(q, &wires)
+        .into_iter()
+        .filter(|w| w.numbered_page() == Some(page))
+        .filter_map(|w| Some((w.wire, w.counter(q)?)))
+        .collect()
+}
+
+/// The counters a project of an earlier version stores when it is opened (doc 08 §5.7): on every page none of whose
+/// wires holds a counter, each wire the number it printed, its place in the drawing order (a wire with a number of
+/// its own holds its place and stores nothing); then every other wire without a number the next free counter of its
+/// page, in the drawing order. Empty for a project whose every numbered wire stores its number.
+pub fn numbers_on_open(q: &Q) -> Vec<(Id<Connection>, u32)> {
+    let wires = drawing_order(q);
+    let held: BTreeSet<Id<Page>> = wires
+        .iter()
+        .filter(|w| matches!(w.number, NumberSpec::Assigned(_)))
+        .filter_map(DrawnWire::numbered_page)
+        .collect();
+    let mut out = Vec::new();
+    let mut top: BTreeMap<Id<Page>, u32> = BTreeMap::new();
+    let mut later = Vec::new();
+    for w in &wires {
+        let Some(page) = w.numbered_page() else { continue };
+        let place = top.entry(page).or_insert(0);
+        if held.contains(&page) {
+            match (&w.number, w.counter(q)) {
+                (_, Some(c)) => *place = (*place).max(c),
+                (NumberSpec::Unassigned, None) => later.push((w.wire, page)),
+                _ => {}
+            }
+            continue;
+        }
+        // A page as an earlier version printed it: every wire its place.
+        *place += 1;
+        if matches!(w.number, NumberSpec::Unassigned) {
+            out.push((w.wire, *place));
+        }
+    }
+    for (wire, page) in later {
+        let place = top.entry(page).or_insert(0);
+        *place += 1;
+        out.push((wire, *place));
+    }
+    out
 }
 
 fn number_wires(q: &Q) -> WireNumbersV {
-    let partition = q.get::<PotentialPartition>(());
     let order = q.get::<DrawnPageOrder>(());
-    let mut by_id: BTreeMap<Id<Connection>, Entry> = BTreeMap::new();
-    for p in partition.potentials() {
-        for w in &q.get::<PhysicalWiresOf>(p.id).wires {
-            by_id.entry(w.id).or_insert_with(|| entry(q, &order, w));
-        }
-    }
-    let mut entries: Vec<(Id<Connection>, Entry)> = by_id.into_iter().collect();
-    entries.sort_by(|a, b| a.1.key.cmp(&b.1.key));
-
-    // Counters per page over the numbered wires, then the tie groups: runs of equal (page, From, To) cells.
-    let mut next: BTreeMap<Id<Page>, u32> = BTreeMap::new();
-    let mut numbers: Vec<Option<(Id<Page>, u32)>> = Vec::with_capacity(entries.len());
-    for (_, e) in &entries {
-        numbers.push(match (e.page, e.core) {
-            (Some(page), false) => {
-                let c = next.entry(page).or_insert(0);
-                *c += 1;
-                Some((page, *c))
-            }
-            _ => None,
-        });
-    }
-    let group_of = |i: usize| {
-        let k = &entries[i].1.key;
-        (k.0, k.1, k.2, k.3)
-    };
-    let mut ties: Vec<Option<(u32, u32)>> = vec![None; entries.len()];
-    let mut i = 0;
-    while i < entries.len() {
-        let mut j = i + 1;
-        while j < entries.len() && group_of(j) == group_of(i) {
-            j += 1;
-        }
-        // The counters of the numbered wires of the run (cores sort inside it without a counter).
-        let counters: Vec<u32> = numbers[i..j].iter().flatten().map(|(_, c)| *c).collect();
-        if counters.len() > 1 {
-            let range = (counters[0], counters[counters.len() - 1]);
-            for t in &mut ties[i..j] {
-                *t = Some(range);
-            }
-        }
-        i = j;
-    }
-
     let per_potential = q.get::<DrawingSettingsQ>(()).per_potential;
-    let mut out = WireNumbersV::default();
-    for (n, ((id, e), (number, tie))) in entries.iter().zip(numbers.into_iter().zip(ties)).enumerate() {
-        let number = number.and_then(|(page, counter)| {
-            let rule = if per_potential {
-                potential_code(q, &e.potentials)
-            } else {
-                Some(format!("{}.{counter}", folio_of(&order, page)))
+    let position = |page: Option<Id<Page>>| {
+        page.and_then(|p| order.position(PageRef::Drawn(p)))
+            .unwrap_or(usize::MAX)
+    };
+    // (page position, unnumbered, the stored number in natural order, the place in the drawing order)
+    let mut rows: Vec<((usize, bool, NaturalKey, usize), NumberedWire)> = Vec::new();
+    for (n, w) in drawing_order(q).into_iter().enumerate() {
+        let number = w.numbered_page().and_then(|page| {
+            let (counter, stored, frozen) = match &w.number {
+                NumberSpec::Assigned(a) => (
+                    Some(a.counter),
+                    format!("{}.{}", folio_of(&order, page), a.counter),
+                    false,
+                ),
+                NumberSpec::Frozen(t) => (None, t.as_str().to_owned(), true),
+                _ => return None,
             };
-            Some(WireNumber {
-                page,
-                counter,
-                label: e.frozen.clone().or_else(|| rule.clone())?,
-                rule,
-                tie,
-            })
+            let label = if per_potential && !frozen {
+                potential_code(q, &w.potentials)?
+            } else {
+                stored.clone()
+            };
+            Some((
+                stored,
+                WireNumber {
+                    page,
+                    counter,
+                    label,
+                    frozen,
+                },
+            ))
         });
-        out.index.insert(*id, n);
-        out.wires.push(NumberedWire {
-            wire: *id,
-            number,
-            potentials: e.potentials.clone(),
-        });
+        let key = (
+            position(w.page),
+            number.is_none(),
+            natural_key(number.as_ref().map_or("", |(s, _)| s.as_str())),
+            n,
+        );
+        rows.push((
+            key,
+            NumberedWire {
+                wire: w.wire,
+                number: number.map(|(_, n)| n),
+                potentials: w.potentials,
+            },
+        ));
+    }
+    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut out = WireNumbersV::default();
+    for (n, (_, w)) in rows.into_iter().enumerate() {
+        out.index.insert(w.wire, n);
+        out.wires.push(w);
     }
     out
 }
@@ -261,7 +375,8 @@ fn folio_of(order: &crate::pages::PageOrderV, page: Id<Page>) -> String {
         .unwrap_or_default()
 }
 
-fn entry(q: &Q, order: &crate::pages::PageOrderV, wire: &PhysicalWire) -> Entry {
+/// A wire's key in the drawing order, and the wire as [`drawing_order`] hands it out.
+fn entry(q: &Q, order: &crate::pages::PageOrderV, wire: &PhysicalWire) -> (Key, DrawnWire) {
     let mut w = wire.clone();
     let swapped = orient_wire(q, &mut w);
     // The constituents run from the end they started at; the From end's constituent is the first one unless
@@ -292,8 +407,8 @@ fn entry(q: &Q, order: &crate::pages::PageOrderV, wire: &PhysicalWire) -> Entry 
             if reversed { c.route.last() } else { c.route.first() }.copied()
         })
         .map_or((true, 0, 0), |p| (false, p.y.0, p.x.0));
-    Entry {
-        key: (
+    (
+        (
             pos,
             cell(&w.ends[0], from_page),
             position(to_page),
@@ -303,14 +418,17 @@ fn entry(q: &Q, order: &crate::pages::PageOrderV, wire: &PhysicalWire) -> Entry 
             vertex,
             w.id,
         ),
-        page: from_page.filter(|_| pos != usize::MAX),
-        core: w.core.is_some(),
-        frozen: q.connections().get(w.id).and_then(|c| match &c.number {
-            NumberSpec::Frozen(t) => Some(t.as_str().to_owned()),
-            _ => None,
-        }),
-        potentials: w.potentials.clone(),
-    }
+        DrawnWire {
+            wire: w.id,
+            page: from_page.filter(|_| pos != usize::MAX),
+            core: w.core.is_some(),
+            number: q
+                .connections()
+                .get(w.id)
+                .map_or(NumberSpec::Unassigned, |c| c.number.clone()),
+            potentials: w.potentials.clone(),
+        },
+    )
 }
 
 /// Puts the From end of a wire first (doc 08 §3.8 "Orientation (From/To)", FR-CON-040):

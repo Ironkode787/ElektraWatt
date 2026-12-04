@@ -313,6 +313,9 @@ pub enum CardOrigin {
     /// Route on a panel page (`layout.route`, doc 12 §12.5): the card of a cabinet's plan in the Preview tab; Apply
     /// commits its one `layout.route`.
     Cabinet(Box<crate::shell::cabinet::CabinetCard>),
+    /// Renumber wires… (`numbering.renumber_wires`, doc 08 §5.4): the card in the Preview tab with its scope and tick,
+    /// which plan it again, its lines and its lead; Apply commits the one renumber.
+    Wires(Box<WiresCard>),
     /// Page ▸ Copy pages… (`page.copy`, doc 06 §3.6): the card in the Preview tab with its lead line and what the copy
     /// leaves out or continues, one line each in the tab's notices; Apply commits the one `page.copy`.
     PageCopy {
@@ -324,6 +327,71 @@ pub enum CardOrigin {
         /// says so too).
         bus: Vec<String>,
     },
+}
+
+/// What a Renumber wires card shows (doc 08 §5.4): its scope and tick, the lines that say what the person may not know
+/// (a release behind the project, the scheme by potential) and its lead.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct WiresCard {
+    /// `selection`, `page` or `project`.
+    pub scope: &'static str,
+    /// The connections of the selected wires; empty without a selection.
+    pub selected: Vec<ew_api::output::Uuid>,
+    /// The page on show: its ID and its folio.
+    pub page: Option<(ew_api::output::Uuid, String)>,
+    /// Whether the numbers typed by hand are renumbered too.
+    pub include_frozen: bool,
+    /// The lines over the lists, one notice each.
+    pub lines: Vec<String>,
+    /// "3 of 11 numbers change, 8 stay · with them 3 rows of the wire list and 6 wire markers".
+    pub lead: String,
+}
+
+impl WiresCard {
+    /// The card's scope chooser and its tick (a row picks the scope, the tick the numbers typed by hand; each plans the
+    /// card again with `wires.renumber`).
+    pub fn columns(&self) -> CardColumns {
+        let row = |scope: &'static str, words: String, can: bool| CardGroupRow {
+            id: None,
+            cells: vec![words],
+            note: None,
+            picked: self.scope == scope,
+            action: can.then(|| {
+                (
+                    "wires.renumber",
+                    serde_json::json!({ "scope": scope, "include_frozen": self.include_frozen }),
+                )
+            }),
+        };
+        let page = self.page.as_ref().map(|(_, f)| f.as_str()).unwrap_or_default();
+        CardColumns(vec![vec![CardGroup {
+            heading: strings::text(key!("wires-renumber-scope")).to_owned(),
+            count: None,
+            rows: vec![
+                row(
+                    "selection",
+                    strings::text(key!("wires-renumber-selection")).to_owned(),
+                    !self.selected.is_empty(),
+                ),
+                row(
+                    "page",
+                    strings::format(key!("wires-renumber-page"), &[page]),
+                    self.page.is_some(),
+                ),
+                row(
+                    "project",
+                    strings::text(key!("wires-renumber-project")).to_owned(),
+                    true,
+                ),
+            ],
+            tick: Some(CardTick {
+                words: strings::text(key!("wires-renumber-typed")).to_owned(),
+                on: self.include_frozen,
+                action: "wires.renumber",
+                param: "include_frozen",
+            }),
+        }]])
+    }
 }
 
 /// What an Arrange and route card shows (docs/design/06a-drafting.md §7.3).
@@ -592,6 +660,7 @@ impl CardOrigin {
             CardOrigin::Route { .. } => "route",
             CardOrigin::Arrange(_) => "arrange",
             CardOrigin::Cabinet(_) => "cabinet",
+            CardOrigin::Wires(_) => "wires",
             CardOrigin::PageCopy { .. } => "page-copy",
         }
     }
@@ -677,6 +746,7 @@ impl Card {
             CardOrigin::Route { .. } => strings::text(key!("action-layout-route")),
             CardOrigin::Arrange(_) => strings::text(key!("action-layout-arrange")),
             CardOrigin::Cabinet(_) => strings::text(key!("action-layout-route")),
+            CardOrigin::Wires(_) => strings::text(key!("wires-renumber-title")),
             // A Save of his parts is headed by what it saves ("3 parts"), not by the command under it.
             CardOrigin::Part(p) if !p.saves.is_empty() => &p.title,
             _ => strings::command_title(&self.preview.name),

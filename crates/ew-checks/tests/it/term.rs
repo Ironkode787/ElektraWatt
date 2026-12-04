@@ -444,7 +444,7 @@ const TERM_WIRE: u128 = 0x900;
 
 /// Devices -K16 (function 0x10, CPs at (0, 16 mm) and (0, 17 mm)) and -K64 (function 0x40, CPs at (0, 64 mm) and
 /// (0, 65 mm)) on P1, strip -1X1 with terminal 5 whose function is drawn at `terminal_at` (CP 1 1 mm below CP 0), and
-/// the wires `wires`, each `(id, a, b, route)`.
+/// the wires `wires`, each `(id, a, b, route)`, each storing the number 1.1: the finding names the wire it lies on.
 fn term006_fx(terminal_at: [i64; 2], wires: &[(u128, Ep, Ep, Vec<[i64; 2]>)]) -> Fx {
     let mut fx = Fx::base();
     fx.func(TERM_K1, P1);
@@ -452,11 +452,12 @@ fn term006_fx(terminal_at: [i64; 2], wires: &[(u128, Ep, Ep, Vec<[i64; 2]>)]) ->
     fx.strip(TERM_STRIP, 1);
     fx.drawn_terminal(TERM_T, TERM_STRIP, "5", TERM_FN, P1, terminal_at);
     for (id, a, b, route) in wires {
-        let extra = if route.is_empty() {
+        let mut extra = if route.is_empty() {
             json!({})
         } else {
             json!({ "route": route })
         };
+        extra["number"] = json!({"assigned": {"counter": 1}});
         fx.conn(*id, P1, *a, *b, &extra);
     }
     fx

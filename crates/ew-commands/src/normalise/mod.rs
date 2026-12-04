@@ -83,7 +83,7 @@ pub use stale_choices::StaleChoices;
 pub use stale_hole_choices::StaleHoleChoices;
 pub use tube_tags::TubeTags;
 pub use valve_functions::ValveFunctions;
-pub use wire_numbering::WireNumbering;
+pub use wire_numbering::{WireNumbering, number_on_open};
 
 use crate::error::CmdError;
 use crate::tx::TxBuilder;

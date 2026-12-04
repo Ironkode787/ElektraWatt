@@ -663,13 +663,6 @@ rule-ew-num-001 = { $frozen }: vastgezet, wijkt af van het nummeringsschema (afg
     .title = Kenmerk wijkt af van het nummeringsschema
     .hint = Maak het kenmerk los om de afgeleide waarde over te nemen, of laat het vastgezet als de afwijking bedoeld is.
 
-rule-ew-num-002 = draadnummer { $number }: vastgezet, wijkt af van de regel ({ $derived ->
-        [none] de regel leidt voor de draad geen nummer af
-       *[value] afgeleide waarde { $rule }
-    })
-    .title = Vastgezette waarde wijkt af
-    .hint = Losmaken geeft de afgeleide waarde; houd de waarde vastgezet als de afwijking bedoeld is.
-
 rule-ew-plc-001 = { $form ->
         [alignment] { $channel }: het adres { $address } begint niet op een veelvoud van { $align } bytes, de woorduitlijning van het profiel (een niet-geverifieerde conventie)
        *[overlap] adressen overlappen in configuratieproject { $cfg }: { $channels }{ $more ->

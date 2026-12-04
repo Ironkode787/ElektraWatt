@@ -269,7 +269,9 @@ impl Session {
         let report = incoming.report.clone();
         let model = incoming.model.clone();
         let _ = p.store.adopt_incoming(incoming, &model);
-        self.engine.reload(model);
+        // A generation an earlier version wrote is numbered as on open (doc 08 §5.7); a read-only session saves nothing.
+        self.engine
+            .reload(ew_commands::normalise::number_on_open(model).0);
         if let Some(memo) = &mut self.memo {
             *memo = crate::MemoStore::new(self.engine.model())
                 .with_report_pages(std::sync::Arc::clone(&self.reports));

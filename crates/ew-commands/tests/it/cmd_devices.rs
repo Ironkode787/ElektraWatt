@@ -396,12 +396,18 @@ fn place_hints_create_wires_and_extend_junctions() {
     let f: ew_ids::Id<Function> = created(&r, Kind::Function)[0];
     let wires: Vec<ew_ids::Id<Connection>> = created(&r, Kind::Connection);
     assert_eq!(wires.len(), 2);
+    // The wire numbers are `wire_numbering`'s (doc 08 §5.3): the new wire to -102G1 takes one.
+    let unnumbered = |c: &Connection| Connection {
+        number: NumberSpec::Unassigned,
+        ..c.clone()
+    };
+    assert!(matches!(row(&e, wires[0]).number, NumberSpec::Assigned(_)));
     assert_eq!(
-        *row(&e, wires[0]),
+        unnumbered(&row(&e, wires[0])),
         connection(wires[0], Some(PAGE_102), cp(f, 1), cp(FN_102G1, 1))
     );
     assert_eq!(
-        *row(&e, wires[1]),
+        unnumbered(&row(&e, wires[1])),
         connection(wires[1], Some(PAGE_102), cp(f, 0), at_junction(J5))
     );
     assert_eq!(
@@ -503,7 +509,11 @@ fn place_on_a_wire_splits_it() {
     assert_eq!(second.a, cp(f, 1));
     assert_eq!(second.b, cp(FN_T1, 1));
     assert_eq!(second.route, vec![pt(0, MM10), pt(0, 2 * MM10)]);
-    assert_eq!(second.number, NumberSpec::Unassigned);
+    assert_eq!(
+        second.number,
+        NumberSpec::Assigned(ew_schema::AssignedNumber::new(8)),
+        "the other part is a new wire: the next free number of the page"
+    );
     assert_eq!(second.overrides, original.overrides);
     assert_ne!(second.overrides, Default::default());
     assert_eq!(second.kind, original.kind);

@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `numbering.renumber` (`RenumberDevices`, FR-NUM-008, FR-NUM-009), page-based scheme only. The scheme
-//! catalogue, structure scopes and tombstones are not built yet.
+//! `numbering.renumber` (`RenumberDevices`, FR-NUM-008, FR-NUM-009), page-based scheme only (the scheme
+//! catalogue, structure scopes and tombstones are not built yet); and `numbering.renumber_wires` (`RenumberWires`,
+//! doc 08 §5.4), which puts the wires' stored numbers back in drawing order.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{DeviceTag, Q};
 use ew_ids::Id;
 use ew_mltext::Ident;
-use ew_schema::{Device, Page, TagScheme};
+use ew_schema::{AssignedNumber, Connection, Device, NumberSpec, Page, TagScheme};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -257,4 +258,119 @@ fn assign_counters(
         out.push((*id, c));
     }
     out
+}
+
+/// Which wires `numbering.renumber_wires` renumbers.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum WireScope {
+    /// The wires the listed connections are stretches of.
+    Selection(#[schemars(with = "Vec<UuidS>")] Vec<Id<Connection>>),
+    /// The wires numbered on one of the pages (the page of a wire's From end).
+    Pages(#[schemars(with = "Vec<UuidS>")] Vec<Id<Page>>),
+    /// Every wire.
+    Project,
+}
+
+/// `numbering.renumber_wires` (`RenumberWires`, doc 08 §5.4): puts the numbers of the wires in scope back in drawing
+/// order, the one thing that changes a number a wire has.
+///
+/// The wires in scope that are numbered on a page (no core, drawn on a page) take, per page, the counters 1, 2, 3 …
+/// in the drawing order (`ew_derive::drawing_order`, FR-NUM-028), skipping every counter a wire outside the scope
+/// holds on that page and every counter a number of one's own that stays prints in the page's form, so every gap
+/// closes. A number of one's own (`NumberSpec::Frozen`) is left as it is unless `include_frozen` is set: then it is
+/// numbered with the others and is the program's from then on. Under the scheme by potential the stored counters are
+/// renumbered all the same. Nothing is refused, also after a release (the preview says what that means). Running it
+/// twice changes nothing the second time. Bulk. Outcome: none.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RenumberWires {
+    /// The wires to renumber.
+    pub scope: WireScope,
+    /// Renumber the numbers of one's own in scope too, which then become the program's (default false).
+    #[serde(default)]
+    pub include_frozen: bool,
+}
+
+impl RenumberWires {
+    /// The number of wires this renumber gives counters (the preview card's count).
+    pub fn wires_in_scope(&self, q: &Q) -> usize {
+        self.plan(q).values().map(|(_, w)| w.len()).sum()
+    }
+
+    /// Per page, the counters kept clear of and the wires in scope in the drawing order.
+    fn plan(&self, q: &Q) -> BTreeMap<Id<Page>, (BTreeSet<u32>, Vec<Id<Connection>>)> {
+        let chosen: BTreeSet<Id<Connection>> = match &self.scope {
+            WireScope::Selection(connections) => connections
+                .iter()
+                .flat_map(|c| {
+                    q.get::<ew_derive::ConnWireProps>(*c)
+                        .iter()
+                        .map(|w| w.0)
+                        .collect::<Vec<_>>()
+                })
+                .collect(),
+            _ => BTreeSet::new(),
+        };
+        let in_scope = |w: &ew_derive::DrawnWire, page: Id<Page>| -> bool {
+            let frozen = matches!(w.number, NumberSpec::Frozen(_));
+            (self.include_frozen || !frozen)
+                && match &self.scope {
+                    WireScope::Selection(_) => chosen.contains(&w.wire),
+                    WireScope::Pages(pages) => pages.contains(&page),
+                    WireScope::Project => true,
+                }
+        };
+        let mut pages: BTreeMap<Id<Page>, (BTreeSet<u32>, Vec<Id<Connection>>)> = BTreeMap::new();
+        for w in ew_derive::drawing_order(q) {
+            let Some(page) = w.numbered_page() else { continue };
+            let entry = pages.entry(page).or_default();
+            if in_scope(&w, page) {
+                entry.1.push(w.wire);
+            } else {
+                entry.0.extend(w.counter(q));
+            }
+        }
+        pages
+    }
+}
+
+impl Command for RenumberWires {
+    const NAME: &'static str = "numbering.renumber_wires";
+
+    fn meta() -> CommandMeta {
+        CommandMeta::edit(Self::NAME).bulk()
+    }
+
+    fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        match &self.scope {
+            WireScope::Selection(connections) => {
+                for c in connections {
+                    tx.require::<Connection>(*c)?;
+                }
+            }
+            WireScope::Pages(pages) => {
+                for p in pages {
+                    tx.require::<Page>(*p)?;
+                }
+            }
+            WireScope::Project => {}
+        }
+        tx.read_every_table();
+        let pages = self.plan(&Q::new(tx.base_model()));
+        for (reserved, wires) in pages.into_values() {
+            let mut next: u32 = 1;
+            for wire in wires {
+                while reserved.contains(&next) {
+                    next = next.saturating_add(1);
+                }
+                let number = NumberSpec::Assigned(AssignedNumber::new(next));
+                next = next.saturating_add(1);
+                if tx.get::<Connection>(wire).is_some_and(|c| c.number != number) {
+                    tx.update::<Connection>(wire, |c| c.number = number)?;
+                }
+            }
+        }
+        Ok(Outcome::default())
+    }
 }

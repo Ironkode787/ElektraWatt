@@ -67,6 +67,7 @@ command-library-update = Update library item
 command-macro-insert = Insert macro
 command-marker-place = Place wire annotation
 command-numbering-renumber = Renumber
+command-numbering-renumber_wires = Renumber wires
 command-page-create = Create page
 command-page-delete = Delete page
 command-page-renumber = Renumber pages
@@ -286,6 +287,9 @@ action-image-file = Image file
 
 # The Wire marker tool, the Structure box tool and the marker mode.
 submenu-wire-markers = Wire markers
+submenu-wire-numbers = Wire numbers
+wire-numbers-show = Show on the pages
+wire-numbers-by-potential = Number by potential
 action-tool-marker = Wire annotation
 action-marker-fields = Annotation fields
 action-marker-csa = Cross-section
@@ -679,6 +683,7 @@ action-history-changes = Show changes
 action-pages-renumber = Renumber pages…
 action-pages-copy = Copy pages…
 action-devices-renumber = Renumber devices…
+action-wires-renumber = Renumber wires…
 action-project-purge-assets = Purge unused images…
 action-rail-entry = Show navigator by number
 action-rail-show = Show navigator

@@ -456,7 +456,7 @@ fn pot011_cases() {
                     assert_eq!(
                         f[0].message(),
                         format!(
-                            "{p}: it is unclear which wire feeds the junction on folio 1 (wires 1.1); draw one wire \
+                            "{p}: it is unclear which wire feeds the junction on folio 1 (wires -1K4097:1–-1K4098:1); draw one wire \
                              into it from the supply side"
                         ),
                         "case {c}"
@@ -470,7 +470,7 @@ fn pot011_cases() {
                     assert_eq!(
                         nl,
                         format!(
-                            "{p}: het is niet duidelijk welke draad de aftakking op folio 1 voedt (draden 1.1); teken \
+                            "{p}: het is niet duidelijk welke draad de aftakking op folio 1 voedt (draden -1K4097:1–-1K4098:1); teken \
                              één draad ernaartoe vanaf de voedingszijde"
                         ),
                         "case {c}"

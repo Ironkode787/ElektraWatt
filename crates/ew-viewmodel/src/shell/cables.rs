@@ -166,7 +166,7 @@ impl ShellModel {
 
     /// The connections selected on the page shown, left to right, then top to bottom (by the leftmost, then the
     /// topmost point of each drawn path): the order a cable's line would cross them (doc 08 §7.2).
-    fn selected_wires(&self) -> Vec<Uuid> {
+    pub(super) fn selected_wires(&self) -> Vec<Uuid> {
         let Some(c) = self.canvas() else {
             return Vec::new();
         };

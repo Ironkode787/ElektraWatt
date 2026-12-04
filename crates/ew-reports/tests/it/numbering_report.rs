@@ -101,15 +101,16 @@ fn the_numbering_report_lists_frozen_tags_then_frozen_wire_numbers() {
     for (row, frozen) in rows[..3].iter().zip(["K1", "K9", "K10"]) {
         assert!(row[0].ends_with(frozen), "the item is the device's tag: {row:?}");
     }
+    // A wire's number of its own with the wire's two ends; no rule value: a wire's number is stored, not derived.
     let wire = &rows[3];
     assert_eq!(
         [
             wire[0].as_str(),
             wire[1].as_str(),
             wire[2].as_str(),
+            wire[3].as_str(),
             wire[4].as_str()
         ],
-        ["", "wire number", "W5", "deviates"]
+        ["-K1:1 – -K10:1", "wire number", "W5", "", ""]
     );
-    assert_ne!(wire[3], "W5");
 }

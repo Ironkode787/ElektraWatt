@@ -414,6 +414,23 @@ fn submenu_items(submenu: Submenu, metas: &[&ActionMeta], model: &ShellModel) ->
                 item
             })
             .collect(),
+        // The two switches under their words in this menu, then Renumber wires….
+        Submenu::WireNumbers => metas
+            .iter()
+            .map(|m| {
+                let mut item = item_of(m, model);
+                match m.id {
+                    "project.wire_numbers" => {
+                        item.label = strings::text(key!("wire-numbers-show")).to_owned()
+                    }
+                    "project.wire_numbering" => {
+                        item.label = strings::text(key!("wire-numbers-by-potential")).to_owned();
+                    }
+                    _ => {}
+                }
+                item
+            })
+            .collect(),
         Submenu::WireMarkers => {
             let current = model.marker_mode_word();
             ["per_wire", "all", "deviations", "explicit", "none"]
@@ -796,11 +813,9 @@ fn entries_of(metas: &[&'static ActionMeta], model: &ShellModel, separate: bool)
 /// registry order.
 pub fn group_metas(group: Group) -> Vec<&'static ActionMeta> {
     let mut metas = crate::command_bar::placed_in(group);
-    metas.extend(
-        ACTIONS
-            .iter()
-            .filter(|a| a.placement.is_none() && a.menu.is_some_and(|m| m.group == Some(group))),
-    );
+    metas.extend(ACTIONS.iter().filter(|a| {
+        a.menu.is_some_and(|m| m.group == Some(group)) && a.placement.is_none_or(|p| p.group != group)
+    }));
     metas
 }
 

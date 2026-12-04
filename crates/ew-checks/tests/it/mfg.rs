@@ -211,22 +211,23 @@ fn a_size_finding_keeps_its_fingerprint_when_the_wire_is_renumbered() {
         fx.drawn_function(BOX, BOX_DEVICE, P1, [0, 0]);
         fx.rec_mut(&us(BOX))["kind"] = json!("black_box");
         fx.func_tagged(0x1100, 9, P1);
+        // The wire's number: renumbered from 1.1 to 1.2 where the thin wire is drawn.
         fx.conn(
             0x2001,
             P1,
             cp(BOX),
             cp(0x1100),
-            &json!({"overrides": {"csa": "2.5"}}),
+            &json!({"overrides": {"csa": "2.5"}, "number": {"assigned": {"counter": if thin { 2 } else { 1 }}}}),
         );
         if thin {
-            // A wire of a size the clamp takes, to -K1: it numbers first.
+            // A wire of a size the clamp takes, to -K1.
             fx.func_tagged(0x1101, 1, P1);
             fx.conn(
                 0x2002,
                 P1,
                 cp(BOX),
                 cp(0x1101),
-                &json!({"overrides": {"csa": "1"}}),
+                &json!({"overrides": {"csa": "1"}, "number": {"assigned": {"counter": 1}}}),
             );
         }
         let f = findings_of(&fx.build(), "EW-POT-010");

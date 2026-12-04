@@ -540,6 +540,7 @@ impl SetFields {
             KindName::Connection if path == "tube_part" || path == "tube_length" => {
                 set_tube_cell(tx, t.cast(), path, value)?;
             }
+            KindName::Connection if path == "number" => set_wire_number(tx, t.cast(), value)?,
             KindName::Connection => {
                 // An end with nothing set by hand is no end set by hand: `{}` clears it (Reset of its last member).
                 let cleared = matches!(path, "overrides.end_a" | "overrides.end_b")
@@ -1630,6 +1631,82 @@ fn set_one<T: Entity + Serialize + DeserializeOwned>(
     if T::KIND == Kind::Device && matches!(path, "tag.counter" | "tag.letter" | "tag.scheme") {
         refuse_tag_collision(tx, target.cast())?;
     }
+    Ok(())
+}
+
+/// A wire's number typed over the one it has (doc 08 §5.5), on the carrier of the wire that `id` is a stretch of:
+/// nothing (`null`, `unassigned`) gives the wire the next free number of its page; a text in the page's own form
+/// whose counter is free (`102.20` on page 102) is that counter; any other text is the wire's own number. A number
+/// another wire of the page holds or prints is refused with the next free number named. A connection of no wire on a
+/// page (a fluid line, a bridge, a core, a wire on no page) takes the value as written.
+fn set_wire_number(
+    tx: &mut TxBuilder<'_>,
+    id: ew_ids::Id<Connection>,
+    value: &Value,
+) -> Result<(), CmdError> {
+    use ew_schema::{AssignedNumber, NumberSpec};
+    // The value as written, read back through the record (what it may become is `set_one`'s).
+    set_one::<Connection>(tx, id.cast(), "number", value)?;
+    let typed = tx.require::<Connection>(id)?.number.clone();
+    let model = tx.planning_model()?.clone();
+    let q = ew_derive::Q::new(&model);
+    let Some(conn) = q
+        .connections()
+        .get(id)
+        .filter(|c| matches!(c.kind, ew_schema::ConnectionKind::Wire))
+    else {
+        return Ok(());
+    };
+    let partition = q.get::<ew_derive::PotentialPartition>(());
+    let Some((carrier, page)) = [&conn.a, &conn.b]
+        .into_iter()
+        .filter_map(ew_model::EndpointKey::of)
+        .find_map(|at| partition.potential_at(at))
+        .and_then(|p| {
+            let wires = q.get::<ew_derive::PhysicalWiresOf>(p.id);
+            let w = wires.wires.iter().find(|w| w.constituents.contains(&id))?;
+            Some((w.id, ew_derive::wire_page(&q, w)?))
+        })
+    else {
+        return Ok(());
+    };
+    let in_use: std::collections::BTreeSet<u32> = ew_derive::counters_on_page(&q, page)
+        .into_iter()
+        .filter(|(other, _)| *other != carrier)
+        .map(|(_, c)| c)
+        .collect();
+    let next = in_use.last().map_or(1, |c| c.saturating_add(1));
+    let label = |n: u32| ew_derive::counter_label(&q, page, n);
+    let counter = match &typed {
+        NumberSpec::Unassigned => Some(next),
+        NumberSpec::Assigned(a) => Some(a.counter),
+        NumberSpec::Frozen(t) => ew_derive::page_counter(&q, page, t.as_str()),
+        NumberSpec::Unknown(_) => None,
+    };
+    let number = match (counter, &typed) {
+        (Some(n), _) if in_use.contains(&n) => {
+            return tx.reject(text!("refusal-fields-wire-number-used", label(n), label(next)));
+        }
+        (Some(n), _) => NumberSpec::Assigned(AssignedNumber::new(n)),
+        (None, NumberSpec::Frozen(t))
+            if q.get::<ew_derive::WireNumbers>(())
+                .wires
+                .iter()
+                .any(|o| o.wire != carrier && o.number.as_ref().is_some_and(|n| n.label == t.as_str())) =>
+        {
+            return tx.reject(text!(
+                "refusal-fields-wire-number-used",
+                t.to_string(),
+                label(next)
+            ));
+        }
+        (None, other) => other.clone(),
+    };
+    // The number is the wire's, on its carrier: a stretch that is not the carrier holds none.
+    if carrier != id {
+        tx.update::<Connection>(id, |c| c.number = NumberSpec::Unassigned)?;
+    }
+    tx.update::<Connection>(carrier, |c| c.number = number)?;
     Ok(())
 }
 

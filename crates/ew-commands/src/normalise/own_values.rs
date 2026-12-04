@@ -147,7 +147,7 @@ struct Want {
 }
 
 /// The two clamps of a wire, sorted.
-fn clamps(w: &PhysicalWire) -> [CpRef; 2] {
+pub(super) fn clamps(w: &PhysicalWire) -> [CpRef; 2] {
     let mut c = [w.ends[0].cp, w.ends[1].cp];
     c.sort();
     c
@@ -377,37 +377,55 @@ fn store(qa: &Q, wires: &[PhysicalWire], wants: &[Want]) -> Result<Vec<(Id<Conne
         .collect())
 }
 
+/// The wires of the state before the transaction and of the state after it around what it changed of the wiring
+/// ([`touched`], with the endpoints `also`), handed to `f` with the two states; `None` when it changed nothing of
+/// the wiring. The wires after: of the potentials the changes touch, and of those the wires before them stand in now
+/// (a wire whose far end the command removed); the wires before: of the same potentials in the state before. The
+/// normaliser of wire numbers reads the same two lists.
+pub(super) fn wiring_change<R>(
+    tx: &mut TxBuilder<'_>,
+    also: BTreeSet<EndpointKey>,
+    f: impl FnOnce(&Q, &[PhysicalWire], &Q, &[PhysicalWire]) -> R,
+) -> Result<Option<R>, CmdError> {
+    let (mut keys, ips) = touched(tx);
+    keys.extend(also);
+    if keys.is_empty() && ips.is_empty() {
+        return Ok(None);
+    }
+    let now = tx.planning_model()?.clone();
+    let (qb, qa) = (Q::new(tx.base_model()), Q::new(&now));
+    let around = |q: &Q, wires: &[PhysicalWire]| -> BTreeSet<EndpointKey> {
+        let mut out = keys.clone();
+        for w in wires {
+            out.extend(w.ends.iter().map(|e| e.cp.key()));
+            for c in &w.constituents {
+                if let Some(conn) = q.connections().get(*c) {
+                    out.extend([&conn.a, &conn.b].into_iter().filter_map(EndpointKey::of));
+                }
+            }
+        }
+        out
+    };
+    let first = wires_of(&qb, &keys, &ips);
+    let after = wires_of(&qa, &around(&qa, &first), &ips);
+    let before = wires_of(&qb, &around(&qb, &after), &ips);
+    Ok(Some(f(&qb, &before, &qa, &after)))
+}
+
 impl Normaliser for OwnValues {
     fn id(&self) -> &'static str {
         "own_values"
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
-        let (keys, ips) = touched(tx);
-        if keys.is_empty() && ips.is_empty() {
+        let changes = wiring_change(tx, BTreeSet::new(), |qb, before, qa, after| {
+            let wants = want(qb, before, qa, after);
+            store(qa, after, &wants)
+        })?;
+        let Some(changes) = changes else {
             return Ok(false);
-        }
-        let now = tx.planning_model()?.clone();
-        let (qb, qa) = (Q::new(tx.base_model()), Q::new(&now));
-        // The wires after: of the potentials the changes touch, and of those the wires before them stand in now (a
-        // wire whose far end the command removed); the wires before: of the same potentials in the state before.
-        let around = |q: &Q, wires: &[PhysicalWire]| -> BTreeSet<EndpointKey> {
-            let mut out = keys.clone();
-            for w in wires {
-                out.extend(w.ends.iter().map(|e| e.cp.key()));
-                for c in &w.constituents {
-                    if let Some(conn) = q.connections().get(*c) {
-                        out.extend([&conn.a, &conn.b].into_iter().filter_map(EndpointKey::of));
-                    }
-                }
-            }
-            out
         };
-        let first = wires_of(&qb, &keys, &ips);
-        let after = wires_of(&qa, &around(&qa, &first), &ips);
-        let before = wires_of(&qb, &around(&qb, &after), &ips);
-        let wants = want(&qb, &before, &qa, &after);
-        let changes = store(&qa, &after, &wants)?;
+        let changes = changes?;
         let changed = !changes.is_empty();
         for (c, row) in changes {
             let Some(current) = tx.get::<Connection>(c) else {

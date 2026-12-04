@@ -731,10 +731,11 @@ impl Session {
             listed.push(spec.path.as_str());
             // The line kind is a row of fluid lines only, and on them it stands for the kind's JSON.
             // A fluid line shows the fluid rows only, none of a wire's (its number, the
-            // wire overrides; below, the derived wire rows).
+            // wire overrides; below, the derived wire rows). A wire's number is its one derived Wire number row.
             if kind == Kind::Connection
                 && ((crate::output::fields::FLUID_LINE_PATHS.contains(&spec.path.as_str()) && !fluid_lines)
-                    || (["kind", "number", "overrides"].contains(&spec.path.as_str()) && fluid_lines))
+                    || spec.path == "number"
+                    || (["kind", "overrides"].contains(&spec.path.as_str()) && fluid_lines))
             {
                 continue;
             }
@@ -901,7 +902,7 @@ impl Session {
     ) -> Vec<Built> {
         match kind {
             Kind::Device => Self::derived_rows_of_device(q, cx, targets),
-            Kind::Connection => Self::derived_rows_of_connection(q, cx, targets, jsons),
+            Kind::Connection => Self::derived_rows_of_connection(q, cx, targets),
             Kind::Page => Self::derived_rows_of_page(q, cx, targets, jsons),
             Kind::Representation => Self::derived_rows_of_representation(q, cx, targets),
             // A network port's sockets; an interruption point's potential, as a wire's.

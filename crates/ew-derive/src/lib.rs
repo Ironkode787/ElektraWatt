@@ -200,7 +200,10 @@ pub use names::{
 };
 pub use nets::{CpRef, NetId, PageIpNets, PageLocalNets, ZeroVoltIps};
 pub use note::{DeriveNote, NoteFact, SchemeIssue};
-pub use numbering::{WireNumber, WireNumbers, orient_wire};
+pub use numbering::{
+    DrawnWire, WireNumber, WireNumbers, counter_label, counters_on_page, drawing_order, in_drawing_order,
+    numbers_on_open, orient_wire, page_counter, wire_page,
+};
 pub use pages::{
     GeneratedPage, Origin, PageEntry, PageKey, PageOrder, PageOrderV, PageRef, PageRefStructure, PageTitle,
     SectionStructure, drawn_page_key, folio_label, map_ml, print_language, section_ranks, text_in,

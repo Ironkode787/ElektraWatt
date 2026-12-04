@@ -665,13 +665,6 @@ rule-ew-num-001 = { $frozen }: frozen, deviates from scheme (rule-derived value 
     .title = Tag deviates from the scheme
     .hint = Unfreeze the tag to take the derived value, or keep it frozen if the deviation is intended.
 
-rule-ew-num-002 = wire number { $number }: frozen, deviates from the rule ({ $derived ->
-        [none] the rule derives no number for the wire
-       *[value] rule-derived value { $rule }
-    })
-    .title = Frozen value deviates
-    .hint = Unfreeze the value to take the derived one, or keep it frozen if the deviation is intended.
-
 ## EW-PLC: PLC addresses and bindings
 
 rule-ew-plc-001 = { $form ->

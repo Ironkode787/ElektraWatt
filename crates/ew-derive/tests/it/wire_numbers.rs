@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Wire numbers (doc 08 §5.2, FR-NUM-019, FR-NUM-028) on synthetic models: devices with
-//! one CP each, drawn at chosen cells of the QET frame, wired by single connections.
+//! Wire numbers (doc 08 §5, FR-NUM-019, FR-NUM-028) on synthetic models: devices with
+//! one CP each, drawn at chosen cells of the QET frame, wired by single connections. The models store no counter,
+//! as a project of an earlier version: [`open`] numbers them as the session does on opening (doc 08 §5.7), so the
+//! numbers below are the numbers each wire printed, its place in the drawing order.
 //!
 //! - `column_comes_before_row`: the From end's cell is compared by column, then row.
 //! - `the_to_cell_is_the_second_key`: wires from one From cell are ordered by the To cell, before the wire ID.
 //! - `the_to_page_compares_before_the_to_cell`: a wire to another page sorts after the wires that stay on the
 //!   From page, whatever the To cell.
-//! - `a_tie_is_decided_by_the_wire_id_and_keeps_its_range`: equal cells, labels and route, the wire ID decides,
-//!   `tie` gives the counter range of the group.
+//! - `a_tie_is_decided_by_the_wire_id`: equal cells, labels and route, the wire ID decides.
 //! - The tie-break among equal cells: `the_from_label_decides_before_the_wire_id_and_the_to_label`,
 //!   `the_labels_compare_in_natural_order`, `the_to_label_decides_when_the_from_labels_are_equal`,
 //!   `the_first_route_vertex_decides_when_the_labels_are_equal` (y, then x, a wire without a route last) and
@@ -30,8 +31,10 @@
 //! - The orientation's step 3 without minted IDs:
 //!   `the_orientation_tie_is_decided_by_the_cp_label_and_not_by_the_ids` and
 //!   `the_cell_of_a_function_drawn_twice_is_its_smallest_not_its_first_minted`.
-//! - What a wire prints: `a_frozen_number_prints_and_keeps_its_place_in_the_count` and
-//!   `per_potential_every_wire_of_a_potential_prints_its_code` (no code for a protective earth or a fallback name).
+//! - What a wire prints: `a_frozen_number_prints_and_keeps_its_place_on_open`,
+//!   `per_potential_every_wire_of_a_potential_prints_its_code` (no code for a protective earth or a fallback name) and
+//!   `a_stored_counter_prints_after_the_folio_and_orders_the_wires`.
+//! - The step on open: `a_page_that_holds_counters_numbers_only_its_new_wires`.
 //! - `a_repeated_clamp_letter_takes_a_suffix_and_distinct_letters_do_not`: `cp_label` of a terminal whose FnDef
 //!   repeats a clamp letter on one level (a third-party FnDef) prints `/a#1`, `/a#2`; distinct letters print
 //!   `/a`, `/b`.
@@ -44,7 +47,7 @@ use std::sync::Arc;
 use common::{Fx, id, uid};
 use ew_derive::{
     ConnWireProps, CpFlowDistanceOf, CpFlowDistances, CpRef, PhysicalWiresOf, PotentialPartition, Q,
-    WireNumbers, cp_label, orient_wire,
+    WireNumbers, cp_label, drawing_order, numbers_on_open, orient_wire,
 };
 use ew_model::Model;
 use ew_units::{Grid, Pt2};
@@ -188,19 +191,35 @@ fn wire_cp(fx: &mut Fx, n: u128, page: Option<u128>, a: (u128, u16), b: (u128, u
     fx.push(r);
 }
 
-/// The wires in the numbering order: wire ID, label, tie.
-type Row = (u128, Option<String>, Option<(u32, u32)>);
+/// The model as the session opens it (doc 08 §5.7): every wire stores the number it printed.
+fn open(m: &Model) -> Model {
+    let q = Q::new(m);
+    let ops: Vec<ew_model::Op> = numbers_on_open(&q)
+        .into_iter()
+        .map(|(c, counter)| {
+            let before = q.connections().get(c).expect("a wire").as_ref().clone();
+            let mut after = before.clone();
+            after.number = ew_schema::NumberSpec::Assigned(ew_schema::AssignedNumber::new(counter));
+            ew_model::Op::update(ew_model::AnyRow::of(before), ew_model::AnyRow::of(after))
+        })
+        .collect();
+    m.apply_with(&ops, m.rev().next(), &ew_model::ApplyOptions::default())
+        .expect("the numbers apply")
+}
+
+/// The wires in the drawing order: wire ID, and the label the wire prints once the model is opened.
+type Row = (u128, Option<String>);
 
 fn order(m: &Model) -> Vec<Row> {
-    let q = Q::new(m);
-    q.get::<WireNumbers>(())
-        .wires
+    let m = open(m);
+    let q = Q::new(&m);
+    let numbers = q.get::<WireNumbers>(());
+    drawing_order(&q)
         .iter()
         .map(|w| {
             (
                 w.wire.as_uuid().as_u128(),
-                w.number.as_ref().map(|n| n.label.clone()),
-                w.number.as_ref().and_then(|n| n.tie),
+                numbers.number(w.wire).map(|n| n.label.clone()),
             )
         })
         .collect()
@@ -274,7 +293,7 @@ fn the_to_page_compares_before_the_to_cell() {
 }
 
 #[test]
-fn a_tie_is_decided_by_the_wire_id_and_keeps_its_range() {
+fn a_tie_is_decided_by_the_wire_id() {
     let mut fx = fixture();
     // Two wires with the same cells and the same CP labels (the two sources are devices of one tag, so are the
     // two sinks), no route; and one more wire elsewhere that sorts first. The wire IDs run against the order
@@ -290,10 +309,9 @@ fn a_tie_is_decided_by_the_wire_id_and_keeps_its_range() {
     wire(&mut fx, 0x2002, Some(P1), 0x1003, 0x1013);
     let rows = order(&fx.build());
     assert_eq!(ids(&rows), vec![0x2002, 0x2001, 0x2003]);
-    assert_eq!(rows[0].2, None, "a wire alone is no tie");
-    // The two wires of the tie keep the ID order and both carry the range of the group, counters 2 to 3.
-    assert_eq!(rows[1], (0x2001, Some("101.2".to_owned()), Some((2, 3))));
-    assert_eq!(rows[2], (0x2003, Some("101.3".to_owned()), Some((2, 3))));
+    // The two wires of the tie keep the ID order.
+    assert_eq!(rows[1], (0x2001, Some("101.2".to_owned())));
+    assert_eq!(rows[2], (0x2003, Some("101.3".to_owned())));
 }
 
 #[test]
@@ -310,8 +328,8 @@ fn the_from_label_decides_before_the_wire_id_and_the_to_label() {
     wire(&mut fx, 0x2002, Some(P1), 0x1001, 0x1012);
     let rows = order(&fx.build());
     assert_eq!(ids(&rows), vec![0x2002, 0x2001]);
-    assert_eq!(rows[0], (0x2002, Some("101.1".to_owned()), Some((1, 2))));
-    assert_eq!(rows[1], (0x2001, Some("101.2".to_owned()), Some((1, 2))));
+    assert_eq!(rows[0], (0x2002, Some("101.1".to_owned())));
+    assert_eq!(rows[1], (0x2001, Some("101.2".to_owned())));
 }
 
 #[test]
@@ -338,7 +356,7 @@ fn the_to_label_decides_when_the_from_labels_are_equal() {
     wire(&mut fx, 0x2002, Some(P1), 0x1001, 0x1011);
     let rows = order(&fx.build());
     assert_eq!(ids(&rows), vec![0x2002, 0x2001]);
-    assert_eq!(rows[0], (0x2002, Some("101.1".to_owned()), Some((1, 2))));
+    assert_eq!(rows[0], (0x2002, Some("101.1".to_owned())));
 }
 
 /// A wire with a route, in nm.
@@ -363,7 +381,6 @@ fn the_first_route_vertex_decides_when_the_labels_are_equal() {
     wire_routed(&mut fx, 0x2003, 0x1004, 0x1014, json!([[200, 100], [500, 300]]));
     let rows = order(&fx.build());
     assert_eq!(ids(&rows), vec![0x2003, 0x2002, 0x2001, 0x2000]);
-    assert_eq!(rows[0].2, Some((1, 4)));
 }
 
 #[test]
@@ -1015,16 +1032,20 @@ fn label_parts_split_a_shared_designation_and_skip_a_terminal() {
     assert_eq!(cpr(0x4011, 0).label_parts(&q), None, "a terminal keeps its label");
 }
 
-/// The scheme's number of a wire (`WireNumber::rule`).
-fn rule(m: &Model, wire: u128) -> Option<String> {
-    let q = Q::new(m);
-    q.get::<WireNumbers>(())
-        .number(id(wire))
-        .and_then(|n| n.rule.clone())
+/// What the carrier of `wire` stores.
+fn stored(m: &Model, wire: u128) -> ew_schema::NumberSpec {
+    Q::new(m)
+        .connections()
+        .get(id(wire))
+        .expect("a wire")
+        .number
+        .clone()
 }
 
+/// A number of one's own prints as written; on open it holds its place among the numbers an earlier version printed
+/// and stores nothing more.
 #[test]
-fn a_frozen_number_prints_and_keeps_its_place_in_the_count() {
+fn a_frozen_number_prints_and_keeps_its_place_on_open() {
     let mut fx = fixture();
     for i in 0..3 {
         node(&mut fx, 0x1001 + i, P1, 1 + i as i64, 0);
@@ -1040,11 +1061,61 @@ fn a_frozen_number_prints_and_keeps_its_place_in_the_count() {
         labels, want,
         "the frozen number prints, the next wire keeps 101.3"
     );
+    let opened = open(&m);
+    assert_eq!(stored(&opened, 0x2002), ew_schema::NumberSpec::Frozen("6A03".parse().unwrap()));
     assert_eq!(
-        rule(&m, 0x2002).as_deref(),
-        Some("101.2"),
-        "the scheme's number stays beside it"
+        stored(&opened, 0x2003),
+        ew_schema::NumberSpec::Assigned(ew_schema::AssignedNumber::new(3))
     );
+}
+
+/// A stored counter prints after its page's folio label, whatever the drawing order says; the order of the wires is
+/// the stored numbers in natural order (`101.9` before `101.10`), a number of one's own among them as written.
+#[test]
+fn a_stored_counter_prints_after_the_folio_and_orders_the_wires() {
+    let mut fx = fixture();
+    for i in 0..3 {
+        node(&mut fx, 0x1001 + i, P1, 1 + i as i64, 0);
+        node(&mut fx, 0x1011 + i, P1, 16, 7);
+        wire(&mut fx, 0x2001 + i, Some(P1), 0x1001 + i, 0x1011 + i);
+    }
+    fx.record(0x2001)["number"] = json!({"assigned": {"counter": 10}});
+    fx.record(0x2002)["number"] = json!({"assigned": {"counter": 9}});
+    fx.record(0x2003)["number"] = json!({"frozen": "101.20"});
+    let m = fx.build();
+    let q = Q::new(&m);
+    let numbers = q.get::<WireNumbers>(());
+    let printed: Vec<(u128, String)> = numbers
+        .wires
+        .iter()
+        .map(|w| (w.wire.as_uuid().as_u128(), w.number.as_ref().unwrap().label.clone()))
+        .collect();
+    assert_eq!(
+        printed,
+        [(0x2002, "101.9"), (0x2001, "101.10"), (0x2003, "101.20")].map(|(w, l)| (w, l.to_owned()))
+    );
+    assert!(numbers.number(id(0x2003)).unwrap().frozen);
+    assert_eq!(numbers.number(id(0x2001)).unwrap().counter, Some(10));
+    assert!(numbers_on_open(&q).is_empty(), "every wire holds its number");
+}
+
+/// On a page whose wires hold counters, the step on open gives only a wire without one a number: the next free one,
+/// above every counter in use there, a number of one's own in the page's form included. Opening twice gives the same.
+#[test]
+fn a_page_that_holds_counters_numbers_only_its_new_wires() {
+    let mut fx = fixture();
+    for i in 0..3 {
+        node(&mut fx, 0x1001 + i, P1, 1 + i as i64, 0);
+        node(&mut fx, 0x1011 + i, P1, 16, 7);
+        wire(&mut fx, 0x2001 + i, Some(P1), 0x1001 + i, 0x1011 + i);
+    }
+    fx.record(0x2002)["number"] = json!({"assigned": {"counter": 4}});
+    fx.record(0x2003)["number"] = json!({"frozen": "101.7"});
+    let m = fx.build();
+    let q = Q::new(&m);
+    assert_eq!(numbers_on_open(&q), [(id(0x2001), 8)]);
+    let opened = open(&m);
+    assert!(numbers_on_open(&Q::new(&opened)).is_empty(), "a second open numbers nothing");
 }
 
 #[test]
@@ -1088,7 +1159,6 @@ fn per_potential_every_wire_of_a_potential_prints_its_code() {
     assert_eq!(label(&rows, 0x2003), None, "a protective earth is not coded");
     assert_eq!(label(&rows, 0x2004), None, "a fallback name is no code");
     assert_eq!(label(&rows, 0x2005).as_deref(), Some("X9"));
-    assert_eq!(rule(&m, 0x2005), None, "its potential has no code");
 }
 
 /// `PageWireNumbers` prints each lead wire number once per maximal connected run on the longest
@@ -1122,7 +1192,7 @@ fn page_wire_numbers_prints_once_per_maximal_connected_run() {
         "a": {"junction": uid(0x3001)}, "b": {"cp": [uid(0x1012), 0]},
         "route": [[20_000_000, 0], [20_000_000, 40_000_000]], "kind": "wire"
     }));
-    let m = fx.build();
+    let m = open(&fx.build());
     let q = Q::new(&m);
     let page_nums = q.get::<ew_derive::PageWireNumbers>(id(P1));
     // Arm 0 and Arm 1 share lead wire 101.1 across J: printed ONCE on the longer segment (0x2002), NOT on 0x2001.
@@ -1247,7 +1317,7 @@ fn every_wire_of_a_tapped_line_prints_once_on_a_stretch_it_runs_through() {
             "$k": "connection", "id": uid(n), "page": uid(P1), "a": a, "b": b, "route": route, "kind": "wire",
         }));
     }
-    let m = fx.build();
+    let m = open(&fx.build());
     let q = Q::new(&m);
     let numbers = q.get::<WireNumbers>(());
     let label = |w| {

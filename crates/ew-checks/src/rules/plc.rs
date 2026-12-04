@@ -704,8 +704,7 @@ impl Rule for UsedWithoutAddress {
 // ---------------------------------------------------------------------------------------------------------
 // EW-PLC-012
 
-/// EW-PLC-012 "Binding differs from the part map" (doc 15 §4.5.1): conflict, o r, error, module (FR-PLC-045);
-/// supersedes EW-NUM-002 for addresses.
+/// EW-PLC-012 "Binding differs from the part map" (doc 15 §4.5.1): conflict, o r, error, module (FR-PLC-045).
 pub const DIFFERS_FROM_MAP: RuleMeta = RuleMeta {
     id: "EW-PLC-012",
     message: key!("rule-ew-plc-012"),
@@ -715,7 +714,7 @@ pub const DIFFERS_FROM_MAP: RuleMeta = RuleMeta {
     severity: Severity::Error,
     release_severity: None,
     scope: ScopeKind::Module,
-    supersedes: &["EW-NUM-002"],
+    supersedes: &[],
     release: Release::Mvp,
 };
 

@@ -99,7 +99,6 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::assembly::BridgeWithoutPart,
     &shipped::pot::WirePartMismatch,
     &shipped::num::TagDeviates,
-    &shipped::num::FrozenValueDeviates,
     &shipped::plc::AddressOverlap,
     &shipped::plc::OutsideModule,
     &shipped::plc::BitOutOfRange,

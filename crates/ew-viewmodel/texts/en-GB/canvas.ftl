@@ -739,6 +739,32 @@ cabinet-route-lead-gone = { $p0 ->
         [one] Route: cabinet { $p1 }. 1 way of a wire this cabinet no longer lays is removed. Nothing has changed yet.
        *[other] Route: cabinet { $p1 }. { $p0 } ways of wires this cabinet no longer lays are removed. Nothing has changed yet.
     }
+canvas-renumber-these-wires = Renumber these wires…
+canvas-renumber-page-wires = Renumber this page's wires…
+wires-renumber-title = Renumber wires
+wires-renumber-scope = Renumber
+wires-renumber-selection = The selected wires
+wires-renumber-page = This page, { $p0 }
+wires-renumber-project = The whole project
+wires-renumber-typed = Also the numbers typed by hand
+wires-renumber-released = { $p0 } was released with these numbers: the markers in a built cabinet carry them. The rework list names every wire to mark anew.
+wires-renumber-per-potential = The pages print each potential's code: the numbers renumbered here print again when Number by potential is switched off.
+wires-renumber-lead = { $p0 } of { $p1 } { $p1 ->
+        [one] number
+       *[other] numbers
+    } { $p0 ->
+        [one] changes
+       *[other] change
+    }, { $p2 } { $p2 ->
+        [one] stays
+       *[other] stay
+    } · with them { $p0 ->
+        [one] 1 row
+       *[other] { $p0 } rows
+    } of the wire list and { $p3 ->
+        [one] 1 wire marker
+       *[other] { $p3 } wire markers
+    }
 cabinet-route-ducts = Ducts
 cabinet-route-lengths = Lengths
 cabinet-route-typed = Typed by hand

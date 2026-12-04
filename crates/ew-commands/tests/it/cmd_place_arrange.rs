@@ -840,6 +840,7 @@ fn steps_model_at(ymid: Nm) -> Model {
         }
         let mut a_wire = connection(CON_A, Some(PAGE_102), cp(FN_102F2, 1), cp(FN_T1, 0));
         a_wire.route = route_a;
+        a_wire.number = ew_schema::NumberSpec::Assigned(ew_schema::AssignedNumber::new(1));
         let mut c_wire = connection(CON_C, Some(PAGE_102), cp(FN_102G1, 1), cp(FN_T3, 2));
         c_wire.route = vec![g1_cp1, p(Nm(g1_cp1.x.0 + 3 * G), g1_cp1.y)];
         for rec in records.iter_mut() {
@@ -1227,7 +1228,7 @@ fn move_by_steps_rejections() {
     let mut split = engine(arrange_model(|_| {}));
     assert_eq!(
         rejection(split.execute(&delta_cmd(vec![REP_102F2], pt(0, 0), Some(PAGE_101)))),
-        "the move would keep one end of wire 102.1 behind on the old page; move both ends together"
+        "the move would keep one end of a wire on page 102 behind on the old page; move both ends together"
     );
     // A representation off the grid cannot be moved by steps, and the refusal names it.
     let mut off = engine(arrange_model(|records| {

@@ -192,18 +192,13 @@ Open `out/wires.csv` in a text editor or a spreadsheet. It starts like this:
 
 ```text
 row,No.,From,CP,To,CP,Potential,Colour,mm²,Source,Via,Wire part,Pages,Length mm,Length from,From end,To end,From part,To part,From strip length mm,To strip length mm,From marker,To marker
-data,-101W1 BN,ext. L1,,-X1011:L1,a,L1,BN,2.5,core,,,101,cable,cable,—,"ferrule 2.5, blue collar",,EW-GEN-FER-2.5,,10,,
-data,-101W1 BK,ext. L2,,-X1011:L2,a,L2,BK,2.5,core,,,101,cable,cable,—,"ferrule 2.5, blue collar",,EW-GEN-FER-2.5,,10,,
-data,-101W1 GY,ext. L3,,-X1011:L3,a,L3,GY,2.5,core,,,101,cable,cable,—,"ferrule 2.5, blue collar",,EW-GEN-FER-2.5,,10,,
-data,-101W1 GNYE,ext. PE,,-X1011:PE,a,PE,GNYE,2.5,core,,,101,cable,cable,—,"ferrule 2.5, blue collar",,EW-GEN-FER-2.5,,10,,
-data,-101W1 BU,ext. N,,-X1011:N,a,N,BU,2.5,core,,,101,cable,cable,—,"ferrule 2.5, blue collar",,EW-GEN-FER-2.5,,10,,
 data,101.1,-X1011:L1,b,-101Q1,1,L1,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,175,routed,"ferrule 2.5, blue collar","ferrule 2.5, blue collar",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:1,-X1011:L1
 data,101.2,-X1011:L2,b,-101Q1,3,L2,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,190,routed,"ferrule 2.5, blue collar","ferrule 2.5, blue collar",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:3,-X1011:L2
 ```
 
-The cores of the supply cable `-101W1` come first: each is cut with its cable, so its length says `cable`, and the
-end that comes in from outside (`ext. L1`) gets nothing in the cabinet. The wires 101.1 and 101.2 have the lengths
-Route gave them; their size, 2.5 mm², comes from their potential (`potential`), sized in the potentials table, over
+The wires stand page by page in the order of their numbers; the cores of a cable follow the numbered wires of their
+page: each core is cut with its cable, so its length says `cable`, and the end of the supply cable `-101W1` that comes
+in from outside (`ext. L1`) gets nothing in the cabinet. The wires 101.1 and 101.2 have the lengths Route gave them; their size, 2.5 mm², comes from their potential (`potential`), sized in the potentials table, over
 the rule's. A wire with a length typed for it keeps that length (`typed`): 103.8 to the plate's earth stud is typed
 longer than Route's way, for the loop to the stud's ring lug. Each end has its treatment, its ferrule part and its strip length, and the marker the
 fitter puts on it names the far end. A wire with an end outside the cabinet prints `—` with Length from `site`.

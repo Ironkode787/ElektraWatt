@@ -79,7 +79,11 @@ fn the_part_with_the_from_end_keeps_the_wire_and_its_number() {
         assert_eq!(kept.number, original.number, "reversed {reversed}");
         let new: Vec<Id<Connection>> = created(&r, Kind::Connection);
         let half = row(&e, new[0]);
-        assert_eq!(half.number, NumberSpec::Unassigned);
+        assert!(
+            matches!(&half.number, NumberSpec::Assigned(_)) && half.number != original.number,
+            "reversed {reversed}: the other part is a new wire with a number of its own: {:?}",
+            half.number
+        );
         assert_eq!(half.overrides, original.overrides);
         assert!(
             [&half.a, &half.b]

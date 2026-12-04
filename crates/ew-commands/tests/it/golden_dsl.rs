@@ -605,10 +605,35 @@ fn assert_same_lines(actual: &Model, expected: &Model) {
     assert_eq!(a.len(), b.len(), "record counts differ");
 }
 
+/// `model` with every wire's number taken off, and whether it held any: the commands give each wire a number as it is
+/// made (doc 08 §5.3), which the hand-written records leave to the step on open.
+fn unnumbered(model: &Model) -> (Model, bool) {
+    let ops: Vec<ew_model::Op> = ew_derive::Q::new(model)
+        .connections()
+        .iter()
+        .filter(|(_, c)| matches!(c.kind, ew_schema::ConnectionKind::Wire) && c.page.is_some())
+        .filter_map(|(_, c)| {
+            if matches!(c.number, ew_schema::NumberSpec::Unassigned) {
+                return None;
+            }
+            let mut bare = c.as_ref().clone();
+            bare.number = ew_schema::NumberSpec::Unassigned;
+            Some(ew_model::Op::update(ew_model::AnyRow::of(c.as_ref().clone()), ew_model::AnyRow::of(bare)))
+        })
+        .collect();
+    let any = !ops.is_empty();
+    let bare = model
+        .apply_with(&ops, model.rev().next(), &ew_model::ApplyOptions::default())
+        .expect("the numbers come off");
+    (bare, any)
+}
+
 #[test]
 fn commands_build_the_mini_golden_records() {
     let (d, ids) = build(SEED);
-    assert_same_lines(d.e.model(), &expected_model(&ids));
+    let (bare, numbered) = unnumbered(d.e.model());
+    assert!(numbered, "the commands number the wires they make");
+    assert_same_lines(&bare, &expected_model(&ids));
 }
 
 #[test]

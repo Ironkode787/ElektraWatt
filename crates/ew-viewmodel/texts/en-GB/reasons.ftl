@@ -479,6 +479,7 @@ error-no-section = The project has no pages in section { $p0 }.
 error-no-front-matter = The project has no pages outside a section.
 error-unknown-entry = There is no history entry { $p0 }; the history holds { $p1 }.
 reason-no-devices-selected = No device is selected
+reason-no-wires-selected = No wire is selected
 reason-history-closed = The history panel is closed
 reason-undo-history-empty = The history is empty
 reason-nothing-to-purge = No image is unused

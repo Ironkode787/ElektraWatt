@@ -395,7 +395,7 @@ fn an_engine_without_prevent_rules_commits_a_duplicate_designation() {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Junction clean-up keeps assigned numbers
+// Junction clean-up keeps the wire's number
 
 const JX: Id<Junction> = id(0x5100);
 const WA: Id<Connection> = id(0x4300);
@@ -403,14 +403,15 @@ const WB: Id<Connection> = id(0x4301);
 const WC: Id<Connection> = id(0x4302);
 
 /// A junction with three wires WA (to CP 10), WB (to CP 11) and WC (to CP 12), listed in that order, with
-/// the numbers of WA and WB as given.
-fn model_with_star(na: NumberSpec, nb: NumberSpec) -> Model {
+/// the numbers of WA, WB and WC as given.
+fn model_with_star(na: NumberSpec, nb: NumberSpec, nc: NumberSpec) -> Model {
     mini_model_with(|records| {
         let mut a = connection(WA, Some(PAGE_102), cp(FN_102F2, 10), at_junction(JX));
         a.number = na;
         let mut b = connection(WB, Some(PAGE_102), at_junction(JX), cp(FN_102F2, 11));
         b.number = nb;
-        let c = connection(WC, Some(PAGE_102), at_junction(JX), cp(FN_102F2, 12));
+        let mut c = connection(WC, Some(PAGE_102), at_junction(JX), cp(FN_102F2, 12));
+        c.number = nc;
         records.push(Record::Junction(junction(JX, PAGE_102, vec![WA, WB, WC])));
         records.push(Record::Connection(a));
         records.push(Record::Connection(b));
@@ -427,43 +428,25 @@ fn delete_wc() -> DeleteSelection {
     }
 }
 
+/// The junction dissolves into its first member whatever numbers its wires carry (doc 08 §5.3): the wire that still
+/// joins its two clamps keeps its number, which moves to the connection that carries it now.
 #[test]
-fn dissolving_keeps_the_member_that_carries_a_number() {
+fn dissolving_keeps_the_first_member_and_the_wire_its_number() {
     let frozen = NumberSpec::Frozen(ident("7"));
-    let mut e = engine(model_with_star(NumberSpec::Unassigned, frozen.clone()));
-    e.execute(&delete_wc()).expect("edit.delete");
-    assert!(!exists(&e, JX));
-    assert!(!exists(&e, WA), "the unnumbered first member is the one removed");
-    let kept = row(&e, WB);
-    assert_eq!(kept.number, frozen);
-    assert_eq!(kept.a, cp(FN_102F2, 10));
-    assert_eq!(kept.b, cp(FN_102F2, 11));
-}
-
-#[test]
-fn dissolving_keeps_the_first_member_when_numbers_are_equal_or_absent() {
-    let frozen = NumberSpec::Frozen(ident("7"));
-    for (na, nb) in [
-        (NumberSpec::Unassigned, NumberSpec::Unassigned),
+    let assigned = |n| NumberSpec::Assigned(ew_schema::AssignedNumber::new(n));
+    for (nb, kept_number) in [
         (frozen.clone(), frozen.clone()),
-        (frozen.clone(), NumberSpec::Unassigned),
+        (assigned(3), assigned(3)),
     ] {
-        let mut e = engine(model_with_star(na, nb));
+        // The wire to CP 12 holds another number: no refusal.
+        let mut e = engine(model_with_star(NumberSpec::Unassigned, nb, assigned(4)));
         e.execute(&delete_wc()).expect("edit.delete");
-        assert!(exists(&e, WA));
+        assert!(!exists(&e, JX));
+        assert!(exists(&e, WA), "the first member is kept");
         assert!(!exists(&e, WB));
+        let kept = row(&e, WA);
+        assert_eq!(kept.number, kept_number);
+        assert_eq!(kept.a, cp(FN_102F2, 10));
+        assert_eq!(kept.b, cp(FN_102F2, 11));
     }
-}
-
-#[test]
-fn dissolving_two_different_numbers_is_rejected() {
-    let mut e = engine(model_with_star(
-        NumberSpec::Frozen(ident("5")),
-        NumberSpec::Frozen(ident("7")),
-    ));
-    let reason = rejection_reason(e.execute(&delete_wc()));
-    assert!(reason.contains("\"5\"") && reason.contains("\"7\""), "{reason}");
-    assert!(reason.contains("clear one of the numbers"), "{reason}");
-    assert_eq!(e.model().rev().0, 0);
-    assert!(exists(&e, WC) && exists(&e, JX));
 }

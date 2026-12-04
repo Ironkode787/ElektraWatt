@@ -74,7 +74,7 @@ fn is_rejected<T: std::fmt::Debug>(r: Result<T, CmdError>) -> bool {
 // connection.draw
 
 #[test]
-fn draw_between_two_cps_creates_one_unnumbered_connection() {
+fn draw_between_two_cps_creates_one_connection_with_the_next_free_number() {
     let mut e = engine(mini_model());
     let mut cmd = draw(cp_param(FN_102G1, 1), cp_param(FN_T2, 2), Some(PAGE_102));
     cmd.route = vec![pt(0, 0), pt(G, 0)];
@@ -88,7 +88,8 @@ fn draw_between_two_cps_creates_one_unnumbered_connection() {
     assert_eq!(c.page, Some(PAGE_102));
     assert_eq!(c.route, vec![pt(0, 0), pt(G, 0)]);
     assert_eq!(c.kind, ConnectionKind::Wire);
-    assert_eq!(c.number, ew_schema::NumberSpec::default());
+    // A new wire takes a number of its page the moment it exists (doc 08 §5.3).
+    assert!(matches!(c.number, ew_schema::NumberSpec::Assigned(_)), "{:?}", c.number);
 }
 
 /// A wire to a terminal that a strip segment draws ends where the page draws the terminal's side (the derivation's
@@ -578,92 +579,6 @@ fn delete_of_a_third_member_dissolves_the_junction() {
     assert_eq!(bond.kind, BondKind::Pelv0vPe);
     e.undo(&ew_commands::Origin::Gui).unwrap();
     assert_eq!(lines(e.model()), before);
-}
-
-/// A junction that cannot dissolve because its two remaining wires carry different numbers is named by
-/// its position and page, never by its ID.
-#[test]
-fn a_junction_that_cannot_merge_two_numbers_is_named_in_words() {
-    let (p, mut records, _) = mini_project_parts();
-    for r in &mut records {
-        if let Record::Connection(c) = r {
-            if c.id == CON_J5_IN {
-                c.number = ew_schema::NumberSpec::Frozen(ident("101"));
-            } else if c.id == CON_W22 {
-                c.number = ew_schema::NumberSpec::Frozen(ident("102"));
-            }
-        }
-        if let Record::Junction(j) = r {
-            if j.id == J5 {
-                j.at = ew_units::Pt2::new(ew_units::Nm(120_000_000), ew_units::Nm(45_500_000));
-            }
-        }
-    }
-    let mut e = engine(Model::from_records(p, records, library()).expect("valid"));
-    match e.execute(&DeleteConnections {
-        connections: vec![CON_W27],
-    }) {
-        Err(CmdError::Rejected { text, .. }) => assert_eq!(
-            text.to_string(),
-            "the junction at x 120, y 45.5 mm on page 102 would merge a wire numbered \"101\" and a wire \
-             numbered \"102\", which carry different numbers; clear one of the numbers or delete the \
-             wires separately"
-        ),
-        other => panic!("expected a rejection, got {other:?}"),
-    }
-}
-
-/// The refusal of deleting `gone` at J5 (moved to x 120, y 45.5 mm) when `first` and `second` carry the assigned
-/// counters 3 and 4.
-fn assigned_junction_refusal(first: Id<Connection>, second: Id<Connection>, gone: Id<Connection>) -> String {
-    let (p, mut records, _) = mini_project_parts();
-    // without the PE bond that W27 realises, W27's wire is numbered like any other
-    records.retain(|r| !matches!(r, Record::Bond(b) if b.via == Some(CON_W27)));
-    let assigned = |counter: u32| {
-        serde_json::from_value::<ew_schema::NumberSpec>(serde_json::json!({"assigned": {"counter": counter}}))
-            .expect("an assigned number")
-    };
-    for r in &mut records {
-        if let Record::Connection(c) = r {
-            if c.id == first {
-                c.number = assigned(3);
-            } else if c.id == second {
-                c.number = assigned(4);
-            }
-        }
-        if let Record::Junction(j) = r {
-            if j.id == J5 {
-                j.at = ew_units::Pt2::new(ew_units::Nm(120_000_000), ew_units::Nm(45_500_000));
-            }
-        }
-    }
-    let mut e = engine(Model::from_records(p, records, library()).expect("valid"));
-    match e.execute(&DeleteConnections {
-        connections: vec![gone],
-    }) {
-        Err(CmdError::Rejected { text, .. }) => text.to_string(),
-        other => panic!("expected a rejection, got {other:?}"),
-    }
-}
-
-/// The junction refusal names the printed number, the counter only where the printed labels
-/// coincide: the two members of one physical wire print the same number, so the refusal adds their counters;
-/// two wires that print different numbers are named by the printed numbers alone.
-#[test]
-fn a_junction_that_cannot_merge_two_assigned_numbers_names_the_printed_numbers() {
-    assert_eq!(
-        assigned_junction_refusal(CON_J5_IN, CON_W22, CON_W27),
-        "the junction at x 120, y 45.5 mm on page 102 would merge a wire numbered \"102.1\" with assigned number 3 \
-         and a wire numbered \"102.1\" with assigned number 4, which carry different numbers; clear one of the numbers \
-         or delete the wires separately",
-        "the same printed number"
-    );
-    assert_eq!(
-        assigned_junction_refusal(CON_W22, CON_W27, CON_J5_IN),
-        "the junction at x 120, y 45.5 mm on page 102 would merge a wire numbered \"102.1\" and a wire numbered \
-         \"102.3\", which carry different numbers; clear one of the numbers or delete the wires separately",
-        "different printed numbers"
-    );
 }
 
 #[test]

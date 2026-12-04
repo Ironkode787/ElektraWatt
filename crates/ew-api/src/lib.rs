@@ -595,6 +595,9 @@ struct Persistence {
     store: Store,
     /// The keys put since the last save: the dirty set of the next save (doc 05 §5.1).
     unsaved: BTreeSet<AnyKey>,
+    /// The connections the step on open numbered (doc 08 §5.7): written with the next save that writes an edit; no
+    /// edit of their own, so they make nothing unsaved.
+    numbered: BTreeSet<AnyKey>,
     /// Recovered changes that the history does not know about.
     recovered: bool,
     /// Why [`Recovery::Apply`] did not replay the crashed session's journal (collisions, an unreadable journal); the
@@ -760,8 +763,14 @@ impl std::fmt::Debug for Session {
 }
 
 impl Session {
-    /// A session over a loaded model.
+    /// A session over a loaded model; a project of an earlier version is numbered first (doc 08 §5.7).
     pub fn new(model: Model, options: SessionOptions) -> Session {
+        Session::numbered(model, options).0
+    }
+
+    /// [`Session::new`], with the keys of the connections the step on open numbered.
+    fn numbered(model: Model, options: SessionOptions) -> (Session, Vec<ew_model::AnyKey>) {
+        let (model, numbered) = ew_commands::normalise::number_on_open(model);
         // `Gui`, `Cli { .. }` give `gui`, `cli`: the variant name, for the journal's `origin`.
         let origin = format!("{:?}", options.origin)
             .chars()
@@ -779,7 +788,7 @@ impl Session {
                 Some(store)
             }
         };
-        Session {
+        let session = Session {
             today: None,
             library_tiers: options.libraries,
             libraries: std::sync::OnceLock::new(),
@@ -803,7 +812,8 @@ impl Session {
                     registry: None,
                 },
             ),
-        }
+        };
+        (session, numbered)
     }
 
     /// A session over records (`Model::from_records`: tables, indexes and the integrity check).
@@ -1054,6 +1064,34 @@ impl Session {
         ew_commands::derived_diff(&self.query(), &self.query_over(preview.candidate()))
     }
 
+    /// What a preview of `numbering.renumber_wires` changes (doc 08 §5.4): the wires in its scope, the numbers that
+    /// change (one row of the wire list each) and the wire markers that change with them, as `(in scope, changed,
+    /// markers)`; `None` for a preview of another command.
+    pub fn renumber_wires_counts(&self, preview: &Preview) -> Option<(usize, usize, usize)> {
+        let cmd: ew_commands::commands::RenumberWires =
+            serde_json::from_value(preview.command().params.clone()).ok()?;
+        let (before, after) = (self.query(), self.query_over(preview.candidate()));
+        let changed = self.derived_diff(preview).wires;
+        let (rb, ra) = (
+            before.get::<ew_derive::WireRecordSet>(()),
+            after.get::<ew_derive::WireRecordSet>(()),
+        );
+        let marker = |set: &[ew_derive::WireRecord], wire, i: usize| {
+            set.iter()
+                .find(|r| r.wire.id == wire)
+                .map(|r| r.ends[i].marker.clone())
+        };
+        let markers = changed
+            .iter()
+            .map(|w| {
+                (0..2)
+                    .filter(|i| marker(&rb, w.key, *i) != marker(&ra, w.key, *i))
+                    .count()
+            })
+            .sum();
+        Some((cmd.wires_in_scope(&before), changed.len(), markers))
+    }
+
     /// Commits a preview after the rebase check; re-runs the command if its reads changed.
     ///
     /// The preview of `project.assets.purge` runs the purge ([`Session::purge_assets`] with the listed hashes) and
@@ -1220,12 +1258,13 @@ impl Session {
                 },
             }
         }
-        let mut session = Session::new(model, options);
+        let (mut session, numbered) = Session::numbered(model, options);
         let dropped = dropped_copies(&session.query(), &report);
         session.persistence = Some(Persistence {
             beat: store.now(),
             store,
             unsaved,
+            numbered: numbered.into_iter().collect(),
             recovered,
             refusal,
             consented: false,
@@ -1439,6 +1478,7 @@ impl Session {
             beat: store.now(),
             store,
             unsaved: BTreeSet::new(),
+            numbered: BTreeSet::new(),
             recovered: false,
             refusal: None,
             consented: false,
@@ -1672,6 +1712,10 @@ impl Session {
             p.store.confirm_upgrade();
         }
         let before = p.store.generation();
+        // The numbers the step on open gave go to disk with the first save that writes an edit.
+        if !p.unsaved.is_empty() {
+            p.unsaved.append(&mut p.numbered);
+        }
         let result = p.store.save(&model, Changes::Keys(&p.unsaved));
         // Only edits that are on disk, or decided and durable in an intent, leave the dirty set:
         // never on the strength of an earlier save's outcome.

@@ -178,6 +178,7 @@ pane-glossary = Woordenlijst
 status-driver-missing = Samenvoegdriver niet ingesteld
 status-driver-tip = Samenvoegdriver instellen: git voegt de bestanden van dit project dan per record samen
 bar-cable = Kabel
+bar-wire-numbers = Draadnummers
 bar-report = Rapport
 bar-revision-set-author = Auteur instellen
 bar-revision-approve = Goedkeuren

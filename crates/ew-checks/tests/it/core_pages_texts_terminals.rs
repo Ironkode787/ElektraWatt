@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The EW-CORE, EW-RDS, EW-NUM and EW-TERM rules of pages, texts, designations and terminals
-//! (EW-CORE-021, -022, -025, -026, -061, -063, -071; EW-RDS-001, -002, -003, -007, -009, -010; EW-NUM-002; EW-TERM-003,
+//! (EW-CORE-021, -022, -025, -026, -061, -063, -071; EW-RDS-001, -002, -003, -007, -009, -010; EW-TERM-003,
 //! -004), EW-CORE-008's `channel` half and EW-CORE-052's prevent mode. One positive and one negative
 //! fixture per rule, the prevent rules refusing the candidate and only it, and the ID-permutation test.
 //! EW-CORE-083 and -084 (the rule system) are tested in the engine's unit tests.
@@ -694,38 +694,6 @@ fn rds010_reports_spelling_variants_of_a_structure_code() {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// EW-NUM-002
-
-/// Two drawn functions joined by wire 0x2001 with the number `number`.
-fn wire_fx(number: Value) -> Fx {
-    let mut fx = Fx::base();
-    fx.func(0x1001, P1);
-    fx.func(0x1002, P1);
-    fx.conn(0x2001, P1, cp(0x1001), cp(0x1002), &json!({"number": number}));
-    fx
-}
-
-/// EW-NUM-002: a frozen wire number that the numbering rule would not give is an info on the connection; a wire
-/// without a frozen number is not reported.
-#[test]
-fn num002_reports_a_frozen_wire_number_that_deviates() {
-    let f = findings_of(&wire_fx(json!({"frozen": "W99"})).build(), "EW-NUM-002");
-    assert_eq!(f.len(), 1, "{f:#?}");
-    assert_eq!(f[0].code, "017102");
-    assert_eq!(f[0].severity, Severity::Info);
-    assert_eq!(f[0].discriminator, "wire-number");
-    assert_eq!(f[0].subject_english(), "wire W99");
-    assert_eq!(targets(&f[0]), [(Kind::Connection, uid(0x2001))]);
-    assert!(
-        f[0].message()
-            .starts_with("wire number W99: frozen, deviates from the rule"),
-        "{}",
-        f[0].message()
-    );
-    assert!(findings_of(&wire_fx(json!("unassigned")).build(), "EW-NUM-002").is_empty());
-}
-
-// ---------------------------------------------------------------------------------------------------------
 // Terminals: EW-TERM-003, -004
 
 const STRIP: u128 = 0x10;
@@ -873,11 +841,6 @@ fn findings_do_not_follow_record_ids() {
             "EW-RDS-010",
             variants_fx("J-E-2416", "je2416"),
             vec![(0x901, 0x902)],
-        ),
-        (
-            "EW-NUM-002",
-            wire_fx(json!({"frozen": "W99"})),
-            vec![(0x1001, 0x1002)],
         ),
         ("EW-TERM-003", spare_fx(1), vec![(0x201, 0x202)]),
         (

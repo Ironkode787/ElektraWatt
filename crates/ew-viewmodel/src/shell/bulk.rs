@@ -119,6 +119,9 @@ impl ShellModel {
         if let crate::properties::CardOrigin::PageCopy { lead, .. } = &card.origin {
             return Some(lead.clone());
         }
+        if let crate::properties::CardOrigin::Wires(w) = &card.origin {
+            return Some(w.lead.clone());
+        }
         // A Save of his parts that the project holds: what Apply saves, every part by its number, and the copies of
         // this project that change with them; nothing is saved before it.
         if let crate::properties::CardOrigin::Part(p) = &card.origin
@@ -214,6 +217,15 @@ impl ShellModel {
                 })
                 .collect(),
             CardOrigin::Bulk { rows, .. } => rows.clone(),
+            CardOrigin::Wires(w) => w
+                .lines
+                .iter()
+                .map(|words| crate::preview::PreviewNotice {
+                    words: words.clone(),
+                    change: None,
+                    under: false,
+                })
+                .collect(),
             _ => Vec::new(),
         };
         self.preview
@@ -297,7 +309,8 @@ impl ShellModel {
             .iter()
             .map(|w| (w.before.clone(), w.after.clone()))
             .collect();
-        wires.sort_by(|a, b| crate::shell::natural_cmp(&a.0, &b.0).then_with(|| a.cmp(b)));
+        // In the order of the new numbers (doc 08 §5.4).
+        wires.sort_by(|a, b| crate::shell::natural_cmp(&a.1, &b.1).then_with(|| a.cmp(b)));
         self.preview.wires = wires;
     }
 
@@ -757,6 +770,89 @@ impl ShellModel {
                 "options": { "only_nonconforming": only },
             }),
         )
+    }
+
+    /// `wires.renumber {scope?, include_frozen?}` (Draw ▸ Connect ▸ Wire numbers ▸ Renumber wires…, doc 08 §5.4):
+    /// `numbering.renumber_wires` in its card at once, no dialog: on the selected wires where wires are selected, else on
+    /// the page on show. The card's scope and tick run it again with the one they change (an open card keeps the
+    /// other); the card says when a released revision stands behind the project and when the pages print the
+    /// potentials' codes, and counts the numbers that change and stay.
+    pub(crate) fn act_wires_renumber(&mut self, p: &Map<String, Value>) -> Outcome {
+        let open = self.props.card().and_then(|c| match &c.origin {
+            CardOrigin::Wires(w) => Some((w.scope, w.include_frozen)),
+            _ => None,
+        });
+        let selected = self.selected_wires();
+        let page = self
+            .current_page()
+            .and_then(|p| self.row_index(p))
+            .map(|i| &self.page_rows()[i])
+            .filter(|r| !r.generated)
+            .map(|r| (r.id, r.folio.clone()));
+        let scope: &'static str = match string_param(p, "scope") {
+            Err(e) => return e,
+            Ok(Some("selection")) => "selection",
+            Ok(Some("page")) => "page",
+            Ok(Some("project")) => "project",
+            Ok(Some(s)) if !s.trim().is_empty() => return failed(key!("error-bad-param"), &["scope"]),
+            Ok(_) => match open {
+                Some((scope, _)) => scope,
+                None if !selected.is_empty() => "selection",
+                None if page.is_some() => "page",
+                None => "project",
+            },
+        };
+        let include_frozen = or_return!(bool_text_param(p, "include_frozen", open.is_some_and(|(_, f)| f)));
+        let scope_json = match (scope, &page) {
+            ("selection", _) if selected.is_empty() => {
+                return Outcome::refused(key!("reason-no-wires-selected"));
+            }
+            ("selection", _) => {
+                json!({ "selection": selected.iter().map(Uuid::to_string).collect::<Vec<_>>() })
+            }
+            ("page", Some((id, _))) => json!({ "pages": [id.to_string()] }),
+            ("page", None) => return Outcome::refused(key!("reason-no-page")),
+            _ => json!("project"),
+        };
+        let params = json!({ "scope": scope_json, "include_frozen": include_frozen });
+        let mut lines = Vec::new();
+        if let Some(label) = self.released_labels().last() {
+            lines.push(strings::format(key!("wires-renumber-released"), &[label]));
+        }
+        if self.wire_numbering_per_potential() {
+            lines.push(strings::text(key!("wires-renumber-per-potential")).to_owned());
+        }
+        let card = crate::properties::WiresCard {
+            scope,
+            selected,
+            page,
+            include_frozen,
+            lines,
+            lead: String::new(),
+        };
+        let out = self.preview_host_card_as(
+            "numbering.renumber_wires",
+            params,
+            key!("reason-bulk"),
+            CardOrigin::Wires(Box::new(card)),
+        );
+        // The lead counts what the plan changes: the numbers, the rows of the wire list and the wire markers.
+        let lead = self.props.card().and_then(|c| {
+            let preview = c.preview.result.as_ref().ok()?;
+            let (in_scope, changed, markers) =
+                self.project.as_ref()?.session.renumber_wires_counts(preview)?;
+            Some(strings::format_counts(
+                count_key!("wires-renumber-lead"),
+                &[changed, in_scope, in_scope.saturating_sub(changed), markers],
+                &[],
+            ))
+        });
+        if let (Some(lead), Some(CardOrigin::Wires(w))) =
+            (lead, self.props.card.as_mut().map(|c| &mut c.origin))
+        {
+            w.lead = lead;
+        }
+        out
     }
 
     // -----------------------------------------------------------------------------------------------------------

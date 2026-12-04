@@ -10,16 +10,12 @@
 //! second run changes nothing (the `Normaliser` idempotency contract). For each existing junction taken,
 //! by the number of connections ending at it:
 //!
-//! - **two**: the junction dissolves. The kept member keeps its ID, its number and its overrides, and takes
-//!   the other member's far endpoint and route; the other member is removed (and replaced by the kept one in the
-//!   sequence of a junction at its far end and in the wire markers that list it); the wire keeps its values as
-//!   `own_values` says (doc 13 §2.3). The kept member is
-//!   the one whose number is not `Unassigned`, so an assigned or frozen number is never dropped silently; if
-//!   both carry the same number, or neither carries one, it is the member listed first in the junction's
-//!   sequence (the feed arm). Two different numbers cannot be merged: the junction is left untouched and the
-//!   command is rejected, naming both numbers (the user clears one or deletes the connections separately).
-//!   If both far ends are the same endpoint, the merged connection would loop: both members are removed
-//!   instead;
+//! - **two**: the junction dissolves. The kept member, the one listed first in the junction's sequence (the feed
+//!   arm), keeps its ID and its overrides, and takes the other member's far endpoint and route; the other member is
+//!   removed (and replaced by the kept one in the sequence of a junction at its far end and in the wire markers that
+//!   list it); the wire keeps its values as `own_values` says (doc 13 §2.3) and its number as `wire_numbering` says
+//!   (doc 08 §5.3: a number of one's own, else the lower of the two). If both far ends are the same endpoint, the
+//!   merged connection would loop: both members are removed instead;
 //! - **one**: the junction is removed together with that connection;
 //! - **none**: the junction is removed.
 //!
@@ -27,20 +23,19 @@
 //! merged connection loses its `via` in `bond_wires`, with its notice. The removals are written
 //! directly rather than through `Model::delete_plan`, because the transaction is in a transient state
 //! here; `TxBuilder::remove_row` takes every removed record out of the macro instances that list it (the unlink of
-//! `macro_instance.members[][1]`). Wire-number transfer to the kept member is normaliser #11 (not in v0).
+//! `macro_instance.members[][1]`).
 
 use std::collections::BTreeSet;
 
 use ew_ids::Id;
 use ew_model::{AnyRow, EndpointKey};
-use ew_schema::{CommittedRoute, Connection, Endpoint, Junction, Kind, NumberSpec};
+use ew_schema::{CommittedRoute, Connection, Endpoint, Junction, Kind};
 use ew_units::Pt2;
 
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
 use crate::normalise::connection_split::same_endpoint;
 use crate::tx::TxBuilder;
-use ew_l10n::Text;
 
 /// Normaliser #8.
 #[derive(Clone, Copy, Debug, Default)]
@@ -143,88 +138,6 @@ fn join(mut first: Vec<Pt2>, second: Vec<Pt2>) -> Vec<Pt2> {
     first
 }
 
-/// Orders the two members of a dissolving junction as (keep, gone): the one with a number is kept; two
-/// different numbers are rejected.
-fn prefer_numbered(
-    tx: &TxBuilder<'_>,
-    j: Id<Junction>,
-    first: Id<Connection>,
-    second: Id<Connection>,
-) -> Result<(Id<Connection>, Id<Connection>), CmdError> {
-    let (c1, c2) = (
-        tx.require::<Connection>(first)?,
-        tx.require::<Connection>(second)?,
-    );
-    if same_endpoint(&away_from(&c1, j).0, &away_from(&c2, j).0) {
-        // The loop case removes both members: no number is carried over.
-        return Ok((first, second));
-    }
-    let (n1, n2) = (c1.number.clone(), c2.number.clone());
-    let unassigned = |n: &NumberSpec| matches!(n, NumberSpec::Unassigned);
-    if !unassigned(&n1) && !unassigned(&n2) && n1 != n2 {
-        let (p1, p2) = (
-            printed_number(tx, j, first, second),
-            printed_number(tx, j, second, first),
-        );
-        let coincide = p1 == p2;
-        return tx.reject(text!(
-            "refusal-junction-merge-numbers",
-            crate::words::junction(tx, j),
-            number_words(&n1, p1.as_deref(), coincide),
-            number_words(&n2, p2.as_deref(), coincide)
-        ));
-    }
-    if unassigned(&n1) && !unassigned(&n2) {
-        Ok((second, first))
-    } else {
-        Ok((first, second))
-    }
-}
-
-/// The number the drawing prints for the physical wire of `connection`, a member of junction `j` (the derived
-/// `wire_numbers` label of the base snapshot, `102.5`); `None` for a wire without one. A star's feed arm is a
-/// constituent of every branch's wire: the wire that also holds `partner`, the other member, is the one the merge
-/// keeps, so it is taken first.
-fn printed_number(
-    tx: &TxBuilder<'_>,
-    j: Id<Junction>,
-    connection: Id<Connection>,
-    partner: Id<Connection>,
-) -> Option<String> {
-    let q = ew_derive::Q::new(tx.base_model());
-    let partition = q.get::<ew_derive::PotentialPartition>(());
-    let potential = partition.potential_at(EndpointKey::Junction(j))?;
-    let wires = q.get::<ew_derive::PhysicalWiresOf>(potential.id);
-    let holding: Vec<&ew_derive::PhysicalWire> = wires
-        .wires
-        .iter()
-        .filter(|w| w.constituents.contains(&connection))
-        .collect();
-    let wire = holding
-        .iter()
-        .find(|w| w.constituents.contains(&partner))
-        .or_else(|| holding.first())?;
-    let numbers = q.get::<ew_derive::WireNumbers>(());
-    numbers.number(wire.id).map(|n| n.label.clone())
-}
-
-/// A wire's number in words for a refusal: `numbered "101"` for a frozen number; for an assigned one
-/// the number the drawing prints, `numbered "102.5"`, and its counter only where the two wires' printed numbers
-/// coincide (`numbered "102.5" with assigned number 5`) or it prints none (`with assigned number 5`), so two different
-/// numbers never read the same; or how it is numbered.
-fn number_words(n: &NumberSpec, printed: Option<&str>, coincide: bool) -> Text {
-    match n {
-        NumberSpec::Frozen(i) => text!("refusal-junction-numbered", i.to_string()),
-        NumberSpec::Assigned(a) => match printed {
-            Some(p) if !coincide => text!("refusal-junction-numbered", p),
-            Some(p) => text!("refusal-junction-numbered-assigned", p, a.counter.to_string()),
-            None => text!("refusal-junction-assigned", a.counter.to_string()),
-        },
-        NumberSpec::Unassigned => text!("refusal-junction-unnumbered"),
-        NumberSpec::Unknown(_) => text!("refusal-junction-number-newer"),
-    }
-}
-
 fn dissolve(
     tx: &mut TxBuilder<'_>,
     j: Id<Junction>,
@@ -303,7 +216,6 @@ impl Normaliser for JunctionCleanup {
                         .copied()
                         .unwrap_or(*x);
                     let second = if first == *x { *y } else { *x };
-                    let (first, second) = prefer_numbered(tx, j, first, second)?;
                     dissolve(tx, j, first, second)?;
                     work.extend(requeue);
                     changed = true;

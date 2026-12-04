@@ -3,17 +3,15 @@
 
 //! EW-NUM rules, pack EW-IEC81346 (doc 15 §4.3; numbering in doc 07, doc 03 §8).
 
-use ew_derive::{Q, WireNumbers, rule_product};
-use ew_ids::Id;
-use ew_mltext::natural_cmp;
-use ew_schema::{Connection, Kind, NumberSpec};
+use ew_derive::{Q, rule_product};
+use ew_schema::Kind;
 
 use crate::finding::{Finding, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::term::full_tag;
 
 /// EW-NUM-001 "Tag deviates from the scheme" (doc 15 §4.3): hygiene, o r, warning (frozen: info), device;
-/// supersedes EW-NUM-002 and EW-RDS-001 for tags and frozen tags (doc 15 §3.6).
+/// supersedes EW-RDS-001 for tags and frozen tags (doc 15 §3.6).
 pub const TAG_DEVIATES: RuleMeta = RuleMeta {
     id: "EW-NUM-001",
     message: key!("rule-ew-num-001"),
@@ -23,7 +21,7 @@ pub const TAG_DEVIATES: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     release_severity: None,
     scope: ScopeKind::Device,
-    supersedes: &["EW-NUM-002", "EW-RDS-001"],
+    supersedes: &["EW-RDS-001"],
     release: Release::Mvp,
 };
 
@@ -71,82 +69,5 @@ impl Rule for TagDeviates {
                 .arg("derived", rule.to_string())
                 .with_severity(Severity::Info),
         ]
-    }
-}
-
-/// EW-NUM-002 "Frozen value deviates" (doc 15 §4.3): hygiene, o r, info, project.
-pub const FROZEN_VALUE_DEVIATES: RuleMeta = RuleMeta {
-    id: "EW-NUM-002",
-    message: key!("rule-ew-num-002"),
-    code: "017102",
-    kind: RuleKind::Hygiene,
-    modes: Modes::letters("or"),
-    severity: Severity::Info,
-    release_severity: None,
-    scope: ScopeKind::Project,
-    supersedes: &[],
-    release: Release::Mvp,
-};
-
-/// EW-NUM-002: a frozen wire number (`NumberSpec::Frozen` on a connection, doc 08 §5.3) that differs from the number
-/// the numbering rule derives for the wire (`wire_numbers`; FR-CHK-037, FR-NUM-022). The same comparison as the
-/// numbering report's `status` column (`ew-reports`, FR-REP-022): a wire the rule does not number (a cable core, a
-/// wire drawn on no page, a constituent that is not the wire's carrier) has no rule value and deviates. Frozen tags
-/// are EW-NUM-001's (it supersedes this rule for tags); a manual PLC address is EW-PLC-012's, which
-/// supersedes it for addresses. One finding per connection: target the connection, discriminator `wire-number`.
-#[derive(Clone, Copy, Debug)]
-pub struct FrozenValueDeviates;
-
-impl Rule for FrozenValueDeviates {
-    fn meta(&self) -> &'static RuleMeta {
-        &FROZEN_VALUE_DEVIATES
-    }
-
-    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
-        if *scope != Scope::Project {
-            return Vec::new();
-        }
-        let frozen: Vec<(Id<Connection>, String)> = q
-            .connections()
-            .iter()
-            .filter_map(|(id, c)| match &c.number {
-                NumberSpec::Frozen(t) => Some((id, t.as_str().to_owned())),
-                _ => None,
-            })
-            .collect();
-        if frozen.is_empty() {
-            return Vec::new();
-        }
-        let numbers = q.get::<WireNumbers>(());
-        let mut rows: Vec<(String, String, Id<Connection>)> = frozen
-            .into_iter()
-            .filter_map(|(id, text)| {
-                let rule = numbers
-                    .number(id)
-                    .and_then(|n| n.rule.clone())
-                    .unwrap_or_default();
-                (rule != text).then_some((text, rule, id))
-            })
-            .collect();
-        rows.sort_by(|a, b| {
-            natural_cmp(&a.0, &b.0)
-                .then_with(|| a.0.cmp(&b.0))
-                .then_with(|| natural_cmp(&a.1, &b.1))
-                .then_with(|| a.1.cmp(&b.1))
-                .then_with(|| a.2.cmp(&b.2))
-        });
-        rows.into_iter()
-            .map(|(text, rule, id)| {
-                Finding::new(
-                    &FROZEN_VALUE_DEVIATES,
-                    [Target::new(Kind::Connection, id)],
-                    "wire-number",
-                    text!("subject-wire", text.clone()),
-                )
-                .arg("number", text)
-                .arg("derived", if rule.is_empty() { "none" } else { "value" })
-                .arg("rule", rule)
-            })
-            .collect()
     }
 }

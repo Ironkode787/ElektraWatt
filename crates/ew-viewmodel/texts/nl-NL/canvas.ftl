@@ -691,6 +691,32 @@ cabinet-route-lead-gone = { $p0 ->
         [one] Routeren: kast { $p1 }. 1 loop van een draad die deze kast niet meer legt, wordt verwijderd. Er is nog niets veranderd.
        *[other] Routeren: kast { $p1 }. { $p0 } lopen van draden die deze kast niet meer legt, worden verwijderd. Er is nog niets veranderd.
     }
+canvas-renumber-these-wires = Deze draden hernummeren…
+canvas-renumber-page-wires = De draden van deze pagina hernummeren…
+wires-renumber-title = Draden hernummeren
+wires-renumber-scope = Hernummeren
+wires-renumber-selection = De geselecteerde draden
+wires-renumber-page = Deze pagina, { $p0 }
+wires-renumber-project = Het hele project
+wires-renumber-typed = Ook de met de hand getypte nummers
+wires-renumber-released = { $p0 } is met deze nummers uitgegeven: de markeringen in een gebouwde kast dragen ze. De aanpassingslijst noemt elke draad die opnieuw gemarkeerd moet worden.
+wires-renumber-per-potential = De pagina's drukken de code van elke potentiaal af: de nummers die hier hernummerd worden, staan er weer zodra Nummeren per potentiaal uit staat.
+wires-renumber-lead = { $p0 } van { $p1 } { $p1 ->
+        [one] nummer
+       *[other] nummers
+    } { $p0 ->
+        [one] verandert
+       *[other] veranderen
+    }, { $p2 } { $p2 ->
+        [one] blijft
+       *[other] blijven
+    } · daarmee { $p0 ->
+        [one] 1 rij
+       *[other] { $p0 } rijen
+    } van de draadlijst en { $p3 ->
+        [one] 1 adermarkering
+       *[other] { $p3 } adermarkeringen
+    }
 cabinet-route-ducts = Per kabelgoot
 cabinet-route-lengths = Lengtes
 cabinet-route-typed = Met de hand getypt

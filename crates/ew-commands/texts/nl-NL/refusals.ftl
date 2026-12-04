@@ -682,6 +682,7 @@ refusal-fields-evaluation-unknown = { $p0 } is geen evaluatie; geef 1oo1 of 1oo2
 refusal-fields-test-pulse-cp = een testpuls is een aansluitpunt (`{"{"}"cp": [function, index]{"}"}`), geen knooppunt
 refusal-plc-symbol-template = `{ $p0 }` is geen symboolsjabloon: { $p1 }
 refusal-fields-counter-used-project = teller { $p0 } met letter { $p1 } wordt al gebruikt door een andere kabel zonder pagina; gebruik { $p2 }, de volgende vrije teller
+refusal-fields-wire-number-used = { $p0 } is het nummer van een andere draad; typ { $p1 }, het volgende vrije nummer van zijn pagina, of laat het veld leeg
 refusal-fields-section-divider-page = folio { $p0 } is bezet door een pagina; kies een ander folio voor de scheidingspagina van sectie { $p1 }
 refusal-fields-section-divider-report = folio { $p0 } is bezet door een rapportblok; kies een ander folio voor de scheidingspagina van sectie { $p1 }
 # valve.set_occupancy and fluid.port.close.
@@ -1045,12 +1046,6 @@ refusal-face-card-nothing = { $p0 }: de draad van elke klem naar een kaart zit a
 refusal-split-not-on-route = het splitspunt ligt niet op het verloop van { $p0 }; kies een punt op de draad
 refusal-split-second-not-on-route = het tweede splitspunt ligt niet op het verloop van { $p0 } na het eerste
 refusal-split-shared-run = hier lopen twee draden; plaats het symbool waar ze uit elkaar gaan
-refusal-junction-merge-numbers = { $p0 } zou een draad { $p1 } en een draad { $p2 } samenvoegen, die verschillende nummers dragen; wis een van de nummers of verwijder de draden afzonderlijk
-refusal-junction-numbered = met nummer "{ $p0 }"
-refusal-junction-numbered-assigned = met nummer "{ $p0 }" en toegewezen nummer { $p1 }
-refusal-junction-assigned = met toegewezen nummer { $p0 }
-refusal-junction-unnumbered = zonder nummer
-refusal-junction-number-newer = met een nummer van een nieuwer formaat
 refusal-valve-functions-no-id = { $p0 } kan de functies van artikel { $p1 } niet aannemen: er is geen vrije functie-ID meer; vervang het apparaat
 # The imports and the external changes: import.apply and external.apply.
 refusal-import-unknown-kind = een element van een onbekende soort ({ $p0 })

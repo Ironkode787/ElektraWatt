@@ -129,6 +129,15 @@ Makes a cable of the selected wires, or gives a wire's cable its part, and draws
 
 Gives the devices new numbers by their place in the drawings (`Ctrl+Shift+N`).
 
+### Renumber wires…
+
+A wire's number is given once, when the wire is made, and stays through every later edit: a new wire takes the next
+free number of its page. **Wire numbers** in Connect holds **Show on the pages** (also **Wire numbers** beside Grid on
+the View tab), **Number by potential** and **Renumber wires…**, which puts the numbers back in drawing order: its card
+in the Preview tab renumbers the selected wires, this page or the whole project, leaves the numbers typed by hand
+unless you tick **Also the numbers typed by hand**, and says what changes before you press Apply. After a release
+the card says that the markers in the built cabinet carry the old numbers.
+
 ### New symbol
 
 Opens Parts on a new drawing at once, for the page in front: on its connection grid, as what you drew last, with the
@@ -448,6 +457,12 @@ Shows two pages side by side, each in its own group of tabs.
 ### Grid
 
 Shows or hides the drawing grid on the page.
+
+### Show wire numbers on the pages
+
+**Wire numbers**, beside Grid: every wire's number on every page of the project, in the PDF and in print, or on none.
+It is the project's setting, which the customer's drawing rules decide; a new project starts without, unless you tick
+**Wire numbers** in New project. The same switch is **Show on the pages** in Draw ▸ Connect ▸ Wire numbers.
 
 ### Theme
 

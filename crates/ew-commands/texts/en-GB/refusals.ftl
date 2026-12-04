@@ -681,6 +681,7 @@ refusal-fields-evaluation-unknown = { $p0 } is not an evaluation; give 1oo1 or 1
 refusal-fields-test-pulse-cp = a test pulse is a connection point (`{"{"}"cp": [function, index]{"}"}`), not a junction
 refusal-plc-symbol-template = `{ $p0 }` is not a symbol template: { $p1 }
 refusal-fields-counter-used-project = counter { $p0 } with letter { $p1 } is already used by another cable without a page; use { $p2 }, the next free counter
+refusal-fields-wire-number-used = { $p0 } is the number of another wire; type { $p1 }, the next free number of its page, or leave the field empty
 refusal-fields-section-divider-page = folio { $p0 } is held by a page; choose another folio for section { $p1 }'s divider
 refusal-fields-section-divider-report = folio { $p0 } is held by a report block; choose another folio for section { $p1 }'s divider
 # valve.set_occupancy and fluid.port.close.
@@ -1044,12 +1045,6 @@ refusal-face-card-nothing = { $p0 }: each terminal's wire to a card is on the te
 refusal-split-not-on-route = the split point is not on the route of { $p0 }; pick a point on the wire
 refusal-split-second-not-on-route = the second split point is not on the route of { $p0 } after the first
 refusal-split-shared-run = two wires run here; place the symbol where they have parted
-refusal-junction-merge-numbers = { $p0 } would merge a wire { $p1 } and a wire { $p2 }, which carry different numbers; clear one of the numbers or delete the wires separately
-refusal-junction-numbered = numbered "{ $p0 }"
-refusal-junction-numbered-assigned = numbered "{ $p0 }" with assigned number { $p1 }
-refusal-junction-assigned = with assigned number { $p0 }
-refusal-junction-unnumbered = without a number
-refusal-junction-number-newer = with a number of a newer format
 refusal-valve-functions-no-id = { $p0 } cannot take the functions of part { $p1 }: no free function ID is left; replace the device
 # The imports and the external changes: import.apply and external.apply.
 refusal-import-unknown-kind = an item of an unknown kind ({ $p0 })

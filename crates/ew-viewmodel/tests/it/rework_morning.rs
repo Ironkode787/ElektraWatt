@@ -3,11 +3,12 @@
 
 //! The maintainer's morning after a release (doc 13 §3.5, doc 13-package §8.2), by the window's actions on a copy of
 //! the sample released as V1.0: a lamp copied beside the door lamp -102E1 and wired in parallel with it; the wire
-//! 104.5 from the field switch's terminal to the PLC input 2 deleted and drawn to input 3; 102.1 made 4 mm²; the new
+//! 104.5 from the field switch's terminal to the PLC input 2 deleted and drawn to input 3, its number typed in again;
+//! 102.1 made 4 mm²; the new
 //! lamp placed in the door; Route; then the rework list, Labels… "Changed since V1.0" and the package.
 //!
 //! What he saw: Pull 104.5 and Add 104.5 as two rows, the rows in no order of work, the new size's wire part going to
-//! a dash with a reason that said the stock gives it, the markers of 102.8 and 102.11 (only their ends re-made, their
+//! a dash with a reason that said the stock gives it, the markers of the lamp's wires (only their ends re-made, their
 //! text the same) among the labels of the change, and a package without the rework list. What a fitter reads: one row
 //! Move end for 104.5 that names the end that stays, the rows in the order he works, the size no wire part of the
 //! stock matches in words, the labels whose text is new or whose wire is new or replaced, and the rework list in the
@@ -134,6 +135,15 @@ fn his_morning(s: &mut ShellModel) {
     apply_card(s);
     let (terminal, next) = (cp(s, "-X1041:2/b", true), cp(s, "-104A1-A1:3", true));
     wire(s, &terminal, &next);
+    // The new wire takes the next free number; he types the pulled one's, which the marker in the cabinet carries
+    // (doc 08 §5.5).
+    let drawn = cp(s, "-104A1-A1:3", false).connections[0].to_string();
+    done(s, "select.set", json!({ "ids": [drawn] }));
+    done(
+        s,
+        "props.set",
+        json!({"row": "connection/derived.number", "value": "104.5"}),
+    );
     // The new lamp placed in the door, then Route on the cabinet.
     done(s, "page.goto", json!({"folio": "904"}));
     let new_lamp = tables_device(s);
@@ -225,11 +235,13 @@ fn the_morning_after_a_release_gives_the_fitter_his_sheet() {
                 .collect::<Vec<_>>()
         })
         .collect();
-    assert!(wires.iter().any(|n| n.starts_with("102.9 at ")), "{wires:?}");
+    // The two new wires took the next free numbers of page 102; the lamp's wires kept theirs (doc 08 §5.3).
+    assert!(wires.iter().any(|n| n.starts_with("102.10 at ")), "{wires:?}");
+    assert!(wires.iter().any(|n| n.starts_with("102.11 at ")), "{wires:?}");
     assert!(
         !wires
             .iter()
-            .any(|n| n.starts_with("102.8 at ") || n.starts_with("102.11 at ")),
+            .any(|n| n.starts_with("102.8 at ") || n.starts_with("102.9 at ")),
         "an end only re-made keeps its marker: {wires:?}"
     );
     done(&mut s, "ui.dismiss", json!({}));

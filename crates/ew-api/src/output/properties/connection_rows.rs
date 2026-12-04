@@ -22,7 +22,7 @@ use super::bus_rows::bus_line_rows;
 use super::context::SheetCx;
 use super::header::record_title;
 use super::sections::{Built, derived, merge, profile_name};
-use super::selection::{wire_number_text, wires_of};
+use super::selection::wires_of;
 use super::{CABLE_SOURCE_ROW, Provenance, RowAction, RowValue, SourceLink, device_tag_text, ml_text};
 use crate::Session;
 use crate::output::fields::{Category, EditRoute, FieldType};
@@ -158,12 +158,7 @@ pub(super) fn potential_defs_at(q: &Q, ends: &[EndpointKey]) -> Vec<Id<Potential
 
 impl Session {
     /// A connection's derived rows: the seven wire properties, the length, the wire number and the potential.
-    pub(super) fn derived_rows_of_connection(
-        q: &Q,
-        cx: &SheetCx<'_>,
-        targets: &[Uuid],
-        jsons: &[Value],
-    ) -> Vec<Built> {
+    pub(super) fn derived_rows_of_connection(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<Built> {
         let fields_set = |kind: &str, path: &str| EditRoute::FieldsSet {
             kind: kind.to_owned(),
             path: path.to_owned(),
@@ -336,66 +331,74 @@ impl Session {
         out.push(length_row(q, cx, &conns));
         out.extend(way_row(q, &conns));
         out.extend(end_rows(q, cx, &conns));
-        // The wire number.
+        // The wire number (doc 08 §5.6): one row, a number the program gave a plain value that can be typed over, a
+        // number of one's own with the chip `frozen`, the potential's code under the scheme by potential with the
+        // chip `derived`; under it one line of what the person may not know at that moment.
         let mut per = Vec::new();
-        let mut any_frozen = false;
-        let mut any_free = false;
-        // A wire's every stretch is one wire: its number is that of the wire's first own connection (where its number
-        // is frozen), not one per stretch; a stretch it shares with other wires carries another's. A wire without a
-        // connection of its own shows the number of its record.
+        let (mut any_frozen, mut any_given) = (false, false);
+        let per_potential = q.get::<ew_derive::DrawingSettingsQ>(()).per_potential;
+        // A wire's every stretch is one wire: its number is that of the wire's carrier, not one per stretch; a stretch
+        // it shares with other wires carries another's. A wire without a connection of its own shows the number of
+        // its record.
         let records = q.get::<WireRecordSet>(());
         let one = one_wire(&records, &conns);
         let own = one
             .and_then(|r| r.own().first().copied())
             .filter(|w| conns.contains(w));
-        if let (Some(r), None) = (one, own) {
-            let number = r.number.clone().unwrap_or_else(|| "?".to_owned());
-            per.push((
-                Some(Value::String(number)),
-                Provenance::Derived {
-                    via: text!("via-wire-numbering"),
-                },
-            ));
-        }
-        for (c, j) in conns
-            .iter()
-            .zip(jsons)
-            .filter(|(c, _)| one.is_none() || own == Some(**c))
-        {
-            // A cable's core has no wire number (FR-NUM-019): its cable and core name it (`-1W1 BN`), never `?`.
-            let core = match q.connections().get(*c).map(|conn| conn.kind.clone()) {
-                Some(ew_schema::ConnectionKind::Core(x)) => record_title(q, x.as_uuid(), None),
-                // A bus line has no wire number either: its cable names it (it read `?`).
-                Some(ew_schema::ConnectionKind::Bus(line)) => line.cable.map(|x| device_tag_text(q, x)),
-                _ => None,
-            };
-            let printed = core.clone().unwrap_or_else(|| wire_number_text(q, *c));
-            let frozen = j.get("number").and_then(|n| n.get("frozen")).is_some();
+        let provenance_of = |frozen: bool| {
             if frozen {
-                any_frozen = true;
-            } else if printed != "?" && core.is_none() {
-                any_free = true;
-            }
-            let provenance = if frozen {
                 Provenance::Frozen {
                     note: text!("via-frozen"),
                 }
-            } else {
+            } else if per_potential {
                 Provenance::Derived {
                     via: text!("via-wire-numbering"),
                 }
+            } else {
+                Provenance::Authored
+            }
+        };
+        if let (Some(r), None) = (one, own) {
+            let frozen = numbers.number(r.wire.id).is_some_and(|n| n.frozen);
+            per.push((r.number.clone().map(Value::String), provenance_of(frozen)));
+        }
+        for c in conns.iter().filter(|c| one.is_none() || own == Some(**c)) {
+            // A cable's core has no wire number (FR-NUM-019): its cable and core name it (`-1W1 BN`).
+            let core = match q.connections().get(*c).map(|conn| conn.kind.clone()) {
+                Some(ew_schema::ConnectionKind::Core(x)) => record_title(q, x.as_uuid(), None),
+                // A bus line has no wire number either: its cable names it.
+                Some(ew_schema::ConnectionKind::Bus(line)) => line.cable.map(|x| device_tag_text(q, x)),
+                _ => None,
             };
-            per.push((Some(Value::String(printed)), provenance));
+            if let Some(core) = core {
+                per.push((
+                    Some(Value::String(core)),
+                    Provenance::Derived {
+                        via: text!("via-wire-numbering"),
+                    },
+                ));
+                continue;
+            }
+            let wire = wires_of(q, *c).first().map(|(w, _)| *w);
+            let number = wire.and_then(|w| numbers.number(w));
+            let frozen = number.is_some_and(|n| n.frozen);
+            any_frozen |= frozen;
+            any_given |= number.is_some() && !frozen;
+            per.push((
+                number.map(|n| Value::String(n.label.clone())),
+                provenance_of(frozen),
+            ));
         }
         let (value, provenance) = merge(cx, &FieldType::Ident, per);
+        // A wire's number is typed over in place (doc 08 §5.5); a number of its own can be given back.
         let mut actions = Vec::new();
-        if any_free && conns.len() == 1 {
-            actions.push(RowAction::Freeze);
+        if any_frozen || any_given {
+            actions.push(RowAction::Override);
         }
         if any_frozen {
             actions.push(RowAction::Unfreeze);
         }
-        out.push(derived(DerivedRow {
+        let mut built = derived(DerivedRow {
             kind: "connection",
             name: "number",
             partner: Some(("number", editable("number"), true)),
@@ -404,7 +407,13 @@ impl Session {
             value,
             provenance,
             actions,
-        }));
+        });
+        built.row.note = match (any_frozen, any_given) {
+            (true, false) => Some(text!("note-wire-number-own")),
+            (false, true) => Some(text!("note-wire-number-stays")),
+            _ => None,
+        };
+        out.push(built);
         // The potential.
         let ends: Vec<Vec<EndpointKey>> = conns
             .iter()

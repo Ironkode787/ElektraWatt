@@ -205,7 +205,7 @@ fn the_fluid_refusals_name_junction_and_connection_ends_in_words() {
         texts,
         [
             "a tube joins fluid ports only; the junction at x 0, y 0 mm on page 102 joins wires",
-            "a tube joins fluid ports only; wire 102.1 is no tube",
+            "a tube joins fluid ports only; a wire on page 102 is no tube",
             "the junction at x 0, y 0 mm on page 102 joins tubes; only a tube joins it",
             "only a tube branches from the tube on page 102"
         ]

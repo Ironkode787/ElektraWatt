@@ -114,7 +114,7 @@ pub use part_keep::KeptCopy;
 pub use paste::{Fragment, FragmentNode, PASTE_KINDS, PASTE_MAX_RECORDS};
 pub use plc::is_on_module;
 pub use plc_exchange::{field_text, object_text};
-pub use renumber::{DeviceScope, NumberingScheme, RenumberOptions};
+pub use renumber::{DeviceScope, NumberingScheme, RenumberOptions, WireScope};
 pub use revision::{ApprovedPack, LABEL_ORDER_RULE, NewRevisionState, ReleasedArchive, RevisionPageNote};
 pub use settings::SETTABLE_SETTINGS;
 pub use structure_box::BoxStyleParam;
@@ -190,6 +190,7 @@ commands! {
     fields::SetManyFields,
     edit::DeleteSelection,
     renumber::RenumberDevices,
+    renumber::RenumberWires,
     settings::SetProjectSettings,
     assembly::AttachChildren,
     assembly::AddValve,

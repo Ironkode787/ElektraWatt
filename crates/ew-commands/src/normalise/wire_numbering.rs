@@ -1,18 +1,40 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Normaliser #12, online wire numbering (doc 06 §3.2, FR-NUM-019, FR-NUM-021), v0 subset.
+//! Normaliser #12, a wire's number is given once and stays (doc 08 §5.3, FR-NUM-019, FR-NUM-021).
 //!
-//! The wire-numbering schemes are not built yet, so online wire numbering is off: a connection created
-//! by this transaction stays `NumberSpec::Unassigned` and prints "?". A new connection that carries an
-//! assigned counter (a split part copied from its original, a command that copied a record) is reset to
-//! `Unassigned`; a frozen number is an explicit user value and stays. A fluid line's number is its line tag, which
-//! N-FL-5 (`tube_tags`) keeps.
+//! A wire's number is stored on its carrier connection (`Connection.number`, doc 08 §5.1). This normaliser runs when
+//! the transaction changed the wiring or brought a connection to another page, reads the wires before and after
+//! the command as `own_values` does (`wiring_change`, `ew_derive::wire_changes`), and stores each wire's number on its
+//! carrier, whatever the command was:
+//!
+//! - a wire with the same two clamps as a wire before keeps that wire's number;
+//! - a wire made from wires before (cut in two, two joined, an end put on another pin) keeps a number of one's own
+//!   if one of them had one, else the lowest number: each wire before gives its number to the wire that holds its
+//!   From end, else to the wire that keeps its ID, else to the one that holds its To end;
+//! - any other wire is new and takes the next free counter of its page: one above the highest counter in use there
+//!   (`ew_derive::counters_on_page`), in the drawing order of the new wires, never by ID. A wire pasted or copied
+//!   with a counter keeps it where it is free on its page.
+//!
+//! A wire whose page changed (Move to page, a paste, a page renumbered or reordered that makes the other end of a wire
+//! to another page its From end) keeps its counter where no other wire of the page holds it, else takes the next free
+//! one; a wire that stayed never changes for one that arrives. Every other constituent of a wire
+//! holds no number, and neither a core nor a wire drawn on no page holds one the program gave; a fluid line is left alone
+//! (`tube_tags` keeps the line tags). Idempotent: a second run finds every number in place.
 
-use ew_schema::{Connection, Kind, NumberSpec};
+use std::collections::{BTreeMap, BTreeSet};
+
+use ew_derive::{
+    DrawnWire, PhysicalWire, Q, counters_on_page, in_drawing_order, orient_wire, page_counter, wire_changes,
+    wire_page,
+};
+use ew_ids::Id;
+use ew_model::{AnyKey, AnyRow, ApplyOptions, EndpointKey, Model, Op};
+use ew_schema::{AssignedNumber, Connection, ConnectionKind, Kind, NumberSpec, Page};
 
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
+use crate::normalise::own_values::{clamps, wiring_change};
 use crate::tx::TxBuilder;
 
 /// Normaliser #12.
@@ -25,22 +47,248 @@ impl Normaliser for WireNumbering {
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
-        let mut changed = false;
+        // A connection that came to another page changes its wire's page without changing the wiring; so does a page
+        // that moved in the page order (renumbered, reordered) for a wire through interruption points to another page,
+        // whose From end is the end on the earlier page.
+        let mut moved = BTreeSet::new();
         for key in tx.changed_of(Kind::Connection) {
-            if !tx.is_new(&key) {
-                continue;
-            }
-            let id = key.1.cast::<Connection>();
-            let Some(c) = tx.get::<Connection>(id) else {
-                continue;
-            };
-            if matches!(c.number, NumberSpec::Assigned(_))
-                && !matches!(c.kind, ew_schema::ConnectionKind::Fluid(_))
+            if let (Some(AnyRow::Connection(b)), Some(AnyRow::Connection(a))) =
+                (tx.base_row(&key), tx.row(&key))
+                && b.page != a.page
             {
-                tx.update::<Connection>(id, |c| c.number = NumberSpec::Unassigned)?;
+                moved.extend([&a.a, &a.b].into_iter().filter_map(EndpointKey::of));
+            }
+        }
+        if !tx.changed_of(Kind::Page).is_empty() && page_order_changed(tx)? {
+            for f in tx.iter::<ew_schema::Function>() {
+                if matches!(f.kind, ew_schema::FunctionKind::Ip(_)) {
+                    moved.extend([EndpointKey::Cp(f.id, 0), EndpointKey::Cp(f.id, 1)]);
+                }
+            }
+        }
+        let Some(plan) = wiring_change(tx, moved, plan)? else {
+            return Ok(false);
+        };
+        let mut changed = false;
+        for (c, number) in plan {
+            if tx.get::<Connection>(c).is_some_and(|row| row.number != number) {
+                tx.update::<Connection>(c, |row| row.number = number)?;
                 changed = true;
             }
         }
         Ok(changed)
+    }
+}
+
+/// Whether the transaction changed the order of the drawn pages it kept (a page renumbered or moved; a page added or
+/// removed moves no other).
+fn page_order_changed(tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
+    let now = tx.planning_model()?.clone();
+    let (base, after) = (Q::new(tx.base_model()), Q::new(&now));
+    let order = |q: &Q, other: &Q| {
+        let order = q.get::<ew_derive::DrawnPageOrder>(());
+        let mut pages: Vec<(usize, Id<Page>)> = q
+            .pages()
+            .ids()
+            .filter(|p| other.pages().get(*p).is_some())
+            .filter_map(|p| Some((order.position(ew_derive::PageRef::Drawn(p))?, p)))
+            .collect();
+        pages.sort_unstable();
+        pages.into_iter().map(|(_, p)| p).collect::<Vec<_>>()
+    };
+    Ok(order(&base, &after) != order(&after, &base))
+}
+
+/// The number a wire after the command brings: that of a wire before, or the one the command put on it; `None` for
+/// a new wire. `moved`: it arrives on its page.
+struct Brought {
+    number: Option<NumberSpec>,
+    moved: bool,
+}
+
+/// The number each connection of the wires after the command should hold (see the module documentation).
+fn plan(
+    qb: &Q,
+    before: &[PhysicalWire],
+    qa: &Q,
+    after: &[PhysicalWire],
+) -> Vec<(Id<Connection>, NumberSpec)> {
+    let brought = brought(qb, before, qa, after);
+    let scope: BTreeSet<Id<Connection>> = after.iter().map(|w| w.id).collect();
+    let mut out: Vec<(Id<Connection>, NumberSpec)> = Vec::new();
+    let mut pages: BTreeMap<Id<Page>, Vec<(Id<Connection>, Brought)>> = BTreeMap::new();
+    for (d, b) in brought {
+        match d.numbered_page() {
+            Some(page) => pages.entry(page).or_default().push((d.wire, b)),
+            // A wire on no page keeps only a number of its own; a core (a wire made a core included) is its cable's.
+            None if matches!(d.number, NumberSpec::Assigned(_)) => {
+                out.push((d.wire, NumberSpec::Unassigned));
+            }
+            None => {}
+        }
+    }
+    for (page, wires) in pages {
+        let mut in_use: BTreeSet<u32> = counters_on_page(qa, page)
+            .into_iter()
+            .filter(|(w, _)| !scope.contains(w))
+            .map(|(_, c)| c)
+            .collect();
+        let mut given: BTreeMap<Id<Connection>, NumberSpec> = BTreeMap::new();
+        // A number of one's own and the counter of a wire that stayed are kept; then a wire that arrives keeps its
+        // counter where it is free.
+        for (w, b) in &wires {
+            match &b.number {
+                Some(NumberSpec::Frozen(t)) => {
+                    in_use.extend(page_counter(qa, page, t.as_str()));
+                    given.insert(*w, NumberSpec::Frozen(t.clone()));
+                }
+                Some(NumberSpec::Assigned(a)) if !b.moved => {
+                    in_use.insert(a.counter);
+                    given.insert(*w, NumberSpec::Assigned(a.clone()));
+                }
+                _ => {}
+            }
+        }
+        for (w, b) in &wires {
+            if let Some(NumberSpec::Assigned(a)) = &b.number
+                && b.moved
+                && in_use.insert(a.counter)
+            {
+                given.insert(*w, NumberSpec::Assigned(a.clone()));
+            }
+        }
+        // The rest, in the drawing order: the next free counter.
+        for (w, _) in &wires {
+            if given.contains_key(w) {
+                continue;
+            }
+            let next = in_use.last().map_or(1, |c| c.saturating_add(1));
+            in_use.insert(next);
+            given.insert(*w, NumberSpec::Assigned(AssignedNumber::new(next)));
+        }
+        out.extend(given);
+    }
+    // Every other constituent of a wire holds no number.
+    for w in after {
+        for c in w.constituents.iter().filter(|c| !scope.contains(c)) {
+            if let Some(conn) = qa.connections().get(*c)
+                && matches!(conn.kind, ConnectionKind::Wire)
+                && !matches!(conn.number, NumberSpec::Unassigned)
+            {
+                out.push((*c, NumberSpec::Unassigned));
+            }
+        }
+    }
+    out
+}
+
+/// What each wire after the command brings (module documentation), in the drawing order.
+fn brought(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> Vec<(DrawnWire, Brought)> {
+    let at = |list: &[PhysicalWire], w: &PhysicalWire| list.iter().position(|x| x.id == w.id);
+    let mut same: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut by_id: BTreeMap<usize, usize> = BTreeMap::new();
+    for pair in wire_changes(before, after) {
+        if let (Some(b), Some(a)) = (pair.before, pair.after)
+            && let (Some(ib), Some(ia)) = (at(before, b), at(after, a))
+        {
+            if clamps(b) == clamps(a) {
+                same.insert(ia, ib);
+            } else {
+                by_id.insert(ib, ia);
+            }
+        }
+    }
+    let kept: BTreeSet<usize> = same.values().copied().collect();
+    // Each wire before that is not kept whole gives its number to one wire after: the one that holds its From end,
+    // else the one that keeps its ID, else the one that holds its To end.
+    let mut given: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (ib, b) in before.iter().enumerate().filter(|(ib, _)| !kept.contains(ib)) {
+        let mut oriented = b.clone();
+        orient_wire(qb, &mut oriented);
+        let candidates: Vec<usize> = (0..after.len())
+            .filter(|ia| !same.contains_key(ia))
+            .filter(|ia| {
+                by_id.get(&ib) == Some(ia) || clamps(&after[*ia]).iter().any(|c| clamps(b).contains(c))
+            })
+            .collect();
+        let holding = |cp| {
+            candidates
+                .iter()
+                .copied()
+                .find(|ia| clamps(&after[*ia]).contains(&cp))
+        };
+        let to = holding(oriented.ends[0].cp)
+            .or_else(|| by_id.get(&ib).copied().filter(|ia| candidates.contains(ia)))
+            .or_else(|| holding(oriented.ends[1].cp));
+        if let Some(ia) = to {
+            given.entry(ia).or_default().push(ib);
+        }
+    }
+    let index: BTreeMap<Id<Connection>, usize> = after.iter().enumerate().map(|(i, w)| (w.id, i)).collect();
+    in_drawing_order(qa, after)
+        .into_iter()
+        .filter_map(|d| {
+            let ia = *index.get(&d.wire)?;
+            let page = d.numbered_page();
+            let from_before = |ib: usize| {
+                let number = qb
+                    .connections()
+                    .get(before[ib].id)
+                    .map_or(NumberSpec::Unassigned, |c| c.number.clone());
+                (number, wire_page(qb, &before[ib]) != page)
+            };
+            let (number, moved) = if let Some(&ib) = same.get(&ia) {
+                from_before(ib)
+            } else if let Some(sources) = given.get(&ia) {
+                // A number of one's own wins, else the lowest counter.
+                let numbers: Vec<(NumberSpec, bool)> = sources.iter().map(|ib| from_before(*ib)).collect();
+                let counter = |n: &NumberSpec| match n {
+                    NumberSpec::Assigned(a) => a.counter,
+                    _ => u32::MAX,
+                };
+                numbers
+                    .iter()
+                    .find(|(n, _)| matches!(n, NumberSpec::Frozen(_)))
+                    .or_else(|| {
+                        numbers
+                            .iter()
+                            .filter(|(n, _)| matches!(n, NumberSpec::Assigned(_)))
+                            .min_by_key(|(n, _)| counter(n))
+                    })
+                    .cloned()
+                    .unwrap_or((NumberSpec::Unassigned, false))
+            } else {
+                // New to the wiring: what the command put on it (a paste's copy) arrives on its page.
+                (d.number.clone(), true)
+            };
+            let number = matches!(number, NumberSpec::Assigned(_) | NumberSpec::Frozen(_)).then_some(number);
+            Some((d, Brought { number, moved }))
+        })
+        .collect()
+}
+
+/// A project of an earlier version numbered once (doc 08 §5.7): every wire stores the number it printed
+/// ([`ew_derive::numbers_on_open`]), on the model itself, before any session shows it: no undo step, nothing marked
+/// as changed. Returns the model and the keys of the connections that took a number, which the next save writes.
+pub fn number_on_open(model: Model) -> (Model, Vec<AnyKey>) {
+    let q = Q::new(&model);
+    let numbers = ew_derive::numbers_on_open(&q);
+    let ops: Vec<Op> = numbers
+        .into_iter()
+        .filter_map(|(id, counter)| {
+            let before = q.connections().get(id)?.as_ref().clone();
+            let mut after = before.clone();
+            after.number = NumberSpec::Assigned(AssignedNumber::new(counter));
+            Some(Op::update(AnyRow::of(before), AnyRow::of(after)))
+        })
+        .collect();
+    if ops.is_empty() {
+        return (model, Vec::new());
+    }
+    let keys = ops.iter().map(Op::key).collect();
+    // Only the number of a wire's carrier changes: no invariant reads it, so the batch applies.
+    match model.apply_with(&ops, model.rev().next(), &ApplyOptions::default()) {
+        Ok(numbered) => (numbered, keys),
+        Err(_) => (model, Vec::new()),
     }
 }

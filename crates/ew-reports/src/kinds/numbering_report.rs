@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `numbering_report`: frozen tags and frozen wire numbers with their rule-derived values (FR-REP-022,
-//! FR-NUM-022, doc 09 §2.4).
+//! `numbering_report`: frozen tags with their rule-derived values and the wires' numbers of their own with the
+//! wires' ends (FR-REP-022, FR-NUM-022, doc 08 §5.5, doc 09 §2.4).
 
-use ew_derive::{Q, WireNumbers, rule_product};
+use ew_derive::{Q, WireRecordSet, cp_label, rule_product};
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_mltext::NaturalKey;
-use ew_schema::{Connection, Device, NumberSpec, ReportBlock, ReportKind};
+use ew_schema::{Device, ReportBlock, ReportKind};
 
 use super::conn::{tag_key, words_cell};
 use crate::kind::ReportKindDef;
@@ -17,12 +17,12 @@ use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowSet};
 /// The numbering report.
 ///
 /// One row per **frozen tag** (`TagSpec.frozen`, doc 03 §8.5) in natural order of the device's full tag,
-/// then one row per **frozen wire number** (`NumberSpec::Frozen` on a carrier connection, doc 08 §5.3) in
-/// connection ID order. `item` is the device tag (or empty for a wire), `kind` `tag` or `wire number`,
-/// `frozen` the frozen text, `rule` the value the active scheme derives when the frozen value is left out
-/// (`ew_derive::rule_product` for a tag, "?" where the scheme cannot derive one; the `wire_numbers` label for
-/// a wire, empty when the wire is not numbered), and `status` `deviates` or `matches` (EW-NUM-001 reports
-/// the tags that deviate, EW-NUM-002 the wire numbers).
+/// then one row per **wire number of one's own** (`NumberSpec::Frozen` on a wire's carrier, doc 08 §5.5) in the
+/// order of the wires. `item` is the device tag, or a wire's two ends (From, then To); `kind` `tag` or `wire
+/// number`; `frozen` the frozen text. For a tag, `rule` is the value the active scheme derives when the frozen value
+/// is left out (`ew_derive::rule_product`, "?" where the scheme cannot derive one) and `status` `deviates` or
+/// `matches` (EW-NUM-001 reports the tags that deviate). A wire's number of its own is no deviation from anything
+/// (a wire's number is given once and stored, not derived): its `rule` and `status` are empty.
 #[derive(Clone, Copy, Debug)]
 pub struct NumberingReport;
 
@@ -64,27 +64,28 @@ impl ReportKindDef for NumberingReport {
                 &rule,
             ));
         }
-        let numbers = q.get::<WireNumbers>(());
-        let mut wires: Vec<(Id<Connection>, String)> = q
-            .connections()
-            .iter()
-            .filter_map(|(id, c)| match &c.number {
-                NumberSpec::Frozen(t) => Some((id, t.as_str().to_owned())),
+        let records = q.get::<WireRecordSet>(());
+        for r in records.iter() {
+            let Some(frozen) = q.connections().get(r.wire.id).and_then(|c| match &c.number {
+                ew_schema::NumberSpec::Frozen(t) => Some(t.as_str().to_owned()),
                 _ => None,
-            })
-            .collect();
-        wires.sort();
-        for (id, frozen) in wires {
-            let rule = numbers
-                .number(id)
-                .and_then(|n| n.rule.clone())
-                .unwrap_or_default();
-            set.rows.push(row(
-                RowId::entity(id),
-                Cell::Empty,
-                text!("cell-item-wire-number"),
-                &frozen,
-                &rule,
+            }) else {
+                continue;
+            };
+            let ends = format!(
+                "{} – {}",
+                cp_label(q, r.wire.ends[0].cp),
+                cp_label(q, r.wire.ends[1].cp)
+            );
+            set.rows.push(Row::data(
+                RowId::entity(r.wire.id),
+                vec![
+                    Cell::Ident(ends),
+                    words_cell(&text!("cell-item-wire-number")),
+                    Cell::Ident(frozen),
+                    Cell::Empty,
+                    Cell::Empty,
+                ],
             ));
         }
         set

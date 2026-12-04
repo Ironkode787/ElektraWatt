@@ -143,6 +143,8 @@ pub enum Submenu {
     Graphic,
     /// Draw, Connect, Wire markers: the marker mode's four settable modes and the as-built one.
     WireMarkers,
+    /// Draw, Connect, Wire numbers: Show on the pages, Number by potential, Renumber wires… (doc 16a §5.3).
+    WireNumbers,
     /// View, Layout, Command tab: one item per tab of the command bar.
     CommandTab,
     /// Draw, Connect, Bond: one item per bond kind of `bond.create` (G-PP triage row 7).
@@ -214,6 +216,7 @@ impl Submenu {
             Submenu::Navigators => key!("submenu-navigators"),
             Submenu::Graphic => key!("submenu-graphic"),
             Submenu::WireMarkers => key!("submenu-wire-markers"),
+            Submenu::WireNumbers => key!("submenu-wire-numbers"),
             Submenu::Bond => key!("submenu-bond"),
             Submenu::CommandTab => key!("submenu-command-tab"),
             Submenu::Language => key!("submenu-language"),
@@ -472,6 +475,15 @@ const fn placed(placement: Placement, icon: &'static str, mut a: ActionMeta) -> 
         submenu,
         separator_before: false,
     });
+    a.placement = Some(placement);
+    a.icon = Some(icon);
+    a
+}
+
+/// Places an action in the command bar with its icon and keeps its app-menu slot, which names another group: a switch of
+/// a menu button (Wire numbers beside Grid, whose menu entry stays in Draw ▸ Connect ▸ Wire numbers) is a plain button
+/// there.
+const fn placed_beside(placement: Placement, icon: &'static str, mut a: ActionMeta) -> ActionMeta {
     a.placement = Some(placement);
     a.icon = Some(icon);
     a
@@ -868,6 +880,7 @@ mod tests {
             Submenu::Pan,
             Submenu::Graphic,
             Submenu::WireMarkers,
+            Submenu::WireNumbers,
             Submenu::Bond,
             Submenu::Language,
             Submenu::MinFont,

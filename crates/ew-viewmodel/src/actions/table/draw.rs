@@ -1142,21 +1142,26 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_crossings(p),
         ),
     )),
-    // Draw ▸ Connect ▸ Show wire numbers on the pages, beside the crossings and the wire markers: every wire's number
-    // on the page, the PDF and print.
+    // Draw ▸ Connect ▸ Wire numbers ▸ Show on the pages: every wire's number on the page, the PDF and print; its button
+    // stands in View ▸ Show beside Grid (doc 16a §5.3).
     keeps_banner(with_params(
         "on?:bool",
-        act(
-            "project.wire_numbers",
-            Command,
-            Menu::Draw,
-            &[],
-            writable,
-            grp(Group::Connect),
-            |s, p| s.act_wire_numbers(p),
+        placed_beside(
+            place(Group::Show, 2, CommandSize::Small, Some(key!("bar-wire-numbers"))),
+            "list-numbers",
+            act(
+                "project.wire_numbers",
+                Command,
+                Menu::Draw,
+                &[],
+                writable,
+                grp_sub(Group::Connect, Submenu::WireNumbers),
+                |s, p| s.act_wire_numbers(p),
+            ),
         ),
     )),
-    // Draw ▸ Connect ▸ Number wires by potential (doc 08 §5.2): every wire of a potential prints its potential's code.
+    // Draw ▸ Connect ▸ Wire numbers ▸ Number by potential (doc 08 §5.2): every wire of a potential prints its
+    // potential's code.
     keeps_banner(with_params(
         "on?:bool",
         act(
@@ -1165,8 +1170,30 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             Menu::Draw,
             &[],
             writable,
-            grp(Group::Connect),
+            grp_sub(Group::Connect, Submenu::WireNumbers),
             |s, p| s.act_wire_numbering(p),
+        ),
+    )),
+    // Draw ▸ Connect ▸ Wire numbers ▸ Renumber wires… (doc 08 §5.4): the menu button of the three, in Cable's column.
+    keeps_banner(with_params(
+        "scope?:enum(selection|page|project), include_frozen?:bool",
+        placed(
+            place(
+                Group::Connect,
+                10,
+                CommandSize::Small,
+                Some(key!("bar-wire-numbers")),
+            ),
+            "list-numbers",
+            act(
+                "wires.renumber",
+                Command,
+                Menu::Draw,
+                &[],
+                writable,
+                grp_sub(Group::Connect, Submenu::WireNumbers),
+                |s, p| s.act_wires_renumber(p),
+            ),
         ),
     )),
     // End.

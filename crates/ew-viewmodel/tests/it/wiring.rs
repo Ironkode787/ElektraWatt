@@ -1353,12 +1353,14 @@ fn a_stored_route_and_a_contact_inserted_split_the_wire() {
         rings.contains(&("-101G1".to_owned(), "PE".to_owned())),
         "{rings:?}"
     );
-    assert_eq!(
-        kept.get("number"),
-        None,
-        "W13's number spec is kept (unassigned, as the sample's)"
+    assert!(
+        kept.get("number").and_then(|n| n.get("assigned")).is_some(),
+        "W13 keeps its number on the part with its From end: {kept}"
     );
-    assert_eq!(half.get("number"), None, "the new half is unnumbered");
+    assert!(
+        half.get("number").and_then(|n| n.get("assigned")).is_some(),
+        "the new half is a new wire with the next free number: {half}"
+    );
     drop(q);
     let printed = |id: &str| session.property_sheet(&[id.parse().unwrap()]).header.title;
     let (kept_number, half_number) = (printed(&w13.id.to_string()), printed(&new[0].id.to_string()));

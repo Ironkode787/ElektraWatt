@@ -937,6 +937,13 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                     inset(ui, &mut |ui| cabinet_block(ui, c, events));
                     ui.add_space(t.space_2);
                 }
+                // Renumber wires: its scope and its tick, which plan the card again.
+                if let CardOrigin::Wires(w) = &card.origin {
+                    inset(ui, &mut |ui| {
+                        card_columns(ui, &w.columns(), events);
+                    });
+                    ui.add_space(t.space_2);
+                }
                 // A route card's connections left unrouted, one row each with its reason.
                 if let CardOrigin::Route { rows, .. } = &card.origin {
                     for row in rows {
