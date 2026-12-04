@@ -50,6 +50,16 @@ layout-one-at-a-time = De pijltoetsen en de draaitoetsen verplaatsen één plaat
 layout-rail-end = Aan het einde van de rail
 layout-no-room = Daar is geen ruimte
 layout-typed-moved = { $p0 }: { $p1 } staat op { $p2 } mm.
+layout-take-off-plate = Van de plaat halen
+layout-take-off-door = Van de deur halen
+layout-take-off-left = Van de linkerzijwand halen
+layout-take-off-right = Van de rechterzijwand halen
+layout-take-off-top = Van de bovenkant halen
+layout-take-off-bottom = Van de onderkant halen
+layout-taken-off = { $p0 ->
+        [one] { $p1 } is eraf gehaald; het wacht in Ongeplaatste apparaten.
+       *[other] { $p0 } apparaten zijn eraf gehaald; ze wachten in Ongeplaatste apparaten.
+    }
 layout-live-rail = { $p0 }, { $p1 } op { $p2 } mm, { $p3 }
 layout-live-plate = { $p0 }, plaat op { $p1 }, { $p2 } mm
 layout-findings = { $p0 ->

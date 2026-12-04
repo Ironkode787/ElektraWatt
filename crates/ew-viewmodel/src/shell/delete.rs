@@ -132,6 +132,15 @@ impl ShellModel {
             if list.is_empty() {
                 return Outcome::refused(key!("reason-nothing-selected"));
             }
+            // A placement is taken off its face: its device waits in Unplaced devices, which the toast says.
+            let taken: Vec<String> = page.panel.as_ref().map_or_else(Vec::new, |panel| {
+                self.tools
+                    .selection
+                    .items
+                    .iter()
+                    .filter_map(|e| panel.placement(e.0).map(|p| p.tag.clone()))
+                    .collect()
+            });
             let cmd = AnyCommand {
                 name: "edit.delete".into(),
                 params: json!({ "targets": list }),
@@ -139,6 +148,9 @@ impl ShellModel {
             let out = self.commit_from_host(&cmd);
             if out == Outcome::Done {
                 self.tools.selection.clear();
+                if !cut {
+                    self.say_taken_off(&taken);
+                }
             }
             return out;
         }

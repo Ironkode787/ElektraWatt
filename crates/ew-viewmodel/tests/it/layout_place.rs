@@ -1510,3 +1510,35 @@ fn a_typed_position_that_cannot_be_says_where_it_went() {
     assert!(!common::toast(&shell).contains("stands at 260"), "{}", common::toast(&shell));
     shell.shutdown();
 }
+
+/// Delete of placements is named for what it does, by the face's word ("Take off the plate", "Take off the door"), and
+/// its toast says where the device waits, with Undo; the device stays in the project.
+#[test]
+fn delete_takes_a_placement_off_its_face_and_says_where_it_waits() {
+    let tmp = Tmp::new("layout-take-off");
+    let mut shell = writable(&tmp);
+    let delete_label = |shell: &ShellModel| {
+        canvas_menu(shell, MenuSpot::Object, None)
+            .into_iter()
+            .find(|i| i.id == "edit.delete_selection")
+            .map(|i| i.label)
+    };
+    select_placement(&mut shell, "-101G1");
+    assert_eq!(delete_label(&shell).as_deref(), Some("Take off the plate"));
+    done(&mut shell, "edit.delete_selection", json!({}));
+    let note = shell.notifications().visible().last().cloned().expect("a toast");
+    assert_eq!(note.text, "-101G1 is taken off; it waits in Unplaced devices.");
+    assert!(!note.label("undo").is_empty(), "with Undo");
+    unplaced(&shell, "-101G1");
+
+    done(&mut shell, "page.goto", json!({"folio": "904"}));
+    let lamp = panel(&shell)
+        .placements
+        .iter()
+        .find(|p| p.tag == "-104E2")
+        .expect("-104E2 in the door")
+        .id;
+    done(&mut shell, "select.set", json!({"ids": [lamp.to_string()]}));
+    assert_eq!(delete_label(&shell).as_deref(), Some("Take off the door"));
+    shell.shutdown();
+}

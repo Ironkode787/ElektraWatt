@@ -48,7 +48,9 @@ the parts list and the enclosure legend read it from there.
    give many at once: in the Devices list, mark their rows (or their group "(none)"), right-click and choose
    **Location…**.
 6. Drag a device from the list onto a rail, or select its row, press `Enter` and click the place. On a rail it
-   snaps to its neighbour, the rail's ends or the plate grid; a device mounted by screws goes on the plate.
+   snaps to its neighbour, the rail's ends or the plate grid; a device mounted by screws goes on the plate. To take a
+   device off again, right-click it and choose **Take off the plate** (on a door's page **Take off the door**), or
+   press `Delete`: the device stays in the project and waits in Unplaced devices, as the toast says.
 7. To fill a rail at once, select the rail and choose **Draw ▸ Layout ▸ Auto-fill rail…**: it lists the cabinet's
    unplaced devices and the devices without a location, each with a tick. The devices you marked in the list start
    ticked; else the cabinet's own devices and those whose part goes on a rail, while sensors, cylinders, motors and

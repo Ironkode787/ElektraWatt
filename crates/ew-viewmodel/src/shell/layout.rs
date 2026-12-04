@@ -1100,6 +1100,34 @@ fn legend_columns() -> Value {
 }
 
 impl ShellModel {
+    /// What Delete does to placements on the panel page shown, by the face's word ("Take off the door"): a placement
+    /// is taken off its face and its device waits in Unplaced devices. `None` off a panel page.
+    pub fn take_off_label(&self) -> Option<String> {
+        let surface = self.panel_tables()?.surface;
+        let key = match self.project_session()?.surface_kind_word(surface)? {
+            "plate" => key!("layout-take-off-plate"),
+            "door" => key!("layout-take-off-door"),
+            "left" => key!("layout-take-off-left"),
+            "right" => key!("layout-take-off-right"),
+            "top" => key!("layout-take-off-top"),
+            "bottom" => key!("layout-take-off-bottom"),
+            _ => return None,
+        };
+        Some(strings::text(key).to_owned())
+    }
+
+    /// After placements were taken off their face by Delete (`tags`, as they read before): the toast says they wait
+    /// in Unplaced devices, with Undo.
+    pub(super) fn say_taken_off(&mut self, tags: &[String]) {
+        let Some(first) = tags.first() else {
+            return;
+        };
+        let text = strings::format_counted(count_key!("layout-taken-off"), tags.len(), &[first]);
+        let undo = self.undo_offer();
+        self.notes
+            .push(crate::notifications::Note::of("edit", vec![text]).offering([undo]));
+    }
+
     /// What a position typed in Properties for the placement `before` on a rail became, the page's tables `panel` as
     /// they stood before it (`layout.move` in mode free goes to the nearest place that fits): in the words of a stopped
     /// nudge, with where it stands now ("Blocked by -101G1: -201X1 stands at 328.2 mm."); `None` where it stands at

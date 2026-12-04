@@ -50,6 +50,16 @@ layout-one-at-a-time = The arrow keys and the turn keys move one placement at a 
 layout-rail-end = At the rail end
 layout-no-room = No room there
 layout-typed-moved = { $p0 }: { $p1 } stands at { $p2 } mm.
+layout-take-off-plate = Take off the plate
+layout-take-off-door = Take off the door
+layout-take-off-left = Take off the left side
+layout-take-off-right = Take off the right side
+layout-take-off-top = Take off the top
+layout-take-off-bottom = Take off the bottom
+layout-taken-off = { $p0 ->
+        [one] { $p1 } is taken off; it waits in Unplaced devices.
+       *[other] { $p0 } devices are taken off; they wait in Unplaced devices.
+    }
 layout-live-rail = { $p0 }, { $p1 } at { $p2 } mm, { $p3 }
 layout-live-plate = { $p0 }, plate at { $p1 }, { $p2 } mm
 layout-findings = { $p0 ->

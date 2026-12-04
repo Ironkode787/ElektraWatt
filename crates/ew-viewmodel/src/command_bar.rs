@@ -849,13 +849,15 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         return items;
     }
     // Over a placement on a panel page, Turn, Flip, Lock or Unlock, Reset label position (disabled with its reason
-    // while the label stands where the rules put it), and Delete.
+    // while the label stands where the rules put it), and Delete, named for what it does to placements alone: "Take off
+    // the door" (the device waits in Unplaced devices).
     if model.selected_placements() > 0 {
         let lock = if model.selected_placement_locked() {
             "layout.unlock_selection"
         } else {
             "layout.lock_selection"
         };
+        let only_placements = model.selected_placements() == model.selection().items.len();
         return [
             "layout.rotate",
             "layout.flip",
@@ -867,7 +869,16 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         .collect::<Vec<_>>()
         .iter()
         .filter_map(|id| actions::find(id))
-        .map(|meta| actions::item_of(meta, model))
+        .map(|meta| {
+            let mut item = actions::item_of(meta, model);
+            if item.id == "edit.delete_selection"
+                && only_placements
+                && let Some(label) = model.take_off_label()
+            {
+                item.label = label;
+            }
+            item
+        })
         .collect();
     }
     // Over a gland hole: Keep it as a hole (the hole stays, made by hand, its cable forgotten: EW-LAY-018's other
