@@ -80,6 +80,43 @@ fn a_rating_typed_on_the_device_names_the_wires_it_resizes() {
     assert!(resized[0].contains(" on wires 102."), "{notices:#?}");
 }
 
+/// A library update that gives the breaker's part another rating resizes the same wires, and names them.
+#[test]
+fn a_library_update_of_the_breakers_rating_names_the_wires_it_resizes() {
+    let mut s = common::sample();
+    let held = s
+        .query()
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-1")
+        .map(|(_, c)| ew_schema::LibDocument::Part((**c).clone()))
+        .expect("the sample's breaker");
+    let mut doc = serde_json::to_value(held).expect("JSON");
+    doc["tech_data"] = json!([
+        {"key": "characteristic", "value": "C"},
+        {"key": "rated_current", "value": {"value": "10", "unit": "A"}},
+    ]);
+    let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+    doc["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    let cmd = AnyCommand {
+        name: "library.update".into(),
+        params: json!({"copies": [doc]}),
+    };
+    let preview = s.preview(&cmd).expect("the update previews");
+    let notices: Vec<String> = preview
+        .outcome()
+        .notices
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert!(
+        notices
+            .iter()
+            .any(|n| n.starts_with("with the new part, 2.5 mm²") && n.contains(" on wires 102.")),
+        "{notices:#?}"
+    );
+}
+
 #[test]
 fn a_breaker_of_the_same_rating_says_nothing_of_wires() {
     let mut s = common::sample();

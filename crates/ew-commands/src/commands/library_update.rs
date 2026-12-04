@@ -822,9 +822,12 @@ impl Command for UpdateLibraryCopies {
             }
             crate::commands::part_edit::repoint_part_copy(tx, k.from, k.to)?;
         }
+        // An updated part's rating sizes the wires its devices protect: the wires it resizes are named.
+        let mut notices = renamed;
+        notices.extend(crate::commands::assign::restyled_wires(tx, true)?);
         Ok(Outcome {
             primary,
-            notices: renamed,
+            notices,
             ..Outcome::default()
         })
     }
