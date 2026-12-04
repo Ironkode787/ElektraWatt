@@ -380,20 +380,6 @@ pub(crate) fn elide_to(text: &str, room: f32, measure: impl Fn(&str) -> f32) -> 
     chars[..lo].iter().collect::<String>().trim_end().to_owned() + "\u{2026}"
 }
 
-#[cfg(test)]
-mod elide_tests {
-    use super::elide_to;
-
-    /// One unit per char: a text that fits stays whole; a longer one keeps the longest prefix that fits with "…".
-    #[test]
-    fn elides_to_the_room() {
-        let m = |s: &str| s.chars().count() as f32;
-        assert_eq!(elide_to("Contactor", 20.0, m), "Contactor");
-        assert_eq!(elide_to("Contactor with coil", 8.0, m), "Contact\u{2026}");
-        assert_eq!(elide_to("Contactor", 0.0, m), "\u{2026}");
-    }
-}
-
 /// The right side of the dialog (doc 07 §5.11, doc 16a §6.27): for the row under the cursor, what follows before
 /// anything is chosen: the values now and then, what moves on the layout or leaves it (with the choice to take the
 /// device off its rail instead), the wires whose size or colour follows another value, and the parts list's lines.
@@ -482,4 +468,18 @@ fn what_follows(
                 line(ui, l);
             }
         });
+}
+
+#[cfg(test)]
+mod elide_tests {
+    use super::elide_to;
+
+    /// One unit per char: a text that fits stays whole; a longer one keeps the longest prefix that fits with "…".
+    #[test]
+    fn elides_to_the_room() {
+        let m = |s: &str| s.chars().count() as f32;
+        assert_eq!(elide_to("Contactor", 20.0, m), "Contactor");
+        assert_eq!(elide_to("Contactor with coil", 8.0, m), "Contact\u{2026}");
+        assert_eq!(elide_to("Contactor", 0.0, m), "\u{2026}");
+    }
 }
