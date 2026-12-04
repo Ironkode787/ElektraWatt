@@ -156,6 +156,16 @@ impl ShellModel {
         } else if let Some((_, made)) = to_make {
             params["new_section"] = made;
         }
+        // The location of the page it is made after (doc 03 §8.2): the Pages row New page was asked on, else the page
+        // open; none where that page has none. Its devices take it, as a device takes its page's.
+        let at = p.get("at").and_then(Value::as_str).map(str::to_owned).or_else(|| {
+            self.in_form_of(PAGE_NEW.action)
+                .then(|| self.tools.page_proposal.as_ref().and_then(|(_, at)| at.clone()))
+                .flatten()
+        });
+        if let Some(location) = self.made_after_location(at.as_deref()) {
+            params["structure"] = json!({ "location": location.to_string() });
+        }
         let (out, notices) = self.host_create_noticed("page.create", params);
         let out = self.form_done(PAGE_NEW.action, out);
         if out == Outcome::Done
@@ -182,6 +192,21 @@ impl ShellModel {
             }
         }
         out
+    }
+
+    /// The location node of the page a new page is made after: the page of the Pages row `at` (its key ends in
+    /// `p:<page>`), else the page open; `None` where that page names no location.
+    fn made_after_location(&self, at: Option<&str>) -> Option<ew_api::output::Uuid> {
+        let rows = self.page_rows();
+        let page = at
+            .and_then(|k| k.rsplit('/').next()?.strip_prefix("p:")?.parse().ok())
+            .or_else(|| {
+                let current = self.current_page()?;
+                rows.iter()
+                    .find(|r| crate::canvas::PageId::of(r) == current)
+                    .map(|r| r.id)
+            })?;
+        self.project_session()?.page_structure(page).0
     }
 
     /// What New section proposes: the number after the highest section's, and the hundred of folios after the last

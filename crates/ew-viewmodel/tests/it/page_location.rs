@@ -99,3 +99,86 @@ fn a_page_whose_devices_share_a_location_prints_their_tags_without_it() {
     );
     s.shutdown();
 }
+
+/// The location node the page of folio `folio` names in its Properties, shown with the page; `None` for none.
+fn page_location(s: &mut ShellModel, folio: &str) -> Option<String> {
+    use ew_viewmodel::ew_api::output::RowValue;
+    done(s, "page.goto", json!({"folio": folio}));
+    let sheet = s.properties().sheet().cloned().expect("the page's Properties");
+    match ew_viewmodel::properties::find_row(&sheet, "page/structure.location").map(|(_, r)| &r.value) {
+        Some(RowValue::One { json, .. }) => json.as_str().map(str::to_owned),
+        _ => None,
+    }
+}
+
+/// Four persona runs: a field sensor placed on a page made by New page "of +CAB" got no location, as did a card on
+/// its page made from the rack, so the layout never saw them. A page made by New page takes the location of the page
+/// it is made after, the one open (the devices drawn on it take it from there); a page made after one without a
+/// location has none; a card's own page made from the rack takes the location of its station's page.
+#[test]
+fn a_new_page_takes_the_location_of_the_page_it_is_made_after() {
+    let tmp = Tmp::new("new-page-location");
+    let mut s = common::new_project(&tmp);
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "150", "type": "multi_line", "title": "Spare"}),
+    );
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "CAB"}),
+    );
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "page/structure.location", "value": "+CAB"}),
+    );
+    let cab = page_location(&mut s, "101");
+    assert!(cab.is_some(), "101 is at +CAB");
+    // Made after 101, open: +CAB.
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "102", "type": "multi_line", "title": "Field"}),
+    );
+    assert_eq!(page_location(&mut s, "102"), cab);
+    // Made after 150, which has none: none.
+    done(&mut s, "page.goto", json!({"folio": "150"}));
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "151", "type": "multi_line", "title": "More"}),
+    );
+    assert_eq!(page_location(&mut s, "151"), None);
+    // A CPU drawn on 101 with a card in its rack: the card's own page takes 101's location.
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(
+        &mut s,
+        "tool.black_box",
+        json!({"part": "EW-GEN-CPU-1", "template": 0}),
+    );
+    // Its box by two corners; its view opens beside the page.
+    for k in [(10, 10), (16, 18)] {
+        let sn = &s.canvas().unwrap().page().snapper;
+        let p = sn.page_to_sheet((sn.page_of_index(k.0), sn.page_of_index(k.1)));
+        done(&mut s, "cursor.set", at(p, json!({})));
+        done(&mut s, "canvas.activate", json!({}));
+    }
+    assert!(s.station_tab().is_some(), "the CPU's view");
+    done(&mut s, "plc.rack_add", json!({"slot": 1, "part": "EW-GEN-DI-1"}));
+    let before: Vec<String> = s.page_rows().iter().map(|r| r.folio.clone()).collect();
+    done(&mut s, "plc.rack_next", json!({"step": "draw"}));
+    let made: Vec<String> = s
+        .page_rows()
+        .iter()
+        .map(|r| r.folio.clone())
+        .filter(|f| !before.contains(f))
+        .collect();
+    assert!(!made.is_empty(), "the card's page");
+    for folio in made {
+        assert_eq!(page_location(&mut s, &folio), cab, "{folio}");
+    }
+    s.shutdown();
+}

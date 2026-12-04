@@ -500,10 +500,11 @@ impl ShellModel {
             Ok(Some("new")) => {
                 let folio = self.free_folio("multi_line");
                 let title = strings::text(key!("rack-draw-page-title"));
-                let made = self.dispatch(
-                    "page.new",
-                    &json!({ "folio": folio, "type": "multi_line", "title": title }),
-                );
+                let mut new_page = json!({ "folio": folio, "type": "multi_line", "title": title });
+                if let Some(at) = self.station_page_key(station) {
+                    new_page["at"] = Value::String(at);
+                }
+                let made = self.dispatch("page.new", &new_page);
                 if made != Outcome::Done {
                     return made;
                 }
@@ -606,6 +607,16 @@ impl ShellModel {
         }
     }
 
+    /// The Pages row key (`p:<page>`) of the page the head of `station` is drawn on, which a page made for its cards
+    /// from the rack is made after: it takes that page's location (doc 03 §8.2). `None` for a head drawn nowhere.
+    fn station_page_key(&self, station: Uuid) -> Option<String> {
+        let folio = self.rack_view(station)?.head.page?;
+        self.page_rows()
+            .iter()
+            .find(|r| r.folio == folio)
+            .map(|r| format!("p:{}", r.id))
+    }
+
     /// Draw on a page's default (doc 10 §2.3): the devices of `station` that no electrical page draws, each module on a
     /// new page of its own in slot order, the station's head on the first, each page laid out as Draw on a page lays
     /// out one (`station_boxes`) and drawn with one `plc.draw_station`, all in one undo step. The pages are made in the
@@ -681,6 +692,8 @@ impl ShellModel {
         };
         let mut made: Vec<String> = Vec::new();
         let mut retag: Vec<(Uuid, String)> = Vec::new();
+        // Each card's page takes the location of its station's page (doc 03 §8.2).
+        let station_page = self.station_page_key(station);
         for (devices, title) in pages {
             let folio = match after {
                 Some(page) => {
@@ -690,10 +703,11 @@ impl ShellModel {
                 None => self.free_folio("multi_line"),
             };
             let rev = self.revision();
-            let page_made = self.dispatch(
-                "page.new",
-                &json!({ "folio": folio, "type": "multi_line", "title": title }),
-            );
+            let mut new_page = json!({ "folio": folio, "type": "multi_line", "title": title });
+            if let Some(at) = &station_page {
+                new_page["at"] = Value::String(at.clone());
+            }
+            let page_made = self.dispatch("page.new", &new_page);
             fold(self, rev);
             let opened = match page_made {
                 Outcome::Done => self.dispatch("page.goto", &json!({ "folio": folio })),

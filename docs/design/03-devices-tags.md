@@ -363,7 +363,12 @@ derived:
    the main representation, else the main representation's page. A slot left `Inherit` on a `Child`-scheme device
    takes its parent's resolved slot (`=P01+J-E-2416-201U3-Q1`), and an unplaced device with a parent takes the
    parent's. A page's own slots inherit from nothing: `Inherit`, `None` or an unknown slot leaves that aspect of the
-   page empty. Structure boxes (FR-PRJ-020, §5, §6) apply after the explicit slot: the slot of the
+   page empty. A page made by New page takes the location of the page it is made after (the Pages row New page was
+   asked on, else the page open; none where that page has none), so the devices drawn on it take that location; a
+   card's own page made from a station's rack takes the location of the page its station's head is drawn on. A copied
+   page keeps its source's slots, an imported page the file's, and `page.create` the structure it is given (a
+   script's explicit value wins; none given, none). A page made before keeps what it has (EW-CORE-086 names a page
+   without a location). Structure boxes (FR-PRJ-020, §5, §6) apply after the explicit slot: the slot of the
    box around the main representation (`SlotSource::StructureBox`) is taken for a device that is neither a terminal nor a
    child-tag device. The combined inheritance graph (terminal → strip,
    `Child`-scheme device → parent, unplaced device → parent) is acyclic, a structural invariant of `ew-model`
