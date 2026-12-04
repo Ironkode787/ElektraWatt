@@ -105,6 +105,10 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
   list stands grouped by kind with counts, under Lately opened; a part is one row, so one under Lately opened is not
   listed again under its kind, whose count still counts it.
 - Enter or a click opens the row's part in the sheet. Several rows are selected with Shift and Ctrl (§5.9).
+- A right-click on a row opens its part, as a click does, and a menu of what the toolbar offers for it (Like this,
+  Make my own, Keep in my parts, Remove), each enabled as its button is and greyed with the button's reason, and Show
+  where it is used: the devices of the open project that use it, each shown in the project's window as the heading's
+  chips show it, or greyed with "No device of this project uses it."
 - A part made in passing for a field (New part… of a Comes with row, New plate…) says over its sheet what for, in a
   whole sentence ("A new part for EX-TB-9, its accessory."); a piece's What it is says so when what is typed
   at its top matches nothing.

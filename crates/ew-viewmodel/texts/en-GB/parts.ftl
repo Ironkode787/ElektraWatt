@@ -459,6 +459,8 @@ parts-levels-note = Each level passes through on its own. The terminal diagram p
 parts-filter-maker-name = Filter by maker
 parts-strip-in-passing = A new part for { $p0 }, its { $p1 }.
 parts-piece-what-none = Nothing matches "{ $p0 }": type less of it, or another word.
+parts-menu-where-used = Show where it is used
+parts-menu-unused = No device of this project uses it.
 parts-strip-in-passing-plain = A new part for { $p0 }.
 parts-new-plate = New plate…
 # Beside a field that names another part: the parts it can name, to choose from.

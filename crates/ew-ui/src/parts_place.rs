@@ -777,6 +777,36 @@ pub(super) fn part_picker(
     }
 }
 
+/// A part's right-click menu (doc 07 §5.3): [`ShellModel::part_menu`] of the open part, once the row's part `copy` is
+/// the open one (the right-click opened it); Show where it is used a submenu of the devices, greyed with why where none
+/// uses it.
+fn part_menu(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    copy: ew_viewmodel::ew_api::output::Uuid,
+    events: &mut Vec<Event>,
+) {
+    let opened = shell
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .is_some_and(|o| o.sheet.copy == copy);
+    let Some(menu) = shell.part_menu().filter(|_| opened) else {
+        return;
+    };
+    crate::menu::items(ui, &menu.items, events);
+    ui.separator();
+    let label = strings::text(key!("parts-menu-where-used"));
+    match &menu.unused {
+        Some(why) => {
+            ui.add_enabled(false, egui::Button::new(label));
+            ui.add(egui::Label::new(components::small_secondary(&theme::current(ui.ctx()), why)).wrap());
+        }
+        None => {
+            components::submenu(ui, label, |ui| crate::menu::items(ui, &menu.used_by, events));
+        }
+    }
+}
+
 /// The list (doc 07 §5.3): the search, the scopes, the filters and the rows; with no project (`alone`) no scope or
 /// count of a project.
 fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut Vec<Event>) {
@@ -1003,6 +1033,12 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                             let chosen = open == Some(row.copy)
                                 || place.many.as_ref().is_some_and(|m| m.parts.contains(&param));
                             let r = list_row(ui, row, chosen, None);
+                            // A right-click opens the row's part, as a click does, and its menu offers for it what
+                            // the toolbar offers, and the devices that use it (doc 07 §5.3).
+                            if r.secondary_clicked() && !chosen {
+                                events.push(Event::Action("parts.open", json!({ "part": param })));
+                            }
+                            crate::menu::row_context_menu(&r, |ui| part_menu(ui, shell, row.copy, events));
                             if r.clicked() {
                                 // Ctrl takes a row into or out of a selection of several, Shift the rows up to it.
                                 let mods = ui.input(|i| i.modifiers);
@@ -1829,7 +1865,7 @@ fn row_cell<'a>(
             });
             false
         }),
-        ty => {
+        _ => {
             // The unit its number is given in, after the value.
             let unit = ew_viewmodel::ew_api::unit_of(field);
             let under = e.and_then(|e| under_of(e, field));

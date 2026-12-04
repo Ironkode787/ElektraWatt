@@ -575,7 +575,58 @@ pub(super) enum Named {
     Library(Uuid, Uuid),
 }
 
+/// A part's right-click menu in the list of Parts ([`ShellModel::part_menu`]).
+#[derive(Clone, PartialEq, Debug)]
+pub struct PartMenu {
+    /// What the toolbar offers for the part: Like this, Make my own, Keep in my parts, Remove, each enabled as its
+    /// button is, a greyed one with the button's reason.
+    pub items: Vec<crate::actions::ActionItem>,
+    /// Show where it is used: the devices of the open project that use the part, each by its tag, a click showing it
+    /// in the project's window as the heading's chips do; empty where none does.
+    pub used_by: Vec<crate::actions::ActionItem>,
+    /// Why Show where it is used has nothing to show; `None` where a device uses the part.
+    pub unused: Option<String>,
+}
+
 impl ShellModel {
+    /// The right-click menu of the open part in the list of Parts (doc 07 §5.3): a right-click opens the row's part
+    /// first, as a click does, and the menu offers for it what the toolbar offers, and the devices that use it.
+    /// `None` without an open part.
+    pub fn part_menu(&self) -> Option<PartMenu> {
+        let open = self.parts.as_deref()?.sheet.as_ref()?;
+        let mut items: Vec<crate::actions::ActionItem> = Vec::new();
+        items.extend(self.aimed(
+            "parts.new",
+            serde_json::json!({ "like": true }),
+            strings::text(key!("parts-like-this")).to_owned(),
+        ));
+        items.extend(self.menu_item("parts.own"));
+        // With no project nothing is kept from one, as the toolbar has no Keep in my parts there.
+        if !self.parts_without_project() {
+            items.extend(self.menu_item("parts.keep"));
+        }
+        items.extend(self.menu_item("parts.remove"));
+        let used_by: Vec<crate::actions::ActionItem> = open
+            .used_by
+            .iter()
+            .filter_map(|(device, tag)| {
+                self.aimed(
+                    "parts.back",
+                    serde_json::json!({ "show": device.to_string() }),
+                    tag.clone(),
+                )
+            })
+            .collect();
+        let unused = used_by
+            .is_empty()
+            .then(|| strings::text(key!("parts-menu-unused")).to_owned());
+        Some(PartMenu {
+            items,
+            used_by,
+            unused,
+        })
+    }
+
     /// The place, when it is shown.
     pub fn parts_place(&self) -> Option<&PartsPlace> {
         self.parts.as_deref()
