@@ -910,6 +910,7 @@ impl ShellModel {
         }
         // Supply marks placed: their Potential panel (H9).
         self.after_supply_marks(&before, &now);
+        self.say_first_wire(&before, &now);
         // The IP tool's ghost proposes its next name on the page as the commit left it (its kept direction may meet
         // the name it just placed).
         self.after_ip_commit();
@@ -924,6 +925,36 @@ impl ShellModel {
         if kept != self.tools.selection.items && self.tools.selection.apply(&SelectionChange::Replace(kept)) {
             self.announce_selection();
         }
+    }
+
+    /// The commit that gave the project its first numbered wires while its pages print no wire numbers says so once,
+    /// with Show wire numbers (doc 03 §5.1): every numbered wire of the project is new on the page on show. Nothing is
+    /// stored: a project that has a numbered wire never says it again.
+    fn say_first_wire(&mut self, before: &ew_api::output::PageTables, now: &ew_api::output::PageTables) {
+        if self.wire_numbers_on() {
+            return;
+        }
+        let Some(project) = self.project.as_ref() else {
+            return;
+        };
+        let numbered = project.session.wire_numbers();
+        let new: Vec<&str> = now
+            .connections
+            .iter()
+            .filter(|c| !before.connections.iter().any(|b| b.id == c.id))
+            .filter_map(|c| numbered.iter().find(|(w, _)| *w == c.id).map(|(_, n)| n.as_str()))
+            .collect();
+        let Some(first) = new.first() else { return };
+        if new.len() != numbered.len() {
+            return;
+        }
+        let text = strings::format(key!("toast-first-wire"), &[first]);
+        let show = self.session_offer(
+            "show_wire_numbers",
+            key!("note-action-show-wire-numbers"),
+            vec![("project.wire_numbers", json!({ "on": true }))],
+        );
+        self.notes.push(Note::new("wire_numbers", text).offering([show]));
     }
 
     /// A pending drag or keyboard move whose selection changed or whose representations are gone is escaped at the end

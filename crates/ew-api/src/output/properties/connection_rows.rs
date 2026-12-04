@@ -408,9 +408,18 @@ impl Session {
             provenance,
             actions,
         });
-        built.row.note = match (any_frozen, any_given) {
-            (true, false) => Some(text!("note-wire-number-own")),
-            (false, true) => Some(text!("note-wire-number-stays")),
+        // While the pages print no numbers, that comes first, with Show wire numbers (doc 08 §5.6).
+        let shown = q.get::<ew_derive::DrawingSettingsQ>(()).wire_numbers;
+        built.row.note = match (shown, any_frozen, any_given) {
+            (false, _, _) if any_frozen || any_given => {
+                built.row.link = Some(super::RowLink {
+                    label: text!("note-action-show-wire-numbers"),
+                    actions: vec![("project.wire_numbers", serde_json::json!({ "on": true }))],
+                });
+                Some(text!("note-wire-number-hidden"))
+            }
+            (_, true, false) => Some(text!("note-wire-number-own")),
+            (_, false, true) => Some(text!("note-wire-number-stays")),
             _ => None,
         };
         out.push(built);

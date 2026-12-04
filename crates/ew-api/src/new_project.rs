@@ -85,6 +85,8 @@ pub struct TemplateSummary {
     pub template: bool,
     /// Its project ID, which a project made from it records as `basic_project.id`.
     pub id: Uuid,
+    /// Whether its pages print wire numbers (a project made with its pages keeps it, doc 03 §5.1).
+    pub wire_numbers: bool,
 }
 
 /// What the project directory `dir` would bring to a new project. It is only read (no lock, no journal).
@@ -135,6 +137,7 @@ pub fn template_summary(dir: &Path) -> Result<TemplateSummary, OpenError> {
         check_level,
         template,
         id,
+        wire_numbers: q.get::<ew_derive::DrawingSettingsQ>(()).wire_numbers,
     })
 }
 
@@ -360,6 +363,29 @@ impl Session {
         };
         // A new project is created on the session's date (a basic project's own date is not this project's).
         let mut project = project;
+        // Whether its pages print wire numbers is its own choice, never the basic project's: only copied pages keep it.
+        let wire_numbers = match (options.wire_numbers, template) {
+            (Some(on), _) => Some(on),
+            (None, ProjectTemplate::Directory(_)) => None,
+            (None, _) => Some(false),
+        };
+        if let Some(on) = wire_numbers {
+            let drawing = project
+                .settings
+                .extra
+                .entry("drawing".to_owned())
+                .or_insert_with(|| serde_json::json!({}));
+            if let Some(d) = drawing.as_object_mut() {
+                if on {
+                    d.insert("wire_numbers".into(), serde_json::Value::Bool(true));
+                } else {
+                    d.remove("wire_numbers");
+                }
+            }
+            if drawing.as_object().is_some_and(serde_json::Map::is_empty) {
+                project.settings.extra.remove("drawing");
+            }
+        }
         if let Some(today) = options.today {
             project.master.created = Some(today);
         }

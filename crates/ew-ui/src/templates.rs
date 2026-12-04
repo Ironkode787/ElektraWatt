@@ -157,6 +157,25 @@ pub(crate) fn new_project(
         }
         under(ui, &t, t.space_6, strings::text(key!("new-project-pages-note")));
     }
+    // On the pages: Wire numbers, unticked every time (the customer's drawing rules decide, doc 03 §5.1).
+    ui.add_space(t.space_2);
+    ui.label(crate::components::body_strong(
+        &t,
+        strings::text(key!("new-project-on-pages")),
+    ));
+    let mut on = d.wire_numbers();
+    if ui
+        .checkbox(&mut on, strings::text(key!("new-project-wire-numbers")))
+        .changed()
+    {
+        events.push(Event::Action("new_project.set", json!({ "wire_numbers": on })));
+    }
+    under(
+        ui,
+        &t,
+        t.space_6,
+        strings::text(key!("new-project-wire-numbers-what")),
+    );
     // Why Create cannot run, or why the last Create failed, over Create: a disabled button said it only on hover; else
     // what Create makes besides the project (a folder not there yet). The line keeps its room while there is nothing
     // to say, so the dialog does not move when one appears.

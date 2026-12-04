@@ -109,6 +109,9 @@ new-project-copy-pages = { $p0 ->
        *[other] Ook zijn { $p0 } pagina's en de apparaten erop kopiëren
     }
 new-project-pages-note = Zonder dit vakje begint het project met één lege pagina.
+new-project-on-pages = Op de pagina's
+new-project-wire-numbers = Draadnummers
+new-project-wire-numbers-what = Het nummer van elke draad op de pagina's, in de PDF en op papier. De tekenregels van de klant beslissen. Beeld ▸ Draadnummers zet het op elk moment om.
 new-project-default-name = Nieuw project
 new-project-need-name = Typ een naam voor het project.
 new-project-bad-name = Een naam mag geen \ / : * ? " < > | bevatten en niet op een punt of spatie eindigen.

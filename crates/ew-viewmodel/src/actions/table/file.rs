@@ -11,7 +11,7 @@ use super::super::*;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
-        "dir?:path, template?:path, pages?:bool, discard?:bool",
+        "dir?:path, template?:path, pages?:bool, wire_numbers?:bool, discard?:bool",
         act(
             "file.new",
             Command,

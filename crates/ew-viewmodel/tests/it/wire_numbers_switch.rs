@@ -58,14 +58,11 @@ fn print_wire_numbers_is_a_row_of_the_project_with_its_state_and_a_toast() {
         palette_crumb(&mut s)
     );
 
-    // While the numbers are off, numbering by potential says that they show once printing is on.
+    // While the numbers are off, numbering by potential says that they are not shown, with Show wire numbers.
     done(&mut s, "project.wire_numbering", json!({"on": true}));
     let said = toast(&s);
     assert!(said.contains("its potential's"), "{said}");
-    assert!(
-        said.contains("Switch on Show wire numbers on the pages"),
-        "{said}"
-    );
+    assert!(said.contains("Not shown on the pages."), "{said}");
 
     done(&mut s, "props.project", json!({}));
     done(&mut s, "props.set", json!({"row": ROW, "value": "yes"}));

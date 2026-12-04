@@ -487,11 +487,22 @@ impl ShellModel {
             } else {
                 key!("toast-wire-numbering-own")
             };
-            let mut text = strings::text(said).to_owned();
-            if !self.wire_numbers_on() {
-                text = format!("{text} {}", strings::text(key!("toast-wire-numbers-hidden")));
+            // While the pages print no numbers: said, with Show wire numbers.
+            if self.wire_numbers_on() {
+                self.notify(strings::text(said).to_owned(), true);
+            } else {
+                let show = self.session_offer(
+                    "show_wire_numbers",
+                    key!("note-action-show-wire-numbers"),
+                    vec![("project.wire_numbers", json!({ "on": true }))],
+                );
+                let sentences = vec![
+                    strings::text(said).to_owned(),
+                    strings::text(key!("note-wire-number-hidden")).to_owned(),
+                ];
+                self.notes
+                    .push(crate::notifications::Note::of("wire_numbers", sentences).offering([show]));
             }
-            self.notify(text, true);
         }
         out
     }

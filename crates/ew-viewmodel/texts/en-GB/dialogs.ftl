@@ -114,6 +114,9 @@ new-project-copy-pages = { $p0 ->
        *[other] Also copy its { $p0 } pages and the devices on them
     }
 new-project-pages-note = Without it, the project starts with one empty page.
+new-project-on-pages = On the pages
+new-project-wire-numbers = Wire numbers
+new-project-wire-numbers-what = Every wire's number on the pages, in the PDF and on paper. The customer's drawing rules decide. View ▸ Wire numbers switches it at any time.
 new-project-default-name = New project
 new-project-need-name = Type a name for the project.
 new-project-bad-name = A name cannot hold \ / : * ? " < > | and cannot end in a point or a space.

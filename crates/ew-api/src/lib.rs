@@ -377,6 +377,9 @@ pub struct SessionOptions {
     /// item)` in its order (Use this stock for new projects, doc 07 §2.5); empty, or none of them found: the starter's
     /// generic stock.
     pub stock: Vec<(ew_ids::Uuid, ew_ids::Uuid)>,
+    /// Whether a new project's pages print wire numbers (New project's tick, doc 03 §5.1, [`Session::new_project`]):
+    /// `None` keeps what a project whose pages are copied holds and starts every other new project without.
+    pub wire_numbers: Option<bool>,
 }
 
 /// How a session's derived values are evaluated (ADR-0002 decisions 2–3, amendment 4).
@@ -400,6 +403,7 @@ impl Default for SessionOptions {
             history: HistoryLimits::default(),
             ids: None,
             prevent: None,
+            wire_numbers: None,
             memo: MemoMode::default(),
             libraries: None,
             today: None,
@@ -1062,6 +1066,16 @@ impl Session {
     /// with the current one; preview the command again after other commits.
     pub fn derived_diff(&self, preview: &Preview) -> DerivedDiff {
         ew_commands::derived_diff(&self.query(), &self.query_over(preview.candidate()))
+    }
+
+    /// The printed number of every numbered wire, by its carrier connection, in the order of the wires (doc 08 §5.2).
+    pub fn wire_numbers(&self) -> Vec<(ew_ids::Uuid, String)> {
+        self.query()
+            .get::<ew_derive::WireNumbers>(())
+            .wires
+            .iter()
+            .filter_map(|w| Some((w.wire.as_uuid(), w.number.as_ref()?.label.clone())))
+            .collect()
     }
 
     /// What a preview of `numbering.renumber_wires` changes (doc 08 §5.4): the wires in its scope, the numbers that

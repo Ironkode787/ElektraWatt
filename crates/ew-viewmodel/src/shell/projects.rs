@@ -296,7 +296,8 @@ impl ShellModel {
             Ok(None) if self.mode == Mode::Gui => return self.open_new_project(flag(p, "discard")),
             Ok(None) => return self.need_path("file.new", Prompt::NewFolder, "dir", p),
         };
-        let out = self.new_project_in(&dir, template.as_deref(), flag(p, "pages"));
+        let wire_numbers = p.get("wire_numbers").map(|_| flag(p, "wire_numbers"));
+        let out = self.new_project_in(&dir, template.as_deref(), flag(p, "pages"), wire_numbers);
         // The dialog says why Create failed; it closes once the project is made.
         match (&out, &mut self.dialog) {
             (Outcome::Failed { message }, Some(Dialog::NewProject(d))) => {
@@ -310,7 +311,13 @@ impl ShellModel {
     }
 
     /// Makes the project of [`ShellModel::act_new`] in `dir` and opens it.
-    fn new_project_in(&mut self, dir: &Path, template: Option<&Path>, pages: bool) -> Outcome {
+    fn new_project_in(
+        &mut self,
+        dir: &Path,
+        template: Option<&Path>,
+        pages: bool,
+        wire_numbers: Option<bool>,
+    ) -> Outcome {
         if let Some(outcome) = self.require_free_dir(dir) {
             return outcome;
         }
@@ -327,7 +334,11 @@ impl ShellModel {
             .take_while(|a| !a.as_os_str().is_empty() && !a.exists())
             .map(Path::to_path_buf)
             .collect();
-        match Session::new_project(from, NewProjectKind::Schematic, self.session_options()) {
+        let options = SessionOptions {
+            wire_numbers,
+            ..self.session_options()
+        };
+        match Session::new_project(from, NewProjectKind::Schematic, options) {
             Ok(session) => {
                 let out = self.create_and_install(session, dir, key!("error-new"), None);
                 if out != Outcome::Done {

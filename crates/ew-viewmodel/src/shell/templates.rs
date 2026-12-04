@@ -114,6 +114,8 @@ pub struct StartLine {
     pub what: String,
     /// The pages with something on them: Also copy its pages is offered for a line that has some.
     pub pages: usize,
+    /// Whether its pages print wire numbers, which a project made with its pages keeps.
+    pub wire_numbers: bool,
     /// Whether it is the template new projects start from.
     pub star: bool,
     /// Whether it is the line Another project….
@@ -135,6 +137,9 @@ pub struct NewProjectDialog {
     pub chosen: usize,
     /// Whether Also copy its pages is ticked.
     pub pages: bool,
+    /// Wire numbers under On the pages, as ticked or cleared; `None` while untouched: unticked, or as the copied
+    /// project has it ([`NewProjectDialog::wire_numbers`])
+    wire_numbers_set: Option<bool>,
     /// The unsaved changes of the open project were answered with Don't save.
     discard: bool,
     /// The user's projects folder: a folder typed without its whole path is read from it, and it need not be there
@@ -291,6 +296,13 @@ impl NewProjectDialog {
         Some(strings::text(key).to_owned())
     }
 
+    /// Whether the tick Wire numbers is on: as ticked or cleared, else as the project whose pages are copied has it,
+    /// else off (never from the company standard, doc 03 §5.1).
+    pub fn wire_numbers(&self) -> bool {
+        self.wire_numbers_set
+            .unwrap_or_else(|| self.copies_pages() && self.start().wire_numbers)
+    }
+
     /// The parameters of `file.new` that Create dispatches.
     pub fn create_params(&self) -> Value {
         let template = self
@@ -302,6 +314,7 @@ impl NewProjectDialog {
             "dir": self.target().to_string_lossy(),
             "template": template,
             "pages": self.copies_pages(),
+            "wire_numbers": self.wire_numbers(),
             "discard": self.discard,
         })
     }
@@ -336,22 +349,27 @@ pub struct TemplatesDialog {
 
 /// What a folder holds as a template, in words, or why it cannot be used; with its pages. A folder that is gone reads
 /// as the start page's card says it ("its folder was not found"), a folder that holds no project says so.
-fn summary_words(dir: &Path) -> (String, usize, bool) {
+fn summary_words(dir: &Path) -> (String, usize, bool, bool) {
     if !dir.is_dir() {
         return (
             strings::text(key!("template-folder-missing")).to_owned(),
             0,
             false,
+            false,
         );
     }
     match template_summary(dir) {
-        Ok(s) => (brings(&s), s.pages, true),
-        Err(ew_api::OpenError::NoProject(_)) => {
-            (strings::text(key!("template-no-project")).to_owned(), 0, false)
-        }
+        Ok(s) => (brings(&s), s.pages, true, s.wire_numbers),
+        Err(ew_api::OpenError::NoProject(_)) => (
+            strings::text(key!("template-no-project")).to_owned(),
+            0,
+            false,
+            false,
+        ),
         Err(e) => (
             strings::format(key!("template-unreadable"), &[strings::text(open_error_key(&e))]),
             0,
+            false,
             false,
         ),
     }
@@ -403,19 +421,21 @@ impl ShellModel {
             name: strings::text(key!("new-project-empty")).to_owned(),
             what: strings::text(key!("new-project-empty-what")).to_owned(),
             pages: 0,
+            wire_numbers: false,
             star: false,
             other: false,
             ok: true,
         }];
         for t in &self.settings.templates {
             let dir = PathBuf::from(&t.dir);
-            let (what, pages, ok) = summary_words(&dir);
+            let (what, pages, ok, wire_numbers) = summary_words(&dir);
             lines.push(StartLine {
                 star: self.settings.basic_project.as_deref() == Some(t.dir.as_str()),
                 dir: Some(dir),
                 name: t.name.clone(),
                 what,
                 pages,
+                wire_numbers,
                 other: false,
                 ok,
             });
@@ -425,6 +445,7 @@ impl ShellModel {
             name: strings::text(key!("new-project-other")).to_owned(),
             what: strings::text(key!("new-project-other-what")).to_owned(),
             pages: 0,
+            wire_numbers: false,
             star: false,
             other: true,
             ok: true,
@@ -465,6 +486,7 @@ impl ShellModel {
             starts,
             chosen,
             pages: false,
+            wire_numbers_set: None,
             discard,
             projects: self.config.projects_dir.clone(),
             error: None,
@@ -493,14 +515,18 @@ impl ShellModel {
         }
     }
 
-    /// `new_project.set {name?, folder?, start?, pages?}`: a field of the New project dialog. `start` is the line of
-    /// Start from (1-based); Another project… without a project asks for one.
+    /// `new_project.set {name?, folder?, start?, pages?, wire_numbers?}`: a field of the New project dialog. `start` is
+    /// the line of Start from (1-based); Another project… without a project asks for one.
     pub(crate) fn act_new_project_set(&mut self, p: &Map<String, Value>) -> Outcome {
         let name = or_return!(string_param(p, "name")).map(str::to_owned);
         let folder = or_return!(string_param(p, "folder")).map(str::to_owned);
         let pages = match p.get("pages") {
             None => None,
             Some(_) => Some(or_return!(yes_no(p, "pages", false))),
+        };
+        let wire_numbers = match p.get("wire_numbers") {
+            None => None,
+            Some(_) => Some(or_return!(yes_no(p, "wire_numbers", false))),
         };
         let d = or_return!(self.new_project_dialog());
         let start = match p.contains_key("start") {
@@ -515,6 +541,9 @@ impl ShellModel {
         }
         if let Some(on) = pages {
             d.pages = on;
+        }
+        if wire_numbers.is_some() {
+            d.wire_numbers_set = wire_numbers;
         }
         d.error = None;
         if let Some(i) = start {
@@ -562,6 +591,7 @@ impl ShellModel {
                     name: dir_name(&dir),
                     what: brings(&s),
                     pages: s.pages,
+                    wire_numbers: s.wire_numbers,
                     dir: Some(dir),
                     star: false,
                     other: true,
@@ -592,7 +622,7 @@ impl ShellModel {
             .templates
             .iter()
             .map(|t| {
-                let (what, _, opens) = summary_words(Path::new(&t.dir));
+                let (what, _, opens, _) = summary_words(Path::new(&t.dir));
                 TemplateRow {
                     what,
                     opens,
