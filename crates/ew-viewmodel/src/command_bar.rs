@@ -411,6 +411,18 @@ pub const SPLITS: &[(&str, &[&str])] = &[
             "layout.fit_sheet",
         ],
     ),
+    // Terminal…, and what is done with terminals placed: Bridge terminals, Take out of the bridge, Spacing…, Edit
+    // strip (doc 16a-components §6.13).
+    (
+        "tool.place_terminal",
+        &[
+            "tool.place_terminal",
+            "strip.bridge",
+            "strip.unbridge",
+            "terminals.spacing",
+            "strip.edit",
+        ],
+    ),
     // New station… and New part…, for a card or a head station of one's own.
     ("plc.new_station", &["plc.new_station", "parts.new"]),
 ];

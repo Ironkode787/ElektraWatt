@@ -577,9 +577,6 @@ fn bridge_findings(q: &Q, strip: Id<Device>) -> Vec<Finding> {
             words.push((arg, value));
             *why += 1;
         };
-        if s.positions.windows(2).any(|w| w[1] != w[0] + 1) {
-            reason(&mut why, ["gap", "sep_gap", "gap_value"], "".into());
-        }
         if s.shafts.len() > 1 {
             let n = s.shafts.len().to_string();
             reason(&mut why, ["shafts", "sep_shafts", "shaft_count"], n.into());
@@ -628,7 +625,7 @@ fn bridge_findings(q: &Q, strip: Id<Device>) -> Vec<Finding> {
         )
         .arg("group", s.group.to_string())
         .arg("strip", strip_tag.clone());
-        for held in ["gap", "shafts", "reaches", "overlaps"] {
+        for held in ["shafts", "reaches", "overlaps"] {
             f = f.arg(held, "no");
         }
         for (k, v) in words {
@@ -640,9 +637,9 @@ fn bridge_findings(q: &Q, strip: Id<Device>) -> Vec<Finding> {
 }
 
 /// EW-TERM-004: a bridge group of a strip (`strip_bridges`, doc 08 §2.3) that breaks invariant CI-06 (FR-TRM-007,
-/// doc 08 §8.1): its terminals are not consecutive in the strip's mounting order (`seq`), it runs over more than one
-/// shaft, a bridge of it reaches another strip or a device that is not a terminal, or it overlaps another group on a
-/// shaft they share (their ranges of mounting positions intersect). One finding per group with every reason: targets
+/// doc 08 §8.1): it runs over more than one shaft, a bridge of it reaches another strip or a device that is not a
+/// terminal, or it and another group reach over each other on a shaft they share (their spans of mounting positions,
+/// first to last, intersect). A group that passes a terminal between two it joins is valid (doc 08 §6.5). One finding per group with every reason: targets
 /// the group's connections, discriminator `group-<n>`.
 ///
 /// - **Online:** every invalid group of the strip (a lenient import's are reported here; CI-06 is prevent class).

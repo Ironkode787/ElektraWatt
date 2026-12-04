@@ -321,8 +321,16 @@ fn length_cell(length: WireLength) -> Cell {
 fn bridge_row(q: &Q, b: &Bridge) -> Row {
     let first = b.terminals.first().map_or(Cell::Empty, |t| Cell::Tag(*t));
     let last = b.terminals.last().map_or(Cell::Empty, |t| Cell::Tag(*t));
-    let span = bridge_span(q, b);
-    let kind = words_cell(&text!("cell-bridge-span", b.kind.clone(), span));
+    // A bridge over neighbours by its span, one that passes a terminal by what it joins and passes.
+    let kind = if b.passed.is_empty() {
+        words_cell(&text!("cell-bridge-span", b.kind.clone(), bridge_span(q, b)))
+    } else {
+        words_cell(&text!(
+            "cell-bridge-span",
+            b.kind.clone(),
+            super::conn::bridge_span_from_to(q, b)
+        ))
+    };
     let id = RowId::entity(b.strip)
         .with(RowKey::Name("bridge".to_owned()))
         .with(RowKey::Index(u32::from(b.group)));

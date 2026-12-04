@@ -180,6 +180,12 @@ pub(super) fn open_revision(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
+/// The project can be written and a bridge reaches a selected terminal (Take out of the bridge).
+pub(super) fn bridged_terminals(m: &ShellModel) -> Result<(), Text> {
+    writable(m)?;
+    m.unbridge_commands().map(|_| ()).map_err(Text::from)
+}
+
 /// The project can be written and has a released revision that is not withdrawn (Withdraw).
 pub(super) fn released_revision(m: &ShellModel) -> Result<(), Text> {
     writable(m)?;

@@ -384,6 +384,8 @@ pub(super) struct Bridge {
     pub kind: Text,
     /// The terminals it joins in `(seq, ID)` order.
     pub terminals: Vec<Id<Device>>,
+    /// The terminals it passes (`BridgeGroup::passed`), in `seq` order.
+    pub passed: Vec<Id<Device>>,
     /// Its connections, as the group orders them (a level of a block is bridged where they end, doc 08 §6.3).
     pub connections: Vec<Id<Connection>>,
     /// The page of its first drawn connection, if any is drawn.
@@ -418,6 +420,7 @@ pub(super) fn bridges(q: &Q) -> Vec<Bridge> {
                 group: g.group,
                 kind,
                 terminals: g.terminals,
+                passed: g.passed,
                 connections: g.connections,
                 page,
                 label,
@@ -425,6 +428,21 @@ pub(super) fn bridges(q: &Q) -> Vec<Bridge> {
             }
         })
         .collect()
+}
+
+/// The first and last designation of a bridge's terminals: `1–4` (en dash), a single terminal as is.
+pub(super) fn bridge_span(q: &Q, b: &Bridge) -> String {
+    match (b.terminals.first(), b.terminals.last()) {
+        (Some(a), Some(z)) if a != z => {
+            format!(
+                "{}\u{2013}{}",
+                terminal_designation(q, *a),
+                terminal_designation(q, *z)
+            )
+        }
+        (Some(a), _) => terminal_designation(q, *a),
+        _ => String::new(),
+    }
 }
 
 /// The designation of a terminal device (`""` for a device that is not a terminal).
@@ -440,8 +458,13 @@ pub(super) fn terminal_designation(q: &Q, t: Id<Device>) -> String {
         .unwrap_or_default()
 }
 
-/// The terminals a bridge joins in words, as the assembly list prints them: "1 to 4", a single terminal as is.
+/// The terminals a bridge joins in words, as the assembly list and the wire list print them: "1 to 4", a single
+/// terminal as is; a bridge that passes a terminal "1 and 3, over 2" (doc 08 §6.5).
 pub(super) fn bridge_span_from_to(q: &Q, b: &Bridge) -> Text {
+    if !b.passed.is_empty() {
+        let (head, last, passed) = ew_derive::bridge_designations(q, &b.terminals, &b.passed);
+        return text!("cell-terminals-over", head, last, passed);
+    }
     match (b.terminals.first(), b.terminals.last()) {
         (Some(a), Some(z)) if a != z => text!(
             "cell-terminals-from-to",
@@ -450,20 +473,5 @@ pub(super) fn bridge_span_from_to(q: &Q, b: &Bridge) -> Text {
         ),
         (Some(a), _) => Text::bare(terminal_designation(q, *a)),
         _ => Text::bare(String::new()),
-    }
-}
-
-/// The first and last designation of a bridge's terminals: `1–4` (en dash), a single terminal as is.
-pub(super) fn bridge_span(q: &Q, b: &Bridge) -> String {
-    match (b.terminals.first(), b.terminals.last()) {
-        (Some(a), Some(z)) if a != z => {
-            format!(
-                "{}\u{2013}{}",
-                terminal_designation(q, *a),
-                terminal_designation(q, *z)
-            )
-        }
-        (Some(a), _) => terminal_designation(q, *a),
-        _ => String::new(),
     }
 }

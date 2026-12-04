@@ -1,14 +1,15 @@
 ## What it checks
 
-A bridge group of a strip that is not valid: its terminals are not neighbours in the strip's mounting order, it runs
-over more than one bridge shaft, one of its bridges reaches another strip or a device that is not a terminal, or it
-overlaps another group on a shaft they share. One finding per group with every reason. An edit that makes a group
-invalid is refused; an invalid group in a file or an import is reported.
+A bridge group of a strip that is not valid: it runs over more than one bridge shaft, one of its bridges reaches another
+strip or a device that is not a terminal, or it and another group on a shaft they share reach over each other (the span
+from the first terminal one joins to its last holds a terminal of the other). One finding per group with every reason.
+An edit that makes a group invalid is refused; an invalid group in a file or an import is reported.
 
 ## Why
 
-A plug-in bridge joins terminals that sit next to each other on one shaft. A group that skips a terminal or crosses a
-strip cannot be built with a bridge and would be wired wrongly.
+A bridge joins terminals on one shaft of one strip. It may pass a terminal between two it joins (a comb with a pin taken
+out, or a jumper that reaches over), but two bridges on one shaft cannot reach over each other, and a bridge cannot
+reach a device that is not a terminal of its strip.
 
 ## Standard
 
@@ -16,12 +17,12 @@ No standard: a project-hygiene rule.
 
 ## Example
 
-The window refuses such a bridge. To see the finding, open a project file in which a bridge joins terminals 1 and 3 of
-a strip while terminal 2 sits between them.
+Terminals 1 and 3 of a strip are bridged and pass terminal 2. A second bridge from 2 to 4 on the same shaft would reach
+over the first: the window refuses it and names both groups.
 
 ## How to fix
 
-Use wires for terminals that a bridge cannot join. There is no quick fix.
+Give the second bridge another shaft, take a terminal out of a bridge, or use a wire. There is no quick fix.
 
 ## Waiving
 

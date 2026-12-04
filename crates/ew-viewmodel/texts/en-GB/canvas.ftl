@@ -244,6 +244,7 @@ goto-hint = Folio or cell
 canvas-cp-unused = Mark { $p0 } not used
 canvas-cp-used = Mark { $p0 } used
 # The canvas context menu's entries that fit the thing under the pointer.
+canvas-bridge-over = Bridge terminals { $p0 } and { $p1 } (passes { $p2 })
 canvas-make-cable = Make cable from the selection…
 canvas-go-partner = Go to partner { $p0 }
 canvas-go-partner-none = Go to partner

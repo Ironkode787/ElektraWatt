@@ -914,11 +914,11 @@ fn terminals_without_a_shaft_or_a_side1_cp_refuse() {
     assert_eq!(s.revision(), rev);
 }
 
-/// SE13: Remove bridge on the sample's BR1 (-X1021 1–2, 2–3, 3–4): all four terminals remove the whole
-/// group in one `edit.delete` of three connections and one undo step; 3 and 4 remove the end link; 2 and 3 refuse
-/// `reason-unbridge-split`; terminals no bridge joins refuse `reason-unbridge-none`.
+/// SE13: Take out of the bridge on the sample's BR1 (-X1021 1–2, 2–3, 3–4, doc 08 §6.5): all four terminals take the
+/// whole group away in one undo step; 3 and 4 take out 2–3 and 3–4 and leave 1–2; 2 and 3 take out all three and join
+/// 1 and 4 with one bridge that passes them, the removal and the join one undo step.
 #[test]
-fn se13_remove_bridge() {
+fn se13_take_out_of_the_bridge() {
     let tmp = Tmp::new("bridge-se13");
     let mut s = actual_size(&tmp, "102");
     let e = endpoints(&s);
@@ -927,52 +927,50 @@ fn se13_remove_bridge() {
         let refs: Vec<String> = terminals.iter().map(|t| format!("tag:-X1021:{t}")).collect();
         done(s, "select.set", json!({ "refs": refs }));
     };
-    let targets = |s: &ShellModel| -> Vec<String> {
-        let last = s.recorded_commands().last().expect("the removal");
-        assert_eq!(last.cmd, "edit.delete");
-        let mut ids: Vec<String> = last.params["targets"]
+    // The commands of the last step: their names, and the connections the delete took.
+    let last = |s: &ShellModel, n: usize| -> (Vec<String>, Vec<String>) {
+        let all = s.recorded_commands();
+        let steps = &all[all.len() - n..];
+        let mut gone: Vec<String> = steps[0].params["targets"]
             .as_array()
             .expect("targets")
             .iter()
-            .map(|t| {
-                assert_eq!(t["kind"], "connection");
-                t["id"].as_str().expect("an ID").to_owned()
-            })
+            .map(|t| t["id"].as_str().expect("an ID").to_owned())
             .collect();
-        ids.sort();
-        ids
+        gone.sort();
+        (steps.iter().map(|c| c.cmd.clone()).collect(), gone)
     };
+    let mut br1 = e.br1.clone();
+    br1.sort();
     // The whole group.
     select(&mut s, &["1", "2", "3", "4"]);
     let rev = s.revision();
     done(&mut s, "strip.unbridge", json!({}));
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one undo step");
-    let mut br1 = e.br1.clone();
-    br1.sort();
-    assert_eq!(targets(&s), br1);
+    assert_eq!(last(&s, 1), (vec!["edit.delete".to_owned()], br1.clone()));
     assert!(
-        s.describe().contains("toast \"Removed 3 bridges.\" undo"),
+        s.describe().contains("toast \"Took 4 terminals out of their bridges.\" undo"),
         "the toast"
     );
     done(&mut s, "edit.undo", json!({}));
-    // The end link 3–4.
+    // The end: 1–2 stays.
     select(&mut s, &["3", "4"]);
     done(&mut s, "strip.unbridge", json!({}));
-    assert_eq!(targets(&s), [e.br1[2].clone()]);
-
+    let mut end = vec![e.br1[1].clone(), e.br1[2].clone()];
+    end.sort();
+    assert_eq!(last(&s, 1), (vec!["edit.delete".to_owned()], end));
     done(&mut s, "edit.undo", json!({}));
-    // The middle link 2–3 would leave 1–2 and 3–4 apart.
+    // The middle: 1 and 4 joined again by one bridge that passes 2 and 3.
     select(&mut s, &["2", "3"]);
-    let rev = s.revision();
+    done(&mut s, "strip.unbridge", json!({}));
     assert_eq!(
-        refused(&mut s, "strip.unbridge", json!({})),
-        "reason-unbridge-split"
+        last(&s, 2),
+        (
+            vec!["edit.delete".to_owned(), "connection.draw".to_owned()],
+            br1
+        )
     );
-    // No bridge joins 4 and 5 (BR1 and BR2).
-    select(&mut s, &["4", "5"]);
-    assert_eq!(
-        refused(&mut s, "strip.unbridge", json!({})),
-        "reason-unbridge-none"
-    );
-    assert_eq!(s.revision(), rev, "a refusal commits nothing");
+    assert!(s.can_undo());
+    done(&mut s, "edit.undo", json!({}));
+    assert!(!s.can_undo(), "one undo took the removal and the join back");
 }

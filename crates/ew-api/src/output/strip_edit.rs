@@ -194,6 +194,11 @@ pub struct BridgeRow {
     pub terminals: Vec<(Uuid, String)>,
     /// Whether the group has its part (a bridge without one goes to the workshop as TBD).
     pub has_part: bool,
+    /// The strip's tag (`-X1022`).
+    pub strip_tag: String,
+    /// The designations it joins but the last, the last, and those it passes (`ew_derive::bridge_designations`;
+    /// the last empty for a bridge over neighbours).
+    pub designations: (String, String, String),
 }
 
 impl Session {
@@ -223,6 +228,8 @@ impl Session {
                     strip: strip.as_uuid(),
                     terminals,
                     has_part: g.part.is_some(),
+                    designations: ew_derive::bridge_designations(&q, &g.terminals, &g.passed),
+                    strip_tag,
                 }
             })
             .collect()

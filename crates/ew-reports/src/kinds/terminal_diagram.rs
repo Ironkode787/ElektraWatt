@@ -163,7 +163,12 @@ impl ReportKindDef for TerminalDiagram {
                             potential,
                             text_cell_ml(side1),
                             text_cell_ml(side2),
-                            bridge.map_or(Cell::Empty, |b| Cell::Ident(b.label.clone())),
+                            // A terminal a bridge passes says so: "BR3 passes" (doc 08 §6.5).
+                            match (bridge, bridges.iter().find(|b| b.passed.contains(&t))) {
+                                (Some(b), _) => Cell::Ident(b.label.clone()),
+                                (None, Some(b)) => words_cell(&text!("cell-bridge-passes", b.label.clone())),
+                                (None, None) => Cell::Empty,
+                            },
                             words_cell(&state.words()),
                         ],
                     );

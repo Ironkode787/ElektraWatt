@@ -995,13 +995,22 @@ fn bridge_row(q: &Q, columns: &[ColumnDef], b: &Bridge) -> Row {
         // A bridge without a part is still to be decided (FR-CHK-034, EW-MFG-021).
         None => set("part_number", Cell::Tbd),
     }
-    set(
-        "note",
-        words_cell(&selecting(key!("cell-poles")).with(
-            "count",
-            TextArg::Number(i64::try_from(b.terminals.len()).unwrap_or(i64::MAX)),
-        )),
-    );
+    let poles = TextArg::Number(i64::try_from(b.terminals.len()).unwrap_or(i64::MAX));
+    // A bridge that passes a terminal: its poles over its places, and where it makes no contact (doc 08 §6.5).
+    let note = if b.passed.is_empty() {
+        selecting(key!("cell-poles")).with("count", poles)
+    } else {
+        let (_, _, passed) = ew_derive::bridge_designations(q, &[], &b.passed);
+        let places = b.terminals.len() + b.passed.len();
+        selecting(key!("cell-poles-over"))
+            .with("count", poles)
+            .with(
+                "places",
+                TextArg::Number(i64::try_from(places).unwrap_or(i64::MAX)),
+            )
+            .with("passed", TextArg::Plain(passed))
+    };
+    set("note", words_cell(&note));
     let id = RowId::entity(b.strip)
         .with(RowKey::Name("bridge".to_owned()))
         .with(RowKey::Index(u32::from(b.group)));

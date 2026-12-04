@@ -26,6 +26,9 @@ pub struct BridgeGroup {
     /// The devices the group's connections end at, each once, in (`seq`, ID) order (a device without a terminal
     /// aspect first; a bridge joins terminals, so there is none in a well-formed project).
     pub terminals: Vec<Id<Device>>,
+    /// The strip's terminals the bridge passes (doc 08 §6.5): those with a `seq` strictly between two it joins that it
+    /// does not join, in `seq` order. Derived, never stored.
+    pub passed: Vec<Id<Device>>,
     /// The group's connections in (lower `seq` of their terminal ends, ID) order.
     pub connections: Vec<Id<Connection>>,
     /// The carrier: the first connection of [`BridgeGroup::connections`] with a part
@@ -125,6 +128,21 @@ impl Query for StripBridges {
                     }
                 }
                 terminals.sort_by_key(|d| (seq_of(*d), *d));
+                let seqs: Vec<u32> = terminals.iter().filter_map(|d| seq_of(*d)).collect();
+                let passed = match (seqs.first(), seqs.last()) {
+                    (Some(lo), Some(hi)) => {
+                        let mut p: Vec<(u32, Id<Device>)> = q
+                            .idx()
+                            .terminals_of_strip(strip)
+                            .filter(|t| !terminals.contains(t))
+                            .filter_map(|t| Some((seq_of(t)?, t)))
+                            .filter(|(s, _)| lo < s && s < hi)
+                            .collect();
+                        p.sort_unstable();
+                        p.into_iter().map(|(_, t)| t).collect()
+                    }
+                    _ => Vec::new(),
+                };
                 let (_, first, _) = members.first()?;
                 let carrier = members
                     .iter()
@@ -138,6 +156,7 @@ impl Query for StripBridges {
                     group,
                     kind,
                     terminals,
+                    passed,
                     connections: members.iter().map(|(_, id, _)| *id).collect(),
                     carrier,
                     part,
@@ -146,6 +165,29 @@ impl Query for StripBridges {
             .collect();
         Arc::new(out)
     }
+}
+
+/// The designations of a bridge's terminals as the papers, the messages and the window name a bridge that passes a
+/// terminal (doc 08 §6.5, "1 and 3, over 2"): those it joins but the last, joined by ", "; the last it joins; those it
+/// passes, joined by ", ". A text puts the words between them.
+pub fn bridge_designations(q: &Q, joined: &[Id<Device>], passed: &[Id<Device>]) -> (String, String, String) {
+    let designation = |t: &Id<Device>| {
+        q.devices()
+            .get(*t)
+            .and_then(|d| {
+                d.aspects
+                    .terminal
+                    .as_ref()
+                    .map(|a| a.designation.as_str().to_owned())
+            })
+            .unwrap_or_default()
+    };
+    let names: Vec<String> = joined.iter().map(designation).collect();
+    let (last, head) = names
+        .split_last()
+        .map_or((String::new(), &[][..]), |(l, h)| (l.clone(), h));
+    let passed: Vec<String> = passed.iter().map(designation).collect();
+    (head.join(", "), last, passed.join(", "))
 }
 
 /// Every bridge group of the project with its label `BR<n>` and its strip: the

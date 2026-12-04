@@ -455,6 +455,9 @@ cell-not-placed = place missing
 cell-bridges-of = Bridges of { $p0 }
 cell-bridge-label = Bridge { $p0 }
 cell-terminals-from-to = { $p0 } to { $p1 }
+cell-terminals-over = { $p0 } and { $p1 }, over { $p2 }
+cell-poles-over = { $count } poles in { $places } places · no contact at { $passed }
+cell-bridge-passes = { $p0 } passes
 cell-poles = { $count ->
         [one] 1 pole
        *[other] { $count } poles

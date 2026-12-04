@@ -3,7 +3,8 @@
 
 //! The tool host's duty of Edit ▸ Bridge terminals,
 //! the host command on the selection that draws page-less bridges between two or more selected terminals of one
-//! strip, consecutive in the strip's terminal order (BR1 over :1 to :4 is 1-2, 2-3, 3-4), in one undo step.
+//! strip, in the strip's terminal order (BR1 over :1 to :4 is 1-2, 2-3, 3-4; :1 and :3 selected is 1-3, which passes
+//! :2, doc 08 §6.5), in one undo step.
 //!
 //! **Ends.** A terminal's bridge end is its part's bridge shaft (the lowest CP of the first part use whose copy has
 //! a shaft-1 entry); a terminal without one (no part chosen yet, or a part without a shaft) bridges at the lowest
@@ -20,8 +21,9 @@
 //! command is refused when every pair is, naming the group that joins them; the group rule's "touches" reads
 //! terminals. The stored CPs stay what was drawn.
 //!
-//! **Remove bridge.** `strip.unbridge` deletes the bridge connections with both ends on the selected terminals in
-//! one `edit.delete`, and refuses when that would leave a group in two pieces.
+//! **Take out of the bridge.** `strip.unbridge` takes the selected terminals out of their bridges: the group's other
+//! terminals are joined again in the strip's order and pass the ones taken out (doc 08 §6.5); a group left with one
+//! terminal goes. One undo step.
 //!
 //! **Reads.** The terminal aspects, the part copies, the function definitions and the connections come from the
 //! project's base tables through the session's query when the action runs (and when its menu item is evaluated). No
@@ -60,6 +62,8 @@ struct Terminal {
 struct Bridge {
     id: String,
     group: u16,
+    /// Its kind as the record holds it (`{"bridge": {…}}`), which a join of the group copies.
+    kind: Value,
     a: Option<CpKey>,
     b: Option<CpKey>,
     strip: Option<String>,
@@ -294,11 +298,26 @@ impl ShellModel {
                 let outcome = self.commit_from_host(&cmd);
                 if matches!(outcome, Outcome::Done) {
                     let bridges = connections.len();
-                    let text = strings::format_counted(
-                        crate::count_key!("toast-bridged"),
-                        bridges,
-                        &[&terminals.len().to_string()],
-                    );
+                    // A bridge that passes a terminal says what it joins and what it passes (doc 08 §6.5).
+                    let over = first
+                        .and_then(|f| self.bridge_row_of(f))
+                        .filter(|r| !r.designations.2.is_empty());
+                    let text = match over {
+                        Some(r) => strings::format(
+                            key!("toast-bridged-over"),
+                            &[
+                                &r.designations.0,
+                                &r.designations.1,
+                                &r.strip_tag,
+                                &r.designations.2,
+                            ],
+                        ),
+                        None => strings::format_counted(
+                            crate::count_key!("toast-bridged"),
+                            bridges,
+                            &[&terminals.len().to_string()],
+                        ),
+                    };
                     // A group without its part offers it where the bridge is made, as a bus line offers its cable: the
                     // strip editor's Bridge part cell alone chose it, and a bridge went to the workshop as TBD.
                     let choose = first.and_then(|f| self.bridge_part_offer(f));
@@ -338,6 +357,67 @@ fn joined(links: &[(&str, &str)], a: &str, b: &str) -> bool {
 }
 
 impl ShellModel {
+    /// The bridge group the terminal of function `function` belongs to, as the papers list it.
+    fn bridge_row_of(&self, function: Uuid) -> Option<ew_api::output::BridgeRow> {
+        let session = self.project_session()?;
+        let device = {
+            let q = session.query();
+            q.functions()
+                .get(function.to_string().parse().ok()?)?
+                .device?
+                .as_uuid()
+        };
+        session
+            .bridges()
+            .into_iter()
+            .find(|g| g.terminals.iter().any(|(d, _)| *d == device))
+    }
+
+    /// What a bridge over the selected terminals would join and pass, when it passes one (the menu's label, "Bridge
+    /// terminals 1 and 3 (passes 2)"): the designations it joins but the last, the last, those it passes; `None` for
+    /// neighbours.
+    pub(crate) fn bridge_selection_passes(&self) -> Option<(String, String, String)> {
+        let project = self.project.as_ref()?;
+        let q = project.session.query();
+        let found = self.selected_terminals()?;
+        let terminal = |d: Uuid| {
+            let d = q.devices().get(d.to_string().parse().ok()?)?;
+            let t = d.aspects.terminal.as_ref()?;
+            Some((t.seq, t.designation.as_str().to_owned(), t.strip))
+        };
+        let mut picked: Vec<(u32, String)> = Vec::new();
+        let mut strip = None;
+        for (_, d) in &found {
+            let (seq, name, s) = terminal(*d)?;
+            if strip.is_some_and(|x| x != s) {
+                return None;
+            }
+            strip = Some(s);
+            picked.push((seq, name));
+        }
+        picked.sort();
+        let (lo, hi) = (picked.first()?.0, picked.last()?.0);
+        let mut passed: Vec<(u32, String)> = q
+            .devices()
+            .iter()
+            .filter_map(|(_, d)| {
+                let t = d.aspects.terminal.as_ref()?;
+                (Some(t.strip) == strip
+                    && lo < t.seq
+                    && t.seq < hi
+                    && !picked.iter().any(|(s, _)| *s == t.seq))
+                .then(|| (t.seq, t.designation.as_str().to_owned()))
+            })
+            .collect();
+        if passed.is_empty() {
+            return None;
+        }
+        passed.sort();
+        let (last, head) = picked.split_last()?;
+        let join = |v: &[(u32, String)]| v.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>().join(", ");
+        Some((join(head), last.1.clone(), join(&passed)))
+    }
+
     /// Choose bridge part…: the part dialog for the bridge group of the terminal of function `function`, offered while
     /// the project session lasts; `None` when the group has its part.
     fn bridge_part_offer(&self, function: Uuid) -> Option<crate::notifications::Offer> {
@@ -417,60 +497,135 @@ impl ShellModel {
             .unwrap_or(end)
     }
 
-    /// `strip.unbridge` (Remove bridge): the bridge connections with both ends on the selected terminals, in one
-    /// `edit.delete`; refused when none joins them (`reason-unbridge-none`) or when the deletion would leave a group in
-    /// two pieces (`reason-unbridge-split`).
-    pub(crate) fn unbridge_command(&self) -> Result<AnyCommand, Key<'static>> {
+    /// `strip.unbridge` (Take out of the bridge, doc 08 §6.5): each selected terminal leaves its bridge; the terminals
+    /// the group keeps are joined again in the strip's order, one bridge between neighbours of the group, passing the
+    /// terminals taken out; a group left with one terminal goes. The commands in order: one `edit.delete` of every
+    /// bridge at a selected terminal, then the joins (`connection.draw` or `connection.draw_many`), which the action
+    /// folds into one undo step. Refused when no bridge reaches a selected terminal (`reason-unbridge-none`).
+    pub(crate) fn unbridge_commands(&self) -> Result<Vec<AnyCommand>, Key<'static>> {
         let terminals = self.selected_terminals().ok_or(key!("reason-bridge-selection"))?;
-        let functions: Vec<String> = terminals.iter().map(|(f, _)| f.to_string()).collect();
+        let out: Vec<String> = terminals.iter().map(|(f, _)| f.to_string()).collect();
         let bridges = self.project_bridges();
-        let on = |b: &Bridge| matches!(b.ends(), (Some(a), Some(z)) if functions.iter().any(|f| f == a) && functions.iter().any(|f| f == z));
-        let removed: Vec<&Bridge> = bridges.iter().filter(|b| on(b)).collect();
+        let at = |b: &Bridge| {
+            let (a, z) = b.ends();
+            a.is_some_and(|a| out.iter().any(|f| f == a)) || z.is_some_and(|z| out.iter().any(|f| f == z))
+        };
+        let removed: Vec<&Bridge> = bridges.iter().filter(|b| at(b)).collect();
         if removed.is_empty() {
             return Err(key!("reason-unbridge-none"));
         }
-        // Each touched group: what stays must be one piece (connected over its terminals).
+        let seq = |function: &str| -> u32 {
+            let Some(project) = self.project.as_ref() else {
+                return u32::MAX;
+            };
+            let q = project.session.query();
+            function
+                .parse()
+                .ok()
+                .and_then(|f| q.functions().get(f).and_then(|f| f.device))
+                .and_then(|d| {
+                    q.devices()
+                        .get(d)
+                        .and_then(|d| d.aspects.terminal.as_ref().map(|t| t.seq))
+                })
+                .unwrap_or(u32::MAX)
+        };
+        let mut joins: Vec<Value> = Vec::new();
         let groups: std::collections::BTreeSet<(Option<&str>, u16)> =
             removed.iter().map(|b| (b.strip.as_deref(), b.group)).collect();
         for (strip, group) in groups {
-            let kept: Vec<(&str, &str)> = bridges
+            let members: Vec<&Bridge> = bridges
                 .iter()
-                .filter(|b| b.strip.as_deref() == strip && b.group == group && !on(b))
+                .filter(|b| b.strip.as_deref() == strip && b.group == group)
+                .collect();
+            let kept: Vec<(&str, &str)> = members
+                .iter()
+                .filter(|b| !at(b))
                 .filter_map(|b| match b.ends() {
                     (Some(a), Some(z)) => Some((a, z)),
                     _ => None,
                 })
                 .collect();
-            if pieces(&kept) > 1 {
-                return Err(key!("reason-unbridge-split"));
+            // The group's terminals that stay, each with the CP its bridges end at, in the strip's order.
+            let mut stay: Vec<CpKey> = Vec::new();
+            for b in &members {
+                for end in [&b.a, &b.b].into_iter().flatten() {
+                    if !out.contains(&end.0) && !stay.iter().any(|s| s.0 == end.0) {
+                        stay.push(end.clone());
+                    }
+                }
+            }
+            stay.sort_by_key(|(f, _)| (seq(f), f.clone()));
+            let Some(kind) = members.first().map(|b| b.kind.clone()) else {
+                continue;
+            };
+            let mut links = kept.clone();
+            for w in stay.windows(2) {
+                if joined(&links, &w[0].0, &w[1].0) {
+                    continue;
+                }
+                links.push((&w[0].0, &w[1].0));
+                joins.push(json!({
+                    "a": {"cp": {"function": w[0].0, "idx": w[0].1}},
+                    "b": {"cp": {"function": w[1].0, "idx": w[1].1}},
+                    "kind": kind,
+                }));
             }
         }
         let targets: Vec<Value> = removed
             .iter()
             .map(|b| json!({"kind": "connection", "id": b.id}))
             .collect();
-        Ok(AnyCommand {
+        let mut commands = vec![AnyCommand {
             name: "edit.delete".into(),
             params: json!({ "targets": targets }),
-        })
+        }];
+        match joins.as_slice() {
+            [] => {}
+            [one] => commands.push(AnyCommand {
+                name: "connection.draw".into(),
+                params: one.clone(),
+            }),
+            many => commands.push(AnyCommand {
+                name: "connection.draw_many".into(),
+                params: json!({ "connections": many }),
+            }),
+        }
+        Ok(commands)
     }
 
-    /// `strip.unbridge` (the strip editor's row menu): one `edit.delete`, the toast.
+    /// `strip.unbridge` (Take out of the bridge): the removal and the joins in one undo step, and the toast.
     pub(crate) fn act_strip_unbridge(&mut self) -> Outcome {
-        match self.unbridge_command() {
-            Ok(cmd) => {
-                let n = cmd.params["targets"].as_array().map_or(0, Vec::len);
-                let outcome = self.commit_from_host(&cmd);
-                if outcome == Outcome::Done {
-                    let text = strings::format_count(crate::count_key!("toast-unbridged"), n);
-                    self.notify(text, true);
-                }
-                outcome
+        let commands = match self.unbridge_commands() {
+            Ok(c) => c,
+            Err(reason_key) => {
+                return Outcome::Refused {
+                    reason: reason_key.into(),
+                };
             }
-            Err(reason_key) => Outcome::Refused {
-                reason: reason_key.into(),
-            },
+        };
+        let n = self.selected_terminals().map_or(0, |t| t.len());
+        let rev = self.revision();
+        let mut outcome = Outcome::Done;
+        for cmd in &commands {
+            outcome = self.commit_from_host(cmd);
+            if outcome != Outcome::Done {
+                break;
+            }
         }
+        // The joins belong to the removal: one undo takes both back.
+        if commands.len() > 1
+            && outcome == Outcome::Done
+            && self.revision() != rev
+            && let Some(p) = &mut self.project
+        {
+            p.session.fold_last_step();
+        }
+        if outcome == Outcome::Done {
+            let text = strings::format_count(crate::count_key!("toast-unbridged"), n);
+            self.notify(text, true);
+        }
+        outcome
     }
 
     /// Every bridge connection of the project with its ID, group, two CP ends and the strip of its `a` end (the
@@ -513,6 +668,7 @@ impl ShellModel {
             bridges.push(Bridge {
                 id: id.as_uuid().to_string(),
                 group,
+                kind: kind.clone(),
                 a,
                 b,
                 strip,
@@ -520,31 +676,4 @@ impl ShellModel {
         }
         bridges
     }
-}
-
-/// The number of connected pieces of the terminals joined by `links` (0 without links).
-fn pieces(links: &[(&str, &str)]) -> usize {
-    let mut nodes: Vec<&str> = links.iter().flat_map(|(a, b)| [*a, *b]).collect();
-    nodes.sort_unstable();
-    nodes.dedup();
-    let mut parent: Vec<usize> = (0..nodes.len()).collect();
-    fn root(parent: &mut [usize], mut i: usize) -> usize {
-        while parent[i] != i {
-            parent[i] = parent[parent[i]];
-            i = parent[i];
-        }
-        i
-    }
-    for (a, b) in links {
-        let (Ok(x), Ok(y)) = (nodes.binary_search(a), nodes.binary_search(b)) else {
-            continue;
-        };
-        let (rx, ry) = (root(&mut parent, x), root(&mut parent, y));
-        if rx != ry {
-            parent[rx] = ry;
-        }
-    }
-    (0..nodes.len())
-        .filter(|i| root(&mut parent.clone(), *i) == *i)
-        .count()
 }

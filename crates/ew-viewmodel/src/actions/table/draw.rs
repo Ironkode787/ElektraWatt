@@ -1528,15 +1528,16 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_strip_add_accessory(p),
         )),
     ),
-    in_navigator(act(
+    // Take out of the bridge: the canvas's terminals, the strip editor's rows (doc 08 §6.5).
+    act(
         "strip.unbridge",
         Command,
         Menu::Edit,
         &[],
-        strips_editor,
+        bridged_terminals,
         None,
         |s, _| s.act_strip_unbridge(),
-    )),
+    ),
     // Swap two cores of one cable (FR-CBL-016). The navigators have no row menu yet, so it sits
     // in the Edit menu with the strip editor's gestures.
     in_navigator(act(

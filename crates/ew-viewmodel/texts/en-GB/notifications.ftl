@@ -65,9 +65,10 @@ toast-accessories-removed = { $p0 ->
         [one] Removed 1 accessory
        *[other] Removed { $p0 } accessories
     }.
+toast-bridged-over = Bridged { $p0 } and { $p1 } of { $p2 }; the bridge passes { $p3 }.
 toast-unbridged = { $p0 ->
-        [one] Removed 1 bridge
-       *[other] Removed { $p0 } bridges
+        [one] Took 1 terminal out of its bridge
+       *[other] Took { $p0 } terminals out of their bridges
     }.
 toast-cores-swapped = Swapped cores { $p0 } and { $p1 } of { $p2 }.
 announce-tool = { $p0 }: { $p1 }

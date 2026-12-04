@@ -991,7 +991,10 @@ rule-ew-mfg-020 = { $strip } has no end plate after its last terminal { $termina
     .title = Strip without an end plate
     .hint = Add an end plate after it in the strip editor (Add accessory, kind End plate), or name the end plate in the terminal's part, under Accessories, so every strip gets it.
 
-rule-ew-mfg-021 = The bridge { $bridge } of { $strip } (terminals { $first } to { $last }) has no part
+rule-ew-mfg-021 = The bridge { $bridge } of { $strip } (terminals { $over ->
+        [yes] { $head } and { $last }, over { $passed }
+       *[no] { $first } to { $last }
+    }) has no part
     .title = Bridge without a part
     .hint = Choose a part in the strip editor's Bridge part cell; the parts list and the assembly list name it then.
 
@@ -1256,21 +1259,18 @@ rule-ew-term-003 = spare terminal { $terminal } is wired on its field side; wire
     .title = Spare wired on the field side
     .hint = Remove the field-side wire, or make the terminal a used terminal.
 
-rule-ew-term-004 = bridge group { $group } of { $strip } is invalid: { $gap ->
-        [yes] { $sep_gap }its terminals are not consecutive
-       *[no] {""}
-    }{ $shafts ->
+rule-ew-term-004 = bridge group { $group } of { $strip } is invalid: { $shafts ->
         [yes] { $sep_shafts }it runs over { $shaft_count } shafts
        *[no] {""}
     }{ $reaches ->
         [yes] { $sep_reaches }it reaches { $reached }
        *[no] {""}
     }{ $overlaps ->
-        [yes] { $sep_overlaps }it overlaps bridge group { $overlapped } on its shaft
+        [yes] { $sep_overlaps }it and bridge group { $overlapped } reach over each other on one shaft
        *[no] {""}
-    }; a bridge group runs over consecutive terminals of one strip on one shaft
+    }; a bridge group joins terminals of one strip on one shaft, and may pass a terminal between them
     .title = Bridge group invalid
-    .hint = Bridge only neighbouring terminals of one strip, or move the terminals together.
+    .hint = Bridge terminals of one strip only, and give two bridges that reach over each other a shaft each, or use a wire.
 
 rule-ew-term-005 = { $terminal } is bonded to the rail but has no PE connection point; the terminal joins no location's PE node
     .title = Rail bonding on a non-PE terminal

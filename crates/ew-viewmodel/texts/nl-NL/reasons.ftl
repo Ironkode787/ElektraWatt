@@ -111,7 +111,6 @@ reason-not-strip-editor = Open eerst de klemmenstrookeditor
 reason-strip-mixed-rows = Markeer alleen klemmen of alleen toebehoren
 reason-strip-move-none = De klemmen kunnen niet verder
 reason-unbridge-none = Geen brug verbindt de geselecteerde klemmen
-reason-unbridge-split = Verwijder de brug vanaf een einde, of de hele brug
 error-accessory-part-ambiguous = Meerdere artikelen passen: { $p0 }; geef part
 reason-not-cables = Open eerst de navigator Kabels
 reason-nav-not-deletable = Deze rijen staan voor niets dat kan worden verwijderd

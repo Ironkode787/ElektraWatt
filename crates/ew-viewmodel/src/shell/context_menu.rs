@@ -118,7 +118,15 @@ impl ShellModel {
         let terminal = |e: &ew_dl::EntityRef| tables.reps.iter().any(|r| r.id == e.0 && r.terminal);
         if kinds.len() > 1 && kinds.iter().all(|(e, k)| *k == EntityKind::Rep && terminal(e)) {
             out.extend(self.menu_item("part.choose"));
-            out.extend(self.menu_item("strip.bridge"));
+            // A bridge that would pass a terminal says so in its label (doc 08 §6.5).
+            let passes = self.bridge_selection_passes();
+            out.extend(self.menu_item("strip.bridge").map(|mut i| {
+                if let Some((head, last, passed)) = &passes {
+                    i.label = strings::format(key!("canvas-bridge-over"), &[head, last, passed]);
+                }
+                i
+            }));
+            out.extend(self.menu_item("strip.unbridge"));
             out.extend(self.menu_item("terminals.spacing"));
             return out;
         }

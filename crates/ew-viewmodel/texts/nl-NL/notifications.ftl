@@ -53,9 +53,10 @@ toast-accessories-removed = { $p0 ->
         [one] 1 toebehoren verwijderd
        *[other] { $p0 } toebehoren verwijderd
     }.
+toast-bridged-over = { $p0 } en { $p1 } van { $p2 } gebrugd; de brug loopt over { $p3 }.
 toast-unbridged = { $p0 ->
-        [one] 1 brug verwijderd
-       *[other] { $p0 } bruggen verwijderd
+        [one] 1 klem uit zijn brug gehaald
+       *[other] { $p0 } klemmen uit hun bruggen gehaald
     }.
 toast-cores-swapped = Aders { $p0 } en { $p1 } van { $p2 } verwisseld.
 announce-tool = { $p0 }: { $p1 }

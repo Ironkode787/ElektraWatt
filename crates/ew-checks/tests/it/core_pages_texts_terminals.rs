@@ -757,33 +757,51 @@ fn term003_reports_a_spare_terminal_wired_on_its_field_side() {
 
 /// Strip -X1 with three terminals and bridges of group 1 between the pairs `pairs` (by seq) on shaft `shaft`.
 fn bridges_fx(pairs: &[(u32, u32, u8)]) -> Fx {
-    let mut fx = strip_fx(3, false);
-    for (i, (a, b, shaft)) in pairs.iter().enumerate() {
+    groups_fx(3, &pairs.iter().map(|(a, b, s)| (*a, *b, *s, 1)).collect::<Vec<_>>())
+}
+
+/// Strip -X1 with `n` terminals and the bridges `bridges`, each (seq, seq, shaft, group).
+fn groups_fx(n: u32, bridges: &[(u32, u32, u8, u16)]) -> Fx {
+    let mut fx = strip_fx(n, false);
+    for (i, (a, b, shaft, group)) in bridges.iter().enumerate() {
         fx.push(json!({
             "$k": "connection", "id": us(0x2100 + i as u128),
             "a": {"cp": [us(0x1200 + u128::from(*a)), 0]}, "b": {"cp": [us(0x1200 + u128::from(*b)), 0]},
-            "kind": {"bridge": {"kind": "plug_in", "group": 1, "shaft": shaft}},
+            "kind": {"bridge": {"kind": "plug_in", "group": group, "shaft": shaft}},
         }));
     }
     fx
 }
 
-/// EW-TERM-004: a bridge group over terminals 1 and 3 (skipping 2) is an error naming the group; a group over
-/// terminals 1, 2 and 3 is not; a group on two shafts is.
+/// EW-TERM-004: a bridge over terminals 1 and 3 passes 2 and is valid (doc 08 §6.5), as a group over 1, 2 and 3 is;
+/// two groups that reach over each other on one shaft are an error naming both; a group on two shafts is one.
 #[test]
 fn term004_reports_an_invalid_bridge_group() {
-    let f = findings_of(&bridges_fx(&[(1, 3, 1)]).build(), "EW-TERM-004");
-    assert_eq!(f.len(), 1, "{f:#?}");
+    assert!(findings_of(&bridges_fx(&[(1, 3, 1)]).build(), "EW-TERM-004").is_empty());
+    assert!(findings_of(&bridges_fx(&[(1, 2, 1), (2, 3, 1)]).build(), "EW-TERM-004").is_empty());
+    let f = findings_of(
+        &groups_fx(4, &[(1, 3, 1, 1), (2, 4, 1, 2)]).build(),
+        "EW-TERM-004",
+    );
+    assert_eq!(f.len(), 2, "one finding each: {f:#?}");
     assert_eq!(f[0].code, "001004");
     assert_eq!(f[0].severity, Severity::Error);
     assert_eq!(f[0].discriminator, "group-1");
     assert_eq!(targets(&f[0]), [(Kind::Connection, uid(0x2100))]);
     assert!(
-        f[0].message().contains("its terminals are not consecutive"),
+        f[0].message()
+            .starts_with("bridge group 1 of -1X1 is invalid: it and bridge group 2 reach over each other"),
         "{}",
         f[0].message()
     );
-    assert!(findings_of(&bridges_fx(&[(1, 2, 1), (2, 3, 1)]).build(), "EW-TERM-004").is_empty());
+    // The same two groups on a shaft each are valid.
+    assert!(
+        findings_of(
+            &groups_fx(4, &[(1, 3, 1, 1), (2, 4, 2, 2)]).build(),
+            "EW-TERM-004"
+        )
+        .is_empty()
+    );
     let f = findings_of(&bridges_fx(&[(1, 2, 1), (2, 3, 2)]).build(), "EW-TERM-004");
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(
@@ -845,7 +863,7 @@ fn findings_do_not_follow_record_ids() {
         ("EW-TERM-003", spare_fx(1), vec![(0x201, 0x202)]),
         (
             "EW-TERM-004",
-            bridges_fx(&[(1, 3, 1)]),
+            bridges_fx(&[(1, 2, 1), (2, 3, 2)]),
             vec![(0x1201, 0x1203), (0x201, 0x203)],
         ),
     ];

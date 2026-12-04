@@ -987,7 +987,10 @@ rule-ew-mfg-020 = { $strip } heeft geen eindplaat na zijn laatste klem { $termin
     .title = Klemmenstrook zonder eindplaat
     .hint = Voeg in de klemmenstrookeditor een eindplaat toe na de laatste klem (Toebehoren toevoegen, soort Eindplaat), of noem de eindplaat in het artikel van de klem, onder Toebehoren, zodat elke klemmenstrook hem krijgt.
 
-rule-ew-mfg-021 = De brug { $bridge } van { $strip } (klemmen { $first } t/m { $last }) heeft geen artikel
+rule-ew-mfg-021 = De brug { $bridge } van { $strip } (klemmen { $over ->
+        [yes] { $head } en { $last }, over { $passed }
+       *[no] { $first } t/m { $last }
+    }) heeft geen artikel
     .title = Brug zonder artikel
     .hint = Kies een artikel in de cel Brugartikel van de klemmenstrookeditor; de stuklijst en de montagelijst noemen het dan.
 
@@ -1237,21 +1240,18 @@ rule-ew-term-003 = reserveklem { $terminal } is aan zijn veldzijde bedraad; bedr
     .title = Reserveklem aan de veldzijde bedraad
     .hint = Verwijder de draad aan de veldzijde, of maak de klem een gebruikte klem.
 
-rule-ew-term-004 = bruggroep { $group } van { $strip } is ongeldig: { $gap ->
-        [yes] { $sep_gap }zijn klemmen liggen niet naast elkaar
-       *[no] {""}
-    }{ $shafts ->
+rule-ew-term-004 = bruggroep { $group } van { $strip } is ongeldig: { $shafts ->
         [yes] { $sep_shafts }hij loopt over { $shaft_count } brugschachten
        *[no] {""}
     }{ $reaches ->
         [yes] { $sep_reaches }hij reikt tot { $reached }
        *[no] {""}
     }{ $overlaps ->
-        [yes] { $sep_overlaps }hij overlapt bruggroep { $overlapped } op zijn brugschacht
+        [yes] { $sep_overlaps }hij en bruggroep { $overlapped } reiken over elkaar heen op één brugschacht
        *[no] {""}
-    }; een bruggroep loopt over naast elkaar liggende klemmen van één klemmenstrook op één brugschacht
+    }; een bruggroep verbindt klemmen van één klemmenstrook op één brugschacht en mag een klem ertussen overslaan
     .title = Ongeldige bruggroep
-    .hint = Brug alleen naburige klemmen van één klemmenstrook, of zet de klemmen naast elkaar.
+    .hint = Brug alleen klemmen van één klemmenstrook, en geef twee bruggen die over elkaar heen reiken elk een eigen brugschacht, of gebruik een draad.
 
 rule-ew-term-005 = { $terminal } is met de rail verbonden maar heeft geen PE-aansluitpunt; de klem sluit op geen PE-knooppunt van een locatie aan
     .title = Railverbinding op een klem die geen PE is

@@ -176,6 +176,9 @@ impl Rule for BridgeWithoutPart {
             .filter(|(_, s, g)| *s == strip && g.part.is_none())
             .map(|(label, _, g)| {
                 let tag = full_tag(q, strip, ew_derive::text::record_name(Kind::Device));
+                // A bridge that passes a terminal is named by what it joins and passes ("1 and 3, over 2").
+                let (head, _, passed) = ew_derive::bridge_designations(q, &g.terminals, &g.passed);
+                let over = if passed.is_empty() { "no" } else { "yes" };
                 Finding::new(
                     &BRIDGE_WITHOUT_PART,
                     [Target::new(Kind::Device, strip)],
@@ -186,6 +189,9 @@ impl Rule for BridgeWithoutPart {
                 .arg("strip", tag)
                 .arg("first", designation(g.terminals.first()))
                 .arg("last", designation(g.terminals.last()))
+                .arg("over", over)
+                .arg("head", head)
+                .arg("passed", passed)
             })
             .collect()
     }
