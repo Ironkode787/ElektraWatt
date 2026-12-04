@@ -79,7 +79,26 @@ impl App {
         if !overlay && self.panel_keys(ctx, events) {
             return true;
         }
-        dialog_open || picker_open || (ctx.text_edit_focused() && !palette_open)
+        dialog_open
+            || picker_open
+            || (ctx.text_edit_focused() && !palette_open)
+            || self.parts_widget_keys(ctx)
+    }
+
+    /// Whether a widget of Parts has the keys and a key that moves in it or presses it is pressed (an arrow, Enter,
+    /// Space, without a modifier): a choice list's list takes Arrow Down and Enter as its own (doc 16a §6.13), where
+    /// the page behind Parts, which keeps the window's focus, moved its cursor. Its shortcuts (Shift+I) still run.
+    fn parts_widget_keys(&self, ctx: &egui::Context) -> bool {
+        use egui::Key as K;
+        self.shell.parts_place().is_some()
+            && ctx.memory(|m| m.focused().is_some())
+            && ctx.input(|i| {
+                i.events.iter().any(|e| {
+                    matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. }
+                        if modifiers.is_none()
+                            && matches!(key, K::ArrowDown | K::ArrowUp | K::ArrowLeft | K::ArrowRight | K::Enter | K::Space))
+                })
+            })
     }
 
     /// The chords of the supply marks' Potential panel (the keymap's `supply_panel` context) while it is open and no

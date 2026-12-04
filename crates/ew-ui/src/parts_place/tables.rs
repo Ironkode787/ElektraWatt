@@ -72,7 +72,7 @@ pub(super) fn table_cell_scaled(
                     .width(t.size_control * 5.0 * scale),
                 |ui| {
                     for c in &choices {
-                        if ui.selectable_label(c == text, words(c)).clicked() {
+                        if crate::components::choice_row(ui, c == text, words(c)).clicked() {
                             picked = Some(c.clone());
                         }
                     }

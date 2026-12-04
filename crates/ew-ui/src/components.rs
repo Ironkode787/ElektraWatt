@@ -220,8 +220,9 @@ pub(crate) fn icon_atom(id: IconId, size: f32, colour: Option<Rgba>, stroke: f32
 /// says whether the list shows (egui 0.37 does not). Closed with the keys, Arrow Down (or Alt+Arrow Down) opens its
 /// list, as a person expects of a closed list, and the up and down arrows stay with it rather than moving the keys to
 /// the field below. Its list is as high as the window's room above or below it, whichever is more, so that every
-/// choice shows where there is room (egui's 200 px hid the choices after the sixth, a door cut-out among them). The
-/// caller names it (`labelled_by`) and rings its focus where its form does.
+/// choice shows where there is room (egui's 200 px hid the choices after the sixth, a door cut-out among them).
+/// Opened by a click or a key it takes the keys, at its row of the value ([`choice_row`]), so that Arrow Down moves to
+/// the next choice and Enter takes it. The caller names it (`labelled_by`) and rings its focus where its form does.
 pub(crate) fn choice<R>(
     ui: &mut Ui,
     combo: egui::ComboBox,
@@ -237,6 +238,15 @@ pub(crate) fn choice<R>(
         .show_ui(ui, list);
     let id = shown.response.id;
     let open = egui::ComboBox::is_open(ui.ctx(), id);
+    let was = ui
+        .ctx()
+        .data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<bool>(id.with(OPEN)), open));
+    if open && !was {
+        // Just opened: the keys go into its list, at its row of the value.
+        shown.response.request_focus();
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(egui::Id::new(JUST_OPENED), ()));
+    }
     if shown.response.has_focus() {
         // Open, the arrows go on into its rows as egui moves the keys.
         ui.memory_mut(|m| {
@@ -260,6 +270,30 @@ pub(crate) fn choice<R>(
     }
     ui.ctx().accesskit_node_builder(id, |n| n.set_expanded(open));
     shown
+}
+
+/// The memory key of whether a choice list showed its list in the last frame (under its ID).
+const OPEN: &str = "choice-open";
+
+/// The memory key of a choice list whose list has just opened: its row of the value takes the keys.
+const JUST_OPENED: &str = "choice-just-opened";
+
+/// A row of a choice list's list ([`choice`]): `text`, marked when `selected`. When the list has just opened, the row
+/// of the value takes the keys and is scrolled to, so that Arrow Down moves to the next choice and Enter takes the one
+/// that has the keys, as in a closed list of a desktop program (doc 16a §6.13); a list without the value's row leaves
+/// the keys with its field, whose Arrow Down goes to the first row.
+pub(crate) fn choice_row(ui: &mut Ui, selected: bool, text: impl Into<egui::WidgetText>) -> Response {
+    let r = ui.selectable_label(selected, text);
+    if selected
+        && ui
+            .ctx()
+            .data_mut(|d| d.remove_temp::<()>(egui::Id::new(JUST_OPENED)))
+            .is_some()
+    {
+        r.request_focus();
+        r.scroll_to_me(Some(egui::Align::Center));
+    }
+    r
 }
 
 /// Paints doc 16a §6.13's `chevron-down` (16 px, `color.text.secondary`) as a combo box's icon, in place of egui's

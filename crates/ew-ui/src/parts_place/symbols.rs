@@ -135,7 +135,7 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                                     edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                                 let choices = open.piece_choices(i);
                                 for (k, w) in &choices {
-                                    if ui.selectable_label(*k == row.what, w).clicked() {
+                                    if crate::components::choice_row(ui, *k == row.what, w).clicked() {
                                         picked = Some(k.clone());
                                     }
                                 }
@@ -237,7 +237,7 @@ pub(super) fn piece_symbol_cell(
             .width(t.size_control * 7.0),
         |ui| {
             for (a, _) in choices {
-                if ui.selectable_label(a == chosen, words(a)).clicked() {
+                if crate::components::choice_row(ui, a == chosen, words(a)).clicked() {
                     picked = Some(Event::Action(
                         "parts.field",
                         json!({ "field": format!("pieces[{i}].symbol"), "value": a }),

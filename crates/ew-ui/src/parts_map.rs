@@ -111,7 +111,7 @@ fn report_row(ui: &mut egui::Ui, target: ReportTarget, events: &mut Vec<Event>) 
                     (ReportTarget::Devices, "devices"),
                     (ReportTarget::Connections, "connections"),
                 ] {
-                    if ui.selectable_label(x == target, words(x)).clicked() {
+                    if crate::components::choice_row(ui, x == target, words(x)).clicked() {
                         events.push(Event::Action("parts.map", json!({ "target": id })));
                     }
                 }
@@ -281,19 +281,21 @@ pub(crate) fn columns(ui: &mut egui::Ui, map: &PartsMap, rows: f32, events: &mut
                                         .width(combo)
                                         .truncate(),
                                     |ui| {
-                                        if ui.selectable_label(c.member.is_none(), none).clicked() {
+                                        if crate::components::choice_row(ui, c.member.is_none(), none)
+                                            .clicked()
+                                        {
                                             events.push(Event::Action(
                                                 "parts.map",
                                                 json!({"column": c.header, "member": ""}),
                                             ));
                                         }
                                         for m in &choices {
-                                            if ui
-                                                .selectable_label(
-                                                    c.member.as_deref() == Some(m.as_str()),
-                                                    map.member_words(m, &c.header),
-                                                )
-                                                .clicked()
+                                            if crate::components::choice_row(
+                                                ui,
+                                                c.member.as_deref() == Some(m.as_str()),
+                                                map.member_words(m, &c.header),
+                                            )
+                                            .clicked()
                                             {
                                                 events.push(Event::Action(
                                                     "parts.map",

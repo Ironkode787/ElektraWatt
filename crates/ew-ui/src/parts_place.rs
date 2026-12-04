@@ -761,7 +761,7 @@ pub(super) fn part_picker(
         egui::ComboBox::from_id_salt(("parts-choose", field)).selected_text(label),
         |ui| {
             for (number, words) in open.offers(field) {
-                if ui.selectable_label(false, words).clicked() {
+                if crate::components::choice_row(ui, false, words).clicked() {
                     picked = Some(number.clone());
                 }
             }
@@ -889,20 +889,23 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                     ui,
                     egui::ComboBox::from_id_salt("parts-kind").selected_text(kind),
                     |ui| {
-                        if ui
-                            .selectable_label(
-                                place.kind.is_none(),
-                                strings::text(key!("parts-filter-kind-all")),
-                            )
-                            .clicked()
+                        if crate::components::choice_row(
+                            ui,
+                            place.kind.is_none(),
+                            strings::text(key!("parts-filter-kind-all")),
+                        )
+                        .clicked()
                         {
                             picked = Some("all".to_owned());
                         }
                         for k in ew_viewmodel::shell::part_dialog::part_kinds() {
                             let word = ew_viewmodel::shell::part_dialog::part_kind_word(&k);
-                            if ui
-                                .selectable_label(place.kind.as_deref() == Some(k.as_str()), word)
-                                .clicked()
+                            if crate::components::choice_row(
+                                ui,
+                                place.kind.as_deref() == Some(k.as_str()),
+                                word,
+                            )
+                            .clicked()
                             {
                                 picked = Some(k);
                             }
@@ -925,17 +928,18 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                     ui,
                     egui::ComboBox::from_id_salt("parts-maker").selected_text(maker),
                     |ui| {
-                        if ui
-                            .selectable_label(
-                                place.maker.is_none(),
-                                strings::text(key!("parts-filter-maker-all")),
-                            )
-                            .clicked()
+                        if crate::components::choice_row(
+                            ui,
+                            place.maker.is_none(),
+                            strings::text(key!("parts-filter-maker-all")),
+                        )
+                        .clicked()
                         {
                             picked = Some("all".to_owned());
                         }
                         for m in &place.makers {
-                            if ui.selectable_label(place.maker.as_ref() == Some(m), m).clicked() {
+                            if crate::components::choice_row(ui, place.maker.as_ref() == Some(m), m).clicked()
+                            {
                                 picked = Some(m.clone());
                             }
                         }
@@ -2152,7 +2156,7 @@ fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, events: &mut V
                         .width(t.size_control * 5.0),
                     |ui| {
                         for r in &roles {
-                            if ui.selectable_label(*r == pin.role, role_words(r)).clicked() {
+                            if crate::components::choice_row(ui, *r == pin.role, role_words(r)).clicked() {
                                 picked = Some(r.clone());
                             }
                         }
@@ -2666,7 +2670,9 @@ fn bus_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, just_opened: bo
                                     .width(cell),
                                 |ui| {
                                     for c in &choices {
-                                        if ui.selectable_label(c == value, bus_choice(m, c)).clicked() {
+                                        if crate::components::choice_row(ui, c == value, bus_choice(m, c))
+                                            .clicked()
+                                        {
                                             picked = Some(c.clone());
                                         }
                                     }

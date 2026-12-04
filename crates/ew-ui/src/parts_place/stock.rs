@@ -204,7 +204,7 @@ fn offers(ui: &mut Ui, shell: &ShellModel, kind: &str, picked: &mut Option<Strin
             o.offer.manufacturer,
             ew_viewmodel::shell::parts_place::lives_word(&o.lives)
         );
-        if ui.selectable_label(false, words).clicked() {
+        if crate::components::choice_row(ui, false, words).clicked() {
             *picked = Some(o.param());
         }
     }

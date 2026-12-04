@@ -235,7 +235,7 @@ pub(crate) fn choice(
                 .width(ui.available_width()),
             |ui| {
                 for c in choices {
-                    if ui.selectable_label(c == value, word(c)).clicked() {
+                    if crate::components::choice_row(ui, c == value, word(c)).clicked() {
                         picked = Some(c.clone());
                     }
                 }
