@@ -120,3 +120,53 @@ fn a_value_typed_equal_to_the_parts_follows_a_later_part_change() {
     );
     assert_eq!(row(&s, "rated_current"), Some(("16 A".to_owned(), false)));
 }
+
+/// The same text typed in a part's field in Parts and in a device's row reads by the one rule: a value with its
+/// declared unit is read in it with k before the unit (7.5 kW is 7500 W in both), and a value of another unit is
+/// refused in the same words.
+#[test]
+fn a_devices_row_reads_a_value_as_the_parts_field_does() {
+    let mut s = common::sample();
+    let (copy, doc) = common::own_breaker(&s, "10");
+    let f1 = s.resolve_reference("tag:-102F1").expect("-102F1").to_string();
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [f1], "path": "parts",
+               "value": [{"part": {"copy": copy}, "qty": "1"}], "copies": [doc]}),
+    );
+    let mut d = s.new_part_draft().expect("a new part");
+    for (f, v) in [("manufacturer", "Acme"), ("part_number", "OWN-P-1")] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    // Read: the device's row and the part Parts saves hold the same value.
+    s.set_draft_field(&mut d, "tech:power", "7.5 kW").expect("7.5 kW in Parts");
+    let cmd = typed(&s, "power", "7.5 kW").expect("7.5 kW in the device's row");
+    common::run_cmd(&mut s, &cmd.name, cmd.params);
+    assert_eq!(row(&s, "power"), Some(("7500 W".to_owned(), true)));
+    let made = s.new_part_command(&d).expect("the part saves");
+    let part = made.command.params.to_string();
+    assert!(
+        part.contains(r#""unit":"W","value":"7500""#) || part.contains(r#""value":"7500","unit":"W""#),
+        "Parts reads 7500 W: {part}"
+    );
+    // Refused: in the same words at both places.
+    let ew_api::PartDraftError::Field(m) = s
+        .set_draft_field(&mut d, "tech:power", "7.5 kg")
+        .expect_err("refused in Parts")
+    else {
+        panic!("a field's message")
+    };
+    let Err(ew_api::output::LayoutEditError::Refused(t)) = typed(&s, "power", "7.5 kg") else {
+        panic!("refused in the device's row")
+    };
+    assert_eq!(t.key(), m.key);
+    assert_eq!(
+        t.args().iter().map(ToString::to_string).collect::<Vec<_>>(),
+        m.args
+    );
+    // Read by that rule, then compared with the part's: 10000 mA where the part says 10 A is the part's value.
+    let cmd = typed(&s, "rated_current", "10000 mA").expect("10000 mA reads");
+    common::run_cmd(&mut s, &cmd.name, cmd.params);
+    assert_eq!(row(&s, "rated_current"), Some(("10 A".to_owned(), false)));
+}

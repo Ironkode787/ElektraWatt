@@ -20,6 +20,7 @@ use super::fluid_rows::{fluid_port_rows, source_medium_row};
 use super::sections::{Built, derived, merge};
 use super::{Provenance, RowAction, RowValue, device_tag_text, folio_of, main_location, tag_provenance};
 use crate::Session;
+use crate::part_editor::tech_text;
 use crate::output::fields::{Category, EditRoute, FieldType};
 
 /// The part use of `device` whose part has variants (its first), with its index and the part copy.
@@ -209,18 +210,6 @@ pub(crate) fn variant_options(part: &ew_schema::Part) -> Vec<String> {
         .collect()
 }
 
-/// The text of a technical value as its row shows it: a number with its unit's symbol (`16 A`), a word as it is.
-fn tech_text(value: &ew_schema::TechVal) -> String {
-    match value {
-        ew_schema::TechVal::Quantity(q) => match q.unit.symbol() {
-            "" => q.value.to_string(),
-            symbol => format!("{} {symbol}", q.value),
-        },
-        ew_schema::TechVal::Ident(i) => i.as_str().to_owned(),
-        ew_schema::TechVal::Unknown(v) => v.to_string(),
-    }
-}
-
 /// The technical rows of `device` (`device/derived.tech.<key>`), see [`Session::derived_rows_of_device`].
 fn tech_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
     let Some(dev) = q.devices().get(device) else {
@@ -306,12 +295,11 @@ pub(crate) fn tech_data_with(
     };
     let mut list: Vec<ew_schema::TechValue> = dev.tech_data.iter().cloned().collect();
     let at = list.iter().position(|t| t.key.as_str() == key);
-    let value = match text {
+    // Read by the one rule of a part's field in Parts (`Session::tech_value`), then compared with the part's: 7.5 kW
+    // typed where the part says 7500 W is the part's value.
+    let value = match text.trim() {
         "" => None,
-        typed => Some(
-            s.read_tech_value(typed)
-                .map_err(|why| text!("refusal-tech-value", typed.to_owned(), why))?,
-        ),
+        typed => Some(s.tech_value(key, typed).map_err(|why| why.text(typed))?),
     };
     let of_part = ew_derive::main_part(q, device).and_then(|p| {
         p.item

@@ -712,6 +712,33 @@ pub(crate) fn message(field: &str, key: &'static str, args: &[&str]) -> DraftMes
     }
 }
 
+/// Why the text of a technical value does not read ([`Session::tech_value`]).
+pub(crate) enum TechRefusal {
+    /// The value is given in this unit and the text is no value in it.
+    NotIn(&'static str),
+    /// Why the text reads as neither a number with its unit nor a word.
+    Unread(String),
+}
+
+impl TechRefusal {
+    /// The refusal of `t` typed for value `key` at its field in Parts.
+    pub(crate) fn message(self, key: &str, t: &str) -> DraftMessage {
+        let field = format!("tech:{key}");
+        match self {
+            TechRefusal::NotIn(unit) => message(&field, key!("error-part-tech-unit"), &[t, unit]),
+            TechRefusal::Unread(why) => message(&field, key!("error-part-tech-value"), &[key, &why]),
+        }
+    }
+
+    /// The refusal of `t` typed in a device's row in Properties: a wrong unit in the words Parts uses.
+    pub(crate) fn text(self, t: &str) -> crate::Text {
+        match self {
+            TechRefusal::NotIn(unit) => text!("error-part-tech-unit", t.to_owned(), unit),
+            TechRefusal::Unread(why) => text!("refusal-tech-value", t.to_owned(), why),
+        }
+    }
+}
+
 fn unit_word(u: &OrderUnit) -> String {
     serde_json::to_value(u)
         .ok()
@@ -1180,25 +1207,26 @@ impl Session {
                 draft.tech.sort_by(|a, b| a.0.cmp(&b.0));
             }
         }
-        self.tech_value(key, t).map(|_| ())
+        self.tech_value(key, t)
+            .map(|_| ())
+            .map_err(|why| why.message(key, t))
     }
 
-    /// A technical value's text as its JSON form: a named value in its declared unit ([`Session::tech_in_unit`]),
-    /// another a quantity with its unit or an identifier.
-    fn tech_value(&self, key: &str, t: &str) -> Result<TechVal, DraftMessage> {
+    /// Technical value `key` typed as `t`, the one rule of a part's field in Parts and a device's row in Properties
+    /// (doc 07 §2.5): a value with a declared unit ([`crate::part_rows::unit_of`]) in that unit
+    /// ([`Session::tech_in_unit`]), another a quantity with its unit or an identifier.
+    pub(crate) fn tech_value(&self, key: &str, t: &str) -> Result<TechVal, TechRefusal> {
         let t = t.trim();
-        let field = format!("tech:{key}");
-        if let Some(unit) = crate::part_rows::unit_of(&field) {
-            return self.tech_in_unit(&field, unit, t);
+        match crate::part_rows::unit_of(&format!("tech:{key}")) {
+            Some(unit) => self.tech_in_unit(unit, t).ok_or(TechRefusal::NotIn(unit)),
+            None => self.read_tech_value(t).map_err(TechRefusal::Unread),
         }
-        self.read_tech_value(t)
-            .map_err(|why| message(&field, key!("error-part-tech-value"), &[key, &why]))
     }
 
-    /// A technical value as a person types it, the one rule of a part's and a device's (doc 07 §2.5): a text that
-    /// starts with a digit a number with its unit by the property grid's quantity rule (`16 A`, `0.75 mm²`), any
-    /// other a word (`C`); `Err` with why it does not read.
-    pub(crate) fn read_tech_value(&self, t: &str) -> Result<TechVal, String> {
+    /// A technical value without a declared unit as a person types it: a text that starts with a digit a number with
+    /// its unit by the property grid's quantity rule (`16 A`, `0.75 mm²`), any other a word (`C`); `Err` with why it
+    /// does not read.
+    fn read_tech_value(&self, t: &str) -> Result<TechVal, String> {
         if t.starts_with(|c: char| c.is_ascii_digit()) {
             let parsed = self.parse_quantity_text(t).map_err(|e| match e {
                 InputError::Invalid(m) => m.to_string(),
@@ -1220,9 +1248,8 @@ impl Session {
 
     /// A technical value given in `unit` (`W`): its number, with the unit after it or without, and k, M or m before the
     /// unit (7.5 kW is 7500 W, 500 mA is 0.5 A); another unit, or a number the unit cannot hold to the thousandth, is
-    /// refused in words that name the unit.
-    fn tech_in_unit(&self, field: &str, unit: &str, t: &str) -> Result<TechVal, DraftMessage> {
-        let refuse = || message(field, key!("error-part-tech-unit"), &[t, unit]);
+    /// refused (`None`; [`TechRefusal::NotIn`] words it).
+    fn tech_in_unit(&self, unit: &str, t: &str) -> Option<TechVal> {
         let number = t.strip_suffix(unit).unwrap_or(t).trim_end();
         let (number, scale) = match number.char_indices().last() {
             Some((i, 'k')) => (&number[..i], 1_000_i64),
@@ -1232,26 +1259,26 @@ impl Session {
         };
         let number = number.trim();
         if !number.starts_with(|c: char| c.is_ascii_digit()) {
-            return Err(refuse());
+            return None;
         }
         let parsed = self
             .parse_quantity_text(&format!("{number} {unit}"))
-            .map_err(|_| refuse())?;
-        let mut q: ew_schema::Quantity = serde_json::from_value(parsed).map_err(|_| refuse())?;
+            .ok()?;
+        let mut q: ew_schema::Quantity = serde_json::from_value(parsed).ok()?;
         if q.unit.symbol() != unit {
-            return Err(refuse());
+            return None;
         }
         q.value.0 = match scale {
-            s if s > 0 => q.value.0.checked_mul(s).ok_or_else(refuse)?,
+            s if s > 0 => q.value.0.checked_mul(s)?,
             s => {
                 let d = -s;
                 if q.value.0 % d != 0 {
-                    return Err(refuse());
+                    return None;
                 }
                 q.value.0 / d
             }
         };
-        Ok(TechVal::Quantity(q))
+        Some(TechVal::Quantity(q))
     }
 
     /// The draft's part item and the manufacturer documents it needs; the first message of a field that does not
@@ -1332,7 +1359,9 @@ impl Session {
         }
         let mut tech: Vec<TechValue> = Vec::new();
         for (k, v) in &draft.tech {
-            let value = self.tech_value(k, v).map_err(PartDraftError::Field)?;
+            let value = self
+                .tech_value(k, v)
+                .map_err(|why| PartDraftError::Field(why.message(k, v.trim())))?;
             let key = Ident::from_input(k).expect("checked");
             // keep a value's unknown members, and its own unit (20 mA, not 0.02 A), when its text is unchanged
             match draft.original.tech_data.iter().find(|t| t.key == key) {

@@ -1364,6 +1364,9 @@ choice-surface-feature-derived-kind-gland = Gland
 choice-surface-feature-derived-kind-rect = Rectangular cut-out
 choice-part-mech-front-shape-rectangle = Rectangle
 choice-part-mech-front-shape-round = Round
+# How a part mounts, in words that stand beside "Not given" in its list.
+choice-part-mech-mount-kind-door-cutout = In a door cut-out
+choice-part-mech-mount-kind-none = Not mounted
 field-part-mech-holes-item-hole-kind = Kind
 field-part-mech-holes-item-hole-size = Size
 choice-part-mech-holes-item-hole-kind-round = Hole

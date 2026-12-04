@@ -1354,6 +1354,9 @@ choice-surface-feature-derived-kind-gland = Wartel
 choice-surface-feature-derived-kind-rect = Rechthoekige uitsparing
 choice-part-mech-front-shape-rectangle = Rechthoek
 choice-part-mech-front-shape-round = Rond
+# Hoe een artikel gemonteerd wordt, in woorden die naast "Niet opgegeven" in zijn lijst staan.
+choice-part-mech-mount-kind-door-cutout = In een deuruitsparing
+choice-part-mech-mount-kind-none = Niet gemonteerd
 field-part-mech-holes-item-hole-kind = Soort
 field-part-mech-holes-item-hole-size = Grootte
 choice-part-mech-holes-item-hole-kind-round = Gat
