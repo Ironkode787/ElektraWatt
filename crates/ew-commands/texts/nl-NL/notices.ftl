@@ -147,6 +147,7 @@ notice-fixing-choices-dropped = { $p1 } verplaatste of weggelaten gaten op { $p0
 notice-styles-bus-symbols = bussymbolen in de nieuwe tekstgrootten getekend: { $p0 }, op { $p1 }; buslijnen die hun aansluitingen volgen: { $p2 }
 notice-assign-bus-socket-gone = het nieuwe artikel heeft geen aansluiting voor de buslijn bij { $p0 }: die eindigt waar hij was; verbind hem met een aansluiting
 notice-part-wires = met het nieuwe artikel wordt { $p1 } { $p2 } op draden { $p0 }: de nominale stroom van een artikel bepaalt de doorsnede van de draden die het beveiligt, en zijn aansluitingen bepalen het soort van hun potentiaal
+notice-rating-wires = met de nieuwe waarde wordt { $p1 } { $p2 } op draden { $p0 }: de nominale stroom van een apparaat bepaalt de doorsnede van de draden die het beveiligt
 notice-part-wires-more = nog { $p0 }
 notice-library-update-pins-by-position = { $p0 }: { $p1 } (gekoppeld op hun plaats tussen de aansluitingen)
 notice-library-update-pins-kept = Wat op een hernoemde aansluiting is aangesloten, blijft aangesloten.

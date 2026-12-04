@@ -148,6 +148,7 @@ notice-fixing-choices-dropped = { $p1 } holes moved or left out on { $p0 } are r
 notice-styles-bus-symbols = bus symbols drawn in the new text sizes: { $p0 }, on { $p1 }; bus lines that follow their sockets: { $p2 }
 notice-assign-bus-socket-gone = the new part has no socket for the bus line at { $p0 }: it ends where it was; connect it to a socket
 notice-part-wires = with the new part, { $p1 } becomes { $p2 } on wires { $p0 }: a part's rating sizes the wires it protects, and its pins type their potentials
+notice-rating-wires = with the new value, { $p1 } becomes { $p2 } on wires { $p0 }: a device's rating sizes the wires it protects
 notice-part-wires-more = { $p0 } more
 notice-library-update-pins-by-position = { $p0 }: { $p1 } (matched by their place among the pins)
 notice-library-update-pins-kept = What is connected to a renamed pin stays connected.

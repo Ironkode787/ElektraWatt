@@ -315,7 +315,7 @@ impl Command for AssignPart {
                 crate::words::comma_list(ends)
             ));
         }
-        outcome.notices.extend(restyled_wires(tx)?);
+        outcome.notices.extend(restyled_wires(tx, true)?);
         Ok(outcome)
     }
 }
@@ -327,8 +327,9 @@ const NAMED_WIRES: usize = 6;
 /// DBU becomes 1 mm² DBU on wires 102.1, 102.2 and 102.3"), in the order of the change's words. A part's rating sizes
 /// the wires it protects and its pins' roles type their potentials (doc 08 §4.2), so a part change restyles wires it
 /// does not touch, and the lists' wire rows and ferrules with them: said where the part changes (`part.assign`, a
-/// device's parts set in Properties). A wire is named by its wire number.
-pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>) -> Result<Vec<ew_l10n::Text>, CmdError> {
+/// device's parts set in Properties, `part.edit_copy`, `library.update`) with `by_part`, and where a device's own
+/// technical value changes (its Rated current typed in Properties) without. A wire is named by its wire number.
+pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Vec<ew_l10n::Text>, CmdError> {
     use std::collections::BTreeMap;
     let looks = |q: &ew_derive::Q| -> BTreeMap<Id<ew_schema::Connection>, String> {
         let mut out = BTreeMap::new();
@@ -380,7 +381,12 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>) -> Result<Vec<ew_l10n::Text
             if more > 0 {
                 named.push(text!("notice-part-wires-more", more.to_string()).into());
             }
-            text!("notice-part-wires", crate::words::and_list(named), was, now)
+            let wires = crate::words::and_list(named);
+            if by_part {
+                text!("notice-part-wires", wires, was, now)
+            } else {
+                text!("notice-rating-wires", wires, was, now)
+            }
         })
         .collect())
 }

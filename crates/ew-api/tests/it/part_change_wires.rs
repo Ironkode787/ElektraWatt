@@ -50,6 +50,36 @@ fn a_breaker_of_another_rating_names_the_wires_it_resizes() {
     );
 }
 
+/// A device's own rated current, typed in its Rated current row in Properties, sizes the wires as a part's does: the
+/// change names them too.
+#[test]
+fn a_rating_typed_on_the_device_names_the_wires_it_resizes() {
+    let mut s = common::sample();
+    let f1 = s.resolve_reference("tag:-102F1").expect("-102F1");
+    let cmd = s
+        .layout_edit(&ew_api::output::LayoutEdit {
+            kind: "device".into(),
+            target: f1,
+            others: Vec::new(),
+            row: "derived.tech.rated_current".into(),
+            text: "10 A".into(),
+        })
+        .expect("10 A reads");
+    let preview = s.preview(&cmd).expect("the value previews");
+    let notices: Vec<String> = preview
+        .outcome()
+        .notices
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    let resized: Vec<&String> = notices
+        .iter()
+        .filter(|n| n.starts_with("with the new value, 2.5 mm²"))
+        .collect();
+    assert_eq!(resized.len(), 1, "{notices:#?}");
+    assert!(resized[0].contains(" on wires 102."), "{notices:#?}");
+}
+
 #[test]
 fn a_breaker_of_the_same_rating_says_nothing_of_wires() {
     let mut s = common::sample();

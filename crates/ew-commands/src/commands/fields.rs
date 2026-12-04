@@ -371,8 +371,8 @@ impl Command for SetFields {
         follow_cable_marks(tx, std::slice::from_ref(self))?;
         cores_follow_parts(tx, std::slice::from_ref(self))?;
         let mut out = Outcome::default();
-        if sets_parts(self) {
-            out.notices = crate::commands::assign::restyled_wires(tx)?;
+        if let Some(by_part) = restyles(std::slice::from_ref(self)) {
+            out.notices = crate::commands::assign::restyled_wires(tx, by_part)?;
         }
         Ok(out)
     }
@@ -382,6 +382,18 @@ impl Command for SetFields {
 fn sets_parts(e: &SetFields) -> bool {
     e.kind == KindName::Device
         && (e.path == "parts" || (e.path.starts_with("parts[") && e.path.ends_with("].part")))
+}
+
+/// Whether `edits` can restyle wires, and if so whether by a part (else by a technical value): a device's parts or its
+/// own technical data set, whose rating sizes the wires it protects (doc 08 §4.2).
+fn restyles(edits: &[SetFields]) -> Option<bool> {
+    if edits.iter().any(sets_parts) {
+        return Some(true);
+    }
+    edits
+        .iter()
+        .any(|e| e.kind == KindName::Device && e.path.starts_with("tech_data"))
+        .then_some(false)
 }
 
 /// A page of `targets` whose kind this command moves away from `panel_layout` (judged on the
@@ -1148,8 +1160,8 @@ impl Command for SetManyFields {
         follow_cable_marks(tx, &self.edits)?;
         cores_follow_parts(tx, &self.edits)?;
         let mut out = Outcome::default();
-        if self.edits.iter().any(sets_parts) {
-            out.notices = crate::commands::assign::restyled_wires(tx)?;
+        if let Some(by_part) = restyles(&self.edits) {
+            out.notices = crate::commands::assign::restyled_wires(tx, by_part)?;
         }
         Ok(out)
     }
