@@ -2572,6 +2572,10 @@ pub enum RowMenuItem {
     RenameField,
     /// Remove on a field of the project's own: `field.remove`.
     RemoveField,
+    /// Bridge terminals on a terminal's Bridge row, where the selected terminals take a bridge: `strip.bridge`.
+    BridgeTerminals,
+    /// Take out of the bridge on a terminal's Bridge row, where a selected terminal is in one: `strip.unbridge`.
+    TakeOutOfBridge,
 }
 
 /// What an entry of the row's actions menu does, its tooltip, where its label does not say it (Make variable read as the
@@ -2600,6 +2604,8 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
         RowMenuItem::NextFreeAddress => strings::text(key!("props-action-next-free-address")),
         RowMenuItem::RenameField => strings::text(key!("action-field-rename")),
         RowMenuItem::RemoveField => strings::text(key!("action-field-remove")),
+        RowMenuItem::BridgeTerminals => strings::text(key!("action-strip-bridge")),
+        RowMenuItem::TakeOutOfBridge => strings::text(key!("action-strip-unbridge")),
     }
 }
 

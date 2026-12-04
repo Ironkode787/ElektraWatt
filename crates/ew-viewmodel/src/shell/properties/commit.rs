@@ -1163,6 +1163,8 @@ impl ShellModel {
                     self.act_cp_unused(&params)
                 }
                 RowMenuItem::FunctionOverPath => self.dispatch("text.function_over_path", &Value::Null),
+                RowMenuItem::BridgeTerminals => self.dispatch("strip.bridge", &Value::Null),
+                RowMenuItem::TakeOutOfBridge => self.dispatch("strip.unbridge", &Value::Null),
                 RowMenuItem::NextFreeAddress => {
                     let port = self
                         .props_find(&row)

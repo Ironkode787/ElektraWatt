@@ -460,6 +460,7 @@ field-device-derived-main-location = Hoofdlocatie
 field-device-derived-position = Ventielplaats
 field-device-derived-valve-positions = Ventielplaatsen
 field-device-derived-printed-label = Gedrukt label
+field-device-derived-bridge = Brug
 field-connection-derived-from-end = Afwerking van
 field-connection-derived-from-marker = Merker van
 field-connection-derived-from-part = Artikel van
@@ -919,6 +920,7 @@ field-help-device-derived-main-location = Waar het hoofdsymbool van het apparaat
 field-help-device-derived-position = De plaats van het ventiel op zijn ventieleiland. Typ een andere vrije plaats om het daarheen te verplaatsen; een ventiel dat in het kader van het eiland wordt geplaatst, krijgt de volgende vrije plaats.
 field-help-device-derived-medium = Het medium dat deze bron levert en waar het bepaald is. Een keuze bepaalt het aan de poort van de bron, voor elke slang die het bereikt; Nieuw medium… maakt er eerst een.
 field-help-device-derived-printed-label = De tekst die het apparaat naast het kenmerk afdrukt.
+field-help-device-derived-bridge = De brug die de klem verbindt, met wat hij verbindt en overslaat. Het menu heeft Klemmen bruggen en Uit de brug halen.
 field-help-device-derived-group = De groep van de klem op de klemmenstrook. Een opschrift hier typen geeft de groep een naam.
 field-help-device-derived-structure-function = De functiecodering (=) die het kenmerk gebruikt: op het apparaat ingesteld, anders overgenomen van de pagina of een structuurkader.
 field-help-device-derived-structure-location = De plaatscodering (+) die het kenmerk gebruikt: op het apparaat ingesteld, anders overgenomen van de pagina of een structuurkader.

@@ -727,6 +727,15 @@ impl ShellModel {
                 self.go_to(kind, wire, &mut out);
             }
             (NavKind::Pages, NavRole::Page, _) => self.page_row_fits(&node.key, &mut out),
+            // A terminal's row of the Terminal strips table (it selected the terminal, and a marked selection its
+            // terminals): the bridge entries the page's terminals offer, Swap sides, Properties.
+            (NavKind::Strips, NavRole::Terminal, Some(_)) => {
+                self.go_to(kind, Some(node), &mut out);
+                out.extend(self.menu_item("strip.bridge"));
+                out.extend(self.menu_item("strip.unbridge"));
+                out.extend(self.menu_item("terminal.swap_sides"));
+                out.extend(self.menu_item("props.focus"));
+            }
             // A group of the Devices list ("(none)" too): Location… for every device in it.
             // A valve's coil: its solenoid's entry and Go to the valve.
             (NavKind::Devices, NavRole::Function | NavRole::Location, record) => {

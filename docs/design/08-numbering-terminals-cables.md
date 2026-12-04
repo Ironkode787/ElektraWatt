@@ -341,9 +341,10 @@ joins those two and passes 2. It stands where a person looks for it:
 
 - in the menu of selected terminals, where its entry says what it will do ("Bridge terminals 1 and 3 (passes 2)");
 - in the menu of the Terminal button on the Draw tab, with Take out of the bridge, Spacing… and Edit strip;
-- as the Bridge row of a terminal's Properties, which reads "not bridged" with the entry beside it, or the bridge's
-  name with what it joins and passes ("BR3 · joins 1 and 3, passes 2");
-- in the Terminal strips table on marked rows: F2 on the Bridge cell, and the rows' menu.
+- as the Bridge row of the Properties of a terminal or of several: the bridge's name (BR3) with what it joins and
+  passes under it ("Joins 1 and 3, passes 2."), or "Not bridged."; the row's menu has Bridge terminals and Take out of
+  the bridge where they apply;
+- in the Terminal strips table: a terminal's row menu, with Take out of the bridge.
 
 Its message names what was made ("Bridged 1 and 3 of -X1022. The bridge passes 2.") with Undo and, while the bridge
 has no part, Choose bridge part…. Terminals that a bridge joins already are refused with the bridge named ("2 and 4

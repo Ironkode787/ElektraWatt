@@ -467,6 +467,7 @@ field-device-derived-main-location = Main location
 field-device-derived-position = Valve position
 field-device-derived-valve-positions = Valve positions
 field-device-derived-printed-label = Printed label
+field-device-derived-bridge = Bridge
 field-connection-derived-from-end = From end
 field-connection-derived-from-marker = From marker
 field-connection-derived-from-part = From part
@@ -929,6 +930,7 @@ field-help-device-derived-main-location = Where the device's main symbol stands:
 field-help-device-derived-position = The valve's place on its valve terminal. Type another free position to move it there; a valve placed inside the valve terminal's box takes the next free one.
 field-help-device-derived-medium = The medium this source supplies and where it is defined. Choose one to define it at the source's port, for every tube it reaches; New medium… makes one first.
 field-help-device-derived-printed-label = The text the device prints beside its tag.
+field-help-device-derived-bridge = The bridge the terminal is joined by, with what it joins and passes. Its menu has Bridge terminals and Take out of the bridge.
 field-help-device-derived-group = The group of the terminal on its strip. Typing a caption here names the group.
 field-help-device-derived-structure-function = The function (=) identifier the tag uses: set on the device, else taken from its page or a structure box.
 field-help-device-derived-structure-location = The location (+) identifier the tag uses: set on the device, else taken from its page or a structure box.

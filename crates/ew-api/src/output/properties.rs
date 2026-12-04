@@ -751,8 +751,57 @@ fn terminal_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut Vec<Buil
     });
     group.row.depth = depth;
     rows.push(group);
+    rows.push(bridge_row(q, cx, targets, depth));
     let at = at + 1;
     built.splice(at..at, rows);
+}
+
+/// The Bridge row of terminals (doc 08 §6.5): the label of the bridge each is joined by (`BR3`), and under it, where
+/// they share one, what it joins and passes ("Joins 1 and 3, passes 2"), or that none is bridged. Bridge terminals and
+/// Take out of the bridge are the row's menu (the window's).
+fn bridge_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], depth: u8) -> Built {
+    let groups = ew_derive::bridge_groups(q);
+    let of = |t: &Uuid| {
+        let t: Id<Device> = Id::from_uuid(*t);
+        groups.iter().find(|(_, _, g)| g.terminals.contains(&t))
+    };
+    let per: Vec<(Option<Value>, Provenance)> = targets
+        .iter()
+        .map(|t| {
+            (
+                of(t).map(|(label, _, _)| Value::String(label.clone())),
+                Provenance::Derived {
+                    via: text!("via-strip-bridges"),
+                },
+            )
+        })
+        .collect();
+    let (value, provenance) = merge(cx, &FieldType::Text, per);
+    let mut row = derived(DerivedRow {
+        kind: "device",
+        name: "bridge",
+        partner: None,
+        category: Category::Terminal,
+        ty: FieldType::Text,
+        value,
+        provenance,
+        actions: Vec::new(),
+    });
+    row.row.depth = depth;
+    let found: BTreeSet<Option<&String>> = targets.iter().map(|t| of(t).map(|(l, _, _)| l)).collect();
+    row.row.note = match found.into_iter().collect::<Vec<_>>().as_slice() {
+        [None] => Some(text!("props-bridge-none")),
+        [Some(label)] => groups.iter().find(|(l, _, _)| l == *label).map(|(_, _, g)| {
+            let (head, last, passed) = ew_derive::bridge_designations(q, &g.terminals, &g.passed);
+            if passed.is_empty() {
+                text!("props-bridge-joins", head, last)
+            } else {
+                text!("props-bridge-joins-passes", head, last, passed)
+            }
+        }),
+        _ => None,
+    };
+    row
 }
 
 /// The `template_entry` row of a function section: read-only, labelled "Part function", its value the

@@ -87,6 +87,16 @@ impl ShellModel {
             out.push(RowMenuItem::RenameField);
             out.push(RowMenuItem::RemoveField);
         }
+        // A terminal's Bridge row: Bridge terminals where the selected terminals take a bridge, Take out of the bridge
+        // where one of them is in a bridge (doc 08 §6.5).
+        if writable && row.key == "device/derived.bridge" {
+            if self.bridge_command().is_ok() {
+                out.push(RowMenuItem::BridgeTerminals);
+            }
+            if self.unbridge_commands().is_ok() {
+                out.push(RowMenuItem::TakeOutOfBridge);
+            }
+        }
         out
     }
 

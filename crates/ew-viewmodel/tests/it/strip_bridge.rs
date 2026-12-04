@@ -1313,3 +1313,87 @@ fn the_stub_at_a_wired_terminal_names_its_clamp_and_side() {
         .expect("a lettered clamp");
     assert_eq!(found, Some(vec![format!("{letter} \u{b7} field side")]));
 }
+
+/// The Bridge row of a terminal's Properties (doc 08 §6.5): -X1021:2 is in BR1, which joins 1 to 4; its menu takes it
+/// out of the bridge, after which the row says it is not bridged and BR1 passes it. With 1 and 2 selected the menu
+/// offers Bridge terminals. The Terminal strips table's row of a terminal has the same two entries.
+#[test]
+fn the_bridge_row_names_the_bridge_and_its_menu_changes_it() {
+    use ew_viewmodel::ew_api::output::RowValue;
+    use ew_viewmodel::properties::RowMenuItem;
+    const ROW: &str = "device/derived.bridge";
+    let tmp = Tmp::new("bridge-row");
+    let mut s = actual_size(&tmp, "102");
+    done(&mut s, "props.show", json!({"on": true}));
+    done(&mut s, "select.set", json!({ "refs": ["tag:-X1021:2"] }));
+    let row = |s: &ShellModel| {
+        s.properties()
+            .sheet()
+            .and_then(|sh| {
+                sh.sections
+                    .iter()
+                    .flat_map(|x| &x.rows)
+                    .find(|r| r.key == ROW)
+                    .cloned()
+            })
+            .expect("the Bridge row")
+    };
+    let r = row(&s);
+    assert!(
+        matches!(&r.value, RowValue::One { text, .. } if text == "BR1"),
+        "{:?}",
+        r.value
+    );
+    let note = r.note.as_ref().map(ew_viewmodel::strings::render);
+    assert_eq!(note.as_deref(), Some("Joins 1, 2, 3 and 4."));
+    let menu = s.row_menu(ROW);
+    assert!(
+        !menu.contains(&RowMenuItem::BridgeTerminals),
+        "one terminal takes no bridge: {menu:?}"
+    );
+    let at = menu
+        .iter()
+        .position(|i| *i == RowMenuItem::TakeOutOfBridge)
+        .unwrap_or_else(|| panic!("Take out of the bridge: {menu:?}"));
+    done(&mut s, "props.row", json!({"to": ROW}));
+    done(&mut s, "props.row_menu", json!({}));
+    done(&mut s, "props.choose", json!({"index": at}));
+    let r = row(&s);
+    assert!(!matches!(&r.value, RowValue::One { .. }), "{:?}", r.value);
+    let note = r
+        .note
+        .as_ref()
+        .map(ew_viewmodel::strings::render)
+        .unwrap_or_default();
+    assert!(note.starts_with("Not bridged."), "{note}");
+    done(&mut s, "select.set", json!({ "refs": ["tag:-X1021:1"] }));
+    let note = row(&s).note.as_ref().map(ew_viewmodel::strings::render);
+    assert_eq!(note.as_deref(), Some("Joins 1, 3 and 4, passes 2."));
+    done(
+        &mut s,
+        "select.set",
+        json!({ "refs": ["tag:-X1021:1", "tag:-X1021:2"] }),
+    );
+    assert!(s.row_menu(ROW).contains(&RowMenuItem::BridgeTerminals));
+    // The Terminal strips table's row of a terminal.
+    done(&mut s, "navigator.show", json!({"kind": "strips"}));
+    let node = {
+        let n = s
+            .nav(ew_viewmodel::navigators::NavKind::Strips)
+            .expect("the Terminal strips list");
+        let t = n.table().expect("its rows");
+        t.nodes
+            .iter()
+            .find(|n| n.role == ew_viewmodel::ew_api::output::NavRole::Terminal && n.label.contains('3'))
+            .cloned()
+            .expect("a terminal's row")
+    };
+    let ids: Vec<String> =
+        ew_viewmodel::command_bar::navigator_row_menu(&s, ew_viewmodel::navigators::NavKind::Strips, &node)
+            .into_iter()
+            .map(|i| i.id.to_string())
+            .collect();
+    for id in ["strip.bridge", "strip.unbridge"] {
+        assert!(ids.iter().any(|i| i == id), "{id} in {ids:?}");
+    }
+}
