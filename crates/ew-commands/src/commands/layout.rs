@@ -1855,7 +1855,9 @@ pub(crate) fn follow_device_parts(
         return Ok(changed);
     };
     let mount = |q: &Q, d: &Device, part: Option<&PartRef>| -> Option<MountKind> {
-        let copy = part.map(|r| r.copy).or_else(|| d.parts.first().map(|u| u.part.copy))?;
+        let copy = part
+            .map(|r| r.copy)
+            .or_else(|| d.parts.first().map(|u| u.part.copy))?;
         q.parts().get(copy)?.item.mech.as_ref()?.mount_kind.clone()
     };
     let mut writes: Vec<(Id<Placement>, Pose3)> = Vec::new();
@@ -1918,7 +1920,11 @@ pub(crate) fn follow_device_parts(
             s1: mine.s0 + ext_now.width,
             ..mine
         };
-        let rest: Vec<RailItem> = items.iter().filter(|i| i.placement != Some(p) && i.s0 >= mine.s0).copied().collect();
+        let rest: Vec<RailItem> = items
+            .iter()
+            .filter(|i| i.placement != Some(p) && i.s0 >= mine.s0)
+            .copied()
+            .collect();
         let moves = match cascade(grown, &rest, i128::MAX, true) {
             Ok(moves) => moves,
             Err(SnapError::Locked(Some(locked))) => {

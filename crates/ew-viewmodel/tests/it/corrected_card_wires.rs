@@ -138,7 +138,8 @@ fn a_wire_keeps_its_pin_when_the_pin_is_renamed() {
     );
     let said = save_asked(&mut s);
     assert!(
-        said.iter().any(|n| n.contains(&card) && n.contains("L+") && n.contains("24V")),
+        said.iter()
+            .any(|n| n.contains(&card) && n.contains("L+") && n.contains("24V")),
         "{said:?}"
     );
     done(&mut s, "page.goto", json!({"folio": "101"}));

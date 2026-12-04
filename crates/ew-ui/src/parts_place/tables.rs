@@ -110,7 +110,10 @@ pub(super) fn table_cell_scaled(
             let hint = RichText::new(mixed.unwrap_or_default())
                 .italics()
                 .color(t.text_disabled.color32());
-            let r = ui.add_sized(vec2(width, t.size_row), TextEdit::singleline(&mut value).hint_text(hint));
+            let r = ui.add_sized(
+                vec2(width, t.size_row),
+                TextEdit::singleline(&mut value).hint_text(hint),
+            );
             r.widget_info(|| named_edit(text, &value, name));
             if r.changed() {
                 events.push(Event::Action(

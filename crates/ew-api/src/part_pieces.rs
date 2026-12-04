@@ -347,8 +347,12 @@ impl PartSheet {
         let mut next = self.pins.iter().map(|p| p.idx + 1).max().unwrap_or(0);
         // A new name takes the place of a pin no row names any more: a pin renamed in its cell keeps its index, so a
         // device's wires stay on it.
-        let mut gone: std::collections::VecDeque<PinRow> =
-            self.pins.iter().filter(|p| !named.contains(&p.name)).cloned().collect();
+        let mut gone: std::collections::VecDeque<PinRow> = self
+            .pins
+            .iter()
+            .filter(|p| !named.contains(&p.name))
+            .cloned()
+            .collect();
         let pins = named
             .into_iter()
             .map(|name| match self.pins.iter().find(|p| p.name == name) {
@@ -397,7 +401,9 @@ impl PartSheet {
         };
         if self.drawn_as_levels() {
             for (i, l) in self.levels.iter().enumerate() {
-                let names = split(&l.left).map(|n| (n, false)).chain(split(&l.right).map(|n| (n, true)));
+                let names = split(&l.left)
+                    .map(|n| (n, false))
+                    .chain(split(&l.right).map(|n| (n, true)));
                 group(ConnOf::Level(i + 1), names.collect());
             }
         } else if self.drawn_as_pieces() {
@@ -416,8 +422,14 @@ impl PartSheet {
             let supply = self.plc.supply_pins();
             let (power, channels): (Vec<&String>, Vec<&String>) =
                 table.keys.iter().partition(|k| supply.contains(&k.as_str()));
-            group(ConnOf::Channels, channels.iter().map(|k| (k.as_str(), false)).collect());
-            group(ConnOf::Supply, power.iter().map(|k| (k.as_str(), false)).collect());
+            group(
+                ConnOf::Channels,
+                channels.iter().map(|k| (k.as_str(), false)).collect(),
+            );
+            group(
+                ConnOf::Supply,
+                power.iter().map(|k| (k.as_str(), false)).collect(),
+            );
         }
         let taken: Vec<usize> = out.iter().flat_map(|g| g.rows.clone()).collect();
         for (i, k) in table.keys.iter().enumerate() {
@@ -535,10 +547,7 @@ impl Session {
                 .unwrap_or_default();
             let row = draft.pieces.get_mut(i)?;
             // One pin's cell (`pins[1]`): a name with no space or comma, the cells before it kept, empty ones too.
-            if let Some(k) = member
-                .strip_prefix("pins[")
-                .and_then(|r| r.strip_suffix(']'))
-            {
+            if let Some(k) = member.strip_prefix("pins[").and_then(|r| r.strip_suffix(']')) {
                 let k: usize = k.parse().ok()?;
                 let result = if t.contains([' ', ',']) {
                     Err(PartDraftError::Field(message(

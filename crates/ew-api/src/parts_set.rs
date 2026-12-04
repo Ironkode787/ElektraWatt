@@ -183,9 +183,11 @@ impl PartsSet {
 impl SetRow {
     /// Whether the part lacks a datum a feature cannot do without (a warning, not a default's note).
     pub fn lacks(&self) -> bool {
-        self.part
-            .as_ref()
-            .is_some_and(|p| ew_derive::part_fields::lacks(p).iter().any(ew_derive::part_fields::Lack::is_warning))
+        self.part.as_ref().is_some_and(|p| {
+            ew_derive::part_fields::lacks(p)
+                .iter()
+                .any(ew_derive::part_fields::Lack::is_warning)
+        })
     }
 }
 

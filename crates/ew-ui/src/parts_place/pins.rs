@@ -86,7 +86,10 @@ pub(super) fn levels_section(
                         let name = strings::format(key, &[&n]);
                         let field = format!("levels[{i}].{member}");
                         if let Some(text) = super::pin_cell(ui, (&field, value), ("", false), &name) {
-                            events.push(Event::Action("parts.field", json!({ "field": field, "value": text })));
+                            events.push(Event::Action(
+                                "parts.field",
+                                json!({ "field": field, "value": text }),
+                            ));
                         }
                     } else {
                         ui.label(value);
@@ -125,11 +128,17 @@ pub(super) fn connections_table(
         // No pin yet: where pins come from, and the way there for a part drawn as pieces.
         ui.add(
             egui::Label::new(
-                RichText::new(strings::text(key!("parts-connections-none"))).color(t.text_secondary.color32()),
+                RichText::new(strings::text(key!("parts-connections-none")))
+                    .color(t.text_secondary.color32()),
             )
             .wrap(),
         );
-        if editable && d.drawn_as_pieces() && ui.link(strings::text(key!("parts-connections-name-pins"))).clicked() {
+        if editable
+            && d.drawn_as_pieces()
+            && ui
+                .link(strings::text(key!("parts-connections-name-pins")))
+                .clicked()
+        {
             super::symbols::ask_first_empty_pin(ui.ctx());
         }
         return;
@@ -138,7 +147,9 @@ pub(super) fn connections_table(
     let mixed = strings::text(key!("parts-many-mixed"));
     // The text of column `c` over `rows`: theirs where they agree, else none (the cell reads mixed).
     let shared = |rows: &[usize], c: usize| -> Option<&str> {
-        let mut texts = rows.iter().filter_map(|i| table.rows.get(*i).and_then(|r| r.get(c)));
+        let mut texts = rows
+            .iter()
+            .filter_map(|i| table.rows.get(*i).and_then(|r| r.get(c)));
         let first = texts.next()?;
         texts.all(|x| x == first).then_some(first.as_str())
     };
@@ -229,8 +240,11 @@ pub(super) fn connections_table(
             let all: Vec<usize> = (0..table.rows.len()).collect();
             ui.label("");
             ui.label(
-                RichText::new(strings::format_count(count_key!("parts-connections-all"), all.len()))
-                    .font(theme::font(&t.type_body_strong)),
+                RichText::new(strings::format_count(
+                    count_key!("parts-connections-all"),
+                    all.len(),
+                ))
+                .font(theme::font(&t.type_body_strong)),
             );
             cells_of(ui, &all, (0, 0), events);
             ui.end_row();
@@ -303,7 +317,10 @@ fn group_words(of: &ew_viewmodel::ew_api::part_pieces::ConnOf) -> Option<String>
             .into_iter()
             .find(|k| k.key == key)
             .map(|k| strings::render(&k.words)),
-        ConnOf::Level(n) => Some(strings::format(key!("parts-connections-level"), &[&n.to_string()])),
+        ConnOf::Level(n) => Some(strings::format(
+            key!("parts-connections-level"),
+            &[&n.to_string()],
+        )),
         ConnOf::Channels => Some(strings::text(key!("parts-connections-channels")).to_owned()),
         ConnOf::Supply => Some(strings::text(key!("parts-connections-supply")).to_owned()),
         ConnOf::Pin => None,

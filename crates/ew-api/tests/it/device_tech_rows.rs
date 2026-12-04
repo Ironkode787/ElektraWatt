@@ -140,7 +140,8 @@ fn a_devices_row_reads_a_value_as_the_parts_field_does() {
         s.set_draft_field(&mut d, f, v).expect(f);
     }
     // Read: the device's row and the part Parts saves hold the same value.
-    s.set_draft_field(&mut d, "tech:power", "7.5 kW").expect("7.5 kW in Parts");
+    s.set_draft_field(&mut d, "tech:power", "7.5 kW")
+        .expect("7.5 kW in Parts");
     let cmd = typed(&s, "power", "7.5 kW").expect("7.5 kW in the device's row");
     common::run_cmd(&mut s, &cmd.name, cmd.params);
     assert_eq!(row(&s, "power"), Some(("7500 W".to_owned(), true)));

@@ -159,8 +159,8 @@ pub(crate) fn line(
         });
         let mut text = value.to_owned();
         let width = (ui.available_width() - unit_w).max(t.size_control);
-        let edit = field_edit(ui, (field, &mut text), hint.unwrap_or_default(), width, says)
-            .labelled_by(label.id);
+        let edit =
+            field_edit(ui, (field, &mut text), hint.unwrap_or_default(), width, says).labelled_by(label.id);
         edit.widget_info(|| {
             let mut info = egui::WidgetInfo::text_edit(true, value, &text, "");
             info.label = Some(label_text.to_owned());
@@ -257,7 +257,10 @@ fn mark_in(ui: &Ui, field: &egui::Response, says: &Says) {
             .align(egui::RectAlign::TOP_START)
             .align_alternatives(&[egui::RectAlign::BOTTOM_START]);
         crate::components::show_tip(ui.ctx(), bubble, &says.whole);
-    } else if field.hover_pos().is_some_and(|p| rect.expand(t.space_1).contains(p)) {
+    } else if field
+        .hover_pos()
+        .is_some_and(|p| rect.expand(t.space_1).contains(p))
+    {
         crate::components::show_tip(
             ui.ctx(),
             egui::containers::Tooltip::for_widget(field),
@@ -350,7 +353,10 @@ pub(crate) fn choice(
                 vec2(t.icon_sm, t.icon_sm),
             );
             paint_mark(ui, rect, s.kind);
-            if combo.hover_pos().is_some_and(|p| rect.expand(t.space_1).contains(p)) {
+            if combo
+                .hover_pos()
+                .is_some_and(|p| rect.expand(t.space_1).contains(p))
+            {
                 crate::components::show_tip(
                     ui.ctx(),
                     egui::containers::Tooltip::for_widget(&combo),

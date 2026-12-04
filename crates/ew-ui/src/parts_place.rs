@@ -35,8 +35,8 @@ mod strip;
 mod symbols;
 mod tables;
 
-pub(crate) use strip::drawing_strip;
 use pictures::pictures_column;
+pub(crate) use strip::drawing_strip;
 use strip::strip;
 use symbols::{pieces_section, symbol_shelf};
 use tables::declared_table;

@@ -121,9 +121,9 @@ pub mod stock;
 pub use part_rows::{DraftRow, DraftTable, HOLE_KIND, HOLE_SIZE, kinds_named, unit_of};
 mod part_new;
 mod part_offers;
-pub mod part_replace;
 pub mod part_pieces;
 mod part_plc;
+pub mod part_replace;
 pub mod parts;
 pub mod parts_many;
 pub mod parts_set;
@@ -171,7 +171,9 @@ pub use ew_commands::commands::{
 pub use ew_reports::words::{
     kind_name as report_kind_name, kind_names as report_kind_names, kind_search_words,
 };
-pub use library_ops::{ApiError, AssignMode, CopyState, CpMap, UpdatePlan, VersionConflict, unreadable_profiles};
+pub use library_ops::{
+    ApiError, AssignMode, CopyState, CpMap, UpdatePlan, VersionConflict, unreadable_profiles,
+};
 pub use macros::{InsertAt, MacroConflict, MacroError, MacroScope, MacroSpec, MacroValues, SavedMacro};
 pub use page_copy::{CopyFolios, PageCopyPlan, PageCopySpec};
 pub use part_cable::{CABLE_MARKINGS, CABLE_MEMBERS, CableRows};

@@ -78,7 +78,11 @@ fn a_new_part_takes_its_size_and_a_saved_one_changes_it_in_one_step() {
         .parts_place()
         .and_then(|p| p.sheet.as_ref())
         .map(|e| (e.changed, e.sheet.text("mech.width").to_owned()));
-    assert_eq!(saved, Some((false, "12".to_owned())), "the size changed in one step");
+    assert_eq!(
+        saved,
+        Some((false, "12".to_owned())),
+        "the size changed in one step"
+    );
 }
 
 /// The maker typed into a new part shows under its heading without moving the fields under it (the next click hit the

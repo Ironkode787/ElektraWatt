@@ -15,7 +15,11 @@ use serde_json::json;
 
 /// Sends `action` with `params` to the shell and paints the frame after it.
 fn done(d: &mut Driver, action: &str, params: serde_json::Value) {
-    assert_eq!(d.shell_mut().dispatch(action, &params), Outcome::Done, "{action} {params}");
+    assert_eq!(
+        d.shell_mut().dispatch(action, &params),
+        Outcome::Done,
+        "{action} {params}"
+    );
     d.input(&Input::Hover { at: (4, 4) });
     d.settle();
 }
@@ -72,7 +76,11 @@ fn the_fields_after_connection_points_stand_while_a_terminals_clamps_are_given()
             );
         }
     }
-    assert_eq!(heights(&d, &CABINET), before, "nothing moved as the clamps' warning went");
+    assert_eq!(
+        heights(&d, &CABINET),
+        before,
+        "nothing moved as the clamps' warning went"
+    );
     d.shell_mut().shutdown();
 }
 
@@ -99,7 +107,11 @@ fn the_fields_after_on_the_schematic_stand_while_a_boxs_pin_gets_what_it_carries
     for pin in pins {
         done(&mut d, "part.pin", json!({ "pin": pin, "role": role }));
     }
-    assert_eq!(heights(&d, &CABINET), before, "nothing moved as the pins' warning went");
+    assert_eq!(
+        heights(&d, &CABINET),
+        before,
+        "nothing moved as the pins' warning went"
+    );
     d.shell_mut().shutdown();
 }
 

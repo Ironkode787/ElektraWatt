@@ -695,7 +695,10 @@ fn remove_part_spec(number: &str) -> DialogSpec {
 }
 
 /// Back of Parts with the open part `number`'s changes not saved: Save the Primary, Stay, and Discard apart.
-fn leave_part_spec(number: &str, next: Option<&(&'static str, serde_json::Map<String, Value>)>) -> DialogSpec {
+fn leave_part_spec(
+    number: &str,
+    next: Option<&(&'static str, serde_json::Map<String, Value>)>,
+) -> DialogSpec {
     // Another part opened while values typed into several parts are not saved: the action again, the values saved or
     // dropped first.
     let answer = |back: Value, card: &str| match next {
@@ -747,9 +750,18 @@ pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
         part.push(strings::format(key!("part-card-kept"), &[&card.kept.join(", ")]));
     }
     let lists: Vec<String> = [
-        card.removed.iter().map(|r| strings::format(key!("part-card-removed"), &[r])).collect::<Vec<_>>(),
-        card.added.iter().map(|r| strings::format(key!("part-card-added"), &[r])).collect(),
-        card.changed.iter().map(|r| strings::format(key!("part-card-changed"), &[r])).collect(),
+        card.removed
+            .iter()
+            .map(|r| strings::format(key!("part-card-removed"), &[r]))
+            .collect::<Vec<_>>(),
+        card.added
+            .iter()
+            .map(|r| strings::format(key!("part-card-added"), &[r]))
+            .collect(),
+        card.changed
+            .iter()
+            .map(|r| strings::format(key!("part-card-changed"), &[r]))
+            .collect(),
     ]
     .concat();
     let lists = if lists.is_empty() {
@@ -817,10 +829,7 @@ fn part_choose_spec(c: &crate::shell::part_dialog::PartChooser) -> DialogSpec {
     } else {
         key!("dialog-part-choose-button")
     };
-    let mut choose = DialogButton::new(
-        label,
-        DialogAnswer::Action("part.pick", Value::Null),
-    );
+    let mut choose = DialogButton::new(label, DialogAnswer::Action("part.pick", Value::Null));
     if c.offers.is_empty() {
         choose.disabled = Some(strings::text(key!("part-choose-nothing")).to_owned());
     } else if c.cursor.is_none() {

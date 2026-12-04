@@ -1284,9 +1284,7 @@ impl Session {
         if !number.starts_with(|c: char| c.is_ascii_digit()) {
             return None;
         }
-        let parsed = self
-            .parse_quantity_text(&format!("{number} {unit}"))
-            .ok()?;
+        let parsed = self.parse_quantity_text(&format!("{number} {unit}")).ok()?;
         let mut q: ew_schema::Quantity = serde_json::from_value(parsed).ok()?;
         if q.unit.symbol() != unit {
             return None;
@@ -1560,10 +1558,15 @@ pub(crate) fn bom_changes(before: &Q, after: &Q) -> (Vec<String>, Vec<String>, V
     };
     let kept: Vec<bool> = (0..header.len()).map(|i| i == 0 || !running(i)).collect();
     let strip = |r: &Vec<String>| -> Vec<String> {
-        (r.iter().zip(&kept)).filter(|(_, k)| **k).map(|(c, _)| c.clone()).collect()
+        (r.iter().zip(&kept))
+            .filter(|(_, k)| **k)
+            .map(|(c, _)| c.clone())
+            .collect()
     };
-    let (before, after): (Vec<Vec<String>>, Vec<Vec<String>>) =
-        (before.iter().map(strip).collect(), after.iter().map(strip).collect());
+    let (before, after): (Vec<Vec<String>>, Vec<Vec<String>>) = (
+        before.iter().map(strip).collect(),
+        after.iter().map(strip).collect(),
+    );
     let header = strip(&header);
     let before_rows: Vec<&Vec<String>> = before.iter().skip(1).filter(|r| !after.contains(r)).collect();
     let after_rows: Vec<&Vec<String>> = after.iter().skip(1).filter(|r| !before.contains(r)).collect();

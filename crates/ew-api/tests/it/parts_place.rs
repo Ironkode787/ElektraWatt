@@ -635,7 +635,11 @@ fn changing_one_piece_keeps_another_piece_s_symbol_the_project_alone_holds() {
         .expect("its second piece's pins");
     let cmd = s.part_edit_command(&sheet).expect("the change");
     let part: ew_schema::Part = serde_json::from_value(cmd.params["part"].clone()).expect("the part");
-    let renamed = part.cp_pattern.iter().find(|c| c.designation.as_str() == "X99").map(|c| c.idx);
+    let renamed = part
+        .cp_pattern
+        .iter()
+        .find(|c| c.designation.as_str() == "X99")
+        .map(|c| c.idx);
     assert!(
         renamed.is_some_and(|i| part.function_template[1].cps.contains(&i)),
         "its second piece changed"

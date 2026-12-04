@@ -671,7 +671,10 @@ fn a_save_leaves_nothing_waiting_and_another_part_opens_at_once() {
     fill(&mut s, &[("description", "Contactor")]);
     done(&mut s, "parts.save", json!({}));
     assert!(s.properties().card().is_none(), "no card");
-    assert!(ew_viewmodel::status::waiting_text(&s).is_none(), "the status bar has no waiting field");
+    assert!(
+        ew_viewmodel::status::waiting_text(&s).is_none(),
+        "the status bar has no waiting field"
+    );
     done(&mut s, "parts.open", json!({"part": "CARD-2"}));
     assert!(s.dialog().is_none(), "nothing asks");
     let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("a sheet");
@@ -715,7 +718,10 @@ fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
         all
     };
     done(&mut s, "parts.open", json!({"part": "K-ASK"}));
-    fill(&mut s, &[("pieces[0].pins[0]", "23"), ("pieces[0].pins[1]", "24")]);
+    fill(
+        &mut s,
+        &[("pieces[0].pins[0]", "23"), ("pieces[0].pins[1]", "24")],
+    );
     let (rev, file) = (s.revision(), mine(&tmp));
     done(&mut s, "parts.save", json!({}));
     let Some(Dialog::SavePart(card)) = s.dialog() else {
@@ -723,9 +729,17 @@ fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
     };
     assert_eq!(card.devices.len(), 1, "{card:?}");
     let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("the question"), &s);
-    assert!(spec.title.contains("K-ASK") && spec.title.contains(&card.devices[0]), "{}", spec.title);
+    assert!(
+        spec.title.contains("K-ASK") && spec.title.contains(&card.devices[0]),
+        "{}",
+        spec.title
+    );
     done(&mut s, "ui.dismiss", json!({}));
-    assert_eq!((s.revision(), mine(&tmp)), (rev, file.clone()), "Cancel wrote nothing");
+    assert_eq!(
+        (s.revision(), mine(&tmp)),
+        (rev, file.clone()),
+        "Cancel wrote nothing"
+    );
     done(&mut s, "parts.save", json!({"confirm": true}));
     assert!(s.dialog().is_none());
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one step");
@@ -747,7 +761,9 @@ fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&d) else { continue };
+        let Ok(entries) = std::fs::read_dir(&d) else {
+            continue;
+        };
         for e in entries.flatten() {
             let p = e.path();
             if p.is_dir() {

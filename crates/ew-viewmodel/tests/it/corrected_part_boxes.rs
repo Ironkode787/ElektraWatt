@@ -210,8 +210,7 @@ fn the_save_card_names_each_device_whose_bus_line_follows_its_socket() {
     let card = save_corrected(&mut s, "8");
     for (tag, _) in &before {
         assert!(
-            card.iter()
-                .any(|l| l.contains(&format!("{tag} on page 102"))),
+            card.iter().any(|l| l.contains(&format!("{tag} on page 102"))),
             "{tag} in the question: {card:?}"
         );
     }

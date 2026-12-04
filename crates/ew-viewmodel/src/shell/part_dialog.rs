@@ -400,9 +400,18 @@ impl ShellModel {
             .collect();
         let (removed, added, changed) = &plan.bom;
         let lists = [
-            removed.iter().map(|r| strings::format(key!("part-card-removed"), &[r])).collect::<Vec<_>>(),
-            added.iter().map(|r| strings::format(key!("part-card-added"), &[r])).collect(),
-            changed.iter().map(|r| strings::format(key!("part-card-changed"), &[r])).collect(),
+            removed
+                .iter()
+                .map(|r| strings::format(key!("part-card-removed"), &[r]))
+                .collect::<Vec<_>>(),
+            added
+                .iter()
+                .map(|r| strings::format(key!("part-card-added"), &[r]))
+                .collect(),
+            changed
+                .iter()
+                .map(|r| strings::format(key!("part-card-changed"), &[r]))
+                .collect(),
         ]
         .concat();
         Some(ReplaceWords {

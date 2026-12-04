@@ -492,7 +492,11 @@ fn another_part_is_planned_before_it_is_chosen() {
     let pick = PartPick::Held(copy_of(&s, "EW-GEN-MCB-3"));
     let before = lines(&s);
     let plan = s.replace_plan(&target, &pick, false).expect("a plan");
-    let width = plan.values.iter().find(|v| v.field == "mech.width").expect("the width");
+    let width = plan
+        .values
+        .iter()
+        .find(|v| v.field == "mech.width")
+        .expect("the width");
     assert_eq!((width.now.as_str(), width.then.as_str()), ("18 mm", "54 mm"));
     let layout: Vec<String> = plan.layout.iter().map(ToString::to_string).collect();
     assert!(
@@ -503,10 +507,16 @@ fn another_part_is_planned_before_it_is_chosen() {
     let (gone, come, changed) = &plan.bom;
     let all: Vec<&String> = gone.iter().chain(come).chain(changed).collect();
     assert!(all.iter().any(|l| l.contains("EW-GEN-MCB-1")), "{all:?}");
-    assert!(all.iter().all(|l| l.contains("EW-GEN-MCB-")), "only the two parts' rows: {all:?}");
+    assert!(
+        all.iter().all(|l| l.contains("EW-GEN-MCB-")),
+        "only the two parts' rows: {all:?}"
+    );
     let off = s.replace_plan(&target, &pick, true).expect("a plan");
     let layout: Vec<String> = off.layout.iter().map(ToString::to_string).collect();
-    assert!(!off.crowded && layout.iter().all(|l| l.contains("-102F1")), "{layout:?}");
+    assert!(
+        !off.crowded && layout.iter().all(|l| l.contains("-102F1")),
+        "{layout:?}"
+    );
     assert_eq!(off.command.params["on_rail"], "unplace");
     assert_eq!(lines(&s), before, "planning changes nothing");
 }

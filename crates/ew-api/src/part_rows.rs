@@ -1063,7 +1063,9 @@ impl Session {
                 let held = value_at(&original, d.path).and_then(Value::as_array);
                 d.keys.iter().enumerate().any(|(i, name)| {
                     d.origin.get(i).copied().flatten().is_some_and(|o| {
-                        held.and_then(|h| h.get(o)).and_then(|item| item.get(k)).and_then(Value::as_str)
+                        held.and_then(|h| h.get(o))
+                            .and_then(|item| item.get(k))
+                            .and_then(Value::as_str)
                             != Some(name.as_str())
                     })
                 })

@@ -158,7 +158,10 @@ fn an_own_part_s_box_gets_a_pin_and_a_layout_and_is_placed_that_way() {
     assert!(open.sheet.pins.iter().any(|p| p.name == "OK"));
     // The project holds the part and no device draws it yet: Save saves and changes the project's copy at once.
     done(&mut s, "parts.save", json!({}));
-    assert!(s.properties().card().is_none() && s.dialog().is_none(), "nothing waits");
+    assert!(
+        s.properties().card().is_none() && s.dialog().is_none(),
+        "nothing waits"
+    );
     leave_parts(&mut s);
     done(&mut s, "parts.open", json!({"part": "PSU-OWN"}));
     done(&mut s, "parts.draw", json!({"what": "box"}));
@@ -258,7 +261,10 @@ fn a_new_part_s_box_is_arranged_and_its_save_draws_the_placed_boxes_anew() {
     done(&mut s, "parts.save", json!({}));
     let rev = s.revision();
     let said = save_asked(&mut s);
-    assert!(said.iter().any(|l| l.contains("-150A1") && l.contains("-150A2")), "{said:?}");
+    assert!(
+        said.iter().any(|l| l.contains("-150A1") && l.contains("-150A2")),
+        "{said:?}"
+    );
     done(&mut s, "page.goto", json!({"folio": "150"}));
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one step");
     assert_eq!(

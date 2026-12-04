@@ -573,7 +573,10 @@ fn an_edit_in_place_is_one_step() {
     assert!(s.properties().card().is_none(), "no card");
     assert_eq!(steps(&s), n + 1);
     let text = s.describe();
-    assert!(text.contains("-101F2 uses it"), "the toast names the device: {text}");
+    assert!(
+        text.contains("-101F2 uses it"),
+        "the toast names the device: {text}"
+    );
     let (cmd, params) = last(&s);
     assert_eq!(cmd, "part.edit_copy");
     assert!(

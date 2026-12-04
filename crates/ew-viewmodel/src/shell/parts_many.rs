@@ -323,7 +323,11 @@ impl ShellModel {
         }
         self.libraries_changed();
         // Where the project holds them, its step is the plan's; else the step that moves the kept parts' uses.
-        let command = save.plan.as_ref().map(|p| p.command.clone()).or_else(|| save.command.clone());
+        let command = save
+            .plan
+            .as_ref()
+            .map(|p| p.command.clone())
+            .or_else(|| save.command.clone());
         let out = command.as_ref().map_or(Outcome::Done, |c| self.run_commit(c));
         if out == Outcome::Done {
             let devices: Vec<String> = (save.plan.iter())
@@ -410,7 +414,10 @@ impl ShellModel {
     }
 
     /// The devices `devices` (by their IDs) in words, by their tags.
-    pub(super) fn device_words(&self, devices: impl IntoIterator<Item = ew_api::output::Uuid>) -> Vec<String> {
+    pub(super) fn device_words(
+        &self,
+        devices: impl IntoIterator<Item = ew_api::output::Uuid>,
+    ) -> Vec<String> {
         devices.into_iter().map(|d| self.tag_of(d)).collect()
     }
 
@@ -422,7 +429,9 @@ impl ShellModel {
             crate::shell::Mode::Headless => Outcome::Refused {
                 reason: strings::keyed(
                     key!("reason-parts-save-asks"),
-                    vec![ew_api::TextArg::Plain(crate::dialogs::save_part_lines(&card).join(" "))],
+                    vec![ew_api::TextArg::Plain(
+                        crate::dialogs::save_part_lines(&card).join(" "),
+                    )],
                 ),
             },
         }

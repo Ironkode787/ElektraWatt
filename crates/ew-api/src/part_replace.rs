@@ -106,7 +106,11 @@ impl Session {
 
 /// What a change from `before` to `after` does on the layout around the `devices`' placements: each other item of their
 /// rails that moves, by how much, and each placement of theirs that leaves its rail; and whether other items move.
-fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids::Uuid]) -> (Vec<crate::Text>, bool) {
+fn layout_changes(
+    before: &ew_derive::Q,
+    after: &ew_derive::Q,
+    devices: &[ew_ids::Uuid],
+) -> (Vec<crate::Text>, bool) {
     let ours = |d: Id<Device>| devices.contains(&d.as_uuid());
     let was = before.table::<Placement>();
     let now = after.table::<Placement>();

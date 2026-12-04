@@ -55,9 +55,12 @@ fn set(s: &Session, d: &mut PartSheet, field: &str, text: &str) {
 /// The contactor of the journey: a coil and a normally open contact, each piece's pins typed `how`.
 fn contactor(s: &Session, number: &str, by_cells: bool) -> PartSheet {
     let mut d = sheet(s, "device", number);
-    for (i, (what, pins)) in [("ew.fn.coil", ["A1", "A2"]), ("ew.fn.contact-no", ["1/L1", "2/T1"])]
-        .into_iter()
-        .enumerate()
+    for (i, (what, pins)) in [
+        ("ew.fn.coil", ["A1", "A2"]),
+        ("ew.fn.contact-no", ["1/L1", "2/T1"]),
+    ]
+    .into_iter()
+    .enumerate()
     {
         d.add_piece();
         set(s, &mut d, &format!("pieces[{i}].what"), what);
@@ -119,7 +122,10 @@ fn a_piece_with_some_of_its_pins_named_is_refused_at_save_by_its_number() {
         panic!("refused")
     };
     assert_eq!(m.key, "error-part-piece-half-named");
-    assert_eq!((m.field.as_str(), m.args.as_slice()), ("pieces[1].pins", &["2", "1", "2"].map(String::from)[..]));
+    assert_eq!(
+        (m.field.as_str(), m.args.as_slice()),
+        ("pieces[1].pins", &["2", "1", "2"].map(String::from)[..])
+    );
     // A name with a space is refused at its cell, the text kept out.
     let Err(PartDraftError::Field(m)) = s.set_draft_field(&mut d, "pieces[1].pins[1]", "2/T1 3/L2") else {
         panic!("refused")
@@ -148,7 +154,11 @@ fn connection_points_are_grouped_as_the_part_is_drawn() {
         before,
         [
             (ConnOf::Piece("ew.fn.coil".into()), "A1, A2".into(), 2),
-            (ConnOf::Piece("ew.fn.contact-no".into()), "1/L1 \u{2013} 2/T1".into(), 2),
+            (
+                ConnOf::Piece("ew.fn.contact-no".into()),
+                "1/L1 \u{2013} 2/T1".into(),
+                2
+            ),
         ]
     );
     // A value typed on one pin leaves the groups as they were: the rows are the pieces', not the values'.
@@ -162,7 +172,11 @@ fn connection_points_are_grouped_as_the_part_is_drawn() {
     let levels: Vec<(ConnOf, usize)> = groups(&t).into_iter().map(|(of, _, n)| (of, n)).collect();
     assert_eq!(
         levels,
-        [(ConnOf::Level(1), 2), (ConnOf::Level(2), 2), (ConnOf::Level(3), 2)]
+        [
+            (ConnOf::Level(1), 2),
+            (ConnOf::Level(2), 2),
+            (ConnOf::Level(3), 2)
+        ]
     );
     // A box of three pins: a row each.
     let mut b = sheet(&s, "box", "B-3");

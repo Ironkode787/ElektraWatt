@@ -205,7 +205,8 @@ fn ew_diff_prints_the_changed_part_with_the_tags_of_each_side() {
         ew_api::cli_results::DiffResult::SCHEMA,
     );
     assert!(!typed.equal);
-    assert_eq!(typed.changes.len(), 1);
+    // The part's change first, then the placements that follow it.
+    assert_eq!(typed.changes.len(), PART_LINE.lines().count());
     assert_eq!(typed.changes[0].label, "-101F1");
 
     // A directory and its `.ewz` hold the same records.

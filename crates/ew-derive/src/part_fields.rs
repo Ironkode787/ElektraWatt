@@ -201,7 +201,9 @@ impl Has {
             ),
             Has::HasPins => !p.cp_pattern.is_empty(),
             Has::Drawn => matches!(p.kind, K::Device | K::Terminal | K::Configured),
-            Has::Wired => Has::Drawn.holds(p) && !p.function_template.is_empty() && p.sections.fluid.is_none(),
+            Has::Wired => {
+                Has::Drawn.holds(p) && !p.function_template.is_empty() && p.sections.fluid.is_none()
+            }
             Has::Fluid => p.sections.fluid.is_some(),
             Has::Solenoids => p.sections.fluid.as_ref().is_some_and(|f| !f.solenoids.is_empty()),
             Has::Plc => p.sections.plc.is_some(),
@@ -601,8 +603,18 @@ const PINS: &[Reader] = &[r_on(Ft::Placing, Printed, key!("part-says-pins"), Has
 /// piece of a pneumatic part, whose ports take tubes, is placed as it is).
 const PIECE_PINS: &[Reader] = &[
     PINS[0],
-    r_on(Ft::ClampFit, Skipped, key!("part-says-piece-pins-clamp"), Has::Wired),
-    r_on(Ft::FerruleChoice, Skipped, key!("part-says-piece-pins-ferrule"), Has::Wired),
+    r_on(
+        Ft::ClampFit,
+        Skipped,
+        key!("part-says-piece-pins-clamp"),
+        Has::Wired,
+    ),
+    r_on(
+        Ft::FerruleChoice,
+        Skipped,
+        key!("part-says-piece-pins-ferrule"),
+        Has::Wired,
+    ),
 ];
 const LEVELS: &[Reader] = &[r(Ft::Terminals, Printed, key!("part-says-levels"))];
 const BOX: &[Reader] = &[r(Ft::Placing, Printed, key!("part-says-box"))];

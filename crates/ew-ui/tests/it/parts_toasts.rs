@@ -42,7 +42,11 @@ fn a_toast_in_parts_does_not_cover_save() {
     for size in [egui::Vec2::new(1920.0, 1080.0), egui::Vec2::new(2560.0, 1440.0)] {
         h.set_size(size);
         settle(&mut h);
-        let apply = h.get_all_by_role_and_label(egui::Role::Button, "Save").last().expect("Save").rect();
+        let apply = h
+            .get_all_by_role_and_label(egui::Role::Button, "Save")
+            .last()
+            .expect("Save")
+            .rect();
         let toasts: Vec<egui::Rect> = h
             .get_all_by_role(egui::Role::Group)
             .filter(|n| n.accesskit_node().label().as_deref() == Some("Notification"))

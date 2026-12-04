@@ -278,7 +278,11 @@ impl OpenSheet {
             .filter_map(|k| {
                 let words = strings::render(&k.words);
                 let names: Vec<String> = match k.words.args() {
-                    [ew_api::TextArg::Ml(m)] => m.languages().filter_map(|l| m.get(l)).map(str::to_lowercase).collect(),
+                    [ew_api::TextArg::Ml(m)] => m
+                        .languages()
+                        .filter_map(|l| m.get(l))
+                        .map(str::to_lowercase)
+                        .collect(),
                     _ => vec![words.to_lowercase()],
                 };
                 let by = if needle.is_empty() || names.iter().any(|n| n.contains(&needle)) {
@@ -365,7 +369,12 @@ impl OpenSheet {
     /// says on the one line at its foot: what follows while a member that no field or table of the sheet shows is
     /// empty, the members named first.
     pub fn form_says(&self, group: Group) -> Option<Says> {
-        let in_table = |p: &str| self.sheet.tables.iter().any(|t| p.starts_with(&format!("{}[", t.path)));
+        let in_table = |p: &str| {
+            self.sheet
+                .tables
+                .iter()
+                .any(|t| p.starts_with(&format!("{}[", t.path)))
+        };
         let shown_as_field = |p: &str| {
             ew_api::identity_fields().any(|f| f == p) || self.sheet.rows.iter().any(|r| r.path == p)
         };
@@ -441,7 +450,11 @@ pub fn declared_path(path: &str) -> String {
 /// What `lacks` say of the fields `at` picks: a warning where a feature cannot do without one, else a note; the line
 /// names the features ("Needed for: Wire ends, Clamp check"; "Uses a default: Way of the wires"), with the fields
 /// first where `named`; the whole is their sentences.
-fn says_of(lacks: &[Lack], at: impl Fn(&ew_api::part_fields::PartField) -> bool, named: bool) -> Option<Says> {
+fn says_of(
+    lacks: &[Lack],
+    at: impl Fn(&ew_api::part_fields::PartField) -> bool,
+    named: bool,
+) -> Option<Says> {
     let here: Vec<&Lack> = lacks.iter().filter(|l| l.fields.iter().any(|f| at(f))).collect();
     let warning = here.iter().any(|l| l.is_warning());
     let said: Vec<&&Lack> = here.iter().filter(|l| l.is_warning() == warning).collect();
@@ -480,7 +493,11 @@ fn says_of(lacks: &[Lack], at: impl Fn(&ew_api::part_fields::PartField) -> bool,
             SaysKind::Note
         },
         line,
-        whole: here.iter().map(|l| strings::render(&l.text())).collect::<Vec<_>>().join(" "),
+        whole: here
+            .iter()
+            .map(|l| strings::render(&l.text()))
+            .collect::<Vec<_>>()
+            .join(" "),
     })
 }
 

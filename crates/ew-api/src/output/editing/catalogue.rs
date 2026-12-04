@@ -1347,11 +1347,12 @@ impl Session {
         // The pieces' rows are the template's entries but a box's, in its order.
         let mut piece = 0usize;
         for entry in (part.function_template.iter()).flat_map(|e| std::iter::repeat_n(e, levels)) {
-            let row = (entry.fndef.extra.get("key").and_then(|v| v.as_str()) != Some(ew_schema::starter::FN_BLACKBOX))
-                .then(|| {
-                    piece += 1;
-                    piece - 1
-                });
+            let row = (entry.fndef.extra.get("key").and_then(|v| v.as_str())
+                != Some(ew_schema::starter::FN_BLACKBOX))
+            .then(|| {
+                piece += 1;
+                piece - 1
+            });
             let Some(def) = symbol_of(entry) else {
                 continue;
             };

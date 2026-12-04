@@ -925,8 +925,14 @@ fn s_mm(e: &Engine, p: Id<Placement>) -> i64 {
 
 /// -K1 (an 18 mm MCB) at 50 mm and -K4 (another) right after it on the TS 35 rail.
 fn k1_and_k4(e: &mut Engine, rail: Id<Carrier>) -> (Id<Placement>, Id<Placement>) {
-    let k1 = made(e.execute(&place(DEV_K1, PlaceOnParam::Carrier(rail), at(50))).unwrap());
-    let k4 = made(e.execute(&place(DEV_K4, PlaceOnParam::Carrier(rail), at(68))).unwrap());
+    let k1 = made(
+        e.execute(&place(DEV_K1, PlaceOnParam::Carrier(rail), at(50)))
+            .unwrap(),
+    );
+    let k4 = made(
+        e.execute(&place(DEV_K4, PlaceOnParam::Carrier(rail), at(68)))
+            .unwrap(),
+    );
     (k1, k4)
 }
 
@@ -950,7 +956,10 @@ fn replace_k1(e: &mut Engine, to: u128, on_rail: ew_commands::commands::OnRail) 
 #[test]
 fn a_part_swapped_by_fields_set_moves_its_placement() {
     let Layout { mut e, rail, .. } = layout();
-    let k1: Id<Placement> = made(e.execute(&place(DEV_K1, PlaceOnParam::Carrier(rail), at(50))).unwrap());
+    let k1: Id<Placement> = made(
+        e.execute(&place(DEV_K1, PlaceOnParam::Carrier(rail), at(50)))
+            .unwrap(),
+    );
     e.execute(&ew_commands::commands::SetFields {
         kind: KindName::Device,
         targets: vec![DEV_K1.cast()],
@@ -977,7 +986,11 @@ fn a_wider_part_pushes_the_items_after_it_by_the_difference() {
     assert!(s_mm(&e, k1) >= a, "the start edge stays: {a} -> {}", s_mm(&e, k1));
     e.undo(&Origin::Gui).unwrap();
     assert_eq!((s_mm(&e, k1), s_mm(&e, k4)), (a, b));
-    e.execute(&LockPlacement { placement: k4, locked: true }).unwrap();
+    e.execute(&LockPlacement {
+        placement: k4,
+        locked: true,
+    })
+    .unwrap();
     replace_k1(&mut e, ITEM_MCB_WIDE, Default::default());
     assert_eq!(s_mm(&e, k4), b, "a locked item stops the push");
 }
