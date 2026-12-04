@@ -474,7 +474,13 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
             ))
         ));
     }
-    out.extend(side_notes(q, &records));
+    // Which side is which, and once how the wire list names a terminal's two clamps (a fitter read the wire list's
+    // a and b without the terminal diagram's Side 1 and Side 2).
+    let sides = side_notes(q, &records);
+    if !sides.is_empty() {
+        out.extend(sides);
+        out.push(text!("read-clamps"));
+    }
     if let Some(note) = multi_level_deck_note(q) {
         out.push(note);
     }

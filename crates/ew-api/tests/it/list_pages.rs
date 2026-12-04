@@ -754,8 +754,12 @@ fn a_strip_whose_field_side_differs_per_terminal_says_so() {
         }
     }
     let notes = reading(&common::session_of(project, records, lib), true);
-    let words = "On -X1011 the field side differs per terminal: the CP column gives each wire's clamp, a on Side 1, b on Side 2.";
+    let words = "On -X1011 the field side differs per terminal: the CP column gives each wire's clamp.";
     assert!(says(&notes, words), "{notes:#?}");
+    // Once, beside the sides, what the wire list's clamps a and b are.
+    let clamps = "A terminal's clamp a is its Side 1 and clamp b its Side 2, as the terminal diagram draws them; the \
+                  wire list writes the clamp after the terminal, as -X1:3/a.";
+    assert!(says(&notes, clamps), "{notes:#?}");
 }
 
 /// A strip of a location the package does not build is named in no sentence of the sides: -X1021 moved to +FLD with

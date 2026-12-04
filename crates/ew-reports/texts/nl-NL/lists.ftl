@@ -217,18 +217,19 @@ read-sides = { $form ->
         [mixed] { $strips ->
             [every] De veldzijde verschilt per klem
            *[named] Op { $tags } verschilt de veldzijde per klem
-        }: de kolom Aansluitpunt geeft de aansluiting van elke draad, a op Zijde 1, b op Zijde 2.
+        }: de kolom Aansluitpunt geeft de aansluiting van elke draad.
        *[other] { $strips ->
             [every] Op een klem
            *[named] Op { $tags }
         } { $form ->
             [sides] is { $first } de bedrading van de kast en { $second } het veld.
             [cabinet] zijn beide zijden de bedrading van de kast.
-            [field] gaan beide zijden naar het veld: de kolom Aansluitpunt geeft de aansluiting van elke draad, a op Zijde 1, b op Zijde 2.
+            [field] gaan beide zijden naar het veld: de kolom Aansluitpunt geeft de aansluiting van elke draad.
             [open-cabinet] is { $first } de bedrading van de kast en heeft { $second } geen draad.
            *[open-field] gaat { $first } naar het veld en heeft { $second } geen draad.
         }
     }
+read-clamps = Aansluiting a van een klem is haar Zijde 1 en aansluiting b haar Zijde 2, zoals het klemmenschema ze tekent; de draadlijst schrijft de aansluiting achter de klem, zoals -X1:3/a.
 read-colours = Kleuren: { $p0 }.
 read-colour = { $p0 } { $p1 }
 read-site = { $what ->

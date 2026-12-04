@@ -217,18 +217,19 @@ read-sides = { $form ->
         [mixed] { $strips ->
             [every] The field side differs per terminal
            *[named] On { $tags } the field side differs per terminal
-        }: the CP column gives each wire's clamp, a on Side 1, b on Side 2.
+        }: the CP column gives each wire's clamp.
        *[other] { $strips ->
             [every] On a terminal
            *[named] On { $tags }
         } { $form ->
             [sides] { $first } is the cabinet's wiring and { $second } the field.
             [cabinet] both sides are the cabinet's wiring.
-            [field] both sides go to the field: the CP column gives each wire's clamp, a on Side 1, b on Side 2.
+            [field] both sides go to the field: the CP column gives each wire's clamp.
             [open-cabinet] { $first } is the cabinet's wiring and { $second } has no wire.
            *[open-field] { $first } goes to the field and { $second } has no wire.
         }
     }
+read-clamps = A terminal's clamp a is its Side 1 and clamp b its Side 2, as the terminal diagram draws them; the wire list writes the clamp after the terminal, as -X1:3/a.
 read-colours = Colours: { $p0 }.
 read-colour = { $p0 } { $p1 }
 read-site = { $what ->
