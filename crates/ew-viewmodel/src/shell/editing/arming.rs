@@ -390,7 +390,8 @@ impl ShellModel {
                 let given = p.get("levels").and_then(Value::as_u64);
                 let given = given.and_then(|l| u8::try_from(l).ok()).unwrap_or(1);
                 let blocks = p.get("count").and_then(Value::as_u64).unwrap_or(1);
-                (blocks, if part_levels > 1 { part_levels } else { given.max(1) })
+                let levels = Some(part_levels).filter(|l| *l > 1).unwrap_or(given).max(1);
+                (blocks, levels)
             }
             _ => (1, 1),
         };
