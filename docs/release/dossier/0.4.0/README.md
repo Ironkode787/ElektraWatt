@@ -31,7 +31,8 @@ numbers. 0.3.5 was promoted without his test, and his test of 0.4.0 stands for b
 
 | Candidate | Cut from | Checklist | State |
 |---|---|---|---|
-| `v0.4.0-rc.1` | `release/0.4`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-11-29; its release build passed (run 25 of `release.yml`: verify, the guide, the Linux and the Windows package, the sums and the draft). Not tested by the owner yet |
+| `v0.4.0-rc.1` | `release/0.4`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-11-29; its release build passed (run 25 of `release.yml`: verify, the guide, the Linux and the Windows package, the sums and the draft). Not tested by the owner; the second candidate took its place |
+| `v0.4.0-rc.2` | `release/0.4`, the commit the tag names | [`checklist-rc.2.md`](checklist-rc.2.md) | Cut on 2026-12-04. Not tested by the owner yet |
 
 Before the first cut, on the tip that the release branch starts from:
 
@@ -62,6 +63,34 @@ Before the first cut, on the tip that the release branch starts from:
 The release branch `release/0.4` starts at the working branch's tip: everything since 0.3.5 on the working branch
 is this release.
 
+Between the first and the second candidate, on the working branch, then on the release branch as one
+fast-forward:
+
+- **Two fix rounds from persona runs on the first candidate's tree,** each sorted by cause, built by lanes and
+  reviewed by area: the brackets between strips, a fitting screwed into a port, a bridge's hops, edits that
+  commit at once, a part placed by one click, what is drawn over the sheet taking the pointer.
+- **A third round, from six persona runs and the owner's triage of what they found** (2026-12-04). Four lanes
+  mended known and found causes; three designs were made, chosen by the owner from pictures and built: the things
+  on a face moved and measured together, placing by keys and the order list; the Parts sheet that holds still,
+  Save in one step and one dialog that replaces a part; a wire's number that stays, a bridge that passes a
+  terminal, the side a wire lands on and following a signal. Five reviews by area followed, each with its fix
+  phase; what they found beyond a small mend was decided and built (a copy of records keeps the order of their
+  IDs, so a project made from a company standard names its devices as its original does; Save in Parts saves what
+  is in front of the person, all or nothing; where a part is listed is one rule). The plan's decisions 45 to 59
+  and its log hold the round.
+- **A last persona pass on the gated tip** (a purchaser 6 of 10, where the round before gave 4; a plant
+  electrician 6; an enclosure fitter 7; a parts librarian 6). No crash. One run lost data: a part with pins of its
+  own, a socket and a PLC role lost a pin and its clamp values on Save, a sibling of a fault the round had mended
+  for another kind of part. That and what else the four runs met was mended before the cut (a terminal part of
+  several levels through the Terminal form, a replaced part's neighbours and what the dialog says will follow,
+  the keyboard after a click on a command, the Parts sheet at 2560 × 1440), each with a test that failed before.
+  No persona run was made on those last mends: the owner's test is next.
+- **The exit's run.** On the tree of the code and the notes, with nothing else building: the whole workspace with
+  the deep run (`cargo xtask check --deep`: 8,689 of 8,689 tests, the deep run 11 of 11, the persona briefs, the
+  book's reference, the repository rules), the format guard against 0.3.5 (0 breaking, 610 additive), the guide's
+  translation check, the generated files and the advisories pass. The candidate's commit adds documents to that
+  tree (the second checklist, this section), and the repository rules ran on it.
+
 ## 3. The release manager's decisions
 
 - No fourth pass on the fitter's papers before the cut; the rows the last reading left wait for the fix round
@@ -72,6 +101,16 @@ is this release.
   pass found the update refused for every project that had the renamed supply wired, and the mend is the rule,
   not a way round it for one part.
 - The README's download table, its "Where it stands" and its pictures stay at 0.3.5 until 0.4.0 is published.
+
+For the second candidate:
+
+- No second persona pass on the mends of the last one: each has its test, and the owner's own test decides.
+- A wire that is deleted and drawn again takes a new number, as the rule of numbers that stay was designed (a
+  number is never given a second time); the plant electrician's run held it for a fault. It is a row of the
+  backlog with the other way named, for the owner to rule on.
+- A part replaced by one that is drawn otherwise keeps its symbol on the pages; the dialog says so before, and how
+  to draw it anew. Drawing it anew in the same step is a row.
+- The deep run's full oracle got a time limit of its own (RC-02 says why); making it cheaper is a row.
 
 ## 4. The go
 
