@@ -115,6 +115,16 @@ pub(super) fn table_cell_scaled(
     }
 }
 
+/// The head of column `member` of table `path`: its word, with the unit its numbers are given in (`Takes from (mm²)`).
+pub(super) fn column_head(path: &str, member: &str) -> String {
+    let field = format!("{path}[].{member}");
+    let word = ew_viewmodel::shell::part_dialog::field_label(&field);
+    match ew_viewmodel::ew_api::unit_of(&field) {
+        Some(unit) => strings::format(key!("parts-column-unit"), &[&word, unit]),
+        None => word,
+    }
+}
+
 /// One declared table of the open part: the item's members as columns (the key column first, read-only), a cell per
 /// member by its value type, beside a cell that names another part the parts it can name to choose from, a remove
 /// button per row and the Add button where rows are added here, and the table's first message under it.
@@ -127,7 +137,7 @@ pub(super) fn declared_table(
 ) {
     let d = &open.sheet;
     let t = theme::current(ui.ctx());
-    let header = |c: &str| ew_viewmodel::shell::part_dialog::field_label(&format!("{}[].{c}", table.path));
+    let header = |c: &str| column_head(table.path, c);
     let small_secondary = |text: String| {
         RichText::new(text)
             .font(theme::font(&t.type_small))

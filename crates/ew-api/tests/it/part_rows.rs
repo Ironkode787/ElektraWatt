@@ -797,3 +797,87 @@ fn a_gland_of_ones_own_names_its_locknut_and_the_parts_list_counts_it() {
         out.csv
     );
 }
+
+/// A field says its unit and reads a value typed with it, where it stands (doc 07 §5.4): a technical value typed one
+/// key at a time as "7.5 kW" stays as typed and is 7500 W, a voltage "24 V" is 24 V, a bare number is in the field's
+/// unit, and a value of another unit is refused at its field in words that name the unit; a length typed with "mm" and
+/// a cross-section with "mm²" read as their numbers. Every declared measure of the sheet names its unit.
+#[test]
+fn a_field_says_its_unit_and_reads_a_value_typed_with_it() {
+    use ew_api::part_fields::{Entry, PART_FIELDS};
+    let mut s = common::sample();
+    let mut d = s.new_part_draft().expect("a new part");
+    d.to_library = false;
+    for (f, v) in [("manufacturer", "Acme"), ("part_number", "OWN-K-7")] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    let mut typed = String::new();
+    for c in "7.5 kW".chars() {
+        typed.push(c);
+        let _ = s.set_draft_field(&mut d, "tech:power", &typed);
+        typed = d
+            .tech_rows()
+            .into_iter()
+            .find(|(k, _)| k == "power")
+            .map(|(_, v)| v)
+            .unwrap_or_default();
+    }
+    assert_eq!(typed, "7.5 kW", "the text stays as typed");
+    assert!(d.message("tech:power").is_none(), "7.5 kW reads");
+    for (key, text) in [("voltage", "24 V"), ("i_load", "500 mA"), ("rated_current", "16")] {
+        s.set_draft_field(&mut d, &format!("tech:{key}"), text).expect(key);
+    }
+    assert_eq!(
+        field_key(s.set_draft_field(&mut d, "tech:rated_current", "7.5 kg")),
+        "error-part-tech-unit"
+    );
+    assert!(
+        d.message("tech:rated_current").is_some(),
+        "refused at its field"
+    );
+    s.set_draft_field(&mut d, "tech:rated_current", "16 A")
+        .expect("16 A");
+    s.set_draft_field(&mut d, "mech.width", "45 mm").expect("45 mm");
+    let made = s.new_part_command(&d).expect("the part saves");
+    run(&mut s, &made.command).expect("the part is made");
+    let q = s.query();
+    let held = q
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.part_number.as_str() == "OWN-K-7")
+        .map(|(_, c)| serde_json::to_value(&c.item).expect("JSON"))
+        .expect("the part");
+    let tech = |key: &str| {
+        held["tech_data"]
+            .as_array()
+            .and_then(|a| a.iter().find(|t| t["key"] == key))
+            .map(|t| t["value"].clone())
+            .unwrap_or(Value::Null)
+    };
+    assert_eq!(tech("power"), json!({"value": "7500", "unit": "W"}));
+    assert_eq!(tech("voltage"), json!({"value": "24", "unit": "V"}));
+    assert_eq!(tech("i_load"), json!({"value": "0.5", "unit": "A"}));
+    assert_eq!(tech("rated_current"), json!({"value": "16", "unit": "A"}));
+    assert_eq!(held["mech"]["width"], json!(45_000_000));
+    // Every measure the sheet asks for names its unit: a length, a cross-section, a decimal, a named technical value;
+    // a quantity of what a part comes with is counted in that part's own order unit.
+    for f in PART_FIELDS
+        .iter()
+        .filter(|f| !matches!(f.entry, Entry::Stored(_)) && !f.path.ends_with(".qty"))
+    {
+        let measure = f.path.starts_with("tech_data.") && f.path != "tech_data.colour"
+            || s.part_value_text(f.path, &json!(1)).is_some_and(|(_, ty)| {
+                matches!(
+                    ty.inner(),
+                    ew_api::output::FieldType::Nm
+                        | ew_api::output::FieldType::Csa
+                        | ew_api::output::FieldType::Dec3
+                )
+            });
+        assert!(
+            !measure || ew_api::unit_of(f.path).is_some(),
+            "{} names its unit",
+            f.path
+        );
+    }
+}

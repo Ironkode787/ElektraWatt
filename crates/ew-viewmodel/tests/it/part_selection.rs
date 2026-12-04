@@ -497,7 +497,7 @@ fn the_part_editor_refuses_with_a_message() {
         ("manufacturer", "", "Maker", "A part needs a manufacturer"),
         ("part_number", "", "Part number", "A part needs a part number"),
         ("unit", "pcs", "Sold by", ""),
-        ("tech:rated_current", "4 Amp", "Rated current", "rated_current: "),
+        ("tech:rated_current", "4 Amp", "Rated current", "\"4 Amp\" is no value in A"),
     ];
     for (field, value, label, message) in cases {
         done(&mut s, "parts.open", json!({ "part": "MCB-OWN" }));
@@ -505,7 +505,8 @@ fn the_part_editor_refuses_with_a_message() {
         let invalid = lines(&s, "invalid ");
         assert_eq!(invalid.len(), 1, "{field}: {invalid:?}");
         assert!(
-            invalid[0].starts_with(&format!("invalid \"{label}\" \"{message}")),
+            // The describe line writes a quote inside a value as `'`.
+            invalid[0].starts_with(&format!("invalid \"{label}\" \"{}", message.replace('"', "'"))),
             "{invalid:?}"
         );
         match s.dispatch("parts.save", &json!({})) {

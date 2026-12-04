@@ -420,6 +420,19 @@ pub struct PartField {
     pub limit: Limit,
     /// What reads it; empty only for [`Entry::Stored`].
     pub readers: &'static [Reader],
+    /// The unit its number is given in, as printed (`mm²`, `V`), where its type does not say it (a length is in mm, a
+    /// cross-section in mm²); `None` for a field that is no measure.
+    pub unit: Option<&'static str>,
+}
+
+impl PartField {
+    /// The field, its number given in `unit` ([`PartField::unit`]).
+    const fn unit(self, unit: &'static str) -> PartField {
+        PartField {
+            unit: Some(unit),
+            ..self
+        }
+    }
 }
 
 /// What a part lacks for one feature: the reader's sentence and the fields it lacks, in the declaration's order.
@@ -518,6 +531,7 @@ const fn f(
         entry,
         limit: Limit::None,
         readers,
+        unit: None,
     }
 }
 
@@ -537,6 +551,7 @@ const fn size(
         entry: Entry::Field,
         limit: Limit::AboveZero,
         readers,
+        unit: None,
     }
 }
 
@@ -556,6 +571,7 @@ const fn stored(
         entry: Entry::Stored(why),
         limit: Limit::None,
         readers: &[],
+        unit: None,
     }
 }
 
@@ -934,7 +950,8 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Placed,
         Field,
         &[r(Ft::PartCard, Printed, key!("part-says-mass"))],
-    ),
+    )
+    .unit("g"),
     f(
         "mech.clearance.top",
         key!("part-field-mech-clearance-top"),
@@ -1044,7 +1061,8 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Pinned,
         Column("cp_pattern"),
         CLAMP_RANGE,
-    ),
+    )
+    .unit("mm²"),
     f(
         "cp_pattern[].csa_max",
         key!("part-field-cp-pattern-csa-max"),
@@ -1052,7 +1070,8 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Pinned,
         Column("cp_pattern"),
         CLAMP_RANGE,
-    ),
+    )
+    .unit("mm²"),
     f(
         "cp_pattern[].max_conductors",
         key!("part-field-cp-pattern-max-conductors"),
@@ -1274,7 +1293,8 @@ pub static PART_FIELDS: &[PartField] = &[
         WIRE_KIND,
         Field,
         WIRE,
-    ),
+    )
+    .unit("mm²"),
     f(
         "sections.wire.colour",
         key!("part-field-wire-colour"),
@@ -1306,7 +1326,8 @@ pub static PART_FIELDS: &[PartField] = &[
         FERRULE_KIND,
         Field,
         FERRULE,
-    ),
+    )
+    .unit("mm²"),
     f(
         "sections.ferrule.csa_max",
         key!("part-field-ferrule-csa-max"),
@@ -1314,7 +1335,8 @@ pub static PART_FIELDS: &[PartField] = &[
         FERRULE_KIND,
         Field,
         FERRULE,
-    ),
+    )
+    .unit("mm²"),
     f(
         "sections.ferrule.twin",
         key!("part-field-ferrule-twin"),
@@ -1416,7 +1438,8 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Fluid,
         Field,
         COIL,
-    ),
+    )
+    .unit("V"),
     f(
         "sections.fluid.coil.env",
         key!("part-field-fluid-coil-env"),
@@ -1463,7 +1486,8 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Fluid,
         Column("sections.fluid.ports"),
         FLUID,
-    ),
+    )
+    .unit("l/min"),
     f(
         "sections.fluid.ports[].thread",
         key!("part-field-fluid-ports-thread"),
@@ -1543,7 +1567,8 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Fluid,
         Shown,
         FLUID,
-    ),
+    )
+    .unit("bar"),
     f(
         "sections.fluid.transform.ejector.vacuum",
         key!("part-field-fluid-transform-vacuum"),
@@ -1581,7 +1606,8 @@ pub static PART_FIELDS: &[PartField] = &[
         TUBE_KIND,
         Field,
         TUBE,
-    ),
+    )
+    .unit("bar"),
     size(
         "sections.fluid.tube.id",
         key!("part-field-tube-id"),
@@ -1619,7 +1645,8 @@ pub static PART_FIELDS: &[PartField] = &[
         TUBE_KIND,
         Shown,
         TUBE_DATA,
-    ),
+    )
+    .unit("°C"),
     f(
         "sections.fluid.tube.t_range.max",
         key!("part-field-tube-t-max"),
@@ -1627,7 +1654,8 @@ pub static PART_FIELDS: &[PartField] = &[
         TUBE_KIND,
         Shown,
         TUBE_DATA,
-    ),
+    )
+    .unit("°C"),
     // PLC
     f(
         "sections.plc.role",
@@ -1796,7 +1824,8 @@ pub static PART_FIELDS: &[PartField] = &[
         DEVICE,
         Field,
         RATINGS,
-    ),
+    )
+    .unit("mA"),
     f(
         "sections.plc.ratings.group_ma",
         key!("part-field-plc-group-ma"),
@@ -1804,7 +1833,8 @@ pub static PART_FIELDS: &[PartField] = &[
         DEVICE,
         Field,
         RATINGS,
-    ),
+    )
+    .unit("mA"),
     f(
         "sections.plc.ratings.module_ma",
         key!("part-field-plc-module-ma"),
@@ -1812,7 +1842,8 @@ pub static PART_FIELDS: &[PartField] = &[
         DEVICE,
         Field,
         RATINGS,
-    ),
+    )
+    .unit("mA"),
     f(
         "sections.plc.iolink.class",
         key!("part-field-plc-iolink-class"),
@@ -2063,7 +2094,8 @@ pub static PART_FIELDS: &[PartField] = &[
         DEVICE,
         Field,
         &[r(Ft::WireSizing, Printed, key!("part-says-rated-current"))],
-    ),
+    )
+    .unit("A"),
     f(
         "tech_data.i_load",
         key!("part-field-tech-load-current"),
@@ -2071,7 +2103,8 @@ pub static PART_FIELDS: &[PartField] = &[
         DEVICE,
         Field,
         LOAD,
-    ),
+    )
+    .unit("A"),
     f(
         "tech_data.power",
         key!("part-field-tech-power"),
@@ -2079,7 +2112,8 @@ pub static PART_FIELDS: &[PartField] = &[
         DEVICE,
         Field,
         LOAD,
-    ),
+    )
+    .unit("W"),
     f(
         "tech_data.voltage",
         key!("part-field-tech-voltage"),
@@ -2087,7 +2121,8 @@ pub static PART_FIELDS: &[PartField] = &[
         DEVICE,
         Field,
         LOAD,
-    ),
+    )
+    .unit("V"),
     f(
         "tech_data.colour",
         key!("part-field-tech-colour"),

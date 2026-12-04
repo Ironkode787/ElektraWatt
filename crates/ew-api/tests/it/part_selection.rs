@@ -543,10 +543,9 @@ fn the_part_editor_refuses_with_a_message() {
     let (field, key, args) = refused("tech:rated_current", "4 Amp");
     assert_eq!(
         (field.as_str(), key),
-        ("tech:rated_current", "error-part-tech-value")
+        ("tech:rated_current", "error-part-tech-unit")
     );
-    assert_eq!(args[0], "rated_current");
-    assert!(args[1].contains("has no unit"), "{args:?}");
+    assert_eq!(args, ["4 Amp", "A"], "the value and the field's unit");
     // A key given twice (up to case).
     let mut d = s.part_draft(copy).unwrap();
     s.set_draft_field(&mut d, "tech:rated_current", "4 A").unwrap();

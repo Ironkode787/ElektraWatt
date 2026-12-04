@@ -123,6 +123,38 @@ fn field_type(path: &str) -> Option<FieldType> {
         .map(|f| f.ty.clone())
 }
 
+/// The unit the number of the part member at `path` is given in, as the sheet writes it after the value or in its
+/// column's head (`mm`, `mm²`, `V`): the declaration's ([`ew_derive::part_fields::PartField::unit`]), else a length's
+/// millimetres and a cross-section's square millimetres by the member's type; `None` for a member that is no measure.
+/// `tech:<key>` names a technical value, a table's cell its column (`cp_pattern[2].csa_min`).
+pub fn unit_of(path: &str) -> Option<&'static str> {
+    let path = match (path.strip_prefix("tech:"), cell(path)) {
+        (Some(key), _) => format!("tech_data.{key}"),
+        (None, Some((list, _, member))) => format!("{list}[].{member}"),
+        (None, None) => path.to_owned(),
+    };
+    if let Some(unit) = ew_derive::part_fields::field(&path).and_then(|f| f.unit) {
+        return Some(unit);
+    }
+    match field_type(&path)?.inner() {
+        FieldType::Nm => Some("mm"),
+        FieldType::Csa => Some("mm²"),
+        _ => None,
+    }
+}
+
+/// `text` without the unit `path` is given in typed after its number (`70 mm`, `1.5 mm²`, `1.5 mm2`): the number the
+/// field reads.
+fn without_unit<'t>(path: &str, text: &'t str) -> &'t str {
+    let Some(unit) = unit_of(path) else {
+        return text;
+    };
+    let ascii = unit.replace('²', "2");
+    text.strip_suffix(unit)
+        .or_else(|| text.strip_suffix(ascii.as_str()))
+        .map_or(text, str::trim_end)
+}
+
 /// Whether a column holds a reference to a part (an accessory's `part`), which the editor reads and types as the
 /// part's number.
 fn is_part_ref(ty: &FieldType) -> bool {
@@ -891,7 +923,8 @@ impl Session {
         text: &str,
         docs: &mut Vec<Value>,
     ) -> Result<Value, DraftMessage> {
-        let t = text.trim();
+        // A number typed with the unit the sheet writes after it is that number.
+        let t = without_unit(field, text.trim());
         if t.is_empty() {
             return Ok(Value::Null);
         }

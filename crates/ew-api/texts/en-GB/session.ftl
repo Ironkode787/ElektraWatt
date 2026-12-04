@@ -293,6 +293,7 @@ reason-part-no-number = A part needs a part number
 reason-part-unit = Choose the unit: piece, m or set
 reason-part-unchanged = Nothing to save: the part is unchanged
 error-part-tech-value = { $p0 }: { $p1 }
+error-part-tech-unit = "{ $p0 }" is no value in { $p1 }: give it in { $p1 }, as 7.5 or 7.5 k{ $p1 }.
 error-part-tech-twice = { $p0 } is given twice
 error-part-manufacturer = No manufacturer is called “{ $p0 }”; choose one from the list
 error-part-kind = “{ $p0 }” is not a part kind

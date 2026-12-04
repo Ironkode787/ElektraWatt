@@ -1604,7 +1604,7 @@ fn tech_cell<'a>(
                     field: &field,
                     label: &label,
                     text: v,
-                    unit: None,
+                    unit: ew_viewmodel::ew_api::unit_of(&field),
                     help: None,
                     under,
                     hint,
@@ -1711,7 +1711,8 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
                     edit.widget_info(|| named_edit(&row.text, &text, &name));
                     ui.add_space(t.space_1);
                     ui.label(
-                        RichText::new(strings::text(key!("parts-unit-mm"))).color(t.text_secondary.color32()),
+                        RichText::new(ew_viewmodel::ew_api::unit_of(row.path).unwrap_or_default())
+                            .color(t.text_secondary.color32()),
                     );
                     ui.add_space(t.space_4);
                     enter |= edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
@@ -1817,14 +1818,8 @@ fn row_cell<'a>(
             false
         }),
         ty => {
-            // A length in mm, a cross-section in mm².
-            let last = field.rsplit('.').next().unwrap_or(field);
-            let unit = match ty {
-                FieldType::Nm => Some(strings::text(key!("parts-unit-mm"))),
-                FieldType::Csa => Some(strings::text(key!("parts-unit-mm2"))),
-                FieldType::Dec3 if last.starts_with("csa") => Some(strings::text(key!("parts-unit-mm2"))),
-                _ => None,
-            };
+            // The unit its number is given in, after the value.
+            let unit = ew_viewmodel::ew_api::unit_of(field);
             let under = e.and_then(|e| under_of(e, field));
             Box::new(move |ui, ev| {
                 crate::parts_sheet::text_value(

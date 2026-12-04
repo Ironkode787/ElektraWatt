@@ -106,7 +106,7 @@ pub(super) fn connections_table(
     events: &mut Vec<Event>,
 ) {
     let t = theme::current(ui.ctx());
-    let header = |c: &str| ew_viewmodel::shell::part_dialog::field_label(&format!("{}[].{c}", table.path));
+    let header = |c: &str| super::tables::column_head(table.path, c);
     if table.rows.is_empty() {
         ui.label(RichText::new(strings::text(key!("part-table-empty"))).color(t.text_secondary.color32()));
         return;

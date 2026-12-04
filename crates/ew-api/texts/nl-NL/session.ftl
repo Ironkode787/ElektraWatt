@@ -282,6 +282,7 @@ reason-part-no-number = Een artikel heeft een artikelnummer nodig
 reason-part-unit = Kies de eenheid: piece, m of set
 reason-part-unchanged = Niets op te slaan: het artikel is ongewijzigd
 error-part-tech-value = { $p0 }: { $p1 }
+error-part-tech-unit = "{ $p0 }" is geen waarde in { $p1 }: geef het in { $p1 }, zoals 7,5 of 7,5 k{ $p1 }.
 error-part-tech-twice = { $p0 } is twee keer opgegeven
 error-part-manufacturer = Geen fabrikant heet “{ $p0 }”; kies er een uit de lijst
 error-part-kind = “{ $p0 }” is geen artikelsoort

@@ -163,7 +163,11 @@ Size as two cells over one hole; a hole off the front is refused in words). **Co
 of clamp, the cross-sections it takes, how many wires, whether a twin ferrule, and where a wire reaches it.
 **Technical data** holds the values the program computes with as fields of the part's kind, by their names (§2.5),
 and any other value as a free row of a name and a value; on a part with clamps a line under it says that the
-cross-sections and the kind of clamp are given per pin under Connection points. **Goes with it** holds what the part brings (Comes with)
+cross-sections and the kind of clamp are given per pin under Connection points. Every measure of the sheet names its
+unit after its value or in its column's head: a length's mm, a cross-section's mm², and the unit the declaration gives
+the others (a power's W, a current's A, a voltage's V, a mass's g); a number typed with that unit is read, a named
+technical value also with k, M or m before it (7.5 kW is 7500 W), and a value of another unit is refused at its field
+in words that name the unit. **Goes with it** holds what the part brings (Comes with)
 and the forms it is also sold in (Also sold as), §2.5. **About** shows where the part came from, when it was last
 changed, where it is listed, and Also stored: what a file brought that the program does not ask for.
 
