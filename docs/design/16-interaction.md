@@ -263,7 +263,8 @@ Click selects, Shift adds and Ctrl toggles. A
 left-to-right drag draws a solid band that selects what it encloses; a right-to-left drag draws a dashed band that
 selects what it touches. An entity with several rectangles is enclosed only if all of them are inside the band and
 touched if any is. A click on empty canvas clears the selection (Shift keeps it). Selected items carry a 2-pixel solid
-blue outline (#0072B2). The live region says `<n> selected`. Not built: the rich announcement above and undo
+blue outline (#0072B2); an entity's rectangles that touch are outlined as one, around them all (a lamp's circle and
+the pin names that stand on it), so no outline's white casing cuts the symbol. The live region says `<n> selected`. Not built: the rich announcement above and undo
 restoring the selection.
 Ctrl+A in a navigator's table marks every row of the filtered table; on the canvas (Edit ▸ Select all)
 it selects every object the page shown draws, as a band around the whole page would. A device or a function selected

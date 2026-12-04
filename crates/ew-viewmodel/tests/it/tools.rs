@@ -106,7 +106,7 @@ fn select_clicks_shift_and_ctrl() {
     let empty = empty_point(shell.canvas().unwrap());
     click(&mut shell, empty, json!({"shift": true}));
     assert_eq!(selected(&shell), vec![b]);
-    // The selected outline is drawn around each selected entity's rectangles on the page.
+    // The selected outline is drawn around each selected entity's rectangles on the page, those that touch as one.
     let rects: Vec<Rect> = shell
         .canvas()
         .unwrap()
@@ -116,7 +116,13 @@ fn select_clicks_shift_and_ctrl() {
         .filter(|(e, _)| *e == b)
         .map(|(_, r)| *r)
         .collect();
-    assert_eq!(shell.selected_rects(0), rects);
+    let outlined = shell.selected_rects(0);
+    let inside = |r: &Rect, o: &Rect| o.min().x <= r.min().x && o.min().y <= r.min().y && r.max().x <= o.max().x && r.max().y <= o.max().y;
+    assert!(rects.iter().all(|r| outlined.iter().any(|o| inside(r, o))), "{outlined:?} {rects:?}");
+    let touch = |a: &Rect, b: &Rect| a.min().x <= b.max().x && b.min().x <= a.max().x && a.min().y <= b.max().y && b.min().y <= a.max().y;
+    for (i, a) in outlined.iter().enumerate() {
+        assert!(outlined[i + 1..].iter().all(|b| !touch(a, b)), "{outlined:?}");
+    }
     // The live region announces the change: one selected record in words.
     assert_eq!(
         shell.tool_announcement(),
@@ -882,6 +888,24 @@ fn the_canvas_context_menu_offers_what_fits_then_the_bar_selection_commands_and_
         } else {
             assert_eq!(item.reason.as_deref(), Some("The project is open read-only"));
         }
+    }
+    shell.shutdown();
+}
+
+/// A selected lamp is outlined around its circle and the pin names that stand on it as one: each of their own outlines'
+/// white casing cut the circle, and the selected lamp read as drawn squashed.
+#[test]
+fn a_selected_symbols_touching_texts_are_outlined_with_it() {
+    let tmp = Tmp::new("tools-lamp-outline");
+    let mut shell = tmp.sample_shell("102");
+    done(&mut shell, "select.set", json!({"refs": ["tag:-102E1"]}));
+    let outlined = shell.selected_rects(0);
+    assert!(!outlined.is_empty());
+    let touch = |a: &Rect, b: &Rect| {
+        a.min().x <= b.max().x && b.min().x <= a.max().x && a.min().y <= b.max().y && b.min().y <= a.max().y
+    };
+    for (i, a) in outlined.iter().enumerate() {
+        assert!(outlined[i + 1..].iter().all(|b| !touch(a, b)), "{outlined:?}");
     }
     shell.shutdown();
 }

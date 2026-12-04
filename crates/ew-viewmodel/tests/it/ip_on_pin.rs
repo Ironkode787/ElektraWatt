@@ -891,12 +891,69 @@ fn a_supply_mark_on_a_mark_is_refused_as_the_ip_tool_refuses_it() {
         refused(&mut s, "canvas.press", at(on, json!({}))),
         "reason-ip-not-placed"
     );
-    let words =
-        "Not placed: the interruption point L is already here; place it on a pin or a free grid point";
+    let words = "Not placed: the interruption point L is already here; place it on a pin or a free grid point (mark \
+                 L of the supply marks, which stand one under the other)";
     assert_eq!(s.revision(), rev, "nothing committed");
     assert_eq!(*tables(&s), *before);
     assert_eq!(s.tool().name(), "supply");
     assert!(!s.tool_overlay().items.is_empty(), "the ghost stays");
     assert_eq!(s.tool_notice(), Some(words));
     assert_eq!(toast(&s), words);
+}
+
+/// The marks stand one under the other: set two marks' spacing above the mark L, the clicked point is free and the
+/// mark N falls on L. The refusal names N, the mark that is in the way (a click on a breaker's input put a lower mark
+/// on the point at its output, and the words read as if that point stood where the click was).
+#[test]
+fn a_lower_supply_mark_on_a_mark_is_named() {
+    let tmp = Tmp::new("supply-lower-on-mark");
+    let mut s = with_a_free_button(&tmp);
+    let pin = cp(&s, "-102S3:14");
+    done(&mut s, "supply.place", json!({"system": "supply_1p"}));
+    let snapper = &s.canvas().unwrap().page().snapper;
+    let near = snapper.page_to_sheet((pin.at.0 + 1_600_000, pin.at.1));
+    done(&mut s, "canvas.pointer", at(near, json!({})));
+    done(&mut s, "canvas.press", at(near, json!({})));
+    let l = tables(&s)
+        .reps
+        .iter()
+        .find(|r| r.ip.as_ref().is_some_and(|ip| ip.name == "L"))
+        .expect("the mark L")
+        .clone();
+    done(&mut s, "supply.place", json!({"system": "supply_1p"}));
+    let (on, step) = {
+        let sn = &s.canvas().unwrap().page().snapper;
+        let step = sn.sheet_of_index(1, 0) - sn.sheet_of_index(0, 0);
+        (sn.page_to_sheet(l.pos), step)
+    };
+    let above = (on.0, on.1 - 2 * step);
+    done(&mut s, "canvas.pointer", at(above, json!({"alt": true})));
+    let rev = s.revision();
+    assert_eq!(
+        refused(&mut s, "canvas.press", at(above, json!({"alt": true}))),
+        "reason-ip-not-placed"
+    );
+    assert_eq!(s.revision(), rev, "nothing committed");
+    assert_eq!(
+        s.tool_notice(),
+        Some(
+            "Not placed: the interruption point L is already here; place it on a pin or a free grid point (mark N \
+             of the supply marks, which stand one under the other)"
+        )
+    );
+}
+
+/// A page change ends the Interruption point tool, as it ends every tool working on the page; it says so, since the name
+/// and the Enter typed next for the tool went to the canvas without a word.
+#[test]
+fn a_page_change_that_ends_the_tool_says_so() {
+    let tmp = Tmp::new("ip-tool-page");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    done(&mut s, "tool.ip", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "103"}));
+    assert_eq!(s.tool().name(), "select");
+    assert_eq!(
+        toast(&s),
+        "Interruption point ended as another page showed; choose it again to go on there."
+    );
 }

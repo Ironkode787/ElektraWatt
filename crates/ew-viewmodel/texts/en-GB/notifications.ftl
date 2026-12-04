@@ -15,6 +15,7 @@ toast-wire-numbers-on = Wire numbers now print on every page of the project, in 
 toast-wire-numbers-off = Wire numbers no longer print on any page of the project.
 toast-wire-numbering-potential = Every wire of a potential now gets the same number, its potential's, in the whole project.
 toast-wire-numbering-own = Every wire now gets its own number again, in the whole project.
+toast-tool-ended-page = { $p0 } ended as another page showed; choose it again to go on there.
 toast-wire-numbers-hidden = Switch on Show wire numbers on the pages to see them.
 toast-box-pin-part = The pins of a part's box are the part's: they are arranged in Parts, opened now.
 toast-box-pin-not-yours = The pins of this box are its part's, and the part is not yours: Make my own from it, then Arrange… to change them.
@@ -26,6 +27,7 @@ notice-ip-not-placed = Not placed: { $p0 }
 
 # FIXPT41: the drop on a connection point the IP tool cannot honour (an external point on a pin connects).
 notice-ip-on-ip = Not placed: the interruption point { $p0 } is already here; place it on a pin or a free grid point
+notice-supply-mark-refused = { $p1 } (mark { $p0 } of the supply marks, which stand one under the other)
 notice-ip-too-close = Not placed: too close to the interruption point { $p0 }, their names and references would print over each other. The two must stand { $p1 } grid steps ({ $p2 } mm) apart, one above the other, or hold Alt to place it anyway
 # A point placed free beside a pin without a wire, or on it with Alt, does not join it.
 toast-ip-beside-pin = { $p0 } stands beside { $p1 } without joining it: place it on the pin, or draw a wire to it.

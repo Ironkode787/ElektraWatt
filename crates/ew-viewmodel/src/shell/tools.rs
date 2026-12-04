@@ -266,11 +266,21 @@ impl ShellModel {
             .map(|r| EntityRef(r.id))
             .collect();
         let line = |e: &EntityRef| page.tables.connections.iter().any(|t| t.id == e.0);
-        page.entities
+        // An entity's rectangles that touch are outlined as one, around them all: the white casing of a pin name's
+        // own outline cut a lamp's circle where the name stands on it, and the selected lamp read as drawn squashed.
+        let mut out: Vec<(EntityRef, Rect)> = Vec::new();
+        for (e, r) in page
+            .entities
             .iter()
             .filter(|(e, _)| (selection.contains(*e) || by_tag.contains(e)) && !line(e))
-            .map(|(_, r)| *r)
-            .collect()
+        {
+            let mut r = *r;
+            while let Some(i) = out.iter().position(|(o, q)| o == e && touch(*q, r)) {
+                r = r.union(out.swap_remove(i).1);
+            }
+            out.push((*e, r));
+        }
+        out.into_iter().map(|(_, r)| r).collect()
     }
 
     /// How many selected items the canvas's status field and HUD count: the selection, or none while
@@ -401,6 +411,7 @@ impl ShellModel {
         if std::mem::take(&mut self.tools.press_held) {
             self.tools.drop_release = true;
         }
+        let was = self.tools.tool.name().to_owned();
         if let Some(out) = self.run_tool(&CanvasEvent::Escape) {
             let _ = self.apply_tool_output(out);
         }
@@ -415,6 +426,11 @@ impl ShellModel {
         // The supply marks' Potential panel stands at marks of the page it was opened on.
         self.supply_panel = None;
         self.end_editing_tool();
+        // A tool the change ended says so: the keys typed for it next went to the canvas without a word.
+        if was != "select" && self.tools.tool.name() == "select" {
+            let label = crate::tools::tool_label(&was);
+            self.notify(strings::format(key!("toast-tool-ended-page"), &[&label]), false);
+        }
     }
 
     /// Whether something is in flight on the pointer: a gesture begun (a wire at its first click, a box at its
@@ -2435,4 +2451,9 @@ mod ft779 {
         assert!(strings::set_locale("en"));
         assert_eq!(nl, "op een gegenereerde pagina kan niets worden geplakt");
     }
+}
+
+/// Whether two rectangles overlap or touch (a shared edge or corner counts).
+fn touch(a: Rect, b: Rect) -> bool {
+    a.min().x <= b.max().x && b.min().x <= a.max().x && a.min().y <= b.max().y && b.min().y <= a.max().y
 }
