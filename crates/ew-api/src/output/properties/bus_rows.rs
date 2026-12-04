@@ -48,11 +48,13 @@ pub(super) fn plc_addresses_in_words(
 ) {
     use ew_derive::ChannelAddr;
     use ew_schema::{AddrSpec, Kind};
-    let spec_provenance = |spec: Option<&AddrSpec>| match spec {
-        None | Some(AddrSpec::Auto) => Provenance::Derived {
+    // Automatic where the specification is, and there is an address to show (a card without a range in that
+    // direction has none, and no chip).
+    let spec_provenance = |spec: Option<&AddrSpec>, text: &str| match spec {
+        None | Some(AddrSpec::Auto) if !text.is_empty() => Provenance::Derived {
             via: text!("via-plc-address-auto"),
         },
-        Some(_) => Provenance::Authored,
+        _ => Provenance::Authored,
     };
     // The row and, for a module's start, whether it is the input's.
     let rows: &[(&str, Option<bool>)] = match kind {
@@ -78,7 +80,8 @@ pub(super) fn plc_addresses_in_words(
                         .and_then(|x| x.aspects.plc_module.clone())
                         .map(|m| if *input { m.start.input } else { m.start.output });
                     let text = ew_derive::module_start_text(q, d, *input).unwrap_or_default();
-                    (Some(Value::String(text)), spec_provenance(spec.as_ref()))
+                    let provenance = spec_provenance(spec.as_ref(), &text);
+                    (Some(Value::String(text)), provenance)
                 }
                 // A channel's address as its module's addresses render it.
                 None => {
@@ -97,7 +100,8 @@ pub(super) fn plc_addresses_in_words(
                             ChannelAddr::Unresolved => String::new(),
                         })
                         .unwrap_or_default();
-                    (Some(Value::String(text)), spec_provenance(Some(&channel.address)))
+                    let provenance = spec_provenance(Some(&channel.address), &text);
+                    (Some(Value::String(text)), provenance)
                 }
             })
             .collect();
