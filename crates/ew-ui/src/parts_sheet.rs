@@ -292,7 +292,7 @@ pub(crate) fn focused_field(ctx: &egui::Context) -> Option<String> {
     ctx.data(|d| d.get_temp::<String>(focus_id()))
 }
 
-/// Names  as the sheet's field that has the focus while Error 0x80070006: The handle is invalid. has it ([]).
+/// Names `field` as the sheet's field that has the focus while `edit` has it ([`focused_field`]).
 pub(crate) fn note_focus(ui: &Ui, edit: &egui::Response, field: &str) {
     if edit.has_focus() {
         ui.data_mut(|d| d.insert_temp(focus_id(), field.to_owned()));
