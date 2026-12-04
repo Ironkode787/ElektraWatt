@@ -844,9 +844,10 @@ fn export_pdf_asks_which_pages() {
 }
 
 /// Every export that writes a file offers Open beside Show in folder, the PLC exchange file and the `.ewz` as Export
-/// PDF does (`written_offers`).
+/// PDF does (`written_offers`); Open on a file moved or deleted since says so in words, where the system said nothing
+/// or "could not open the file".
 #[test]
-fn every_written_file_offers_open_and_show_in_folder() {
+fn every_written_file_offers_open_and_a_gone_one_says_so() {
     let tmp = Tmp::new("written-offers");
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     let aml = tmp.0.join("tags.aml");
@@ -860,5 +861,10 @@ fn every_written_file_offers_open_and_show_in_folder() {
     let ewz = tmp.0.join("sample.ewz");
     done(&mut s, "file.export_ewz", json!({"path": path_text(&ewz)}));
     assert_eq!(newest(&s), ["open", "show_folder"], "the .ewz");
+    std::fs::remove_file(&ewz).expect("the .ewz is removed");
+    assert_eq!(
+        refused(&mut s, "notifications.run", json!({"action": "open"})),
+        "reason-written-gone"
+    );
     s.shutdown();
 }

@@ -297,6 +297,7 @@ reason-no-running-job = No job is running
 reason-job-finished = The job has finished
 reason-no-result = No export has written a file
 reason-no-opener = The headless mode opens no file
+reason-written-gone = It is no longer where it was written: it was moved or deleted; export it again
 reason-window-only = Only the window opens this: it is a menu of the window
 reason-action-expired = The action is no longer valid
 reason-action-project-closed = Its project was closed since

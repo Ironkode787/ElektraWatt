@@ -386,8 +386,13 @@ impl ShellModel {
         self.notes.push(Note::new(key, text).offering([Some(offer)]));
     }
 
-    /// Asks the window to open `path` with the system (a folder in its file manager); headless there is no opener.
+    /// Asks the window to open `path` with the system (a folder in its file manager); headless there is no opener. A file
+    /// or folder moved or deleted since it was written is said in words first (the system says nothing, or that it
+    /// could not open it).
     pub(super) fn open_with_system(&mut self, path: PathBuf) -> Outcome {
+        if !path.exists() {
+            return Outcome::refused(key!("reason-written-gone"));
+        }
         match self.mode {
             Mode::Headless => Outcome::refused(key!("reason-no-opener")),
             Mode::Gui => {
@@ -1145,11 +1150,8 @@ impl ShellModel {
         if !matches!(entry.status, JobStatus::Done { .. }) {
             return Outcome::refused(key!("reason-no-result"));
         }
-        if self.mode == Mode::Headless {
-            return Outcome::refused(key!("reason-no-opener"));
-        }
-        self.jobs.open_request = Some(entry.path.clone());
-        Outcome::Done
+        let path = entry.path.clone();
+        self.open_with_system(path)
     }
 
     // -----------------------------------------------------------------------------------------------------------

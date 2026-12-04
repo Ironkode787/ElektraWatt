@@ -276,6 +276,7 @@ reason-no-running-job = Er loopt geen taak
 reason-job-finished = De taak is klaar
 reason-no-result = Geen export heeft een bestand geschreven
 reason-no-opener = De headless modus opent geen bestand
+reason-written-gone = Het staat niet meer waar het geschreven is: het is verplaatst of verwijderd; exporteer het opnieuw
 reason-window-only = Alleen het venster opent dit: het is een menu van het venster
 reason-action-expired = De actie is niet meer geldig
 reason-action-project-closed = Het project is intussen gesloten
