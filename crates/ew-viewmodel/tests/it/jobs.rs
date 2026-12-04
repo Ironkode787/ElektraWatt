@@ -793,7 +793,9 @@ fn export_pdf_asks_which_pages() {
             let rows = s.page_rows();
             s.navigator_rows()
                 .into_iter()
-                .find(|r| matches!(r.kind, ew_viewmodel::navigator::RowKind::Page(i) if rows[i].folio == folio))
+                .find(
+                    |r| matches!(r.kind, ew_viewmodel::navigator::RowKind::Page(i) if rows[i].folio == folio),
+                )
                 .map(|r| r.key)
                 .expect("the page's row")
         };

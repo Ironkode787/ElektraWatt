@@ -81,8 +81,8 @@ pub use fill::{
 };
 pub use fit::{Fit, Profile, RAIL_FITS, fits_rail, fits_surface};
 pub use glands::{
-    CableEnds, CableGland, CableGlands, NoGland, cable_ends, cable_outer_diameter, cable_part_use, gland_nut, gland_pitch,
-    gland_row, gland_section, gland_snap, hole_nut,
+    CableEnds, CableGland, CableGlands, NoGland, cable_ends, cable_outer_diameter, cable_part_use, gland_nut,
+    gland_pitch, gland_row, gland_section, gland_snap, hole_nut,
 };
 pub use holes::{
     Feature, HOLE_SIZES, HoleSizes, Made, Owner, SizeFamily, SurfaceFeatures, carrier_fixings, choice_for,

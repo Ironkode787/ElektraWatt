@@ -37,12 +37,18 @@ fn the_holes_are_named_as_a_fitter_names_them() {
     let f = form(&s);
     let kind = f.fields.iter().find(|x| x.name == "kind").expect("Kind");
     let words: Vec<&str> = kind.options.iter().map(|(_, w)| w.as_str()).collect();
-    assert!(words.contains(&"Round cut-out") && words.contains(&"Rectangular cut-out"), "{words:?}");
+    assert!(
+        words.contains(&"Round cut-out") && words.contains(&"Rectangular cut-out"),
+        "{words:?}"
+    );
     let label = |name: &str| {
         let field = f.fields.iter().find(|x| x.name == name).expect(name);
         ew_viewmodel::strings::text(field.label_key).to_owned()
     };
-    assert_eq!((label("x"), label("y")), ("Centre X (mm)".to_owned(), "Centre Y (mm)".to_owned()));
+    assert_eq!(
+        (label("x"), label("y")),
+        ("Centre X (mm)".to_owned(), "Centre Y (mm)".to_owned())
+    );
     assert_eq!(
         ew_viewmodel::strings::field_label("surface_feature", "derived.x"),
         "Centre X (mm)"
@@ -59,7 +65,12 @@ fn the_holes_are_named_as_a_fitter_names_them() {
         .id;
     done(&mut s, "select.set", json!({"ids": [fitting.to_string()]}));
     let sheet = s.properties().sheet().expect("a sheet");
-    let keys: Vec<&str> = sheet.sections.iter().flat_map(|x| &x.rows).map(|r| r.key.as_str()).collect();
+    let keys: Vec<&str> = sheet
+        .sections
+        .iter()
+        .flat_map(|x| &x.rows)
+        .map(|r| r.key.as_str())
+        .collect();
     assert!(keys.contains(&"placement/derived.inside_depth"), "{keys:?}");
     assert!(!keys.contains(&"placement/derived.behind_door"), "{keys:?}");
     assert_eq!(

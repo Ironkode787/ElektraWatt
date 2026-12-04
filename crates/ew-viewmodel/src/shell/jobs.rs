@@ -1278,27 +1278,6 @@ impl ShellModel {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A relative target is made absolute when the job starts, so its `file://` URL is
-    /// the working directory's file, never `file:///out.pdf`.
-    #[test]
-    fn a_relative_target_gets_the_url_of_the_absolute_file() {
-        let target = absolute_target(PathBuf::from("out.pdf"));
-        assert!(target.is_absolute(), "{target:?}");
-        assert_eq!(target, std::path::absolute("out.pdf").unwrap());
-        let url = file_url_of(&target);
-        assert_ne!(url, "file:///out.pdf");
-        assert!(url.starts_with("file:///") || url.starts_with("file://"), "{url}");
-        assert!(url.ends_with("/out.pdf"), "{url}");
-        assert!(url.len() > "file:///out.pdf".len(), "{url}");
-        // An absolute target is kept as it is.
-        assert_eq!(absolute_target(target.clone()), target);
-    }
-}
-
 /// What the toast of a file an export wrote offers, the one rule of every export (PDF, DXF, a list's file, the
 /// package, the drawings for drilling, the label files): Open, which opens `file` with the system's program, and Show
 /// in folder, which opens `folder` in the file manager (`None` where Open opens a folder already, a DXF set's).
@@ -1318,4 +1297,25 @@ pub(super) fn written_offers(file: PathBuf, folder: Option<PathBuf>) -> [Option<
         )
     });
     [Some(open), show]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A relative target is made absolute when the job starts, so its `file://` URL is
+    /// the working directory's file, never `file:///out.pdf`.
+    #[test]
+    fn a_relative_target_gets_the_url_of_the_absolute_file() {
+        let target = absolute_target(PathBuf::from("out.pdf"));
+        assert!(target.is_absolute(), "{target:?}");
+        assert_eq!(target, std::path::absolute("out.pdf").unwrap());
+        let url = file_url_of(&target);
+        assert_ne!(url, "file:///out.pdf");
+        assert!(url.starts_with("file:///") || url.starts_with("file://"), "{url}");
+        assert!(url.ends_with("/out.pdf"), "{url}");
+        assert!(url.len() > "file:///out.pdf".len(), "{url}");
+        // An absolute target is kept as it is.
+        assert_eq!(absolute_target(target.clone()), target);
+    }
 }

@@ -1085,7 +1085,11 @@ fn export_pdf_spec(c: &crate::shell::print::PageChoice) -> DialogSpec {
     DialogSpec {
         secondary: vec![cancel()],
         form: true,
-        ..small(strings::text(key!("prompt-export-title")).to_owned(), Vec::new(), export)
+        ..small(
+            strings::text(key!("prompt-export-title")).to_owned(),
+            Vec::new(),
+            export,
+        )
     }
 }
 

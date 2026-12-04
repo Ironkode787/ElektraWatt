@@ -570,7 +570,10 @@ impl ShellModel {
         } else {
             crate::count_key!("parts-exported")
         };
-        let folder = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+        let folder = path
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_default();
         let text = strings::format_counted(said, sheets.len(), &[&name]);
         self.notify_written(text, "edit", path, folder);
         Outcome::Done

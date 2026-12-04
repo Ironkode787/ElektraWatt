@@ -1156,13 +1156,18 @@ impl ShellModel {
             .items
             .iter()
             .find(|i| i.placement.is_some_and(|x| x.as_uuid() == before.id))?;
-        let why = match crate::tools::layout::blocker_at(&rail.items, own, rail.length?, typed - before.clip) {
+        let why = match crate::tools::layout::blocker_at(&rail.items, own, rail.length?, typed - before.clip)
+        {
             Some(by) => blocked_text(panel, by),
             None => strings::text(key!("layout-no-room")).to_owned(),
         };
         Some(strings::format(
             key!("layout-typed-moved"),
-            &[&why, &before.tag, &ew_api::output::mm_words(now, panel.decimal_comma)],
+            &[
+                &why,
+                &before.tag,
+                &ew_api::output::mm_words(now, panel.decimal_comma),
+            ],
         ))
     }
 }

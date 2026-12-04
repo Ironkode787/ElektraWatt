@@ -714,7 +714,9 @@ impl ShellModel {
         // A selection the page order refuses is the Pages text's refusal, shown once under the field
         // in words while the preview shows the empty state; any other failure shows in the preview only. The
         // refusal is told by its kind, `OutputError::Selection`, never by its text.
-        let pages = self.print_dialog().is_some_and(|d| d.choice.range == PrintRange::Pages);
+        let pages = self
+            .print_dialog()
+            .is_some_and(|d| d.choice.range == PrintRange::Pages);
         let (build, set, field_error) = match end {
             JobEnd::Done(Ok(set)) => (
                 PrintBuild::Built {
@@ -779,9 +781,12 @@ impl ShellModel {
         match &d.build {
             PrintBuild::Built { .. } if self.print_set().is_some() => None,
             // A refused Pages text says why in words.
-            PrintBuild::Empty if d.choice.range == PrintRange::Pages && d.choice.pages_error.is_some() => Some(
-                strings::format(key!("reason-print-not-a-range"), &[d.choice.pages.trim()]),
-            ),
+            PrintBuild::Empty if d.choice.range == PrintRange::Pages && d.choice.pages_error.is_some() => {
+                Some(strings::format(
+                    key!("reason-print-not-a-range"),
+                    &[d.choice.pages.trim()],
+                ))
+            }
             PrintBuild::Empty => Some(strings::text(key!("reason-print-no-pages")).to_owned()),
             PrintBuild::Failed(_) => Some(strings::text(key!("reason-print-failed")).to_owned()),
             _ => Some(strings::text(key!("reason-print-not-built")).to_owned()),

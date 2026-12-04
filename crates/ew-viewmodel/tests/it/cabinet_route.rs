@@ -525,7 +525,10 @@ fn a_move_typed_in_properties_or_dragged_says_the_ways_it_leaves() {
         json!({"row": "placement/derived.centre_x", "value": "160"}),
     );
     let ways = shell.selected_ways(0);
-    assert!(!ways.is_empty() && ways.iter().any(|(_, stale)| *stale), "{ways:?}");
+    assert!(
+        !ways.is_empty() && ways.iter().any(|(_, stale)| *stale),
+        "{ways:?}"
+    );
     assert!(
         says_stale_ways(&shell, "Moved -104E1. The way"),
         "{:?}",
@@ -546,10 +549,6 @@ fn a_move_typed_in_properties_or_dragged_says_the_ways_it_leaves() {
     done(&mut shell, "canvas.pointer", common::at(to, json!({})));
     done(&mut shell, "canvas.release", common::at(to, json!({})));
     assert_ne!(lamp(&shell, "-104E2").pose, before.pose, "-104E2 is dragged");
-    assert!(
-        says_stale_ways(&shell, "The way"),
-        "{:?}",
-        toasts(&shell)
-    );
+    assert!(says_stale_ways(&shell, "The way"), "{:?}", toasts(&shell));
     shell.shutdown();
 }

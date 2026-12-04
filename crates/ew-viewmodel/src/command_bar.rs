@@ -1680,10 +1680,7 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
                 });
                 match (waiting, why) {
                     (Some(waiting), Some(why)) => format!("{waiting} \u{b7} {why}"),
-                    (waiting, why) => waiting
-                        .or(why)
-                        .or_else(|| door(&t, buttons))
-                        .unwrap_or_else(hint),
+                    (waiting, why) => waiting.or(why).or_else(|| door(&t, buttons)).unwrap_or_else(hint),
                 }
             }
             // A plate with no device on it says the next step.

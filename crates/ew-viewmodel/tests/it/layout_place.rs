@@ -1507,7 +1507,11 @@ fn a_typed_position_that_cannot_be_says_where_it_went() {
         rail_poses(&shell, "Rail 1").last(),
         Some(&("-101G1".to_owned(), 260.0, 0))
     );
-    assert!(!common::toast(&shell).contains("stands at 260"), "{}", common::toast(&shell));
+    assert!(
+        !common::toast(&shell).contains("stands at 260"),
+        "{}",
+        common::toast(&shell)
+    );
     shell.shutdown();
 }
 
@@ -1549,7 +1553,11 @@ fn delete_takes_a_placement_off_its_face_and_says_where_it_waits() {
 fn placing_from_another_page_opens_the_face_the_device_waits_for() {
     let tmp = Tmp::new("layout-place-elsewhere");
     let mut shell = writable(&tmp);
-    let lamp = panel(&shell).placements.iter().find(|p| p.tag == "-104E2").map(|p| p.id);
+    let lamp = panel(&shell)
+        .placements
+        .iter()
+        .find(|p| p.tag == "-104E2")
+        .map(|p| p.id);
     let lamp = match lamp {
         Some(p) => p,
         None => {
@@ -1566,8 +1574,17 @@ fn placing_from_another_page_opens_the_face_the_device_waits_for() {
     for (tag, folio) in [("-102F1", "902"), ("-104E2", "904")] {
         done(&mut shell, "page.goto", json!({"folio": "101"}));
         assert!(shell.panel_tables().is_none());
-        let key = common::row_key(&shell, NavKind::Unplaced, ew_viewmodel::navigators::NavRole::Device, tag);
-        done(&mut shell, "navigator.open", json!({"kind": "unplaced", "key": key}));
+        let key = common::row_key(
+            &shell,
+            NavKind::Unplaced,
+            ew_viewmodel::navigators::NavRole::Device,
+            tag,
+        );
+        done(
+            &mut shell,
+            "navigator.open",
+            json!({"kind": "unplaced", "key": key}),
+        );
         assert_eq!(shell.current_folio(), Some(folio), "{tag}");
         assert_eq!(shell.tool().name(), "layout_place", "{tag}");
         done(&mut shell, "ui.dismiss", json!({}));

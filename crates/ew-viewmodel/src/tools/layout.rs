@@ -240,7 +240,12 @@ pub(crate) fn nudge_stop(items: &[RailItem], own: &RailItem, length: i128, targe
 /// What keeps `own` from standing with its left edge at `left` on its rail (a position typed in Properties, which
 /// `layout.move` in mode free took to the nearest place that fits): the nearest neighbour it would touch closer than
 /// their minimum gap (`Some(Some(placement))`), the rail end (`Some(None)`), or nothing (`None`).
-pub(crate) fn blocker_at(items: &[RailItem], own: &RailItem, length: i128, left: i128) -> Option<Option<Uuid>> {
+pub(crate) fn blocker_at(
+    items: &[RailItem],
+    own: &RailItem,
+    length: i128,
+    left: i128,
+) -> Option<Option<Uuid>> {
     let right = left + own.width();
     let near = items
         .iter()

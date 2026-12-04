@@ -215,7 +215,10 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) {
                             // Cut at the column's end with "…", the whole text in the tooltip.
                             let mut job = egui::text::LayoutJob::single_section(
                                 row.key.clone(),
-                                egui::TextFormat::simple(theme::font(&t.type_small), t.text_primary.color32()),
+                                egui::TextFormat::simple(
+                                    theme::font(&t.type_small),
+                                    t.text_primary.color32(),
+                                ),
                             );
                             job.wrap = egui::text::TextWrapping::truncate_at_width(
                                 (key_width - 2.0 * t.space_4).max(0.0),

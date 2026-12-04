@@ -145,7 +145,8 @@ fn a_front_s_tag_stands_outside_it_a_gland_names_its_cable_and_the_door_s_edge_i
         entity: None,
         gland: Some(("-101W1".to_owned(), Nm(24_000_000))),
     });
-    panel.surface.as_mut().unwrap().door_edge = Some(("Door's edge".to_owned(), ew_scene::panel::DoorEdge::Upper));
+    panel.surface.as_mut().unwrap().door_edge =
+        Some(("Door's edge".to_owned(), ew_scene::panel::DoorEdge::Upper));
     let on_page = |r: Rect| v.panel.as_ref().unwrap().projection.rect(r).unwrap();
     let word = |t: &[(String, Rect)], s: &str| t.iter().find(|(x, _)| x == s).map(|(_, r)| *r).unwrap();
 
@@ -178,10 +179,20 @@ fn a_side_names_its_door_s_edge_and_the_face_s_words_read_at_fit_zoom() {
         surface.hinge = None;
         surface.door_edge = Some(("Door's edge".to_owned(), edge));
         let t = texts(&v, Layer::Surface);
-        let word = t.iter().find(|(x, _)| x == "Door's edge").map(|(_, r)| *r).unwrap();
-        assert!(height(word) > width(word), "{edge:?} reads bottom to top: {word:?}");
+        let word = t
+            .iter()
+            .find(|(x, _)| x == "Door's edge")
+            .map(|(_, r)| *r)
+            .unwrap();
+        assert!(
+            height(word) > width(word),
+            "{edge:?} reads bottom to top: {word:?}"
+        );
         if outside {
-            assert!(word.min().x >= Nm(220_000_000), "right of the right edge: {word:?}");
+            assert!(
+                word.min().x >= Nm(220_000_000),
+                "right of the right edge: {word:?}"
+            );
         } else {
             assert!(word.max().x <= Nm(100_000_000), "left of the left edge: {word:?}");
         }

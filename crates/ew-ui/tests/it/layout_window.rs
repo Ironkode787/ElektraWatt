@@ -20,7 +20,12 @@ fn the_unplaced_navigator_and_the_layout_options_card() {
     support::unplace(&mut h, "-101F1");
     dispatch(&mut h, "navigator.show", json!({ "kind": "unplaced" }));
     settle(&mut h);
-    assert!(h.query_by_label_contains("-101F1").is_some(), "the row -101F1");
+    // The row (the toast of the delete names -101F1 too).
+    assert!(
+        h.query_all_by_label_contains("-101F1")
+            .any(|n| n.accesskit_node().role() == egui::accesskit::Role::TreeItem),
+        "the row -101F1"
+    );
     assert!(
         h.query_by_label("Placing mode").is_none(),
         "no card before the tool runs"

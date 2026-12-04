@@ -43,19 +43,31 @@ fn the_drilling_rows_stand_clear_of_their_ticks() {
     settle(&mut h);
     let ticks: Vec<egui::Rect> = h
         .get_all_by_role(egui::accesskit::Role::CheckBox)
-        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("Export, ")))
+        .filter(|n| {
+            n.accesskit_node()
+                .label()
+                .is_some_and(|l| l.starts_with("Export, "))
+        })
         .map(|n| n.rect())
         .collect();
     assert!(!ticks.is_empty(), "the surfaces' ticks");
     let rows: Vec<(String, egui::Rect)> = crate::support::texts(&h)
         .iter()
         .filter(|t| t.galley.text().contains(" · page "))
-        .map(|t| (t.galley.text().to_owned(), t.galley.rect.translate(t.pos.to_vec2())))
+        .map(|t| {
+            (
+                t.galley.text().to_owned(),
+                t.galley.rect.translate(t.pos.to_vec2()),
+            )
+        })
         .collect();
     assert!(!rows.is_empty(), "the surfaces' rows");
     for (text, r) in &rows {
         for tick in &ticks {
-            assert!(r.right() <= tick.left(), "{text:?} at {r:?} runs under the tick at {tick:?}");
+            assert!(
+                r.right() <= tick.left(),
+                "{text:?} at {r:?} runs under the tick at {tick:?}"
+            );
         }
     }
 }

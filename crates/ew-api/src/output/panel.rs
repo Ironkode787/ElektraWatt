@@ -1566,7 +1566,11 @@ impl crate::Session {
         })?;
         let part = use_part.or_else(|| primary_part(&q, q.devices().get(d)?));
         let cutout = part
-            .and_then(|p| q.table::<LibCopy<Part>>().get(p.copy).and_then(|c| c.item.mech.clone()))
+            .and_then(|p| {
+                q.table::<LibCopy<Part>>()
+                    .get(p.copy)
+                    .and_then(|c| c.item.mech.clone())
+            })
             .and_then(|m| m.mount_kind)
             == Some(MountKind::DoorCutout);
         let kind = if cutout {

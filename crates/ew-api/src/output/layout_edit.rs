@@ -819,13 +819,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
         match ew_derive::layout::behind_door(q, id) {
             Some(d) => {
                 let text = mm_with_unit(i128::from(d.0), comma(q));
-                rows.push(text_row(
-                    k,
-                    inside,
-                    text,
-                    derived_of(text!("via-part")),
-                    None,
-                ));
+                rows.push(text_row(k, inside, text, derived_of(text!("via-part")), None));
             }
             // A device in a door without a depth (doc 12 §7): the closed door is not checked for it.
             None if s.kind == ew_schema::SurfaceKind::Door => {
@@ -943,7 +937,12 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
                 ),
             };
             // A sentence the window words in its language and wraps as prose.
-            rows.push(phrase_row(k, "reaches", vec![reach], derived_of(text!("via-part"))));
+            rows.push(phrase_row(
+                k,
+                "reaches",
+                vec![reach],
+                derived_of(text!("via-part")),
+            ));
         }
         rows.extend(ways_row(q, id));
     }

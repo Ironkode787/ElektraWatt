@@ -3,7 +3,7 @@ heading,"The rows stand in the order a fitter works, step by step: 1. Drill and 
 heading,1. Drill and mount (1),,,,,,,,,,,,,,,,,,
 data,Mount device,-102S3,,,,,,,,,,,,,,,,place missing,
 heading,2. Pull and take out (3),,,,,,,,,,,,,,,,,,
-data,Remove device,-104E2,,,,,,,,,,,,,,,,"Door, page 904 · X 360, Y 560 mm from its bottom-left corner, in hole H5",
+data,Remove device,-104E2,,,,,,,,,,,,,,,,"Door, page 904 · X 360, Y 560 mm from its bottom-left corner, in hole H8",
 data,Pull,104.6,-104A1-A2,3,-104E2 (door),X1,BK,0.75,1330,"ferrule 0.75, grey collar",EW-GEN-FER-0.75,8,-104E2:X1,"ferrule 0.75, grey collar",EW-GEN-FER-0.75,8,-104A1-A2:3,,
 data,Pull,104.9,-201K1,M,-104E2 (door),X2,BU,0.75,1355,"twin 0.75, grey collar · 104.11",EW-GEN-FER-2X0.75,8,-104E2:X2,"twin 0.75, grey collar · 104.7",EW-GEN-FER-2X0.75,8,-201K1:M,,
 heading,3. Move and re-make ends (4),,,,,,,,,,,,,,,,,,

@@ -553,7 +553,9 @@ impl Session {
     /// "SAMPLE-E Parts list.xlsx", so that two lists never land on one name. `None` for a block without a report kind.
     pub fn list_file_name(&self, block: ew_ids::Uuid) -> Option<String> {
         let q = self.query();
-        let ew_schema::ReportSource::Kind(kind) = &q.report_blocks().get(ew_ids::Id::from_uuid(block))?.source else {
+        let ew_schema::ReportSource::Kind(kind) =
+            &q.report_blocks().get(ew_ids::Id::from_uuid(block))?.source
+        else {
             return None;
         };
         Some(list_file(&q, kind.name()?, &file_tag(&q)))

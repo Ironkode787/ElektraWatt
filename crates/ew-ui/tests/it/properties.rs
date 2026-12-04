@@ -1265,9 +1265,16 @@ fn the_reaches_row_wraps_whole() {
     settle(&mut h);
     settle(&mut h);
     let texts = texts_in_row(&h, "Reaches");
-    let painted: String = texts.iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>().join(" ");
+    let painted: String = texts
+        .iter()
+        .map(|(t, _)| t.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
     assert!(texts.iter().all(|(_, cut)| !cut), "{texts:?}");
-    assert!(!painted.contains('\u{2026}'), "never cut in its middle: {painted}");
+    assert!(
+        !painted.contains('\u{2026}'),
+        "never cut in its middle: {painted}"
+    );
     assert!(painted.contains("from the plate"), "{painted}");
 }
 
