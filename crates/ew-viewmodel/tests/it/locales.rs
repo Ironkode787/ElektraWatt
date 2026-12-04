@@ -15,12 +15,12 @@ use serde_json::{Value, json};
 #[test]
 fn arguments_are_strings() {
     assert_eq!(
-        strings::format(key!("part-choose-detail"), &["1000", "1.50", "-0"]),
-        "1000 \u{b7} version 1.50 \u{b7} -0"
+        strings::format(key!("junction-wire-row"), &["1000", "1.50", "-0"]),
+        "1000: 1.50 to -0"
     );
     assert_eq!(
-        strings::format(key!("part-choose-detail"), &["A"]),
-        "A \u{b7} version {1} \u{b7} {2}"
+        strings::format(key!("junction-wire-row"), &["A"]),
+        "A: {1} to {2}"
     );
     assert_eq!(
         strings::text(key!("wizard-error-format")),
@@ -70,8 +70,8 @@ fn the_pseudo_locale_accents_pads_and_brackets() {
     // "File": 4 letters, 2 of padding (1.4 rounded up).
     assert_eq!(strings::text(key!("menu-file")), "⟦Ƒíĺé~~⟧");
     assert_eq!(
-        strings::format(key!("part-choose-detail-functions"), &["X1", "2"]),
-        "⟦X1 · ƒúñçţíóñš 2~~~~~~~⟧"
+        strings::format(key!("junction-wire-row"), &["X1", "2", "3"]),
+        "⟦X1: 2 ţó 3~~~~~~⟧"
     );
     assert!(!strings::set_locale("xx"));
     assert_eq!(strings::locale(), "en-XA");

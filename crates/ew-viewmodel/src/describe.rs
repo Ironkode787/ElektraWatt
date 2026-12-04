@@ -1997,11 +1997,7 @@ fn on_off(b: bool) -> &'static str {
 }
 
 /// The part dialog's lines.
-fn part_choose_lines(
-    model: &ShellModel,
-    c: &crate::shell::part_dialog::PartChooser,
-    lines: &mut Vec<String>,
-) {
+fn part_choose_lines(c: &crate::shell::part_dialog::PartChooser, lines: &mut Vec<String>) {
     let q = &c.query;
     lines.push(format!(
         "  query \"{}\" kind {} category {} fits {} view {} inactive {}",
@@ -2048,9 +2044,6 @@ fn part_choose_lines(
     // The parts that cannot stand there, counted while the list leaves them out.
     if c.shown() < c.offers.len() {
         lines.push(format!("  cannot {}", c.offers.len() - c.shown()));
-    }
-    if let Some(detail) = c.cursor.and_then(|i| model.part_offer_detail(i)) {
-        lines.push(format!("  detail \"{}\"", user(&detail)));
     }
 }
 

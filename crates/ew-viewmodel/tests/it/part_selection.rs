@@ -9,7 +9,6 @@
 use crate::common;
 
 use common::{Tmp, done, refused};
-use ew_testkit::library::starter_version;
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::properties::{RowValue, find_row};
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellConfig, ShellModel};
@@ -194,18 +193,6 @@ fn a_breaker_offers_the_same_function_first() {
             "{held}"
         );
     }
-    let version = starter_version("EW-GEN-MCB-2");
-    // No row is chosen for the person: the describe text has no detail; the first row's reads so.
-    assert!(lines(&s, "detail ").is_empty());
-    assert_eq!(
-        [format!(
-            "detail \"{}\"",
-            s.part_offer_detail(0).unwrap_or_default()
-        )],
-        [format!(
-            "detail \"ElektraWatt starter parts (System) · version {version} · released · functions 1P+N MCB 1-2-N-N\""
-        )]
-    );
     // Only parts that fit.
     done(&mut s, "part.search", json!({ "fits": true }));
     assert_eq!(
@@ -219,7 +206,7 @@ fn a_breaker_offers_the_same_function_first() {
             .all(|l| l.contains(" project compatible"))
     );
     assert!(lines(&s, "query ")[0].contains(" view project "));
-    // A text narrows the list; the detail follows the active row.
+    // A text narrows the list.
     done(
         &mut s,
         "part.search",
@@ -228,19 +215,6 @@ fn a_breaker_offers_the_same_function_first() {
     let found = results(&s);
     assert!(found.iter().all(|r| r.starts_with("EW-GEN-TRM-")), "{found:?}");
     assert_eq!(found.first().map(String::as_str), Some("EW-GEN-TRM-1"));
-    let version = starter_version("EW-GEN-TRM-1");
-    // No row is chosen for the person: the describe text has no detail; the first row's reads so.
-    assert!(lines(&s, "detail ").is_empty());
-    assert_eq!(
-        [format!(
-            "detail \"{}\"",
-            s.part_offer_detail(0).unwrap_or_default()
-        )],
-        [format!(
-            "detail \"ElektraWatt starter parts (System) · version {version} · released · functions Feed-through \
-             terminal 1-2\""
-        )]
-    );
 
     // Escape closes the dialog without a step.
     let n = steps(&s);
@@ -778,30 +752,6 @@ fn the_parts_row_menu_opens_the_dialog_and_the_editor() {
             done(&mut s, "ui.dismiss", json!({}));
         }
     }
-    s.shutdown();
-}
-
-/// Choose part's detail line printed the functions' keys ("functions ew.fn.mcb-1pn"). It names them in words,
-/// and no UUID either.
-#[test]
-fn choose_part_names_a_parts_functions_in_words() {
-    let has_uuid = |text: &str| {
-        text.split(|c: char| !c.is_ascii_hexdigit() && c != '-')
-            .any(|w| w.len() == 36 && w.matches('-').count() == 4)
-    };
-    let tmp = Tmp::new("part-sel-words");
-    let mut s = writable(&tmp);
-    select(&mut s, "-101F1");
-    done(&mut s, "part.choose", json!({ "use": 0 }));
-    let details: Vec<String> = (0..20)
-        .filter_map(|i| s.part_offer_detail(i))
-        .filter(|l| l.contains("·"))
-        .collect();
-    assert!(!details.is_empty());
-    assert!(
-        details.iter().all(|l| !l.contains("ew.fn.") && !has_uuid(l)),
-        "{details:?}"
-    );
     s.shutdown();
 }
 

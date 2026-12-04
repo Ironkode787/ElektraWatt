@@ -42,5 +42,5 @@ automod.workspace = true
 ew-commands = { path = "../ew-commands" }
 # The fresh temporary directory of the tests (dev-only edge, `[allowed_dev_edges]`).
 ew-testdir = { path = "../ew-testdir" }
-# The starter part versions of the tests (`ew_testkit::library::starter_version`,; dev-only edge).
+# The test libraries' address profiles (`ew_testkit::library`; dev-only edge).
 ew-testkit = { path = "../ew-testkit" }

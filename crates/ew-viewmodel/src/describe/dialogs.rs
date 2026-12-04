@@ -135,7 +135,7 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         Dialog::ConfirmPurge { files, .. } => purge_dialog_lines(files, lines),
         // The query, the window of results (50 rows, never the total) and the active row's
         // detail.
-        Dialog::PartChoose(c) => part_choose_lines(model, c, lines),
+        Dialog::PartChoose(c) => part_choose_lines(c, lines),
         // The options, then the preview: its page and stamp, the progress, the empty state or the
         // failure.
         Dialog::Print(d) => print_lines(model, d, lines),

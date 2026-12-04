@@ -941,43 +941,6 @@ impl ShellModel {
     }
 }
 
-impl ShellModel {
-    /// The detail line of offer `i` (0-based) of the open part dialog: its source and tier, version, status and
-    /// successor (FR-PRT-034), and the template's functions; `None` without the dialog or the row.
-    pub fn part_offer_detail(&self, i: usize) -> Option<String> {
-        let c = self.part_chooser()?;
-        let o = c.offers.get(i)?;
-        let project = self.project.as_ref()?;
-        let source = match &o.library {
-            // The tier in the words the library navigator uses for it ("System", "Company").
-            Some((_, name, tier)) => {
-                let key = format!("lib-tier-{}", format!("{tier:?}").to_lowercase());
-                match strings::lookup(&key) {
-                    Some(word) => format!("{name} ({word})"),
-                    None => name.clone(),
-                }
-            }
-            None => strings::text(key!("part-choose-view-project")).to_owned(),
-        };
-        let head = match &o.successor {
-            Some(next) => strings::format(
-                key!("part-choose-detail-successor"),
-                &[&source, &o.version, &o.status, next],
-            ),
-            None => strings::format(key!("part-choose-detail"), &[&source, &o.version, &o.status]),
-        };
-        let functions = project.session.part_offer_functions(&o.pick);
-        Some(if functions.is_empty() {
-            head
-        } else {
-            strings::format(
-                key!("part-choose-detail-functions"),
-                &[&head, &functions.join(", ")],
-            )
-        })
-    }
-}
-
 /// A part card's changed members in words, the one place that words a card's rows (never as JSON, never by an
 /// identifier): each declared field that changes by its word on the sheet with its values as the sheet shows them
 /// ("Mounts on: TS 35 × 7.5", a part by its number, [`declared_changes`]); the sections' interfaces and PLC fields as
