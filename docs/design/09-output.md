@@ -504,8 +504,8 @@ dxf|png|svg` replaces its own earlier set without a question, as its help says. 
 one file per page, to <the folder's whole path>: <pages>, <size> KiB." with Open (the folder); a cancel before the
 folder is replaced writes nothing. A PDF's or a table's end names the file and the folder it is in ("Exported set.pdf:
 <pages>, <size> KiB, in <folder>.") with Open (the file) and Show in folder. Every export that writes a file a person
-looks at says so in one rule: the package, the drawings for drilling (Open the first template) and the label files
-offer Open beside Show in folder too. The save dialog proposes the name the package gives the file, in the
+looks at says so in one rule: the package, a list's file, the rework list, the parts table, the drawings for drilling
+(Open the first template) and the label files offer Open beside Show in folder too. The save dialog proposes the name the package gives the file, in the
 project's language: Export PDF the drawings' ("SAMPLE-E drawings.pdf"), Export list… the drawing's and the list's
 ("SAMPLE-E Parts summary.xlsx"), so that two lists never land on one name.
 

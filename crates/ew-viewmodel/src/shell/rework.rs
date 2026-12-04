@@ -253,7 +253,8 @@ impl ShellModel {
         if let Err(e) = ew_api::file::write_replacing(&path, &bytes) {
             return failed(key!("error-export"), &[&crate::jobs::io_cause(&e)]);
         }
-        self.notify(strings::format(key!("toast-rework-written"), &[&name]), false);
+        let folder = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+        self.notify_written(strings::format(key!("toast-rework-written"), &[&name]), "edit", path, folder);
         Outcome::Done
     }
 

@@ -924,6 +924,9 @@ fn export_list_writes_the_list_on_show() {
         "a list page's menu offers it"
     );
     done(&mut shell, "lists.export", json!({"path": text(&xlsx)}));
+    // The one rule of an export's toast: Open beside Show in folder.
+    let toast = shell.notifications().newest_visible().cloned().expect("the toast");
+    assert_eq!(toast.actions(), ["open", "show_folder"]);
     let (reader, _) = ew_api::Session::open_reader(&tmp.sample_copy(), "0.0.0-test", "export").unwrap();
     let block = (reader.query().report_blocks().iter())
         .find(|(_, b)| ew_api::output::block_kind(b) == "wire_list")
