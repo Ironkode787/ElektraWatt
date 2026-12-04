@@ -247,6 +247,22 @@ pub(crate) fn choice(
     })
     .inner
 }
+/// A text of a sheet's table cell at most `width` wide (doc 16a §6.27): elided with "…" where it is longer, the whole
+/// text its tooltip. A cell wider than the card widened the whole table, and the lines under it ran off the card.
+pub(crate) fn elided(ui: &mut Ui, text: RichText, width: f32) -> egui::Response {
+    let whole = text.text().to_owned();
+    ui.allocate_ui_with_layout(vec2(width, 0.0), Layout::left_to_right(Align::Center), |ui| {
+        ui.set_max_width(width);
+        let r = ui.add(egui::Label::new(text).truncate());
+        if r.rect.width() >= width - 1.0 {
+            r.on_hover_text(whole)
+        } else {
+            r
+        }
+    })
+    .inner
+}
+
 /// A field or a table ringed in the warning colour (doc 07 §5.7): the one an outcome's Edit part… opened the sheet at,
 /// while the part lacks it; `body` drawn plainly where `on` is off.
 pub(crate) fn ringed<R>(ui: &mut Ui, on: bool, body: impl FnOnce(&mut Ui) -> R) -> R {

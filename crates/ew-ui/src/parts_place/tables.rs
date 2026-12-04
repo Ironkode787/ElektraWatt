@@ -17,6 +17,23 @@ use crate::theme;
 /// table's, so its columns, its Choose… and New part… and its remove button fit the middle column.
 pub(super) const COMPACT_CELLS: f32 = 0.65;
 
+/// The width of a table cell of value type `ty` at `scale` of a sheet table's: a choice five controls wide, a check box
+/// one, a number three, a text seven.
+pub(super) fn cell_width(
+    t: &crate::theme::Tokens,
+    ty: &ew_viewmodel::ew_api::output::FieldType,
+    scale: f32,
+) -> f32 {
+    use ew_viewmodel::ew_api::output::FieldType;
+    let controls = match ty.inner() {
+        FieldType::Enum { .. } => 5.0,
+        FieldType::Bool => 1.0,
+        FieldType::Dec3 | FieldType::Int { .. } | FieldType::Nm => 3.0,
+        _ => 7.0,
+    };
+    t.size_control * controls * scale
+}
+
 /// One cell of a declared table, by its value type: a choice, a check box or a text field, named `name` for AccessKit.
 pub(super) fn table_cell(
     ui: &mut Ui,
@@ -69,7 +86,7 @@ pub(super) fn table_cell_scaled(
                 ui,
                 egui::ComboBox::from_id_salt(field)
                     .selected_text(selected)
-                    .width(t.size_control * 5.0 * scale),
+                    .width(cell_width(&t, ty, scale)),
                 |ui| {
                     for c in &choices {
                         if crate::components::choice_row(ui, c == text, words(c)).clicked() {
@@ -96,12 +113,8 @@ pub(super) fn table_cell_scaled(
                 ));
             }
         }
-        other => {
-            let width = if matches!(other, FieldType::Dec3 | FieldType::Int { .. } | FieldType::Nm) {
-                t.size_control * 3.0
-            } else {
-                t.size_control * 7.0
-            } * scale;
+        _ => {
+            let width = cell_width(&t, ty, scale);
             let mut value = text.to_owned();
             let r = ui.add_sized(vec2(width, t.size_row), TextEdit::singleline(&mut value));
             r.widget_info(|| named_edit(text, &value, name));

@@ -120,6 +120,29 @@ pub(super) fn connections_table(
         }
     }
     let key_text = |i: usize| table.keys.get(i).map_or("", String::as_str);
+    // The pins' column takes what the other columns leave of the card, so the table never runs past it: its long
+    // lists ("A1, A2, 1/L1, …") elide, whole in their tooltips.
+    let small = theme::font(&t.type_small);
+    let others: f32 = table
+        .columns
+        .iter()
+        .map(|(c, ty)| {
+            super::tables::cell_width(&t, ty, 1.0).max(crate::components::text_width(
+                ui,
+                &header(c),
+                small.clone(),
+            )) + t.space_3
+        })
+        .sum();
+    let room = ui.available_width();
+    let (least, most) = (t.size_control * 2.0, t.size_control * 6.0);
+    // The columns' own widths are known after a frame: the last frame's overflow past the card is taken off the pins.
+    let measured = ui.id().with(("connections-width", table.path));
+    let pins_width = match ui.data(|m| m.get_temp::<(f32, f32)>(measured)) {
+        Some((pins, width)) => pins - (width - room),
+        None => room - others - t.icon_sm - 2.0 * t.space_3,
+    }
+    .clamp(least, most);
     let cells_of = |ui: &mut Ui, rows: &[usize], cells: &Vec<String>, events: &mut Vec<Event>| {
         for ((member, ty), text) in table.columns.iter().zip(cells) {
             let first = rows[0];
@@ -155,7 +178,7 @@ pub(super) fn connections_table(
             }
         }
     };
-    egui::Grid::new(("part-connections", table.path))
+    let shown = egui::Grid::new(("part-connections", table.path))
         .num_columns(table.columns.len() + 2)
         .spacing(vec2(t.space_3, t.space_2))
         .show(ui, |ui| {
@@ -198,7 +221,11 @@ pub(super) fn connections_table(
                 } else {
                     ui.label("");
                 }
-                ui.label(RichText::new(pins.join(", ")).font(theme::font(&t.type_body_strong)));
+                crate::parts_sheet::elided(
+                    ui,
+                    RichText::new(pins.join(", ")).font(theme::font(&t.type_body_strong)),
+                    pins_width,
+                );
                 cells_of(ui, rows, cells, events);
                 ui.end_row();
                 if open {
@@ -211,6 +238,13 @@ pub(super) fn connections_table(
                 }
             }
         });
+    let width = shown.response.rect.width();
+    if ui.data(|m| m.get_temp::<(f32, f32)>(measured)) != Some((pins_width, width)) {
+        ui.data_mut(|m| m.insert_temp(measured, (pins_width, width)));
+        if (width - room).abs() > 0.5 && pins_width > least && pins_width < most {
+            ui.ctx().request_repaint();
+        }
+    }
     let prefix = format!("{}[", table.path);
     if let Some(m) = d.messages.iter().find(|m| m.field.starts_with(&prefix))
         && let Some(text) = super::field_message(d, &m.field)

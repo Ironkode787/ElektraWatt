@@ -2067,9 +2067,10 @@ fn read_only_facts(ui: &mut Ui, e: &OpenSheet) {
     }
     let t = theme::current(ui.ctx());
     ui.add_space(t.space_3);
+    // A long value (every function of a contactor) wraps inside the card.
     let read_only = |ui: &mut Ui, label: &str, value: String| {
         crate::components::form_row(ui, label, |ui, _| {
-            ui.label(RichText::new(value).color(t.text_secondary.color32()));
+            ui.add(egui::Label::new(RichText::new(value).color(t.text_secondary.color32())).wrap());
         });
     };
     let none = strings::text(key!("part-none"));
@@ -2922,6 +2923,12 @@ pub(crate) fn table_text(ui: &mut Ui, value: &str, name: &str, width: f32) -> Op
             .desired_width(width),
     );
     edit.widget_info(|| named_edit(value, &text, name));
+    // A text longer than the cell shows (a piece's pins "L+, M, PE") is whole in its tooltip.
+    let edit = if components::text_width(ui, value, theme::font(&t.type_body)) > width {
+        edit.on_hover_text(value)
+    } else {
+        edit
+    };
     let colour = if edit.has_focus() {
         t.focus
     } else {

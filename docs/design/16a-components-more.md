@@ -353,6 +353,10 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
   `type.small`: what the datum is for in `color.text.tertiary`; what follows while it is empty in `color.warning`
   with the 16-px warning icon; a text that cannot be read in `color.error` with the same icon. The value of a part
   that is not the person's own is plain text without the underline.
+- **A sheet table** (Connection points, Comes with, the pieces, the holes) stays inside the sheet: its columns keep
+  their widths, and its one column of free text (a row's pins) takes what they leave, eliding with "…" and the whole
+  text in its tooltip; a cell's field whose text is longer than it shows has the whole text in its tooltip; a read-only
+  value wraps. A cell wider than the sheet widened the table, and every line under it ran off the sheet.
 - **The strip**: one line of `size.panel_header` + 4 px over the sheet or the drawing, `color.accent.subtle` with a
   hairline under it (`color.warning.subtle` when it speaks of a finding), a sentence in `type.body` with the names
   in SemiBold, and at its right one Secondary button, the way back. At most one strip shows.
