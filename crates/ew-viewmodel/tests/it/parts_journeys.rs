@@ -904,7 +904,7 @@ fn save_saves_the_part_in_front_and_else_the_project() {
     );
 }
 
-/// A gland of his own put first in the workshop stock (rc2h, the enclosure fitter): the glands the program proposes for
+/// A gland of his own put first in the workshop stock: the glands the program proposes for
 /// cables he never touched follow it, and the step says so, with Undo, from the derivation the gland check reads.
 #[test]
 fn a_gland_first_in_the_stock_says_which_cables_follow() {

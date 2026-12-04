@@ -1958,7 +1958,7 @@ fn the_realised_part_row_offers_replace_part() {
     };
     assert_eq!(c.tag.as_deref(), Some("-102S1"));
 
-/// The bottom's seven things moved down by the arrows towards the door's edge (rc2h, the enclosure fitter): the move
+/// The bottom's seven things moved down by the arrows towards the door's edge: the move
 /// stays allowed, and the status line of the step that brings them into the edge margin or over the edge says so at
 /// once, from the check's own findings; a step that brings nothing new there says only the move.
 #[test]

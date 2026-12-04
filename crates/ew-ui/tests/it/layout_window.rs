@@ -198,7 +198,7 @@ fn a_device_row_dragged_from_its_indent_is_placed_on_the_plate_and_on_the_door()
     h.state_mut().shell_mut().shutdown();
 }
 
-/// After a click on a command the keyboard is the sheet's again (rc2h, the enclosure fitter): the seven things of the
+/// After a click on a command the keyboard is the sheet's again: the seven things of the
 /// bottom selected, a measure typed in Properties, Undo clicked in the quick-access row, the arrow key moves them (the
 /// keys went to the button, and nothing moved or was said).
 #[test]

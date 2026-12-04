@@ -601,7 +601,7 @@ impl App {
     /// After a click on a command (a button of the command bar or its quick-access row, of the collapsed bar's command
     /// row, of the HUD, of a toast) the keyboard is the sheet's again where a page is shown: the click gave the button
     /// egui's focus, and the shell's stayed where it was (Properties, after a measure typed there), so the keys that
-    /// followed went to neither and moved nothing, unsaid (rc2h: Undo clicked, then twenty arrows). The one place for
+    /// followed went to neither and moved nothing, unsaid (Undo clicked, then twenty arrow keys). The one place for
     /// every command surface: the focus goes to the page before the command runs, so a command that takes the keys
     /// itself (a navigator it shows, a dialog it opens) still has them. A field a person types in keeps them (the
     /// command search), and so does a menu the click opened, a dialog, the palette.
