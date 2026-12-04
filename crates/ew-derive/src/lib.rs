@@ -247,7 +247,7 @@ pub use settings::{
 };
 pub use stitch::{EdgeKind, IpInfo, Level, PairMode, ShortSource, StitchGraph, StitchGraphQ};
 pub use strip_assembly::{AssemblyItem, AssemblyItemKind, OnRail, StripAssembly, assembly_rows};
-pub use terminal_side::wanted_side;
+pub use terminal_side::{StripSides, strip_sides, wanted_side};
 pub use strip_bridges::{BridgeGroup, StripBridges, bridge_designations, bridge_groups};
 pub use structure::{
     DevicesByStructure, PageDisplayStructure, PageStructure, ResolvedSlot, ResolvedStructure, SlotSource,

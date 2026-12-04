@@ -566,7 +566,7 @@ fn the_physical_wires_through_a_junction_name_their_numbers_and_ends() {
     }
     assert_eq!(
         seen,
-        ["-101G1:PE -101W2:PE | -101W2:PE -X1021:8/b | -101W2:PE -X1031:PE/b"]
+        ["-101G1:PE -101W2:PE | -101W2:PE -X1021:8/b | -101W2:PE -X1031:PE/a"]
     );
 
     // An unknown junction has none.

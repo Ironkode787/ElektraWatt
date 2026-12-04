@@ -66,7 +66,7 @@ fn swap_cores_moves_the_assignment_in_one_step() {
     let mut s = cables(&tmp);
     let (bk_from, bk_to) = (cell(&s, "-103W1", "BK", "from"), cell(&s, "-103W1", "BK", "to"));
     let (bn_from, bn_to) = (cell(&s, "-103W1", "BN", "from"), cell(&s, "-103W1", "BN", "to"));
-    assert_eq!((bk_from.as_str(), bn_from.as_str()), ("-X1031:V/a", "-X1031:U/a"));
+    assert_eq!((bk_from.as_str(), bn_from.as_str()), ("-X1031:V/b", "-X1031:U/b"));
     // Not two marked cores: refused.
     assert_eq!(
         refused(&mut s, "cable.swap_cores", json!({})),

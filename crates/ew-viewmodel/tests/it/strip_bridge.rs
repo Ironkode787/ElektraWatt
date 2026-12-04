@@ -1053,6 +1053,11 @@ fn a_terminal_turns_to_its_first_wire() {
     };
     assert_eq!(sides(&s, &t1), flip(&before1), "terminal 1 turned, nothing moved");
     assert_eq!(sides(&s, &t2), flip(&before2), "terminal 2 of its row turned with it");
+    let said = s.notifications().entries().map(|n| n.shown().to_owned()).collect::<Vec<_>>().join("\n");
+    assert!(
+        said.contains("The terminal turned to its first wire, which is on ") && said.contains("its cabinet side."),
+        "{said}"
+    );
     // One undo takes the wire and the turn back.
     done(&mut s, "edit.undo", json!({}));
     assert_eq!((sides(&s, &t1), sides(&s, &t2)), (before1.clone(), before2.clone()));
@@ -1072,4 +1077,46 @@ fn a_terminal_turns_to_its_first_wire() {
     cursor(&mut s, button2.at);
     done(&mut s, "canvas.activate", json!({}));
     assert_eq!(sides(&s, &t1), flip(&before1), "the second wire turned nothing");
+}
+
+/// A contact placed above a wired terminal shows, at the clamp its stub lands on, the clamp's letter and side (doc 08
+/// §6.3): "· field side" where the wire comes from the field side.
+#[test]
+fn the_stub_at_a_wired_terminal_names_its_clamp_and_side() {
+    let tmp = Tmp::new("clamp-chip");
+    let mut s = actual_size(&tmp, "102");
+    common::place_free_button(&mut s);
+    let reps = partless_strip(&mut s, 1);
+    let t1 = function_of(&reps[0]);
+    let clamp = |s: &ShellModel, side: &str| {
+        tables(s).cps.iter().find(|c| c.function.to_string() == t1 && c.side == Some(side)).cloned().expect("a clamp")
+    };
+    let button = tables(&s).cps.iter().find(|c| c.label == "-102S3:13").cloned().expect("the push button's CP");
+    // Wired: its first wire to the push button, on the clamp that faces it.
+    done(&mut s, "tool.wire", json!({}));
+    let first = clamp(&s, "field").at;
+    cursor(&mut s, first);
+    done(&mut s, "canvas.activate", json!({}));
+    cursor(&mut s, button.at);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "ui.dismiss", json!({}));
+    let free = clamp(&s, "field");
+    assert!(free.connections.is_empty(), "the field side is free");
+    done(&mut s, "place.pick", json!({"symbol": "ew.iec.contact-no@qet10", "letter": "K"}));
+    let chips = |s: &ShellModel| -> Vec<String> {
+        s.tool_overlay()
+            .labels()
+            .filter(|l| l.ends_with(" side"))
+            .map(str::to_owned)
+            .collect()
+    };
+    let sn = s.canvas().unwrap().page().snapper.clone();
+    let row = sn.grid_index_of(free.at.1);
+    let found = (2..10).find_map(|k| {
+        cursor(&mut s, (free.at.0, sn.page_of_index(row - k)));
+        let c = chips(&s);
+        (!c.is_empty()).then_some(c)
+    });
+    let letter = free.label.rsplit_once('/').map(|(_, l)| l.to_owned()).expect("a lettered clamp");
+    assert_eq!(found, Some(vec![format!("{letter} \u{b7} field side")]));
 }

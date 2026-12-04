@@ -124,7 +124,10 @@ fn the_letters_show_for_a_few_terminals_and_the_hint_names_the_cabinet_side() {
     assert_eq!(letters(&s), 0, "five terminals: no letters");
     let prompt = ew_viewmodel::command_bar::hud(&s).prompt;
     assert!(
-        prompt.ends_with("clamp a is the internal side (the cabinet's wiring), clamp b the field side"),
+        prompt.ends_with(
+            "-1X1: a (above) is the cabinet side, b (below) the field side \u{b7} not wired yet: the row turns to its \
+             first wire"
+        ),
         "{prompt}"
     );
 }

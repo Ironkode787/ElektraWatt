@@ -1258,7 +1258,7 @@ fn a_wires_part_row_takes_a_kept_part_by_its_number() {
     done(
         &mut s,
         "select.set",
-        json!({"refs": ["wire:-102F1:2 -> -X1021:1/b"]}),
+        json!({"refs": ["wire:-102F1:2 -> -X1021:1/a"]}),
     );
     let out = s.dispatch(
         "props.set",

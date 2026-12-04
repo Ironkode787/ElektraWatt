@@ -206,7 +206,23 @@ hud-name = Tool
 # The pick stack in words.
 hud-stack = { $p0 } objects overlap here · click again to select the next
 hud-selected = { $p0 } selected · { $p2 } deletes · { $p1 } rotates
-hud-terminal-sides = clamp { $p0 } is the internal side (the cabinet's wiring), clamp { $p1 } the field side
+chip-clamp-side = { $p0 } · { $p1 ->
+        [field] field side
+       *[other] cabinet side
+    }
+hud-terminal-sides = { $p0 }: { $p1 ->
+        [cabinet] { $p2 } ({ $p3 }) and { $p4 } ({ $p5 }) are both the cabinet side
+        [field] { $p2 } ({ $p3 }) and { $p4 } ({ $p5 }) both go to the field
+        [mixed] the field side differs per terminal
+       *[sides] { $p2 } ({ $p3 }) is the cabinet side, { $p4 } ({ $p5 }) the field side
+    }{ $p6 ->
+        [open] {" · "}not wired yet: the row turns to its first wire
+       *[wired] {""}
+    }
+hud-side-above = above
+hud-side-below = below
+hud-side-left = left
+hud-side-right = right
 hud-wire-selected = { $p0 } selected · { $p1 } chooses a handle for the arrow keys · { $p2 } deletes
 hud-keys-place = { $p0 } rotates · { $p1 } variant · { $p2 } done
 hud-connect-on-move-on = { $p0 } Connect on move: on

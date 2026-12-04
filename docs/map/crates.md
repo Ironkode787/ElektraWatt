@@ -464,7 +464,7 @@ All domain queries and the tracked-read context `Q` (ARCH §6, ADR-0002, ADR-000
 | `src/strip_bridges.rs` |  | `strip_bridges(strip)`: the terminal bridges of one strip, grouped (doc 08 §2.3, §6.5). |
 | `src/structure.rs` |  | Structure: node paths and the resolved structure of pages and devices (doc 03 §5, §8.1–§8.2 step 5, FR-PRJ-019, FR-NUM-002). |
 | `src/tag.rs` |  | Device tags (doc 03 §8.2–§8.5, FR-NUM-001, FR-NUM-002, FR-DEV-021, ADR-0026, D-27, D-41). |
-| `src/terminal_side.rs` |  | The side of a terminal a wire wants to land on (doc 08 §6.3): the strip's internal side for a wire to a device of the cabinet, its field side for one to the field. |
+| `src/terminal_side.rs` |  | The side of a terminal a wire wants to land on (doc 08 §6.3): the strip's internal side for a wire to a device of the cabinet, its field side for one to the field; and what a strip's two sides are by its wires. |
 | `src/text.rs` | large | How a value of the domain is printed as a string that no language changes (doc 04 §3.4): one function per value. |
 | `src/text_frame.rs` |  | The frame a representation's slot texts are placed in: [`text_frame`]. |
 | `src/title_block.rs` |  | Title-block values: `title_block(page)` (doc 09 §2.6–§2.7, FR-REP-033, FR-REP-036, FR-REP-037, FR-REV-003, D-05, D-06, D-30). |
@@ -1417,7 +1417,7 @@ Toolkit-agnostic panel models: navigator trees, table rows with edit-to-command 
 | `src/shell/table.rs` | large | Table mode in the shell: `navigator.table` and the fourteen `table.*` actions over a navigator's table, the gestures (a cell, a column over the marked rows, fill down, pattern fill, paste, clear), their one compiled command, the policy and the table card. |
 | `src/shell/table_file.rs` |  | A navigator table's export to a file and the round trip's import from one, in the table mode of the focused navigator, or of the one navigator shown in it. |
 | `src/shell/templates.rs` |  | New project, the templates and the check level (FR-PRJ-009, FR-PRJ-010, FR-MAC-011; doc 16 §3.7, §9.2). |
-| `src/shell/terminals.rs` |  | Terminals and strips placed on a page: New terminal strip (`strip.new`), Terminal… (`tool.place_terminal`: its form, its proposal of a part, the row of terminals one click places and its spacing), the strip tag the Place tool shows while it places terminals, and the words of a terminal placed. |
+| `src/shell/terminals.rs` | large | Terminals and strips placed on a page: New terminal strip (`strip.new`), Terminal… (`tool.place_terminal`: its form, its proposal of a part, the row of terminals one click places and its spacing), the strip tag the Place tool shows while it places terminals, and the words of a terminal placed. |
 | `src/shell/text_styles.rs` |  | Text styles (Project ▸ Text styles…, `text_styles.open`; ADR-0032, ADR-0028 amendment 2; doc 16 §3.7). |
 | `src/shell/tips.rs` |  | The one-time tips (FR-UI-048), each a toast with one action of the registry: three for a user who comes from EPLAN or QET, and one for everyone, where the mouse wheel's zoom is first met. |
 | `src/shell/title_block.rs` |  | Title block fields… (`page.title_block`): every field the focused page's title block prints from the project's data, in one form, written where its value comes from in one undo step: the page's title and description, the project's master data, its parties' names, the open revision's label and the names of the parties the current revision names as author and checker. |

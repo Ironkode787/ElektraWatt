@@ -35,6 +35,7 @@ navigator "Pages" mode section sort folio filter "" showing 1 to 50
   row level 2 page "907.3" "Wire List 4" generated changed "V1.0"
   row level 2 page "907.4" "Wire List 5" generated changed "V1.0"
   row level 2 page "907.5" "Wire List 6" generated changed "V1.0"
+  row level 2 page "907.6" "Wire List 7" generated changed "V1.0"
   row level 2 page "908" "PLC Overview 1" generated changed "V1.0"
   row level 2 page "908.1" "PLC Overview 2" generated changed "V1.0"
   row level 2 page "909" "Potential Overview" generated changed "V1.0"
@@ -49,16 +50,15 @@ navigator "Pages" mode section sort folio filter "" showing 1 to 50
   row level 2 page "912.4" "Assembly lists (continued)" generated changed "V1.0"
   row level 2 page "913" "Cut list" generated changed "V1.0"
   row level 2 page "913.1" "Cut list (continued)" generated changed "V1.0"
-  row level 2 page "913.2" "Cut list (continued)" generated changed "V1.0"
 ## section 1 collapsed
 +   row level 2 page "1" "Title page" badge "QET 10 px" changed "V1.0" current
 +   row level 1 "Section 1 - Wiring Definition" collapsed cursor
++   row level 2 page "913.2" "Cut list (continued)" generated changed "V1.0"
 +   row level 2 page "913.3" "Cut list (continued)" generated changed "V1.0"
 +   row level 2 page "914" "Consumables" generated changed "V1.0"
 +   row level 2 page "915" "Order list" generated changed "V1.0"
 +   row level 2 page "915.1" "Order list (continued)" generated changed "V1.0"
 +   row level 2 page "915.2" "Order list (continued)" generated changed "V1.0"
-+   row level 2 page "915.3" "Order list (continued)" generated changed "V1.0"
 -   row level 2 page "1" "Title page" badge "QET 10 px" changed "V1.0" current cursor
 -   row level 1 "Section 1 - Wiring Definition" expanded
 -   row level 2 page "100" "+CAB - Section 1 - Page 100 - 199 - Wiring Definition" changed "V1.0"
@@ -104,6 +104,7 @@ navigator "Pages" mode flat sort folio filter "" showing 1 to 50
   row level 1 page "907.3" "Wire List 4" generated changed "V1.0"
   row level 1 page "907.4" "Wire List 5" generated changed "V1.0"
   row level 1 page "907.5" "Wire List 6" generated changed "V1.0"
+  row level 1 page "907.6" "Wire List 7" generated changed "V1.0"
   row level 1 page "908" "PLC Overview 1" generated changed "V1.0"
   row level 1 page "908.1" "PLC Overview 2" generated changed "V1.0"
   row level 1 page "909" "Potential Overview" generated changed "V1.0"
@@ -122,9 +123,8 @@ navigator "Pages" mode flat sort folio filter "" showing 1 to 50
   row level 1 page "913.3" "Cut list (continued)" generated changed "V1.0"
   row level 1 page "914" "Consumables" generated changed "V1.0"
   row level 1 page "915" "Order list" generated changed "V1.0"
-  row level 1 page "915.1" "Order list (continued)" generated changed "V1.0"
 ## flat view by type
-folios 1 100 200 900 101 102 103 104 105 201 902 904 905 2 2.1 2.2 901 901.1 902.1 902.2 903 904.1 905.1 906 906.1 907 907.1 907.2 907.3 907.4 907.5 908 908.1 909 909.1 910 910.1 911 912 912.1 912.2 912.3 912.4 913 913.1 913.2 913.3 914 915 915.1
+folios 1 100 200 900 101 102 103 104 105 201 902 904 905 2 2.1 2.2 901 901.1 902.1 902.2 903 904.1 905.1 906 906.1 907 907.1 907.2 907.3 907.4 907.5 907.6 908 908.1 909 909.1 910 910.1 911 912 912.1 912.2 912.3 912.4 913 913.1 913.2 913.3 914 915
 ## 103 shown, cursor moved down
 +   row level 2 page "1" "Title page" badge "QET 10 px" changed "V1.0"
 +   row level 2 page "103" "Motor" badge "QET 10 px" changed "V1.0" current

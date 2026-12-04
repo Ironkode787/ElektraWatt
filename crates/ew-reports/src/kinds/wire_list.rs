@@ -3,7 +3,7 @@
 
 //! `wire_list`: the wire and connection list (FR-REP-014, FR-CON-034; folio 907 of the standard layout).
 
-use ew_derive::{CpRef, EndTreatment, Q, WireLength, WireRecord, short_tag};
+use ew_derive::{CpRef, EndTreatment, Q, StripSides, WireLength, WireRecord, short_tag};
 use ew_ids::Id;
 use ew_l10n::{List, Text, TextArg};
 use ew_schema::{Device, ReportBlock, ReportKind};
@@ -484,7 +484,7 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
     }
     // Which side is which, and once how the wire list names a terminal's two clamps (a fitter read the wire list's
     // a and b without the terminal diagram's Side 1 and Side 2).
-    let sides = side_notes(q, &records);
+    let sides = side_notes(q);
     if !sides.is_empty() {
         out.extend(sides);
         out.push(text!("read-clamps"));
@@ -504,101 +504,17 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
     out
 }
 
-/// What a strip's two sides are, as the legend says it (doc 13 §3.1), in the order of its sentences.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-enum Sides {
-    /// The cabinet's wiring on one side and the field on the other: the field on side 2 (`true`) or on side 1.
-    Field(bool),
-    /// The cabinet's wires on both sides.
-    Cabinet,
-    /// The field on side 1 of one terminal and on side 2 of another.
-    Mixed,
-    /// The field on both sides of the same terminals.
-    BothField,
-    /// One side wired, the cabinet's (`false`) or the field's (`true`), on side 2 (`true`) or side 1; the other side
-    /// holds no wire and the strip's setting gives it the same as the wired side.
-    Open { field: bool, on_2: bool },
-}
-
 /// Which side of a strip's terminals is which (doc 13 §3.1), for each strip with terminals of the cabinet the package
-/// builds (a strip of a location fitted elsewhere, `fitted_elsewhere`, is not named). Per side: the field where a wire
-/// on it has its other end made on site, the cabinet's wiring where it has wires and none so, and for a side without a
-/// wire what the strip's field side setting says (the field cable not drawn yet). One sentence per kind, naming its
-/// strips unless every strip is of one kind.
-fn side_notes(q: &Q, records: &[WireRecord]) -> Vec<Text> {
-    use std::collections::{BTreeMap, BTreeSet};
-    let devices = q.devices();
-    // Per strip, per terminal: (internal !site wire on side 1, on side 2, field site wire on side 1, on side 2).
-    let mut terminals: BTreeMap<Id<Device>, BTreeMap<Id<Device>, [bool; 4]>> = BTreeMap::new();
-    for (id, d) in devices.iter() {
-        if let Some(t) = &d.aspects.terminal {
-            terminals.entry(t.strip).or_default().entry(id).or_default();
-        }
-    }
-    for r in records {
-        for (i, end) in r.wire.ends.iter().enumerate() {
-            let Some((terminal, strip)) = q
-                .functions()
-                .get(end.cp.function)
-                .and_then(|f| f.device)
-                .and_then(|d| Some((d, devices.get(d)?.aspects.terminal.as_ref()?.strip)))
-            else {
-                continue;
-            };
-            let side2 = q
-                .get::<ew_derive::FunctionCps>(end.cp.function)
-                .iter()
-                .any(|c| c.idx == end.cp.idx && c.side == Some(ew_schema::Side::Side2));
-            let k = usize::from(side2);
-            let seen = terminals.entry(strip).or_default().entry(terminal).or_default();
-            if r.ends[1 - i].site {
-                seen[2 + k] = true;
-            } else {
-                seen[k] = true;
-            }
-        }
-    }
+/// builds (a strip of a location fitted elsewhere, `fitted_elsewhere`, is not named), as [`ew_derive::strip_sides`]
+/// reads it. One sentence per kind, naming its strips unless every strip is of one kind.
+fn side_notes(q: &Q) -> Vec<Text> {
+    use std::collections::BTreeMap;
     // The strips of each kind, in natural order of their tags.
-    let mut kinds: BTreeMap<Sides, Vec<(ew_mltext::NaturalKey, String)>> = BTreeMap::new();
-    for (strip, of) in terminals {
-        let Some(setting) = devices.get(strip).and_then(|d| d.aspects.strip.as_ref()) else {
-            continue;
-        };
+    let mut kinds: BTreeMap<StripSides, Vec<(ew_mltext::NaturalKey, String)>> = BTreeMap::new();
+    for (strip, kind) in ew_derive::strip_sides(q) {
         if ew_derive::layout::fitted_elsewhere(q, strip).is_some() {
             continue;
         }
-        let any = |k: usize| of.values().any(|t| t[k]);
-        let (int_1, int_2, fld_1, fld_2) = (any(0), any(1), any(2), any(3));
-        let (wired_1, wired_2) = (int_1 || fld_1, int_2 || fld_2);
-        let field_on_1 = matches!(setting.field_side, ew_schema::Side::Side1);
-        let kind = match (wired_1, wired_2) {
-            (false, false) => Sides::Field(!field_on_1),
-            (true, false) | (false, true) => {
-                let on_2 = !wired_1;
-                let (has_int, has_fld) = if on_2 { (int_2, fld_2) } else { (int_1, fld_1) };
-                if has_int && has_fld {
-                    Sides::Mixed
-                } else {
-                    Sides::Open { field: has_fld, on_2 }
-                }
-            }
-            (true, true) => match (int_1, int_2, fld_1, fld_2) {
-                (true, false, false, true) => Sides::Field(true),
-                (false, true, true, false) => Sides::Field(false),
-                (true, true, false, false) => Sides::Cabinet,
-                (false, false, true, true) => {
-                    let on = |k: usize| -> BTreeSet<Id<Device>> {
-                        of.iter().filter(|(_, t)| t[k]).map(|(id, _)| *id).collect()
-                    };
-                    if on(2) == on(3) {
-                        Sides::BothField
-                    } else {
-                        Sides::Mixed
-                    }
-                }
-                _ => Sides::Mixed,
-            },
-        };
         let tag = short_tag(q, strip);
         kinds
             .entry(kind)
@@ -623,12 +539,12 @@ fn side_notes(q: &Q, records: &[WireRecord]) -> Vec<Text> {
                 text!("cell-list-and"),
             ));
             let (form, first, second) = match kind {
-                Sides::Field(on_2) => ("sides", side(!on_2), side(on_2)),
-                Sides::Cabinet => ("cabinet", side(false), side(true)),
-                Sides::Mixed => ("mixed", side(false), side(true)),
-                Sides::BothField => ("field", side(false), side(true)),
-                Sides::Open { field: false, on_2 } => ("open-cabinet", side(on_2), side(!on_2)),
-                Sides::Open { field: true, on_2 } => ("open-field", side(on_2), side(!on_2)),
+                StripSides::Field(on_2) => ("sides", side(!on_2), side(on_2)),
+                StripSides::Cabinet => ("cabinet", side(false), side(true)),
+                StripSides::Mixed => ("mixed", side(false), side(true)),
+                StripSides::BothField => ("field", side(false), side(true)),
+                StripSides::Open { field: false, on_2 } => ("open-cabinet", side(on_2), side(!on_2)),
+                StripSides::Open { field: true, on_2 } => ("open-field", side(on_2), side(!on_2)),
             };
             selecting(key!("read-sides"))
                 .with("strips", if every { "every" } else { "named" })

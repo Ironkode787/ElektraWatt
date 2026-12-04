@@ -235,10 +235,10 @@ impl ShellModel {
         out
     }
 
-    /// The HUD's words on a selected terminal's two sides (doc 08 §2.1: side 1 is internal and side 2 external, the
-    /// strip's field side deciding): which clamp letter is the internal side, the cabinet's wiring, and which the field
-    /// side, read from the first selected terminal drawn alone; `None` without one, or where a side has no lettered
-    /// clamp.
+    /// The HUD's words on a selected terminal's two sides (doc 08 §6.1), read from the first selected terminal drawn
+    /// alone: its strip's tag, each clamp letter with where it is drawn (above, below, left, right of the other) and
+    /// what the strip's wires make it (`Session::terminal_sides`, the papers' reading), and, for a terminal with no wire
+    /// yet, that its row turns to its first wire; `None` without one, or where a side has no lettered clamp.
     pub fn terminal_sides_hint(&self) -> Option<String> {
         let tables = Arc::clone(&self.canvas()?.page().tables);
         let selected = |id| self.tools.selection.items.contains(&EntityRef(id));
@@ -246,15 +246,38 @@ impl ShellModel {
             .reps
             .iter()
             .find(|r| r.terminal && (selected(r.id) || r.device.is_some_and(selected)))?;
-        let clamp = |side: &str| {
-            tables
-                .cps
-                .iter()
-                .filter(|c| c.rep == rep.id && c.side == Some(side))
-                .find_map(|c| c.label.rsplit_once('/').map(|(_, l)| l.to_owned()))
+        let sides = self.project.as_ref()?.session.terminal_sides(rep.device?)?;
+        let cp = |idx: u16| tables.cps.iter().find(|c| c.rep == rep.id && c.idx == idx);
+        let (one, two) = (cp(sides.side_1)?, cp(sides.side_2)?);
+        let letter = |c: &ew_api::output::TableCp| c.label.rsplit_once('/').map(|(_, l)| l.to_owned());
+        // Where each end is drawn, the one against the other (page y grows downwards).
+        let (at_1, at_2) = if one.at.1 == two.at.1 {
+            if one.at.0 < two.at.0 {
+                (key!("hud-side-left"), key!("hud-side-right"))
+            } else {
+                (key!("hud-side-right"), key!("hud-side-left"))
+            }
+        } else if one.at.1 < two.at.1 {
+            (key!("hud-side-above"), key!("hud-side-below"))
+        } else {
+            (key!("hud-side-below"), key!("hud-side-above"))
         };
-        let (internal, field) = (clamp("internal")?, clamp("field")?);
-        Some(strings::format(key!("hud-terminal-sides"), &[&internal, &field]))
+        let side_1 = (letter(one)?, strings::text(at_1));
+        let side_2 = (letter(two)?, strings::text(at_2));
+        let (form, first, second) = match sides.sides {
+            ew_api::StripSides::Cabinet => ("cabinet", side_1, side_2),
+            ew_api::StripSides::BothField => ("field", side_1, side_2),
+            ew_api::StripSides::Mixed => ("mixed", side_1, side_2),
+            other => match other.field_on_2() {
+                Some(false) => ("sides", side_2, side_1),
+                _ => ("sides", side_1, side_2),
+            },
+        };
+        let turns = if sides.turns { "open" } else { "wired" };
+        Some(strings::format(
+            key!("hud-terminal-sides"),
+            &[&sides.strip, form, &first.0, first.1, &second.0, second.1, turns],
+        ))
     }
 
     /// The strip of the terminal placed last on the page on show (the representation of the greatest ID, IDs being

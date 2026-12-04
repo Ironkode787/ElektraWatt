@@ -133,7 +133,7 @@ fn his_morning(s: &mut ShellModel) {
     done(s, "select.set", json!({ "ids": [gone] }));
     done(s, "edit.delete_selection", json!({}));
     apply_card(s);
-    let (terminal, next) = (cp(s, "-X1041:2/b", true), cp(s, "-104A1-A1:3", true));
+    let (terminal, next) = (cp(s, "-X1041:2/a", true), cp(s, "-104A1-A1:3", true));
     wire(s, &terminal, &next);
     // The new wire takes the next free number; he types the pulled one's, which the marker in the cabinet carries
     // (doc 08 §5.5).

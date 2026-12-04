@@ -6,7 +6,7 @@
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-102F1:2"}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-X1021:1/b"}}
+{"action":"cursor.set","params":{"pin":"-X1021:1/a"}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
 {"action":"file.save","params":{}}

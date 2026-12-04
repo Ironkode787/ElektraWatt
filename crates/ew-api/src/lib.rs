@@ -221,7 +221,7 @@ pub struct UndrawnImage {
 /// The check engine (`ew check`, the message panel, the migration report): rules, schemes, findings.
 pub use ew_checks as checks;
 pub use ew_derive::part_fields;
-pub use ew_derive::{BomMode, DeriveNote, MemoStore};
+pub use ew_derive::{BomMode, DeriveNote, MemoStore, StripSides};
 pub use ew_derive::{LabelColumn, LabelSet, ReworkAction};
 pub use ew_derive::{socket_mismatch, texts_clear};
 /// The layout of a schematic page: the page as it sees it (`Session::page_draft`), its measure and its text placer
@@ -724,6 +724,21 @@ fn write_upgrade_backup(store: &Store, from: &str) -> Result<std::path::PathBuf,
     ))
 }
 
+/// What the window says of a terminal's two sides ([`Session::terminal_sides`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct TerminalSides {
+    /// The strip's tag.
+    pub strip: String,
+    /// What the strip's sides are by its wires.
+    pub sides: StripSides,
+    /// The terminal is drawn alone and has no wire yet: its row turns to its first wire.
+    pub turns: bool,
+    /// The CP index of its first side-1 clamp.
+    pub side_1: u16,
+    /// The CP index of its first side-2 clamp.
+    pub side_2: u16,
+}
+
 /// One open project: the facade every front-end (GUI, `ew` CLI, scripts, MCP) talks to.
 ///
 /// # Threads
@@ -1066,6 +1081,35 @@ impl Session {
     /// with the current one; preview the command again after other commits.
     pub fn derived_diff(&self, preview: &Preview) -> DerivedDiff {
         ew_commands::derived_diff(&self.query(), &self.query_over(preview.candidate()))
+    }
+
+    /// What the window says of terminal `terminal`'s two sides (doc 08 §6.1): its strip's tag and what the strip's
+    /// sides are by its wires ([`ew_derive::strip_sides`], the papers' reading), whether the terminal is drawn alone
+    /// with no wire yet (it turns to its first), and the CP index of its first clamp of side 1 and of side 2. `None`
+    /// for a device that is no terminal or one without a clamp on each side.
+    pub fn terminal_sides(&self, terminal: ew_ids::Uuid) -> Option<TerminalSides> {
+        let q = self.query();
+        let t = ew_ids::Id::<ew_schema::Device>::from_uuid(terminal);
+        let strip = q.devices().get(t)?.aspects.terminal.as_ref()?.strip;
+        let sides = *ew_derive::strip_sides(&q).get(&strip)?;
+        let functions: Vec<_> = q.idx().functions_of_device(t).collect();
+        let first = |s: ew_schema::Side| {
+            functions.iter().find_map(|f| {
+                q.get::<ew_derive::FunctionCps>(*f).iter().filter(|c| c.side == Some(s.clone())).map(|c| c.idx).min()
+            })
+        };
+        let wired = functions.iter().any(|f| q.idx().connected_cps_of_function(*f).iter().any(|(_, c)| !c.is_empty()));
+        let alone = functions.iter().all(|f| {
+            let reps: Vec<_> = q.idx().reps_of_function(*f).filter_map(|r| q.reps().get(r)).collect();
+            !reps.is_empty() && reps.iter().all(|r| r.functions.len() == 1)
+        });
+        Some(TerminalSides {
+            strip: ew_derive::short_tag(&q, strip),
+            sides,
+            turns: alone && !wired,
+            side_1: first(ew_schema::Side::Side1)?,
+            side_2: first(ew_schema::Side::Side2)?,
+        })
     }
 
     /// The terminals the wires `connections` just made turn (doc 08 §6.3): a terminal that had no connection before

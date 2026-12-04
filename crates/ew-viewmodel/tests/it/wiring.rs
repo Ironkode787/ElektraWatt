@@ -1380,8 +1380,8 @@ fn a_stored_route_and_a_contact_inserted_split_the_wire() {
 fn route_edit_drags_a_middle_segment_of_a_selected_connection() {
     let tmp = Tmp::new("drag");
     let mut s = actual_size(&tmp, "102");
-    // -102F1:2 to -X1021:1/b (one bend) given a Z route with a middle segment four grid rows above its upper end.
-    let w = wire_between(&s, "-102F1:2", "-X1021:1/b");
+    // -102F1:2 to -X1021:1/a (one bend) given a Z route with a middle segment four grid rows above its upper end.
+    let w = wire_between(&s, "-102F1:2", "-X1021:1/a");
     let pts = line(&w);
     assert_eq!(pts.len(), 3, "{pts:?}");
     let sn = s.canvas().unwrap().page().snapper.clone();
@@ -1920,7 +1920,7 @@ fn arrange_says_that_nothing_is_left_when_every_row_is_unticked() {
         done(&mut s, "layout.arrange", json!({}));
         // Each untick plans again; the first ticked row goes until the card does. The rows are the symbols that move
         // and the wires you drew that get a new route, which Arrange's plan gives such a wire though Route keeps it
-        // (the sample's -X1031:SH/b → -103M1:PE, two bends fewer), so one untick per row of the first card
+        // (the sample's -X1031:SH/a → -103M1:PE, two bends fewer), so one untick per row of the first card
         // closes it.
         let rows = describe_line(&s, "card ").map_or(0, |c| c.matches(" [x] \"").count());
         for _ in 0..=rows {

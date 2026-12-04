@@ -962,6 +962,25 @@ impl ShellModel {
         }
         // The canvas shows the turn (the end of the dispatch synchronised it before this commit).
         self.sync_views();
+        // The step's toast says it: the clamp the first wire is on now and its side.
+        let Some(now) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else { return };
+        let turned = |rep: Uuid| now.reps.iter().any(|r| r.id == rep && r.device.is_some_and(|d| turn.contains(&d)));
+        let Some(landed) = now
+            .cps
+            .iter()
+            .find(|c| c.side.is_some() && turned(c.rep) && c.connections.iter().any(|w| new.contains(w)))
+        else {
+            return;
+        };
+        let text = strings::format(
+            key!("toast-terminal-turned"),
+            &[&crate::describe::pin_in_sentence(&landed.label), landed.side.unwrap_or_default()],
+        );
+        if self.notes.newest_serial() > self.tools.notes_before {
+            self.notes.extend_newest(text, None);
+        } else {
+            self.notes.push(Note::new("terminal_turned", text));
+        }
     }
 
     /// The commit that gave the project its first numbered wires while its pages print no wire numbers says so once,

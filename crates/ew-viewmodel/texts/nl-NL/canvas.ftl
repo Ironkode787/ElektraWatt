@@ -190,7 +190,23 @@ canvas-stats-backend = backend { $p0 }
 hud-name = Gereedschap
 hud-stack = { $p0 } objecten overlappen hier · klik opnieuw om het volgende te selecteren
 hud-selected = { $p0 } geselecteerd · { $p2 } verwijdert · { $p1 } draait
-hud-terminal-sides = aansluiting { $p0 } is de binnenzijde (de bedrading in de kast), aansluiting { $p1 } de veldzijde
+chip-clamp-side = { $p0 } · { $p1 ->
+        [field] veldzijde
+       *[other] kastzijde
+    }
+hud-terminal-sides = { $p0 }: { $p1 ->
+        [cabinet] { $p2 } ({ $p3 }) en { $p4 } ({ $p5 }) zijn allebei de kastzijde
+        [field] { $p2 } ({ $p3 }) en { $p4 } ({ $p5 }) gaan allebei naar het veld
+        [mixed] de veldzijde verschilt per klem
+       *[sides] { $p2 } ({ $p3 }) is de kastzijde, { $p4 } ({ $p5 }) de veldzijde
+    }{ $p6 ->
+        [open] {" · "}nog niet bedraad: de rij draait naar zijn eerste draad
+       *[wired] {""}
+    }
+hud-side-above = boven
+hud-side-below = onder
+hud-side-left = links
+hud-side-right = rechts
 hud-wire-selected = { $p0 } geselecteerd · { $p1 } kiest een greep voor de pijltjestoetsen · { $p2 } verwijdert
 hud-keys-place = { $p0 } draait · { $p1 } variant · { $p2 } klaar
 hud-connect-on-move-on = { $p0 } Verbinden bij verplaatsen: aan

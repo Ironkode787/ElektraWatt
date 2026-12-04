@@ -54,6 +54,10 @@ toast-accessories-removed = { $p0 ->
        *[other] { $p0 } toebehoren verwijderd
     }.
 toast-bridged-over = { $p0 } en { $p1 } van { $p2 } gebrugd; de brug loopt over { $p3 }.
+toast-terminal-turned = De klem is gedraaid naar zijn eerste draad, die op { $p0 } zit, zijn { $p1 ->
+        [field] veldzijde
+       *[other] kastzijde
+    }.
 toast-sides-swapped = { $p0 ->
         [one] De zijden van 1 klem gewisseld: de draden wisselden van aansluiting, niets is verschoven
        *[other] De zijden van { $p0 } klemmen gewisseld: de draden wisselden van aansluiting, niets is verschoven

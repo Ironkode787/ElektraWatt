@@ -182,9 +182,10 @@ The sample's script ends with Renumber wires on the project, so the sample's num
   beyond it, its near edge `space.1` from the end at every zoom, so it covers neither the terminal nor its number
   beside the lead (`a`, `b`, the letter of the end's label `-X1:1/a`; the overlay label's anchor `Beyond`; nothing of
   it prints; the chips show while at most four terminals are selected). The hint line says where each side is on what is selected,
-  from the strip's wires and its setting (`strip_sides`, §6.3): "-X1011: b (above) is the field side, a (below) the
-  cabinet side". For a row that no wire has reached it adds "not wired yet: the row turns to its first wire"; for a
-  strip whose wires put the field on both sides it says so and names Swap sides.
+  from the strip's wires and its setting (`strip_sides`, §6.3): "-X1011: a (below) is the cabinet side, b (above) the
+  field side". For a terminal drawn alone that no wire has reached it adds "not wired yet: the row turns to its first
+  wire"; a strip whose wires put the cabinet or the field on both sides, or the field on side 1 of one terminal and
+  side 2 of another, it says so.
 - **CP index space of a terminal**. A terminal function is template-origin when its
   device carries a part whose function template declares a function with the same FnDef (and role, if given); the
   template's CP pattern then defines the function's CP indexes and count, not the FnDef: the PT 2.5-TWIN
@@ -282,10 +283,11 @@ The sample's script ends with Renumber wires on the project, so the sample's num
     said. The pick is never run again behind the person's back: a wire that becomes a cable's core later stays on its
     clamp.
   - *Which clamp of the side.* The first free clamp of that side in clamp order: on a twin terminal b before c.
-  - *What is said.* While a part is on the pointer, the end its stub lands on carries a chip with the clamp and its
-    side ("b · field side", "a · cabinet side"; the clamp alone where the strip's sides are not told apart), the Wire
-    tool shows the same at the end under the pointer, and the toast of a placement names it ("… and connected BK to
-    -X1041:3/b, its field side").
+  - *What is said.* While a part is on the pointer, the end of a wired terminal its stub lands on carries a chip with
+    the clamp and its side by the strip's setting ("b · field side", "a · cabinet side"); a terminal with no wire yet
+    shows none, since it turns to the wire. The step that turned a terminal ends its toast with the clamp the wire is
+    on and its side ("The terminal turned to its first wire, which is on -X1041 terminal 3 clamp b, its field side.").
+    *Not built:* the chip at the Wire tool's end under the pointer.
   - *By hand.* Swap sides in a terminal's menu (`terminal.swap_sides`) exchanges the two sides of the selected
     terminals: every wire, core and bridge end on a clamp of side 1 goes to the clamp of side 2 of its level and back,
     and the symbol is mirrored, so nothing moves on the page and the letters at its ends change places. It puts right
@@ -296,11 +298,12 @@ The sample's script ends with Renumber wires on the project, so the sample's num
     ([07](07-place.md) §5.4), or the two sides of the starter terminal definition where the terminal has no part yet.
     A terminal whose pins name no side lands by the ends of its symbol and never turns; the chip then shows the
     clamp alone, and the hint says that the part names no sides, with the way to its pins in Parts.
-  - *One reader.* `ew_derive::strip_sides(strip)` says of each side of a strip what its wires make it: the field where
-    a wire on it has its other end in the field, the cabinet's wiring where it has wires and none so, the strip's
-    setting where it has none; and whether the two sides are told apart. The hint, the words on the chips and the
-    wire list's legend ([13](13-manufacturing-outputs.md) §3.1) read it, so the window and the papers cannot say two
-    things of one strip.
+  - *One reader.* `ew_derive::strip_sides` says of each strip what its wires make its sides: the field where a wire on
+    a side has its other end made on site, the cabinet's wiring where it has wires and none so, the strip's setting
+    where it has none; and whether the two sides are told apart. The hint and the wire list's legend
+    ([13](13-manufacturing-outputs.md) §3.1) read it, so the window and the papers cannot say two things of one strip.
+    The turn's wanted side (`ew_derive::wanted_side`) reads locations and cores; *not built:* the interruption point
+    where the supply comes in.
 
 ### 6.4 PE terminals
 

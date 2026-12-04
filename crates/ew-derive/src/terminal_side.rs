@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The side of a terminal a wire wants to land on (doc 08 §6.3): the strip's internal side for a wire to a device of
-//! the cabinet, its field side for one to the field.
+//! the cabinet, its field side for one to the field; and what a strip's two sides are by its wires.
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
 use ew_schema::{Device, Endpoint, Side};
 
-use crate::Q;
+use crate::{FunctionCps, Q, WireRecordSet};
 use crate::layout::location_of;
 
 /// The side of `terminal` that a wire from it to `other` wants (doc 08 §6.3): the strip's internal side when the
@@ -31,4 +33,114 @@ pub fn wanted_side(q: &Q, terminal: Id<Device>, other: &Endpoint, core: bool) ->
         (Some(_), Some(_)) => Some(field),
         _ => None,
     }
+}
+
+/// What a strip's two sides are by its wires (doc 08 §6.1, doc 13 §3.1): the one reading of them, which the papers'
+/// legend and the window's hint say.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum StripSides {
+    /// The cabinet's wiring on one side and the field on the other: the field on side 2 (`true`) or on side 1.
+    Field(bool),
+    /// The cabinet's wires on both sides.
+    Cabinet,
+    /// The field on side 1 of one terminal and on side 2 of another.
+    Mixed,
+    /// The field on both sides of the same terminals.
+    BothField,
+    /// One side wired; the other side holds no wire.
+    Open {
+        /// The wired side is the field's (`true`) or the cabinet's.
+        field: bool,
+        /// The wired side is side 2 (`true`) or side 1.
+        on_2: bool,
+    },
+}
+
+impl StripSides {
+    /// Whether the field is on side 2 where one side is the cabinet's and the other the field's, an open side taken
+    /// as the other of the wired one; `None` for a strip whose sides are not one of each.
+    pub fn field_on_2(self) -> Option<bool> {
+        match self {
+            Self::Field(on_2) => Some(on_2),
+            Self::Open { field, on_2 } => Some(field == on_2),
+            Self::Cabinet | Self::Mixed | Self::BothField => None,
+        }
+    }
+}
+
+/// Every strip with terminals and what its two sides are (doc 08 §6.1, doc 13 §3.1). Per side: the field where a wire
+/// on it has its other end made on site, the cabinet's wiring where it has wires and none so, and for a strip without a
+/// wire what its field side setting says (the field cable not drawn yet).
+pub fn strip_sides(q: &Q) -> BTreeMap<Id<Device>, StripSides> {
+    let devices = q.devices();
+    // Per strip, per terminal: (internal !site wire on side 1, on side 2, field site wire on side 1, on side 2).
+    let mut terminals: BTreeMap<Id<Device>, BTreeMap<Id<Device>, [bool; 4]>> = BTreeMap::new();
+    for (id, d) in devices.iter() {
+        if let Some(t) = &d.aspects.terminal {
+            terminals.entry(t.strip).or_default().entry(id).or_default();
+        }
+    }
+    for r in q.get::<WireRecordSet>(()).iter() {
+        for (i, end) in r.wire.ends.iter().enumerate() {
+            let Some((terminal, strip)) = q
+                .functions()
+                .get(end.cp.function)
+                .and_then(|f| f.device)
+                .and_then(|d| Some((d, devices.get(d)?.aspects.terminal.as_ref()?.strip)))
+            else {
+                continue;
+            };
+            let side2 = q
+                .get::<FunctionCps>(end.cp.function)
+                .iter()
+                .any(|c| c.idx == end.cp.idx && c.side == Some(Side::Side2));
+            let k = usize::from(side2);
+            let seen = terminals.entry(strip).or_default().entry(terminal).or_default();
+            if r.ends[1 - i].site {
+                seen[2 + k] = true;
+            } else {
+                seen[k] = true;
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    for (strip, of) in terminals {
+        let Some(setting) = devices.get(strip).and_then(|d| d.aspects.strip.as_ref()) else {
+            continue;
+        };
+        let any = |k: usize| of.values().any(|t| t[k]);
+        let (int_1, int_2, fld_1, fld_2) = (any(0), any(1), any(2), any(3));
+        let (wired_1, wired_2) = (int_1 || fld_1, int_2 || fld_2);
+        let field_on_1 = matches!(setting.field_side, ew_schema::Side::Side1);
+        let kind = match (wired_1, wired_2) {
+            (false, false) => StripSides::Field(!field_on_1),
+            (true, false) | (false, true) => {
+                let on_2 = !wired_1;
+                let (has_int, has_fld) = if on_2 { (int_2, fld_2) } else { (int_1, fld_1) };
+                if has_int && has_fld {
+                    StripSides::Mixed
+                } else {
+                    StripSides::Open { field: has_fld, on_2 }
+                }
+            }
+            (true, true) => match (int_1, int_2, fld_1, fld_2) {
+                (true, false, false, true) => StripSides::Field(true),
+                (false, true, true, false) => StripSides::Field(false),
+                (true, true, false, false) => StripSides::Cabinet,
+                (false, false, true, true) => {
+                    let on = |k: usize| -> BTreeSet<Id<Device>> {
+                        of.iter().filter(|(_, t)| t[k]).map(|(id, _)| *id).collect()
+                    };
+                    if on(2) == on(3) {
+                        StripSides::BothField
+                    } else {
+                        StripSides::Mixed
+                    }
+                }
+                _ => StripSides::Mixed,
+            },
+        };
+        out.insert(strip, kind);
+    }
+    out
 }
