@@ -78,7 +78,11 @@ fn a_station_on_a_bus_page_is_offered_when_its_part_is_placed_on_a_schematic_pag
     done(&mut s, "parts.save", json!({}));
     assert!(s.dialog().is_none(), "saved: {:?}", s.dialog());
     for (folio, kind) in [("102", "bus_topology"), ("101", "multi_line")] {
-        done(&mut s, "page.new", json!({"folio": folio, "type": kind, "title": folio}));
+        done(
+            &mut s,
+            "page.new",
+            json!({"folio": folio, "type": kind, "title": folio}),
+        );
     }
     done(&mut s, "page.goto", json!({"folio": "102"}));
     done(&mut s, "place.pick", json!({"part": "RIO-16"}));

@@ -236,7 +236,9 @@ fn every_greyed_button_says_why() {
     assert!(!attach.enabled);
     assert_eq!(
         attach.reason.as_deref(),
-        Some("No PLC module waits for a station: a module is added to a station in its rack, with Rack on the PLC tab")
+        Some(
+            "No PLC module waits for a station: a module is added to a station in its rack, with Rack on the PLC tab"
+        )
     );
     s.shutdown();
 }

@@ -20,8 +20,8 @@ use ew_caex::{
     XProject, XStation, XTag,
 };
 use ew_derive::{
-    ChannelAddr, DeviceTag, EffectiveState, ModuleOrder, ModuleStarts, PlcRows, Q, Slot, Start, cp_text, module_io,
-    module_part,
+    ChannelAddr, DeviceTag, EffectiveState, ModuleOrder, ModuleStarts, PlcRows, Q, Slot, Start, cp_text,
+    module_io, module_part,
 };
 use ew_ids::Id;
 use ew_mltext::MlText;

@@ -1833,12 +1833,17 @@ fn every_connected_channel_is_a_tag_named_by_its_symbol_else_its_address() {
             .flat_map(|st| q.get::<PlcRows>(st).to_vec())
             .filter(|r| r.state == ew_derive::EffectiveState::Used && r.text.symbol.is_none())
             .filter_map(|r| match r.address {
-                ChannelAddr::At { address, .. } => Some((r.channel, ew_plc::address_name(&address, ew_plc::TIA))),
+                ChannelAddr::At { address, .. } => {
+                    Some((r.channel, ew_plc::address_name(&address, ew_plc::TIA)))
+                }
                 _ => None,
             })
             .collect()
     };
-    assert!(!used.is_empty(), "the sample has connected channels without a symbol");
+    assert!(
+        !used.is_empty(),
+        "the sample has connected channels without a symbol"
+    );
     let table = s
         .plc_export(PlcFormat::TiaXlsx, &PlcOptions::default())
         .expect("the tag table");
@@ -1852,7 +1857,10 @@ fn every_connected_channel_is_a_tag_named_by_its_symbol_else_its_address() {
     .expect("the sheet PLC Tags");
     let named: BTreeSet<(String, String)> = rows[1..].iter().map(|r| (r[10].clone(), r[0].clone())).collect();
     for (channel, name) in &used {
-        assert!(named.contains(&(channel.to_string(), name.clone())), "{name}: {named:?}");
+        assert!(
+            named.contains(&(channel.to_string(), name.clone())),
+            "{name}: {named:?}"
+        );
     }
     let aml = String::from_utf8(export(&mut s, PlcFormat::Aml(ApcVersion::V1_4_0))).unwrap();
     let image = read_aml(aml.as_bytes(), &Limits::default()).expect("the AML file");

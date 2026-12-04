@@ -56,8 +56,13 @@ fn set(s: &mut Session, targets: &[&NavNode], path: &str, value: Value) {
 /// The stored form of an address text of the sample's profile.
 fn parsed(text: &str) -> Value {
     let area = ew_derive::channel_area(&ew_schema::ChannelKind::Di);
-    let a = ew_derive::parse_plc_address(ew_derive::builtin_profiles(), "siemens-tia-intl@2027.1", area, text)
-        .expect("an address of the profile");
+    let a = ew_derive::parse_plc_address(
+        ew_derive::builtin_profiles(),
+        "siemens-tia-intl@2027.1",
+        area,
+        text,
+    )
+    .expect("an address of the profile");
     serde_json::to_value(a).unwrap()
 }
 
@@ -377,7 +382,11 @@ fn a_target_outside_its_cards_location_carries_it() {
     let sensor = channel(&t, "-104A1-A1", 1);
     assert_eq!(cell(&t, sensor, "target"), "+FLD-104B1");
     let lamp = channel(&t, "-104A1-A2", 1);
-    assert_eq!(cell(&t, lamp, "target"), "-104E1", "a target in the card's own location");
+    assert_eq!(
+        cell(&t, lamp, "target"),
+        "-104E1",
+        "a target in the card's own location"
+    );
     let module = s.resolve_reference("-104A1-A1").expect("the card");
     let wired: Vec<String> = s.module_channels(module).into_iter().map(|c| c.wired).collect();
     assert!(wired.iter().any(|w| w == "+FLD-104B1"), "{wired:?}");

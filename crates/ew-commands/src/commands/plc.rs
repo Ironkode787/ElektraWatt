@@ -347,10 +347,12 @@ impl Command for SetStart {
                         }
                     };
                     // The parser's refusal by key; a byte alone is the byte in the direction's own area.
-                    let a = ew_derive::parse_plc_start(&at_hand, &profile, area, &self.spec).map_err(|_| {
-                        let why = crate::error::plc_text_refusal(&at_hand, &profile, &self.spec, (true, area));
-                        CmdError::invalid_params(Self::NAME, "/spec", text!("refusal-params-detail", why))
-                    })?;
+                    let a =
+                        ew_derive::parse_plc_start(&at_hand, &profile, area, &self.spec).map_err(|_| {
+                            let why =
+                                crate::error::plc_text_refusal(&at_hand, &profile, &self.spec, (true, area));
+                            CmdError::invalid_params(Self::NAME, "/spec", text!("refusal-params-detail", why))
+                        })?;
                     if a.area != want {
                         let example = ew_derive::pinned_profile(&at_hand, &profile)
                             .map(|p| ew_derive::start_example(&p, area))

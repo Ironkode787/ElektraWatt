@@ -855,7 +855,11 @@ fn a_channel_of_a_module_drawn_nowhere_says_how_to_draw_it() {
     done(&mut s, "plc.rack_add", json!({"part": "DI8-OWN"}));
     done(&mut s, "plc.rack_create", json!({}));
     done(&mut s, "page.goto", json!({"folio": "101"}));
-    done(&mut s, "place.pick", json!({"part": "EW-GEN-MCB-1", "template": 0}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-MCB-1", "template": 0}),
+    );
     cursor_k(&mut s, (20, 20));
     done(&mut s, "canvas.activate", json!({}));
     done(&mut s, "tool.select", json!({}));
@@ -915,7 +919,11 @@ fn the_start_address_and_the_address_rows_print_and_read_addresses() {
     let key = "device/plc_module.start.input";
     let (start, found) = row(&s, key);
     assert_eq!(text(&start), "I0.0", "the start the card has");
-    assert!(matches!(start.provenance, Provenance::Derived { .. }), "{:?}", start.provenance);
+    assert!(
+        matches!(start.provenance, Provenance::Derived { .. }),
+        "{:?}",
+        start.provenance
+    );
     assert!(found, "the filter finds it by address and by start");
     // A byte alone is the input byte 10.
     done(&mut s, "props.set", json!({"row": key, "value": "10"}));
@@ -923,7 +931,10 @@ fn the_start_address_and_the_address_rows_print_and_read_addresses() {
     assert_eq!(text(&start), "I10.0");
     assert_eq!(start.provenance, Provenance::Authored);
     let why = common::failed(&mut s, "props.set", json!({"row": key, "value": "X9"}));
-    assert!(why.contains("type its byte, such as 10, or its address, such as I10.0"), "{why}");
+    assert!(
+        why.contains("type its byte, such as 10, or its address, such as I10.0"),
+        "{why}"
+    );
     assert!(!why.contains('@'), "no profile name: {why}");
     // The channel's Address row: the address the grid shows, automatic.
     let (channel, label) = channel_rows(&s).first().cloned().expect("the card's channels");
@@ -931,7 +942,18 @@ fn the_start_address_and_the_address_rows_print_and_read_addresses() {
     done(&mut s, "select.set", json!({ "ids": [channel] }));
     let (address, _) = row(&s, "channel/address");
     assert_eq!(text(&address), "I10.0");
-    assert!(matches!(address.provenance, Provenance::Derived { .. }), "{:?}", address.provenance);
-    let why = common::failed(&mut s, "props.set", json!({"row": "channel/address", "value": "X9"}));
-    assert!(why.contains("type one such as I0.1"), "the example of an input: {why}");
+    assert!(
+        matches!(address.provenance, Provenance::Derived { .. }),
+        "{:?}",
+        address.provenance
+    );
+    let why = common::failed(
+        &mut s,
+        "props.set",
+        json!({"row": "channel/address", "value": "X9"}),
+    );
+    assert!(
+        why.contains("type one such as I0.1"),
+        "the example of an input: {why}"
+    );
 }

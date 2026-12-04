@@ -403,7 +403,13 @@ fn cables_plc_potentials_parts() {
         };
         (0..set.rows.len())
             .filter(|&i| set.rows[i].kind == RowKind::Data)
-            .map(|i| set.rows[i].cells.iter().map(|c| ew_reports::render::render(&q, c, &opts)).collect())
+            .map(|i| {
+                set.rows[i]
+                    .cells
+                    .iter()
+                    .map(|c| ew_reports::render::render(&q, c, &opts))
+                    .collect()
+            })
             .collect()
     };
     assert_eq!(pick(cells(&t), true), pick(oracle, false));

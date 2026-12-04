@@ -100,7 +100,10 @@ fn a_start_of_the_wrong_area_is_refused() {
     let u5 = device(&s, "-104A1-A2");
     for (spec, want) in [
         ("I10", "is not an output start"),
-        ("Q10.3", "is not a start: type its byte, such as 10, or its address, such as Q10.0"),
+        (
+            "Q10.3",
+            "is not a start: type its byte, such as 10, or its address, such as Q10.0",
+        ),
     ] {
         let err = s
             .execute(&AnyCommand {

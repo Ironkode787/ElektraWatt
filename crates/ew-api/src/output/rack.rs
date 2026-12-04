@@ -731,7 +731,9 @@ impl Session {
                         .unwrap_or_default(),
                     device: device.map(|d| d.as_uuid()),
                     // Against the card, as the lists print it: `+FLD-106B1` outside the card's location.
-                    wired: device.map(|d| ew_derive::tag_against(&q, d, id)).unwrap_or_default(),
+                    wired: device
+                        .map(|d| ew_derive::tag_against(&q, d, id))
+                        .unwrap_or_default(),
                     target: target
                         .filter(|t| t.device.is_some_and(|d| d != id))
                         .and_then(|t| t.function)

@@ -193,7 +193,8 @@ impl ShellModel {
             Err(e) => return e,
         };
         let kind = self.page_rows().get(self.page_index()).map(|r| r.kind.clone());
-        if kind.as_ref().is_some_and(ew_api::PageType::is_schematic) && self.tools.put_station_part.is_some() {
+        if kind.as_ref().is_some_and(ew_api::PageType::is_schematic) && self.tools.put_station_part.is_some()
+        {
             return self.put_on_electrical_page(&station);
         }
         // In words, as a failure: a row dropped on another page says why (the window shows a failure in its banner).

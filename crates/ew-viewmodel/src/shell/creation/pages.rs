@@ -158,11 +158,15 @@ impl ShellModel {
         }
         // The location of the page it is made after (doc 03 §8.2): the Pages row New page was asked on, else the page
         // open; none where that page has none. Its devices take it, as a device takes its page's.
-        let at = p.get("at").and_then(Value::as_str).map(str::to_owned).or_else(|| {
-            self.in_form_of(PAGE_NEW.action)
-                .then(|| self.tools.page_proposal.as_ref().and_then(|(_, at)| at.clone()))
-                .flatten()
-        });
+        let at = p
+            .get("at")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_else(|| {
+                self.in_form_of(PAGE_NEW.action)
+                    .then(|| self.tools.page_proposal.as_ref().and_then(|(_, at)| at.clone()))
+                    .flatten()
+            });
         if let Some(location) = self.made_after_location(at.as_deref()) {
             params["structure"] = json!({ "location": location.to_string() });
         }

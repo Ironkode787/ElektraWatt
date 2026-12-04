@@ -832,9 +832,15 @@ mod tests {
         for (profile, typed) in [(profile.as_str(), "X9"), ("nope@1", "Q1")] {
             for area in [ew_plcaddr::Area::I, ew_plcaddr::Area::Q] {
                 let e = ew_derive::parse_plc_address(at_hand, profile, area, typed).unwrap_err();
-                assert_eq!(plc_text_refusal(at_hand, profile, typed, (false, area)).to_string(), e);
+                assert_eq!(
+                    plc_text_refusal(at_hand, profile, typed, (false, area)).to_string(),
+                    e
+                );
                 let e = ew_derive::parse_plc_start(at_hand, profile, area, typed).unwrap_err();
-                assert_eq!(plc_text_refusal(at_hand, profile, typed, (true, area)).to_string(), e);
+                assert_eq!(
+                    plc_text_refusal(at_hand, profile, typed, (true, area)).to_string(),
+                    e
+                );
             }
         }
     }
