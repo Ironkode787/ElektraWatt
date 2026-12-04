@@ -790,7 +790,7 @@ fn tutorial_a_plc_with_its_modules_runs_as_its_page_says() {
     // Step 14: the export.
     assert_eq!(
         line_of(&exported, "toast"),
-        "toast \"Exported plc-station.aml: 1 station, 2 modules, 16 channels, 2 symbols.\""
+        "toast \"Exported plc-station.aml: 1 station, 2 modules, 16 channels, 2 tags.\""
     );
     assert!(tmp.path("plc-station.aml").is_file());
     assert_eq!(line_of(&end, "title:"), "title: plc-station.ew - ElektraWatt");

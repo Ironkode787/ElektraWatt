@@ -123,7 +123,7 @@ pub(super) fn run_plc_export(word: &str, a: &PlcExportCli, io: &mut Io<'_>) -> i
     }
     session.close();
     for w in &export.warnings {
-        io.warning(&w.to_string());
+        io.warning(w.to_string());
     }
     let [stations, modules, channels, tags] = export.counts;
     let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });

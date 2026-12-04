@@ -449,11 +449,12 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
                 .map(|n| n.key.clone())
         })
         .expect("a device row");
-    // Give location… on a layout page offers the devices drawn without a location: a push-button on a new page.
+    // Give location… on a layout page offers the devices drawn without a location: a push-button on a page made
+    // without one (`page.create` gives what it is given; New page would take the open page's +CAB).
     dispatch(
         &mut h,
-        "page.new",
-        json!({"folio": "989", "type": "multi_line", "title": "Field"}),
+        "command.run",
+        json!({"cmd": "page.create", "params": {"number": 989, "kind": "multi_line", "title": "Field"}}),
     );
     goto(&mut h, "989");
     dispatch(

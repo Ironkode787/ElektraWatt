@@ -44,7 +44,7 @@ column	data_type	Data type	Ident	false
 column	comment	Comment	Text	true
 column	function	Function text	Text	false
 column	process_tag	Process tag	Ident	false
-column	target	Target	Ident	true
+column	target	Target	Tag	true
 column	target_pin	Target pin	Ident	false
 column	page	Target page	CellRef	false
 column	state	State	Text	true

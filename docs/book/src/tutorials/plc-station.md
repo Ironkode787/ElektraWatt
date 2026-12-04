@@ -69,7 +69,7 @@ Three words of the program, in the trade's meaning:
     it up to date; you never draw it.
 14. Choose **Export to PLC** on the PLC tab (**PLC ▸ Export to PLC software…**). Keep the format **AutomationML AR APC
     1.4.0**, choose **Export** and save the file as `plc-station.aml`.
-    The toast says "Exported plc-station.aml: 1 station, 2 modules, 16 channels, 2 symbols." The file carries the
+    The toast says "Exported plc-station.aml: 1 station, 2 modules, 16 channels, 2 tags." The file carries the
     station, its modules in their slots, the addresses and the symbols to TIA Portal; the format **TIA Portal PLC tags
     (XLSX)** gives the tag table alone, and **PLCopen XML** is for CODESYS.
 15. Choose **File ▸ Save** (`Ctrl+S`).

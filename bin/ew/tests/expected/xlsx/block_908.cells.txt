@@ -41,6 +41,6 @@ column	kind	Kind	Text	false
 column	symbol	Symbol	Ident	false
 column	function	Function text	Text	false
 column	process_tag	Process tag	Ident	false
-column	target	Target	Ident	false
+column	target	Target	Tag	false
 column	state	State	Text	false
 column	page	Page	CellRef	false
