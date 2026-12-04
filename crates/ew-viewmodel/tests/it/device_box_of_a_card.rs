@@ -47,7 +47,7 @@ fn a_card_s_pins_take_their_places_on_its_box_and_keep_their_names() {
         .find(|p| p.1 == "1")
         .expect("pin 1, the first channel's");
     assert_ne!(first.2, "left", "no pin stands on the left edge yet");
-    // Its name is its channel's.
+    // Its name is its channel's (a pin of the card's own beside them is the person's, added as a box's).
     let why = s
         .symbol_editor()
         .and_then(|e| e.device_box())
@@ -57,7 +57,6 @@ fn a_card_s_pins_take_their_places_on_its_box_and_keep_their_names() {
         failed(&mut s, "part.pin", json!({"pin": first.0, "name": "X1"})),
         why
     );
-    assert_eq!(failed(&mut s, "part.pin", json!({"add": true})), why);
     // Its place is the box's.
     done(
         &mut s,

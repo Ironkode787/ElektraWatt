@@ -433,23 +433,37 @@ fn a_box_is_arranged_with_no_project_open() {
     );
 }
 
-/// A PLC card's pins come from its channels: the box shows, and a change of its pins is refused with the sentence
-/// that says where they come from.
+/// A PLC card's channels' pins come from its channels: the box shows, and a change of one's name is refused with the
+/// sentence that says where they come from; a pin of the card's own (PE beside them) is added as a box's.
 #[test]
-fn a_plc_card_s_pins_are_not_edited_on_the_box() {
+fn a_plc_card_s_channel_pins_are_not_renamed_on_the_box() {
     let tmp = Tmp::new("device-box-plc");
     let mut s = new_project(&tmp);
     done(&mut s, "parts.new", json!({"start": "module"}));
-    for (field, value) in [("manufacturer", "Example"), ("part_number", "DI-8")] {
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "DI-8"),
+        ("plc.kind", "di"),
+        ("plc.count", "8"),
+        ("plc.pin_of", "{n+1}"),
+    ] {
         done(&mut s, "parts.field", json!({"field": field, "value": value}));
     }
     done(&mut s, "parts.draw", json!({"what": "box"}));
     let why = device_box(&s).pins_from().expect("the sentence");
     assert!(why.contains("PLC card"), "{why}");
+    let first = device_box(&s)
+        .pin_table()
+        .into_iter()
+        .find(|l| l.name == "1")
+        .expect("the first channel's pin")
+        .idx;
     assert_eq!(
-        s.dispatch("part.pin", &json!({"add": true})),
+        s.dispatch("part.pin", &json!({"pin": first, "name": "IN1"})),
         Outcome::Failed { message: why }
     );
+    done(&mut s, "part.pin", json!({"add": true, "name": "PE"}));
+    assert!(device_box(&s).pin_table().iter().any(|l| l.name == "PE"));
 }
 
 /// A box part of his own whose box nobody arranged (as 0.3.5 saved every one): saved, and saved again for its
