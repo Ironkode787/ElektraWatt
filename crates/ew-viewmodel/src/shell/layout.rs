@@ -2187,6 +2187,7 @@ impl ShellModel {
             ));
         }
         let card = crate::properties::PartCard {
+            blocked: None,
             title: strings::format(key!("enclosure-part-card-title"), &[&plan.tag, &plan.number]),
             fields: (plan.sizes.iter())
                 .map(|(w, old, new)| (strings::render(w), old.clone(), new.clone()))

@@ -738,7 +738,10 @@ fn devices_named(card: &crate::properties::PartCard) -> String {
 /// dialog's body, and a script's refusal.
 pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
     let mut pages: Vec<String> = card.devices.clone();
-    pages.push(strings::text(key!("save-part-connected")).to_owned());
+    // Where the project refuses the change, what is connected would not stay so: the refusal says what.
+    if card.blocked.is_none() {
+        pages.push(strings::text(key!("save-part-connected")).to_owned());
+    }
     pages.extend(card.boxes.iter().cloned());
     if !card.lost.is_empty() {
         pages.push(strings::format(key!("part-card-lost"), &[&card.lost.join(", ")]));
@@ -789,11 +792,15 @@ fn save_part_spec(card: &crate::properties::PartCard) -> DialogSpec {
     DialogSpec {
         title: strings::format(key!("save-part-title"), &[&card.title, &devices]),
         body: save_part_lines(card),
-        primary: DialogButton::new(
-            key!("save-part-yes"),
-            DialogAnswer::Action("parts.save", json!({ "confirm": true })),
-        )
-        .with_label(strings::format(key!("save-part-yes"), &[&devices])),
+        primary: DialogButton {
+            // Greyed where the project refuses the change: its words stand over the buttons in the error colour.
+            disabled: card.blocked.clone(),
+            ..DialogButton::new(
+                key!("save-part-yes"),
+                DialogAnswer::Action("parts.save", json!({ "confirm": true })),
+            )
+            .with_label(strings::format(key!("save-part-yes"), &[&devices]))
+        },
         secondary: vec![cancel()],
         danger: None,
         start: Vec::new(),

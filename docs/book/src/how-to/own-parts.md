@@ -108,10 +108,14 @@ switch, 8 ports) and EW-GEN-PND-1 (a PROFINET device, 2 ports).
    project's copy changes with it, in one step that one **Undo** takes back; a part only in this project changes in
    place. The message says what was saved and which devices use it ("CON-18-24 is saved in My parts. This project has
    the change: -103Q1 uses it."), the heading reads **Saved**, and nothing waits. **Discard** drops what you typed.
+   **Ctrl+S** does the same while the part has changes (the app menu reads **Save part**); with nothing changed it saves
+   the project.
 4. Where the change alters what is drawn or connected (a pin that goes or takes another name on a device that uses
    the part, a box drawn anew, a socket a bus line ends at), **Save** asks first, in the middle of the window: "Save
    CON-18-24 and change -103Q1?", with what changes on the pages, in the part ("Interface X1: 8 ports → 6 ports") and
-   on the lists. **Save and change -103Q1** saves and changes in one step; **Cancel** writes nothing.
+   on the lists. **Save and change -103Q1** saves and changes in one step; **Cancel** writes nothing. Where the project
+   cannot take the change (a pin that goes while a wire is on it), the question says so in red, naming the device, the
+   pin and the wire, and its button stays grey: nothing is saved until the wire is moved or the pin kept.
 5. A device already drawn follows the correction: its box shows the pins and sockets the part still has, and its bus
    port keeps its bus, role and address. A bus line at a socket the part no longer has keeps its end there; the
    question names it, so that you draw it to another socket. A pin or socket the part adds stands after the last one of

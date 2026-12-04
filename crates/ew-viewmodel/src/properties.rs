@@ -601,6 +601,10 @@ pub struct PartCard {
     pub saves: Vec<String>,
     /// Those of [`PartCard::saves`] whose copy in this project changes with them.
     pub held: Vec<String>,
+    /// Why the project refuses the change, in words that name the device, the pin and the wire (a pin that goes
+    /// while a wire is on it): Save's question says it in the error colour and its button stands greyed; nothing is
+    /// written (doc 07 §5.4).
+    pub blocked: Option<String>,
 }
 
 /// What a macro card inserts and the conflicts it lists.

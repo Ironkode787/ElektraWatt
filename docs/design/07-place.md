@@ -270,6 +270,8 @@ lives (§5.8), and one sentence says it:
 | only in this project | corrects the project's copy in place | "CON-18-24 is saved in this project. -103Q1 uses it." |
 | not his | nothing: the lock line says why and leads on (§5.8) | |
 
+Ctrl+S, the app menu's Save and the quick-access Save are this Save while the sheet holds something to save (the menu
+then reads Save part); with nothing changed on the sheet they save the project ([16a-layout](16a-layout.md) §5.2).
 After it the heading reads Saved, and Save and Discard stand greyed ("Nothing to save"). Nothing waits anywhere: no
 card, no second button, no line in the status bar. The lists of the project follow as they follow any change.
 
@@ -289,9 +291,12 @@ identifier, a version requirement or a member's path:
 
 Its one button, **Save and change -103Q1** ("and change 5 devices"), writes My parts and changes the project in one
 undo step; Cancel writes nothing and leaves the sheet as typed. A change that cannot be made (a pin that goes while
-a wire is on it and no pin takes its place) is said there in the error colour, with the wire, and the button stands
-greyed. A script answers the question with `parts.save {confirm: true}`; without it, a Save that would ask is
-refused in words that say what it would change.
+a wire is on it and no pin takes its place) is said there in the error colour, with the device, the pin and the wire,
+and the button stands greyed. Save is all or nothing: what the project would refuse is found from the plan of its
+change before anything is written, and a project open read-only refuses Save of a part it holds before My parts is
+written, so My parts and the project never differ. A script answers the question with `parts.save {confirm: true}`;
+without it, a Save that would ask is refused in words that say what it would change, and one the project refuses is
+refused with `confirm` too, in the question's words.
 
 **Remove…** takes a part out of My parts, or out of the project when it is only there. It stands greyed while
 devices use a part that is only in the project, saying how many. A part something else names (another part that

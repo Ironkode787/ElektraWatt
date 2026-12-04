@@ -869,3 +869,37 @@ fn a_row_the_sheet_no_longer_shows_is_not_saved() {
     done(&mut s, "parts.save", json!({}));
     assert_eq!(front(&mut s, "DEV-2"), "20", "as the part had it");
 }
+
+/// The label of Save in the app menu.
+fn save_label(s: &ShellModel) -> String {
+    ew_viewmodel::actions::menu_model(s)
+        .iter()
+        .flat_map(|m| m.items())
+        .find(|i| i.id == "file.save")
+        .map(|i| i.label.clone())
+        .expect("Save in the app menu")
+}
+
+/// Save saves what is in front (doc 07 §5.4; Ctrl+S, the app menu's Save, the quick-access button): with a part's
+/// sheet changed it is the sheet's Save, named Save part, with its one sentence; with nothing changed on the sheet it
+/// saves the project. It saved the project and left the part unsaved.
+#[test]
+fn save_saves_the_part_in_front_and_else_the_project() {
+    let tmp = Tmp::new("journey-ctrl-s");
+    let mut s = project(&tmp);
+    make(&mut s, "device", "CTRL-S", &[]);
+    done(&mut s, "parts.open", json!({"part": "CTRL-S"}));
+    assert_eq!(save_label(&s), "Save", "nothing changed: the project's Save");
+    fill(&mut s, &[("description", "Relay")]);
+    assert_eq!(save_label(&s), "Save part");
+    let dirty = s.title();
+    done(&mut s, "file.save", json!({}));
+    let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the sheet");
+    assert!(!open.changed, "the part is saved");
+    assert_eq!(s.title(), dirty, "the project is not saved by it");
+    done(&mut s, "file.save", json!({}));
+    assert!(
+        !s.title().contains('*'),
+        "nothing changed on the sheet: the project is saved"
+    );
+}

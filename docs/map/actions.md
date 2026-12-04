@@ -506,7 +506,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `parts.piece_filter` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_parts_piece_filter` `crates/ew-viewmodel/src/shell/parts_place.rs` | `action-parts-piece-filter` |
 | `parts.export` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_parts_export` `crates/ew-viewmodel/src/shell/parts_many.rs` | `action-parts-export`, `parts-export` |
 | `parts.outline` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_parts_outline` `crates/ew-viewmodel/src/shell/parts_place.rs` | `action-parts-outline` |
-| `parts.save` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_parts_save` `crates/ew-viewmodel/src/shell/parts_place.rs` | `action-parts-save`, `parts-save`, `parts-save-keep`, `parts-save-place`, `parts-save-use`, `reason-parts-save-asks` |
+| `parts.save` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_parts_save` `crates/ew-viewmodel/src/shell/parts_place.rs` | `action-parts-save`, `parts-save`, `parts-save-keep`, `parts-save-part`, `parts-save-place`, `parts-save-use`, `reason-parts-save-asks`, `reason-parts-save-read-only` |
 | `parts.discard` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_parts_discard` `crates/ew-viewmodel/src/shell/parts_place.rs` | `action-parts-discard`, `parts-discard` |
 | `parts.own` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_parts_own` `crates/ew-viewmodel/src/shell/parts_place.rs` | `action-parts-own`, `parts-own`, `parts-own-from` |
 | `parts.keep` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_parts_keep` `crates/ew-viewmodel/src/shell/parts_place.rs` | `action-parts-keep`, `parts-keep` |

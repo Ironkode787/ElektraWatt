@@ -615,3 +615,5 @@ save-part-lists = Op de lijsten: { $p0 }
 save-part-connected = wat verbonden is, blijft verbonden
 save-part-lists-none = geen regel van de stuklijst wijzigt
 reason-parts-save-asks = Opslaan wijzigt wat in dit project getekend of verbonden is. { $p0 } Sla op met confirm om de wijziging te maken.
+parts-save-part = Artikel opslaan
+reason-parts-save-read-only = Dit project bevat het artikel en is alleen-lezen geopend, en Opslaan wijzigt ook zijn kopie: er is niets opgeslagen. Open het project om te schrijven en sla dan op.

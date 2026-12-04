@@ -2108,8 +2108,10 @@ impl ShellModel {
             Ok(plan) => plan,
             Err(e) => return self.save_refused(e),
         };
-        if plan.asks_first() && !confirm {
+        // A correction the project refuses asks whatever `confirm` says: the question says why, and nothing is done.
+        if plan.asks_first() && (!confirm || plan.refused.is_some()) {
             let card = PartCard {
+                blocked: plan.refused.as_ref().map(super::parts_many::blocked_words),
                 title,
                 fields: card_fields(Some(session), &plan.fields),
                 devices: self.device_words(plan.devices.iter().map(|d| d.as_uuid())),
@@ -2128,7 +2130,7 @@ impl ShellModel {
                 saves: Vec::new(),
                 held: Vec::new(),
             };
-            return self.ask_save(card);
+            return self.ask_save(card, confirm);
         }
         let out = self.run_commit(&plan.command);
         if out != Outcome::Done {

@@ -314,9 +314,17 @@ impl ShellModel {
         };
         let refs: Vec<&PartSheet> = sheets.iter().collect();
         let save = session.own_parts_save(&refs)?;
-        if let Some(plan) = save.plan.as_ref().filter(|p| p.asks_first() && !confirm) {
+        // What the project would refuse is known from the plan before anything is written: the question says it, and
+        // a confirmed Save is refused as well, so My parts and the project never differ.
+        if let Some(plan) =
+            (save.plan.as_ref()).filter(|p| p.asks_first() && (!confirm || p.refused.is_some()))
+        {
             let card = self.own_save_card(sheets, title, plan, &save.with);
-            return Ok(self.ask_save(card));
+            return Ok(self.ask_save(card, confirm));
+        }
+        // A project open read-only would refuse its step after My parts was written: refused before, in words.
+        if (save.plan.is_some() || save.command.is_some()) && self.has_project() && !self.is_writable() {
+            return Ok(Outcome::refused(key!("reason-parts-save-read-only")));
         }
         if let (Some(session), _) = self.parts_session_mut() {
             session.write_own_save(&save).map_err(|e| (0, e))?;
@@ -390,6 +398,7 @@ impl ShellModel {
             })
             .collect();
         PartCard {
+            blocked: plan.refused.as_ref().map(blocked_words),
             title: title.to_owned(),
             fields,
             devices: self.device_words(plan.devices.iter().map(|d| d.as_uuid())),
@@ -422,11 +431,30 @@ impl ShellModel {
     }
 
     /// A Save that changes what is drawn or connected: asked in a dialog in the window ([`Dialog::SavePart`]), refused
-    /// in words to a script, which answers it with `parts.save {confirm: true}`.
-    pub(super) fn ask_save(&mut self, card: PartCard) -> Outcome {
-        match self.mode {
-            crate::shell::Mode::Gui => self.open_dialog(crate::shell::Dialog::SavePart(Box::new(card))),
-            crate::shell::Mode::Headless => Outcome::Refused {
+    /// in words to a script, which answers it with `parts.save {confirm: true}`. A change the project refuses
+    /// ([`PartCard::blocked`]) is said in the dialog in the error colour, its button greyed, and refused in the same
+    /// words to a script and to a `confirm`ed Save.
+    pub(super) fn ask_save(&mut self, card: PartCard, confirm: bool) -> Outcome {
+        let blocked = card.blocked.clone();
+        if let (true, Some(why)) = (confirm, &blocked) {
+            return Outcome::Failed { message: why.clone() };
+        }
+        match (self.mode, blocked) {
+            (crate::shell::Mode::Gui, blocked) => {
+                let out = self.open_dialog(crate::shell::Dialog::SavePart(Box::new(card)));
+                // Refused, with the question open: its words stand beside the greyed button.
+                match blocked {
+                    Some(why) => {
+                        self.say_refusal(why.clone());
+                        Outcome::Refused {
+                            reason: ew_api::Text::bare(ew_api::TextArg::Plain(why)),
+                        }
+                    }
+                    None => out,
+                }
+            }
+            (crate::shell::Mode::Headless, Some(why)) => Outcome::Failed { message: why },
+            (crate::shell::Mode::Headless, None) => Outcome::Refused {
                 reason: strings::keyed(
                     key!("reason-parts-save-asks"),
                     vec![ew_api::TextArg::Plain(
@@ -585,4 +613,14 @@ impl ShellModel {
         self.notify_written(text, "edit", path, folder);
         Outcome::Done
     }
+}
+
+/// The project's refusal of a Save's change as Save's question says it ([`PartCard::blocked`]): the command's words, a
+/// sentence that starts with a capital.
+pub(super) fn blocked_words(e: &ew_api::CmdError) -> String {
+    let words = super::tools::command_error_words(e);
+    let mut chars = words.chars();
+    chars
+        .next()
+        .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
 }

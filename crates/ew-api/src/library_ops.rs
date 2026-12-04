@@ -203,9 +203,21 @@ pub struct UpdatePlan {
     pub own_symbols: Vec<crate::OwnSymbolGap>,
     /// The printed tags and cross-reference texts that change.
     pub derived: DerivedDiff,
+    /// Why the project refuses the change, found by the preview before anything is written (a pin that goes while a
+    /// wire is on it and no pin takes its place); the lists read from the preview are then empty. Save's question
+    /// shows it and stands greyed, a script's Save is refused in its words (doc 07 §5.4).
+    pub refused: Option<ew_commands::CmdError>,
 }
 
 impl UpdatePlan {
+    /// The plan, or [`ApiError::Cmd`] where the project refuses its change ([`UpdatePlan::refused`]).
+    fn accepted(self) -> Result<UpdatePlan, ApiError> {
+        match self.refused {
+            Some(e) => Err(ApiError::Cmd(e)),
+            None => Ok(self),
+        }
+    }
+
     /// Whether Save of a part of My parts asks first (doc 07 §5.4): the project's change to it alters what is drawn or
     /// connected ([`crate::part_editor::asks_first`]).
     pub fn asks_first(&self) -> bool {
@@ -213,10 +225,11 @@ impl UpdatePlan {
             .copies
             .iter()
             .any(|c| c.class == ew_commands::commands::ChangeClass::Major);
-        crate::part_editor::asks_first(
-            major && !self.devices.is_empty(),
-            (&self.boxes, &self.symbols, &self.own_symbols, &self.lost),
-        )
+        self.refused.is_some()
+            || crate::part_editor::asks_first(
+                major && !self.devices.is_empty(),
+                (&self.boxes, &self.symbols, &self.own_symbols, &self.lost),
+            )
     }
 }
 
@@ -867,7 +880,7 @@ impl Session {
             }
             pairs.push((held_doc, lib));
         }
-        self.update_plan(&q, pairs, &embed, &[], cp_maps)
+        self.update_plan(&q, pairs, &embed, &[], cp_maps)?.accepted()
     }
 
     /// The plan of "update the project's copy" from documents: as
@@ -885,12 +898,13 @@ impl Session {
         docs: &[LibDocument],
         cp_maps: &[CpMap],
     ) -> Result<UpdatePlan, ApiError> {
-        self.update_keeping(docs, &[], &[], cp_maps)
+        self.update_keeping(docs, &[], &[], cp_maps)?.accepted()
     }
 
     /// [`Session::update_from_documents`] that also keeps parts in My parts (doc 07 §3.1): the copies `forced` (among
     /// `docs`, the parts kept) come into the project with what they name, and each of the project's copies `keep`
-    /// names moves its uses to its kept copy in the same step.
+    /// names moves its uses to its kept copy in the same step. A change the project refuses is a plan with
+    /// [`UpdatePlan::refused`], so that Save can say it before anything is written.
     pub(crate) fn update_keeping(
         &self,
         docs: &[LibDocument],
@@ -952,7 +966,8 @@ impl Session {
     }
 
     /// The update plan of the pairs (held copy, new version) with the closure documents `embed`: the
-    /// `library.update` command, each copy's class and field diff, and what a preview on a throwaway engine changes.
+    /// `library.update` command, each copy's class and field diff, and what a preview on a throwaway engine changes; a
+    /// command the preview refuses gives the plan with [`UpdatePlan::refused`] and nothing read from a preview.
     fn update_plan(
         &self,
         q: &Q,
@@ -1024,7 +1039,28 @@ impl Session {
                 ..ew_commands::EngineOptions::default()
             },
         );
-        let preview = engine.preview(&command).map_err(ApiError::Cmd)?;
+        let preview = match engine.preview(&command) {
+            Ok(preview) => preview,
+            Err(e) => {
+                let devices: Vec<Id<Device>> = devices.into_iter().collect();
+                return Ok(UpdatePlan {
+                    command,
+                    copies: plan_copies,
+                    device_tags: tags_of(q, &devices),
+                    devices,
+                    representations: reps.into_iter().collect(),
+                    bom_removed: Vec::new(),
+                    bom_added: Vec::new(),
+                    bom_changed: Vec::new(),
+                    lost: Vec::new(),
+                    boxes: Vec::new(),
+                    symbols: Vec::new(),
+                    own_symbols: Vec::new(),
+                    derived: DerivedDiff::default(),
+                    refused: Some(e),
+                });
+            }
+        };
         let after = self.query_over(preview.candidate());
         let derived = ew_commands::derived_diff(q, &after);
         let (bom_removed, bom_added, bom_changed) = crate::part_editor::bom_changes(q, &after);
@@ -1033,18 +1069,11 @@ impl Session {
         let symbols = crate::part_editor::redrawn_symbols(q, &after);
         let own_symbols = crate::part_editor::own_symbol_gaps(q, &after);
         let devices: Vec<Id<Device>> = devices.into_iter().collect();
-        let mut device_tags: Vec<String> = devices
-            .iter()
-            .filter_map(|&d| q.devices().get(d).map(|_| ew_derive::short_tag(q, d)))
-            .filter(|t| !t.is_empty())
-            .collect();
-        device_tags.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
-        device_tags.dedup();
         Ok(UpdatePlan {
             command,
             copies: plan_copies,
+            device_tags: tags_of(q, &devices),
             devices,
-            device_tags,
             representations: reps.into_iter().collect(),
             bom_removed,
             bom_added,
@@ -1054,8 +1083,21 @@ impl Session {
             symbols,
             own_symbols,
             derived,
+            refused: None,
         })
     }
+}
+
+/// The printed tags of `devices` in natural order, each once (`-X1011`).
+fn tags_of(q: &Q, devices: &[Id<Device>]) -> Vec<String> {
+    let mut tags: Vec<String> = devices
+        .iter()
+        .filter_map(|&d| q.devices().get(d).map(|_| ew_derive::short_tag(q, d)))
+        .filter(|t| !t.is_empty())
+        .collect();
+    tags.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+    tags.dedup();
+    tags
 }
 
 /// The item of a library document as JSON, as the field diff reads it (`classify_update`); null for a kind it does not

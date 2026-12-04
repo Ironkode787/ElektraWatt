@@ -56,7 +56,10 @@ the bar.
 2. A 1 × 16 px `color.border.default` separator, then **quick access**: Save (Ctrl+S), Undo (Ctrl+Z), Redo (Ctrl+Y /
    Ctrl+Shift+Z) as `size.quick_access` icon buttons with `icon.sm` in `color.text.secondary`, `radius.sm`; then
    another separator. Microsoft's ribbon guidance pairs every ribbon with an application button and a quick-access
-   toolbar so file commands and undo never need a tab change.
+   toolbar so file commands and undo never need a tab change. Save saves what is in front of the person, by one rule
+   for the button, Ctrl+S and the app menu's Save: the drawing of Parts while it shows (Save symbol), a part's sheet
+   while it holds something to save (Save part, as the sheet's Save does it, [07](07-place.md) §5.4), else the
+   project; where it saves a drawing or a part, the app menu's Save project follows it.
 3. **Tabs**: Project, Page, Draw, PLC, Fluid, Check, Output, View, in `type.body` with `space.4` padding; the active one in
    `type.body.strong` and `color.text.primary` with a 2-px `color.accent` underline inset `space.4` from both ends
    (`radius.mark`), the others `color.text.secondary`; hover shows the hover overlay. One click switches; the tab row

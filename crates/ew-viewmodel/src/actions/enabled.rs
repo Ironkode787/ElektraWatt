@@ -759,18 +759,18 @@ pub fn enabled_with(
     m: &ShellModel,
     p: &serde_json::Map<String, Value>,
 ) -> Result<(), Text> {
-    if m.symbol_editor().is_some() {
-        if meta.id == "file.save" {
-            return Ok(());
-        }
-        if meta.id.starts_with("tool.")
+    // Save saves what is in front ([`save_front`]): the drawing or the part is Parts' to refuse, not the project's.
+    if meta.id == "file.save" && save_front(m) != SaveFront::Project {
+        return Ok(());
+    }
+    if m.symbol_editor().is_some()
+        && (meta.id.starts_with("tool.")
             || (meta.kind == ActionKind::Command
                 && !meta.id.starts_with("symbol.")
                 && !meta.id.starts_with("file.")
-                && !meta.in_symbol_editor)
-        {
-            return Err(key!("symbol-editor-active").into());
-        }
+                && !meta.in_symbol_editor))
+    {
+        return Err(key!("symbol-editor-active").into());
     }
     match meta.enabled_when_named {
         Some((params, enabled)) if params.iter().any(|k| p.contains_key(*k)) => enabled(m, p),
@@ -1498,6 +1498,41 @@ pub(super) fn part_savable(m: &ShellModel) -> Result<(), Text> {
         Ok(())
     } else {
         Err(key!("reason-part-not-changed").into())
+    }
+}
+
+/// What Save saves (`file.save`: Ctrl+S, the app menu's Save, the quick-access button; doc 07 §5.4, doc 16 §4.1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum SaveFront {
+    /// The drawing of Parts, while it shows: its symbol, piece or box.
+    Drawing,
+    /// What Parts' sheet holds unsaved: one part, several, or an import's set.
+    Part,
+    /// The project.
+    Project,
+}
+
+impl SaveFront {
+    /// Save's label where it saves something else than the project: Save symbol, Save part.
+    pub(crate) fn label(self) -> Option<crate::strings::Key<'static>> {
+        match self {
+            SaveFront::Drawing => Some(key!("symbol-save-symbol")),
+            SaveFront::Part => Some(key!("parts-save-part")),
+            SaveFront::Project => None,
+        }
+    }
+}
+
+/// What Save saves: what is in front of the person. The drawing while Parts shows it; Parts' sheet while it holds
+/// something to save (Parts' own Save would act, [`part_savable`]); else the project, as with nothing changed on the
+/// sheet. One rule for the action, its label and whether it is enabled.
+pub(crate) fn save_front(m: &ShellModel) -> SaveFront {
+    if m.symbol_editor().is_some() {
+        SaveFront::Drawing
+    } else if m.parts_place().is_some() && part_savable(m).is_ok() {
+        SaveFront::Part
+    } else {
+        SaveFront::Project
     }
 }
 

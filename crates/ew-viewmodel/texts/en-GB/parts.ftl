@@ -629,3 +629,5 @@ save-part-lists = On the lists: { $p0 }
 save-part-connected = what is connected stays connected
 save-part-lists-none = no line of the parts list changes
 reason-parts-save-asks = Save changes what is drawn or connected in this project. { $p0 } Save with confirm to make the change.
+parts-save-part = Save part
+reason-parts-save-read-only = This project holds the part and is open read-only, and Save changes its copy too: nothing is saved. Open the project to write, then save.

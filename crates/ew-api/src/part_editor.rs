@@ -555,6 +555,9 @@ pub struct PartEditPlan {
     pub symbols: Vec<RedrawnSymbol>,
     /// The parts' own bus symbols the correction leaves out of step ([`own_symbol_gaps`]).
     pub own_symbols: Vec<OwnSymbolGap>,
+    /// Why the project refuses the correction, found by the preview before anything is done (a pin that goes while a
+    /// wire is on it); the lists read from the preview are then empty ([`crate::UpdatePlan::refused`]).
+    pub refused: Option<ew_commands::CmdError>,
 }
 
 impl PartEditPlan {
@@ -562,10 +565,11 @@ impl PartEditPlan {
     /// that goes or takes another name, a piece that goes, on a device that uses the part; a box or a symbol drawn
     /// anew; a socket a bus line ends at). Else Save does it at once.
     pub fn asks_first(&self) -> bool {
-        asks_first(
-            self.class == ew_commands::commands::ChangeClass::Major && !self.devices.is_empty(),
-            (&self.boxes, &self.symbols, &self.own_symbols, &self.lost),
-        )
+        self.refused.is_some()
+            || asks_first(
+                self.class == ew_commands::commands::ChangeClass::Major && !self.devices.is_empty(),
+                (&self.boxes, &self.symbols, &self.own_symbols, &self.lost),
+            )
     }
 }
 
@@ -1448,8 +1452,8 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// As [`Session::part_edit_command`]; a refused preview is [`PartDraftError::Command`] with the command's
-    /// refusal.
+    /// As [`Session::part_edit_command`]. A preview the project refuses gives the plan with
+    /// [`PartEditPlan::refused`], so that Save can say it before anything is done.
     pub fn part_edit_plan(&self, draft: &PartSheet) -> Result<PartEditPlan, PartDraftError> {
         let command = self.part_edit_command(draft)?;
         let q = self.query();
@@ -1475,31 +1479,39 @@ impl Session {
                 ..ew_commands::EngineOptions::default()
             },
         );
-        let preview = engine.preview(&command).map_err(PartDraftError::Command)?;
-        let after = self.query_over(preview.candidate());
-        let (bom_removed, bom_added, bom_changed) = bom_changes(&q, &after);
-        let lost = lost_sockets(&q, &after);
-        let boxes = redrawn_boxes(&q, &after);
-        let symbols = redrawn_symbols(&q, &after);
-        let own_symbols = own_symbol_gaps(&q, &after);
-        Ok(PartEditPlan {
+        let mut plan = PartEditPlan {
             fork: command
                 .params
                 .get("fork")
                 .and_then(Value::as_str)
                 .and_then(|s| s.parse().ok()),
-            command,
+            command: command.clone(),
             fields: diff.fields,
             class: diff.class,
             devices: devices.into_iter().collect(),
-            bom_removed,
-            bom_added,
-            bom_changed,
-            lost,
-            boxes,
-            symbols,
-            own_symbols,
-        })
+            bom_removed: Vec::new(),
+            bom_added: Vec::new(),
+            bom_changed: Vec::new(),
+            lost: Vec::new(),
+            boxes: Vec::new(),
+            symbols: Vec::new(),
+            own_symbols: Vec::new(),
+            refused: None,
+        };
+        let preview = match engine.preview(&command) {
+            Ok(preview) => preview,
+            Err(e) => {
+                plan.refused = Some(e);
+                return Ok(plan);
+            }
+        };
+        let after = self.query_over(preview.candidate());
+        (plan.bom_removed, plan.bom_added, plan.bom_changed) = bom_changes(&q, &after);
+        plan.lost = lost_sockets(&q, &after);
+        plan.boxes = redrawn_boxes(&q, &after);
+        plan.symbols = redrawn_symbols(&q, &after);
+        plan.own_symbols = own_symbol_gaps(&q, &after);
+        Ok(plan)
     }
 }
 

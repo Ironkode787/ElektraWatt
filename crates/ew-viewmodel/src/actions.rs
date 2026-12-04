@@ -32,7 +32,7 @@ mod menu;
 mod table;
 
 pub use enabled::enabled_with;
-pub(crate) use enabled::{editable_page, page_type_reason};
+pub(crate) use enabled::{SaveFront, editable_page, page_type_reason, save_front};
 pub use menu::{
     ActionItem, MenuEntry, MenuModel, group_metas, menu_model, shortcut_text, station_tools, workspace_label,
 };

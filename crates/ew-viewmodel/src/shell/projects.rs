@@ -1541,12 +1541,16 @@ impl ShellModel {
         self.import.reimport_waiting = None;
     }
 
+    /// `file.save` (Ctrl+S, the app menu's Save, the quick-access button): what is in front of the person
+    /// ([`crate::actions::save_front`]): Parts' Save for the drawing or a part with something to save, with its one
+    /// sentence or its question; else the project.
     pub(crate) fn act_save(&mut self) -> Outcome {
-        // On the drawing, Save is the strip's: the symbol, the piece's symbol or the box that shows.
-        if self.symbol_editor().is_some() {
-            return self.save_drawing();
+        match crate::actions::save_front(self) {
+            crate::actions::SaveFront::Drawing | crate::actions::SaveFront::Part => {
+                self.act_parts_save(&serde_json::Map::new())
+            }
+            crate::actions::SaveFront::Project => self.save_project(),
         }
-        self.save_project()
     }
 
     /// A person's save: with changes it takes today's date as the project's edited date (`Session::save`).

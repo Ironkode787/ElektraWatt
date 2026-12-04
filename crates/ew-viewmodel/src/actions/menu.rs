@@ -172,7 +172,12 @@ pub(crate) fn item_of(meta: &ActionMeta, model: &ShellModel) -> ActionItem {
     ActionItem {
         id: meta.id,
         params: Value::Object(serde_json::Map::new()),
-        label: meta.label().to_owned(),
+        // Save names what it saves (Save symbol, Save part), in the menu, the quick-access button's tooltip and the
+        // palette alike.
+        label: match (meta.id, crate::actions::save_front(model).label()) {
+            ("file.save", Some(key)) => strings::text(key).to_owned(),
+            _ => meta.label().to_owned(),
+        },
         shortcut: model.shortcut_text(meta),
         enabled: state.is_ok(),
         reason: state.err().map(|k| strings::render(&k)),
@@ -786,11 +791,9 @@ fn entries_of(metas: &[&'static ActionMeta], model: &ShellModel, separate: bool)
             entries.push(MenuEntry::Separator);
         }
         match s.submenu {
-            // While the symbol editor shows, Save names the symbol and Save project follows it.
-            None if meta.id == "file.save" && model.symbol_editor().is_some() => {
-                let mut item = item_of(meta, model);
-                item.label = strings::text(key!("symbol-save-symbol")).to_owned();
-                entries.push(MenuEntry::Item(item));
+            // While Save saves the drawing or a part, it names what it saves and Save project follows it.
+            None if meta.id == "file.save" && crate::actions::save_front(model).label().is_some() => {
+                entries.push(MenuEntry::Item(item_of(meta, model)));
                 if let Some(project) = find("file.save_project") {
                     entries.push(MenuEntry::Item(item_of(project, model)));
                 }
