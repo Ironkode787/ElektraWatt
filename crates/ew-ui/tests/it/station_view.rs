@@ -854,3 +854,60 @@ fn a_refused_channel_text_keeps_its_field_and_the_lists_in_place() {
     assert_eq!(stations, 1, "the station's tab stays beside the page");
     h.state_mut().shell_mut().shutdown();
 }
+
+/// A PLC programmer's run: after a double click on a channel's Symbol name cell, a name typed and Enter, the field
+/// seemed to stay open; the name showed only after the next row was edited. Enter took the name and closed the field,
+/// but the cell the keyboard cursor stays on was ringed in the editor's look. As the window gets a person's double
+/// click (each press and release in a frame of its own): Enter takes the name, the field closes, and the cell shows the
+/// name inside a grid's square cursor ring, not the rounded editor on its panel fill.
+#[test]
+fn enter_closes_a_channel_cell_opened_by_a_double_click() {
+    let tmp = Tmp::new();
+    let (mut h, id) = rack_with(&tmp, &["EW-GEN-DI-1"]);
+    let card = modules(&h, id)[0].tag.clone();
+    click(&mut h, &format!("Slot 1, {card}"));
+    let first = h.state().shell().station_shown().expect("the view").channels[0].clone();
+    let name = format!("Symbol name of {}", first.address);
+    let pos = at(&h, &name);
+    h.input_mut().events.push(egui::Event::PointerMoved(pos));
+    h.run_ok();
+    for pressed in [true, false, true, false] {
+        h.input_mut().events.push(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_ok();
+    }
+    settle(&mut h);
+    h.get_by_label(&name).type_text("Guard closed");
+    settle(&mut h);
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    let tab = h.state().shell().station_tab().cloned().expect("the view");
+    assert_eq!(tab.channel, None, "Enter closes the field");
+    let shown = h.state().shell().station_shown().expect("the view").channels[0].clone();
+    assert_eq!(shown.symbol, "Guard closed");
+    h.get_by_label("Guard closed");
+    let t = ew_ui::theme::current(&h.ctx);
+    let cell = h.get_by_label(&name).rect();
+    let around = |r: egui::Rect| r.contains_rect(cell.shrink(1.0));
+    let shapes = support::shapes(&h);
+    let rings: Vec<egui::CornerRadius> = shapes
+        .iter()
+        .filter_map(|(s, _)| match s {
+            egui::Shape::Rect(r) if r.stroke.color == t.table_cursor.color32() && around(r.rect) => {
+                Some(r.corner_radius)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rings, [ew_ui::theme::SQUARE], "the grid's square cursor ring");
+    let editor = shapes.iter().any(|(s, _)| {
+        matches!(s, egui::Shape::Rect(r) if r.fill == t.surface_panel.color32() && around(r.rect)
+            && r.corner_radius == ew_ui::theme::radius(t.radius_sm))
+    });
+    assert!(!editor, "no editor's panel fill on the cell");
+    h.state_mut().shell_mut().shutdown();
+}

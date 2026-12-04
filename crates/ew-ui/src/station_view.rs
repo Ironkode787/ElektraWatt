@@ -332,7 +332,7 @@ pub(crate) fn show(
                 // (doc 16a §6.10), and the To do's buttons are the next step.
                 todo(ui, &t, shell, shown, &mut out);
                 table(ui, &t, shell, tab, &all, &mut out);
-                channels(ui, &t, shown, &all, tab, &mut out);
+                channels(ui, &t, shown, &all, (tab, focused), &mut out);
                 ui.add_space(t.space_5);
             });
     });
@@ -670,11 +670,19 @@ fn channel_field(
     let started = ui
         .data(|d| d.get_temp::<bool>(id.with("started")))
         .unwrap_or(false);
-    let response = ui.add(
+    // In a grid's editor look, which the cursor's ring is not (a field taken for one left open after Enter).
+    let field = crate::components::paint_cell_editor(ui.painter(), t, ui.max_rect());
+    ui.spacing_mut().interact_size.y = field.height();
+    let response = ui.put(
+        field,
         egui::TextEdit::singleline(&mut typed)
             .id(id.with("edit"))
+            .frame(egui::Frame::NONE)
+            .margin(egui::Margin::ZERO)
             .font(theme::font(&t.type_small))
-            .desired_width(ui.available_width() - t.space_2),
+            .text_color(t.text_primary.color32())
+            .align(egui::Align2::LEFT_CENTER)
+            .desired_width(f32::INFINITY),
     );
     ui.ctx()
         .accesskit_node_builder(response.id, |n| n.set_label(name));
@@ -1273,13 +1281,13 @@ fn page_menu(
 }
 
 /// The channels of the module under the cursor: address, symbol name and what is wired to it, which is a link to its
-/// place on its page.
+/// place on its page. Its cursor cell and its cell editor are drawn as every grid's (`focused`: the view has the keys).
 fn channels(
     ui: &mut Ui,
     t: &Tokens,
     shown: &StationShown,
     all: &[Place],
-    tab: &StationTab,
+    (tab, focused): (&StationTab, bool),
     events: &mut Vec<Event>,
 ) {
     if tab.draft.is_some() {
@@ -1386,9 +1394,11 @@ fn channels(
                 key!("rack-channel-function-of")
             };
             let name = strings::format(name_key, &[&of]);
+            // The whole cell, its padding with it: where the cursor's ring and the editor stand.
+            let whole = Rect::from_min_max(pos2(cell.left() - t.space_4, row.top()), cell.max);
             match &tab.channel {
                 Some((channel, open, typed)) if *channel == c.channel && *open == column => {
-                    in_cell(ui, cell, |ui| {
+                    in_cell(ui, whole, |ui| {
                         channel_field(ui, t, tab, (c.channel, column, &name), typed, events)
                     });
                 }
@@ -1404,15 +1414,11 @@ fn channels(
                         ui.scope_id().with(("channel-cell", c.channel, column)),
                         Sense::click(),
                     );
-                    // The cell the keyboard cursor stands on (F2 opens it) has a table's cursor ring.
-                    let ring = if tab.channel_cursor == Some((c.channel, column)) {
-                        Some(theme::stroke(t.focus_width, t.table_cursor))
-                    } else {
-                        response
-                            .hovered()
-                            .then(|| theme::stroke(t.border_width, t.border_control))
-                    };
-                    if let Some(ring) = ring {
+                    // The cell the keyboard cursor stands on (F2 opens it) has a grid's cursor ring.
+                    if tab.channel_cursor == Some((c.channel, column)) {
+                        crate::components::paint_cursor_cell(ui.painter(), t, whole, focused);
+                    } else if response.hovered() {
+                        let ring = theme::stroke(t.border_width, t.border_control);
                         ui.painter().rect_stroke(
                             field.shrink(1.0),
                             theme::radius(t.radius_sm),

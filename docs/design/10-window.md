@@ -43,8 +43,9 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
   the PLC, else its first part; a module without a part says No part with Choose part…), gives, addresses, drawn on
   (a link to the page, else Draw on a page…);
 - **the channels** of the module under the cursor (`Session::module_channels`: address, symbol name, the device
-  wired to it as a link to its drawing); a click on a Symbol or Function text cell opens it (`plc.rack_channel`), and
-  the cell keeps the keyboard cursor, ringed as a table's cursor cell, when its field closes: F2 opens the cell the
+  wired to it as a link to its drawing); a click on a Symbol or Function text cell opens it (`plc.rack_channel`) in the
+  data grid's editor look, and the cell keeps the keyboard cursor, ringed as the data grid's cursor cell (doc 16a §6.21,
+  square, never the editor's rounded frame), when its field closes: F2 opens the cell the
   cursor stands on and the arrows walk the cells, as in the window's other tables, until a place chosen in the rack
   takes the keys back;
 - **To do** (`ShellModel::station_todo`), the first of the lists under the rack, clear of the toasts at their bottom

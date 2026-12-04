@@ -989,14 +989,7 @@ impl Delegate<'_> {
         let all = focused && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter));
         let escape = ui.input(|i| i.key_pressed(Key::Escape));
         let enter = ui.input(|i| i.key_pressed(Key::Enter));
-        let frame = ui.max_rect().shrink(t.space_1);
-        let painter = ui.painter();
-        let r = theme::radius(t.radius_sm);
-        painter.rect_filled(frame, r, t.surface_panel.color32());
-        let edge = theme::stroke(t.border_width, t.accent);
-        painter.rect_stroke(frame, r, edge, StrokeKind::Inside);
-        painter.rect_stroke(frame, r, edge, StrokeKind::Outside);
-        let field = frame.shrink2(vec2(t.space_4 - t.space_1, 0.0));
+        let field = crate::components::paint_cell_editor(ui.painter(), &t, ui.max_rect());
         // The field is exactly `field` high, so that its centred text sits on the cell text's baseline: egui would
         // grow it to `interact_size.y` (the row's height) downwards and the text would drop by the difference.
         ui.spacing_mut().interact_size.y = field.height();
@@ -1334,15 +1327,8 @@ impl TableDelegate for Delegate<'_> {
             );
             painter.rect_filled(bar, theme::radius(t.radius_mark), t.accent.color32());
         }
-        // The cursor cell: a 2-px `color.table.cursor` ring inside the cell while the grid has the keyboard, a 1-px
-        // `color.table.cursor_idle` ring otherwise.
         if is_cursor {
-            let ring = if self.focused {
-                theme::stroke(t.focus_width, t.table_cursor)
-            } else {
-                theme::stroke(t.border_width, t.table_cursor_idle)
-            };
-            painter.rect_stroke(rect, theme::SQUARE, ring, StrokeKind::Inside);
+            crate::components::paint_cursor_cell(painter, &t, rect, self.focused);
         }
         response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Cell, true, is_cursor, &name));
         // A library copy's State cell says what its state means.

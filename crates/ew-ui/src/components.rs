@@ -2168,6 +2168,31 @@ pub(crate) fn cancelled(ui: &Ui) -> bool {
     ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
 }
 
+/// A grid's cursor cell (doc 16a §6.21): a `focus_width` `color.table.cursor` ring inside `cell` while the grid has the
+/// keyboard, a `border_width` `color.table.cursor_idle` ring otherwise; square, so that it never reads as the cell's
+/// editor ([`paint_cell_editor`]). Every grid of the window draws its cursor cell with it.
+pub(crate) fn paint_cursor_cell(painter: &egui::Painter, t: &Tokens, cell: egui::Rect, focused: bool) {
+    let ring = if focused {
+        theme::stroke(t.focus_width, t.table_cursor)
+    } else {
+        theme::stroke(t.border_width, t.table_cursor_idle)
+    };
+    painter.rect_stroke(cell, theme::SQUARE, ring, egui::StrokeKind::Inside);
+}
+
+/// A grid's cell editor in `cell` (doc 16a §6.21 "Editing", the value cell of §6.8): inset `space.1`, the panel fill, a
+/// 1-px accent border and a 1-px accent ring outside it, `radius.sm`. Returns the room of its text, where the cell's
+/// text stood. Every grid of the window draws its cell editor with it.
+pub(crate) fn paint_cell_editor(painter: &egui::Painter, t: &Tokens, cell: egui::Rect) -> egui::Rect {
+    let frame = cell.shrink(t.space_1);
+    let r = theme::radius(t.radius_sm);
+    painter.rect_filled(frame, r, t.surface_panel.color32());
+    let edge = theme::stroke(t.border_width, t.accent);
+    painter.rect_stroke(frame, r, edge, egui::StrokeKind::Inside);
+    painter.rect_stroke(frame, r, edge, egui::StrokeKind::Outside);
+    frame.shrink2(egui::vec2(t.space_4 - t.space_1, 0.0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Kind, TIP_MAX_LINES, button_look, tip_galley};
