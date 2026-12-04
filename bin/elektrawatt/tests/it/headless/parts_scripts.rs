@@ -154,7 +154,7 @@ pub(crate) fn ps1_the_part_dialog_script_is_deterministic_case(twice: bool) {
     });
     assert_eq!(commands, 0, "the dialog commits nothing");
     let d = describe(&lines[4]);
-    assert!(has_line(d, "dialog \"Choose a part for -102F1\""), "{d}");
+    assert!(has_line(d, "dialog \"Another part for -102F1\""), "{d}");
     assert!(
         d.contains(
             "result 1 \"EW-GEN-MCB-1\" \"Generic\" \"Miniature circuit breaker, 1 pole\" project compatible same-fndef"

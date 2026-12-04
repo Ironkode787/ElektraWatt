@@ -155,9 +155,18 @@ fn result(o: &Output) -> (Option<i32>, String, String) {
     )
 }
 
-/// The line `ew diff` prints for -101F1's part changed from the sample's 2-pole breaker EW-GEN-MCB-4 to the 3-pole
-/// EW-GEN-MCB-3 of -103F1.
-const PART_LINE: &str = "-101F1: parts [{\"part\":{\"copy\":\"EW-GEN-MCB-4\"},\"qty\":\"1\"}] → [{\"part\":{\"copy\":\"EW-GEN-MCB-3\"},\"qty\":\"1\"}]\n";
+/// The lines `ew diff` prints for -101F1's part changed from the sample's 2-pole breaker EW-GEN-MCB-4 to the 3-pole
+/// EW-GEN-MCB-3 of -103F1: the part, and its placement that follows the wider part on its rail, the items after it
+/// making room (doc 12 §3.5).
+const PART_LINE: &str = concat!(
+    "-101F1: parts [{\"part\":{\"copy\":\"EW-GEN-MCB-4\"},\"qty\":\"1\"}] → [{\"part\":{\"copy\":\"EW-GEN-MCB-3\"},\"qty\":\"1\"}]\n",
+    "-101F1: part.copy \"EW-GEN-MCB-4\" → \"EW-GEN-MCB-3\"; pose.t [150200000,0,0] → [159200000,0,0]\n",
+    "-101G1: pose.t [198200000,0,0] → [216200000,0,0]\n",
+    "-102F1: pose.t [237200000,0,0] → [255200000,0,0]\n",
+    "-X1021: pose.t [256200000,0,0] → [274200000,0,0]\n",
+    "-102Q1: pose.t [332500000,0,0] → [348300000,0,0]\n",
+    "-103F1: pose.t [382000000,0,0] → [397800000,0,0]\n",
+);
 
 /// -101F1 with the part copy of EW-GEN-MCB-3 instead of EW-GEN-MCB-4.
 fn change_101f1(dir: &Path) {
