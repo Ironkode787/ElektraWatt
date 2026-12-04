@@ -1436,6 +1436,13 @@ pub fn row_label(section: &SheetSection, row: &PropRow) -> String {
     {
         return strings::format(key!("props-solenoid"), &[name]);
     }
+    // One of several signals a thing lies on is named by its channel's address ("Signal I0.1"), its stations under it.
+    if row.path.strip_prefix("derived.signal[").is_some_and(|r| !r.contains('.'))
+        && let RowValue::One { json, .. } = &row.value
+        && let Some(address) = json.get("address").and_then(Value::as_str)
+    {
+        return strings::format(key!("props-signal"), &[address]);
+    }
     // A device's technical value is named as Parts names a part's ("rated_current" reads "Rated current").
     if let Some(key) = row.key.strip_prefix("device/derived.tech.") {
         return crate::shell::part_dialog::field_label(&format!("tech:{key}"));

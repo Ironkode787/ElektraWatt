@@ -106,6 +106,7 @@ props-tip-make-variable = Maakt van deze waarde een variabele van een macro: elk
 # Wat een apparaat is, onder de titel van Eigenschappen.
 props-what = { $p0 } · { $p1 }
 props-port = Aansluiting { $p0 }
+props-signal = Signaal { $p0 }
 props-port-no-medium = geen medium
 props-plc-none = in geen PLC: aan PLC toevoegen…
 props-plc-new = Nieuwe PLC…

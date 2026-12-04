@@ -108,6 +108,7 @@ props-tip-make-variable = Makes this value a variable of a macro: each value set
 # What a device is, under the Properties title.
 props-what = { $p0 } · { $p1 }
 props-port = Port { $p0 }
+props-signal = Signal { $p0 }
 props-port-no-medium = no medium
 props-plc-none = in no PLC: Add to PLC…
 props-plc-new = New PLC…

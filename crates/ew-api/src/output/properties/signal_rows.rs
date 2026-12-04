@@ -3,7 +3,9 @@
 
 //! The Signal group (doc 10-window "Following a signal"): for a selection that lies on the way of a traced signal, one
 //! row per station of the way in its order from the card, Channel, Wire, Terminal, Cable core, Device, each a link to
-//! that station's place; the row of what is selected is plain. Read from `ew_derive::ways_of`, nothing stored.
+//! that station's place; the row of what is selected is plain. A selection on several ways (a device that ends two
+//! signals) shows each way under a row of its own, "Signal I0.1", in the order of the channels' addresses. Read from
+//! `ew_derive::ways_of`, nothing stored.
 
 use ew_derive::{Q, WayStation, cp_label};
 use ew_ids::Id;
@@ -13,7 +15,17 @@ use super::sections::{Built, derived};
 use super::{DerivedRow, Provenance, RowValue};
 use crate::output::fields::{Category, FieldType};
 
-/// The Signal rows of `kind`'s selection, the one device, connection or channel it is: the first way it lies on.
+/// What is selected: the one device, connection or channel of the sheet.
+#[derive(Clone, Copy)]
+struct Selected {
+    device: Option<Id<Device>>,
+    connection: Option<Id<Connection>>,
+    channel: Option<Id<Channel>>,
+}
+
+/// The Signal rows of `kind`'s selection, the one device, connection or channel it is: every way it lies on, one way
+/// as its rows, several each under its heading row (`signal[k]`, its json the channel's address, its text the pin the
+/// signal ends at), in the order of the addresses.
 pub(super) fn signal_rows(
     q: &Q,
     kind: &str,
@@ -21,12 +33,55 @@ pub(super) fn signal_rows(
     connection: Option<Id<Connection>>,
     channel: Option<Id<Channel>>,
 ) -> Vec<Built> {
-    let Some(way) = ew_derive::ways_of(q, device, connection, channel)
-        .into_iter()
-        .next()
-    else {
-        return Vec::new();
+    let selected = Selected {
+        device,
+        connection,
+        channel,
     };
+    let address = |way: &[WayStation]| match way.first() {
+        Some(WayStation::Channel { address, .. }) => address.clone(),
+        _ => String::new(),
+    };
+    let mut ways = ew_derive::ways_of(q, device, connection, channel);
+    ways.sort_by_cached_key(|w| ew_mltext::natural_key(&address(w)));
+    if let [way] = ways.as_slice() {
+        return way_rows(q, kind, way, "signal", 0, selected);
+    }
+    let mut out = Vec::new();
+    for (k, way) in ways.iter().enumerate() {
+        let name = format!("signal[{k}]");
+        let end = match way.last() {
+            Some(WayStation::Device { pin }) => cp_label(q, *pin),
+            _ => String::new(),
+        };
+        out.push(derived(DerivedRow {
+            kind,
+            name: &name,
+            partner: None,
+            category: Category::Signal,
+            ty: FieldType::Text,
+            value: RowValue::One {
+                json: serde_json::json!({ "address": address(way) }),
+                text: end,
+            },
+            provenance: Provenance::Derived {
+                via: text!("via-signal"),
+            },
+            actions: Vec::new(),
+        }));
+        out.extend(way_rows(q, kind, way, &name, 1, selected));
+    }
+    out
+}
+
+/// The rows of one way, each named `<prefix>.<station>` at `depth`: every station a link to its place, the selected
+/// one plain.
+fn way_rows(q: &Q, kind: &str, way: &[WayStation], prefix: &str, depth: u8, selected: Selected) -> Vec<Built> {
+    let Selected {
+        device,
+        connection,
+        channel,
+    } = selected;
     let device_of = |pin: &ew_derive::CpRef| q.functions().get(pin.function).and_then(|f| f.device);
     let carries = |wire: Id<Connection>| {
         connection.is_some_and(|c| {
@@ -60,14 +115,14 @@ pub(super) fn signal_rows(
     );
     let name = |member: &str, k: usize, of: usize| {
         if of > 1 {
-            format!("signal.{member}[{k}]")
+            format!("{prefix}.{member}[{k}]")
         } else {
-            format!("signal.{member}")
+            format!("{prefix}.{member}")
         }
     };
     let (mut w, mut t, mut c) = (0, 0, 0);
     let mut out = Vec::new();
-    for station in &way {
+    for station in way {
         let (name, text, place, here) = match station {
             WayStation::Channel {
                 channel: ch,
@@ -81,7 +136,7 @@ pub(super) fn signal_rows(
                     format!("{address} \u{b7} {pin_text}")
                 };
                 (
-                    "signal.channel".to_owned(),
+                    format!("{prefix}.channel"),
                     text,
                     at_pin(pin),
                     channel == Some(*ch),
@@ -116,7 +171,7 @@ pub(super) fn signal_rows(
                 )
             }
             WayStation::Device { pin } => (
-                "signal.device".to_owned(),
+                format!("{prefix}.device"),
                 cp_label(q, *pin),
                 at_pin(pin),
                 device.is_some() && device_of(pin) == device,
@@ -127,7 +182,7 @@ pub(super) fn signal_rows(
             Some(json) => (FieldType::Link { kind: "place".into() }, json),
             None => (FieldType::Text, serde_json::Value::String(text.clone())),
         };
-        out.push(derived(DerivedRow {
+        let mut row = derived(DerivedRow {
             kind,
             name: &name,
             partner: None,
@@ -138,7 +193,9 @@ pub(super) fn signal_rows(
                 via: text!("via-signal"),
             },
             actions: Vec::new(),
-        }));
+        });
+        row.row.depth = depth;
+        out.push(row);
     }
     out
 }
