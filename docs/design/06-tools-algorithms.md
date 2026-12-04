@@ -335,7 +335,9 @@ depends on the tool:
 - **Wire:** CP > junction > connection segment > grid point.
 
 Snap targets within 9.5 screen points (`CP_SNAP_PT`) win over the grid, at every zoom (a little under ten, as at
-100 % a step of the QET grid is ten points and the grid point beside a pin stays one for a bend); what Select rings and the Wire tool's snap marker rings is what a click takes. A
+100 % a step of the QET grid is ten points and the grid point beside a pin stays one for a bend); what Select rings and the Wire tool's snap marker rings is what a click takes. On a symbol's drawn body (a lamp's circle, a
+terminal's ring) the Wire and Tube tools take the symbol's pin nearest to the click within one grid step, at every
+zoom: a person aims at the symbol, and a pin that carries a wire has no end of its own to aim at. A
 click of the Wire or Tube tool that takes nothing and leaves a free point right beside a connection point (within that
 reach or one grid step, whichever is more) says so at once in the status line: a start that took nothing, a bend
 beside the point, and a wire that ended elsewhere with such a bend. The Tube tool is the Wire tool on a fluid page (a

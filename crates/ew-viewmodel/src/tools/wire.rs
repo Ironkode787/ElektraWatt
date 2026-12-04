@@ -7,7 +7,8 @@
 //!
 //! **Targets** in priority order within [`CP_SNAP_PT`](crate::pointer::CP_SNAP_PT) (9.5) screen points of the pointer or the grid cursor, at every
 //! zoom, the ring of the snap marker showing what a click there takes: a connection point of the
-//! page tables (anywhere on an interruption point's arrow, its one CP), a junction, a point on a connection segment (the grid point of the segment nearest to the pointer
+//! page tables (anywhere on an interruption point's arrow, its one CP; on a symbol's drawn body, its CP within a grid
+//! step, [`body_pin`]), a junction, a point on a connection segment (the grid point of the segment nearest to the pointer
 //! that is not its connection's end, so a press beside a rail's end joins the rail at the next grid point along it
 //! rather than fixing a bend; a coordinate of the segment that is off the grid is the segment's own, the CP-exact coordinate
 //! `require_split_point` accepts), else the grid point. Alt suppresses the object snaps. Ties by the smaller
@@ -338,6 +339,9 @@ pub fn resolve_target(cx: &ToolCx<'_>, at: (i64, i64), alt: bool) -> WireTarget 
             .and_then(|r| tables.cps.iter().find(|cp| cp.rep == r.id))
             .map(|cp| (0, cp));
     }
+    if best.is_none() {
+        best = body_pin(cx, at);
+    }
     if let Some((_, cp)) = best {
         return WireTarget::Cp {
             function: EntityRef(cp.function),
@@ -413,6 +417,37 @@ pub fn resolve_target(cx: &ToolCx<'_>, at: (i64, i64), alt: bool) -> WireTarget 
         return WireTarget::Segment { connection, at };
     }
     grid_point()
+}
+
+/// The pin a click on a symbol's drawn body at the sheet point `at` takes: of the symbols whose body holds the point,
+/// the connection point nearest to it within one grid step. A person aims at a lamp's circle or a terminal's ring, and a
+/// pin that carries a wire has no end of its own to aim at, its wire drawn over it. A tie keeps the first in the page
+/// tables' order, as a connection point's does.
+fn body_pin<'a>(cx: &'a ToolCx<'_>, at: (i64, i64)) -> Option<(i128, &'a ew_api::output::TableCp)> {
+    let tables = &cx.page.tables;
+    let page = cx.snapper.sheet_to_page(at);
+    let grid = PageGridMap::new(tables.grid);
+    let step = super::dist2(
+        cx.snapper.page_to_sheet((0, 0)),
+        cx.snapper.page_to_sheet((grid.step(), 0)),
+    );
+    let holds = |b: [i64; 4]| {
+        (b[0].min(b[2])..=b[0].max(b[2])).contains(&page.0) && (b[1].min(b[3])..=b[1].max(b[3])).contains(&page.1)
+    };
+    let bodies: Vec<_> = tables
+        .reps
+        .iter()
+        .filter(|r| r.ip.is_none() && holds(r.body))
+        .map(|r| r.id)
+        .collect();
+    let mut best: Option<(i128, &ew_api::output::TableCp)> = None;
+    for cp in tables.cps.iter().filter(|c| bodies.contains(&c.rep)) {
+        let d = super::dist2(cx.snapper.page_to_sheet(cp.at), at);
+        if d <= step && best.is_none_or(|(bd, _)| d < bd) {
+            best = Some((d, cp));
+        }
+    }
+    best
 }
 
 /// Whether the junction `id` already joins three wires or more: it is no end of a new wire.
