@@ -4879,18 +4879,19 @@ msgstr ""
 
 #: src/how-to/choose-parts.md:15
 msgid ""
-"Choose **Edit ▸ Choose part…**. The property grid's **Parts** row offers the "
-"same in its row menu."
+"Choose **Edit ▸ Choose part…**. Enter on the property grid's **Parts** row, "
+"or its row menu, opens the same dialog: a part number is not typed there."
 msgstr ""
 
-#: src/how-to/choose-parts.md:16
+#: src/how-to/choose-parts.md:17
 msgid ""
-"In the part selection, type a few letters of the part, such as `lamp`, "
-"choose the part (EW-GEN-LMP-1 for the starter lamp) and confirm with "
-"**Choose**."
+"The dialog lists the parts that can stand there, each with its data and "
+"width; **Show the … that cannot** lists the others, each with why. Type a "
+"few letters of the part, such as `lamp`, choose the part (EW-GEN-LMP-1 for "
+"the starter lamp) and confirm with **Choose**."
 msgstr ""
 
-#: src/how-to/choose-parts.md:19
+#: src/how-to/choose-parts.md:21
 msgid ""
 "The device's **Parts** row now shows the part, and the warning EW-CORE-041 "
 "for the device disappears from the Messages pane. **Project ▸ Parts** (`F9`) "
@@ -4898,22 +4899,22 @@ msgid ""
 "part is made your own."
 msgstr ""
 
-#: src/how-to/choose-parts.md:23
+#: src/how-to/choose-parts.md:25
 msgid "Replace a device's part"
 msgstr ""
 
-#: src/how-to/choose-parts.md:25
+#: src/how-to/choose-parts.md:27
 msgid ""
 "Click the device on the page, for example the breaker -102F1 of the sample."
 msgstr ""
 
-#: src/how-to/choose-parts.md:26
+#: src/how-to/choose-parts.md:28
 msgid ""
 "Choose **Edit ▸ Replace part…**. In Parts, **Replace** on the bar does the "
 "same for every device of the project that uses the open part."
 msgstr ""
 
-#: src/how-to/choose-parts.md:28
+#: src/how-to/choose-parts.md:30
 msgid ""
 "Move through the list with the arrow keys. The right side says, for the part "
 "under the cursor, the values that differ, what moves on the cabinet layout "
@@ -4922,41 +4923,41 @@ msgid ""
 "rail."
 msgstr ""
 
-#: src/how-to/choose-parts.md:31
+#: src/how-to/choose-parts.md:33
 msgid ""
 "Confirm with **Replace**. One **Undo** takes the part and the layout back."
 msgstr ""
 
-#: src/how-to/choose-parts.md:33
+#: src/how-to/choose-parts.md:35
 msgid "Place a device with its part"
 msgstr ""
 
-#: src/how-to/choose-parts.md:35
+#: src/how-to/choose-parts.md:37
 msgid ""
 "When you know the part before you draw, place the device from it, so that "
 "the device has its part from the start:"
 msgstr ""
 
-#: src/how-to/choose-parts.md:37
+#: src/how-to/choose-parts.md:39
 msgid "Choose **Draw ▸ Place ▸ Device from part…** (`Shift+I`)."
 msgstr ""
 
-#: src/how-to/choose-parts.md:38
+#: src/how-to/choose-parts.md:40
 msgid ""
 "In the browser, double-click the part, for example the terminal "
 "EW-GEN-TRM-1; its row places the part's main function. To place another "
 "function, open the part with its arrow and double-click the function."
 msgstr ""
 
-#: src/how-to/choose-parts.md:40
+#: src/how-to/choose-parts.md:42
 msgid "Click where the device goes on the page."
 msgstr ""
 
-#: src/how-to/choose-parts.md:42
+#: src/how-to/choose-parts.md:44
 msgid "Read the parts list"
 msgstr ""
 
-#: src/how-to/choose-parts.md:44
+#: src/how-to/choose-parts.md:46
 msgid ""
 "**Output ▸ Lists ▸ Open parts list** opens the parts-list page of the "
 "project, when it has one: a project made from a company standard of its "
@@ -4964,7 +4965,7 @@ msgid ""
 "one."
 msgstr ""
 
-#: src/how-to/choose-parts.md:46
+#: src/how-to/choose-parts.md:48
 msgid ""
 "**Parts** on the left rail (also **View ▸ Panels ▸ Navigators ▸ Parts**) "
 "lists the parts the project uses with their devices, in any project; **Open "
@@ -4976,7 +4977,7 @@ msgstr ""
 "in elk project; **Artikelen openen** bovenaan gaat naar de plek Artikelen, "
 "waar artikelen worden gemaakt, gewijzigd en bewaard."
 
-#: src/how-to/choose-parts.md:49
+#: src/how-to/choose-parts.md:51
 msgid ""
 "The part data comes from the library: [Edit "
 "part](../reference/window/dialogs.md#edit-part) changes the project's copy, "
@@ -4984,11 +4985,11 @@ msgid ""
 "EPLAN's article and QElectroTech's manufacturer reference."
 msgstr ""
 
-#: src/how-to/choose-parts.md:53
+#: src/how-to/choose-parts.md:55
 msgid "The workshop stock"
 msgstr ""
 
-#: src/how-to/choose-parts.md:55
+#: src/how-to/choose-parts.md:57
 msgid ""
 "The workshop stock is the list of wire, ferrule, marker and cable gland "
 "parts your shop keeps, in the order you prefer them. A wire takes the first "
@@ -4997,7 +4998,7 @@ msgid ""
 "first gland that seals it; the workshop lists count them from the wires."
 msgstr ""
 
-#: src/how-to/choose-parts.md:60
+#: src/how-to/choose-parts.md:62
 msgid ""
 "Open it with **Project ▸ Edit stock…**, with the Edit stock… link under the "
 "project's Properties, or in Parts with **Workshop stock** beside the scopes: "
@@ -5012,7 +5013,7 @@ msgstr ""
 "(\"Adereindhulzen · de eerste die past\"), wat de lijst daarvoor ook toonde. "
 "De voorraad wordt daar gewijzigd:"
 
-#: src/how-to/choose-parts.md:64
+#: src/how-to/choose-parts.md:66
 msgid ""
 "**Add…** under a kind lists your parts and the starter parts of that kind "
 "that the stock does not hold, yours first; the one you choose stands first "
@@ -5026,7 +5027,7 @@ msgstr ""
 "het verkiest. Om uw draad, uw adereindhuls en uw merker vóór de algemene te "
 "houden, voegt u elk toe onder zijn soort."
 
-#: src/how-to/choose-parts.md:67
+#: src/how-to/choose-parts.md:69
 msgid ""
 "The arrows at the right of a row move it up or down among its kind; its "
 "cross takes it out. A row can also be dragged to another place among its "
@@ -5036,7 +5037,7 @@ msgstr ""
 "soort; het kruisje haalt haar eruit. Een rij kan ook naar een andere plaats "
 "binnen haar soort worden gesleept, en een klik erop opent het artikel."
 
-#: src/how-to/choose-parts.md:70
+#: src/how-to/choose-parts.md:72
 msgid ""
 "Each change is one step, which **Undo** takes back. A part's own sheet says "
 "the same: a part of the stock where it stands (\"number 1 of the 13 of its "
@@ -5055,7 +5056,7 @@ msgstr ""
 "voegt de draden, adereindhulzen, kabelschoenen, merkers en wartels van de "
 "start toe die de voorraad mist, na haar eigen artikelen."
 
-#: src/how-to/choose-parts.md:75
+#: src/how-to/choose-parts.md:77
 msgid ""
 "**Use this stock for new projects** keeps the stock, in its order, for every "
 "project you make next; until you use it a new project starts with the "
