@@ -407,7 +407,8 @@ impl ShellModel {
             }
             _ => (1, 1),
         };
-        let most = TERMINAL_ROW_MAX / u32::from(levels);
+        // At least one block: a part's pins may carry more levels than one click lays terminals.
+        let most = (TERMINAL_ROW_MAX / u32::from(levels)).max(1);
         let row = u32::try_from(blocks).unwrap_or(1).clamp(1, most) * u32::from(levels);
         self.tools.row_levels = levels;
         // The spacing Terminal… gave; else a strip drawn on the page keeps its pitch; else a pick's step.
