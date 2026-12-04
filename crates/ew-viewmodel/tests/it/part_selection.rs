@@ -497,7 +497,12 @@ fn the_part_editor_refuses_with_a_message() {
         ("manufacturer", "", "Maker", "A part needs a manufacturer"),
         ("part_number", "", "Part number", "A part needs a part number"),
         ("unit", "pcs", "Sold by", ""),
-        ("tech:rated_current", "4 Amp", "Rated current", "\"4 Amp\" is no value in A"),
+        (
+            "tech:rated_current",
+            "4 Amp",
+            "Rated current",
+            "\"4 Amp\" is no value in A",
+        ),
     ];
     for (field, value, label, message) in cases {
         done(&mut s, "parts.open", json!({ "part": "MCB-OWN" }));

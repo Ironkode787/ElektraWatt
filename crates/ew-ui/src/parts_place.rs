@@ -798,7 +798,8 @@ fn part_menu(
     let label = strings::text(key!("parts-menu-where-used"));
     match &menu.unused {
         Some(why) => {
-            ui.add_enabled(false, egui::Button::new(label));
+            ui.add_enabled(false, egui::Button::new(label))
+                .disabled_tip(why.as_str());
             ui.add(egui::Label::new(components::small_secondary(&theme::current(ui.ctx()), why)).wrap());
         }
         None => {

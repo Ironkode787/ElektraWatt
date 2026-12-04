@@ -40,7 +40,11 @@ fn a_parts_menu_offers_the_toolbar_and_where_it_is_used() {
         assert_eq!(item.reason, button, "{}", item.label);
         assert_eq!(item.enabled, button.is_none(), "{}", item.label);
     }
-    let own = menu.items.iter().find(|i| i.id == "parts.own").expect("Make my own");
+    let own = menu
+        .items
+        .iter()
+        .find(|i| i.id == "parts.own")
+        .expect("Make my own");
     assert!(own.enabled, "a starter part is made one's own");
     assert_eq!(menu.unused, None);
     assert_eq!(menu.used_by.len(), 1, "the push button placed");
@@ -52,8 +56,5 @@ fn a_parts_menu_offers_the_toolbar_and_where_it_is_used() {
     done(&mut s, "parts.open", json!({"part": "EW-GEN-LKN-M20"}));
     let menu = s.part_menu().expect("the open part's menu");
     assert!(menu.used_by.is_empty());
-    assert_eq!(
-        menu.unused.as_deref(),
-        Some("No device of this project uses it.")
-    );
+    assert_eq!(menu.unused.as_deref(), Some("No device of this project uses it."));
 }

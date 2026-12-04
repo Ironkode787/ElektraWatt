@@ -28,7 +28,10 @@ fn a_long_row_of_pins_keeps_connection_points_inside_the_card() {
     ];
     for (i, (what, pins)) in pieces.into_iter().enumerate() {
         let s = d.shell_mut();
-        assert_eq!(s.dispatch("parts.row", &json!({"table": "pieces"})), Outcome::Done);
+        assert_eq!(
+            s.dispatch("parts.row", &json!({"table": "pieces"})),
+            Outcome::Done
+        );
         for (field, value) in [("what", what), ("pins", pins)] {
             let set = json!({"field": format!("pieces[{i}].{field}"), "value": value});
             assert_eq!(s.dispatch("parts.field", &set), Outcome::Done, "{set}");

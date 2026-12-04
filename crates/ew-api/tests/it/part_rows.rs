@@ -789,8 +789,12 @@ fn a_gland_of_ones_own_names_its_locknut_and_the_parts_list_counts_it() {
     };
     run(&mut s, &set).expect("the cable takes the gland");
     let q = s.query();
-    let out = ew_api::output::row_export(&q, &ew_api::output::RowExport::Kind("parts_list".to_owned()), None)
-        .expect("the parts list");
+    let out = ew_api::output::row_export(
+        &q,
+        &ew_api::output::RowExport::Kind("parts_list".to_owned()),
+        None,
+    )
+    .expect("the parts list");
     assert!(
         out.csv.lines().any(|l| l.contains(",OWN-LKN-20,")),
         "the locknut is on the parts list:\n{}",
@@ -825,16 +829,14 @@ fn a_field_says_its_unit_and_reads_a_value_typed_with_it() {
     assert_eq!(typed, "7.5 kW", "the text stays as typed");
     assert!(d.message("tech:power").is_none(), "7.5 kW reads");
     for (key, text) in [("voltage", "24 V"), ("i_load", "500 mA"), ("rated_current", "16")] {
-        s.set_draft_field(&mut d, &format!("tech:{key}"), text).expect(key);
+        s.set_draft_field(&mut d, &format!("tech:{key}"), text)
+            .expect(key);
     }
     assert_eq!(
         field_key(s.set_draft_field(&mut d, "tech:rated_current", "7.5 kg")),
         "error-part-tech-unit"
     );
-    assert!(
-        d.message("tech:rated_current").is_some(),
-        "refused at its field"
-    );
+    assert!(d.message("tech:rated_current").is_some(), "refused at its field");
     s.set_draft_field(&mut d, "tech:rated_current", "16 A")
         .expect("16 A");
     s.set_draft_field(&mut d, "mech.width", "45 mm").expect("45 mm");
@@ -912,7 +914,11 @@ fn listed_under_is_written_only_as_the_person_names_it() {
         run(s, &cmd.command).expect("the part is made");
         let copy = copy_of(s, number);
         let opened = s.part_draft(copy).expect("its sheet");
-        (copy, opened.text("category").to_owned(), s.proposed_category(&opened))
+        (
+            copy,
+            opened.text("category").to_owned(),
+            s.proposed_category(&opened),
+        )
     };
     let (coil, listed, proposed) = made(&mut s, "OWN-K-1", &[], true);
     assert_eq!(listed, "", "nothing written of its own");
