@@ -154,7 +154,11 @@ impl Session {
                     rows.to_string()
                 ));
             }
-            (d.key == "counted").then(|| text!("list-column-counted"))
+            match d.key.as_str() {
+                "counted" => Some(text!("list-column-counted")),
+                "category" => Some(text!("list-column-category")),
+                _ => None,
+            }
         };
         let lang: Option<LangTag> = lang.parse().ok();
         let words = |m: &MlText| text_in(m, lang.as_ref()).to_owned();

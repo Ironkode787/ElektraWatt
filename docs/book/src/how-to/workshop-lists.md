@@ -81,7 +81,8 @@ the Output tab.
     opens that page from then on. The sample's order list is on page 915.
     The list holds every part of the job once, numbered through: the parts of the parts list under a heading per kind
     of part (Devices, Terminals, Rails …), then Wire, Ferrules and lugs, and Markers. Its columns are Pos, Qty, Unit,
-    Order number, Manufacturer, Part number, Description, Counted from and Category.
+    Order number, Manufacturer, Part number, Description and Counted from; its file (**Export list…**) adds Category,
+    the heading each row stands under, so that the rows sort and filter by it.
 13. **Counted from** says why a quantity is what it is, such as "with EW-GEN-TRM-1, per rail group: 4 strips + 4
     groups" for the end brackets or "2 rails, lengths summed", so you need not open a part to trust a number.
 14. A part's **Order number** is typed in Parts, under Identity. The generic starter parts have none: their cell stays

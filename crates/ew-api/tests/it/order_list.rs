@@ -190,6 +190,25 @@ fn a_list_that_chooses_no_columns_prints_what_it_printed() {
     // The sample's own order list prints its columns, and the project opens with it.
     let order = s.block_look(block("order_list"), "en-GB").unwrap();
     assert!(order.columns.iter().any(|c| c.key == "counted" && c.shown));
+    // Its page shows the headings and prints no Category; its file (Export list…) carries Category to sort by.
+    assert!(order.columns.iter().any(|c| c.key == "category" && !c.shown));
+    let file = ew_api::output::list_output(
+        &q,
+        &RowExport::Report,
+        Some(&block("order_list").to_string()),
+        &ew_api::output::ListFormat::Csv(ew_api::output::CsvOptions::preset(
+            ew_api::output::Preset::ExcelEn,
+        )),
+    )
+    .expect("the order list's file");
+    let ew_api::output::RowsOutput::Csv(csv) = file.output else {
+        panic!("a CSV")
+    };
+    let header = csv.lines().next().unwrap_or_default();
+    assert!(
+        header.contains("Counted from") && header.contains("Category"),
+        "{header}"
+    );
 }
 
 /// A part of one's own carries its order number to the lists: chosen in List columns… it prints where the part gives

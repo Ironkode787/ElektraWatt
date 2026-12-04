@@ -697,6 +697,7 @@ place-select-free = { $count ->
 # What a column of a list holds, under List columns…'s table (doc 13 §3.7).
 list-column-part-field = Het { $p0 } van het artikel, getypt in Artikelen onder { $p1 }: { $p2 } van de { $p3 } regels van deze lijst hebben er geen.
 list-column-counted = Waaruit het aantal van elke regel geteld is, zodat een getal zonder het artikelblad te vertrouwen is.
+list-column-category = Het kopje waaronder elke regel staat. De pagina toont de kopjes; het bestand van de lijst heeft deze kolom altijd, om op te sorteren en te filteren.
 hole-cable-select = Selecteer de kabel
 
 ## De loop van een draad zoals een voorbeeld hem noemt (de kaart van Routeren, de geschiedenis)

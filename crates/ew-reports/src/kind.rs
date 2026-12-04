@@ -65,6 +65,13 @@ pub trait ReportKindDef: Send + Sync {
         None
     }
 
+    /// The columns a list's file carries after the ones it prints, whether a page prints them or not
+    /// ([`crate::printed::in_file`]): the order list's Category, which its page shows as the headings the rows stand
+    /// under and a file needs as a column to sort and filter by. None by default.
+    fn filed(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// What a page block of this kind prints above its rows on its first page, a line each, where the block prints
     /// the kind's own columns ([`page_head`]); none by default. Not rows: the exports and the window's tables leave it.
     fn head(&self, _q: &Q) -> Vec<ew_l10n::Text> {

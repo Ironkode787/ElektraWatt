@@ -766,8 +766,8 @@ pub enum ListFormat {
 }
 
 /// A list for people (Export list…, the package's lists; doc 13-package §8.2): the rows [`row_output`] chooses, with
-/// the columns their page prints (`ew_reports::printed`: the block's own, else the kind's printed ones) under the
-/// page's headings, one row per row; a CSV in its preset, or an Excel file in the project's language without the round
+/// the columns their page prints (`ew_reports::printed`: the block's own, else the kind's printed ones) and those its
+/// kind files beside them (`ew_reports::in_file`: the order list's Category) under the page's headings, one row per row; a CSV in its preset, or an Excel file in the project's language without the round
 /// trip's `id` column and sheets (`ew_reports::xlsx::list_xlsx`), which Export table… and `ew export report --format
 /// xlsx` keep.
 ///
@@ -793,7 +793,7 @@ pub fn list_output(
         ListFormat::Xlsx(_) => ew_derive::print_language(q),
     };
     let table = |set: &RowSet, name: &str| {
-        let printed = ew_reports::printed(&own, kind.as_ref(), set);
+        let printed = ew_reports::in_file(&own, kind.as_ref(), set);
         Table::printed(q, set, &printed, name, &chosen.key, lang.as_ref())
     };
     // The CSV's table and a list's sheet in a language without the list's name keep the kind's identifier; an Excel

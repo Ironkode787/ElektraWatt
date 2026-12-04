@@ -15,7 +15,7 @@ use crate::rowset::{Cell, CellType, ColumnDef, LinkRef, QtyUnit, Row, RowId, Row
 
 /// The order list (see the module documentation). The parts come under a heading per kind of part, the kinds in the
 /// order their first part comes in the parts summary; the Category column repeats a row's heading, so that a file of
-/// the list sorts and filters by it. Row IDs: the source row's ID under `order_list`, so a row keeps its identity when
+/// the list sorts and filters by it: every file carries it, a page prints it only where it is chosen. Row IDs: the source row's ID under `order_list`, so a row keeps its identity when
 /// rows are added; a heading `("order_list", "heading", n)`.
 #[derive(Clone, Copy, Debug)]
 pub struct OrderList;
@@ -49,7 +49,7 @@ impl ReportKindDef for OrderList {
         ]
     }
 
-    /// Pos to Counted from and the category; Type, GTIN, Tags and Folios are offered.
+    /// Pos to Counted from; the category, Type, GTIN, Tags and Folios are offered.
     fn printed(&self) -> Option<&'static [&'static str]> {
         Some(&[
             "pos",
@@ -60,8 +60,12 @@ impl ReportKindDef for OrderList {
             "part_number",
             "description",
             "counted",
-            "category",
         ])
+    }
+
+    /// The category: the page shows it as the headings.
+    fn filed(&self) -> &'static [&'static str] {
+        &["category"]
     }
 
     fn rows(&self, q: &Q, block: &ReportBlock) -> RowSet {

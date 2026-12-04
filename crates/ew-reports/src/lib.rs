@@ -73,7 +73,7 @@ pub use kinds::{cable_length_words, hole_owner_words, length_source_cell};
 pub use layout::{Layouts, PageLayout};
 pub use paginate::{BlockSpec, Break, Continuation, Measure, Slice, paginate};
 pub use per_end::{EndColumn, EndLine, per_end};
-pub use printed::printed;
+pub use printed::{in_file, printed};
 pub use queries::{BlockPages, BlockRows, ReportEngine, arranged, engine, project_rows, rows_of};
 pub use render::TagClassMembers;
 pub use rowset::{

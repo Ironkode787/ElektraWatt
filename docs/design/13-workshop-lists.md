@@ -60,7 +60,8 @@ count: its rows are the parts list's rows (`BomRows`, the components; [09](09-re
 per kind of part (the kinds Parts groups by, each heading in Parts' words for the kind, the kinds in the order their
 first part comes in the parts list), followed by the consumables' rows (`consumable_rows`, §3.6) under their headings
 Wire, Ferrules and lugs, and Markers, numbered through. The Category column repeats a row's heading, so that the list's
-file sorts and filters by it. A project gets it when a person asks for it, as it gets a workshop list; it is no member of the package,
+file sorts and filters by it: every file of the list carries it after the printed columns, and a page, which shows the
+headings, prints it only where List columns… ticks it. A project gets it when a person asks for it, as it gets a workshop list; it is no member of the package,
 which is the workshop's ([13-package](13-package.md) §8.2).
 
 | Column | Holds | Printed |
@@ -70,7 +71,7 @@ which is the workshop's ([13-package](13-package.md) §8.2).
 | Order number | the part's order number, its variant's where the variant has its own; empty where the part has none | yes |
 | Manufacturer, Part number, Description | as the parts list prints them | yes |
 | Counted from | what the quantity is counted from (below) | yes |
-| Category | the heading the row stands under: a kind of part, Wire, Ferrules and lugs, Markers | yes |
+| Category | the heading the row stands under: a kind of part, Wire, Ferrules and lugs, Markers | when ticked; always in its file |
 | Type, GTIN | the part's type and its GTIN | when ticked |
 | Tags, Folios | as the parts list prints them; empty for a consumable | when ticked |
 

@@ -55,3 +55,20 @@ pub fn printed<'s>(own: &'s [ReportColumn], kind: Option<&ReportKind>, set: &'s 
             .collect(),
     }
 }
+
+/// The columns of `set` a list's file carries (Export list…, the package's lists): the ones it prints ([`printed`]),
+/// then each its kind files beside them that they lack ([`crate::ReportKindDef::filed`]).
+pub fn in_file<'s>(own: &'s [ReportColumn], kind: Option<&ReportKind>, set: &'s RowSet) -> Vec<Printed<'s>> {
+    let mut out = printed(own, kind, set);
+    let filed = kind
+        .and_then(|k| Registry::builtin().get(k))
+        .map_or(&[][..], |k| k.filed());
+    for key in filed {
+        if let Some(i) = set.column(key)
+            && !out.iter().any(|(at, _, _)| *at == i)
+        {
+            out.push((i, set.columns[i].weight, &set.columns[i].label));
+        }
+    }
+    out
+}
