@@ -810,10 +810,15 @@ fn replace_dxf_spec(dir: &str, folder: &str, files: usize) -> DialogSpec {
     }
 }
 
-/// Choose part: a form with Choose, disabled while the list is empty, and Cancel.
+/// Choose part: a form with Choose (Replace where a part is replaced), disabled while the list is empty, and Cancel.
 fn part_choose_spec(c: &crate::shell::part_dialog::PartChooser) -> DialogSpec {
+    let label = if c.another || c.replacing.is_some() {
+        key!("dialog-part-replace-button")
+    } else {
+        key!("dialog-part-choose-button")
+    };
     let mut choose = DialogButton::new(
-        key!("dialog-part-choose-button"),
+        label,
         DialogAnswer::Action("part.pick", Value::Null),
     );
     if c.offers.is_empty() {

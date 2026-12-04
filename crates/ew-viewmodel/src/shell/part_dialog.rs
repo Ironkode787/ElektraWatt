@@ -128,8 +128,8 @@ pub struct ReplaceWords {
     pub values: Vec<(String, String, String)>,
     /// What happens on the layout.
     pub layout: Vec<String>,
-    /// Whether the right side offers to take the device off its rail instead (it leaves its rail, or the choice is
-    /// taken).
+    /// Whether the right side offers to take the device off its rail instead (making room moves other items, or the
+    /// choice is taken).
     pub crowded: bool,
     /// The wires whose size or colour follows another value, with the reason.
     pub wires: Vec<String>,

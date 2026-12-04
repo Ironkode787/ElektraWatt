@@ -62,6 +62,7 @@ dialog-part-choose-title = Een artikel voor { $p0 }
 dialog-part-choose-title-another = Een ander artikel voor { $p0 }
 dialog-part-choose-title-project = { $p0 } in dit project vervangen
 dialog-part-choose-button = Kiezen
+dialog-part-replace-button = Vervangen
 confirm-part-remove-title = { $p0 } uit uw artikelbibliotheek verwijderen?
 confirm-part-remove-text = Volgende projecten bieden het niet meer aan, en ongedaan maken brengt het niet terug; een project dat het gebruikt houdt zijn kopie.
 confirm-part-leave-title = De wijzigingen aan { $p0 } opslaan?

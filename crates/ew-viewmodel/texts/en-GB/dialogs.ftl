@@ -67,6 +67,7 @@ dialog-part-choose-title-project = Replace { $p0 } in this project
 # The lane's own additions beside §9.5 (proposed): the dialogs' targets and buttons, the kind, category and
 # value messages, the detail line and the favourite of a project-local part.
 dialog-part-choose-button = Choose
+dialog-part-replace-button = Replace
 confirm-part-remove-title = Remove { $p0 } from your parts library?
 confirm-part-remove-text = The next projects no longer offer it, and undo does not bring it back; a project that uses it keeps its copy.
 confirm-part-leave-title = Save the changes to { $p0 }?

@@ -247,7 +247,12 @@ pub(crate) fn chooser(
         ui.add_space(t.space_4);
         ui.allocate_ui_with_layout(vec2(pane, height), egui::Layout::top_down(egui::Align::Min), |ui| {
             ui.set_width(pane);
-            what_follows(ui, shell, c, act, events);
+            // As high as the list whatever the row says, so that the dialog holds still as the cursor moves.
+            ScrollArea::vertical()
+                .id_salt("part-replace-scroll")
+                .max_height(height)
+                .min_scrolled_height(height)
+                .show(ui, |ui| what_follows(ui, (shell, c), (act, height), events));
         });
     });
     // A part the lists do not have is made here, and the dialog comes back on it. for devices, a part
@@ -393,7 +398,12 @@ mod elide_tests {
 /// anything is chosen: the values now and then, what moves on the layout or leaves it (with the choice to take the
 /// device off its rail instead), the wires whose size or colour follows another value, and the parts list's lines.
 /// Planned once per row ([`ShellModel::part_replace_words`]), kept in the window's memory while the row stays.
-fn what_follows(ui: &mut Ui, shell: &ShellModel, c: &PartChooser, act: Option<usize>, events: &mut Vec<Event>) {
+fn what_follows(
+    ui: &mut Ui,
+    (shell, c): (&ShellModel, &PartChooser),
+    (act, height): (Option<usize>, f32),
+    events: &mut Vec<Event>,
+) {
     use ew_viewmodel::shell::part_dialog::ReplaceWords;
     let t = theme::current(ui.ctx());
     egui::Frame::NONE
@@ -401,6 +411,7 @@ fn what_follows(ui: &mut Ui, shell: &ShellModel, c: &PartChooser, act: Option<us
         .inner_margin(egui::Margin::same(t.space_3 as i8))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
+            ui.set_min_height(height - 2.0 * t.space_3);
             let Some(i) = act else {
                 ui.add(egui::Label::new(crate::components::small_secondary(&t, strings::text(key!("part-replace-none")))).wrap());
                 return;

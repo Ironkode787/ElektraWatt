@@ -99,7 +99,7 @@ fn the_part_dialog_by_keyboard_and_its_accessibility_tree() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// An empty search says it once, in the list, and Choose is disabled with its reason.
+/// An empty search says it once, in the list, and Replace (the device has a part) is disabled with its reason.
 #[test]
 fn the_empty_search_says_it_once_and_chooses_nothing() {
     let tmp = Tmp::new();
@@ -112,8 +112,8 @@ fn the_empty_search_says_it_once_and_chooses_nothing() {
     let said = "No part matches \u{201c}zz-no-such-part\u{201d}";
     assert_eq!(h.query_all_by_label(said).count(), 1, "said once");
     assert!(
-        h.get_by_label("Choose").accesskit_node().is_disabled(),
-        "Choose is disabled"
+        h.get_by_label("Replace").accesskit_node().is_disabled(),
+        "Replace is disabled"
     );
     h.state_mut().shell_mut().shutdown();
 }

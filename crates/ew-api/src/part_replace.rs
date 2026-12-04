@@ -34,8 +34,8 @@ pub struct ReplacePlan {
     pub values: Vec<ValueChange>,
     /// What happens on the layout, one sentence each: what moves by how much, what leaves its rail.
     pub layout: Vec<crate::Text>,
-    /// Whether a placement of the devices is pushed against the rail's end or a locked item, or leaves its rail: the
-    /// dialog then offers to take the device off the rail instead.
+    /// Whether making room moves other items on the rail: the dialog then offers to take the device off its rail
+    /// instead.
     pub crowded: bool,
     /// The wires whose size or colour the change gives another value, with the reason (the command's notices).
     pub wires: Vec<crate::Text>,
@@ -105,8 +105,7 @@ impl Session {
 }
 
 /// What a change from `before` to `after` does on the layout around the `devices`' placements: each other item of their
-/// rails that moves, by how much, and each placement of theirs that leaves its rail; and whether one of theirs is
-/// crowded (it leaves, or overlaps an item that did not move out of its way).
+/// rails that moves, by how much, and each placement of theirs that leaves its rail; and whether other items move.
 fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids::Uuid]) -> (Vec<crate::Text>, bool) {
     let ours = |d: Id<Device>| devices.contains(&d.as_uuid());
     let was = before.table::<Placement>();
@@ -120,7 +119,6 @@ fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids
         .collect();
     let mut out = Vec::new();
     let mut moved: Vec<(String, i128)> = Vec::new();
-    let mut crowded = false;
     for (id, p) in was.iter() {
         let CarrierRef::Carrier(c) = p.carrier else {
             continue;
@@ -132,7 +130,6 @@ fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids
         match now.get(id) {
             None if ours(p.device) => {
                 out.push(text!("replace-leaves-rail", tag));
-                crowded = true;
             }
             Some(n) if !ours(p.device) && n.pose.t[0] != p.pose.t[0] => {
                 moved.push((tag, i128::from(n.pose.t[0].0) - i128::from(p.pose.t[0].0)));
@@ -140,7 +137,8 @@ fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids
             _ => {}
         }
     }
-    if !moved.is_empty() {
+    let crowded = !moved.is_empty();
+    if crowded {
         let by = moved.iter().map(|(_, b)| b.abs()).max().unwrap_or(0);
         let tags: Vec<String> = moved.into_iter().map(|(t, _)| t).collect();
         out.push(text!(

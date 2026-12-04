@@ -1552,6 +1552,19 @@ pub(crate) fn bom_changes(before: &Q, after: &Q) -> (Vec<String>, Vec<String>, V
     };
     let (before, after) = (bom(before), bom(after));
     let header: Vec<String> = before.first().or(after.first()).cloned().unwrap_or_default();
+    // A running number (the position) is left out: a row that only moved up or down is no change.
+    let running = |i: usize| {
+        [&before, &after].iter().all(|t| {
+            (t.iter().skip(1).enumerate()).all(|(k, r)| r.get(i).is_some_and(|c| *c == (k + 1).to_string()))
+        })
+    };
+    let kept: Vec<bool> = (0..header.len()).map(|i| i == 0 || !running(i)).collect();
+    let strip = |r: &Vec<String>| -> Vec<String> {
+        (r.iter().zip(&kept)).filter(|(_, k)| **k).map(|(c, _)| c.clone()).collect()
+    };
+    let (before, after): (Vec<Vec<String>>, Vec<Vec<String>>) =
+        (before.iter().map(strip).collect(), after.iter().map(strip).collect());
+    let header = strip(&header);
     let before_rows: Vec<&Vec<String>> = before.iter().skip(1).filter(|r| !after.contains(r)).collect();
     let after_rows: Vec<&Vec<String>> = after.iter().skip(1).filter(|r| !before.contains(r)).collect();
     // A row as its columns: each cell after the row's kind, after its column's name ("Part number SW-8P").

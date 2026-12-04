@@ -474,6 +474,43 @@ fn choosing_commits_one_command() {
     ));
 }
 
+/// Another part for a placed device is planned before it is chosen (doc 07 §5.11): the sample's 1-pole breaker -102F1
+/// swapped for the held 3-pole one names its width now and then, the items after it on the rail that move and by how
+/// much (so the dialog offers to take it off its rail instead), and only the parts list's rows of the two parts (not
+/// every row whose position number follows); taken off its rail instead, it leaves the rail and nothing moves; the
+/// project is unchanged.
+#[test]
+fn another_part_is_planned_before_it_is_chosen() {
+    let s = sample(None);
+    let f55 = device(&s, "-102F1");
+    let target = PartTarget::Devices {
+        devices: vec![f55],
+        mode: AssignMode::Replace {
+            from: copy_of(&s, "EW-GEN-MCB-1"),
+        },
+    };
+    let pick = PartPick::Held(copy_of(&s, "EW-GEN-MCB-3"));
+    let before = lines(&s);
+    let plan = s.replace_plan(&target, &pick, false).expect("a plan");
+    let width = plan.values.iter().find(|v| v.field == "mech.width").expect("the width");
+    assert_eq!((width.now.as_str(), width.then.as_str()), ("18 mm", "54 mm"));
+    let layout: Vec<String> = plan.layout.iter().map(ToString::to_string).collect();
+    assert!(
+        layout.iter().any(|l| l.contains("-102Q1") && l.contains("36 mm")),
+        "{layout:?}"
+    );
+    assert!(plan.crowded, "others move: {layout:?}");
+    let (gone, come, changed) = &plan.bom;
+    let all: Vec<&String> = gone.iter().chain(come).chain(changed).collect();
+    assert!(all.iter().any(|l| l.contains("EW-GEN-MCB-1")), "{all:?}");
+    assert!(all.iter().all(|l| l.contains("EW-GEN-MCB-")), "only the two parts' rows: {all:?}");
+    let off = s.replace_plan(&target, &pick, true).expect("a plan");
+    let layout: Vec<String> = off.layout.iter().map(ToString::to_string).collect();
+    assert!(!off.crowded && layout.iter().all(|l| l.contains("-102F1")), "{layout:?}");
+    assert_eq!(off.command.params["on_rail"], "unplace");
+    assert_eq!(lines(&s), before, "planning changes nothing");
+}
+
 fn strip_terminal(s: &Session, strip: &str, designation: &str) -> Uuid {
     let t = s.navigator_table(NavKind::Strips);
     let at = t
