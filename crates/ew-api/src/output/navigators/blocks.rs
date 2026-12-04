@@ -123,6 +123,7 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
         b.nodes[n as usize].open = open.map(|p| NavOpen {
             page: p,
             select: vec![id],
+            pin: None,
         });
     }
 }

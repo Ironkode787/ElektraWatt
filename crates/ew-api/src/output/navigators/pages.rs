@@ -91,6 +91,7 @@ impl Session {
             b.nodes[at as usize].open = Some(NavOpen {
                 page: row.id,
                 select: Vec::new(),
+                pin: None,
             });
         }
     }

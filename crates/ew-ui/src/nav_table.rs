@@ -1287,7 +1287,11 @@ impl TableDelegate for Delegate<'_> {
         // ellipsis at the column.
         // An accessory row's texts are secondary, except its editable Part cell.
         let accessory = node.role == NavRole::Accessory && reason.is_some();
-        let colour = if column.derived || accessory {
+        // The row's first cell names its record: a link, in the link colour (doc 16a §6.21); every other cell is a value.
+        let link = cell.col_nr == 0;
+        let colour = if link {
+            t.accent
+        } else if column.derived || accessory {
             t.text_secondary
         } else {
             t.text_primary
@@ -1362,9 +1366,9 @@ impl TableDelegate for Delegate<'_> {
             }
         }
         if response.double_clicked() {
-            // A cell that is typed into is edited; on any other a double click does what Enter does
-            // (`navigator.open`), as on a row of the tree.
-            if self.writable && reason.is_none() {
+            // The link cell goes to its record, as Enter does (`navigator.open`); a value cell that is typed into is
+            // edited, any other opens the row too. F2 edits every typed cell, the link cell's as well.
+            if !link && self.writable && reason.is_none() {
                 self.events.push(Event::Action(
                     "table.edit",
                     json!({"kind": word, "row": node.key, "column": key}),

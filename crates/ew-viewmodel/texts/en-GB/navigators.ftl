@@ -294,6 +294,7 @@ nav-scope-strip = Strip: { $p0 }
 nav-scope-clear = Show every strip
 nav-plc-addresses = Addresses
 nav-badge-manual = manual
+nav-station-view = Station view
 nav-badge-not-drawn-tip = Not drawn on any page yet, so its tag shows ? where the page number belongs. Draw it to give it its place.
 nav-guide = Open the guide
 nav-badge-in-no-plc = in no PLC

@@ -362,6 +362,9 @@ pub struct NavOpen {
     pub page: Uuid,
     /// The records to select on it.
     pub select: Vec<Uuid>,
+    /// The connection point the jump lands on (function, index): a channel's pin on its card; `None`: the middle of
+    /// what it selects.
+    pub pin: Option<(Uuid, u16)>,
 }
 
 /// One node of a navigator's tree, its label and cells [`crate::Text`]s as the session builds them and strings once
@@ -595,6 +598,7 @@ impl Builder {
                 .filter(|x| x.page == d.page)
                 .map(|x| x.record)
                 .collect(),
+            pin: None,
         });
         let table_row = cells.is_some();
         let cells = cells.unwrap_or_default();

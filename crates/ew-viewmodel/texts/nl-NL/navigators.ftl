@@ -277,6 +277,7 @@ nav-scope-strip = Strook: { $p0 }
 nav-scope-clear = Alle klemmenstroken tonen
 nav-plc-addresses = Adressen
 nav-badge-manual = handmatig
+nav-station-view = Stationweergave
 nav-badge-not-drawn-tip = Nog op geen pagina getekend, daarom toont het kenmerk ? waar het paginanummer hoort. Teken het om het zijn plaats te geven.
 nav-guide = Handleiding openen
 nav-badge-in-no-plc = in geen PLC

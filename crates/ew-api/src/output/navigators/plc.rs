@@ -450,9 +450,11 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                 );
                 let node = &mut b.nodes[n as usize];
                 node.kinds = vec!["channel".to_owned(), "device".to_owned()];
+                // A channel's place is its pin on its card, the card selected (doc 10-window, Following a signal).
                 node.open = page.map(|d| NavOpen {
                     page: d.page,
-                    select: Vec::new(),
+                    select: r.rep.map(|rep| rep.as_uuid()).into_iter().collect(),
+                    pin: r.cp.map(|c| (c.function.as_uuid(), c.idx)),
                 });
             }
             for (f, port) in &ports {

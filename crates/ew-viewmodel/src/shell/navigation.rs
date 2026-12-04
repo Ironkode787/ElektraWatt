@@ -1312,29 +1312,13 @@ impl ShellModel {
         if self.row_index(page).is_none() {
             return Outcome::refused(key!("reason-no-page"));
         }
-        self.jump_to(g, page);
+        self.land(g, page, &[rep], None);
         let Some(body) = self
             .canvas_of(g)
             .and_then(|c| c.page().tables.reps.iter().find(|r| r.id == rep).map(|r| r.body))
         else {
             return Outcome::Done;
         };
-        let centre = (
-            body[0] + (body[2] - body[0]) / 2,
-            body[1] + (body[3] - body[1]) / 2,
-        );
-        self.jump(g, page, Some(centre), CursorAt::None);
-        // The page change resets the tool now, not after the mark is set.
-        self.sync_tool_context();
-        if self
-            .tools
-            .selection
-            .apply(&crate::tools::SelectionChange::Replace(vec![ew_dl::EntityRef(
-                rep,
-            )]))
-        {
-            self.announce_selection();
-        }
         if !words.is_empty()
             && let Some(at) = self
                 .canvas_of(g)
@@ -1347,6 +1331,47 @@ impl ShellModel {
             }]);
         }
         Outcome::Done
+    }
+
+    /// Go to a thing's place (doc 16 §3.5), the one landing of every Go to: group `g` shows `page` as a jump, the view
+    /// centred on the connection point `pin` (function, index; a channel's pin on its card) or else on the middle of
+    /// `records` drawn there, with the arrival ring, and `records` selected. One back-history entry.
+    pub(super) fn land(&mut self, g: usize, page: PageId, records: &[ew_api::output::Uuid], pin: Option<(ew_api::output::Uuid, u16)>) {
+        self.jump_to(g, page);
+        let at = self.canvas_of(g).and_then(|c| {
+            let t = &c.page().tables;
+            if let Some((f, i)) = pin
+                && let Some(cp) = t.cps.iter().find(|c| c.function == f && c.idx == i)
+            {
+                return Some(cp.at);
+            }
+            let points = t
+                .reps
+                .iter()
+                .filter(|r| records.contains(&r.id))
+                .flat_map(|r| [(r.body[0], r.body[1]), (r.body[2], r.body[3])])
+                .chain(
+                    t.connections
+                        .iter()
+                        .filter(|c| records.contains(&c.id))
+                        .flat_map(|c| c.polyline.iter().copied()),
+                );
+            let (x0, y0, x1, y1) = points.fold(None, |b: Option<(i64, i64, i64, i64)>, (x, y)| {
+                Some(b.map_or((x, y, x, y), |(a, b, c, d)| (a.min(x), b.min(y), c.max(x), d.max(y))))
+            })?;
+            Some((x0 + (x1 - x0) / 2, y0 + (y1 - y0) / 2))
+        });
+        if let Some(at) = at {
+            // The same page again, now at the thing: no second back-history entry.
+            let zoom = self.canvas_of(g).map_or(1.0, CanvasModel::zoom);
+            self.show(g, page, Arrival::Jump { at, zoom });
+        }
+        // The page change resets the tool now, not after the selection is set.
+        self.sync_tool_context();
+        let items = records.iter().map(|u| EntityRef(*u)).collect();
+        if self.tools.selection.apply(&crate::tools::SelectionChange::Replace(items)) {
+            self.announce_selection();
+        }
     }
 
     /// Shows the page whose ID text is `id` in the focused group's active tab, as a jump from where it stands: the page

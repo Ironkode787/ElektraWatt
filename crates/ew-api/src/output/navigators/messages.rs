@@ -380,6 +380,7 @@ fn finding_node(
     let open = open_page.map(|p| NavOpen {
         page: p,
         select: select(p),
+        pin: None,
     });
     let at = b.push(
         Some(parent),

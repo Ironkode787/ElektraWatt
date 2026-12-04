@@ -77,6 +77,7 @@ pub(super) fn potentials_table(q: &Q, b: &mut Builder) {
         b.nodes[n as usize].open = first.and_then(|f| pages.get(&f)).map(|p| NavOpen {
             page: *p,
             select: Vec::new(),
+            pin: None,
         });
         if bond {
             continue;

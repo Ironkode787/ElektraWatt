@@ -1739,12 +1739,13 @@ impl ShellModel {
             if out != Outcome::Done {
                 return out;
             }
+            let items: Vec<EntityRef> = open.select.iter().map(|u| EntityRef(*u)).collect();
+            if self.tools.selection.apply(&SelectionChange::Replace(items)) {
+                self.announce_selection();
+            }
         } else {
-            self.jump_to(g, page);
-        }
-        let items: Vec<EntityRef> = open.select.iter().map(|u| EntityRef(*u)).collect();
-        if self.tools.selection.apply(&SelectionChange::Replace(items)) {
-            self.announce_selection();
+            // Go to lands on the thing: centred, ringed and selected (a channel at its pin).
+            self.land(g, page, &open.select, open.pin);
         }
         let generation = self.tools.selection.generation;
         if let Some(n) = self.generic_mut(kind) {
