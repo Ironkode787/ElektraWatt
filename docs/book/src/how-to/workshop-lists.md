@@ -76,8 +76,9 @@ the Output tab.
 
 ## Order what a job takes
 
-12. Choose **Output ▸ Order list**, beside **Parts list**. A project without one opens **Report block…** on the order
-    list; **Create** makes it on the next free page (915 on the sample), and the button opens that page from then on.
+12. Choose **Output ▸ Lists ▸ Open order list** (on the Output tab **Order list**, beside **Parts list**). A project
+    without one opens **Report block…** on the order list; **Create** makes it on the next free page, and the command
+    opens that page from then on. The sample's order list is on page 915.
     The list holds every part of the job once, numbered through: the parts of the parts list under a heading per kind
     of part (Devices, Terminals, Rails …), then Wire, Ferrules and lugs, and Markers. Its columns are Pos, Qty, Unit,
     Order number, Manufacturer, Part number, Description, Counted from and Category.

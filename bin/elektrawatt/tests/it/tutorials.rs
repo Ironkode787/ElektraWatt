@@ -528,7 +528,7 @@ fn tutorial_4_reports_and_pdf_runs_as_its_page_says() {
         lines_of(&parts, &["toast"]),
         [
             "toast \"The tutorial's practice project is under Tutorials in your projects folder.\" show_folder",
-            "toast \"Added the report block Parts list from folio 915.\" undo",
+            "toast \"Added the report block Parts list from folio 916.\" undo",
         ]
     );
     // The preview stands on the second of the project's pages.
@@ -540,14 +540,15 @@ fn tutorial_4_reports_and_pdf_runs_as_its_page_says() {
             && print[1].ends_with("\" page 2"),
         "{print:?}"
     );
-    // The saved copy holds the new parts list from folio 915 on, after the workshop lists, and the terminal overview.
+    // The saved copy holds the new parts list from folio 916 on, after the workshop lists and the order list, and the
+    // terminal overview.
     let end_rows = lines_of(&end, &["row level 2 page \"91", "title:"]);
     assert_eq!(end_rows[0], "title: reports.ew - ElektraWatt");
     let at = |prefix: &str| end_rows.iter().position(|r| r.starts_with(prefix));
     let (consumables, parts_list, terminals) = (
         at("row level 2 page \"914\" \"Consumables\" generated"),
-        at("row level 2 page \"915\" \"Parts list\" generated"),
-        at("row level 2 page \"916\" \"Terminal overview\" generated"),
+        at("row level 2 page \"916\" \"Parts list\" generated"),
+        at("row level 2 page \"917\" \"Terminal overview\" generated"),
     );
     // The navigator describes the rows in view: the parts list stands after the consumables and the terminal overview
     // (made, as every step is done) after the parts list, or each below the rows the window shows.

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-04T11:03:10Z\n"
+"POT-Creation-Date: 2026-12-04T11:46:41Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -571,7 +571,7 @@ msgid ""
 msgstr ""
 
 #: src/tutorials/first-page.md:45 src/tutorials/terminal-strip-and-cable.md:57
-#: src/tutorials/reports-and-pdf.md:42 src/tutorials/import-qet.md:56
+#: src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:56
 #: src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78
 #: src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:121
 msgid "What you learnt"
@@ -704,7 +704,7 @@ msgid ""
 msgstr ""
 
 #: src/tutorials/terminal-strip-and-cable.md:54
-#: src/tutorials/reports-and-pdf.md:39 src/tutorials/import-qet.md:53
+#: src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:53
 #: src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75
 #: src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:112
 msgid ""
@@ -789,71 +789,71 @@ msgid ""
 "the legend of the panel layout 902 (902.1 and 902.2), the terminal diagrams "
 "of the three terminal strips (903), the cable overview and diagrams (906), "
 "the wire list, the PLC overview, the potential overview, the device tag "
-"overview, the revision overview, and the workshop lists: the assembly lists "
-"(912), the cut list (913) and the consumables (914). Click one, such as 903, "
-"to see it."
+"overview, the revision overview, the workshop lists (the assembly lists 912, "
+"the cut list 913 and the consumables 914) and the order list (915). Click "
+"one, such as 903, to see it."
 msgstr ""
 
 #: src/tutorials/reports-and-pdf.md:24
 msgid ""
 "Choose **Output ▸ Report block…** (on the Page or the Output tab: "
-"**Report**). In the form, choose the report **Parts list**, keep or type the "
-"first folio `915`, type the title `Parts list`, and choose **Create**. The "
-"toast says \"Added the report block Parts list from folio 915\". The Pages "
-"navigator lists the new pages 915 to 915.2: the parts list device by device, "
-"where the Partlist on 901 sums the parts up."
+"**Report**). In the form, choose the report **Parts list**, type the first "
+"folio `916`, the first free one after the order list, type the title `Parts "
+"list`, and choose **Create**. The toast says \"Added the report block Parts "
+"list from folio 916\". The Pages navigator lists the new pages 916 to 916.2: "
+"the parts list device by device, where the Partlist on 901 sums the parts up."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:28
+#: src/tutorials/reports-and-pdf.md:29
 msgid ""
 "Choose **Output ▸ Report block…** again, choose **Terminal overview**, the "
-"first folio `916` and the title `Terminal overview`, and choose **Create**. "
-"The page 916 lists every terminal strip of the project on one page."
+"first folio `917` and the title `Terminal overview`, and choose **Create**. "
+"The page 917 lists every terminal strip of the project on one page."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:31
+#: src/tutorials/reports-and-pdf.md:32
 msgid ""
 "Choose **Output ▸ Export PDF…** (`Ctrl+Shift+E`). The dialog asks which "
 "pages; keep **All** and choose **Export…**, then save the file as "
 "`reports.pdf`. When the export is done, the toast says \"Exported "
-"reports.pdf: 10 drawing pages, 3 section divider pages and 32 report "
+"reports.pdf: 10 drawing pages, 3 section divider pages and 46 report "
 "pages\", with the file's size. Open the file from the toast to see it: one "
 "PDF/A-2b file with every page, its outline and its cross-reference links."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:36
+#: src/tutorials/reports-and-pdf.md:37
 msgid ""
 "Choose **Output ▸ Print…** (`Ctrl+P`). The Print dialog shows the range, the "
-"paper and a preview of the first page: \"1 of 46\". Step to the next page in "
+"paper and a preview of the first page: \"1 of 59\". Step to the next page in "
 "the preview to see page 2. Choose **Cancel** to close the dialog without "
 "printing."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:44
+#: src/tutorials/reports-and-pdf.md:45
 msgid ""
 "A report block generates report pages from the project: a parts list, "
 "terminal diagrams, a cable list and more. **Output ▸ Report block…** (the "
 "Output tab's **Report**) adds one, from the first folio you give: every "
 "list, a tube list or a PLC card list too, is made this way; a list is no "
 "page type of **New page**. Without a title of your own, its pages take the "
-"report's name (\"915 Tube list\"). A block with nothing to list yet makes no "
+"report's name (\"916 Tube list\"). A block with nothing to list yet makes no "
 "page: its toast says so and what gives it rows, such as a valve terminal for "
 "the valve-terminal configuration."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:49
+#: src/tutorials/reports-and-pdf.md:50
 msgid ""
 "Report pages follow the drawing: change a device, a terminal or a cable, and "
 "its report pages change with it."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:50
+#: src/tutorials/reports-and-pdf.md:51
 msgid ""
 "**Output ▸ Export PDF…** writes the pages you choose (every page by default) "
 "into one PDF; **Output ▸ Print…** shows each page before it prints."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:52
+#: src/tutorials/reports-and-pdf.md:53
 msgid ""
 "[A terminal strip and a cable](terminal-strip-and-cable.md) shows where the "
 "terminal diagrams and the cable list take their rows from."
@@ -3870,9 +3870,10 @@ msgstr ""
 
 #: src/how-to/choose-parts.md:34
 msgid ""
-"**Output ▸ Open parts list** opens the parts-list page of the project, when "
-"it has one: a project made from a company standard of its wizard (**Project "
-"▸ New company standard…**), and the sample project, have one."
+"**Output ▸ Lists ▸ Open parts list** opens the parts-list page of the "
+"project, when it has one: a project made from a company standard of its "
+"wizard (**Project ▸ New company standard…**), and the sample project, have "
+"one."
 msgstr ""
 
 #: src/how-to/choose-parts.md:36
@@ -4726,24 +4727,25 @@ msgstr ""
 
 #: src/how-to/workshop-lists.md:79
 msgid ""
-"Choose **Output ▸ Order list**, beside **Parts list**. A project without one "
-"opens **Report block…** on the order list; **Create** makes it on the next "
-"free page (915 on the sample), and the button opens that page from then on. "
-"The list holds every part of the job once, numbered through: the parts of "
-"the parts list under a heading per kind of part (Devices, Terminals, Rails "
-"…), then Wire, Ferrules and lugs, and Markers. Its columns are Pos, Qty, "
-"Unit, Order number, Manufacturer, Part number, Description, Counted from and "
-"Category."
+"Choose **Output ▸ Lists ▸ Open order list** (on the Output tab **Order "
+"list**, beside **Parts list**). A project without one opens **Report "
+"block…** on the order list; **Create** makes it on the next free page, and "
+"the command opens that page from then on. The sample's order list is on page "
+"915. The list holds every part of the job once, numbered through: the parts "
+"of the parts list under a heading per kind of part (Devices, Terminals, "
+"Rails …), then Wire, Ferrules and lugs, and Markers. Its columns are Pos, "
+"Qty, Unit, Order number, Manufacturer, Part number, Description, Counted "
+"from and Category."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:84
+#: src/how-to/workshop-lists.md:85
 msgid ""
 "**Counted from** says why a quantity is what it is, such as \"with "
 "EW-GEN-TRM-1, per rail group: 4 strips + 4 groups\" for the end brackets or "
 "\"2 rails, lengths summed\", so you need not open a part to trust a number."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:86
+#: src/how-to/workshop-lists.md:87
 msgid ""
 "A part's **Order number** is typed in Parts, under Identity. The generic "
 "starter parts have none: their cell stays empty and they are ordered by "
@@ -4753,7 +4755,7 @@ msgid ""
 "it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:90
+#: src/how-to/workshop-lists.md:91
 msgid ""
 "The parts list and the consumables offer the same columns: open the list's "
 "page, choose **Output ▸ List columns…** and tick Order number, Type, GTIN or "
@@ -4762,11 +4764,11 @@ msgid ""
 "and the lists of a company standard give every new project theirs."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:95
+#: src/how-to/workshop-lists.md:96
 msgid "Print the lists, or hand them over as files"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:97
+#: src/how-to/workshop-lists.md:98
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -4775,7 +4777,7 @@ msgid ""
 "sections or the pages you type; **Export…** then asks for the file."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:101
+#: src/how-to/workshop-lists.md:102
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -4789,7 +4791,7 @@ msgid ""
 "sample project](headless-workflow.md))."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:110
+#: src/how-to/workshop-lists.md:111
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."

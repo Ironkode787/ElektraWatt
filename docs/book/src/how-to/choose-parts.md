@@ -31,7 +31,7 @@ When you know the part before you draw, place the device from it, so that the de
 
 ## Read the parts list
 
-- **Output ▸ Open parts list** opens the parts-list page of the project, when it has one: a project made from a
+- **Output ▸ Lists ▸ Open parts list** opens the parts-list page of the project, when it has one: a project made from a
   company standard of its wizard (**Project ▸ New company standard…**), and the sample project, have one.
 - **Parts** on the left rail (also **View ▸ Panels ▸ Navigators ▸ Parts**) lists the parts the project uses with their
   devices, in any project; **Open Parts** at its head goes to the Parts place, where parts are made, changed and kept.
