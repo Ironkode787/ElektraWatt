@@ -579,7 +579,7 @@ pub(crate) fn things_header(
     q: &Q,
     surface: Id<MountingSurface>,
     records: &[ThingRecord],
-) -> (crate::Text, crate::Text) {
+) -> Option<(crate::Text, crate::Text)> {
     let things = ew_derive::layout::face_things(q, surface);
     let chosen: Vec<&FaceThing> = things.iter().filter(|t| records.contains(&t.record)).collect();
     let (word, folio) = ew_derive::text::surface_on_page(q, surface);
@@ -590,7 +590,9 @@ pub(crate) fn things_header(
         .map(|e| ew_derive::short_tag(q, e.device))
         .unwrap_or_default();
     let on_face = text!("thing-on-face", word, cabinet, folio);
-    match chosen.as_slice() {
+    Some(match chosen.as_slice() {
+        // A rail or a duct alone keeps its own title in the window's language ("Kabelgoot 1").
+        [one] if matches!(one.kind, ThingKind::Rail | ThingKind::Duct) => return None,
         [one] => match (one.kind, one.record) {
             (ThingKind::Gland, ThingRecord::Feature(f)) => {
                 let no = ew_derive::layout::hole_number(q, f).map(|n| n.to_string()).unwrap_or_default();
@@ -619,7 +621,7 @@ pub(crate) fn things_header(
             let kinds: Vec<(ThingKind, usize)> = kinds.into_iter().collect();
             (ew_derive::text::things_words(&kinds), on_face)
         }
-    }
+    })
 }
 
 /// The record kind of a thing.

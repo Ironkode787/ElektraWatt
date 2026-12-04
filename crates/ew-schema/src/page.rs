@@ -547,6 +547,9 @@ pub enum ReportKind {
     Consumables,
     /// Hole table: every hole of every surface, numbered left to right (doc 13 §9.2, FR-MFG-029).
     HoleTable,
+    /// Order list: every part of the job once, with its order number and what its quantity is counted from (doc 13
+    /// §3.7, FR-REP-025).
+    OrderList,
     /// A kind of a newer format, kept verbatim.
     #[serde(skip)]
     Unknown(Value),

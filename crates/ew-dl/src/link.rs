@@ -25,6 +25,9 @@ pub enum Destination {
     Placement(Uuid),
     /// A placed device's row on its layout's legend page, by its placement's id.
     LegendRow(Uuid),
+    /// A part's Order number in Parts, by the part copy's id (a list's Order number cell, doc 13 §3.7): followed in the
+    /// window, on no page of a PDF.
+    Part(Uuid),
 }
 
 impl Destination {
@@ -45,6 +48,7 @@ impl Destination {
             Destination::Cp(id) => ("cp", id),
             Destination::Placement(id) => ("pl", id),
             Destination::LegendRow(id) => ("lr", id),
+            Destination::Part(id) => ("pt", id),
         };
         format!("ew:{prefix}:{}", id.hyphenated())
     }

@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use ew_derive::{
-    BomMode, BomRows, DevicePartLines, PageRef, PartLine, Q, manufacturer_copy, manufacturer_name,
+    BomMode, BomRows, CountedFrom, DevicePartLines, PageRef, PartLine, Q, manufacturer_copy, manufacturer_name,
 };
 use ew_ids::Id;
 use ew_mltext::NaturalKey;
@@ -48,7 +48,33 @@ impl ReportKindDef for PartsSummary {
             ColumnDef::new("description", CellType::Text, text!("column-description")).weighted(31),
             ColumnDef::new("tags", CellType::Range, text!("column-tags")).weighted(19),
             ColumnDef::new("folios", CellType::Folios, text!("column-folios")).weighted(8),
+            ColumnDef::new("order_number", CellType::Ident, text!("column-order-number"))
+                .weighted(15)
+                .of_part("order_number"),
+            ColumnDef::new("type", CellType::Ident, text!("column-type"))
+                .weighted(15)
+                .of_part("type_designation"),
+            ColumnDef::new("gtin", CellType::Ident, text!("column-gtin"))
+                .weighted(13)
+                .of_part("gtin"),
+            ColumnDef::new("counted", CellType::Text, text!("column-counted")).weighted(25),
         ]
+    }
+
+    /// The columns it prints of its own; Order number, Type, GTIN and Counted from are offered (doc 13 §3.7). Assembly
+    /// mode's Covers prints where the mode adds it.
+    fn printed(&self) -> Option<&'static [&'static str]> {
+        Some(&[
+            "pos",
+            "qty",
+            "unit",
+            "manufacturer",
+            "part_number",
+            "description",
+            "tags",
+            "folios",
+            "covers",
+        ])
     }
 
     /// `mode`: `"component"` (the default) or `"assembly"`.
@@ -109,6 +135,11 @@ impl PartsSummary {
             } else {
                 id
             };
+            let part = q
+                .parts()
+                .get(row.key.part)
+                .map(|c| c.item.with_variant(row.key.variant.as_ref().map(|v| v.as_str())));
+            let [order_number, type_cell, gtin] = order_cells(part.as_deref());
             let mut cells = vec![
                 Cell::Ident(pos),
                 summed_qty_cell(q, row.qty, row.length_missing),
@@ -118,6 +149,10 @@ impl PartsSummary {
                 Cell::Text(row.description.clone()),
                 Cell::Range(row.devices.clone()),
                 Cell::Folios(row.pages.clone()),
+                order_number,
+                type_cell,
+                gtin,
+                counted_cell(q, &row.counted),
             ];
             if mode == BomMode::Assembly {
                 cells.push(if row.covers.is_empty() {
@@ -132,6 +167,7 @@ impl PartsSummary {
                 r.links = vec![LinkRef::whole(6, LinkTarget::MainRep(*d))];
             }
             r.links.extend(folio_links(q, 7, &row.devices, &row.pages));
+            r.links.push(LinkRef::whole(8, LinkTarget::PartField(row.key.part)));
             set.rows.push(r);
         }
         set
@@ -204,7 +240,28 @@ impl ReportKindDef for PartsList {
             ColumnDef::new("manufacturer", CellType::Ident, text!("column-manufacturer")).weighted(18),
             ColumnDef::new("part_number", CellType::Ident, text!("column-part-number")).weighted(22),
             ColumnDef::new("description", CellType::Text, text!("column-description")).weighted(32),
+            ColumnDef::new("order_number", CellType::Ident, text!("column-order-number"))
+                .weighted(15)
+                .of_part("order_number"),
+            ColumnDef::new("type", CellType::Ident, text!("column-type"))
+                .weighted(15)
+                .of_part("type_designation"),
+            ColumnDef::new("gtin", CellType::Ident, text!("column-gtin"))
+                .weighted(13)
+                .of_part("gtin"),
         ]
+    }
+
+    /// The columns it prints of its own; Order number, Type and GTIN are offered (doc 13 §3.7).
+    fn printed(&self) -> Option<&'static [&'static str]> {
+        Some(&[
+            "device",
+            "qty",
+            "unit",
+            "manufacturer",
+            "part_number",
+            "description",
+        ])
     }
 
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
@@ -217,6 +274,7 @@ impl ReportKindDef for PartsList {
                     continue;
                 };
                 let part = copy.item.with_variant(line.variant.as_ref().map(|v| v.as_str()));
+                let [order_number, type_cell, gtin] = order_cells(Some(&part));
                 let mut r = Row::data(
                     line_id(RowId::entity(device), &lines, i),
                     vec![
@@ -230,10 +288,16 @@ impl ReportKindDef for PartsList {
                         part_maker_cell(q, &part.manufacturer, part.part_number.as_str()),
                         part_number_cell(part.part_number.as_str()),
                         Cell::Text(part.description.clone()),
+                        order_number,
+                        type_cell,
+                        gtin,
                     ],
                 );
                 r.sources = vec![device.cast()];
-                r.links = vec![LinkRef::whole(0, LinkTarget::MainRep(device))];
+                r.links = vec![
+                    LinkRef::whole(0, LinkTarget::MainRep(device)),
+                    LinkRef::whole(6, LinkTarget::PartField(line.part)),
+                ];
                 keyed.push(((key.clone(), device, i), r));
             }
         }
@@ -327,6 +391,137 @@ pub(super) fn part_number_cell(part_number: &str) -> Cell {
     }
 }
 
+/// A part's order number, type and GTIN cells (its variant's where it gives them); empty where it has none.
+pub(super) fn order_cells(part: Option<&Part>) -> [Cell; 3] {
+    let cell = |v: Option<&ew_mltext::Ident>| {
+        v.map(|v| v.as_str())
+            .filter(|v| !v.is_empty())
+            .map_or(Cell::Empty, |v| Cell::Ident(v.to_owned()))
+    };
+    match part {
+        Some(p) => [
+            cell(p.order_number.as_ref()),
+            cell(p.type_designation.as_ref()),
+            cell(p.gtin.as_ref()),
+        ],
+        None => [Cell::Empty, Cell::Empty, Cell::Empty],
+    }
+}
+
+/// A count as the list texts select on it.
+pub(super) fn count_arg(n: usize) -> ew_l10n::TextArg {
+    ew_l10n::TextArg::Number(i64::try_from(n).unwrap_or(i64::MAX))
+}
+
+/// The phrase of one way a row's quantity is counted (doc 13 §3.7's table).
+fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
+    use crate::words::selecting;
+    use ew_schema::AccessoryPer;
+    let parts = q.parts();
+    let numbers = |ids: &[Id<Part>]| {
+        let names: Vec<ew_l10n::TextArg> = ids
+            .iter()
+            .filter_map(|p| parts.get(*p))
+            .map(|c| ew_l10n::TextArg::Plain(c.item.part_number.as_str().to_owned()))
+            .collect();
+        ew_l10n::Text::bare(ew_l10n::List::new(
+            names,
+            text!("cell-list-comma"),
+            text!("cell-list-and"),
+        ))
+    };
+    match fact {
+        CountedFrom::Tags { tags, each: None } => selecting(key!("cell-counted-tags")).with("count", count_arg(*tags)),
+        CountedFrom::Tags {
+            tags,
+            each: Some(each),
+        } => selecting(key!("cell-counted-tags-each"))
+            .with("count", count_arg(*tags))
+            .with("each", each.to_string()),
+        CountedFrom::Brought {
+            with,
+            per,
+            units,
+            devices,
+        } => {
+            let by_metre = with
+                .first()
+                .and_then(|p| parts.get(*p))
+                .is_some_and(|c| c.item.unit == OrderUnit::Metre);
+            let phrase = match per {
+                AccessoryPer::Strip => selecting(key!("cell-counted-per-strip")).with("count", count_arg(*devices)),
+                AccessoryPer::RailGroup => {
+                    let brackets = usize::try_from(units.0 / 1000).unwrap_or(0);
+                    let groups = brackets.saturating_sub(*devices);
+                    return if with.is_empty() {
+                        selecting(key!("cell-counted-rail-group"))
+                    } else {
+                        selecting(key!("cell-counted-per-rail-group")).with("parts", numbers(with))
+                    }
+                    .with("strips", count_arg(*devices))
+                    .with("groups", count_arg(groups));
+                }
+                _ if by_metre => selecting(key!("cell-counted-per-metre")).with("units", units.to_string()),
+                _ => selecting(key!("cell-counted-per-piece")).with("units", units.to_string()),
+            };
+            phrase.with("parts", numbers(with))
+        }
+        CountedFrom::Carriers { rails: true, n } => selecting(key!("cell-counted-rails")).with("count", count_arg(*n)),
+        CountedFrom::Carriers { rails: false, n } => {
+            selecting(key!("cell-counted-ducts")).with("count", count_arg(*n))
+        }
+        CountedFrom::CableLength { cables } => {
+            let tags: Vec<ew_l10n::TextArg> = cables
+                .iter()
+                .map(|c| ew_l10n::TextArg::Plain(ew_derive::short_tag(q, *c)))
+                .collect();
+            selecting(key!("cell-counted-cable")).with(
+                "cables",
+                ew_l10n::Text::bare(ew_l10n::List::new(
+                    tags,
+                    text!("cell-list-comma"),
+                    text!("cell-list-and"),
+                )),
+            )
+        }
+        CountedFrom::Tubes { n } => selecting(key!("cell-counted-tubes")).with("count", count_arg(*n)),
+        CountedFrom::Glands { cables, spaces } => match spaces.as_slice() {
+            [one] => selecting(key!("cell-counted-glands-of"))
+                .with("count", count_arg(*cables))
+                .with("cabinet", ew_derive::layout::cabinet_name(q, *one)),
+            _ => selecting(key!("cell-counted-glands")).with("count", count_arg(*cables)),
+        },
+        CountedFrom::Bridges { n, strips } => match strips.as_slice() {
+            [one] => selecting(key!("cell-counted-bridges-of"))
+                .with("count", count_arg(*n))
+                .with("strip", ew_derive::short_tag(q, *one)),
+            _ => selecting(key!("cell-counted-bridges")).with("count", count_arg(*n)),
+        },
+        CountedFrom::Plugs { n, cables } => match cables.as_slice() {
+            [one] => selecting(key!("cell-counted-plugs-of"))
+                .with("count", count_arg(*n))
+                .with("cable", ew_derive::short_tag(q, *one)),
+            _ => selecting(key!("cell-counted-plugs")).with("count", count_arg(*n)),
+        },
+    }
+}
+
+/// The cell of what a row's quantity is counted from (doc 13 §3.7 "Counted from"): each way's phrase, joined.
+pub(super) fn counted_cell(q: &Q, facts: &[CountedFrom]) -> Cell {
+    if facts.is_empty() {
+        return Cell::Empty;
+    }
+    let phrases: Vec<ew_l10n::TextArg> = facts.iter().map(|f| counted_phrase(q, f).into()).collect();
+    super::conn::measured_cell(
+        q,
+        &ew_l10n::Text::bare(ew_l10n::List::new(
+            phrases,
+            text!("cell-counted-join"),
+            text!("cell-counted-join"),
+        )),
+    )
+}
+
 /// The manufacturer, part-number and description cells of a part.
 pub(super) fn part_cells(q: &Q, part: &Part) -> [Cell; 3] {
     [
@@ -352,6 +547,7 @@ mod tests {
             source,
             configured: false,
             length_missing: false,
+            counted: ew_derive::Counted::PerDevice,
         }
     }
 

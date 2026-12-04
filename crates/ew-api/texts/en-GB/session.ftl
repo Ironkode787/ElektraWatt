@@ -710,6 +710,9 @@ place-select-free = { $count ->
         [one] Select the one that stands free
        *[other] Select the { $n } that stand free
     }
+# What a column of a list holds, under List columns…'s table (doc 13 §3.7).
+list-column-part-field = The part's { $p0 }, typed in Parts under { $p1 }: { $p2 } of the { $p3 } rows of this list have none.
+list-column-counted = What each row's quantity is counted from, so that a number can be trusted without its part's sheet.
 hole-cable-select = Select the cable
 
 ## A wire's way as a preview names it (Route's card, the history)

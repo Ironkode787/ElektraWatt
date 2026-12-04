@@ -402,7 +402,7 @@ fn the_open_items_block_paginates_inside_the_page_order() {
     run(
         &mut s,
         "report_block.create",
-        json!({"source": {"kind": "device_list"}, "form": form, "section": section, "first_folio": 915,
+        json!({"source": {"kind": "device_list"}, "form": form, "section": section, "first_folio": 918,
                "title": "Device List {n}"}),
     );
     assert_eq!(assert_paginates(&s, "917"), rows);

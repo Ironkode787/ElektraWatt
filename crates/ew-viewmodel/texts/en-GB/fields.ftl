@@ -214,23 +214,6 @@ choice-tube = Tube
 choice-accessory = Accessory
 choice-configured = Configured
 choice-gland = Gland
-# A part kind's plural: a heading of many parts of the kind (the list of Parts).
-choice-device-plural = Devices
-choice-terminal-plural = Terminals
-choice-cable-plural = Cables
-choice-wire-plural = Wires
-choice-ferrule-plural = Ferrules
-choice-marker-plural = Markers
-choice-duct-plural = Ducts
-choice-rail-plural = Rails
-choice-busbar-plural = Busbars
-choice-end-bracket-plural = End brackets
-choice-enclosure-plural = Enclosures
-choice-mounting-plate-plural = Mounting plates
-choice-tube-plural = Tubes
-choice-accessory-plural = Accessories
-choice-configured-plural = Configured products
-choice-gland-plural = Glands
 # The line kinds of a fluid line.
 choice-working = Working
 choice-pilot = Pilot

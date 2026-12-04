@@ -105,7 +105,7 @@ The `Session` facade shared by every front-end.
 | `src/output/editing/supply.rs` |  | The supply marks as the window's Potential panel shows them (H9): a mark's name and definition, the supply's phase voltage, where a set of points comes from and a mark's group. |
 | `src/output/editing/tables.rs` |  | The page tables (`Session::page_tables`): every record drawn on a page as rows in page nm, in an order a person can see and a replay reproduces (representations, interruption points, boxes, potentials, CPs, connections, junctions, items, structure boxes). |
 | `src/output/enclosure_part.rs` |  | Another cabinet for an enclosure (doc 12 §3.1): `layout.enclosure.set_part` with what its card says before Apply. |
-| `src/output/fields.rs` |  | The field catalogue of the property grid: every field of every implemented record kind with its value type, category, label key and edit route, derived from the committed record schemas by one walker; and the parse, display and choice rules of the typed editors, which live here and nowhere else. |
+| `src/output/fields.rs` | large | The field catalogue of the property grid: every field of every implemented record kind with its value type, category, label key and edit route, derived from the committed record schemas by one walker; and the parse, display and choice rules of the typed editors, which live here and nowhere else. |
 | `src/output/fields/catalogue.rs` |  | A kind's field catalogue (see the module documentation of `fields`): the walk of its record schema, the type of each node, and the route a field is edited by, or why it is read-only. |
 | `src/output/fields/display.rs` |  | A field's value in words (see the module documentation of `fields`): the text a row shows for its type. |
 | `src/output/fields/input.rs` |  | A typed value read (see the module documentation of `fields`): a row's text parsed by its type, the refusal of a text that does not read, a part found by its words, and the choices a row offers. |
@@ -310,6 +310,7 @@ Rule engine, rule packs, the `RuleImpl` trait and registry, online checks as que
 | `src/commands/layout/assemblies.rs` |  | The layout's commands that place an assembly with its members, and the auto-fill of a rail. |
 | `src/commands/layout/features.rs` |  | The holes of a surface (doc 12 §3.7, doc 12-3d §10.6): a hole by hand (`layout.feature.add`, `layout.feature.edit`) and the choice that moves a derived hole or leaves it out (`layout.hole_choice`). |
 | `src/commands/layout/route.rs` |  | `layout.route`: Route on a panel page, which stores the ways of a cabinet's wires (doc 12 §8.5). |
+| `src/commands/layout/things.rs` |  | The things on a face moved and measured together (doc 12 §3.7, doc 12-3d §12.6): `layout.shift` moves devices, holes, glands and carriers of one surface by one amount, all of them or none; `layout.centre` gives every free thing named one centre from its surface's datum. |
 | `src/commands/library.rs` |  | `library.embed` (`EmbedLibraryCopies`): embeds library items into the project as copies with their lineage (doc 05 §13.2, doc 07 §3.1). |
 | `src/commands/library_update.rs` | large | `library.update` (`UpdateLibraryCopies`, FR-PRT-014, FR-SYM-016) and the update classification of doc 07 §4.5 ([`classify_update`]), which the session's update plan shows on the card. |
 | `src/commands/macro_insert.rs` |  | `macro.insert` (doc 07 §3.5, §4.6): inserts a window or page macro in one transaction, with its values, its placeholder groups and its closure as parameters, so a command log replays the insertion exactly on a machine with no library installed. |
@@ -429,6 +430,7 @@ All domain queries and the tracked-read context `Q` (ARCH §6, ADR-0002, ADR-000
 | `src/layout/surfaces.rs` |  | The surfaces of a cabinet (doc 12 §2.8): the mounting plate and the six faces, each seen from the side it is worked from, with its sheet, its frame in the enclosure, a door's hinge, the edge margin and the datum its holes are measured from. |
 | `src/layout/template.rs` |  | The template for drilling of a surface (doc 13 §9.1), as numbers: the corner it lies in, what it covers and the paper sheets it takes, which of them print and their numbers. |
 | `src/layout/tests.rs` |  | The layout geometry and the compatibility table of doc 12 §3.3. |
+| `src/layout/things.rs` |  | The things on a face (doc 12 §2.9): a device, a cable gland, a hole of one's own, a rail and a duct, as a person selects, measures and moves them, with how each is held and, for one that stands free, its centre from the surface's datum corner ([`face_things`]). |
 | `src/layout/ways.rs` | large | The ways of a cabinet (doc 12 §8, §9): the ducts of a surface as a graph ([`DuctGraph`]), the one pass that lays the cabinet's wires ([`plan_routes`]), the run of a stored way measured again ([`measure`]) and whether a stored way still holds ([`route_status`]). |
 | `src/lib.rs` |  | All domain queries and the tracked-read context `Q` (ARCH §6, ADR-0002, ADR-0003). |
 | `src/links.rs` |  | Per-function and per-terminal inputs of the stitch graph, as memoised families: |
@@ -937,6 +939,7 @@ Built-in report row queries (a user SQL report gives an empty row set marked not
 | `src/kinds/mod.rs` |  | The built-in report kinds (doc 09 §2.4): [`builtin`] lists every kind this build derives, one module a kind or a family. |
 | `src/kinds/numbering_report.rs` |  | `numbering_report`: frozen tags and frozen wire numbers with their rule-derived values (FR-REP-022, FR-NUM-022, doc 09 §2.4). |
 | `src/kinds/open_items.rs` |  | `open_items`: the open-items list (FR-REP-021). |
+| `src/kinds/order_list.rs` |  | `order_list`: every part of the job once, for the person who buys it (doc 13 §3.7, FR-REP-025). |
 | `src/kinds/part_data.rs` |  | `part_data`: the embedded PART DATA box (FR-REP-028). |
 | `src/kinds/parts.rs` |  | `parts_summary` and `parts_list` (FR-REP-004 … FR-REP-006; folio 901 of the standard layout), and the part cells the other part-based kinds share. |
 | `src/kinds/plc_bus_lists.rs` |  | The PLC and bus lists of 1.0 (doc 10 §5): `plc_card_list` (FR-REP-045), `network_address_list` and `bus_cable_list` (FR-BUS-008), `bus_overview` (FR-REP-020, FR-BUS-007: the generated bus topology overview, one block per project that lists every logical net's segments), `iolink_port_list` (FR-BUS-014) and `safety_io_list` (FR-PLC-041). |

@@ -45,7 +45,17 @@ impl ReportKindDef for Consumables {
             ColumnDef::new("for", CellType::Text, text!("column-for")).weighted(16),
             ColumnDef::new("quantity", CellType::Qty, text!("column-quantity")).weighted(16),
             ColumnDef::new("unit", CellType::Ident, text!("column-unit")).weighted(5),
+            ColumnDef::new("manufacturer", CellType::Ident, text!("column-manufacturer")).weighted(15),
+            ColumnDef::new("order_number", CellType::Ident, text!("column-order-number"))
+                .weighted(15)
+                .of_part("order_number"),
+            ColumnDef::new("counted", CellType::Text, text!("column-counted")).weighted(25),
         ]
+    }
+
+    /// The columns it prints of its own; Manufacturer, Order number and Counted from are offered (doc 13 §3.7).
+    fn printed(&self) -> Option<&'static [&'static str]> {
+        Some(&["part_number", "description", "for", "quantity", "unit"])
     }
 
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
@@ -60,7 +70,13 @@ impl ReportKindDef for Consumables {
                     Some(p) => part_cells(q, p),
                     None => (Cell::Empty, wire_type_cell(q, w.csa.as_ref(), w.colour.as_ref())),
                 };
+
                 let count = |n: usize| TextArg::Number(i64::try_from(n).unwrap_or(i64::MAX));
+                let more = order_part(
+                    q,
+                    w.part.as_ref(),
+                    selecting(key!("cell-counted-wires")).with("count", count(w.wires)),
+                );
                 let metres = ew_derive::layout::metres_of_nm(w.length);
                 let quantity = match (w.without_length, w.wires) {
                     (0, _) => Cell::stale_if(qty_cell(metres), w.stale),
@@ -86,6 +102,7 @@ impl ReportKindDef for Consumables {
                     words_cell(&selecting(key!("cell-wires-count")).with("count", count(w.wires))),
                     quantity,
                     OrderUnit::Metre,
+                    more,
                 )
             })
             .collect();
@@ -123,6 +140,16 @@ impl ReportKindDef for Consumables {
                     ),
                 };
                 let count = i64::try_from(e.count).unwrap_or(i64::MAX);
+                let ends = match e.form {
+                    EndForm::TwinFerrule => key!("cell-counted-twin-ends"),
+                    EndForm::RingLug => key!("cell-counted-stud-ends"),
+                    EndForm::Ferrule => key!("cell-counted-ends"),
+                };
+                let more = order_part(
+                    q,
+                    e.part.map(PartRef::new).as_ref(),
+                    selecting(ends).with("count", TextArg::Number(count)),
+                );
                 cells(
                     &columns,
                     number,
@@ -130,6 +157,7 @@ impl ReportKindDef for Consumables {
                     what_for,
                     Cell::Number(count),
                     OrderUnit::Piece,
+                    more,
                 )
             })
             .collect();
@@ -172,6 +200,21 @@ impl ReportKindDef for Consumables {
                         text!("cell-list-comma"),
                     )),
                 };
+                // The labels by their set: "Wire markers 90, Tube markers 22".
+                let by_set = Text::bare(List::new(
+                    u.iter()
+                        .map(|m| {
+                            TextArg::Text(text!(
+                                "cell-set-labels",
+                                ew_derive::text::label_set(m.set),
+                                TextArg::Number(count(m.labels))
+                            ))
+                        })
+                        .collect(),
+                    text!("cell-list-comma"),
+                    text!("cell-list-comma"),
+                ));
+                let more = order_part(q, first.part.map(PartRef::new).as_ref(), by_set);
                 cells(
                     &columns,
                     number,
@@ -179,6 +222,7 @@ impl ReportKindDef for Consumables {
                     words_cell(&what_for),
                     Cell::Number(count(u.iter().map(|m| m.labels).sum())),
                     OrderUnit::Piece,
+                    more,
                 )
             })
             .collect();
@@ -222,6 +266,26 @@ fn part_cells(q: &Q, part: &PartRef) -> (Cell, Cell) {
     })
 }
 
+/// The offered cells of a row of `part`: its manufacturer, its order number and what its quantity is counted from.
+struct More {
+    manufacturer: Cell,
+    order_number: Cell,
+    counted: Cell,
+}
+
+/// The offered cells of a consumables row of `part` (`None`: a row without a part), counted from `counted`.
+fn order_part(q: &Q, part: Option<&PartRef>, counted: Text) -> More {
+    let printed = part.and_then(|p| ew_derive::printed_part(q, p));
+    let [order_number, _, _] = super::parts::order_cells(printed.as_ref().map(|c| &c.item));
+    More {
+        manufacturer: printed.map_or(Cell::Empty, |c| {
+            super::parts::part_maker_cell(q, &c.item.manufacturer, c.item.part_number.as_str())
+        }),
+        order_number,
+        counted: measured_cell(q, &counted),
+    }
+}
+
 /// A row's cells in the columns' order.
 fn cells(
     columns: &[ColumnDef],
@@ -230,6 +294,7 @@ fn cells(
     what_for: Cell,
     qty: Cell,
     unit: OrderUnit,
+    more: More,
 ) -> Vec<Cell> {
     let mut cells = vec![Cell::Empty; columns.len()];
     put(columns, &mut cells, "part_number", number);
@@ -237,5 +302,8 @@ fn cells(
     put(columns, &mut cells, "for", what_for);
     put(columns, &mut cells, "quantity", qty);
     put(columns, &mut cells, "unit", unit_cell(&unit));
+    put(columns, &mut cells, "manufacturer", more.manufacturer);
+    put(columns, &mut cells, "order_number", more.order_number);
+    put(columns, &mut cells, "counted", more.counted);
     cells
 }

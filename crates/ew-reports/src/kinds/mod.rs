@@ -22,6 +22,8 @@ mod io_list;
 mod labels;
 mod numbering_report;
 mod open_items;
+// The order list (doc 13 §3.7)
+mod order_list;
 mod part_data;
 mod parts;
 mod plc_bus_lists;
@@ -48,6 +50,7 @@ pub use io_list::IoList;
 pub use labels::{LabelFile, Labels, label_column_words, label_files};
 pub use numbering_report::NumberingReport;
 pub use open_items::OpenItems;
+pub use order_list::OrderList;
 pub use part_data::PartData;
 pub use parts::{PartsList, PartsSummary};
 pub use plc_bus_lists::{
@@ -117,5 +120,6 @@ pub(crate) fn builtin() -> Vec<&'static dyn ReportKindDef> {
         &CutList,
         &Consumables,
         &HoleTable,
+        &OrderList,
     ]
 }

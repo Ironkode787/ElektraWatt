@@ -1387,6 +1387,31 @@ pub fn things_words(kinds: &[(crate::layout::ThingKind, usize)]) -> Text {
     Text::bare(ew_l10n::List::new(items, comma(), comma()))
 }
 
+/// Parts of a kind as a heading of many names them ("Terminals", "End brackets"): the list of Parts and the order
+/// list's headings (doc 13 §3.7); "Other parts" for a kind of a newer format.
+pub fn part_kind_plural(kind: &ew_schema::PartKind) -> Text {
+    use ew_schema::PartKind as K;
+    match kind {
+        K::Device => text!("part-kind-device-plural"),
+        K::Terminal => text!("part-kind-terminal-plural"),
+        K::Cable => text!("part-kind-cable-plural"),
+        K::Wire => text!("part-kind-wire-plural"),
+        K::Ferrule => text!("part-kind-ferrule-plural"),
+        K::Marker => text!("part-kind-marker-plural"),
+        K::Duct => text!("part-kind-duct-plural"),
+        K::Rail => text!("part-kind-rail-plural"),
+        K::Busbar => text!("part-kind-busbar-plural"),
+        K::EndBracket => text!("part-kind-end-bracket-plural"),
+        K::Enclosure => text!("part-kind-enclosure-plural"),
+        K::MountingPlate => text!("part-kind-mounting-plate-plural"),
+        K::Tube => text!("part-kind-tube-plural"),
+        K::Accessory => text!("part-kind-accessory-plural"),
+        K::Configured => text!("part-kind-configured-plural"),
+        K::Gland => text!("part-kind-gland-plural"),
+        K::Unknown(_) => text!("part-kind-other-plural"),
+    }
+}
+
 /// A door's hinge side as a choice names it: "Left", "Right".
 pub fn hinge(h: &Hinge) -> Text {
     match h {

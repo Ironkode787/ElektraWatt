@@ -520,6 +520,7 @@ toast-parts-unlisted = { $p0 ->
     }.
 toast-parts-list-opened = Opened the set's parts list on page { $p0 }; it makes no second one. Report… on the Output tab adds another list.
 toast-list-opened = Opened the { $p0 } on page { $p1 }.
+toast-order-numbers-lacking = { $p0 } of the { $p1 } parts have no order number. The list leaves their cell empty: they are ordered by their part number.
 toast-rework-written = Wrote the rework list to { $p0 }.
 toast-revision-opened = This change opens revision { $p0 }: { $p1 } stays as released.
 toast-list-written = Wrote the list to { $p0 }.

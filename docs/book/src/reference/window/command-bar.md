@@ -105,6 +105,12 @@ note; they stay in the list however often it is made again from the drawing. See
 
 Shows the project's parts list: every part with its quantity, its description and the tags of its devices.
 
+### Open order list
+
+Shows the project's order list: every part of the job once, numbered through, with its order number and what its
+quantity is counted from, the parts under a heading per kind and then the wires, ferrules and lugs and markers. A
+project without one opens Report block… on it. Where parts have no order number, a toast says how many, with Parts.
+
 ## Draw
 
 ### Supply

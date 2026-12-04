@@ -176,7 +176,7 @@ pub use page_copy::{CopyFolios, PageCopyPlan, PageCopySpec};
 pub use part_cable::{CABLE_MARKINGS, CABLE_MEMBERS, CableRows};
 pub use part_editor::{
     BusRow, MAX_PORTS, OwnSymbolGap, PartDraftError, PartSheet, RedrawnBox, RedrawnSymbol, bus_members,
-    bus_words, identity_fields, mount_words, part_kinds, role_words,
+    bus_words, identity_fields, mount_words, part_kind_plural, part_kinds, role_words,
 };
 pub use part_new::{NewPart, RemovedPart};
 pub use part_offers::{Fit, OfferMisfit, OfferView, PartOffer, PartOfferQuery, PartPick, PartTarget};

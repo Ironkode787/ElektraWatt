@@ -318,7 +318,7 @@ fn the_toc_and_the_device_tag_overview_link_their_pages_and_devices() {
     assert_eq!(plc.iter().flat_map(|r| &r.links).count(), cp);
 }
 
-/// The and the fixture blocks (915 `device_list`, 916 `terminal_overview`, 917 `open_items`) draw the
+/// The and the fixture blocks (918 `device_list`, 916 `terminal_overview`, 917 `open_items`) draw the
 /// links: a device's tag and main-representation cell link the cell the latter prints; a strip links its main
 /// representation; an open item links its page, else its first device's main representation, else nothing. Two open
 /// items are made for it: the valve terminal's DP address left TBD (neither a page nor a device: no link) and the
@@ -329,7 +329,7 @@ fn the_fixture_blocks_draw_their_links() {
     let b = block(&s.query(), 910);
     let (form, section) = (json!(b.form), json!(b.section));
     for (kind, folio, title) in [
-        ("device_list", 915, "Device List {n}"),
+        ("device_list", 918, "Device List {n}"),
         ("terminal_overview", 916, "Terminal Overview {n}"),
         ("open_items", 917, "Open Items {n}"),
     ] {
@@ -362,7 +362,7 @@ fn the_fixture_blocks_draw_their_links() {
     );
     let q = s.query();
 
-    for r in block_rows(&q, "915") {
+    for r in block_rows(&q, "918") {
         let main_rep = r.cells[5].clone();
         if main_rep.is_empty() {
             assert_eq!(r.links, [], "{}", r.cells[0]);

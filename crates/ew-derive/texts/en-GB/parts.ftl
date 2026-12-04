@@ -510,7 +510,7 @@ part-feature-coil-check = Coil check
 ## What a reader does without the field ({ $p0 }: the fields lacking, in words), or what the field is for
 
 part-says-identity = The parts list cannot name the part until it has { $p0 }.
-part-says-printed-list = Printed in the parts list.
+part-says-printed-list = Printed in the parts list and the order list where the column is chosen.
 part-says-kind = Decides what the sheet asks for and where the part is offered.
 part-says-category = Where the part is listed when a part is chosen.
 part-says-key = Finds the part by its key.

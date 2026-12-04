@@ -883,6 +883,8 @@ impl Session {
                     let (pos, at) = t.locate(d, &[pos])?;
                     Some(t.row(pos, Some(at), None))
                 }
+                // A part's field is in Parts, on no page.
+                Destination::Part(_) => None,
                 Destination::LegendRow(id) => {
                     let pages: Vec<usize> = super::panel::legend_pages(&q, Id::from_uuid(id))
                         .into_iter()

@@ -74,13 +74,31 @@ the Output tab.
     only re-made or moved keeps its marker. A project without a release says "This project has no released revision
     yet: the rework list compares with a release. Release it on the Check tab, or choose an archive file."
 
+## Order what a job takes
+
+12. Choose **Output ▸ Order list**, beside **Parts list**. A project without one opens **Report block…** on the order
+    list; **Create** makes it on the next free page (915 on the sample), and the button opens that page from then on.
+    The list holds every part of the job once, numbered through: the parts of the parts list under a heading per kind
+    of part (Devices, Terminals, Rails …), then Wire, Ferrules and lugs, and Markers. Its columns are Pos, Qty, Unit,
+    Order number, Manufacturer, Part number, Description, Counted from and Category.
+13. **Counted from** says why a quantity is what it is, such as "with EW-GEN-TRM-1, per rail group: 4 strips + 4
+    groups" for the end brackets or "2 rails, lengths summed", so you need not open a part to trust a number.
+14. A part's **Order number** is typed in Parts, under Identity. The generic starter parts have none: their cell stays
+    empty and they are ordered by their part number, which the toast of **Order list** counts. Click an Order number
+    cell to open its part at that field; a starter part is not changed there: choose **Make my own**, type the number
+    and save, and the list prints it.
+15. The parts list and the consumables offer the same columns: open the list's page, choose **Output ▸ List
+    columns…** and tick Order number, Type, GTIN or Counted from. The line under the table says what the column under
+    the pointer holds and how many rows lack it; the choice is kept with that list, and the lists of a company standard
+    give every new project theirs.
+
 ## Print the lists, or hand them over as files
 
-12. To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and type the list's folios, such as
+16. To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and type the list's folios, such as
     `907-907.5`; or open the list's page and choose **Current page**. **Export PDF…** asks the same **Range**: every
     page by default, or the current page, the pages you selected in the page list, sections or the pages you type;
     **Export…** then asks for the file.
-13. To hand one list over as a file, open its page and choose **Output ▸ Workshop ▸ Export list…** (also in the
+17. To hand one list over as a file, open its page and choose **Output ▸ Workshop ▸ Export list…** (also in the
     menu of the list's page). It writes the columns the page prints, one row per wire, as an Excel file in the project's
     language, or, for a file name that ends in `.csv`, a CSV in English for a program. A size or a length is a number
     under a heading that carries its unit, such as "Length mm". The package holds every workshop list as such an Excel

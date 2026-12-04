@@ -474,6 +474,7 @@ action-toast-undo = Undo the last edit
 action-toast-dismiss = Close the notification
 action-jobs-show = Jobs
 action-lists-parts = Open parts list
+action-lists-order = Open order list
 action-lists-wires = Open wire list
 action-lists-assembly = Open assembly lists
 action-lists-cut = Open cut list

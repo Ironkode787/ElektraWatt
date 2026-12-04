@@ -28,6 +28,9 @@ pub struct ListColumn {
     pub heading: String,
     /// Its width: the block's, else the kind's weight.
     pub width: u32,
+    /// What it holds, for the line under List columns…'s table (doc 13 §3.7): a part's field with its group in Parts and
+    /// how many rows of the list lack it, what a quantity is counted from; `None` for a column that says it by its name.
+    pub note: Option<crate::Text>,
 }
 
 /// A list page's block and what it prints.
@@ -48,7 +51,30 @@ pub struct ListLook {
     pub contents: bool,
 }
 
+/// How many data rows of the list of `block` have no value in its column `key`, and how many data rows it has; `None`
+/// for a column it lacks.
+fn lacking(q: &ew_derive::Q, block: Id<ReportBlock>, key: &str) -> Option<(usize, usize)> {
+    let rows = q.get::<ew_reports::BlockRows>(block);
+    let at = rows.columns.iter().position(|c| c.key == key)?;
+    let data: Vec<_> = rows
+        .rows
+        .iter()
+        .filter(|r| r.kind == ew_reports::RowKind::Data)
+        .collect();
+    let empty = data
+        .iter()
+        .filter(|r| matches!(r.cells.get(at), Some(ew_reports::Cell::Empty) | None))
+        .count();
+    Some((empty, data.len()))
+}
+
 impl Session {
+    /// How many rows of the list of the report block `block` have no order number, and how many rows it has (doc 13
+    /// §3.7: what the order list's button says); `None` for a list without that column.
+    pub fn order_numbers_lacking(&self, block: Uuid) -> Option<(usize, usize)> {
+        lacking(&self.query(), Id::from_uuid(block), "order_number")
+    }
+
     /// The form a new list of the project starts on (doc 09 §3.8): the set's own frame
     /// (`ew_reports::layout::set_frame`: the frame defaults' `default`, else the frame most drawn pages print on) when it
     /// stands for no starter form; `None`, the starter frame without the grid, for a project on the starter forms or
@@ -115,6 +141,21 @@ impl Session {
         };
         let def = Registry::builtin().get(kind)?;
         let defs = def.columns();
+        // What a column holds where its heading does not say it all.
+        let note = |d: &ew_reports::ColumnDef| -> Option<crate::Text> {
+            if let Some(path) = d.part_field {
+                let field = ew_derive::part_fields::field(path)?;
+                let (lacking, rows) = lacking(&q, block, &d.key)?;
+                return Some(text!(
+                    "list-column-part-field",
+                    ew_derive::part_fields::word_in(field.word),
+                    ew_derive::part_fields::word(field.group.word()),
+                    lacking.to_string(),
+                    rows.to_string()
+                ));
+            }
+            (d.key == "counted").then(|| text!("list-column-counted"))
+        };
         let lang: Option<LangTag> = lang.parse().ok();
         let words = |m: &MlText| text_in(m, lang.as_ref()).to_owned();
         // The columns the block prints, its own else its kind's, as `(key, width, heading)`.
@@ -159,6 +200,7 @@ impl Session {
                         String::new()
                     },
                     width: *width,
+                    note: note(def),
                 }),
             }
         }
@@ -170,6 +212,7 @@ impl Session {
                     shown: false,
                     heading: String::new(),
                     width: def.weight,
+                    note: note(def),
                 });
             }
         }

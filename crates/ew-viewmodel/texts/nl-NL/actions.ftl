@@ -483,6 +483,7 @@ action-toast-undo = De laatste bewerking ongedaan maken
 action-toast-dismiss = De notificatie sluiten
 action-jobs-show = Taken
 action-lists-parts = Stuklijst openen
+action-lists-order = Bestellijst openen
 action-lists-wires = Draadlijst openen
 action-lists-assembly = Montagelijsten openen
 action-lists-cut = Afkortlijst openen

@@ -46,6 +46,13 @@ pub fn part_kinds() -> Vec<String> {
     enum_words::<PartKind>()
 }
 
+/// Parts of the kind `kind` (as the `kind` field spells it) as a heading of many names them
+/// (`ew_derive::text::part_kind_plural`); `None` for a word that names no kind.
+pub fn part_kind_plural(kind: &str) -> Option<crate::Text> {
+    let kind: PartKind = serde_json::from_value(serde_json::Value::String(kind.to_owned())).ok()?;
+    Some(ew_derive::text::part_kind_plural(&kind))
+}
+
 /// One field's message: the strings key and its arguments (the shell words it).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct DraftMessage {

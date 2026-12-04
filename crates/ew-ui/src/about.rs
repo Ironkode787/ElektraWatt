@@ -634,7 +634,11 @@ fn form_fields(
     }
     // Save as macro's value-set table under the fields, the refusal under it.
     if let Some(table) = &form.table {
-        crate::value_table::show(ui, table, events);
+        let row = crate::value_table::show(ui, table, events);
+        // What the column under the pointer holds, and where the choice is kept (List columns…, doc 13 §3.7).
+        for line in shell.form_table_note(form, row) {
+            ui.label(crate::components::small_secondary(&t, &line));
+        }
     }
     // The refusal under the fields keeps the room it took while the form is open: when it goes (the field is changed),
     // the dialog keeps its height and no button moves under the pointer (Apply

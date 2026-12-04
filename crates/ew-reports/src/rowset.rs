@@ -155,6 +155,9 @@ pub struct ColumnDef {
     /// both print under where a page prints each end on a line of its own ([`crate::per_end`]); `None` for most
     /// columns.
     pub other_end: Option<(String, MlText)>,
+    /// The field of a part the column prints (`order_number`, a path of `ew_derive::part_fields`), which List
+    /// columns… names with its group in Parts and the rows that lack it (doc 13 §3.7); `None` for most columns.
+    pub part_field: Option<&'static str>,
 }
 
 /// The column of `columns` a key stored on a block names: the column of that key, else the column that names it among
@@ -180,7 +183,15 @@ impl ColumnDef {
             weight: ColumnDef::DEFAULT_WEIGHT,
             former: &[],
             other_end: None,
+            part_field: None,
         }
+    }
+
+    /// This column, which prints the part's field at `path` (`ew_derive::part_fields`).
+    #[must_use]
+    pub fn of_part(mut self, path: &'static str) -> ColumnDef {
+        self.part_field = Some(path);
+        self
     }
 
     /// The English label: the header of the CSV and XLSX tables (data, the same in every project).
@@ -652,4 +663,6 @@ pub enum LinkTarget {
     /// A device as placed on a panel layout page, its footprint there; the row that links to it is where that device's
     /// Follow reference on the layout goes back to (a legend list's row, doc 12 §5.4).
     Placement(Id<Placement>),
+    /// A part's Order number in Parts, where it is typed (a list's Order number cell, doc 13 §3.7).
+    PartField(Id<ew_schema::Part>),
 }

@@ -53,6 +53,9 @@ column-fitting-b = Fitting B
 column-folio = Folio
 column-folios = Folios
 column-for = For
+column-order-number = Order number
+column-gtin = GTIN
+column-counted = Counted from
 column-from = From
 column-from-end = From end
 column-from-marker = From marker
@@ -366,6 +369,8 @@ report-kind-assembly-list = Assembly lists
 report-kind-cut-list = Cut list
 report-kind-consumables = Consumables
 report-kind-hole-table = Hole table
+report-kind-order-list = Order list
+report-kind-order-list-words = order, purchase, buying list, bestellijst
 report-kind-sql = SQL query
 report-kind-unknown = Unknown kind
 
@@ -469,6 +474,89 @@ cell-carrier = { $kind ->
     } { $n }
 cell-list-comma = {", "}
 cell-list-and = {" and "}
+# What a row's quantity is counted from (doc 13 §3.7 "Counted from").
+cell-counted-join = {"; "}
+cell-counted-glands-of = { $count ->
+        [one] 1 cable that leaves { $cabinet }
+       *[other] { $count } cables that leave { $cabinet }
+    }
+cell-counted-plugs-of = { $count ->
+        [one] 1 end of the bus cable { $cable }
+       *[other] { $count } ends of the bus cable { $cable }
+    }
+cell-counted-stud-ends = { $count ->
+        [one] 1 wire end on a stud
+       *[other] { $count } wire ends on a stud
+    }
+cell-counted-tags = { $count ->
+        [one] 1 tag
+       *[other] { $count } tags
+    }
+cell-counted-tags-each = { $count ->
+        [one] 1 tag
+       *[other] { $count } tags
+    }, { $each } each
+cell-counted-per-piece = with { $parts }, per piece: { $units }
+cell-counted-per-metre = with { $parts }, per metre: { $units } m
+cell-counted-per-strip = with { $parts }, per strip: { $count ->
+        [one] 1 strip
+       *[other] { $count } strips
+    }
+cell-counted-per-rail-group = with { $parts }, per rail group: { $strips ->
+        [one] 1 strip
+       *[other] { $strips } strips
+    } + { $groups ->
+        [one] 1 group
+       *[other] { $groups } groups
+    }
+cell-counted-rail-group = per rail group: { $strips ->
+        [one] 1 strip
+       *[other] { $strips } strips
+    } + { $groups ->
+        [one] 1 group
+       *[other] { $groups } groups
+    }
+cell-counted-rails = { $count ->
+        [one] 1 rail, its length
+       *[other] { $count } rails, lengths summed
+    }
+cell-counted-ducts = { $count ->
+        [one] 1 duct, its length
+       *[other] { $count } ducts, lengths summed
+    }
+cell-counted-cable = length of { $cables }
+cell-counted-tubes = { $count ->
+        [one] 1 tube, its length
+       *[other] { $count } tubes, lengths summed
+    }
+cell-counted-glands = { $count ->
+        [one] 1 cable that leaves its cabinet
+       *[other] { $count } cables that leave their cabinet
+    }
+cell-counted-bridges-of = { $count ->
+        [one] 1 bridge
+       *[other] { $count } bridges
+    } of { $strip }
+cell-counted-bridges = { $count ->
+        [one] 1 bridge
+       *[other] { $count } bridges
+    }
+cell-counted-plugs = { $count ->
+        [one] 1 end of a bus cable
+       *[other] { $count } ends of bus cables
+    }
+cell-counted-wires = { $count ->
+        [one] 1 wire, its length
+       *[other] { $count } wires, lengths summed
+    }
+cell-counted-ends = { $count ->
+        [one] 1 wire end
+       *[other] { $count } wire ends
+    }
+cell-counted-twin-ends = { $count ->
+        [one] 1 clamp that takes two wires
+       *[other] { $count } clamps that take two wires
+    }
 cell-set-labels = { $p0 } { $p1 }
 # A twin ferrule's size, as the consumables print it ("2 × 0.75 mm²").
 cell-twin-size = 2 × { $p0 }

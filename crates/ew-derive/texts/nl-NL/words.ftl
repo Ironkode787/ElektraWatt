@@ -370,6 +370,24 @@ surface-seen-right = van rechts gezien
 surface-seen-above = van boven gezien, de deurkant onder
 surface-seen-below = van onderen gezien, de deurkant boven
 surface-caption = { $p0 }, { $p1 }
+# Parts of a kind as a heading of many names them: the list of Parts, the order list's headings (doc 13 §3.7).
+part-kind-device-plural = Apparaten
+part-kind-terminal-plural = Klemmen
+part-kind-cable-plural = Kabels
+part-kind-wire-plural = Draden
+part-kind-ferrule-plural = Adereindhulzen
+part-kind-marker-plural = Merkers
+part-kind-duct-plural = Kabelgoten
+part-kind-rail-plural = Rails
+part-kind-busbar-plural = Stroomrails
+part-kind-end-bracket-plural = Eindsteunen
+part-kind-enclosure-plural = Kasten
+part-kind-mounting-plate-plural = Montageplaten
+part-kind-tube-plural = Slangen
+part-kind-accessory-plural = Toebehoren
+part-kind-configured-plural = Samengestelde producten
+part-kind-gland-plural = Wartels
+part-kind-other-plural = Overige artikelen
 # The things on a face counted by their kind (doc 12-3d §12.6): "4 devices, 3 cable glands".
 thing-devices = { $count ->
         [one] 1 apparaat

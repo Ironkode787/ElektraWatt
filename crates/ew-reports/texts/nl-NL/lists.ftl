@@ -53,6 +53,9 @@ column-fitting-b = Koppeling B
 column-folio = Folio
 column-folios = Folio's
 column-for = Voor
+column-order-number = Bestelnummer
+column-gtin = GTIN
+column-counted = Geteld uit
 column-from = Van
 column-from-end = Afwerking van
 column-from-marker = Merker van
@@ -366,6 +369,8 @@ report-kind-assembly-list = Montagelijsten
 report-kind-cut-list = Afkortlijst
 report-kind-consumables = Verbruiksmaterialen
 report-kind-hole-table = Gatentabel
+report-kind-order-list = Bestellijst
+report-kind-order-list-words = bestellen, inkoop, inkooplijst, order list
 report-kind-sql = SQL-query
 report-kind-unknown = Onbekende soort
 
@@ -462,6 +467,89 @@ cell-carrier = { $kind ->
     } { $n }
 cell-list-comma = {", "}
 cell-list-and = {" en "}
+# What a row's quantity is counted from (doc 13 §3.7 "Counted from").
+cell-counted-join = {"; "}
+cell-counted-glands-of = { $count ->
+        [one] 1 kabel die { $cabinet } verlaat
+       *[other] { $count } kabels die { $cabinet } verlaten
+    }
+cell-counted-plugs-of = { $count ->
+        [one] 1 eind van de buskabel { $cable }
+       *[other] { $count } einden van de buskabel { $cable }
+    }
+cell-counted-stud-ends = { $count ->
+        [one] 1 draadeind op een tapeind
+       *[other] { $count } draadeinden op een tapeind
+    }
+cell-counted-tags = { $count ->
+        [one] 1 apparaat
+       *[other] { $count } apparaten
+    }
+cell-counted-tags-each = { $count ->
+        [one] 1 apparaat
+       *[other] { $count } apparaten
+    }, elk { $each }
+cell-counted-per-piece = bij { $parts }, per stuk: { $units }
+cell-counted-per-metre = bij { $parts }, per meter: { $units } m
+cell-counted-per-strip = bij { $parts }, per klemmenstrook: { $count ->
+        [one] 1 klemmenstrook
+       *[other] { $count } klemmenstroken
+    }
+cell-counted-per-rail-group = bij { $parts }, per railgroep: { $strips ->
+        [one] 1 klemmenstrook
+       *[other] { $strips } klemmenstroken
+    } + { $groups ->
+        [one] 1 groep
+       *[other] { $groups } groepen
+    }
+cell-counted-rail-group = per railgroep: { $strips ->
+        [one] 1 klemmenstrook
+       *[other] { $strips } klemmenstroken
+    } + { $groups ->
+        [one] 1 groep
+       *[other] { $groups } groepen
+    }
+cell-counted-rails = { $count ->
+        [one] 1 rail, zijn lengte
+       *[other] { $count } rails, lengtes opgeteld
+    }
+cell-counted-ducts = { $count ->
+        [one] 1 kabelgoot, zijn lengte
+       *[other] { $count } kabelgoten, lengtes opgeteld
+    }
+cell-counted-cable = lengte van { $cables }
+cell-counted-tubes = { $count ->
+        [one] 1 slang, zijn lengte
+       *[other] { $count } slangen, lengtes opgeteld
+    }
+cell-counted-glands = { $count ->
+        [one] 1 kabel die zijn kast verlaat
+       *[other] { $count } kabels die hun kast verlaten
+    }
+cell-counted-bridges-of = { $count ->
+        [one] 1 brug
+       *[other] { $count } bruggen
+    } van { $strip }
+cell-counted-bridges = { $count ->
+        [one] 1 brug
+       *[other] { $count } bruggen
+    }
+cell-counted-plugs = { $count ->
+        [one] 1 eind van een buskabel
+       *[other] { $count } einden van buskabels
+    }
+cell-counted-wires = { $count ->
+        [one] 1 draad, zijn lengte
+       *[other] { $count } draden, lengtes opgeteld
+    }
+cell-counted-ends = { $count ->
+        [one] 1 draadeind
+       *[other] { $count } draadeinden
+    }
+cell-counted-twin-ends = { $count ->
+        [one] 1 klem die twee draden neemt
+       *[other] { $count } klemmen die twee draden nemen
+    }
 cell-set-labels = { $p0 } { $p1 }
 cell-twin-size = 2 × { $p0 }
 cell-wires-count = { $count ->

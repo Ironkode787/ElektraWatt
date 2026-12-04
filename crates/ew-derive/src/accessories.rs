@@ -41,6 +41,9 @@ pub struct DerivedAccessory {
     pub with: Vec<Id<Part>>,
     /// Per what it counts.
     pub per: AccessoryPer,
+    /// What its rule counted (doc 13 §3.7 "Counted from"): the pieces or metres of the part it comes with (`unit`), the
+    /// strip (`strip`, one), a strip's end brackets (`rail_group`).
+    pub units: Dec3,
     /// What it is to a strip.
     pub kind: Option<AccessoryKind>,
     /// For a strip's `strip` accessory, the terminal it stands after; `None` for any other.
@@ -106,6 +109,7 @@ fn unit_accessories(
                 qty: a.qty.checked_mul(units).unwrap_or(Dec3(i64::MAX)),
                 with: vec![part],
                 per: AccessoryPer::Unit,
+                units,
                 kind: a.kind.clone(),
                 after: None,
             })
@@ -139,7 +143,10 @@ pub fn carrier_accessories(q: &Q, device: &Device, carriers: &[Id<Carrier>]) -> 
         let metres = crate::layout::metres_of_nm(crate::layout::carrier_length(q, *c).unwrap_or(0));
         for a in unit_accessories(q, part.copy, metres, &device.accessory_choices) {
             match out.iter_mut().find(|o| o.part == a.part && o.of == a.of) {
-                Some(o) => o.qty = Dec3(o.qty.0.saturating_add(a.qty.0)),
+                Some(o) => {
+                    o.qty = Dec3(o.qty.0.saturating_add(a.qty.0));
+                    o.units = Dec3(o.units.0.saturating_add(a.units.0));
+                }
                 None => out.push(a),
             }
         }
@@ -190,6 +197,7 @@ pub fn strip_accessories(q: &Q, strip: &Device) -> Vec<DerivedAccessory> {
                     qty: a.qty,
                     with,
                     per: AccessoryPer::Strip,
+                    units: Dec3::ONE,
                     kind: a.kind.clone(),
                     after: Some(t.id),
                 });
@@ -470,7 +478,10 @@ impl Query for PartAccessories {
                     if let Ok(part) = &g.part {
                         for a in unit_accessories(q, part.copy, Dec3::ONE, &dev.accessory_choices) {
                             match out.iter_mut().find(|o| o.part == a.part && o.of == a.of) {
-                                Some(o) => o.qty = Dec3(o.qty.0.saturating_add(a.qty.0)),
+                                Some(o) => {
+                                    o.qty = Dec3(o.qty.0.saturating_add(a.qty.0));
+                                    o.units = Dec3(o.units.0.saturating_add(a.units.0));
+                                }
                                 None => out.push(a),
                             }
                         }
@@ -494,6 +505,7 @@ impl Query for PartAccessories {
                     qty: qty.checked_mul(n).unwrap_or(Dec3(i64::MAX)),
                     with: vec![with],
                     per: AccessoryPer::RailGroup,
+                    units: n,
                     kind,
                     after: None,
                 });
@@ -505,6 +517,7 @@ impl Query for PartAccessories {
                     qty: n,
                     with: Vec::new(),
                     per: AccessoryPer::RailGroup,
+                    units: n,
                     kind: Some(AccessoryKind::EndClamp),
                     after: None,
                 });

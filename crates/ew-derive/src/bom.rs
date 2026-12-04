@@ -77,6 +77,41 @@ pub enum LineSource {
     Gland,
 }
 
+/// What a part line's quantity is counted from (doc 13 §3.7 "Counted from"): a fact the lists word.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Counted {
+    /// Pieces of the device that names the part: a part use, an order code, a strip's accessory added by hand, a
+    /// closure, a fitting.
+    PerDevice,
+    /// What parts bring with them: the parts it comes with, per what, and what the rule counted (the pieces or metres of
+    /// the part, the strip, the strip's end brackets).
+    Brought {
+        /// The parts it comes with.
+        with: Vec<Id<Part>>,
+        /// Per what.
+        per: AccessoryPer,
+        /// What the rule counted.
+        units: Dec3,
+    },
+    /// Rails (`rails`) or ducts of one part, their lengths summed: how many.
+    Carriers {
+        /// Rails, else ducts.
+        rails: bool,
+        /// How many.
+        n: usize,
+    },
+    /// The length of the device, a cable.
+    CableLength,
+    /// The length of a tube.
+    Tube,
+    /// A cable's gland where it enters the cabinet of this layout space.
+    Gland(Id<ew_schema::LayoutSpace>),
+    /// A bridge of the strip.
+    Bridge,
+    /// A plug at an end of this bus cable (`None`: a bus line without a cable).
+    Plug(Option<Id<Device>>),
+}
+
 /// One part line of one device.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PartLine {
@@ -95,6 +130,8 @@ pub struct PartLine {
     /// The line counts metres of a piece whose length is not known (a cable without a length, a tube without one): its
     /// quantity holds none of it, and the lists say "length missing" for it, as the cut list does.
     pub length_missing: bool,
+    /// What its quantity is counted from.
+    pub counted: Counted,
 }
 
 impl PartLine {
@@ -163,7 +200,7 @@ impl Query for DevicePartLines {
         }
         let parts = q.parts();
         let mut lines = Vec::new();
-        let mut push = |part: &PartRef, qty: Dec3, source: LineSource, length_missing: bool| {
+        let mut push = |part: &PartRef, qty: Dec3, source: LineSource, length_missing: bool, counted: Counted| {
             if let Some(copy) = parts.get(part.copy) {
                 lines.push(PartLine {
                     device: *key,
@@ -173,6 +210,7 @@ impl Query for DevicePartLines {
                     source,
                     configured: copy.item.kind == PartKind::Configured,
                     length_missing,
+                    counted,
                 });
             }
         };
@@ -202,12 +240,17 @@ impl Query for DevicePartLines {
                 (Some((at, count)), _) if *at == i => {
                     let n = i64::try_from(*count).unwrap_or(i64::MAX);
                     let qty = Dec3::from_int(n).unwrap_or(Dec3(i64::MAX));
-                    push(&u.part, qty, LineSource::GroupAccessory, false);
+                    let counted = Counted::Brought {
+                        with: Vec::new(),
+                        per: AccessoryPer::RailGroup,
+                        units: qty,
+                    };
+                    push(&u.part, qty, LineSource::GroupAccessory, false, counted);
                 }
                 (_, Some((metres, missing))) if i == 0 && by_metre => {
-                    push(&u.part, metres, LineSource::Device, missing);
+                    push(&u.part, metres, LineSource::Device, missing, Counted::CableLength);
                 }
-                _ => push(&u.part, u.qty, LineSource::Device, false),
+                _ => push(&u.part, u.qty, LineSource::Device, false, Counted::PerDevice),
             }
         }
         // A cable's glands, one where it enters each cabinet.
@@ -222,7 +265,7 @@ impl Query for DevicePartLines {
                     .filter(|g| g.cable == *key)
                 {
                     if let Ok(part) = &g.part {
-                        push(part, Dec3::ONE, LineSource::Gland, false);
+                        push(part, Dec3::ONE, LineSource::Gland, false, Counted::Gland(s));
                     }
                 }
             }
@@ -237,16 +280,20 @@ impl Query for DevicePartLines {
                 if is_end_clamp && promoted_bracket_part == Some(a.part.copy) {
                     continue;
                 }
-                push(&a.part, Dec3::ONE, LineSource::StripAccessory, false);
+                push(&a.part, Dec3::ONE, LineSource::StripAccessory, false, Counted::PerDevice);
             }
             for g in q.get::<StripBridges>(*key).iter() {
                 if let Some(part) = &g.part {
-                    push(part, Dec3::ONE, LineSource::Bridge, false);
+                    push(part, Dec3::ONE, LineSource::Bridge, false, Counted::Bridge);
                 }
             }
         }
         for g in carrier_groups(q, *key) {
-            push(&g.part, metres_of_nm(g.nm), LineSource::Carrier, false);
+            let counted = Counted::Carriers {
+                rails: g.rails,
+                n: g.n,
+            };
+            push(&g.part, metres_of_nm(g.nm), LineSource::Carrier, false, counted);
         }
         let mut functions: Vec<Id<ew_schema::Function>> = q.idx().functions_of_device(*key).collect();
         functions.sort();
@@ -254,7 +301,7 @@ impl Query for DevicePartLines {
             if let Some(func) = q.functions().get(f) {
                 for o in &func.cp_overrides {
                     if let Some(part) = o.closure.as_ref().and_then(|c| c.part.as_ref()) {
-                        push(part, Dec3::ONE, LineSource::Closure, false);
+                        push(part, Dec3::ONE, LineSource::Closure, false, Counted::PerDevice);
                     }
                 }
             }
@@ -270,6 +317,7 @@ impl Query for DevicePartLines {
                     metres.unwrap_or(Dec3::ZERO),
                     LineSource::Tube,
                     metres.is_none(),
+                    Counted::Tube,
                 );
             }
         }
@@ -278,7 +326,7 @@ impl Query for DevicePartLines {
                 if end.device == Some(*key)
                     && let Some(f) = end.fitting
                 {
-                    push(&PartRef::new(f), Dec3::ONE, LineSource::Fitting, false);
+                    push(&PartRef::new(f), Dec3::ONE, LineSource::Fitting, false, Counted::PerDevice);
                 }
             }
             // A tee: owned by the owner of the lowest tube at the junction that has one.
@@ -295,7 +343,7 @@ impl Query for DevicePartLines {
                     if lowest == Some(r.id)
                         && let Some(tee) = q.junctions().get(j).and_then(|x| x.fitting.clone())
                     {
-                        push(&tee, Dec3::ONE, LineSource::Fitting, false);
+                        push(&tee, Dec3::ONE, LineSource::Fitting, false, Counted::PerDevice);
                     }
                 }
             }
@@ -317,7 +365,7 @@ impl Query for DevicePartLines {
                             && (here || end_device(q, end).is_none())
                             && plug_owner(q, conn, end) == Some(*key)
                         {
-                            push(&p.part, Dec3::ONE, LineSource::Plug, false);
+                            push(&p.part, Dec3::ONE, LineSource::Plug, false, Counted::Plug(line.cable));
                         }
                     }
                 }
@@ -343,14 +391,19 @@ impl Query for DevicePartLines {
                     if let Some(p) = plug
                         && end_device(q, end).is_none()
                     {
-                        push(&p.part, Dec3::ONE, LineSource::Plug, false);
+                        push(&p.part, Dec3::ONE, LineSource::Plug, false, Counted::Plug(line.cable));
                     }
                 }
             }
         }
         for a in part_accessories.iter() {
             let rail_group = a.per == AccessoryPer::RailGroup;
-            push(&a.part, a.qty, LineSource::Accessory { rail_group }, false);
+            let counted = Counted::Brought {
+                with: a.with.clone(),
+                per: a.per.clone(),
+                units: a.units,
+            };
+            push(&a.part, a.qty, LineSource::Accessory { rail_group }, false, counted);
         }
         Arc::new(lines)
     }
@@ -410,6 +463,9 @@ struct CarrierGroup {
     nm: i128,
     /// The surfaces those carriers are on.
     surfaces: BTreeSet<Id<MountingSurface>>,
+    /// Whether they are rails (else ducts), and how many.
+    rails: bool,
+    n: usize,
 }
 
 /// The mounting surfaces of the enclosures whose device is `device`, in ID order.
@@ -438,7 +494,8 @@ fn carrier_groups(q: &Q, device: Id<Device>) -> Vec<CarrierGroup> {
     let mut groups: Vec<CarrierGroup> = Vec::new();
     for surface in enclosure_surfaces(q, device) {
         for c in carriers_in_order(q, surface) {
-            let Some(part) = carriers.get(c).and_then(|rec| rec.part.clone()) else {
+            let Some(rec) = carriers.get(c) else { continue };
+            let Some(part) = rec.part.clone() else {
                 continue;
             };
             let nm = carrier_length(q, c).unwrap_or(0);
@@ -449,11 +506,14 @@ fn carrier_groups(q: &Q, device: Id<Device>) -> Vec<CarrierGroup> {
                 Some(g) => {
                     g.nm = g.nm.saturating_add(nm);
                     g.surfaces.insert(surface);
+                    g.n += 1;
                 }
                 None => groups.push(CarrierGroup {
                     part,
                     nm,
                     surfaces: BTreeSet::from([surface]),
+                    rails: rec.kind == ew_schema::CarrierKind::Rail,
+                    n: 1,
                 }),
             }
         }
@@ -595,6 +655,166 @@ pub struct BomRow {
     /// panel-layout pages whose surface view shows its surface, in page order,
     /// without repeats. An accessory a part brings prints the pages of the line of that part ([`page_lines`]).
     pub pages: Vec<PageRef>,
+    /// What its quantity is counted from, one fact per way its lines are counted, in the order they first come
+    /// (doc 13 §3.7).
+    pub counted: Vec<CountedFrom>,
+}
+
+/// What a row's quantity is counted from (doc 13 §3.7 "Counted from"): its lines' [`Counted`] facts summed per way.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum CountedFrom {
+    /// One or more per device that names the part: the devices, and the pieces each where they agree and are not one.
+    Tags {
+        /// How many devices.
+        tags: usize,
+        /// The pieces each.
+        each: Option<Dec3>,
+    },
+    /// What parts bring with them: the parts, per what, what the rule counted summed, and the devices (strips) counted.
+    Brought {
+        /// The parts it comes with.
+        with: Vec<Id<Part>>,
+        /// Per what.
+        per: AccessoryPer,
+        /// What the rule counted, summed: pieces or metres, strips, end brackets.
+        units: Dec3,
+        /// The devices of the lines (a rail group's strips).
+        devices: usize,
+    },
+    /// Rails or ducts of one part, lengths summed.
+    Carriers {
+        /// Rails, else ducts.
+        rails: bool,
+        /// How many.
+        n: usize,
+    },
+    /// The lengths of these cables.
+    CableLength {
+        /// The cables.
+        cables: Vec<Id<Device>>,
+    },
+    /// Tubes, lengths summed.
+    Tubes {
+        /// How many.
+        n: usize,
+    },
+    /// A gland for each cable that leaves a cabinet.
+    Glands {
+        /// How many cables.
+        cables: usize,
+        /// The layout spaces of the cabinets they leave.
+        spaces: Vec<Id<ew_schema::LayoutSpace>>,
+    },
+    /// Bridges of strips.
+    Bridges {
+        /// How many.
+        n: usize,
+        /// The strips.
+        strips: Vec<Id<Device>>,
+    },
+    /// Plugs at bus cable ends.
+    Plugs {
+        /// How many ends.
+        n: usize,
+        /// The bus cables.
+        cables: Vec<Id<Device>>,
+    },
+}
+
+/// Sums a line's [`Counted`] fact into a row's facts.
+fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLine) {
+    let d = line.device;
+    let same = |f: &CountedFrom| match (f, &line.counted) {
+        (CountedFrom::Tags { .. }, Counted::PerDevice)
+        | (CountedFrom::CableLength { .. }, Counted::CableLength)
+        | (CountedFrom::Tubes { .. }, Counted::Tube)
+        | (CountedFrom::Glands { .. }, Counted::Gland(_))
+        | (CountedFrom::Bridges { .. }, Counted::Bridge)
+        | (CountedFrom::Plugs { .. }, Counted::Plug(_)) => true,
+        // One rule of one kind is one phrase, whatever part brings it (a strip's end plate named by two terminals).
+        (CountedFrom::Brought { per, .. }, Counted::Brought { per: p, .. }) => per == p,
+        (CountedFrom::Carriers { rails, .. }, Counted::Carriers { rails: r, .. }) => rails == r,
+        _ => false,
+    };
+    let at = match out.iter().position(|(f, _)| same(f)) {
+        Some(i) => i,
+        None => {
+            let first = match &line.counted {
+                Counted::PerDevice => CountedFrom::Tags { tags: 0, each: Some(line.qty) },
+                Counted::Brought { per, .. } => CountedFrom::Brought {
+                    with: Vec::new(),
+                    per: per.clone(),
+                    units: Dec3::ZERO,
+                    devices: 0,
+                },
+                Counted::Carriers { rails, .. } => CountedFrom::Carriers { rails: *rails, n: 0 },
+                Counted::CableLength => CountedFrom::CableLength { cables: Vec::new() },
+                Counted::Tube => CountedFrom::Tubes { n: 0 },
+                Counted::Gland(_) => CountedFrom::Glands {
+                    cables: 0,
+                    spaces: Vec::new(),
+                },
+                Counted::Bridge => CountedFrom::Bridges { n: 0, strips: Vec::new() },
+                Counted::Plug(_) => CountedFrom::Plugs {
+                    n: 0,
+                    cables: Vec::new(),
+                },
+            };
+            out.push((first, BTreeSet::new()));
+            out.len() - 1
+        }
+    };
+    let (fact, devices) = &mut out[at];
+    let new_device = devices.insert(d);
+    match (fact, &line.counted) {
+        (CountedFrom::Tags { tags, each }, _) => {
+            if new_device {
+                *tags += 1;
+            }
+            if *each != Some(line.qty) {
+                *each = None;
+            }
+        }
+        (CountedFrom::Brought { with, units, devices: n, .. }, Counted::Brought { with: w, units: u, .. }) => {
+            for p in w {
+                if !with.contains(p) {
+                    with.push(*p);
+                }
+            }
+            *units = Dec3(units.0.saturating_add(u.0));
+            if new_device {
+                *n += 1;
+            }
+        }
+        (CountedFrom::Carriers { n, .. }, Counted::Carriers { n: m, .. }) => *n += m,
+        (CountedFrom::CableLength { cables }, _) => {
+            if new_device {
+                cables.push(d);
+            }
+        }
+        (CountedFrom::Tubes { n }, _) => *n += 1,
+        (CountedFrom::Glands { cables, spaces }, Counted::Gland(s)) => {
+            *cables += 1;
+            if !spaces.contains(s) {
+                spaces.push(*s);
+            }
+        }
+        (CountedFrom::Plugs { n, cables }, Counted::Plug(c)) => {
+            *n += 1;
+            if let Some(c) = c
+                && !cables.contains(c)
+            {
+                cables.push(*c);
+            }
+        }
+        (CountedFrom::Bridges { n, strips }, _) => {
+            *n += 1;
+            if new_device {
+                strips.push(d);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// `bom_rows(mode)`: the bill of materials.
@@ -677,6 +897,7 @@ impl Query for BomRows {
                 }
             }
             e.covers.extend(l.covers.iter().copied());
+            count_into(&mut e.counted, &l.line);
             if l.line.source == LineSource::Plug {
                 e.line_pages.extend(plug_pages(q, l.line.device, l.line.part));
             }
@@ -701,6 +922,7 @@ impl Query for BomRows {
                 covers,
                 surfaces,
                 line_pages,
+                counted,
             },
         ) in acc
         {
@@ -755,6 +977,17 @@ impl Query for BomRows {
                     devices,
                     pages,
                     key: k,
+                    counted: counted
+                        .into_iter()
+                        .map(|(mut f, _)| {
+                            if let CountedFrom::Tags { each, .. } = &mut f
+                                && *each == Some(Dec3::ONE)
+                            {
+                                *each = None;
+                            }
+                            f
+                        })
+                        .collect(),
                 },
             ));
         }
@@ -791,6 +1024,8 @@ struct Acc {
     surfaces: BTreeSet<Id<MountingSurface>>,
     /// The pages of the bus lines whose plugs at an end of no device the row counts: their place.
     line_pages: BTreeSet<Id<Page>>,
+    /// What the quantity is counted from, with the devices each fact counted.
+    counted: Vec<(CountedFrom, BTreeSet<Id<Device>>)>,
 }
 
 /// The pages of the bus lines with a plug of part `part` at an end of no device that `device` counts
@@ -1070,6 +1305,7 @@ fn assembly_lines(q: &Q) -> (Vec<Line>, BTreeSet<Id<Device>>) {
                     source: LineSource::AssemblyConfig,
                     configured: true,
                     length_missing: false,
+                    counted: Counted::PerDevice,
                 },
                 covers: covers.clone(),
             });

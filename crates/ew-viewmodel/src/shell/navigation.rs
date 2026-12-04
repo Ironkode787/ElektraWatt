@@ -1440,6 +1440,34 @@ impl ShellModel {
         }
     }
 
+    /// `lists.order` (Output ▸ Order list, doc 13 §3.7): opens the project's order list as [`Self::act_open_list`] opens
+    /// a list; where parts of it have no order number, a toast says how many and that they are ordered by their part
+    /// number, with Parts, where the number is typed (each Order number cell opens its part's field there).
+    pub(crate) fn act_lists_order(&mut self) -> Outcome {
+        let out = self.act_open_list("order_list");
+        if out != Outcome::Done {
+            return out;
+        }
+        let lacking = self
+            .list_folio(&["order_list"])
+            .zip(self.project_session())
+            .and_then(|(folio, s)| {
+                let q = s.query();
+                let id = ew_api::output::find_block(&q, &folio).ok()?.0;
+                s.order_numbers_lacking(id.as_uuid())
+            });
+        if let Some((none, all)) = lacking.filter(|(none, _)| *none > 0) {
+            let text = strings::format(
+                key!("toast-order-numbers-lacking"),
+                &[&none.to_string(), &all.to_string()],
+            );
+            let parts = self.session_offer("parts", key!("action-parts-open"), vec![("parts.open", Value::Null)]);
+            self.notes
+                .push(crate::notifications::Note::of("edit", vec![text]).offering([parts]));
+        }
+        Outcome::Done
+    }
+
     /// Shows the list page `folio` as the opening of a list does: in the focused group, fitted, its row selected in the
     /// page tree and an earlier export's toast dismissed, so its effect is in view.
     pub(super) fn open_list(&mut self, folio: &str) -> Outcome {

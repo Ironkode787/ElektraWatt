@@ -393,6 +393,11 @@
           "const": "hole_table",
           "description": "Hole table: every hole of every surface, numbered left to right (doc 13 §9.2, FR-MFG-029).",
           "type": "string"
+        },
+        {
+          "const": "order_list",
+          "description": "Order list: every part of the job once, with its order number and what its quantity is counted from (doc 13\n§3.7, FR-REP-025).",
+          "type": "string"
         }
       ]
     },

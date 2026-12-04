@@ -111,6 +111,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `report_block.columns` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_report_block_columns` `crates/ew-viewmodel/src/shell/list_look.rs` | `action-report-block-columns`, `field-help-report-block-columns-item-key`, `field-report-block-columns-item-key`, `form-hint-report-block-columns-caption`, `form-hint-report-block-columns-legend` |
 | `report_block.rows` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_report_block_rows` `crates/ew-viewmodel/src/shell/list_look.rs` | `action-report-block-rows` |
 | `lists.parts` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_lists_parts` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-lists-parts`, `bar-lists-parts` |
+| `lists.order` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_lists_order` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-lists-order`, `bar-lists-order` |
 | `lists.wires` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_open_list` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-lists-wires`, `bar-lists-wires` |
 | `lists.assembly` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_open_list` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-lists-assembly`, `bar-lists-assembly` |
 | `lists.cut` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_open_list` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-lists-cut`, `bar-lists-cut` |
@@ -208,6 +209,8 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `tool.place_glands` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_place_glands` `crates/ew-viewmodel/src/shell/features.rs` | `action-tool-place-glands` |
 | `layout.next` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_step` `crates/ew-viewmodel/src/shell/layout.rs` | `action-layout-next` |
 | `layout.previous` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_step` `crates/ew-viewmodel/src/shell/layout.rs` | `action-layout-previous` |
+| `layout.place_next` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_place_next` `crates/ew-viewmodel/src/shell/layout.rs` | `action-layout-place-next` |
+| `layout.measure` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_measure` `crates/ew-viewmodel/src/shell/layout.rs` | `action-layout-measure`, `layout-measure-unread` |
 | `layout.nudge` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_nudge` `crates/ew-viewmodel/src/shell/layout.rs` | `action-layout-nudge` |
 | `layout.rotate` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_turn` `crates/ew-viewmodel/src/shell/layout.rs` | `action-layout-rotate` |
 | `layout.flip` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_turn` `crates/ew-viewmodel/src/shell/layout.rs` | `action-layout-flip` |

@@ -269,6 +269,7 @@ fn row_links(q: &Q, r: &Row) -> Vec<TableLink> {
                 LinkTarget::Placement(p) => crate::output::panel::placement_page(q, p)
                     .filter(|page| order.position(PageRef::Drawn(*page)).is_some())
                     .map(|_| Destination::Placement(p.as_uuid())),
+                LinkTarget::PartField(p) => q.parts().get(p).map(|_| Destination::Part(p.as_uuid())),
             }?;
             let span = match l.item {
                 None => None,

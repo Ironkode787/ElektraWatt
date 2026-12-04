@@ -1377,6 +1377,13 @@ impl ShellModel {
 
     /// Follows the focused canvas's link to `dest` (the first in reading order).
     fn follow_dest(&mut self, dest: Destination) -> Outcome {
+        // An Order number cell opens Parts at the part's Order number, where it is typed (doc 13 §3.7).
+        if let Destination::Part(part) = dest {
+            return self.dispatch(
+                "parts.open",
+                &serde_json::json!({ "part": format!("id:{part}"), "field": "order_number" }),
+            );
+        }
         let Some(g) = self.area.as_ref().map(|a| a.focused) else {
             return Outcome::Done;
         };

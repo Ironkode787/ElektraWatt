@@ -56,9 +56,11 @@ as well.
 the cabinet is made of, by device. The fitter reads the consumables: what the wires take. The person who buys needs
 neither as it is: he wants every part of the job once, with the number he orders it by and, where a count is not
 plain, what it is counted from. That is the order list (list kind `order_list`), a list of its own and no second
-count: its rows are the parts list's rows (`BomRows`, the components; [09](09-reports-forms.md) §2.4) followed by the
-consumables' rows (`consumable_rows`, §3.6) under their headings Wire, Ferrules and lugs, and Markers, numbered
-through. A project gets it when a person asks for it, as it gets a workshop list; it is no member of the package,
+count: its rows are the parts list's rows (`BomRows`, the components; [09](09-reports-forms.md) §2.4) under a heading
+per kind of part (the kinds Parts groups by, each heading in Parts' words for the kind, the kinds in the order their
+first part comes in the parts list), followed by the consumables' rows (`consumable_rows`, §3.6) under their headings
+Wire, Ferrules and lugs, and Markers, numbered through. The Category column repeats a row's heading, so that the list's
+file sorts and filters by it. A project gets it when a person asks for it, as it gets a workshop list; it is no member of the package,
 which is the workshop's ([13-package](13-package.md) §8.2).
 
 | Column | Holds | Printed |
@@ -68,8 +70,9 @@ which is the workshop's ([13-package](13-package.md) §8.2).
 | Order number | the part's order number, its variant's where the variant has its own; empty where the part has none | yes |
 | Manufacturer, Part number, Description | as the parts list prints them | yes |
 | Counted from | what the quantity is counted from (below) | yes |
+| Category | the heading the row stands under: a kind of part, Wire, Ferrules and lugs, Markers | yes |
 | Type, GTIN | the part's type and its GTIN | when ticked |
-| Tags, Folios | as the parts list prints them; for a consumable what it is for, as the consumables' For says | when ticked |
+| Tags, Folios | as the parts list prints them; empty for a consumable | when ticked |
 
 **Counted from** answers "why this many" in the row itself, where the rule stood only on the part's sheet. It is a
 text with arguments, one phrase for each way the row's lines are counted, joined where a row has several:
@@ -83,14 +86,15 @@ text with arguments, one phrase for each way the row's lines are counted, joined
 | the lengths of rails or ducts of one part | how many, summed | "2 rails, lengths summed" |
 | a cable's length, a tube's | the cable, or the tubes summed | "length of -101W1"; "11 tubes, lengths summed" |
 | a gland for each cable that leaves the cabinet | the cables counted | "2 cables that leave +CAB" |
+| ferrules and lugs | the ends; a lug's ends on a stud | "50 wire ends"; "5 wire ends on a stud" |
 | a bridge, a plug at a bus cable's end | what was counted | "2 bridges of -X1021"; "2 ends of the bus cable -105W1" |
 | the wires of one wire part | the wires, summed | "14 wires, lengths summed" |
 | ferrules and lugs | the ends | "50 wire ends"; "10 clamps that take two wires" |
 | markers | the labels by their set | "90 wire markers, 22 tube markers" |
 
 **A part without an order number** prints an empty cell, and the row is ordered by its part number. The window says
-how many rows that is when the list is opened by its button, "60 of the 61 parts have no order number", with Show
-them in Parts; on the page the cell, empty or not, follows to the part's Order number in Parts, where it is typed
+how many rows that is when the list is opened by its button, "60 of the 61 parts have no order number", with Parts;
+on the page the cell, empty or not, follows to the part's Order number in Parts, where it is typed
 (the sheet's Identity group, for a part of every kind). The generic starter parts carry none, and a starter part is
 never changed: he makes his own from it and types the number there.
 

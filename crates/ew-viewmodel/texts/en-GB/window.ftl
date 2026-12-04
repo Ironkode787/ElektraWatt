@@ -99,6 +99,7 @@ pane-page-view = Page view
 # The property grid.
 pane-properties = Properties
 bar-lists-parts = Parts list
+bar-lists-order = Order list
 bar-lists-wires = Wire list
 bar-package = Package
 bar-lists-assembly = Assembly lists

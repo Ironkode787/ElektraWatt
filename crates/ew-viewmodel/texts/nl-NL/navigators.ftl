@@ -292,5 +292,6 @@ list-columns-print = Afdrukken
 list-columns-heading = Kop
 list-columns-width = Breedte
 list-columns-order = Volgorde
+list-columns-kept = De keuze blijft bij deze lijst, en Lijst exporteren… schrijft dezelfde kolommen; de lijsten van een bedrijfsstandaard geven elk nieuw project de hunne.
 list-rows-table = Rijen die het model niet heeft, opgenomen bij de eigen rijen van de lijst; lege rijen vallen weg
 list-rows-row = Rij

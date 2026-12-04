@@ -69,7 +69,8 @@ impl PageId {
             | Destination::Representation(u)
             | Destination::Cp(u)
             | Destination::Placement(u)
-            | Destination::LegendRow(u) => u.to_string(),
+            | Destination::LegendRow(u)
+            | Destination::Part(u) => u.to_string(),
         }
     }
 }

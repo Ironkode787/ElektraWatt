@@ -136,6 +136,23 @@ impl ShellModel {
         session.block_look(self.selected_legend().filter(|_| legend)?, lang)
     }
 
+    /// The lines under the table of the open form `form` (doc 13 §3.7): of List columns…, what the column of row `row`
+    /// (the row under the pointer) holds where its heading does not say it all, then where the choice is kept; empty
+    /// for another form.
+    pub fn form_table_note(&self, form: &FormDialog, row: Option<usize>) -> Vec<String> {
+        if form.action != COLUMNS {
+            return Vec::new();
+        }
+        let Some(look) = self.list_on_show(true) else {
+            return Vec::new();
+        };
+        row.and_then(|i| look.columns.get(i)?.note.as_ref())
+            .map(strings::render)
+            .into_iter()
+            .chain([strings::text(key!("list-columns-kept")).to_owned()])
+            .collect()
+    }
+
     /// `edits` in one `fields.set_many`, then `toast`; a failure stays in the form of `action`.
     fn commit_look(&mut self, action: &str, edits: Vec<Value>, toast: String) -> Outcome {
         if !edits.is_empty() {

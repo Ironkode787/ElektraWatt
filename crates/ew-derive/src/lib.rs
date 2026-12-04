@@ -128,7 +128,7 @@ pub use assembly::{
     AssemblyBreakMarks, BreakSide, assembly_members, device_descendants, order_code_part, order_code_text,
     overview_rep, overview_start_page,
 };
-pub use bom::{BomMode, BomRow, BomRows, DevicePartLines, LineSource, PartLine};
+pub use bom::{BomMode, BomRow, BomRows, Counted, CountedFrom, DevicePartLines, LineSource, PartLine};
 pub use cell::{
     Cell, CellOf, FrameGridOf, FrameSettings, FrameSettingsValue, RepAnchorCell, anchor_point,
     anchor_point_of, cell_in_grid, column_label, default_frame_grid, frame_form_from_settings, frame_form_of,

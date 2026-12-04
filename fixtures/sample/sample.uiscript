@@ -1028,5 +1028,6 @@
 {"action":"props.set","params":{"row":"placement/derived.centre_x","value":"170.2"}}
 {"action":"props.set","params":{"row":"placement/derived.centre_y","value":"620"}}
 {"action":"ui.dismiss","params":{}}
+{"action":"report_block.new","params":{"kind":"order_list","folio":"915"}}
 {"action":"file.save","params":{}}
 {"action":"app.quit","params":{}}

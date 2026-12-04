@@ -349,7 +349,9 @@ fn the_bom_presets_are_the_committed_files() {
         texts.push(text);
     }
     let nl = &texts[0];
-    assert!(nl.starts_with("\u{feff}id;Pos;Qty;Unit;Manufacturer;Part number;Description;Tags;Folios\r\n"));
+    assert!(nl.starts_with(
+        "\u{feff}id;Pos;Qty;Unit;Manufacturer;Part number;Description;Tags;Folios;Order number;Type;GTIN;Counted from\r\n"
+    ));
     assert!(nl.contains(";0,94;m;") && nl.contains(";0,47;m;"), "{nl}");
     assert!(texts[1].starts_with("\u{feff}id,Pos,Qty,") && texts[1].contains(",0.94,m,"));
     assert!(texts[2].starts_with("id,Pos,Qty,") && texts[2].ends_with("\r\n"));

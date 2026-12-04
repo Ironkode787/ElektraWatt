@@ -91,8 +91,8 @@ fn cell(ui: &mut Ui, t: &Tokens, width: f32, text: &mut String, name: &str, hint
     edit.changed()
 }
 
-/// Paints `table` under a form's fields and pushes its edits.
-pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) {
+/// Paints `table` under a form's fields and pushes its edits; the row under the pointer, if any.
+pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> Option<usize> {
     let t = components::tokens(ui);
     ui.add_space(t.space_4);
     ui.label(crate::components::body_strong(
@@ -104,8 +104,9 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) {
             &t,
             strings::text(key!("form-value-sets-none")),
         ));
-        return;
+        return None;
     }
+    let mut hovered = None;
     // A table of ticks only (Drilling…'s surfaces) gives its tick columns their header's width and the first column the
     // rest, so that a row's long words do not run under a tick.
     let ticks_only = table.columns.iter().all(|(_, ty)| ty == TICK);
@@ -292,6 +293,9 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) {
                     },
                 );
                 let rect = r.response.rect;
+                if ui.rect_contains_pointer(rect) {
+                    hovered = Some(i);
+                }
                 ui.painter().hline(
                     egui::Rangef::new(rect.left(), rect.left() + total),
                     rect.bottom() - 0.5,
@@ -308,7 +312,7 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) {
             );
         });
     if table.fixed {
-        return;
+        return hovered;
     }
     ui.add_space(t.space_2);
     if components::button_with_icon(
@@ -323,6 +327,7 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) {
     {
         events.push(Event::FormTableAdd);
     }
+    hovered
 }
 
 #[cfg(test)]

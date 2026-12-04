@@ -508,7 +508,7 @@ part-feature-coil-check = Spoelcontrole
 ## Wat een lezer doet zonder het veld, of waarvoor het veld is
 
 part-says-identity = De stuklijst kan het artikel pas noemen als het { $p0 } heeft.
-part-says-printed-list = Afgedrukt in de stuklijst.
+part-says-printed-list = Afgedrukt in de stuklijst en de bestellijst waar die kolom gekozen is.
 part-says-kind = Bepaalt wat het blad vraagt en waar het artikel wordt aangeboden.
 part-says-category = Waar het artikel staat als een artikel wordt gekozen.
 part-says-key = Vindt het artikel op zijn sleutel.

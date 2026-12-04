@@ -25,8 +25,8 @@ const EXCLUDED: &[(&str, &str)] = &[
         "the per-strip and per-device blocks: their selection names project records (908's names its station)",
     ),
     (
-        "report blocks 912 to 914",
-        "the workshop lists the sample shows; a new project makes them from Output ▸ Workshop when the shop needs them",
+        "report blocks 912 to 915",
+        "the workshop lists and the order list the sample shows; a new project makes them from Output ▸ Workshop and Output ▸ Order list when the shop needs them",
     ),
     (
         "the legend list of a layout page",
@@ -151,7 +151,7 @@ fn conventions(dir: &Path, page_types: &BTreeSet<String>) -> Vec<(String, Value)
         .filter(|b| b["$k"] == "report_block")
         .filter(|b| {
             let folio = b["first_folio"].as_u64().unwrap_or(0);
-            !(903..=905).contains(&folio) && !(912..=914).contains(&folio)
+            !(903..=905).contains(&folio) && !(912..=915).contains(&folio)
         })
         .filter(|b| b.get("layout_page").is_none())
         .filter(|b| b["source"]["kind"] != "hole_table")

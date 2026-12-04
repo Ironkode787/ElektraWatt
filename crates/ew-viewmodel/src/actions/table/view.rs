@@ -340,6 +340,21 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_lists_parts(),
         ),
     ),
+    // Output ▸ Order list, beside Parts list, opens the project's order list, else Report block… on that kind (doc 13
+    // §3.7), and says how many of its parts have no order number.
+    placed(
+        place(Group::Lists, 2, CommandSize::Large, Some(key!("bar-lists-order"))),
+        "clipboard-list",
+        act(
+            "lists.order",
+            View,
+            Menu::Output,
+            &[],
+            project_open,
+            None,
+            |s, _| s.act_lists_order(),
+        ),
+    ),
     // Output ▸ Workshop ▸ Wire list, Assembly lists, Cut list and Consumables open the first page of the project's list
     // of that kind, else Report block… on that kind (doc 13 §12, 13-workshop-lists). The wire list is the fitter's
     // first sheet and stands large; a group holds at most two large commands.

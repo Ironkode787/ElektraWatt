@@ -1074,12 +1074,27 @@ fn a_glands_locknut_stands_under_it_and_on_its_pages() {
         "the gland's page lists its locknut: {legend:#?}"
     );
     let summary = lines(&s, "parts_summary");
+    // The Folios cell by its heading: the offered columns follow it.
+    let at = summary[0]
+        .split(',')
+        .position(|h| h == "Folios")
+        .expect("a Folios column");
     let folios = |number: &str| {
         let row = summary
             .iter()
             .find(|l| l.contains(&format!(",{number},")))
             .unwrap_or_else(|| panic!("no {number}: {summary:#?}"));
-        row.rsplit(',').next().expect("a Folios cell").to_owned()
+        // The cells of a CSV line, a quoted cell whole.
+        let mut cells = vec![String::new()];
+        let mut quoted = false;
+        for c in row.chars() {
+            match c {
+                '"' => quoted = !quoted,
+                ',' if !quoted => cells.push(String::new()),
+                c => cells.last_mut().expect("a cell").push(c),
+            }
+        }
+        cells.get(at).cloned().expect("a Folios cell")
     };
     assert!(!folios("OWN-GLD-1").is_empty(), "{summary:#?}");
     assert_eq!(folios("OWN-LKN-1"), folios("OWN-GLD-1"), "{summary:#?}");
