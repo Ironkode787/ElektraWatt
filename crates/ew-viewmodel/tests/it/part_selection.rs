@@ -699,7 +699,7 @@ fn the_empty_search_says_it_once_and_chooses_nothing() {
     s.shutdown();
 }
 
-/// The Parts row's actions menu lists Choose part…, Add part… and Edit part… after its row actions; each
+/// The Parts row's actions menu lists Replace part…, Add part… and Edit part… after its row actions; each
 /// opens the part dialog (replace the first use, append) or Parts.
 #[test]
 fn the_parts_row_menu_opens_the_dialog_and_the_editor() {
@@ -717,10 +717,10 @@ fn the_parts_row_menu_opens_the_dialog_and_the_editor() {
         .map(ew_viewmodel::properties::menu_label)
         .collect();
     let n = labels.len();
-    // Type not known yet… stands beside Choose part….
+    // Type not known yet… stands beside Replace part… (the row names a part, doc 07 §5.11).
     assert_eq!(
         labels[n - 4..],
-        ["Choose part…", "Type not known yet…", "Add part…", "Edit part…"],
+        ["Replace part…", "Type not known yet…", "Add part…", "Edit part…"],
         "{labels:?}"
     );
     for (i, title) in [
@@ -815,7 +815,9 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
     );
     // The items it moves leave their wires' ways stale and the metres approximate, said in words before the choice.
     assert!(
-        w.wires.iter().any(|l| l.contains("no longer hold where items move"))
+        w.wires
+            .iter()
+            .any(|l| l.contains("no longer hold where items move"))
             && w.lists.iter().any(|l| l.contains("approximate until Route")),
         "{:?} {:?}",
         w.wires,
@@ -831,4 +833,40 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
     let n = steps(&s);
     done(&mut s, "part.pick", json!({"part": "OWN-1"}));
     assert_eq!(steps(&s), n + 1, "chosen by its number");
+}
+
+/// Replace in this project… on a part's row of the Parts panel of the project window (doc 07 §5.11), as the Parts
+/// place's row menu offers it: the part dialog for every device that uses the part. It was found only through the
+/// command search.
+#[test]
+fn the_parts_panels_row_offers_replace_in_this_project() {
+    let tmp = Tmp::new("part-sel-panel-replace");
+    let mut s = writable(&tmp);
+    done(&mut s, "navigator.show", json!({ "kind": "parts" }));
+    let table = s
+        .nav(ew_viewmodel::navigators::NavKind::Parts)
+        .and_then(|n| n.table())
+        .expect("the Parts panel")
+        .clone();
+    let row = table
+        .nodes
+        .iter()
+        .find(|n| n.role == ew_viewmodel::ew_api::output::NavRole::Part && n.label == "EW-GEN-MCB-1")
+        .expect("the row of EW-GEN-MCB-1");
+    let menu =
+        ew_viewmodel::command_bar::navigator_row_menu(&s, ew_viewmodel::navigators::NavKind::Parts, row);
+    let replace = menu
+        .iter()
+        .find(|i| i.id == "part.replace")
+        .expect("Replace in this project… in the row's menu");
+    assert!(replace.enabled, "{:?}", replace.reason);
+    done(&mut s, "part.replace", replace.params.clone());
+    let Some(ew_viewmodel::shell::Dialog::PartChoose(c)) = s.dialog() else {
+        panic!("the part dialog: {:?}", s.dialog());
+    };
+    let ew_viewmodel::ew_api::PartTarget::Devices { devices, .. } = &c.target else {
+        panic!("devices: {:?}", c.target);
+    };
+    assert_eq!(devices.len(), row.records.len(), "every device that uses it");
+    s.shutdown();
 }

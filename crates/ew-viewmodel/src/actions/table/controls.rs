@@ -924,14 +924,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Replace part… on a device, Replace in this project… on a part of Parts (doc 07 §5.11): the part dialog that shows
     // what follows before a part is chosen.
-    act(
-        "part.replace",
-        View,
-        Menu::Edit,
-        &[],
-        part_replaceable,
-        slot(Menu::Edit),
-        |s, p| s.act_part_replace(p),
+    with_params(
+        "part?:text",
+        act(
+            "part.replace",
+            View,
+            Menu::Edit,
+            &[],
+            part_replaceable,
+            slot(Menu::Edit),
+            |s, p| s.act_part_replace(p),
+        ),
     ),
     with_params(
         "text?:text, kind?:text, category?:text, fits?:bool, view?:enum(all|project|favourites|recent), inactive?:bool, on_rail?:enum(push|unplace)",

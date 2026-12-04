@@ -198,7 +198,7 @@ surface-datum-project = Die van het project: { $p0 }
 refusal-layout-choose-labels = Kies Kenmerken, Positienummers, Beide of Kenmerken of nummers.
 refusal-layout-choose-label-mode = Kies Afgekort of Volledig.
 refusal-layout-row-not-here = Deze rij kan hier niet worden gewijzigd.
-refusal-layout-placement-no-part = { $p0 } gebruikt geen artikel { $p1 }; kies een van zijn artikelen.
+refusal-layout-placement-no-part = { $p0 } gebruikt geen artikel { $p1 }: deze rij kiest welk van zijn artikelen hier staat. Artikel vervangen… in het menu van deze plaatsing geeft het een ander artikel.
 refusal-layout-no-rail-part = Het project heeft geen railartikel { $p0 }.
 refusal-layout-no-duct-part = Het project heeft geen kabelgootartikel { $p0 }.
 refusal-layout-surface-gone = Dat montagevlak bestaat niet meer; kies er een uit de lijst.
@@ -287,6 +287,8 @@ error-part-tech-unit = "{ $p0 }" is geen waarde in { $p1 }: geef het in { $p1 },
 error-part-tech-twice = { $p0 } is twee keer opgegeven
 replace-moves = { $p0 } schuiven tot { $p1 } op over de rail, om plaats te maken.
 replace-leaves-rail = { $p0 } verlaat zijn rail: het wacht bij de ongeplaatste apparaten, de rest blijft staan.
+replace-keeps-face = { $p0 } blijft op zijn plaats op { $p1 }.
+replace-leaves-face = { $p0 } verlaat { $p1 }: het wacht bij de ongeplaatste apparaten.
 replace-layout-same = Op de layout verschuift niets.
 replace-ways-stale = { $count ->
         [one] De loop van 1 draad klopt niet meer waar iets verschuift: Routeren geeft een nieuwe.

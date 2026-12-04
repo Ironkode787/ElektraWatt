@@ -816,7 +816,8 @@ pub fn menu_spot(canvas: &crate::canvas::CanvasModel, over: Option<ew_dl::Entity
 ///   terminal's, a device's), then, where the selection holds a symbol, the commands the command bar offers for it
 ///   (the buttons of [`SELECTION_GROUPS`], in the bar's order and as a collapsed group lists them: a split button, then
 ///   its other variants), Move to page… and Keep in place, over a legend List columns…, then Cut, Copy, Paste, Paste
-///   in place, Delete and Properties of selection. Over a placement of a panel page: Turn, Flip, Lock or Unlock, Reset label position and Delete.
+///   in place, Delete and Properties of selection. Over a placement of a panel page: Turn, Flip, Lock or Unlock, Reset
+///   label position, Replace part… and Delete.
 /// - Over the frame or the title block: Title block fields…, then what an empty spot offers.
 /// - Over an empty spot: Paste, Paste in place, Page properties, New page…, on a list's page Export list… and, on a page
 ///   that is not a panel layout, Print wire numbers; on a panel layout, Add legend and Reset label positions.
@@ -932,6 +933,8 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
             "layout.flip",
             lock,
             "layout.reset_label",
+            // Replace part… of the device it places (doc 07 §5.11): a person at the cabinet's picture changes it there.
+            "part.replace",
             "edit.delete_selection",
         ]
         .into_iter()
@@ -1190,6 +1193,20 @@ pub fn navigator_row_menu(
                 None => model.row_fits(kind, node),
             }
         }
+        // A part's row of the Parts panel: Replace in this project… for every device that uses it (doc 07 §5.11), as the
+        // Parts place's row menu offers it.
+        (NavKind::Parts, NavRole::Part, Some(device)) => model
+            .project_session()
+            .and_then(|s| s.device_copy_numbered(*device, &node.label))
+            .and_then(|copy| {
+                item(
+                    "part.replace",
+                    serde_json::json!({ "part": copy.to_string() }),
+                    key!("parts-menu-replace"),
+                )
+            })
+            .into_iter()
+            .collect(),
         _ => model.row_fits(kind, node),
     }
 }

@@ -54,6 +54,42 @@ pub struct ReplacePlan {
 }
 
 impl Session {
+    /// The device a placement places and the part copy it realises (its `part`, else the device's primary part,
+    /// [`ew_derive::layout::primary_part`]): what Replace part… acts on where a placement is selected on a layout page
+    /// (doc 07 §5.11). `None` for an ID that is no placement.
+    pub fn placement_part(&self, placement: ew_ids::Uuid) -> Option<(ew_ids::Uuid, Option<ew_ids::Uuid>)> {
+        let q = self.query();
+        let p = q.table::<Placement>().get(Id::from_uuid(placement))?;
+        let device = q.devices().get(p.device)?;
+        let copy = (p.part.clone())
+            .or_else(|| ew_derive::layout::primary_part(&q, device))
+            .map(|r| r.copy.as_uuid());
+        Some((p.device.as_uuid(), copy))
+    }
+
+    /// The part number of the held copy `copy`; `None` for a copy the project does not hold.
+    pub fn held_part_number(&self, copy: ew_ids::Uuid) -> Option<String> {
+        let q = self.query();
+        let part = q.parts().get(Id::from_uuid(copy))?;
+        Some(part.item.part_number.as_str().to_owned())
+    }
+
+    /// The copy among `device`'s part uses whose part number is `number`: the part of a parts list's row that lists the
+    /// device (the Parts panel's row of the project window).
+    pub fn device_copy_numbered(&self, device: ew_ids::Uuid, number: &str) -> Option<ew_ids::Uuid> {
+        let q = self.query();
+        let d = q.devices().get(Id::from_uuid(device))?;
+        d.parts
+            .iter()
+            .map(|u| u.part.copy)
+            .find(|c| {
+                q.parts()
+                    .get(*c)
+                    .is_some_and(|p| p.item.part_number.as_str() == number)
+            })
+            .map(|c| c.as_uuid())
+    }
+
     /// What choosing `pick` for `target` (devices whose part is replaced) would change, with `unplace` taking the
     /// devices off their rails rather than pushing (`part.assign`'s `on_rail`); `None` where it cannot be planned (another
     /// target, a choice the command refuses).
@@ -139,7 +175,8 @@ fn stale_ways(q: &ew_derive::Q) -> BTreeSet<Id<Connection>> {
 }
 
 /// What a change from `before` to `after` does on the layout around the `devices`' placements: each other item of their
-/// rails that moves, by how much, and each placement of theirs that leaves its rail; and whether other items move.
+/// rails that moves, by how much, and each placement of theirs that leaves its rail; a placement on a face itself (a
+/// door, a side) that keeps its place says so by the face; and whether other items move.
 fn layout_changes(
     before: &ew_derive::Q,
     after: &ew_derive::Q,
@@ -157,6 +194,25 @@ fn layout_changes(
         .collect();
     let mut out = Vec::new();
     let mut moved: Vec<(String, i128)> = Vec::new();
+    // A placement of theirs on a face itself: it keeps its corner, said by the face a person looks at.
+    for (id, p) in was.iter().filter(|(_, p)| ours(p.device)) {
+        if let CarrierRef::Surface(face) = p.carrier {
+            let tag = ew_derive::short_tag(before, p.device);
+            if now.get(id).is_some() {
+                out.push(text!(
+                    "replace-keeps-face",
+                    tag,
+                    ew_derive::text::surface_words(before, face)
+                ));
+            } else {
+                out.push(text!(
+                    "replace-leaves-face",
+                    tag,
+                    ew_derive::text::surface_words(before, face)
+                ));
+            }
+        }
+    }
     for (id, p) in was.iter() {
         let CarrierRef::Carrier(c) = p.carrier else {
             continue;

@@ -313,7 +313,7 @@ fn a_placements_locked_and_rotation_rows_commit_their_commands() {
     );
     assert_eq!(
         refusal(edit(&s, "placement", f1, "realised_part", "XYZ")),
-        "-102F1 uses no part XYZ; choose one of its parts."
+        "-102F1 uses no part XYZ: this row chooses which of its parts stands here. Replace part… in this placement's menu gives it another part."
     );
     assert_eq!(
         refusal(edit(&s, "placement", f1, "position", "far")),

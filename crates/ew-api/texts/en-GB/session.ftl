@@ -198,7 +198,7 @@ surface-datum-project = The project's: { $p0 }
 refusal-layout-choose-labels = Choose Tags, Item numbers, Both or Tags or numbers.
 refusal-layout-choose-label-mode = Choose Abbreviated or Full.
 refusal-layout-row-not-here = This row cannot be changed here.
-refusal-layout-placement-no-part = { $p0 } uses no part { $p1 }; choose one of its parts.
+refusal-layout-placement-no-part = { $p0 } uses no part { $p1 }: this row chooses which of its parts stands here. Replace part… in this placement's menu gives it another part.
 refusal-layout-no-rail-part = The project has no rail part { $p0 }.
 refusal-layout-no-duct-part = The project has no duct part { $p0 }.
 refusal-layout-surface-gone = That surface no longer exists; choose one of the list.
@@ -299,6 +299,8 @@ error-part-tech-unit = "{ $p0 }" is no value in { $p1 }: give it in { $p1 }, as 
 error-part-tech-twice = { $p0 } is given twice
 replace-moves = { $p0 } move up to { $p1 } along the rail, to make room.
 replace-leaves-rail = { $p0 } leaves its rail: it waits among the unplaced devices, the rest untouched.
+replace-keeps-face = { $p0 } keeps its place on { $p1 }.
+replace-leaves-face = { $p0 } leaves { $p1 }: it waits among the unplaced devices.
 replace-layout-same = Nothing on the layout moves.
 replace-ways-stale = { $count ->
         [one] The way of 1 wire no longer holds where items move: Route gives it a new one.

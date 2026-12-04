@@ -1895,3 +1895,61 @@ fn enter_places_at_the_typed_measure_or_not_at_all() {
     );
     shell.shutdown();
 }
+
+/// Replace part… on a placement selected on the door's page (doc 07 §5.11): its right-click menu offers it, and it opens
+/// the part dialog for the device it places, the part it realises replaced; what follows speaks of the face he looks
+/// at. It was refused, and the placement's Realised part row turned a typed part number away without naming the way.
+#[test]
+fn replace_part_on_a_placement_acts_on_its_device() {
+    let tmp = Tmp::new("layout-replace-placement");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "904");
+    select_placement(&mut shell, "-102S1");
+    let menu = canvas_menu(&shell, MenuSpot::Object, None);
+    let replace = menu
+        .iter()
+        .find(|i| i.id == "part.replace")
+        .expect("Replace part… in the placement's menu");
+    assert!(replace.enabled, "{:?}", replace.reason);
+    done(&mut shell, "part.replace", json!({}));
+    let Some(ew_viewmodel::shell::Dialog::PartChoose(c)) = shell.dialog() else {
+        panic!("the part dialog: {:?}", shell.dialog());
+    };
+    assert_eq!(c.tag.as_deref(), Some("-102S1"));
+    let words = shell.part_replace_words(0).expect("what follows");
+    assert!(
+        words.layout.iter().any(|l| l.contains("keeps its place on")),
+        "{:?}",
+        words.layout
+    );
+}
+
+/// The placement's Properties offer Replace part… on its Realised part row, the row that only chooses among the
+/// device's parts: it opens the part dialog for the device it places.
+#[test]
+fn the_realised_part_row_offers_replace_part() {
+    let tmp = Tmp::new("layout-replace-row");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "904");
+    select_placement(&mut shell, "-102S1");
+    let key = shell
+        .properties()
+        .sheet()
+        .and_then(|s| {
+            s.sections
+                .iter()
+                .flat_map(|x| &x.rows)
+                .find(|r| r.key.ends_with("realised_part"))
+                .map(|r| r.key.clone())
+        })
+        .expect("the Realised part row");
+    let menu = shell.row_menu(&key);
+    assert!(
+        menu.contains(&ew_viewmodel::properties::RowMenuItem::ChoosePart { first_use: true }),
+        "{menu:?}"
+    );
+    // What the entry runs: the part dialog of the device the placement places.
+    done(&mut shell, "part.choose", json!({ "use": 0 }));
+    let Some(ew_viewmodel::shell::Dialog::PartChoose(c)) = shell.dialog() else {
+        panic!("the part dialog: {:?}", shell.dialog());
+    };
+    assert_eq!(c.tag.as_deref(), Some("-102S1"));
+}

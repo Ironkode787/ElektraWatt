@@ -45,11 +45,16 @@ impl ShellModel {
                 out.push(RowMenuItem::EditPart);
             }
         }
+        // A placement's Realised part row chooses among its device's parts; Replace part… gives the device another, from
+        // the cabinet's picture where the person stands (doc 07 §5.11).
+        let writable = self.is_writable() && self.props.sheet().is_some_and(|s| s.read_only.is_none());
+        if writable && section.kind == "placement" && row.key.ends_with("realised_part") {
+            out.push(RowMenuItem::ChoosePart { first_use: true });
+        }
         // A derived or inherited value's source.
         if row.source.is_some() {
             out.push(RowMenuItem::GoToSource);
         }
-        let writable = self.is_writable() && self.props.sheet().is_some_and(|s| s.read_only.is_none());
         // The Potential row of a potential no definition names: Define potential… there.
         if writable
             && row.key.ends_with("/derived.potential")

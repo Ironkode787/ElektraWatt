@@ -148,7 +148,7 @@ impl ShellModel {
             .iter()
             .find(|s| s.kind == "device" && !s.targets.is_empty())
         else {
-            return Ok(None);
+            return Ok(self.placement_part_target(sheet));
         };
         let uses = section
             .rows
@@ -217,6 +217,31 @@ impl ShellModel {
             kinds,
             replacing: None,
         }))
+    }
+
+    /// A placement selected on a layout page as `part.choose`'s and `part.replace`'s target (doc 07 §5.11): its device,
+    /// the part it realises replaced, as the device's own Replace part… does. A person at the cabinet's picture changes
+    /// the part there; the placement's Realised part row only chooses among the device's parts.
+    fn placement_part_target(&self, sheet: &ew_api::output::PropertySheet) -> Option<Target> {
+        let session = self.project_session()?;
+        let placement = sheet
+            .sections
+            .iter()
+            .find(|s| s.kind == "placement")
+            .and_then(|s| s.targets.first().copied())?;
+        let (device, copy) = session.placement_part(placement)?;
+        let tag = self.tag_of(device);
+        Some(Target {
+            text: tag.clone(),
+            target: PartTarget::Devices {
+                devices: vec![device],
+                mode: copy.map_or(AssignMode::Append, |from| AssignMode::Replace { from }),
+            },
+            tag: Some(tag),
+            function: session.main_function(device).map(|f| f.0),
+            kinds: Vec::new(),
+            replacing: None,
+        })
     }
 
     /// Lists the offers of the open dialog's query again (favourites and recent parts from the settings).

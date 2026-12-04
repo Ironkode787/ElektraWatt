@@ -2592,7 +2592,9 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
     match item {
         RowMenuItem::Action(a) => action_label(a),
         RowMenuItem::MakeVariable => strings::text(key!("props-action-make-variable")),
-        RowMenuItem::ChoosePart { .. } => strings::text(key!("action-part-choose")),
+        // Choose part… where the row names no part, Replace part… where it does (doc 07 §5.11).
+        RowMenuItem::ChoosePart { first_use: false } => strings::text(key!("action-part-choose")),
+        RowMenuItem::ChoosePart { first_use: true } => strings::text(key!("action-part-replace")),
         RowMenuItem::AddPart => strings::text(key!("action-part-add")),
         RowMenuItem::Placeholder => strings::text(key!("action-part-placeholder")),
         RowMenuItem::EditPart => strings::text(key!("action-part-edit-card")),

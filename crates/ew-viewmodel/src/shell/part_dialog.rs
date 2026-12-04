@@ -663,14 +663,32 @@ impl ShellModel {
         self.open_part_chooser(t)
     }
 
-    /// `part.replace` (Replace part… on a device, Replace in this project… on a part, doc 07 §5.11): the part dialog,
-    /// headed "Another part for …". In Parts on a part this project uses: every device that uses it, its part replaced
-    /// on each (`part.assign` mode `replace`); else the selected device's part, as `part.choose` takes it.
+    /// `part.replace {part?}` (Replace part… on a device or a placement, Replace in this project… on a part, doc 07
+    /// §5.11): the part dialog, headed "Another part for …". On a part (`part`, its copy's ID, as the Parts panel's row
+    /// gives it; else the part open in Parts) this project uses: every device that uses it, its part replaced on each
+    /// (`part.assign` mode `replace`); else the selected device's part, or the part a selected placement realises, as
+    /// `part.choose` takes it.
     pub(crate) fn act_part_replace(&mut self, p: &Map<String, Value>) -> Outcome {
-        let open = self
-            .parts_place()
-            .and_then(|pl| pl.sheet.as_ref())
-            .map(|o| (o.sheet.copy, o.title(), o.used_by.clone()));
+        let named = match or_return!(string_param(p, "part")) {
+            Some(part) => {
+                let session = self.project_session();
+                let Some((copy, number)) = part
+                    .parse::<Uuid>()
+                    .ok()
+                    .and_then(|c| Some((c, session?.held_part_number(c)?)))
+                else {
+                    return failed(key!("error-bad-param"), &["part"]);
+                };
+                let users = session.map(|s| s.part_users(copy)).unwrap_or_default();
+                Some((copy, number, users))
+            }
+            None => None,
+        };
+        let open = named.or_else(|| {
+            self.parts_place()
+                .and_then(|pl| pl.sheet.as_ref())
+                .map(|o| (o.sheet.copy, o.title(), o.used_by.clone()))
+        });
         let Some((copy, number, users)) = open else {
             return self.act_part_choose(p);
         };
