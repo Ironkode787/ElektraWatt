@@ -33,7 +33,7 @@ numbers. 0.3.5 was promoted without his test, and his test of 0.4.0 stands for b
 |---|---|---|---|
 | `v0.4.0-rc.1` | `release/0.4`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-11-29; its release build passed (run 25 of `release.yml`: verify, the guide, the Linux and the Windows package, the sums and the draft). Not tested by the owner; the second candidate took its place |
 | `v0.4.0-rc.2` | `release/0.4`, the commit the tag names | [`checklist-rc.2.md`](checklist-rc.2.md) | Cut on 2026-12-04. Its release build did not finish (run 26 of `release.yml`): the guide was built in nineteen and a half minutes and its job, which had twenty, was ended before the upload; no package and no draft. Superseded by the third candidate |
-| `v0.4.0-rc.3` | `release/0.4`, the commit the tag names | [`checklist-rc.3.md`](checklist-rc.3.md) | Cut on 2026-12-04: the second candidate with forty-five minutes for the guide's job. Its release build passed (run 27 of `release.yml`: verify, the guide in sixteen minutes, the Linux and the Windows package, the sums and the draft). Not tested by the owner yet |
+| `v0.4.0-rc.3` | `release/0.4`, the commit the tag names | [`checklist-rc.3.md`](checklist-rc.3.md) | Cut on 2026-12-04: the second candidate with forty-five minutes for the guide's job. Its release build passed (run 27 of `release.yml`: verify, the guide in sixteen minutes, the Linux and the Windows package, the sums and the draft). Promoted to `v0.4.0` on the owner's go |
 
 Before the first cut, on the tip that the release branch starts from:
 
@@ -115,4 +115,15 @@ For the second candidate:
 
 ## 4. The go
 
-Not given yet.
+Given by the owner on 2026-12-05 for `v0.4.0-rc.3`, after its release build had passed (run 27 of
+`release.yml`). The release manager fast-forwarded `main` to the candidate's commit and dispatched the promote
+from it the same day: its dry run listed the tag, the commit and the candidate's five files and changed
+nothing; the real one created the tag `v0.4.0` on the candidate's commit and published the release `v0.4.0`,
+marked latest, with the five files and the summary of the notes, and verified the published files against
+`SHA256SUMS`. The release manager then read the published release back: not a draft, not a prerelease, the
+setup, the AppImage, the two archives of `ew` and `SHA256SUMS`.
+
+What the owner's own test of the candidate covered is not on record here. What stood before the go is on
+record above: the reviews and the persona rounds before each cut, the exit's run, and the items the
+checklists leave open (RC-01, RC-05, RC-09). What his test of the release finds becomes rows of the backlog;
+none of the rows open at the cut was held to be a reason not to release.

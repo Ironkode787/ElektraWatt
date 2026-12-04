@@ -1,6 +1,8 @@
 # The plan
 
-**Running:** M4, from the schematic to the built cabinet, since 2026-11-26 ([m4.md](m4.md)): release 0.4.0. **Done:**
+**Running:** M4, from the schematic to the built cabinet, since 2026-11-26 ([m4.md](m4.md)): its release 0.4.0 was
+published on 2026-12-05; what the milestone leaves open is in [the backlog](backlog.md), and its closing is
+the next step. **Done:**
 M3.5, hygiene, one architecture and a fix round, closed with the release of 0.3.5 on 2026-11-26 ([m3.5.md](https://github.com/Ironkode787/ElektraWatt/blob/73b290039a04f6b58bd4b35a7004bfccbfee1de1/docs/plan/m3.5.md),
 [its rework's plan](https://github.com/Ironkode787/ElektraWatt/blob/73b290039a04f6b58bd4b35a7004bfccbfee1de1/docs/plan/m3.5-architecture.md));
 M3, automation breadth, closed with the release of 0.3.0 on 2026-11-20 ([m3.md](https://github.com/Ironkode787/ElektraWatt/blob/935e1507e1f6a175c7d93615fb441ada68cc82dc/docs/plan/m3.md)); M2.5-Fix, a properly
