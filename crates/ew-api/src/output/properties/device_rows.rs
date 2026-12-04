@@ -301,12 +301,12 @@ pub(crate) fn tech_data_with(
         "" => None,
         typed => Some(s.tech_value(key, typed).map_err(|why| why.text(typed))?),
     };
+    // The part's value read by the same rule, so that a part holding 500 mA where the field is in A compares as 0.5 A.
     let of_part = ew_derive::main_part(q, device).and_then(|p| {
-        p.item
-            .tech_data
-            .iter()
-            .find(|t| t.key.as_str() == key)
-            .map(|t| t.value.clone())
+        p.item.tech_data.iter().find(|t| t.key.as_str() == key).map(|t| {
+            s.tech_value(key, &tech_text(&t.value))
+                .unwrap_or_else(|_| t.value.clone())
+        })
     });
     match value.filter(|v| of_part.as_ref() != Some(v)) {
         None => {

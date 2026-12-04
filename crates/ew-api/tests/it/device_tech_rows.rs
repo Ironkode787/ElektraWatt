@@ -121,6 +121,36 @@ fn a_value_typed_equal_to_the_parts_follows_a_later_part_change() {
     assert_eq!(row(&s, "rated_current"), Some(("16 A".to_owned(), false)));
 }
 
+/// A part that holds its value in another unit than its field's (500 mA where Rated current is in A, as Parts keeps a
+/// value saved unchanged): the part's value typed on the device, in either unit, is the part's and not the device's
+/// own.
+#[test]
+fn the_parts_value_in_another_unit_is_the_parts() {
+    let mut s = common::sample();
+    let (copy, mut doc) = common::own_breaker(&s, "10");
+    doc["tech_data"][1]["value"] = json!({"value": "500", "unit": "mA"});
+    let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+    doc["sha256"] =
+        json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).expect("a hash")).to_string());
+    let f1 = s.resolve_reference("tag:-102F1").expect("-102F1").to_string();
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [f1], "path": "parts",
+               "value": [{"part": {"copy": copy}, "qty": "1"}], "copies": [doc]}),
+    );
+    assert_eq!(row(&s, "rated_current"), Some(("500 mA".to_owned(), false)));
+    for text in ["500 mA", "0.5 A"] {
+        let cmd = typed(&s, "rated_current", text).expect(text);
+        common::run_cmd(&mut s, &cmd.name, cmd.params);
+        assert_eq!(
+            row(&s, "rated_current"),
+            Some(("500 mA".to_owned(), false)),
+            "{text}"
+        );
+    }
+}
+
 /// The same text typed in a part's field in Parts and in a device's row reads by the one rule: a value with its
 /// declared unit is read in it with k before the unit (7.5 kW is 7500 W in both), and a value of another unit is
 /// refused in the same words.
