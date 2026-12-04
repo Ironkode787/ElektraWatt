@@ -410,8 +410,10 @@ impl Command for EditPartCopy {
         for b in &self.redraw {
             b.run(tx)?;
         }
+        let mut notices = out.take_notices();
+        notices.extend(crate::commands::assign::restyled_wires(tx)?);
         Ok(Outcome {
-            notices: out.take_notices(),
+            notices,
             ..Outcome::primary((Kind::Part, primary.cast()))
         })
     }

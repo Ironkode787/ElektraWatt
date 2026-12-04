@@ -653,6 +653,11 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
     the current table gives for its protecting device's rating is EW-POT-022 (warning, online and at release; a size
     below the table's first row is reported where the rating is above what that row carries). Its fix "Take the
     proposed size" removes the override where the size without it carries the rating, else sets the proposed size.
+  - *A part change says it.* Assigning a part (`part.assign`), setting a device's parts (its Part row in Properties,
+    `fields.set`) and changing a part of one's own (`part.edit_copy`) name in their notices, before Apply, the wires
+    whose derived size or colour the change alters ("with the new part, 2.5 mm² DBU becomes 1 mm² DBU on wires 102.1,
+    102.2 and 102.3"): a breaker of another rating resizes the wires it protects, and the lists' wire rows and
+    ferrules with them.
   - *What it does not do.* Size by the load's current, by the length (voltage drop) or by a short-circuit check; read a
     motor-protective device's setting range; choose another installation method or table.
 - **Which value wins:** the wire's own override (level 7), else the core of its cable (level 6,

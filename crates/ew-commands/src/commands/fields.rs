@@ -370,8 +370,17 @@ impl Command for SetFields {
         }
         follow_cable_marks(tx, std::slice::from_ref(self))?;
         cores_follow_parts(tx, std::slice::from_ref(self))?;
-        Ok(Outcome::default())
+        let mut out = Outcome::default();
+        if sets_parts(self) {
+            out.notices = crate::commands::assign::restyled_wires(tx)?;
+        }
+        Ok(out)
     }
+}
+
+/// Whether the edit sets a device's parts (its part uses, or the part of one).
+fn sets_parts(e: &SetFields) -> bool {
+    e.kind == KindName::Device && (e.path == "parts" || (e.path.starts_with("parts[") && e.path.ends_with("].part")))
 }
 
 /// A page of `targets` whose kind this command moves away from `panel_layout` (judged on the
@@ -1136,7 +1145,11 @@ impl Command for SetManyFields {
         drop_left_surface_views(tx, &pages.into_iter().collect::<Vec<_>>())?;
         follow_cable_marks(tx, &self.edits)?;
         cores_follow_parts(tx, &self.edits)?;
-        Ok(Outcome::default())
+        let mut out = Outcome::default();
+        if self.edits.iter().any(sets_parts) {
+            out.notices = crate::commands::assign::restyled_wires(tx)?;
+        }
+        Ok(out)
     }
 }
 
@@ -1160,10 +1173,7 @@ fn follow_cable_marks(tx: &mut TxBuilder<'_>, edits: &[SetFields]) -> Result<(),
 fn cores_follow_parts(tx: &mut TxBuilder<'_>, edits: &[SetFields]) -> Result<(), CmdError> {
     let cables: BTreeSet<ew_ids::Id<Device>> = edits
         .iter()
-        .filter(|e| {
-            e.kind == KindName::Device
-                && (e.path == "parts" || (e.path.starts_with("parts[") && e.path.ends_with("].part")))
-        })
+        .filter(|e| sets_parts(e))
         .flat_map(|e| e.targets.iter().map(|t| t.cast()))
         .collect();
     for cable in cables {
