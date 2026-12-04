@@ -109,6 +109,7 @@ Rows for M4, manufacturing and the 2D/3D panel ([ROADMAP.md](../../ROADMAP.md)).
 - FT-2478 `ew-api, ew-commands`: Two PLC channels of one module with the same number (data that bypassed the `v5(module, "channel", number)` rule) both take `v5(new module, number)` in a project made from a basic project, a paste, a copy of pages or a macro, so their IDs collide in the copy.
 - FT-2489 `ew-ui`: Properties draws its own cell editor beside `paint_cell_editor`, with another inset and text margin. One editor for every grid of the window, its look chosen from two pictures.
 - FT-2490 `ew-api`: The technical-data rows of a device are not shown for several devices selected. They should show where the selected devices declare the same values, reading "varies" where they differ, and a value typed is given to all.
+- FT-2491 `ew-commands, ew-viewmodel`: Swap sides is refused in words for a terminal of several levels (a block of level symbols): the sides are swapped one terminal symbol at a time, and a block has no way to swap the sides of all its levels together. A person whose multi-level terminal has its field on the cabinet side moves each wire by hand.
 
 ## M5
 
