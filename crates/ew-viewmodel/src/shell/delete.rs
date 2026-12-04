@@ -14,6 +14,7 @@ use std::sync::Arc;
 use ew_api::AnyCommand;
 use ew_api::output::PageTables;
 use ew_dl::EntityRef;
+use ew_api::output::ThingKind;
 use serde_json::{Map, Value, json};
 
 use super::{Outcome, ShellModel};
@@ -132,15 +133,15 @@ impl ShellModel {
             if list.is_empty() {
                 return Outcome::refused(key!("reason-nothing-selected"));
             }
-            // A placement is taken off its face: its device waits in Unplaced devices, which the toast says.
-            let taken: Vec<String> = page.panel.as_ref().map_or_else(Vec::new, |panel| {
-                self.tools
-                    .selection
-                    .items
-                    .iter()
-                    .filter_map(|e| panel.placement(e.0).map(|p| p.tag.clone()))
-                    .collect()
-            });
+            // A device and a cable gland are taken off their face: they wait in Unplaced devices again, which the toast
+            // says (doc 12-3d §12.6); a hole of one's own is deleted.
+            let taken: Vec<String> = self
+                .selected_things()
+                .iter()
+                .filter(|t| matches!(t.kind, ThingKind::Device | ThingKind::Gland))
+                .filter_map(|t| t.of)
+                .filter_map(|d| self.project_session()?.device_tag(d.as_uuid()))
+                .collect();
             let cmd = AnyCommand {
                 name: "edit.delete".into(),
                 params: json!({ "targets": list }),

@@ -772,14 +772,14 @@ fn an_assembly_member_defaults_to_push_at_its_slot() {
 
 // ---------------------------------------------------------------------------------------------------------------
 
-/// Tab and Shift+Tab cycle Rail 1's placements in carrier order with the live region's text; the HUD of a
-/// selected placement.
+/// Tab and Shift+Tab walk the face's things in reading order, rail 1's devices as its first row, with the live
+/// region's text; the HUD of a selected placement.
 #[test]
 fn tab_cycles_the_rail_with_the_live_region() {
     let tmp = Tmp::new("layout-pw6-tab");
     let mut shell = writable(&tmp);
     let mut seen = Vec::new();
-    for _ in 0..4 {
+    for _ in 0..3 {
         assert_eq!(key(&mut shell, "tool.next_proposal"), Outcome::Done);
         seen.push(shell.layout_live_text().unwrap());
     }
@@ -789,22 +789,21 @@ fn tab_cycles_the_rail_with_the_live_region() {
             "-101Q1, rail 1 at 105.2 mm, no findings",
             "-101F1, rail 1 at 150.2 mm, no findings",
             "-101G1, rail 1 at 198.2 mm, no findings",
-            "-101Q1, rail 1 at 105.2 mm, no findings",
         ]
     );
     assert_eq!(
         shell.tool_announcement(),
-        Some("-101Q1, rail 1 at 105.2 mm, no findings")
+        Some("-101G1, rail 1 at 198.2 mm, no findings")
     );
     done(&mut shell, "layout.previous", json!({}));
     assert_eq!(
         shell.layout_live_text().as_deref(),
-        Some("-101G1, rail 1 at 198.2 mm, no findings")
+        Some("-101F1, rail 1 at 150.2 mm, no findings")
     );
     // On a rail only X turns it, so R goes unnamed.
     assert_eq!(
         hud(&shell).prompt,
-        "1 selected · arrows nudge · X flips · Del deletes"
+        "1 selected · arrows move it along the rail · X flips · Del: take off the plate"
     );
     // Enter with a placement selected focuses Properties.
     done(&mut shell, "canvas.activate", json!({}));
@@ -1200,7 +1199,7 @@ fn after_a_drop_the_hud_names_no_stack_until_the_pointer_moves() {
     assert_eq!(shell.tool().name(), "select");
     let h = hud(&shell);
     assert_eq!(h.stack, 0);
-    assert_eq!(h.prompt, "1 selected · arrows nudge · X flips · Del deletes");
+    assert_eq!(h.prompt, "1 selected · arrows move it along the rail · X flips · Del: take off the plate");
     let near = on_rail(&shell, "Rail 1", 401 * MM);
     done(&mut shell, "canvas.pointer", at(near, json!({})));
     let h = hud(&shell);
@@ -1218,7 +1217,7 @@ fn after_a_drop_the_hud_names_no_stack_until_the_pointer_moves() {
     done(&mut shell, "canvas.release", at(to, json!({})));
     let h = hud(&shell);
     assert_eq!(h.stack, 0);
-    assert_eq!(h.prompt, "1 selected · arrows nudge · X flips · Del deletes");
+    assert_eq!(h.prompt, "1 selected · arrows move it along the rail · X flips · Del: take off the plate");
     let near = on_rail(&shell, "Rail 1", 451 * MM);
     done(&mut shell, "canvas.pointer", at(near, json!({})));
     assert_eq!(hud(&shell).stack, 2);
@@ -1235,7 +1234,7 @@ fn the_selected_placements_hud_names_only_its_keys() {
     rest_away(&mut shell);
     assert_eq!(
         hud(&shell).prompt,
-        "1 selected · arrows nudge · X flips · Del deletes"
+        "1 selected · arrows move it along the rail · X flips · Del: take off the plate"
     );
     let surface = panel(&shell).surface.to_string();
     let e55 = unplaced(&shell, &label);
@@ -1252,11 +1251,14 @@ fn the_selected_placements_hud_names_only_its_keys() {
     rest_away(&mut shell);
     assert_eq!(
         hud(&shell).prompt,
-        "1 selected · arrows nudge · R rotates · Del deletes"
+        "1 selected · arrows move it · R turns · Del: take off the plate"
     );
     assert_eq!(
-        ew_viewmodel::strings::format(key!("hud-layout-selected"), &["2", "Del"]),
-        "2 selected · Del deletes"
+        ew_viewmodel::strings::format(
+            key!("hud-layout-selected"),
+            &["2", "Del", "take off the plate"]
+        ),
+        "2 selected · arrows move them together · Del: take off the plate"
     );
     shell.shutdown();
 }
@@ -1268,7 +1270,7 @@ fn blocked_by_clears_on_lock_unlock_and_enter() {
     let mut shell = writable(&tmp);
     select_placement(&mut shell, "-101F1");
     rest_away(&mut shell);
-    let selected = "1 selected · arrows nudge · X flips · Del deletes";
+    let selected = "1 selected · arrows move it along the rail · X flips · Del: take off the plate";
     let blocked = |shell: &mut ShellModel| {
         assert_eq!(
             key(shell, "cursor.right"),
@@ -1297,11 +1299,12 @@ fn blocked_by_clears_on_lock_unlock_and_enter() {
     shell.shutdown();
 }
 
-/// The arrows and the turn keys move one placement: with two selected they are refused in words, nothing moves and
-/// the HUD offers no arrows; one placement nudged three times the same way (a held key) is one undo step.
+/// The things selected move together (doc 12-3d §12.6): two devices of rail 1 move along it by the arrows, three
+/// presses one undo step and one recorded line; across the rail nothing moves and the HUD says why; the turn keys turn
+/// one device.
 #[test]
-fn the_arrows_move_one_placement_and_a_held_key_is_one_undo_step() {
-    let tmp = Tmp::new("layout-nudge-one");
+fn the_selected_things_move_together_and_a_held_key_is_one_undo_step() {
+    let tmp = Tmp::new("layout-nudge-together");
     let mut shell = writable(&tmp);
     let (f1, g1) = (placement(&shell, "-101F1"), placement(&shell, "-101G1"));
     done(
@@ -1310,26 +1313,52 @@ fn the_arrows_move_one_placement_and_a_held_key_is_one_undo_step() {
         json!({"ids": [f1.to_string(), g1.to_string()]}),
     );
     rest_away(&mut shell);
-    assert_eq!(hud(&shell).prompt, "2 selected · Del deletes");
-    for action in ["cursor.right", "cursor.down", "tool.mirror_x"] {
-        assert_eq!(
-            key(&mut shell, action),
-            Outcome::refused(key!("reason-layout-one-at-a-time")),
-            "{action}"
-        );
-        assert_eq!(
-            shell.tool_announcement(),
-            Some(
-                "The arrow keys and the turn keys move one placement at a time, and 2 items are selected: click \
-                 one, or type each one's X and Y in Properties."
-            )
-        );
-    }
+    assert_eq!(
+        hud(&shell).prompt,
+        "2 selected · arrows move them together · Del: take off the plate"
+    );
+    assert_eq!(
+        key(&mut shell, "cursor.down"),
+        Outcome::refused(key!("reason-layout-shift"))
+    );
+    assert_eq!(
+        shell.tool_announcement(),
+        Some("Nothing moved: -101F1 stands on rail 1 and moves along it only, and 1 more.")
+    );
+    assert_eq!(
+        key(&mut shell, "tool.mirror_x"),
+        Outcome::refused(key!("reason-layout-one-at-a-time"))
+    );
+    assert_eq!(
+        shell.tool_announcement(),
+        Some("The turn keys turn one device at a time, and 2 things are selected: select one.")
+    );
     assert_eq!(rail_poses(&shell, "Rail 1"), rows_of(&R1_BEFORE));
     assert!(!shell.can_undo(), "nothing moved");
 
-    select_placement(&mut shell, "-101G1");
     let lines = shell.recorded_commands().len();
+    for _ in 0..3 {
+        assert_eq!(key(&mut shell, "cursor.right"), Outcome::Done);
+    }
+    assert_eq!(
+        rail_poses(&shell, "Rail 1"),
+        rows_of(&[("-101Q1", 105.2), ("-101F1", 165.2), ("-101G1", 213.2)])
+    );
+    assert_eq!(
+        shell.tool_announcement(),
+        Some("Moved 5 mm to the right: 2 devices.")
+    );
+    assert_eq!(
+        shell.recorded_commands().len(),
+        lines + 1,
+        "the record keeps the last move, whose result holds the others"
+    );
+    undo_all_once(&mut shell);
+    assert_eq!(shell.recorded_commands().len(), lines);
+    assert_eq!(rail_poses(&shell, "Rail 1"), rows_of(&R1_BEFORE));
+
+    // One device alone keeps its own way along the rail, and a held key is one undo step there too.
+    select_placement(&mut shell, "-101G1");
     for _ in 0..3 {
         assert_eq!(key(&mut shell, "cursor.right"), Outcome::Done);
     }
@@ -1337,14 +1366,72 @@ fn the_arrows_move_one_placement_and_a_held_key_is_one_undo_step() {
         rail_poses(&shell, "Rail 1"),
         rows_of(&[("-101Q1", 105.2), ("-101F1", 150.2), ("-101G1", 213.2)])
     );
-    assert_eq!(
-        shell.recorded_commands().len(),
-        lines + 1,
-        "the record keeps the last nudge, whose pose holds the others"
-    );
     undo_all_once(&mut shell);
-    assert_eq!(shell.recorded_commands().len(), lines);
-    assert_eq!(rail_poses(&shell, "Rail 1"), rows_of(&R1_BEFORE));
+    shell.shutdown();
+}
+
+/// The bottom's glands and fittings selected together show their Place alone, one Centre Y typed gives it to all; a
+/// rail device among a plate's things gives way to the sentence with Select the ones that stand free; Tab walks the
+/// bottom's glands, fittings and a hole of one's own, which has no rail.
+#[test]
+fn several_things_of_a_face_are_measured_together() {
+    let tmp = Tmp::new("layout-things-measure");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "905");
+    let things: Vec<String> = panel(&shell)
+        .things
+        .iter()
+        .map(|t| ew_api::output::thing_uuid(t.record).to_string())
+        .collect();
+    assert!(things.len() > 1);
+    done(&mut shell, "select.set", json!({ "ids": things }));
+    let sheet = shell.properties().sheet().expect("a sheet").clone();
+    assert!(
+        sheet.header.title.contains("devices") && sheet.header.title.contains("cable glands"),
+        "{}",
+        sheet.header.title
+    );
+    let keys: Vec<String> = sheet.sections.iter().flat_map(|s| &s.rows).map(|r| r.key.clone()).collect();
+    assert_eq!(keys.len(), 2, "{keys:?}");
+    let centre_y = keys[1].clone();
+    assert!(centre_y.ends_with("/derived.centre_y"), "{centre_y}");
+    done(&mut shell, "props.set", json!({"row": centre_y, "value": "60"}));
+    let t = panel(&shell);
+    for thing in &t.things {
+        assert_eq!(thing.centre.map(|c| c.1), Some(60 * i128::from(MM)), "{thing:?}");
+    }
+    // A hole of one's own, then Tab from the first thing to the last reaches every gland, fitting and the hole.
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "layout.feature.add", "params": {
+            "surface": t.surface.to_string(), "at": [300 * MM, 200 * MM], "kind": "round", "size": "8"}}),
+    );
+    done(&mut shell, "select.set", json!({"ids": []}));
+    let walkable = panel(&shell).things.len();
+    let mut seen = std::collections::BTreeSet::new();
+    for _ in 0..walkable {
+        assert_eq!(key(&mut shell, "tool.next_proposal"), Outcome::Done);
+        seen.extend(shell.selection().items.iter().map(|e| e.0));
+    }
+    assert_eq!(seen.len(), walkable, "Tab reaches every thing of the bottom");
+
+    // On the plate a rail device among the things: the sentence and the way to the ones that stand free.
+    let tmp = Tmp::new("layout-things-rail");
+    let mut shell = writable(&tmp);
+    let (f1, stud) = (placement(&shell, "-101F1"), placement(&shell, "-101W2"));
+    done(
+        &mut shell,
+        "select.set",
+        json!({"ids": [f1.to_string(), stud.to_string()]}),
+    );
+    let sheet = shell.properties().sheet().expect("a sheet").clone();
+    let rows: Vec<_> = sheet.sections.iter().flat_map(|s| &s.rows).collect();
+    assert_eq!(rows.len(), 1);
+    let words = rows[0].words.iter().map(ew_viewmodel::strings::render).collect::<Vec<_>>().join(" ");
+    assert!(words.contains("-101F1 stands on Rail 1"), "{words}");
+    let link = rows[0].link.clone().expect("Select the one that stands free");
+    assert_eq!(ew_viewmodel::strings::render(&link.label), "Select the one that stands free");
+    assert_eq!(link.actions, [("select.set", json!({"ids": [stud.to_string()]}))]);
     shell.shutdown();
 }
 

@@ -857,7 +857,12 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         } else {
             "layout.lock_selection"
         };
-        let only_placements = model.selected_placements() == model.selection().items.len();
+        // Delete takes devices and cable glands off their face (they wait again); a hole of one's own it deletes.
+        let things = model.selected_things();
+        let only_placements = things.len() == model.selection().items.len()
+            && things
+                .iter()
+                .all(|t| matches!(t.kind, ew_api::output::ThingKind::Device | ew_api::output::ThingKind::Gland));
         return [
             "layout.rotate",
             "layout.flip",
@@ -894,7 +899,21 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
             )
             .into_iter()
             .collect();
-        items.extend(actions::find("edit.delete_selection").map(|m| actions::item_of(m, model)));
+        // A cable gland is taken off as a device is (it waits again, doc 12-3d §12.6); a hole whose cable is gone is
+        // deleted.
+        let gland = model
+            .selected_things()
+            .iter()
+            .any(|t| t.kind == ew_api::output::ThingKind::Gland);
+        items.extend(
+            actions::find("edit.delete_selection").map(|m| {
+                let mut item = actions::item_of(m, model);
+                if let Some(label) = model.take_off_label().filter(|_| gland) {
+                    item.label = label;
+                }
+                item
+            }),
+        );
         return items;
     }
     let bar = command_bar_of(model, Tab::Draw);
@@ -1520,25 +1539,31 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
     let selected = model.canvas_selected();
     if *stack > 1 {
         strings::format(key!("hud-stack"), &[&stack.to_string()])
-    } else if selected > 0 && model.selected_placements() > 0 {
-        // A placement selected on a panel page (doc 16a §5.5), its keys from the keymap.
-        // Only the keys the selected placement takes: R on the plate, X on a rail, Delete always; the arrows and the
-        // turn keys move one placement, so a selection of more items names Delete alone.
+    } else if selected > 0 && !model.selected_things().is_empty() {
+        // Things of a face selected on its page (doc 12-3d §12.6), their keys from the keymap and what Delete does to
+        // them: the arrows move them together; one device turns too (R free, X on a rail).
+        use ew_api::output::{Held, ThingKind};
+        let things = model.selected_things();
+        let n = things.len().to_string();
         let delete = key_name(model, "edit.delete_selection");
-        let on_rail = model
-            .selected_placement()
-            .filter(|_| selected == 1)
-            .map(|(panel, row)| row.carrier.and_then(|c| panel.carrier(c)).is_some());
-        match on_rail {
-            Some(true) => strings::format(
+        let off = if things.iter().all(|t| t.kind == ThingKind::Hole) {
+            strings::text(key!("hud-layout-delete")).to_owned()
+        } else {
+            model
+                .take_off_label()
+                .map_or_else(String::new, |l| strings::in_sentence(&l))
+        };
+        match things.as_slice() {
+            [one] if one.kind == ThingKind::Device && matches!(one.held, Held::OnRail(_)) => strings::format(
                 key!("hud-layout-selected-rail"),
-                &[&selected.to_string(), &key_name(model, "tool.mirror_x"), &delete],
+                &[&n, &key_name(model, "tool.mirror_x"), &delete, &off],
             ),
-            Some(false) => strings::format(
+            [one] if one.kind == ThingKind::Device => strings::format(
                 key!("hud-layout-selected-plate"),
-                &[&selected.to_string(), &key_name(model, "tool.rotate_cw"), &delete],
+                &[&n, &key_name(model, "tool.rotate_cw"), &delete, &off],
             ),
-            None => strings::format(key!("hud-layout-selected"), &[&selected.to_string(), &delete]),
+            [_] => strings::format(key!("hud-layout-selected-one"), &[&n, &delete, &off]),
+            _ => strings::format(key!("hud-layout-selected"), &[&n, &delete, &off]),
         }
     } else if selected > 0
         && let Some((wire, _)) = model.wire_handles()
@@ -1816,10 +1841,10 @@ mod tests {
         );
         assert_eq!(
             strings::format(
-                key!("hud-layout-selected"),
-                &["2", &key_name(&model, "layout.nudge")]
+                key!("hud-layout-selected-one"),
+                &["1", &key_name(&model, "layout.nudge"), "delete"]
             ),
-            "2 selected \u{b7} (no key) deletes"
+            "1 selected \u{b7} arrows move it \u{b7} (no key): delete"
         );
     }
 

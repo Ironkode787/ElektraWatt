@@ -95,6 +95,21 @@ impl ShellModel {
             .count()
     }
 
+    /// The things of the panel page shown that the selection holds (devices, glands, holes, rails and ducts), in reading
+    /// order (`PanelTables::things`, doc 12-3d §12.6); empty off a panel page. A legend selected with them is none.
+    pub fn selected_things(&self) -> Vec<ew_api::output::FaceThing> {
+        let Some(panel) = self.panel_tables() else {
+            return Vec::new();
+        };
+        let items = &self.tools.selection.items;
+        panel
+            .things
+            .iter()
+            .filter(|t| items.contains(&EntityRef(ew_api::output::thing_uuid(t.record))))
+            .cloned()
+            .collect()
+    }
+
     /// Whether the selected placement is locked (the canvas context menu offers Unlock then).
     pub fn selected_placement_locked(&self) -> bool {
         self.selected_placement().is_some_and(|(_, r)| r.locked)
@@ -434,52 +449,121 @@ impl ShellModel {
         self.send_tool(&CanvasEvent::CursorMove { at })
     }
 
-    /// `layout.next` (Tab on a panel page) and `layout.previous` (Shift+Tab): the next or previous placement
-    /// of the focused rail (the selected placement's rail, else Rail 1) in carrier order (by `s0`), wrapping.
+    /// `layout.next` (Tab on a panel page) and `layout.previous` (Shift+Tab): the next or previous device, gland or hole
+    /// of the face in reading order (`face_things`: row by row from the top, a rail's devices as one row), wrapping
+    /// (doc 12-3d §12.6); on a face that holds none, said in words.
     pub(crate) fn act_layout_step(&mut self, step: i64) -> Outcome {
+        use ew_api::output::{ThingKind, thing_uuid};
         let Some(panel) = self.panel_tables() else {
             return Outcome::refused(key!("reason-no-panel-page"));
         };
-        let current = self.selected_placement().map(|(_, r)| r);
-        let rail = current
-            .as_ref()
-            .and_then(|r| r.carrier)
-            .or_else(|| panel.carriers.iter().find(|c| c.axis.is_some()).map(|c| c.id));
-        let Some(rail) = rail else {
-            return Outcome::refused(key!("reason-no-placement"));
-        };
-        let mut on: Vec<&PanelPlacement> = panel
-            .placements
+        let on: Vec<Uuid> = panel
+            .things
             .iter()
-            .filter(|p| p.carrier == Some(rail))
+            .filter(|t| matches!(t.kind, ThingKind::Device | ThingKind::Gland | ThingKind::Hole))
+            .map(|t| thing_uuid(t.record))
             .collect();
-        on.sort_by_key(|p| (i128::from(p.pose.0) - p.clip, p.id));
         if on.is_empty() {
-            return Outcome::refused(key!("reason-no-placement"));
+            let text = strings::text(key!("reason-no-things")).to_owned();
+            return self.refuse_with(text, key!("reason-no-things"));
         }
         let n = on.len();
-        let at = current.and_then(|c| on.iter().position(|p| p.id == c.id));
+        let sel = &self.tools.selection;
+        let current = sel
+            .primary
+            .map(|e| e.0)
+            .filter(|id| on.contains(id))
+            .or_else(|| sel.items.iter().map(|e| e.0).find(|id| on.contains(id)));
+        let at = current.and_then(|c| on.iter().position(|p| *p == c));
         let next = match at {
             Some(i) if step > 0 => (i + 1) % n,
             Some(i) => (i + n - 1) % n,
             None if step > 0 => 0,
             None => n - 1,
         };
-        let e = EntityRef(on[next].id);
+        let e = EntityRef(on[next]);
         if self.tools.selection.apply(&SelectionChange::Replace(vec![e])) {
             self.announce_selection();
         }
         Outcome::Done
     }
 
-    /// The keys of a selected placement (the arrows, R and X) move one placement: a selection of more items (several
-    /// placements, a placement with glands or holes) is refused in words, and nothing moves.
-    fn refuse_many_selected(&mut self) -> Option<Outcome> {
-        let n = self.tools.selection.items.len();
+    /// The turn keys turn one device: a selection of more things is refused in words, and nothing turns.
+    fn refuse_many_turned(&mut self) -> Option<Outcome> {
+        let n = self.selected_things().len();
         (n > 1).then(|| {
             let text = strings::format(key!("layout-one-at-a-time"), &[&n.to_string()]);
             self.refuse_with(text, key!("reason-layout-one-at-a-time"))
         })
+    }
+
+    /// The arrows with several things of the face selected, or a hole or a gland alone (doc 12-3d §12.6): one
+    /// `layout.shift` of them all by one grid step, all of them or none; what stops it is said in the HUD and the live
+    /// region, and the move in words ("Moved 10 mm down: 4 devices, 3 cable glands."). A held arrow is one undo step.
+    fn shift_selected(&mut self, things: &[ew_api::output::FaceThing], (dx, dy): (i64, i64)) -> Outcome {
+        let grid = self.tools.layout_options.grid();
+        let ids: Vec<String> = things
+            .iter()
+            .map(|t| ew_api::output::thing_uuid(t.record).to_string())
+            .collect();
+        // The page's y grows downwards, the surface's v upwards.
+        let by = [
+            clamp64(i128::from(dx) * grid),
+            clamp64(-i128::from(dy) * grid),
+        ];
+        let mut kinds: Vec<(ew_api::output::ThingKind, usize)> = Vec::new();
+        for t in things {
+            match kinds.iter_mut().find(|(k, _)| *k == t.kind) {
+                Some((_, n)) => *n += 1,
+                None => kinds.push((t.kind, 1)),
+            }
+        }
+        kinds.sort();
+        let way = match (dx, dy) {
+            (0, d) if d < 0 => key!("layout-way-up"),
+            (0, _) => key!("layout-way-down"),
+            (d, _) if d < 0 => key!("layout-way-left"),
+            _ => key!("layout-way-right"),
+        };
+        let said = strings::format(
+            key!("layout-moved-things"),
+            &[
+                &ew_api::output::mm_words(grid, self.panel_tables().is_some_and(|p| p.decimal_comma)),
+                strings::text(way),
+                &strings::render(&ew_api::output::things_words(&kinds)),
+            ],
+        );
+        let before = self.revision();
+        let out = self.commit_layout_said("layout.shift", json!({"things": ids, "by": by}), Some(said.clone()));
+        let after = self.revision();
+        match out {
+            Outcome::Done if after != before => {
+                self.tools.announcement = Some(said);
+                let first = ew_api::output::thing_uuid(things[0].record);
+                self.fold_nudge(first, (dx, dy), before, after);
+                Outcome::Done
+            }
+            Outcome::Failed { message } => {
+                let text = in_words(&message);
+                self.refuse_with(text, key!("reason-layout-shift"))
+            }
+            other => other,
+        }
+    }
+
+    /// Folds a nudge of `first` one way into the nudge before it when it follows it at once (a held key): one undo
+    /// step, and the record keeps the last, whose result holds the earlier ones.
+    fn fold_nudge(&mut self, first: Uuid, dir: (i64, i64), before: Option<u64>, after: Option<u64>) {
+        let run = (first, dir, before);
+        if self.tools.last_nudge == Some(run)
+            && let Some(p) = &mut self.project
+            && p.session.fold_last_step()
+        {
+            let last = self.record.steps.pop();
+            self.record.steps.pop();
+            self.record.steps.extend(last);
+        }
+        self.tools.last_nudge = Some((first, dir, after));
     }
 
     /// `layout.nudge {dx, dy}` (the arrow keys with a placement selected): one grid step in the sticky mode. On a rail
@@ -492,8 +576,14 @@ impl ShellModel {
         if self.tools.tool.layout_gesture().is_some() {
             return self.step_layout_ghost(dx, dy);
         }
-        if let Some(refused) = self.refuse_many_selected() {
-            return refused;
+        // Several things, or a hole or a gland alone, move together; one device keeps its own way with push and swap.
+        let things = self.selected_things();
+        if things.len() > 1
+            || things
+                .first()
+                .is_some_and(|t| t.kind != ew_api::output::ThingKind::Device)
+        {
+            return self.shift_selected(&things, (dx, dy));
         }
         let Some((panel, row)) = self.selected_placement() else {
             return Outcome::refused(key!("reason-no-placement"));
@@ -559,17 +649,7 @@ impl ShellModel {
         let out = self.commit_layout_said("layout.move", cmd, Some(said));
         let after = self.revision();
         if out == Outcome::Done && after != before {
-            let run = (row.id, (dx, dy), before);
-            if self.tools.last_nudge == Some(run)
-                && let Some(p) = &mut self.project
-                && p.session.fold_last_step()
-            {
-                // The record keeps the last nudge alone: its pose holds the earlier ones, and one undo takes one line.
-                let last = self.record.steps.pop();
-                self.record.steps.pop();
-                self.record.steps.extend(last);
-            }
-            self.tools.last_nudge = Some((row.id, (dx, dy), after));
+            self.fold_nudge(row.id, (dx, dy), before, after);
         }
         out
     }
@@ -581,7 +661,7 @@ impl ShellModel {
         if matches!(self.tools.tool.ghost(), Some(crate::tools::Ghost::Layout { .. })) {
             return self.send_tool(&CanvasEvent::Key(key));
         }
-        if let Some(refused) = self.refuse_many_selected() {
+        if let Some(refused) = self.refuse_many_turned() {
             return refused;
         }
         let Some((panel, row)) = self.selected_placement() else {

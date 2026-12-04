@@ -26,7 +26,7 @@ fn the_hud_counts_the_glands_that_wait_and_offers_their_page_or_their_placing() 
     );
     assert!(h.buttons.is_empty(), "{:?}", h.buttons);
 
-    // A gland hole selected alone: its context menu offers Keep it as a hole beside Delete.
+    // A gland hole selected alone: its context menu offers Keep it as a hole beside Take off the bottom.
     let one = s.panel_tables().expect("905's tables").features[0].id;
     done(&mut s, "select.set", json!({"ids": [one.to_string()]}));
     let menu: Vec<String> = canvas_menu(&s, MenuSpot::Object, None)
@@ -34,6 +34,8 @@ fn the_hud_counts_the_glands_that_wait_and_offers_their_page_or_their_placing() 
         .map(|i| i.label)
         .collect();
     assert!(menu.iter().any(|l| l == "Keep it as a hole"), "{menu:?}");
+    // A gland is taken off as a device is: it waits again (doc 12-3d §12.6).
+    assert!(menu.iter().any(|l| l == "Take off the bottom"), "{menu:?}");
     done(&mut s, "select.set", json!({"ids": []}));
 
     // The two glands taken off the bottom wait again: a band around the row at 80 and 115 mm, 125 mm up (the bottom's

@@ -388,6 +388,9 @@ struct PanelPress {
     /// A press on a hole by hand: its centre in the surface's frame; a drag moves it on the grid, as a carrier's does,
     /// and its drop is `layout.feature.edit` of that centre, as typing X and Y is.
     hole: Option<(i64, i64)>,
+    /// A press on one of several things of the face selected (doc 12-3d §12.6): they all drag, on the grid as a
+    /// carrier's drag, and the drop is one `layout.shift` of them all; empty for a press on one thing.
+    group: Vec<EntityRef>,
 }
 
 /// A press on a panel page's legend: a drag moves it; a drag of one of its corners, with the legend selected,
@@ -678,6 +681,58 @@ fn hole_ghost(
     }]))
 }
 
+/// The things of the face selected when `pressed` is one of two or more of them (doc 12-3d §12.6), in reading order;
+/// empty otherwise.
+fn selected_things(
+    cx: &ToolCx<'_>,
+    panel: &ew_api::output::PanelTables,
+    pressed: EntityRef,
+) -> Vec<EntityRef> {
+    let things: Vec<EntityRef> = panel
+        .things
+        .iter()
+        .map(|t| EntityRef(ew_api::output::thing_uuid(t.record)))
+        .filter(|e| cx.selection.items.contains(e))
+        .collect();
+    if things.len() > 1 && things.contains(&pressed) {
+        things
+    } else {
+        Vec::new()
+    }
+}
+
+/// The ghost of several things dragged by `d` (surface nm): their drawn outlines moved, and the amount beside the
+/// pointer `at` ("dx 10 · dy −5 mm").
+fn group_ghost(
+    cx: &ToolCx<'_>,
+    panel: &ew_api::output::PanelTables,
+    group: &[EntityRef],
+    d: (i128, i128),
+    at: (i64, i64),
+) -> ToolOutput {
+    let a = super::layout::sheet_of_surface(cx, panel, (0, 0));
+    let b = super::layout::sheet_of_surface(cx, panel, d);
+    let rects = cx
+        .page
+        .entities
+        .iter()
+        .filter(|(e, _)| group.contains(e))
+        .map(|(_, r)| *r)
+        .collect();
+    let mm = |n: i128| ew_api::output::mm_words(n, panel.decimal_comma);
+    ToolOutput::Transient(super::Overlay::new(vec![
+        super::OverlayItem::Ghost {
+            rects,
+            offset: (b.0 - a.0, b.1 - a.1),
+        },
+        super::OverlayItem::Label {
+            at,
+            text: crate::strings::format(crate::key!("layout-drag-readout"), &[&mm(d.0), &mm(d.1)]),
+            anchor: super::Anchor::Beside,
+        },
+    ]))
+}
+
 /// A plain click (no Shift, no Ctrl) of the Select tool: where it pressed, on which page and revision, and the entity
 /// it selected.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -880,6 +935,7 @@ impl SelectTool {
                             dragged: false,
                         }),
                         hole: None,
+                        group: Vec::new(),
                     });
                     return Some(ToolOutput::None);
                 }
@@ -897,6 +953,7 @@ impl SelectTool {
                         label_dragged: false,
                         block: None,
                         hole: None,
+                        group: Vec::new(),
                     });
                     return Some(ToolOutput::None);
                 }
@@ -927,6 +984,7 @@ impl SelectTool {
                     label_dragged: false,
                     block,
                     hole: panel.feature(entity.0).map(|f| f.at),
+                    group: selected_things(cx, panel, entity),
                 });
                 Some(ToolOutput::None)
             }
@@ -952,6 +1010,15 @@ impl SelectTool {
                     }
                     press.label_dragged = true;
                     return Some(label_ghost(cx, bx, press.at, *at));
+                }
+                if !press.group.is_empty() {
+                    // Several things' drag: all their outlines moved on the grid, with the amount beside the pointer.
+                    if press.moved.is_none() && cx.within(press.at, *at, CLICK_SLOP_PT) {
+                        return Some(ToolOutput::None);
+                    }
+                    let d = carrier_offset(cx, panel, press.at, *at, mods.shift);
+                    press.moved = Some(d);
+                    return Some(group_ghost(cx, panel, &press.group, d, *at));
                 }
                 if let Some(centre) = press.hole {
                     // A hole's drag: its outline moved on the grid.
@@ -1019,6 +1086,23 @@ impl SelectTool {
                         return Some(ToolOutput::Cancel);
                     };
                     return Some(label_move(cx, panel, placement, bx, press.at, *at));
+                }
+                // Several things' drop moves them all by one amount (`layout.shift`), all or none; a click selects.
+                if !press.group.is_empty() {
+                    if press.moved.is_none() {
+                        let last = self.last;
+                        return Some(self.click(last, press.entity, press.at, press.mods, cx));
+                    }
+                    let d = carrier_offset(cx, panel, press.at, *at, mods.shift);
+                    if d == (0, 0) {
+                        return Some(ToolOutput::Cancel);
+                    }
+                    let things: Vec<String> = press.group.iter().map(|e| e.0.to_string()).collect();
+                    let by = [super::clamp64(d.0), super::clamp64(d.1)];
+                    return Some(ToolOutput::Commit(Box::new(ew_api::AnyCommand {
+                        name: "layout.shift".into(),
+                        params: serde_json::json!({"things": things, "by": by}),
+                    })));
                 }
                 // A hole's drop moves it there (`layout.feature.edit`), one undo step whose rules run as typing X and Y
                 // does; a click selects it.

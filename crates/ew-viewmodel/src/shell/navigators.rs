@@ -352,7 +352,7 @@ impl ShellModel {
         // a selected placement; each chord stays unique per context.
         if self.focused_navigator().is_none() && self.panel_tables().is_some() {
             // The arrows nudge a selected placement, or step a floating layout ghost (doc 12 §12.4).
-            let nudge = self.selected_placements() > 0 || self.tools.tool.layout_gesture().is_some();
+            let nudge = !self.selected_things().is_empty() || self.tools.tool.layout_gesture().is_some();
             match action {
                 "tool.next_proposal" => return ("layout.next", Value::Null),
                 "tool.rotate_cw" => return ("layout.rotate", Value::Null),
