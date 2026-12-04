@@ -79,7 +79,10 @@ jobs:
   book:
     name: book
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The guide's build works the reference pages out first (`cargo xtask docs-gen` builds the program and the tests
+    # that write them, without a cache except on main): fifteen minutes for 0.4.0's first candidate, nineteen and a
+    # half for its second, which the twenty minutes this job had ended before the book was uploaded.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

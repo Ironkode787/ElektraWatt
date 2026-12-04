@@ -32,7 +32,8 @@ numbers. 0.3.5 was promoted without his test, and his test of 0.4.0 stands for b
 | Candidate | Cut from | Checklist | State |
 |---|---|---|---|
 | `v0.4.0-rc.1` | `release/0.4`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-11-29; its release build passed (run 25 of `release.yml`: verify, the guide, the Linux and the Windows package, the sums and the draft). Not tested by the owner; the second candidate took its place |
-| `v0.4.0-rc.2` | `release/0.4`, the commit the tag names | [`checklist-rc.2.md`](checklist-rc.2.md) | Cut on 2026-12-04. Not tested by the owner yet |
+| `v0.4.0-rc.2` | `release/0.4`, the commit the tag names | [`checklist-rc.2.md`](checklist-rc.2.md) | Cut on 2026-12-04. Its release build did not finish (run 26 of `release.yml`): the guide was built in nineteen and a half minutes and its job, which had twenty, was ended before the upload; no package and no draft. Superseded by the third candidate |
+| `v0.4.0-rc.3` | `release/0.4`, the commit the tag names | [`checklist-rc.3.md`](checklist-rc.3.md) | Cut on 2026-12-04: the second candidate with forty-five minutes for the guide's job. Not tested by the owner yet |
 
 Before the first cut, on the tip that the release branch starts from:
 
