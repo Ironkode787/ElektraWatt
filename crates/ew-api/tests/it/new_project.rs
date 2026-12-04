@@ -195,21 +195,33 @@ fn uuid_of(v: &serde_json::Value, member: &str) -> Option<ew_ids::Uuid> {
         .and_then(|s| s.parse().ok())
 }
 
-/// The ID map of a copy: `v5(new project, old ID)`, and for a PLC channel `plc_channel_id(new module, number)`.
+/// The ID map of a copy: the set of `v5(new project, old ID)` handed out in the order of the old IDs, and for a PLC
+/// channel `plc_channel_id(new module, number)` (a stored way's follows its wire's and is not mapped here). A library
+/// copy keeps its ID, so an ID that `new` holds as well is none of the copied records.
 fn id_map(
     old: &[serde_json::Value],
+    new: &[serde_json::Value],
     new_project: ew_ids::Uuid,
 ) -> std::collections::BTreeMap<String, String> {
-    let mut map = std::collections::BTreeMap::new();
-    for v in old
+    let kept: BTreeSet<ew_ids::Uuid> = new.iter().filter_map(|v| uuid_of(v, "id")).collect();
+    let olds: BTreeSet<ew_ids::Uuid> = old
         .iter()
-        .filter(|v| v["$k"] != "channel" && v["$k"] != "project")
-    {
-        if let Some(id) = uuid_of(v, "id") {
-            let new: ew_ids::Id<()> = ew_ids::v5::imported_id(new_project, &id.hyphenated().to_string());
-            map.insert(id.to_string(), new.as_uuid().to_string());
-        }
-    }
+        .filter(|v| {
+            !["channel", "project", "committed_route"].contains(&v["$k"].as_str().unwrap_or_default())
+        })
+        .filter_map(|v| uuid_of(v, "id"))
+        .filter(|id| !kept.contains(id))
+        .collect();
+    let mut news: Vec<ew_ids::Uuid> = olds
+        .iter()
+        .map(|id| ew_ids::v5::imported_id::<()>(new_project, &id.hyphenated().to_string()).as_uuid())
+        .collect();
+    news.sort_unstable();
+    let mut map: std::collections::BTreeMap<String, String> = olds
+        .iter()
+        .zip(&news)
+        .map(|(o, n)| (o.to_string(), n.to_string()))
+        .collect();
     for v in old.iter().filter(|v| v["$k"] == "channel") {
         let module = map[&uuid_of(v, "module").unwrap().to_string()].parse().unwrap();
         let number = u16::try_from(v["number"].as_u64().unwrap()).unwrap();
@@ -269,7 +281,7 @@ fn ordered_lists_keep_their_order_in_a_copy() {
     let copy = copy_of_sample(4);
     let (old, new) = (lines_of(&sample), lines_of(&copy));
     let new_project = uuid_of(new.iter().find(|v| v["$k"] == "project").unwrap(), "id").unwrap();
-    let map = id_map(&old, new_project);
+    let map = id_map(&old, &new, new_project);
     let by_id: std::collections::BTreeMap<String, &serde_json::Value> = new
         .iter()
         .filter_map(|v| uuid_of(v, "id").map(|id| (id.to_string(), v)))
@@ -375,17 +387,31 @@ fn two_copies_with_one_seed_are_byte_equal() {
     }
 }
 
+/// A copy under any new project ID prints what its original prints: the same tags, cross-references and list rows on
+/// every page. The rules that take the smallest ID (a device's main representation, and with it the page in its tag)
+/// read the copy's IDs, which keep the order of the original's; several new project IDs, because one hash per record
+/// gave the right order under some of them by chance (-201K1 became -104K1 under others).
 #[test]
 fn a_copy_derives_the_page_texts_of_the_original() {
     let sample = open_sample();
-    let copy = copy_of_sample(4);
     let options = ew_api::output::ExportOptions::default();
-    let (a, b) = (
-        sample.export_pages(&options).unwrap(),
-        copy.export_pages(&options).unwrap(),
-    );
-    assert_eq!(a.pages.len(), b.pages.len());
+    let a = sample.export_pages(&options).unwrap();
     assert!(!a.pages.is_empty());
+    for seed in 1..=8 {
+        let copy = copy_of_sample(seed);
+        let b = copy.export_pages(&options).unwrap();
+        assert_eq!(a.pages.len(), b.pages.len());
+        page_texts_agree(&sample, &a, &b, seed);
+    }
+}
+
+/// The page texts of `a` and `b`, page by page, are the same.
+fn page_texts_agree(
+    sample: &Session,
+    a: &ew_api::output::ExportPages,
+    b: &ew_api::output::ExportPages,
+    seed: u64,
+) {
     // The page texts: every quoted text of a page's display list (tags, cross references, titles, report rows) as
     // a sorted list, because the drawing order inside a page may follow record IDs. A quoted text ends at its first
     // unescaped quote, so a text holding an escaped quote ("Connecting cable 7/8\"" on 901) does not turn the record
@@ -415,7 +441,12 @@ fn a_copy_derives_the_page_texts_of_the_original() {
     for (i, (x, y)) in a.pages.iter().zip(&b.pages).enumerate() {
         let (tx, ty) = (texts(&x.content), texts(&y.content));
         total += tx.len();
-        assert_eq!(tx, ty, "the texts of page {i} ({})", sample.page_labels()[i]);
+        assert_eq!(
+            tx,
+            ty,
+            "the texts of page {i} ({}), copy {seed}",
+            sample.page_labels()[i]
+        );
     }
     assert!(total > 1000, "{total} texts compared");
 }

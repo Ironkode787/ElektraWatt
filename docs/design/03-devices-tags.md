@@ -338,7 +338,9 @@ derived:
    (`project.settings.set` refuses such a scheme).
 4. **Main representation:** the smallest-ID representation of the smallest-ID main function, where a `ContactImage`
    representation never counts, in the command layer's numbering and `ew-derive` alike, so that tags stay unique
-   wherever the counters are (`ew-commands`' agreement tests pin the two rules equal). The lowest (page order, row,
+   wherever the counters are (`ew-commands`' agreement tests pin the two rules equal). The smallest ID is the one made
+   first; a project made from a basic project keeps the order of its records' IDs ([07](07-concepts.md) §2.8), so it
+   derives the same main representations and tags. The lowest (page order, row,
    column, ID) among the representation types the scheme counts is intended and not built; both crates change to it
    together. A strip without a strip segment takes the main representation of its first placed terminal: the terminal on the lowest page (folio order, then folio label, then page ID), then the lowest designation in natural order, then the smallest ID; `ew-derive`'s `MainRep` and the command layer's numbering use the same rule, and online numbering treats a touched terminal as touching its strip.
 

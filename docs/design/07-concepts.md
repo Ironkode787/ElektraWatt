@@ -690,7 +690,11 @@ leave out pages, devices or both (FR-MAC-011).
 
 **Creating a project from a basic project** (FR-PRJ-009):
 - copies every record, with new IDs `v5(new_project_id, source_id)` (instantiated records, ADR-0004), where
-  `new_project_id` is the new project's UUIDv7;
+  `new_project_id` is the new project's UUIDv7, handed out in the order of the source IDs: the smallest of the new IDs
+  to the smallest source ID, and so on. The rules that take "the smallest ID" read it as "made first" (the main
+  representation, [03](03-devices-tags.md) §5.1, and with it the page in a device's tag), so the copy derives the
+  tags, cross-references and lists of the basic project; a PLC channel's ID and a stored way's stay derived from their
+  module's and wire's;
 - keeps library copies unchanged, because their IDs derive from library and item, not from the project;
 - records `Project.basic_project = {id, version}` for later comparison.
 

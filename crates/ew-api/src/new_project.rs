@@ -12,10 +12,17 @@
 //! grid for drawn pages), so its page prints on the program's frame; a template (kind Basic) gets its frames from the
 //! wizard. **A company
 //! basic project** is any project directory of kind [`NewProjectKind::Basic`] (the
-//! company-standard wizard writes one): its records are copied with new identities, `v5(new project ID, source
-//! ID)` per record (doc 07 §2.8; library copies keep theirs, their IDs derive from library and item), and the
+//! company-standard wizard writes one): its records are copied with new identities, the set of `v5(new project ID,
+//! source ID)` (doc 07 §2.8; library copies keep theirs, their IDs derive from library and item), and the
 //! project record keeps its schemes, profiles and settings under a new project ID and the requested kind. A
 //! reference between records follows the new IDs. Unknown records are carried over the same way.
+//!
+//! **The copy keeps the order of the IDs**: the smallest new ID goes to the smallest source ID, the next to the next,
+//! so that of two copied records the one with the smaller ID in the basic project has the smaller ID in the copy. The
+//! rules that take "the smallest ID" read it as "made first" (a device's main representation, doc 03 §5.1, and with
+//! it the page in its tag; the source of a pair), and a copy derives what its original derives: one hash per record
+//! would order them at random. A PLC channel's and a stored way's IDs stay derived from their module's and wire's
+//! new IDs.
 //!
 //! A project made from a directory records `Project.basic_project = {id, generation}`: the basic project's project
 //! ID and its manifest generation when it was copied (doc 07 §2.8). The built-in basic
@@ -806,15 +813,20 @@ fn copy_template(
             .and_then(Value::as_str)
             .and_then(|s| Uuid::parse_str(s).ok())
     };
-    for (v, record) in values.iter().zip(&records) {
-        if matches!(record, Record::Channel(_) | Record::CommittedRoute(_)) {
-            continue;
-        }
-        if let Some(old) = id_of(v) {
-            let new: Id<()> = v5::imported_id(new_id.as_uuid(), &old.hyphenated().to_string());
-            map.insert(old, new.as_uuid());
-        }
-    }
+    // The new IDs keep the order of the old ones (module documentation): the set of `v5(new project, old ID)`, the
+    // smallest of them to the smallest old ID, and so on.
+    let olds: std::collections::BTreeSet<Uuid> = values
+        .iter()
+        .zip(&records)
+        .filter(|(_, record)| !matches!(record, Record::Channel(_) | Record::CommittedRoute(_)))
+        .filter_map(|(v, _)| id_of(v))
+        .collect();
+    let mut news: Vec<Uuid> = olds
+        .iter()
+        .map(|old| v5::imported_id::<()>(new_id.as_uuid(), &old.hyphenated().to_string()).as_uuid())
+        .collect();
+    news.sort_unstable();
+    map.extend(olds.into_iter().zip(news));
     // A PLC channel's ID is derived from its module's: `v5(module, "channel", number)` (ADR-0004 amendment 2).
     for (v, record) in values.iter().zip(&records) {
         let Record::Channel(channel) = record else {
