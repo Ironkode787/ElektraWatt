@@ -112,7 +112,7 @@ fn a_library_update_of_the_breakers_rating_names_the_wires_it_resizes() {
     assert!(
         notices
             .iter()
-            .any(|n| n.starts_with("with the new part, 2.5 mm²") && n.contains(" on wires 102.")),
+            .any(|n| n.starts_with("With the new part, 2.5 mm²") && n.contains(" on wires 102.")),
         "{notices:#?}"
     );
 }
