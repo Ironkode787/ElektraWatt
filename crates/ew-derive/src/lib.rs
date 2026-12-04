@@ -164,6 +164,7 @@ pub use items::{
 pub use joins::{JoinWiring, cp_label, cp_pin, cp_tag_from, wire_join};
 pub use links::{
     BondPathsQ, DeclaredLink, FunctionLinksOf, RailBondsQ, RailLocation, RailTerminalOf, device_location,
+    own_locations,
 };
 pub use memo_keys::{MemoInput, PartKey};
 pub use memo_store::MemoStore;

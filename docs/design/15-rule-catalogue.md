@@ -103,7 +103,7 @@ space exists for the device's location.
 
 EW-CORE-086 "Not judged" (info, project) says where a rule cannot judge for want of a datum of the project, with what
 to do, and names the rules that need the datum (each rule declares its needs, `Rule::needs`). A location: in a project
-that has one, each page without a location whose devices take theirs from it, naming those devices, and each other
+that has an own one (an external reference's location is another installation's), each page without a location whose devices take theirs from it, naming those devices, and each other
 device without one; a device in no location is in no cabinet, and EW-LAY-001 never reports it. A voltage: a
 project that draws wires and none of whose potential definitions gives a voltage, once for the project
 (EW-FL-009 compares a coil with no voltage). A datum a part lacks is not said here: Parts lists what each part lacks

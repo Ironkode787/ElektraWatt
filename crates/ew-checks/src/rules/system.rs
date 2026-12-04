@@ -20,7 +20,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use ew_derive::{MainRep, PotentialNameOf, Q, StructureOf, folio_label};
 use ew_ids::Id;
 use ew_rds::Aspect;
-use ew_schema::{Device, Kind, Open, Page, TagScheme};
+use ew_schema::{Device, Kind, Page, TagScheme};
 
 use crate::finding::{Finding, Severity, Target};
 use crate::rule::{Modes, Need, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
@@ -80,7 +80,7 @@ pub const NOT_JUDGED: RuleMeta = RuleMeta {
 /// EW-CORE-086: where the check cannot judge for want of a datum of the project ([`Need`]), it says so, with what to
 /// do; the rules it names are those whose [`Rule::needs`] holds the datum, a walk of the registry.
 ///
-/// - **A location**, in a project that has one: one finding per page without a location whose drawn devices take
+/// - **A location**, in a project that has an own one (`ew_derive::own_locations`): one finding per page without a location whose drawn devices take
 ///   theirs from it, naming those devices (targets the page and them, discriminator `location`, shown on the page),
 ///   and one per other device without one (target the device, discriminator `location`). A terminal and a child-tag
 ///   device take their strip's or parent's, a cable runs between locations, an earth connection is nothing to mount,
@@ -162,11 +162,9 @@ fn wants_location(q: &Q, d: &Device) -> bool {
 
 /// The location findings of [`NotJudged`].
 fn without_location(q: &Q) -> Vec<Finding> {
-    let has_location = q
-        .structure_nodes()
-        .iter()
-        .any(|(_, n)| n.aspect == Open::Known(Aspect::Location));
-    if !has_location {
+    // A project without an own location is told nothing: an external reference's location is another installation's
+    // (`ew_derive::own_locations`), so a one-cabinet project that names where its field cables go is still one cabinet.
+    if ew_derive::own_locations(q).is_empty() {
         return Vec::new();
     }
     let mut by_page: BTreeMap<Id<Page>, Vec<(Named, Id<Device>)>> = BTreeMap::new();

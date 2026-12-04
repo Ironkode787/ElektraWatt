@@ -93,6 +93,11 @@ fn a_page_given_a_location_and_a_project_without_locations_say_nothing() {
     let mut fx = Fx::base();
     fx.drawn_device(0x201, "K", Some(1), P1);
     assert!(findings_of(&fx.build(), RULE).is_empty());
+
+    // Nor one whose only location is an external reference's, where its field cables go: it is one cabinet still.
+    fx.push(json!({"$k": "structure_node", "id": us(LOC), "aspect": "location", "code": "FLD"}));
+    fx.push(json!({"$k": "external_ref", "id": us(0x950), "location": us(LOC), "device": "N1"}));
+    assert!(findings_of(&fx.build(), RULE).is_empty());
 }
 
 /// Two functions joined by a wire, and a potential definition there with the extra members `def` (none: no definition).
