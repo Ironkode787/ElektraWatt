@@ -581,3 +581,29 @@ pub fn chip(p: &ew_api::output::Provenance) -> (&'static str, String) {
         P::Varies { count } => ("varies", count.to_string()),
     }
 }
+
+/// A breaker of a library of the person's own, made from the sample's C16 breaker with the rating `amps`, as the library
+/// document `fields.set` embeds: its copy ID and the document.
+pub fn own_breaker(s: &ew_api::Session, amps: &str) -> (String, serde_json::Value) {
+    let q = s.query();
+    let (_, c16) = q
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-1")
+        .expect("the sample's breaker");
+    let mut doc = serde_json::to_value(ew_schema::LibDocument::Part((**c16).clone())).expect("JSON");
+    let library = ew_ids::Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0b01);
+    let item = ew_ids::Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0b02);
+    let id: ew_ids::Id<ew_schema::Part> = ew_ids::v5::lib_copy_id(library, item);
+    doc["id"] = serde_json::json!(id.to_string());
+    doc["library_id"] = serde_json::json!(library.to_string());
+    doc["item_id"] = serde_json::json!(item.to_string());
+    doc["part_number"] = serde_json::json!(format!("OWN-MCB-C{amps}"));
+    doc["tech_data"] = serde_json::json!([
+        {"key": "characteristic", "value": "C"},
+        {"key": "rated_current", "value": {"value": amps, "unit": "A"}},
+    ]);
+    let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+    doc["sha256"] = serde_json::json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    (id.to_string(), doc)
+}

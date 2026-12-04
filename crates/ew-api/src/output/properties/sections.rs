@@ -787,6 +787,11 @@ impl Session {
         if built.iter().any(|b| b.row.key == "device/derived.gland") {
             built.retain(|b| b.row.key != "device/gland");
         }
+        // A device's technical values are its rows of their own (`device/derived.tech.<key>`), never the stored list as
+        // raw data, whatever the selection.
+        if kind == Kind::Device {
+            built.retain(|b| b.derived || !b.row.path.starts_with("tech_data"));
+        }
         if kind == Kind::Device {
             let derived: BTreeSet<String> = built
                 .iter()

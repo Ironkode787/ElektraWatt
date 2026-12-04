@@ -430,13 +430,14 @@ fn a_match_in_the_structure_prefix_names_prefix_and_cp() {
     );
 }
 
-/// Row paths sort in natural order (`tech_data[2]` before `tech_data[10]`).
+/// Row paths sort in natural order (a technical value's row `derived.tech.v2` before `derived.tech.v10`).
 #[test]
 fn row_paths_sort_in_natural_order() {
     let mut s = common::sample();
-    let items: Vec<Value> = (0..12)
-        .map(|i| json!({"key": ((b'a' + i) as char).to_string(), "value": "x"}))
-        .collect();
+    // Stored in the keyed list's order, which is not the natural one (v1, v10, v11, v12, v2, …).
+    let mut keys: Vec<String> = (1..=12).map(|i| format!("v{i}")).collect();
+    keys.sort();
+    let items: Vec<Value> = keys.iter().map(|k| json!({"key": k, "value": "x"})).collect();
     let device = device_with_tech_data(&mut s, "-101F1", Value::Array(items));
     let r = s.find(&FindQuery {
         within: vec![device],
@@ -444,7 +445,7 @@ fn row_paths_sort_in_natural_order() {
         ..query("x")
     });
     let paths: Vec<&str> = r.hits.iter().map(|h| h.row_path.as_str()).collect();
-    let expected: Vec<String> = (0..12).map(|i| format!("tech_data[{i}].value")).collect();
+    let expected: Vec<String> = (1..=12).map(|i| format!("derived.tech.v{i}")).collect();
     assert_eq!(paths, expected.iter().map(String::as_str).collect::<Vec<_>>());
 }
 

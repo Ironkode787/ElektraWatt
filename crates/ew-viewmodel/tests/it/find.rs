@@ -165,7 +165,7 @@ fn regex_technical_value_and_library_copy() {
     done(&mut shell, "find.replace_all", json!({}));
     done(&mut shell, "preview.apply", json!({}));
     let sheet = shell.properties().sheet().unwrap();
-    let (_, row) = find_row(sheet, "device/tech_data[0].value").expect("the datum's value row");
+    let (_, row) = find_row(sheet, "device/derived.tech.curve").expect("the datum's value row");
     assert!(
         matches!(&row.value, RowValue::One { json, .. } if json == "B"),
         "{:?}",

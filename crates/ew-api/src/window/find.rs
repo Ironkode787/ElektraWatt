@@ -527,7 +527,8 @@ impl Session {
             {
                 for (i, item) in items.iter().enumerate() {
                     let key = item.get("key").and_then(Value::as_str).unwrap_or_default();
-                    let row_path = format!("tech_data[{i}].value");
+                    // Its row in Properties is its own (`device/derived.tech.<key>`).
+                    let row_path = format!("derived.tech.{key}");
                     match item.get("value") {
                         Some(Value::String(v)) => {
                             let text = ew_mltext::to_nfc(&format!("{key}={v}")).into_owned();

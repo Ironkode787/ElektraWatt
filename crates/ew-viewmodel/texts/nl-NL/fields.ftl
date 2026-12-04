@@ -515,6 +515,7 @@ field-potential-def-env = Voeding
 field-potential-def-props = Draadeigenschappen
 field-potential-def-at = Gedefinieerd bij
 field-help-device-derived-accessory = Wat de artikelen van de klemmen meebrengen: het getelde artikel. Typ het nummer van een ander artikel om dat te nemen; maak het veld leeg om het op deze klemmenstrook weg te laten.
+field-help-device-derived-tech = Eén technische waarde van het apparaat, zoals het artikelblad in Artikelen haar noemt: de waarde van het artikel tot het apparaat een eigen waarde heeft. Typ een getal met zijn eenheid, zoals 16 A, of een woord, zoals C, om het apparaat een eigen waarde te geven; maak het veld leeg om die van het artikel weer te nemen.
 field-word-a = A
 field-word-ac-dc = AC/DC
 field-word-accessories = Toebehoren

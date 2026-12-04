@@ -1176,27 +1176,28 @@ impl Session {
 
     /// A technical value's text as its JSON form.
     fn tech_value(&self, key: &str, t: &str) -> Result<TechVal, DraftMessage> {
-        let field = format!("tech:{key}");
+        self.read_tech_value(t)
+            .map_err(|why| message(&format!("tech:{key}"), key!("error-part-tech-value"), &[key, &why]))
+    }
+
+    /// A technical value as a person types it, the one rule of a part's and a device's (doc 07 §2.5): a text that
+    /// starts with a digit a number with its unit by the property grid's quantity rule (`16 A`, `0.75 mm²`), any
+    /// other a word (`C`); `Err` with why it does not read.
+    pub(crate) fn read_tech_value(&self, t: &str) -> Result<TechVal, String> {
         if t.starts_with(|c: char| c.is_ascii_digit()) {
-            let parsed = self.parse_quantity_text(t).map_err(|e| {
-                let why = match e {
-                    InputError::Invalid(m) => m.to_string(),
-                    InputError::UnknownPart(m) => m,
-                    e @ InputError::NotOneOf { .. } => e.text().unwrap_or_default(),
-                    InputError::Ambiguous { choices } => choices
-                        .iter()
-                        .map(|(t, _)| t.as_str())
-                        .collect::<Vec<_>>()
-                        .join(" or "),
-                };
-                message(&field, key!("error-part-tech-value"), &[key, &why])
+            let parsed = self.parse_quantity_text(t).map_err(|e| match e {
+                InputError::Invalid(m) => m.to_string(),
+                InputError::UnknownPart(m) => m,
+                e @ InputError::NotOneOf { .. } => e.text().unwrap_or_default(),
+                InputError::Ambiguous { choices } => choices
+                    .iter()
+                    .map(|(t, _)| t.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" or "),
             })?;
-            serde_json::from_value(parsed)
-                .map_err(|e| message(&field, key!("error-part-tech-value"), &[key, &e.to_string()]))
+            serde_json::from_value(parsed).map_err(|e| e.to_string())
         } else {
-            Ident::from_input(t)
-                .map(TechVal::Ident)
-                .map_err(|e| message(&field, key!("error-part-tech-value"), &[key, &e.to_string()]))
+            Ident::from_input(t).map(TechVal::Ident).map_err(|e| e.to_string())
         }
     }
 

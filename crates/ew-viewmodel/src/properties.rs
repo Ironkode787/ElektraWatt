@@ -1362,6 +1362,10 @@ pub fn row_label(section: &SheetSection, row: &PropRow) -> String {
     {
         return strings::format(key!("props-solenoid"), &[name]);
     }
+    // A device's technical value is named as Parts names a part's ("rated_current" reads "Rated current").
+    if let Some(key) = row.key.strip_prefix("device/derived.tech.") {
+        return crate::shell::part_dialog::field_label(&format!("tech:{key}"));
+    }
     // A fluid device's port row is named by its port ("Port 2").
     if row.key.starts_with("device/derived.port[")
         && let RowValue::One { json, .. } = &row.value

@@ -408,7 +408,11 @@ as a field under Technical data.
 | `coil_voltage`, `rated_voltage`, `output_voltage`, `output_current`, `input_voltage`, `rated_power`, `channel_current`, `setpoint` | by their names | the kinds they belong to | the symbol's technical text |
 | `colour` | Colour | a terminal, a lamp; a variant | the assembly list; a variant's own colour |
 
-Any other value is a free row of a name and a value; it prints at the symbol like the others. A slot text follows
+Any other value is a free row of a name and a value; it prints at the symbol like the others. A device's Properties
+show its technical data as Parts shows a part's, one row per value with its word and unit (`device/derived.tech.<key>`):
+the values its part's kind declares, set or not, then every other its part or it holds; the part's value until the
+device has its own. A text typed there is the device's own, read by the rule of Parts (a number with its unit, else a
+word); an empty one takes the part's back. The stored list is no row of its own. A slot text follows
 these rules: a device's own value wins over its variant's, which wins over its part's; a circuit breaker prints
 characteristic and rated current composed; other values print as value and unit ("40 A", "15 °C"); several values
 are joined with ", " in key order (`tech_data_text`, `main_part` and `manufacturer_name` of `ew-derive`). **What a

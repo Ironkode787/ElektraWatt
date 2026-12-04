@@ -170,6 +170,123 @@ pub(crate) fn variant_options(part: &ew_schema::Part) -> Vec<String> {
         .collect()
 }
 
+/// The text of a technical value as its row shows it: a number with its unit's symbol (`16 A`), a word as it is.
+fn tech_text(value: &ew_schema::TechVal) -> String {
+    match value {
+        ew_schema::TechVal::Quantity(q) => match q.unit.symbol() {
+            "" => q.value.to_string(),
+            symbol => format!("{} {symbol}", q.value),
+        },
+        ew_schema::TechVal::Ident(i) => i.as_str().to_owned(),
+        ew_schema::TechVal::Unknown(v) => v.to_string(),
+    }
+}
+
+/// The technical rows of `device` (`device/derived.tech.<key>`), see [`Session::derived_rows_of_device`].
+fn tech_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
+    let Some(dev) = q.devices().get(device) else {
+        return Vec::new();
+    };
+    let part = ew_derive::main_part(q, device);
+    let mut keys: Vec<String> = part
+        .iter()
+        .flat_map(|p| {
+            ew_derive::part_fields::PART_FIELDS
+                .iter()
+                .filter(|f| f.has.holds(&p.item))
+                .filter_map(|f| f.path.strip_prefix("tech_data."))
+        })
+        .map(str::to_owned)
+        .collect();
+    let held: BTreeSet<String> = part
+        .iter()
+        .flat_map(|p| p.item.tech_data.iter().map(|t| t.key.as_str().to_owned()))
+        .chain(dev.tech_data.iter().map(|t| t.key.as_str().to_owned()))
+        .filter(|k| !keys.contains(k))
+        .collect();
+    keys.extend(held);
+    keys.into_iter()
+        .map(|key| {
+            let own = dev.tech_data.iter().find(|t| t.key.as_str() == key);
+            let of_part = part
+                .as_ref()
+                .and_then(|p| p.item.tech_data.iter().find(|t| t.key.as_str() == key).map(|t| (p, t)));
+            let one = |text: String| RowValue::One {
+                json: Value::String(text.clone()),
+                text,
+            };
+            let (value, provenance) = match (own, of_part) {
+                (Some(t), _) => (one(tech_text(&t.value)), Provenance::Authored),
+                (None, Some((p, t))) => (
+                    one(tech_text(&t.value)),
+                    Provenance::Inherited {
+                        from: crate::Text::bare(p.item.part_number.as_str().to_owned()),
+                    },
+                ),
+                (None, None) => (RowValue::Absent, Provenance::Authored),
+            };
+            let name = format!("tech.{key}");
+            let path = format!("derived.{name}");
+            derived(DerivedRow {
+                kind: "device",
+                name: &name,
+                partner: Some((
+                    &path,
+                    EditRoute::Command {
+                        command: "fields.set".to_owned(),
+                    },
+                    false,
+                )),
+                category: Category::Part,
+                ty: FieldType::Optional(Box::new(FieldType::Text)),
+                value,
+                provenance,
+                actions: vec![RowAction::Edit],
+            })
+        })
+        .collect()
+}
+
+/// The device's technical data with the value `key` typed as `text`, as `fields.set` of `tech_data` takes it: the value
+/// in its place (a new one where its key sorts), an empty text taking the device's own value out (its part's applies
+/// again).
+pub(crate) fn tech_data_with(
+    s: &Session,
+    q: &Q,
+    device: Id<Device>,
+    key: &str,
+    text: &str,
+) -> Result<Value, crate::Text> {
+    let Some(dev) = q.devices().get(device) else {
+        return Err(text!("refusal-tech-value-device"));
+    };
+    let mut list: Vec<ew_schema::TechValue> = dev.tech_data.iter().cloned().collect();
+    let at = list.iter().position(|t| t.key.as_str() == key);
+    if text.is_empty() {
+        if let Some(i) = at {
+            list.remove(i);
+        }
+    } else {
+        let value = s
+            .read_tech_value(text)
+            .map_err(|why| text!("refusal-tech-value", text.to_owned(), why))?;
+        match at {
+            Some(i) => list[i].value = value,
+            None => {
+                list.push(ew_schema::TechValue {
+                    key: ew_mltext::Ident::from_input(key)
+                        .map_err(|e| text!("refusal-tech-value", key.to_owned(), e.to_string()))?,
+                    value,
+                    extra: ew_schema::Extra::new(),
+                });
+                // A keyed list is stored in the order of its keys.
+                list.sort_by(|a, b| a.key.cmp(&b.key));
+            }
+        }
+    }
+    serde_json::to_value(&list).map_err(|e| text!("refusal-tech-value", text.to_owned(), e.to_string()))
+}
+
 impl Session {
     /// A device's derived rows: the tag, the structure per aspect, the main location and the connection points.
     pub(super) fn derived_rows_of_device(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<Built> {
@@ -431,6 +548,14 @@ impl Session {
                 provenance: Provenance::Authored,
                 actions: vec![RowAction::Edit],
             }));
+        }
+        // The technical data (doc 07 §9.1 step 4), each value its own row with its word and unit, as Parts shows a
+        // part's: the values the part's kind declares (`ew_derive::part_fields`), set or not, then every other the part
+        // or the device holds. The device's own value wins over its part's; a text typed is the device's own, read as
+        // Parts reads it, and an empty one takes it back to the part's (`fields.set` of `tech_data`, through
+        // `Session::layout_edit`). The stored list has no row of its own.
+        if let [one] = devices.as_slice() {
+            out.extend(tech_rows(q, *one));
         }
         // A strip's accessories its terminals' parts bring: one row per kind, the part counted, typed over to take
         // another part, emptied to leave it off the strip (the strip's choice, through `Session::layout_edit`).

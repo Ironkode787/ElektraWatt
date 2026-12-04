@@ -523,6 +523,7 @@ field-potential-def-props = Wire properties
 field-potential-def-at = Defined at
 # A field's label by its last member, where the field has no text of its own.
 field-help-device-derived-accessory = What the strip's terminals' parts bring: the part counted. Type another part's number to take it instead; empty the field to leave it off this strip.
+field-help-device-derived-tech = One technical value of the device, as its part's sheet in Parts names it: the part's value until the device has its own. Type a number with its unit, such as 16 A, or a word, such as C, to give the device its own; empty the field to take the part's again.
 field-word-a = A
 field-word-ac-dc = AC/DC
 field-word-accessories = Accessories

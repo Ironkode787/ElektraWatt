@@ -1,0 +1,77 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A device's technical data in Properties (doc 07 §9.1 step 4): each value its own row with its word and unit, as Parts
+//! shows a part's, the part's value until the device has its own; a value typed with its unit is read as Parts reads it,
+//! an empty text takes the part's back, and the stored list is no row of raw data. The device here carries a breaker of
+//! the person's own (its Rated current typed in Parts).
+
+use crate::common;
+
+use ew_api::output::{LayoutEdit, RowValue};
+use serde_json::json;
+
+/// The text of -102F1's technical row `key`, and whether it is the device's own.
+fn row(s: &ew_api::Session, key: &str) -> Option<(String, bool)> {
+    let f1 = s.resolve_reference("tag:-102F1").expect("-102F1");
+    let sheet = s.property_sheet(&[f1]);
+    let row = sheet
+        .sections
+        .iter()
+        .flat_map(|x| &x.rows)
+        .find(|r| r.key == format!("device/derived.tech.{key}"))?;
+    let text = match &row.value {
+        RowValue::One { text, .. } => text.clone(),
+        _ => String::new(),
+    };
+    Some((text, row.provenance == ew_api::output::Provenance::Authored))
+}
+
+/// The command of typing `text` into -102F1's technical row `key`.
+fn typed(s: &ew_api::Session, key: &str, text: &str) -> Result<ew_api::AnyCommand, ew_api::output::LayoutEditError> {
+    let f1 = s.resolve_reference("tag:-102F1").expect("-102F1");
+    s.layout_edit(&LayoutEdit {
+        kind: "device".into(),
+        target: f1,
+        others: Vec::new(),
+        row: format!("derived.tech.{key}"),
+        text: text.into(),
+    })
+}
+
+#[test]
+fn a_devices_technical_values_are_rows_of_their_own() {
+    let mut s = common::sample();
+    let (copy, doc) = common::own_breaker(&s, "10");
+    let f1 = s.resolve_reference("tag:-102F1").expect("-102F1").to_string();
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [f1], "path": "parts",
+               "value": [{"part": {"copy": copy}, "qty": "1"}], "copies": [doc]}),
+    );
+    // The part's values, in their words and units; the declared values of a device part are rows, set or not.
+    assert_eq!(row(&s, "rated_current"), Some(("10 A".to_owned(), false)));
+    assert_eq!(row(&s, "characteristic"), Some(("C".to_owned(), false)));
+    assert_eq!(row(&s, "power"), Some((String::new(), true)));
+    let sheet = s.property_sheet(&[s.resolve_reference("tag:-102F1").expect("-102F1")]);
+    assert!(
+        !sheet.sections.iter().flat_map(|x| &x.rows).any(|r| r.path.starts_with("tech_data")),
+        "the stored list is no row of raw data"
+    );
+    // Typed with its unit: the device's own value.
+    let cmd = typed(&s, "rated_current", "16 A").expect("16 A reads");
+    common::run_cmd(&mut s, &cmd.name, cmd.params);
+    assert_eq!(row(&s, "rated_current"), Some(("16 A".to_owned(), true)));
+    // A second value of the device's own, added by its declared row, stands beside the first.
+    let cmd = typed(&s, "power", "40 W").expect("40 W reads");
+    common::run_cmd(&mut s, &cmd.name, cmd.params);
+    assert_eq!(row(&s, "power"), Some(("40 W".to_owned(), true)));
+    assert_eq!(row(&s, "rated_current"), Some(("16 A".to_owned(), true)));
+    // A text that does not read is refused in words.
+    assert!(typed(&s, "rated_current", "16 A B").is_err());
+    // Emptied: the part's value again.
+    let cmd = typed(&s, "rated_current", "").expect("an empty text");
+    common::run_cmd(&mut s, &cmd.name, cmd.params);
+    assert_eq!(row(&s, "rated_current"), Some(("10 A".to_owned(), false)));
+}
