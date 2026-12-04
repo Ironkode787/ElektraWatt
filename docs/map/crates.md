@@ -333,7 +333,7 @@ Rule engine, rule packs, the `RuleImpl` trait and registry, online checks as que
 | `src/commands/placeholder.rs` |  | `part.placeholder` (`AssignPlaceholder`, doc 07 §3.3): a part that belongs to a device and whose type is not known yet. |
 | `src/commands/plc.rs` | large | PLC records (doc 10 §2.2–§2.4, §3.3, §3.9): `plc.config_project.create` (`CreatePlcConfigProject`), `plc.bind_channel` (`BindChannel`), `plc.set_module_part` (`SetModulePart`, Bulk), `plc.set_start`, `plc.set_profile`, and the Bulk commands of freezing and re-addressing: `plc.freeze` (`FreezeAddresses`), `plc.readdress` (`Readdress`) and `plc.convert_manual_to_auto` (`ConvertManualToAuto`). |
 | `src/commands/plc_exchange.rs` | large | The PLC exchange (doc 10 §3.9, §4): `plc.record_exchange` (`RecordExchange`), `plc.apply_exchange` (`ApplyExchange`, Bulk), `plc.unlock` (`Unlock`) and `plc.apply_instrument_list` (`ApplyInstrumentList`, Bulk), and the protection of PLC-owned fields ([`refuse_owned_edits`]). |
-| `src/commands/renumber.rs` |  | `numbering.renumber` (`RenumberDevices`, FR-NUM-008, FR-NUM-009), page-based scheme only. |
+| `src/commands/renumber.rs` |  | `numbering.renumber` (`RenumberDevices`, FR-NUM-008, FR-NUM-009), page-based scheme only (the scheme catalogue, structure scopes and tombstones are not built yet); and `numbering.renumber_wires` (`RenumberWires`, doc 08 §5.4), which puts the wires' stored numbers back in drawing order. |
 | `src/commands/revision.rs` |  | Revisions (doc 03 §18, doc 15 §5; FR-REV-001, FR-REV-002, FR-REV-005, FR-REV-009, FR-REV-012, FR-REV-021): `revision.create` (`CreateRevision`), `revision.set_author` (`SetRevisionAuthor`), `revision.withdraw` (`WithdrawRevision`), `revision.approve` (`ApproveRevision`) and `revision.release` (`ReleaseRevision`, the release's stamp), with the checks that `fields.set`, `edit.delete` and `page.delete` share. |
 | `src/commands/settings.rs` |  | `project.settings.set` (`SetProjectSettings`): edits one member of the project's settings (doc 03 §5.1), its drawing settings, frame defaults, languages and formats, or one member of its supply; a member that changes many derived values is previewed like a renumber. |
 | `src/commands/structure.rs` |  | Project structure commands: `structure.create_node`, `section.create`, `report_block.create`, `external_ref.create`. |
@@ -373,7 +373,7 @@ Rule engine, rule packs, the `RuleImpl` trait and registry, online checks as que
 | `src/normalise/stale_hole_choices.rs` |  | Normaliser `stale_hole_choices` (doc 12 §2.2, doc 12-3d §10.6): the hole choices that answer their owner's pattern by index go when the pattern changes, whichever command changed it. |
 | `src/normalise/tube_tags.rs` |  | Normaliser N-FL-5 `tube_tags` (doc 11 §4.2, FR-FLU-011): the line tags of fluid lines. |
 | `src/normalise/valve_functions.rs` |  | Normaliser N-FL-1 `valve_functions` (doc 06 §3.2 row 1, doc 11 §4.2, FR-FLU-003): a valve's functions follow its valve part. |
-| `src/normalise/wire_numbering.rs` |  | Normaliser #12, online wire numbering (doc 06 §3.2, FR-NUM-019, FR-NUM-021), v0 subset. |
+| `src/normalise/wire_numbering.rs` |  | Normaliser #12, a wire's number is given once and stays (doc 08 §5.3, FR-NUM-019, FR-NUM-021). |
 | `src/numbering.rs` |  | Online numbering of device counters, page-based scheme only (FR-NUM-007, FR-NUM-029). |
 | `src/proxy.rs` |  | JSON Schema stand-ins for the value types of the foundation crates in command parameters. |
 | `src/registry.rs` |  | The command registry (doc 17 §2.1): the single list of commands with their metadata and parameter schemas, and the untyped [`AnyCommand`] of scripts, plugins and MCP. |
@@ -443,7 +443,7 @@ All domain queries and the tracked-read context `Q` (ARCH §6, ADR-0002, ADR-000
 | `src/names.rs` |  | The names and own attributes of a potential, split out of the partition (ADR-0002 amendment 4: "a folio renumber or a move re-derives names and not the topology"; ARCH §6.4 `potential_names`). |
 | `src/nets.rs` |  | Page-local nets: `page_local_nets(page)` (ARCH §6.4, doc 08 §3.3). |
 | `src/note.rs` |  | Derivation notes: what a derivation could not do as the project asks and what it did instead (ADR-0003 "profiles are never silently replaced", doc 03 §5.1 defaults). |
-| `src/numbering.rs` |  | Wire numbers: `wire_numbers()` (doc 08 §5.2, FR-NUM-019, FR-NUM-028). |
+| `src/numbering.rs` |  | Wire numbers: `wire_numbers()` (doc 08 §5, FR-NUM-019, FR-NUM-028). |
 | `src/own_values.rs` |  | A wire's own values (doc 13 §2.3): what a person set for one wire, read the way every list and check reads it. |
 | `src/pages.rs` |  | Page order with sections, dividers and generated pages (doc 09 §3.1, FR-PAG-005, FR-PAG-006, FR-PAG-008, FR-PAG-009, FR-PAG-012, FR-PAG-013, ARCH §6.4 `page_order()`). |
 | `src/part_fields.rs` | large | The declaration of a part's fields (doc 07 §2.5, §5.4, §5.7): every member of a part, with its word, the group of the part's sheet it stands in, which parts have it, how a person meets it, and what reads it and does without it. |
@@ -940,7 +940,7 @@ Built-in report row queries (a user SQL report gives an empty row set marked not
 | `src/kinds/io_list.rs` |  | `io_list`: the I/O assignment list, one row per channel of each station's modules (FR-PLC-023; doc 10 §5). |
 | `src/kinds/labels.rs` |  | `labels`: every label of the workshop (doc 13 §5.3), from `ew_derive::LabelRows`, one row per label in the order the fitter applies them; `tube_labels` lists the tube markers of the same engine with the same columns. |
 | `src/kinds/mod.rs` |  | The built-in report kinds (doc 09 §2.4): [`builtin`] lists every kind this build derives, one module a kind or a family. |
-| `src/kinds/numbering_report.rs` |  | `numbering_report`: frozen tags and frozen wire numbers with their rule-derived values (FR-REP-022, FR-NUM-022, doc 09 §2.4). |
+| `src/kinds/numbering_report.rs` |  | `numbering_report`: frozen tags with their rule-derived values and the wires' numbers of their own with the wires' ends (FR-REP-022, FR-NUM-022, doc 08 §5.5, doc 09 §2.4). |
 | `src/kinds/open_items.rs` |  | `open_items`: the open-items list (FR-REP-021). |
 | `src/kinds/order_list.rs` |  | `order_list`: every part of the job once, for the person who buys it (doc 13 §3.7, FR-REP-025). |
 | `src/kinds/part_data.rs` |  | `part_data`: the embedded PART DATA box (FR-REP-028). |
