@@ -373,6 +373,7 @@ pub fn show(
             | Dialog::ConfirmJournalDiscard
             | Dialog::ConfirmRemovePart { .. }
             | Dialog::ConfirmLeavePart { .. }
+            | Dialog::SavePart(_)
             | Dialog::ConfirmReplaceDxf { .. } => {}
         },
     );

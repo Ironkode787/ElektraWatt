@@ -195,7 +195,6 @@ fn a_terminal_is_kept_with_the_end_plate_it_comes_with() {
         ],
     );
     done(&mut s, "parts.save", json!({}));
-    done(&mut s, "preview.apply", json!({}));
     assert_eq!(
         s.dispatch("parts.keep", &json!({})),
         Outcome::Done,
@@ -227,7 +226,6 @@ fn keep_in_my_parts_keeps_the_parts_it_names_only_here() {
         ],
     );
     done(&mut s, "parts.save", json!({}));
-    done(&mut s, "preview.apply", json!({}));
     assert_eq!(
         s.dispatch("parts.keep", &json!({})),
         Outcome::Done,
@@ -640,8 +638,8 @@ fn a_two_level_terminal_shows_its_levels_and_ready_for_holds() {
 }
 
 /// Journey e, the other way in: his terminal the project holds is given Comes with an end plate of My parts that the
-/// project does not hold; the Save's card brings the end plate into the project with the update, so that no reference
-/// names a part the project lacks.
+/// project does not hold; the Save brings the end plate into the project with the update, in the same step, so that no
+/// reference names a part the project lacks.
 #[test]
 fn his_terminals_update_brings_the_end_plate_it_comes_with() {
     let tmp = Tmp::new("life-e-update");
@@ -667,12 +665,7 @@ fn his_terminals_update_brings_the_end_plate_it_comes_with() {
         ],
     );
     done(&mut s, "parts.save", json!({}));
-    assert_eq!(
-        s.dispatch("preview.apply", &json!({})),
-        Outcome::Done,
-        "{}",
-        said(&s)
-    );
+    assert!(s.properties().card().is_none(), "nothing waits");
     assert_eq!(
         rows(&mut s, "EX-EP-7", "project"),
         [Lives::Mine],
@@ -681,12 +674,12 @@ fn his_terminals_update_brings_the_end_plate_it_comes_with() {
     s.shutdown();
 }
 
-/// Review round: a part of My parts the project's strip uses gains a Comes with that is only in this project. Save
-/// plans it and writes nothing: the card names the end plate kept with it, and Cancel leaves My parts as it was. Saved
-/// again and applied, My parts holds the end plate, the project's terminal names its kept copy, the toast names it, and
-/// one Undo takes the project's step back.
+/// Review round, as Save is one step (doc 07 §5.4): a part of My parts the project's strip uses gains a Comes with
+/// that is only in this project. One Save writes My parts with the end plate kept with it and brings the project's
+/// copy to it, in one step: the toast names the end plate, the project's terminal names its kept copy, and one Undo
+/// takes the project's step back. Nothing waits on a card.
 #[test]
-fn a_save_of_his_part_writes_my_parts_only_on_apply() {
+fn a_save_of_his_part_writes_my_parts_and_the_project_in_one_step() {
     let tmp = Tmp::new("life-m1");
     let mut s = sample(&tmp);
     project_parts(&mut s, &tmp, HERE);
@@ -702,41 +695,19 @@ fn a_save_of_his_part_writes_my_parts_only_on_apply() {
     );
     done(&mut s, "part.choose", json!({}));
     done(&mut s, "part.pick", json!({"part": "EX-TB-M"}));
-    let comes_with = |s: &mut ShellModel| {
-        done(s, "parts.open", json!({"part": "EX-TB-M"}));
-        fill(
-            s,
-            &[
-                ("+accessories", ""),
-                ("accessories[0].part", "EX-EP-1"),
-                ("accessories[0].qty", "1"),
-                ("accessories[0].per", "strip"),
-            ],
-        );
-        done(s, "parts.save", json!({}));
-    };
-    comes_with(&mut s);
-    assert!(s.properties().card().is_some(), "the card waits");
-    assert!(
-        s.describe().contains("kept \"Example EX-EP-1\""),
-        "{}",
-        s.describe()
+    done(&mut s, "parts.open", json!({"part": "EX-TB-M"}));
+    fill(
+        &mut s,
+        &[
+            ("+accessories", ""),
+            ("accessories[0].part", "EX-EP-1"),
+            ("accessories[0].qty", "1"),
+            ("accessories[0].per", "strip"),
+        ],
     );
-    done(&mut s, "preview.cancel", json!({}));
-    assert_eq!(rows(&mut s, "EX-EP-1", "mine"), [], "Cancel wrote nothing");
-    assert!(
-        my_parts_accessories(&tmp, "EX-TB-M").is_empty(),
-        "My parts' terminal as it was"
-    );
-    done(&mut s, "parts.discard", json!({}));
-    comes_with(&mut s);
     let n = s.recorded_commands().len();
-    assert_eq!(
-        s.dispatch("preview.apply", &json!({})),
-        Outcome::Done,
-        "{}",
-        said(&s)
-    );
+    done(&mut s, "parts.save", json!({}));
+    assert!(s.properties().card().is_none(), "nothing waits");
     assert_eq!(s.recorded_commands().len(), n + 1, "one step");
     assert!(
         toast(&s).contains("Kept in My parts with it: Example EX-EP-1"),
@@ -786,10 +757,10 @@ fn uses_of(s: &ShellModel, copy: &str) -> usize {
 }
 
 /// Review fix phase (M1): a strip whose terminals include his terminal of My parts takes, as its end plate, a part only
-/// in this project; his terminal then comes with that end plate. Save keeps the end plate in My parts with it, and its
-/// Apply moves the strip's use of the project's copy to the kept copy in the same one step; Undo moves it back.
+/// in this project; his terminal then comes with that end plate. Save keeps the end plate in My parts with it and moves
+/// the strip's use of the project's copy to the kept copy in the same one step; Undo moves it back.
 #[test]
-fn a_strips_end_plate_only_here_moves_to_the_kept_copy_on_apply() {
+fn a_strips_end_plate_only_here_moves_to_the_kept_copy_on_save() {
     let tmp = Tmp::new("life-m1-uses");
     let mut s = sample(&tmp);
     project_parts(&mut s, &tmp, HERE);
@@ -824,15 +795,9 @@ fn a_strips_end_plate_only_here_moves_to_the_kept_copy_on_apply() {
             ("accessories[0].kind", "end_plate"),
         ],
     );
-    done(&mut s, "parts.save", json!({}));
-    assert!(s.properties().card().is_some(), "the card waits");
     let n = s.recorded_commands().len();
-    assert_eq!(
-        s.dispatch("preview.apply", &json!({})),
-        Outcome::Done,
-        "{}",
-        said(&s)
-    );
+    done(&mut s, "parts.save", json!({}));
+    assert!(s.properties().card().is_none(), "nothing waits");
     assert_eq!(s.recorded_commands().len(), n + 1, "one step");
     let kept: Vec<String> = (copies_of(&s, "EX-EP-1").into_iter())
         .filter(|c| *c != old)
@@ -886,7 +851,6 @@ fn several_parts_naming_one_part_only_here_keep_it_once() {
             ],
         );
         done(&mut s, "parts.save", json!({}));
-        done(&mut s, "preview.apply", json!({}));
     }
     done(&mut s, "parts.find", json!({"text": "EX-TB-", "scope": "all"}));
     let params: Vec<String> = (s.parts_place().unwrap().found.iter())
@@ -934,7 +898,6 @@ fn a_keep_taken_back_is_one_row_and_keeps_again() {
         ],
     );
     done(&mut s, "parts.save", json!({}));
-    done(&mut s, "preview.apply", json!({}));
     done(&mut s, "parts.keep", json!({}));
     done(&mut s, "edit.undo", json!({}));
     for number in ["EX-TB-1", "EX-EP-1"] {

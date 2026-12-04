@@ -83,11 +83,9 @@ fn a_value_typed_into_two_of_his_parts_is_saved_into_both_in_one_step() {
         "parts.field",
         json!({"field": "cp_pattern[0].csa_max", "value": "2.5"}),
     );
+    // The project holds both: one Save writes them and brings the project's copies to them, one undo step.
     done(&mut s, "parts.save", json!({}));
-    // The project holds both: the card names the two parts before its Apply, which is one undo step.
-    let card = s.properties().card().expect("the card of the project's copies");
-    assert_eq!(card.preview.name, "library.update");
-    done(&mut s, "preview.apply", json!({}));
+    assert!(s.properties().card().is_none(), "nothing waits");
     assert!(s.can_undo());
     for (number, height) in [("FT-4", "60"), ("FT-6", "70")] {
         let part = row(&mut s, number);
@@ -315,13 +313,8 @@ fn values_typed_into_several_parts_are_not_dropped_unasked() {
         open.sheet.text("mech.depth").to_owned()
     };
     assert_ne!(depth(&mut s, &a), "47");
-    // Saved: the card of the project's copies then waits, and its Apply opens the new part; both took the value.
+    // Saved: the project's copies change with them in the same step, and the new part opens; both took the value.
     select(&mut s);
-    done(&mut s, "parts.new", json!({"start": "terminal", "card": "apply"}));
-    assert!(
-        s.properties().card().is_some(),
-        "the card of the project's copies"
-    );
     done(&mut s, "parts.new", json!({"start": "terminal", "card": "apply"}));
     assert!(s.many_sheet().is_none());
     done(&mut s, "parts.discard", json!({}));

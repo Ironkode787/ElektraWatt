@@ -537,6 +537,8 @@ pub struct PartEditPlan {
     pub fork: Option<Uuid>,
     /// The members that differ.
     pub fields: Vec<FieldChange>,
+    /// The class of the change (doc 07 §4.5): major where a pin goes or takes another name, or a piece goes.
+    pub class: ew_commands::commands::ChangeClass,
     /// The devices that use the copy (in ID order).
     pub devices: Vec<Id<Device>>,
     /// The component BOM's rows that go, each as its columns ("Qty 1 · Unit pc · Part number SW-8P"), in BOM order;
@@ -554,6 +556,27 @@ pub struct PartEditPlan {
     pub symbols: Vec<RedrawnSymbol>,
     /// The parts' own bus symbols the correction leaves out of step ([`own_symbol_gaps`]).
     pub own_symbols: Vec<OwnSymbolGap>,
+}
+
+impl PartEditPlan {
+    /// Whether Save asks first (doc 07 §5.4): the correction changes what is drawn or connected in the project (a pin
+    /// that goes or takes another name, a piece that goes, on a device that uses the part; a box or a symbol drawn
+    /// anew; a socket a bus line ends at). Else Save does it at once.
+    pub fn asks_first(&self) -> bool {
+        asks_first(
+            self.class == ew_commands::commands::ChangeClass::Major && !self.devices.is_empty(),
+            (&self.boxes, &self.symbols, &self.own_symbols, &self.lost),
+        )
+    }
+}
+
+/// The one rule of whether Save asks first ([`PartEditPlan::asks_first`], [`crate::UpdatePlan::asks_first`]): a major
+/// change on a device that uses the part, or a box, a symbol or a socket it changes.
+pub(crate) fn asks_first(
+    major_used: bool,
+    (boxes, symbols, own, lost): (&[RedrawnBox], &[RedrawnSymbol], &[OwnSymbolGap], &[String]),
+) -> bool {
+    major_used || !boxes.is_empty() || !symbols.is_empty() || !own.is_empty() || !lost.is_empty()
 }
 
 /// A drawn box of a device that a part's change draws anew (doc 10 §2.6, FT-2208): its pins follow the part's.
@@ -1440,7 +1463,7 @@ impl Session {
             .ok_or(PartDraftError::Refused(key!("reason-part-edit-target")))?;
         let mut edited = held.clone();
         edited.item = serde_json::from_value(command.params["part"].clone()).expect("the draft's part");
-        let fields = classify_update(&LibDocument::Part(held.clone()), &LibDocument::Part(edited)).fields;
+        let diff = classify_update(&LibDocument::Part(held.clone()), &LibDocument::Part(edited));
         let devices: BTreeSet<Id<Device>> = q
             .devices()
             .iter()
@@ -1469,7 +1492,8 @@ impl Session {
                 .and_then(Value::as_str)
                 .and_then(|s| s.parse().ok()),
             command,
-            fields,
+            fields: diff.fields,
+            class: diff.class,
             devices: devices.into_iter().collect(),
             bom_removed,
             bom_added,

@@ -205,6 +205,21 @@ pub struct UpdatePlan {
     pub derived: DerivedDiff,
 }
 
+impl UpdatePlan {
+    /// Whether Save of a part of My parts asks first (doc 07 §5.4): the project's change to it alters what is drawn or
+    /// connected ([`crate::part_editor::asks_first`]).
+    pub fn asks_first(&self) -> bool {
+        let major = self
+            .copies
+            .iter()
+            .any(|c| c.class == ew_commands::commands::ChangeClass::Major);
+        crate::part_editor::asks_first(
+            major && !self.devices.is_empty(),
+            (&self.boxes, &self.symbols, &self.own_symbols, &self.lost),
+        )
+    }
+}
+
 /// One library copy a pasted fragment carries in another version than the project holds, as
 /// the paste choice card lists it: "FX-MCB-1PN (Fixture): this project 1.1.0, pasted 1.0.0, patch".
 #[derive(Clone, PartialEq, Eq, Debug)]

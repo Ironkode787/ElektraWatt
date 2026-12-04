@@ -659,10 +659,10 @@ fn parts_with_no_project_save_a_new_part_into_my_parts_alone() {
     );
 }
 
-/// The card of a Save belongs to the part it changes (doc 07 §5.2): another part opened while it waits asks Save,
-/// Discard or Stay as Back does; Save applies the card and then opens the other part.
+/// Save is one step (doc 07 §5.4): Save of a part the project holds writes My parts and the project's copy at once;
+/// nothing waits, so another part opens at once, asking nothing.
 #[test]
-fn another_part_opened_while_a_saves_card_waits_asks_first() {
+fn a_save_leaves_nothing_waiting_and_another_part_opens_at_once() {
     let tmp = Tmp::new("journey-card");
     let mut s = project(&tmp);
     make(&mut s, "device", "CARD-1", &[]);
@@ -670,29 +670,95 @@ fn another_part_opened_while_a_saves_card_waits_asks_first() {
     done(&mut s, "parts.open", json!({"part": "CARD-1"}));
     fill(&mut s, &[("description", "Contactor")]);
     done(&mut s, "parts.save", json!({}));
-    assert!(
-        s.properties().card().is_some(),
-        "Save of a part the project holds opens its card"
-    );
+    assert!(s.properties().card().is_none(), "no card");
+    assert!(ew_viewmodel::status::waiting_text(&s).is_none(), "the status bar has no waiting field");
     done(&mut s, "parts.open", json!({"part": "CARD-2"}));
-    assert!(
-        matches!(
-            s.dialog(),
-            Some(ew_viewmodel::shell::Dialog::ConfirmLeavePart { next: Some(_), .. })
-        ),
-        "another part asks first"
-    );
-    let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("a sheet");
-    assert_eq!(
-        open.sheet.text("part_number"),
-        "CARD-1",
-        "the part stays until answered"
-    );
-    done(&mut s, "parts.open", json!({"part": "CARD-2", "card": "apply"}));
-    assert!(s.properties().card().is_none(), "the card is applied");
-    assert!(s.dialog().is_none());
+    assert!(s.dialog().is_none(), "nothing asks");
     let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("a sheet");
     assert_eq!(open.sheet.text("part_number"), "CARD-2");
+}
+
+/// A pin renamed on a part of his own that a placed device uses (doc 07 §5.4, the journey's step 8): Save asks first,
+/// in the middle of the window, naming the device; Cancel writes nothing (My parts' file and the project's revision as
+/// they were); its yes saves both in one step, the wire stays on the renamed pin, and one Undo takes the project back.
+#[test]
+fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
+    use ew_viewmodel::shell::Dialog;
+    let tmp = Tmp::new("journey-save-asks");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    done(&mut s, "parts.row", json!({"table": "pieces"}));
+    fill(
+        &mut s,
+        &[
+            ("manufacturer", "Example"),
+            ("part_number", "K-ASK"),
+            ("pieces[0].what", "ew.fn.contact-no"),
+            ("pieces[0].pins", "13, 14"),
+        ],
+    );
+    done(&mut s, "parts.save", json!({}));
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "K-ASK"}));
+    done(&mut s, "cursor.set", json!({"x_mm": 100.0, "y_mm": 100.0}));
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "ui.dismiss", json!({}));
+    let mine = |tmp: &Tmp| -> Vec<u8> {
+        let dir = tmp.0.join("data");
+        let mut all = Vec::new();
+        for e in walk(&dir) {
+            all.extend(std::fs::read(e).unwrap_or_default());
+        }
+        all
+    };
+    done(&mut s, "parts.open", json!({"part": "K-ASK"}));
+    fill(&mut s, &[("pieces[0].pins[0]", "23"), ("pieces[0].pins[1]", "24")]);
+    let (rev, file) = (s.revision(), mine(&tmp));
+    done(&mut s, "parts.save", json!({}));
+    let Some(Dialog::SavePart(card)) = s.dialog() else {
+        panic!("Save asks first: {:?}", s.dialog())
+    };
+    assert_eq!(card.devices.len(), 1, "{card:?}");
+    let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("the question"), &s);
+    assert!(spec.title.contains("K-ASK") && spec.title.contains(&card.devices[0]), "{}", spec.title);
+    done(&mut s, "ui.dismiss", json!({}));
+    assert_eq!((s.revision(), mine(&tmp)), (rev, file.clone()), "Cancel wrote nothing");
+    done(&mut s, "parts.save", json!({"confirm": true}));
+    assert!(s.dialog().is_none());
+    assert_eq!(s.revision(), rev.map(|r| r + 1), "one step");
+    assert_ne!(mine(&tmp), file, "My parts has the next version");
+    // One Undo takes the project's copy back to the pins it had.
+    done(&mut s, "edit.undo", json!({}));
+    let held = |s: &ShellModel| {
+        let world = s.world_for_tests().expect("a project");
+        ew_commands::rows::model_lines(&world.model)
+            .expect("lines")
+            .into_iter()
+            .any(|(_, l)| l.contains("\"K-ASK\"") && l.contains("\"designation\":\"13\""))
+    };
+    assert!(held(&s), "the project's copy names pin 13 again");
+}
+
+/// Every file under `dir`, in a fixed order.
+fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&d) else { continue };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else {
+                out.push(p);
+            }
+        }
+    }
+    out.sort();
+    out
 }
 
 /// A sheet follows its draft, not the part as it was opened: Mounts on made a door cut-out, the room kept free in front
@@ -783,8 +849,7 @@ fn a_row_the_sheet_no_longer_shows_is_not_saved() {
         &mut s,
         &[("mech.clearance.front", "30"), ("mech.mount_kind", "door_cutout")],
     );
+    // A part the project holds is saved with its copy in one step.
     done(&mut s, "parts.save", json!({}));
-    // A part the project holds is saved by its card.
-    done(&mut s, "preview.apply", json!({}));
     assert_eq!(front(&mut s, "DEV-2"), "20", "as the part had it");
 }

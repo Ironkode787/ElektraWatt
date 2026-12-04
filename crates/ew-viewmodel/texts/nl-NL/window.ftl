@@ -188,10 +188,6 @@ status-waiting = { $p0 ->
         [one] 1 wijziging wacht op Toepassen
        *[other] { $p0 } wijzigingen wachten op Toepassen
     }
-status-waiting-parts = { $p0 ->
-        [one] 1 artikel wacht op Toepassen
-       *[other] { $p0 } artikelen wachten op Toepassen
-    }
 status-waiting-open = Er staat een voorbeeld open
 status-waiting-tip = Toon het voorbeeld, waar Toepassen de wijzigingen doorvoert
 bar-new-station = Nieuw station

@@ -6,10 +6,9 @@
 //! the part anew, and a device of it is drawn that way.
 
 use crate::common::{
-    self, Tmp, actual_size, cursor, done, grid_point, new_drawing, new_project, own_open, tables,
+    self, Tmp, actual_size, cursor, done, grid_point, new_drawing, new_project, own_open, save_asked, tables,
 };
 use ew_api::geometry::Dir;
-use ew_viewmodel::properties::CardOrigin;
 use ew_viewmodel::shell::symbol_editor::{DeviceBox, side_word};
 use ew_viewmodel::shell::{Outcome, ShellModel};
 use serde_json::json;
@@ -157,9 +156,9 @@ fn an_own_part_s_box_gets_a_pin_and_a_layout_and_is_placed_that_way() {
     let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
     assert!(open.changed);
     assert!(open.sheet.pins.iter().any(|p| p.name == "OK"));
-    // The project holds the part: Save's card first, then the change.
+    // The project holds the part and no device draws it yet: Save saves and changes the project's copy at once.
     done(&mut s, "parts.save", json!({}));
-    done(&mut s, "preview.apply", json!({}));
+    assert!(s.properties().card().is_none() && s.dialog().is_none(), "nothing waits");
     leave_parts(&mut s);
     done(&mut s, "parts.open", json!({"part": "PSU-OWN"}));
     done(&mut s, "parts.draw", json!({"what": "box"}));
@@ -252,20 +251,14 @@ fn a_new_part_s_box_is_arranged_and_its_save_draws_the_placed_boxes_anew() {
             .collect()
     };
     assert_eq!(firsts(&s), [Some(0), Some(0)], "two boxes, L1 first");
-    // Arranged anew: the two top pins change places; Save's card names the boxes it draws anew.
+    // Arranged anew: the two top pins change places; Save asks first, naming the boxes it draws anew.
     done(&mut s, "parts.open", json!({"part": "PSU-24"}));
     done(&mut s, "parts.draw", json!({"what": "box"}));
     done(&mut s, "part.pin", json!({"pin": 0, "side": "top"}));
     done(&mut s, "parts.save", json!({}));
-    done(&mut s, "parts.save", json!({}));
-    let boxes = match s.properties().card().map(|c| &c.origin) {
-        Some(CardOrigin::Part(card)) => card.boxes.clone(),
-        other => panic!("the part's card: {other:?}"),
-    };
-    assert_eq!(boxes.len(), 2, "{boxes:?}");
-    assert!(boxes.iter().all(|b| b.starts_with("Drawn anew: ")), "{boxes:?}");
     let rev = s.revision();
-    done(&mut s, "preview.apply", json!({}));
+    let said = save_asked(&mut s);
+    assert!(said.iter().any(|l| l.contains("-150A1") && l.contains("-150A2")), "{said:?}");
     done(&mut s, "page.goto", json!({"folio": "150"}));
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one step");
     assert_eq!(
@@ -509,11 +502,9 @@ fn a_box_nobody_arranged_is_saved_without_a_layout_and_redraws_no_placed_box() {
         "parts.field",
         json!({"field": "description", "value": "PLC CPU, mine"}),
     );
+    // No box drawn anew: Save does not ask.
     done(&mut s, "parts.save", json!({}));
-    if let Some(CardOrigin::Part(card)) = s.properties().card().map(|c| &c.origin) {
-        assert!(card.boxes.is_empty(), "no box drawn anew: {:?}", card.boxes);
-        done(&mut s, "preview.apply", json!({}));
-    }
+    assert!(s.dialog().is_none(), "no question");
     let open = s.parts_place().and_then(|p| p.sheet.as_ref());
     assert!(open.is_none_or(|o| o.sheet.box_.is_none()), "still no layout");
     leave_parts(&mut s);

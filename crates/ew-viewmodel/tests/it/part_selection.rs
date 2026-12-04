@@ -553,10 +553,10 @@ fn the_part_editor_refuses_with_a_message() {
     );
 }
 
-/// PS6 in the shell: Save of a part only in this project opens the `part` card with the field diff, the device that
-/// uses it and the BOM rows; Apply is one step in place (`part.edit_copy`), undo restores.
+/// PS6 in the shell, as Save is one step (doc 07 §5.4): Save of a part only in this project that changes nothing drawn
+/// is one step in place (`part.edit_copy`) at once, no card, the toast naming the device that uses it; undo restores.
 #[test]
-fn an_edit_in_place_is_previewed() {
+fn an_edit_in_place_is_one_step() {
     let tmp = Tmp::new("part-sel-6");
     let mut s = writable_without_my_parts(&tmp);
     own_mcb(&mut s);
@@ -570,22 +570,10 @@ fn an_edit_in_place_is_previewed() {
     );
     let n = steps(&s);
     done(&mut s, "parts.save", json!({}));
-    let text = s.describe();
-    let card = text
-        .lines()
-        .find(|l| l.trim_start().starts_with("card "))
-        .unwrap_or_else(|| panic!("{text}"));
-    assert!(card.ends_with(" part"), "{card}");
-    let field = lines(&s, "field ");
-    assert!(field.iter().any(|l| l.contains("MCB 1P+N C4")), "{text}");
-    assert!(
-        lines(&s, "device ").contains(&"device \"-101F2\"".to_owned()),
-        "{text}"
-    );
-    // The parts list row of -101F2 changes its description: the card names it.
-    assert!(!lines(&s, "changed ").is_empty(), "{text}");
-    done(&mut s, "preview.apply", json!({}));
+    assert!(s.properties().card().is_none(), "no card");
     assert_eq!(steps(&s), n + 1);
+    let text = s.describe();
+    assert!(text.contains("-101F2 uses it"), "the toast names the device: {text}");
     let (cmd, params) = last(&s);
     assert_eq!(cmd, "part.edit_copy");
     assert!(

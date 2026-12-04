@@ -6,7 +6,7 @@
 //! the fifth pin and is the seventh); the wire still ends at L+, not at the input that took L+'s old number. Its L+
 //! renamed 24V keeps its wire too: the renamed pin is taken by its place among the pins (doc 07 §4.5).
 
-use crate::common::{Tmp, cursor, done, grid_point, new_project, tables};
+use crate::common::{Tmp, cursor, done, grid_point, new_project, save_asked, tables};
 use ew_viewmodel::shell::ShellModel;
 use serde_json::json;
 
@@ -113,14 +113,13 @@ fn a_wire_keeps_its_pin_when_the_card_s_pins_are_numbered_again() {
     // Six inputs: the pins are numbered again.
     done(&mut s, "parts.open", json!({"part": "DI-4S"}));
     done(&mut s, "parts.field", json!({"field": "plc.count", "value": "6"}));
-    done(&mut s, "parts.save", json!({}));
-    done(&mut s, "preview.apply", json!({}));
+    save_asked(&mut s);
     done(&mut s, "page.goto", json!({"folio": "101"}));
     assert_eq!(wire_ends(&s), [wired], "the wire still ends at L+");
 }
 
 /// L+ renamed 24V in the Parts sheet: the card keeps its six pins in their order, so the renamed pin is taken by its
-/// place; the card says so, and after Apply the wire ends at 24V.
+/// place; Save asks first, naming the pin, and after its yes the wire ends at 24V.
 #[test]
 fn a_wire_keeps_its_pin_when_the_pin_is_renamed() {
     let tmp = Tmp::new("renamed-card-pin");
@@ -137,14 +136,11 @@ fn a_wire_keeps_its_pin_when_the_pin_is_renamed() {
         "parts.field",
         json!({"field": "plc.l_plus", "value": "24V"}),
     );
-    done(&mut s, "parts.save", json!({}));
-    let said = s.preview_pane().notice_words();
+    let said = save_asked(&mut s);
     assert!(
-        said.iter()
-            .any(|n| n.starts_with(&format!("{card}: L+ is now 24V"))),
+        said.iter().any(|n| n.contains(&card) && n.contains("L+") && n.contains("24V")),
         "{said:?}"
     );
-    done(&mut s, "preview.apply", json!({}));
     done(&mut s, "page.goto", json!({"folio": "101"}));
     let mut renamed: Vec<String> = (wired.iter()).map(|e| e.replace(":L+", ":24V")).collect();
     renamed.sort();

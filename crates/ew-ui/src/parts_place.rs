@@ -641,6 +641,8 @@ fn heading_chips(open: &OpenSheet) -> Vec<String> {
     let mut out = Vec::new();
     if open.changed {
         out.push(strings::text(key!("parts-changed")).to_owned());
+    } else if open.saved {
+        out.push(strings::text(key!("parts-saved")).to_owned());
     }
     out.push(lives_words(&open.lives, open.mine_too));
     out
@@ -1260,11 +1262,6 @@ fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
             .id_salt("parts-pictures")
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                // The card of what the Save changes for the project's devices, while it waits.
-                if shell.properties().card().is_some() {
-                    crate::preview::show(ui, shell, events);
-                    ui.add_space(t.space_4);
-                }
                 if stock_view {
                     stock::card(ui, shell, events);
                     ui.add_space(t.space_4);
@@ -1283,10 +1280,7 @@ fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
         .id_salt("parts-pictures")
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            if shell.properties().card().is_some() {
-                crate::preview::show(ui, shell, events);
-                ui.add_space(t.space_4);
-            }
+            // Nothing is put above the pictures while a part is open: what Save asks is a dialog (doc 07 §5.4).
             if stock_view {
                 stock::card(ui, shell, events);
                 ui.add_space(t.space_4);

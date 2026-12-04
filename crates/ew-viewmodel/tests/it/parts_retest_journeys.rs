@@ -213,11 +213,11 @@ fn a_shop_keeps_his_wire_ferrule_and_marker_before_the_generic_ones() {
     );
 }
 
-/// (b) Three terminals of his, one of which the project holds, given a rail at once: Save shows what changes before
-/// anything is written, naming every part it saves and the project's copy that changes; the status line says what
-/// waits and for what, and Save waits for the card; Apply saves them and says how many.
+/// (b) Three terminals of his, one of which the project holds, given a rail at once, as Save is one step (doc 07
+/// §5.4): a rail changes nothing drawn, so Save writes them and the project's copy at once; nothing waits, the status
+/// line says nothing waits, and the toast says how many.
 #[test]
-fn three_terminals_given_a_rail_say_what_is_saved_and_what_waits() {
+fn three_terminals_given_a_rail_are_saved_in_one_step() {
     let tmp = Tmp::new("retest-many");
     let mut s = with_my_parts(&tmp);
     // Two made with no project open (My parts alone), the third in the project, which takes it.
@@ -245,22 +245,7 @@ fn three_terminals_given_a_rail_say_what_is_saved_and_what_waits() {
     assert!(save().enabled_now(&s).is_ok(), "the typed rail can be saved");
     assert_eq!(ew_viewmodel::status::waiting_text(&s), None);
     done(&mut s, "parts.save", json!({}));
-    // The card waits: it names every part Save writes and the project's copy that changes, in words.
-    assert!(s.properties().card().is_some(), "the project holds one of them");
-    let summary = s.preview_summary().expect("the card's lead");
-    for n in ["SM-TB-25-2L", "DL-2.5", "FT-4"] {
-        assert!(summary.contains(n), "the card names {n}: {summary}");
-    }
-    assert_eq!(
-        ew_viewmodel::status::waiting_text(&s).as_deref(),
-        Some("3 parts wait for Apply")
-    );
-    assert!(
-        save().enabled_now(&s).is_err(),
-        "Save waits for the card: its Apply is the next step"
-    );
-    done(&mut s, "preview.apply", json!({}));
-    assert!(s.properties().card().is_none());
+    assert!(s.properties().card().is_none(), "nothing waits");
     assert_eq!(ew_viewmodel::status::waiting_text(&s), None);
     assert!(
         crate::common::toast(&s).starts_with("3 parts saved to My parts."),
@@ -453,8 +438,8 @@ fn a_part_opened_lately_is_one_row_of_the_list() {
     );
 }
 
-/// Save of three terminals while the bottom dock holds Messages and History, Messages in front: the card opens beside
-/// the sheet and Parts stays, asking nothing (Save and the card's Apply are the place's own). A command of the
+/// Save of three terminals while the bottom dock holds Messages and History, Messages in front: Save saves in one step
+/// and Parts stays, asking nothing (Save is the place's own). A command of the
 /// project's window that changes what is in front (History) brings the window back.
 #[test]
 fn a_save_with_two_bottom_tabs_stays_in_parts() {
@@ -493,10 +478,8 @@ fn a_save_with_two_bottom_tabs_stays_in_parts() {
     done(&mut s, "parts.save", json!({}));
     assert!(s.dialog().is_none(), "nothing asks to leave: {:?}", s.dialog());
     assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Parts);
-    assert!(s.properties().card().is_some(), "the card waits beside the sheet");
-    done(&mut s, "preview.apply", json!({}));
-    assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Parts, "Apply stays too");
-    done(&mut s, "history.show", json!({}));
+    assert!(s.properties().card().is_none(), "nothing waits beside the sheet");
+    done(&mut s, "history.show", json!({"on": true}));
     assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Project, "History shows");
 }
 

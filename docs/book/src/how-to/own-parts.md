@@ -104,16 +104,19 @@ switch, 8 ports) and EW-GEN-PND-1 (a PROFINET device, 2 ports).
 2. A part of your own, in My parts or only in this project, opens ready to change. A starter part or a part of another
    library is not yours to change: its fields show what it is, and **Make my own** starts a part of your own with its
    data, which you save under a part number of your own.
-3. Change what you need and **Save**. A part of My parts is saved there as its next version, and the card beside the
-   sheet lists what changes in words ("Interface X1: 8 ports → 6 ports", "Channels: 8 → 16", the parts list row's
-   changed column) and the devices that use it, and the parts only in this project that it names and that go into My
-   parts with it; **Apply** writes My parts and brings the project's copy to it, **Cancel** writes nothing. A part only in this project
-   changes in place, with the same card. **Discard** drops what you typed.
-4. A device already drawn follows the correction: its box shows the pins and sockets the part still has, and its bus
-   port keeps its bus, role and address. A bus line at a socket the part no longer has keeps its end there; the card
-   names it before **Apply**, so that you draw it to another socket. A pin or socket the part adds stands after the
-   last one of its edge, the box growing to take it; a box that would then run past the drawing area goes back along
-   that edge until it fits, its wires with it. The card names each box drawn anew and its page before **Apply**.
+3. Change what you need and **Save**. One press: a part of My parts is saved there as its next version and the
+   project's copy changes with it, in one step that one **Undo** takes back; a part only in this project changes in
+   place. The message says what was saved and which devices use it ("CON-18-24 is saved in My parts. This project has
+   the change: -103Q1 uses it."), the heading reads **Saved**, and nothing waits. **Discard** drops what you typed.
+4. Where the change alters what is drawn or connected (a pin that goes or takes another name on a device that uses
+   the part, a box drawn anew, a socket a bus line ends at), **Save** asks first, in the middle of the window: "Save
+   CON-18-24 and change -103Q1?", with what changes on the pages, in the part ("Interface X1: 8 ports → 6 ports") and
+   on the lists. **Save and change -103Q1** saves and changes in one step; **Cancel** writes nothing.
+5. A device already drawn follows the correction: its box shows the pins and sockets the part still has, and its bus
+   port keeps its bus, role and address. A bus line at a socket the part no longer has keeps its end there; the
+   question names it, so that you draw it to another socket. A pin or socket the part adds stands after the last one of
+   its edge, the box growing to take it; a box that would then run past the drawing area goes back along that edge
+   until it fits, its wires with it. The question names each box drawn anew and its page.
 
 A part only in this project has **Keep in my parts** in the bar: it is written into My parts with the parts only in
 this project that it names (its mounting plate, an end plate it comes with), and the project's devices take those
@@ -162,12 +165,9 @@ parts; a project takes a part when a device uses it. **Discard** drops the set.
 2. The sheet shows the fields the parts share: a value they all have, or **mixed** under a field they differ in. Where
    they have the same pins, the **Connections** table's cells are there too ("Pin 1 · Clamp").
 3. Type a value: it goes to all of them. A field you leave **mixed** stays as each part has it.
-4. **Save** saves each part as its next version in My parts. Where the open project holds one of them, nothing is saved
-   yet: the card beside the sheet says so, names every part **Apply** saves and the copies of this project that change
-   with them, and which fields change, with the devices; the status bar says "3 parts wait for Apply", and **Save**
-   waits until you answer the card. **Apply** saves them and brings the project's copies to them in one step, which one
-   **Undo** takes back in the project (My parts keeps what you saved); **Cancel** saves nothing. A toast that comes
-   meanwhile stands at the window's bottom right, clear of the card.
+4. **Save** saves each part as its next version in My parts and brings the open project's copies to them in one step,
+   which one **Undo** takes back in the project (My parts keeps what you saved). Where that changes what is drawn or
+   connected, **Save** asks first, as for one part.
 
 A starter part among them is not yours to change: a line names it, and **Make my own from** it starts a part of your
 own from it. Where parts only in this project are among them, **Save** reads **Keep in my parts and save**: they are

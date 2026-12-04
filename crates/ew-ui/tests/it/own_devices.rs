@@ -14,7 +14,7 @@ use crate::support::Tmp;
 use egui::{Modifiers, PointerButton};
 use ew_ui::visual::{Driver, Input};
 use ew_viewmodel::navigators::{NavKind, NavRole};
-use ew_viewmodel::shell::Outcome;
+use ew_viewmodel::shell::{Dialog, Outcome};
 use serde_json::json;
 
 /// A new project with a bus-topology page shown.
@@ -176,12 +176,12 @@ fn the_address_of_a_port_says_its_form_in_the_table_and_in_properties() {
     );
 }
 
-/// Item 5: the card of a corrected part speaks words. A managed switch of one's own with eight ports, drawn and wired
-/// at P8, is corrected to six: the card lists "Interface X1: 8 ports → 6 ports" and the parts list row's changed
-/// column, no JSON or CSV, and names the bus line at P8 as losing its socket. After Apply the drawn box shows the
-/// sockets P1 … P6, as the editor's note says.
+/// Item 5: the question of a corrected part speaks words. A managed switch of one's own with eight ports, drawn and
+/// wired at P8, is corrected to six: Save asks first (doc 07 §5.4), listing "Interface X1: 8 ports → 6 ports" and the
+/// parts list row's changed column, no JSON or CSV, and naming the bus line at P8 as losing its socket. After its yes
+/// the drawn box shows the sockets P1 … P6, as the editor's note says.
 #[test]
-fn the_card_of_a_corrected_part_speaks_words_and_names_a_line_that_loses_its_socket() {
+fn the_question_of_a_corrected_part_speaks_words_and_names_a_line_that_loses_its_socket() {
     let tmp = Tmp::new();
     let mut d = new_project(&tmp);
     make_port_device(&mut d, "SW-8", "Managed switch 8 ports", "8");
@@ -210,9 +210,9 @@ fn the_card_of_a_corrected_part_speaks_words_and_names_a_line_that_loses_its_soc
     d.input(&typed("6"));
     d.settle();
     press(&mut d, "Save");
-    let card = match d.shell_mut().properties().card().map(|c| c.origin.clone()) {
-        Some(ew_viewmodel::properties::CardOrigin::Part(p)) => *p,
-        other => panic!("the part card: {other:?}"),
+    let card = match d.shell_mut().dialog().cloned() {
+        Some(Dialog::SavePart(p)) => *p,
+        other => panic!("Save asks first: {other:?}"),
     };
     assert!(
         card.fields.contains(&(
@@ -242,7 +242,10 @@ fn the_card_of_a_corrected_part_speaks_words_and_names_a_line_that_loses_its_soc
         "the parts list row's changed column: {card:?}"
     );
     assert_eq!(card.lost, [switch[7].clone()], "the line at P8 loses its socket");
-    assert_eq!(d.shell_mut().dispatch("preview.apply", &json!({})), Outcome::Done);
+    assert_eq!(
+        d.shell_mut().dispatch("parts.save", &json!({"confirm": true})),
+        Outcome::Done
+    );
     d.settle();
     let tag = switch[0].split(':').next().unwrap().to_owned();
     let drawn: Vec<String> = cp_labels(&mut d)

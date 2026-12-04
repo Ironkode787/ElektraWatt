@@ -7,9 +7,8 @@
 //! and the Save's card says so (FT-2208). The same switch on a bus page is its bus symbol, which the part draws anew:
 //! the card names the sockets it gains (doc 10 §2.7).
 
-use crate::common::{Tmp, click_at, cursor, done, grid_point, new_project, tables};
+use crate::common::{Tmp, click_at, cursor, done, grid_point, new_project, save_asked, tables};
 use ew_viewmodel::ew_api::output::TableBox;
-use ew_viewmodel::properties::CardOrigin;
 use ew_viewmodel::shell::ShellModel;
 use serde_json::json;
 
@@ -25,21 +24,17 @@ fn sockets(s: &ShellModel) -> TableBox {
     b
 }
 
-/// Edit part… on SW-6, its port count set to `ports`, saved: the card's lines of the boxes drawn anew.
+/// Edit part… on SW-6, its port count set to `ports`, saved: Save asks first, as it draws boxes anew, and says which;
+/// its yes saves and changes the project.
 fn save_corrected(s: &mut ShellModel, ports: &str) -> Vec<String> {
     done(s, "parts.open", json!({"part": "SW-6"}));
     done(s, "parts.field", json!({"field": "bus.0.ports", "value": ports}));
-    done(s, "parts.save", json!({}));
-    match s.properties().card().map(|c| &c.origin) {
-        Some(CardOrigin::Part(card)) => card.boxes.clone(),
-        other => panic!("the part's card: {other:?}"),
-    }
+    save_asked(s)
 }
 
-/// [`save_corrected`], and the update applied.
+/// [`save_corrected`], and back on page 101.
 fn correct(s: &mut ShellModel, ports: &str) {
     save_corrected(s, ports);
-    done(s, "preview.apply", json!({}));
     done(s, "page.goto", json!({"folio": "101"}));
 }
 
@@ -138,12 +133,11 @@ fn a_box_that_would_grow_past_the_drawing_area_goes_back_inside() {
     let before = sockets(&s);
     assert!(right(&before) < area[2], "the box inside the area");
     let card = save_corrected(&mut s, "16");
-    assert_eq!(card.len(), 1, "{card:?}");
     assert!(
-        card[0].starts_with("Drawn anew: ") && card[0].ends_with(", moved back inside the drawing area"),
+        card.iter()
+            .any(|l| l.contains("Drawn anew: ") && l.contains(", moved back inside the drawing area")),
         "{card:?}"
     );
-    done(&mut s, "preview.apply", json!({}));
     done(&mut s, "page.goto", json!({"folio": "101"}));
     let after = sockets(&s);
     assert_eq!(after.cps.len(), 16);
@@ -174,10 +168,9 @@ fn a_corrected_part_s_bus_symbol_gains_its_sockets_and_the_card_says_so() {
     let card = save_corrected(&mut s, "8");
     assert!(
         card.iter()
-            .any(|l| l.ends_with("on page 102, its bus symbol with X1 P7, X1 P8 added")),
+            .any(|l| l.contains("on page 102, its bus symbol with X1 P7, X1 P8 added")),
         "{card:?}"
     );
-    done(&mut s, "preview.apply", json!({}));
     done(&mut s, "page.goto", json!({"folio": "102"}));
     assert_eq!(drawn(&s), 8, "its eight sockets");
 }
@@ -218,11 +211,10 @@ fn the_save_card_names_each_device_whose_bus_line_follows_its_socket() {
     for (tag, _) in &before {
         assert!(
             card.iter()
-                .any(|l| l.starts_with(&format!("Drawn anew: {tag} on page 102"))),
-            "{tag} on the card: {card:?}"
+                .any(|l| l.contains(&format!("{tag} on page 102"))),
+            "{tag} in the question: {card:?}"
         );
     }
-    done(&mut s, "preview.apply", json!({}));
     done(&mut s, "page.goto", json!({"folio": "102"}));
     let after = p4(&s);
     assert!(

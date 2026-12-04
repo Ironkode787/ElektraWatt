@@ -212,11 +212,6 @@ status-waiting = { $p0 ->
        *[other] { $p0 } changes wait for Apply
     }
 status-waiting-open = A preview is open
-# A Save of his parts whose card waits, by the parts it saves.
-status-waiting-parts = { $p0 ->
-        [one] 1 part waits for Apply
-       *[other] { $p0 } parts wait for Apply
-    }
 status-waiting-tip = Show the Preview, where Apply makes the changes
 bar-new-station = New station
 bar-rack = Rack

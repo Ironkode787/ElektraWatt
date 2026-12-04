@@ -468,15 +468,17 @@ pub enum Dialog {
     },
     /// Back of Parts with changes not saved: Save (`parts.back` with `save`), Discard (`parts.back` with `discard`)
     /// or Stay (Escape), which returns to the sheet. With `next`, another part opened (`parts.open`, `parts.new`) while
-    /// the card of the open part's Save waits, or New part… while values typed into several parts are not saved: Save
-    /// applies the card (saves the values) and Discard cancels it (drops them), the action's `card`, each then running
-    /// the action.
+    /// values typed into several parts are not saved: Save saves the values and Discard drops them, the action's
+    /// `card`, each then running the action.
     ConfirmLeavePart {
         /// The open part's heading: its number, or New part.
         number: String,
         /// The action that asked and its parameters, when it was another part's opening.
         next: Option<(&'static str, Map<String, Value>)>,
     },
+    /// The question of a Save that changes what is drawn or connected in the project (doc 07 §5.4): what changes, in
+    /// three sections; its yes saves and changes in one step (`parts.save` with `confirm`), Cancel writes nothing.
+    SavePart(Box<crate::properties::PartCard>),
     /// Export DXF… into a folder that holds an earlier DXF set (doc 09 §4.9): its files go, with a person's later
     /// edits to them, which undo does not bring back; Replace (`file.export_dxf` with `confirm`) or Cancel (Escape).
     ConfirmReplaceDxf {
@@ -783,9 +785,6 @@ pub struct ShellModel {
     parts_alone: Option<Box<Session>>,
     /// How many parts Parts has opened: each opening's number, by which the window shows a part opened anew.
     parts_opened: u64,
-    /// The Save of parts of his own whose card waits: what its Apply writes into My parts before it commits the card
-    /// (doc 07 §3.1; the card's Cancel writes nothing).
-    parts_save: Option<Box<ew_api::parts_many::OwnSave>>,
     symbol_editor_generation: u64,
     /// What the symbol editor's Copy and Cut hold, from one draft to the next.
     symbol_clipboard: symbol_editor::Clipboard,
@@ -1412,7 +1411,6 @@ impl ShellModel {
             parts: None,
             parts_alone: None,
             parts_opened: 0,
-            parts_save: None,
             symbol_editor_generation: 0,
             symbol_clipboard: symbol_editor::Clipboard::default(),
             dispatch_log: None,

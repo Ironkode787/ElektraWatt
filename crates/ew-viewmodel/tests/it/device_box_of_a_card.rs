@@ -66,11 +66,10 @@ fn a_card_s_pins_take_their_places_on_its_box_and_keep_their_names() {
     );
     done(&mut s, "part.box_size", json!({"width": 24, "height": 16}));
     assert!(pins(&s).contains(&(first.0, "1".to_owned(), "left")));
-    // Done: the sheet takes the box; the part saved, the project's copy with it (Save's card applied).
+    // Done: the sheet takes the box; the part saved, the project's copy with it, in one step.
     done(&mut s, "parts.save", json!({}));
     assert!(s.symbol_editor().is_none(), "the box gave way to the part");
     done(&mut s, "parts.save", json!({}));
-    done(&mut s, "preview.apply", json!({}));
     let saved = &s
         .parts_place()
         .and_then(|p| p.sheet.as_ref())
@@ -141,6 +140,5 @@ fn an_untouched_card_s_box_saves_nothing_and_a_placed_pin_lays_it_out() {
     done(&mut s, "parts.save", json!({}));
     assert_eq!(open(&s), (true, true), "the placed pin is the card's layout");
     done(&mut s, "parts.save", json!({}));
-    done(&mut s, "preview.apply", json!({}));
     assert_ne!(s.revision(), rev, "the project's copy takes the layout");
 }

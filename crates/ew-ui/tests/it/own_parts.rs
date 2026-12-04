@@ -712,8 +712,8 @@ pub(crate) fn edit_part(d: &mut Driver, number: &str) {
 }
 
 /// A saved part of one's own is corrected (the follow-up of the lane): the switch typed with eight sockets where the
-/// data sheet says six is placed, then Edit part… opens the same forms with what was saved; six sockets, Save, and the
-/// card of the update lists the change before Apply. The part in My parts is its next version, the next placement
+/// data sheet says six is placed, then Edit part… opens the same forms with what was saved; six sockets, Save, and Save
+/// asks first, as the placed switch is drawn anew; its yes saves and changes the project. The part in My parts is its next version, the next placement
 /// stands with six sockets, the form shows six again, and the note says what the device already drawn keeps.
 #[test]
 fn a_part_of_ones_own_is_corrected_and_the_next_placement_takes_it() {
@@ -738,10 +738,13 @@ fn a_part_of_ones_own_is_corrected_and_the_next_placement_takes_it() {
     d.settle();
     press(&mut d, "Save");
     assert!(
-        d.shell_mut().properties().card().is_some(),
-        "the update's card lists the change"
+        matches!(d.shell_mut().dialog(), Some(Dialog::SavePart(_))),
+        "Save asks first: the placed switch is drawn anew"
     );
-    assert_eq!(d.shell_mut().dispatch("preview.apply", &json!({})), Outcome::Done);
+    assert_eq!(
+        d.shell_mut().dispatch("parts.save", &json!({"confirm": true})),
+        Outcome::Done
+    );
     d.settle();
     let second = place_box(&mut d, "SW-8", (40, 40), (64, 47));
     assert_eq!(second.len(), 6, "the next placement has six sockets: {second:?}");

@@ -270,6 +270,7 @@ enum DialogKind {
     PartChoose,
     ConfirmRemovePart,
     ConfirmLeavePart,
+    SavePart,
     ConfirmReplaceDxf,
     Print,
     ExportPdf,
@@ -310,7 +311,8 @@ impl DialogKind {
             Self::ConfirmPurge => Self::PartChoose,
             Self::PartChoose => Self::ConfirmRemovePart,
             Self::ConfirmRemovePart => Self::ConfirmLeavePart,
-            Self::ConfirmLeavePart => Self::ConfirmReplaceDxf,
+            Self::ConfirmLeavePart => Self::SavePart,
+            Self::SavePart => Self::ConfirmReplaceDxf,
             Self::ConfirmReplaceDxf => Self::Print,
             Self::Print => Self::ExportPdf,
             Self::ExportPdf => Self::ExternalChange,
@@ -356,6 +358,7 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::PartChoose(_) => DialogKind::PartChoose,
         Dialog::ConfirmRemovePart { .. } => DialogKind::ConfirmRemovePart,
         Dialog::ConfirmLeavePart { .. } => DialogKind::ConfirmLeavePart,
+        Dialog::SavePart(_) => DialogKind::SavePart,
         Dialog::ConfirmReplaceDxf { .. } => DialogKind::ConfirmReplaceDxf,
         Dialog::Print(_) => DialogKind::Print,
         Dialog::ExportPdf(_) => DialogKind::ExportPdf,
@@ -523,6 +526,45 @@ fn open_dialog(tmp: &Tmp, kind: DialogKind) -> Harness<'static, App> {
                 json!({"field": "part_number", "value": "SW-6"}),
             );
             dispatch(&mut h, "parts.back", json!({}));
+            h
+        }
+        // A pin renamed on a part a placed device uses: Save asks first.
+        DialogKind::SavePart => {
+            let mut h = harness(tmp, Scripted::default(), None);
+            h.set_size(egui::Vec2::new(1920.0, 1080.0));
+            h.run_ok();
+            dispatch(
+                &mut h,
+                "file.new",
+                json!({"dir": tmp.0.join("save.ew"), "template": "builtin"}),
+            );
+            dispatch(&mut h, "parts.open", json!({}));
+            dispatch(&mut h, "parts.new", json!({"start": "device"}));
+            dispatch(&mut h, "parts.row", json!({"table": "pieces"}));
+            for (field, value) in [
+                ("manufacturer", "Example"),
+                ("part_number", "K-ASK"),
+                ("pieces[0].what", "ew.fn.contact-no"),
+                ("pieces[0].pins", "13, 14"),
+            ] {
+                dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
+            }
+            dispatch(&mut h, "parts.save", json!({}));
+            while h.state().shell().parts_place().is_some() {
+                dispatch(&mut h, "parts.back", json!({}));
+            }
+            dispatch(&mut h, "tool.place", json!({}));
+            dispatch(&mut h, "place.pick", json!({"part": "K-ASK"}));
+            dispatch(&mut h, "cursor.set", json!({"x_mm": 100.0, "y_mm": 100.0}));
+            dispatch(&mut h, "canvas.activate", json!({}));
+            dispatch(&mut h, "ui.dismiss", json!({}));
+            dispatch(&mut h, "parts.open", json!({"part": "K-ASK"}));
+            dispatch(
+                &mut h,
+                "parts.field",
+                json!({"field": "pieces[0].pins[0]", "value": "23"}),
+            );
+            dispatch(&mut h, "parts.save", json!({}));
             h
         }
         DialogKind::Recovery | DialogKind::ConfirmJournalDiscard => {

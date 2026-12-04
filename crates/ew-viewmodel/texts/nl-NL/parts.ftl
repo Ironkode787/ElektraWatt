@@ -78,8 +78,8 @@ part-choose-nothing = Geen artikel om te kiezen; wijzig de zoekopdracht.
 part-edit-fork-note = Opslaan maakt een projectkopie van dit artikel; de bibliotheek wordt niet gewijzigd
 part-card-field = { $p0 }: { $p1 } → { $p2 }
 part-save-lead = { $p0 ->
-    [one] Er is nog niets opgeslagen: Toepassen slaat { $p1 } op in Mijn artikelen, Annuleren slaat niets op.
-   *[other] Er is nog niets opgeslagen: Toepassen slaat deze { $p0 } artikelen op in Mijn artikelen, Annuleren slaat niets op: { $p1 }.
+    [one] Er is nog niets opgeslagen: Opslaan en wijzigen schrijft { $p1 } naar Mijn artikelen; Annuleren schrijft niets.
+   *[other] Er is nog niets opgeslagen: Opslaan en wijzigen schrijft deze { $p0 } artikelen naar Mijn artikelen; Annuleren schrijft niets: { $p1 }.
     }
 part-save-held = { $p0 ->
     [one] De kopie van { $p1 } in dit project verandert mee.
@@ -367,6 +367,7 @@ parts-used-by = { $p0 ->
     }
 parts-uses-it = { $p0 } gebruikt het
 parts-changed = Gewijzigd, niet opgeslagen
+parts-saved = Opgeslagen
 parts-lives-mine = Van mij · in Mijn artikelen
 parts-lives-starter = Startartikel
 parts-lives-here = Alleen in dit project
@@ -394,10 +395,9 @@ reason-no-parts-place = Artikelen is niet open.
 reason-no-part-open = Er is geen artikel open in Artikelen.
 reason-part-not-yours = Het artikel is niet van u: maak uw eigen ervan.
 reason-part-no-bus-ports = Het artikel heeft geen netwerkpoorten: voeg ze eerst toe onder Netwerkpoorten.
-reason-part-not-changed = Er is niets gewijzigd sinds het artikel werd geopend of opgeslagen.
+reason-part-not-changed = Niets op te slaan: er is niets gewijzigd sinds het artikel werd geopend of opgeslagen.
 reason-part-own-already = Het artikel is al van u: Zoals dit maakt er nog een zoals het.
 reason-parts-unsaved = Het artikel heeft wijzigingen die niet zijn opgeslagen: sla ze eerst op of verwerp ze.
-reason-parts-card-waits = Wat Opslaan in dit project wijzigt, wacht op de kaart naast het artikel: pas die eerst toe of annuleer hem.
 reason-part-remove-used = { $p0 ->
     [one] { $p0 } apparaat van dit project gebruikt het artikel.
    *[other] { $p0 } apparaten van dit project gebruiken het artikel.
@@ -562,3 +562,27 @@ parts-connections-channels = Kanalen
 parts-connections-supply = Voeding
 parts-connections-none = Nog geen aansluitingen. Een aansluiting wordt benoemd waar het artikel getekend wordt: in de cellen Aansluitingen van zijn delen, hierboven.
 parts-connections-name-pins = Benoem de aansluitingen
+# Opslaan in één stap (doc 07 §5.4): de melding, en de vraag waar het wijzigt wat getekend of verbonden is.
+parts-saved-mine-project = { $p0 ->
+    [one] { $p1 } is opgeslagen in Mijn artikelen. Dit project heeft de wijziging: { $p2 } gebruikt het.
+   *[other] { $p1 } is opgeslagen in Mijn artikelen. Dit project heeft de wijziging: { $p2 } gebruiken het.
+    }
+parts-saved-mine-unused = { $p0 } is opgeslagen in Mijn artikelen. Dit project heeft de wijziging; nog geen apparaat gebruikt het.
+parts-saved-here = { $p0 ->
+    [one] { $p1 } is opgeslagen in dit project. { $p2 } gebruikt het.
+   *[other] { $p1 } is opgeslagen in dit project. { $p2 } gebruiken het.
+    }
+parts-saved-here-unused = { $p0 } is opgeslagen in dit project. Nog geen apparaat gebruikt het.
+save-part-title = { $p0 } opslaan en { $p1 } wijzigen?
+save-part-yes = Opslaan en { $p0 } wijzigen
+save-part-devices = { $p0 ->
+    [one] 1 apparaat
+   *[other] { $p0 } apparaten
+    }
+save-part-lead-here = Er is nog niets opgeslagen: Opslaan en wijzigen corrigeert de kopie van het artikel in dit project; Annuleren wijzigt niets.
+save-part-pages = Op de pagina's: { $p0 }
+save-part-part = Het artikel: { $p0 }
+save-part-lists = Op de lijsten: { $p0 }
+save-part-connected = wat verbonden is, blijft verbonden
+save-part-lists-none = geen regel van de stuklijst wijzigt
+reason-parts-save-asks = Opslaan wijzigt wat in dit project getekend of verbonden is. { $p0 } Sla op met confirm om de wijziging te maken.

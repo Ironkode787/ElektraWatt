@@ -20,7 +20,7 @@ use serde_json::{Map, Value};
 
 use super::part_dialog::{BusPart, PartChooser, card_fields, draft_refusal, matches_text, plug_description};
 use crate::key;
-use crate::properties::{CardOrigin, PartCard};
+use crate::properties::PartCard;
 use crate::shell::{Dialog, FormDialog, Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
 
@@ -232,6 +232,8 @@ pub struct OpenSheet {
     pub field: Option<&'static str>,
     /// Whether a text was typed since it was opened or saved.
     pub changed: bool,
+    /// Whether it was saved and has not changed since: the heading says Saved.
+    pub saved: bool,
     /// The number of this opening among all the place's openings: the window shows a part opened anew from its top.
     pub opened: u64,
     /// Whether the project is open read-only: every part is shown, none changed.
@@ -1098,6 +1100,7 @@ impl ShellModel {
                 group: None,
                 field: None,
                 changed: false,
+                saved: false,
                 read_only,
                 named,
                 proposed_category,
@@ -1173,11 +1176,6 @@ impl ShellModel {
             },
             _ => None,
         };
-        if sheet.is_some()
-            && let Some(out) = self.settle_part_card("parts.open", p)
-        {
-            return out;
-        }
         // The package dialog's Edit part… of a lack line leads away from it, as its Workshop stock… does.
         if sheet.is_some() && matches!(self.dialog, Some(Dialog::Package(_))) {
             self.dialog = None;
@@ -1264,37 +1262,6 @@ impl ShellModel {
         Some(format!("{} {}", row.folio, row.title).trim().to_owned())
     }
 
-    /// The card of the open part's Save that waits (what the Save changes in the project) belongs to that part: before
-    /// `action` opens another part, its `card` applies the card (`apply`) or cancels it (`cancel`); without it the
-    /// window asks Save, Discard or Stay and a script is refused in words. `None` where `action` goes on.
-    fn settle_part_card(&mut self, action: &'static str, p: &Map<String, Value>) -> Option<Outcome> {
-        if !matches!(self.props.card().map(|c| &c.origin), Some(CardOrigin::Part(_))) {
-            return None;
-        }
-        let out = match string_param(p, "card") {
-            Err(e) => e,
-            Ok(Some("apply")) => self.act_preview_apply(),
-            Ok(Some("cancel")) => self.act_preview_cancel(),
-            Ok(Some(_)) => failed(key!("error-bad-param"), &["card"]),
-            Ok(None) => match self.mode {
-                crate::shell::Mode::Headless => Outcome::refused(key!("reason-parts-card-waits")),
-                crate::shell::Mode::Gui => {
-                    let number = (self.parts.as_deref().and_then(|p| p.sheet.as_ref()))
-                        .map_or_else(String::new, OpenSheet::title);
-                    let next = Some((action, p.clone()));
-                    return Some(self.open_dialog(Dialog::ConfirmLeavePart { number, next }));
-                }
-            },
-        };
-        if out != Outcome::Done {
-            return Some(out);
-        }
-        if matches!(&self.dialog, Some(Dialog::ConfirmLeavePart { .. })) {
-            self.dialog = None;
-        }
-        None
-    }
-
     /// Values typed into the sheet of several parts and not saved, before `action` opens another part: `card` `apply`
     /// saves them first (where the project holds them their card then waits, and the action stops there), `cancel`
     /// drops them; without it the window asks Save, Discard or Stay and a script is refused in words. `None` where
@@ -1306,9 +1273,10 @@ impl ShellModel {
             Err(e) => Some(e),
             Ok(Some("apply")) => {
                 self.dialog = None;
-                let out = self.save_many();
-                let waits = matches!(self.props.card().map(|c| &c.origin), Some(CardOrigin::Part(_)));
-                (out != Outcome::Done || waits).then_some(out)
+                let out = self.save_many(false);
+                // A Save that asks first stops here: its question is open.
+                let asks = matches!(self.dialog, Some(Dialog::SavePart(_)));
+                (out != Outcome::Done || asks).then_some(out)
             }
             Ok(Some("cancel")) => {
                 self.dialog = None;
@@ -1422,9 +1390,6 @@ impl ShellModel {
         };
         let like = flag(p, "like");
         let for_field = or_return!(string_param(p, "for_field")).map(str::to_owned);
-        if let Some(out) = self.settle_part_card("parts.new", p) {
-            return out;
-        }
         if let Some(out) = self.settle_many("parts.new", p) {
             return out;
         }
@@ -1520,6 +1485,7 @@ impl ShellModel {
         };
         if let Some(open) = place.sheet.as_mut() {
             open.changed = true;
+            open.saved = false;
             open.error = None;
             // While a field's text does not read, or a table row is not filled in yet, Ready for stays as it was: it
             // says what the part lacks, not what the part as it was opened lacks (and the sheet does not jump).
@@ -1881,7 +1847,9 @@ impl ShellModel {
                 // Save, then leave once it saved; a refusal stays on the sheet, said under it.
                 self.dialog = None;
                 let out = self.act_parts_save(&Map::new());
+                // A Save that asks first stays: its question is open over the sheet.
                 if out != Outcome::Done
+                    || matches!(self.dialog, Some(Dialog::SavePart(_)))
                     || self
                         .parts
                         .as_deref()
@@ -2019,12 +1987,13 @@ impl ShellModel {
         Some((library, item))
     }
 
-    /// `parts.save {another?}` (Save, Save and use for): saves the open part where it lives. A new part goes into My
-    /// parts and the project at once (from the part dialog it is then given to the devices it was chosen for; from a
-    /// form, the form is back with it chosen; with `another`, a new cable type's next size opens); a part of My parts
-    /// writes its next version there and opens the card of what changes for the project; a part only in this project
-    /// opens the card of its correction. A field that does not parse refuses at its field; a part that is not his is
-    /// refused in words.
+    /// `parts.save {another?, confirm?}` (Save, Save and use for): saves the open part where it lives, in one step (doc
+    /// 07 §5.4). A new part goes into My parts and the project at once (from the part dialog it is then given to the
+    /// devices it was chosen for; from a form, the form is back with it chosen; with `another`, a new cable type's next
+    /// size opens); a part of My parts writes its next version there and brings the project's copy to it; a part only in
+    /// this project is corrected in place. Where that changes what is drawn or connected, Save asks first: a dialog in
+    /// the window, a refusal in words to a script, which `confirm` answers. A field that does not parse refuses at its
+    /// field; a part that is not his is refused in words.
     pub(crate) fn act_parts_save(&mut self, p: &Map<String, Value>) -> Outcome {
         if self.symbol_editor().is_some() {
             return self.save_drawing();
@@ -2032,18 +2001,31 @@ impl ShellModel {
         if self.set_shown() {
             return self.save_set();
         }
+        let confirm = flag(p, "confirm");
+        if confirm {
+            self.dialog = None;
+        }
         if self.many_sheet().is_some() {
-            return self.save_many();
+            return self.save_many(confirm);
         }
         let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
-        match open.lives {
+        let out = match open.lives {
             Lives::New => self.parts_save_new(flag(p, "another")),
-            Lives::Mine => self.parts_save_mine(),
-            Lives::OnlyHere => self.parts_save_here(),
+            Lives::Mine => self.parts_save_mine(confirm),
+            Lives::OnlyHere => self.parts_save_here(confirm),
             Lives::NotMine { .. } => Outcome::refused(key!("reason-part-not-yours")),
+        };
+        // Saved: the heading says so until the sheet changes (a question still open saved nothing).
+        if out == Outcome::Done
+            && self.dialog.is_none()
+            && let Some(open) = self.open_mut()
+            && !open.changed
+        {
+            open.saved = true;
         }
+        out
     }
 
     /// Puts a refusal of Save under the open sheet, at its field when it names one, and returns it.
@@ -2075,32 +2057,23 @@ impl ShellModel {
         out
     }
 
-    /// Save of a part of My parts ([`ShellModel::save_own`]): where the project holds it, the card of what changes
-    /// opens beside the sheet and its Apply writes My parts and commits the step; else its next version is written at
-    /// once, with the parts only in this project that it names.
-    fn parts_save_mine(&mut self) -> Outcome {
+    /// Save of a part of My parts ([`ShellModel::save_own`]): its next version written and the project's copy brought to
+    /// it in one step, or the question first where that changes what is drawn or connected.
+    fn parts_save_mine(&mut self, confirm: bool) -> Outcome {
         let Some(open) = self.parts.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::Done;
         };
         let (title, sheet) = (open.title(), open.sheet.clone());
         let said = strings::format(key!("parts-saved-mine"), &[&title]);
-        match self.save_own(&[sheet], &title, said) {
-            Ok(out) => {
-                // Saved now; else the card waits, and the part stays changed until its Apply.
-                if self.parts_save.is_none()
-                    && let Some(open) = self.open_mut()
-                {
-                    open.changed = false;
-                }
-                out
-            }
+        match self.save_own(&[sheet], (&title, said), confirm) {
+            Ok(out) => out,
             Err((_, e)) => self.save_refused(e),
         }
     }
 
-    /// Save of a part only in this project: the card of its correction (`part.edit_copy`, in place) opens beside the
-    /// sheet; Apply commits it.
-    fn parts_save_here(&mut self) -> Outcome {
+    /// Save of a part only in this project: its correction (`part.edit_copy`, in place) committed at once, the toast
+    /// naming the devices that use it; or the question first where it changes what is drawn or connected.
+    fn parts_save_here(&mut self, confirm: bool) -> Outcome {
         let Some(session) = self.parts_session() else {
             return Outcome::Done;
         };
@@ -2112,35 +2085,51 @@ impl ShellModel {
             Ok(plan) => plan,
             Err(e) => return self.save_refused(e),
         };
-        let devices: Vec<String> = plan.devices.iter().map(|d| self.tag_of(d.as_uuid())).collect();
-        let card = PartCard {
-            title,
-            fields: card_fields(Some(session), &plan.fields),
-            devices,
-            removed: plan.bom_removed.clone(),
-            added: plan.bom_added.clone(),
-            changed: plan.bom_changed.clone(),
-            lost: plan.lost.clone(),
-            boxes: [
-                self.box_words(&plan.boxes),
-                self.symbol_words(&plan.symbols),
-                self.own_symbol_words(&plan.own_symbols),
-            ]
-            .concat(),
-            kept: Vec::new(),
-            fork: plan.fork.is_some(),
-            saves: Vec::new(),
-            held: Vec::new(),
+        if plan.asks_first() && !confirm {
+            let card = PartCard {
+                title,
+                fields: card_fields(Some(session), &plan.fields),
+                devices: self.device_words(plan.devices.iter().map(|d| d.as_uuid())),
+                removed: plan.bom_removed.clone(),
+                added: plan.bom_added.clone(),
+                changed: plan.bom_changed.clone(),
+                lost: plan.lost.clone(),
+                boxes: [
+                    self.box_words(&plan.boxes),
+                    self.symbol_words(&plan.symbols),
+                    self.own_symbol_words(&plan.own_symbols),
+                ]
+                .concat(),
+                kept: Vec::new(),
+                fork: plan.fork.is_some(),
+                saves: Vec::new(),
+                held: Vec::new(),
+            };
+            return self.ask_save(card);
+        }
+        let out = self.run_commit(&plan.command);
+        if out != Outcome::Done {
+            return out;
+        }
+        let devices = self.device_words(plan.devices.iter().map(|d| d.as_uuid()));
+        let said = if devices.is_empty() {
+            strings::format(key!("parts-saved-here-unused"), &[&title])
+        } else {
+            strings::render(&strings::counted(
+                crate::count_key!("parts-saved-here"),
+                devices.len(),
+                vec![
+                    ew_api::TextArg::Plain(title.clone()),
+                    ew_api::TextArg::Plain(devices.join(", ")),
+                ],
+            ))
         };
+        self.notify(said, true);
         if let Some(open) = self.open_mut() {
             open.changed = false;
         }
-        self.preview_host_card_as(
-            &plan.command.name,
-            plan.command.params,
-            key!("reason-part-edit"),
-            CardOrigin::Part(Box::new(card)),
-        )
+        self.parts_refresh();
+        Outcome::Done
     }
 
     /// Save of a new part: into My parts and the project (`Session::new_part_command`), in one undo step. From the part

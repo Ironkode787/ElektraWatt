@@ -939,7 +939,7 @@ pub fn dialog_topic(dialog: &Dialog) -> &'static str {
         Dialog::ConfirmReplaceDxf { .. } => action_topic("file.export_dxf").unwrap_or("dialog-form"),
         Dialog::PartChoose(_) => "dialog-part-choose",
         // Remove… of Parts takes a part out of My parts: the guide that walks through your own parts.
-        Dialog::ConfirmRemovePart { .. } | Dialog::ConfirmLeavePart { .. } => "guide-own-parts",
+        Dialog::ConfirmRemovePart { .. } | Dialog::ConfirmLeavePart { .. } | Dialog::SavePart(_) => "guide-own-parts",
         Dialog::Print(_) => "dialog-print",
         // Export PDF's choice of pages: the export's own section.
         Dialog::ExportPdf(_) => action_topic("file.export_pdf").unwrap_or("dialog-print"),

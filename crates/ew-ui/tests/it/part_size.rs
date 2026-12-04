@@ -16,7 +16,7 @@ use serde_json::json;
 /// part has the size the layout draws from; edited again, its width is changed and the change shows as the part's
 /// update card, as every other part change does.
 #[test]
-fn a_new_part_takes_its_size_and_a_saved_one_changes_it_through_the_card() {
+fn a_new_part_takes_its_size_and_a_saved_one_changes_it_in_one_step() {
     let tmp = Tmp::new();
     let mut d = new_project(&tmp);
     d.input(&key("Shift+I"));
@@ -58,7 +58,7 @@ fn a_new_part_takes_its_size_and_a_saved_one_changes_it_through_the_card() {
         json!({"width": 6_200_000, "height": 90_000_000, "depth": 70_000_000, "mount_kind": "ts35x7_5",
             "clearance": {"top": 10_000_000}}),
     );
-    // Edited again: the width changes through the part's update card.
+    // Edited again: Save changes the width at once (no device draws the part).
     let copy = part["id"].as_str().expect("the copy's ID").to_owned();
     let edit = json!({"part": format!("id:{copy}")});
     assert_eq!(d.shell_mut().dispatch("parts.open", &edit), Outcome::Done);
@@ -72,13 +72,13 @@ fn a_new_part_takes_its_size_and_a_saved_one_changes_it_through_the_card() {
     assert_eq!(d.shell_mut().dispatch("parts.field", &width), Outcome::Done);
     assert_eq!(d.shell_mut().dispatch("parts.save", &json!({})), Outcome::Done);
     d.settle();
-    assert!(
-        matches!(
-            d.shell_mut().properties().card().map(|c| &c.origin),
-            Some(ew_viewmodel::properties::CardOrigin::Part(_))
-        ),
-        "the size change is the part's update card"
-    );
+    assert!(d.shell_mut().properties().card().is_none(), "nothing waits");
+    let saved = d
+        .shell_mut()
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .map(|e| (e.changed, e.sheet.text("mech.width").to_owned()));
+    assert_eq!(saved, Some((false, "12".to_owned())), "the size changed in one step");
 }
 
 /// The maker typed into a new part shows under its heading without moving the fields under it (the next click hit the

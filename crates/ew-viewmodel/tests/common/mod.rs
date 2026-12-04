@@ -667,3 +667,18 @@ pub fn own_open(shell: &mut ShellModel, starter: &str, own: &str) {
     );
     done(shell, "parts.save", json!({}));
 }
+
+/// A Save that asks first (doc 07 §5.4): what it says it would change, each section a line (the window's question, or
+/// a script's refusal in words); then its yes, `parts.save {confirm: true}`, done.
+pub fn save_asked(s: &mut ShellModel) -> Vec<String> {
+    let out = s.dispatch("parts.save", &json!({}));
+    let said = match (&out, s.dialog()) {
+        (_, Some(Dialog::SavePart(card))) => ew_viewmodel::dialogs::save_part_lines(card),
+        (Outcome::Refused { reason }, _) if reason.key() == "reason-parts-save-asks" => {
+            vec![ew_viewmodel::strings::render(reason)]
+        }
+        _ => panic!("Save asks first: {out:?}"),
+    };
+    done(s, "parts.save", json!({"confirm": true}));
+    said
+}

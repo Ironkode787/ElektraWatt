@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 use super::part_dialog::{card_fields, draft_refusal};
 use super::parts_place::lives_word;
 use crate::key;
-use crate::properties::{CardOrigin, PartCard};
+use crate::properties::PartCard;
 use crate::shell::{Outcome, Prompt, ShellModel, failed, flag, string_param};
 use crate::strings;
 
@@ -259,7 +259,7 @@ impl ShellModel {
     /// one Save of them all ([`ShellModel::save_own`]): the parts of My parts as their next versions, the parts only
     /// in this project kept in My parts with the values typed, and the parts only in this project that any of them
     /// names kept once with them. A part that is not his is refused in words that name it.
-    pub(super) fn save_many(&mut self) -> Outcome {
+    pub(super) fn save_many(&mut self, confirm: bool) -> Outcome {
         let Some(many) = self.many_sheet() else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
@@ -275,16 +275,8 @@ impl ShellModel {
         let sheets: Vec<PartSheet> = many.sheets.iter().map(|(s, _)| s.clone()).collect();
         let title = strings::format_count(crate::count_key!("parts-many-title"), sheets.len());
         let said = strings::format_count(crate::count_key!("parts-many-saved"), sheets.len());
-        match self.save_own(&sheets, &title, said) {
-            Ok(out) => {
-                // Saved now; else the card waits, and the values stay typed until its Apply.
-                if self.parts_save.is_none()
-                    && let Some(m) = self.parts.as_deref_mut().and_then(|p| p.many.as_deref_mut())
-                {
-                    m.changed = false;
-                }
-                out
-            }
+        match self.save_own(&sheets, (&title, said), confirm) {
+            Ok(out) => out,
             Err((i, e)) => {
                 let number = sheets
                     .get(i)
@@ -305,46 +297,76 @@ impl ShellModel {
         }
     }
 
-    /// One Save of parts of his own, one or several (doc 07 §3.1): planned first ([`ew_api::Session::own_parts_save`]),
-    /// nothing written. Where the project holds them, the card of what changes opens, naming the parts kept with them,
-    /// and its Apply writes My parts and commits the one step ([`ShellModel::apply_own_save`]); its Cancel writes
-    /// nothing. Else his Save is the yes: My parts is written, then the step that moves the kept parts' uses. `title`
-    /// heads the card, `said` is the toast.
+    /// One Save of parts of his own, one or several (doc 07 §3.1, §5.4): planned first
+    /// ([`ew_api::Session::own_parts_save`]). Where the project's change alters what is drawn or connected
+    /// ([`ew_api::UpdatePlan::asks_first`]) and `confirm` is off, nothing is written: the window asks in a dialog
+    /// ([`Dialog::SavePart`]) whose yes is this Save with `confirm`, and a script is refused in words that say what it
+    /// would change. Else My parts is written and the project's step committed at once, one undo step; the toast says
+    /// what was saved and which devices have the change. `title` heads the question, `said` is the toast of several.
     pub(super) fn save_own(
         &mut self,
         sheets: &[PartSheet],
-        title: &str,
-        said: String,
+        (title, said): (&str, String),
+        confirm: bool,
     ) -> Result<Outcome, (usize, PartDraftError)> {
         let (Some(session), _) = self.parts_session_mut() else {
             return Ok(Outcome::Done);
         };
         let refs: Vec<&PartSheet> = sheets.iter().collect();
         let save = session.own_parts_save(&refs)?;
-        let Some(plan) = save.plan.clone() else {
+        if let Some(plan) = save.plan.as_ref().filter(|p| p.asks_first() && !confirm) {
+            let card = self.own_save_card(sheets, title, plan, &save.with);
+            return Ok(self.ask_save(card));
+        }
+        if let (Some(session), _) = self.parts_session_mut() {
             session.write_own_save(&save).map_err(|e| (0, e))?;
-            self.libraries_changed();
-            let out = save
-                .command
-                .as_ref()
-                .map_or(Outcome::Done, |c| self.run_commit(c));
-            if out == Outcome::Done {
-                self.own_saved(&save, Some(said));
-                return Ok(out);
-            }
-            // My parts was written and the project's step was refused: said as it stands, with the way on.
-            let why = match &out {
-                Outcome::Refused { reason } => strings::render(reason),
-                Outcome::Failed { message } => message.clone(),
-                Outcome::Done => String::new(),
-            };
-            let names: Vec<&str> = std::iter::once(title)
-                .chain(save.with.iter().map(String::as_str))
+        }
+        self.libraries_changed();
+        // Where the project holds them, its step is the plan's; else the step that moves the kept parts' uses.
+        let command = save.plan.as_ref().map(|p| p.command.clone()).or_else(|| save.command.clone());
+        let out = command.as_ref().map_or(Outcome::Done, |c| self.run_commit(c));
+        if out == Outcome::Done {
+            let devices: Vec<String> = (save.plan.iter())
+                .flat_map(|p| &p.devices)
+                .map(|d| self.tag_of(d.as_uuid()))
                 .collect();
-            let message = strings::format(key!("parts-saved-project-refused"), &[&names.join(", "), &why]);
-            self.parts_refresh();
-            return Ok(Outcome::Failed { message });
+            let said = match (sheets.len(), save.plan.is_some()) {
+                (1, true) if devices.is_empty() => strings::format(key!("parts-saved-mine-unused"), &[title]),
+                (1, true) => strings::render(&strings::counted(
+                    crate::count_key!("parts-saved-mine-project"),
+                    devices.len(),
+                    vec![
+                        ew_api::TextArg::Plain(title.to_owned()),
+                        ew_api::TextArg::Plain(devices.join(", ")),
+                    ],
+                )),
+                _ => said,
+            };
+            self.own_saved(&save, Some(said), command.is_some());
+            return Ok(out);
+        }
+        // My parts was written and the project's step was refused: said as it stands, with the way on.
+        let why = match &out {
+            Outcome::Refused { reason } => strings::render(reason),
+            Outcome::Failed { message } => message.clone(),
+            Outcome::Done => String::new(),
         };
+        let names: Vec<&str> = std::iter::once(title)
+            .chain(save.with.iter().map(String::as_str))
+            .collect();
+        let message = strings::format(key!("parts-saved-project-refused"), &[&names.join(", "), &why]);
+        self.parts_refresh();
+        Ok(Outcome::Failed { message })
+    }
+
+    /// What a Save of his own parts changes in the project, in the words of the sheet ([`PartCard`]): the question's body.
+    fn own_save_card(
+        &self,
+        sheets: &[PartSheet],
+        title: &str,
+        plan: &ew_api::UpdatePlan,
+        with: &[String],
+    ) -> PartCard {
         let session = self.parts_session();
         // Where several copies change, each field is named with its part ("DL-2.5 · Mounts on").
         let several = plan.copies.len() > 1;
@@ -363,76 +385,52 @@ impl ShellModel {
                     })
             })
             .collect();
-        let devices = plan.devices.iter().map(|d| self.tag_of(d.as_uuid())).collect();
-        let card = PartCard {
+        PartCard {
             title: title.to_owned(),
             fields,
-            devices,
-            removed: plan.bom_removed,
-            added: plan.bom_added,
-            changed: plan.bom_changed,
+            devices: self.device_words(plan.devices.iter().map(|d| d.as_uuid())),
+            removed: plan.bom_removed.clone(),
+            added: plan.bom_added.clone(),
+            changed: plan.bom_changed.clone(),
             boxes: [
                 self.box_words(&plan.boxes),
                 self.symbol_words(&plan.symbols),
                 self.own_symbol_words(&plan.own_symbols),
             ]
             .concat(),
-            lost: plan.lost,
-            kept: save.with.clone(),
+            lost: plan.lost.clone(),
+            kept: with.to_vec(),
             fork: false,
             saves: sheets.iter().map(|s| s.text("part_number").to_owned()).collect(),
             held: (sheets.iter())
                 .filter(|s| plan.copies.iter().any(|c| c.copy == s.copy))
                 .map(|s| s.text("part_number").to_owned())
                 .collect(),
-        };
-        self.parts_save = Some(Box::new(save));
-        Ok(self.preview_host_card_as(
-            &plan.command.name,
-            plan.command.params,
-            key!("reason-library-update"),
-            CardOrigin::Part(Box::new(card)),
-        ))
+        }
     }
 
-    /// Apply of a part card: where its Save waits ([`ShellModel::save_own`]), My parts is written first, then the card's
-    /// step is committed; a write that fails leaves the card and the project as they were.
-    pub(crate) fn apply_own_save(&mut self, card: crate::properties::Card) -> Outcome {
-        let save = self.parts_save.take().filter(|s| {
-            s.plan
-                .as_ref()
-                .is_some_and(|p| p.command.params == card.edit.params)
-        });
-        let Some(save) = save else {
-            return self.apply_bulk_card(card);
-        };
-        if let (Some(session), _) = self.parts_session_mut()
-            && let Err(e) = session.write_own_save(&save)
-        {
-            self.props.card = Some(card);
-            self.parts_save = Some(save);
-            return draft_refusal(e);
+    /// The devices `devices` (by their IDs) in words, by their tags.
+    pub(super) fn device_words(&self, devices: impl IntoIterator<Item = ew_api::output::Uuid>) -> Vec<String> {
+        devices.into_iter().map(|d| self.tag_of(d)).collect()
+    }
+
+    /// A Save that changes what is drawn or connected: asked in a dialog in the window ([`Dialog::SavePart`]), refused
+    /// in words to a script, which answers it with `parts.save {confirm: true}`.
+    pub(super) fn ask_save(&mut self, card: PartCard) -> Outcome {
+        match self.mode {
+            crate::shell::Mode::Gui => self.open_dialog(crate::shell::Dialog::SavePart(Box::new(card))),
+            crate::shell::Mode::Headless => Outcome::Refused {
+                reason: strings::keyed(
+                    key!("reason-parts-save-asks"),
+                    vec![ew_api::TextArg::Plain(crate::dialogs::save_part_lines(&card).join(" "))],
+                ),
+            },
         }
-        self.libraries_changed();
-        // The toast says how many parts the Apply saved, as a Save without a card does.
-        let said = match &card.origin {
-            CardOrigin::Part(p) if p.saves.len() > 1 => Some(strings::format_count(
-                crate::count_key!("parts-many-saved"),
-                p.saves.len(),
-            )),
-            CardOrigin::Part(p) => (p.saves.first()).map(|n| strings::format(key!("parts-saved-mine"), &[n])),
-            _ => None,
-        };
-        let out = self.apply_bulk_card(card);
-        if out == Outcome::Done {
-            self.own_saved(&save, said);
-        }
-        out
     }
 
     /// After a Save of his own parts is written and committed: the toast `said` with the parts kept with them, the
     /// list again, and the sheet of several over the kept parts.
-    fn own_saved(&mut self, save: &ew_api::parts_many::OwnSave, said: Option<String>) {
+    fn own_saved(&mut self, save: &ew_api::parts_many::OwnSave, said: Option<String>, undo: bool) {
         if let Some(place) = self.parts.as_deref_mut() {
             if let Some(open) = place.sheet.as_mut() {
                 open.changed = false;
@@ -448,7 +446,7 @@ impl ShellModel {
             (s, k) => s.or(k),
         };
         if let Some(text) = text {
-            self.notify(text, false);
+            self.notify(text, undo);
         }
         if let Some(m) = self.parts.as_deref_mut().and_then(|p| p.many.as_deref_mut()) {
             for p in &mut m.parts {

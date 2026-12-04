@@ -84,8 +84,8 @@ part-edit-fork-note = Saving creates a project copy of this part; the library is
 part-card-field = { $p0 }: { $p1 } → { $p2 }
 # The lead of the card of a Save of his own parts that this project holds: nothing is saved before Apply.
 part-save-lead = { $p0 ->
-    [one] Nothing is saved yet: Apply saves { $p1 } to My parts, Cancel saves nothing.
-   *[other] Nothing is saved yet: Apply saves these { $p0 } parts to My parts, Cancel saves nothing: { $p1 }.
+    [one] Nothing is saved yet: Save and change writes { $p1 } to My parts; Cancel writes nothing.
+   *[other] Nothing is saved yet: Save and change writes these { $p0 } parts to My parts; Cancel writes nothing: { $p1 }.
     }
 part-save-held = { $p0 ->
     [one] This project's copy of { $p1 } changes with it.
@@ -376,6 +376,7 @@ parts-used-by = { $p0 ->
     }
 parts-uses-it = { $p0 } uses it
 parts-changed = Changed, not saved
+parts-saved = Saved
 parts-lives-mine = Mine · in My parts
 parts-lives-starter = Starter part
 parts-lives-here = Only in this project
@@ -403,10 +404,9 @@ reason-no-parts-place = Parts is not open.
 reason-no-part-open = No part is open in Parts.
 reason-part-not-yours = The part is not yours: make your own from it.
 reason-part-no-bus-ports = The part has no network ports: add them under Network ports first.
-reason-part-not-changed = Nothing was changed since the part was opened or saved.
+reason-part-not-changed = Nothing to save: nothing was changed since the part was opened or saved.
 reason-part-own-already = The part is yours already: Like this makes another like it.
 reason-parts-unsaved = The part has changes that are not saved: Save or Discard them first.
-reason-parts-card-waits = What Save changes in this project waits on the card beside the part: apply or cancel it first.
 reason-part-remove-used = { $p0 ->
     [one] { $p0 } device of this project uses the part.
    *[other] { $p0 } devices of this project use the part.
@@ -575,3 +575,27 @@ parts-connections-channels = Channels
 parts-connections-supply = Supply
 parts-connections-none = No pins yet. A pin is named where the part is drawn: in the Pins cells of its pieces, above.
 parts-connections-name-pins = Name the pins
+# Save in one step (doc 07 §5.4): its toast, and its question where it changes what is drawn or connected.
+parts-saved-mine-project = { $p0 ->
+    [one] { $p1 } is saved in My parts. This project has the change: { $p2 } uses it.
+   *[other] { $p1 } is saved in My parts. This project has the change: { $p2 } use it.
+    }
+parts-saved-mine-unused = { $p0 } is saved in My parts. This project has the change; no device uses it yet.
+parts-saved-here = { $p0 ->
+    [one] { $p1 } is saved in this project. { $p2 } uses it.
+   *[other] { $p1 } is saved in this project. { $p2 } use it.
+    }
+parts-saved-here-unused = { $p0 } is saved in this project. No device uses it yet.
+save-part-title = Save { $p0 } and change { $p1 }?
+save-part-yes = Save and change { $p0 }
+save-part-devices = { $p0 ->
+    [one] 1 device
+   *[other] { $p0 } devices
+    }
+save-part-lead-here = Nothing is saved yet: Save and change corrects this project's copy of the part; Cancel changes nothing.
+save-part-pages = On the pages: { $p0 }
+save-part-part = The part: { $p0 }
+save-part-lists = On the lists: { $p0 }
+save-part-connected = what is connected stays connected
+save-part-lists-none = no line of the parts list changes
+reason-parts-save-asks = Save changes what is drawn or connected in this project. { $p0 } Save with confirm to make the change.
