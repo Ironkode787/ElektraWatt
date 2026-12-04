@@ -30,6 +30,7 @@ nav-badge-end = einde
 nav-badge-terminated = afgesloten
 nav-badge-not-terminated = niet afgesloten
 nav-badge-master = master
+nav-badge-node = Knooppunt { $p0 }
 nav-badge-passes-through = geeft het net door
 nav-badge-not-drawn = niet getekend
 nav-badge-earth-connection = aardverbinding

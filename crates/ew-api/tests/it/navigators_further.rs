@@ -117,6 +117,31 @@ fn the_navigators_group_words_read_in_the_readers_language() {
     assert_eq!(both(NavKind::Devices, "function:-"), ["(none)", "(geen)"]);
 }
 
+/// A PLC programmer's run: the bus tree showed master, end and terminated but no node address. Every port with an
+/// address carries it beside its name, first among its badges, as the drawing prints it (`Node 3`).
+#[test]
+fn the_bus_tree_shows_each_members_node_address() {
+    let s = common::sample();
+    let t = s
+        .navigator_texts(NavKind::Bus)
+        .render(|t| ew_api::catalogue().text_or_english(t, "en-GB"));
+    let column = t
+        .columns
+        .iter()
+        .position(|c| c.key == "address")
+        .expect("the Address column");
+    let addressed: Vec<&NavNode> = t
+        .nodes
+        .iter()
+        .filter(|n| n.role == NavRole::BusPort && !n.cells[column].is_empty())
+        .collect();
+    assert!(!addressed.is_empty(), "the sample's addressed bus ports");
+    for n in addressed {
+        let want = format!("Node {}", n.cells[column]);
+        assert_eq!(n.badges.first(), Some(&want), "{}", n.label);
+    }
+}
+
 /// The bus table's Listed in cell, which says under which net a port's row stands, reads in the reader's language; the
 /// table in English prints it in English.
 #[test]

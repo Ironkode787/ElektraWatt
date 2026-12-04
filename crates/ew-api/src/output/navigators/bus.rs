@@ -87,6 +87,10 @@ pub(super) fn bus_table(q: &Q, b: &mut Builder) {
      -> Option<u32> {
         let func = functions.get(f)?;
         let port = func.bus_port.as_ref()?;
+        // Its station address first, as the drawing prints it ("Node 3"), so the tree shows it beside each member.
+        if let Some(node) = ew_derive::bus_address_text(port) {
+            badges.insert(0, node.to_string());
+        }
         // The PLC its device belongs to, or that it belongs to none; its menu gives it to one.
         match func.device.map(|d| crate::output::rack::plc_offer(q, d)) {
             Some(crate::output::rack::PlcOffer::Station(name)) => badges.push(name),

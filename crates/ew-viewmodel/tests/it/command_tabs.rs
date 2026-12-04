@@ -202,3 +202,41 @@ fn the_rack_button_lists_the_stations() {
     assert_eq!(s.selection().items, vec![ew_dl::EntityRef(module)]);
     s.shutdown();
 }
+
+/// A PLC programmer's run: Attach modules stood greyed on the PLC tab and said nothing of why. Every greyed button of
+/// every tab, and every greyed entry of a button's menu, carries its reason, which its tooltip and a click say (the
+/// frames show the persona never pointed at it); on the sample, whose cards all sit in a station, Attach modules says
+/// that no module waits for one and where a module is added to a station: its Rack.
+#[test]
+fn every_greyed_button_says_why() {
+    let tmp = Tmp::new("tabs-greyed-why");
+    let mut s = tmp.sample_in(Mode::Gui, true, "104");
+    for tab in Tab::ALL {
+        for b in buttons(&s, tab) {
+            if !b.enabled {
+                assert!(
+                    b.reason.as_deref().is_some_and(|r| !r.is_empty()),
+                    "{} on {tab:?} is greyed without a reason",
+                    b.id
+                );
+            }
+            if let ButtonKind::Menu(items) | ButtonKind::Split(items) = &b.kind {
+                for i in items.iter().filter(|i| !i.enabled && !i.params.is_null()) {
+                    assert!(
+                        i.reason.as_deref().is_some_and(|r| !r.is_empty()),
+                        "{} › {} on {tab:?} is greyed without a reason",
+                        b.id,
+                        i.label
+                    );
+                }
+            }
+        }
+    }
+    let attach = button(&s, Tab::Plc, "plc.attach_cards");
+    assert!(!attach.enabled);
+    assert_eq!(
+        attach.reason.as_deref(),
+        Some("No PLC module waits for a station: a module is added to a station in its rack, with Rack on the PLC tab")
+    );
+    s.shutdown();
+}

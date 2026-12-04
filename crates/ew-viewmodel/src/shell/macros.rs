@@ -350,6 +350,10 @@ pub(super) fn badge_word(code: &str) -> String {
             {
                 return strings::format_count(crate::count_key!("nav-badge-consumers"), n);
             }
+            // A bus port's station address, as the drawing prints it ("Node 3", "Knooppunt 3").
+            if let Some(address) = other.strip_prefix("Node ") {
+                return strings::format(key!("nav-badge-node"), &[address]);
+            }
             // A station's role among them (`I/O device` is `nav-badge-io-device`).
             let key = format!(
                 "nav-badge-{}",

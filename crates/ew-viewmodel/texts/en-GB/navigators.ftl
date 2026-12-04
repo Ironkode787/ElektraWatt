@@ -30,6 +30,7 @@ nav-badge-end = end
 nav-badge-terminated = terminated
 nav-badge-not-terminated = not terminated
 nav-badge-master = master
+nav-badge-node = Node { $p0 }
 nav-badge-passes-through = passes the net through
 nav-badge-not-drawn = not drawn
 nav-badge-earth-connection = earth connection

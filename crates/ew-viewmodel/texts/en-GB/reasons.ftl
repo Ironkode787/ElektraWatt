@@ -369,7 +369,7 @@ reason-bind-module-undrawn = The channel's module stands on no schematic page ye
 
 # FX38d: a CP off the channel's card, refused in words before the commit.
 reason-bind-off-card = The connection point is not on the channel's module: a channel binds a pin of its module or the coil of a valve on it
-reason-no-cards-without-cpu = No PLC module is without a station
+reason-no-cards-without-cpu = No PLC module waits for a station: a module is added to a station in its rack, with Rack on the PLC tab
 reason-rack-closed = No station's rack is open: open one with Rack on the PLC tab
 reason-rack-no-part = No module part is offered: import parts with PLC module data or install a parts library
 reason-line-no-port = The tube ends at no connection point: a medium is defined at a port
