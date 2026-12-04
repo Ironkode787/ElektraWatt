@@ -68,7 +68,7 @@ impl ReportKindDef for IoList {
             ColumnDef::new("comment", CellType::Text, text!("column-comment")).weighted(134),
             ColumnDef::new("function", CellType::Text, text!("column-function-text")).weighted(171),
             ColumnDef::new("process_tag", CellType::Ident, text!("column-process-tag")).weighted(153),
-            ColumnDef::new("target", CellType::Ident, text!("column-target")).weighted(143),
+            ColumnDef::new("target", CellType::Tag, text!("column-target")).weighted(143),
             ColumnDef::new("target_pin", CellType::Ident, text!("column-target-pin")).weighted(136),
             ColumnDef::new("page", CellType::CellRef, text!("column-target-page")).weighted(158),
             ColumnDef::new("state", CellType::Text, text!("column-state")).weighted(154),
@@ -219,7 +219,7 @@ fn io_row(q: &Q, columns: &[ColumnDef], head: &Station, r: &PlcRow) -> Row {
         Cell::ident(r.text.process_tag.as_deref().unwrap_or_default()),
     );
     if let Some(d) = r.target_device {
-        put(columns, &mut cells, "target", Cell::ident(&short_tag(q, d)));
+        put(columns, &mut cells, "target", Cell::Tag(d));
     }
     if let Some(cp) = r.target_pin {
         let pin = q

@@ -45,7 +45,7 @@ impl ReportKindDef for PlcOverview {
             ColumnDef::new("symbol", CellType::Ident, text!("column-symbol")).weighted(9),
             ColumnDef::new("function", CellType::Text, text!("column-function-text")).weighted(12),
             ColumnDef::new("process_tag", CellType::Ident, text!("column-process-tag")).weighted(11),
-            ColumnDef::new("target", CellType::Ident, text!("column-target")).weighted(11),
+            ColumnDef::new("target", CellType::Tag, text!("column-target")).weighted(11),
             ColumnDef::new("state", CellType::Text, text!("column-state")).weighted(10),
             ColumnDef::new("page", CellType::CellRef, text!("column-page")).weighted(8),
         ]
@@ -206,7 +206,7 @@ fn plc_row(q: &Q, columns: &[ColumnDef], r: &PlcRow) -> Row {
         ident(r.text.process_tag.as_deref()),
     );
     if let Some(d) = r.target_device {
-        put(columns, &mut cells, "target", Cell::Ident(short_tag(q, d)));
+        put(columns, &mut cells, "target", Cell::Tag(d));
     }
     put(columns, &mut cells, "state", state_text(r.state));
     let links = page_cell(q, columns, &mut cells, r);

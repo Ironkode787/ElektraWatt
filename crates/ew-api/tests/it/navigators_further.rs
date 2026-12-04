@@ -391,7 +391,21 @@ fn cables_plc_potentials_parts() {
         out.sort();
         out
     };
-    let oracle = block_rows(&s, 908);
+    // The overview as its page prints it: a target of another location than the list's with it (`+FLD-104B1`), as
+    // the grid prints it against its card.
+    let oracle = {
+        let q = s.query();
+        let id = block(&s, 908).id;
+        let set = q.get::<BlockRows>(id);
+        let opts = ew_reports::render::RenderOptions {
+            page: Some(ew_derive::PageRef::Generated { block: id, index: 0 }),
+            ..ew_reports::render::RenderOptions::default()
+        };
+        (0..set.rows.len())
+            .filter(|&i| set.rows[i].kind == RowKind::Data)
+            .map(|i| set.rows[i].cells.iter().map(|c| ew_reports::render::render(&q, c, &opts)).collect())
+            .collect()
+    };
     assert_eq!(pick(cells(&t), true), pick(oracle, false));
     let configs: Vec<&NavNode> = t
         .nodes

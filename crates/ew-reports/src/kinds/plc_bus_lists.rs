@@ -706,7 +706,7 @@ impl ReportKindDef for SafetyIoList {
             ColumnDef::new("module", CellType::Ident, text!("column-module")).weighted(10),
             ColumnDef::new("channel", CellType::Number, text!("column-channel")).weighted(6),
             ColumnDef::new("pair", CellType::Number, text!("column-pair")).weighted(5),
-            ColumnDef::new("target", CellType::Ident, text!("column-sensor-or-actuator")).weighted(12),
+            ColumnDef::new("target", CellType::Tag, text!("column-sensor-or-actuator")).weighted(12),
             ColumnDef::new("requirement", CellType::Ident, text!("column-requirement")).weighted(8),
             ColumnDef::new("test_pulse", CellType::Ident, text!("column-test-pulse")).weighted(10),
         ]
@@ -746,7 +746,7 @@ impl ReportKindDef for SafetyIoList {
                         put(c, &mut cells, "pair", Cell::Number(i64::from(p.number)));
                     }
                     if let Some(d) = t.device {
-                        put(c, &mut cells, "target", Cell::ident(&short_tag(q, d)));
+                        put(c, &mut cells, "target", Cell::Tag(d));
                     }
                     if let Some(r) = &s.requirement {
                         put(c, &mut cells, "requirement", Cell::ident(r.as_str()));
