@@ -83,7 +83,6 @@ part-choose-show-cannot = { $p0 ->
         [one] Het ene tonen dat er niet kan staan, met de reden
        *[other] De { $p0 } tonen die er niet kunnen staan, elk met de reden
     }
-part-replace-drawn = Getekend als
 part-replace-stands-function = Het kan er staan: het past bij de functie van { $p0 }, de pennen die het bedraad heeft en hun draden.
 part-replace-stands-category = Het kan er staan: van dezelfde soort als { $p0 }, met de pennen die het bedraad heeft en hun draden.
 part-replace-stands-any = { $p0 } heeft nog geen functie om bij te passen: elk artikel kan er staan.
@@ -488,6 +487,7 @@ parts-piece-none = Niets heet hier “{ $p0 }”. Een deel heet naar hoe het get
 parts-piece-found-by = { $p0 } · gevonden via “{ $p1 }”
 parts-menu-where-used = Tonen waar het gebruikt wordt
 parts-menu-replace = In dit project vervangen…
+part-replace-drawing-stays = De pagina's tekenen { $p0 } nog als { $p1 }, en zijn functie blijft zoals ze is: het nieuwe artikel wordt getekend als { $p2 }. Om het zo te tekenen: plaats het artikel opnieuw met Apparaat uit artikel… en verwijder het oude symbool.
 parts-menu-unused = Geen apparaat van dit project gebruikt het.
 parts-strip-in-passing-plain = Een nieuw artikel voor { $p0 }.
 parts-new-plate = Nieuwe plaat…

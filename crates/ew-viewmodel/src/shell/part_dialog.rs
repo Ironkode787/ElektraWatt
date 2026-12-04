@@ -150,8 +150,12 @@ impl PartChooser {
 pub struct ReplaceWords {
     /// Whether it can stand there, and the sentence that says so or why not.
     pub stands: (bool, String),
-    /// The values that differ: (what, now, then), Data, Drawn as, Width and Mounts on.
+    /// The values that differ: (what, now, then), Data, Width and Mounts on.
     pub values: Vec<(String, String, String)>,
+    /// Where the new part is drawn otherwise than the old: that the pages still draw the device as before, and the
+    /// way to draw it as the new part ([`drawing_stays`]). `part.assign` changes the part, not the device's function
+    /// or its symbol.
+    pub drawing: Option<String>,
     /// What happens on the layout.
     pub layout: Vec<String>,
     /// Whether the right side offers to take the device off its rail instead (making room moves other items, or the
@@ -161,6 +165,17 @@ pub struct ReplaceWords {
     pub wires: Vec<String>,
     /// The parts list's lines that change.
     pub lists: Vec<String>,
+}
+
+/// Where `plan`'s new part is drawn otherwise than the old (`ReplacePlan::drawn`): the pages still draw the device
+/// `tag` as before and its function stays, and the way on (doc 07 §5.11). `part.assign` changes a device's part, not
+/// its function or its symbol, so the dialog and the toast say what stays rather than promise a drawing.
+fn drawing_stays(tag: &str, plan: &ew_api::part_replace::ReplacePlan) -> Option<String> {
+    let (now, then) = plan.drawn.as_ref()?;
+    Some(strings::format(
+        key!("part-replace-drawing-stays"),
+        &[tag, &strings::render(now), &strings::render(then)],
+    ))
 }
 
 /// What New bus cable… and New plug… make: a cable or a plug for a bus, and the form field it returns to.
@@ -423,7 +438,7 @@ impl ShellModel {
                 ),
             ),
         };
-        let mut values: Vec<(String, String, String)> = plan
+        let values: Vec<(String, String, String)> = plan
             .values
             .iter()
             .map(|v| {
@@ -444,17 +459,6 @@ impl ShellModel {
                 (what, word(&v.now), word(&v.then))
             })
             .collect();
-        if let Some((now, then)) = &plan.drawn {
-            let at = usize::from(plan.values.first().is_some_and(|v| v.field == "data"));
-            values.insert(
-                at,
-                (
-                    strings::text(key!("part-replace-drawn")).to_owned(),
-                    strings::render(now),
-                    strings::render(then),
-                ),
-            );
-        }
         let (removed, added, changed) = &plan.bom;
         let mut lists = [
             removed
@@ -476,6 +480,7 @@ impl ShellModel {
         Some(ReplaceWords {
             stands,
             values,
+            drawing: drawing_stays(&tag, &plan),
             layout: plan.layout.iter().map(strings::render).collect(),
             crowded: plan.crowded || c.unplace,
             wires: plan.wires.iter().map(strings::render).collect(),
@@ -880,6 +885,11 @@ impl ShellModel {
         if c.unplace && cmd.name == "part.assign" {
             cmd.params["on_rail"] = Value::String("unplace".to_owned());
         }
+        // What stays as it was: the drawing of a device whose new part draws otherwise.
+        let stays = project
+            .session
+            .replace_plan(&c.target, &offer.pick, c.unplace)
+            .and_then(|plan| drawing_stays(c.tag.as_deref().unwrap_or_default(), &plan));
         // What was done: the devices and the part they have now (doc 07 §5.11).
         let chosen = match &c.target {
             PartTarget::Devices { devices, .. } if !devices.is_empty() => Some(strings::format(
@@ -901,7 +911,7 @@ impl ShellModel {
             // What the choice did, and beside the part, with Undo (doc 07 §5.11: wires that take another size, a card
             // that joins a station).
             let mut sentences = self.notice_sentences();
-            sentences.splice(0..0, chosen);
+            sentences.splice(0..0, chosen.into_iter().chain(stays));
             if !sentences.is_empty() {
                 let undo = self.undo_offer();
                 self.notes

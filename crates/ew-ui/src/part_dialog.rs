@@ -653,6 +653,14 @@ fn what_follows(
                         }
                     });
             }
+            // A new part drawn otherwise: the pages keep the device's drawing, said as a warning with the way on.
+            if let Some(d) = &w.drawing {
+                ui.add_space(t.space_2);
+                ui.horizontal_top(|ui| {
+                    crate::parts_place::mark(ui, IconId::alert_triangle, t.warning.color32());
+                    line(ui, d);
+                });
+            }
             heading(ui, key!("part-replace-layout"));
             for l in &w.layout {
                 line(ui, l);

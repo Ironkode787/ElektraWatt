@@ -591,7 +591,8 @@ recently used parts are scopes beside All, In this project and My parts.
 **What follows** is said for the row under the cursor, before anything is chosen, in four parts:
 
 1. **Whether it can stand there,** in a sentence, and the values that differ, now and then: what it trips at or
-   is rated for, what it is drawn as, its width, how it mounts.
+   is rated for, its width, how it mounts. Where the new part is drawn otherwise, a warning says that the pages still
+   draw the device as before, its function unchanged, and how to draw it anew; the toast after Replace says it again.
 2. **On the layout,** for each placement of the devices: that nothing moves ("It stands where -102F1 stands"), or
    what does. A part of another width keeps the edge towards the rail's start; a wider one moves the items after
    it along the rail by the difference, as a growing strip does ([12](12-placement-pages.md) §3.5), and the line

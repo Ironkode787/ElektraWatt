@@ -86,7 +86,6 @@ part-choose-show-cannot = { $p0 ->
         [one] Show the 1 that cannot, with why
        *[other] Show the { $p0 } that cannot, each with why
     }
-part-replace-drawn = Drawn as
 part-replace-stands-function = It can stand there: it fits { $p0 }'s function, the pins it has wired and their wires.
 part-replace-stands-category = It can stand there: of the same kind as { $p0 }, with the pins it has wired and their wires.
 part-replace-stands-any = { $p0 } has no function to fit yet: any part can stand there.
@@ -499,6 +498,7 @@ parts-piece-none = Nothing here is called “{ $p0 }”. A piece is named as it 
 parts-piece-found-by = { $p0 } · found by “{ $p1 }”
 parts-menu-where-used = Show where it is used
 parts-menu-replace = Replace in this project…
+part-replace-drawing-stays = The pages still draw { $p0 } as { $p1 }, and its function stays as it is: the new part is drawn as { $p2 }. To draw it so, place the part again with Device from part… and delete the old symbol.
 parts-menu-unused = No device of this project uses it.
 parts-strip-in-passing-plain = A new part for { $p0 }.
 parts-new-plate = New plate…

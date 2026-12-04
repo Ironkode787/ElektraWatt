@@ -808,10 +808,16 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         "{:?}",
         w.values
     );
+    // A part drawn otherwise: what stays is said, not promised as a drawing (Replace changes the part, not the
+    // device's function or its symbol).
     assert!(
-        w.values.iter().any(|(what, ..)| what == "Drawn as"),
-        "{:?}",
-        w.values
+        !w.values.iter().any(|(what, ..)| what == "Drawn as")
+            && w.drawing
+                .as_deref()
+                .is_some_and(|d| d.starts_with("The pages still draw -102F1 as ")),
+        "{:?} {:?}",
+        w.values,
+        w.drawing
     );
     // The items it moves leave their wires' ways stale and the metres approximate, said in words before the choice.
     assert!(
@@ -870,3 +876,4 @@ fn the_parts_panels_row_offers_replace_in_this_project() {
     assert_eq!(devices.len(), row.records.len(), "every device that uses it");
     s.shutdown();
 }
+

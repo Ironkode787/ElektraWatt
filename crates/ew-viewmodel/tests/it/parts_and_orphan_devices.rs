@@ -404,7 +404,7 @@ fn a_direct_commit_says_its_commands_notices() {
     let toast = common::toast(&s);
     assert!(
         // The station by the tag its page prints, -104A1, not its letter and counter (-A1).
-        toast.starts_with("-102S1 has EW-GEN-DO-1 now. Attached to -104A1 as module "),
+        toast.starts_with("-102S1 has EW-GEN-DO-1 now.") && toast.contains(" Attached to -104A1 as module "),
         "{toast}"
     );
     s.shutdown();
