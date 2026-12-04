@@ -250,6 +250,13 @@ fn mark_in(ui: &Ui, field: &egui::Response, says: &Says) {
         vec2(t.icon_sm, t.icon_sm),
     );
     paint_mark(ui, rect, says.kind);
+    tell(ui, field, rect, says);
+}
+
+/// The sentence of what a field says: in a bubble over the field while it has the focus (reached by the keyboard as
+/// well), else as the tooltip of its mark at `mark` under the pointer.
+fn tell(ui: &Ui, field: &egui::Response, mark: egui::Rect, says: &Says) {
+    let t = theme::current(ui.ctx());
     if field.has_focus() {
         let mut bubble = egui::containers::Tooltip::for_widget(field);
         bubble.popup = bubble
@@ -259,7 +266,7 @@ fn mark_in(ui: &Ui, field: &egui::Response, says: &Says) {
         crate::components::show_tip(ui.ctx(), bubble, &says.whole);
     } else if field
         .hover_pos()
-        .is_some_and(|p| rect.expand(t.space_1).contains(p))
+        .is_some_and(|p| mark.expand(t.space_1).contains(p))
     {
         crate::components::show_tip(
             ui.ctx(),
@@ -343,7 +350,8 @@ pub(crate) fn choice(
         )
         .response;
         combo.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, label_text));
-        // The mark stands inside the choice, before its chevron.
+        note_focus(ui, &combo, id);
+        // The mark stands inside the choice, before its chevron; its sentence as a text field's says it.
         if let Some(s) = &v.says {
             let rect = egui::Rect::from_center_size(
                 egui::pos2(
@@ -353,16 +361,7 @@ pub(crate) fn choice(
                 vec2(t.icon_sm, t.icon_sm),
             );
             paint_mark(ui, rect, s.kind);
-            if combo
-                .hover_pos()
-                .is_some_and(|p| rect.expand(t.space_1).contains(p))
-            {
-                crate::components::show_tip(
-                    ui.ctx(),
-                    egui::containers::Tooltip::for_widget(&combo),
-                    &s.whole,
-                );
-            }
+            tell(ui, &combo, rect, s);
         }
         picked.filter(|c| c != value)
     })
@@ -473,4 +472,59 @@ pub(crate) fn group_heading(ui: &mut Ui, word: &str, line: Option<&str>, tip: Op
         }
     });
     ui.add_space(t.space_2);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A choice list reached by the keyboard says what a text field says: Ready for learns which field has the focus,
+    /// and the warning's sentence stands in a bubble. It showed only under the pointer, so a person who tabbed through
+    /// the sheet never read it.
+    #[test]
+    fn a_choice_reached_by_tab_names_its_field_and_says_its_warning() {
+        let ctx = egui::Context::default();
+        let whole = "Without how it mounts, Panel layout cannot place it.";
+        let pass = |events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                forget_focus(ui.ctx());
+                let v = Value {
+                    field: "mech.mount_kind",
+                    label: "Mounts on",
+                    text: "",
+                    unit: None,
+                    help: None,
+                    says: Some(Says {
+                        kind: SaysKind::Warning,
+                        line: whole.to_owned(),
+                        whole: whole.to_owned(),
+                    }),
+                    hint: None,
+                    editable: true,
+                    focus: false,
+                };
+                let _ = choice(ui, &v, &[String::new(), "ts35".to_owned()], str::to_owned);
+            });
+            out.textures_delta.clear();
+            let said = out.shapes.iter().any(|s| match &s.shape {
+                egui::Shape::Text(t) => t.galley.job.text.contains("Panel layout"),
+                _ => false,
+            });
+            (focused_field(&ctx), said)
+        };
+        assert_eq!(pass(Vec::new()), (None, false));
+        let tab = egui::Event::Key {
+            key: egui::Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let _ = pass(vec![tab]);
+        assert_eq!(pass(Vec::new()), (Some("mech.mount_kind".to_owned()), true));
+    }
 }
