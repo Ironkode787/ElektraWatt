@@ -797,7 +797,8 @@ them", which selects them for the Connections table).
 `project.settings.set` and one undo step, and changes the lengths and fills at once (§9).
 
 **A part's pins.** The Connections table of a part's sheet in Parts has the column Wired at: top or bottom, or empty, where the drawing
-decides and the cell shows the derived edge in the secondary colour ("top · drawing"). The In the cabinet section's
+decides and the cell shows, in the secondary colour, the empty choice with the edge the first device of the part is
+drawn with ("From the drawing: Top"): derived, never stored, so placing a device changes no value of the part. The In the cabinet section's
 Keep free line has "in front" beside above, below, left and right, the room the closed door keeps clear of a part
 behind it; Ready for asks it of no part in the door's cut-out. The Wire section has the row Outer diameter.
 

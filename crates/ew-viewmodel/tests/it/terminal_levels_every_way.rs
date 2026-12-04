@@ -117,4 +117,15 @@ fn a_terminal_of_three_levels_is_one_terminal_from_terminal_form_as_from_the_bro
         ],
         "the next block numbered on after the first's levels"
     );
+    // Placing stored nothing in the part: Wired at stays "From the drawing", the edge the drawing gives shown beside it.
+    done(&mut s, "parts.open", json!({"part": "EX-TB-3L"}));
+    let sheet = &s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("the part")
+        .sheet;
+    let table = sheet.table("cp_pattern").expect("Connection points");
+    let face = table.columns.iter().position(|(c, _)| *c == "face").expect("Wired at");
+    assert!(table.rows.iter().all(|r| r[face].is_empty()), "no edge stored");
+    assert!(sheet.drawn_faces.iter().any(|f| !f.is_empty()), "the drawing's edge, derived");
 }
