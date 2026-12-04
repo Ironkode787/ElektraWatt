@@ -1355,8 +1355,12 @@ fn the_selected_things_move_together_and_a_held_key_is_one_undo_step() {
     assert_eq!(
         shell.recorded_commands().len(),
         lines + 1,
-        "the record keeps the last move, whose result holds the others"
+        "one line for the held key"
     );
+    // The amount of a shift is relative: the one line moves by the three steps, as a script replays it.
+    let line = shell.recorded_commands().last().expect("the line").clone();
+    assert_eq!(line.cmd, "layout.shift");
+    assert_eq!(line.params["by"], json!([15 * MM, 0]), "{line:?}");
     undo_all_once(&mut shell);
     assert_eq!(shell.recorded_commands().len(), lines);
     assert_eq!(rail_poses(&shell, "Rail 1"), rows_of(&R1_BEFORE));

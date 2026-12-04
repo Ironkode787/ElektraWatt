@@ -807,7 +807,8 @@ impl ShellModel {
     }
 
     /// Folds a nudge of `first` one way into the nudge before it when it follows it at once (a held key): one undo
-    /// step, and the record keeps the last, whose result holds the earlier ones.
+    /// step, and one line of the record: a `layout.move`'s last pose holds the earlier ones; a `layout.shift` moves by
+    /// what both moved, as its amount is relative.
     fn fold_nudge(&mut self, first: Uuid, dir: (i64, i64), before: Option<u64>, after: Option<u64>) {
         let run = (first, dir, before);
         if self.tools.last_nudge == Some(run)
@@ -815,8 +816,19 @@ impl ShellModel {
             && p.session.fold_last_step()
         {
             let last = self.record.steps.pop();
-            self.record.steps.pop();
-            self.record.steps.extend(last);
+            let earlier = self.record.steps.pop();
+            self.record.steps.extend(last.map(|mut l| {
+                if l.cmd == "layout.shift"
+                    && let Some(e) = earlier.filter(|e| e.cmd == l.cmd)
+                {
+                    let axis = |p: &Value, i: usize| i128::from(p["by"][i].as_i64().unwrap_or(0));
+                    l.params["by"] = json!([
+                        clamp64(axis(&e.params, 0) + axis(&l.params, 0)),
+                        clamp64(axis(&e.params, 1) + axis(&l.params, 1)),
+                    ]);
+                }
+                l
+            }));
         }
         self.tools.last_nudge = Some((first, dir, after));
     }
