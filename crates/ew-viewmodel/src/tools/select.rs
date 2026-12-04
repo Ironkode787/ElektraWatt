@@ -543,17 +543,20 @@ pub fn terminal_clamps(cx: &ToolCx<'_>) -> Option<super::Overlay> {
         .into_iter()
         .flat_map(|r| t.cps.iter().filter(move |c| c.rep == r.id))
         .filter_map(|c| {
-            // The clamp of `-X1:1/a` (`a#2` where a function repeats a letter), centred on the end's line 2 mm beyond
-            // it, where a wire leaves it, clear of the designation beside the lead.
-            const BEYOND: i64 = 2_000_000;
+            // The clamp of `-X1:1/a` (`a#2` where a function repeats a letter), beyond the end on its line, where a
+            // wire leaves it: the window keeps its near edge a gap from the end at every zoom, so it covers neither the
+            // terminal nor its number beside the lead (centred 2 mm beyond the end, it covered both at the fit zoom).
+            const TOWARDS: i64 = 1_000_000;
             let (_, clamp) = c.label.rsplit_once('/')?;
             let (dx, dy) = c.dir?.vector();
             Some(OverlayItem::Label {
-                at: cx
-                    .snapper
-                    .page_to_sheet((c.at.0 + dx * BEYOND, c.at.1 + dy * BEYOND)),
+                at: cx.snapper.page_to_sheet(c.at),
                 text: clamp.to_owned(),
-                anchor: super::Anchor::Centre,
+                anchor: super::Anchor::Beyond {
+                    towards: cx
+                        .snapper
+                        .page_to_sheet((c.at.0 + dx * TOWARDS, c.at.1 + dy * TOWARDS)),
+                },
             })
         })
         .collect();

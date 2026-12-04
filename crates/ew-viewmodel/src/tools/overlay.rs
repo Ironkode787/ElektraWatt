@@ -126,8 +126,12 @@ impl MarkerKind {
 pub enum Anchor {
     /// Beside the point: the window puts it where the chip rule finds room.
     Beside,
-    /// Centred on the point, which the window keeps (a terminal's clamp letter beyond its end).
-    Centre,
+    /// Beyond the point the way to `towards` (sheet nm), its near edge a gap from the point, which the window keeps: a
+    /// terminal's clamp letter beyond its end, clear of the terminal and of the number beside it.
+    Beyond {
+        /// A point the way the label stands.
+        towards: (i64, i64),
+    },
 }
 
 /// One item of a tool's overlay, in sheet nm.

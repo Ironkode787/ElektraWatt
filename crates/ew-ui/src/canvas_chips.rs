@@ -212,8 +212,18 @@ impl Placer<'_> {
         self.push(kind, text, rect, faded)
     }
 
-    /// A chip of `kind` showing `text` centred on `at`, for a label whose point means it (`Anchor::Centre`: a
-    /// terminal's clamp letter beyond its end); the candidate rule does not move it.
+    /// A chip of `kind` showing `text` beyond `at` the way to `towards` (`Anchor::Beyond`: a terminal's clamp letter
+    /// beyond its end), its near edge `space.1` from `at`; the candidate rule does not move it.
+    fn put_beyond(&mut self, kind: ChipKind, text: String, at: Pos2, towards: Pos2) -> Rect {
+        let size = self.size(kind, &text);
+        let way = (towards - at).normalized();
+        // From the point to the chip's centre: the gap, and half the chip's extent along the way.
+        let reach = self.tokens.space_1 + (way.x.abs() * size.x + way.y.abs() * size.y) / 2.0;
+        self.push(kind, text, Rect::from_center_size(at + way * reach, size), false)
+    }
+
+    /// A chip of `kind` showing `text` centred on `at`, for a label whose point means it (a duct's fill); the candidate
+    /// rule does not move it.
     fn put_centred(&mut self, kind: ChipKind, text: String, at: Pos2) -> Rect {
         let size = self.size(kind, &text);
         self.push(kind, text, Rect::from_center_size(at, size), false)
@@ -265,19 +275,19 @@ pub fn plan(ui: &Ui, input: &ChipInput<'_>, canvas: &CanvasModel, shell: &ShellM
         let floating = floating_bounds(overlay, canvas, &screen);
         for item in &overlay.items {
             if let OverlayItem::Label { at, text, anchor } = item {
-                match floating {
-                    _ if *anchor == tools::Anchor::Centre => {
-                        placer.put_centred(ChipKind::Label, text.clone(), screen(*at));
+                match (floating, anchor) {
+                    (_, tools::Anchor::Beyond { towards }) => {
+                        placer.put_beyond(ChipKind::Label, text.clone(), screen(*at), screen(*towards));
                     }
                     // The pointer moves the shape, so its box is inside the target already: the label keeps its
                     // place beside the shape.
-                    Some(shape) => {
+                    (Some(shape), tools::Anchor::Beside) => {
                         let target = floating_target(shape, screen(*at), reach(canvas, &screen));
                         let pointer = placer.pointer.take();
                         placer.put(ChipKind::Label, text.clone(), to_vm(target));
                         placer.pointer = pointer;
                     }
-                    None => {
+                    (None, tools::Anchor::Beside) => {
                         placer.put(ChipKind::Label, text.clone(), point(screen(*at)));
                     }
                 }

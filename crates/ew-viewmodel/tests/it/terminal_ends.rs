@@ -12,8 +12,9 @@ use ew_viewmodel::shell::{Mode, ShellModel};
 use ew_viewmodel::tools::{Anchor, OverlayItem};
 use serde_json::json;
 
-/// The clamp names the overlay shows, from the upper end to the lower (sheet y grows downwards), each centred on the
-/// line of the terminal's lead, so a turned terminal's letters stay on its ends' line.
+/// The clamp names the overlay shows, from the upper end to the lower (sheet y grows downwards), each at its end on the
+/// line of the terminal's lead and standing beyond it, away from the terminal, so a turned terminal's letters stay on
+/// its ends' line and cover neither the terminal nor its number.
 fn clamps(s: &ShellModel) -> Vec<String> {
     let mut v: Vec<((i64, i64), String, Anchor)> = s
         .tool_overlay()
@@ -25,8 +26,13 @@ fn clamps(s: &ShellModel) -> Vec<String> {
         })
         .collect();
     v.sort_by_key(|l| l.0.1);
-    for l in &v {
-        assert_eq!((l.0.0, l.2), (v[0].0.0, Anchor::Centre), "{}", l.1);
+    for (i, (at, text, anchor)) in v.iter().enumerate() {
+        let Anchor::Beyond { towards } = anchor else {
+            panic!("{text}: {anchor:?}");
+        };
+        assert_eq!((at.0, towards.0), (v[0].0.0, v[0].0.0), "{text}: on the lead's line");
+        let away = if i == 0 { towards.1 < at.1 } else { towards.1 > at.1 };
+        assert!(away, "{text}: beyond its end, away from the terminal");
     }
     v.into_iter().map(|(_, t, _)| t).collect()
 }
