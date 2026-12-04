@@ -9,7 +9,7 @@ use ew_viewmodel::shell::parts_place::table_add_word;
 use ew_viewmodel::{key, strings};
 use serde_json::json;
 
-use super::{field_message, named_edit, says_yes};
+use super::{named_edit, says_yes};
 use crate::app::Event;
 use crate::theme;
 
@@ -148,7 +148,6 @@ pub(super) fn declared_table(
     editable: bool,
     events: &mut Vec<Event>,
 ) {
-    let d = &open.sheet;
     let t = theme::current(ui.ctx());
     let header = |c: &str| column_head(table.path, c);
     let small_secondary = |text: String| {
@@ -238,12 +237,7 @@ pub(super) fn declared_table(
                 }
             });
     }
-    let prefix = format!("{}[", table.path);
-    if let Some(m) = d.messages.iter().find(|m| m.field.starts_with(&prefix))
-        && let Some(text) = field_message(d, &m.field)
-    {
-        ui.label(RichText::new(text).color(t.error.color32()));
-    }
+    crate::parts_sheet::message_line(ui, open.table_says(table.path).as_ref());
     if editable
         && table.key.is_none()
         && let Some(add) = table_add_word(table.path)

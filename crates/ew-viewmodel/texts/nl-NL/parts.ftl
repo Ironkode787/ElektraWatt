@@ -119,6 +119,10 @@ part-choose-target-accessory = het { $p0 } { $p1 }
 part-choose-target-devices = { $p0 } apparaten
 part-none = geen
 part-form-message = { $p0 }: { $p1 }
+# Wat het blad bij een tabel of formulier zegt, kort, op zijn ene regel (doc 07 §5.4): wie nodig heeft wat leeg is.
+part-needed-for = Nodig voor: { $p0 }
+part-uses-default = Gebruikt een standaardwaarde: { $p0 }
+part-says-line = { $p0 } · { $p1 }
 part-placeholder-description = Wat het is
 part-placeholder-note = De stuklijst noemt het TBD met deze woorden; kies later voor een van zijn apparaten het echte artikel en elk apparaat dat het heeft krijgt dat artikel.
 part-placeholder-use = Als plaatsvervanger gebruiken

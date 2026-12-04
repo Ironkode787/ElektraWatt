@@ -349,11 +349,13 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
   and `space.4` above it.
 - **A sheet field**: a property row (§6.8) with a 150-px label, two to a line. Its value has no frame at rest but a
   `color.border.subtle` underline; hover shows the hover overlay, focus the focus ring; an empty value that a
-  feature needs has a dashed `color.border.control` frame and its hint in `color.text.disabled`. Under it, across
-  the cell, stands the field's message line (§6.5), always there: what the datum is for in `color.text.tertiary`;
-  while a needed value is empty, "Needed for:" and the features that need it, as Ready for names them, as a warning;
-  "Uses a default:" and the feature, as a note; why a text cannot be read, as an error. The value of a part that is
-  not the person's own is plain text without the underline.
+  feature needs has a dashed `color.border.control` frame and its hint in `color.text.disabled`. Nothing stands
+  under it: what it says is its mark inside it at its right end (§6.5), the warning's triangle while a value a
+  feature needs is empty, the note's information icon where a feature only takes a default, the error's circle and
+  border while a text cannot be read; while it has the focus its sentence stands in a bubble over it and the Ready
+  for rows of the features that read it are lit (`color.warning.subtle` where the feature lacks it,
+  `color.accent.subtle` where it has it). A line of fields is a control and `space.1` high. The value of a part that
+  is not the person's own is plain text without the underline, its mark after it.
 - **A sheet table** (Connection points, Comes with, the pieces, the holes) stays inside the sheet: its columns keep
   their widths, and a column of free text takes what they leave, eliding with "…" and the whole text in its tooltip;
   a cell's field whose text is longer than it shows has the whole text in its tooltip; a read-only value wraps. A

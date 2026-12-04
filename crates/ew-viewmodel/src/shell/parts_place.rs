@@ -302,6 +302,149 @@ impl OpenSheet {
             ],
         ))
     }
+
+    /// What the field at `path` says (doc 07 §5.4, §5.7): why its text cannot be read, else what follows while it is
+    /// empty, of every feature that reads it (the mark in the field, its sentences in the bubble).
+    pub fn field_says(&self, path: &str) -> Option<Says> {
+        if let Some(says) = Says::refused(&self.sheet, path) {
+            return Some(says);
+        }
+        let declared = declared_path(path);
+        says_of(&self.lacks, |f| f.path == declared, false)
+    }
+
+    /// What the table at `table` (`cp_pattern`) says on its one line: why the text of a cell cannot be read, else what
+    /// follows while a column is empty, the columns named first.
+    pub fn table_says(&self, table: &str) -> Option<Says> {
+        let prefix = format!("{table}[");
+        if let Some(m) = self.sheet.messages.iter().find(|m| m.field.starts_with(&prefix)) {
+            return Some(Says::error(m.key, &m.args));
+        }
+        says_of(&self.lacks, |f| f.path.starts_with(&prefix), true)
+    }
+
+    /// Whether group `group` of the part holds a form of the sheet (its pieces, its levels, its box's pins, its cores,
+    /// its ports, its channels, its holes, its free technical rows), whose one message line stands at its foot.
+    pub fn has_form(&self, group: Group) -> bool {
+        use ew_api::part_fields::{Entry, Form, PART_FIELDS};
+        let part = self.sheet.read();
+        PART_FIELDS.iter().any(|f| {
+            f.group == group
+                && matches!(f.entry, Entry::Form(form) if form != Form::Maker)
+                && f.has.holds(part)
+        })
+    }
+
+    /// What the form of group `group` (its pieces, its levels, its box's pins, its cores, its ports, its channels)
+    /// says on the one line at its foot: what follows while a member that no field or table of the sheet shows is
+    /// empty, the members named first.
+    pub fn form_says(&self, group: Group) -> Option<Says> {
+        let in_table = |p: &str| self.sheet.tables.iter().any(|t| p.starts_with(&format!("{}[", t.path)));
+        let shown_as_field = |p: &str| {
+            ew_api::identity_fields().any(|f| f == p) || self.sheet.rows.iter().any(|r| r.path == p)
+        };
+        says_of(
+            &self.lacks,
+            |f| f.group == group && !in_table(f.path) && !shown_as_field(f.path),
+            true,
+        )
+    }
+}
+
+/// What the sheet of Parts says at a field, a table or a form (doc 07 §5.4, §5.7).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SaysKind {
+    /// A typed text that cannot be read.
+    Error,
+    /// A feature cannot do without the value, or passes the part by.
+    Warning,
+    /// A feature takes a default: nothing to do.
+    Note,
+}
+
+/// What the sheet says at one place: a field's mark in the field, a table's or a form's on its one line.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Says {
+    /// An error, a warning or a note.
+    pub kind: SaysKind,
+    /// The words of a table's or a form's line, short ("Clamp, From · Needed for: Clamp check").
+    pub line: String,
+    /// The whole: why the text cannot be read, or the sentences of what follows (the bubble, the line's tooltip).
+    pub whole: String,
+}
+
+impl Says {
+    /// Why the text of the field at `path` of `sheet` cannot be read; `None` where it reads (the sheet of several parts,
+    /// which shows no lacks, says this alone).
+    pub fn refused(sheet: &PartSheet, path: &str) -> Option<Says> {
+        sheet.message(path).map(|m| Says::error(m.key, &m.args))
+    }
+
+    /// The refusal of a typed text, by its message's key and arguments.
+    fn error(key: &'static str, args: &[String]) -> Says {
+        let words = super::part_dialog::message_text(strings::Key::run_time(key), args);
+        Says {
+            kind: SaysKind::Error,
+            line: words.clone(),
+            whole: words,
+        }
+    }
+}
+
+/// The declared path of a sheet's field (`tech:power` is `tech_data.power`, a cell `cp_pattern[2].csa_min` its column
+/// `cp_pattern[].csa_min`).
+pub fn declared_path(path: &str) -> String {
+    let path = match path.strip_prefix("tech:") {
+        Some(key) => format!("tech_data.{key}"),
+        None => path.to_owned(),
+    };
+    ew_api::part_fields::field(&path).map_or(path, |f| f.path.to_owned())
+}
+
+/// What `lacks` say of the fields `at` picks: a warning where a feature cannot do without one, else a note; the line
+/// names the features ("Needed for: Wire ends, Clamp check"; "Uses a default: Way of the wires"), with the fields
+/// first where `named`; the whole is their sentences.
+fn says_of(lacks: &[Lack], at: impl Fn(&ew_api::part_fields::PartField) -> bool, named: bool) -> Option<Says> {
+    let here: Vec<&Lack> = lacks.iter().filter(|l| l.fields.iter().any(|f| at(f))).collect();
+    let warning = here.iter().any(|l| l.is_warning());
+    let said: Vec<&&Lack> = here.iter().filter(|l| l.is_warning() == warning).collect();
+    if said.is_empty() {
+        return None;
+    }
+    let mut features: Vec<&str> = Vec::new();
+    let mut fields: Vec<&str> = Vec::new();
+    for l in &said {
+        let word = strings::text(strings::Key::run_time(l.feature.word()));
+        if !features.contains(&word) {
+            features.push(word);
+        }
+        for f in l.fields.iter().filter(|f| at(f)) {
+            let word = strings::text(strings::Key::run_time(f.word));
+            if !fields.contains(&word) {
+                fields.push(word);
+            }
+        }
+    }
+    let key = if warning {
+        key!("part-needed-for")
+    } else {
+        key!("part-uses-default")
+    };
+    let needed = strings::format(key, &[&features.join(", ")]);
+    let line = if named {
+        strings::format(key!("part-says-line"), &[&fields.join(", "), &needed])
+    } else {
+        needed
+    };
+    Some(Says {
+        kind: if warning {
+            SaysKind::Warning
+        } else {
+            SaysKind::Note
+        },
+        line,
+        whole: here.iter().map(|l| strings::render(&l.text())).collect::<Vec<_>>().join(" "),
+    })
 }
 
 /// What New part… asks before a sheet opens (doc 07 §5.5).

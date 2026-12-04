@@ -141,21 +141,23 @@ does: a person who types a part from its data sheet looks at the paper, not at t
 field that has moved is lost. Four rules hold it, and the first three are the rule of every form of the window
 (doc 16a §6.5):
 
-1. **A message has a line that is always there.** Every field, every table and every form of several cells (the
-   pieces, the levels, a box's pins, the cores, the ports, the channels) ends in one message line, as high as a line
-   of small text, whether or not it speaks. What the program has to say there stands on that line and never adds
-   one: what the datum is for, in the tertiary colour; who needs it while it is empty; why a typed text cannot be
-   read. A message longer than the line is cut at a word with an ellipsis, and the line's tooltip has it whole.
-2. **What is lacking is said short at its place and whole at the side.** An empty field's line names the features
-   that need it, in Ready for's words ("Needed for: Assembly list, Cabinet layout"; as many names as the line
-   holds, then "+2"), with the warning icon, in the warning colour. A table's or a form's line names its columns
-   first ("Clamp, From, Up to, Wires · Needed for: Wire ends and ferrules, Clamp check"). The sentence that says
-   what follows stands under Ready for, in view beside the sheet, and in the line's tooltip (§5.7). Where a feature
-   only takes a default, the line is a note, with the information icon in the tertiary colour ("Uses a default:
-   Behind the door"), and no warning.
-3. **A text that cannot be read is refused on the same line,** in the error colour, in words that name what was
-   typed and what is expected ("“six” is not a length: type millimetres, such as 6.2"); the field keeps the text.
-   Save names the first such field at the sheet's foot, on a line that is also always there.
+1. **A field's message is a mark in the field.** What the program has to say of a field stands inside it, at its
+   right end, and nothing is added under it: the warning's triangle while a value a feature needs is empty, the
+   information icon where a feature only takes a default, the error's circle while a typed text cannot be read.
+   While the field has the focus its sentence stands in a bubble over it, and under the pointer in the mark's
+   tooltip. A table and a form of several cells (the pieces, the levels, a box's pins, the cores, the ports, the
+   channels), whose message has no one field to stand in, end in one message line, as high as a line of small text,
+   that is there whether or not it speaks; a message longer than it is cut with an ellipsis, and its tooltip has it
+   whole.
+2. **What is lacking is marked at its place and said whole at the side.** An empty field that a feature needs has the
+   warning's mark; the bubble says what follows, and the same sentence stands under Ready for, in view beside the
+   sheet, where the rows of the features that read the field are lit while it has the focus (§5.7). A table's or a
+   form's line names its columns first, then the features in Ready for's words ("Clamp, From, Up to, Wires · Needed
+   for: Wire ends and ferrules, Clamp check"). Where a feature only takes a default, the mark and the line are a note,
+   with the information icon in the tertiary colour ("Uses a default: Way of the wires"), and no warning.
+3. **A text that cannot be read is refused in its field,** its border and its mark in the error colour, the bubble in
+   words that name what was typed and what is expected ("“six” is not a length: type millimetres, such as 6.2"); the
+   field keeps the text. Save names the first such field at the sheet's foot, on a line that is always there.
 4. **What he asks for may change the sheet, and then the control he used keeps its place on the screen.** A row or
    a group he adds, another kind, another way of mounting or of drawing, more levels: the fields that depend on it
    show and hide at once (§5.5), and the sheet scrolls so that the control he used stands where it stood. The rows
@@ -430,8 +432,9 @@ the placement.
 Every field names what reads it and what that feature does without it (§2.5, §3.4), and the place shows the same
 list three times, so that it cannot be missed and is never said in other words:
 
-- **at the field**, while it is empty, on the field's own line (§5.4): who needs it, in Ready for's words ("Needed
-  for: Assembly list, Cabinet layout"), with the whole sentence as the line's tooltip;
+- **at the field**, while it is empty, as the mark in the field (§5.4), the whole sentence in its bubble while the
+  field has the focus; a table's or a form's on its one line, who needs it in Ready for's words ("Needed for: Wire
+  ends and ferrules, Clamp check");
 - **in the contents list**, a dot at each group that lacks something;
 - **under Ready for**, one row per feature the part's kind is read by: ready, with what the feature will make of the
   part ("Footprint 45 × 85 mm on a rail 35 mm"); lacking, with the sentence that says what follows ("This cabinet
@@ -442,8 +445,9 @@ list three times, so that it cannot be missed and is never said in other words:
 
 **A warning and a note.** What a feature cannot do without a datum, or passes the part by for, is a warning: the
 triangle, the warning colour, the dot in the contents list and in the list of parts, and the filter Lacks something.
-Where a feature takes a default the field says so as a note (the information icon, the tertiary colour: "Uses a
-default: Behind the door" at the field, the default named under Ready for), and the part does not count as lacking:
+Where a feature takes a default the field says so as a note (the information icon, the tertiary colour, in the field
+or on a table's line: "Uses a default: Way of the wires"; the default named under Ready for, whose row then has the
+information icon), and the part does not count as lacking:
 a part with notes alone has no dot, so a person brings a part to a clean state without typing values that his data
 sheet does not give.
 
@@ -454,7 +458,7 @@ Where the wire list takes the next part of the stock because one of the stock's 
 package's dialog and its Contents name that part in the same sentence, with Edit part….
 
 The other way round, **a finding, a refusal or a toast that comes from a part's missing datum offers Edit part…**,
-which opens Parts on that part with the field in view, ringed, and its line under it. The outcome carries the
+which opens Parts on that part with the field in view, ringed, with its mark. The outcome carries the
 part and the field as facts; the shell makes the offer for every outcome that carries them, in one place.
 
 ### 5.8 Where a part lives, in the window

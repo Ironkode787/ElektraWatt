@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The components of the sheet of Parts (doc 16a §6.27), each built once: the fields' grid, a sheet field (a value
-//! with its unit, read as text until it is changed), a group's heading with its one line. The sheet in
+//! with its unit and the mark of what it says, read as text until it is changed), the message line of a table or a
+//! form, a group's heading with its one line. The sheet in
 //! [`crate::parts_place`] is made of them.
 
 use egui::{Align, Layout, RichText, Sense, TextEdit, Ui, vec2};
+use ew_viewmodel::shell::parts_place::{Says, SaysKind};
 use serde_json::json;
 
 use crate::app::Event;
@@ -49,15 +51,6 @@ pub(crate) fn grid(ui: &mut Ui, cells: Vec<Cell<'_>>, events: &mut Vec<Event>) -
     enter
 }
 
-/// What stands under a field's value: what follows while it is empty (a warning), or a text that cannot be read (an
-/// error).
-pub(crate) enum Under {
-    /// What follows while the field is empty.
-    Lacks(String),
-    /// Why the typed text cannot be read.
-    Error(String),
-}
-
 /// A sheet field's text value.
 pub(crate) struct Value<'a> {
     /// The field `parts.field` names.
@@ -70,8 +63,8 @@ pub(crate) struct Value<'a> {
     pub unit: Option<&'a str>,
     /// What the datum is for: the field's tooltip.
     pub help: Option<&'a str>,
-    /// What stands under it.
-    pub under: Option<Under>,
+    /// What it says: its mark in the field, the sentence in a bubble while it has the focus (doc 07 §5.4).
+    pub says: Option<Says>,
     /// The greyed placeholder of an empty value (several parts selected: "mixed", which typing replaces).
     pub hint: Option<&'a str>,
     /// Whether the person may change it; else plain text.
@@ -99,32 +92,39 @@ pub(crate) fn label(ui: &mut Ui, text: &str, help: Option<&str>) -> egui::Respon
     }
 }
 
-/// A sheet field (doc 16a §6.27): its label, its value in the sheet's field ([`field_edit`]), its unit after it, and under it what follows while it is empty or why the
-/// text cannot be read. A part that is not the person's own shows plain text. `true` when Enter was pressed in it.
+/// A sheet field (doc 16a §6.27): its label, its value in the sheet's field ([`field_edit`]) with its mark, its unit
+/// after it. A part that is not the person's own shows plain text. `true` when Enter was pressed in it.
 pub(crate) fn text_value(ui: &mut Ui, v: Value<'_>, events: &mut Vec<Event>) -> bool {
     let field = v.field;
-    let (changed, enter) = line(ui, v.label, (v.text, v.hint), v.unit, v.help, v.editable, v.focus);
+    let (changed, enter) = line(
+        ui,
+        (v.field, v.label),
+        (v.text, v.hint),
+        v.unit,
+        v.help,
+        (v.editable, v.focus),
+        v.says.as_ref(),
+    );
     if let Some(text) = changed {
         events.push(Event::Action(
             "parts.field",
             json!({ "field": field, "value": text }),
         ));
     }
-    under(ui, v.under, v.editable);
     enter
 }
 
-/// The line of a sheet field: the label, the value (the sheet's field, [`field_edit`]; plain text where `editable` is
-/// off) and the unit after it. The text typed, when it changed, and
-/// whether Enter was pressed in it.
+/// The line of a sheet field `field` labelled `label_text`: the label, the value (the sheet's field, [`field_edit`],
+/// with the mark of what it `says`; plain text where `editable` is off, the mark after it) and the unit after it. The
+/// text typed, when it changed, and whether Enter was pressed in it.
 pub(crate) fn line(
     ui: &mut Ui,
-    label_text: &str,
+    (field, label_text): (&str, &str),
     (value, hint): (&str, Option<&str>),
     unit: Option<&str>,
     help: Option<&str>,
-    editable: bool,
-    focus: bool,
+    (editable, focus): (bool, bool),
+    says: Option<&Says>,
 ) -> (Option<String>, bool) {
     let t = theme::current(ui.ctx());
     ui.horizontal(|ui| {
@@ -138,6 +138,12 @@ pub(crate) fn line(
                 (x, None) => x.to_owned(),
             };
             ui.add(egui::Label::new(shown).wrap());
+            if let Some(s) = says {
+                ui.add_space(t.space_2);
+                let (rect, r) = ui.allocate_exact_size(vec2(t.icon_sm, t.icon_sm), Sense::hover());
+                paint_mark(ui, rect, s.kind);
+                r.tip(&s.whole);
+            }
             return (None, false);
         }
         let unit_w = unit.map_or(0.0, |u| {
@@ -153,7 +159,8 @@ pub(crate) fn line(
         });
         let mut text = value.to_owned();
         let width = (ui.available_width() - unit_w).max(t.size_control);
-        let edit = field_edit(ui, &mut text, hint.unwrap_or_default(), width).labelled_by(label.id);
+        let edit = field_edit(ui, (field, &mut text), hint.unwrap_or_default(), width, says)
+            .labelled_by(label.id);
         edit.widget_info(|| {
             let mut info = egui::WidgetInfo::text_edit(true, value, &text, "");
             info.label = Some(label_text.to_owned());
@@ -173,9 +180,24 @@ pub(crate) fn line(
 }
 
 /// The sheet's one field (doc 16a §6.27): an edit `width` wide and a control high on the sunken fill, a hairline round
-/// it (stronger under the pointer) and the focus ring while it is changed; `hint` greyed while it is empty.
-pub(crate) fn field_edit(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> egui::Response {
+/// it (stronger under the pointer, the error colour round a text that cannot be read) and the focus ring while it is
+/// changed; `hint` greyed while it is empty. What it `says` is its mark at its right end, inside it, and while it has
+/// the focus the sentence in a bubble over it: nothing is added under it, so nothing on the sheet moves when a
+/// warning comes or goes (doc 07 §5.4). `field` names it to Ready for while it has the focus ([`focused_field`]).
+pub(crate) fn field_edit(
+    ui: &mut Ui,
+    (field, text): (&str, &mut String),
+    hint: &str,
+    width: f32,
+    says: Option<&Says>,
+) -> egui::Response {
     let t = theme::current(ui.ctx());
+    // Room for the mark at the right end, so that a long value never runs under it.
+    let right = if says.is_some() {
+        (6.0 + t.icon_sm + t.space_1) as i8
+    } else {
+        6
+    };
     let edit = ui.add(
         TextEdit::singleline(text)
             .hint_text(hint)
@@ -183,13 +205,21 @@ pub(crate) fn field_edit(ui: &mut Ui, text: &mut String, hint: &str, width: f32)
                 egui::Frame::NONE
                     .fill(t.surface_sunken.color32())
                     .corner_radius(theme::radius(t.radius_sm))
-                    .inner_margin(egui::Margin::symmetric(6, 3)),
+                    .inner_margin(egui::Margin {
+                        left: 6,
+                        right,
+                        top: 3,
+                        bottom: 3,
+                    }),
             )
             .desired_width(width)
             .min_size(vec2(0.0, t.size_control)),
     );
+    let error = says.is_some_and(|s| s.kind == SaysKind::Error);
     let (line, colour) = if edit.has_focus() {
-        (t.focus_width, t.focus)
+        (t.focus_width, if error { t.error } else { t.focus })
+    } else if error {
+        (t.border_width, t.error)
     } else if edit.hovered() {
         (t.border_width, t.border_default)
     } else {
@@ -201,7 +231,69 @@ pub(crate) fn field_edit(ui: &mut Ui, text: &mut String, hint: &str, width: f32)
         theme::stroke(line, colour),
         egui::StrokeKind::Inside,
     );
+    if edit.has_focus() {
+        ui.data_mut(|d| d.insert_temp(focus_id(), field.to_owned()));
+    }
+    if let Some(s) = says {
+        mark_in(ui, &edit, s);
+    }
     edit
+}
+
+/// The mark of what a field says, at the right end of its rect, inside it; its sentence in a bubble over the field
+/// while it has the focus, and as the mark's tooltip under the pointer.
+fn mark_in(ui: &Ui, field: &egui::Response, says: &Says) {
+    let t = theme::current(ui.ctx());
+    let rect = egui::Rect::from_center_size(
+        egui::pos2(
+            field.rect.right() - t.space_2 - t.icon_sm / 2.0,
+            field.rect.center().y,
+        ),
+        vec2(t.icon_sm, t.icon_sm),
+    );
+    paint_mark(ui, rect, says.kind);
+    if field.has_focus() {
+        let mut bubble = egui::containers::Tooltip::for_widget(field);
+        bubble.popup = bubble
+            .popup
+            .align(egui::RectAlign::TOP_START)
+            .align_alternatives(&[egui::RectAlign::BOTTOM_START]);
+        crate::components::show_tip(ui.ctx(), bubble, &says.whole);
+    } else if field.hover_pos().is_some_and(|p| rect.expand(t.space_1).contains(p)) {
+        crate::components::show_tip(
+            ui.ctx(),
+            egui::containers::Tooltip::for_widget(field),
+            &says.whole,
+        );
+    }
+}
+
+/// The 16-px icon of what a field says in `rect`: the triangle in the warning colour, the circle in the error colour,
+/// the information icon in the tertiary colour for a note (doc 16a §6.5).
+pub(crate) fn paint_mark(ui: &Ui, rect: egui::Rect, kind: SaysKind) {
+    let t = theme::current(ui.ctx());
+    let (icon, colour) = match kind {
+        SaysKind::Error => (crate::icons::IconId::alert_circle, t.error),
+        SaysKind::Warning => (crate::icons::IconId::alert_triangle, t.warning),
+        SaysKind::Note => (crate::icons::IconId::info_circle, t.text_tertiary),
+    };
+    crate::icons::paint(ui.painter(), icon, rect, colour.color32(), t.icon_stroke);
+}
+
+/// The memory key of the field of the sheet that has the focus, by its path ([`focused_field`]).
+fn focus_id() -> egui::Id {
+    egui::Id::unique("parts-sheet-focused-field")
+}
+
+/// The path of the sheet's field that has the focus in this frame (Ready for marks the features that read it); the
+/// sheet forgets the last one before it draws its fields ([`forget_focus`]).
+pub(crate) fn focused_field(ctx: &egui::Context) -> Option<String> {
+    ctx.data(|d| d.get_temp::<String>(focus_id()))
+}
+
+/// Forgets the focused field before the sheet's fields are drawn: the one that has the focus says so again.
+pub(crate) fn forget_focus(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<String>(focus_id()));
 }
 
 /// A sheet field that is a choice: `v`'s label and a combo box of `choices` by their words, `v.field` its ID; plain
@@ -243,6 +335,24 @@ pub(crate) fn choice(
         )
         .response;
         combo.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, label_text));
+        // The mark stands inside the choice, before its chevron.
+        if let Some(s) = &v.says {
+            let rect = egui::Rect::from_center_size(
+                egui::pos2(
+                    combo.rect.right() - 2.0 * t.space_2 - 1.5 * t.icon_sm,
+                    combo.rect.center().y,
+                ),
+                vec2(t.icon_sm, t.icon_sm),
+            );
+            paint_mark(ui, rect, s.kind);
+            if combo.hover_pos().is_some_and(|p| rect.expand(t.space_1).contains(p)) {
+                crate::components::show_tip(
+                    ui.ctx(),
+                    egui::containers::Tooltip::for_widget(&combo),
+                    &s.whole,
+                );
+            }
+        }
         picked.filter(|c| c != value)
     })
     .inner
@@ -282,40 +392,47 @@ pub(crate) fn ringed<R>(ui: &mut Ui, on: bool, body: impl FnOnce(&mut Ui) -> R) 
     inner.inner
 }
 
-// What stands under a field: a warning or an error line with its icon, indented to the value. A field that can be
-// changed (`reserve`) keeps the warning's line whether or not it has something to say, and the warning stays on that
-// one line (its whole sentence in its tooltip, and under Ready for), so the fields and buttons below do not move as a
-// warning comes and goes; an error, which stands while the typed text cannot be read, wraps.
-pub(crate) fn under(ui: &mut Ui, under: Option<Under>, reserve: bool) {
+/// The one message line at the foot of a table or a form (doc 16a §6.5): as high as a line of `type.small`, there
+/// whether or not it speaks, so that nothing under it moves when a message comes or goes; the icon of what it says
+/// and its words in the icon's colour, cut with an ellipsis, the whole in its tooltip.
+pub(crate) fn message_line(ui: &mut Ui, says: Option<&Says>) {
     let t = theme::current(ui.ctx());
-    let Some(u) = under else {
-        if reserve {
-            let h = ui
-                .fonts_mut(|f| f.row_height(&theme::font(&t.type_small)))
-                .max(t.icon_sm);
-            ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
-        }
+    let h = ui
+        .fonts_mut(|f| f.row_height(&theme::font(&t.type_small)))
+        .max(t.icon_sm);
+    let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
+    let Some(s) = says else {
         return;
     };
-    let (text, colour, icon, one_line) = match u {
-        Under::Lacks(s) => (s, t.warning, crate::icons::IconId::alert_triangle, reserve),
-        Under::Error(s) => (s, t.error, crate::icons::IconId::alert_circle, false),
+    let colour = match s.kind {
+        SaysKind::Error => t.error,
+        SaysKind::Warning => t.warning,
+        SaysKind::Note => t.text_tertiary,
     };
-    ui.horizontal_top(|ui| {
-        ui.add_space(LABEL + t.space_3);
-        let (rect, _) = ui.allocate_exact_size(vec2(t.icon_sm, t.icon_sm), Sense::hover());
-        crate::icons::paint(ui.painter(), icon, rect, colour.color32(), t.icon_stroke);
-        let label = egui::Label::new(
-            RichText::new(&text)
-                .font(theme::font(&t.type_small))
-                .color(colour.color32()),
-        );
-        if one_line {
-            ui.add(label.truncate()).on_hover_text(&text);
-        } else {
-            ui.add(label.wrap());
-        }
-    });
+    let icon = egui::Rect::from_min_size(
+        egui::pos2(rect.left(), rect.center().y - t.icon_sm / 2.0),
+        vec2(t.icon_sm, t.icon_sm),
+    );
+    paint_mark(ui, icon, s.kind);
+    let room = rect.width() - t.icon_sm - t.space_2;
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        s.line.clone(),
+        theme::font(&t.type_small),
+        colour.color32(),
+    );
+    job.wrap.max_width = room;
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = false;
+    job.wrap.overflow_character = Some('\u{2026}');
+    let galley = ui.fonts_mut(|f| f.layout_job(job));
+    ui.painter().galley(
+        egui::pos2(icon.right() + t.space_2, rect.center().y - galley.size().y / 2.0),
+        galley,
+        colour.color32(),
+    );
+    let whole = format!("{}\n{}", s.line, s.whole);
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &s.line));
+    r.tip(if s.line == s.whole { s.line.clone() } else { whole });
 }
 
 /// A group's heading (doc 16a §6.27): a hairline and `space.4` above it, the group's word in `type.body.strong` with

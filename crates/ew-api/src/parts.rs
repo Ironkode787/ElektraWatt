@@ -105,9 +105,10 @@ pub struct PartFound {
 }
 
 impl PartFound {
-    /// Whether it lacks something: a datum a feature reads, or a part a field names that no one holds.
+    /// Whether it lacks something: a datum a feature cannot do without (a warning, not a default's note), or a part a
+    /// field names that no one holds.
     pub fn lacks_something(&self) -> bool {
-        !self.lacks.is_empty() || !self.missing.is_empty()
+        self.lacks.iter().any(Lack::is_warning) || !self.missing.is_empty()
     }
 
     /// The part as `parts.open` names it: `id:<copy>` for a part the project holds, `lib:<library>/<item>` else.
@@ -283,7 +284,7 @@ impl Session {
             }
             let missing = self.names_missing(&part);
             let lacks = ew_derive::part_fields::lacks(&part);
-            if lacking && lacks.is_empty() && missing.is_empty() {
+            if lacking && !lacks.iter().any(Lack::is_warning) && missing.is_empty() {
                 continue;
             }
             out.push(PartFound {

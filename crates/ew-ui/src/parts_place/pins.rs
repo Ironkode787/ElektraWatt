@@ -245,10 +245,4 @@ pub(super) fn connections_table(
             ui.ctx().request_repaint();
         }
     }
-    let prefix = format!("{}[", table.path);
-    if let Some(m) = d.messages.iter().find(|m| m.field.starts_with(&prefix))
-        && let Some(text) = super::field_message(d, &m.field)
-    {
-        ui.label(RichText::new(text).color(t.error.color32()));
-    }
 }

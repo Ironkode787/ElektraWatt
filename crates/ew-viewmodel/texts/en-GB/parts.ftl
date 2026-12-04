@@ -125,6 +125,10 @@ part-choose-target-accessory = the { $p0 } { $p1 }
 part-choose-target-devices = { $p0 } devices
 part-none = none
 part-form-message = { $p0 }: { $p1 }
+# What the sheet says at a table or a form, short, on its one line (doc 07 §5.4): who needs what is empty.
+part-needed-for = Needed for: { $p0 }
+part-uses-default = Uses a default: { $p0 }
+part-says-line = { $p0 } · { $p1 }
 part-placeholder-description = What it is
 part-placeholder-note = The parts list names it TBD with these words; choose the real part for one of its devices later and every device that has it takes that part.
 part-placeholder-use = Use as placeholder

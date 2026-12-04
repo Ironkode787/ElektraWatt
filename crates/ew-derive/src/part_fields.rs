@@ -15,18 +15,18 @@ use ew_l10n::{Text, TextArg};
 use ew_schema::{MountKind, Part, PartKind};
 use serde_json::Value;
 
-/// The group of a part's sheet a field stands in, in the sheet's order (doc 07 §5.4): the kinds' own groups stand
-/// between Connections and Technical data.
+/// The group of a part's sheet a field stands in, in the sheet's order (doc 07 §5.4): Connections follows On the
+/// schematic, where the pins it lists are named; the kinds' own groups stand between In the cabinet and Technical data.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Group {
     /// The maker, the number, the kind, the description.
     Identity,
     /// How it is drawn on a schematic page: its pieces, its pins, its box.
     Schematic,
-    /// Its size, how it mounts, its front and its holes.
-    Cabinet,
     /// The clamps of its pins.
     Connections,
+    /// Its size, how it mounts, its front and its holes.
+    Cabinet,
     /// A cabinet's own data.
     Enclosure,
     /// A mounting plate's own data.
@@ -449,6 +449,12 @@ pub struct Lack {
 }
 
 impl Lack {
+    /// Whether it is a warning (doc 07 §5.7): the feature cannot use the part, or passes it by. A lack whose feature
+    /// takes a default is a note: it marks no part as lacking (no dot, not under Lacks something).
+    pub fn is_warning(&self) -> bool {
+        matches!(self.without, Without::Refused | Without::Skipped)
+    }
+
     /// The sentence, the fields lacking joined in the reader's language where it names them.
     pub fn text(&self) -> Text {
         let words = TextArg::List(ew_l10n::List::new(
@@ -589,8 +595,10 @@ const CONTACTS: &[Reader] = &[r(Ft::ContactImage, Printed, key!("part-says-conta
 const PINS: &[Reader] = &[r_on(Ft::Placing, Printed, key!("part-says-pins"), Has::Drawn)];
 const LEVELS: &[Reader] = &[r(Ft::Terminals, Printed, key!("part-says-levels"))];
 const BOX: &[Reader] = &[r(Ft::Placing, Printed, key!("part-says-box"))];
+// A part without its size stands on the layout as a stand-in marked "unknown size": a gap shown, not a default a person
+// could have typed, so a warning. A duct drawn at the size Draw duct's fields give takes a default he can type: a note.
 const SIZE: &[Reader] = &[
-    r_on(Ft::Footprint, Assumed, key!("part-says-footprint"), Has::Placed),
+    r_on(Ft::Footprint, Skipped, key!("part-says-footprint"), Has::Placed),
     r_on(
         Ft::DuctSize,
         Assumed,
@@ -2795,6 +2803,30 @@ mod tests {
         );
         assert!(!front(&in_door));
         assert!(lacking_is_empty(&in_door, Feature::DoorReach));
+    }
+
+    /// A default a feature takes is a note, which marks no part as lacking; a size missing is a warning, as the layout
+    /// stands the part as a stand-in marked "unknown size" (doc 07 §5.7).
+    #[test]
+    fn a_default_is_a_note_and_a_missing_height_a_warning() {
+        let behind = part(
+            "device",
+            serde_json::json!({"mech": {"mount_kind": "ts35x7_5", "depth": 70_000_000, "width": 45_000_000}}),
+        );
+        let lacks = lacks(&behind);
+        let of = |path: &str| -> Vec<&Lack> {
+            lacks
+                .iter()
+                .filter(|l| l.fields.iter().any(|f| f.path == path))
+                .collect()
+        };
+        let front = of("mech.clearance.front");
+        assert!(
+            !front.is_empty() && front.iter().all(|l| !l.is_warning()),
+            "{front:?}"
+        );
+        let height = of("mech.height");
+        assert!(height.iter().any(|l| l.is_warning()), "{height:?}");
     }
 
     fn lacking_is_empty(p: &Part, feature: Feature) -> bool {

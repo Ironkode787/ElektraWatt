@@ -110,11 +110,11 @@ fn a_maker_s_table_comes_into_parts_as_a_set_and_save_writes_my_parts() {
             "\"Row 2, ENC-8-10-3, comes in without what a list or a check needs of it: Without a mounting plate named, \
              the cabinet's plate has no area to place devices on. Without depth behind the door the closed-door check \
              does not judge what stands in the cabinet. Give it in the file, or on its sheet once it is saved.\"",
-            "\"Row 3, FT-4, comes in without what a list or a check needs of it: Without how it mounts, the layout \
-             cannot say whether it fits a rail. Without a clamp type the wire list leaves the treatment of the wire \
-             ends at these pins open. Without a clamp range the check that a wire fits its clamp skips these pins. \
-             Without a number of wires the check that a clamp takes the wires landed on it skips these pins. Give it \
-             in the file, or on its sheet once it is saved.\"",
+            "\"Row 3, FT-4, comes in without what a list or a check needs of it: Without a clamp type the wire list \
+             leaves the treatment of the wire ends at these pins open. Without a clamp range the check that a wire \
+             fits its clamp skips these pins. Without a number of wires the check that a clamp takes the wires landed \
+             on it skips these pins. Without how it mounts, the layout cannot say whether it fits a rail. Give it in \
+             the file, or on its sheet once it is saved.\"",
             "\"Row 4 is refused: it has no part number. Give it one in the file and read it again, or leave it out.\"",
         ]
     );

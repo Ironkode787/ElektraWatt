@@ -379,7 +379,10 @@ impl PlaceView {
                         ui.set_width(CONTENTS_WIDTH);
                         ui.add_space(t.space_7);
                         for g in &groups {
-                            let lacks = open.lacks.iter().any(|l| l.fields.iter().any(|f| f.group == *g));
+                            let lacks = open
+                                .lacks
+                                .iter()
+                                .any(|l| l.is_warning() && l.fields.iter().any(|f| f.group == *g));
                             let name = strings::text(strings::Key::run_time(g.word()));
                             let spoken = strings::format(key!("part-section-name"), &[name]);
                             let r = ui.horizontal(|ui| {
@@ -422,6 +425,9 @@ impl PlaceView {
                     self.scroll_to = None;
                 }
                 let scroll_to = self.scroll_to;
+                // The field that has the focus names itself again as it is drawn (Ready for lights its features).
+                crate::parts_sheet::forget_focus(ui.ctx());
+                let sent = events.len();
                 // Each opening has a scroll of its own: a part opened anew starts at its top.
                 ScrollArea::vertical()
                     .id_salt(("parts-sheet", open.opened))
@@ -456,15 +462,51 @@ impl PlaceView {
                             }
                             // The foot keeps its line, empty or not, so that a message moves no field.
                             ui.add_space(t.space_3);
-                            let foot = open.foot_message().unwrap_or_else(|| " ".to_owned());
-                            ui.label(RichText::new(foot).color(t.error.color32()));
+                            let foot = open.foot_message().map(|m| ew_viewmodel::shell::parts_place::Says {
+                                kind: ew_viewmodel::shell::parts_place::SaysKind::Error,
+                                line: m.clone(),
+                                whole: m,
+                            });
+                            crate::parts_sheet::message_line(ui, foot.as_ref());
                             // Room past the end, so that a group chosen in the contents stands at the top whatever
                             // follows it, and a message under a field below moves nothing above.
                             ui.add_space(ui.clip_rect().height());
+                            keep_in_place(ui, sent, events);
                         })
                     });
             });
         });
+    }
+}
+
+/// The control a person used keeps its place on the screen (doc 07 §5.4, rule 4): where the sheet sent a change in
+/// this frame (`events` from `sent` on), the widget that sent it (the field with the focus, else the one clicked) and
+/// its top are kept; in the frame after, the sheet built anew, the scroll takes back what that widget moved. Called
+/// last in the sheet's scroll area.
+fn keep_in_place(ui: &mut Ui, sent: usize, events: &[Event]) {
+    let key = egui::Id::unique("parts-sheet-kept-control");
+    if let Some((id, top)) = ui.data(|d| d.get_temp::<(egui::Id, f32)>(key)) {
+        ui.data_mut(|d| d.remove::<(egui::Id, f32)>(key));
+        if let Some(now) = ui.ctx().read_response(id) {
+            let moved = now.rect.top() - top;
+            if moved.abs() > 0.5 {
+                ui.scroll_with_delta(vec2(0.0, -moved));
+            }
+        }
+    }
+    let changed = events.get(sent..).is_some_and(|new| {
+        new.iter()
+            .any(|e| matches!(e, Event::Action(a, _) if matches!(*a, "parts.field" | "parts.row")))
+    });
+    if !changed {
+        return;
+    }
+    let ctx = ui.ctx().clone();
+    let used = ctx
+        .memory(|m| m.focused())
+        .or_else(|| ctx.interaction_snapshot(|i| i.clicked));
+    if let Some((id, r)) = used.and_then(|id| ctx.read_response(id).map(|r| (id, r))) {
+        ui.data_mut(|d| d.insert_temp(key, (id, r.rect.top())));
     }
 }
 
@@ -619,9 +661,8 @@ fn link_chip(ui: &mut Ui, text: &str) -> egui::Response {
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// One group of the sheet (doc 16a §6.27): its heading with its one line, its fields, and under them what follows
-/// while a list or a value that is no field of the grid is empty, in the warning colour (a field's own stands under
-/// it).
+/// One group of the sheet (doc 16a §6.27): its heading with its one line, its fields (each with the mark of what it
+/// says), and where the group holds a form, the form's one message line at its foot (doc 07 §5.4).
 fn group_body(ui: &mut Ui, open: &OpenSheet, group: Group, anew: bool, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());
     let (line, tip) = (group_line(group), group_hint(group));
@@ -634,19 +675,8 @@ fn group_body(ui: &mut Ui, open: &OpenSheet, group: Group, anew: bool, events: &
     if save {
         events.push(Event::Action("parts.save", serde_json::Value::Null));
     }
-    for lack in open.lacks.iter().filter(|l| {
-        l.fields
-            .first()
-            .is_some_and(|f| f.group == group && !shown_as_field(&open.sheet, f.path))
-    }) {
-        ui.horizontal_wrapped(|ui| {
-            mark(ui, IconId::alert_triangle, t.warning.color32());
-            ui.label(
-                RichText::new(strings::render(&lack.text()))
-                    .font(theme::font(&t.type_small))
-                    .color(t.warning.color32()),
-            );
-        });
+    if open.has_form(group) {
+        crate::parts_sheet::message_line(ui, open.form_says(group).as_ref());
     }
 }
 
@@ -706,6 +736,7 @@ fn group_fields(
                 }
                 if table.key.is_some() {
                     pins::connections_table(ui, d, table, editable, events);
+                    crate::parts_sheet::message_line(ui, open.table_says(table.path).as_ref());
                 } else {
                     crate::parts_sheet::ringed(ui, ringed_at(open, table.path), |ui| {
                         declared_table(ui, open, table, editable, events);
@@ -1265,10 +1296,7 @@ fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
                 let drawn = open.sheet.sections().contains(&Group::Schematic);
                 picture_card(ui, key!("part-group-schematic"), |ui| {
                     if !drawn {
-                        ui.label(components::small_secondary(
-                            &t,
-                            strings::text(key!("parts-not-drawn")),
-                        ));
+                        box_sentence(ui, strings::text(key!("parts-not-drawn")));
                         return;
                     }
                     match shell.part_schematic(&open.sheet) {
@@ -1282,12 +1310,7 @@ fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
                                 0.0,
                             );
                         }
-                        None => {
-                            ui.label(components::small_secondary(
-                                &t,
-                                strings::text(key!("parts-no-schematic")),
-                            ));
-                        }
+                        None => box_sentence(ui, strings::text(key!("parts-no-schematic"))),
                     }
                 });
                 ui.add_space(t.space_3);
@@ -1305,28 +1328,19 @@ fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
                                 size_marks(ui, shown, &open.sheet);
                             }
                         }
-                        None => {
-                            ui.label(components::small_secondary(
-                                &t,
-                                strings::text(key!("parts-no-front")),
-                            ));
-                        }
+                        None => box_sentence(ui, strings::text(key!("parts-no-front"))),
                     }
                 });
                 ui.add_space(t.space_4);
             }
-            // A part it names that no one holds: said over Ready for, with the way.
-            if let Some(m) = &open.missing {
-                ui.horizontal_wrapped(|ui| {
-                    mark(ui, IconId::alert_triangle, t.warning.color32());
-                    ui.label(
-                        RichText::new(m)
-                            .font(theme::font(&t.type_small))
-                            .color(t.warning.color32()),
-                    );
-                });
-                ui.add_space(t.space_3);
-            }
+            // A part it names that no one holds: said over Ready for, with the way, on a line that is always there.
+            let missing = open.missing.as_ref().map(|m| ew_viewmodel::shell::parts_place::Says {
+                kind: ew_viewmodel::shell::parts_place::SaysKind::Warning,
+                line: m.clone(),
+                whole: m.clone(),
+            });
+            crate::parts_sheet::message_line(ui, missing.as_ref());
+            ui.add_space(t.space_3);
             ready_for(ui, strings::text(key!("parts-ready-for")), &open.ready);
         });
 }
@@ -1350,20 +1364,29 @@ fn on_a_bus_page(
             bus.size,
             0.0,
         );
-        let lines = [
+    });
+    // What his own symbol lacks of the ports, on a line of its own that is always there, then the ways.
+    egui::Frame::NONE
+        .fill(t.surface_panel.color32())
+        .stroke(theme::stroke(t.border_width, t.border_subtle))
+        .corner_radius(theme::radius(t.radius_md))
+        .inner_margin(egui::Margin::same(t.space_3 as i8))
+        .show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let lines: Vec<String> = [
             (key!("parts-bus-symbol-lacks"), &bus.missing),
             (key!("parts-bus-symbol-extra"), &bus.extra),
-        ];
-        for (key, sockets) in lines.into_iter().filter(|(_, s)| !s.is_empty()) {
-            ui.horizontal_wrapped(|ui| {
-                mark(ui, IconId::alert_triangle, t.warning.color32());
-                ui.label(
-                    RichText::new(strings::format(key, &[&sockets.join(", ")]))
-                        .font(theme::font(&t.type_small))
-                        .color(t.warning.color32()),
-                );
-            });
-        }
+        ]
+        .into_iter()
+        .filter(|(_, s)| !s.is_empty())
+        .map(|(key, sockets)| strings::format(key, &[&sockets.join(", ")]))
+        .collect();
+        let says = (!lines.is_empty()).then(|| ew_viewmodel::shell::parts_place::Says {
+            kind: ew_viewmodel::shell::parts_place::SaysKind::Warning,
+            line: lines.join(" "),
+            whole: lines.join("\n"),
+        });
+        crate::parts_sheet::message_line(ui, says.as_ref());
         if !open.editable() || !(open.sheet.new || open.sheet.own) {
             return;
         }
@@ -1390,9 +1413,14 @@ fn on_a_bus_page(
     });
 }
 
-/// A card of the pictures column, under its heading.
+/// The height of a picture box's body at 1920 × 1080, and from the width [`WIDE`] (doc 16a §6.27).
+const PICTURE_BOX: [f32; 2] = [222.0, 300.0];
+
+/// A card of the pictures column, under its heading: a picture box (doc 16a §6.27), its body as high as
+/// [`PICTURE_BOX`] whatever it shows, so that nothing under it moves when a picture comes in a sentence's place.
 fn picture_card(ui: &mut Ui, title: strings::Key<'static>, body: impl FnOnce(&mut Ui)) {
     let t = theme::current(ui.ctx());
+    let height = PICTURE_BOX[usize::from(ui.ctx().content_rect().width() >= WIDE)];
     egui::Frame::NONE
         .fill(t.surface_panel.color32())
         .stroke(theme::stroke(t.border_width, t.border_subtle))
@@ -1402,32 +1430,71 @@ fn picture_card(ui: &mut Ui, title: strings::Key<'static>, body: impl FnOnce(&mu
             ui.set_width(ui.available_width());
             ui.label(RichText::new(strings::text(title)).font(theme::font(&t.type_label)));
             ui.add_space(t.space_2);
-            body(ui);
+            let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+            ui.scope_builder(
+                UiBuilder::new()
+                    .max_rect(rect)
+                    .layout(egui::Layout::top_down(egui::Align::Min)),
+                |ui| {
+                    ui.set_clip_rect(rect.intersect(ui.clip_rect()));
+                    body(ui);
+                },
+            );
         });
 }
 
+/// The one sentence a picture box shows in its picture's place, centred in it.
+fn box_sentence(ui: &mut Ui, text: &str) {
+    let t = theme::current(ui.ctx());
+    ui.centered_and_justified(|ui| {
+        ui.add(egui::Label::new(components::small_secondary(&t, text)).wrap());
+    });
+}
+
 /// Ready for (doc 07 §5.7, doc 16a §6.27): one row per feature that reads the part, a check when nothing it reads is
-/// missing, a warning with each lack's sentence, a dash when it reads nothing of this part; a hairline between rows.
+/// missing, a warning with each lack's sentence (the information icon where its features only take defaults), a dash
+/// when it reads nothing of this part; a hairline between rows. While a field of the sheet has the focus, the rows of
+/// the features that read it are lit, so that the eye finds the sentence of the field in hand.
 fn ready_for(ui: &mut Ui, title: &str, ready: &[ew_viewmodel::ew_api::part_fields::Ready]) {
     use ew_viewmodel::ew_api::part_fields::Readiness;
     let t = theme::current(ui.ctx());
-    ui.label(RichText::new(title).font(theme::font(&t.type_label)));
+    let focused = crate::parts_sheet::focused_field(ui.ctx())
+        .map(|f| ew_viewmodel::shell::parts_place::declared_path(&f));
+    // A heading a screen reader names: where Ready for starts.
+    ui.label(RichText::new(title).font(theme::font(&t.type_label)))
+        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Heading, true, title));
     ui.add_space(t.space_2);
     for r in ready {
-        ui.horizontal_top(|ui| {
-            match &r.state {
-                Readiness::Ready(_) => mark(ui, IconId::check, t.success.color32()),
-                Readiness::Lacks(_) => mark(ui, IconId::alert_triangle, t.warning.color32()),
-                Readiness::NotHere(_) => dash(ui),
-            }
-            ui.vertical(|ui| {
-                ui.label(
-                    RichText::new(strings::text(strings::Key::run_time(r.feature.word())))
-                        .font(theme::font(&t.type_body_strong)),
-                );
-                for line in r.lines() {
-                    ui.add(egui::Label::new(components::small_secondary(&t, strings::render(&line))).wrap());
+        let reads = |path: &str| match &r.state {
+            Readiness::Ready(given) => given.iter().any(|f| f.path == path),
+            Readiness::Lacks(lacks) => lacks.iter().any(|l| l.fields.iter().any(|f| f.path == path)),
+            Readiness::NotHere(_) => false,
+        };
+        let warning = matches!(&r.state, Readiness::Lacks(l) if l.iter().any(|l| l.is_warning()));
+        let lit = focused.as_deref().is_some_and(reads);
+        let fill = match (lit, warning) {
+            (false, _) => egui::Color32::TRANSPARENT,
+            (true, true) => t.warning_subtle.color32(),
+            (true, false) => t.accent_subtle.color32(),
+        };
+        egui::Frame::NONE.fill(fill).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_top(|ui| {
+                match &r.state {
+                    Readiness::Ready(_) => mark(ui, IconId::check, t.success.color32()),
+                    Readiness::Lacks(_) if warning => mark(ui, IconId::alert_triangle, t.warning.color32()),
+                    Readiness::Lacks(_) => mark(ui, IconId::info_circle, t.text_tertiary.color32()),
+                    Readiness::NotHere(_) => dash(ui),
                 }
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(strings::text(strings::Key::run_time(r.feature.word())))
+                            .font(theme::font(&t.type_body_strong)),
+                    );
+                    for line in r.lines() {
+                        ui.add(egui::Label::new(components::small_secondary(&t, strings::render(&line))).wrap());
+                    }
+                });
             });
         });
         let line = ui.available_rect_before_wrap();
@@ -1450,7 +1517,7 @@ fn kind_field(ui: &mut Ui, label_text: &str, value: &str, editable: bool, events
         text: value,
         unit: None,
         help: None,
-        under: None,
+        says: None,
         hint: None,
         editable,
         focus: false,
@@ -1480,27 +1547,19 @@ fn labelled_field(
     focus: bool,
     on_change: impl FnOnce(String),
 ) -> bool {
-    let (changed, enter) = crate::parts_sheet::line(ui, label_text, (value, None), None, None, true, focus);
+    let (changed, enter) = crate::parts_sheet::line(
+        ui,
+        (label_text, label_text),
+        (value, None),
+        None,
+        None,
+        (true, focus),
+        None,
+    );
     if let Some(text) = changed {
         on_change(text);
     }
     enter
-}
-
-/// What stands under the field at `path`: why its text cannot be read, else what follows while it is empty (the lack
-/// whose first field it is).
-fn under_of(e: &OpenSheet, path: &str) -> Option<crate::parts_sheet::Under> {
-    use crate::parts_sheet::Under;
-    if let Some(text) = field_message(&e.sheet, path) {
-        return Some(Under::Error(text));
-    }
-    let says: Vec<String> = e
-        .lacks
-        .iter()
-        .filter(|l| l.fields.first().is_some_and(|f| f.path == path))
-        .map(|l| strings::render(&l.text()))
-        .collect();
-    (!says.is_empty()).then(|| Under::Lacks(says.join(" ")))
 }
 
 /// Whether the field at `path` (a table's item member `mech.holes[].hole` for the table `mech.holes`) is ringed: an
@@ -1508,11 +1567,6 @@ fn under_of(e: &OpenSheet, path: &str) -> Option<crate::parts_sheet::Under> {
 fn ringed_at(e: &OpenSheet, path: &str) -> bool {
     let at = |f: &str| f == path || f.strip_prefix(path).is_some_and(|rest| rest.starts_with('['));
     e.field.is_some_and(at) && e.lacks.iter().any(|l| l.fields.iter().any(|f| at(f.path)))
-}
-
-/// Whether the field at `path` is drawn as a field of the grid, where its lack stands under it.
-fn shown_as_field(d: &ew_viewmodel::ew_api::PartSheet, path: &str) -> bool {
-    ew_viewmodel::ew_api::identity_fields().any(|f| f == path) || d.rows.iter().any(|r| r.path == path)
 }
 
 /// The identity fields of the sheet in its grid, the drawing symbol of a part made for one first; the Maker offered
@@ -1524,15 +1578,8 @@ fn identity_rows(ui: &mut Ui, e: &OpenSheet, just_opened: bool, events: &mut Vec
     let mut cells: Vec<Cell<'_>> = Vec::new();
     if let Some(symbol) = &d.drawn_with {
         cells.push(Box::new(move |ui, _| {
-            line(
-                ui,
-                strings::text(key!("part-drawn-with")),
-                (symbol, None),
-                None,
-                None,
-                false,
-                false,
-            );
+            let label = strings::text(key!("part-drawn-with"));
+            line(ui, (label, label), (symbol, None), None, None, (false, false), None);
             false
         }));
     }
@@ -1565,8 +1612,8 @@ fn identity_rows(ui: &mut Ui, e: &OpenSheet, just_opened: bool, events: &mut Vec
 }
 
 /// One identity field of a sheet as a cell of its grid (the one renderer of the sheet of one part and of several): its
-/// text, or the greyed `hint` of several parts that differ; Sold by a choice of its words; under it what the part
-/// lacks, ringed where an outcome opened the sheet at it (`e`, a single part's sheet).
+/// text, or the greyed `hint` of several parts that differ; Sold by a choice of its words; the mark of what the part
+/// lacks in it, ringed where an outcome opened the sheet at it (`e`, a single part's sheet).
 fn identity_cell<'a>(
     (text, hint): (&'a str, Option<&'a str>),
     e: Option<&'a OpenSheet>,
@@ -1576,7 +1623,7 @@ fn identity_cell<'a>(
     focus: bool,
 ) -> crate::parts_sheet::Cell<'a> {
     use crate::parts_sheet::{Value, text_value};
-    let under = e.and_then(|e| under_of(e, f));
+    let says = e.and_then(|e| e.field_says(f));
     let ring = e.is_some_and(|e| ringed_at(e, f));
     Box::new(move |ui, ev| {
         crate::parts_sheet::ringed(ui, ring, |ui| {
@@ -1586,7 +1633,7 @@ fn identity_cell<'a>(
                 text,
                 unit: None,
                 help: None,
-                under,
+                says,
                 hint,
                 editable,
                 focus,
@@ -1596,7 +1643,6 @@ fn identity_cell<'a>(
                 if let Some(c) = crate::parts_sheet::choice(ui, &v, &choices, |w| choice_words(f, w)) {
                     ev.push(Event::Action("parts.field", json!({ "field": f, "value": c })));
                 }
-                crate::parts_sheet::under(ui, e.and_then(|e| under_of(e, f)), editable);
                 return false;
             }
             text_value(ui, v, ev)
@@ -1627,7 +1673,10 @@ fn tech_rows(ui: &mut Ui, e: &OpenSheet, events: &mut Vec<Event>) -> bool {
     let rows = d.tech_rows();
     let cells: Vec<Cell<'_>> = rows
         .iter()
-        .map(|(k, v)| tech_cell(d, k, (v, None), editable))
+        .map(|(k, v)| {
+            let says = e.field_says(&format!("tech:{k}"));
+            tech_cell(k, (v, None), editable, says)
+        })
         .collect();
     grid(ui, cells, events)
 }
@@ -1635,17 +1684,16 @@ fn tech_rows(ui: &mut Ui, e: &OpenSheet, events: &mut Vec<Event>) -> bool {
 /// One technical value of a sheet as a cell of its grid (`tech:<key>`), its text or the greyed `hint` of several parts
 /// that differ.
 fn tech_cell<'a>(
-    d: &'a ew_viewmodel::ew_api::PartSheet,
     k: &str,
     (v, hint): (&'a str, Option<&'a str>),
     editable: bool,
+    says: Option<ew_viewmodel::shell::parts_place::Says>,
 ) -> crate::parts_sheet::Cell<'a> {
     use crate::parts_sheet::{Value, text_value};
     {
         let field = format!("tech:{k}");
         // The key in words ("rated_current" reads "Rated current"); the field keeps the raw key.
         let label = ew_viewmodel::shell::part_dialog::field_label(&field);
-        let under = field_message(d, &field).map(crate::parts_sheet::Under::Error);
         Box::new(move |ui, ev| {
             text_value(
                 ui,
@@ -1655,7 +1703,7 @@ fn tech_cell<'a>(
                     text: v,
                     unit: ew_viewmodel::ew_api::unit_of(&field),
                     help: None,
-                    under,
+                    says,
                     hint,
                     editable,
                     focus: false,
@@ -1756,7 +1804,10 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
                         return;
                     }
                     // The sheet's one field, as every other value of the form.
-                    let edit = crate::parts_sheet::field_edit(ui, &mut text, "", t.size_control * 1.5);
+                    let says = e.field_says(row.path);
+                    let width = t.size_control * 1.5 + says.as_ref().map_or(0.0, |_| t.icon_sm + t.space_1);
+                    let edit =
+                        crate::parts_sheet::field_edit(ui, (row.path, &mut text), "", width, says.as_ref());
                     edit.widget_info(|| named_edit(&row.text, &text, &name));
                     ui.add_space(t.space_1);
                     ui.label(
@@ -1775,13 +1826,6 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
             );
         }
     });
-    for (path, _) in sides {
-        crate::parts_sheet::under(
-            ui,
-            field_message(d, path).map(crate::parts_sheet::Under::Error),
-            false,
-        );
-    }
     enter
 }
 
@@ -1828,7 +1872,7 @@ fn row_cell<'a>(
                     text: &row.text,
                     unit: None,
                     help,
-                    under: None,
+                    says: e.and_then(|e| e.field_says(field)),
                     hint,
                     editable,
                     focus: false,
@@ -1839,7 +1883,6 @@ fn row_cell<'a>(
                         json!({ "field": field, "value": c }),
                     ));
                 }
-                crate::parts_sheet::under(ui, e.and_then(|e| under_of(e, field)), editable);
                 false
             })
         }
@@ -1869,7 +1912,7 @@ fn row_cell<'a>(
         _ => {
             // The unit its number is given in, after the value.
             let unit = ew_viewmodel::ew_api::unit_of(field);
-            let under = e.and_then(|e| under_of(e, field));
+            let says = e.and_then(|e| e.field_says(field));
             Box::new(move |ui, ev| {
                 crate::parts_sheet::text_value(
                     ui,
@@ -1879,7 +1922,7 @@ fn row_cell<'a>(
                         text: &row.text,
                         unit,
                         help,
-                        under,
+                        says,
                         hint,
                         editable,
                         focus: false,
@@ -1958,8 +2001,9 @@ fn rendered(
 ) -> Option<egui::Rect> {
     let list = list.clone();
     let t = theme::current(ui.ctx());
+    // The picture fills its box: as wide as it, as high as what the box has left.
     let width = ui.available_width().max(1.0);
-    let height = (t.size_row * 8.0).min(width);
+    let height = ui.available_height().max(1.0);
     let (whole, response) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     // The room round the drawing for what is written at it (a size).
     let rect = whole.shrink(margin);
@@ -2252,7 +2296,7 @@ fn labelled_combo(
         text: value,
         unit: None,
         help: None,
-        under: None,
+        says: None,
         hint: None,
         editable: true,
         focus: false,

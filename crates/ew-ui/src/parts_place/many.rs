@@ -133,7 +133,8 @@ fn groups(ui: &mut Ui, many: &ManySheet, editable: bool, mixed: &str, events: &m
                 for (f, text) in &many.fields {
                     if let Some(k) = f.strip_prefix("tech:") {
                         let text = (text.as_deref().unwrap_or_default(), hint(text.is_none()));
-                        cells.push(super::tech_cell(first, k, text, editable));
+                        let says = ew_viewmodel::shell::parts_place::Says::refused(first, f);
+                        cells.push(super::tech_cell(k, text, editable, says));
                     }
                 }
             }
