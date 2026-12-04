@@ -1190,7 +1190,11 @@ fn a_row_terminal_that_cannot_turn_holds_back_no_other() {
     done(&mut s, "ui.dismiss", json!({}));
     let before: Vec<_> = tables(&s).reps.iter().map(|r| r.id).collect();
     let points = free_row(&s, 2);
-    place_terminal_at(&mut s, points[0], json!({"symbol": TERMINAL_SYMBOL, "strip": strip}));
+    place_terminal_at(
+        &mut s,
+        points[0],
+        json!({"symbol": TERMINAL_SYMBOL, "strip": strip}),
+    );
     // Its clamps one above the other from the symbol's origin: no mirror changes their places.
     place_terminal_at(
         &mut s,
@@ -1244,7 +1248,10 @@ fn a_row_terminal_that_cannot_turn_holds_back_no_other() {
             && said.contains("its cabinet side."),
         "{said}"
     );
-    assert!(!said.contains("do not face"), "the turn that could not be says nothing: {said}");
+    assert!(
+        !said.contains("do not face"),
+        "the turn that could not be says nothing: {said}"
+    );
 }
 
 /// A contact placed above a wired terminal shows, at the clamp its stub lands on, the clamp's letter and side (doc 08
