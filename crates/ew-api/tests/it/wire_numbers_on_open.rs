@@ -93,6 +93,52 @@ fn an_older_projects_numbers_go_to_disk_with_the_first_saved_edit() {
     assert_eq!(stored(&dir), numbered, "the numbers are on disk");
 }
 
+/// A session on a project of an earlier version that crashed after an edit: its journal replays over the numbers the
+/// open gives, so every wire prints after the recovery what it printed in the session (a wire put back by Undo stores
+/// its counter; the others on its page are not numbered anew above it).
+#[test]
+fn a_crashed_sessions_edits_come_back_over_the_numbers_it_printed() {
+    let tmp = Tmp::new("wire-numbers-crash");
+    let dir = tmp.path("J-E-2416.ew");
+    ew_testdir::copy_dir(&common::repo().join("fixtures/format/0.1/J-E-2416.ew"), &dir);
+    let store = || {
+        let mut o = StoreOptions::new("0.0.0-test");
+        o.state_dir = Some(tmp.path("state"));
+        o
+    };
+    let (mut s, _) =
+        Session::open(&dir, store(), SessionOptions::default(), Recovery::Keep).expect("it opens");
+    // A wire the open numbered, on the page with the most such wires.
+    let wire = {
+        let q = s.query();
+        let numbers = q.get::<ew_derive::WireNumbers>(());
+        let mut by_page: BTreeMap<Id<ew_schema::Page>, Vec<Id<Connection>>> = BTreeMap::new();
+        for w in &numbers.wires {
+            if let Some(n) = w.number.as_ref().filter(|n| n.counter.is_some()) {
+                by_page.entry(n.page).or_default().push(w.wire);
+            }
+        }
+        let page = by_page
+            .into_values()
+            .max_by_key(Vec::len)
+            .expect("a numbered page");
+        assert!(page.len() > 1, "the page holds other numbered wires");
+        page[page.len() / 2]
+    };
+    let cmd = AnyCommand {
+        name: "connection.delete".into(),
+        params: serde_json::json!({ "connections": [wire.to_string()] }),
+    };
+    s.execute(&cmd).expect("the wire deleted");
+    s.undo(&ew_api::Origin::Gui).expect("and put back");
+    let live = printed(&s);
+    drop(s); // the crash: no save, the journal stays.
+    let (recovered, report) =
+        Session::open(&dir, store(), SessionOptions::default(), Recovery::Apply).expect("it opens again");
+    assert!(report.recovery.is_some(), "the journal was there");
+    assert_eq!(printed(&recovered), live);
+}
+
 /// Every file under `dir`.
 fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();

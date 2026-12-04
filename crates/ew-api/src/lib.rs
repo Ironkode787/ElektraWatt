@@ -1392,7 +1392,10 @@ impl Session {
         recovery: Recovery,
     ) -> Result<(Session, OpenReport), OpenError> {
         let opened = Store::open(dir, store)?;
-        let (mut store, mut model, report) = (opened.store, opened.model, opened.report);
+        let (mut store, model, report) = (opened.store, opened.model, opened.report);
+        // A project of an earlier version is numbered before a crashed session's journal replays onto it: that session
+        // numbered it so, and its edits carry those numbers (doc 08 §5.7).
+        let (mut model, mut numbered) = ew_commands::normalise::number_on_open(model);
         let mut unsaved = BTreeSet::new();
         let mut recovered = false;
         let mut refusal = None;
@@ -1412,7 +1415,8 @@ impl Session {
                 },
             }
         }
-        let (mut session, numbered) = Session::numbered(model, options);
+        let (mut session, more) = Session::numbered(model, options);
+        numbered.extend(more);
         let dropped = dropped_copies(&session.query(), &report);
         session.persistence = Some(Persistence {
             beat: store.now(),
