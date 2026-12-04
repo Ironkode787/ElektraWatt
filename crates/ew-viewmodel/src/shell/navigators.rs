@@ -1207,8 +1207,27 @@ impl ShellModel {
             // A row selects the records of its own kind (its first stated kind): a channel row lists its module for
             // the edits of the module's cells, and selects the channel alone; an Unplaced devices row of a second part
             // use lists the part it places, and selects the device alone.
-            k => match self.generic(k).and_then(|n| n.node_of(key)) {
-                Some((_, node)) => {
+            // A potential without a definition is named by a connection point, no record: its row selects its wires,
+            // which Properties shows (its record stays the potential's identity for the highlight).
+            k => match self.generic(k).and_then(|n| Some((n, n.node_of(key)?))) {
+                Some((n, (at, node)))
+                    if node.role == ew_api::output::NavRole::Potential
+                        && node.kinds.first().is_some_and(|k| k == "cp") =>
+                {
+                    let wires = n.table().map_or_else(Vec::new, |t| {
+                        let mut out = Vec::new();
+                        for c in t.nodes.iter().filter(|c| c.parent == Some(at)) {
+                            for r in &c.records {
+                                if !out.contains(r) {
+                                    out.push(*r);
+                                }
+                            }
+                        }
+                        out
+                    });
+                    (wires, node.drawables.clone())
+                }
+                Some((_, (_, node))) => {
                     let own = |i: usize| node.kinds.get(i).is_none_or(|k| Some(k) == node.kinds.first());
                     let records = (0..node.records.len())
                         .filter(|i| own(*i))
