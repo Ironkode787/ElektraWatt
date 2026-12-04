@@ -147,7 +147,7 @@ The `Session` facade shared by every front-end.
 | `src/output/properties/bus_rows.rs` |  | The bus and PLC rows of the property sheet: a channel's binding and a net's master in words, a bus port's address shown and read back, and a bus line's cable and plugs (doc 10 §2.7). |
 | `src/output/properties/connection_rows.rs` |  | A connection's derived rows: the seven wire properties with their sources, the wire's length, its two ends, the wire number, the potential (also an interruption point's) and the route in frame cells. |
 | `src/output/properties/context.rs` |  | The display and parse context of the property sheet: how a row's value is shown and read back (a part, a structure node's path, a record's label, the date format, the company colour codes, the slot choices). |
-| `src/output/properties/device_rows.rs` |  | A device's derived rows: the tag, the structure per aspect, the main location and the connection points. |
+| `src/output/properties/device_rows.rs` | large | A device's derived rows: the tag, the structure per aspect, the main location and the connection points. |
 | `src/output/properties/fluid_rows.rs` |  | The fluid rows of the property sheet (doc 11 §7): a fluid line's derived rows, a source's medium, a fluid device's ports and media, and the session's fluid sources and media in words. |
 | `src/output/properties/header.rs` |  | The property sheet's header (doc 16 §6.1): what the selection is, its title and count, and a record's short title. |
 | `src/output/properties/inputs.rs` |  | The parse rules of the property sheet's editors (doc 16 §6.3): a row's typed text read back, the PLC typed editors, a cable's length, a frozen tag, and the choices of a choice editor. |

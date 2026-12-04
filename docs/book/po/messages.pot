@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-04T08:33:05Z\n"
+"POT-Creation-Date: 2026-12-04T08:44:49Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -571,7 +571,7 @@ msgid ""
 msgstr ""
 
 #: src/tutorials/first-page.md:45 src/tutorials/terminal-strip-and-cable.md:57
-#: src/tutorials/reports-and-pdf.md:41 src/tutorials/import-qet.md:56
+#: src/tutorials/reports-and-pdf.md:42 src/tutorials/import-qet.md:56
 #: src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78
 #: src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:121
 msgid "What you learnt"
@@ -704,7 +704,7 @@ msgid ""
 msgstr ""
 
 #: src/tutorials/terminal-strip-and-cable.md:54
-#: src/tutorials/reports-and-pdf.md:38 src/tutorials/import-qet.md:53
+#: src/tutorials/reports-and-pdf.md:39 src/tutorials/import-qet.md:53
 #: src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75
 #: src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:112
 msgid ""
@@ -813,14 +813,15 @@ msgstr ""
 
 #: src/tutorials/reports-and-pdf.md:31
 msgid ""
-"Choose **Output ▸ Export PDF…** (`Ctrl+Shift+E`) and save the file as "
+"Choose **Output ▸ Export PDF…** (`Ctrl+Shift+E`). The dialog asks which "
+"pages; keep **All** and choose **Export…**, then save the file as "
 "`reports.pdf`. When the export is done, the toast says \"Exported "
 "reports.pdf: 10 drawing pages, 3 section divider pages and 32 report "
 "pages\", with the file's size. Open the file from the toast to see it: one "
 "PDF/A-2b file with every page, its outline and its cross-reference links."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:35
+#: src/tutorials/reports-and-pdf.md:36
 msgid ""
 "Choose **Output ▸ Print…** (`Ctrl+P`). The Print dialog shows the range, the "
 "paper and a preview of the first page: \"1 of 46\". Step to the next page in "
@@ -828,7 +829,7 @@ msgid ""
 "printing."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:43
+#: src/tutorials/reports-and-pdf.md:44
 msgid ""
 "A report block generates report pages from the project: a parts list, "
 "terminal diagrams, a cable list and more. **Output ▸ Report block…** (the "
@@ -840,19 +841,19 @@ msgid ""
 "the valve-terminal configuration."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:48
+#: src/tutorials/reports-and-pdf.md:49
 msgid ""
 "Report pages follow the drawing: change a device, a terminal or a cable, and "
 "its report pages change with it."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:49
+#: src/tutorials/reports-and-pdf.md:50
 msgid ""
-"**Output ▸ Export PDF…** writes every page into one PDF; **Output ▸ Print…** "
-"shows each page before it prints."
+"**Output ▸ Export PDF…** writes the pages you choose (every page by default) "
+"into one PDF; **Output ▸ Print…** shows each page before it prints."
 msgstr ""
 
-#: src/tutorials/reports-and-pdf.md:50
+#: src/tutorials/reports-and-pdf.md:52
 msgid ""
 "[A terminal strip and a cable](terminal-strip-and-cable.md) shows where the "
 "terminal diagrams and the cable list take their rows from."
@@ -4045,10 +4046,13 @@ msgstr ""
 msgid ""
 "Drag a device from the list onto a rail, or select its row, press `Enter` "
 "and click the place. On a rail it snaps to its neighbour, the rail's ends or "
-"the plate grid; a device mounted by screws goes on the plate."
+"the plate grid; a device mounted by screws goes on the plate. To take a "
+"device off again, right-click it and choose **Take off the plate** (on a "
+"door's page **Take off the door**), or press `Delete`: the device stays in "
+"the project and waits in Unplaced devices, as the toast says."
 msgstr ""
 
-#: src/how-to/panel-layout.md:52
+#: src/how-to/panel-layout.md:54
 msgid ""
 "To fill a rail at once, select the rail and choose **Draw ▸ Layout ▸ "
 "Auto-fill rail…**: it lists the cabinet's unplaced devices and the devices "
@@ -4062,11 +4066,11 @@ msgid ""
 "the dialog says why."
 msgstr ""
 
-#: src/how-to/panel-layout.md:60
+#: src/how-to/panel-layout.md:62
 msgid "Labels and the legend"
 msgstr ""
 
-#: src/how-to/panel-layout.md:62
+#: src/how-to/panel-layout.md:64
 msgid ""
 "The page's right-click menu (**Labels: Tags**, **Labels: Item numbers**, "
 "**Labels: Both**, **Labels: Tags or numbers**) and, with nothing selected, "
@@ -4079,7 +4083,7 @@ msgid ""
 "cabinet's own layout the tags leave out the cabinet's location."
 msgstr ""
 
-#: src/how-to/panel-layout.md:68
+#: src/how-to/panel-layout.md:70
 msgid ""
 "A layout without a legend gets one through **Add legend** in the page's "
 "right-click menu (also **Page ▸ Order ▸ Add legend**): in the free space "
@@ -4094,14 +4098,14 @@ msgid ""
 "its page."
 msgstr ""
 
-#: src/how-to/panel-layout.md:75
+#: src/how-to/panel-layout.md:77
 msgid ""
 "**Follow reference** (`F`) over a device, its tag or its balloon, or with "
 "the device selected, goes to its row on the legend page; a click on a row's "
 "tag goes back to the device on the layout, in an exported PDF too."
 msgstr ""
 
-#: src/how-to/panel-layout.md:77
+#: src/how-to/panel-layout.md:79
 msgid ""
 "A label or balloon can be dragged on its own: one beside its device at once, "
 "one on its device once the device is selected (the label then shows a dashed "
@@ -4110,7 +4114,7 @@ msgid ""
 "positions** in the page's right-click menu puts every label of the page back."
 msgstr ""
 
-#: src/how-to/panel-layout.md:82
+#: src/how-to/panel-layout.md:84
 msgid ""
 "The tools are described one by one in the [tool "
 "reference](../reference/window/tools.md): Place device, Rail and Duct. The "
@@ -4188,15 +4192,16 @@ msgid ""
 "as \"The closed door is not judged for 7 devices without a depth, -201X1 "
 "first\", with **Edit part…**, which opens the first part at its depth. "
 "Choose **Check ▸ Check project**: a door the check judged whole and found "
-"clear is said so in its toast, \"The door of -UC1 closes over what stands "
-"behind it.\""
+"clear is said so in its toast, with the least room it found, \"The door of "
+"-UC1 closes clear: what stands behind it keeps at least 82.5 mm from the "
+"closed door.\""
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:35
+#: src/how-to/cabinet-surfaces.md:36
 msgid "Holes and cut-outs"
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:37
+#: src/how-to/cabinet-surfaces.md:38
 msgid ""
 "A part brings its holes: a pushbutton its cut-out, a rail and a duct their "
 "fixing holes. Select the device, the rail or the duct: Properties shows the "
@@ -4205,14 +4210,14 @@ msgid ""
 "22.3\")."
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:40
+#: src/how-to/cabinet-surfaces.md:41
 msgid ""
 "To move one of these holes, type another place into its row: the chip then "
 "says \"moved\", and **Reset** puts the hole back. Tick **Leave out** below a "
 "hole you do not make; it is then drawn and listed nowhere."
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:42
+#: src/how-to/cabinet-surfaces.md:43
 msgid ""
 "Your shop's way of making holes is set once, in **Project properties ▸ "
 "Workshop**: **Fixing holes** (Tapped, Self-tapping screws, or Through, with "
@@ -4225,26 +4230,28 @@ msgid ""
 "how many and on which rails and ducts before you apply it."
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:48
+#: src/how-to/cabinet-surfaces.md:49
 msgid ""
 "To add a hole of your own, right-click the surface where it goes and choose "
 "**Add hole here…**. The form \"Add a hole to -UC1 door\" asks for the "
-"**Kind** (Hole, Fixing, Cut-out, Gland or Rectangle), the **Size**, **X "
-"(mm)** and **Y (mm)** from the corner the surface is measured from (the "
-"point you clicked) and what it is **For**, such as \"Earth stud\". Choose "
-"**Add**. A size that does not read is refused in words: \"Give the hole's "
-"size: a diameter for a hole, M3 to M8 for a fixing, 16, 22 or 30 for a "
-"cut-out, M12 to M63 for a gland, width × height for a rectangle.\""
+"**Kind** (Hole, Fixing, Round cut-out for a push-button or a lamp, Gland or "
+"Rectangular cut-out for a fan or a window), the **Size**, **Centre X (mm)** "
+"and **Centre Y (mm)**, the hole's centre from the corner the surface is "
+"measured from (the point you clicked), and what it is **For**, such as "
+"\"Earth stud\". Choose **Add**. A size that does not read is refused in "
+"words: \"Give the hole's size: a diameter for a hole, M3 to M8 for a fixing, "
+"16, 22 or 30 for a round cut-out, M12 to M63 for a gland, width × height for "
+"a rectangular cut-out.\""
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:53
+#: src/how-to/cabinet-surfaces.md:56
 msgid ""
-"A hole of your own is dragged with Select, or moved by typing its X and Y in "
-"Properties, whose rows are Kind, Size, X, Y and For, and **Made**, which "
-"says \"By hand\"; `Delete` removes it."
+"A hole of your own is dragged with Select, or moved by typing its centre's X "
+"and Y in Properties, whose rows are Kind, Size, Centre X, Centre Y and For, "
+"and **Made**, which says \"By hand\"; `Delete` removes it."
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:55
+#: src/how-to/cabinet-surfaces.md:58
 msgid ""
 "Choose **Check ▸ Check project**. **Holes too close** (EW-LAY-012) names "
 "both holes and how far apart they are, such as \"… is 3 mm from … on …: keep "
@@ -4256,11 +4263,11 @@ msgid ""
 "it its holes under **In the cabinet** ([Make your own parts](own-parts.md))."
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:62
+#: src/how-to/cabinet-surfaces.md:65
 msgid "Cable glands"
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:64
+#: src/how-to/cabinet-surfaces.md:67
 msgid ""
 "A cable that leaves the cabinet, such as the supply cable or a motor cable, "
 "brings its cable gland, chosen from the workshop stock by the cable's outer "
@@ -4268,7 +4275,7 @@ msgid ""
 "the button **Bottom**, which goes to the bottom's page."
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:67
+#: src/how-to/cabinet-surfaces.md:70
 msgid ""
 "On the bottom's page the HUD offers **Place cable glands**, which places "
 "every gland that waits in a row. Or drag them from Unplaced devices, where "
@@ -4279,7 +4286,7 @@ msgid ""
 "it."
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:72
+#: src/how-to/cabinet-surfaces.md:75
 msgid ""
 "Select the cable: in Properties, under its part, **Gland** names the gland "
 "part with the chip \"proposed for 10.5 mm\", and **Gland hole** names its "
@@ -4290,7 +4297,7 @@ msgid ""
 "cable**."
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:76
+#: src/how-to/cabinet-surfaces.md:79
 msgid ""
 "Check project names a gland that waits (**Cable gland**, EW-LAY-018, an "
 "error when you release) with **Place on the bottom**. A cable whose gland "
@@ -4300,11 +4307,11 @@ msgid ""
 "choose **Keep it as a hole**."
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:81
+#: src/how-to/cabinet-surfaces.md:84
 msgid "The hole table"
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:83
+#: src/how-to/cabinet-surfaces.md:86
 msgid ""
 "Choose **Output ▸ Workshop ▸ Hole tables**. The hole table page lists every "
 "hole and cut-out of each surface, surface by surface, numbered in the order "
@@ -4314,7 +4321,7 @@ msgid ""
 "for. A project without a hole table opens **Report block…** on it."
 msgstr ""
 
-#: src/how-to/cabinet-surfaces.md:88
+#: src/how-to/cabinet-surfaces.md:91
 msgid ""
 "The drawings for drilling, the template to print at full size and the DXF, "
 "are in [Export the labels, the drilling drawings and the "
@@ -4701,11 +4708,12 @@ msgstr ""
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
-"choose **Current page**. **Export PDF…** writes every page, the lists among "
-"them."
+"choose **Current page**. **Export PDF…** asks the same **Range**: every page "
+"by default, or the current page, the pages you selected in the page list, "
+"sections or the pages you type; **Export…** then asks for the file."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:82
+#: src/how-to/workshop-lists.md:83
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -4719,7 +4727,7 @@ msgid ""
 "sample project](headless-workflow.md))."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:91
+#: src/how-to/workshop-lists.md:92
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
@@ -4896,14 +4904,14 @@ msgid ""
 "draft package.zip`. Choose **Write draft package** (or **Write package** for "
 "a release). A file of that name is asked about first (\"… exists. Replace "
 "it?\"). The package is written as a job, and the toast names the file with "
-"**Show in folder**."
+"**Open** and **Show in folder**."
 msgstr ""
 
-#: src/how-to/workshop-package.md:78
+#: src/how-to/workshop-package.md:79
 msgid "What the shop finds in the ZIP"
 msgstr ""
 
-#: src/how-to/workshop-package.md:80
+#: src/how-to/workshop-package.md:81
 msgid ""
 "At the top, `Contents.txt`, which says the revision, whether it is a draft, "
 "which cabinet the package builds and which devices of the parts list are "
@@ -4915,7 +4923,7 @@ msgid ""
 "drawings as one PDF, every page in page order."
 msgstr ""
 
-#: src/how-to/workshop-package.md:85
+#: src/how-to/workshop-package.md:86
 msgid ""
 "In `Lists`, each workshop list as an Excel file with the columns its page "
 "prints; in `Labels`, the label files; in `Drilling`, the template and the "
@@ -4923,7 +4931,7 @@ msgid ""
 "program, with a SHA-256 of each file."
 msgstr ""
 
-#: src/how-to/workshop-package.md:87
+#: src/how-to/workshop-package.md:88
 msgid ""
 "After a release, the package of a change holds the rework list too: under "
 "**What goes in** the row **Rework list**, ticked, says \"the work since "
@@ -4936,7 +4944,7 @@ msgid ""
 "send the whole set alone."
 msgstr ""
 
-#: src/how-to/workshop-package.md:94
+#: src/how-to/workshop-package.md:95
 msgid ""
 "The same three exports run on the command line: `ew export labels`, `ew "
 "export drilling` and `ew export package` ([Use the command line on the "
@@ -8516,7 +8524,8 @@ msgid ""
 "button mends it. While a revision is open the package is a draft and every "
 "page of its drawings says so. Without personal data leaves out the name and "
 "the address of each party marked as personal data. The package is written as "
-"a job, as Export PDF is, and a toast names the file with Show in folder."
+"a job, as Export PDF is, and a toast names the file with Open and Show in "
+"folder."
 msgstr ""
 
 #: src/reference/window/command-bar.md:408
