@@ -114,10 +114,12 @@ impl Rule for NotJudged {
 /// The voltage finding of [`NotJudged`].
 fn without_voltage(q: &Q) -> Option<Finding> {
     // A wire or a core joins electrical potentials; a bus line or a tube has no voltage to judge.
-    let drawn = q
-        .connections()
-        .iter()
-        .any(|(_, c)| matches!(c.kind, ew_schema::ConnectionKind::Wire | ew_schema::ConnectionKind::Core(_)));
+    let drawn = q.connections().iter().any(|(_, c)| {
+        matches!(
+            c.kind,
+            ew_schema::ConnectionKind::Wire | ew_schema::ConnectionKind::Core(_)
+        )
+    });
     let voltage = q
         .table::<ew_schema::PotentialDef>()
         .iter()
