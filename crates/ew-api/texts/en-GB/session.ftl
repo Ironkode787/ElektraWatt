@@ -95,7 +95,7 @@ refusal-ref-ambiguous = `{ $p0 }` is ambiguous: { $p1 } devices print this tag (
 refusal-ref-candidate = { $p0 } as `id:{ $p1 }`
 refusal-ref-not-text = `ref` is a text `<kind>:<value>`
 # A tag file exported while no import from the PLC software has set the module starts.
-plc-export-unconfirmed = Its addresses are this project's own: no import from the PLC software has set the module starts yet, so check them against the hardware configuration there, or import its file with PLC ▸ Import from PLC to take its starts
+plc-export-unconfirmed = No import has set the module starts yet, so the addresses are the project's own: check them in the PLC software, or import its file with Import from PLC
 refusal-input-plc-slot = `{ $p0 }` is not a slot; give a number (3), <rack>.<slot> (1.3) or auto
 refusal-input-metres = `{ $p0 }` is not a length in metres (for example 12.5 m)
 # A clipboard fragment that does not read: its kind of failure and each line's reason.

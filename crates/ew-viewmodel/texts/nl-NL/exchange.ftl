@@ -101,8 +101,8 @@ plc-count-tags = { $p0 ->
        *[other] { $p0 } kenmerken
     }
 plc-count-by-address = { $p0 ->
-        [one] waarvan 1 genoemd naar zijn adres, omdat zijn kanaal geen symboolnaam heeft
-       *[other] waarvan { $p0 } genoemd naar hun adres, omdat hun kanalen geen symboolnaam hebben
+        [one] 1 genoemd naar zijn adres
+       *[other] { $p0 } genoemd naar hun adres
     }
 plc-import-title = { $p0 } importeren
 plc-import-summary = { $p0 } gewijzigd, { $p1 } in conflict, { $p2 } verwijderd, { $p3 } geparkeerd. Er verandert niets tot u toepast.

@@ -521,14 +521,14 @@ impl ShellModel {
             // The tags of connected channels without a symbol are named by their address, and the toast says so.
             if export.by_address > 0 {
                 let named = strings::format_count(crate::count_key!("plc-count-by-address"), export.by_address);
-                tags = format!("{tags}, {named}");
+                tags = format!("{tags} ({named})");
             }
             let mut text = strings::format(
                 key!("toast-plc-export"),
                 &[&name, &stations, &modules, &channels, &tags],
             );
             for w in &export.warnings {
-                text = format!("{} {}.", strings::without_stop(&text), strings::render(w));
+                text = format!("{text} {}.", strings::render(w));
             }
             self.notify(text, false);
         }

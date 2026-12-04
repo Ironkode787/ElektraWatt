@@ -276,7 +276,7 @@ fn the_tag_table_and_the_gvl_hold_the_used_channels() {
         table
             .warnings
             .iter()
-            .any(|w| w.to_string().contains("no import from the PLC software has set the module starts")),
+            .any(|w| w.to_string().contains("No import has set the module starts yet")),
         "{:?}",
         table.warnings
     );

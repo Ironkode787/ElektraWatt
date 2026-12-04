@@ -106,8 +106,8 @@ plc-count-tags = { $p0 ->
        *[other] { $p0 } tags
     }
 plc-count-by-address = { $p0 ->
-        [one] 1 of them named by its address, as its channel has no symbol name
-       *[other] { $p0 } of them named by their addresses, as their channels have no symbol name
+        [one] 1 named by its address
+       *[other] { $p0 } named by their address
     }
 plc-import-title = Import { $p0 }
 plc-import-summary = { $p0 } changed, { $p1 } in conflict, { $p2 } removed, { $p3 } parked. Nothing changes until you apply.
