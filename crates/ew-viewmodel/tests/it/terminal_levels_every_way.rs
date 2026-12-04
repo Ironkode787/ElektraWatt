@@ -94,9 +94,14 @@ fn a_terminal_of_three_levels_is_one_terminal_from_terminal_form_as_from_the_bro
     done(&mut s, "canvas.activate", json!({"alt": true}));
     done(&mut s, "tool.select", json!({}));
     // Its three levels numbered on from the strip's next number, each with its clamps a and b (doc 08 §6.3).
-    let names: Vec<String> = ["1/a", "1/b", "2/a", "2/b", "3/a", "3/b"].map(String::from).to_vec();
+    let names: Vec<String> = ["1/a", "1/b", "2/a", "2/b", "3/a", "3/b"]
+        .map(String::from)
+        .to_vec();
     assert_eq!(
-        terminals(&s).into_iter().map(|(_, pins)| pins).collect::<Vec<_>>(),
+        terminals(&s)
+            .into_iter()
+            .map(|(_, pins)| pins)
+            .collect::<Vec<_>>(),
         vec![names.clone()],
         "one terminal of three levels"
     );
@@ -110,10 +115,15 @@ fn a_terminal_of_three_levels_is_one_terminal_from_terminal_form_as_from_the_bro
     done(&mut s, "canvas.activate", json!({"alt": true}));
     done(&mut s, "tool.select", json!({}));
     assert_eq!(
-        terminals(&s).into_iter().map(|(_, pins)| pins).collect::<Vec<_>>(),
+        terminals(&s)
+            .into_iter()
+            .map(|(_, pins)| pins)
+            .collect::<Vec<_>>(),
         vec![
             names,
-            ["4/a", "4/b", "5/a", "5/b", "6/a", "6/b"].map(String::from).to_vec()
+            ["4/a", "4/b", "5/a", "5/b", "6/a", "6/b"]
+                .map(String::from)
+                .to_vec()
         ],
         "the next block numbered on after the first's levels"
     );
@@ -125,7 +135,14 @@ fn a_terminal_of_three_levels_is_one_terminal_from_terminal_form_as_from_the_bro
         .expect("the part")
         .sheet;
     let table = sheet.table("cp_pattern").expect("Connection points");
-    let face = table.columns.iter().position(|(c, _)| *c == "face").expect("Wired at");
+    let face = table
+        .columns
+        .iter()
+        .position(|(c, _)| *c == "face")
+        .expect("Wired at");
     assert!(table.rows.iter().all(|r| r[face].is_empty()), "no edge stored");
-    assert!(sheet.drawn_faces.iter().any(|f| !f.is_empty()), "the drawing's edge, derived");
+    assert!(
+        sheet.drawn_faces.iter().any(|f| !f.is_empty()),
+        "the drawing's edge, derived"
+    );
 }

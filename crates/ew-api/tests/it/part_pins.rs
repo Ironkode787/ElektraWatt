@@ -270,9 +270,14 @@ fn a_station_with_pins_of_its_own_keeps_them_and_their_clamps_on_save() {
         assert!(names.contains(&name), "{name} before Save: {names:?}");
     }
     let pe = before.iter().find(|(n, ..)| n == "PE").expect("PE");
-    assert_eq!((pe.1.as_str(), pe.2.as_slice()), ("pe", &["0.14", "1.5", "1"].map(String::from)[..]));
+    assert_eq!(
+        (pe.1.as_str(), pe.2.as_slice()),
+        ("pe", &["0.14", "1.5", "1"].map(String::from)[..])
+    );
     assert!(
-        groups(&d).iter().all(|(of, pins, _)| *of != ConnOf::Channels || !pins.contains("PE")),
+        groups(&d)
+            .iter()
+            .all(|(of, pins, _)| *of != ConnOf::Channels || !pins.contains("PE")),
         "PE is no channel: {:?}",
         groups(&d)
     );

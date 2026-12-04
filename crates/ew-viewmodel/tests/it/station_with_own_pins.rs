@@ -39,7 +39,10 @@ fn a_station_keeps_its_own_pin_and_ready_for_follows_the_pins() {
     for name in ["L+", "M"] {
         done(&mut s, "part.pin", json!({"add": true, "name": name}));
     }
-    assert!(!clamp_check_sees_no_pins(&s), "Ready for reads the pins as they are added");
+    assert!(
+        !clamp_check_sees_no_pins(&s),
+        "Ready for reads the pins as they are added"
+    );
     // A box with pins is drawn as a box: What it is asks nothing (its warning stood with no field to mend it).
     let what_it_is: Vec<&str> = (sheet(&s).lacks.iter())
         .flat_map(|l| l.fields.iter().map(|f| f.path))
@@ -76,7 +79,10 @@ fn a_station_keeps_its_own_pin_and_ready_for_follows_the_pins() {
         .map(|p| (p.name.clone(), p.role.clone()))
         .collect();
     assert!(pins.contains(&("PE".to_owned(), "pe".to_owned())), "{pins:?}");
-    assert!(pins.iter().any(|(n, _)| n == "16"), "the channels' pins: {pins:?}");
+    assert!(
+        pins.iter().any(|(n, _)| n == "16"),
+        "the channels' pins: {pins:?}"
+    );
     // A channel's pin is the form's: its name is changed under PLC.
     let one = sheet(&s)
         .sheet

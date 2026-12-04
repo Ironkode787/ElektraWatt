@@ -256,7 +256,7 @@ The sample's script ends with Renumber wires on the project, so the sample's num
     part chosen: its levels are the one choice (a part is no other number of levels), and without a part it offers 1
     or 2. A strip's next number is free of every terminal's and every level's number, so the next block numbers on
     after the last one's levels (4, 5, 6 after 1, 2, 3). Not built: a terminal Insert of the Terminal strips table
-    makes a one-level terminal of such a part (FT-2500).
+    makes a one-level terminal of such a part.
   - *What prints.* The symbol that draws a level prints that level's designation (or the function text, by
     `label_mode`); a wire end at a level's CP reads `-X1:2/a`; the terminal diagram has a row per level (§6.9) with the
     level's designation, its level in the Level column (empty for a terminal of one level), potential, sides, bridge
