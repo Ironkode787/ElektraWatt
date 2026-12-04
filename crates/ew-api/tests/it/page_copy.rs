@@ -348,3 +348,43 @@ fn a_device_drawn_on_two_copied_pages_keeps_its_main_page() {
     assert_eq!(main_folio(&q, copy).as_deref(), Some("211"));
     assert_eq!(short_tag(&q, copy), short_tag(&q, k1).replacen("201", "211", 1));
 }
+
+/// The counters the wires numbered on page `p` hold, sorted.
+fn counters(s: &Session, p: Id<Page>) -> Vec<u32> {
+    let mut v: Vec<u32> = s
+        .query()
+        .get::<ew_derive::WireNumbers>(())
+        .wires
+        .iter()
+        .filter_map(|w| w.number.as_ref())
+        .filter(|n| n.page == p)
+        .filter_map(|n| n.counter)
+        .collect();
+    v.sort_unstable();
+    v
+}
+
+/// A copied page's wires keep their numbers' counters (doc 08 §5.3, "It comes to another page"): 102 with a gap where
+/// a wire was deleted is copied to 112, which prints the same counters, the gap included, not 1, 2, 3 … anew.
+#[test]
+fn a_copied_page_prints_the_counters_of_its_original() {
+    let mut s = sample();
+    let p102 = page(&s, "102");
+    // Not the page's highest: its number stays free and the page has a gap.
+    let gone = s
+        .wire_numbers()
+        .into_iter()
+        .find(|(_, n)| n == "102.3")
+        .expect("102.3")
+        .0;
+    common::run_cmd(
+        &mut s,
+        "connection.delete",
+        serde_json::json!({ "connections": [gone.to_string()] }),
+    );
+    let original = counters(&s, p102);
+    let plan = s.copy_pages(&spec(&s, rename())).expect("the copy composes");
+    run(&mut s, &plan.command).expect("the copy commits");
+    assert_eq!(counters(&s, page(&s, "112")), original);
+    assert_eq!(counters(&s, p102), original, "the original's stay");
+}

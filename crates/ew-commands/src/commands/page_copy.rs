@@ -232,7 +232,9 @@ pub fn text_names(q: &ew_derive::Q, fragment: &Fragment, rename: &[Rename]) -> V
 /// symbol off the grid and a symbol type the page's kind would not take for a paste too); there is no bound on the
 /// records; every record's ID is minted, a PLC channel's `plc_channel_id(new module, number)`; every device keeps its
 /// tag counter, so its tag follows the numbering scheme from its new page (online numbering gives the next free
-/// counter where two copies would meet on one page); the records keep a reference to a held library copy or an
+/// counter where two copies would meet on one page); every wire keeps the counter of its number, so the copy prints
+/// the original's numbers with its own folio (`wire_numbering` gives the next free one where the counter is held, a
+/// number of one's own is not copied); the records keep a reference to a held library copy or an
 /// external reference; a copied free text whose whole text names a copied device by its printed tag, or a copied
 /// interruption point by a name the rename changes, takes the copy's tag or name ([`text_names`]). The prevent rules
 /// of [`REPRODUCED`] do not refuse it: it can only reproduce their states.
@@ -662,11 +664,15 @@ impl Command for CopyPages {
         let mut fragment = self.fragment.clone();
         self.swap_nodes(tx, &mut fragment)?;
         self.rename_names(tx, &mut fragment)?;
-        // Every device keeps its counter: its tag follows the scheme from its new page.
-        let devices: BTreeSet<Uuid> = fragment
+        // Every device keeps its counter: its tag follows the scheme from its new page; every wire its number's counter,
+        // where it is free on its new page (doc 08 §5.3).
+        let counted: BTreeSet<Uuid> = fragment
             .records
             .iter()
-            .filter(|r| r.get("$k").and_then(Value::as_str) == Some(Kind::Device.name()))
+            .filter(|r| {
+                let k = r.get("$k").and_then(Value::as_str);
+                k == Some(Kind::Device.name()) || k == Some(Kind::Connection.name())
+            })
             .filter_map(|r| r.get("id")?.as_str()?.parse().ok())
             .collect();
         let insertion = Insertion {
@@ -681,7 +687,7 @@ impl Command for CopyPages {
             ids: NewIds::Mint,
             adapt: &[],
             keep_frozen: true,
-            keep_counter: devices,
+            keep_counter: counted,
             keep_refs: BTreeSet::new(),
             keep_unplaced: false,
             folios: folios.as_ref(),

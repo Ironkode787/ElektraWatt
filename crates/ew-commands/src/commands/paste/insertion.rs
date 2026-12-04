@@ -82,7 +82,8 @@ pub(crate) struct Insertion<'f> {
     pub(crate) adapt: &'f [Id<()>],
     /// Whether frozen tags stay (a macro clears them when it is saved, unless marked keep).
     pub(crate) keep_frozen: bool,
-    /// The devices (source IDs) whose tag counter stays (set by a macro variable).
+    /// The devices (source IDs) whose tag counter stays (set by a macro variable), and the wires whose number the
+    /// program gave stays (a copy of pages: `wire_numbering` keeps it where it is free on the new page).
     pub(crate) keep_counter: BTreeSet<Uuid>,
     /// Project records a reference to which stays when the project holds them (the devices a macro's `device_ref`
     /// variables name); any other reference outside the fragment resolves as effect 3 says.
@@ -901,7 +902,14 @@ impl Insertion<'_> {
                         d.tag.frozen = None;
                     }
                 }
-                Record::Connection(c) => c.number = NumberSpec::Unassigned,
+                // A copy is a new wire with the next free number of its page (doc 08 §5.3), unless it keeps its counter.
+                Record::Connection(c)
+                    if !(self.keep_counter.contains(&old)
+                        && matches!(c.kind, ew_schema::ConnectionKind::Wire)
+                        && matches!(c.number, NumberSpec::Assigned(_))) =>
+                {
+                    c.number = NumberSpec::Unassigned;
+                }
                 // A representation on a page record of the fragment stands on a page of its source's kind, as the
                 // source holds it; one pasted onto the target page must suit that page.
                 Record::Representation(r) if !new_pages.contains_key(&r.page.as_uuid()) => {
