@@ -224,3 +224,87 @@ fn the_paste_names_the_wires_it_removes_on_the_old_page() {
     let said = format!("{left} wires on page 102 that ended at the moved devices are removed");
     assert!(notices.contains(&said), "{notices:?}");
 }
+
+/// The symbols of the devices `devices` on folio `folio`.
+fn reps_of(s: &Session, folio: &str, devices: &[Uuid]) -> Vec<Uuid> {
+    s.page_tables(folio)
+        .unwrap()
+        .reps
+        .iter()
+        .filter(|r| r.device.is_some_and(|d| devices.contains(&d)))
+        .map(|r| r.id)
+        .collect()
+}
+
+/// A wire cut and pasted is the same wire in another place and keeps its number's counter where that is free on the
+/// page it comes to; a copy pasted is a new wire and takes the next free number (doc 08 §5.3). The door's push buttons
+/// -102S2 and -102S1 and the wire between them, cut from 102 and pasted on a new page: the wire prints its counter
+/// there. Copied from the new page and pasted beside them: the copy's wire takes the page's next free number.
+#[test]
+fn a_cut_wire_keeps_its_counter_and_a_copy_takes_the_next_free() {
+    let mut s = common::sample();
+    let number = common::wire_between(&s, "-102S2 (door),12", "-102S1 (door),13");
+    let counter = number.rsplit_once('.').expect("<page>.<counter>").1.to_owned();
+    let after = page(&s, "104").to_string();
+    let receipt = common::run_cmd(
+        &mut s,
+        "page.create",
+        json!({"kind": "multi_line", "after": after}),
+    );
+    let new_page: Uuid = receipt
+        .outcome
+        .primary
+        .map(|(_, id)| id.as_uuid())
+        .expect("the new page");
+    let folio = s
+        .query()
+        .pages()
+        .get(Id::from_uuid(new_page))
+        .map(|p| ew_derive::folio_label(p))
+        .expect("its folio");
+    let buttons: Vec<Uuid> = ["-102S1", "-102S2"]
+        .iter()
+        .map(|t| s.resolve_reference(&format!("tag:{t}")).expect("the button"))
+        .collect();
+    let reps = reps_of(&s, "102", &buttons);
+    let fragment = cut(&mut s, &reps);
+    let at = fragment["anchor"].clone();
+    common::run_cmd(
+        &mut s,
+        "edit.paste",
+        json!({"page": new_page.to_string(), "at": at, "fragment": fragment}),
+    );
+    // The buttons take the new page's tags; the wire between them is the one wire there.
+    let on_page = |s: &Session| -> BTreeSet<String> {
+        s.wire_numbers()
+            .into_iter()
+            .map(|(_, n)| n)
+            .filter(|n| n.starts_with(&format!("{folio}.")))
+            .collect()
+    };
+    assert_eq!(
+        on_page(&s),
+        BTreeSet::from([format!("{folio}.{counter}")]),
+        "the cut wire keeps its counter on the page it comes to"
+    );
+    let reps = reps_of(&s, &folio, &buttons);
+    let copy = ew_api::window::parse_fragment(&s.copy_fragment(&reps).expect("copied").text)
+        .expect("the copy reads")
+        .params;
+    let anchor = &copy["anchor"];
+    let beside = json!([anchor[0].as_i64().expect("x") + 39_687_500, anchor[1].clone()]);
+    let before: BTreeSet<String> = s.wire_numbers().into_iter().map(|(_, n)| n).collect();
+    common::run_cmd(
+        &mut s,
+        "edit.paste",
+        json!({"page": new_page.to_string(), "at": beside, "fragment": copy}),
+    );
+    let now: BTreeSet<String> = s.wire_numbers().into_iter().map(|(_, n)| n).collect();
+    let new: Vec<&String> = now.difference(&before).collect();
+    let next = counter.parse::<u32>().expect("a counter") + 1;
+    assert_eq!(
+        new,
+        [&format!("{folio}.{next}")],
+        "the copy's wire takes the next free number"
+    );
+}
