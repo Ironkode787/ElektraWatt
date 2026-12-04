@@ -617,11 +617,15 @@ impl ShellModel {
             }
             PaletteRun::Object { record, target } => {
                 self.palette = None;
-                let out = self.dispatch("select.set", &json!({ "ids": [record] }));
-                match (out, target) {
-                    (Outcome::Done, Some(text)) => self.dispatch("nav.goto", &json!({ "text": text })),
-                    (out, _) => out,
+                // Its page first, then the selection, made on the page on show as a go-to's is: Properties shows
+                // what is selected there (selected first, on the page it was found from, Properties kept the page).
+                if let Some(text) = target {
+                    let out = self.dispatch("nav.goto", &json!({ "text": text }));
+                    if out != Outcome::Done {
+                        return out;
+                    }
                 }
+                self.dispatch("select.set", &json!({ "ids": [record] }))
             }
             PaletteRun::Rule(id) => {
                 self.palette = None;

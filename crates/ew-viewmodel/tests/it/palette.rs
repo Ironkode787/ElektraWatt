@@ -352,6 +352,23 @@ fn the_search_without_a_prefix_finds_strips_cables_and_devices_by_tag() {
     shell.shutdown();
 }
 
+/// A device found by the search on another page: its page shows with it selected, and Properties shows it, as a click
+/// on it would (a purchaser found -104E1 from page 102, saw it selected, and Properties kept page 104).
+#[test]
+fn a_device_found_on_another_page_is_what_properties_shows() {
+    let tmp = Tmp::new("pal-props");
+    let mut shell = tmp.sample_in(Mode::Gui, false, "102");
+    let entries = query(&mut shell, "-104E1");
+    let at = entries.iter().position(|e| e.label == "-104E1").expect("-104E1");
+    shell.select_palette_entry(at);
+    assert_eq!(shell.run_palette_selection(), Outcome::Done);
+    assert_eq!(shell.current_folio(), Some("104"));
+    assert_eq!(shell.selection().items.len(), 1);
+    let title = shell.properties().sheet().expect("a sheet").header.title.clone();
+    assert_eq!(title, "-104E1");
+    shell.shutdown();
+}
+
 #[test]
 fn forms_open_prefilled_run_with_enter_and_a_path_parameter_is_disabled() {
     let tmp = Tmp::new("pal-pl6");

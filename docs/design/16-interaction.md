@@ -267,7 +267,9 @@ blue outline (#0072B2). The live region says `<n> selected`. Not built: the rich
 restoring the selection.
 Ctrl+A in a navigator's table marks every row of the filtered table; on the canvas (Edit ▸ Select all)
 it selects every object the page shown draws, as a band around the whole page would. A device or a function selected
-by its tag (the command search, `select.set tag:`) is outlined where the page draws it. The canvas's status field and
+by its tag (the command search, `select.set tag:`) is outlined where the page draws it. The command search shows the
+found thing's page first and selects it there, as every go-to selects on the page it shows, so Properties shows what
+is selected (Properties shows the selection made on the page on show). The canvas's status field and
 HUD count a selection only when part of it is drawn on the page shown: a page chosen in the page list (its page
 record) or a device selected by its tag with nothing drawn there is not counted, and the HUD offers no Delete for it;
 the live region and the page list's Delete keep the whole selection.
