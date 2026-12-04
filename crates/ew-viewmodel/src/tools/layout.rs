@@ -237,6 +237,28 @@ pub(crate) fn nudge_stop(items: &[RailItem], own: &RailItem, length: i128, targe
     }
 }
 
+/// What keeps `own` from standing with its left edge at `left` on its rail (a position typed in Properties, which
+/// `layout.move` in mode free took to the nearest place that fits): the nearest neighbour it would touch closer than
+/// their minimum gap (`Some(Some(placement))`), the rail end (`Some(None)`), or nothing (`None`).
+pub(crate) fn blocker_at(items: &[RailItem], own: &RailItem, length: i128, left: i128) -> Option<Option<Uuid>> {
+    let right = left + own.width();
+    let near = items
+        .iter()
+        .filter(|i| i.placement != own.placement)
+        .filter(|i| {
+            if i.s0 >= left {
+                i.s0 < right + min_gap(own, i)
+            } else {
+                i.s1 + min_gap(i, own) > left
+            }
+        })
+        .min_by_key(|i| (i.s0 - left).abs());
+    if let Some(n) = near {
+        return Some(n.placement.map(|p| p.as_uuid()));
+    }
+    (left < start_gap(own) || right > length - end_gap(own)).then_some(None)
+}
+
 /// A resolution's boxes in sheet nm (the overlay draws them without the page).
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct SheetGeom {

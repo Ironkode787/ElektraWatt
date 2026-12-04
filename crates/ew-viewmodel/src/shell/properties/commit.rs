@@ -448,6 +448,16 @@ impl ShellModel {
             .then(|| self.panel_tables()?.placement(target).map(|p| p.tag.clone()))
             .flatten();
         let stale_before = self.stale_ways();
+        // A position typed for a placement on a rail goes to the nearest place that fits: what it became is said.
+        let typed = (cmd.name == "layout.move" && row.path == "derived.position")
+            .then(|| {
+                let s = cmd.params["pose"]["t"][0].as_i64()?;
+                let panel = self.panel_tables()?;
+                let before = panel.placement(target)?.clone();
+                before.carrier?;
+                Some((panel, before, i128::from(s)))
+            })
+            .flatten();
         let pending = PendingEdit {
             row: row.key.clone(),
             kind: section.kind.clone(),
@@ -470,6 +480,12 @@ impl ShellModel {
         {
             let said = strings::format(key!("toast-layout-moved"), &[&tag]);
             self.say_stale_ways(stale_before, Some(said));
+        }
+        if out == Outcome::Done
+            && let Some((panel, before, s)) = typed
+            && let Some(said) = self.typed_position_said(&panel, &before, s)
+        {
+            self.notify(said, true);
         }
         out
     }

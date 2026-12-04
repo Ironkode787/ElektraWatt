@@ -1475,3 +1475,38 @@ fn give_it_a_size_on_a_second_parts_row_opens_that_part() {
     assert_eq!(open[0].params["part"], json!(format!("id:{handle}")));
     shell.shutdown();
 }
+
+/// A Position typed in Properties that the rail cannot give is answered in the words of the arrows: -101G1 typed at
+/// 150 mm, where -101F1 stands, says what blocked it and where it stands; a free place typed is taken as typed, without
+/// a word. A hole's X and Y go where they are typed or are refused in words (`layout.feature.edit`).
+#[test]
+fn a_typed_position_that_cannot_be_says_where_it_went() {
+    let tmp = Tmp::new("layout-typed-position");
+    let mut shell = writable(&tmp);
+    select_placement(&mut shell, "-101G1");
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "placement/derived.position", "value": "150"}),
+    );
+    let at = rail_poses(&shell, "Rail 1")
+        .into_iter()
+        .find(|(t, ..)| t == "-101G1")
+        .map(|(_, s, _)| s)
+        .expect("-101G1 on rail 1");
+    assert_eq!(
+        common::toast(&shell),
+        format!("Blocked by -101F1: -101G1 stands at {at} mm.")
+    );
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "placement/derived.position", "value": "260"}),
+    );
+    assert_eq!(
+        rail_poses(&shell, "Rail 1").last(),
+        Some(&("-101G1".to_owned(), 260.0, 0))
+    );
+    assert!(!common::toast(&shell).contains("stands at 260"), "{}", common::toast(&shell));
+    shell.shutdown();
+}

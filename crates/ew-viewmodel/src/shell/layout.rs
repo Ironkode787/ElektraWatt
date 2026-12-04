@@ -1099,6 +1099,37 @@ fn legend_columns() -> Value {
         .collect()
 }
 
+impl ShellModel {
+    /// What a position typed in Properties for the placement `before` on a rail became, the page's tables `panel` as
+    /// they stood before it (`layout.move` in mode free goes to the nearest place that fits): in the words of a stopped
+    /// nudge, with where it stands now ("Blocked by -101G1: -201X1 stands at 328.2 mm."); `None` where it stands at
+    /// `typed`, the clip point typed.
+    pub(super) fn typed_position_said(
+        &self,
+        panel: &PanelTables,
+        before: &PanelPlacement,
+        typed: i128,
+    ) -> Option<String> {
+        let now = i128::from(self.panel_tables()?.placement(before.id)?.pose.0);
+        if now == typed {
+            return None;
+        }
+        let rail = panel.carrier(before.carrier?)?;
+        let own = rail
+            .items
+            .iter()
+            .find(|i| i.placement.is_some_and(|x| x.as_uuid() == before.id))?;
+        let why = match crate::tools::layout::blocker_at(&rail.items, own, rail.length?, typed - before.clip) {
+            Some(by) => blocked_text(panel, by),
+            None => strings::text(key!("layout-no-room")).to_owned(),
+        };
+        Some(strings::format(
+            key!("layout-typed-moved"),
+            &[&why, &before.tag, &ew_api::output::mm_words(now, panel.decimal_comma)],
+        ))
+    }
+}
+
 /// The words of a stopped nudge: "Blocked by -102F2" for a neighbour's placement, "At the rail end" for the end.
 fn blocked_text(panel: &PanelTables, by: Option<Uuid>) -> String {
     match by.and_then(|p| panel.placement(p)) {

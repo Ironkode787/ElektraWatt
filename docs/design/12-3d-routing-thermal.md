@@ -727,7 +727,10 @@ are the Connections table (§8.8, §12.5): neither is a panel of its own.
 - Keyboard placement (NFR-A11Y-01): Tab cycles placements in `carrier_order`, arrows move by snap step, Enter opens
   the property grid. The live region announces "-102F1, MCB, rail R1 at 158 mm, no findings" (NFR-A11Y-02; with
   -102G1's clip point at s = 96 mm as in §2.3, clip points at the part centres, no lateral clearance, a 70 mm PSU
-  and two 18 mm MCBs, all widths *(unverified)*).
+  and two 18 mm MCBs, all widths *(unverified)*). An arrow that cannot move a placement says why ("Blocked by
+  -101G1", "At the rail end"); a Position typed in Properties that the rail cannot give goes to the nearest place
+  that fits and says so in the same words ("Blocked by -101F1: -101G1 stands at 198.2 mm."). A hole's X and Y are
+  taken as typed or refused in words.
 - GPU-less hosts (NFR-PLAT-03): 3D runs on DX12 WARP or a software Vulkan adapter where one exists, with LOD1 or
   boxes only and frames rendered on demand; otherwise the 3D canvas is disabled with an explanation. The 2D panel
   pages stay fully available on the CPU renderer.
