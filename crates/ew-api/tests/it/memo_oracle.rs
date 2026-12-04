@@ -667,8 +667,8 @@ fn oracle_finds_no_mismatch_over_every_state() {
 
 /// The full oracle of the deep run: the same states, with every memoised read at every depth re-run cold. Four
 /// shards, so that they run side by side: its time grows with every family the store memoises, and two shards
-/// came to the ten minutes the runner allows once the workshop's lists joined (a shard replays the states before
-/// its own without checking them).
+/// came to the ten minutes the runner allows the long tests once the workshop's lists joined (a shard replays the
+/// states before its own without checking them). The shards have a limit of their own in `.config/nextest.toml`.
 #[test]
 #[ignore = "deep run: the oracle on every read, the first quarter of the states"]
 fn oracle_on_every_read_over_the_states_shard_1_of_4() {
