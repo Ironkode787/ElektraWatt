@@ -156,6 +156,9 @@ pub struct PartSheet {
     /// groups the sheet shows, [`PartSheet::shows`]) and what Ready for reads, as the person changes the draft.
     pub(crate) read: Part,
     pub(crate) manufacturer: (LibRef, Vec<Value>),
+    /// The names of the pins the PLC form gave when it last read: those it may take back when its channels change
+    /// ([`PartSheet::pins_follow_plc`]); every other pin is the person's.
+    pub(crate) formed: Vec<String>,
 }
 
 /// The members of a bus interface row, in the form's order (`parts.field`'s `bus.<row>.<member>`): the declaration's
@@ -990,6 +993,9 @@ impl Session {
                 .map(crate::part_plc::rows_of)
                 .unwrap_or_else(crate::part_plc::PlcRows::new_part),
             cable: crate::part_cable::rows_of_part(p),
+            formed: (p.sections.plc.as_ref())
+                .map(crate::part_plc::section_pins)
+                .unwrap_or_default(),
             drawn_with: None,
             drawn_faces: drawn_faces(q, copy, p),
             fndef: None,
@@ -1049,6 +1055,7 @@ impl Session {
                 return Err(PartDraftError::Refused(key!("error-part-field")));
             };
             *slot = text.to_owned();
+            draft.pins_follow_plc();
             draft
                 .messages
                 .retain(|x| crate::part_plc::plc_field(&x.field).is_none());

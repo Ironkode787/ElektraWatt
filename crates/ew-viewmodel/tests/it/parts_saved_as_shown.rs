@@ -39,8 +39,8 @@ fn pages(s: &mut ShellModel, folio: u32) {
     );
 }
 
-/// What On the schematic shows of the open sheet: its box's pins or its pieces, the pins that are his to name with
-/// what they carry, and the sizes of its pictures on the schematic and on a bus page.
+/// What On the schematic shows of the open sheet: its box's pins or its pieces, every pin with what it carries (a
+/// card's channels' and its own beside them), and the sizes of its pictures on the schematic and on a bus page.
 #[derive(Debug, PartialEq)]
 struct Shown {
     as_box: bool,
@@ -57,10 +57,8 @@ fn shown(s: &ShellModel) -> Shown {
         .and_then(|p| p.sheet.as_ref())
         .expect("a sheet open")
         .sheet;
-    // The pins of a box are his to name; a piece's are in its row, a card's come from its channels.
-    let own_pins = sheet.drawn_as_box() && !sheet.drawn_as_pieces();
     Shown {
-        as_box: own_pins,
+        as_box: sheet.drawn_as_box() && !sheet.drawn_as_pieces(),
         as_pieces: sheet.drawn_as_pieces(),
         pieces: sheet
             .pieces
@@ -70,7 +68,6 @@ fn shown(s: &ShellModel) -> Shown {
         pins: sheet
             .pins
             .iter()
-            .filter(|_| own_pins)
             .map(|p| (p.name.clone(), p.role.clone()))
             .collect(),
         schematic: s.part_schematic(sheet, None).map(|(_, (w, h))| (w.0, h.0)),
@@ -171,6 +168,12 @@ fn pieces(s: &mut ShellModel, number: &str) {
     }
 }
 
+/// A PLC input card with a pin of its own beside its channels': PE, which the role never drops.
+fn card_with_pe(s: &mut ShellModel, number: &str) {
+    card(s, number);
+    done(s, "part.pin", json!({"add": true, "name": "PE"}));
+}
+
 /// A PLC input card of four channels with its supply pins.
 fn card(s: &mut ShellModel, number: &str) {
     done(s, "parts.new", json!({"start": "module"}));
@@ -215,10 +218,11 @@ type Make = fn(&mut ShellModel, &str);
 fn every_way_a_part_is_drawn_is_saved_as_shown_and_placed() {
     let tmp = Tmp::new("parts-saved-as-shown");
     let mut s = project(&tmp);
-    let ways: [(&str, Make); 4] = [
+    let ways: [(&str, Make); 5] = [
         ("BOX", a_box),
         ("PCS", pieces),
         ("CARD", card),
+        ("CARDPE", card_with_pe),
         ("SYM", drawn_with_a_symbol),
     ];
     let mut folio = 101;

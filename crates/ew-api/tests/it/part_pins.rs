@@ -205,3 +205,79 @@ fn connection_points_are_grouped_as_the_part_is_drawn() {
     let kinds: Vec<(ConnOf, usize)> = groups(&card).into_iter().map(|(of, _, n)| (of, n)).collect();
     assert_eq!(kinds, [(ConnOf::Channels, 4), (ConnOf::Supply, 2)]);
 }
+
+/// The pins' table as (pin, what it carries, its values from the first cross-section on).
+fn pin_rows(d: &PartSheet) -> Vec<(String, String, Vec<String>)> {
+    let table = d.table("cp_pattern").expect("the pins' table");
+    let at = |m: &str| table.columns.iter().position(|(c, _)| *c == m).expect(m);
+    let cells = [at("csa_min"), at("csa_max"), at("max_conductors")];
+    table
+        .keys
+        .iter()
+        .zip(&table.rows)
+        .map(|(k, row)| {
+            let role = d
+                .pins
+                .iter()
+                .find(|p| p.name == *k)
+                .map(|p| p.role.clone())
+                .unwrap_or_default();
+            (k.clone(), role, cells.iter().map(|c| row[*c].clone()).collect())
+        })
+        .collect()
+}
+
+/// A remote I/O head as a parts librarian typed it: a box with its own pins L+, M and PE and what each carries, their
+/// clamps, a network socket of two ports, then a station of sixteen inputs with L+ and M as its supply. The sheet
+/// shows before Save the pins Save writes (PE its own, not a channel), Save keeps every pin a person gave with what it
+/// carries and its clamp values and adds the channels' pins, and the part opened again reads as the sheet did.
+#[test]
+fn a_station_with_pins_of_its_own_keeps_them_and_their_clamps_on_save() {
+    let tmp = ew_testdir::Tmp::new("part-pins-station");
+    let mut s = project(&tmp.0);
+    let mut d = sheet(&s, "box", "RIO-16");
+    for (name, role) in [("L+", "l_plus"), ("M", "m"), ("PE", "pe")] {
+        let idx = d.add_pin(Some(name));
+        d.set_pin(idx, None, Some(role)).expect(name);
+    }
+    d.add_bus_row();
+    for (f, v) in [
+        ("bus.0.interface", "X1"),
+        ("bus.0.bus", "profinet"),
+        ("bus.0.role", "device"),
+        ("bus.0.ports", "2"),
+    ] {
+        set(&s, &mut d, f, v);
+    }
+    for row in 0..3 {
+        for (m, v) in [("csa_min", "0.14"), ("csa_max", "1.5"), ("max_conductors", "1")] {
+            set(&s, &mut d, &format!("cp_pattern[{row}].{m}"), v);
+        }
+    }
+    for (f, v) in [
+        ("plc.role", "station"),
+        ("plc.kind", "di"),
+        ("plc.count", "16"),
+        ("plc.pin_of", "{n+1}"),
+        ("plc.l_plus", "L+"),
+        ("plc.m", "M"),
+    ] {
+        set(&s, &mut d, f, v);
+    }
+    let before = pin_rows(&d);
+    let names: Vec<&str> = before.iter().map(|(n, ..)| n.as_str()).collect();
+    for name in ["1", "16", "L+", "M", "PE"] {
+        assert!(names.contains(&name), "{name} before Save: {names:?}");
+    }
+    let pe = before.iter().find(|(n, ..)| n == "PE").expect("PE");
+    assert_eq!((pe.1.as_str(), pe.2.as_slice()), ("pe", &["0.14", "1.5", "1"].map(String::from)[..]));
+    assert!(
+        groups(&d).iter().all(|(of, pins, _)| *of != ConnOf::Channels || !pins.contains("PE")),
+        "PE is no channel: {:?}",
+        groups(&d)
+    );
+    let made = s.new_part_command(&d).expect("the head saves");
+    run(&mut s, &made.command);
+    let opened = s.part_draft(copy_of(&s, "RIO-16")).expect("its sheet");
+    assert_eq!(pin_rows(&opened), before, "the part reads as the sheet showed it");
+}

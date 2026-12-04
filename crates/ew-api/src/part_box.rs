@@ -330,30 +330,57 @@ impl PartSheet {
         u16::try_from(at).unwrap_or(0)
     }
 
-    /// The pins a device of the part is drawn with: a PLC card's as its form gives them while every field of it reads
-    /// (Save makes the same pins of the form, so its box is pictured before Save as after it), else the sheet's.
-    fn drawn_pins(&self) -> Vec<PinRow> {
-        let formed = matches!(self.pins_from(), Some(PinsFrom::Channels))
-            .then(|| crate::part_plc::check_plc(&self.plc).is_empty())
-            .filter(|reads| *reads)
-            .and_then(|_| crate::part_plc::plc_section(&self.plc))
-            .map(|(_, cps)| cps)
-            .filter(|cps| !cps.is_empty());
-        match formed {
-            Some(cps) => cps
-                .iter()
-                .map(|cp| PinRow {
-                    idx: cp.idx,
-                    name: cp.designation.as_str().to_owned(),
-                    role: cp
-                        .potential_role
-                        .as_ref()
-                        .map(crate::part_editor::stored_word)
-                        .unwrap_or_default(),
-                })
-                .collect(),
+    /// The pins a device of the part is drawn with, which Save writes: the sheet's, and of a PLC card or station also
+    /// every pin its form gives that the sheet does not hold yet ([`merged_pins`]); a pin a person gave is never
+    /// dropped by the role.
+    pub(crate) fn drawn_pins(&self) -> Vec<PinRow> {
+        match matches!(self.pins_from(), Some(PinsFrom::Channels))
+            .then(|| crate::part_plc::formed_pins(&self.plc))
+            .flatten()
+        {
+            Some(formed) => merged_pins(&self.pins, &formed),
             None => self.pins.clone(),
         }
+    }
+
+    /// Whether the pin named `name` is one the PLC form gives (a channel's or a supply pin), whose name and what it
+    /// carries are changed under PLC; any other pin of a card or a station is the person's, added, named and removed
+    /// with the pins.
+    pub fn given_by_form(&self, name: &str) -> bool {
+        self.formed.iter().any(|n| n == name)
+    }
+
+    /// The pins follow the PLC form (doc 07 §5.4) after a field of it changed, once it reads: a pin it gave when it last
+    /// read and gives no more goes, a pin it gives that the sheet lacks comes ([`merged_pins`]), and every other pin a
+    /// person gave stays with what it carries; the Connections table follows.
+    pub(crate) fn pins_follow_plc(&mut self) {
+        let Some(formed) = crate::part_plc::formed_pins(&self.plc) else {
+            return;
+        };
+        let gives = |n: &str| formed.iter().any(|c| c.designation.as_str() == n);
+        let before = std::mem::take(&mut self.formed);
+        // A pin the form names anew at the place of one it gave (L+ typed as 24V, X2:1 for 1) is that pin renamed: it
+        // keeps its index, so what is wired to it stays.
+        for (k, old) in before.iter().enumerate() {
+            let Some(new) = formed.get(k).map(|c| c.designation.as_str()) else {
+                continue;
+            };
+            if !gives(old) && !self.pins.iter().any(|p| p.name == new) {
+                if let Some(p) = self.pins.iter_mut().find(|p| p.name == *old) {
+                    new.clone_into(&mut p.name);
+                }
+                // Its row of Connections goes with its new name.
+                if let Some(t) = self.tables.iter_mut().find(|t| t.key.is_some()) {
+                    for k in t.keys.iter_mut().filter(|k| **k == *old) {
+                        new.clone_into(k);
+                    }
+                }
+            }
+        }
+        self.pins.retain(|p| !before.contains(&p.name) || gives(&p.name));
+        self.pins = merged_pins(&self.pins, &formed);
+        self.formed = formed.iter().map(|c| c.designation.as_str().to_owned()).collect();
+        self.pins_to_table();
     }
 
     fn pin_indices(&self) -> Vec<u16> {
@@ -554,6 +581,41 @@ impl PartSheet {
     }
 }
 
+/// The pins `held` (the sheet's) with the pins `formed` (a PLC form's channels' and supply pins): every pin the sheet
+/// holds in its order, with what the form gives it to carry where it carries nothing, then each pin the form gives
+/// that the sheet lacks with the next free index, in the form's order; so the pins stand in their indexes' order, as
+/// Save stores them.
+pub(crate) fn merged_pins(held: &[PinRow], formed: &[CpData]) -> Vec<PinRow> {
+    let carries = |cp: &CpData| {
+        cp.potential_role
+            .as_ref()
+            .map(crate::part_editor::stored_word)
+            .unwrap_or_default()
+    };
+    let mut out: Vec<PinRow> = held
+        .iter()
+        .map(|p| match formed.iter().find(|c| c.designation.as_str() == p.name) {
+            Some(cp) if p.role.is_empty() => PinRow {
+                role: carries(cp),
+                ..p.clone()
+            },
+            _ => p.clone(),
+        })
+        .collect();
+    let mut next = held.iter().map(|p| p.idx + 1).max().unwrap_or(0);
+    for cp in formed {
+        if !out.iter().any(|p| p.name == cp.designation.as_str()) {
+            out.push(PinRow {
+                idx: next,
+                name: cp.designation.as_str().to_owned(),
+                role: carries(cp),
+            });
+            next += 1;
+        }
+    }
+    out
+}
+
 /// The pins of a part as a draft's rows.
 pub(crate) fn pin_rows(part: &Part) -> Vec<PinRow> {
     part.cp_pattern
@@ -573,26 +635,24 @@ pub(crate) fn pin_rows(part: &Part) -> Vec<PinRow> {
 impl Session {
     /// The draft's pins and device box over the part `p`: the CP pattern with the rows' names and potentials (a kept
     /// pin keeps its other members), the main template entry drawing every pin (a part without a template gets the
-    /// black box as its main function), and the layout; where it is listed stays the person's. A part whose pins come
-    /// from its channels or interfaces ([`PartSheet::pins_from`]) keeps its pins and takes the layout; one drawn with a
-    /// symbol is left as it is.
+    /// black box as its main function), and the layout; where it is listed stays the person's. A PLC card's or
+    /// station's pins are the sheet's with those its form gives ([`PartSheet::drawn_pins`]): a pin a person gave
+    /// stays, with its clamp; one drawn with a symbol is left as it is.
     ///
     /// # Errors
     ///
     /// [`PartDraftError::Field`] on `pins` for a name that is no designation.
     pub(crate) fn apply_pins(&self, draft: &PartSheet, p: &mut Part) -> Result<(), PartDraftError> {
-        if draft.pins_from().is_some() {
-            if draft.places_pins() && draft.box_ != draft.original.box_ {
-                p.box_.clone_from(&draft.box_);
-            }
+        if draft.pins_from() == Some(PinsFrom::Symbol) {
             return Ok(());
         }
         let bad = |why: String| PartDraftError::Field(message("pins", key!("error-part-value"), &[&why]));
-        if draft.pins != pin_rows(&draft.original) {
+        let rows = draft.drawn_pins();
+        if rows != pin_rows(&draft.original) {
             // A kept pin keeps what the draft gave it besides its name and role (its clamp, from the Pins table).
             let current = p.cp_pattern.clone();
-            let mut pattern = Vec::with_capacity(draft.pins.len());
-            for row in &draft.pins {
+            let mut pattern = Vec::with_capacity(rows.len());
+            for row in &rows {
                 let designation = Ident::from_input(row.name.trim()).map_err(|e| bad(e.to_string()))?;
                 let role = (!row.role.is_empty())
                     .then(|| serde_json::from_value(serde_json::Value::String(row.role.clone())))

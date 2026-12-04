@@ -149,6 +149,7 @@ impl Session {
             own: false,
             users: 0,
             plc: crate::part_plc::PlcRows::new_part(),
+            formed: Vec::new(),
             cable: crate::part_cable::CableRows::new_cable(),
             drawn_with: None,
             drawn_faces: Vec::new(),
@@ -228,33 +229,17 @@ impl Session {
                 == held_plc
                     .clone()
                     .unwrap_or_else(crate::part_plc::PlcRows::new_part);
-        let before = held_plc.unwrap_or_default();
-        let pins_changed = !crate::part_plc::same_pins(&before, &draft.plc);
         let made = (!untouched)
             .then(|| crate::part_plc::plc_section(&draft.plc))
             .flatten();
         if !untouched && made.is_none() && draft.plc.role.trim().is_empty() {
             p.sections.plc = None;
         }
-        // The PLC section and its pins: a black-box main function over the pins, as the starter cards carry.
-        if let Some((mut section, cps)) = made {
+        // The PLC section; its pins are the sheet's with those its form gives, which `apply_pins` writes with a black-box
+        // main function over them where the part has none, as the starter cards carry.
+        if let Some((mut section, _)) = made {
             crate::part_plc::keep_unshown(&mut section, original.sections.plc.as_ref(), &draft.plc);
             p.sections.plc = Some(section);
-            if pins_changed
-                && !cps.is_empty()
-                && let Some(LibDocument::Fndef(def)) = starter_doc(ew_schema::starter::FN_BLACKBOX)
-            {
-                p.cp_pattern = ew_schema::KeyedList::from_vec(cps).map_err(|e| {
-                    PartDraftError::Field(message("plc.pin_of", key!("error-part-value"), &[&e.to_string()]))
-                })?;
-                p.function_template = vec![TemplateFn {
-                    fndef: fndef_ref(&def),
-                    main: true,
-                    cps: p.cp_pattern.iter().map(|c| c.idx).collect(),
-                    symbol: None,
-                    extra: Default::default(),
-                }];
-            }
         }
         // A part made for a symbol is drawn with it: its function definition is the main template entry.
         if p.function_template.is_empty()

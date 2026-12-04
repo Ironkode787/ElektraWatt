@@ -201,8 +201,12 @@ same pins after it.
   standard's numbers and has no clamps: the table's line names the lists and the checks that need them.
 - *Drawn as a box.* A table of its pins, a row each: Name, Carries, and for an arranged box the Edge and the distance
   from the corner; Add pin under it. The picture shows the box; Arrange… opens it as a drawing (§5.6). The pins of a
-  PLC card are its channels and its supply pins: they are named under PLC and shown here as cells that are not
-  typed into, with the way there. A network port's sockets are no pins of the box: they stand under Network ports
+  PLC card or station are its channels and its supply pins: they are named under PLC and shown here as cells that
+  are not typed into, with the way there. Its other pins (PE beside them) are the person's, a row each with Add pin, as
+  a box's: a role never drops a pin a person gave. The pins follow the PLC form as it is typed: a pin of a name the
+  part holds keeps its index, what it carries and its clamp values; a pin the form gave and gives no more goes; one
+  named anew in the place of one it gave (L+ typed as 24V) is that pin renamed, so what is wired to it stays. What the
+  sheet shows before Save is what Save writes. A network port's sockets are no pins of the box: they stand under Network ports
   (their bus symbol pictured "On a bus page", with Make my own from it…), and a line under the pins says so.
 - *A terminal* is its levels and their clamps: What it is (feed-through, protective earth), Levels (1, 2 or 3), and
   a grid with a row per level ordered top to bottom (`Level 1` upper deck, `Level 2` lower deck, `Level 3` bottom deck)
@@ -225,8 +229,8 @@ schematic names them, in its order and grouped as it groups them, so that the tw
   and a cell whose pins differ reads "mixed", greyed, which is never written;
 - then a row per piece, by its pins and what it is ("1/L1 – 2/T1 Contact, normally open", the dash where the piece
   joins them; "A1, A2 Coil"); a row per level of a terminal ("1 – 2 Level 1"); a row per pin of a box; for a PLC
-  card one row for its channels' pins and one for its supply pins. A value typed on a row is every pin's of that
-  row;
+  card one row for its channels' pins and one for its supply pins, and a row for each pin of its own. A value typed on
+  a row is every pin's of that row;
 - a row opens to its pins, each changed on its own.
 
 The rows are the pieces', not the values': what is typed never moves a pin to another row. While the part has no

@@ -431,13 +431,32 @@ fn slots_text(slots: &[u16]) -> String {
     out.join(", ")
 }
 
-/// Whether two forms give the same pins: the same role, channels, pin pattern and supply pins.
-pub(crate) fn same_pins(a: &PlcRows, b: &PlcRows) -> bool {
-    [
-        "role", "kind", "count", "kind2", "count2", "pin_of", "l_plus", "m",
-    ]
-    .iter()
-    .all(|m| a.text(m).trim() == b.text(m).trim())
+/// The pins the form gives, its channels' and its supply pins with what the supply carries, while every field of it
+/// reads (none where it gives none); `None` while a field does not read or there is no role.
+pub(crate) fn formed_pins(rows: &PlcRows) -> Option<Vec<CpData>> {
+    check_plc(rows)
+        .is_empty()
+        .then(|| plc_section(rows))
+        .flatten()
+        .map(|(_, cps)| cps)
+}
+
+/// The names of the pins a held PLC section gives: each channel's by its pin map, then its supply groups' (what the
+/// form of the part gave when it was saved).
+pub(crate) fn section_pins(s: &PlcSection) -> Vec<String> {
+    let mut out: Vec<String> = s
+        .pin_of
+        .as_ref()
+        .map(|pin_of| {
+            (0..s.channel_count())
+                .filter_map(|n| ew_derive::channel_pin(pin_of, n))
+                .collect()
+        })
+        .unwrap_or_default();
+    for g in &s.supply_groups {
+        out.extend([g.cps.l_plus.as_str().to_owned(), g.cps.m.as_str().to_owned()]);
+    }
+    out
 }
 
 /// Keeps in a section made from the form what the held section (`held`) has and the form does not show: the unbound

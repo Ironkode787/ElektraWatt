@@ -508,7 +508,17 @@ impl ShellModel {
                 || p.contains_key("remove")
                 || text("name").is_some()
                 || text("role").is_some();
-            if names || !draft.places_pins() {
+            // A card's or a station's own pins (PE beside its channels) are the person's: added, named and removed here.
+            let pin = index("pin").or_else(|| index("remove"));
+            let own = from == PinsFrom::Channels
+                && (p.get("add") == Some(&Value::Bool(true))
+                    || pin.is_some_and(|i| {
+                        draft
+                            .pins
+                            .iter()
+                            .any(|x| x.idx == i && !draft.given_by_form(&x.name))
+                    }));
+            if (names && !own) || !draft.places_pins() {
                 return Outcome::Failed {
                     message: from_words(from),
                 };
@@ -584,7 +594,12 @@ impl ShellModel {
             }
             result
         } else {
-            change(draft)
+            let result = change(draft);
+            // Ready for and the lacks follow the pins as they follow every other field.
+            if result.is_ok() {
+                self.sheet_changed();
+            }
+            result
         };
         if let (Ok(_), Some((typed, stands))) = (&result, taken.get()) {
             self.notes.push(crate::notifications::Note::new(

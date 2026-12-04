@@ -1941,8 +1941,14 @@ fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, events: &mut V
             events.push(Event::Action("parts.draw", json!({ "what": "box" })));
         }
     });
+    // A card's or a station's pins: those of its channels and its supply listed with where they come from, then the
+    // person's own (PE beside them) as a box's pins, added, named and removed here.
+    let channels = d.pins_from() == Some(PinsFrom::Channels);
     if let Some(from) = d.pins_from() {
-        let names: Vec<&str> = d.pins.iter().map(|p| p.name.as_str()).collect();
+        let names: Vec<&str> = (d.pins.iter())
+            .filter(|p| !channels || d.given_by_form(&p.name))
+            .map(|p| p.name.as_str())
+            .collect();
         ui.add(
             egui::Label::new(crate::components::small_secondary(
                 &t,
@@ -1958,11 +1964,13 @@ fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, events: &mut V
                 egui::Label::new(RichText::new(names.join(", ")).color(t.text_secondary.color32())).wrap(),
             );
         }
-        return;
+        if !channels {
+            return;
+        }
     }
     let mut roles = vec![String::new()];
     roles.extend(pin_roles());
-    for pin in &d.pins {
+    for pin in d.pins.iter().filter(|p| !channels || !d.given_by_form(&p.name)) {
         ui.push_id(("part-pin", pin.idx), |ui| {
             ui.horizontal(|ui| {
                 let mut name = pin.name.clone();

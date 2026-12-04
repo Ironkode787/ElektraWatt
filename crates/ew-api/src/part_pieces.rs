@@ -419,9 +419,13 @@ impl PartSheet {
                 group(ConnOf::Piece(p.what.clone()), names);
             }
         } else if self.pins_from() == Some(PinsFrom::Channels) {
+            // A pin of the channels or the supply of the form; any other a person gave stands alone, as a box's does.
             let supply = self.plc.supply_pins();
-            let (power, channels): (Vec<&String>, Vec<&String>) =
-                table.keys.iter().partition(|k| supply.contains(&k.as_str()));
+            let channel_pins: Vec<String> = (self.plc.pins().unwrap_or_default().into_iter())
+                .map(|(_, pin)| pin)
+                .collect();
+            let power: Vec<&String> = table.keys.iter().filter(|k| supply.contains(&k.as_str())).collect();
+            let channels: Vec<&String> = table.keys.iter().filter(|k| channel_pins.contains(*k)).collect();
             group(
                 ConnOf::Channels,
                 channels.iter().map(|k| (k.as_str(), false)).collect(),
