@@ -252,7 +252,12 @@ the others (a power's W, a current's A, a voltage's V, a mass's g); a number typ
 technical value also with k, M or m before it (7.5 kW is 7500 W), and a value of another unit is refused at its field
 in words that name the unit. **Listed under** is the person's: while it is empty it shows, greyed, where the part is
 listed (its main function's category, where the browser and the part dialog file a part that names none), and Save
-writes only what he types there. **Goes with it** holds what the part brings (Comes with)
+writes only what he types there. Where a part is listed is one rule (`ew_schema::listed_under`: what was typed, else
+the category of the function definition of its main template entry, the first where none is marked main), read alike
+by the part dialog's category filter for the project's parts and the libraries' (the libraries' index holds each
+part's answer, refreshed whenever a library's items change), the device browser's grouping and search words, and the
+letter a device or a station takes from its part. What reads the typed value itself: the sheet's field, the parts
+table export and the catalogue import, which carry what was written. **Goes with it** holds what the part brings (Comes with)
 and the forms it is also sold in (Also sold as), §2.5; a part of kind wire, ferrule or marker is refused there as
 something another part comes with: the consumables count it. **About** shows where the part came from, when it was last
 changed, where it is listed, and Also stored: what a file brought that the program does not ask for.

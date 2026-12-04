@@ -667,7 +667,12 @@ fn catalogue_part(
     library: Option<(Uuid, Uuid)>,
     page: &Page,
 ) -> Option<CataloguePart> {
-    let mut main_category = None;
+    // Where the part is listed (`ew_schema::listed_under`): its own category, else its main function's.
+    let listed = part.listed_under(|r| match library {
+        Some(_) => fndef_of(q, r),
+        None => q.fndefs().get(fndef_copy(r)).cloned(),
+    }
+    .map(|d| d.item.category.clone()));
     let functions = part
         .function_template
         .iter()
@@ -678,9 +683,6 @@ fn catalogue_part(
                 Some(_) => fndef_of(q, &t.fndef),
                 None => q.fndefs().get(def_id).cloned(),
             };
-            if t.main && main_category.is_none() {
-                main_category = def.as_ref().map(|d| d.item.category.clone());
-            }
             // A black box on its own FnDef (the supply's, which declares its source outputs) is drawn by the black
             // box frame, whatever FnDef the frame's symbol names (read from the starter while not embedded).
             let read = def.clone().or_else(|| fndef_of(q, &t.fndef));
@@ -776,14 +778,12 @@ fn catalogue_part(
         })
         .collect();
     let mut words = ml_texts(&part.description);
-    if let Some((a, b, c)) = &part.category {
+    // A part is found by the words of where it is listed, and lettered there.
+    if let Some((a, b, c)) = &listed {
         words.extend([a, b, c].map(|w| w.as_str().to_owned()));
     }
-    // A part that names no category of its own is listed, and lettered, as its main function is.
-    let letter = part
-        .category
+    let letter = listed
         .as_ref()
-        .or(main_category.as_ref())
         .and_then(|(category, group, _)| {
             set?.mapping(category.as_str(), Some(group.as_str()))
                 .map(|m| m.letter().as_str().to_owned())
@@ -823,10 +823,8 @@ fn catalogue_part(
         functions,
         words,
         letter,
-        category: part
-            .category
+        category: listed
             .as_ref()
-            .or(main_category.as_ref())
             .map(|(c, _, _)| c.as_str().to_owned())
             .or_else(|| kind_group(part).map(str::to_owned))
             .unwrap_or_default(),

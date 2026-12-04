@@ -162,7 +162,7 @@ pub use library::{
     RectPrim, RepType, Rgb, RowTemplate, RowTemplates, SheetSpec, SheetTransform, ShrinkSpec, Side,
     SlotFallback, SlotKind, Stroke, SwitchPos, SymbolCp, SymbolDef, TableStyle, TemplateFn, TextPrim,
     TextSlot, ValueSet, ValveModel, ValvePath, ValveSection, VarBinding, VarDef, VarType, WrapPolicy,
-    is_plain_semver, next_by_last_number, next_minor, next_patch, semver_core,
+    is_plain_semver, listed_under, next_by_last_number, next_minor, next_patch, semver_core,
 };
 pub use list_area::ListArea;
 pub use medium::{FluidSettings, LineKindTube, LineTagScheme, Medium, MediumDef};

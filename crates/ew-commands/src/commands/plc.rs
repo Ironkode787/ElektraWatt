@@ -1215,24 +1215,20 @@ impl AddModule {
 }
 
 /// The letter of a new station of `part`, as a device placed from the part on a page takes it: the one the project's
-/// identifier set gives the part's category (K for a valve terminal's bus node under EN 81346-2:2009), else its main
-/// function's, else `A`.
+/// identifier set gives where the part is listed (`ew_schema::listed_under`: its own category, else its main
+/// function's; K for a valve terminal's bus node under EN 81346-2:2009), else `A`.
 fn station_letter(tx: &TxBuilder<'_>, part: &ew_schema::Part) -> Result<Ident, CmdError> {
     let q = ew_derive::Q::new(tx.base_model());
     let letter = ew_rds::IdentifierSet::by_key(&q.profile().identifier_set).and_then(|set| {
-        let main = || {
-            let t = part.function_template.iter().find(|t| t.main)?;
-            let def = tx.get::<LibCopy<ew_schema::FnDef>>(ew_ids::v5::lib_copy_id(
-                t.fndef.library.as_uuid(),
-                t.fndef.item.as_uuid(),
-            ))?;
-            let (category, group, _) = &def.item.category;
-            set.mapping(category.as_str(), Some(group.as_str()))
-        };
-        part.category
-            .as_ref()
-            .and_then(|(category, group, _)| set.mapping(category.as_str(), Some(group.as_str())))
-            .or_else(main)
+        let listed = part.listed_under(|r| {
+            tx.get::<LibCopy<ew_schema::FnDef>>(ew_ids::v5::lib_copy_id(
+                r.library.as_uuid(),
+                r.item.as_uuid(),
+            ))
+            .map(|def| def.item.category.clone())
+        })?;
+        let (category, group, _) = &listed;
+        set.mapping(category.as_str(), Some(group.as_str()))
             .map(|m| m.letter().as_str().to_owned())
     });
     let letter = letter.as_deref().unwrap_or("A");

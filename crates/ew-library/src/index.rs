@@ -32,16 +32,18 @@ use crate::tiers::Tier;
 pub const INDEX_FILE: &str = "library-index-v1.sqlite";
 
 /// The schema version (`PRAGMA user_version`); 2: a part's `descr` holds its description's JSON, its languages
-/// apart, the full-text table every language.
-const SCHEMA_VERSION: i64 = 2;
+/// apart, the full-text table every language; 3: a part's `category` is where it is listed (`ew_schema::listed_under`:
+/// its own, else its main function's), `own_category` what was typed, an FnDef's `cat2` its third level. An index of
+/// an earlier version is deleted and built anew at its first open, so no earlier answer stays.
+const SCHEMA_VERSION: i64 = 3;
 
 const SCHEMA: &str = "
 CREATE TABLE library(lib TEXT PRIMARY KEY, generation INTEGER NOT NULL, path TEXT NOT NULL);
 CREATE TABLE file(lib TEXT NOT NULL, path TEXT NOT NULL, sha256 BLOB NOT NULL, PRIMARY KEY(lib, path));
 CREATE TABLE part(id INTEGER PRIMARY KEY, lib TEXT NOT NULL, item TEXT NOT NULL, version TEXT NOT NULL,
   sha256 BLOB NOT NULL, file TEXT NOT NULL, mfr_lib TEXT NOT NULL, mfr_item TEXT NOT NULL, mfr_fallback TEXT NOT NULL,
-  pn TEXT NOT NULL, pn_norm TEXT NOT NULL, type TEXT, kind TEXT NOT NULL, category TEXT NOT NULL, quality INTEGER,
-  status TEXT NOT NULL, licence TEXT, descr TEXT NOT NULL);
+  pn TEXT NOT NULL, pn_norm TEXT NOT NULL, type TEXT, kind TEXT NOT NULL, category TEXT NOT NULL,
+  own_category TEXT NOT NULL, quality INTEGER, status TEXT NOT NULL, licence TEXT, descr TEXT NOT NULL);
 CREATE UNIQUE INDEX part_lib_item ON part(lib, item);
 CREATE INDEX part_lib_file ON part(lib, file);
 CREATE INDEX part_pn_norm ON part(pn_norm);
@@ -53,7 +55,7 @@ CREATE TABLE part_fn(part INTEGER NOT NULL, fn_idx INTEGER NOT NULL, fndef_lib T
 CREATE INDEX part_fn_part ON part_fn(part);
 CREATE TABLE item(id INTEGER PRIMARY KEY, lib TEXT NOT NULL, item TEXT NOT NULL, kind TEXT NOT NULL,
   version TEXT NOT NULL, sha256 BLOB NOT NULL, file TEXT NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL,
-  status TEXT NOT NULL, licence TEXT, cat0 TEXT, cat1 TEXT, contact TEXT);
+  status TEXT NOT NULL, licence TEXT, cat0 TEXT, cat1 TEXT, cat2 TEXT, contact TEXT);
 CREATE UNIQUE INDEX item_kind_lib_item ON item(kind, lib, item);
 CREATE INDEX item_lib_file ON item(lib, file);
 CREATE VIRTUAL TABLE item_text USING fts5(key, name, keywords, aliases,
@@ -235,6 +237,8 @@ impl Index {
             if gone {
                 let tx = self.conn.transaction()?;
                 delete_library(&tx, &lib)?;
+                // A function definition of the library gone no longer lists another library's part.
+                refresh_listed(&tx)?;
                 tx.commit()?;
             }
         }
@@ -313,6 +317,7 @@ impl Index {
                 }
             }
         }
+        refresh_listed(&tx)?;
         tx.execute("DELETE FROM file WHERE lib = ?1", [&l])?;
         for (p, h) in files {
             tx.execute(
@@ -868,6 +873,57 @@ fn delete_library(tx: &Transaction<'_>, lib: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// Sets every part's `category` to where it is listed (`ew_schema::listed_under`): what was typed, else the category of
+/// its main template entry's function definition as the index holds it, whichever library that is in. Run in every
+/// transaction that changes the index's libraries, so a part's answer follows a function definition indexed later,
+/// changed or gone.
+fn refresh_listed(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    let mut template: BTreeMap<i64, Vec<(bool, (String, String))>> = BTreeMap::new();
+    {
+        let mut stmt = tx.prepare("SELECT part, main, fndef_lib, fndef_item FROM part_fn ORDER BY part, fn_idx")?;
+        for r in stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, bool>(1)?, r.get(2)?, r.get(3)?)))? {
+            let (part, main, lib, item) = r?;
+            template.entry(part).or_default().push((main, (lib, item)));
+        }
+    }
+    let parts: Vec<(i64, String, String)> = {
+        let mut stmt = tx.prepare("SELECT id, own_category, category FROM part")?;
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?
+    };
+    let mut fndef = tx.prepare(
+        "SELECT cat0, cat1, cat2 FROM item WHERE kind = 'fndef' AND lib = ?1 AND item = ?2 AND cat0 IS NOT NULL",
+    )?;
+    for (id, own, was) in parts {
+        let entries = template.remove(&id).unwrap_or_default();
+        let listed = ew_schema::listed_under(
+            Some(own).filter(|o| !o.is_empty()),
+            entries,
+            |(lib, item): (String, String)| {
+                fndef
+                    .query_row(params![lib, item], |r| {
+                        let levels: Vec<String> = [0, 1, 2]
+                            .into_iter()
+                            .map(|i| r.get::<_, Option<String>>(i))
+                            .collect::<rusqlite::Result<Vec<_>>>()?
+                            .into_iter()
+                            .flatten()
+                            .collect();
+                        Ok(levels.join("\u{1F}"))
+                    })
+                    .optional()
+                    .ok()
+                    .flatten()
+            },
+        )
+        .unwrap_or_default();
+        if listed != was {
+            tx.execute("UPDATE part SET category = ?1 WHERE id = ?2", params![listed, id])?;
+        }
+    }
+    Ok(())
+}
+
 fn copy_hash(doc: &LibDocument) -> Vec<u8> {
     ew_format::library_copy_hash(doc).map_or_else(Vec::new, |h| h.to_vec())
 }
@@ -906,7 +962,7 @@ fn insert_item(tx: &Transaction<'_>, lib: &str, file: &str, e: &Entry) -> Result
         .cloned()
         .unwrap_or(Value::from("released"));
     let licence = str_at(&item_value, &["meta", "licence"]);
-    let (cat0, cat1, contact) = if kind == Kind::Fndef {
+    let (cat0, cat1, cat2, contact) = if kind == Kind::Fndef {
         let cat = item_value.get("category");
         let level = |i: usize| {
             cat.and_then(|c| c.get(i))
@@ -916,14 +972,15 @@ fn insert_item(tx: &Transaction<'_>, lib: &str, file: &str, e: &Entry) -> Result
         (
             level(0),
             level(1),
+            level(2),
             item_value.get("contact_kind").map(ToString::to_string),
         )
     } else {
-        (None, None, None)
+        (None, None, None, None)
     };
     tx.execute(
-        "INSERT INTO item(lib, item, kind, version, sha256, file, key, name, status, licence, cat0, cat1, contact)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+        "INSERT INTO item(lib, item, kind, version, sha256, file, key, name, status, licence, cat0, cat1, cat2, contact)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
          ON CONFLICT(kind, lib, item) DO NOTHING",
         params![
             lib,
@@ -938,6 +995,7 @@ fn insert_item(tx: &Transaction<'_>, lib: &str, file: &str, e: &Entry) -> Result
             licence,
             cat0,
             cat1,
+            cat2,
             contact
         ],
     )
@@ -980,7 +1038,8 @@ fn insert_part(
     // The part's row keeps the languages apart, which a reader picks from; the full text searches every one.
     let descr = texts(&description);
     let descr_json = description.to_string();
-    let category = part
+    // What was typed; where the part is listed follows when every library's items are in (`refresh_listed`).
+    let own_category = part
         .category
         .as_ref()
         .map(|(a, b, c)| format!("{}\u{1F}{}\u{1F}{}", a.as_str(), b.as_str(), c.as_str()))
@@ -988,8 +1047,8 @@ fn insert_part(
     let keywords = part.search_keywords();
     tx.execute(
         "INSERT INTO part(lib, item, version, sha256, file, mfr_lib, mfr_item, mfr_fallback, pn, pn_norm, type, kind,
-                          category, quality, status, licence, descr)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL, ?14, ?15, ?16)
+                          category, own_category, quality, status, licence, descr)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13, NULL, ?14, ?15, ?16)
          ON CONFLICT(lib, item) DO NOTHING",
         params![
             lib,
@@ -1004,7 +1063,7 @@ fn insert_part(
             pn_norm(&pn),
             type_designation,
             json_text(&part.kind),
-            category,
+            own_category,
             json_text(&part.meta.status),
             part.meta.licence,
             descr_json

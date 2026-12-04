@@ -1269,3 +1269,67 @@ fn a_wires_part_row_takes_a_kept_part_by_its_number() {
     assert!(text.contains("EX-WR-1"), "the wire takes his part: {text}");
     s.shutdown();
 }
+
+/// Where a part of My parts is listed is one rule (doc 07 §5.4, `ew_schema::listed_under`): a coil drawn as its piece,
+/// made with no project open and saved with Listed under empty, is found under its coil's category in a project's part
+/// dialog (from the libraries' index, the project holds no copy), as the sheet proposes it; with a category typed it is
+/// found there instead, and no longer under the proposal.
+#[test]
+fn a_part_of_my_parts_is_found_where_it_is_listed() {
+    let tmp = Tmp::new("listed-under-mine");
+    let mut s = tmp.empty_shell(Mode::Gui);
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    fill(
+        &mut s,
+        &[
+            ("manufacturer", "Example"),
+            ("part_number", "OWN-K-9"),
+            ("+pieces", ""),
+            ("pieces[0].what", "ew.fn.coil"),
+            ("pieces[0].pins", "A1, A2"),
+        ],
+    );
+    let proposed = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .and_then(|o| o.proposed_category.clone())
+        .expect("its coil's category proposed");
+    done(&mut s, "parts.save", json!({}));
+    assert_eq!(open(&s).1, Lives::Mine);
+    done(&mut s, "parts.back", json!({}));
+    let dir = tmp.sample_copy();
+    common::copy_dir(std::path::Path::new(common::SAMPLE), &dir);
+    done(&mut s, "file.open", json!({"dir": dir.to_string_lossy()}));
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    let found_under = |s: &mut ShellModel, category: &str| {
+        let _ = s.dispatch("parts.back", &json!({}));
+        done(s, "select.set", json!({"refs": ["tag:-102S1"]}));
+        done(s, "part.choose", json!({}));
+        done(
+            s,
+            "part.search",
+            json!({"text": "OWN-K-9", "category": category, "view": "all"}),
+        );
+        let Some(Dialog::PartChoose(c)) = s.dialog() else {
+            panic!("the part dialog")
+        };
+        let found = c.offers.iter().any(|o| o.part_number == "OWN-K-9");
+        done(s, "ui.dismiss", json!({}));
+        found
+    };
+    let first = proposed.split('/').next().expect("a first level").to_owned();
+    assert!(found_under(&mut s, &first), "found under {proposed}");
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.find", json!({"text": "OWN-K-9", "scope": "mine"}));
+    let (library, item) = s
+        .parts_place()
+        .and_then(|p| p.found.iter().find(|f| f.offer.part_number == "OWN-K-9"))
+        .and_then(|f| f.offer.item)
+        .expect("OWN-K-9 in My parts");
+    done(&mut s, "parts.open", json!({"part": format!("lib:{library}/{item}")}));
+    fill(&mut s, &[("category", "Contactor/Power/Main")]);
+    done(&mut s, "parts.save", json!({}));
+    assert!(found_under(&mut s, "Contactor"), "found where it is typed");
+    assert!(!found_under(&mut s, &first), "no longer under {proposed}");
+}

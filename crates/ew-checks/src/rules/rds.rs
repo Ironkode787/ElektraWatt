@@ -361,15 +361,19 @@ impl Rule for LetterAgainstFunction {
         let Some(def) = q.functions().get(f).and_then(|f| q.fndefs().get(f.def)) else {
             return Vec::new();
         };
-        // The part's category where it has one, as the device browser files and letters it: a contactor's main
-        // function is its coil (Relay), its part switches power. A black box keeps its function's: an
+        // Where the part is listed (`ew_schema::listed_under`), as the device browser files and letters it: a
+        // contactor's main function is its coil (Relay), its part switches power. A black box keeps its function's: an
         // imported element's tag was drawn before any part said what it is.
         let black_box = def.item.contact_kind == ew_schema::ContactKind::BlackBox;
         let part = (!black_box).then(|| ew_derive::main_part(q, device)).flatten();
-        let (category, group, _) = part
-            .as_ref()
-            .and_then(|p| p.item.category.as_ref())
-            .unwrap_or(&def.item.category);
+        let listed = part.as_ref().and_then(|p| {
+            p.item.listed_under(|r| {
+                q.fndefs()
+                    .get(ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid()))
+                    .map(|d| d.item.category.clone())
+            })
+        });
+        let (category, group, _) = listed.as_ref().unwrap_or(&def.item.category);
         // The generic `Assembly/BlackBox` and `Assembly/Overview` definitions say nothing about what the device does.
         if category.as_str() == "Assembly" {
             return Vec::new();
