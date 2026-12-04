@@ -95,6 +95,16 @@ fn the_save_dialogs_answer_replaces_an_existing_file_through_a_job() {
     }
     let files = platform.opened_files.borrow().clone();
     assert_eq!(files, [pdf.clone(), pdf.clone()]);
+    // Where the system has no program for the file's kind, the banner names the file and says so.
+    *platform.open_fails.borrow_mut() = Some(ew_ui::app::OpenFailure::NoProgram);
+    h.get_all_by_label("Open").next().unwrap().click();
+    settle(&mut h);
+    let banner = h.state().shell().banner().unwrap_or_default().to_owned();
+    assert!(
+        banner.starts_with("out.pdf was not opened: no program on this computer opens a file of its kind."),
+        "{banner}"
+    );
+    *platform.open_fails.borrow_mut() = None;
     assert!(
         platform.opened.borrow().is_empty(),
         "{:?}",

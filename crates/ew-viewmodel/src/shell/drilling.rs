@@ -208,7 +208,7 @@ impl ShellModel {
             .or_else(|| files.first())
             .map(|f| dir.join(&f.name))
             .unwrap_or_else(|| dir.clone());
-        self.notify_written(text, "edit", first, dir);
+        self.notify_written(text, "edit", (first, files.len()), dir);
         Outcome::Done
     }
 }

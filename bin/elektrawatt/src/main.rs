@@ -263,8 +263,11 @@ impl Platform for RfdPlatform {
     }
 
     /// An exported file by its path, through the system's one opener (`ew_print::open_with_system`), no shell.
-    fn open_file(&mut self, file: &Path) -> bool {
-        ew_print::open_with_system(file.as_os_str()).is_ok()
+    fn open_file(&mut self, file: &Path) -> Result<(), ew_ui::app::OpenFailure> {
+        ew_print::open_with_system(file.as_os_str()).map_err(|e| match e {
+            ew_print::PrintError::NoProgram => ew_ui::app::OpenFailure::NoProgram,
+            _ => ew_ui::app::OpenFailure::Other,
+        })
     }
 
     /// A second process of this program with the project's directory, as `elektrawatt <project>` starts; no shell. Two

@@ -271,6 +271,8 @@ note-said-again = { $p0 } ({ $p1 }×)
 
 # The jobs, the notifications and the recovery dialog.
 toast-open = Open
+# Open of an export that wrote several files: $p0 the file it opens.
+toast-open-file = Open { $p0 }
 toast-export-cancelled = Export cancelled; no file written.
 toast-export-failed = Export failed: { $p0 }; check that the folder is writable and the file is not open in another program.
 toast-export-internal = Export failed: an internal error.

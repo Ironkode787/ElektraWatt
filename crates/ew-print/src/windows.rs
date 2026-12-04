@@ -793,8 +793,8 @@ impl Drop for Dc {
 /// application through the system's wide open call (`ShellExecuteW` with the `open` verb): it takes every character
 /// of a path, outside the code page too, and keeps an address's anchor. No shell, no command line. COM is initialised
 /// on the calling thread for it, as the call asks; a thread that has COM in the other apartment already keeps it. The
-/// error names the call's answer.
-pub(crate) fn shell_open(target: &std::ffi::OsStr) -> Result<(), String> {
+/// error is the call's answer, its error code.
+pub(crate) fn shell_open(target: &std::ffi::OsStr) -> Result<(), usize> {
     let _com = Com::init().ok();
     let wide = shell_open_target(target);
     // SAFETY: `wide` is a NUL-terminated UTF-16 string that outlives the call, the verb a static wide literal; no owner
@@ -811,11 +811,7 @@ pub(crate) fn shell_open(target: &std::ffi::OsStr) -> Result<(), String> {
     };
     // The call answers a value greater than 32 when it opened the target, else an error code.
     let code = answer.0 as usize;
-    if code > 32 {
-        Ok(())
-    } else {
-        Err(format!("ShellExecuteW answered {code}"))
-    }
+    if code > 32 { Ok(()) } else { Err(code) }
 }
 
 /// The one string [`shell_open`] hands the open call: `target`'s every character in UTF-16, NUL-terminated, with

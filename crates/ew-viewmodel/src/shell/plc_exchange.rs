@@ -536,7 +536,7 @@ impl ShellModel {
                 .parent()
                 .map(std::path::Path::to_path_buf)
                 .unwrap_or_default();
-            self.notify_written(text, "edit", path, folder);
+            self.notify_written(text, "edit", (path, 1), folder);
         }
         out
     }

@@ -27,7 +27,9 @@ prompt-save-as-title = Choose a new, empty directory
 prompt-export-title = Export PDF
 prompt-pdf-name = project.pdf
 dialog-apply = Apply
-open-failed = The system could not open the file.
+# $p0 the file's (or the folder's) name.
+open-failed = The system could not open { $p0 }. Show in folder finds it.
+open-failed-no-program = { $p0 } was not opened: no program on this computer opens a file of its kind. Show in folder finds it, for the program that reads it.
 dialog-save-workspace = Save layout
 save-workspace-title = Save layout as
 save-workspace-hint = Workspace name

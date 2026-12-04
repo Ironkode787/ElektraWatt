@@ -124,11 +124,21 @@ impl App {
         ctx.request_repaint_after(Duration::from_millis(100));
     }
 
-    /// Open PDF: the written file in the system's viewer; a banner when it could not be opened.
+    /// Open: a written file in the system's program for its kind, a folder in its file manager; where it could not be
+    /// opened, a banner that names the file and why: no program on this computer opens its kind, else that the system
+    /// could not open it.
     pub(super) fn open_results(&mut self) {
         while let Some(file) = self.shell.take_open_request() {
-            if !self.platform.open_file(&file) {
-                self.shell.show_banner(strings::text(key!("open-failed")));
+            if let Err(why) = self.platform.open_file(&file) {
+                let name = file.file_name().map_or_else(
+                    || file.display().to_string(),
+                    |n| n.to_string_lossy().into_owned(),
+                );
+                let key = match why {
+                    crate::app::OpenFailure::NoProgram => key!("open-failed-no-program"),
+                    crate::app::OpenFailure::Other => key!("open-failed"),
+                };
+                self.shell.show_banner(&strings::format(key, &[&name]));
             }
         }
     }

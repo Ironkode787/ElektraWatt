@@ -168,6 +168,8 @@ pub enum PrintError {
         /// The system's reason; empty when it gave none.
         reason: String,
     },
+    /// The system has no program that opens a file of this kind ([`open_with_system`] on Windows).
+    NoProgram,
 }
 
 /// The most characters of a program's error output a [`PrintError::Failed`] keeps.
@@ -201,6 +203,7 @@ impl fmt::Display for PrintError {
             PrintError::Portal { reason } => write!(f, "the system print dialog could not be used: {reason}"),
             PrintError::Windows { what, reason } if reason.is_empty() => write!(f, "{what}"),
             PrintError::Windows { what, reason } => write!(f, "{what}: {reason}"),
+            PrintError::NoProgram => write!(f, "no program on this system opens a file of this kind"),
         }
     }
 }
@@ -343,13 +346,18 @@ impl fmt::Debug for Chain {
 ///
 /// # Errors
 ///
-/// The opener could not be started, or (on Windows) it answered that it opened nothing, in words.
+/// [`PrintError::NoProgram`] where (on Windows) no program opens a file of its kind; else the opener could not be
+/// started, or (on Windows) it answered that it opened nothing, in words.
 pub fn open_with_system(target: &std::ffi::OsStr) -> Result<(), PrintError> {
     #[cfg(windows)]
     {
-        windows::shell_open(target).map_err(|reason| PrintError::Spawn {
-            program: "ShellExecuteW".to_owned(),
-            reason,
+        windows::shell_open(target).map_err(|code| match code {
+            // SE_ERR_NOASSOC and SE_ERR_ASSOCINCOMPLETE: no program is set for the file's kind.
+            27 | 31 => PrintError::NoProgram,
+            _ => PrintError::Spawn {
+                program: "ShellExecuteW".to_owned(),
+                reason: format!("ShellExecuteW answered {code}"),
+            },
         })
     }
     #[cfg(not(windows))]

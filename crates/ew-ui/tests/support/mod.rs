@@ -65,6 +65,8 @@ pub struct Scripted {
     pub opened: Rc<RefCell<Vec<String>>>,
     /// The written files the frame asked the system's file opener to open.
     pub opened_files: Rc<RefCell<Vec<PathBuf>>>,
+    /// What the system's file opener answers: opened (`None`), or why not.
+    pub open_fails: Rc<RefCell<Option<ew_ui::app::OpenFailure>>>,
     /// The projects the frame asked to open in a second window of the program.
     pub opened_windows: Rc<RefCell<Vec<PathBuf>>>,
 }
@@ -80,9 +82,12 @@ impl Platform for Scripted {
         true
     }
 
-    fn open_file(&mut self, file: &std::path::Path) -> bool {
+    fn open_file(&mut self, file: &std::path::Path) -> Result<(), ew_ui::app::OpenFailure> {
         self.opened_files.borrow_mut().push(file.to_path_buf());
-        true
+        match *self.open_fails.borrow() {
+            Some(why) => Err(why),
+            None => Ok(()),
+        }
     }
 
     fn open_window(&mut self, project: &std::path::Path) -> bool {

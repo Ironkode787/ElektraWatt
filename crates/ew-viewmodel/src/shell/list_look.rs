@@ -253,7 +253,7 @@ impl ShellModel {
         self.notify_written(
             strings::format(key!("toast-list-written"), &[&name]),
             "edit",
-            path,
+            (path, 1),
             folder,
         );
         Outcome::Done

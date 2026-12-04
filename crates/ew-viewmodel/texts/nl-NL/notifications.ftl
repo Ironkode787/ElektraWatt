@@ -233,6 +233,7 @@ toast-close = Sluiten
 # Een toast die opnieuw zegt wat de zichtbare toast van zijn sleutel zegt, met het aantal keren op rij.
 note-said-again = { $p0 } ({ $p1 }×)
 toast-open = Openen
+toast-open-file = { $p0 } openen
 toast-export-cancelled = Export geannuleerd; geen bestand geschreven.
 toast-export-failed = Exporteren mislukt: { $p0 }; controleer of de map beschrijfbaar is en het bestand niet in een ander programma open is.
 toast-export-internal = Exporteren mislukt: een interne fout.

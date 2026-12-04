@@ -698,7 +698,7 @@ impl ShellModel {
         };
         // Open and Show in folder, as every export that writes a file offers them.
         let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
-        self.notify_written(text, "export", path, folder);
+        self.notify_written(text, "export", (path, 1), folder);
         Outcome::Done
     }
 

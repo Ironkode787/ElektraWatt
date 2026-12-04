@@ -90,6 +90,15 @@ pub(crate) enum Event {
     DisabledClick(&'static str, serde_json::Value),
 }
 
+/// Why the system did not open a written file or folder ([`Platform::open_file`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum OpenFailure {
+    /// No program on this system opens a file of its kind.
+    NoProgram,
+    /// The system could not open it, for another reason.
+    Other,
+}
+
 /// What a file dialog came back with.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Pick {
@@ -168,10 +177,14 @@ pub trait Platform {
         None
     }
 
-    /// Opens a written file (an exported PDF or table) in the system's default application for its type, by its path;
-    /// `false` when it could not be opened.
-    fn open_file(&mut self, _file: &std::path::Path) -> bool {
-        false
+    /// Opens a written file (an exported PDF or table) or a folder in the system's default application for its type, by
+    /// its path; why not where it could not be opened.
+    ///
+    /// # Errors
+    ///
+    /// [`OpenFailure`]: no program opens a file of its kind, or the system could not open it.
+    fn open_file(&mut self, _file: &std::path::Path) -> Result<(), OpenFailure> {
+        Err(OpenFailure::Other)
     }
 
     /// Opens the project directory `project` in a second window of the program (a tutorial's practice project, while

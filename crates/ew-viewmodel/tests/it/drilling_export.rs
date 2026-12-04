@@ -77,6 +77,9 @@ fn drilling_is_greyed_without_holes_and_writes_the_door_s_drawings() {
     );
     // Open (the template) beside Show in folder, as every export's toast offers them.
     assert_eq!(toast.actions(), ["open", "show_folder"]);
+    // Of the two files, Open says which it opens: the template.
+    let open = toast.label("open");
+    assert!(open.starts_with("Open ") && open.ends_with(".pdf"), "{open}");
     let names: Vec<String> = std::fs::read_dir(&dir)
         .expect("the folder is made")
         .filter_map(|e| e.ok()?.file_name().into_string().ok())

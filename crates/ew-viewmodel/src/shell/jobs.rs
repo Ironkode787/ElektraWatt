@@ -368,11 +368,18 @@ impl ShellModel {
         self.notes.push(Note::new("edit", text).offering([undo, go_to]));
     }
 
-    /// Shows `text` as a toast of key `key` for files an export wrote to `folder`: Open, which opens `file` (the one a
-    /// person looks at first) with the system's program, and Show in folder ([`written_offers`]).
-    pub(super) fn notify_written(&mut self, text: String, key: &'static str, file: PathBuf, folder: PathBuf) {
+    /// Shows `text` as a toast of key `key` for the `files` an export wrote to `folder`: Open, which opens `file` (the one
+    /// a person looks at first) with the system's program, named where the export wrote several, and Show in folder
+    /// ([`written_offers`]).
+    pub(super) fn notify_written(
+        &mut self,
+        text: String,
+        key: &'static str,
+        (file, files): (PathBuf, usize),
+        folder: PathBuf,
+    ) {
         self.notes
-            .push(Note::new(key, text).offering(written_offers(file, Some(folder))));
+            .push(Note::new(key, text).offering(written_offers(file, Some(folder), files > 1)));
     }
 
     /// Shows `text` as a toast of key `key` with Show in folder, which opens `folder` in the system's file manager.
@@ -996,7 +1003,7 @@ impl ShellModel {
                     ),
                 };
                 // A file's toast shows its folder too; a DXF set's Open opens its folder already.
-                let offers = written_offers(entry.path.clone(), (!dxf).then_some(folder));
+                let offers = written_offers(entry.path.clone(), (!dxf).then_some(folder), false);
                 (
                     JobStatus::Done {
                         pages: (!table).then_some(done.pages),
@@ -1281,15 +1288,15 @@ impl ShellModel {
 }
 
 /// What the toast of a file an export wrote offers, the one rule of every export (PDF, DXF, a list's file, the
-/// package, the drawings for drilling, the label files): Open, which opens `file` with the system's program, and Show
-/// in folder, which opens `folder` in the file manager (`None` where Open opens a folder already, a DXF set's).
-pub(super) fn written_offers(file: PathBuf, folder: Option<PathBuf>) -> [Option<Offer>; 2] {
-    let open = Offer::new(
-        "open",
-        strings::text(key!("toast-open")).to_owned(),
-        Validity::Always,
-        Run::Open(file),
-    );
+/// package, the drawings for drilling, the label files): Open, which opens `file` with the system's program (`named`,
+/// of an export of several files: "Open Door-template.pdf", so that it says which of them it opens), and Show in folder,
+/// which opens `folder` in the file manager (`None` where Open opens a folder already, a DXF set's).
+pub(super) fn written_offers(file: PathBuf, folder: Option<PathBuf>, named: bool) -> [Option<Offer>; 2] {
+    let label = match file.file_name().filter(|_| named) {
+        Some(name) => strings::format(key!("toast-open-file"), &[&name.to_string_lossy()]),
+        None => strings::text(key!("toast-open")).to_owned(),
+    };
+    let open = Offer::new("open", label, Validity::Always, Run::Open(file));
     let show = folder.map(|f| {
         Offer::new(
             "show_folder",

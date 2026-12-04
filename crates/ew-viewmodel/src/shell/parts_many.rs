@@ -610,7 +610,7 @@ impl ShellModel {
             .map(std::path::Path::to_path_buf)
             .unwrap_or_default();
         let text = strings::format_counted(said, sheets.len(), &[&name]);
-        self.notify_written(text, "edit", path, folder);
+        self.notify_written(text, "edit", (path, 1), folder);
         Outcome::Done
     }
 }
