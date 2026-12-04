@@ -21,7 +21,7 @@ use ew_viewmodel::ew_api::output::DrawingFonts;
 use ew_viewmodel::ew_api::output::print::{Paper, PrintSet};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::print::{PrintBuild, PrintDialog, PrintRange};
+use ew_viewmodel::shell::print::{PageChoice, PrintBuild, PrintDialog, PrintRange};
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
@@ -150,6 +150,37 @@ fn set(events: &mut Vec<Event>, params: Value) {
     events.push(Event::Action("print.set", params));
 }
 
+/// Export PDF's body: the Range of Print… ([`range`]), the one choice of pages of both dialogs; its changes go to
+/// `export_pdf.set`.
+pub(crate) fn export_body(ui: &mut Ui, choice: &PageChoice, events: &mut Vec<Event>) {
+    let t = theme::current(ui.ctx());
+    ui.spacing_mut().item_spacing.y = t.space_3;
+    let label_width = t.size_dialog_label.min(ui.available_width() / 2.0).floor() - t.space_6;
+    range(ui, label_width, choice, "export_pdf.set", events);
+}
+
+/// The Range row of a choice of pages, Print…'s and Export PDF's: a radio button per range the choice offers (the
+/// selected pages only while some are), the Sections check list and the Pages field under theirs; each change is
+/// `action` with that option.
+fn range(ui: &mut Ui, label_width: f32, choice: &PageChoice, action: &'static str, events: &mut Vec<Event>) {
+    let t = theme::current(ui.ctx());
+    // The radio buttons are named by their own words; the row's label names the group.
+    row(ui, label_width, strings::text(key!("print-range")), |ui, _| {
+        ui.spacing_mut().item_spacing.y = t.space_2;
+        for r in choice.ranges() {
+            let radio = ui.radio(choice.range == r, strings::text(r.label_key()));
+            if radio.clicked() && choice.range != r {
+                events.push(Event::Action(action, json!({ "range": r.word() })));
+            }
+            match r {
+                PrintRange::Sections => sections(ui, choice, action, events),
+                PrintRange::Pages => pages_field(ui, choice, action, events),
+                PrintRange::All | PrintRange::Current | PrintRange::Selected => {}
+            }
+        }
+    });
+}
+
 /// One form row: the label in the label column (`size.dialog.label`, then `space.3`), then `field`.
 fn row<R>(ui: &mut Ui, label_width: f32, label: &str, field: impl FnOnce(&mut Ui, egui::Id) -> R) -> R {
     let t = theme::current(ui.ctx());
@@ -177,21 +208,7 @@ fn options(ui: &mut Ui, d: &PrintDialog, events: &mut Vec<Event>) {
     ui.spacing_mut().item_spacing.y = t.space_3;
     // The label column of doc 16a §6.12, at most half the column (a narrower column keeps its fields).
     let label_width = t.size_dialog_label.min(ui.available_width() / 2.0).floor() - t.space_6;
-    // The radio buttons are named by their own words; the row's label names the group.
-    row(ui, label_width, strings::text(key!("print-range")), |ui, _| {
-        ui.spacing_mut().item_spacing.y = t.space_2;
-        for range in PrintRange::ALL {
-            let r = ui.radio(d.range == range, strings::text(range.label_key()));
-            if r.clicked() && d.range != range {
-                set(events, json!({ "range": range.word() }));
-            }
-            match range {
-                PrintRange::Sections => sections(ui, d, events),
-                PrintRange::Pages => pages_field(ui, d, events),
-                PrintRange::All | PrintRange::Current => {}
-            }
-        }
-    });
+    range(ui, label_width, &d.choice, "print.set", events);
     row(
         ui,
         label_width,
@@ -233,7 +250,7 @@ fn options(ui: &mut Ui, d: &PrintDialog, events: &mut Vec<Event>) {
 }
 
 /// The Sections check list under its radio button, enabled under Sections.
-fn sections(ui: &mut Ui, d: &PrintDialog, events: &mut Vec<Event>) {
+fn sections(ui: &mut Ui, d: &PageChoice, action: &'static str, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());
     let reason = d.sections_reason();
     let enabled = reason.is_none();
@@ -251,7 +268,7 @@ fn sections(ui: &mut Ui, d: &PrintDialog, events: &mut Vec<Event>) {
                     .filter(|o| if o.number == s.number { ticked } else { o.ticked })
                     .map(|o| o.number.to_string())
                     .collect();
-                set(events, json!({ "sections": numbers.join(",") }));
+                events.push(Event::Action(action, json!({ "sections": numbers.join(",") })));
             }
         }
     };
@@ -269,7 +286,7 @@ fn sections(ui: &mut Ui, d: &PrintDialog, events: &mut Vec<Event>) {
 }
 
 /// The Pages field under its radio button, enabled under Pages, its refusal under it.
-fn pages_field(ui: &mut Ui, d: &PrintDialog, events: &mut Vec<Event>) {
+fn pages_field(ui: &mut Ui, d: &PageChoice, action: &'static str, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());
     let enabled = d.pages_reason().is_none();
     ui.indent("print-pages", |ui| {
@@ -287,7 +304,7 @@ fn pages_field(ui: &mut Ui, d: &PrintDialog, events: &mut Vec<Event>) {
         let name = strings::text(key!("print-range-pages")).to_owned();
         edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, enabled, &name));
         if text != d.pages {
-            set(events, json!({ "pages": text }));
+            events.push(Event::Action(action, json!({ "pages": text })));
         }
         // A refused text is shown once, here, in doc 16a §6.1's Error state: the field's boundary in
         // `color.error` and the sentence under it after the error icon.

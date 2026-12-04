@@ -216,6 +216,8 @@ fn the_replace_rule_and_the_marker() {
 fn the_window_path_asks_the_save_dialog_whose_answer_carries_replace() {
     let tmp = Tmp::new("jb4-window");
     let mut s = small(&tmp, Mode::Gui);
+    // The choice of pages first; its Export… asks for the file.
+    done(&mut s, "file.export_pdf", json!({}));
     done(&mut s, "file.export_pdf", json!({}));
     let prompt = s.take_prompt().expect("the save dialog");
     assert_eq!(prompt.action, "file.export_pdf");
@@ -774,4 +776,67 @@ fn jobs_wait_chooses_the_newest_job_no_step_waited_for_whatever_the_polls_took()
         assert!(s.wait_jobs().is_empty(), "polled: {polled}");
         s.shutdown();
     }
+}
+
+/// Export PDF asks which pages, as Print… does (FR-OUT-001): in the window it opens the Range first, the whole project
+/// by default; the pages marked in the Pages navigator are offered as the selected pages; Export… carries the choice
+/// to the save dialog's answer, and the PDF holds those pages only. A script names its pages as `--pages` does.
+#[test]
+fn export_pdf_asks_which_pages() {
+    use ew_viewmodel::shell::Dialog;
+    use ew_viewmodel::shell::print::PrintRange;
+    let tmp = Tmp::new("export-pages");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    done(&mut s, "navigator.show", json!({"kind": "pages"}));
+    for folio in ["101", "102"] {
+        let key = {
+            let rows = s.page_rows();
+            s.navigator_rows()
+                .into_iter()
+                .find(|r| matches!(r.kind, ew_viewmodel::navigator::RowKind::Page(i) if rows[i].folio == folio))
+                .map(|r| r.key)
+                .expect("the page's row")
+        };
+        done(&mut s, "pages.row", json!({ "key": key }));
+        done(&mut s, "navigator.mark", json!({"kind": "pages"}));
+    }
+    done(&mut s, "file.export_pdf", json!({}));
+    assert!(s.take_prompt().is_none(), "the pages first, then the file");
+    let Some(Dialog::ExportPdf(choice)) = s.dialog() else {
+        panic!("Export PDF's choice of pages")
+    };
+    assert_eq!(choice.range, PrintRange::All, "the whole project by default");
+    assert!(choice.ranges().contains(&PrintRange::Selected));
+    assert_eq!(choice.selected, ["101", "102"]);
+    done(&mut s, "export_pdf.set", json!({"range": "selected"}));
+    let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("the dialog"), &s);
+    let ew_viewmodel::dialogs::DialogAnswer::Action(action, params) = spec.primary.answer.clone() else {
+        panic!("Export…")
+    };
+    assert_eq!(spec.primary.label, "Export\u{2026}");
+    done(&mut s, action, params);
+    assert!(s.dialog().is_none(), "the dialog closes for the save dialog");
+    let prompt = s.take_prompt().expect("the save dialog");
+    let target = tmp.0.join("two.pdf");
+    let mut answer = prompt.params.as_object().cloned().unwrap_or_default();
+    answer.insert("path".to_owned(), json!(path_text(&target)));
+    answer.insert("wait".to_owned(), json!(true));
+    let wakes = job_wakes(&mut s);
+    done(&mut s, prompt.action, serde_json::Value::Object(answer));
+    poll_until(&mut s, &wakes, |s| s.jobs().running() == 0);
+    let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(toast.starts_with("Exported two.pdf: 2 drawing pages,"), "{toast}");
+    s.shutdown();
+
+    // A script names its pages.
+    let mut h = tmp.sample_in(Mode::Headless, true, "101");
+    let one = tmp.0.join("one.pdf");
+    done(
+        &mut h,
+        "file.export_pdf",
+        json!({"path": path_text(&one), "range": "pages", "pages": "102"}),
+    );
+    let toast = h.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(toast.starts_with("Exported one.pdf: 1 drawing page,"), "{toast}");
+    h.shutdown();
 }

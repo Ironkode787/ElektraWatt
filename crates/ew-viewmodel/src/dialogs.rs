@@ -317,6 +317,7 @@ pub fn spec(dialog: &Dialog, model: &ShellModel) -> DialogSpec {
         // Print… the Primary (Enter), Open in PDF viewer and Cancel; both print
         // buttons disabled, with the reason, until the set is built.
         Dialog::Print(_) => print_spec(model),
+        Dialog::ExportPdf(c) => export_pdf_spec(c),
         // Recover, Open read-only (also Escape), Discard… apart; after a failed recovery Open read-only leads.
         Dialog::Recovery {
             name,
@@ -1068,6 +1069,23 @@ fn print_spec(model: &ShellModel) -> DialogSpec {
         secondary: vec![viewer, cancel()],
         form: true,
         ..small(strings::text(key!("print-title")).to_owned(), Vec::new(), print)
+    }
+}
+
+/// Export PDF: the choice of pages ([`crate::shell::print::PageChoice`]), with Export… (the export of the pages
+/// chosen, which asks for the file; disabled while none is) and Cancel.
+fn export_pdf_spec(c: &crate::shell::print::PageChoice) -> DialogSpec {
+    let mut export = DialogButton::new(
+        key!("export-pdf-button"),
+        DialogAnswer::Action("file.export_pdf", c.params()),
+    );
+    if c.selection().is_none() {
+        export.disabled = Some(strings::text(key!("reason-print-no-pages")).to_owned());
+    }
+    DialogSpec {
+        secondary: vec![cancel()],
+        form: true,
+        ..small(strings::text(key!("prompt-export-title")).to_owned(), Vec::new(), export)
     }
 }
 

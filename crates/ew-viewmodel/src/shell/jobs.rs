@@ -651,15 +651,43 @@ impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
     // The PDF export
 
-    /// `file.export_pdf {path?, replace?, wait?}`: the export as a job writing `path` through its hidden sibling.
+    /// `file.export_pdf {path?, range?, sections?, pages?, replace?, wait?}`: the export as a job writing `path` through
+    /// its hidden sibling, of the pages the range chooses (Print…'s Range, [`super::print::PageChoice`]; absent: the
+    /// whole project). In the window, without a path and a range, it asks which pages first ([`Dialog::ExportPdf`]),
+    /// whose Export… asks for the file. Refused in words: no page chosen.
     pub(crate) fn act_export_pdf(&mut self, p: &Map<String, Value>) -> Outcome {
+        // The pages: the open dialog's choice, else a new one, with what the step says of them.
+        let from_dialog = matches!(self.dialog, Some(Dialog::ExportPdf(_)));
+        let choice = match &self.dialog {
+            Some(Dialog::ExportPdf(c)) => Some((**c).clone()),
+            _ => self.page_choice(),
+        };
+        let Some(mut choice) = choice else {
+            return Outcome::refused(key!("reason-no-project"));
+        };
+        if let Err(out) = choice.set(p) {
+            return out;
+        }
         let path = match string_param(p, "path") {
             Err(e) => return e,
             Ok(Some(path)) => absolute_target(PathBuf::from(path)),
+            // The window asks which pages first, then for the file.
+            Ok(None) if self.mode == Mode::Gui && !from_dialog && !p.contains_key("range") => {
+                return self.open_dialog(Dialog::ExportPdf(Box::new(choice)));
+            }
             // The native save dialog asks about an existing file itself, so its answer carries `replace`.
             Ok(None) => {
+                if choice.selection().is_none() {
+                    return Outcome::refused(key!("reason-print-no-pages"));
+                }
                 let mut rest = p.clone();
+                if let Value::Object(pages) = choice.params() {
+                    rest.extend(pages);
+                }
                 rest.insert("replace".to_owned(), Value::Bool(true));
+                if from_dialog {
+                    self.dialog = None;
+                }
                 let name = self.project_session().map(ew_api::Session::drawings_file_name);
                 return match name {
                     Some(name) => self.need_path_named("file.export_pdf", Prompt::SavePdf, &rest, name),
@@ -690,9 +718,15 @@ impl ShellModel {
         if path.exists() && !replace {
             return Outcome::refused(key!("reason-file-exists"));
         }
+        let Some(pages) = choice.selection() else {
+            return Outcome::refused(key!("reason-print-no-pages"));
+        };
         let rev = project.session.world().rev.0;
         let epoch = project.epoch;
-        let job = project.session.export_job(&ExportOptions::default());
+        let job = project.session.export_job(&ExportOptions {
+            pages,
+            ..ExportOptions::default()
+        });
         self.count(|c| c.export_job += 1);
         let number = match self.jobs.start_export(job, path, name, rev, epoch) {
             Ok(n) => n,
@@ -708,6 +742,17 @@ impl ShellModel {
             return self.wait_job(number);
         }
         Outcome::Done
+    }
+
+    /// `export_pdf.set {range?, sections?, pages?}`: changes Export PDF's choice of pages while its dialog is open.
+    pub(crate) fn act_export_pdf_set(&mut self, p: &Map<String, Value>) -> Outcome {
+        let Some(Dialog::ExportPdf(choice)) = &mut self.dialog else {
+            return Outcome::refused(key!("reason-no-export-pdf-dialog"));
+        };
+        match choice.set(p) {
+            Ok(()) => Outcome::Done,
+            Err(out) => out,
+        }
     }
 
     /// `file.export_dxf {dir?, confirm?, wait?}` (Output ▸ Export DXF…, doc 09 §4.9): the DXF set as a job writing

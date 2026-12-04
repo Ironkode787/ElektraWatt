@@ -129,6 +129,7 @@ pub fn show(
             | Dialog::PartChoose(_)
             | Dialog::Shortcuts
             | Dialog::Print(_)
+            | Dialog::ExportPdf(_)
             | Dialog::NewProject(_)
     );
     // The print pre-dialog is `size.dialog.preview` wide, growing with the window; a creation form of fields stops
@@ -164,6 +165,9 @@ pub fn show(
     // until the set is built: it takes the focus once it can, while no other widget holds it.
     let focus_primary = if matches!(d, Dialog::Print(_)) {
         ctx.memory(|m| m.focused().is_none())
+    } else if matches!(d, Dialog::ExportPdf(_)) {
+        // Export PDF's first focus is Export…: Enter exports the whole project, as Export PDF did before it asked.
+        just_opened
     } else if let Dialog::Form(form) = d {
         // Doc 16a §6.12: a form's first focus is its first text field, else its Primary, never a check box.
         just_opened && !form.fields.iter().any(|f| f.is_text())
@@ -364,6 +368,7 @@ pub fn show(
             Dialog::Package(d) => crate::package::body(ui, d, events),
             Dialog::PartChoose(c) => crate::part_dialog::chooser(ui, shell, c, just_opened, events),
             Dialog::Print(p) => crate::print_dialog::body(ui, shell, p, events),
+            Dialog::ExportPdf(c) => crate::print_dialog::export_body(ui, c, events),
             Dialog::ConfirmDiscard { .. }
             | Dialog::ConfirmJournalDiscard
             | Dialog::ConfirmRemovePart { .. }

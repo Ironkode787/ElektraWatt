@@ -1001,6 +1001,8 @@ fn an_export_proposes_its_own_name() {
     unique.sort();
     unique.dedup();
     assert_eq!(unique.len(), names.len(), "{names:?}");
+    // The choice of pages first; its Export… asks for the file.
+    done(&mut shell, "file.export_pdf", json!({}));
     done(&mut shell, "file.export_pdf", json!({}));
     let prompt = shell.take_prompt().expect("the save dialog");
     assert_eq!(prompt.file_name.as_deref(), Some("SAMPLE-E drawings.pdf"));

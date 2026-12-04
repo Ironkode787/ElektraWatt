@@ -532,8 +532,9 @@ fn a_toast_has_gone_to_the_bells_list_after_the_turns_a_person_takes_to_read_it(
     d.shell_mut().shutdown();
 }
 
-/// BV5 and BV6: the file dialogs are answered with `project` and `project.pdf` in the run's folder; an export runs to
-/// its end within the input that started it; the caret is drawn in every frame.
+/// BV5 and BV6: the file dialogs are answered with `project` and the name the save dialog proposes in the run's folder
+/// (a project without a drawing number: "project drawings.pdf"); an export runs to its end within the input that
+/// started it; the caret is drawn in every frame.
 #[test]
 fn dialogs_are_answered_and_an_export_ends_within_its_input() {
     let tmp = Tmp::new();
@@ -551,10 +552,12 @@ fn dialogs_are_answered_and_an_export_ends_within_its_input() {
     let s = state(&mut d);
     assert_eq!(s["project"], "project", "{s}");
     assert!(tmp.0.join("project").is_dir());
-    // Export: `project.pdf`, written by the time the input has settled, its toast on show.
+    // Export: its choice of pages, Enter on Export…, then the name proposed, written by the time the input has
+    // settled, its toast on show.
     d.input(&key("ctrl+shift+e"));
+    d.input(&key("enter"));
     assert!(
-        tmp.0.join("project.pdf").is_file(),
+        tmp.0.join("project drawings.pdf").is_file(),
         "the export ended within its input"
     );
     assert!(!state(&mut d)["toast"].is_null(), "its end is on show");

@@ -272,6 +272,7 @@ enum DialogKind {
     ConfirmLeavePart,
     ConfirmReplaceDxf,
     Print,
+    ExportPdf,
     ExternalChange,
     ConfirmUpgrade,
     OpenEwz,
@@ -311,7 +312,8 @@ impl DialogKind {
             Self::ConfirmRemovePart => Self::ConfirmLeavePart,
             Self::ConfirmLeavePart => Self::ConfirmReplaceDxf,
             Self::ConfirmReplaceDxf => Self::Print,
-            Self::Print => Self::ExternalChange,
+            Self::Print => Self::ExportPdf,
+            Self::ExportPdf => Self::ExternalChange,
             Self::ExternalChange => Self::ConfirmUpgrade,
             Self::ConfirmUpgrade => Self::OpenEwz,
             Self::OpenEwz => Self::ImportDrawing,
@@ -356,6 +358,7 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::ConfirmLeavePart { .. } => DialogKind::ConfirmLeavePart,
         Dialog::ConfirmReplaceDxf { .. } => DialogKind::ConfirmReplaceDxf,
         Dialog::Print(_) => DialogKind::Print,
+        Dialog::ExportPdf(_) => DialogKind::ExportPdf,
         Dialog::ExternalChange { .. } => DialogKind::ExternalChange,
         Dialog::ConfirmUpgrade { .. } => DialogKind::ConfirmUpgrade,
         Dialog::OpenEwz { .. } => DialogKind::OpenEwz,
@@ -460,6 +463,7 @@ fn open_dialog(tmp: &Tmp, kind: DialogKind) -> Harness<'static, App> {
             h
         }
         DialogKind::Print => simple("file.print", json!({"range": "current"})),
+        DialogKind::ExportPdf => simple("file.export_pdf", json!({})),
         DialogKind::ConfirmDiscard => {
             let mut h = simple(
                 "command.run",

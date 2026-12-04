@@ -279,10 +279,11 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_discard_journal(p),
         ),
     ))),
-    // The export runs as a job; `replace` confirms an existing file, `wait` (headless) returns at
-    // once.
+    // The export runs as a job of the pages its range chooses (Print…'s, the whole project by default); `replace`
+    // confirms an existing file, `wait` (headless) returns at once. The window asks which pages first.
     with_params(
-        "path?:path, replace?:bool, wait?:bool",
+        "path?:path, range?:enum(all|current|selected|sections|pages), sections?:text, pages?:text, replace?:bool, \
+         wait?:bool",
         placed(
             place(Group::Pdf, 1, CommandSize::Large, None),
             "file-type-pdf",
@@ -296,6 +297,19 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 |s, p| s.act_export_pdf(p),
             ),
         ),
+    ),
+    // Export PDF's choice of pages, while its dialog is open.
+    with_params(
+        "range?:enum(all|current|selected|sections|pages), sections?:text, pages?:text",
+        hidden(act(
+            "export_pdf.set",
+            View,
+            Menu::Output,
+            &[],
+            export_pdf_dialog_open,
+            None,
+            |s, p| s.act_export_pdf_set(p),
+        )),
     ),
     // Export DXF…, beside Export PDF on the Output tab: the pages as a DXF set in a folder, as a job (doc 09 §4.9).
     with_params(
@@ -406,7 +420,8 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // The print pre-dialog, its options settable at once; it builds its
     // print set as a job (`wait`, headless: return at once).
     with_params(
-        "range?:enum(all|current|sections|pages), sections?:text, pages?:text, paper?:text, fit?:bool, mono?:bool, wait?:bool",
+        "range?:enum(all|current|selected|sections|pages), sections?:text, pages?:text, paper?:text, fit?:bool, \
+         mono?:bool, wait?:bool",
         placed(
             place(Group::Pdf, 2, CommandSize::Small, None),
             "printer",
@@ -422,7 +437,8 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     with_params(
-        "range?:enum(all|current|sections|pages), sections?:text, pages?:text, paper?:text, fit?:bool, mono?:bool, wait?:bool",
+        "range?:enum(all|current|selected|sections|pages), sections?:text, pages?:text, paper?:text, fit?:bool, \
+         mono?:bool, wait?:bool",
         hidden(act(
             "print.set",
             View,

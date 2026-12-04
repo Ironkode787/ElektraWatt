@@ -4,8 +4,9 @@
 //! The print pre-dialog and its print job.
 //!
 //! **The dialog.** `file.print` (Output ▸ Print…, Ctrl+P) opens [`Dialog::Print`] with its options, which its own
-//! parameters may set at once: the Range (All, Current page, Sections with their check list, Pages with a text field),
-//! the Paper (Sheet or a size), Scale to fit and Monochrome. `print.set` changes options, `print.page` moves the
+//! parameters may set at once: the Range ([`PageChoice`]: All, Current page, the pages selected in the Pages
+//! navigator, Sections with their check list, Pages with a text field), the Paper (Sheet or a size), Scale to fit and
+//! Monochrome. Export PDF asks the same Range ([`Dialog::ExportPdf`], `export_pdf.set`). `print.set` changes options, `print.page` moves the
 //! preview, and `print.send` hands the built set to the window ([`ShellModel::take_print_request`]): Print… through
 //! the system's way to print, Open in PDF viewer through the viewer. Escape and Cancel cancel a running build and
 //! close the dialog, printing nothing.
@@ -34,13 +35,15 @@ use crate::key;
 use crate::strings;
 use crate::strings::Key;
 
-/// The Range of the pre-dialog.
+/// The Range of a print or an export ([`PageChoice`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PrintRange {
     /// Every page.
     All,
     /// The current page (`PageSelection::Folios` of its folio).
     Current,
+    /// The pages selected (marked) in the Pages navigator, offered while some are.
+    Selected,
     /// The ticked sections, each with its divider.
     Sections,
     /// The pages typed in the field, as `--pages` takes them.
@@ -49,18 +52,20 @@ pub enum PrintRange {
 
 impl PrintRange {
     /// Every range, in the radio group's order.
-    pub const ALL: [PrintRange; 4] = [
+    pub const ALL: [PrintRange; 5] = [
         PrintRange::All,
         PrintRange::Current,
+        PrintRange::Selected,
         PrintRange::Sections,
         PrintRange::Pages,
     ];
 
-    /// The word `print.set {range}` takes and the describe text prints.
+    /// The word `print.set {range}` and `export_pdf.set {range}` take and the describe text prints.
     pub fn word(self) -> &'static str {
         match self {
             PrintRange::All => "all",
             PrintRange::Current => "current",
+            PrintRange::Selected => "selected",
             PrintRange::Sections => "sections",
             PrintRange::Pages => "pages",
         }
@@ -71,6 +76,7 @@ impl PrintRange {
         match self {
             PrintRange::All => key!("print-range-all"),
             PrintRange::Current => key!("print-range-current"),
+            PrintRange::Selected => key!("print-range-selected"),
             PrintRange::Sections => key!("print-range-sections"),
             PrintRange::Pages => key!("print-range-pages"),
         }
@@ -102,6 +108,142 @@ impl PrintSection {
     }
 }
 
+/// The pages a print or an export takes: the one Range of Print… and Export PDF (doc 09 §4.1, FR-OUT-001), the
+/// whole project unless a person chooses less.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PageChoice {
+    /// The Range.
+    pub range: PrintRange,
+    /// The project's sections, by number, with their ticks.
+    pub sections: Vec<PrintSection>,
+    /// The Pages field's text.
+    pub pages: String,
+    /// The refusal of the Pages field's text, shown under the field.
+    pub pages_error: Option<String>,
+    /// The current page's folio when the dialog opened.
+    pub current: Option<String>,
+    /// The folios of the pages selected in the Pages navigator when the dialog opened, in page order.
+    pub selected: Vec<String>,
+}
+
+impl PageChoice {
+    /// The ranges the radio group offers: the selected pages only while some are.
+    pub fn ranges(&self) -> Vec<PrintRange> {
+        PrintRange::ALL
+            .into_iter()
+            .filter(|r| *r != PrintRange::Selected || !self.selected.is_empty())
+            .collect()
+    }
+
+    /// Why the sections' ticks are greyed: the Range is not Sections; `None` while it is.
+    pub fn sections_reason(&self) -> Option<Key<'static>> {
+        (self.range != PrintRange::Sections).then_some(key!("reason-print-sections"))
+    }
+
+    /// Why the Pages field is greyed: the Range is not Pages; `None` while it is.
+    pub fn pages_reason(&self) -> Option<Key<'static>> {
+        (self.range != PrintRange::Pages).then_some(key!("reason-print-pages"))
+    }
+
+    /// The pages chosen; `None` when none is (no section ticked, an empty or unreadable Pages field).
+    pub fn selection(&self) -> Option<PageSelection> {
+        match self.range {
+            PrintRange::All => Some(PageSelection::All),
+            PrintRange::Current => self
+                .current
+                .as_ref()
+                .map(|f| PageSelection::Folios(vec![f.clone()])),
+            PrintRange::Selected => {
+                (!self.selected.is_empty()).then(|| PageSelection::Folios(self.selected.clone()))
+            }
+            PrintRange::Sections => {
+                let ticked: Vec<String> = self
+                    .sections
+                    .iter()
+                    .filter(|s| s.ticked)
+                    .map(|s| s.number.to_string())
+                    .collect();
+                (!ticked.is_empty()).then_some(PageSelection::Sections(ticked))
+            }
+            PrintRange::Pages if self.pages.trim().is_empty() => None,
+            PrintRange::Pages => PageSelection::parse(&self.pages).ok(),
+        }
+    }
+
+    /// The refusal of a Pages text that does not read, in words; `None` for any other.
+    fn parse_error(&self) -> Option<String> {
+        (self.range == PrintRange::Pages && !self.pages.trim().is_empty())
+            .then(|| PageSelection::parse(&self.pages).err())
+            .flatten()
+            .map(|_| strings::text(key!("print-pages-error")).to_owned())
+    }
+
+    /// The parameters that give this choice to `file.export_pdf` (`range`, `sections`, `pages`): the selected pages
+    /// by their folios, so that the step names the pages it was given whatever the navigator marks later.
+    pub fn params(&self) -> Value {
+        let ticked: Vec<String> = self
+            .sections
+            .iter()
+            .filter(|s| s.ticked)
+            .map(|s| s.number.to_string())
+            .collect();
+        let (range, pages) = match self.range {
+            PrintRange::Selected => (PrintRange::Pages, self.selected.join(",")),
+            other => (other, self.pages.clone()),
+        };
+        serde_json::json!({
+            "range": range.word(),
+            "sections": ticked.join(","),
+            "pages": pages,
+        })
+    }
+
+    /// Takes `range`, `sections` (the ticked numbers separated by `,`, an empty text ticks none) and `pages` of `p`;
+    /// refused in words: an unknown range, a range of selected pages while none is selected, an unknown section.
+    pub(super) fn set(&mut self, p: &Map<String, Value>) -> Result<(), Outcome> {
+        let range = match string_param(p, "range")? {
+            None => None,
+            Some(w) => match PrintRange::parse(w) {
+                Some(PrintRange::Selected) if self.selected.is_empty() => {
+                    return Err(Outcome::refused(key!("reason-no-pages-marked")));
+                }
+                Some(r) => Some(r),
+                None => return Err(failed(key!("error-bad-param"), &["range"])),
+            },
+        };
+        let sections = string_param(p, "sections")?.map(str::to_owned);
+        let pages = string_param(p, "pages")?.map(str::to_owned);
+        if let Some(numbers) = &sections {
+            let wanted: Vec<&str> = numbers
+                .split(',')
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .collect();
+            let known: Vec<String> = self.sections.iter().map(|s| s.number.to_string()).collect();
+            if let Some(unknown) = wanted.iter().find(|n| !known.iter().any(|k| k == *n)) {
+                return Err(Outcome::Failed {
+                    message: if known.is_empty() {
+                        format!("no section `{unknown}` (the project has no sections)")
+                    } else {
+                        format!("no section `{unknown}` (the sections are {})", known.join(", "))
+                    },
+                });
+            }
+            for s in &mut self.sections {
+                s.ticked = wanted.contains(&s.number.to_string().as_str());
+            }
+        }
+        if let Some(r) = range {
+            self.range = r;
+        }
+        if let Some(text) = pages {
+            self.pages = text;
+        }
+        self.pages_error = self.parse_error();
+        Ok(())
+    }
+}
+
 /// Where the pre-dialog's print set stands.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum PrintBuild {
@@ -121,16 +263,8 @@ pub enum PrintBuild {
 /// The print pre-dialog's state.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PrintDialog {
-    /// The Range.
-    pub range: PrintRange,
-    /// The project's sections, by number, with their ticks.
-    pub sections: Vec<PrintSection>,
-    /// The Pages field's text.
-    pub pages: String,
-    /// The refusal of the Pages field's text, shown under the field.
-    pub pages_error: Option<String>,
-    /// The current page's folio when the dialog opened.
-    pub current: Option<String>,
+    /// The pages it prints.
+    pub choice: PageChoice,
     /// The Paper.
     pub paper: Paper,
     /// Scale to fit.
@@ -146,38 +280,6 @@ pub struct PrintDialog {
 }
 
 impl PrintDialog {
-    /// Why the sections' ticks are greyed: the Range is not Sections; `None` while it is.
-    pub fn sections_reason(&self) -> Option<Key<'static>> {
-        (self.range != PrintRange::Sections).then_some(key!("reason-print-sections"))
-    }
-
-    /// Why the Pages field is greyed: the Range is not Pages; `None` while it is.
-    pub fn pages_reason(&self) -> Option<Key<'static>> {
-        (self.range != PrintRange::Pages).then_some(key!("reason-print-pages"))
-    }
-
-    /// The selection of the options; `None` when no page is chosen.
-    fn selection(&self) -> Option<PageSelection> {
-        match self.range {
-            PrintRange::All => Some(PageSelection::All),
-            PrintRange::Current => self
-                .current
-                .as_ref()
-                .map(|f| PageSelection::Folios(vec![f.clone()])),
-            PrintRange::Sections => {
-                let ticked: Vec<String> = self
-                    .sections
-                    .iter()
-                    .filter(|s| s.ticked)
-                    .map(|s| s.number.to_string())
-                    .collect();
-                (!ticked.is_empty()).then_some(PageSelection::Sections(ticked))
-            }
-            PrintRange::Pages if self.pages.trim().is_empty() => None,
-            PrintRange::Pages => PageSelection::parse(&self.pages).ok(),
-        }
-    }
-
     /// The print options of the dialog for `selection`.
     fn options(&self, selection: PageSelection) -> PrintOptions {
         PrintOptions {
@@ -393,10 +495,10 @@ impl ShellModel {
         self.print.set = None;
     }
 
-    /// `file.print {range?, sections?, pages?, paper?, fit?, mono?, wait?}` (Output ▸ Print…, Ctrl+P): opens the
-    /// print pre-dialog with these options and starts its build.
-    pub(crate) fn act_file_print(&mut self, p: &Map<String, Value>) -> Outcome {
-        let project = or_return!(crate::shell::gated(&self.project));
+    /// A new choice of pages: the whole project, the project's sections unticked, the current page and the pages
+    /// selected in the Pages navigator as they stand; `None` without a project.
+    pub(super) fn page_choice(&self) -> Option<PageChoice> {
+        let project = crate::shell::gated(&self.project).ok()?;
         let sections = ew_api::output::print::sections(&project.session.query())
             .into_iter()
             .map(|(number, title)| PrintSection {
@@ -405,14 +507,35 @@ impl ShellModel {
                 ticked: false,
             })
             .collect();
-        let current = self.current_folio().map(str::to_owned);
-        self.drop_print();
-        self.open_dialog(Dialog::Print(Box::new(PrintDialog {
+        // The marked rows of the Pages navigator, in page order.
+        let rows = self.page_rows();
+        let mut marked: Vec<usize> = self
+            .navigator
+            .marked
+            .iter()
+            .filter_map(|k| crate::navigator::PageNavigator::page_of(k, rows))
+            .collect();
+        marked.sort_unstable();
+        marked.dedup();
+        Some(PageChoice {
             range: PrintRange::All,
             sections,
             pages: String::new(),
             pages_error: None,
-            current,
+            current: self.current_folio().map(str::to_owned),
+            selected: marked.into_iter().map(|i| rows[i].folio.clone()).collect(),
+        })
+    }
+
+    /// `file.print {range?, sections?, pages?, paper?, fit?, mono?, wait?}` (Output ▸ Print…, Ctrl+P): opens the
+    /// print pre-dialog with these options and starts its build.
+    pub(crate) fn act_file_print(&mut self, p: &Map<String, Value>) -> Outcome {
+        let Some(choice) = self.page_choice() else {
+            return Outcome::refused(key!("reason-no-project"));
+        };
+        self.drop_print();
+        self.open_dialog(Dialog::Print(Box::new(PrintDialog {
+            choice,
             paper: Paper::Sheet,
             fit: false,
             monochrome: false,
@@ -427,14 +550,6 @@ impl ShellModel {
     /// running build is cancelled and one starts for the new options. `sections` is the ticked numbers separated by
     /// `,` (an empty text ticks none).
     pub(crate) fn act_print_set(&mut self, p: &Map<String, Value>) -> Outcome {
-        let range = match string_param(p, "range") {
-            Err(e) => return e,
-            Ok(None) => None,
-            Ok(Some(w)) => match PrintRange::parse(w) {
-                Some(r) => Some(r),
-                None => return failed(key!("error-bad-param"), &["range"]),
-            },
-        };
         let paper = match string_param(p, "paper") {
             Err(e) => return e,
             Ok(None) => None,
@@ -447,10 +562,6 @@ impl ShellModel {
                 }
             },
         };
-        let (sections, pages) = match (string_param(p, "sections"), string_param(p, "pages")) {
-            (Ok(s), Ok(t)) => (s.map(str::to_owned), t.map(str::to_owned)),
-            (Err(e), _) | (_, Err(e)) => return e,
-        };
         let wait = or_return!(bool_param(p, "wait", true));
         let Some(d) = self.print_dialog_mut() else {
             return Outcome::refused(key!("reason-no-print-dialog"));
@@ -460,31 +571,8 @@ impl ShellModel {
             [Ok(f), Ok(m)] => [f, m],
             [Err(e), _] | [_, Err(e)] => return e,
         };
-        if let Some(numbers) = &sections {
-            let wanted: Vec<&str> = numbers
-                .split(',')
-                .map(str::trim)
-                .filter(|n| !n.is_empty())
-                .collect();
-            let known: Vec<String> = d.sections.iter().map(|s| s.number.to_string()).collect();
-            if let Some(unknown) = wanted.iter().find(|n| !known.iter().any(|k| k == *n)) {
-                return Outcome::Failed {
-                    message: if known.is_empty() {
-                        format!("no section `{unknown}` (the project has no sections)")
-                    } else {
-                        format!("no section `{unknown}` (the sections are {})", known.join(", "))
-                    },
-                };
-            }
-            for s in &mut d.sections {
-                s.ticked = wanted.contains(&s.number.to_string().as_str());
-            }
-        }
-        if let Some(r) = range {
-            d.range = r;
-        }
-        if let Some(text) = pages {
-            d.pages = text;
+        if let Err(out) = d.choice.set(p) {
+            return out;
         }
         if let Some(paper) = paper {
             d.paper = paper;
@@ -567,14 +655,7 @@ impl ShellModel {
             gate: self.jobs.hooks.gate(),
         };
         let Some(d) = self.print_dialog() else { return };
-        let selection = d.selection();
-        let parse_error = match (d.range, &selection) {
-            // The refusal in words, not the engine's.
-            (PrintRange::Pages, None) if !d.pages.trim().is_empty() => PageSelection::parse(&d.pages)
-                .err()
-                .map(|_| strings::text(key!("print-pages-error")).to_owned()),
-            _ => None,
-        };
+        let selection = d.choice.selection();
         let job = match (&self.project, selection) {
             (Some(project), Some(selection)) => {
                 let job = project.session.print_set_job(&d.options(selection));
@@ -593,7 +674,6 @@ impl ShellModel {
         if let Some(d) = self.print_dialog_mut() {
             d.generation = generation;
             d.page = 0;
-            d.pages_error = parse_error;
             d.build = build;
         }
     }
@@ -628,7 +708,7 @@ impl ShellModel {
         // A selection the page order refuses is the Pages text's refusal, shown once under the field
         // in words while the preview shows the empty state; any other failure shows in the preview only. The
         // refusal is told by its kind, `OutputError::Selection`, never by its text.
-        let pages = self.print_dialog().is_some_and(|d| d.range == PrintRange::Pages);
+        let pages = self.print_dialog().is_some_and(|d| d.choice.range == PrintRange::Pages);
         let (build, set, field_error) = match end {
             JobEnd::Done(Ok(set)) => (
                 PrintBuild::Built {
@@ -656,8 +736,8 @@ impl ShellModel {
             return;
         }
         // A Pages text the page order refuses shows its refusal under the field.
-        if d.range == PrintRange::Pages {
-            d.pages_error = field_error;
+        if d.choice.range == PrintRange::Pages {
+            d.choice.pages_error = field_error;
         }
         d.build = build;
         d.page = 0;
@@ -693,8 +773,8 @@ impl ShellModel {
         match &d.build {
             PrintBuild::Built { .. } if self.print_set().is_some() => None,
             // A refused Pages text says why in words.
-            PrintBuild::Empty if d.range == PrintRange::Pages && d.pages_error.is_some() => Some(
-                strings::format(key!("reason-print-not-a-range"), &[d.pages.trim()]),
+            PrintBuild::Empty if d.choice.range == PrintRange::Pages && d.choice.pages_error.is_some() => Some(
+                strings::format(key!("reason-print-not-a-range"), &[d.choice.pages.trim()]),
             ),
             PrintBuild::Empty => Some(strings::text(key!("reason-print-no-pages")).to_owned()),
             PrintBuild::Failed(_) => Some(strings::text(key!("reason-print-failed")).to_owned()),

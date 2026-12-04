@@ -77,8 +77,9 @@ the Output tab.
 ## Print the lists, or hand them over as files
 
 12. To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and type the list's folios, such as
-    `907-907.5`; or open the list's page and choose **Current page**. **Export PDF…** writes every page, the lists
-    among them.
+    `907-907.5`; or open the list's page and choose **Current page**. **Export PDF…** asks the same **Range**: every
+    page by default, or the current page, the pages you selected in the page list, sections or the pages you type;
+    **Export…** then asks for the file.
 13. To hand one list over as a file, open its page and choose **Output ▸ Workshop ▸ Export list…** (also in the
     menu of the list's page). It writes the columns the page prints, one row per wire, as an Excel file in the project's
     language, or, for a file name that ends in `.csv`, a CSV in English for a program. A size or a length is a number

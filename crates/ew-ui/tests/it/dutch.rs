@@ -202,6 +202,8 @@ fn export_pdf(scale: f32) {
     settle(&mut h);
     dutch_at(&mut h, scale);
     dispatch(&mut h, "file.export_pdf", Value::Null);
+    // Export PDF asks which pages first; its Export… (the whole project) asks for the file.
+    dispatch(&mut h, "file.export_pdf", Value::Null);
     support::finish_jobs(&mut h);
     assert_eq!(h.state().shell().jobs().running(), 0, "the export ended");
     step(&mut h);

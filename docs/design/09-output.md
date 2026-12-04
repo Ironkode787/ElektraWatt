@@ -147,8 +147,11 @@ the dify tolerance (§4.4); veraPDF validates PDF/A-2b; hayro rasterises the PDF
 (ARCH §13).
 
 The application shell's File ▸ Export PDF and its headless
-`file.export_pdf` call `Session::export_pdf` with the default options, the exporter of `ew export pdf`, as a job with
-progress and cancel ([16](16-ux-ui.md) §8).
+`file.export_pdf` call `Session::export_pdf`, the exporter of `ew export pdf`, as a job with
+progress and cancel ([16](16-ux-ui.md) §8), of the pages a person chooses (FR-OUT-001): the window asks first with the
+Range of Print… (All, Current page, the pages selected in the Pages navigator while some are, Sections, Pages; one
+component for both dialogs), the whole project by default, and its Export… asks for the file; a script gives
+`range`, `sections` and `pages` as `print.set` takes them.
 
 **Budgets.** Paginating every block cold takes S/M ≤ 3 s, L ≤ 15 s and XL ≤ 60 s (NFR-PERF-10).
 PDF export averages ≤ 50 ms per page, 500 pages in ≤ 10 s on a snapshot while editing continues, and

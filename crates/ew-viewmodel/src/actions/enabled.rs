@@ -1319,6 +1319,16 @@ pub(super) fn paste_choice_open(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
+/// Export PDF's own step: the choice of pages while its dialog is open.
+pub(super) fn export_pdf_dialog_open(m: &ShellModel) -> Result<(), Text> {
+    project_open(m)?;
+    if matches!(m.dialog(), Some(crate::shell::Dialog::ExportPdf(_))) {
+        Ok(())
+    } else {
+        Err(key!("reason-no-export-pdf-dialog").into())
+    }
+}
+
 /// The print pre-dialog's own steps.
 pub(super) fn print_dialog_open(m: &ShellModel) -> Result<(), Text> {
     project_open(m)?;

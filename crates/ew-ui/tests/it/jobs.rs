@@ -55,6 +55,8 @@ fn the_save_dialogs_answer_replaces_an_existing_file_through_a_job() {
     assert!(h.state().shell().has_project());
     // The save dialog asked about the existing file itself: its answer carries `replace`, nothing is refused.
     dispatch(&mut h, "file.export_pdf", Value::Null);
+    // Export PDF asks which pages first; its Export… (the whole project) asks for the file.
+    dispatch(&mut h, "file.export_pdf", Value::Null);
     run_until_jobs_end(&mut h, &wakes);
     assert_eq!(platform.asked.borrow().as_slice(), [Prompt::SavePdf]);
     let bytes = std::fs::read(&pdf).unwrap();

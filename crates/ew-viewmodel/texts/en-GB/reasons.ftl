@@ -314,6 +314,7 @@ error-no-such-action = The notification offers no { $p0 } action.
 error-unknown-job = There is no job { $p0 }; the jobs are { $p1 }.
 error-no-thread = the job could not be started
 reason-no-print-dialog = Open the print dialog first
+reason-no-export-pdf-dialog = Choose Export PDF first
 reason-print-not-built = The print set is still being built
 reason-print-no-pages = No pages are chosen
 reason-print-not-a-range = "{ $p0 }" is not a page range of this project

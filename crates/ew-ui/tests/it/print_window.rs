@@ -44,7 +44,7 @@ fn the_print_dialog_shows_every_text_inside_it_at_both_sizes() {
         run_until_built(&mut h);
         let area = dialog(&h);
         // The first section's row, "Section 1: <its title>".
-        let section = h.state().shell().print_dialog().unwrap().sections[0].label();
+        let section = h.state().shell().print_dialog().unwrap().choice.sections[0].label();
         assert!(section.starts_with("Section 1: "), "{section}");
         assert!(
             area.bottom() <= size.y && area.top() >= 0.0,

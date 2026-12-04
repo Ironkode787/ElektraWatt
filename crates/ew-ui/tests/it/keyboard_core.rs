@@ -244,8 +244,11 @@ fn the_five_core_tasks_with_key_events_only() {
         Some("numbering.renumber")
     );
 
-    // 5. Export PDF: Ctrl+Shift+E, the save dialog's answer, the export job to its end.
+    // 5. Export PDF: Ctrl+Shift+E, Enter on Export… (the whole project), the save dialog's answer, the export job to
+    // its end.
     chord(&mut h, Modifiers::COMMAND | Modifiers::SHIFT, Key::E);
+    settle(&mut h);
+    chord(&mut h, Modifiers::NONE, Key::Enter);
     support::finish_jobs(&mut h);
     settle(&mut h);
     assert_eq!(platform.asked.borrow().as_slice(), [Prompt::SavePdf]);

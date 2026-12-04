@@ -28,7 +28,8 @@ drawn: EW generates them from the schematic, so they follow every change.
 4. Choose **Output ▸ Report block…** again, choose **Terminal overview**, the first folio `916` and the title
    `Terminal overview`, and choose **Create**.
    The page 916 lists every terminal strip of the project on one page.
-5. Choose **Output ▸ Export PDF…** (`Ctrl+Shift+E`) and save the file as `reports.pdf`.
+5. Choose **Output ▸ Export PDF…** (`Ctrl+Shift+E`). The dialog asks which pages; keep **All** and choose
+   **Export…**, then save the file as `reports.pdf`.
    When the export is done, the toast says "Exported reports.pdf: 10 drawing pages, 3 section divider pages and 32
    report pages", with the file's size. Open the file
    from the toast to see it: one PDF/A-2b file with every page, its outline and its cross-reference links.
@@ -46,6 +47,7 @@ drawn: EW generates them from the schematic, so they follow every change.
   own, its pages take the report's name ("915 Tube list"). A block with nothing to list yet makes no page: its toast
   says so and what gives it rows, such as a valve terminal for the valve-terminal configuration.
 - Report pages follow the drawing: change a device, a terminal or a cable, and its report pages change with it.
-- **Output ▸ Export PDF…** writes every page into one PDF; **Output ▸ Print…** shows each page before it prints.
+- **Output ▸ Export PDF…** writes the pages you choose (every page by default) into one PDF; **Output ▸ Print…**
+  shows each page before it prints.
 - [A terminal strip and a cable](terminal-strip-and-cable.md) shows where the terminal diagrams and the cable list
   take their rows from.

@@ -138,6 +138,7 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         // The options, then the preview: its page and stamp, the progress, the empty state or the
         // failure.
         Dialog::Print(d) => print_lines(model, d, lines),
+        Dialog::ExportPdf(c) => choice_lines(c, lines),
         // A creation dialog, one `field` line per field in order; the refusal of the last attempt
         // follows the fields as an `error:` line.
         Dialog::Form(form) => form_dialog_lines(model, form, &spec, lines),
@@ -536,31 +537,40 @@ pub(super) fn startup_lines(model: &ShellModel, lines: &mut Vec<String>) {
     }
 }
 
-/// The print pre-dialog's lines: `range`, the section rows or the Pages field with its refusal,
-/// `paper`, the two check boxes, then the preview.
-fn print_lines(model: &ShellModel, d: &crate::shell::print::PrintDialog, lines: &mut Vec<String>) {
-    use crate::shell::print::{PrintBuild, PrintDialog, PrintRange};
+/// The lines of a choice of pages (Print…'s and Export PDF's): `range`, the selected pages, the section rows or the
+/// Pages field with its refusal.
+fn choice_lines(c: &crate::shell::print::PageChoice, lines: &mut Vec<String>) {
+    use crate::shell::print::PrintRange;
     lines.push(format!(
         "  field \"{}\": \"{}\"",
         strings::text(key!("print-range")),
-        strings::text(d.range.label_key())
+        strings::text(c.range.label_key())
     ));
-    if d.range == PrintRange::Sections {
-        for s in &d.sections {
+    if c.range == PrintRange::Selected {
+        lines.push(format!("  pages \"{}\"", user(&c.selected.join(", "))));
+    }
+    if c.range == PrintRange::Sections {
+        for s in &c.sections {
             let tick = if s.ticked { "ticked" } else { "not ticked" };
             lines.push(format!("  check \"{}\" {tick}", user(&s.label())));
         }
     }
-    if d.range == PrintRange::Pages {
+    if c.range == PrintRange::Pages {
         lines.push(format!(
             "  field \"{}\": \"{}\"",
             strings::text(key!("print-range-pages")),
-            user(&d.pages)
+            user(&c.pages)
         ));
-        if let Some(e) = &d.pages_error {
+        if let Some(e) = &c.pages_error {
             lines.push(format!("  error: {}", user(e)));
         }
     }
+}
+
+/// The print pre-dialog's lines: its choice of pages, `paper`, the two check boxes, then the preview.
+fn print_lines(model: &ShellModel, d: &crate::shell::print::PrintDialog, lines: &mut Vec<String>) {
+    use crate::shell::print::{PrintBuild, PrintDialog};
+    choice_lines(&d.choice, lines);
     lines.push(format!(
         "  field \"{}\": \"{}\"",
         strings::text(key!("print-paper")),

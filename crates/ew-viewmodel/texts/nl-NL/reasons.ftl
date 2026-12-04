@@ -293,6 +293,7 @@ error-no-such-action = De notificatie biedt geen actie { $p0 }.
 error-unknown-job = Er is geen taak { $p0 }; de taken zijn { $p1 }.
 error-no-thread = de taak kon niet worden gestart
 reason-no-print-dialog = Open eerst de afdrukdialoog
+reason-no-export-pdf-dialog = Kies eerst PDF exporteren
 reason-print-not-built = De afdrukset wordt nog opgebouwd
 reason-print-no-pages = Er zijn geen pagina's gekozen
 reason-print-not-a-range = "{ $p0 }" is geen paginabereik van dit project

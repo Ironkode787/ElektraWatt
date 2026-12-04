@@ -492,6 +492,9 @@ pub enum Dialog {
     /// Output ▸ Print…: the print pre-dialog, its options beside the preview of the print
     /// set, which builds as a job; Print… and Open in PDF viewer hand the built set to the window's platform.
     Print(Box<print::PrintDialog>),
+    /// Output ▸ Export PDF…: which pages, the Range of Print… ([`print::PageChoice`]), with Export…, which asks for the
+    /// file.
+    ExportPdf(Box<print::PageChoice>),
     /// The project changed on disk and the change collides with unsaved edits: each colliding field with its record
     /// in words, its base, mine and theirs, and the side chosen; Apply (the choices), All mine, All theirs, and Decide
     /// later (Escape: saves stay held, the banner says why).

@@ -445,6 +445,8 @@ fn a_jobs_entry_is_inset_from_the_panes_edge() {
     settle(&mut h);
     wait_for_page(&mut h);
     dispatch(&mut h, "file.export_pdf", Value::Null);
+    // Export PDF asks which pages first; its Export… (the whole project) asks for the file.
+    dispatch(&mut h, "file.export_pdf", Value::Null);
     while h.state().shell().jobs().running() > 0 {
         std::thread::yield_now();
         h.run_ok();
