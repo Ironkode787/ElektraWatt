@@ -17,9 +17,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::layout::{
-    FaceThing, Held, ThingKind, ThingRecord,
-    Fit, LabelMode, LayoutLabel, PlacementGeometry, Quarter, RailAxis, brackets, carrier_labels, fits_rail,
-    free_length, path_length, rail_items,
+    FaceThing, Fit, Held, LabelMode, LayoutLabel, PlacementGeometry, Quarter, RailAxis, ThingKind,
+    ThingRecord, brackets, carrier_labels, fits_rail, free_length, path_length, rail_items,
 };
 use ew_derive::text::{mm_with_unit, mm_words};
 use ew_derive::{DeviceTag, DrawnPageOrder, PageRef, Q};
@@ -37,6 +36,9 @@ use super::panel::PageSurfaceView;
 use super::properties::{DerivedRow, PropRow, Provenance, RowAction, RowValue};
 use super::scale_fit::{drawing_area, page_fitting_scale};
 use crate::{AnyCommand, Session};
+
+mod things;
+pub(crate) use things::{face_selection, things_header, things_section};
 
 /// One row's edit: the text typed into row `row` (`derived.position`) of the record `target` of `kind`
 /// (`placement`, `carrier`, `mounting_surface`, `enclosure`, `layout_space`, `page`).
@@ -555,168 +557,6 @@ pub(crate) fn layout_rows(q: &Q, kind: Kind, targets: &[Uuid]) -> Option<Vec<Pro
     Some(rows)
 }
 
-/// The things of one face a selection holds (doc 12-3d §12.6): their surface and records, when every ID names a
-/// device, a hole or gland, a rail or a duct of that one face; `None` for any other selection.
-pub(crate) fn face_selection(q: &Q, ids: &[Uuid]) -> Option<(Id<MountingSurface>, Vec<ThingRecord>)> {
-    let mut surface = None;
-    let mut records = Vec::new();
-    for id in ids {
-        let record = ew_derive::layout::thing_record(q, Id::from_uuid(*id))?;
-        let s = ew_derive::layout::thing_surface(q, record)?;
-        if *surface.get_or_insert(s) != s {
-            return None;
-        }
-        if !records.contains(&record) {
-            records.push(record);
-        }
-    }
-    Some((surface?, records))
-}
-
-/// The header of a selection of things of one face: its title in words ("Cable gland of -101W1", "Hole H3", a device's
-/// tag, "4 devices, 3 cable glands") and the line under it ("hole H1 · on Bottom of -UC1 · page 905").
-pub(crate) fn things_header(
-    q: &Q,
-    surface: Id<MountingSurface>,
-    records: &[ThingRecord],
-) -> Option<(crate::Text, crate::Text)> {
-    let things = ew_derive::layout::face_things(q, surface);
-    let chosen: Vec<&FaceThing> = things.iter().filter(|t| records.contains(&t.record)).collect();
-    let (word, folio) = ew_derive::text::surface_on_page(q, surface);
-    let cabinet = q
-        .table::<MountingSurface>()
-        .get(surface)
-        .and_then(|s| q.table::<Enclosure>().get(s.enclosure))
-        .map(|e| ew_derive::short_tag(q, e.device))
-        .unwrap_or_default();
-    let on_face = text!("thing-on-face", word, cabinet, folio);
-    Some(match chosen.as_slice() {
-        // A rail or a duct alone keeps its own title in the window's language ("Kabelgoot 1").
-        [one] if matches!(one.kind, ThingKind::Rail | ThingKind::Duct) => return None,
-        [one] => match (one.kind, one.record) {
-            (ThingKind::Gland, ThingRecord::Feature(f)) => {
-                let no = ew_derive::layout::hole_number(q, f).map(|n| n.to_string()).unwrap_or_default();
-                (
-                    text!("thing-title-gland", one.of.map(|c| tag(q, c)).unwrap_or_default()),
-                    text!("thing-gland-line", no, on_face),
-                )
-            }
-            (ThingKind::Hole, ThingRecord::Feature(f)) => (
-                text!(
-                    "thing-title-hole",
-                    ew_derive::layout::hole_number(q, f).map(|n| n.to_string()).unwrap_or_default()
-                ),
-                on_face,
-            ),
-            (_, record) => (
-                crate::Text::bare(layout_title(q, record_kind(record), super::panel::thing_uuid(record)).unwrap_or_default()),
-                on_face,
-            ),
-        },
-        _ => {
-            let mut kinds: BTreeMap<ThingKind, usize> = BTreeMap::new();
-            for t in &chosen {
-                *kinds.entry(t.kind).or_default() += 1;
-            }
-            let kinds: Vec<(ThingKind, usize)> = kinds.into_iter().collect();
-            (ew_derive::text::things_words(&kinds), on_face)
-        }
-    })
-}
-
-/// The record kind of a thing.
-fn record_kind(record: ThingRecord) -> Kind {
-    match record {
-        ThingRecord::Placement(_) => Kind::Placement,
-        ThingRecord::Feature(_) => Kind::SurfaceFeature,
-        ThingRecord::Carrier(_) => Kind::Carrier,
-    }
-}
-
-/// The one section of two or more things of one face (doc 12-3d §12.6): Place alone. Where every one stands free,
-/// Centre X and Centre Y with the measure they share or `‹varies›`, typed through one `layout.centre` for all; else the
-/// sentence that names the first that does not stand free, with Select the ones that stand free.
-pub(crate) fn things_section(
-    q: &Q,
-    surface: Id<MountingSurface>,
-    records: &[ThingRecord],
-) -> Option<super::properties::SheetSection> {
-    let s = q.table::<MountingSurface>().get(surface)?.clone();
-    let things = ew_derive::layout::face_things(q, surface);
-    let chosen: Vec<&FaceThing> = records
-        .iter()
-        .filter_map(|r| things.iter().find(|t| t.record == *r))
-        .collect();
-    let first = *chosen.first()?;
-    let k = record_kind(first.record).name();
-    let free: Vec<&&FaceThing> = chosen.iter().filter(|t| t.held == Held::Free).collect();
-    let rows = if free.len() == chosen.len() {
-        let mut rows = Vec::new();
-        for (name, axis) in [("centre_x", 0), ("centre_y", 1)] {
-            let values: BTreeSet<i128> = free
-                .iter()
-                .filter_map(|t| t.centre.map(|c| if axis == 0 { c.0 } else { c.1 }))
-                .collect();
-            let texts: Vec<String> = values.iter().map(|v| mm_with_unit(*v, comma(q))).collect();
-            let mut r = text_row(
-                k,
-                name,
-                texts.first().cloned().unwrap_or_default(),
-                Provenance::Authored,
-                Some("layout.centre"),
-            );
-            if texts.len() > 1 {
-                r.value = RowValue::Varies {
-                    count: texts.len(),
-                    texts: texts.into_iter().take(8).collect(),
-                };
-                r.provenance = Provenance::Varies { count: values.len() };
-            }
-            r.category = Category::Place;
-            rows.push(r);
-        }
-        if let Some(last) = rows.last_mut() {
-            last.note = Some(place_note(q, &s, Some(chosen.len())));
-        }
-        rows
-    } else {
-        let not_free = chosen.iter().find(|t| t.held != Held::Free)?;
-        let count = chosen.len().to_string();
-        let sentence = match (not_free.held, not_free.record) {
-            (Held::OnRail(rail), _) => text!(
-                "place-not-free-rail",
-                count,
-                not_free.of.map(|d| tag(q, d)).unwrap_or_default(),
-                ew_derive::layout::carrier_label(q, rail)
-                    .map_or_else(|| crate::Text::bare(String::new()), ew_derive::text::carrier_label)
-            ),
-            (_, record) => text!(
-                "place-not-free-carrier",
-                count,
-                layout_title(q, record_kind(record), super::panel::thing_uuid(record)).unwrap_or_default()
-            ),
-        };
-        // The sentence is the line under the row, which wraps; the row holds the action that narrows the selection.
-        let mut r = phrase_row(k, "place", Vec::new(), Provenance::Authored);
-        r.category = Category::Place;
-        r.note = Some(sentence);
-        if !free.is_empty() {
-            let ids: Vec<String> = free.iter().map(|t| super::panel::thing_uuid(t.record).to_string()).collect();
-            r.link = Some(super::properties::RowLink {
-                label: crate::package::counted(key!("place-select-free"), free.len()),
-                actions: vec![("select.set", json!({ "ids": ids }))],
-            });
-        }
-        vec![r]
-    };
-    Some(super::properties::SheetSection {
-        kind: k.to_owned(),
-        targets: records.iter().map(|r| super::panel::thing_uuid(*r)).collect(),
-        rows,
-        port: None,
-    })
-}
-
 /// The corners a surface's Measured from row offers, by their stored names, after the project's.
 const CORNERS: [&str; 4] = ["bottom_left", "bottom_right", "top_left", "top_right"];
 
@@ -882,7 +722,13 @@ fn place_note(q: &Q, s: &MountingSurface, many: Option<usize>) -> crate::Text {
 
 /// The Place rows of one free thing: Centre X and Centre Y from the surface's datum, through `layout.centre`, the line
 /// that says where they count from under them.
-fn place_rows(q: &Q, k: &str, s: &MountingSurface, centre: (i128, i128), many: Option<usize>) -> Vec<PropRow> {
+fn place_rows(
+    q: &Q,
+    k: &str,
+    s: &MountingSurface,
+    centre: (i128, i128),
+    many: Option<usize>,
+) -> Vec<PropRow> {
     let mut rows: Vec<PropRow> = [("centre_x", centre.0), ("centre_y", centre.1)]
         .into_iter()
         .map(|(name, v)| {

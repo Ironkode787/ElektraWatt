@@ -1199,7 +1199,10 @@ fn after_a_drop_the_hud_names_no_stack_until_the_pointer_moves() {
     assert_eq!(shell.tool().name(), "select");
     let h = hud(&shell);
     assert_eq!(h.stack, 0);
-    assert_eq!(h.prompt, "1 selected · arrows move it along the rail · X flips · Del: take off the plate");
+    assert_eq!(
+        h.prompt,
+        "1 selected · arrows move it along the rail · X flips · Del: take off the plate"
+    );
     let near = on_rail(&shell, "Rail 1", 401 * MM);
     done(&mut shell, "canvas.pointer", at(near, json!({})));
     let h = hud(&shell);
@@ -1217,7 +1220,10 @@ fn after_a_drop_the_hud_names_no_stack_until_the_pointer_moves() {
     done(&mut shell, "canvas.release", at(to, json!({})));
     let h = hud(&shell);
     assert_eq!(h.stack, 0);
-    assert_eq!(h.prompt, "1 selected · arrows move it along the rail · X flips · Del: take off the plate");
+    assert_eq!(
+        h.prompt,
+        "1 selected · arrows move it along the rail · X flips · Del: take off the plate"
+    );
     let near = on_rail(&shell, "Rail 1", 451 * MM);
     done(&mut shell, "canvas.pointer", at(near, json!({})));
     assert_eq!(hud(&shell).stack, 2);
@@ -1254,10 +1260,7 @@ fn the_selected_placements_hud_names_only_its_keys() {
         "1 selected · arrows move it · R turns · Del: take off the plate"
     );
     assert_eq!(
-        ew_viewmodel::strings::format(
-            key!("hud-layout-selected"),
-            &["2", "Del", "take off the plate"]
-        ),
+        ew_viewmodel::strings::format(key!("hud-layout-selected"), &["2", "Del", "take off the plate"]),
         "2 selected · arrows move them together · Del: take off the plate"
     );
     shell.shutdown();
@@ -1391,7 +1394,12 @@ fn several_things_of_a_face_are_measured_together() {
         "{}",
         sheet.header.title
     );
-    let keys: Vec<String> = sheet.sections.iter().flat_map(|s| &s.rows).map(|r| r.key.clone()).collect();
+    let keys: Vec<String> = sheet
+        .sections
+        .iter()
+        .flat_map(|s| &s.rows)
+        .map(|r| r.key.clone())
+        .collect();
     assert_eq!(keys.len(), 2, "{keys:?}");
     let centre_y = keys[1].clone();
     assert!(centre_y.ends_with("/derived.centre_y"), "{centre_y}");
@@ -1428,10 +1436,17 @@ fn several_things_of_a_face_are_measured_together() {
     let sheet = shell.properties().sheet().expect("a sheet").clone();
     let rows: Vec<_> = sheet.sections.iter().flat_map(|s| &s.rows).collect();
     assert_eq!(rows.len(), 1);
-    let words = rows[0].note.as_ref().map(ew_viewmodel::strings::render).unwrap_or_default();
+    let words = rows[0]
+        .note
+        .as_ref()
+        .map(ew_viewmodel::strings::render)
+        .unwrap_or_default();
     assert!(words.contains("-101F1 stands on Rail 1"), "{words}");
     let link = rows[0].link.clone().expect("Select the one that stands free");
-    assert_eq!(ew_viewmodel::strings::render(&link.label), "Select the one that stands free");
+    assert_eq!(
+        ew_viewmodel::strings::render(&link.label),
+        "Select the one that stands free"
+    );
     assert_eq!(link.actions, [("select.set", json!({"ids": [stud.to_string()]}))]);
     shell.shutdown();
 }
@@ -1735,8 +1750,12 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
 
     assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);
     let first = shell.layout_place_card().expect("the card's place").label;
-    let nav = shell.nav(ew_viewmodel::navigators::NavKind::Unplaced).expect("Unplaced devices shown");
-    let row = nav.cursor_key().and_then(|k| nav.node_of(&k).map(|(_, n)| n.label.clone()));
+    let nav = shell
+        .nav(ew_viewmodel::navigators::NavKind::Unplaced)
+        .expect("Unplaced devices shown");
+    let row = nav
+        .cursor_key()
+        .and_then(|k| nav.node_of(&k).map(|(_, n)| n.label.clone()));
     assert_eq!(row.as_deref(), Some(first.as_str()), "its row is on the cursor");
     done(&mut shell, "layout.measure", json!({"field": "x", "text": "370"}));
     done(&mut shell, "layout.measure", json!({"field": "y", "text": "300"}));
@@ -1752,7 +1771,11 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
         shell.tool_announcement(),
         Some(format!("{first} placed at X 370, Y 300 · 2 wait").as_str())
     );
-    assert_eq!(shell.status_note(), shell.tool_announcement(), "the status line says it too");
+    assert_eq!(
+        shell.status_note(),
+        shell.tool_announcement(),
+        "the status line says it too"
+    );
 
     // The next floats; Tab floats the one after it in its stead; a measure that does not read is said.
     assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);
@@ -1771,7 +1794,12 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
     assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);
     done(&mut shell, "layout.measure", json!({"field": "x", "text": "500"}));
     done(&mut shell, "canvas.activate", json!({}));
-    assert!(panel(&shell).unplaced.iter().all(|u| !panel(&shell).waits_here(u)));
+    assert!(
+        panel(&shell)
+            .unplaced
+            .iter()
+            .all(|u| !panel(&shell).waits_here(u))
+    );
     assert_eq!(
         key(&mut shell, "tool.place"),
         Outcome::refused(key!("reason-nothing-waits"))

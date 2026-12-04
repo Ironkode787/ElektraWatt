@@ -51,7 +51,9 @@ fn the_order_list_is_the_parts_summary_then_the_consumables_numbered_through() {
     let (oh, order) = table(&s, "order_list");
     let (sh, summary) = table(&s, "parts_summary");
     let (ch, consumables) = table(&s, "consumables");
-    let data = |rows: &[Vec<String>]| -> Vec<Vec<String>> { rows.iter().filter(|r| r[0] == "data").cloned().collect() };
+    let data = |rows: &[Vec<String>]| -> Vec<Vec<String>> {
+        rows.iter().filter(|r| r[0] == "data").cloned().collect()
+    };
     let order = data(&order);
     let (summary, consumables) = (data(&summary), data(&consumables));
     assert_eq!(order.len(), summary.len() + consumables.len());
@@ -74,18 +76,31 @@ fn the_order_list_is_the_parts_summary_then_the_consumables_numbered_through() {
     // The consumables: their rows in their order, under their headings.
     let ours: Vec<(String, String)> = order[summary.len()..]
         .iter()
-        .map(|r| (cell(&oh, r, "Part number").to_owned(), cell(&oh, r, "Qty").to_owned()))
+        .map(|r| {
+            (
+                cell(&oh, r, "Part number").to_owned(),
+                cell(&oh, r, "Qty").to_owned(),
+            )
+        })
         .collect();
     let theirs: Vec<(String, String)> = consumables
         .iter()
-        .map(|r| (cell(&ch, r, "Part number").to_owned(), cell(&ch, r, "Quantity").to_owned()))
+        .map(|r| {
+            (
+                cell(&ch, r, "Part number").to_owned(),
+                cell(&ch, r, "Quantity").to_owned(),
+            )
+        })
         .collect();
     assert_eq!(ours, theirs);
     let categories: Vec<&str> = order[summary.len()..]
         .iter()
         .map(|r| cell(&oh, r, "Category"))
         .collect();
-    assert!(categories.contains(&"Wire") && categories.contains(&"Markers"), "{categories:?}");
+    assert!(
+        categories.contains(&"Wire") && categories.contains(&"Markers"),
+        "{categories:?}"
+    );
     // Every row of one kind of part stands under its kind's heading.
     let rails = order
         .iter()
@@ -141,7 +156,16 @@ fn a_list_that_chooses_no_columns_prints_what_it_printed() {
     };
     assert_eq!(
         shown("parts_summary"),
-        ["pos", "qty", "unit", "manufacturer", "part_number", "description", "tags", "folios"]
+        [
+            "pos",
+            "qty",
+            "unit",
+            "manufacturer",
+            "part_number",
+            "description",
+            "tags",
+            "folios"
+        ]
     );
     assert_eq!(
         shown("consumables"),

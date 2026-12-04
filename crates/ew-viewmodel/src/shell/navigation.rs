@@ -1461,7 +1461,11 @@ impl ShellModel {
                 key!("toast-order-numbers-lacking"),
                 &[&none.to_string(), &all.to_string()],
             );
-            let parts = self.session_offer("parts", key!("action-parts-open"), vec![("parts.open", Value::Null)]);
+            let parts = self.session_offer(
+                "parts",
+                key!("action-parts-open"),
+                vec![("parts.open", Value::Null)],
+            );
             self.notes
                 .push(crate::notifications::Note::of("edit", vec![text]).offering([parts]));
         }

@@ -7,7 +7,8 @@
 use std::collections::BTreeMap;
 
 use ew_derive::{
-    BomMode, BomRows, CountedFrom, DevicePartLines, PageRef, PartLine, Q, manufacturer_copy, manufacturer_name,
+    BomMode, BomRows, CountedFrom, DevicePartLines, PageRef, PartLine, Q, manufacturer_copy,
+    manufacturer_name,
 };
 use ew_ids::Id;
 use ew_mltext::NaturalKey;
@@ -167,7 +168,8 @@ impl PartsSummary {
                 r.links = vec![LinkRef::whole(6, LinkTarget::MainRep(*d))];
             }
             r.links.extend(folio_links(q, 7, &row.devices, &row.pages));
-            r.links.push(LinkRef::whole(8, LinkTarget::PartField(row.key.part)));
+            r.links
+                .push(LinkRef::whole(8, LinkTarget::PartField(row.key.part)));
             set.rows.push(r);
         }
         set
@@ -431,7 +433,9 @@ fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
         ))
     };
     match fact {
-        CountedFrom::Tags { tags, each: None } => selecting(key!("cell-counted-tags")).with("count", count_arg(*tags)),
+        CountedFrom::Tags { tags, each: None } => {
+            selecting(key!("cell-counted-tags")).with("count", count_arg(*tags))
+        }
         CountedFrom::Tags {
             tags,
             each: Some(each),
@@ -449,7 +453,9 @@ fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
                 .and_then(|p| parts.get(*p))
                 .is_some_and(|c| c.item.unit == OrderUnit::Metre);
             let phrase = match per {
-                AccessoryPer::Strip => selecting(key!("cell-counted-per-strip")).with("count", count_arg(*devices)),
+                AccessoryPer::Strip => {
+                    selecting(key!("cell-counted-per-strip")).with("count", count_arg(*devices))
+                }
                 AccessoryPer::RailGroup => {
                     let brackets = usize::try_from(units.0 / 1000).unwrap_or(0);
                     let groups = brackets.saturating_sub(*devices);
@@ -466,7 +472,9 @@ fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
             };
             phrase.with("parts", numbers(with))
         }
-        CountedFrom::Carriers { rails: true, n } => selecting(key!("cell-counted-rails")).with("count", count_arg(*n)),
+        CountedFrom::Carriers { rails: true, n } => {
+            selecting(key!("cell-counted-rails")).with("count", count_arg(*n))
+        }
         CountedFrom::Carriers { rails: false, n } => {
             selecting(key!("cell-counted-ducts")).with("count", count_arg(*n))
         }

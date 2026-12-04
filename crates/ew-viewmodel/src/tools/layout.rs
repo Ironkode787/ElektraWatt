@@ -421,19 +421,15 @@ impl LayoutGesture {
                 s_left,
                 clip,
                 ..
-            } => panel.carrier(*carrier).map(|c| {
-                Place::Rail(
-                    *carrier,
-                    c.from_start(s_left.map_or(*s_input, |l| l + clip)),
-                )
-            }),
+            } => panel
+                .carrier(*carrier)
+                .map(|c| Place::Rail(*carrier, c.from_start(s_left.map_or(*s_input, |l| l + clip)))),
             Drop::Plate { .. } => Some(Place::Face(panel.measured(((u0 + u1) / 2, (v0 + v1) / 2)))),
         };
         self.chip = match &self.place {
-            Some(Place::Face((x, y))) => crate::strings::format(
-                crate::key!("layout-chip-face"),
-                &[&self.label, &mm(*x), &mm(*y)],
-            ),
+            Some(Place::Face((x, y))) => {
+                crate::strings::format(crate::key!("layout-chip-face"), &[&self.label, &mm(*x), &mm(*y)])
+            }
             Some(Place::Rail(c, s)) => crate::strings::format(
                 crate::key!("layout-chip-rail"),
                 &[

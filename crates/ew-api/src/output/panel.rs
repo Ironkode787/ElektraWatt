@@ -20,9 +20,9 @@
 use std::sync::Arc;
 
 use ew_derive::layout::{
-    CarrierGeometry, FaceThing, GroupAccessories, LabelMode, LayoutLabel, PlacementGeometry, Profile, Quarter, RailAxis,
-    RailExtent, RailItem, Unplaced, brackets, carrier_labels, free_length, location_text, member_order,
-    member_slot, primary_part, rail_extent, rail_items, runs, ThingRecord,
+    CarrierGeometry, FaceThing, GroupAccessories, LabelMode, LayoutLabel, PlacementGeometry, Profile,
+    Quarter, RailAxis, RailExtent, RailItem, ThingRecord, Unplaced, brackets, carrier_labels, free_length,
+    location_text, member_order, member_slot, primary_part, rail_extent, rail_items, runs,
 };
 use ew_derive::{DeviceTag, PageRef, Policy, Q, Query, Tag};
 use ew_ids::{Id, Uuid};
@@ -1070,8 +1070,10 @@ fn carriers_of(q: &Q, surface: Id<MountingSurface>) -> Vec<PanelCarrier> {
             items,
             brackets: spans,
             free_length: free,
-            measured_back: rail && length.is_some_and(|l| l != 0 && ew_derive::layout::rail_position(q, id, 0) == l),
-            start_words: ew_derive::layout::rail_assembly(q, id).map(|a| ew_derive::text::rail_start(a.start)),
+            measured_back: rail
+                && length.is_some_and(|l| l != 0 && ew_derive::layout::rail_position(q, id, 0) == l),
+            start_words: ew_derive::layout::rail_assembly(q, id)
+                .map(|a| ew_derive::text::rail_start(a.start)),
         });
     }
     out

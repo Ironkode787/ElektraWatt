@@ -1372,9 +1372,14 @@ pub fn things_counted(kind: crate::layout::ThingKind, n: usize) -> Text {
         ThingKind::Rail => "thing-rails",
         ThingKind::Duct => "thing-ducts",
     };
-    Text::checked_by_macro(key, crate::text_english(key).unwrap_or("?"), Some(crate::catalogue), Vec::new())
-        .with("count", if n == 1 { "one" } else { "many" })
-        .with("n", n.to_string())
+    Text::checked_by_macro(
+        key,
+        crate::text_english(key).unwrap_or("?"),
+        Some(crate::catalogue),
+        Vec::new(),
+    )
+    .with("count", if n == 1 { "one" } else { "many" })
+    .with("n", n.to_string())
 }
 
 /// A selection of things on a face by their kinds counted, in the kinds' order: "4 devices, 3 cable glands".

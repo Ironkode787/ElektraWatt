@@ -10,8 +10,8 @@ use std::collections::BTreeSet;
 
 use ew_derive::Q;
 use ew_derive::layout::{
-    PlacementGeometry, RailAxis, RailItem, ThingRecord, end_gap, from_centre, from_datum, hole_number, min_gap,
-    rail_items, start_gap, thing_record, thing_surface,
+    PlacementGeometry, RailAxis, RailItem, ThingRecord, end_gap, from_centre, from_datum, hole_number,
+    min_gap, rail_items, start_gap, thing_record, thing_surface,
 };
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
@@ -163,9 +163,7 @@ fn rail_stop(
     others: &[RailItem],
     d: i128,
 ) -> Option<Text> {
-    let device = |p: Option<Id<Placement>>| {
-        p.and_then(|p| q.table::<Placement>().get(p).map(|r| r.device))
-    };
+    let device = |p: Option<Id<Placement>>| p.and_then(|p| q.table::<Placement>().get(p).map(|r| r.device));
     let who = own
         .placement
         .and_then(|p| q.table::<Placement>().get(p))
@@ -173,13 +171,19 @@ fn rail_stop(
     let to = own.s0 + d;
     let width = own.width();
     let (limit, by) = if d > 0 {
-        let next = others.iter().filter(|i| i.s0 >= own.s1).min_by_key(|i| (i.s0, i.s1));
+        let next = others
+            .iter()
+            .filter(|i| i.s0 >= own.s1)
+            .min_by_key(|i| (i.s0, i.s1));
         match next {
             Some(n) => (n.s0 - min_gap(own, n) - width, device(n.placement)),
             None => (length - end_gap(own) - width, None),
         }
     } else {
-        let prev = others.iter().filter(|i| i.s1 <= own.s0).max_by_key(|i| (i.s1, i.s0));
+        let prev = others
+            .iter()
+            .filter(|i| i.s1 <= own.s0)
+            .max_by_key(|i| (i.s1, i.s0));
         match prev {
             Some(n) => (n.s1 + min_gap(n, own), device(n.placement)),
             None => (start_gap(own), None),
@@ -245,7 +249,9 @@ impl Command for ShiftThings {
         for (record, surface) in &things {
             match *record {
                 ThingRecord::Carrier(c) => {
-                    let Some(row) = q.table::<Carrier>().get(c) else { continue };
+                    let Some(row) = q.table::<Carrier>().get(c) else {
+                        continue;
+                    };
                     let path: Option<Vec<Pt2>> = row.path.iter().map(|p| moved(*p, by)).collect();
                     match path {
                         Some(path) => writes.push(Write::Carrier(c, path)),
@@ -257,7 +263,9 @@ impl Command for ShiftThings {
                     }
                 }
                 ThingRecord::Feature(f) => {
-                    let Some(row) = q.table::<SurfaceFeature>().get(f) else { continue };
+                    let Some(row) = q.table::<SurfaceFeature>().get(f) else {
+                        continue;
+                    };
                     match moved(row.at, by) {
                         Some(at) if on(at, *surface) => writes.push(Write::Feature(f, at)),
                         _ => refusals.push(text!(
@@ -268,7 +276,9 @@ impl Command for ShiftThings {
                     }
                 }
                 ThingRecord::Placement(p) => {
-                    let Some(row) = q.table::<Placement>().get(p).cloned() else { continue };
+                    let Some(row) = q.table::<Placement>().get(p).cloned() else {
+                        continue;
+                    };
                     match row.carrier {
                         CarrierRef::Surface(_) => {
                             let t = Pt2::new(row.pose.t[0], row.pose.t[1]);
@@ -289,7 +299,8 @@ impl Command for ShiftThings {
                         }
                         CarrierRef::Carrier(rail) if carriers.contains(&rail) => {}
                         CarrierRef::Carrier(rail) => {
-                            let Some(axis) = q.table::<Carrier>().get(rail).and_then(|c| RailAxis::of(&c.path))
+                            let Some(axis) =
+                                q.table::<Carrier>().get(rail).and_then(|c| RailAxis::of(&c.path))
                             else {
                                 continue;
                             };
@@ -344,7 +355,12 @@ impl Command for ShiftThings {
 /// Moves what stands on `surface` by `(dx, dy)` in its frame, unchecked: each carrier's path (what stands on a rail goes
 /// with it), each placement on the surface itself and each hole or gland (`layout.enclosure.set_part`, which keeps them
 /// where they are measured from the datum corner while the sheet changes its size).
-pub(super) fn shift_on_surface(tx: &mut TxBuilder<'_>, surface: Id<MountingSurface>, dx: Nm, dy: Nm) -> Result<(), CmdError> {
+pub(super) fn shift_on_surface(
+    tx: &mut TxBuilder<'_>,
+    surface: Id<MountingSurface>,
+    dx: Nm,
+    dy: Nm,
+) -> Result<(), CmdError> {
     let by = (i128::from(dx.0), i128::from(dy.0));
     let mut writes = Vec::new();
     for c in tx.carriers_of_surface(surface) {
@@ -460,7 +476,9 @@ impl Command for CentreThings {
             let by = (b.0 - a.0, b.1 - a.1);
             match record {
                 ThingRecord::Placement(p) => {
-                    let Some(row) = q.table::<Placement>().get(p).cloned() else { continue };
+                    let Some(row) = q.table::<Placement>().get(p).cloned() else {
+                        continue;
+                    };
                     let Some(t) = moved(Pt2::new(row.pose.t[0], row.pose.t[1]), by) else {
                         return tx.reject(text!(
                             "refusal-layout-shift-off",
@@ -476,7 +494,9 @@ impl Command for CentreThings {
                     writes.push(Write::Placement(p, pose));
                 }
                 ThingRecord::Feature(f) => {
-                    let Some(row) = q.table::<SurfaceFeature>().get(f) else { continue };
+                    let Some(row) = q.table::<SurfaceFeature>().get(f) else {
+                        continue;
+                    };
                     let Some(at) = moved(row.at, by) else {
                         return tx.reject(text!(
                             "refusal-layout-shift-off",

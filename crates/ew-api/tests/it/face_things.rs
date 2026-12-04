@@ -39,7 +39,13 @@ fn gland_of(s: &Session, tag: &str) -> Id<SurfaceFeature> {
 
 /// The surface a placement stands on itself.
 fn surface_of(s: &Session, p: Id<Placement>) -> Id<MountingSurface> {
-    match s.query().table::<Placement>().get(p).expect("the placement").carrier {
+    match s
+        .query()
+        .table::<Placement>()
+        .get(p)
+        .expect("the placement")
+        .carrier
+    {
         CarrierRef::Surface(x) => x,
         _ => panic!("not on a surface itself"),
     }
@@ -74,9 +80,21 @@ fn refused(s: &mut Session, name: &str, params: serde_json::Value) -> String {
 /// The poses of the placements and the centres of the features, to compare a model before and after.
 fn layout_state(s: &Session) -> (Vec<String>, Vec<String>, Vec<String>) {
     let q = s.query();
-    let mut p: Vec<String> = q.table::<Placement>().iter().map(|(id, p)| format!("{id} {:?}", p.pose)).collect();
-    let mut f: Vec<String> = q.table::<SurfaceFeature>().iter().map(|(id, f)| format!("{id} {:?}", f.at)).collect();
-    let mut c: Vec<String> = q.table::<Carrier>().iter().map(|(id, c)| format!("{id} {:?}", c.path)).collect();
+    let mut p: Vec<String> = q
+        .table::<Placement>()
+        .iter()
+        .map(|(id, p)| format!("{id} {:?}", p.pose))
+        .collect();
+    let mut f: Vec<String> = q
+        .table::<SurfaceFeature>()
+        .iter()
+        .map(|(id, f)| format!("{id} {:?}", f.at))
+        .collect();
+    let mut c: Vec<String> = q
+        .table::<Carrier>()
+        .iter()
+        .map(|(id, c)| format!("{id} {:?}", c.path))
+        .collect();
     p.sort();
     f.sort();
     c.sort();
@@ -94,9 +112,17 @@ fn a_free_thing_s_centre_is_the_centre_the_hole_table_prints() {
     let holes = q.get::<SurfaceFeatures>(door);
     let cut_out = holes
         .iter()
-        .find(|h| h.owners.iter().any(|o| matches!(o, Owner::Placement { p, .. } if *p == s1)))
+        .find(|h| {
+            h.owners
+                .iter()
+                .any(|o| matches!(o, Owner::Placement { p, .. } if *p == s1))
+        })
         .expect("-102S1's cut-out");
-    let printed = from_datum(&q, &sheet, (i128::from(cut_out.at.x.0), i128::from(cut_out.at.y.0)));
+    let printed = from_datum(
+        &q,
+        &sheet,
+        (i128::from(cut_out.at.x.0), i128::from(cut_out.at.y.0)),
+    );
     assert_eq!(centre(&s, door, ThingRecord::Placement(s1)), Some(printed));
     assert_eq!(printed, (270 * MM, 480 * MM));
 
@@ -158,10 +184,7 @@ fn a_centre_x_alone_keeps_y_and_a_rail_device_is_refused() {
         "layout.centre",
         json!({"things": [s1.to_string()], "x": 370_000_000}),
     );
-    assert_eq!(
-        centre(&s, door, ThingRecord::Placement(s1)),
-        Some((370 * MM, y))
-    );
+    assert_eq!(centre(&s, door, ThingRecord::Placement(s1)), Some((370 * MM, y)));
     let before = layout_state(&s);
     // -101W2's stud stands free on the plate beside -101F1 on rail 1.
     let stud = placement_of(&s, "-101W2");
@@ -184,7 +207,10 @@ fn the_things_of_the_bottom_move_together_and_one_undo_puts_them_back() {
     let things = face_things(&s.query(), bottom);
     assert!(things.len() > 1);
     let before: Vec<_> = things.iter().map(|t| (t.record, t.centre.unwrap())).collect();
-    let ids: Vec<String> = things.iter().map(|t| ew_api::output::thing_uuid(t.record).to_string()).collect();
+    let ids: Vec<String> = things
+        .iter()
+        .map(|t| ew_api::output::thing_uuid(t.record).to_string())
+        .collect();
     let state = layout_state(&s);
     run(
         &mut s,
@@ -243,7 +269,11 @@ fn a_rail_device_moves_along_its_rail_or_with_it() {
     let path = s.query().table::<Carrier>().get(rail).unwrap().path.clone();
     let mut ids = vec![rail.to_string()];
     ids.extend(poses.iter().map(|p| p.split(' ').next().unwrap().to_owned()));
-    run(&mut s, "layout.shift", json!({"things": ids, "by": [0, 5_000_000]}));
+    run(
+        &mut s,
+        "layout.shift",
+        json!({"things": ids, "by": [0, 5_000_000]}),
+    );
     let q = s.query();
     let after: Vec<String> = q
         .table::<Placement>()
@@ -257,8 +287,5 @@ fn a_rail_device_moves_along_its_rail_or_with_it() {
         moved.iter().map(|p| p.y.0 - 5_000_000).collect::<Vec<_>>(),
         path.iter().map(|p| p.y.0).collect::<Vec<_>>()
     );
-    assert_eq!(
-        q.table::<Carrier>().get(rail).unwrap().kind,
-        CarrierKind::Rail
-    );
+    assert_eq!(q.table::<Carrier>().get(rail).unwrap().kind, CarrierKind::Rail);
 }

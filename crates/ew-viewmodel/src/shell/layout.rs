@@ -494,7 +494,11 @@ impl ShellModel {
     /// already, as its drop there snaps (`Session::gland_snap`), else 40 mm in from the datum corner.
     fn gland_start(&self, panel: &PanelTables, cable: Uuid) -> Option<(i64, i64)> {
         let session = self.project_session()?;
-        let at = session.gland_snap(panel.surface, cable, panel.from_measured((40_000_000, 40_000_000)));
+        let at = session.gland_snap(
+            panel.surface,
+            cable,
+            panel.from_measured((40_000_000, 40_000_000)),
+        );
         Some(self.canvas()?.page().snapper.page_to_sheet(panel.to_page(at)))
     }
 
@@ -510,7 +514,11 @@ impl ShellModel {
             Some("position") => "position",
             _ => return failed(key!("error-bad-param"), &["field"]),
         };
-        let text = p.get("text").and_then(Value::as_str).unwrap_or_default().to_owned();
+        let text = p
+            .get("text")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
         let (Some(panel), Some(place)) = (
             self.panel_tables(),
             self.tools.tool.layout_gesture().and_then(|g| g.place().cloned()),
@@ -584,10 +592,7 @@ impl ShellModel {
                     ("x", key!("field-word-centre-x"), value("x", *x)),
                     ("y", key!("field-word-centre-y"), value("y", *y)),
                 ],
-                strings::format(
-                    key!("layout-card-from"),
-                    &[&strings::render(&panel.datum_words)],
-                ),
+                strings::format(key!("layout-card-from"), &[&strings::render(&panel.datum_words)]),
             ),
             Place::Rail(rail, s) => {
                 let c = panel.carrier(*rail)?;
@@ -755,10 +760,7 @@ impl ShellModel {
             .map(|t| ew_api::output::thing_uuid(t.record).to_string())
             .collect();
         // The page's y grows downwards, the surface's v upwards.
-        let by = [
-            clamp64(i128::from(dx) * grid),
-            clamp64(-i128::from(dy) * grid),
-        ];
+        let by = [clamp64(i128::from(dx) * grid), clamp64(-i128::from(dy) * grid)];
         let mut kinds: Vec<(ew_api::output::ThingKind, usize)> = Vec::new();
         for t in things {
             match kinds.iter_mut().find(|(k, _)| *k == t.kind) {
@@ -782,7 +784,11 @@ impl ShellModel {
             ],
         );
         let before = self.revision();
-        let out = self.commit_layout_said("layout.shift", json!({"things": ids, "by": by}), Some(said.clone()));
+        let out = self.commit_layout_said(
+            "layout.shift",
+            json!({"things": ids, "by": by}),
+            Some(said.clone()),
+        );
         let after = self.revision();
         match out {
             Outcome::Done if after != before => {

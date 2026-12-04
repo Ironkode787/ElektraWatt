@@ -1061,9 +1061,8 @@ impl Session {
             }
         }
         let mut header = self.header(&q, &cx, &picked, &sections);
-        header.thing = things.and_then(|(surface, records)| {
-            crate::output::layout_edit::things_header(&q, surface, &records)
-        });
+        header.thing = things
+            .and_then(|(surface, records)| crate::output::layout_edit::things_header(&q, surface, &records));
         PropertySheet {
             rev,
             header,

@@ -57,8 +57,8 @@ pub use assemblies::{AutoFill, FillOrder, PlaceAssembly};
 pub(crate) use features::hole_member;
 pub use features::{AddFeature, EditFeature, HoleChoiceEdit, PlaceGlands};
 pub use route::LayoutRoute;
-pub use things::{CentreThings, ShiftThings};
 use things::shift_on_surface;
+pub use things::{CentreThings, ShiftThings};
 
 /// The layout deletes are `Bulk` when they remove or rehome more than this many placements.
 pub const LAYOUT_BULK_ABOVE: usize = 200;

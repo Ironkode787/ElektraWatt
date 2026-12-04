@@ -860,9 +860,12 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         // Delete takes devices and cable glands off their face (they wait again); a hole of one's own it deletes.
         let things = model.selected_things();
         let only_placements = things.len() == model.selection().items.len()
-            && things
-                .iter()
-                .all(|t| matches!(t.kind, ew_api::output::ThingKind::Device | ew_api::output::ThingKind::Gland));
+            && things.iter().all(|t| {
+                matches!(
+                    t.kind,
+                    ew_api::output::ThingKind::Device | ew_api::output::ThingKind::Gland
+                )
+            });
         return [
             "layout.rotate",
             "layout.flip",
@@ -905,15 +908,13 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
             .selected_things()
             .iter()
             .any(|t| t.kind == ew_api::output::ThingKind::Gland);
-        items.extend(
-            actions::find("edit.delete_selection").map(|m| {
-                let mut item = actions::item_of(m, model);
-                if let Some(label) = model.take_off_label().filter(|_| gland) {
-                    item.label = label;
-                }
-                item
-            }),
-        );
+        items.extend(actions::find("edit.delete_selection").map(|m| {
+            let mut item = actions::item_of(m, model);
+            if let Some(label) = model.take_off_label().filter(|_| gland) {
+                item.label = label;
+            }
+            item
+        }));
         return items;
     }
     let bar = command_bar_of(model, Tab::Draw);

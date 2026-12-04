@@ -498,7 +498,10 @@ pub(crate) fn place_fields(
         }
         if edit.lost_focus() && ui.input(|inp| inp.key_pressed(egui::Key::Enter)) {
             events.push(measure(field, &text));
-            events.push(crate::app::Event::Action("canvas.activate", serde_json::json!({})));
+            events.push(crate::app::Event::Action(
+                "canvas.activate",
+                serde_json::json!({}),
+            ));
         }
     }
     ui.label(&card.from);

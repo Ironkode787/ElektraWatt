@@ -843,7 +843,9 @@ fn position_realised_part_rotation_duct_size_and_datum_commit() {
         "from {at}"
     );
     assert!(
-        !rows(&s, plate).iter().any(|r| r.0 == "placement/derived.position"),
+        !rows(&s, plate)
+            .iter()
+            .any(|r| r.0 == "placement/derived.position"),
         "a free placement has no Position"
     );
     let d1 = carrier(&s, CarrierKind::Duct, 0);
@@ -1217,7 +1219,10 @@ fn a_hole_by_hand_and_a_gland_have_their_sheet() {
     for id in [stud, gland] {
         let sheet = s.property_sheet(&[id]);
         assert_eq!(sheet.missing, 0, "the hole resolves");
-        assert!(sheet.header.thing.is_some(), "a thing of the face is titled in words");
+        assert!(
+            sheet.header.thing.is_some(),
+            "a thing of the face is titled in words"
+        );
     }
     // A hole by its number, a gland by its cable, each with its face and page under it.
     let header = |id| {
@@ -1226,7 +1231,11 @@ fn a_hole_by_hand_and_a_gland_have_their_sheet() {
     };
     assert!(header(stud).0.starts_with("Hole H"), "{:?}", header(stud));
     assert_eq!(header(gland).0, "Cable gland of -101W1");
-    assert!(header(gland).1.starts_with("hole H1 · on Bottom of -UC1 · page "), "{:?}", header(gland));
+    assert!(
+        header(gland).1.starts_with("hole H1 · on Bottom of -UC1 · page "),
+        "{:?}",
+        header(gland)
+    );
     let stud_rows = rows(&s, stud);
     let edited: Vec<&str> = stud_rows
         .iter()
@@ -1249,7 +1258,10 @@ fn a_hole_by_hand_and_a_gland_have_their_sheet() {
         .collect();
     assert_eq!(
         placed,
-        ["surface_feature/derived.centre_x", "surface_feature/derived.centre_y"]
+        [
+            "surface_feature/derived.centre_x",
+            "surface_feature/derived.centre_y"
+        ]
     );
     assert_eq!(stud_rows[0].0, "surface_feature/derived.centre_x");
     assert_eq!(text_of(&s, stud, "surface_feature/derived.made"), "By hand");

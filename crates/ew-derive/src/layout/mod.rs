@@ -120,13 +120,13 @@ pub use surfaces::{
     Face, behind_door, door_count, door_hinge, door_index, door_left, enclosure_section, face_of, face_size,
     from_datum, sheet_size, surface_datum, surface_frame, surface_page, surfaces, to_enclosure,
 };
-pub use things::{
-    FaceThing, Held, ThingKind, ThingRecord, centre_from_datum, face_things, from_centre, hole_number,
-    rail_position, thing_record, thing_surface,
-};
 pub use template::{
     Paper, TEMPLATE_BAND, TEMPLATE_CROSS, TEMPLATE_MARGIN, TEMPLATE_OVERLAP, TEMPLATE_PAST, TemplateSheets,
     TemplateTile, drawable, hole_boxes, template_sheets,
+};
+pub use things::{
+    FaceThing, Held, ThingKind, ThingRecord, centre_from_datum, face_things, from_centre, hole_number,
+    rail_position, thing_record, thing_surface,
 };
 pub use ways::{
     CabinetWire, DOOR_LOOP, DuctGraph, DuctGraphV, DuctLine, EndPlace, Entry, FILL_LIMIT, Joint, LaidSpaces,

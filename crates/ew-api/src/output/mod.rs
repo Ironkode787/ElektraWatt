@@ -168,8 +168,8 @@ pub use editing::{
     PlcGroup, bus_port_symbol_key, part_interfaces,
 };
 pub use ew_derive::layout::{
-    FaceThing, Fit, Held, Profile, RailExtent, RailItem, Resolution, SnapError, SnapMode, ThingKind, ThingRecord,
-    brackets, end_gap, fits_rail, min_gap, resolve, start_gap,
+    FaceThing, Fit, Held, Profile, RailExtent, RailItem, Resolution, SnapError, SnapMode, ThingKind,
+    ThingRecord, brackets, end_gap, fits_rail, min_gap, resolve, start_gap,
 };
 /// The words of things on a face counted by their kinds ("4 devices, 3 cable glands", doc 12-3d §12.6).
 pub use ew_derive::text::things_words;

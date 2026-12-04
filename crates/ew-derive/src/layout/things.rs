@@ -145,9 +145,8 @@ pub fn face_things(q: &Q, surface: Id<MountingSurface>) -> Vec<FaceThing> {
             let Some(row) = placements.get(p) else { continue };
             let at = rect_centre(fp);
             // Along the rail: left to right across, top to bottom up.
-            let along = RailAxis::of(&carrier.path).map_or(at.0, |a| {
-                if a.dir.k() % 2 == 0 { at.0 } else { -at.1 }
-            });
+            let along =
+                RailAxis::of(&carrier.path).map_or(at.0, |a| if a.dir.k() % 2 == 0 { at.0 } else { -at.1 });
             out.push((
                 (-v1, u0, 1 + along),
                 FaceThing {

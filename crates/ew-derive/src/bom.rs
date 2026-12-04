@@ -200,20 +200,21 @@ impl Query for DevicePartLines {
         }
         let parts = q.parts();
         let mut lines = Vec::new();
-        let mut push = |part: &PartRef, qty: Dec3, source: LineSource, length_missing: bool, counted: Counted| {
-            if let Some(copy) = parts.get(part.copy) {
-                lines.push(PartLine {
-                    device: *key,
-                    part: part.copy,
-                    variant: part.variant.clone(),
-                    qty,
-                    source,
-                    configured: copy.item.kind == PartKind::Configured,
-                    length_missing,
-                    counted,
-                });
-            }
-        };
+        let mut push =
+            |part: &PartRef, qty: Dec3, source: LineSource, length_missing: bool, counted: Counted| {
+                if let Some(copy) = parts.get(part.copy) {
+                    lines.push(PartLine {
+                        device: *key,
+                        part: part.copy,
+                        variant: part.variant.clone(),
+                        qty,
+                        source,
+                        configured: copy.item.kind == PartKind::Configured,
+                        length_missing,
+                        counted,
+                    });
+                }
+            };
         // An end bracket held as a part use counts the brackets the rails attribute to the strip on its line.
         let brackets = strip_bracket(q, dev).and_then(|b| match b.from {
             BracketFrom::PartUse(i) => placed_brackets(q, *key).map(|(n, _)| (i, n)),
@@ -280,7 +281,13 @@ impl Query for DevicePartLines {
                 if is_end_clamp && promoted_bracket_part == Some(a.part.copy) {
                     continue;
                 }
-                push(&a.part, Dec3::ONE, LineSource::StripAccessory, false, Counted::PerDevice);
+                push(
+                    &a.part,
+                    Dec3::ONE,
+                    LineSource::StripAccessory,
+                    false,
+                    Counted::PerDevice,
+                );
             }
             for g in q.get::<StripBridges>(*key).iter() {
                 if let Some(part) = &g.part {
@@ -326,7 +333,13 @@ impl Query for DevicePartLines {
                 if end.device == Some(*key)
                     && let Some(f) = end.fitting
                 {
-                    push(&PartRef::new(f), Dec3::ONE, LineSource::Fitting, false, Counted::PerDevice);
+                    push(
+                        &PartRef::new(f),
+                        Dec3::ONE,
+                        LineSource::Fitting,
+                        false,
+                        Counted::PerDevice,
+                    );
                 }
             }
             // A tee: owned by the owner of the lowest tube at the junction that has one.
@@ -365,7 +378,13 @@ impl Query for DevicePartLines {
                             && (here || end_device(q, end).is_none())
                             && plug_owner(q, conn, end) == Some(*key)
                         {
-                            push(&p.part, Dec3::ONE, LineSource::Plug, false, Counted::Plug(line.cable));
+                            push(
+                                &p.part,
+                                Dec3::ONE,
+                                LineSource::Plug,
+                                false,
+                                Counted::Plug(line.cable),
+                            );
                         }
                     }
                 }
@@ -391,7 +410,13 @@ impl Query for DevicePartLines {
                     if let Some(p) = plug
                         && end_device(q, end).is_none()
                     {
-                        push(&p.part, Dec3::ONE, LineSource::Plug, false, Counted::Plug(line.cable));
+                        push(
+                            &p.part,
+                            Dec3::ONE,
+                            LineSource::Plug,
+                            false,
+                            Counted::Plug(line.cable),
+                        );
                     }
                 }
             }
@@ -403,7 +428,13 @@ impl Query for DevicePartLines {
                 per: a.per.clone(),
                 units: a.units,
             };
-            push(&a.part, a.qty, LineSource::Accessory { rail_group }, false, counted);
+            push(
+                &a.part,
+                a.qty,
+                LineSource::Accessory { rail_group },
+                false,
+                counted,
+            );
         }
         Arc::new(lines)
     }
@@ -740,7 +771,10 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
         Some(i) => i,
         None => {
             let first = match &line.counted {
-                Counted::PerDevice => CountedFrom::Tags { tags: 0, each: Some(line.qty) },
+                Counted::PerDevice => CountedFrom::Tags {
+                    tags: 0,
+                    each: Some(line.qty),
+                },
                 Counted::Brought { per, .. } => CountedFrom::Brought {
                     with: Vec::new(),
                     per: per.clone(),
@@ -754,7 +788,10 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
                     cables: 0,
                     spaces: Vec::new(),
                 },
-                Counted::Bridge => CountedFrom::Bridges { n: 0, strips: Vec::new() },
+                Counted::Bridge => CountedFrom::Bridges {
+                    n: 0,
+                    strips: Vec::new(),
+                },
                 Counted::Plug(_) => CountedFrom::Plugs {
                     n: 0,
                     cables: Vec::new(),
@@ -775,7 +812,17 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
                 *each = None;
             }
         }
-        (CountedFrom::Brought { with, units, devices: n, .. }, Counted::Brought { with: w, units: u, .. }) => {
+        (
+            CountedFrom::Brought {
+                with,
+                units,
+                devices: n,
+                ..
+            },
+            Counted::Brought {
+                with: w, units: u, ..
+            },
+        ) => {
             for p in w {
                 if !with.contains(p) {
                     with.push(*p);
