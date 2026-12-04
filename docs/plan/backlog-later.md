@@ -128,6 +128,8 @@ The numbers are the old follow-up numbers (history: `5516edba4`).
 - FT-2327 `ew-viewmodel`: The Devices navigator and the device browser say "functions" where Parts says what a part is drawn as (its pieces): one word on every surface a panel builder reads.
 - FT-2328 `ew-schema`: The members of a part that nothing reads and Parts does not ask for (an enclosure's wall, a plate's thickness, a rail's stock length, a ferrule's insulated, the GTIN, the alternatives, the macros per representation): a reader each, or out at the next format step.
 - FT-2329 `ew-viewmodel`: Parts side by side (FR-PRT-029) and a table of several parts' pins edited at once beyond the parts that share their pins; the table import with a Like column makes a family until then.
+- FT-2473 `ew-api, ew-ui`: The schematic picture beside a part's sheet is fitted into its box whole, so a part with many pieces or pins (a station of 19 pins, a contactor with an auxiliary block) is drawn too small to read its pins' names. A picture that reads at any number of pins (the piece in focus large, the others beside it; or a picture that scrolls) with the box's height kept; the pin cells of the sheet name the pins until then.
+- FT-2474 `ew-api, ew-viewmodel`: The part dialog narrows its list by the search and by what fits; a filter by one of the values it shows (only 16 A, only 18 mm wide) and an order that puts the parts with the data of the part in use first. Left out of the replace design as beyond its smallest whole form: the Data and Width columns let a person see it.
 
 ## Model, commands and numbering
 

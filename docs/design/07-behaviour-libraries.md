@@ -22,7 +22,7 @@ A chapter of [Symbols, parts and macros](07-symbols-parts-macros.md), whose tabl
   `part.assign` carries the missing closure in its `copies` and embeds it in its own transaction, reusing a held copy
   of the same hash. The tables
   bootstrap and the parts import write one project-local manufacturer copy per manufacturer name, and part references
-  name it with no `key` (a legacy `key` is still read). A part chosen from a system library in the Parts row is one
+  name it with no `key` (a legacy `key` is still read). A part chosen in the part dialog is one
   `part.assign` that carries the closure; from the picker it is a `library.embed` before the placement, two undo steps.
 
 **Unused copies stay until purged.**
@@ -45,10 +45,10 @@ window says no more (§5.8). The same holds for a symbol.
    reference made My parts', and the toast names it by maker and number ("kept with Example EX-EP-1"); the project's
    uses of the copy move to the kept one in the same step (`part.keep`'s `also`, `library.update`'s `keep`). A part of
    a library he cannot write that it names (a starter part) is named by reference and never copied. **One order for
-   every Save, of one part or of several:** first the plan, nothing written, what is kept with it named on the one
-   card or in the one toast; then, on his Save (no card: the project holds none of them) or the card's Apply, one
-   write of My parts and, in the same undo step, the project's update with the uses moved; the card's Cancel writes
-   nothing anywhere. A part two of the parts saved together name is kept once. Where the project's step cannot follow
+   every Save, of one part or of several:** first the plan, nothing written; where the plan changes what is drawn
+   or connected in the project, the one question, which names what is kept with the part (§5.4); then, on his Save
+   or on the question's yes, one write of My parts and, in the same undo step, the project's update with the uses
+   moved, the toast naming what was kept; the question's Cancel writes nothing anywhere. A part two of the parts saved together name is kept once. Where the project's step cannot follow
    a write of My parts (a closure that cannot be read), the write is taken back, and where that fails too the refusal
    names, by maker and number, what stands in My parts now. A part of My parts kept before what it names was kept with
    it (a reference into a project's own library) is still offered: its closure leaves that reference out, and its row
@@ -69,17 +69,20 @@ window says no more (§5.8). The same holds for a symbol.
 3. **A part that is not his is never changed.** A starter part, a community pack's and a library he cannot write
    are the same on every PC that has them, and that is what the lock protects: it is the one lock, and it says so.
    **Make my own from it** makes a new part of his with everything the other has, under a maker and a number he
-   gives; where devices of the open project are the other part, `part.assign` with `replace` gives them his, in one
-   previewed step. `part.edit_copy` refuses a library's copy in words. No command makes a fork of a library's part
+   gives; where devices of the open project are the other part, Replace gives them his, what follows shown before
+   it is done (§5.11; `part.assign` with `replace`). `part.edit_copy` refuses a library's copy in words. No command makes a fork of a library's part
    inside a project; a project that holds such a fork (its `meta` names what it was forked from) reads it as a part
    only in that project, and the Libraries navigator still says what it was made from.
 
 **Correcting a part of his own.** Saving a changed part of My parts writes the library item's next version and, in
-the same step, brings the open project's copy to it by "update from library", whose card names the fields that
-changed and the devices that follow. A person sees no version number to manage: the sheet says when the part was
-last changed. Another project that holds an older copy keeps it until it is opened, where the part's sheet, the list
-and the Libraries navigator say "Changed in My parts since this project took it" and Update… shows the same card:
-nothing in a project changes unseen. A part only in the project is corrected in place, with the same card.
+the same step, brings the open project's copy to it by "update from library". **Save is one step** (§5.4): the
+change he typed is the change he asked for, so it is made at once and the toast names the devices that use the
+part; only where the update changes what is drawn or connected in the project (it is major by §4.5, or it draws a
+box or a symbol anew) does Save ask first, naming the devices and what changes at each. A person sees no version
+number to manage: the sheet says when the part was last changed. Another project that holds an older copy keeps it
+until it is opened, where the part's sheet, the list and the Libraries navigator say "Changed in My parts since
+this project took it" and Update… shows what would change before it is applied: nothing in a project that is not
+open changes unseen. A part only in the project is corrected in place, by the same rule.
 
 **Update from library** (FR-SYM-016, FR-PRT-014, FR-MAC-010) is a `Cost::Bulk` command previewed on a fork. The
 preview shows:
@@ -190,16 +193,24 @@ preview shows:
 8. **Accessories.** Nothing is written on the device: its accessories are derived (§2.5). Replacing a part drops the
    device's accessory choices that the new part does not name, in the same step.
 
-**Replace part** (FR-PRT-023) is `AssignPart` over a set of devices, as one previewed transaction. **Configured
+**Replacing a part** (FR-PRT-023) is `AssignPart` in mode `replace` over the devices it is about, one device or
+every device that uses the part, with what follows shown in the part dialog before the one Replace (§5.11).
+**Every way of changing a device's part is this one change.** The dialog, a script's `part.assign` and a
+`fields.set` of a device's `parts` (the strip editor's Part cell, a table's paste) pass the same normalisers, so
+what follows does not depend on the way taken: the accessory choices that the new part does not name are dropped
+(rule 8), and a placement that realised the replaced part use realises the one that took its place
+([12](12-placement-pages.md) §3.5). **Configured
 products** (FR-PRT-006) assign like parts; their components feed the component-mode BOM (FR-REP-005).
 
 The command is **`part.assign`** `{devices, part,
-copies?, mode?, from?, qty?}` with `mode` `append` (the default: a further part use), `replace_all` (the part becomes
-the devices' only use) or `replace` with `from` (each use of `from` swapped, its quantity kept); it is Interactive below
+copies?, mode?, from?, qty?, on_rail?}` with `mode` `append` (the default: a further part use), `replace_all` (the part becomes
+the devices' only use) or `replace` with `from` (each use of `from` swapped, its quantity kept), and `on_rail`, what
+a placement on a rail does where the new part is wider: `push` (the default: the items after it make room) or
+`unplace` (the device leaves the rail and waits in Unplaced devices); it is Interactive below
 50 devices and `Bulk` from 50. It carries the library documents it needs in `copies` and never reads a library, so it
 replays without one; it embeds what the project lacks, reuses a held copy of the same hash and refuses a held copy of another version ("update
-from library first"). A device's main part is the part use whose template provides the main function (rule 6). The Properties Parts row sends `part.assign` (`replace_all`) when its new value is one use of a system
-library's part the project does not hold, else its own `fields.set`. Rules 2 and 3's matching is not changed by the
+from library first"). A device's main part is the part use whose template provides the main function (rule 6). The Parts row of Properties is not typed into: it opens the part
+dialog (§5.11), whose Replace sends the `part.assign`. Rules 2 and 3's matching is not changed by the
 command. A function made from a template records its entry index (`Function.template_entry`, an
 optional member appended within 0.1 under ADR-0011 amendment 1), and the CP derivation reads that entry, falling back
 to the first entry of the function's FnDef when the member is absent or names no such entry; an entry whose `cps` list
@@ -244,9 +255,13 @@ it, and for each what the feature does without the datum.
 | Without the datum, the feature | Example | Shown as |
 |---|---|---|
 | **cannot use the part** | an enclosure without a width and a height cannot be chosen for a layout; a rail without a profile cannot be drawn | a warning at the field and under Ready for; the feature's own refusal or finding in the same words |
-| **passes the part by** | a pin without a clamp range is skipped by the check that a wire fits its clamp; a cable without an outer diameter gets no gland proposed | a note at the field; the check or the list says once which parts it passed by |
-| **takes a default** | a duct without an inner size is filled as 85 % of its outer size | a note at the field that names the default |
+| **passes the part by** | a pin without a clamp range is skipped by the check that a wire fits its clamp; a cable without an outer diameter gets no gland proposed; a part without a width is "width missing" on the assembly list | a warning at the field and under Ready for; the check or the list says once which parts it passed by |
+| **takes a default** | a duct without an inner size is filled as 85 % of its outer size; a pin without Wired at is wired on the side its symbol draws it | a note at the field and under Ready for, which names the default; the part does not count as lacking |
 | **only prints it** | a description, a colour | nothing while it is empty |
+
+A warning and a note differ in what a person must do: a warning names a paper or a check that is poorer until the
+datum is given, and it marks the part in every list (the dot, the filter Lacks something); a note says what the
+program assumes, and a part with notes alone is complete (§5.7).
 
 **One list, three readers.**
 
@@ -555,8 +570,10 @@ hand, "its function is not the device's"), a pin it lacks ("It has no pin 4; -10
 wired"), a clamp's size ("Its clamp 2 takes 0.5 to 1.5 mm²; wire 102.1 is 2.5 mm²"). For several devices (a
 strip's terminals without a part, a selection of several) an offer fits when it fits every one; where it does not,
 its reason says for how many and names the first it does not fit ("Does not fit 3 of 12; -X1:4: Its clamp 1 takes
-0.5 to 1.5 mm²; wire 7 is 2.5 mm²"). The order of offers puts fitting ones first; Only parts that fit hides what fits
-none of the devices, and the rest stand greyed with their reason. The fit reads
+0.5 to 1.5 mm²; wire 7 is 2.5 mm²"). The dialog lists the offers that fit, and the others on request, greyed, each
+with its reason (§5.11); where the device has no function to fit yet, every part is offered. The fit says what can
+stand at the device on the schematic; what follows for the cabinet (a wider part on its rail, another way of
+mounting) is no misfit: it is shown with the offer and made by the Replace (§5.11). The fit reads
 the part itself (a library part's document, a held part's copy; `ew_derive::part_fit`) and the device's wires through
 `wire_props_of`; nothing is stored.
 

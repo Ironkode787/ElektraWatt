@@ -338,7 +338,7 @@ most 56 % of the window's height.
 
 ### 6.27 The sheet of Parts
 
-The place for parts and symbols ([07](07-place.md) §5) is built from the components above and five of its own.
+The place for parts and symbols ([07](07-place.md) §5) is built from the components above and these of its own.
 
 - **The sheet**: `color.surface.panel` on `canvas.surround` with `elevation.1` and `radius.lg` top corners, as wide as
   the middle column allows up to 1,000 px (1,380 px in two columns of groups at 2560 × 1440), `space.6` side padding.
@@ -348,15 +348,32 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
   (§6.16) at its right. A group is a `type.body.strong` heading over its fields, a `color.border.subtle` hairline
   and `space.4` above it.
 - **A sheet field**: a property row (§6.8) with a 150-px label, two to a line. Its value has no frame at rest but a
-  `color.border.subtle` underline; hover shows the hover overlay, focus the focus ring; an empty value a person
-  should give has a dashed `color.border.default` frame and its hint in `color.text.disabled`. Under the value, in
-  `type.small`: what the datum is for in `color.text.tertiary`; what follows while it is empty in `color.warning`
-  with the 16-px warning icon; a text that cannot be read in `color.error` with the same icon. The value of a part
-  that is not the person's own is plain text without the underline.
+  `color.border.subtle` underline; hover shows the hover overlay, focus the focus ring; an empty value that a
+  feature needs has a dashed `color.border.control` frame and its hint in `color.text.disabled`. Under it, across
+  the cell, stands the field's message line (§6.5), always there: what the datum is for in `color.text.tertiary`;
+  while a needed value is empty, "Needed for:" and the features that need it, as Ready for names them, as a warning;
+  "Uses a default:" and the feature, as a note; why a text cannot be read, as an error. The value of a part that is
+  not the person's own is plain text without the underline.
 - **A sheet table** (Connection points, Comes with, the pieces, the holes) stays inside the sheet: its columns keep
-  their widths, and its one column of free text (a row's pins) takes what they leave, eliding with "…" and the whole
-  text in its tooltip; a cell's field whose text is longer than it shows has the whole text in its tooltip; a read-only
-  value wraps. A cell wider than the sheet widened the table, and every line under it ran off the sheet.
+  their widths, and a column of free text takes what they leave, eliding with "…" and the whole text in its tooltip;
+  a cell's field whose text is longer than it shows has the whole text in its tooltip; a read-only value wraps. A
+  cell wider than the sheet widened the table, and every line under it ran off the sheet.
+- **A pin cell** (a piece's pins, a level's clamps): a table cell 64 px wide, its text centred; an empty one has the
+  dashed frame and the standard's number in `color.text.disabled`. A 14-px hairline in `color.text.secondary` joins
+  two cells whose pins the piece joins inside. The same pins head a row of Connection points, joined by an en dash.
+- **The All row** of Connection points: the table's first row, its label in `type.body.strong`; a cell whose pins
+  differ reads "mixed" in italics in `color.text.disabled`, which typing replaces.
+- **A picture box**: the card of a picture beside the sheet, 222 px high at 1920 × 1080 (300 px at 2560 × 1440)
+  whatever it shows: the picture, or one sentence in `type.small`, `color.text.secondary`, centred in it.
+- **The part dialog** ([07](07-place.md) §5.11): a dialog of §6.12, 1,320 × 800 px at 1920 × 1080 and never wider
+  than the window less `space.7`. Its list is a table of §6.7 with rows of 34 px (Part number in SemiBold, Maker,
+  Description, Data, Width right-aligned with tabular digits, where it lives in `type.small`); the row at the
+  cursor has the Selected state; a part that cannot stand there is in `color.text.disabled` with its reason under
+  it in `type.small`. The right side, 430 px on `color.surface.sunken` behind a hairline, is headed by the part
+  under the cursor and holds its sections under headings in the style of the property categories (§6.8); a line
+  of a section is a 16-px icon (check, warning, a dash) and a sentence, its second sentence in `type.small`,
+  `color.text.secondary`; a choice the preview offers is a radio group of §6.1. Cancel and the Primary stand at
+  the right of the foot, the key chips before them.
 - **The strip**: one line of `size.panel_header` + 4 px over the sheet or the drawing, `color.accent.subtle` with a
   hairline under it (`color.warning.subtle` when it speaks of a finding), a sentence in `type.body` with the names
   in SemiBold, and at its right one Secondary button, the way back. At most one strip shows.

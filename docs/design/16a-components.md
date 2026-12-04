@@ -68,6 +68,20 @@ navigator's "Filter pages", inset `space.4` from the panel's sides) carry a lead
 clear button when not empty; the command search field is §5.2's. **Inline value cells** in Properties are §6.8's. Numbers align right and carry their unit as a suffix in
 `color.text.secondary` ("2.5 mm²").
 
+**A message under a field has a line of its own.** Nothing a form says may move a field, a button or a row: a person
+who types from a paper does not look at the window, and what he types into a field that has moved is lost. So a
+field that can speak (what its value is for, who needs it while it is empty, why a typed text cannot be read) ends
+in one **message line**, as high as a line of `type.small` with `space.1` above it, that is there whether or not it
+speaks. A message stands on that line and never adds one: a 14-px icon (`alert_triangle` in `color.warning` for a
+warning, `alert_circle` in `color.error` for a text that cannot be read, `info` in `color.text.tertiary` for a note),
+then its words in `type.small` in the icon's colour; words longer than the line are cut at a word with an ellipsis,
+and the line's tooltip has them whole. A text that cannot be read stays in its field, the field's border in
+`color.error`, with why on the line; a form never puts a refused text back without a word. A table, and a form of
+several cells, has one such line under it; a form with one message for the whole (a dialog's error line) keeps
+that line the same way. What a person asks for may change a form (a row added, another kind chosen): the control he
+used then keeps its place on the screen. The sheet of Parts is built so ([07](07-place.md) §5.4); a form that still
+builds its fields by hand takes the message line when it is moved onto the one form renderer.
+
 ---
 
 ### 6.6 Tree rows

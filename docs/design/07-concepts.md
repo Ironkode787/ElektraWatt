@@ -356,8 +356,8 @@ which groups of data the part has. Nothing is asked of a part that its kind does
 |---|---|---|
 | Identity | maker, part number, type, order number, description in each language, kind, order unit | every part |
 | On the schematic | what the part is drawn as: its pieces, each with its pins and its symbol, or its box with its pins | a device, a terminal, a pushbutton or lamp, a valve |
+| Connection points | per pin, in the order and the groups of On the schematic: the kind of clamp, the cross-sections it takes, how many wires, whether a twin ferrule, where a wire reaches it | every part with pins |
 | In the cabinet | width, height, depth, how it mounts, the room kept free round it and in front of it, the rail line, the mass, the front (its shape or an outline) and its holes | every part that is mounted: a device, a terminal, an end bracket, an accessory |
-| Connections | per pin: the kind of clamp, the cross-sections it takes, how many wires, whether a twin ferrule, where a wire reaches it | every part with pins |
 | the kind's own | an enclosure's outer size, mounting plate, doors, edge margin and depth behind the door; a mounting plate's size; a rail's profile; a duct's outer and inner size; a cable's cores, outer diameter and the bus it is made for; a wire's cross-section, colour, class and outer diameter; a ferrule's range, sleeve, colour and stud; a marker's target, lines and characters; a gland's thread and clamping range; a valve's coil and ports; a tube's diameters, material and pressure; a PLC part's channels; a part's network ports | that kind |
 | Technical data | the values the program computes with, by name, and any other value of the maker's sheet | every part |
 | Goes with it | what it comes with, and the forms it is also sold in (below) | every part but a wire, a ferrule and a marker; what a tube comes with is not asked, as no list counts it |
@@ -425,9 +425,11 @@ A cable part carries what the features read: its cores, each with its own cross-
 - *Pieces.* A contactor is a coil and its contacts; a circuit breaker is its poles; a pushbutton is a contact. Each
   piece is one entry of `function_template` (a function definition and the pins of `cp_pattern` it takes) and, for
   a contact, one entry of `contacts`; the first piece is the main one, at which the device's tag stands. A person
-  gives a piece as what it is, in his words, and its pins by name (§5.4); the program takes the starter's function
-  definition for that kind of piece with that many pins, so that the standard's symbols draw it, and makes one of
-  the person's own only where none fits. **A piece may name its symbol** (`TemplateFn.symbol`, an optional
+  gives a piece as what it is, in his words, and its pins by name, a cell for each pin its function has (§5.4); the
+  program takes the starter's function definition for that kind of piece, so that the standard's symbols draw it,
+  and makes one of the person's own only where none fits. A main pole and an auxiliary contact are the same kind of
+  piece, a contact, told apart by their pins: the record holds no mark for a main contact, and the window asks for
+  none. **A piece may name its symbol** (`TemplateFn.symbol`, an optional
   reference to a symbol): a device of the part is then drawn with that symbol where the page's grid has it or can
   take it by the picker's rule (§5.12), else, and when it names none, with a symbol of the piece's function as the
   browser offers them. So "this part draws like that" is said on the part, for the part; the embed closure of a
@@ -520,7 +522,7 @@ so a part made from the accessory's part, a paste and an update leave the choice
 (`of` itself takes an optional one, another part swaps it). A choice lives on the device the accessory is counted
 for: a `unit` accessory on the device that uses the part, a `strip` and a `rail_group` accessory on the strip.
 Replacing a part drops the choices of accessories the new parts do not name, whichever command replaced it
-(`part.assign`, `fields.set` of `parts` from the Parts row or the strip editor's Part cell): the normaliser
+(`part.assign` from the part dialog, `fields.set` of `parts` from the strip editor's Part cell or a script): the normaliser
 `stale_choices` ([06](06-commands-connecting.md) §3.2 row 14a') holds the rule.
 
 **One path.** `part_accessories(device)` of `ew-derive` gives every accessory of a device from its parts'
@@ -551,7 +553,7 @@ values where the device has none of its own (a device's own value wins over its 
 part's). One function hands out what a part use prints, `ew_derive::printed_part` (number, order number, type,
 description and technical values, the variant's over the part's): the lists, the slot texts, the strip editor and the
 SQL view read a part use through it, and a placement's row prints the variant its device names for the part use it
-realises. A reader of a part copy itself (the libraries, the part dialog, an editable Parts row, a finding about a
+realises. A reader of a part copy itself (the libraries, the part dialog, the Parts row of Properties, a finding about a
 copy) reads the copy. A part use naming a key its part does not hold prints the part and is reported (EW-CORE-085).
 
 **The parts a wire consumes** (FR-PRT-035). The wire, the ferrule and the marker carry a section each, and every

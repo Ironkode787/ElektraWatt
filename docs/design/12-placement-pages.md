@@ -447,12 +447,12 @@ snap_on_rail(rail, device, cursor, mode):
 
 | Event | Effect | Never |
 |---|---|---|
-| A device's part changes (a wider breaker on -102F1) | `placement_geometry` re-derives the footprint at the same pose; an overlap with its neighbour is reported (EW-LAY-006); the part's holes follow, and its hole choices drop | neighbours are moved, except by a strip placed as a whole whose terminal the change widened: it pushes as a growing strip does (§3.4) |
+| A device's part is replaced (a wider breaker on -102F1) | its placement realises the part use that took the old one's place, whichever command replaced it; `placement_geometry` re-derives the footprint. On a rail the part keeps the edge towards the rail's start, and the items after a wider part shift by what it grew, cascading as a growing strip does (§3.4): free space is used first, a locked item stops the cascade, and past the rail's end the positions are written, EW-LAY-010 reporting either; with `on_rail: unplace` of `part.assign` the placement is removed and the device waits in Unplaced devices, the others unmoved. A part that mounts another way than its carrier takes (a part for a cut-out on a rail) is unplaced. On a surface the part keeps its corner, and an overlap is reported (EW-LAY-006). The part's holes follow, and its hole choices drop. The part dialog says all of it for the part under the cursor before it is done, and offers to take the device off the rail where the rail cannot make room ([07](07-place.md) §5.11) | a placement left naming a part its device no longer has; a neighbour moved that the preview did not name |
 | A device is renumbered (-102S1 → -102S3) | the label changes in the same commit; no file under `layout/` changes | stored label text |
 | A device is deleted | its placements cascade; the transaction lists them in the preview; its holes go with them | an orphan placement |
 | A device's location changes (+CAB → +FLD) | the placement is kept; EW-LAY-004 with its quick fixes | a silent move |
 | A terminal is added to a placed strip | the strip grows and the items after it move (§3.4); EW-LAY-010 on overflow | the rail is extended |
-| A part use a placement names is removed | EW-LAY-003; quick fix "realise the primary part" | a silent retarget |
+| A part use a placement names is removed, and none takes its place | EW-LAY-003; quick fix "realise the primary part" | a silent retarget |
 | A part use is added to a placed device (-101Q1's door coupling handle) | the device is listed in Unplaced devices with the new part until it is placed (§2.7) | an automatic placement |
 
 ### 3.6 Carrier deletion

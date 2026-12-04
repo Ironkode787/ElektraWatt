@@ -183,7 +183,7 @@ interruption point and a graphic join no device. A library symbol's address `lib
 and after its first placement. **A part's function that a device of the part has
 unplaced fills that device**: the browser's function row names it ("join -K1"), the Place tool arms that
 join with the part's new device as its "New device", and once the device has no more of that function the next
-placement is a new device of the part. **From a part:** the picker and the Parts row list the generic starter parts of a system library after the
+placement is a new device of the part. **From a part:** the picker and the part dialog list the generic starter parts of a system library after the
 project's embedded copies ([07](07-symbols-parts-macros.md) §2.1); a placement from one embeds it with its closure in a
 `library.embed` before the placement, two undo steps. Every starter symbol has a tested path to a usable
 device (`crates/ew-viewmodel/tests/starter_symbols.rs`).

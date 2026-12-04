@@ -9,7 +9,7 @@ A chapter of [Symbols, parts and macros](07-symbols-parts-macros.md), whose tabl
 | Touchpoint | What it is | Where it is said |
 |---|---|---|
 | **Parts** | the one place where a part or a symbol is looked up, seen whole, changed and made: a screen of its own with a list, the open part's sheet, its pictures and its drawing | §5.1 to §5.10 |
-| **Choosing a part for a device** (the device browser: Insert ▸ Device from part, `device.place` with `target = FromPart`; the part dialog: Properties ▸ Part ▸ Choose…) | a list to pick from, with what choosing a row does and how the part fits; it changes no part, and opens Parts for that | §5.11 |
+| **Choosing or replacing a part** (the device browser: Insert ▸ Device from part, `device.place` with `target = FromPart`; the part dialog: Choose part… and Replace part… on a device, Replace in this project… on a part) | the parts that can stand there with what tells them apart, what follows from the one under the cursor, and one Replace; it changes no part, and opens Parts for that | §5.11 |
 | **Symbol browser** (`Insert ▸ Symbol`, palette `device.place`, alias `symbol.place`) | search by name, category, standard number and keyword; previews of the eight turned and mirrored forms; filtered by what the page allows | [16a](16a-layout.md) §5.6 |
 | **Macro browser, Save as macro, the library manager** | the Macros and the Libraries navigator | §5.12 |
 | **Company-standard wizard** | steps: logo, title-block form, colour and size profile with its stated basis, identifier set, numbering rules, structure nodes, sections, revision format, languages, report blocks; writes a basic project and offers it as the default template | [16](16-onboarding-access.md) |
@@ -30,13 +30,14 @@ The screen has three columns under its command bar:
 - **right, the pictures** (500 px): how the part is drawn on a schematic and how it stands in the cabinet, drawn by
   the same code that draws a page, and under them **Ready for**, what the program's features still lack of this part
   (§5.7). The pictures stand beside the data and not inside a group, so that a number typed shows at once what it
-  does.
+  does. Each picture stands in a box of a fixed height, which holds the picture or the sentence that says what it
+  waits for, so that Ready for keeps its place while a part is typed (§5.4).
 
 At 2560 × 1440 the list is 420 px and shows more rows, the sheet stands in two columns of groups so that a part is
 in view whole, and the pictures are larger; nothing is stretched.
 
 **The command bar** has two tabs. **Part**: Back; New part, Like this, New symbol; Import, Export; Make my own, Keep
-in my parts; Remove; and at the right end Discard and the next step, Save. **Drawing**: To the part; Select, Line,
+in my parts, Replace (§5.11); Remove; and at the right end Discard and the next step, Save. **Drawing**: To the part; Select, Line,
 Rectangle, Circle, More shapes, Text; Pin, Text field, Other marks; the drawing grid and Snap; Test on a page; and
 the next step: Done, or for a drawing that was opened from a page, Save and place on that page (§5.6). Drawing is greyed with its reason while nothing is being drawn. No button is hidden or moves by
 state: one that cannot run stands greyed and says why.
@@ -48,7 +49,8 @@ state: one that cannot run stands greyed and says why.
   why and offers the way on.
 - *Changing.* There is no mode to enter. A value typed makes the part "Changed, not saved" in its heading; Save and
   Discard are then enabled. Undo and Redo step the place's own history of the open part. A field's text is read and
-  checked as it is typed, and what is wrong is said under the field in words (§5.4).
+  checked as it is typed, and what is wrong is said on the field's own line in words; nothing the program says moves
+  a field (§5.4).
 - *Making.* New part… asks one question first (§5.5); the sheet then is a part's sheet like any other, "New, not
   saved".
 
@@ -74,8 +76,9 @@ where a field is meant, the field:
 **A command of the project's window run while Parts shows** (from the command search, a key, a script) that changes
 what the window shows, which Parts would hide (a pane in front, the tool, the page; not the order of tabs behind),
 brings the window back, where it shows what it did; while the open part has changes not saved, Back asks first as it
-always does. The place's own commands, by their namespace (`parts.*`, and `preview.*` of the card beside the sheet:
-Save, Edit stock…, Import…, Apply), stay in Parts and show there whatever they change in the window.
+always does. The place's own commands, by their namespace (`parts.*`: Save, Edit stock…, Import…), stay in Parts
+and show there whatever they change in the window; so does Replace in this project…, whose dialog stands over Parts
+(§5.11).
 
 **A strip over the sheet says where the person came from** whenever he came with a purpose, and holds the way back:
 "You are choosing a part for -102Q1" with Back without choosing; "Opened from a finding on page 904 Door" with Back
@@ -105,10 +108,11 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
   list stands grouped by kind with counts, under Lately opened; a part is one row, so one under Lately opened is not
   listed again under its kind, whose count still counts it.
 - Enter or a click opens the row's part in the sheet. Several rows are selected with Shift and Ctrl (§5.9).
-- A right-click on a row opens its part, as a click does, and a menu of what the toolbar offers for it (Like this,
-  Make my own, Keep in my parts, Remove), each enabled as its button is and greyed with the button's reason, and Show
-  where it is used: the devices of the open project that use it, each shown in the project's window as the heading's
-  chips show it, or greyed with "No device of this project uses it."
+- **A row's menu** (a right click, Shift+F10) holds what the bar offers for that part, with the bar's reasons where an
+  entry cannot run, in three groups: Like this, Make my own from it, Keep in my parts; Show where it is used (the
+  devices of the open project that use it, each shown in the project's window as the heading's chips show it, or
+  greyed with "No device of this project uses it."), **Replace in this project…** (§5.11); Remove. A right click
+  also opens the row's part, as a click does.
 - A part made in passing for a field (New part… of a Comes with row, New plate…) says over its sheet what for, in a
   whole sentence ("A new part for EX-TB-9, its accessory."); a piece's What it is says so when what is typed
   at its top matches nothing.
@@ -122,45 +126,112 @@ scopes All, In this project and My symbols.
 part at a glance: whether it is saved; where it lives; which devices of the open project use it (a click lists them).
 
 **The groups** are those the part's kind has, in this order, and no other (§2.5 says which fields each kind has):
-Identity; On the schematic; In the cabinet; Connection points; the kind's own (Enclosure, Mounting plate, Rail, Duct,
-Cable, Wire, Ferrule, Marker, Gland, Valve, Tube, PLC, Network ports); Technical data; Goes with it; About. A cabinet
-has no pins and is asked for none; a wire has no size in the cabinet.
+Identity; On the schematic; Connection points; In the cabinet; the kind's own (Enclosure, Mounting plate, Rail, Duct,
+Cable, Wire, Ferrule, Marker, Gland, Valve, Tube, PLC, Network ports); Technical data; Goes with it; About.
+Connection points follows On the schematic because the two are one thing seen twice: where a pin is named, and what a
+wire needs at it. A cabinet has no pins and is asked for none; a wire has no size in the cabinet.
 
 **A field** is a label and a value: a length in millimetres, a cross-section in mm², a count, a choice of words, a
-colour, a yes or no, a part. The declaration of §2.5 gives each field its word, its kind of value and its check, and
-one renderer per kind of value draws it. Under a field stands, in the tertiary colour, what the datum is for where
-that is not plain ("The strip length the wire list prints"), and in the warning colour what follows while it is
-empty (§5.7): on one line that a field he can change keeps whether or not it has something to say, the whole sentence
-in its tooltip and under Ready for, so that the fields and buttons below never move as a warning comes and goes. A text that cannot be read is refused under the field as it is typed, in words that name what was
-typed and what is expected ("“six” is not a length: type millimetres, such as 6.2"); the field keeps the text.
+colour, a yes or no, a part. The declaration of §2.5 gives each field its word, its kind of value, its unit and its
+check, and one renderer per kind of value draws it. A number shows its unit after it, and a value typed with its
+unit is read ("7.5 kW", "24 V"). An empty value that a feature needs has a dashed frame.
 
-**A table** is a list member with a column per field (Connection points, Doors, Holes, Comes with, Also sold as): a row is
-added by the link under the table and removed by its row's button; a cell is a field. Rows that hold the same values
-stand as one row naming their pins ("1, 3, 5"), which opens to change one of them.
+**The sheet holds still.** Nothing the program says moves a field, a button or a row; only what a person asks for
+does: a person who types a part from its data sheet looks at the paper, not at the window, and a value typed into a
+field that has moved is lost. Four rules hold it, and the first three are the rule of every form of the window
+(doc 16a §6.5):
+
+1. **A message has a line that is always there.** Every field, every table and every form of several cells (the
+   pieces, the levels, a box's pins, the cores, the ports, the channels) ends in one message line, as high as a line
+   of small text, whether or not it speaks. What the program has to say there stands on that line and never adds
+   one: what the datum is for, in the tertiary colour; who needs it while it is empty; why a typed text cannot be
+   read. A message longer than the line is cut at a word with an ellipsis, and the line's tooltip has it whole.
+2. **What is lacking is said short at its place and whole at the side.** An empty field's line names the features
+   that need it, in Ready for's words ("Needed for: Assembly list, Cabinet layout"; as many names as the line
+   holds, then "+2"), with the warning icon, in the warning colour. A table's or a form's line names its columns
+   first ("Clamp, From, Up to, Wires · Needed for: Wire ends and ferrules, Clamp check"). The sentence that says
+   what follows stands under Ready for, in view beside the sheet, and in the line's tooltip (§5.7). Where a feature
+   only takes a default, the line is a note, with the information icon in the tertiary colour ("Uses a default:
+   Behind the door"), and no warning.
+3. **A text that cannot be read is refused on the same line,** in the error colour, in words that name what was
+   typed and what is expected ("“six” is not a length: type millimetres, such as 6.2"); the field keeps the text.
+   Save names the first such field at the sheet's foot, on a line that is also always there.
+4. **What he asks for may change the sheet, and then the control he used keeps its place on the screen.** A row or
+   a group he adds, another kind, another way of mounting or of drawing, more levels: the fields that depend on it
+   show and hide at once (§5.5), and the sheet scrolls so that the control he used stands where it stood. The rows
+   of a table keep their order while the part is open: nothing is sorted or grouped anew by what is typed into it.
+
+Beside the sheet the same holds. Each picture stands in a box of a fixed height, the picture or the sentence that
+says what it waits for ("Give it a width and a height to see its front") in the same box. Nothing is put above the
+pictures while a part is open: what Save has to ask is a dialog (below), and a toast stands at the window's bottom
+right (doc 16a §6.10).
+
+**A table** is a list member with a column per field (Connection points, Doors, Holes, Comes with, Also sold as): a
+row is added by the link under the table and removed by its row's button; a cell is a field, an empty one that a
+feature needs has the dashed frame, and the table's one message line stands under it.
 
 **On the schematic** asks how the part is drawn, in a person's words, and holds what the function template and the
-contact data are in the record:
+contact data are in the record. **A pin is named here, once,** where the part is drawn; Connection points lists the
+same pins after it.
 
-- *Drawn as pieces.* A table **Drawn as**: What it is, Pins, Symbol. What it is offers what a panel builder calls
-  the piece (a coil, a normally open contact, a main contact, a protective device, a lamp, a pushbutton, a motor),
-  a long list that what is typed at its top narrows; Pins are the pin names of that piece, typed; Symbol shows the symbol that draws it and takes another (§5.6). The
-  first row is the piece the device's tag stands at. From a row the place writes the part's pins, the template
-  entry and, for a contact, its contact data: no one types a function, a key or a template.
-- *Drawn as a box.* The pins (Name, Carries, and for a box the Edge and the distance from the corner) and, where it
-  has them, the network ports (their bus symbol pictured "On a bus page", with Make my own from it…) and the PLC
-  channels. The picture shows the box; Arrange… opens it as a drawing (§5.6).
+- *Drawn as pieces.* A table **Drawn as**: What it is, Pins, Symbol. The first row is the piece the device's tag
+  stands at.
+  - **What it is** offers what a panel builder calls the piece (a coil, a normally open contact, a circuit breaker
+    with one pole, a lamp, a pushbutton, a motor), a long list that what is typed at its top narrows. The typing is
+    looked for in a piece's name in both languages, in the words of what its function is (its kind of contact and
+    its category, as the part dialog reads what a part is for, §4.3) and in the keywords of the symbol that draws
+    it; a piece found by another word than its name says which. A word that finds nothing gets an answer in the
+    place of an empty list: "Nothing here is called “main”. A piece is named as it is drawn: a main pole of a
+    contactor or a switch is a Contact, normally open, and its pins (1/L1, 2/T1) tell it from an auxiliary contact
+    (13, 14)", the piece's name a link that takes it. The list holds what the starter set draws, with its gaps; a
+    piece that none of them draws is drawn as a symbol of his own (§5.6).
+  - **Pins** is one cell per pin of the piece: as many as its symbol has connection points, in the symbol's order
+    (the upper or incoming one first), each waiting with the standard's number greyed ("A1", "A2"; "13", "14"). A
+    pin's name is typed as the data sheet prints it ("1/L1"), with no comma, slash or space to guess; a name with a
+    space or a comma in it is refused on the table's line. **A line joins the cells of pins that the piece joins
+    inside:** the two pins of a contact, the two of a pole; a changeover's common pin stands first, joined to both.
+    That line is how a contact pair is seen, here and under Connection points.
+  - **Symbol** shows the symbol that draws the piece and takes another (§5.6).
+
+  The picture beside the sheet draws the pieces with their pins' names, the piece whose row has the focus in the
+  accent colour. From a row the place writes the part's pins, the template entry and, for a contact, its contact
+  data: no one types a function, a key or a template. A piece whose pins are not named yet is drawn with the
+  standard's numbers and has no clamps: the table's line names the lists and the checks that need them.
+- *Drawn as a box.* A table of its pins, a row each: Name, Carries, and for an arranged box the Edge and the distance
+  from the corner; Add pin under it. The picture shows the box; Arrange… opens it as a drawing (§5.6). The pins of a
+  PLC card are its channels and its supply pins: they are named under PLC and shown here as cells that are not
+  typed into, with the way there. A network port's sockets are no pins of the box: they stand under Network ports
+  (their bus symbol pictured "On a bus page", with Make my own from it…), and a line under the pins says so.
 - *A terminal* is its levels and their clamps: What it is (feed-through, protective earth), Levels (1, 2 or 3), and
   a grid with a row per level ordered top to bottom (`Level 1` upper deck, `Level 2` lower deck, `Level 3` bottom deck)
-  and the clamps on its left and right side by name, a second clamp on a side added by a link. A level's left clamp is
-  `Side1` with clamp `"a"`, its right clamps `Side2` with `"b"`, a second right clamp `"c"` (a twin, doc 08 §6.2); a
-  pin keeps the side and the clamp it has, and a new one takes the next free letter. The template is made anew only
-  where the levels change: a part made from another (Make my own, New part like this) keeps the other's functions,
-  its rail foot and its shafts. Each level passes through on its own.
+  and the clamps on its left and right side by name, a cell each, joined by the line of a pair (the level passes
+  through); a second clamp on a side is added by a link. A level's left clamp is `Side1` with clamp `"a"`, its right
+  clamps `Side2` with `"b"`, a second right clamp `"c"` (a twin, doc 08 §6.2); a pin keeps the side and the clamp it
+  has, and a new one takes the next free letter. The template is made anew only where the levels change: a part made
+  from another (Make my own, New part like this) keeps the other's functions, its rail foot and its shafts.
 - *A cable* is drawn as its cores, which stand in its own group: how many, how they are named (numbers, colours, his
   own names), a cross-section for all or per core, the protective earth core, the shield.
 - A kind that is never drawn (a wire, a ferrule, a marker, a rail, a duct, an enclosure, a plate, an accessory) has
   no such group, and a line under the pictures says where it is chosen instead; Ready for reads its pins, where it
   has them (a plug, a bridge), for its clamps alone and says that the schematic does not draw it.
+
+**Connection points** holds what a wire needs at each pin: the kind of clamp, the cross-sections it takes (From and
+Up to, in mm²), how many wires, whether a twin ferrule, and where a wire reaches it. Its rows are the pins as On the
+schematic names them, in its order and grouped as it groups them, so that the two read as one list:
+
+- the first row is **All pins** ("All 12 pins"; "All 6 clamps" of a terminal): a value typed there is every pin's,
+  and a cell whose pins differ reads "mixed", greyed, which is never written;
+- then a row per piece, by its pins and what it is ("1/L1 – 2/T1 Contact, normally open", the dash where the piece
+  joins them; "A1, A2 Coil"); a row per level of a terminal ("1 – 2 Level 1"); a row per pin of a box; for a PLC
+  card one row for its channels' pins and one for its supply pins. A value typed on a row is every pin's of that
+  row;
+- a row opens to its pins, each changed on its own.
+
+The rows are the pieces', not the values': what is typed never moves a pin to another row. While the part has no
+pin, the group says where pins come from and leads there ("No pins yet. A pin is named where the part is drawn: in
+the Pins cells of its pieces, above", with Name the pins, which puts the cursor in the first empty cell). A part
+that is never drawn and has pins (a plug, a bridge) names them in this table's first column, with Add pin under it.
+A socket of a network port takes a plug, not a wire end, and has no row.
 
 **A field that names another part** (a cabinet's mounting plate, a Comes with row's part, a configured product's
 component) takes the part's number, and **Choose…** beside it lists the parts it can name, his first: of the kind it
@@ -169,8 +240,7 @@ names (a plate's field plates), else any kind a wire does not consume (`ew_api::
 **In the cabinet** holds the size, how it mounts, what is kept free round it and in front of it, its front (a
 rectangle, or round where the width equals the height, or an outline brought from a drawing, shown as "an outline
 of 4 lines" with Import outline… and Remove) and its holes (X and Y from the front's bottom-left corner, Kind and
-Size as two cells over one hole; a hole off the front is refused in words). **Connection points** holds, per pin, the kind
-of clamp, the cross-sections it takes, how many wires, whether a twin ferrule, and where a wire reaches it.
+Size as two cells over one hole; a hole off the front is refused in words).
 **Technical data** holds the values the program computes with as fields of the part's kind, by their names (§2.5),
 and any other value as a free row of a name and a value; on a part with clamps a line under it says that the
 cross-sections and the kind of clamp are given per pin under Connection points. Every measure of the sheet names its
@@ -180,23 +250,45 @@ technical value also with k, M or m before it (7.5 kW is 7500 W), and a value of
 in words that name the unit. **Listed under** is the person's: while it is empty it shows, greyed, where the part is
 listed (its main function's category, where the browser and the part dialog file a part that names none), and Save
 writes only what he types there. **Goes with it** holds what the part brings (Comes with)
-and the forms it is also sold in (Also sold as), §2.5. **About** shows where the part came from, when it was last
+and the forms it is also sold in (Also sold as), §2.5; a part of kind wire, ferrule or marker is refused there as
+something another part comes with: the consumables count it. **About** shows where the part came from, when it was last
 changed, where it is listed, and Also stored: what a file brought that the program does not ask for.
 
-**Save** is refused only for what makes no part: no maker, no part number, or a part of that maker and number that
-exists, each said at its field with the way on ("Example CON-18-24 is in My parts already. Open it"). Everything
-else may be missing: Ready for says what follows. Where the open project holds the part (its devices use it, or
-its workshop stock names it), Save shows first what changes there (the pins that go or change their names, the
-boxes that are drawn anew and why, the lines of the parts list that change), and the card's Apply makes the change
-in one undo step: until then neither My parts nor the project's copy changes. The card is headed by what it saves (the
-part's number, or "3 parts") and leads with that nothing is saved yet, what Apply saves to My parts, every part by its
-number, and the copies of this project that change with them; the status bar says what waits ("3 parts wait for
-Apply"), and Save stands greyed while the card waits, its Apply being the next step. The card names each field that
-changes by its word on the sheet, with its values as the sheet shows them ("Mounts on: TS 35 × 7.5", Comes with by the
-part's number), and never an identifier, a version requirement or a member's path: the records under the change are
-not listed. It names the parts kept in My parts with the part (§3.1), and its Apply writes My parts; its Cancel writes
-nothing. A toast while it waits stands at the window's bottom right, never over Apply (doc 16a §6.10). A part of kind wire, ferrule or
-marker is refused as something another part comes with: the consumables count it (§2.5).
+**Save is one step.** Save is refused only for what makes no part: no maker, no part number, or a part of that maker
+and number that exists, each said at its field with the way on ("Example CON-18-24 is in My parts already. Open
+it"). Everything else may be missing: Ready for says what follows. What Save does follows from where the part
+lives (§5.8), and one sentence says it:
+
+| The part | Save | He is told |
+|---|---|---|
+| new | writes it to My parts and gives the open project its copy, in one undo step (§5.5) | "CON-18-24 is saved, in My parts and in this project." |
+| his, and the open project does not hold it | writes My parts | "CON-18-24 is saved in My parts." |
+| his, and the open project holds it | writes My parts and brings the project's copy to it, in one undo step | "CON-18-24 is saved in My parts. This project has the change: -103Q1 uses it.", with Undo and Show -103Q1; "no device uses it yet" where none does |
+| only in this project | corrects the project's copy in place | "CON-18-24 is saved in this project. -103Q1 uses it." |
+| not his | nothing: the lock line says why and leads on (§5.8) | |
+
+After it the heading reads Saved, and Save and Discard stand greyed ("Nothing to save"). Nothing waits anywhere: no
+card, no second button, no line in the status bar. The lists of the project follow as they follow any change.
+
+**Save asks first only where it changes what is drawn or connected in the project:** a pin that goes or takes
+another name on a device that uses the part, a piece that goes, a box or a symbol that is drawn anew, a socket that
+a bus line ends at (the update is major by §4.5, or it draws something anew). A person cannot see that from the
+field he typed in, so it is said before it is done. A dialog then stands in the middle of Parts, headed by what its
+yes does ("Save CON-18-24 and change -103Q1?"; "Save 3 parts and change 5 devices?"), and says that nothing is
+saved yet. It names each thing by its word on the sheet, with its values as the sheet shows them, and never by an
+identifier, a version requirement or a member's path:
+
+- **On the pages:** each device with its page and what changes at it ("-103Q1 on page 103: pin 13 becomes 23, pin 14
+  becomes 24"), that what is connected stays connected, each box drawn anew and why;
+- **The part:** what is written to My parts, every part by its number, the parts kept in My parts with it (§3.1),
+  and that another project keeps its copy until it is opened there;
+- **On the lists:** the lines of the parts list that change, or that none does.
+
+Its one button, **Save and change -103Q1** ("and change 5 devices"), writes My parts and changes the project in one
+undo step; Cancel writes nothing and leaves the sheet as typed. A change that cannot be made (a pin that goes while
+a wire is on it and no pin takes its place) is said there in the error colour, with the wire, and the button stands
+greyed. A script answers the question with `parts.save {confirm: true}`; without it, a Save that would ask is
+refused in words that say what it would change.
 
 **Remove…** takes a part out of My parts, or out of the project when it is only there. It stands greyed while
 devices use a part that is only in the project, saying how many. A part something else names (another part that
@@ -262,7 +354,7 @@ what. Done returns to the sheet; nothing is saved until the part is.
   left every one), is pictured laid out as Arrange… would and placed as a device (Place, Insert device, the station view's Place here) by one click
   in that layout (a card's in its row of channels), resized afterwards as any box; the Black box tool draws it by its
   two corners; its part's Save draws no placed box anew. The Save of a part whose box was arranged draws the part's placed boxes anew in the same
-  step (`library.update` and `part.edit_copy` carry them as `redraw`, each a `box.reshape`), and its card names each
+  step (`library.update` and `part.edit_copy` carry them as `redraw`, each a `box.reshape`), and its question (§5.4) names each
   box drawn anew.
 - **A symbol for a piece.** The Symbol cell of a Drawn as row offers the symbols that draw what the piece is with
   that many pins, the starter's first, and two more: **Change it for this part…** opens a copy of the piece's symbol,
@@ -338,12 +430,22 @@ the placement.
 Every field names what reads it and what that feature does without it (§2.5, §3.4), and the place shows the same
 list three times, so that it cannot be missed and is never said in other words:
 
-- **at the field**, while it is empty: "This cabinet cannot be chosen for a layout until it has a height"; "Without a
-  clamp range the check that a wire fits its clamp skips these pins";
+- **at the field**, while it is empty, on the field's own line (§5.4): who needs it, in Ready for's words ("Needed
+  for: Assembly list, Cabinet layout"), with the whole sentence as the line's tooltip;
 - **in the contents list**, a dot at each group that lacks something;
 - **under Ready for**, one row per feature the part's kind is read by: ready, with what the feature will make of the
-  part ("Footprint 45 × 85 mm on a rail 35 mm"); lacking, with the same sentence as at the field; or not needed, with
-  why ("It mounts on a rail: it needs no holes"). A click on a lacking row goes to its field.
+  part ("Footprint 45 × 85 mm on a rail 35 mm"); lacking, with the sentence that says what follows ("This cabinet
+  cannot be chosen for a layout until it has a height"; "Without a clamp range the check that a wire fits its clamp
+  skips these pins"); or not needed, with why ("It mounts on a rail: it needs no holes"). A click on a lacking row
+  goes to its field, and while a field has the focus the rows of the features that read it are marked, so that the
+  eye finds the sentence of the field in hand.
+
+**A warning and a note.** What a feature cannot do without a datum, or passes the part by for, is a warning: the
+triangle, the warning colour, the dot in the contents list and in the list of parts, and the filter Lacks something.
+Where a feature takes a default the field says so as a note (the information icon, the tertiary colour: "Uses a
+default: Behind the door" at the field, the default named under Ready for), and the part does not count as lacking:
+a part with notes alone has no dot, so a person brings a part to a clean state without typing values that his data
+sheet does not give.
 
 The lists are features like the others and read a part through the same declaration, so the sheet names the paper
 that needs a value: a part's width says that without it the assembly list prints "width missing" for it and a strip it
@@ -352,7 +454,7 @@ Where the wire list takes the next part of the stock because one of the stock's 
 package's dialog and its Contents name that part in the same sentence, with Edit part….
 
 The other way round, **a finding, a refusal or a toast that comes from a part's missing datum offers Edit part…**,
-which opens Parts on that part with the field in view, ringed, and the sentence under it. The outcome carries the
+which opens Parts on that part with the field in view, ringed, and its line under it. The outcome carries the
 part and the field as facts; the shell makes the offer for every outcome that carries them, in one place.
 
 ### 5.8 Where a part lives, in the window
@@ -364,8 +466,9 @@ A person sees three things and no more (§3.1 has the rules):
   colleague's): only My parts is his, and a library is named where its part is shown. One line under the heading
   says so with the reason ("A starter part. It comes with the program and is the same on every PC, so it cannot be changed here") and
   offers **Make my own from it**: the same sheet as a new part with everything the other has, the maker and number
-  his to give. Where devices of the open project are the other part, Save offers to use his for them, names them,
-  and says what does not carry over.
+  his to give. Where devices of the open project are the other part, the toast of its Save offers **Use it for
+  -102F1…** ("for 3 devices…"), which opens Replace on the other part with his under the cursor (§5.11): what
+  follows is said there before anything changes.
 - **Only in this project**: a part the project holds that no library he can read has, such as one that came with a
   colleague's project. He changes it freely, for this project; **Keep in my parts** puts it among his with the parts
   only in this project that it names, and the toast names them ("EX-TB-1 is kept in My parts with Example EX-EP-1").
@@ -396,15 +499,16 @@ My parts since this project took it. See changes…"); nothing changes in the pr
   the part's sheet reads them, so a text that does not read refuses its row in the sheet's words. Nothing is saved
   until **Save n to My parts**, which reads the file again against My parts as it is then and writes the new and the
   changed parts in one write; Discard drops the set. An EPLAN parts file's set also says how many of its parts the
-  open project holds a copy of and how many of those would change, with **Update them…**, the previewed update of
-  those copies.
+  open project holds a copy of and how many of those would change, with **Update them…**, the update of those
+  copies, which asks first as a Save does (§5.4): the same dialog, headed "Update 4 parts of this project?".
 - **Several parts selected** in the list (Ctrl takes a row in or out, Shift the rows up to it) show the fields they
   share on one sheet: a value they all have, or "mixed". A value typed goes to all of them, and "mixed" is never
-  written; Save saves each as its next version in My parts, with one card for the devices of the open project that
-  names how many parts and which fields before Apply, one undo step. A starter part among them, or one of a library he
+  written; Save saves each as its next version in My parts and brings the open project's copies to them, in one
+  undo step, by the rule of every Save (§5.4): at once, its toast saying how many parts and which devices, or after
+  the one question where it changes what is drawn or connected. A starter part among them, or one of a library he
   cannot write, locks the sheet in a line that names it, with Make my own from it for each. Where parts only in this
   project are among them, Save reads **Keep in my parts and save**: they are kept in My parts with the values typed,
-  in the same Save as the others (§3.1: the card names what is kept, Apply writes it, Cancel writes nothing). The Connection points table is shared too where the selected parts have the same
+  in the same Save as the others (§3.1: the toast, or the question where there is one, names what is kept). The Connection points table is shared too where the selected parts have the same
   pins, a cell each by its pin and column; the other tables, the forms and the drawings are a single part's.
 - **A spreadsheet for a family.** Export as a table… writes the selected parts, or the open one, with the declared
   columns in the window's words (CSV or Excel, by the file's extension). Fifty terminals of one family are made there by copying rows; the import reads them back, new rows as new
@@ -433,13 +537,73 @@ stands beside one with changes. **Use this stock for new projects** keeps the st
 setting `shop_stock`, which a new project from the built-in basic project starts with (an item no longer found is left
 out; none found: the generic stock). Cut to is the row `workshop.cut_increment` of Project properties ▸ Workshop.
 
-### 5.11 Choosing a part for a device
+### 5.11 Choosing a part for a device, and replacing one
 
-One row in both the device browser and the part dialog: part number, maker, description in the reader's language,
-then what choosing it does, in words (below); the dialog adds the fit of §4.3; search with the ranking of §4.3;
-favourites, recently used, used in this project; the active row's detail: what it is drawn as, its pins with each
-clamp's range, what it comes with and the forms it is sold in as a choice, and Open in Parts. New part… stands at
-the foot of both lists.
+**One dialog gives a device its part,** whether it has none yet or is to take another, for one device or for every
+device that uses a part. Nothing else changes a device's part in the window.
+
+| From | Entry | It is about |
+|---|---|---|
+| a device (on a page, in the Devices navigator, in Properties) | **Choose part…** where it has none, **Replace part…** where it has one: in its context menu, on the Parts row of Properties (Enter, a double click, the row's menu) and on Edit | that device, or the devices selected; a switch at the dialog's head widens it to **All devices that use** the part, with their count |
+| a part (a row of Parts or its sheet, the Parts panel of the project, a row of the parts list in table mode) | **Replace in this project…** in the part's menu, after Show where it is used; **Replace** on the Part tab of the bar of Parts | every device of the open project that uses the part, named at the dialog's head; greyed with its reason where none does ("No device of this project uses EW-GEN-MCB-1") and with no project open |
+| the command search | under replace, swap, exchange and another part | the selection, else the open part |
+| a strip's terminals without a part, a bridge, an accessory of a strip, a cable's type | as §3.3 says them | what the entry names |
+
+The Parts row of Properties is not typed into: its value opens the dialog. A part's quantity and its variant stay
+rows of their own.
+
+**The dialog** has the search at its head, the list on its left and **what follows** on its right, always in view;
+1,320 px wide at 1920 × 1080, the right side 430 px.
+
+**The list offers what can stand there.** By default it holds only the parts that fit every device it is about
+(§4.3: the function, the pins they have wired, the cross-sections on their clamps). A line at its foot says how many
+parts there are that cannot and shows them on request, greyed under "Cannot stand there", each with its one reason
+("A part of another kind: a fuse, not a circuit breaker"; "Its clamp 2 takes 0.5 to 1.5 mm²; wire 102.1 is
+2.5 mm²"). A search that finds nothing that fits says so and offers the same. The part in use now stands first,
+greyed, as the measure. No row is chosen for the person: a click or Down chooses one, and Replace and Enter wait
+for it.
+
+**A row shows what tells two candidates apart:** the part number, the maker, the description in the reader's
+language; **Data**, the values the device's symbol prints of the part ("C16", "24 V", "9 A, 24 V": one function,
+`ew_derive::tech_data_text`, §2.5); **Width**, of a part that mounts on a rail (the front's width × height of
+another, the cut-out of a part in a door); and where it lives (mine, in this project, starter, a library's name). A
+part that gives none of the values its kind computes with shows a dash under Data and one line under its row that
+says what does not follow from it ("No rated current given: the wires behind it would keep their size by hand
+only"). The values are entered on the part's sheet under Technical data and In the cabinet, and Open in Parts at
+the dialog's foot leads there. The search reads what a part carries and what it is for (§4.3), favourites and
+recently used parts are scopes beside All, In this project and My parts.
+
+**What follows** is said for the row under the cursor, before anything is chosen, in four parts:
+
+1. **Whether it can stand there,** in a sentence, and the values that differ, now and then: what it trips at or
+   is rated for, what it is drawn as, its width, how it mounts.
+2. **On the layout,** for each placement of the devices: that nothing moves ("It stands where -102F1 stands"), or
+   what does. A part of another width keeps the edge towards the rail's start; a wider one moves the items after
+   it along the rail by the difference, as a growing strip does ([12](12-placement-pages.md) §3.5), and the line
+   names them and what the rail keeps free ("It is 18 mm wider. Strip -X1021, -103Q1 and -103F1 move 18 mm along
+   rail 1. Rail 1 keeps 43 mm free at its end"); the wires whose ways Route must find again are counted. **Where
+   the part does not fit its place** the line says by how much and why ("It is 72 mm wider, and rail 1 has 61 mm
+   free after -102F1"; "-103Q1 is locked"), and the preview offers what can be done as a choice of two: **Make room
+   on the rail**, greyed with its reason where the rail cannot; **Take -102F1 off the rail**, which leaves the
+   others where they are and lists the device under Unplaced devices. A part that mounts another way (a part for a
+   cut-out where a rail part stood) leaves its place and waits in Unplaced devices, and the line says where it
+   goes. On a plate or in a door the part keeps its corner, and an overlap is named with its neighbour before it is
+   made. No Replace leaves a placement that names a part its device no longer has.
+3. **Wires:** the wires whose size or colour changes, counted and named, with the reason ("7 wires behind -102F1
+   become 1 mm² (now 2.5 mm²): they are protected at 10 A, by the project's current table"), and what the
+   workshop stock lacks for them.
+4. **Lists:** the lines of the parts list and of the consumables that go, come or change; the pieces of the new
+   part that wait to be placed; the accessory choices that are dropped.
+
+**Replace** (Enter; it reads **Choose** for a device that has no part yet) is the one Apply: one undo step for the
+parts, the placements and the neighbours that move, and a toast that says what was done, with Undo. Cancel changes nothing. For a device that had no part and stands on no
+layout the right side says that nothing else follows. New part… (§5.5), Type not known yet… (§3.3) and Open in Parts
+stand at the dialog's foot.
+
+**The device browser** lists a part as one row too: part number, maker, description in the reader's language, then
+what choosing it does, in words (below); search with the ranking of §4.3; favourites, recently used, used in this
+project; the active row's detail: what it is drawn as, its pins with each clamp's range, what it comes with and the
+forms it is sold in as a choice, and Open in Parts. New part… stands at the foot of its list.
 
 **What a part's row says it does.** A part is placed by the first of its functions that has a symbol on the page,
 its main function first, and its row says which in words: "Places the circuit breaker", "Places the coil 14" (a
