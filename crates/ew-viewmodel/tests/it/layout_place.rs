@@ -1375,6 +1375,17 @@ fn the_selected_things_move_together_and_a_held_key_is_one_undo_step() {
         rows_of(&[("-101Q1", 105.2), ("-101F1", 150.2), ("-101G1", 213.2)])
     );
     undo_all_once(&mut shell);
+
+    // The status line's note speaks of the page it was said on: on another page it is gone.
+    done(
+        &mut shell,
+        "select.set",
+        json!({"ids": [f1.to_string(), g1.to_string()]}),
+    );
+    assert_eq!(key(&mut shell, "cursor.right"), Outcome::Done);
+    assert_eq!(shell.status_note(), Some("Moved 5 mm to the right: 2 devices."));
+    done(&mut shell, "page.goto", json!({"folio": "101"}));
+    assert_eq!(shell.status_note(), None);
     shell.shutdown();
 }
 

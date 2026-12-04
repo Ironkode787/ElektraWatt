@@ -492,6 +492,7 @@ impl ShellModel {
                 strings::text(key!("status-guide-missing")).to_owned(),
                 epoch,
                 self.revision(),
+                None,
             ));
         }
     }

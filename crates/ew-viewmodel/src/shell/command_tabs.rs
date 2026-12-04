@@ -67,6 +67,7 @@ impl ShellModel {
                 crate::strings::format(key!("status-panel-front"), &[name]),
                 epoch,
                 self.revision(),
+                None,
             ));
             return Outcome::Done;
         }

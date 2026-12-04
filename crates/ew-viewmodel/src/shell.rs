@@ -712,6 +712,10 @@ pub struct PaletteState {
     pub form: Option<crate::palette::PaletteForm>,
 }
 
+/// A status bar note ([`ShellModel::status_note`]): its text, the project's epoch and revision it was made at, and the
+/// page it speaks of (`None`: every page).
+type StatusNote = (String, Option<u64>, Option<u64>, Option<Uuid>);
+
 /// One `command.run` step that committed, as the command log writes it.
 #[derive(Clone, PartialEq, Debug)]
 pub struct RecordedCommand {
@@ -832,8 +836,9 @@ pub struct ShellModel {
     /// What the window names under the pointer in its last frame (`crate::help::pointer_topic`).
     help_under: Option<crate::help::HelpUnder>,
     /// A note the status bar's state field shows instead of "Ready" while the project it was made for is open at the
-    /// revision it was made at: its text, the project's epoch and revision.
-    status_note: Option<(String, Option<u64>, Option<u64>)>,
+    /// revision it was made at: its text, the project's epoch and revision, and the page it speaks of, which shows it
+    /// only while that page is on show (`None`: on every page).
+    status_note: Option<StatusNote>,
     /// The open pages as tabs in one or two groups: each tab's canvas, view memory and history.
     area: Option<CanvasArea>,
     /// The page navigator.
@@ -1642,16 +1647,20 @@ impl ShellModel {
         )
     }
 
-    /// Shows `text` as the status bar's note ([`ShellModel::status_note`]).
+    /// Shows `text` as the status bar's note of the page on show ([`ShellModel::status_note`]).
     pub(crate) fn note_status(&mut self, text: String) {
         let epoch = self.project.as_ref().map(|p| p.epoch);
-        self.status_note = Some((text, epoch, self.revision()));
+        self.status_note = Some((text, epoch, self.revision(), self.focused_page_id()));
     }
 
-    /// The status bar's note: shown once, until the project changes or another one opens.
+    /// The status bar's note: shown once, until the project changes or another one opens, and a note of a page while
+    /// that page is on show ("Moved 5 mm down: 4 devices" said of another page would not hold there).
     pub fn status_note(&self) -> Option<&str> {
-        let (text, epoch, rev) = self.status_note.as_ref()?;
-        (*epoch == self.project.as_ref().map(|p| p.epoch) && *rev == self.revision()).then_some(text.as_str())
+        let (text, epoch, rev, page) = self.status_note.as_ref()?;
+        (*epoch == self.project.as_ref().map(|p| p.epoch)
+            && *rev == self.revision()
+            && page.is_none_or(|p| self.focused_page_id() == Some(p)))
+        .then_some(text.as_str())
     }
 
     /// The project a tutorial asked to open in a second window of the program, taken once by the window.
