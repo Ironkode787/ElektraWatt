@@ -490,7 +490,7 @@ impl ShellModel {
         let Some(cmd) = project.session.add_generic_stock_command() else {
             return Outcome::refused(key!("reason-workshop-generic-held"));
         };
-        self.run_commit(&cmd)
+        self.commit_stock(&cmd)
     }
 
     /// `parts.import {path?, index?, key?, discard?, terms?, update?}` (Import… of Parts; module documentation): the

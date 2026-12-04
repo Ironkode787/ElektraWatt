@@ -18,6 +18,14 @@ error-part-outline-unreadable = { $p0 } cannot be read: { $p1 }
 error-part-accessory = No part is numbered { $p0 }
 error-stock-kind = { $p0 } is no wire, ferrule, marker or cable gland: the stock keeps only those
 error-stock-gone = The part is not in its library any more: it cannot join the stock
+# What followed from a change of the workshop stock, a sentence each: $p0 a part number, $p1 the cables' tags.
+stock-follows-gland = The gland is now { $p0 } for { $p1 }.
+stock-follows-no-gland = No gland of the stock seals { $p0 } now.
+stock-follows-hole = The hole no longer fits the gland for { $p0 }: Check finds it, and its fix makes it the gland's size.
+# $p0 the kind of part in the plural ("Ferrules"), $p1 part numbers.
+stock-follows-taken = { $p0 } now taken: { $p1 }.
+stock-follows-dropped = { $p0 } no longer taken: { $p1 }.
+stock-follows-nothing = Nothing in the project changed with it.
 error-part-accessory-kind = { $p0 } is no accessory: a wire, ferrule or marker is counted from the wires. Add it to the workshop stock instead, on its sheet in Parts.
 reason-no-terminal-def = The project has no terminal definition to insert
 reason-no-accessory-part = The project has no part for this accessory; embed one first

@@ -546,7 +546,12 @@ and a click on it opens its part; while none is open the middle says that the st
 beside it holds Add the generic stock and **Use this stock for new projects**. The sheet of a wire, a ferrule, a marker
 or a gland says whether it is in the stock and where, with Up, Down and Take out, or where Add to the stock puts it
 ("first of its kind, before the 10 there"). Each change is `parts.stock {op, part?}`, one `workshop.stock`, one undo
-step. Project ▸ Edit stock…, the project's Properties and the package dialog's Workshop stock… land on the tab
+step, and its toast, with Undo, says what followed from it in the project (`Session::stock_follows`): the cables whose
+gland is another part now ("The gland is now SHOP-GL-M20 for -101W1, -103W1."), or that no gland of the stock seals
+now, by the derivation EW-LAY-018 reads; the cables whose placed hole is no longer their gland's thread; the parts the
+consumables take now or no longer take, by kind (wires, ferrules, markers); else that nothing in the project changed.
+A gland a person chose on a cable is his and does not follow. End brackets come with a terminal's part, not from the
+stock. Project ▸ Edit stock…, the project's Properties and the package dialog's Workshop stock… land on the tab
 (`parts.stock`) from anywhere: a part or a selection with nothing typed into it gives way to the stock, and the card
 stands beside one with changes. **Use this stock for new projects** keeps the stock, in its order, as the window's
 setting `shop_stock`, which a new project from the built-in basic project starts with (an item no longer found is left

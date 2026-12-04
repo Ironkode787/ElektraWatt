@@ -201,8 +201,28 @@ impl ShellModel {
             Ok(cmd) => cmd,
             Err(reason) => return Outcome::Refused { reason },
         };
-        let out = self.run_commit(&cmd);
+        let out = self.commit_stock(&cmd);
         self.parts_refresh();
+        out
+    }
+
+    /// Commits a `workshop.stock` and says what followed from it in the project (`Session::stock_follows`: the cables
+    /// whose gland is another part now, the holes that no longer fit theirs, the parts the consumables take now or no
+    /// longer take, or that nothing changed), with Undo: a change of the stock re-derives what it decides for cables
+    /// that were never touched.
+    pub(super) fn commit_stock(&mut self, cmd: &ew_api::AnyCommand) -> Outcome {
+        let before = self.project_session().map(ew_api::Session::stock_reading);
+        let out = self.run_commit(cmd);
+        if out == Outcome::Done
+            && let (Some(before), Some(session)) = (before, self.project_session())
+        {
+            let said: Vec<String> = (session.stock_follows(&before).iter())
+                .map(strings::render)
+                .collect();
+            let undo = self.undo_offer();
+            self.notes
+                .push(crate::notifications::Note::of("edit", said).offering([undo]));
+        }
         out
     }
 }

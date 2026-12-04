@@ -209,3 +209,124 @@ fn stock_cmd(stock: &[Uuid], copies: Vec<Value>) -> AnyCommand {
         params: json!({ "stock": stock, "copies": copies }),
     }
 }
+
+/// What the workshop stock decides for the project (doc 07 §2.5), read before and after a change of the stock so that
+/// the change says what followed from it ([`Session::stock_follows`]): the gland of each cable that leaves a cabinet
+/// (`CableGlands`, the derivation EW-LAY-018 reads), and whether its placed hole is still its gland's thread; the parts
+/// the wires consume by kind (`consumable_rows`: the wire parts, the ferrules and lugs, the markers).
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct StockReading {
+    /// Per cabinet and cable: its gland part's copy (`None`: no gland of the stock seals it, or none is known) and
+    /// whether its hole, where it is placed, is not its gland's thread.
+    glands: std::collections::BTreeMap<(Uuid, Uuid), (Option<Uuid>, bool)>,
+    /// The parts the consumables take, as (kind as stored, part number).
+    consumed: std::collections::BTreeSet<(String, String)>,
+}
+
+impl Session {
+    /// The stock's reading of the project now ([`StockReading`]).
+    pub fn stock_reading(&self) -> StockReading {
+        use ew_derive::layout::CableGlands;
+        let q = self.query();
+        let mut out = StockReading::default();
+        let features = q.table::<ew_schema::SurfaceFeature>();
+        for (space, _) in q.table::<ew_schema::LayoutSpace>().iter() {
+            for g in q.get::<CableGlands>(space).iter() {
+                let part = g.part.as_ref().ok();
+                // The hole is not its gland's thread: EW-LAY-018's `differs` reads the same two.
+                let differs = match (g.placed.and_then(|f| features.get(f)), part) {
+                    (Some(f), Some(p)) => match (&f.hole, ew_derive::layout::gland_section(&q, p)) {
+                        (ew_schema::Hole::Gland(thread), Some(s)) => *thread != s.thread,
+                        _ => false,
+                    },
+                    _ => false,
+                };
+                out.glands.insert(
+                    (space.as_uuid(), g.cable.as_uuid()),
+                    (part.map(|p| p.copy.as_uuid()), differs),
+                );
+            }
+        }
+        let parts = q.parts();
+        let number = |copy: Id<Part>| {
+            parts.get(copy).map(|c| {
+                (
+                    crate::part_editor::stored_word(&c.item.kind),
+                    c.item.part_number.as_str().to_owned(),
+                )
+            })
+        };
+        let used = ew_derive::consumable_rows(&q);
+        out.consumed.extend(
+            (used.wires.iter().filter_map(|w| w.part.as_ref().map(|p| p.copy)))
+                .chain(used.ends.iter().filter_map(|e| e.part))
+                .chain(used.markers.iter().filter_map(|m| m.part))
+                .filter_map(number),
+        );
+        out
+    }
+
+    /// What followed from a change of the stock, against the reading `before` it, each a sentence by key: the cables
+    /// whose gland is another part now (or that no gland of the stock seals now), the cables whose placed hole is no
+    /// longer their gland's thread, the parts the consumables take now and no longer take, by kind; that nothing in the
+    /// project changed where nothing did.
+    pub fn stock_follows(&self, before: &StockReading) -> Vec<crate::Text> {
+        let after = self.stock_reading();
+        let q = self.query();
+        let tag = |cable: Uuid| ew_derive::short_tag(&q, Id::from_uuid(cable));
+        let number = |copy: Uuid| {
+            q.parts()
+                .get(Id::<Part>::from_uuid(copy))
+                .map(|c| c.item.part_number.as_str().to_owned())
+                .unwrap_or_default()
+        };
+        let mut out = Vec::new();
+        // The glands by their new part, the cables in the derivation's order.
+        let mut moved: Vec<(Option<Uuid>, Vec<String>)> = Vec::new();
+        let mut unfit: Vec<String> = Vec::new();
+        for (key, (part, differs)) in &after.glands {
+            let (was, differed) = before.glands.get(key).cloned().unwrap_or((*part, *differs));
+            if was != *part {
+                match moved.iter_mut().find(|(p, _)| p == part) {
+                    Some((_, cables)) => cables.push(tag(key.1)),
+                    None => moved.push((*part, vec![tag(key.1)])),
+                }
+            }
+            if *differs && !differed {
+                unfit.push(tag(key.1));
+            }
+        }
+        for (part, cables) in moved {
+            out.push(match part {
+                Some(p) => text!("stock-follows-gland", number(p), cables.join(", ")),
+                None => text!("stock-follows-no-gland", cables.join(", ")),
+            });
+        }
+        if !unfit.is_empty() {
+            out.push(text!("stock-follows-hole", unfit.join(", ")));
+        }
+        for kind in STOCK_KINDS.iter().filter(|k| **k != PartKind::Gland) {
+            let word = crate::part_editor::stored_word(kind);
+            let of = |r: &StockReading| -> Vec<String> {
+                (r.consumed.iter())
+                    .filter(|(k, _)| *k == word)
+                    .map(|(_, n)| n.clone())
+                    .collect()
+            };
+            let (was, now) = (of(before), of(&after));
+            let taken: Vec<String> = now.iter().filter(|n| !was.contains(n)).cloned().collect();
+            let dropped: Vec<String> = was.iter().filter(|n| !now.contains(n)).cloned().collect();
+            let words = ew_derive::text::part_kind_plural(kind);
+            if !taken.is_empty() {
+                out.push(text!("stock-follows-taken", words.clone(), taken.join(", ")));
+            }
+            if !dropped.is_empty() {
+                out.push(text!("stock-follows-dropped", words, dropped.join(", ")));
+            }
+        }
+        if out.is_empty() {
+            out.push(text!("stock-follows-nothing"));
+        }
+        out
+    }
+}

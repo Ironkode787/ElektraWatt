@@ -903,3 +903,36 @@ fn save_saves_the_part_in_front_and_else_the_project() {
         "nothing changed on the sheet: the project is saved"
     );
 }
+
+/// A gland of his own put first in the workshop stock (rc2h, the enclosure fitter): the glands the program proposes for
+/// cables he never touched follow it, and the step says so, with Undo, from the derivation the gland check reads.
+#[test]
+fn a_gland_first_in_the_stock_says_which_cables_follow() {
+    let tmp = Tmp::new("journey-stock-gland");
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut s = ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(mine)));
+    let dir = tmp.0.join("s.ew");
+    ew_testdir::copy_dir(std::path::Path::new(ew_testdir::SAMPLE), &dir);
+    done(&mut s, "file.open", json!({ "dir": dir.to_string_lossy() }));
+    make(
+        &mut s,
+        "gland",
+        "SHOP-GL-M20",
+        &[
+            ("sections.gland.thread", "m20"),
+            ("sections.gland.clamp_min", "4"),
+            ("sections.gland.clamp_max", "13"),
+            ("sections.gland.nut", "24"),
+        ],
+    );
+    assert!(stock_takes(&mut s, "SHOP-GL-M20"));
+    let toast = s.toast().expect("what followed from the stock").text.clone();
+    assert!(toast.contains("The gland is now SHOP-GL-M20 for -10"), "{toast}");
+    // Taken out again, the cables go back to the starter's glands, and the step says so too.
+    assert_eq!(
+        s.dispatch("parts.stock", &json!({"op": "remove", "part": "SHOP-GL-M20"})),
+        ew_viewmodel::shell::Outcome::Done
+    );
+    let toast = s.toast().expect("what followed").text.clone();
+    assert!(toast.contains("The gland is now EW-GEN-GLD-"), "{toast}");
+}
