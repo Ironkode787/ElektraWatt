@@ -877,3 +877,33 @@ fn the_parts_panels_row_offers_replace_in_this_project() {
     s.shutdown();
 }
 
+/// The menu beside a part use's Part row names what its entry does, Replace part…, as the dialog it opens ("Another
+/// part for …") and the command do. It read "Edit".
+#[test]
+fn the_part_rows_menu_says_replace_part() {
+    let tmp = Tmp::new("part-sel-part-row");
+    let mut s = writable(&tmp);
+    select(&mut s, "-101F2");
+    let key = s
+        .properties()
+        .sheet()
+        .and_then(|sheet| {
+            sheet
+                .sections
+                .iter()
+                .flat_map(|x| &x.rows)
+                .find(|r| r.path == "parts[0].part")
+                .map(|r| r.key.clone())
+        })
+        .expect("the Part row of the first part use");
+    let labels: Vec<&str> = s
+        .row_menu(&key)
+        .into_iter()
+        .map(ew_viewmodel::properties::menu_label)
+        .collect();
+    assert!(
+        labels.contains(&"Replace part…") && !labels.contains(&"Edit"),
+        "{labels:?}"
+    );
+    s.shutdown();
+}

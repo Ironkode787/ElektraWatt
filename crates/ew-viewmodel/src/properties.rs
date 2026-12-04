@@ -2545,6 +2545,12 @@ pub enum RowMenuItem {
         /// Whether the row names a part (then the choice replaces its first use).
         first_use: bool,
     },
+    /// Replace part… on a part use's Part row (its row action Edit, named for what it does): `part.choose` for use
+    /// `index`, the part dialog headed "Another part for …" (doc 07 §5.11).
+    ReplacePart {
+        /// The part use.
+        index: usize,
+    },
     /// Add part… on a Parts row: `part.choose add=true`.
     AddPart,
     /// Type not known yet… on a Parts row, beside Choose part…: `part.placeholder` (the part dialog with its field).
@@ -2595,6 +2601,7 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
         // Choose part… where the row names no part, Replace part… where it does (doc 07 §5.11).
         RowMenuItem::ChoosePart { first_use: false } => strings::text(key!("action-part-choose")),
         RowMenuItem::ChoosePart { first_use: true } => strings::text(key!("action-part-replace")),
+        RowMenuItem::ReplacePart { .. } => strings::text(key!("action-part-replace")),
         RowMenuItem::AddPart => strings::text(key!("action-part-add")),
         RowMenuItem::Placeholder => strings::text(key!("action-part-placeholder")),
         RowMenuItem::EditPart => strings::text(key!("action-part-edit-card")),

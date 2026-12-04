@@ -1142,6 +1142,11 @@ impl ShellModel {
                     }
                     self.act_part_choose(&params)
                 }
+                RowMenuItem::ReplacePart { index } => {
+                    let mut params = Map::new();
+                    params.insert("use".to_owned(), json!(index));
+                    self.act_part_choose(&params)
+                }
                 RowMenuItem::AddPart => {
                     let mut params = Map::new();
                     params.insert("add".to_owned(), Value::Bool(true));

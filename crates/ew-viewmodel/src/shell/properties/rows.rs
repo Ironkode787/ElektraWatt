@@ -30,7 +30,24 @@ impl ShellModel {
         let Some((section, row)) = self.props.sheet().and_then(|sheet| find_row(sheet, key)) else {
             return Vec::new();
         };
-        let mut out: Vec<RowMenuItem> = row.actions.iter().map(|a| RowMenuItem::Action(*a)).collect();
+        // A part use's Part row: its Edit opens the part dialog, so it is named for that, Replace part… (doc 07 §5.11).
+        let part_use = (section.kind == "device")
+            .then(|| {
+                row.path
+                    .strip_prefix("parts[")?
+                    .strip_suffix("].part")?
+                    .parse::<usize>()
+                    .ok()
+            })
+            .flatten();
+        let mut out: Vec<RowMenuItem> = row
+            .actions
+            .iter()
+            .map(|a| match (a, part_use) {
+                (RowAction::Edit, Some(index)) => RowMenuItem::ReplacePart { index },
+                _ => RowMenuItem::Action(*a),
+            })
+            .collect();
         if !out.is_empty() && section.targets.len() == 1 && !row.path.starts_with("derived.") {
             out.push(RowMenuItem::MakeVariable);
         }
