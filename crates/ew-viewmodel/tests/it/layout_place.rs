@@ -1419,6 +1419,9 @@ fn several_things_of_a_face_are_measured_together() {
     let centre_y = keys[1].clone();
     assert!(centre_y.ends_with("/derived.centre_y"), "{centre_y}");
     done(&mut shell, "props.set", json!({"row": centre_y, "value": "60"}));
+    // The toast counts them by their words, as the title does, not by the record kind of the first.
+    let toast = shell.toast().expect("the toast of a measure set on several");
+    assert_eq!(toast.text, format!("Set centre Y on {}.", sheet.header.title));
     let t = panel(&shell);
     for thing in &t.things {
         assert_eq!(thing.centre.map(|c| c.1), Some(60 * i128::from(MM)), "{thing:?}");

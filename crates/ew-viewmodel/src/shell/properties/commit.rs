@@ -748,6 +748,11 @@ impl ShellModel {
         let fixings = (edit.path.contains("rail_fixing") || edit.path.contains("duct_fixing"))
             .then(|| self.project_session().map(ew_api::Session::carrier_fixing_holes))
             .flatten();
+        // Things of one face are counted by their own words ("4 devices, 3 cable glands"), as the sheet's title counts
+        // them, not by the record kind of the first of them.
+        let things = (self.props.sheet())
+            .filter(|s| s.header.thing.is_some())
+            .map(|s| s.header.title.clone());
         let outcome = self.commit(
             edit.name.clone(),
             edit.params.clone(),
@@ -764,15 +769,21 @@ impl ShellModel {
                 // outcome's notices, which a card lists before Apply), each a sentence of its own, with Undo.
                 let mut sentences: Vec<String> = Vec::new();
                 if edit.targets.len() > 1 {
-                    sentences.push(strings::format(
-                        key!("toast-set"),
-                        &[
-                            // Sentence case, as the table's toast.
-                            &strings::in_sentence(&edit.label),
-                            &edit.targets.len().to_string(),
-                            &kind_plural(&edit.kind, edit.targets.len()),
-                        ],
-                    ));
+                    // Sentence case, as the table's toast.
+                    let label = strings::in_sentence(&edit.label);
+                    sentences.push(match &things {
+                        Some(words) => {
+                            strings::format(key!("toast-set-things"), &[&label, &strings::in_sentence(words)])
+                        }
+                        None => strings::format(
+                            key!("toast-set"),
+                            &[
+                                &label,
+                                &edit.targets.len().to_string(),
+                                &kind_plural(&edit.kind, edit.targets.len()),
+                            ],
+                        ),
+                    });
                 }
                 sentences.extend(self.tools.commit_notices.iter().map(|n| {
                     let n = strings::sentence_start(n);
