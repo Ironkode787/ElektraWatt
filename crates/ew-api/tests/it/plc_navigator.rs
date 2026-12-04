@@ -366,3 +366,19 @@ fn racks_bus_ports_the_new_columns_and_facets() {
     assert_eq!(grid.columns, t.columns);
     assert_eq!(grid.nodes, t.nodes);
 }
+
+/// A PLC programmer's run: the grid's Target column printed "-104B1" where the page prints "+FLD-104B1". A target is
+/// printed against its card, as the lists print a device: with its location where it stands in another one than the
+/// card, without it where it shares the card's; the station view's Wired to reads the same.
+#[test]
+fn a_target_outside_its_cards_location_carries_it() {
+    let s = common::sample();
+    let t = s.navigator_table(NavKind::Plc);
+    let sensor = channel(&t, "-104A1-A1", 1);
+    assert_eq!(cell(&t, sensor, "target"), "+FLD-104B1");
+    let lamp = channel(&t, "-104A1-A2", 1);
+    assert_eq!(cell(&t, lamp, "target"), "-104E1", "a target in the card's own location");
+    let module = s.resolve_reference("-104A1-A1").expect("the card");
+    let wired: Vec<String> = s.module_channels(module).into_iter().map(|c| c.wired).collect();
+    assert!(wired.iter().any(|w| w == "+FLD-104B1"), "{wired:?}");
+}

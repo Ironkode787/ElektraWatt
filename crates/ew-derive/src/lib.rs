@@ -249,7 +249,7 @@ pub use structure::{
 };
 pub use tag::{
     DeviceTag, DisplayedTag, MainFunction, MainRep, MainRepRows, Tag, TagSource, cable_core_page,
-    level_short_tag, main_rep_with, numbering_format, rep_level, rule_product, short_tag,
+    level_short_tag, tag_against, main_rep_with, numbering_format, rep_level, rule_product, short_tag,
 };
 // How a value of the domain is printed.
 pub use labels::{

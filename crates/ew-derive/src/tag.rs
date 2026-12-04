@@ -334,6 +334,20 @@ pub fn short_tag(q: &Q, d: Id<Device>) -> String {
         .unwrap_or_default()
 }
 
+/// The tag of `device` as a line about `context` prints it, the one rule the lists use (doc 13 §3.2): without the
+/// structure the two share, so a device in `context`'s location reads `-106B1` and one in another location
+/// `+FLD-106B1`; [`short_tag`] where `context` has no tag. Empty for a device without one.
+pub fn tag_against(q: &Q, device: Id<Device>, context: Id<Device>) -> String {
+    let tag = q.get::<DeviceTag>(device);
+    let Some(tag) = tag.as_ref() else {
+        return String::new();
+    };
+    match q.get::<DeviceTag>(context).as_ref() {
+        Some(far) => tag.displayed(&far.structure),
+        None => tag.short(),
+    }
+}
+
 /// The short tag of the terminal `device` at a connection point of level `level` (doc 08 §6.3): its strip and the
 /// level's designation (`-X1:11`, the second level of the block `-X1:10`); [`short_tag`] for a device that is no
 /// terminal, for a level designated by its terminal's designation and for a tag without one (a frozen tag).

@@ -370,7 +370,10 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                 // In the order of `PLC_COLUMNS`.
                 let cells: Vec<String> = vec![
                     address.clone(),
-                    r.target_device.map(|d| short_tag(q, d)).unwrap_or_default(),
+                    // Against its card, as the lists print it: `+FLD-106B1` outside the card's location.
+                    r.target_device
+                        .map(|d| ew_derive::tag_against(q, d, r.module))
+                        .unwrap_or_default(),
                     r.text.symbol.clone().unwrap_or_default(),
                     r.text
                         .function_text

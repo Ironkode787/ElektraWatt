@@ -9,7 +9,7 @@ A chapter of [PLC, I/O and fieldbus](10-plc-and-bus.md), whose table says where 
 | Surface | Behaviour | Release | Requirements |
 |---|---|---|---|
 | PLC navigator, tree | configuration project → station (role icon) → rack → module (slot) → channel; bus ports under the station; badges for unplaced, `Tbd` and finding count; drag a channel onto a pin or coil to bind | MVP | FR-PLC-020, FR-UI-007 |
-| PLC grid (table mode) | the columns of FR-PLC-021; filters unassigned, duplicate, spare, unplaced, safety, per bus, per configuration project, `Tbd`; fill-down, pattern fill (`TA05_V_{n:02}`), Excel paste, each edit one command | MVP Should | FR-PLC-021, FR-UI-008 |
+| PLC grid (table mode) | the columns of FR-PLC-021, the Target printed against its card (`ew_derive::tag_against`: `+FLD-104B1` in another location); filters unassigned, duplicate, spare, unplaced, safety, per bus, per configuration project, `Tbd`; fill-down, pattern fill (`TA05_V_{n:02}`), Excel paste, each edit one command | MVP Should | FR-PLC-021, FR-UI-008 |
 | Property grid | address with provenance: *"Q0.1 · derived: -201U3 output start Q0 (auto, packed, slot 1) + 533361 channel map n → bit 1"*; function text *"TA05-V-15 · process tag of -203Q1, driven by -201U3-Q1"*; override marker and "reset to derived". A module's Input and Output start address and a channel's Address print the address in the profile's notation (`I10.0`), an automatic one the address it has, derived ("automatic"), never the stored JSON; a start reads a byte alone in the field's own area (`10` is `I10.0` in the input's), a refusal names an example of that area in the project's notation and no profile name | MVP | FR-UI-010 |
 | Re-address preview | old → new address per channel, affected folios, symbol changes, rendered candidate pages; accept or cancel | MVP Should | FR-PLC-014, FR-UI-022 |
 | Message panel | EW-PLC-012 jumps to the coil on 203; quick fixes "rebind to map channel", "set -3X1 termination On", "clean symbol", "re-address module"; waivers need a reason | MVP | FR-UI-021 |
@@ -43,7 +43,8 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
   the PLC, else its first part; a module without a part says No part with Choose part…), gives, addresses, drawn on
   (a link to the page, else Draw on a page…);
 - **the channels** of the module under the cursor (`Session::module_channels`: address, symbol name, the device
-  wired to it as a link to its drawing); a click on a Symbol or Function text cell opens it (`plc.rack_channel`) in the
+  wired to it as a link to its drawing, printed against the card as the lists print a device, `ew_derive::tag_against`:
+  `+FLD-104B1` where it stands in another location); a click on a Symbol or Function text cell opens it (`plc.rack_channel`) in the
   data grid's editor look, and the cell keeps the keyboard cursor, ringed as the data grid's cursor cell (doc 16a §6.21,
   square, never the editor's rounded frame), when its field closes: F2 opens the cell the
   cursor stands on and the arrows walk the cells, as in the window's other tables, until a place chosen in the rack
