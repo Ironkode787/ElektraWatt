@@ -1,4 +1,4 @@
-{"$k":"page","id":"019b76da-a86c-7000-8000-00000000006c","folio":{"section":"b7f7ae7d-6967-5fbd-810b-8fa74fd854a0","number":102},"kind":"multi_line","structure":{"location":"019b76da-a807-7000-8000-000000000007"},"title":"Control 24 V DC","grid":{"num":7937500,"den":3}}
+{"$k":"page","id":"019b76da-a86c-7000-8000-00000000006c","folio":{"section":"257e10d9-1804-56bd-8fef-c7e27c426295","number":102},"kind":"multi_line","structure":{"location":"019b76da-a807-7000-8000-000000000007"},"title":"Control 24 V DC","grid":{"num":7937500,"den":3}}
 {"$k":"function","id":"019b76da-a86d-7000-8000-00000000006d","def":"0de5c40f-dcf9-560b-98a1-71a96115aaea","kind":{"ip":{"name":"24V","direction":"target"}}}
 {"$k":"function","id":"019b76da-a86f-7000-8000-00000000006f","def":"0de5c40f-dcf9-560b-98a1-71a96115aaea","kind":{"ip":{"name":"0V","direction":"target"}}}
 {"$k":"function","id":"019b76da-a871-7000-8000-000000000071","def":"0de5c40f-dcf9-560b-98a1-71a96115aaea","kind":{"ip":{"name":"PE","direction":"target"}}}
