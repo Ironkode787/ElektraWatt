@@ -219,13 +219,22 @@ pub(crate) fn icon_atom(id: IconId, size: f32, colour: Option<Rgba>, stroke: f32
 /// A choice list (doc 16a §6.13): `combo` shown with the `chevron-down` as its icon, `list` its rows, and its node
 /// says whether the list shows (egui 0.37 does not). Closed with the keys, Arrow Down (or Alt+Arrow Down) opens its
 /// list, as a person expects of a closed list, and the up and down arrows stay with it rather than moving the keys to
-/// the field below. The caller names it (`labelled_by`) and rings its focus where its form does.
+/// the field below. Its list is as high as the window's room above or below it, whichever is more, so that every
+/// choice shows where there is room (egui's 200 px hid the choices after the sixth, a door cut-out among them). The
+/// caller names it (`labelled_by`) and rings its focus where its form does.
 pub(crate) fn choice<R>(
     ui: &mut Ui,
     combo: egui::ComboBox,
     list: impl FnOnce(&mut Ui) -> R,
 ) -> egui::InnerResponse<Option<R>> {
-    let shown = combo.icon(combo_chevron).show_ui(ui, list);
+    let t = tokens(ui);
+    let window = ui.ctx().content_rect();
+    let top = ui.cursor().top();
+    let room = (top - window.top()).max(window.bottom() - top - t.size_control) - t.space_4;
+    let shown = combo
+        .icon(combo_chevron)
+        .height(room.max(t.size_control * 4.0))
+        .show_ui(ui, list);
     let id = shown.response.id;
     let open = egui::ComboBox::is_open(ui.ctx(), id);
     if shown.response.has_focus() {

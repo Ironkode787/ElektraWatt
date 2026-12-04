@@ -361,7 +361,8 @@ matching disabled command-bar buttons (§5.2). A row's right-click
 menu opens under its row, where the pointer was along it, or over the row where there is no room under it; it never
 covers the row it acts on. A choice list of a form (its value with a `chevron-down`) that has the keys opens its list
 with Arrow Down (or Alt+Arrow Down); while it is closed the up and down arrows stay with it, never moving the keys to
-the field below.
+the field below. Its list is as high as the window's room above or below the field, whichever is more, and opens
+where that room is, so that every choice shows.
 
 **The right-click menu is the quick way to what fits the thing under the pointer.** One rule: its first
 entries are what fits the thing, by what it is; then the general ones. A right-click on an object with the Select tool
