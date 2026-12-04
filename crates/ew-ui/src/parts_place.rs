@@ -441,11 +441,12 @@ impl PlaceView {
                             heading(ui, shell, place, open, events);
                             let body = |ui: &mut Ui, groups: &[Group], events: &mut Vec<Event>| {
                                 // Each group wraps its texts at the card's width, even where a row of a group above
-                                // ran wider (a helper text ran past the card's edge, cut).
+                                // ran wider (a helper text ran past the card's edge, cut); its buttons keep their own
+                                // width, as in one column.
                                 let width = ui.available_width();
                                 for g in groups {
                                     let r = ui
-                                        .scope(|ui| {
+                                        .vertical(|ui| {
                                             ui.set_max_width(width);
                                             group_body(ui, open, *g, anew, events);
                                         })
@@ -453,16 +454,36 @@ impl PlaceView {
                                     if scroll_to == Some(*g) {
                                         r.scroll_to_me(Some(egui::Align::TOP));
                                     }
+                                    // The group is a region named by its heading, as wide as the room it was given.
+                                    let room = egui::Rect::from_min_max(
+                                        r.rect.min,
+                                        pos2(r.rect.left() + width, r.rect.bottom()),
+                                    );
+                                    let name = strings::text(strings::Key::run_time(g.word()));
+                                    ui.interact(room, ui.scope_id().with(("parts-group", g.name())), Sense::hover())
+                                        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Group, true, name));
                                 }
                             };
-                            if two && groups.len() > 2 {
-                                let half = groups.len().div_ceil(2);
-                                ui.columns(2, |cols| {
-                                    body(&mut cols[0], &groups[..half], events);
-                                    body(&mut cols[1], &groups[half..], events);
-                                });
-                            } else {
-                                body(ui, &groups, events);
+                            // In two columns the groups between two that span both stand side by side, the first
+                            // half on the left; a group of its own spans both.
+                            let mut rest = &groups[..];
+                            while !rest.is_empty() {
+                                let side = if two {
+                                    rest.iter().take_while(|g| !spans_both_columns(open, **g)).count()
+                                } else {
+                                    rest.len()
+                                };
+                                let (run, after) = rest.split_at(side.max(1));
+                                if two && run.len() > 1 {
+                                    let half = run.len().div_ceil(2);
+                                    ui.columns(2, |cols| {
+                                        body(&mut cols[0], &run[..half], events);
+                                        body(&mut cols[1], &run[half..], events);
+                                    });
+                                } else {
+                                    body(ui, run, events);
+                                }
+                                rest = after;
                             }
                             // The foot keeps its line, empty or not, so that a message moves no field.
                             ui.add_space(t.space_3);
@@ -539,6 +560,14 @@ pub(crate) fn focus_added_row(r: &egui::Response, table: &str, i: usize) {
         r.request_focus();
         r.scroll_to_me(None);
     }
+}
+
+/// Whether `group` holds a table whose least width is more than one of the two columns of 2560 × 1440 holds, the
+/// pieces of On the schematic and Connection points (doc 16a §6.27): it spans both columns.
+fn spans_both_columns(open: &OpenSheet, group: Group) -> bool {
+    let d = &open.sheet;
+    (group == Group::Schematic && d.drawn_as_pieces() && !d.drawn_as_levels())
+        || (d.tables.iter()).any(|x| x.group == group && x.key.is_some() && d.shows(x.path))
 }
 
 /// The groups of the open part's sheet, in its order, About last.

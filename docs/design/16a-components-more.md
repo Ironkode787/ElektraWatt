@@ -342,6 +342,8 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
 
 - **The sheet**: `color.surface.panel` on `canvas.surround` with `elevation.1` and `radius.lg` top corners, as wide as
   the middle column allows up to 1,000 px (1,380 px in two columns of groups at 2560 × 1440), `space.6` side padding.
+  In two columns a group whose table is wider than a column holds (the pieces, Connection points) spans both; the
+  others between them stand side by side (one alone spans both too), and a group's buttons keep their own width.
   A contents list of 168 px stands at its left edge, its rows `size.row` in `type.small`, the group in view marked
   as a Selected tree row (§6.6), a 7-px `color.warning` dot at the right of a group that lacks something. The
   heading is the part number in `type.title` over the description in `color.text.secondary`, with state chips
@@ -356,8 +358,9 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
   for rows of the features that read it are lit (`color.warning.subtle` where the feature lacks it,
   `color.accent.subtle` where it has it). A line of fields is a control and `space.1` high. The value of a part that
   is not the person's own is plain text without the underline, its mark after it.
-- **A sheet table** (Connection points, Comes with, the pieces, the holes) stays inside the sheet: its columns keep
-  their widths, and a column of free text takes what they leave, eliding with "…" and the whole text in its tooltip;
+- **A sheet table** (Connection points, Comes with, the pieces, the holes) stays inside its group's column: its
+  columns keep their widths, and a column of free text takes what they leave, eliding with "…" and the whole text in
+  its tooltip;
   a cell's field whose text is longer than it shows has the whole text in its tooltip; a read-only value wraps. A
   cell wider than the sheet widened the table, and every line under it ran off the sheet.
 - **A pin cell** (a piece's pins, a level's clamps): a table cell 64 px wide, its text centred; an empty one has the
