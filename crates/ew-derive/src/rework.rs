@@ -11,7 +11,8 @@
 //! source that keeps the value and a renamed potential are no work and give no item.
 //!
 //! **The same wire for the fitter.** A wire of the release that is gone and a new wire are one wire to the fitter when
-//! they have the same number, size, colour and wire part and one end on the same CP ([`same_wire`]): a person deleted
+//! both are numbered and they have the same size, colour and wire part and one end on the same CP, and the same number
+//! where either carries a number of one's own ([`same_wire`]): a person deleted
 //! a wire and drew it to another pin, and the fitter loosens one end and lands it there. They are read as a kept wire,
 //! so the row is a Move end; and a moved end of any kept wire whose cut length is now longer than the wire's is a
 //! Replace that says by how much it is too short ([`ReworkReason::TooShort`]). The matched pairs are the one home of the
@@ -475,9 +476,17 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
 }
 
 /// The pairs of `wire_changes` with each wire gone and each new wire that are the same wire for the fitter joined into
-/// one kept pair, in the new wire's place (see the module documentation): the same printed number, size, colour and
-/// wire part, and exactly one end on the same CP. A new wire takes the first such wire gone, in the release's order.
+/// one kept pair, in the new wire's place (see the module documentation): both numbered, the same size, colour and
+/// wire part, and exactly one end on the same CP; where either carries a number of one's own, the same printed number
+/// too. A new wire takes the first such wire gone, in the release's order.
 fn same_wire<'a>(base: &Q, now: &Q, pairs: Vec<WirePair<'a>>) -> Vec<WirePair<'a>> {
+    // A number of one's own names the wire; one the program gave is the next free one of its page, a wire drawn again
+    // takes another (doc 08 §5.3), so it tells nothing of which wire it is.
+    let own = |q: &Q, r: &WireRecord| {
+        q.connections()
+            .get(r.wire.id)
+            .is_some_and(|c| matches!(c.number, ew_schema::NumberSpec::Frozen(_)))
+    };
     let size = |r: &WireRecord| r.csa.as_ref().map(|p| p.value.clone());
     let colour = |r: &WireRecord| r.colour.as_ref().map(|p| p.value.clone());
     let one_end_kept = |b: &WireRecord, a: &WireRecord| {
@@ -486,7 +495,8 @@ fn same_wire<'a>(base: &Q, now: &Q, pairs: Vec<WirePair<'a>>) -> Vec<WirePair<'a
     };
     let same = |b: &WireRecord, a: &WireRecord| {
         b.number.is_some()
-            && b.number == a.number
+            && a.number.is_some()
+            && (b.number == a.number || !(own(base, b) || own(now, a)))
             && size(b) == size(a)
             && colour(b) == colour(a)
             && part_number(base, b.wire_part.as_ref()) == part_number(now, a.wire_part.as_ref())

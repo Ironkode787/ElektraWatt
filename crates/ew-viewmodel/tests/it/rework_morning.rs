@@ -3,14 +3,13 @@
 
 //! The maintainer's morning after a release (doc 13 §3.5, doc 13-package §8.2), by the window's actions on a copy of
 //! the sample released as V1.0: a lamp copied beside the door lamp -102E1 and wired in parallel with it; the wire
-//! 104.5 from the field switch's terminal to the PLC input 2 deleted and drawn to input 3, its number typed in again;
-//! 102.1 made 4 mm²; the new
-//! lamp placed in the door; Route; then the rework list, Labels… "Changed since V1.0" and the package.
+//! 104.5 from the field switch's terminal to the PLC input 2 deleted and drawn to input 3, where it takes the next free
+//! number of its page; 102.1 made 4 mm²; the new lamp placed in the door; Route; then the rework list, Labels… "Changed since V1.0" and the package.
 //!
 //! What he saw: Pull 104.5 and Add 104.5 as two rows, the rows in no order of work, the new size's wire part going to
 //! a dash with a reason that said the stock gives it, the markers of the lamp's wires (only their ends re-made, their
 //! text the same) among the labels of the change, and a package without the rework list. What a fitter reads: one row
-//! Move end for 104.5 that names the end that stays, the rows in the order he works, the size no wire part of the
+//! Move end for the wire drawn again, under its new number, that names the end that stays, the rows in the order he works, the size no wire part of the
 //! stock matches in words, the labels whose text is new or whose wire is new or replaced, and the rework list in the
 //! package.
 
@@ -135,15 +134,6 @@ fn his_morning(s: &mut ShellModel) {
     apply_card(s);
     let (terminal, next) = (cp(s, "-X1041:2/a", true), cp(s, "-104A1-A1:3", true));
     wire(s, &terminal, &next);
-    // The new wire takes the next free number; he types the pulled one's, which the marker in the cabinet carries
-    // (doc 08 §5.5).
-    let drawn = cp(s, "-104A1-A1:3", false).connections[0].to_string();
-    done(s, "select.set", json!({ "ids": [drawn] }));
-    done(
-        s,
-        "props.set",
-        json!({"row": "connection/derived.number", "value": "104.5"}),
-    );
     // The new lamp placed in the door, then Route on the cabinet.
     done(s, "page.goto", json!({"folio": "904"}));
     let new_lamp = tables_device(s);
@@ -197,9 +187,21 @@ fn the_morning_after_a_release_gives_the_fitter_his_sheet() {
             })
             .collect()
     };
-    let moved = rows_of("104.5");
-    assert_eq!(moved.len(), 1, "one row for 104.5: {moved:?}");
-    let (action, change, _) = &moved[0];
+    // The wire drawn again took the next free number of 104 (doc 08 §5.3): it is still the wire the fitter has, one row
+    // under its new number, and no row pulls 104.5.
+    assert!(rows_of("104.5").is_empty(), "{:?}", rows_of("104.5"));
+    let moved: Vec<&Vec<String>> = list
+        .rows
+        .iter()
+        .filter(|r| {
+            r.cells
+                .last()
+                .is_some_and(|c| c.contains("-104A1-A1:2 → -104A1-A1:3"))
+        })
+        .map(|r| &r.cells)
+        .collect();
+    assert_eq!(moved.len(), 1, "one row for the wire drawn again: {moved:?}");
+    let (action, change) = (&moved[0][0], moved[0].last().expect("its change"));
     assert_eq!(action, "Move end", "{moved:?}");
     assert!(
         change.contains("-104A1-A1:2 → -104A1-A1:3") && change.contains("-X1041:2"),

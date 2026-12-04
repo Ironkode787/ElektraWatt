@@ -313,3 +313,39 @@ fn a_shop_and_a_site_wire_join_by_the_rule_and_pair_by_hand() {
     assert_eq!((partner(W1), partner(W2)), (Some(id(W2)), Some(id(W1))));
     assert_eq!(on_k1(&q, W1).joined_on_site, None);
 }
+
+/// The actions of the wire rows.
+fn wire_actions(items: &[ReworkItem]) -> Vec<ReworkAction> {
+    items
+        .iter()
+        .filter(|i| matches!(i.subject, ReworkSubject::Wire(_)))
+        .map(|i| i.action)
+        .collect()
+}
+
+/// A wire deleted and drawn again from the same clamp to another pin takes the next free number of its page (doc 08
+/// §5.3), not the one it had; to the fitter it is the wire he has, one end moved: one Move end row. A number of one's
+/// own names the wire: drawn again under another one, it is pulled and a new wire is added.
+#[test]
+fn a_wire_drawn_again_is_the_wire_the_fitter_has_unless_its_own_number_differs() {
+    let mut base = devices();
+    wire(&mut base, W1, K1, K1 + 1, json!({}));
+    let mut now = devices();
+    // The program's next free number on the page: 1.9, where the wire had 1.1.
+    wire(&mut now, 0x2009, K1, K1 + 2, json!({}));
+    let (items, _, _) = work(&base, &now);
+    assert_eq!(wire_actions(&items), [ReworkAction::MoveEnd], "{items:#?}");
+    base.record(W1)["number"] = json!({"frozen": "6A03"});
+    now.record(0x2009)["number"] = json!({"frozen": "6A04"});
+    let (items, _, _) = work(&base, &now);
+    let mut actions = wire_actions(&items);
+    actions.sort();
+    assert_eq!(actions, [ReworkAction::Pull, ReworkAction::Add], "{items:#?}");
+    now.record(0x2009)["number"] = json!({"frozen": "6A03"});
+    let (items, _, _) = work(&base, &now);
+    assert_eq!(
+        wire_actions(&items),
+        [ReworkAction::MoveEnd],
+        "the same number of its own"
+    );
+}

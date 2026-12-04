@@ -416,8 +416,11 @@ junction edit) is matched by its two end CPs, so it is not pulled and added agai
 numbers before and after a change that a preview lists ([16](16-ux-ui.md) §7.6): one function of `ew-derive`.
 
 **The same wire for the fitter.** A wire of the release that is gone and a new wire are one wire to the fitter when
-they have the same number, cross-section, colour and wire part and exactly one end on the same CP: a person deleted the
-wire and drew it to another pin, and the fitter loosens one end and lands it there. The rework list reads them as a
+both are numbered and they have the same cross-section, colour and wire part and exactly one end on the same CP: a
+person deleted the wire and drew it to another pin, and the fitter loosens one end and lands it there. The number the
+program gave is no part of it: a wire drawn again takes the next free number of its page ([08](08-numbering-terminals-cables.md)
+§5.3), and where its marker prints the number, the row says to mark it anew. A number of one's own names the wire:
+where either carries one, the two must print the same number. The rework list reads them as a
 kept wire (`ew_derive::rework`, the one place), so the row is a Move end. A moved end of a kept wire whose cut length
 is now longer than the wire's is a Replace instead, which says by how much the wire is too short; where either length
 is not known (none, or "≈" on a way that no longer holds) the end is moved, and where the new one is not known its
