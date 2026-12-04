@@ -91,6 +91,7 @@ mod json;
 mod kind;
 mod layout;
 mod library;
+mod listed;
 mod list_area;
 mod medium;
 mod page;
@@ -162,8 +163,9 @@ pub use library::{
     RectPrim, RepType, Rgb, RowTemplate, RowTemplates, SheetSpec, SheetTransform, ShrinkSpec, Side,
     SlotFallback, SlotKind, Stroke, SwitchPos, SymbolCp, SymbolDef, TableStyle, TemplateFn, TextPrim,
     TextSlot, ValueSet, ValveModel, ValvePath, ValveSection, VarBinding, VarDef, VarType, WrapPolicy,
-    is_plain_semver, listed_under, next_by_last_number, next_minor, next_patch, semver_core,
+    is_plain_semver, next_by_last_number, next_minor, next_patch, semver_core,
 };
+pub use listed::listed_under;
 pub use list_area::ListArea;
 pub use medium::{FluidSettings, LineKindTube, LineTagScheme, Medium, MediumDef};
 pub use page::{

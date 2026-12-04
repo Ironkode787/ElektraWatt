@@ -76,7 +76,14 @@ pub(super) fn signal_rows(
 
 /// The rows of one way, each named `<prefix>.<station>` at `depth`: every station a link to its place, the selected
 /// one plain.
-fn way_rows(q: &Q, kind: &str, way: &[WayStation], prefix: &str, depth: u8, selected: Selected) -> Vec<Built> {
+fn way_rows(
+    q: &Q,
+    kind: &str,
+    way: &[WayStation],
+    prefix: &str,
+    depth: u8,
+    selected: Selected,
+) -> Vec<Built> {
     let Selected {
         device,
         connection,

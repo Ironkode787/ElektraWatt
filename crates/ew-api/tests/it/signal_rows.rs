@@ -115,9 +115,18 @@ fn a_device_that_ends_several_signals_shows_each_in_address_order() {
             .expect("a traced signal through a cable core");
         let rows: Vec<ew_derive::PlcRow> = ew_derive::stations(&q)
             .into_iter()
-            .flat_map(|st| q.get::<ew_derive::PlcRows>(st).iter().cloned().collect::<Vec<_>>())
+            .flat_map(|st| {
+                q.get::<ew_derive::PlcRows>(st)
+                    .iter()
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
             .collect();
-        let module = rows.iter().find(|r| r.channel == channel).expect("its row").module;
+        let module = rows
+            .iter()
+            .find(|r| r.channel == channel)
+            .expect("its row")
+            .module;
         let free_channel = rows
             .iter()
             .filter(|r| r.module == module)
@@ -141,8 +150,10 @@ fn a_device_that_ends_several_signals_shows_each_in_address_order() {
     let q = s.query();
     let mut ends: std::collections::BTreeMap<Uuid, Vec<String>> = std::collections::BTreeMap::new();
     for way in ew_derive::signal_ways(&q).values() {
-        let (Some(ew_derive::WayStation::Channel { address, .. }), Some(ew_derive::WayStation::Device { pin })) =
-            (way.first(), way.last())
+        let (
+            Some(ew_derive::WayStation::Channel { address, .. }),
+            Some(ew_derive::WayStation::Device { pin }),
+        ) = (way.first(), way.last())
         else {
             continue;
         };

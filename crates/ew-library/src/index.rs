@@ -878,10 +878,15 @@ fn delete_library(tx: &Transaction<'_>, lib: &str) -> rusqlite::Result<()> {
 /// transaction that changes the index's libraries, so a part's answer follows a function definition indexed later,
 /// changed or gone.
 fn refresh_listed(tx: &Transaction<'_>) -> rusqlite::Result<()> {
-    let mut template: BTreeMap<i64, Vec<(bool, (String, String))>> = BTreeMap::new();
+    // Each part's template entries in order: whether it is the main one, and its FnDef's library and item.
+    type Template = Vec<(bool, (String, String))>;
+    let mut template: BTreeMap<i64, Template> = BTreeMap::new();
     {
-        let mut stmt = tx.prepare("SELECT part, main, fndef_lib, fndef_item FROM part_fn ORDER BY part, fn_idx")?;
-        for r in stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, bool>(1)?, r.get(2)?, r.get(3)?)))? {
+        let mut stmt =
+            tx.prepare("SELECT part, main, fndef_lib, fndef_item FROM part_fn ORDER BY part, fn_idx")?;
+        for r in stmt.query_map([], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, bool>(1)?, r.get(2)?, r.get(3)?))
+        })? {
             let (part, main, lib, item) = r?;
             template.entry(part).or_default().push((main, (lib, item)));
         }

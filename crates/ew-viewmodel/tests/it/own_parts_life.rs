@@ -1327,7 +1327,11 @@ fn a_part_of_my_parts_is_found_where_it_is_listed() {
         .and_then(|p| p.found.iter().find(|f| f.offer.part_number == "OWN-K-9"))
         .and_then(|f| f.offer.item)
         .expect("OWN-K-9 in My parts");
-    done(&mut s, "parts.open", json!({"part": format!("lib:{library}/{item}")}));
+    done(
+        &mut s,
+        "parts.open",
+        json!({"part": format!("lib:{library}/{item}")}),
+    );
     fill(&mut s, &[("category", "Contactor/Power/Main")]);
     done(&mut s, "parts.save", json!({}));
     assert!(found_under(&mut s, "Contactor"), "found where it is typed");

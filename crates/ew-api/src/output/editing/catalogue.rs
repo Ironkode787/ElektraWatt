@@ -668,11 +668,13 @@ fn catalogue_part(
     page: &Page,
 ) -> Option<CataloguePart> {
     // Where the part is listed (`ew_schema::listed_under`): its own category, else its main function's.
-    let listed = part.listed_under(|r| match library {
-        Some(_) => fndef_of(q, r),
-        None => q.fndefs().get(fndef_copy(r)).cloned(),
-    }
-    .map(|d| d.item.category.clone()));
+    let listed = part.listed_under(|r| {
+        match library {
+            Some(_) => fndef_of(q, r),
+            None => q.fndefs().get(fndef_copy(r)).cloned(),
+        }
+        .map(|d| d.item.category.clone())
+    });
     let functions = part
         .function_template
         .iter()
@@ -782,12 +784,10 @@ fn catalogue_part(
     if let Some((a, b, c)) = &listed {
         words.extend([a, b, c].map(|w| w.as_str().to_owned()));
     }
-    let letter = listed
-        .as_ref()
-        .and_then(|(category, group, _)| {
-            set?.mapping(category.as_str(), Some(group.as_str()))
-                .map(|m| m.letter().as_str().to_owned())
-        });
+    let letter = listed.as_ref().and_then(|(category, group, _)| {
+        set?.mapping(category.as_str(), Some(group.as_str()))
+            .map(|m| m.letter().as_str().to_owned())
+    });
     // A valve for a valve terminal: a valve without a coil of its own to wire, and no PLC part.
     let defs: Vec<_> = part
         .function_template
