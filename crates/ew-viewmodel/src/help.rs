@@ -398,6 +398,8 @@ fn family_topic(action: &str) -> Option<&'static str> {
         "jobs" => pane_topic(PaneKind::Jobs),
         "preview" => pane_topic(PaneKind::Preview),
         "bond" => nav_topic(NavKind::Potentials),
+        // Renumber wires: the wire numbers' section of the Wire tool's page.
+        "wires" => Thing::WireMarker.topic(),
         "revision" => "revisions",
         "external_ref" => "dialog-form",
         "help" => "guides",
