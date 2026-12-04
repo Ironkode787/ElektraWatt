@@ -36,7 +36,7 @@ pub(super) fn cell_width(
 
 /// One cell of a declared table, by its value type: a choice, a check box or a text field, named `name` for AccessKit,
 /// its width at `scale` of a sheet table's; `mixed` the greyed word of a cell whose pins differ,
-/// which typing replaces.
+/// which typing replaces. The cell's response.
 pub(super) fn table_cell_scaled(
     ui: &mut Ui,
     field: &str,
@@ -45,7 +45,7 @@ pub(super) fn table_cell_scaled(
     (text, drawn): (&str, Option<&str>),
     (scale, mixed): (f32, Option<&str>),
     events: &mut Vec<Event>,
-) {
+) -> egui::Response {
     use ew_viewmodel::ew_api::output::FieldType;
     let t = theme::current(ui.ctx());
     match ty.inner() {
@@ -73,7 +73,7 @@ pub(super) fn table_cell_scaled(
                     .color(t.text_secondary.color32()),
                 (None, None) => RichText::new(words(text)),
             };
-            crate::components::choice(
+            let r = crate::components::choice(
                 ui,
                 egui::ComboBox::from_id_salt(field)
                     .selected_text(selected)
@@ -86,23 +86,26 @@ pub(super) fn table_cell_scaled(
                     }
                 },
             )
-            .response
-            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, name));
+            .response;
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, name));
             if let Some(c) = picked.filter(|c| c != text) {
                 events.push(Event::Action(
                     "parts.field",
                     json!({ "field": field, "value": c }),
                 ));
             }
+            r
         }
         FieldType::Bool => {
             let mut on = says_yes(text);
-            if ui.checkbox(&mut on, "").on_hover_text(name).changed() {
+            let r = ui.checkbox(&mut on, "").on_hover_text(name);
+            if r.changed() {
                 events.push(Event::Action(
                     "parts.field",
                     json!({ "field": field, "value": on.to_string() }),
                 ));
             }
+            r
         }
         _ => {
             let width = cell_width(&t, ty, scale);
@@ -121,6 +124,7 @@ pub(super) fn table_cell_scaled(
                     json!({ "field": field, "value": value }),
                 ));
             }
+            r
         }
     }
 }
@@ -182,13 +186,16 @@ pub(super) fn declared_table(
                         let key_text = table.keys.get(i).map_or("", String::as_str);
                         ui.label(RichText::new(key_text).font(theme::font(&t.type_body_strong)));
                     }
-                    for ((member, ty), text) in table.columns.iter().zip(cells) {
+                    for (c, ((member, ty), text)) in table.columns.iter().zip(cells).enumerate() {
                         let field = format!("{}[{i}].{member}", table.path);
                         let name = format!("{} {}", header(member), i + 1);
                         if editable && !open.offers(&field).is_empty() {
                             // A cell that names another part: typed by its number, or chosen among those it names.
                             ui.horizontal(|ui| {
-                                table_cell_scaled(ui, &field, &name, ty, (text, None), (scale, None), events);
+                                let r = table_cell_scaled(ui, &field, &name, ty, (text, None), (scale, None), events);
+                                if c == 0 {
+                                    super::focus_added_row(&r, table.path, i);
+                                }
                                 super::part_picker(
                                     ui,
                                     open,
@@ -198,7 +205,10 @@ pub(super) fn declared_table(
                                 );
                             });
                         } else if editable {
-                            table_cell_scaled(ui, &field, &name, ty, (text, None), (scale, None), events);
+                            let r = table_cell_scaled(ui, &field, &name, ty, (text, None), (scale, None), events);
+                            if c == 0 {
+                                super::focus_added_row(&r, table.path, i);
+                            }
                         } else {
                             // A choice reads in its words.
                             let words = match ty.inner() {
@@ -242,6 +252,7 @@ pub(super) fn declared_table(
         ui.add_space(t.space_2);
         if ui.button(format!("+ {add}")).clicked() {
             events.push(Event::Action("parts.row", json!({ "table": table.path })));
+            super::ask_added_row(ui.ctx(), table.path, table.rows.len());
         }
     }
 }

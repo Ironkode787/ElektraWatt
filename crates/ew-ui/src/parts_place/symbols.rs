@@ -184,6 +184,7 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                         shown
                             .response
                             .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
+                        super::focus_added_row(&shown.response, "pieces", i);
                         if let Some(k) = picked {
                             events.push(Event::Action(
                                 "parts.field",
@@ -227,6 +228,7 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
             .clicked()
         {
             events.push(Event::Action("parts.row", json!({ "table": "pieces" })));
+            super::ask_added_row(ui.ctx(), "pieces", d.pieces.len());
         }
     }
 }

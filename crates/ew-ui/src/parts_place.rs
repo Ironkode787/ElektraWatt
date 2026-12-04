@@ -487,8 +487,9 @@ impl PlaceView {
 
 /// The control a person used keeps its place on the screen (doc 07 §5.4, rule 4): where the sheet sent a change in
 /// this frame (`events` from `sent` on), the widget that sent it (the field with the focus, else the one clicked) and
-/// its top are kept; in the frame after, the sheet built anew, the scroll takes back what that widget moved. Called
-/// last in the sheet's scroll area.
+/// its top are kept; in the frame after, the sheet built anew, the scroll takes back what that widget moved. A row
+/// added is not: the rows above it stand, and the new row comes into view itself ([`focus_added_row`]). Called last in
+/// the sheet's scroll area.
 fn keep_in_place(ui: &mut Ui, sent: usize, events: &[Event]) {
     let key = egui::Id::unique("parts-sheet-kept-control");
     if let Some((id, top)) = ui.data(|d| d.get_temp::<(egui::Id, f32)>(key)) {
@@ -500,11 +501,14 @@ fn keep_in_place(ui: &mut Ui, sent: usize, events: &[Event]) {
             }
         }
     }
-    let changed = events.get(sent..).is_some_and(|new| {
-        new.iter()
-            .any(|e| matches!(e, Event::Action(a, _) if matches!(*a, "parts.field" | "parts.row")))
+    let new = events.get(sent..).unwrap_or_default();
+    let changed = new
+        .iter()
+        .any(|e| matches!(e, Event::Action(a, _) if matches!(*a, "parts.field" | "parts.row")));
+    let added = new.iter().any(|e| {
+        matches!(e, Event::Action("parts.row", p) if p.get("table").is_some() && p.get("remove").is_none())
     });
-    if !changed {
+    if !changed || added {
         return;
     }
     let ctx = ui.ctx().clone();
@@ -513,6 +517,27 @@ fn keep_in_place(ui: &mut Ui, sent: usize, events: &[Event]) {
         .or_else(|| ctx.interaction_snapshot(|i| i.clicked));
     if let Some((id, r)) = used.and_then(|id| ctx.read_response(id).map(|r| (id, r))) {
         ui.data_mut(|d| d.insert_temp(key, (id, r.rect.top())));
+    }
+}
+
+/// The memory key of the row an Add asked for: its table and its index.
+fn added_row() -> egui::Id {
+    egui::Id::unique("parts-sheet-added-row")
+}
+
+/// Add under `table` of `rows` rows was pressed: the row it adds takes the keys as it is drawn ([`focus_added_row`]).
+pub(crate) fn ask_added_row(ctx: &egui::Context, table: &str, rows: usize) {
+    ctx.data_mut(|d| d.insert_temp(added_row(), (table.to_owned(), rows)));
+}
+
+/// `r` is the first control of row `i` of `table`: the row an Add asked for takes the keys and is scrolled into view
+/// no further than it must (doc 07 §5.4, rule 4); the ask is spent by it.
+pub(crate) fn focus_added_row(r: &egui::Response, table: &str, i: usize) {
+    let asked = r.ctx.data(|d| d.get_temp::<(String, usize)>(added_row()));
+    if asked.is_some_and(|(t, n)| t == table && n == i) {
+        r.ctx.data_mut(|d| d.remove::<(String, usize)>(added_row()));
+        r.request_focus();
+        r.scroll_to_me(None);
     }
 }
 
@@ -2481,7 +2506,7 @@ fn bus_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, just_opened: bo
         for (i, row) in d.bus.iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = gap;
-                for m in members.iter().copied() {
+                for (c, m) in members.iter().copied().enumerate() {
                     let field = format!("bus.{i}.{m}");
                     let value = row.text(m);
                     let name = format!("{} {}", label(m), i + 1);
@@ -2520,6 +2545,9 @@ fn bus_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, just_opened: bo
                             .response;
                             combo
                                 .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
+                            if c == 0 {
+                                focus_added_row(&combo, "bus", i);
+                            }
                             if let Some(c) = picked.filter(|c| c != value) {
                                 events.push(Event::Action(
                                     "parts.field",
@@ -2541,6 +2569,9 @@ fn bus_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, just_opened: bo
                                 TextEdit::singleline(&mut text).hint_text(hint),
                             );
                             edit.widget_info(|| named_edit(value, &text, &name));
+                            if c == 0 {
+                                focus_added_row(&edit, "bus", i);
+                            }
                             if text != value {
                                 events.push(Event::Action(
                                     "parts.field",
@@ -2575,15 +2606,17 @@ fn bus_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, just_opened: bo
         .clicked()
         {
             events.push(Event::Action("parts.row", json!({ "table": "bus" })));
+            ask_added_row(ui.ctx(), "bus", d.bus.len());
         }
     }
-    // A row just added comes into sight whole, with Add interface under it, never half hidden at the form's bottom edge.
+    // A row just added comes into sight whole, with Add interface under it, never half hidden at the form's bottom edge,
+    // and moves no more than that.
     // The rows a form opens with were not added: a station's form, opened after a form left with no row, opened
     // scrolled down to its row, past the fields a person types first.
     let count = ui.scope_id().with("part-bus-rows");
     let before = ui.data(|m| m.get_temp::<usize>(count));
     if !just_opened && before.is_some_and(|n| d.bus.len() > n) {
-        ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+        ui.scroll_to_cursor(None);
     }
     ui.data_mut(|m| m.insert_temp(count, d.bus.len()));
 }

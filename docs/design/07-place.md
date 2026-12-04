@@ -160,8 +160,10 @@ field that has moved is lost. Four rules hold it, and the first three are the ru
    field keeps the text. Save names the first such field at the sheet's foot, on a line that is always there.
 4. **What he asks for may change the sheet, and then the control he used keeps its place on the screen.** A row or
    a group he adds, another kind, another way of mounting or of drawing, more levels: the fields that depend on it
-   show and hide at once (§5.5), and the sheet scrolls so that the control he used stands where it stood. The rows
-   of a table keep their order while the part is open: nothing is sorted or grouped anew by what is typed into it.
+   show and hide at once (§5.5), and the sheet scrolls so that the control he used stands where it stood. A row he
+   adds is the exception: the rows above it stand where they stood, the Add under the table moves down, and the new
+   row takes the keys, the sheet scrolling only as far as it must to show it. The rows of a table keep their order
+   while the part is open: nothing is sorted or grouped anew by what is typed into it.
 
 Beside the sheet the same holds. Each picture stands in a box of a fixed height, the picture or the sentence that
 says what it waits for ("Give it a width and a height to see its front") in the same box. Nothing is put above the

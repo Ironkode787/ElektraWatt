@@ -115,6 +115,53 @@ fn the_fields_after_on_the_schematic_stand_while_a_boxs_pin_gets_what_it_carries
     d.shell_mut().shutdown();
 }
 
+/// The top of the last widget labelled `label`, in points.
+fn top(h: &egui_kittest::Harness<'_, ew_ui::app::App>, label: &str) -> f32 {
+    crate::support::off_chrome(h, label)
+        .unwrap_or_else(|| panic!("no {label}"))
+        .rect()
+        .top()
+}
+
+/// Add a piece clicked: the pieces above stand where they stood (the sheet slid up a row to keep the button still), and
+/// the new piece takes the keys.
+#[test]
+fn add_a_piece_leaves_the_pieces_where_they_stand_and_gives_the_new_one_the_keys() {
+    use crate::support::{Scripted, dispatch, harness, settle};
+    use egui_kittest::kittest::NodeT as _;
+    let tmp = Tmp::new();
+    let mut h = harness(&tmp, Scripted::default(), None);
+    settle(&mut h);
+    dispatch(
+        &mut h,
+        "file.new",
+        json!({"dir": tmp.0.join("p.ew"), "template": "builtin"}),
+    );
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new", json!({"start": "device"}));
+    for (i, what, pins) in [(0, "ew.fn.coil", "A1, A2"), (1, "ew.fn.contact-no", "1/L1, 2/T1")] {
+        dispatch(&mut h, "parts.row", json!({"table": "pieces"}));
+        for (field, value) in [("what", what), ("pins", pins)] {
+            dispatch(
+                &mut h,
+                "parts.field",
+                json!({"field": format!("pieces[{i}].{field}"), "value": value}),
+            );
+        }
+    }
+    settle(&mut h);
+    let rows = ["What piece 1 is", "What piece 2 is"];
+    let before: Vec<f32> = rows.iter().map(|r| top(&h, r)).collect();
+    crate::support::off_chrome(&h, "+ Add a piece")
+        .expect("Add a piece")
+        .click();
+    settle(&mut h);
+    let after: Vec<f32> = rows.iter().map(|r| top(&h, r)).collect();
+    assert_eq!(after, before, "the pieces stand where they stood");
+    let new = crate::support::off_chrome(&h, "What piece 3 is").expect("the new piece");
+    assert!(new.accesskit_node().is_focused(), "the new piece has the keys");
+}
+
 #[test]
 fn ready_for_stands_while_the_front_picture_comes() {
     let tmp = Tmp::new();
