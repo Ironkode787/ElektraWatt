@@ -683,6 +683,11 @@ via-gland-none-seals = no gland of the stock seals { $p0 } mm
 via-gland-hole-on-page = on page { $p0 }
 via-gland-hole-placed = placed
 via-gland-hole-not-placed = not placed
+gland-why-no-diameter = { $p0 } has no gland: its cable part gives no outer diameter. Give the part one in Parts (Edit part…).
+gland-why-none-seals = { $p0 } has no gland: no gland of the workshop stock seals its outer diameter of { $p1 } mm. Choose one in its Gland row, or add a gland to the stock.
+gland-why-inside = { $p0 } stays inside { $p1 }: it needs no gland.
+gland-why-unfinished = { $p0 } has no gland yet: an end of it is open or on a device without a location. Its gland follows once it leaves { $p1 }.
+gland-why-no-cabinet = { $p0 } has no end in a cabinet: it needs no gland.
 
 ## What made a hole of a surface, its Made row (doc 12-3d §10.6), and the row's link
 hole-made-by-hand = By hand

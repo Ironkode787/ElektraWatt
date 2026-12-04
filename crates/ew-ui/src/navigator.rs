@@ -1412,13 +1412,19 @@ fn reorder_card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     crate::components::inline_card(ui, shell, card, events, |_, _| {});
 }
 
-/// Why no cable gland waits on the side, the top or the bottom on show ([`ShellModel::gland_note`]), above the rows of
-/// Unplaced devices in `type.small` `color.text.secondary` with the `space.4` gutter, its cure a Secondary button
-/// after it.
+/// Why cable glands do not wait on the side, the top or the bottom on show ([`ShellModel::gland_note`]): each cable
+/// with its reason, else the reason counted, above the rows of Unplaced devices in `type.small` `color.text.secondary`
+/// with the `space.4` gutter, its cure a Secondary button after it.
 fn gland_note(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
-    let Some((why, cure)) = shell.gland_note() else {
+    let Some(note) = shell.gland_note() else {
         return;
     };
+    let why = if note.each.is_empty() {
+        note.summary
+    } else {
+        note.each.join("\n")
+    };
+    let cure = note.cure;
     let t = crate::components::tokens(ui);
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(

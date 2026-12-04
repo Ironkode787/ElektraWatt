@@ -162,7 +162,6 @@ fn cable_glands(q: &Q, space: Id<LayoutSpace>) -> Vec<CableGland> {
     let Some(location) = q.table::<LayoutSpace>().get(space).map(|s| s.location) else {
         return Vec::new();
     };
-    let records = q.get::<crate::WireRecordSet>(());
     let mut out = Vec::new();
     let mut cables: Vec<(ew_mltext::NaturalKey, Id<Device>)> = q
         .devices()
@@ -181,23 +180,9 @@ fn cable_glands(q: &Q, space: Id<LayoutSpace>) -> Vec<CableGland> {
             .and_then(|s| enclosures.get(s.enclosure))
             .is_some_and(|e| e.space == space)
     };
-    // Pre-index WireRecordSet by cable ID (whether the cable has an end inside and an end outside this location)
-    // and SurfaceFeature by cable ID (lowest feature ID in this space), avoiding O(C * (W + F)) scans.
-    let conductors = q.conductors();
-    let mut cable_ends: BTreeMap<Id<Device>, (bool, bool)> = BTreeMap::new();
-    for r in records.iter() {
-        let Some(cable) = r.wire.core.and_then(|c| conductors.get(c)).map(|c| c.cable) else {
-            continue;
-        };
-        let entry = cable_ends.entry(cable).or_insert((false, false));
-        for e in &r.wire.ends {
-            match super::end_place(q, e, location) {
-                super::EndPlace::Inside => entry.0 = true,
-                super::EndPlace::Outside(_) => entry.1 = true,
-                super::EndPlace::Unknown => {}
-            }
-        }
-    }
+    // Pre-index the cables' ends (whether each has an end inside and an end outside this location) and SurfaceFeature
+    // by cable ID (lowest feature ID in this space), avoiding O(C * (W + F)) scans.
+    let ends = cable_ends(q, location);
     let mut placed_by_cable: BTreeMap<Id<Device>, Id<SurfaceFeature>> = BTreeMap::new();
     for (id, f) in features.iter() {
         if let Some(cable) = f.cable {
@@ -216,7 +201,7 @@ fn cable_glands(q: &Q, space: Id<LayoutSpace>) -> Vec<CableGland> {
     for (_, cable) in cables {
         // Where its cores' ends lie, as for every wire of the cabinet: it leaves the cabinet where one is inside and
         // another outside; an unfinished end (open, or on a device without a location) is neither.
-        if cable_ends.get(&cable).copied() != Some((true, true)) {
+        if !ends.get(&cable).is_some_and(|e| e.leaves()) {
             continue;
         }
         let Some(device) = q.devices().get(cable) else {
@@ -237,6 +222,46 @@ fn cable_glands(q: &Q, space: Id<LayoutSpace>) -> Vec<CableGland> {
             od,
             placed,
         });
+    }
+    out
+}
+
+/// Where the ends of a cable's cores lie for the cabinet of one location ([`super::end_place`]).
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct CableEnds {
+    /// An end lies inside the location.
+    pub inside: bool,
+    /// An end lies outside it: an external point or another location.
+    pub outside: bool,
+    /// An end is unfinished: open, or on a device without a location.
+    pub unfinished: bool,
+}
+
+impl CableEnds {
+    /// Whether the cable leaves the cabinet: an end inside and an end outside (an unfinished end is neither).
+    pub fn leaves(self) -> bool {
+        self.inside && self.outside
+    }
+}
+
+/// The ends of every cable with a connected core, for the cabinet of the location `location`: the one reading of
+/// whether a cable leaves a cabinet ([`CableGlands`]) and why one does not.
+pub fn cable_ends(q: &Q, location: Id<ew_schema::StructureNode>) -> BTreeMap<Id<Device>, CableEnds> {
+    let records = q.get::<crate::WireRecordSet>(());
+    let conductors = q.conductors();
+    let mut out: BTreeMap<Id<Device>, CableEnds> = BTreeMap::new();
+    for r in records.iter() {
+        let Some(cable) = r.wire.core.and_then(|c| conductors.get(c)).map(|c| c.cable) else {
+            continue;
+        };
+        let entry = out.entry(cable).or_default();
+        for e in &r.wire.ends {
+            match super::end_place(q, e, location) {
+                super::EndPlace::Inside => entry.inside = true,
+                super::EndPlace::Outside(_) => entry.outside = true,
+                super::EndPlace::Unknown => entry.unfinished = true,
+            }
+        }
     }
     out
 }

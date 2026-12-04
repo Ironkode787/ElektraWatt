@@ -364,9 +364,15 @@ fn the_bottom_says_why_no_gland_waits_for_cables_of_his_own_without_a_diameter()
         ("Edit part\u{2026}", "parts.open")
     );
     assert_eq!(edit.params["field"], "sections.cable.outer_diameter");
-    let (note, cure) = s.gland_note().expect("Unplaced devices' note");
-    assert_eq!(note, why);
-    assert_eq!(cure.as_ref(), Some(edit));
+    let note = s.gland_note().expect("Unplaced devices' note");
+    assert_eq!(note.summary, why);
+    assert_eq!(
+        note.each,
+        ["-101W1", "-103W1"].map(|t| format!(
+            "{t} has no gland: its cable part gives no outer diameter. Give the part one in Parts (Edit part\u{2026})."
+        ))
+    );
+    assert_eq!(note.cure.as_ref(), Some(edit));
     // Edit part… opens his part at the diameter; given, both glands wait.
     let params = edit.params.clone();
     done(&mut s, "parts.open", params);
@@ -384,4 +390,70 @@ fn the_bottom_says_why_no_gland_waits_for_cables_of_his_own_without_a_diameter()
     assert_eq!(hud(&s).prompt, "2 glands to place");
     assert!(s.gland_note().is_none());
     s.shutdown();
+}
+
+/// A cable without its gland says why in its Gland row, whatever the reason, and the bottom says it of each such
+/// cable also while other glands wait: -101W1 on his own cable part without a diameter beside -103W1, whose gland
+/// waits; -105W1, which leaves no cabinet, says so under its empty Gland row.
+#[test]
+fn a_cable_without_its_gland_says_why_also_while_others_wait() {
+    let tmp = Tmp::new("glands-why-each");
+    let mut s = tmp.sample_in(Mode::Gui, true, "905");
+    common::own_open(&mut s, "EW-GEN-CBL-17", "MY-CBL-NO-OD");
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "cable.diameter", "value": ""}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    if s.properties().card().is_some() {
+        done(&mut s, "preview.apply", json!({}));
+    }
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "select.set", json!({"refs": ["tag:-101W1"]}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "device/parts[0].part", "value": "MY-CBL-NO-OD"}),
+    );
+    let lacks = "-101W1 has no gland: its cable part gives no outer diameter. Give the part one in Parts (Edit \
+                 part\u{2026}).";
+    assert_eq!(row_note(&s, "device/derived.gland"), Some(lacks.to_owned()));
+    // The bottom's glands taken off: -103W1's waits, -101W1's cannot.
+    done(&mut s, "page.goto", json!({"folio": "905"}));
+    let t = s.panel_tables().expect("905's tables");
+    let sheet = |u: i128, v: i128| {
+        s.canvas()
+            .unwrap()
+            .page()
+            .snapper
+            .page_to_sheet(t.to_page((u * MM, v * MM)))
+    };
+    let (from, to) = (sheet(50, 155), sheet(145, 95));
+    done(&mut s, "canvas.press", at(from, json!({})));
+    done(&mut s, "canvas.pointer", at(to, json!({})));
+    done(&mut s, "canvas.release", at(to, json!({})));
+    done(&mut s, "edit.delete_selection", json!({}));
+    assert_eq!(
+        hud(&s).prompt,
+        "1 gland to place \u{b7} 1 cable leaving this cabinet has no outer diameter on its part."
+    );
+    assert_eq!(s.gland_note().expect("the note").each, [lacks]);
+    // A cable that leaves no cabinet says why under its empty Gland row.
+    done(&mut s, "select.set", json!({"refs": ["tag:-105W1"]}));
+    let why = row_note(&s, "device/derived.gland").expect("-105W1's Gland row says why");
+    assert_eq!(why, "-105W1 has no end in a cabinet: it needs no gland.");
+    s.shutdown();
+}
+
+/// The line under row `key` of the window's property sheet.
+fn row_note(shell: &ew_viewmodel::shell::ShellModel, key: &str) -> Option<String> {
+    let sheet = shell.properties().sheet().expect("a sheet");
+    let row = sheet
+        .sections
+        .iter()
+        .flat_map(|s| &s.rows)
+        .find(|r| r.key == key)
+        .unwrap_or_else(|| panic!("no row {key}"));
+    row.note.as_ref().map(ew_viewmodel::strings::render)
 }

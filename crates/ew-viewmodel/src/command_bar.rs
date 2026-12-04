@@ -1658,17 +1658,23 @@ fn select_prompt(model: &ShellModel, stack: &mut usize, buttons: &mut Vec<HudBut
                 }
                 strings::text(key!("hud-layout-start")).to_owned()
             }
-            // A door, a side, the top or the bottom: the glands that wait, else why none waits on a side, the top or
-            // the bottom (with the way to its cure), else a door's closing the check cannot judge, else Select's
-            // hint. The first steps below are the plate's.
-            Some(t) if !t.plate => glands(&t, buttons)
-                .or_else(|| {
-                    let (why, cure) = model.gland_note()?;
-                    buttons.extend(cure);
-                    Some(why)
-                })
-                .or_else(|| door(&t, buttons))
-                .unwrap_or_else(hint),
+            // A door, a side, the top or the bottom: the glands that wait and why the others do not (with the way to
+            // its cure), else a door's closing the check cannot judge, else Select's hint. The first steps below are
+            // the plate's.
+            Some(t) if !t.plate => {
+                let waiting = glands(&t, buttons);
+                let why = model.gland_note().map(|n| {
+                    buttons.extend(n.cure);
+                    n.summary
+                });
+                match (waiting, why) {
+                    (Some(waiting), Some(why)) => format!("{waiting} \u{b7} {why}"),
+                    (waiting, why) => waiting
+                        .or(why)
+                        .or_else(|| door(&t, buttons))
+                        .unwrap_or_else(hint),
+                }
+            }
             // A plate with no device on it says the next step.
             Some(t) if t.placements.is_empty() && !t.unplaced.is_empty() => {
                 buttons.push(unplaced());

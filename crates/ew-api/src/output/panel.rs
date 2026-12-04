@@ -1550,6 +1550,12 @@ impl crate::Session {
         diag
     }
 
+    /// Why the cable `cable` has no gland, in words with what to do, as its Gland row says it in Properties; `None` for a
+    /// cable with its gland, a device that is no cable, and a project without a cabinet.
+    pub fn cable_no_gland_why(&self, cable: Uuid) -> Option<crate::Text> {
+        super::properties::no_gland_why(&self.query(), Id::from_uuid(cable))
+    }
+
     /// The part copy and the field the cable `cable`'s part lacks first for its gland (its outer diameter): Edit part…
     /// opens it there, as the gland check's finding does; `None` for a cable without a cable part or whose part lacks
     /// nothing for it.

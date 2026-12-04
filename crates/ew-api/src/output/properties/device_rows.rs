@@ -34,6 +34,45 @@ pub(crate) fn cable_gland(q: &Q, d: Id<Device>) -> Option<ew_derive::layout::Cab
     })
 }
 
+/// Why the cable `d` has no gland, in words with what to do (doc 12 §3.9): one that leaves a cabinet without a gland
+/// part (its part gives no outer diameter, or no gland of the stock seals it), one that stays inside its cabinet, one
+/// with an end open or on a device without a location, one with no end in a cabinet. `None` for a cable with its
+/// gland, a device that is no cable, and a project without a cabinet.
+pub(crate) fn no_gland_why(q: &Q, d: Id<Device>) -> Option<crate::Text> {
+    q.devices().get(d)?.aspects.cable.as_ref()?;
+    let tag = ew_derive::short_tag(q, d);
+    if let Some(g) = cable_gland(q, d) {
+        return match g.part {
+            Ok(_) => None,
+            Err(ew_derive::layout::NoGland::NoDiameter) => Some(text!("gland-why-no-diameter", tag)),
+            Err(ew_derive::layout::NoGland::NoneSeals { od }) => Some(text!(
+                "gland-why-none-seals",
+                tag,
+                crate::output::layout_edit::mm_text(q, i128::from(od.0))
+            )),
+        };
+    }
+    let spaces = q.table::<ew_schema::LayoutSpace>();
+    if spaces.is_empty() {
+        return None;
+    }
+    // The first cabinet an end of it lies in: there it stays inside, or an end of it is unfinished.
+    for (_, space) in spaces.iter() {
+        let Some(ends) = ew_derive::layout::cable_ends(q, space.location).get(&d).copied() else {
+            continue;
+        };
+        if ends.inside {
+            let at = ew_derive::layout::location_text(q, space.location);
+            return Some(if ends.unfinished {
+                text!("gland-why-unfinished", tag, at)
+            } else {
+                text!("gland-why-inside", tag, at)
+            });
+        }
+    }
+    Some(text!("gland-why-no-cabinet", tag))
+}
+
 pub(crate) fn variant_use(
     q: &Q,
     device: Id<Device>,
@@ -595,6 +634,33 @@ impl Session {
         // A cable's gland where it leaves its cabinet (doc 12 §3.9): its part, chosen or proposed from the cable's outer
         // diameter, typed over to choose another gland of the project and emptied to take the proposal back; and the
         // hole it is placed in, or not placed.
+        // A cable that leaves no cabinet says why it needs no gland, or has none yet, under an empty Gland row.
+        if let [one] = devices.as_slice()
+            && cable_gland(q, *one).is_none()
+            && let Some(why) = no_gland_why(q, *one)
+        {
+            let mut row = derived(DerivedRow {
+                kind: "device",
+                name: "gland",
+                partner: Some((
+                    "derived.gland",
+                    EditRoute::Command {
+                        command: "fields.set".to_owned(),
+                    },
+                    false,
+                )),
+                category: Category::Part,
+                ty: FieldType::Optional(Box::new(FieldType::Text)),
+                value: RowValue::One {
+                    json: Value::String(String::new()),
+                    text: String::new(),
+                },
+                provenance: Provenance::Derived { via: why.clone() },
+                actions: vec![RowAction::Edit],
+            });
+            row.row.note = Some(why);
+            out.push(row);
+        }
         if let [one] = devices.as_slice()
             && let Some(g) = cable_gland(q, *one)
         {
@@ -616,7 +682,7 @@ impl Session {
                     (String::new(), Some(text!("via-gland-none-seals", mm(*od))))
                 }
             };
-            out.push(derived(DerivedRow {
+            let mut row = derived(DerivedRow {
                 kind: "device",
                 name: "gland",
                 partner: Some((
@@ -634,7 +700,10 @@ impl Session {
                 },
                 provenance: via.map_or(Provenance::Authored, |via| Provenance::Derived { via }),
                 actions: vec![RowAction::Edit],
-            }));
+            });
+            // Without a gland part the reason stands under the row, with what to do.
+            row.row.note = no_gland_why(q, *one);
+            out.push(row);
             let hole = g.placed.and_then(|f| {
                 let feature = q.table::<ew_schema::SurfaceFeature>().get(f)?.clone();
                 let no = q

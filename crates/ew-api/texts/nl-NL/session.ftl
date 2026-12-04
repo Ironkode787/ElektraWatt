@@ -668,6 +668,11 @@ via-gland-none-seals = geen wartel van de voorraad dicht { $p0 } mm af
 via-gland-hole-on-page = op pagina { $p0 }
 via-gland-hole-placed = geplaatst
 via-gland-hole-not-placed = niet geplaatst
+gland-why-no-diameter = { $p0 } heeft geen wartel: zijn kabelartikel geeft geen buitendiameter. Geef het artikel er een in Artikelen (Artikel bewerken…).
+gland-why-none-seals = { $p0 } heeft geen wartel: geen wartel van de werkvoorraad dicht zijn buitendiameter van { $p1 } mm af. Kies er een in zijn rij Wartel, of voeg een wartel aan de voorraad toe.
+gland-why-inside = { $p0 } blijft binnen { $p1 }: er is geen wartel nodig.
+gland-why-unfinished = { $p0 } heeft nog geen wartel: een einde ervan is open of zit op een apparaat zonder locatie. Zijn wartel volgt zodra hij { $p1 } verlaat.
+gland-why-no-cabinet = { $p0 } heeft geen einde in een kast: er is geen wartel nodig.
 
 ## Wat een gat van een vlak maakte, zijn rij Gemaakt (doc 12-3d §10.6), en de koppeling van de rij
 hole-made-by-hand = Met de hand

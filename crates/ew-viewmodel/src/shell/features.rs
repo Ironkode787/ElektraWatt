@@ -179,18 +179,34 @@ impl ShellModel {
         Ok(cables)
     }
 
-    /// Why no cable gland waits on the side, the top or the bottom on show (doc 12 §3.9), where the person looks for
-    /// them (its page's HUD, Unplaced devices), with the way to its cure: a cable whose part gives no outer diameter
-    /// (Edit part… at that field), a diameter no gland of the workshop stock seals (New part… of a gland), no cable
-    /// that leaves the cabinet. `None` while a gland waits or every one is placed, and on a plate's or a door's page.
-    pub fn gland_note(&self) -> Option<(String, Option<crate::command_bar::HudButton>)> {
+    /// Why cable glands do not wait on the side, the top or the bottom on show (doc 12 §3.9), where the person looks for
+    /// them (its page's HUD, Unplaced devices), with the way to its cure: cables leaving the cabinet whose part gives no
+    /// outer diameter (Edit part… at that field) or whose diameter no gland of the workshop stock seals (New part… of a
+    /// gland), said also while other glands wait; else no cable that leaves the cabinet. `None` when every cable that
+    /// leaves has its gland, and on a plate's or a door's page.
+    pub fn gland_note(&self) -> Option<GlandNote> {
         let tables = self.panel_tables()?;
         let session = &self.project.as_ref()?.session;
         let diag = session.gland_diagnostics(tables.surface);
-        if diag.wrong_surface_kind.is_some() || !diag.waiting.is_empty() {
+        if diag.wrong_surface_kind.is_some() {
             return None;
         }
-        let why = gland_why(&diag)?;
+        let lacking: Vec<ew_api::output::Uuid> = diag
+            .no_diameter
+            .iter()
+            .copied()
+            .chain(diag.none_seals.iter().map(|(c, _)| *c))
+            .collect();
+        if lacking.is_empty() && !diag.waiting.is_empty() {
+            return None;
+        }
+        let summary = strings::render(&gland_why(&diag)?);
+        // Each cable without its gland in the words of its Gland row in Properties.
+        let each = lacking
+            .iter()
+            .filter_map(|c| session.cable_no_gland_why(*c))
+            .map(|t| strings::render(&t))
+            .collect();
         let button = |label: &str, action: &'static str, params: Value| crate::command_bar::HudButton {
             label: label.to_owned(),
             action,
@@ -213,7 +229,7 @@ impl ShellModel {
         } else {
             None
         };
-        Some((strings::render(&why), cure))
+        Some(GlandNote { summary, each, cure })
     }
 
     /// `tool.place_glands {cables}` (a gland's row of Unplaced devices dragged over a panel page, as a device's row
@@ -334,6 +350,17 @@ impl ShellModel {
             None => Outcome::refused(key!("reason-no-hole-table")),
         }
     }
+}
+
+/// Why cable glands do not wait on a side, the top or the bottom ([`ShellModel::gland_note`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct GlandNote {
+    /// The reason counted, as the HUD says it ("2 cables leaving this cabinet have no outer diameter on their part.").
+    pub summary: String,
+    /// Each cable leaving the cabinet without its gland, with its reason, as Unplaced devices lists them.
+    pub each: Vec<String>,
+    /// The way to the cure of the first: Edit part… at the diameter, or New cable gland….
+    pub cure: Option<crate::command_bar::HudButton>,
 }
 
 /// A field of Add hole here….

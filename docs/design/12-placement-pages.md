@@ -546,9 +546,14 @@ schematic symbol.
   - *No cables in project*: `"This project has no cables yet."`
   When several cables are blocked for different reasons, the toast/tooltip states the first with a count of the rest ([16a](16a-components.md) §6.10).
   The same reason stands without being asked where he looks for the glands, on the page of a side, the top or the
-  bottom where no gland waits and not every one is placed: the page's HUD says it, and so does a line above the rows of
-  Unplaced devices, each with the way to its cure, Edit part… at the cable's outer diameter for a cable without one,
-  New cable gland… (a gland's sheet in Parts) for a diameter no gland of the stock seals.
+  bottom, also while other glands wait: the page's HUD says it counted after the glands that wait ("1 gland to place ·
+  1 cable leaving this cabinet has no outer diameter on its part."), and the lines above the rows of Unplaced devices
+  name each such cable with its reason, with the way to its cure, Edit part… at the cable's outer diameter for a cable
+  without one, New cable gland… (a gland's sheet in Parts) for a diameter no gland of the stock seals. Where no cable
+  leaves the cabinet the HUD and the line say that.
+- **A cable's Gland row** in Properties says, under the row, why the cable has no gland, in the same words: its part
+  gives no outer diameter, no gland of the stock seals it, it stays inside its cabinet and needs none, an end of it is
+  open or on a device without a location, or it has no end in a cabinet and needs none.
 - **What a placed gland stores** is a `SurfaceFeature` with its `cable`, `for_cable` and its `hole`, the hole of its
   gland's thread when he placed it: a hole he has drilled is a fact, so it does not change behind him when the cable
   does (a value frozen on purpose, which the check holds against the derived one).
