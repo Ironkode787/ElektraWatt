@@ -20,8 +20,8 @@ use super::fluid_rows::{fluid_port_rows, source_medium_row};
 use super::sections::{Built, derived, merge};
 use super::{Provenance, RowAction, RowValue, device_tag_text, folio_of, main_location, tag_provenance};
 use crate::Session;
-use crate::part_editor::tech_text;
 use crate::output::fields::{Category, EditRoute, FieldType};
+use crate::part_editor::tech_text;
 
 /// The part use of `device` whose part has variants (its first), with its index and the part copy.
 /// The gland of the cable `d` where it leaves a cabinet (the first cabinet by space order); `None` for a device that
