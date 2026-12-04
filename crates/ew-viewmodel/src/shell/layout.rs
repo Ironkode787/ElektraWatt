@@ -472,6 +472,18 @@ impl ShellModel {
         self.tools.layout_waiting = Some(waiting[i]);
         // Unplaced devices shown with the row on the cursor; the keys stay with the page.
         let _ = self.dispatch("navigator.show", &json!({"kind": "unplaced", "on": true}));
+        let id = match waiting[i] {
+            Waiting::Device(device, _) => device,
+            Waiting::Gland(cable) => cable,
+        };
+        if let Some(key) = self
+            .nav(crate::navigators::NavKind::Unplaced)
+            .and_then(|n| n.table())
+            .and_then(|t| t.nodes.iter().find(|n| n.records.first() == Some(&id)))
+            .map(|n| n.key.clone())
+        {
+            let _ = self.dispatch("navigator.row", &json!({"kind": "unplaced", "key": key}));
+        }
         if let Some(g) = self.area.as_ref().map(|a| a.focused) {
             self.focus = Some(super::Focus::Canvas(g));
         }
@@ -774,9 +786,10 @@ impl ShellModel {
         let after = self.revision();
         match out {
             Outcome::Done if after != before => {
-                self.tools.announcement = Some(said);
+                self.tools.announcement = Some(said.clone());
                 let first = ew_api::output::thing_uuid(things[0].record);
                 self.fold_nudge(first, (dx, dy), before, after);
+                self.note_status(said);
                 Outcome::Done
             }
             Outcome::Failed { message } => {
@@ -1429,7 +1442,8 @@ impl ShellModel {
             self.tools.layout_measure = None;
             if let Some(said) = self.placed_said(id) {
                 self.tools.layout_announce = false;
-                self.tools.announcement = Some(said);
+                self.tools.announcement = Some(said.clone());
+                self.note_status(said);
             }
         }
         if std::mem::take(&mut self.tools.layout_announce)

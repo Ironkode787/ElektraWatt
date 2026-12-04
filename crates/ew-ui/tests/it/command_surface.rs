@@ -705,7 +705,7 @@ fn at_1280_by_800_every_command_is_reached_and_the_page_keeps_half_the_window() 
                     continue;
                 }
                 folded += 1;
-                let before = entries(&h, &b.label);
+                let before = entries(&h, b.name());
                 // The group's own button, else the More menu's submenu of the group.
                 if let Some(group) = bar_node(&h, &g.label) {
                     group.click();
@@ -717,7 +717,7 @@ fn at_1280_by_800_every_command_is_reached_and_the_page_keeps_half_the_window() 
                 settle(&mut h);
                 // The open menu holds the command as a button of its full label, its key after it (the bar shows it
                 // nowhere): one the click brought on show, whole inside the window.
-                let opened: Vec<egui::Rect> = entries(&h, &b.label)
+                let opened: Vec<egui::Rect> = entries(&h, b.name())
                     .into_iter()
                     .filter(|r| !before.contains(r))
                     .collect();

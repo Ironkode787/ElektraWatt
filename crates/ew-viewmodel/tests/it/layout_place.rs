@@ -1348,6 +1348,7 @@ fn the_selected_things_move_together_and_a_held_key_is_one_undo_step() {
         shell.tool_announcement(),
         Some("Moved 5 mm to the right: 2 devices.")
     );
+    assert_eq!(shell.status_note(), Some("Moved 5 mm to the right: 2 devices."));
     assert_eq!(
         shell.recorded_commands().len(),
         lines + 1,
@@ -1427,7 +1428,7 @@ fn several_things_of_a_face_are_measured_together() {
     let sheet = shell.properties().sheet().expect("a sheet").clone();
     let rows: Vec<_> = sheet.sections.iter().flat_map(|s| &s.rows).collect();
     assert_eq!(rows.len(), 1);
-    let words = rows[0].words.iter().map(ew_viewmodel::strings::render).collect::<Vec<_>>().join(" ");
+    let words = rows[0].note.as_ref().map(ew_viewmodel::strings::render).unwrap_or_default();
     assert!(words.contains("-101F1 stands on Rail 1"), "{words}");
     let link = rows[0].link.clone().expect("Select the one that stands free");
     assert_eq!(ew_viewmodel::strings::render(&link.label), "Select the one that stands free");
@@ -1734,6 +1735,9 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
 
     assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);
     let first = shell.layout_place_card().expect("the card's place").label;
+    let nav = shell.nav(ew_viewmodel::navigators::NavKind::Unplaced).expect("Unplaced devices shown");
+    let row = nav.cursor_key().and_then(|k| nav.node_of(&k).map(|(_, n)| n.label.clone()));
+    assert_eq!(row.as_deref(), Some(first.as_str()), "its row is on the cursor");
     done(&mut shell, "layout.measure", json!({"field": "x", "text": "370"}));
     done(&mut shell, "layout.measure", json!({"field": "y", "text": "300"}));
     let card = shell.layout_place_card().expect("the card's place");
@@ -1748,6 +1752,7 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
         shell.tool_announcement(),
         Some(format!("{first} placed at X 370, Y 300 · 2 wait").as_str())
     );
+    assert_eq!(shell.status_note(), shell.tool_announcement(), "the status line says it too");
 
     // The next floats; Tab floats the one after it in its stead; a measure that does not read is said.
     assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);

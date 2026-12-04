@@ -696,8 +696,10 @@ pub(crate) fn things_section(
                 layout_title(q, record_kind(record), super::panel::thing_uuid(record)).unwrap_or_default()
             ),
         };
-        let mut r = phrase_row(k, "place", vec![sentence], Provenance::Authored);
+        // The sentence is the line under the row, which wraps; the row holds the action that narrows the selection.
+        let mut r = phrase_row(k, "place", Vec::new(), Provenance::Authored);
         r.category = Category::Place;
+        r.note = Some(sentence);
         if !free.is_empty() {
             let ids: Vec<String> = free.iter().map(|t| super::panel::thing_uuid(t.record).to_string()).collect();
             r.link = Some(super::properties::RowLink {

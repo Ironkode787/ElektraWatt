@@ -604,7 +604,7 @@ fn the_parts_list_shows_a_bus_lines_plugs_at_once() {
         .lines()
         .find(|l| l.contains("EW-GEN-PLG-2"))
         .unwrap_or_else(|| panic!("{bom}"));
-    assert!(row.ends_with(",-2W2,2"), "{row}");
+    assert!(row.contains(",-2W2,2,"), "{row}");
 }
 
 /// A project made before the cable printed its line's page: its bus cable had the project's counter (`-W1`) and now
