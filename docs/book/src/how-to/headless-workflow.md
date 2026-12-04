@@ -227,12 +227,13 @@ Open `out/holes.csv` in a text editor. It starts like this:
 
 ```text
 row,Surface,No.,X mm,Y mm,Hole,What,For
-heading,"Mounting plate 520 × 720 mm, page 902, seen from the front, measured from the bottom-left corner",,,,,,
-data,Mounting plate,H1,50,440,"Ø 3.3, tap M4",Fixing M4,Duct 1
+heading,"Mounting plate 520 × 720 mm, page 902, seen from the front, centres measured from the bottom-left corner",,,,,,
+data,Mounting plate,H1,50,270,"Ø 4.2, tap M5",Fixing M5,Rail 2
 ```
 
 Each surface starts with a heading row that names its page, the side it is seen from and the corner its holes are
-measured from; each hole has its number in the order it is made, its place, how it is made and what it is for. With
+measured from; each hole has its number, counted from left to right across the surface, the place of its centre, how it
+is made and what it is for. With
 `--format pdf` the command writes the list's pages as a PDF instead, ready to print.
 
 The rework list compares the project with a release. The sample has none yet, so it is refused:

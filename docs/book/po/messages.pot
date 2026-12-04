@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-04T08:44:49Z\n"
+"POT-Creation-Date: 2026-12-04T11:34:39+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3547,8 +3547,8 @@ msgid ""
 "```text\n"
 "row,Surface,No.,X mm,Y mm,Hole,What,For\n"
 "heading,\"Mounting plate 520 × 720 mm, page 902, seen from the front, "
-"measured from the bottom-left corner\",,,,,,\n"
-"data,Mounting plate,H1,50,440,\"Ø 3.3, tap M4\",Fixing M4,Duct 1\n"
+"centres measured from the bottom-left corner\",,,,,,\n"
+"data,Mounting plate,H1,50,270,\"Ø 4.2, tap M5\",Fixing M5,Rail 2\n"
 "```"
 msgstr ""
 
@@ -3556,34 +3556,34 @@ msgstr ""
 msgid ""
 "Each surface starts with a heading row that names its page, the side it is "
 "seen from and the corner its holes are measured from; each hole has its "
-"number in the order it is made, its place, how it is made and what it is "
-"for. With `--format pdf` the command writes the list's pages as a PDF "
-"instead, ready to print."
+"number, counted from left to right across the surface, the place of its "
+"centre, how it is made and what it is for. With `--format pdf` the command "
+"writes the list's pages as a PDF instead, ready to print."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:238
+#: src/how-to/headless-workflow.md:239
 msgid ""
 "The rework list compares the project with a release. The sample has none "
 "yet, so it is refused:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:247
+#: src/how-to/headless-workflow.md:248
 msgid ""
 "After a release, `--since <revision>` names the release to compare with, and "
 "`--archive <file>` an archive file."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:249
+#: src/how-to/headless-workflow.md:250
 msgid "Step 7: write the label files and the drawings for drilling"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:251
+#: src/how-to/headless-workflow.md:252
 msgid ""
 "`ew export labels` writes one file per label set and marker part into a "
 "folder, which it makes when it is missing:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:257
+#: src/how-to/headless-workflow.md:258
 msgid ""
 "It prints one line per file with the number of labels to print, its copies "
 "counted, such as `SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx`, and then the "
@@ -3593,30 +3593,30 @@ msgid ""
 "labels that changed since a release."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:262
+#: src/how-to/headless-workflow.md:263
 msgid ""
 "`ew export drilling` writes, for each surface with holes, a template to "
 "print at full size and a DXF for a machine:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:271
+#: src/how-to/headless-workflow.md:272
 msgid ""
 "The door's and the bottom's files follow, and the last line counts the "
 "files. `--surface Door` takes one surface, `--template a3` prints the "
 "templates on A3, and `--no-dxf` or `--no-template` leaves one kind out."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:274
+#: src/how-to/headless-workflow.md:275
 msgid "Step 8: write the package"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:276
+#: src/how-to/headless-workflow.md:277
 msgid ""
 "`ew export package` writes the package for the workshop: one ZIP file with "
 "the drawings, the lists, the label files and the drawings for drilling."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:285
+#: src/how-to/headless-workflow.md:286
 msgid ""
 "It prints each finding of the release check (the sample has none) and then a "
 "line that says it wrote a draft package, with its number of files: the "
@@ -3635,11 +3635,11 @@ msgid ""
 "stands."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:296
+#: src/how-to/headless-workflow.md:297
 msgid "What you have done"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:298
+#: src/how-to/headless-workflow.md:299
 msgid ""
 "You checked a project and read the exit code, wrote its pages as PDF and "
 "SVG, exported a cable list and a bill of materials, queried the project in "
@@ -3649,24 +3649,24 @@ msgid ""
 "locking it and never need a display."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:303
+#: src/how-to/headless-workflow.md:304
 msgid "Where to go next"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:305
+#: src/how-to/headless-workflow.md:306
 msgid ""
 "The [command reference](../reference/commands/index.md) lists the commands "
 "that change a project, and the [rule reference](../reference/rules/index.md) "
 "the rules that `ew check` runs."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:307
+#: src/how-to/headless-workflow.md:308
 msgid ""
 "More [how-to guides](index.md) for single tasks, such as checking a project "
 "in a CI job, will follow this one."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:308
+#: src/how-to/headless-workflow.md:309
 msgid ""
 "The [explanation](../explanation/index.md) section links the design of the "
 "model and of the check engine."
@@ -4314,11 +4314,11 @@ msgstr ""
 #: src/how-to/cabinet-surfaces.md:86
 msgid ""
 "Choose **Output ▸ Workshop ▸ Hole tables**. The hole table page lists every "
-"hole and cut-out of each surface, surface by surface, numbered in the order "
-"they are made, with X and Y from the corner its heading names (such as "
-"\"Door, page 904, seen from outside, measured from the bottom-left "
-"corner\"), how each is made (\"Ø 4.2, tap M5\", \"Ø 22.3\") and what it is "
-"for. A project without a hole table opens **Report block…** on it."
+"hole and cut-out of each surface, surface by surface, numbered from left to "
+"right, with the X and Y of its centre from the corner its heading names "
+"(such as \"Door, page 904, seen from outside, centres measured from the "
+"bottom-left corner\"), how each is made (\"Ø 4.2, tap M5\", \"Ø 22.3\") and "
+"what it is for. A project without a hole table opens **Report block…** on it."
 msgstr ""
 
 #: src/how-to/cabinet-surfaces.md:91

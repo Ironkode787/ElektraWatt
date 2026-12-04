@@ -4543,33 +4543,33 @@ msgid ""
 "```text\n"
 "row,Surface,No.,X mm,Y mm,Hole,What,For\n"
 "heading,\"Mounting plate 520 × 720 mm, page 902, seen from the front, "
-"measured from the bottom-left corner\",,,,,,\n"
-"data,Mounting plate,H1,50,440,\"Ø 3.3, tap M4\",Fixing M4,Duct 1\n"
+"centres measured from the bottom-left corner\",,,,,,\n"
+"data,Mounting plate,H1,50,270,\"Ø 4.2, tap M5\",Fixing M5,Rail 2\n"
 "```"
 msgstr ""
 "```text\n"
 "row,Surface,No.,X mm,Y mm,Hole,What,For\n"
 "heading,\"Mounting plate 520 × 720 mm, page 902, seen from the front, "
-"measured from the bottom-left corner\",,,,,,\n"
-"data,Mounting plate,H1,50,440,\"Ø 3.3, tap M4\",Fixing M4,Duct 1\n"
+"centres measured from the bottom-left corner\",,,,,,\n"
+"data,Mounting plate,H1,50,270,\"Ø 4.2, tap M5\",Fixing M5,Rail 2\n"
 "```"
 
 #: src/how-to/headless-workflow.md:234
 msgid ""
 "Each surface starts with a heading row that names its page, the side it is "
 "seen from and the corner its holes are measured from; each hole has its "
-"number in the order it is made, its place, how it is made and what it is "
-"for. With `--format pdf` the command writes the list's pages as a PDF "
-"instead, ready to print."
+"number, counted from left to right across the surface, the place of its "
+"centre, how it is made and what it is for. With `--format pdf` the command "
+"writes the list's pages as a PDF instead, ready to print."
 msgstr ""
 "Elk vlak begint met een kopregel die zijn pagina noemt, de kant waarvan het "
 "wordt bekeken en de hoek waarvandaan zijn gaten worden gemeten; elk gat "
-"heeft zijn nummer in de volgorde waarin het wordt gemaakt, zijn plaats, hoe "
-"het wordt gemaakt en waarvoor het is. Met `--format pdf` schrijft de "
-"opdracht in plaats daarvan de pagina's van de lijst als PDF, klaar om af te "
-"drukken."
+"heeft zijn nummer, geteld van links naar rechts over het vlak, de plaats van "
+"zijn midden, hoe het wordt gemaakt en waarvoor het is. Met `--format pdf` "
+"schrijft de opdracht in plaats daarvan de pagina's van de lijst als PDF, "
+"klaar om af te drukken."
 
-#: src/how-to/headless-workflow.md:238
+#: src/how-to/headless-workflow.md:239
 msgid ""
 "The rework list compares the project with a release. The sample has none "
 "yet, so it is refused:"
@@ -4577,7 +4577,7 @@ msgstr ""
 "De wijzigingslijst vergelijkt het project met een vrijgave. Het voorbeeld "
 "heeft er nog geen, dus de opdracht wordt geweigerd:"
 
-#: src/how-to/headless-workflow.md:247
+#: src/how-to/headless-workflow.md:248
 msgid ""
 "After a release, `--since <revision>` names the release to compare with, and "
 "`--archive <file>` an archive file."
@@ -4585,11 +4585,11 @@ msgstr ""
 "Na een vrijgave noemt `--since <revision>` de vrijgave om mee te "
 "vergelijken, en `--archive <file>` een archiefbestand."
 
-#: src/how-to/headless-workflow.md:249
+#: src/how-to/headless-workflow.md:250
 msgid "Step 7: write the label files and the drawings for drilling"
 msgstr "Stap 7: de labelbestanden en de boortekeningen schrijven"
 
-#: src/how-to/headless-workflow.md:251
+#: src/how-to/headless-workflow.md:252
 msgid ""
 "`ew export labels` writes one file per label set and marker part into a "
 "folder, which it makes when it is missing:"
@@ -4597,7 +4597,7 @@ msgstr ""
 "`ew export labels` schrijft één bestand per labelset en merkerartikel in een "
 "map, die het maakt als ze ontbreekt:"
 
-#: src/how-to/headless-workflow.md:257
+#: src/how-to/headless-workflow.md:258
 msgid ""
 "It prints one line per file with the number of labels to print, its copies "
 "counted, such as `SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx`, and then the "
@@ -4613,7 +4613,7 @@ msgstr ""
 "1, Text 2, Text 3, Copies en For; `--format csv` schrijft CSV-bestanden, en "
 "`--since <revision>` alleen de labels die sinds een vrijgave zijn gewijzigd."
 
-#: src/how-to/headless-workflow.md:262
+#: src/how-to/headless-workflow.md:263
 msgid ""
 "`ew export drilling` writes, for each surface with holes, a template to "
 "print at full size and a DXF for a machine:"
@@ -4621,7 +4621,7 @@ msgstr ""
 "`ew export drilling` schrijft voor elk vlak met gaten een boormal om op ware "
 "grootte af te drukken en een DXF voor een machine:"
 
-#: src/how-to/headless-workflow.md:271
+#: src/how-to/headless-workflow.md:272
 msgid ""
 "The door's and the bottom's files follow, and the last line counts the "
 "files. `--surface Door` takes one surface, `--template a3` prints the "
@@ -4631,11 +4631,11 @@ msgstr ""
 "bestanden. `--surface Door` neemt één vlak, `--template a3` drukt de "
 "boormallen af op A3, en `--no-dxf` of `--no-template` laat één soort weg."
 
-#: src/how-to/headless-workflow.md:274
+#: src/how-to/headless-workflow.md:275
 msgid "Step 8: write the package"
 msgstr "Stap 8: het pakket schrijven"
 
-#: src/how-to/headless-workflow.md:276
+#: src/how-to/headless-workflow.md:277
 msgid ""
 "`ew export package` writes the package for the workshop: one ZIP file with "
 "the drawings, the lists, the label files and the drawings for drilling."
@@ -4643,7 +4643,7 @@ msgstr ""
 "`ew export package` schrijft het pakket voor de werkplaats: één ZIP-bestand "
 "met de tekeningen, de lijsten, de labelbestanden en de boortekeningen."
 
-#: src/how-to/headless-workflow.md:285
+#: src/how-to/headless-workflow.md:286
 msgid ""
 "It prints each finding of the release check (the sample has none) and then a "
 "line that says it wrote a draft package, with its number of files: the "
@@ -4679,11 +4679,11 @@ msgstr ""
 "van een vrijgegeven revisie wordt geweigerd, met afsluitcode 2, zolang er "
 "een fout van de vrijgavecontrole staat."
 
-#: src/how-to/headless-workflow.md:296
+#: src/how-to/headless-workflow.md:297
 msgid "What you have done"
 msgstr "Wat u hebt gedaan"
 
-#: src/how-to/headless-workflow.md:298
+#: src/how-to/headless-workflow.md:299
 msgid ""
 "You checked a project and read the exit code, wrote its pages as PDF and "
 "SVG, exported a cable list and a bill of materials, queried the project in "
@@ -4700,11 +4700,11 @@ msgstr ""
 "het project lezen zonder het te vergrendelen en nooit een beeldscherm nodig "
 "hebben."
 
-#: src/how-to/headless-workflow.md:303
+#: src/how-to/headless-workflow.md:304
 msgid "Where to go next"
 msgstr "Waar u verder kunt"
 
-#: src/how-to/headless-workflow.md:305
+#: src/how-to/headless-workflow.md:306
 msgid ""
 "The [command reference](../reference/commands/index.md) lists the commands "
 "that change a project, and the [rule reference](../reference/rules/index.md) "
@@ -4714,7 +4714,7 @@ msgstr ""
 "een project veranderen, en de [regelnaslag](../reference/rules/index.md) de "
 "regels die `ew check` uitvoert."
 
-#: src/how-to/headless-workflow.md:307
+#: src/how-to/headless-workflow.md:308
 msgid ""
 "More [how-to guides](index.md) for single tasks, such as checking a project "
 "in a CI job, will follow this one."
@@ -4722,7 +4722,7 @@ msgstr ""
 "Meer [instructies](index.md) voor losse taken, zoals een project controleren "
 "in een CI-taak, volgen na deze."
 
-#: src/how-to/headless-workflow.md:308
+#: src/how-to/headless-workflow.md:309
 msgid ""
 "The [explanation](../explanation/index.md) section links the design of the "
 "model and of the check engine."
@@ -5644,16 +5644,16 @@ msgstr "De gatentabel"
 #: src/how-to/cabinet-surfaces.md:86
 msgid ""
 "Choose **Output ▸ Workshop ▸ Hole tables**. The hole table page lists every "
-"hole and cut-out of each surface, surface by surface, numbered in the order "
-"they are made, with X and Y from the corner its heading names (such as "
-"\"Door, page 904, seen from outside, measured from the bottom-left "
-"corner\"), how each is made (\"Ø 4.2, tap M5\", \"Ø 22.3\") and what it is "
-"for. A project without a hole table opens **Report block…** on it."
+"hole and cut-out of each surface, surface by surface, numbered from left to "
+"right, with the X and Y of its centre from the corner its heading names "
+"(such as \"Door, page 904, seen from outside, centres measured from the "
+"bottom-left corner\"), how each is made (\"Ø 4.2, tap M5\", \"Ø 22.3\") and "
+"what it is for. A project without a hole table opens **Report block…** on it."
 msgstr ""
 "Kies **Uitvoer ▸ Werkplaats ▸ Gatentabellen**. De pagina van de gatentabel "
-"noemt elk gat en elke uitsparing van elk vlak, vlak voor vlak, genummerd in "
-"de volgorde waarin ze worden gemaakt, met X en Y vanaf de hoek die de kop "
-"noemt (zoals \"Door, page 904, seen from outside, measured from the "
+"noemt elk gat en elke uitsparing van elk vlak, vlak voor vlak, genummerd van "
+"links naar rechts, met de X en Y van het midden vanaf de hoek die de kop "
+"noemt (zoals \"Door, page 904, seen from outside, centres measured from the "
 "bottom-left corner\" in het Engelse voorbeeldproject), hoe elk wordt gemaakt "
 "(\"Ø 4.2, tap M5\", \"Ø 22.3\") en waarvoor het is. Een project zonder "
 "gatentabel opent **Rapportblok…** op de gatentabel."

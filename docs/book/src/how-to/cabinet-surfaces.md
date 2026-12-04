@@ -84,8 +84,8 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
 ## The hole table
 
 16. Choose **Output ▸ Workshop ▸ Hole tables**. The hole table page lists every hole and cut-out of each surface,
-    surface by surface, numbered in the order they are made, with X and Y from the corner its heading names (such as
-    "Door, page 904, seen from outside, measured from the bottom-left corner"), how each is made ("Ø 4.2, tap M5",
+    surface by surface, numbered from left to right, with the X and Y of its centre from the corner its heading names
+    (such as "Door, page 904, seen from outside, centres measured from the bottom-left corner"), how each is made ("Ø 4.2, tap M5",
     "Ø 22.3") and what it is for. A project without a hole table opens **Report block…** on it.
 
 The drawings for drilling, the template to print at full size and the DXF, are in
