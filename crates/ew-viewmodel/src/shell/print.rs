@@ -517,13 +517,19 @@ impl ShellModel {
             .collect();
         marked.sort_unstable();
         marked.dedup();
+        let current = self.current_folio().map(str::to_owned);
+        let mut selected: Vec<String> = marked.into_iter().map(|i| rows[i].folio.clone()).collect();
+        // The page on show alone, marked as the list keeps its row, is the Current page's choice, not a second one.
+        if selected.len() == 1 && selected.first() == current.as_ref() {
+            selected.clear();
+        }
         Some(PageChoice {
             range: PrintRange::All,
             sections,
             pages: String::new(),
             pages_error: None,
-            current: self.current_folio().map(str::to_owned),
-            selected: marked.into_iter().map(|i| rows[i].folio.clone()).collect(),
+            current,
+            selected,
         })
     }
 
