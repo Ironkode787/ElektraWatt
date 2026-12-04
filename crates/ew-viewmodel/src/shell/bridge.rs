@@ -22,8 +22,8 @@
 //! terminals. The stored CPs stay what was drawn.
 //!
 //! **Take out of the bridge.** `strip.unbridge` takes the selected terminals out of their bridges: the group's other
-//! terminals are joined again in the strip's order and pass the ones taken out (doc 08 §6.5); a group left with one
-//! terminal goes. One undo step.
+//! terminals are joined again in the strip's order and pass the ones taken out (doc 08 §6.5), and keep the group's
+//! part where the connection that carried it went; a group left with one terminal goes. One undo step.
 //!
 //! **Reads.** The terminal aspects, the part copies, the function definitions and the connections come from the
 //! project's base tables through the session's query when the action runs (and when its menu item is evaluated). No
@@ -67,6 +67,8 @@ struct Bridge {
     a: Option<CpKey>,
     b: Option<CpKey>,
     strip: Option<String>,
+    /// The bridge's part as the record holds it (`overrides.wire_part`): the group's, on its carrier.
+    part: Option<Value>,
 }
 
 impl Bridge {
@@ -618,7 +620,8 @@ impl ShellModel {
         outcome
     }
 
-    /// `strip.unbridge` (Take out of the bridge): the removal and the joins in one undo step, and the toast.
+    /// `strip.unbridge` (Take out of the bridge): the removal, the joins and the group's part kept in one undo step, and
+    /// the toast.
     pub(crate) fn act_strip_unbridge(&mut self) -> Outcome {
         let commands = match self.unbridge_commands() {
             Ok(c) => c,
@@ -629,21 +632,61 @@ impl ShellModel {
             }
         };
         let n = self.selected_terminals().map_or(0, |t| t.len());
+        // The parts of the bridges the removal takes (the group's part is on its carrier, doc 08 §6.5).
+        let gone: Vec<&str> = commands[0].params["targets"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|t| t["id"].as_str())
+            .collect();
+        let parts: Vec<((Option<String>, u16), Value)> = self
+            .project_bridges()
+            .into_iter()
+            .filter(|b| gone.contains(&b.id.as_str()))
+            .filter_map(|b| Some(((b.strip, b.group), b.part?)))
+            .collect();
         let rev = self.revision();
         let mut outcome = Outcome::Done;
+        let mut steps = 0;
         for cmd in &commands {
             outcome = self.commit_from_host(cmd);
             if outcome != Outcome::Done {
                 break;
             }
+            steps += 1;
         }
-        // The joins belong to the removal: one undo takes both back.
-        if commands.len() > 1
-            && outcome == Outcome::Done
+        // A group that stays and lost the connection that carried its part takes it on a connection it keeps or was
+        // joined by again, so the parts list and the assembly list still name it.
+        for ((strip, group), part) in parts {
+            if outcome != Outcome::Done {
+                break;
+            }
+            let members: Vec<Bridge> = self
+                .project_bridges()
+                .into_iter()
+                .filter(|b| b.strip == strip && b.group == group)
+                .collect();
+            let Some(first) = members
+                .first()
+                .filter(|_| members.iter().all(|b| b.part.is_none()))
+            else {
+                continue;
+            };
+            let cmd = AnyCommand {
+                name: "fields.set".into(),
+                params: json!({"kind": "connection", "targets": [first.id], "path": "overrides.wire_part", "value": part}),
+            };
+            outcome = self.commit_from_host(&cmd);
+            steps += 1;
+        }
+        // The joins and the part belong to the removal: one undo takes them all back.
+        if outcome == Outcome::Done
             && self.revision() != rev
             && let Some(p) = &mut self.project
         {
-            p.session.fold_last_step();
+            for _ in 1..steps {
+                p.session.fold_last_step();
+            }
         }
         if outcome == Outcome::Done {
             let text = strings::format_count(crate::count_key!("toast-unbridged"), n);
@@ -696,6 +739,11 @@ impl ShellModel {
                 a,
                 b,
                 strip,
+                part: connection
+                    .overrides
+                    .wire_part
+                    .as_ref()
+                    .and_then(|p| serde_json::to_value(p).ok()),
             });
         }
         bridges

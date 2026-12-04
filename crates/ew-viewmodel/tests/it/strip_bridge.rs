@@ -961,16 +961,68 @@ fn se13_take_out_of_the_bridge() {
     end.sort();
     assert_eq!(last(&s, 1), (vec!["edit.delete".to_owned()], end));
     done(&mut s, "edit.undo", json!({}));
-    // The middle: 1 and 4 joined again by one bridge that passes 2 and 3.
+    // The middle: 1 and 4 joined again by one bridge that passes 2 and 3, which carries the group's part now.
     select(&mut s, &["2", "3"]);
     done(&mut s, "strip.unbridge", json!({}));
     assert_eq!(
-        last(&s, 2),
-        (vec!["edit.delete".to_owned(), "connection.draw".to_owned()], br1)
+        last(&s, 3),
+        (
+            vec![
+                "edit.delete".to_owned(),
+                "connection.draw".to_owned(),
+                "fields.set".to_owned()
+            ],
+            br1
+        )
     );
     assert!(s.can_undo());
     done(&mut s, "edit.undo", json!({}));
     assert!(!s.can_undo(), "one undo took the removal and the join back");
+}
+
+/// The parts the bridge connections of the saved project at `dir` carry, by group (`overrides.wire_part`).
+fn bridge_parts(dir: &Path) -> std::collections::BTreeMap<u64, Vec<String>> {
+    let (session, _) = Session::open_read_only(dir, "test").expect("the project copy opens read-only");
+    let q = session.query();
+    let mut out: std::collections::BTreeMap<u64, Vec<String>> = Default::default();
+    for (_, c) in q.connections().iter() {
+        let Ok(kind) = serde_json::to_value(&c.kind) else {
+            continue;
+        };
+        let Some(group) = kind
+            .get("bridge")
+            .and_then(|b| b.get("group"))
+            .and_then(Value::as_u64)
+        else {
+            continue;
+        };
+        let parts = out.entry(group).or_default();
+        if let Some(p) = &c.overrides.wire_part {
+            parts.push(p.copy.as_uuid().to_string());
+        }
+    }
+    out
+}
+
+/// Taking -X1021's 2 and 3 out of BR1 (doc 08 §6.5) deletes every connection of the group, the one that carried its
+/// part too; 1 and 4, joined again, keep the part, so the parts list still names the bridge.
+#[test]
+fn taking_terminals_out_of_a_bridge_keeps_its_part() {
+    let tmp = Tmp::new("bridge-take-out-part");
+    let mut s = actual_size(&tmp, "102");
+    let before = bridge_parts(&tmp.sample_copy());
+    assert!(
+        before.get(&1).is_some_and(|p| !p.is_empty()),
+        "BR1, group 1, has its part: {before:?}"
+    );
+    done(
+        &mut s,
+        "select.set",
+        json!({ "refs": ["tag:-X1021:2", "tag:-X1021:3"] }),
+    );
+    done(&mut s, "strip.unbridge", json!({}));
+    done(&mut s, "file.save", json!({}));
+    assert_eq!(bridge_parts(&tmp.sample_copy()), before);
 }
 
 /// Swap sides on -X1021:5 (doc 08 §6.3): its wires change clamp, its symbol draws each clamp at the other pin, and nothing on the page
