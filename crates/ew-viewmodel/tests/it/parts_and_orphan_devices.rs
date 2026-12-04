@@ -394,7 +394,7 @@ fn the_first_terminal_of_a_new_strip_from_its_part() {
 
 /// A part chosen in the part dialog says what its command did beside the part, as a card says it before Apply:
 /// -102S1 given the PLC output card's part becomes a module of the one CPU, and the toast says "Attached to … as
-/// module …". It said nothing.
+/// module …" after what was chosen. It said nothing.
 #[test]
 fn a_direct_commit_says_its_commands_notices() {
     let tmp = Tmp::new("props-notices");
@@ -404,7 +404,7 @@ fn a_direct_commit_says_its_commands_notices() {
     let toast = common::toast(&s);
     assert!(
         // The station by the tag its page prints, -104A1, not its letter and counter (-A1).
-        toast.starts_with("Attached to -104A1 as module "),
+        toast.starts_with("-102S1 has EW-GEN-DO-1 now. Attached to -104A1 as module "),
         "{toast}"
     );
     s.shutdown();

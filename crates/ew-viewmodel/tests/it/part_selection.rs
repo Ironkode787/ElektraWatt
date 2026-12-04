@@ -349,6 +349,9 @@ fn choosing_commits_one_command() {
     // The part's copy; its manufacturer, Generic, the project holds already.
     assert!(kinds.contains(&"part"), "{kinds:?}");
     assert!(parts_text(&s).contains(&picked), "{}", parts_text(&s));
+    // A toast says what was done, whatever else follows.
+    let said = s.describe();
+    assert!(said.contains(&format!("-101F2 has {picked} now.")), "{said}");
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(parts_text(&s), before, "one undo step back");
     // Add part… appends.

@@ -860,12 +860,28 @@ impl ShellModel {
         if c.unplace && cmd.name == "part.assign" {
             cmd.params["on_rail"] = Value::String("unplace".to_owned());
         }
+        // What was done: the devices and the part they have now (doc 07 §5.11).
+        let chosen = match &c.target {
+            PartTarget::Devices { devices, .. } if !devices.is_empty() => Some(strings::format(
+                if devices.len() == 1 {
+                    key!("toast-part-chosen")
+                } else {
+                    key!("toast-part-chosen-many")
+                },
+                &[
+                    &self.device_words(devices.iter().copied()).join(", "),
+                    &offer.part_number,
+                ],
+            )),
+            _ => None,
+        };
         let out = self.run_commit(&cmd);
         if matches!(out, Outcome::Done) {
             self.dialog = None;
-            // What the choice did beside the part, with Undo (doc 07 §5.11: wires that take another size, a card that
-            // joins a station).
-            let sentences = self.notice_sentences();
+            // What the choice did, and beside the part, with Undo (doc 07 §5.11: wires that take another size, a card
+            // that joins a station).
+            let mut sentences = self.notice_sentences();
+            sentences.splice(0..0, chosen);
             if !sentences.is_empty() {
                 let undo = self.undo_offer();
                 self.notes
