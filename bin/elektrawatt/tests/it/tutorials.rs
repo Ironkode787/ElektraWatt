@@ -795,7 +795,8 @@ fn tutorial_a_plc_with_its_modules_runs_as_its_page_says() {
     assert!(
         exported
             .lines()
-            .any(|l| l == "toast \"Exported plc-station.aml: 1 station, 2 modules, 16 channels, 2 tags.\""),
+            .any(|l| l
+                == "toast \"Exported plc-station.aml: 1 station, 2 modules, 16 channels, 2 tags.\" open show_folder"),
         "{exported}"
     );
     assert!(tmp.path("plc-station.aml").is_file());

@@ -531,7 +531,9 @@ impl ShellModel {
             for w in &export.warnings {
                 text = format!("{text} {}.", strings::render(w));
             }
-            self.notify(text, false);
+            // Open and Show in folder, as every export that writes a file offers them.
+            let folder = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+            self.notify_written(text, "edit", path, folder);
         }
         out
     }

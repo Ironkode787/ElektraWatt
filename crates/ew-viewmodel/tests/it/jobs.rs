@@ -842,3 +842,23 @@ fn export_pdf_asks_which_pages() {
     assert!(toast.starts_with("Exported one.pdf: 1 drawing page,"), "{toast}");
     h.shutdown();
 }
+
+/// Every export that writes a file offers Open beside Show in folder, the PLC exchange file and the `.ewz` as Export
+/// PDF does (`written_offers`).
+#[test]
+fn every_written_file_offers_open_and_show_in_folder() {
+    let tmp = Tmp::new("written-offers");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    let aml = tmp.0.join("tags.aml");
+    done(
+        &mut s,
+        "plc.export",
+        json!({"format": "aml-1.4.0", "path": path_text(&aml)}),
+    );
+    let newest = |s: &ShellModel| s.notifications().entries().next().expect("the toast").actions();
+    assert_eq!(newest(&s), ["open", "show_folder"], "the PLC exchange file");
+    let ewz = tmp.0.join("sample.ewz");
+    done(&mut s, "file.export_ewz", json!({"path": path_text(&ewz)}));
+    assert_eq!(newest(&s), ["open", "show_folder"], "the .ewz");
+    s.shutdown();
+}

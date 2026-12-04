@@ -370,7 +370,7 @@ fn export_and_open_ewz_and_the_upgrade_dialog() {
     done(&mut s, "file.export_ewz", json!({"path": ewz.to_string_lossy()}));
     assert_eq!(
         toasts(&s).last().map(String::as_str),
-        Some("toast \"Exported sample.ewz.\"")
+        Some("toast \"Exported sample.ewz.\" open show_folder")
     );
     let (reader, _) = Session::open_read_only(&ewz, "ElektraWatt test").expect("the .ewz opens");
     let (direct, _) = Session::open_read_only(&dir, "ElektraWatt test").unwrap();

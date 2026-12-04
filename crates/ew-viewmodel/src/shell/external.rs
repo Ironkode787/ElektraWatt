@@ -696,7 +696,9 @@ impl ShellModel {
         } else {
             strings::format(key!("toast-ewz"), &[&name])
         };
-        self.notes.push(Note::new("export", text));
+        // Open and Show in folder, as every export that writes a file offers them.
+        let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        self.notify_written(text, "export", path, folder);
         Outcome::Done
     }
 
