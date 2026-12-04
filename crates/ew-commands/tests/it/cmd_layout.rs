@@ -1010,3 +1010,31 @@ fn unplace_removes_the_placement_and_a_part_the_rail_does_not_take_leaves_it() {
     assert!(get(&e, k1).is_none(), "a part the rail does not take is unplaced");
     assert_eq!(s_mm(&e, k4), b);
 }
+
+/// Two neighbours on one rail that both take the wider part (Replace in this project…) end side by side: the second
+/// keeps the place the first one's push gave it, and the step settles (it was refused as normalisers that did not
+/// converge).
+#[test]
+fn two_neighbours_that_both_grow_stand_side_by_side() {
+    let Layout { mut e, rail, .. } = layout();
+    let (k1, k4) = k1_and_k4(&mut e, rail);
+    let (a, b) = (s_mm(&e, k1), s_mm(&e, k4));
+    e.execute(&AssignPart {
+        devices: vec![DEV_K1, DEV_K4],
+        part: copy_id(ITEM_MCB_WIDE),
+        copies: vec![],
+        mode: AssignModeParam::Replace,
+        from: Some(copy_id(ITEM_MCB)),
+        qty: None,
+        variant: None,
+        on_rail: Default::default(),
+    })
+    .expect("one step");
+    // 18 mm wide with the clip at the centre, now 36 mm: each start edge stays, the second after the first.
+    assert_eq!(s_mm(&e, k1), a + 9, "-K1 keeps its start edge");
+    assert_eq!(
+        s_mm(&e, k4),
+        b + 18 + 9,
+        "-K4 stands after -K1 and keeps its own growth"
+    );
+}

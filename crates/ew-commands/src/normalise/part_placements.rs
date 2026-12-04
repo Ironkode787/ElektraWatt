@@ -9,9 +9,10 @@
 //! - **Effect.** [`crate::commands::layout::follow_device_parts`]: where one copy left and one joined, the placements
 //!   that named the one name the other; on a rail a part the rail no longer takes is unplaced, a changed footprint keeps
 //!   its edge towards the rail's start, and a wider one pushes the items after it by the cascade of a growing strip.
+//!   The changed devices of one rail are laid together, in rail order.
 //!
-//! Idempotent: every pose is computed from the base snapshot, and a placement that follows names the copy the device
-//! uses.
+//! Idempotent: a changed placement's pose is computed from the base snapshot, the others' from where the transaction
+//! holds them, and a placement that follows names the copy the device uses.
 
 use ew_ids::Id;
 use ew_schema::{Device, Kind, Part};
@@ -43,10 +44,9 @@ impl Normaliser for PartPlacements {
             }
             changed_devices.push((dev.id, before.parts.iter().map(|u| u.part.copy).collect()));
         }
-        let mut changed = false;
-        for (device, before) in changed_devices {
-            changed |= crate::commands::layout::follow_device_parts(tx, device, &before)?;
+        if changed_devices.is_empty() {
+            return Ok(false);
         }
-        Ok(changed)
+        crate::commands::layout::follow_device_parts(tx, &changed_devices)
     }
 }

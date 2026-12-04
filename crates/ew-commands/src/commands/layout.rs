@@ -1824,132 +1824,169 @@ pub(crate) fn follow_part_change(
     Ok(followed)
 }
 
-/// After `device`'s part uses changed in the transaction (`before`: its part copies before, in order), whichever command
-/// changed them (doc 07 §3.3, §5.11; doc 12 §3.5; FR-LAY-007): where one copy left and one joined, its placements follow
-/// the new copy ([`follow_part_change`]); a removal with nothing in its place keeps EW-LAY-003. On a rail, a placement
-/// whose part its rail no longer takes (a cut-out part for a rail device) is unplaced; one whose footprint changed keeps
-/// the edge towards the rail's start, and one that grew pushes the items after it by the difference, by the cascade a
-/// growing strip uses: free space first, a locked item stops it, past the rail's end the positions are written all the
-/// same (EW-LAY-010 says so). A narrower part moves nothing else; on a surface nothing moves. Whether it changed
-/// anything (idempotent: each pose is computed from the snapshot before the transaction).
+/// A placement whose extent along its rail a part change changed: its extent before and now.
+type Changed = (Id<Placement>, RailExtent, RailExtent);
+
+/// After the part uses of the devices `changed` changed in the transaction (each with its part copies before, in
+/// order), whichever command changed them (doc 07 §3.3, §5.11; doc 12 §3.5; FR-LAY-007): where one copy left and one
+/// joined, its placements follow the new copy ([`follow_part_change`]); a removal with nothing in its place keeps
+/// EW-LAY-003. On a rail, a placement whose part its rail no longer takes (a cut-out part for a rail device) is
+/// unplaced; one whose footprint changed keeps the edge towards the rail's start, and one that grew pushes the items
+/// after it by the difference, by the cascade a growing strip uses: free space first, a locked item stops it, past the
+/// rail's end the positions are written all the same (EW-LAY-010 says so). The changed placements of one rail are laid
+/// in rail order, so that a neighbour that grows too keeps the place the push gave it. A narrower part moves nothing
+/// else; on a surface nothing moves. Whether it changed anything (idempotent: a changed placement's pose is computed from the snapshot before the
+/// transaction, the others' from where the transaction holds them).
 pub(crate) fn follow_device_parts(
     tx: &mut TxBuilder<'_>,
-    device: Id<Device>,
-    before: &[Id<Part>],
+    changed: &[(Id<Device>, Vec<Id<Part>>)],
 ) -> Result<bool, CmdError> {
-    let Some(dev) = tx.get::<Device>(device).map(|d| (*d).clone()) else {
-        return Ok(false);
-    };
-    let now: Vec<Id<Part>> = dev.parts.iter().map(|u| u.part.copy).collect();
-    let joined: Vec<Id<Part>> = now.iter().filter(|c| !before.contains(c)).copied().collect();
-    let left = before.iter().any(|c| !now.contains(c));
-    let mut changed = false;
-    if left && joined.len() == 1 {
-        changed |= follow_part_change(tx, device, joined[0], before)?;
+    let mut changed_any = false;
+    for (device, before) in changed {
+        let Some(dev) = tx.get::<Device>(*device) else {
+            continue;
+        };
+        let now: Vec<Id<Part>> = dev.parts.iter().map(|u| u.part.copy).collect();
+        let joined: Vec<Id<Part>> = now.iter().filter(|c| !before.contains(c)).copied().collect();
+        if before.iter().any(|c| !now.contains(c)) && joined.len() == 1 {
+            changed_any |= follow_part_change(tx, *device, joined[0], before)?;
+        }
     }
     let base_model = tx.base_model().clone();
     let qb = Q::new(&base_model);
     let now_model = tx.planning_model()?.clone();
     let qn = Q::new(&now_model);
-    let Some(was_dev) = qb.devices().get(device).map(|d| (*d).clone()) else {
-        return Ok(changed);
-    };
     let mount = |q: &Q, d: &Device, part: Option<&PartRef>| -> Option<MountKind> {
         let copy = part
             .map(|r| r.copy)
             .or_else(|| d.parts.first().map(|u| u.part.copy))?;
         q.parts().get(copy)?.item.mech.as_ref()?.mount_kind.clone()
     };
-    let mut writes: Vec<(Id<Placement>, Pose3)> = Vec::new();
-    for p in tx.placements_of_device(device) {
-        let (Some(row), Some(was)) = (
-            tx.get::<Placement>(p).map(|r| (*r).clone()),
-            qb.table::<Placement>().get(p).map(|r| (*r).clone()),
+    // The placements whose extent along their rail changed, by rail: each with its extent before and now.
+    let mut on_rails: BTreeMap<Id<Carrier>, Vec<Changed>> = BTreeMap::new();
+    for (device, _) in changed {
+        let (Some(dev), Some(was_dev)) = (
+            tx.get::<Device>(*device).map(|d| (*d).clone()),
+            qb.devices().get(*device).map(|d| (*d).clone()),
         ) else {
             continue;
         };
-        let CarrierRef::Carrier(c) = row.carrier else {
-            continue;
-        };
-        let Some(carrier) = tx.get::<Carrier>(c).map(|r| (*r).clone()) else {
-            continue;
-        };
-        let CarrierParams::Rail(rail) = &carrier.params else {
-            continue;
-        };
-        // A part the rail does not take leaves it: the device waits among the unplaced.
-        let fits_now = fits_rail(mount(&qn, &dev, row.part.as_ref()).as_ref(), &rail.profile);
-        let fitted = fits_rail(mount(&qb, &was_dev, was.part.as_ref()).as_ref(), &rail.profile);
-        if fits_now == Fit::DoesNotFit && fitted != Fit::DoesNotFit {
-            tx.delete((Kind::Placement, p.cast()))?;
-            changed = true;
-            continue;
-        }
-        if Quarter::of(row.pose.q) != Some(Quarter::NONE) || row.pose.q != was.pose.q {
-            continue;
-        }
-        let Some(axis) = RailAxis::of(&carrier.path) else {
-            continue;
-        };
-        let ext_was = rail_extent(&qb, &was_dev, was.part.as_ref(), false);
-        let ext_now = rail_extent(&qn, &dev, row.part.as_ref(), false);
-        if (ext_was.width, ext_was.clip) == (ext_now.width, ext_now.clip) {
-            continue;
-        }
-        note_rail_reads(tx, c, &[&dev]);
-        // The edge towards the rail's start stays where it was.
-        let s = i128::from(was.pose.t[0].0) + (ext_now.clip - ext_was.clip);
-        let pose = rail_pose(tx, &axis, s, &row.pose)?;
-        if pose != row.pose {
-            writes.push((p, pose));
-        }
-        if ext_now.width <= ext_was.width {
-            continue;
-        }
-        let mut items = rail_items(&qb, c);
-        let Some(mine) = items.iter().find(|i| i.placement == Some(p)).copied() else {
-            continue;
-        };
-        in_transaction(tx, &qb, p, &mut items);
-        items.sort_by_key(|i| (i.s0, i.s1, i.placement));
-        let Some(k) = items.iter().position(|i| i.placement == Some(p)) else {
-            continue;
-        };
-        items[k] = mine;
-        let grown = RailItem {
-            s1: mine.s0 + ext_now.width,
-            ..mine
-        };
-        let rest: Vec<RailItem> = items
-            .iter()
-            .filter(|i| i.placement != Some(p) && i.s0 >= mine.s0)
-            .copied()
-            .collect();
-        let moves = match cascade(grown, &rest, i128::MAX, true) {
-            Ok(moves) => moves,
-            Err(SnapError::Locked(Some(locked))) => {
-                let stop = rest.iter().position(|i| i.placement == Some(locked)).unwrap_or(0);
-                cascade(grown, &rest[..stop], i128::MAX, true).unwrap_or_default()
-            }
-            Err(_) => Vec::new(),
-        };
-        for (moved, s0) in moves {
-            let (Some(pl), Some(old)) = (
-                tx.get::<Placement>(moved),
-                rest.iter().find(|i| i.placement == Some(moved)),
+        for p in tx.placements_of_device(*device) {
+            let (Some(row), Some(was)) = (
+                tx.get::<Placement>(p).map(|r| (*r).clone()),
+                qb.table::<Placement>().get(p).map(|r| (*r).clone()),
             ) else {
                 continue;
             };
-            let at = i128::from(pl.pose.t[0].0) + (s0 - old.s0);
-            let pose = rail_pose(tx, &axis, at, &pl.pose)?;
-            if pose != pl.pose {
-                writes.push((moved, pose));
+            let CarrierRef::Carrier(c) = row.carrier else {
+                continue;
+            };
+            let Some(CarrierParams::Rail(rail)) = tx.get::<Carrier>(c).map(|r| r.params.clone()) else {
+                continue;
+            };
+            // A part the rail does not take leaves it: the device waits among the unplaced.
+            let fits_now = fits_rail(mount(&qn, &dev, row.part.as_ref()).as_ref(), &rail.profile);
+            let fitted = fits_rail(mount(&qb, &was_dev, was.part.as_ref()).as_ref(), &rail.profile);
+            if fits_now == Fit::DoesNotFit && fitted != Fit::DoesNotFit {
+                tx.delete((Kind::Placement, p.cast()))?;
+                changed_any = true;
+                continue;
+            }
+            if Quarter::of(row.pose.q) != Some(Quarter::NONE) || row.pose.q != was.pose.q {
+                continue;
+            }
+            let ext_was = rail_extent(&qb, &was_dev, was.part.as_ref(), false);
+            let ext_now = rail_extent(&qn, &dev, row.part.as_ref(), false);
+            if (ext_was.width, ext_was.clip) == (ext_now.width, ext_now.clip) {
+                continue;
+            }
+            note_rail_reads(tx, c, &[&dev]);
+            on_rails.entry(c).or_default().push((p, ext_was, ext_now));
+        }
+    }
+    let mut writes: Vec<(Id<Placement>, Pose3)> = Vec::new();
+    for (c, changed_here) in on_rails {
+        let Some(axis) = tx.get::<Carrier>(c).and_then(|r| RailAxis::of(&r.path)) else {
+            continue;
+        };
+        let before = rail_items(&qb, c);
+        // The other items where the transaction holds them; the changed ones where they stood before it.
+        let mut held = before.clone();
+        in_transaction(tx, &qb, changed_here[0].0, &mut held);
+        let mut items: Vec<RailItem> = (held.iter().zip(&before))
+            .map(|(h, b)| {
+                let mine = changed_here.iter().any(|(p, _, _)| h.placement == Some(*p));
+                if mine { *b } else { *h }
+            })
+            .collect();
+        let mut order: Vec<&Changed> = changed_here.iter().collect();
+        order.sort_by_key(|(p, _, _)| {
+            let b = before.iter().find(|i| i.placement == Some(*p));
+            (b.map(|i| (i.s0, i.s1)), *p)
+        });
+        for (p, was, now) in order {
+            let Some(k) = items.iter().position(|i| i.placement == Some(*p)) else {
+                continue;
+            };
+            // The edge towards the rail's start stays where it is (pushed there by a neighbour that grew before it).
+            let mine = items[k];
+            let grown = RailItem {
+                s1: mine.s0 + now.width,
+                ..mine
+            };
+            items[k] = grown;
+            if now.width <= was.width {
+                continue;
+            }
+            let mut rest: Vec<RailItem> = items
+                .iter()
+                .filter(|i| i.placement != Some(*p) && i.s0 >= mine.s0)
+                .copied()
+                .collect();
+            rest.sort_by_key(|i| (i.s0, i.s1, i.placement));
+            let moves = match cascade(grown, &rest, i128::MAX, true) {
+                Ok(moves) => moves,
+                Err(SnapError::Locked(Some(locked))) => {
+                    let stop = rest.iter().position(|i| i.placement == Some(locked)).unwrap_or(0);
+                    cascade(grown, &rest[..stop], i128::MAX, true).unwrap_or_default()
+                }
+                Err(_) => Vec::new(),
+            };
+            for (moved, s0) in moves {
+                if let Some(i) = items.iter_mut().find(|i| i.placement == Some(moved)) {
+                    i.s1 += s0 - i.s0;
+                    i.s0 = s0;
+                }
+            }
+        }
+        // Each pose from where its item now starts: a changed placement's from its pose before the transaction and its
+        // clip point's change, another's from where the transaction holds it.
+        for (now, (h, b)) in items.iter().zip(held.iter().zip(&before)) {
+            let Some(p) = now.placement else {
+                continue;
+            };
+            let Some(row) = tx.get::<Placement>(p).map(|r| (*r).clone()) else {
+                continue;
+            };
+            let s = match changed_here.iter().find(|(q, _, _)| *q == p) {
+                Some((_, was, ext)) => {
+                    let Some(base) = qb.table::<Placement>().get(p).map(|r| r.pose.t[0].0) else {
+                        continue;
+                    };
+                    i128::from(base) + (now.s0 - b.s0) + (ext.clip - was.clip)
+                }
+                None if now.s0 != h.s0 => i128::from(row.pose.t[0].0) + (now.s0 - h.s0),
+                None => continue,
+            };
+            let pose = rail_pose(tx, &axis, s, &row.pose)?;
+            if pose != row.pose {
+                writes.push((p, pose));
             }
         }
     }
-    changed |= !writes.is_empty();
+    changed_any |= !writes.is_empty();
     move_neighbours(tx, writes)?;
-    Ok(changed)
+    Ok(changed_any)
 }
 
 /// Doc 12 §3.3's push: after terminals were inserted into `strip`, each placement of the
