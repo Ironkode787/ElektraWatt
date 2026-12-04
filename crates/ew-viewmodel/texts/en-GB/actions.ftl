@@ -310,6 +310,7 @@ action-file-export-dxf = Export DXF…
 # The print pre-dialog.
 action-file-print = Print…
 action-print-set = Set the print options
+action-export-pdf-set = Choose the pages to export
 action-print-page = Show a print preview page
 action-print-send = Print the print set
 action-file-close = Close project

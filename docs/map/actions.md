@@ -28,6 +28,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `file.save_as` | `crates/ew-viewmodel/src/actions/table/file.rs` | `act_save_as` `crates/ew-viewmodel/src/shell/projects.rs` | `action-file-save-as` |
 | `file.discard_journal` | `crates/ew-viewmodel/src/actions/table/file.rs` | `act_discard_journal` `crates/ew-viewmodel/src/shell/projects.rs` | `action-file-discard-journal` |
 | `file.export_pdf` | `crates/ew-viewmodel/src/actions/table/file.rs` | `act_export_pdf` `crates/ew-viewmodel/src/shell/jobs.rs` | `action-file-export-pdf` |
+| `export_pdf.set` | `crates/ew-viewmodel/src/actions/table/file.rs` | `act_export_pdf_set` `crates/ew-viewmodel/src/shell/jobs.rs` | `action-export-pdf-set` |
 | `file.export_dxf` | `crates/ew-viewmodel/src/actions/table/file.rs` | `act_export_dxf` `crates/ew-viewmodel/src/shell/jobs.rs` | `action-file-export-dxf` |
 | `file.export_ewz` | `crates/ew-viewmodel/src/actions/table/file.rs` | `act_export_ewz` `crates/ew-viewmodel/src/shell/external.rs` | `action-file-export-ewz` |
 | `project.check_disk` | `crates/ew-viewmodel/src/actions/table/file.rs` | `act_check_disk` `crates/ew-viewmodel/src/shell/external.rs` | `action-project-check-disk` |

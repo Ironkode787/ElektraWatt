@@ -391,7 +391,7 @@
         },
         {
           "const": "hole_table",
-          "description": "Hole table: every hole of every surface, numbered in drilling order (doc 13 §9.2, FR-MFG-029).",
+          "description": "Hole table: every hole of every surface, numbered left to right (doc 13 §9.2, FR-MFG-029).",
           "type": "string"
         }
       ]
