@@ -845,8 +845,7 @@ fn the_update_plan_names_each_pin_change_once_by_its_name() {
 
 /// Update library's preview says each member of a part that changes by one rule, in the window's language: a value by
 /// its word in the part fields' declaration and its text as the Parts form shows it, a pin's value under the pin's name,
-/// a technical value by its word, a member nothing declares once by its name; never a member's raw name made into words
-/// or its JSON.
+/// a technical value by its word, the members nothing declares counted in one line; never a member's name or its JSON.
 #[test]
 fn the_update_plan_says_each_changed_member_by_its_declared_word() {
     let s = common::sample();
@@ -883,7 +882,7 @@ fn the_update_plan_says_each_changed_member_by_its_declared_word() {
     let (en, nl) = (lines("en-GB"), lines("nl-NL"));
     for want in [
         "Description: Feed-through terminal → Feed-through terminal, grey",
-        "Other data changes: meta",
+        "1 other value changes too",
     ] {
         assert!(en.iter().any(|l| l == want), "{want}: {en:#?}");
     }

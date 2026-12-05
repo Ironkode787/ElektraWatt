@@ -1321,12 +1321,17 @@ fn part_list_fields() -> impl Iterator<
 
 impl Session {
     /// The words of value `v` of the part member at `path` as the Parts form shows it ([`Session::member_text`]), in
-    /// the window's language where it is a word: "not given" where there is none, "yes" and "no".
+    /// the window's language where it is a word: "not given" where there is none, "yes" and "no"; the maker by its name.
     fn value_words(&self, q: &Q, path: &str, v: Option<&serde_json::Value>) -> ew_l10n::Text {
         match v {
             None => text!("library-diff-value-none"),
             Some(serde_json::Value::Bool(true)) => text!("library-diff-value-yes"),
             Some(serde_json::Value::Bool(false)) => text!("library-diff-value-no"),
+            Some(v) if path == "manufacturer" => serde_json::from_value::<ew_schema::LibRef>(v.clone())
+                .map(|r| ew_derive::manufacturer_name(q, &r))
+                .ok()
+                .filter(|n| !n.is_empty())
+                .map_or_else(|| text!("library-diff-value-none"), ew_l10n::Text::bare),
             Some(v) => match self.member_text(q, path, v) {
                 t if t.is_empty() => text!("library-diff-value-none"),
                 t => ew_l10n::Text::bare(t),
@@ -1337,9 +1342,11 @@ impl Session {
     /// What changes in one copy, one line per thing, by one rule (doc 07 §4.5, the field diff per copy): each pin by its
     /// name ([`pin_words`]: added, gone, renamed, and each declared value of it that changes), each declared value of a
     /// part by its word in the part fields' declaration and its text as the Parts form shows it, a technical value by
-    /// its word or its key, a list's row by its column's word and its place; then once what else changes ("Other data
-    /// changes: meta"), by the members the file names; then why the change is major, but for a pin renamed or gone,
-    /// which its pin's line says already.
+    /// its word or its key, a list's row by its column's word and its place; then how many other values change ("2
+    /// other values change too"), never by a member's path: a value whose words stay the same while its file's
+    /// differs is no change a person sees and is not listed, one that has no words before nor after is counted with
+    /// them; then why the change is major, but for a pin renamed or gone, which its pin's line says already, and for
+    /// a part's pieces, which their rows and the drawing's line say.
     fn copy_changes(
         &self,
         q: &Q,
@@ -1352,6 +1359,19 @@ impl Session {
         let (mut before, mut after) = (item_json(held), item_json(lib));
         let mut out = Vec::new();
         let mut said: Vec<String> = Vec::new();
+        // The values that change without words for them, counted at the end.
+        let mut unworded = 0usize;
+        let none = text!("library-diff-value-none");
+        // A change of `a` to `b` in words: none where the words stay the same, counted where there are none.
+        let mut worded = |a: ew_l10n::Text, b: ew_l10n::Text| {
+            if a != b {
+                return Some((a, b));
+            }
+            if a == none {
+                unworded += 1;
+            }
+            None
+        };
         // The pins, by their place.
         let pins = named_pins(held).zip(named_pins(lib));
         if let Some(((member, old), (_, new))) = &pins {
@@ -1378,13 +1398,16 @@ impl Session {
                     .filter(|(m, _)| !matches!(*m, "idx" | "designation"));
                 for (m, f) in columns {
                     let (a, b) = (at(o, m), at(n, m));
-                    if a != b {
+                    if a != b
+                        && let Some((a, b)) =
+                            worded(self.value_words(q, f.path, a), self.value_words(q, f.path, b))
+                    {
                         out.push(text!(
                             "library-diff-pin-field",
                             pin_words(n),
                             word_in(f.word),
-                            self.value_words(q, f.path, a),
-                            self.value_words(q, f.path, b)
+                            a,
+                            b
                         ));
                     }
                 }
@@ -1409,13 +1432,11 @@ impl Session {
             // Each declared value of the part.
             for f in part_value_fields() {
                 let (a, b) = (at(&before, f.path), at(&after, f.path));
-                if a != b {
-                    out.push(text!(
-                        "library-diff-field",
-                        word(f.word),
-                        self.value_words(q, f.path, a),
-                        self.value_words(q, f.path, b)
-                    ));
+                if a != b
+                    && let Some((a, b)) =
+                        worded(self.value_words(q, f.path, a), self.value_words(q, f.path, b))
+                {
+                    out.push(text!("library-diff-field", word(f.word), a, b));
                 }
                 said.push(f.path.to_owned());
             }
@@ -1431,13 +1452,16 @@ impl Session {
                         a.get(row).and_then(|i| at(i, member)),
                         b.get(row).and_then(|i| at(i, member)),
                     );
-                    if x != y {
+                    if x != y
+                        && let Some((x, y)) =
+                            worded(self.value_words(q, f.path, x), self.value_words(q, f.path, y))
+                    {
                         out.push(text!(
                             "library-diff-row-field",
                             word(f.word),
                             (row + 1).to_string(),
-                            self.value_words(q, f.path, x),
-                            self.value_words(q, f.path, y)
+                            x,
+                            y
                         ));
                     }
                 }
@@ -1476,22 +1500,20 @@ impl Session {
         }
         bare(&mut before);
         bare(&mut after);
-        let other: Vec<ew_l10n::TextArg> = fields
-            .iter()
-            .filter(|f| before.get(&f.member) != after.get(&f.member))
-            .map(|f| ew_l10n::TextArg::Plain(f.member.clone()))
-            .collect();
-        if !other.is_empty() {
-            let comma = || ew_l10n::Text::bare(ew_l10n::TextArg::Plain(", ".to_owned()));
-            out.push(text!(
-                "library-diff-other",
-                ew_l10n::Text::bare(ew_l10n::List::new(other, comma(), comma()))
-            ));
+        let other = unworded
+            + fields
+                .iter()
+                .filter(|f| before.get(&f.member) != after.get(&f.member))
+                .count();
+        if other > 0 {
+            out.push(crate::package::counted(key!("library-diff-other"), other));
         }
-        let by_pin = |r: &ew_l10n::Text| {
+        // A pin's reason is said by the pin's line; a part's pieces by their rows and the drawing's line.
+        let said_by_line = |r: &ew_l10n::Text| {
             pins.is_some() && matches!(r.key(), "refusal-major-cp-designation" | "refusal-major-cp-gone")
+                || matches!(held, LibDocument::Part(_)) && r.key() == "refusal-major-template"
         };
-        out.extend(reasons.iter().filter(|r| !by_pin(r)).cloned());
+        out.extend(reasons.iter().filter(|r| !said_by_line(r)).cloned());
         out
     }
 }

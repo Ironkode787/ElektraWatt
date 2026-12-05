@@ -1125,7 +1125,10 @@ library-diff-pin-field = Aansluiting { $p0 }, { $p1 }: { $p2 } → { $p3 }
 library-diff-pin-unnamed = { $p0 } (zonder naam)
 library-diff-field = { $p0 }: { $p1 } → { $p2 }
 library-diff-row-field = { $p0 }, rij { $p1 }: { $p2 } → { $p3 }
-library-diff-other = Andere gegevens veranderen: { $p0 }
+library-diff-other = { $count ->
+        [one] Nog 1 andere waarde verandert
+       *[many] Nog { $n } andere waarden veranderen
+    }
 library-diff-value-none = niet opgegeven
 library-diff-value-yes = ja
 library-diff-value-no = nee

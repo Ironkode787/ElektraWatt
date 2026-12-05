@@ -1143,7 +1143,10 @@ library-diff-pin-field = Pin { $p0 }, { $p1 }: { $p2 } → { $p3 }
 library-diff-pin-unnamed = { $p0 } (no name)
 library-diff-field = { $p0 }: { $p1 } → { $p2 }
 library-diff-row-field = { $p0 }, row { $p1 }: { $p2 } → { $p3 }
-library-diff-other = Other data changes: { $p0 }
+library-diff-other = { $count ->
+        [one] 1 other value changes too
+       *[many] { $n } other values change too
+    }
 library-diff-value-none = not given
 library-diff-value-yes = yes
 library-diff-value-no = no

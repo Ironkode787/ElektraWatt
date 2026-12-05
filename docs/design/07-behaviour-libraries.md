@@ -90,8 +90,10 @@ preview shows:
   (its index only where it has none), a renamed pin once (not again as why the change is major); one rule for every
   member of a part: a value by its word in the part fields' declaration (`ew_derive::part_fields`) and its text as the
   Parts form shows it, a pin's value under the pin's name, a list's value by its column's word and its row, a
-  technical value by its word or its key, and what no field declares once by the file's member names ("Other data
-  changes: meta"); that what is connected to a renamed pin stays connected is said once;
+  technical value by its word or its key, and what no field declares, or what has no words, counted in one line ("2
+  other values change too"), never by a member's path; a value that reads the same before and after (a maker by its
+  name, a reference to another copy of it) is no change and is not listed, and what the pages draw anew is the drawing's
+  line, not a reason why the change is major; that what is connected to a renamed pin stays connected is said once;
 - the rendered before/after pages for symbols;
 - the BOM and wire-list `diff_query`;
 - every representation or device touched.

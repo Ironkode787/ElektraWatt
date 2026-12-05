@@ -1131,6 +1131,50 @@ fn saving_or_updating_a_part_says_what_follows() {
     verdict(audits);
 }
 
+/// The update card of a part of his own made 3-pole says each change in words a person reads: no line whose value
+/// reads the same before and after ("not given → not given"), no member's path ("function_template"), no reason the
+/// pieces' lines and the drawing's line say already; what the pages draw anew is the drawing's line.
+#[test]
+fn the_update_card_of_a_part_of_his_own_made_3_pole_says_no_path_and_no_same_value() {
+    let mut s = common::sample();
+    let (own, doc) = own_part(&s, "EW-GEN-MCB-1", "OWN-MCB-UPD", |_| {});
+    embed(&mut s, vec![doc]);
+    let target = PartTarget::Devices {
+        devices: vec![device(&s, "-102F1")],
+        mode: AssignMode::Replace {
+            from: held(&s, "EW-GEN-MCB-1"),
+        },
+    };
+    let cmd = s.part_pick_command(&target, &PartPick::Held(own)).expect("a command");
+    s.execute(&cmd).expect("replaced");
+    let mcb3 = {
+        let q = s.query();
+        let c = (q.parts().iter())
+            .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-3")
+            .map(|(_, c)| c.item.clone())
+            .expect("MCB-3");
+        (
+            serde_json::to_value(&c.function_template).unwrap(),
+            serde_json::to_value(&c.cp_pattern).unwrap(),
+        )
+    };
+    let doc = next_version(&s, "OWN-MCB-UPD", |d| {
+        d["function_template"] = mcb3.0.clone();
+        d["cp_pattern"] = mcb3.1.clone();
+    });
+    let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
+    assert!(plan.drawn.iter().any(|(_, c)| c.anew), "{:?}", plan.drawn);
+    let lines: Vec<String> = (plan.copies.iter())
+        .flat_map(|c| &c.summary)
+        .map(ToString::to_string)
+        .collect();
+    for l in &lines {
+        let same = l.split_once(" → ").is_some_and(|(was, is)| was.ends_with(&format!(": {is}")));
+        assert!(!same, "a value that reads the same: {l}");
+        assert!(!l.contains('_') && !l.contains("template"), "a member's path or name: {l}");
+    }
+}
+
 // -----------------------------------------------------------------------------------------------------------------
 // The cards of a bulk command: Renumber wires, renumbering devices and pages, the Fix of a finding.
 
