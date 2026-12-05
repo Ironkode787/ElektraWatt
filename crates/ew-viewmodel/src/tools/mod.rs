@@ -549,6 +549,9 @@ pub struct Follows {
     pub moved: Option<MovedReps>,
     /// Whether the tool gives way to Select after its commit.
     pub gives_way: bool,
+    /// A card's boxes after the first one the command draws (`{pos, box}` each), drawn in the same step as further
+    /// drawings of the function the command made: every pin of a card wider than the drawing area is placed.
+    pub further_boxes: Vec<serde_json::Value>,
 }
 
 /// A placement's part of [`Follows`].

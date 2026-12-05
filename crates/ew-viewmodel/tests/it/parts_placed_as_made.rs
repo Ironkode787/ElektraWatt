@@ -566,3 +566,43 @@ fn every_part_with_a_place_in_the_cabinet_is_placed_in_its_size() {
         found.join("\n")
     );
 }
+
+/// A card of one's own with more channels than one row of the drawing area takes, placed by the Place tool and by the
+/// Device browser (doc 10 §3.6): every pin is drawn, the row split into boxes one under the other, and one undo takes
+/// the card whole.
+#[test]
+fn a_card_wider_than_a_row_is_placed_with_every_pin() {
+    let tmp = Tmp::new("parts-placed-wide-card");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "module"}));
+    for (f, v) in [
+        ("manufacturer", "Walk"),
+        ("part_number", "WIDE-1"),
+        ("plc.l_plus", "L+"),
+        ("plc.m", "M"),
+        ("plc.kind", "di"),
+        ("plc.count", "32"),
+    ] {
+        field(&mut s, f, v);
+    }
+    let mut pins: Vec<String> = sheet(&s).pins.iter().map(|p| p.name.clone()).collect();
+    pins.sort();
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    for (i, way) in ["the Place tool", "the Device browser"].into_iter().enumerate() {
+        let folio = (101 + i).to_string();
+        done(
+            &mut s,
+            "page.new",
+            json!({"folio": folio, "type": "multi_line", "title": "Control"}),
+        );
+        done(&mut s, "page.goto", json!({"folio": folio}));
+        let before = reps(&s);
+        place(&mut s, way, "WIDE-1", (10, 8), false).unwrap_or_else(|why| panic!("{way}: {why}"));
+        let (laid, drawn) = laid_pins(&s, &before);
+        assert!(laid.len() > 1, "{way}: the row split into boxes: {laid:?}");
+        assert_eq!(drawn, pins, "{way}: every pin drawn");
+        done(&mut s, "edit.undo", json!({}));
+        assert_eq!(reps(&s), before, "{way}: one undo takes the card whole");
+    }
+}

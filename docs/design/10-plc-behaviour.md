@@ -322,7 +322,9 @@ card's box out, `CardPins::boxes` over `part_box::card_box`: its inputs' pins in
 its outputs' in one row on the lower edge of another, its supply down the first box's left side, a row wider than the
 drawing area split as below. Every path that makes or redraws a card's box calls it: Draw on a page, Draw the card in
 one row, the Device tool, Insert device's Place and the station view's Place here of a card part that has no device
-box of its own (its box placed by one click, a ghost at the pointer, in the size its row needs; a card of inputs and outputs gets its inputs'
+box of its own (its box placed by one click, a ghost at the pointer, in the size its row needs; a row wider than the
+drawing area placed as all its boxes, each a gap under the one before as Draw the card in one row lays them, in one undo
+step; a card of inputs and outputs gets its inputs'
 box, and its outputs' waits in the station view's To do), the Black box tool with such a part (its box dragged by two
 corners takes the card's box at the first corner); arranging a card's box in Parts starts it with every pin in one box (`CardPins::one_box`: its channels in one
 row, the inputs' then the outputs'), and the device browser shows the box the Device tool places. Not a card's form,

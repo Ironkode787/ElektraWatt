@@ -803,6 +803,9 @@ impl ShellModel {
         // An earlier toast stays (its Undo expires with this commit); a new toast of key `edit` replaces it.
         let out = self.run_commit(cmd);
         let done = out == Outcome::Done;
+        if done && !follows.further_boxes.is_empty() {
+            self.draw_further_boxes(json.as_ref(), &follows.further_boxes);
+        }
         if done && layout {
             self.say_stale_ways(stale_before, None);
         }
@@ -868,6 +871,48 @@ impl ShellModel {
             self.after_reps_moved(&moved, into);
         }
         out
+    }
+
+    /// A card's boxes after the first, which the `box.black` `first` just drew (doc 10 §3.6): each a further drawing of
+    /// the function the first made (`box.black` of its function), folded into the first's step, so that one undo takes
+    /// the card whole. One that cannot be drawn ends it; what is drawn stays.
+    fn draw_further_boxes(&mut self, first: Option<&Value>, boxes: &[Value]) {
+        let (Some(first), Some(before)) = (first, self.tools.before_commit.clone()) else {
+            return;
+        };
+        self.sync_views();
+        let Some(now) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
+            return;
+        };
+        let Some(function) = now
+            .reps
+            .iter()
+            .find(|r| r.black_box.is_some() && !before.reps.iter().any(|b| b.id == r.id))
+            .and_then(|r| r.functions.first().copied())
+        else {
+            return;
+        };
+        for b in boxes {
+            let mut params = serde_json::json!({
+                "page": first["page"], "symbol": first["symbol"], "pos": b["pos"], "box": b["box"],
+                "target": {"existing_function": {"function": function.to_string()}},
+            });
+            if let Some(t) = first.get("rep_type") {
+                params["rep_type"] = t.clone();
+            }
+            let rev = self.revision();
+            let cmd = AnyCommand {
+                name: "box.black".into(),
+                params,
+            };
+            if self.run_commit(&cmd) != Outcome::Done || self.revision() == rev {
+                break;
+            }
+            if let Some(p) = &mut self.project {
+                p.session.fold_last_step();
+            }
+        }
+        self.sync_views();
     }
 
     /// The tags of the devices a commit draws again, before it ([`ShellModel::redrawn_tags`]); a paste that brings

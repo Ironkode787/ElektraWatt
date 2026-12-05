@@ -102,7 +102,6 @@ impl ShellModel {
     /// every pin stays on the page with its wire. The device, its channels and every connection stay; a toast says that
     /// Arrange and route draws the wires to the new pins.
     pub(crate) fn act_card_redraw(&mut self) -> Outcome {
-        const GAP: i64 = 7_937_500;
         let (rep, device, station, pins) = match self.older_card() {
             Ok(card) => card,
             Err(why) => return Outcome::refused(why),
@@ -122,16 +121,14 @@ impl ShellModel {
         let grid = crate::tools::wire::PageGridMap::new(page_grid);
         let right = draw["right"].as_i64().unwrap_or(i64::MAX);
         let room = grid.index(right).saturating_sub(grid.index(rep.pos.0));
-        let mut boxes = Vec::new();
-        let mut at = rep.pos;
-        for steps in pins.boxes(room) {
-            let Some(laid) = crate::tools::black_box::card_on_grid(&steps, page_grid, at) else {
-                return Outcome::refused(key!("reason-not-older-card"));
-            };
-            let (json, rect) = box_json(&device.to_string(), laid);
-            boxes.push(json);
-            at = (rep.pos.0, rect[3] + GAP);
-        }
+        // As the Place tool lays a card's boxes: each a gap under the one before.
+        let Some(column) = crate::tools::black_box::card_column(&pins.boxes(room), page_grid, rep.pos) else {
+            return Outcome::refused(key!("reason-not-older-card"));
+        };
+        let boxes: Vec<Value> = column
+            .into_iter()
+            .map(|laid| box_json(&device.to_string(), laid).0)
+            .collect();
         let mut params = json!({
             "station": station.to_string(), "page": page.to_string(), "symbol": draw["symbol"],
             "boxes": boxes, "replace": [rep.id.to_string()],

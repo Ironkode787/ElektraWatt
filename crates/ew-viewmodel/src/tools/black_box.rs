@@ -287,6 +287,54 @@ fn cp_json(idx: u16, pos: (i64, i64), dir: Dir) -> Value {
     json!({"idx": idx, "pos": [pos.0, pos.1], "dir": dir.word()})
 }
 
+/// The `box` of a box command: its outline, its CPs, and the cell width `pitch` of a terminal drawn as its positions.
+fn box_json(outline: &[(i64, i64)], cps: &[BoxCpAt], pitch: Option<i64>) -> Value {
+    let mut b = json!({
+        "outline": outline.iter().map(|p| vec![p.0, p.1]).collect::<Vec<_>>(),
+    });
+    if let Some(pitch) = pitch {
+        b["slots"] = json!({ "pitch": pitch });
+    }
+    if !cps.is_empty() {
+        b["cps"] = Value::Array(cps.iter().map(|(i, p, d)| cp_json(*i, *p, *d)).collect());
+    }
+    b
+}
+
+/// The outline round every box of `boxes`, relative to the first's insertion point: where a column of a card's boxes
+/// must fit.
+fn column_outline(boxes: &[BoxLayout]) -> Vec<(i64, i64)> {
+    let Some(&(origin, ..)) = boxes.first() else {
+        return Vec::new();
+    };
+    let points = boxes
+        .iter()
+        .flat_map(|(pos, outline, _)| outline.iter().map(|p| (pos.0 + p.0 - origin.0, pos.1 + p.1 - origin.1)));
+    bounds(points).map_or_else(Vec::new, |b| vec![(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])])
+}
+
+/// The gap between two boxes of one card laid one under the other (nm).
+const CARD_GAP: i64 = 7_937_500;
+
+/// The boxes `steps` of one card on the page's grid `page_grid`, the first's top-left corner at the grid point nearest
+/// `at`, each a [`CARD_GAP`] under the one before: how a card's boxes stand where it is placed (the Place tool, Draw the
+/// card in one row). `None` when one cannot be laid out.
+pub fn card_column(
+    steps: &[ew_api::part_box::BoxSteps],
+    page_grid: (i64, i64),
+    at: (i64, i64),
+) -> Option<Vec<BoxLayout>> {
+    let mut out: Vec<BoxLayout> = Vec::new();
+    let mut next = at;
+    for s in steps {
+        let laid = card_on_grid(s, page_grid, next)?;
+        let foot = bounds(laid.1.iter().map(|p| (laid.0.0 + p.0, laid.0.1 + p.1)))?[3];
+        next = (at.0, foot + CARD_GAP);
+        out.push(laid);
+    }
+    Some(out)
+}
+
 /// The tool's state.
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum State {
@@ -316,6 +364,8 @@ pub struct BlackBoxTool {
     /// Whether a part without a symbol of its own is placed as a device (Place, Insert device, the station view's
     /// Place here), not drawn with the Black box tool: its pins give its box, one click places it.
     drawn_as_box: bool,
+    /// The further boxes of the card the last click put down ([`Self::further_boxes`]), which its commit's step draws.
+    further: Vec<Value>,
 }
 
 impl BlackBoxTool {
@@ -331,6 +381,7 @@ impl BlackBoxTool {
             slots: None,
             pins: false,
             drawn_as_box: false,
+            further: Vec::new(),
         }
     }
 
@@ -378,12 +429,13 @@ impl BlackBoxTool {
         self.part_layout().is_some() || (self.drawn_as_box && !self.cps().is_empty())
     }
 
-    /// The box one click places at the armed point: its layout, and the cell width of a terminal drawn as its positions.
-    /// A box that would leave the frame's drawing area is moved inside it by whole grid steps where it fits (a terminal must not
-    /// run past the frame's edge, its positions cut off), and laid out afresh there: on a grid whose
-    /// step is no whole number of nanometres (the QET grid) the same layout at another corner has its points a
-    /// nanometre apart, and a moved one would leave its pins off the grid.
-    fn one_click_box(&self, cx: &ToolCx<'_>) -> Option<(BoxLayout, Option<i64>)> {
+    /// The boxes one click places at the armed point (a card's every box, each a gap under the one before,
+    /// [`card_column`]; any other target's one), and the cell width of a terminal drawn as its positions. Boxes that
+    /// would leave the frame's drawing area are moved inside it as one, by whole grid steps, where they fit (a terminal
+    /// must not run past the frame's edge, its positions cut off), and laid out afresh there: on a grid whose step is no
+    /// whole number of nanometres (the QET grid) the same layout at another corner has its points a nanometre apart, and
+    /// a moved one would leave its pins off the grid.
+    fn one_click_boxes(&self, cx: &ToolCx<'_>) -> Option<(Vec<BoxLayout>, Option<i64>)> {
         let State::Armed { at: Some(at) } = &self.state else {
             return None;
         };
@@ -392,15 +444,27 @@ impl BlackBoxTool {
             return None;
         }
         let grid = PageGridMap::new(cx.page.tables.grid);
-        let ((pos, outline, cps), pitch) = self.box_at(cx, grid, *at)?;
-        match fit_in_area(super::ip::drawing_area(cx.page), grid, pos, &outline) {
-            Ok(inside) if inside != pos => self.box_at(cx, grid, inside),
-            _ => Some(((pos, outline, cps), pitch)),
+        let (boxes, pitch) = self.boxes_at(cx, grid, *at)?;
+        let pos = boxes.first()?.0;
+        match fit_in_area(super::ip::drawing_area(cx.page), grid, pos, &column_outline(&boxes)) {
+            Ok(inside) if inside != pos => self.boxes_at(cx, grid, inside),
+            _ => Some((boxes, pitch)),
         }
     }
 
+    /// The boxes one click places with the first's top-left corner at the grid point nearest `at` (a card's every box,
+    /// any other target's one), and the cell width of a terminal drawn as its positions.
+    fn boxes_at(&self, cx: &ToolCx<'_>, grid: PageGridMap, at: (i64, i64)) -> Option<(Vec<BoxLayout>, Option<i64>)> {
+        // A card: its boxes as Draw on a page lays them, its channels in a row.
+        if self.card().is_some() {
+            return Some((self.card_boxes_at(cx, at)?, None));
+        }
+        let (one, pitch) = self.box_at(cx, grid, at)?;
+        Some((vec![one], pitch))
+    }
+
     /// The box one click places with its top-left corner at the grid point nearest `at`, and the cell width of a
-    /// terminal drawn as its positions.
+    /// terminal drawn as its positions (a card's boxes are [`Self::boxes_at`]'s).
     fn box_at(&self, cx: &ToolCx<'_>, grid: PageGridMap, at: (i64, i64)) -> Option<(BoxLayout, Option<i64>)> {
         // A bus symbol: its body and its sockets, the outline round them both, its top-left corner at the pointer.
         if let BoxTarget::Ports { shape, .. } = &self.target {
@@ -430,8 +494,6 @@ impl BlackBoxTool {
                 ((pos, outline, Vec::new()), Some(pitch))
             }
             None if self.pins => (pin_layout(grid, at, self.cps())?, None),
-            // A card: its box as Draw on a page lays it, its channels in a row.
-            None if self.card().is_some() => (self.card_box_at(cx, at)?, None),
             // Another part's box: as its device box lays it out, else its pins half on top and half below; its top-left
             // corner at the pointer.
             None => {
@@ -455,10 +517,11 @@ impl BlackBoxTool {
         self
     }
 
-    /// A card's box as Draw on a page lays it (doc 10 §3.6), its top-left corner at the grid point nearest `at`, in the
-    /// size its row needs, moved inside the drawing area as every one-click box is; a row wider than the drawing area
-    /// is its first box, the rest drawn later. `None` for a target that is no card.
-    fn card_box_at(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> Option<BoxLayout> {
+    /// A card's boxes as Draw on a page lays them (doc 10 §3.6), the first's top-left corner at the grid point nearest
+    /// `at`, each in the size its row needs: a row wider than the drawing area split into boxes of as many pins as fit,
+    /// each a gap under the one before ([`card_column`], as Draw the card in one row lays them), so that every pin is
+    /// drawn. `None` for a target that is no card.
+    fn card_boxes_at(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> Option<Vec<BoxLayout>> {
         let card = self.card()?;
         let grid = PageGridMap::new(cx.page.tables.grid);
         // The whole width of the drawing area, not what is left of it right of the pointer: a card placed near the
@@ -466,8 +529,13 @@ impl BlackBoxTool {
         let room = super::ip::drawing_area(cx.page).map_or(i64::MAX / 4, |a| {
             grid.index(a[2]).saturating_sub(grid.index(a[0]))
         });
-        let steps = card.boxes(room).into_iter().next()?;
-        card_on_grid(&steps, cx.page.tables.grid, at)
+        // The first row's boxes: a card of inputs and outputs gets its inputs', and its outputs' wait in the station
+        // view's To do (doc 10 §3.6).
+        let up = |s: &ew_api::part_box::BoxSteps| s.pins.iter().any(|p| p.1 == ew_api::part_box::Dir4::Up);
+        let boxes = card.boxes(room);
+        let first = boxes.first().map(up)?;
+        let row: Vec<_> = boxes.into_iter().take_while(|s| up(s) == first).collect();
+        card_column(&row, cx.page.tables.grid, at)
     }
 
     /// The armed target.
@@ -541,21 +609,41 @@ impl BlackBoxTool {
             return None;
         };
         let grid = PageGridMap::new(cx.page.tables.grid);
-        // A card drawn with the Black box tool: its box at the rectangle's top-left corner, in the size its row needs.
+        // A card drawn with the Black box tool: its boxes from the rectangle's top-left corner, in the size its row needs.
         if self.card().is_some() {
             let corner = (first.0.min(at.0), first.1.min(at.1));
-            return self.card_box_at(cx, corner).map(|l| vec![l]);
+            return self.card_boxes_at(cx, corner);
         }
         layout(grid, first, at, self.cps(), self.outputs()).map(|l| vec![l])
     }
 
+    /// The boxes a click puts down now (one click's, else the rectangle's), and the cell width of a terminal drawn as
+    /// its positions.
+    fn layouts(&self, cx: &ToolCx<'_>) -> Option<(Vec<BoxLayout>, Option<i64>)> {
+        match self.one_click_boxes(cx) {
+            Some(one) => Some(one),
+            None => Some((self.current(cx)?, None)),
+        }
+    }
+
+    /// The boxes of a card after its first (`{pos, box}` each), which the host draws in the step of the first, as
+    /// further drawings of the device the first made (`box.black` of its function); empty for a station's device, whose
+    /// `plc.draw_station` draws them all, and for any other target.
+    fn further_boxes(&self, cx: &ToolCx<'_>) -> Vec<Value> {
+        if matches!(self.target, BoxTarget::Station { .. }) {
+            return Vec::new();
+        }
+        let Some((layouts, _)) = self.layouts(cx) else {
+            return Vec::new();
+        };
+        (layouts.iter().skip(1))
+            .map(|(pos, outline, cps)| json!({ "pos": [pos.0, pos.1], "box": box_json(outline, cps, None) }))
+            .collect()
+    }
+
     /// The `box.black` of the current rectangle, or the `bus.place_ports` of a ports target.
     fn command(&self, cx: &ToolCx<'_>) -> Option<Box<AnyCommand>> {
-        let one = self.one_click_box(cx);
-        let layouts = match &one {
-            Some((layout, _)) => vec![layout.clone()],
-            None => self.current(cx)?,
-        };
+        let (layouts, pitch) = self.layouts(cx)?;
         if let BoxTarget::Ports { target, .. } = &self.target {
             let (pos, _, _) = layouts.first()?;
             let mut params = json!({
@@ -572,7 +660,7 @@ impl BlackBoxTool {
                 params,
             }));
         }
-        let (pos, outline, cps) = layouts.into_iter().next()?;
+        let (pos, outline, cps) = layouts.first()?.clone();
         let target = match &self.target {
             BoxTarget::NewDevice { letter } => json!({"new_device": {"letter": letter}}),
             BoxTarget::Part {
@@ -589,22 +677,19 @@ impl BlackBoxTool {
             BoxTarget::Ports { .. } => return None,
             BoxTarget::Station { .. } => Value::Null,
         };
-        let mut b = json!({
-            "outline": outline.iter().map(|p| vec![p.0, p.1]).collect::<Vec<_>>(),
-        });
-        if let Some((_, Some(pitch))) = one {
-            b["slots"] = json!({ "pitch": pitch });
-        }
-        if !cps.is_empty() {
-            b["cps"] = Value::Array(cps.iter().map(|(i, p, d)| cp_json(*i, *p, *d)).collect());
-        }
-        // A station's device: the station draws it, with or without its functions made yet.
+        let b = box_json(&outline, &cps, pitch);
+        // A station's device: the station draws it, with or without its functions made yet; a card's every box.
         if let BoxTarget::Station { station, device, .. } = &self.target {
+            let boxes: Vec<Value> = (layouts.iter())
+                .map(|(pos, outline, cps)| {
+                    json!({ "device": device, "pos": [pos.0, pos.1], "box": box_json(outline, cps, pitch) })
+                })
+                .collect();
             let mut params = json!({
                 "station": station,
                 "page": cx.page.tables.page.to_string(),
                 "symbol": self.symbol,
-                "boxes": [{ "device": device, "pos": [pos.0, pos.1], "box": b }],
+                "boxes": boxes,
             });
             if !self.copies.is_empty() {
                 params["copies"] = Value::Array(self.copies.clone());
@@ -634,27 +719,33 @@ impl BlackBoxTool {
     }
 
     fn overlay(&self, cx: &ToolCx<'_>) -> Overlay {
-        if let Some(((pos, outline, cps), _)) = self.one_click_box(cx) {
-            let mut pts: Vec<(i64, i64)> = outline
-                .iter()
-                .map(|p| cx.snapper.page_to_sheet((pos.0 + p.0, pos.1 + p.1)))
-                .collect();
-            if let Some(&first) = pts.first() {
-                pts.push(first);
-            }
-            let mut items = vec![OverlayItem::Polyline {
-                points: pts,
-                style: Style::dashed(Token::Ghost),
-            }];
-            for (_, p, _) in &cps {
-                items.push(OverlayItem::Marker {
-                    at: cx.snapper.page_to_sheet((pos.0 + p.0, pos.1 + p.1)),
-                    kind: MarkerKind::Cp,
+        if let Some((boxes, _)) = self.one_click_boxes(cx)
+            && let Some(&(first_pos, ..)) = boxes.first()
+        {
+            let mut items = Vec::new();
+            // Every box the click puts down: a card's further boxes under its first.
+            for (pos, outline, cps) in &boxes {
+                let mut pts: Vec<(i64, i64)> = outline
+                    .iter()
+                    .map(|p| cx.snapper.page_to_sheet((pos.0 + p.0, pos.1 + p.1)))
+                    .collect();
+                if let Some(&first) = pts.first() {
+                    pts.push(first);
+                }
+                items.push(OverlayItem::Polyline {
+                    points: pts,
+                    style: Style::dashed(Token::Ghost),
                 });
+                for (_, p, _) in cps {
+                    items.push(OverlayItem::Marker {
+                        at: cx.snapper.page_to_sheet((pos.0 + p.0, pos.1 + p.1)),
+                        kind: MarkerKind::Cp,
+                    });
+                }
             }
             // The label at the pointer says what a click does (it is not a tool of two corners).
             items.push(OverlayItem::Label {
-                at: cx.snapper.page_to_sheet(pos),
+                at: cx.snapper.page_to_sheet(first_pos),
                 text: crate::strings::format(key!("place-target-click"), &[&self.label()]),
                 anchor: Anchor::Beside,
             });
@@ -736,7 +827,11 @@ impl BlackBoxTool {
             // A bus symbol, moved inside the drawing area where it fits, asks `bus.place_ports`, which refuses in its
             // words what does not fit or covers a device: one rule for the window and a script.
             let ports = matches!(self.target, BoxTarget::Ports { .. });
-            if let Some(((pos, outline, _), _)) = self.one_click_box(cx).filter(|_| !ports) {
+            if let Some((boxes, _)) = self.one_click_boxes(cx).filter(|_| !ports)
+                && let Some(&(pos, ..)) = boxes.first()
+            {
+                // A card's boxes are one column: it fits and stands clear as a whole.
+                let outline = column_outline(&boxes);
                 // A box larger than the drawing area says so, with its size.
                 let (area, grid) = (
                     super::ip::drawing_area(cx.page),
@@ -753,6 +848,7 @@ impl BlackBoxTool {
                     return ToolOutput::Refused(key!("reason-box-occupied"));
                 }
             }
+            self.further = self.further_boxes(cx);
             return match self.command(cx) {
                 Some(cmd) => ToolOutput::Commit(cmd),
                 None => ToolOutput::None,
@@ -766,6 +862,7 @@ impl BlackBoxTool {
             }
             State::Outline { at, .. } => match self.command(cx) {
                 Some(cmd) => {
+                    self.further = self.further_boxes(cx);
                     self.state = State::Armed { at: Some(at) };
                     ToolOutput::Commit(cmd)
                 }
@@ -868,6 +965,11 @@ impl Tool for BlackBoxTool {
             gives_way: self.one_click()
                 || matches!(self.target(), BoxTarget::Ports { target, .. } if target.get("device").is_some())
                 || matches!(self.target(), BoxTarget::Station { .. }),
+            further_boxes: if cmd.name() == "box.black" {
+                self.further.clone()
+            } else {
+                Vec::new()
+            },
             ..super::Follows::default()
         }
     }
