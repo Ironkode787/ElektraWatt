@@ -52,7 +52,7 @@ sha2 = { workspace = true }
 # threads; on Windows the system's zone through windows-link, looked up in the database bundled on Windows alone
 # (`tzdb-bundle-platform`).
 jiff = { version = "=0.2.35", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
-ew-hack = { version = "0.4.0", path = "../ew-hack" }
+ew-hack = { version = "0.4.5", path = "../ew-hack" }
 
 [dev-dependencies]
 automod.workspace = true
