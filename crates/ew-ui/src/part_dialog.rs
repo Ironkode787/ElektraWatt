@@ -653,7 +653,8 @@ fn what_follows(
                         }
                     });
             }
-            // A new part drawn otherwise: the pages keep the device's drawing, said as a warning with the way on.
+            // A new part drawn otherwise: the device drawn anew, or kept with why and the way on; a change to the
+            // drawing, marked as a wire that changes is.
             if let Some(d) = &w.drawing {
                 ui.add_space(t.space_2);
                 ui.horizontal_top(|ui| {

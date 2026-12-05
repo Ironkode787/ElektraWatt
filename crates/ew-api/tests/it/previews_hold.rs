@@ -1231,6 +1231,8 @@ fn the_previews_not_run_here_are_named() {
         ("The re-import of a QET file (`Session::plan_qet_reimport`)", "its rows are classed against an earlier run; the commit is the preview's own candidate (`Session::apply_reimport`), compared in reimport.rs"),
         ("Arrange and route (`Session::route_plan`, `Session::arrange_plan`)", "the plan is the command's parameters (`Session::plan_params`): what it shows is what it sends"),
         ("The package (`Session::package_plan`)", "it writes files outside the project and changes no record"),
+        ("Save of a part of My parts (the update plan of `Session::own_parts_save`)", "it writes the part's next version into My parts first; its plan is Update library's (`UpdatePlan`), run above on the project's side"),
+        ("Fix all's count (the findings whose fix previews)", "it joins the fixes run one by one above into one `check.fix_all`; its toast counts them"),
     ] {
         a.cannot(what, why);
     }
