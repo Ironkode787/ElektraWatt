@@ -875,10 +875,14 @@ impl Builder<'_> {
                 };
                 let owner = (Owner::Part(PartId(rep.id.as_uuid())), u32::from(value.slot), kind);
                 // A drawn box's tag takes the places of its kind: the box is stretched past its symbol's slots. Its data
-                // keep their slot where the slot lies inside the outline (a valve terminal's cross-reference in its
-                // first cell).
+                // keep their slot where the slot lies inside the outline (a function text in its middle, a valve
+                // terminal's cross-reference in its first cell); any other box's cross-reference, which names its
+                // other boxes, takes a line of its own beside its other data, never the corner of its pins (a card's
+                // first channel and its supply pins).
+                let in_cells = view.valve_cells.iter().any(|c| c.rep == rep.id);
                 let first = match outline {
                     None => true,
+                    Some(_) if xref && !in_cells => false,
                     Some(o) => kind == LabelKind::BoxData && self.box_of(&text).is_some_and(|b| o.holds(b)),
                 };
                 self.label(ctx, text, owner, origin, first, false, Some(record));

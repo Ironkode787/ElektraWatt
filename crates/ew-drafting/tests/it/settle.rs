@@ -578,3 +578,37 @@ fn draw_marks_excludes_text_pieces_from_line_and_mark_places_has_fallbacks() {
         "tag used above/below fallback place: {placed:?}"
     );
 }
+
+/// The data of a drawn box with pins on its left edge (a card's supply pins) stand left of it line under line, each on
+/// a line of its own that no pin's way out crosses: before, the second line stood on the first supply pin.
+#[test]
+fn a_box_s_data_stand_clear_of_the_pins_on_its_left_edge() {
+    let mut b = Page::new(60, 40);
+    let at = p(20, 10);
+    let card = b.part(
+        "A1",
+        at,
+        (p(0, 0), p(20, 6)),
+        &[
+            ("1", p(2, 0), ew_drafting::Side::Up),
+            ("L+", p(0, 1), ew_drafting::Side::Left),
+            ("M", p(0, 2), ew_drafting::Side::Left),
+        ],
+    );
+    b.label(Owner::Part(card), 0, LabelKind::BoxTag, TAG, Places::At(Vec::new()));
+    let data: Vec<LabelId> = (2..5)
+        .map(|n| b.label(Owner::Part(card), n, LabelKind::BoxData, TAG, Places::At(Vec::new())))
+        .collect();
+    let settled = settle_labels(&b.page);
+    let g = LABEL_CLEAR;
+    for d in &data {
+        let r = find(&settled, *d).rect;
+        for y in [at.y + s(1), at.y + s(2)] {
+            assert!(
+                !(r.x0 < at.x && r.y0 - g < y && y < r.y1 + g),
+                "{d:?} at {r:?} in the way of the pin at {y}"
+            );
+        }
+    }
+    assert!(apart(&settled), "{settled:?}");
+}

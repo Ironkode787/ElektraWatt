@@ -110,7 +110,7 @@ fn pin_places(q: Pt, side: Option<Side>, (w, h): (Tick, Tick)) -> Vec<Rect> {
 /// | tag, cross-reference, data, contact list | the corners |
 /// | function text | centred below, right of the body at its middle, then the corners |
 /// | tag of a drawn box | above the upper left corner ending at the left edge; above the upper edge from the corner; above the upper right corner; inside at the upper left |
-/// | data of a drawn box | left of the box under its top, under the box's data before it; right of it; inside under the tag; above the box over its tag |
+/// | data of a drawn box | left of the box under its top, under the box's data before it, each line past the ways out of the pins on its left edge; right of it; inside under the tag; above the box over its tag |
 /// | name of a mark | in line with the pin beyond the body (the side away from the wire); beyond the body over the pin's line, then under it (a mark pin to pin with its neighbour, nearer than a name is tall); centred above; centred below; centred above one line higher |
 /// | cross-reference of a mark | beside the wire past the pin, under it then over it; the same past the number of a pin the mark is set on; the same beyond the arrow; centred under the arrow, then over it; under and over its name where the name stands (`name`), aligned to it on the arrow's side |
 /// | name of a terminal | right below its centre, left below it (with wires across it: left below, left above); beside the body, left then right |
@@ -171,15 +171,38 @@ fn part_places(ground: &Ground<'_>, unit: &Unit, s: &Shape, name: Option<Rect>) 
             let tag = sibling(ground, unit.owner, |k| k == LabelKind::BoxTag).map_or(0, |(_, th)| th);
             // Line under line: the box's data texts before this one (by ID) stand above it.
             let me = ground.page.labels[unit.members[0].0].id;
-            let over: Tick = ground
-                .page
-                .labels
-                .iter()
-                .filter(|l| l.owner == unit.owner && l.kind == LabelKind::BoxData && l.id < me)
-                .map(|l| l.size.1 + g)
-                .sum();
+            let before = || {
+                ground
+                    .page
+                    .labels
+                    .iter()
+                    .filter(|l| l.owner == unit.owner && l.kind == LabelKind::BoxData && l.id < me)
+            };
+            let over: Tick = before().map(|l| l.size.1 + g).sum();
+            // Left of the box the lines step past the pins on its left edge (a card's supply pins and their names):
+            // a line never stands in a pin's way out, so each text has a line of its own clear of them.
+            let left: Vec<Pt> = (s.pins.iter())
+                .filter(|(_, side)| *side == Some(Side::Left))
+                .map(|(q, _)| *q)
+                .collect();
+            let clear = |(lw, lh): (Tick, Tick), mut y: Tick| {
+                for _ in 0..=left.len() {
+                    let r = bx(b.x0 - g - lw, y, (lw, lh));
+                    match left
+                        .iter()
+                        .filter(|q| in_way(r, **q, Side::Left))
+                        .map(|q| q.y)
+                        .max()
+                    {
+                        Some(qy) => y = qy + g,
+                        None => break,
+                    }
+                }
+                y
+            };
+            let column = before().fold(b.y0 + g, |y, l| clear(l.size, y) + l.size.1 + g);
             vec![
-                bx(b.x0 - g - w, b.y0 + g + over, unit.size),
+                bx(b.x0 - g - w, clear(unit.size, column), unit.size),
                 bx(b.x1 + g, b.y0 + g + over, unit.size),
                 bx(b.x0 + g, b.y0 + 2 * g + tag + over, unit.size),
                 // Above the box over its tag, where a box with wires on all sides keeps a free line.
