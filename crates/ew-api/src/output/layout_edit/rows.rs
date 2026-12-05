@@ -176,7 +176,7 @@ pub fn hinge_choice_words(option: &str) -> Option<crate::Text> {
     }
 }
 
-/// A surface's rows (doc 12-3d §10.6): Width and Height of its sheet, a door's Hinge, the Edge margin, Measured
+/// A surface's rows (doc 12 §10.6): Width and Height of its sheet, a door's Hinge, the Edge margin, Measured
 /// from (its own corner, or `project:<corner>`, the project's) and PE bond, each through `layout.surface.edit`.
 fn surface_rows(q: &Q, id: Id<MountingSurface>) -> Option<Vec<PropRow>> {
     let s = q.table::<MountingSurface>().get(id)?;
@@ -240,7 +240,7 @@ fn surface_rows(q: &Q, id: Id<MountingSurface>) -> Option<Vec<PropRow>> {
     Some(rows)
 }
 
-/// A hole's or a gland's rows (doc 12-3d §10.6, §12.6): Place, its Centre X and Centre Y from the surface's datum
+/// A hole's or a gland's rows (doc 12 §10.6, §12.6): Place, its Centre X and Centre Y from the surface's datum
 /// through `layout.centre`; then Hole: Kind, Size and For through `layout.feature.edit`, and Made, read-only: by hand,
 /// or for the gland of its cable, with Select the cable; a cable's gland then its Gland, read-only, as the cable's
 /// sheet names it.
@@ -641,7 +641,7 @@ fn made_chip(m: &ew_derive::layout::Made) -> crate::Text {
     }
 }
 
-/// The Holes rows of a placement or a carrier (doc 12-3d §10.6): per hole of its pattern, `holes[i]`, its centre from
+/// The Holes rows of a placement or a carrier (doc 12 §10.6): per hole of its pattern, `holes[i]`, its centre from
 /// the surface's datum ("270, 480 mm") with its number and how it is made in the chip, "moved" where its choice moved
 /// it (typing X and Y moves it, Reset puts it back), and `holes[i].omit`, Leave out; both through
 /// `layout.hole_choice`. A hole left out has no centre and no number.

@@ -4,7 +4,7 @@
 //! A hole in a surface of a cabinet (doc 12 §2.5): a part's drilling pattern (`MechData.holes`) and a hole by hand
 //! (`SurfaceFeature.hole`) name it the same way, and [`Hole::parse`] is the one reader of its text form for the part
 //! editor's cells, the Add hole form and the command line. The size a named hole is made at is a table of
-//! `ew_derive::layout` (doc 12-3d §10.2), never stored here.
+//! `ew_derive::layout` (doc 12 §10.2), never stored here.
 //!
 //! ```
 //! use ew_schema::{Cutout, Hole, HoleKind, Screw};

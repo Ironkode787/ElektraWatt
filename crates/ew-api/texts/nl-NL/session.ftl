@@ -701,7 +701,7 @@ gland-why-inside = { $p0 } blijft binnen { $p1 }: er is geen wartel nodig.
 gland-why-unfinished = { $p0 } heeft nog geen wartel: een einde ervan is open of zit op een apparaat zonder locatie. Zijn wartel volgt zodra hij { $p1 } verlaat.
 gland-why-no-cabinet = { $p0 } heeft geen einde in een kast: er is geen wartel nodig.
 
-## Wat een gat van een vlak maakte, zijn rij Gemaakt (doc 12-3d §10.6), en de koppeling van de rij
+## Wat een gat van een vlak maakte, zijn rij Gemaakt (doc 12 §10.6), en de koppeling van de rij
 hole-made-by-hand = Met de hand
 hole-made-for-cable = Voor de wartel van { $p0 }
 hole-made-for-gone-cable = Voor de wartel van een kabel; de kabel is er niet meer

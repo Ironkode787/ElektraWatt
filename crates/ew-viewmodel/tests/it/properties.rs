@@ -1367,7 +1367,7 @@ fn no_row_of_properties_answers_that_no_command_edits_it() {
 }
 
 /// A new Rail fixing that puts a moved hole of Rail 1 elsewhere opens the card of `project.settings.set`, which lists
-/// the reset choice before Apply (doc 12-3d §10.3); Apply resets it in the same step.
+/// the reset choice before Apply (doc 12 §10.3); Apply resets it in the same step.
 #[test]
 fn a_changed_fixing_lists_the_reset_holes_on_its_card_before_apply() {
     let tmp = Tmp::new("props-fixing");

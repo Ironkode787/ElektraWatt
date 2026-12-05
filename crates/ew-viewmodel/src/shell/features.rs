@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The holes of a surface in the window (doc 12-3d §10.6, doc 13 §9.2): Add hole here… (`layout.feature_add`), the form
+//! The holes of a surface in the window (doc 12 §10.6, doc 13 §9.2): Add hole here… (`layout.feature_add`), the form
 //! of a hole by hand on the focused panel page's surface, and Hole tables (`lists.holes`), the project's hole table.
 
 use serde_json::{Map, Value, json};

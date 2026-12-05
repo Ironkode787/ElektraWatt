@@ -1095,7 +1095,7 @@ fn plate_holes(s: &Session) -> Vec<(i64, i64)> {
         .collect()
 }
 
-/// Rail 1's Holes rows (doc 12-3d §10.6): its three fixing holes at 25, 235 and 445 mm along it, from the plate's
+/// Rail 1's Holes rows (doc 12 §10.6): its three fixing holes at 25, 235 and 445 mm along it, from the plate's
 /// datum; typing X and Y moves one (`layout.hole_choice` with its offset), Leave out leaves one out, an empty text
 /// puts it back; lengthening the rail drops its choices (the pattern changed).
 #[test]

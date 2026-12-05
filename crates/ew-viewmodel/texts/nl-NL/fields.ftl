@@ -1393,7 +1393,7 @@ field-help-word-own = Een eigen veld van het project: een waarde die het titelbl
 field-help-project-own-new = Maakt een eigen veld van het project: de naam, of het één waarde heeft voor het hele project of één per pagina, en de waarde nu.
 choice-side-by-side = Naast elkaar
 choice-one-above = Boven elkaar
-# The cabinet's surfaces, their holes and cable glands (doc 12 §2.8, doc 12-3d §10).
+# The cabinet's surfaces, their holes and cable glands (doc 12 §2.8, doc 12 §10).
 choice-door = Deur
 choice-m3 = M3
 choice-m4 = M4

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Normaliser `stale_hole_choices` (doc 12 §2.2, doc 12-3d §10.6): the hole choices that answer their owner's pattern
+//! Normaliser `stale_hole_choices` (doc 12 §2.2, doc 12 §10.6): the hole choices that answer their owner's pattern
 //! by index go when the pattern changes, whichever command changed it. A placement's choice that names its part's hole
 //! (`HoleChoice::hole`) is no such choice: it stays on that hole, or applies to none and EW-LAY-017 says so.
 //!
@@ -9,7 +9,7 @@
 //!   has other holes than in the base snapshot, by the part's `mech.holes`: the placement or its device changed, or
 //!   the part's copy changed (Front view and holes saved on an own part, a library update replacing the copy), the
 //!   base copy read from the base snapshot; a carrier whose path's pieces have other lengths (a lengthened rail gets
-//!   another fixing hole); the project's Rail fixing or Duct fixing changed (doc 12-3d §10.3). A moved placement or
+//!   another fixing hole); the project's Rail fixing or Duct fixing changed (doc 12 §10.3). A moved placement or
 //!   carrier keeps its choices.
 //! - **Effect.** The triggered placement's choices without a named hole and the triggered carrier's choices go; of a
 //!   changed fixing, a carrier's choice goes where the hole at its index no longer stands where it stood, and the

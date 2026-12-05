@@ -2,13 +2,13 @@
 
 A chapter of [Manufacturing outputs](13-manufacturing-outputs.md): what the panel builder drills and cuts in his
 cabinet's surfaces, as a list and as drawings. The holes themselves (what gives them, their sizes, their numbers) are
-[12-3d](12-3d-routing-thermal.md) §10; the surfaces are [12](12-placement-pages.md) §2.8.
+[12](12-surface-features.md) §10; the surfaces are [12](12-placement-pages.md) §2.8.
 
 ---
 
 ## 9. Drilling data and hole tables
 
-The holes and cut-outs of every surface of a cabinet ([12-3d](12-3d-routing-thermal.md) §10.4, `surface_features`)
+The holes and cut-outs of every surface of a cabinet ([12](12-surface-features.md) §10.4, `surface_features`)
 reach the workshop three ways, all from that one query, so they cannot disagree: the hole table, a template he prints
 at full size and lays on the surface, and a DXF for a machine. His shop makes holes both by hand and on a machine, so
 both drawings are made.
@@ -76,7 +76,7 @@ page order of their layout pages, every hole in its number's order:
 
 | Column | Cell |
 |---|---|
-| No. | H1 … Hn, left to right ([12-3d](12-3d-routing-thermal.md) §10.4) |
+| No. | H1 … Hn, left to right ([12](12-surface-features.md) §10.4) |
 | X mm, Y mm | the hole's centre from the surface's datum, to the 0.1 mm, half up, a whole millimetre without its ".0" (a rectangle: its centre) |
 | Hole | how it is made: "Ø 22.3", "Ø 4.2, tap M5", "Ø 4.5", "92 × 92, R 2" |
 | What | the kind and its size: "Round cut-out 22 mm", "Fixing M5", "Gland M20", "Hole Ø 6", "Rectangular cut-out 92 × 92" |

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The rules of a surface's holes (doc 12-3d §10.5, doc 15): EW-LAY-012 Holes too close and EW-LAY-017 Holes not
+//! The rules of a surface's holes (doc 12 §10.5, doc 15): EW-LAY-012 Holes too close and EW-LAY-017 Holes not
 //! known, both over `ew_derive::layout::SurfaceFeatures`.
 
 use std::collections::BTreeMap;
@@ -18,7 +18,7 @@ use super::layout::{device_name, mount_of, part_name, realised_part, shown, surf
 use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 
-/// The web between two holes when the workshop sets none (doc 12-3d §10.5; the program's assumption): 5 mm.
+/// The web between two holes when the workshop sets none (doc 12 §10.5; the program's assumption): 5 mm.
 pub const DEFAULT_WEB: Nm = Nm(5_000_000);
 
 /// The parts without holes EW-LAY-017 reports: each with its part use, what it lacks, its devices and the first surface

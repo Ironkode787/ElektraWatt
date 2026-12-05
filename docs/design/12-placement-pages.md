@@ -13,7 +13,7 @@ A chapter of [Panel layout: 2D, 3D, routing, wire lengths and thermal](12-panel-
 | Layout records: spaces, enclosures, the surfaces of a cabinet, carriers, placements, holes added by hand | §2, §3 | Entity list: [03](03-domain-model.md) §16; file ownership: [05](05-project-format-and-persistence.md) §2 |
 | Part data the layout reads (size, depth, mount kind, clearance, front view, holes) | which members and what they mean (§2.5) | The part record: [07](07-symbols-parts-macros.md) §2.5 |
 | Panel layout pages | projection, labels, legend (§5) | Page model: [06](06-schematic-editor.md); list pages: [09](09-reports-forms-output.md) |
-| The holes and cut-outs of a surface | what is placed gives them ([12-3d](12-3d-routing-thermal.md) §10) | The hole table and the drawings for drilling: [13](13-drilling.md) §9 |
+| The holes and cut-outs of a surface | what is placed gives them ([12](12-surface-features.md) §10) | The hole table and the drawings for drilling: [13](13-drilling.md) §9 |
 | Wire ways, lengths, duct fill, clearance and depth | the surfaces and depths they read (§2.8) | [12-3d](12-3d-routing-thermal.md) §7 to §9 |
 | Rules of the pack EW-LAYOUT | rule content (§4) | Rule engine: [15](15-checks-revisions-collaboration.md) |
 
@@ -24,7 +24,7 @@ No crate is added for the layout ([04](04-architecture.md) §3.4):
 | Crate | What it holds of the layout |
 |---|---|
 | `ew-schema` | the layout records (§2.2), a part's mechanical data and the `Hole` value (§2.5) |
-| `ew-derive` (`layout`) | the queries (§2.6): geometry, fit, occupancy, labels, the legend, the features of a surface and their numbers, the sizes of the named holes ([12-3d](12-3d-routing-thermal.md) §10); the word for a surface and a hole (`ew_derive::text`) |
+| `ew-derive` (`layout`) | the queries (§2.6): geometry, fit, occupancy, labels, the legend, the features of a surface and their numbers, the sizes of the named holes ([12](12-surface-features.md) §10); the word for a surface and a hole (`ew_derive::text`) |
 | `ew-commands` | the `layout.*` commands (§3) |
 | `ew-checks` | the pack EW-LAYOUT (§4) |
 | `ew-scene` | the panel page drawn from its view (§5), a part's front view, the sheets of a drilling template |
@@ -94,9 +94,9 @@ says its members; what they mean:
 | `LayoutSpace` | `location` (+CAB), `name?` | one per location's cabinet; `install`, `thermal`, `policy` are kept verbatim until thermal types them |
 | `Enclosure` | `space`, `device` (-UC1, which carries the enclosure part), `pose` | the enclosure is a device, so its part reaches the parts list by the one path |
 | `MountingSurface` | `enclosure`, `kind: plate \| door \| left \| right \| top \| bottom`, `device?` (a surface part of its own: the plate -UC1-U1), `frame`, `usable` (the sheet's outline in its frame), `edge_margin?` (the strip along a door's or a wall's edge where nothing is cut), `hinge?: left \| right` (a door), `datum?: bottom_left \| bottom_right \| top_left \| top_right` (absent: the project's, `WorkshopSettings.datum`, bottom left when that is absent too), `pe_bond` | one per face of the cabinet (§2.8); the plate is made with the enclosure, every other face the first time a page shows it (§3.1) |
-| `Carrier` | `surface`, `kind: rail \| duct`, `part?`, `path` (surface frame), `params` (§2.4), `pe_bond`, `hole_choices` | a layout-only part, counted in the parts list by length; `hole_choices`: its fixing holes moved or left out ([12-3d](12-3d-routing-thermal.md) §10.4) |
+| `Carrier` | `surface`, `kind: rail \| duct`, `part?`, `path` (surface frame), `params` (§2.4), `pe_bond`, `hole_choices` | a layout-only part, counted in the parts list by length; `hole_choices`: its fixing holes moved or left out ([12](12-surface-features.md) §10.4) |
 | `Placement` | `device`, `function?`, `part?`, `carrier: carrier \| surface`, `pose`, `locked`, `label_at?`, `hole_choices` | §2.3 |
-| `SurfaceFeature` | `surface`, `at` (its centre in the surface frame), `hole` (§2.5), `purpose?` (what it is for, in the person's words: "Earth stud"), `cable?` (the cable whose gland it holds, §3.9; delete policy unlink), `for_cable` (made for a cable: true stays when the cable is gone) | a hole a person added: by hand, or a cable's gland he placed; every other hole is derived ([12-3d](12-3d-routing-thermal.md) §10) |
+| `SurfaceFeature` | `surface`, `at` (its centre in the surface frame), `hole` (§2.5), `purpose?` (what it is for, in the person's words: "Earth stud"), `cable?` (the cable whose gland it holds, §3.9; delete policy unlink), `for_cable` (made for a cable: true stays when the cable is gone) | a hole a person added: by hand, or a cable's gland he placed; every other hole is derived ([12](12-surface-features.md) §10) |
 | `RouteOverride` | none: rank 55 stays reserved | A way is not pinned by hand ([12-3d](12-3d-routing-thermal.md) §8.7). A length typed by hand is `WireOverrides.length` of the wire's carrier connection ([03](03-domain-model.md) §9, [13](13-manufacturing-outputs.md) §3.3), so that it also exists without a layout space |
 | `committed_route` | `space`, `wire`, `ends`, `way`, `run` ([12-3d](12-3d-routing-thermal.md) §8.5) | Written only by Route; ID `v5(wire, "route")`; the length is made from `run` and rounded once, when the `WireRecord` is built ([12-3d](12-3d-routing-thermal.md) §9) |
 | `RoutingPath` | none: rank 57 stays reserved | No path is drawn by the person ([12-3d](12-3d-routing-thermal.md) §8.7); a door's crossing is derived ([12-3d](12-3d-routing-thermal.md) §8.1) |
@@ -129,7 +129,7 @@ the bottom-left corner of its front: -102S1 at (255, 465) mm is `"carrier":{"sur
 | `pose` | relative to the carrier | per carrier kind (below) |
 | `locked` | left alone by push, swap and auto-fill | — |
 | `label_at?` | where a person moved its label (§5.3) | — |
-| `hole_choices` | the holes of its part moved or left out ([12-3d](12-3d-routing-thermal.md) §10.4), each naming the part's hole (`hole`: its centre in the part frame and its kind and size) | a choice stays on its hole when the part's holes are edited or its copy replaced; one whose hole the part no longer has applies to none, and EW-LAY-017 says so with Drop the choices that find no hole |
+| `hole_choices` | the holes of its part moved or left out ([12](12-surface-features.md) §10.4), each naming the part's hole (`hole`: its centre in the part frame and its kind and size) | a choice stays on its hole when the part's holes are edited or its copy replaced; one whose hole the part no longer has applies to none, and EW-LAY-017 says so with Drop the choices that find no hole |
 
 `segment` (a strip placed in pieces) and `variant` (a mounting variant) are kept verbatim; neither is built.
 
@@ -145,7 +145,7 @@ numbers. Each is a query (§2.6).
 
 | Kind | `params` | Derived | Parts list |
 |---|---|---|---|
-| Rail | `profile: ts35x7_5 \| ts35x15 \| ts32 \| ts15` | axis, length, its fixing holes from the workshop's rail fixing ([12-3d](12-3d-routing-thermal.md) §10.3) | its part by length; cut list ([13](13-workshop-lists.md) §9.3) |
+| Rail | `profile: ts35x7_5 \| ts35x15 \| ts32 \| ts15` | axis, length, its fixing holes from the workshop's rail fixing ([12](12-surface-features.md) §10.3) | its part by length; cut list ([13](13-workshop-lists.md) §9.3) |
 | Duct | `width`, `height` (out of the plate), `slot_pitch?`, `cover?` | the label "W×H", the centreline, segment lengths, its fixing holes from the workshop's duct fixing | its part by length per segment; cut list |
 
 The sample's duct is 40 × 60 mm and prints "40×60". Busbar systems are not built.
@@ -164,7 +164,7 @@ A part's members are the struct `Part` of `crates/ew-schema/src/library/part.rs`
 | `mech.clearance` | the room kept free around it | the padding while placing, the clearance check |
 | `mech.front_shape` | `rectangle` (absent) or `round`: the outline drawn when the part has no imported outline; `round` is a circle of diameter `width` and is allowed only where `width` = `height` | the panel page, the In the cabinet picture of Parts |
 | `mech.front_2d` | an outline imported from a maker's DXF drawing, polylines in the part frame; when present it is drawn instead of the shape | the panel page |
-| `mech.holes` | the drilling pattern: `PartHole {x, y, hole}` each, its centre in the part frame and its `Hole` | the features of a surface ([12-3d](12-3d-routing-thermal.md) §10) |
+| `mech.holes` | the drilling pattern: `PartHole {x, y, hole}` each, its centre in the part frame and its `Hole` | the features of a surface ([12](12-surface-features.md) §10) |
 | `sections.enclosure` | outer `width`, `height`, `depth`, `wall`, the `plate` part, and: `doors` (each `{hinge: left \| right, width?}`, left to right; absent: one door over the whole front, hinged on the left), `edge_margin?` (of its doors and walls), `usable_depth?` (the clear depth between the plate and the closed door) | the surfaces (§2.8), the depth check |
 | `sections.mounting_plate` | its `width`, `height`, `thickness` | the plate surface |
 | `sections.cable.outer_diameter` | a cable part's outer diameter | the size of its gland (§3.9) |
@@ -176,12 +176,12 @@ A part's members are the struct `Part` of `crates/ew-schema/src/library/part.rs`
 | Kind | Stored | What it is |
 |---|---|---|
 | Round | `{"round": {"d": <nm>}}` | a plain hole of a diameter |
-| Fixing | `{"fixing": "m5"}` (M3, M4, M5, M6, M8) | a hole for a screw that fixes the part: the shop's setting and the surface decide how it is made ([12-3d](12-3d-routing-thermal.md) §10.3) |
+| Fixing | `{"fixing": "m5"}` (M3, M4, M5, M6, M8) | a hole for a screw that fixes the part: the shop's setting and the surface decide how it is made ([12](12-surface-features.md) §10.3) |
 | Round cut-out | `{"cutout": "d22"}` (16, 22, 30 mm) | the round cut-out of an operator of that class |
 | Gland | `{"gland": "m20"}` (M12, M16, M20, M25, M32, M40, M50, M63) | the hole of a metric cable gland |
 | Rectangular cut-out | `{"rect": {"w": <nm>, "h": <nm>, "r": <nm>?}}` | a rectangular cut-out, with a corner radius |
 
-A named hole's size comes from the program's table ([12-3d](12-3d-routing-thermal.md) §10.2), so a part names "a
+A named hole's size comes from the program's table ([12](12-surface-features.md) §10.2), so a part names "a
 22 mm cut-out" and the hole table, the template and the DXF print the size the table gives. The text form of a hole
 (`Ø 4.5`, `M5`, `22 mm`, `M20`, `92 × 92 R 2`) is parsed by `Hole`'s own parser in `ew-schema`, with its kind, for
 the cells of the Holes table in Parts and the command line.
@@ -215,7 +215,7 @@ and lengths are [12-3d](12-3d-routing-thermal.md) §8 and §9's.
 | `layout_label((p, page, mode))` | the label text (§5.3) | memo |
 | `carrier_geometry(carrier)` | the axis check, the length, a rail's axis and the outline | cold |
 | `layout_legend(surface)` | the legend rows (§5.4) | memo |
-| `surface_features(surface)` | every hole of the surface with its owners, numbered left to right ([12-3d](12-3d-routing-thermal.md) §10.4) | memo |
+| `surface_features(surface)` | every hole of the surface with its owners, numbered left to right ([12](12-surface-features.md) §10.4) | memo |
 | `surfaces(enclosure)` | the enclosure's six faces (§2.8): for each its kind, the record if it has one, its size from the part, its page | cold |
 | `behind_door(p)` | how far a placement in a door or a wall reaches behind it: its part's depth and the greatest depth of the device's `on_parent` parts | cold |
 | `cable_glands(space)` | each cable with an end in the space's location and an end outside it: its gland part (its chosen one, else the proposal) or why it has none, and the `SurfaceFeature` that holds it, if placed (§3.9) | memo |
@@ -271,7 +271,7 @@ is drawn as a person sees it from the side it is worked from, standing in front 
   whose size the part does not give (an enclosure part without a depth) is offered with its size to type before it is
   made.
 - **The edge margin** of a door or a wall is the enclosure part's `edge_margin` (absent: none, and only the web of
-  [12-3d](12-3d-routing-thermal.md) §10.5 is kept to the edge). The usable area is the sheet less the margin; the
+  [12](12-surface-features.md) §10.5 is kept to the edge). The usable area is the sheet less the margin; the
   plate has none. A device's footprint stays inside the usable area (EW-LAY-010).
 - **A door's hinge** is the part's (`doors[i].hinge`): one door is hinged on the left unless the part says otherwise;
   of two, the left door on the left and the right door on the right. The page draws it (§5.2); the wire ways read it
@@ -335,7 +335,7 @@ face: the one measure Properties, the ghost, the hole table and the assembly lis
   prints it exact to the millimetre, the cut list rounds each piece up to the project's cut increment
   ([13](13-workshop-lists.md) §9.3).
 - **A rail's and a duct's fixing holes** follow the workshop's rail and duct fixing, along the axis and the centreline
-  ([12-3d](12-3d-routing-thermal.md) §10.3). Lengthening a carrier adds holes; a carrier edit that changes how many
+  ([12](12-surface-features.md) §10.3). Lengthening a carrier adds holes; a carrier edit that changes how many
   holes it has drops its hole choices, and its preview says so.
 - **Moving a carrier moves everything on it**, because placement poses are carrier-relative. A move that makes a
   rail overlap a duct is a finding, never an automatic correction.
@@ -385,7 +385,7 @@ snap_on_rail(rail, device, cursor, mode):
   is refused in words) or, leaving them out, takes the guess. Schematic order is (page order, row, column) of each
   device's main representation. **`Auto-fill rail` keeps `30 mm` (`30_000_000 nm`) clear at both ends of the rail**,
   placing items (including any leading or trailing strip end brackets) inside `[30 mm, L − 30 mm]` so auto-filled
-  devices stand clear of the default `25 mm` M5 fixing screw at each rail end ([12-3d](12-3d-routing-thermal.md) §10.3).
+  devices stand clear of the default `25 mm` M5 fixing screw at each rail end ([12](12-surface-features.md) §10.3).
   Manual placement and moves (`layout.place`, `layout.move`, `layout.place_assembly`) remain unrestricted across the
   full rail `[0, L]`.
 
@@ -505,7 +505,7 @@ the datum, which the tool's card shows and takes typed; by keys alone, [12-3d](1
 Snapping lines the front up with the others' centres and edges; R turns it by a quarter turn. A
 placement on a surface shows in Properties its centre from the surface's datum (Centre X, Centre Y, which he may type),
 its turn and its part; one in a cut-out adds its front, its cut-out with the hole's number and how far it reaches
-behind the door, and a section Holes ([12-3d](12-3d-routing-thermal.md) §10.6).
+behind the door, and a section Holes ([12](12-surface-features.md) §10.6).
 
 **What fits where** is the mount kind (§2.5). A part in a cut-out goes in a door, a wall, the top or the bottom. A
 screwed part goes on the plate or on the inside of a door or a wall; its front is drawn dashed on a door's page, which
@@ -538,7 +538,7 @@ schematic symbol.
   part of the workshop stock ([07](07-symbols-parts-macros.md) §2.5) whose clamping range holds the cable part's outer
   diameter. The generic glands of the starter library (M16 … M40, their ranges unchecked) are the stock of a new
   project, so a shop with its own glands puts its maker's first; the clamping ranges are the gland parts' data and the
-  hole of a thread is the table of [12-3d](12-3d-routing-thermal.md) §10.2, one home each. -101W1 (11 mm) and
+  hole of a thread is the table of [12](12-surface-features.md) §10.2, one home each. -101W1 (11 mm) and
   -103W1 (10.5 mm) both take EW-GEN-GLD-M20. Without one the cable says why: "the part EW-GEN-CBL-17 gives no
   outer diameter" or "no gland of the stock seals 23 mm", each with what to do (Edit part…, Choose gland…).
 - **The glands wait to be placed** as devices that go in a cut-out do: Unplaced devices lists them under Glands, each
@@ -612,12 +612,12 @@ show their revision stamp.
 | EW-LAY-009 | Retired: a wire without a way is named by Route's preview and its Properties and counted by EW-MFG-001 ([12-3d](12-3d-routing-thermal.md) §8.2, §9) | — | — | — | — | — |
 | EW-LAY-010 | Carrier compatibility: mount kind ≠ carrier profile; a part in a cut-out on the plate or a rail, a rail or screwed part in a cut-out; pose off the carrier; outside the usable area (a door's or a wall's less its edge margin); rail or strip overflow | error | online | MVP | pose and occupancy validation | move to compatible carrier |
 | EW-LAY-011 | Ways that no longer hold, one finding per moved device or changed duct ([12-3d](12-3d-routing-thermal.md) §8.5) | warning; error at release | online, release | 1.0 | `route_status` | Route |
-| EW-LAY-012 | Holes too close: two holes of a surface closer than the workshop's web between holes, or a hole closer to the edge than the edge margin and that web, or off the sheet ([12-3d](12-3d-routing-thermal.md) §10.5) | warning | online, release | — | `surface_features` | — |
+| EW-LAY-012 | Holes too close: two holes of a surface closer than the workshop's web between holes, or a hole closer to the edge than the edge margin and that web, or off the sheet ([12](12-surface-features.md) §10.5) | warning | online, release | — | `surface_features` | — |
 | EW-LAY-013 | Door-swing collision, with the angle | error | II | 1.x | sweep (FR-LAY-031) | — |
 | EW-LAY-014 | Pre-assembled cable route longer than its length minus connector allowances | error | II | 1.0 | FR-LAY-050 | choose a longer cable part |
 | EW-LAY-015 | Wire in a duct whose class set excludes its segregation class (manual or pinned paths) | warning / error by policy | online | 1.0 | FR-LAY-048 | re-route |
 | EW-LAY-016 | Assembly or rack members not contiguous or not in physical order on their carrier (FR-LAY-061) | warning | online | MVP | `carrier_order` vs `Device.position` | reorder by position |
-| EW-LAY-017 | Holes not known: a part placed in a cut-out or screwed to a surface has no holes, or the device placed there has no part; one finding per part, naming its devices ([12-3d](12-3d-routing-thermal.md) §10.5) | warning | online, release | — | `surface_features` | Edit part… (Parts at the part's Holes); for a device without a part, Choose part… |
+| EW-LAY-017 | Holes not known: a part placed in a cut-out or screwed to a surface has no holes, or the device placed there has no part; one finding per part, naming its devices ([12](12-surface-features.md) §10.5) | warning | online, release | — | `surface_features` | Edit part… (Parts at the part's Holes); for a device without a part, Choose part… |
 | EW-LAY-018 | Cable gland: a cable that leaves the cabinet has no gland placed (error at release); its gland is not known (no outer diameter, no stock gland seals it); a placed gland's hole differs from its gland's; a gland hole serves no cable (its cable gone, or no longer leaving the hole's cabinet); one finding per cable and cabinet | warning; error at release for one not placed | online, release | — | `cable_glands` | one per finding: Place on the bottom (not placed); Edit part… (no outer diameter); Choose gland… (none seals it: the cable's Gland row); Take M32 (differs); Remove the hole (serves no cable); Keep it as a hole is the selected gland hole's context menu entry (`layout.feature.edit {for_cable: false}`), as a valve's other offers are its own menu's |
 | EW-LAY-021 … 026 | Placement rules (FR-LAY-033/034): thermal zoning, EMC segregation distance, operator height, door mass, cable-entry zone, handle-axis alignment; EW-LAY-020 (depth containment) is retired, the closed door being EW-LAY-006's ([12-3d](12-3d-routing-thermal.md) §7) | warning | online | 1.0 (Could) | rhai/Rust rules with constants as data, `verified` flag | — |
 

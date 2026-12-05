@@ -1677,7 +1677,7 @@ impl crate::Session {
             .map(|e| e.folio.clone())
     }
 
-    /// How many fixing holes the rails and ducts of the project make on their surfaces (doc 12-3d §10.3): what a change
+    /// How many fixing holes the rails and ducts of the project make on their surfaces (doc 12 §10.3): what a change
     /// of the workshop's Rail fixing or Duct fixing moves.
     pub fn carrier_fixing_holes(&self) -> usize {
         let q = self.query();

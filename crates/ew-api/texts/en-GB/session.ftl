@@ -719,7 +719,7 @@ gland-why-inside = { $p0 } stays inside { $p1 }: it needs no gland.
 gland-why-unfinished = { $p0 } has no gland yet: an end of it is open or on a device without a location. Its gland follows once it leaves { $p1 }.
 gland-why-no-cabinet = { $p0 } has no end in a cabinet: it needs no gland.
 
-## What made a hole of a surface, its Made row (doc 12-3d §10.6), and the row's link
+## What made a hole of a surface, its Made row (doc 12 §10.6), and the row's link
 hole-made-by-hand = By hand
 hole-made-for-cable = For the gland of { $p0 }
 hole-made-for-gone-cable = For a cable's gland; the cable is gone

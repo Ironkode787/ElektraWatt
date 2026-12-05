@@ -54,7 +54,7 @@ mod fill;
 mod fit;
 // The cable glands of a cabinet (doc 12 §3.9)
 mod glands;
-// The holes of a surface (doc 12-3d §10)
+// The holes of a surface (doc 12 §10)
 mod holes;
 // The layout legend and the surface of a panel page
 mod legend;

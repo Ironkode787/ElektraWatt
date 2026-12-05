@@ -778,7 +778,7 @@ impl Session {
                 }
                 command("layout.feature.edit", params)
             }
-            // A hole's row of a placement or a carrier (doc 12-3d §10.6): X and Y from the surface's datum move it,
+            // A hole's row of a placement or a carrier (doc 12 §10.6): X and Y from the surface's datum move it,
             // an empty text puts it back; Leave out leaves it out.
             ("placement" | "carrier", n) if n.starts_with("holes[") => {
                 let (index, omit_row) = match n.strip_prefix("holes[").and_then(|r| r.split_once(']')) {

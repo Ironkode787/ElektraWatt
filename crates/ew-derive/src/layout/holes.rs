@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The holes of a surface (doc 12-3d §10): the sizes the named holes are made at ([`HOLE_SIZES`]), how a hole is made
+//! The holes of a surface (doc 12 §10): the sizes the named holes are made at ([`HOLE_SIZES`]), how a hole is made
 //! ([`made`]), a rail's and a duct's fixing holes ([`carrier_fixings`]) and [`SurfaceFeatures`], every hole of a
 //! surface with its owners, numbered left to right. Nothing of it is stored but the holes a person added
 //! (`SurfaceFeature`) and the holes he moved or left out (`hole_choices`).
@@ -34,7 +34,7 @@ pub enum SizeFamily {
     Pilot,
 }
 
-/// One row of the table of the named holes' sizes (doc 12-3d §10.2): each nominal size in millimetres with the
+/// One row of the table of the named holes' sizes (doc 12 §10.2): each nominal size in millimetres with the
 /// diameter it is made at in micrometres, where the numbers come from and whether they were checked against it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct HoleSizes {
@@ -48,7 +48,7 @@ pub struct HoleSizes {
     pub verified: bool,
 }
 
-/// The sizes the named holes are made at (doc 12-3d §10.2): data of the program, none checked against its standard
+/// The sizes the named holes are made at (doc 12 §10.2): data of the program, none checked against its standard
 /// yet; a shop whose punch differs types a round hole of its own size.
 pub const HOLE_SIZES: [HoleSizes; 5] = [
     HoleSizes {
@@ -103,7 +103,7 @@ pub fn hole_size(family: SizeFamily, mm: u32) -> Option<Nm> {
         .map(|(_, um)| Nm(um * 1_000))
 }
 
-/// How a hole is made (doc 12-3d §10.2, §10.3).
+/// How a hole is made (doc 12 §10.2, §10.3).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Made {
     /// Drilled at `d`: a round hole, a fixing through the sheet or a self-tapping screw's pilot.
@@ -144,7 +144,7 @@ impl Made {
     }
 }
 
-/// How the hole `hole` of a surface of kind `kind` is made under the workshop's fixing rule `rule` (doc 12-3d §10.3):
+/// How the hole `hole` of a surface of kind `kind` is made under the workshop's fixing rule `rule` (doc 12 §10.3):
 /// a fixing on the mounting plate as the rule says (tapped by default), in a door, a wall, the top or the bottom
 /// through the sheet; a cut-out and a gland punched at the table's size; `None` for a size or a hole of a newer format
 /// the table has not.
@@ -178,7 +178,7 @@ pub fn made(hole: &Hole, kind: &SurfaceKind, rule: &FixingRule) -> Option<Made> 
     })
 }
 
-/// A rail's fixing when the workshop sets none (doc 12-3d §10.3; the program's assumption, unchecked): M5, at most
+/// A rail's fixing when the workshop sets none (doc 12 §10.3; the program's assumption, unchecked): M5, at most
 /// 300 mm apart, 25 mm from each end.
 pub fn rail_fixing_default() -> CarrierFixing {
     CarrierFixing {
@@ -199,7 +199,7 @@ pub fn duct_fixing_default() -> CarrierFixing {
     }
 }
 
-/// The places of the fixing holes along a straight piece of length `l` (doc 12-3d §10.3): one at `e` from each end and
+/// The places of the fixing holes along a straight piece of length `l` (doc 12 §10.3): one at `e` from each end and
 /// `n − 2` between them, evenly spaced, `n = ⌈(l − 2e) / p⌉ + 1`, each rounded to the whole millimetre (half up); a
 /// piece no longer than `2e` (or a pitch of 0) gets one hole at its middle. In nanometres from the piece's start.
 pub fn fixings(l: i128, e: i128, p: i128) -> Vec<i128> {
@@ -212,7 +212,7 @@ pub fn fixings(l: i128, e: i128, p: i128) -> Vec<i128> {
     (0..n).map(|i| mm(e + span * i / (n - 1))).collect()
 }
 
-/// The fixing holes of a rail on its axis and of a duct on its centreline (doc 12-3d §10.3), piece by piece along its
+/// The fixing holes of a rail on its axis and of a duct on its centreline (doc 12 §10.3), piece by piece along its
 /// path, as the workshop's Rail fixing and Duct fixing say (else [`rail_fixing_default`], [`duct_fixing_default`]); a
 /// carrier of a newer kind has none.
 pub fn carrier_fixings(carrier: &Carrier, settings: &WorkshopSettings) -> Vec<(Pt2, Hole)> {
@@ -244,7 +244,7 @@ pub fn carrier_fixings(carrier: &Carrier, settings: &WorkshopSettings) -> Vec<(P
     out
 }
 
-/// Who a hole of a surface is for (doc 12-3d §10.4).
+/// Who a hole of a surface is for (doc 12 §10.4).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Owner {
     /// A placement's part: its hole at `index` of `mech.holes`.
@@ -367,10 +367,10 @@ pub fn placement_holes(q: &Q, p: Id<Placement>) -> Vec<(Pt2, Hole)> {
         .collect()
 }
 
-/// Two holes meet when their centres lie within this of each other: 0.5 mm (doc 12-3d §10.4, rule 5).
+/// Two holes meet when their centres lie within this of each other: 0.5 mm (doc 12 §10.4, rule 5).
 const MEET: i128 = 500_000;
 
-/// `surface_features(surface)`: every hole of a surface (doc 12-3d §10.4) with its centre, its hole, how it is made and
+/// `surface_features(surface)`: every hole of a surface (doc 12 §10.4) with its centre, its hole, how it is made and
 /// its owners, numbered left to right: the holes of the placements on it and on its carriers, the carriers' fixing
 /// holes, its `SurfaceFeature`s; each owner's choices applied; two holes made alike within 0.5 mm one with both
 /// owners; then by their centres' X, then their Y, as the surface's page shows them; ties by the first owner. A hole whose size the table has not is not listed. Empty for a missing surface.
@@ -462,7 +462,7 @@ fn surface_features(q: &Q, surface: Id<MountingSurface>) -> Vec<Feature> {
     holes
 }
 
-/// Puts `holes` in order and numbers them (doc 12-3d §10.4, rule 6): by their centres' X, then their Y, so that a
+/// Puts `holes` in order and numbers them (doc 12 §10.4, rule 6): by their centres' X, then their Y, so that a
 /// face's numbers run left to right as a person reads its drawing and its hole table.
 fn number(holes: &mut [Feature]) {
     holes.sort_by(|a, b| (a.at.x, a.at.y, a.owners.first()).cmp(&(b.at.x, b.at.y, b.owners.first())));

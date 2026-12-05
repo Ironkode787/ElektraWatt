@@ -20,17 +20,17 @@ calculation and the 3D view, which come later. It elaborates the LAY and THM row
 | [§3. Placement behaviour and rules](12-placement-pages.md#3-placement-behaviour-and-rules) | [placement and layout checks](12-placement-pages.md) |
 | [§4. Layout checks (EW-LAYOUT)](12-placement-pages.md#4-layout-checks-ew-layout) | [placement and layout checks](12-placement-pages.md) |
 | [§5. 2D panel pages](12-panel-pages.md#5-2d-panel-pages) | [2D panel pages](12-panel-pages.md) |
-| [§6. 3D scene, STEP pipeline and panel macros](12-3d-routing-thermal.md#6-3d-scene-step-pipeline-and-panel-macros) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
-| [§7. Collision and clearance](12-3d-routing-thermal.md#7-collision-and-clearance) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
-| [§8. Routing](12-3d-routing-thermal.md#8-routing) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
-| [§9. Wire lengths](12-3d-routing-thermal.md#9-wire-lengths) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
-| [§10. Surface features, drilling and cut-outs](12-3d-routing-thermal.md#10-surface-features-drilling-and-cut-outs) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
-| [§11. Thermal calculation](12-3d-routing-thermal.md#11-thermal-calculation) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
-| [§12. UI and UX touchpoints](12-3d-routing-thermal.md#12-ui-and-ux-touchpoints) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
-| [§13. Performance budgets](12-3d-routing-thermal.md#13-performance-budgets) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
-| [§14. Outputs](12-3d-routing-thermal.md#14-outputs) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
-| [§15. Edge cases and pitfalls](12-3d-routing-thermal.md#15-edge-cases-and-pitfalls) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
-| [§16. Defects prevented](12-3d-routing-thermal.md#16-defects-prevented) | [3D, collision, routing, lengths, drilling and thermal](12-3d-routing-thermal.md) |
+| [§6. 3D scene, STEP pipeline and panel macros](12-3d-routing-thermal.md#6-3d-scene-step-pipeline-and-panel-macros) | [3D, collision, routing, lengths and thermal](12-3d-routing-thermal.md) |
+| [§7. Collision and clearance](12-3d-routing-thermal.md#7-collision-and-clearance) | [3D, collision, routing, lengths and thermal](12-3d-routing-thermal.md) |
+| [§8. Routing](12-3d-routing-thermal.md#8-routing) | [3D, collision, routing, lengths and thermal](12-3d-routing-thermal.md) |
+| [§9. Wire lengths](12-3d-routing-thermal.md#9-wire-lengths) | [3D, collision, routing, lengths and thermal](12-3d-routing-thermal.md) |
+| [§10. Surface features, drilling and cut-outs](12-surface-features.md#10-surface-features-drilling-and-cut-outs) | [surface features, drilling and cut-outs](12-surface-features.md) |
+| [§11. Thermal calculation](12-3d-routing-thermal.md#11-thermal-calculation) | [3D, collision, routing, lengths and thermal](12-3d-routing-thermal.md) |
+| [§12. UI and UX touchpoints](12-3d-routing-thermal.md#12-ui-and-ux-touchpoints) | [3D, collision, routing, lengths and thermal](12-3d-routing-thermal.md) |
+| [§13. Performance budgets](12-3d-routing-thermal.md#13-performance-budgets) | [3D, collision, routing, lengths and thermal](12-3d-routing-thermal.md) |
+| [§14. Outputs](12-3d-routing-thermal.md#14-outputs) | [3D, collision, routing, lengths and thermal](12-3d-routing-thermal.md) |
+| [§15. Edge cases and pitfalls](12-3d-routing-thermal.md#15-edge-cases-and-pitfalls) | [3D, collision, routing, lengths and thermal](12-3d-routing-thermal.md) |
+| [§16. Defects prevented](12-3d-routing-thermal.md#16-defects-prevented) | [3D, collision, routing, lengths and thermal](12-3d-routing-thermal.md) |
 
 Conventions: ▲ marks a shop's default still to be confirmed by the pilot; "DT" is a device tag; "CP" a connection
 point. The examples are the sample project's cabinet (`fixtures/sample/`). Values marked *(unverified)* come from the research notes and ship as data,

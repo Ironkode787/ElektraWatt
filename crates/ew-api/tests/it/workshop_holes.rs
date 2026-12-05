@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The shop's hole settings in Project properties ▸ Workshop (doc 12-3d §10.3, doc 12 §2.8): Fixing holes, Rail fixing,
+//! The shop's hole settings in Project properties ▸ Workshop (doc 12 §10.3, doc 12 §2.8): Fixing holes, Rail fixing,
 //! Duct fixing, Web between holes and Measured from are rows a person sets, a value that cannot be refused in words; a
 //! changed fixing resets the holes moved or left out that its new holes no longer match, on a rail and a duct of the
 //! test's own, and says so before it is applied; Measured from changes the numbers of the hole table, not the holes.

@@ -144,7 +144,7 @@ fn tenth(nm: i128) -> Cell {
     )
 }
 
-/// An owner of a hole in words (doc 12-3d §10.4): a device by its tag, a rail or a duct by its label, a hole by hand
+/// An owner of a hole in words (doc 12 §10.4): a device by its tag, a rail or a duct by its label, a hole by hand
 /// by its purpose, a gland by its cable, else by its kind ("Gland M20").
 pub fn owner_words(
     q: &Q,

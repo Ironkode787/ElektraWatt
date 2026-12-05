@@ -183,7 +183,7 @@ fn row_value(shell: &ew_viewmodel::shell::ShellModel, key: &str) -> (String, ser
     (ew_viewmodel::properties::value_text(row), json)
 }
 
-/// Select drags a hole by hand on a surface (doc 12-3d §10.6): its outline follows the pointer on the grid, and its
+/// Select drags a hole by hand on a surface (doc 12 §10.6): its outline follows the pointer on the grid, and its
 /// drop moves it in one undo step through `layout.feature.edit`, as typing its X and Y does; a click still selects it.
 #[test]
 fn select_drags_a_hole_on_its_surface() {

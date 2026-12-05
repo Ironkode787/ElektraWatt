@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The holes of a surface (doc 12 §3.7, doc 12-3d §10.6): a hole by hand (`layout.feature.add`,
+//! The holes of a surface (doc 12 §3.7, doc 12 §10.6): a hole by hand (`layout.feature.add`,
 //! `layout.feature.edit`) and the choice that moves a derived hole or leaves it out (`layout.hole_choice`). A hole's
 //! kind and size are read by [`Hole::parse`], the one parser of the sheet's cells, the Add hole form and the
 //! command line; its refusal is its words.
@@ -424,7 +424,7 @@ impl Command for PlaceGlands {
     }
 }
 
-/// Sets one of the workshop's hole settings (doc 12-3d §10.3, doc 12 §2.8) on `workshop`: a member of
+/// Sets one of the workshop's hole settings (doc 12 §10.3, doc 12 §2.8) on `workshop`: a member of
 /// `project.settings.set` as `workshop.<path>` (`member`), `value` its JSON form, `null` its default. `fixing` how a
 /// fixing in the plate is made; `rail_fixing.<screw|pitch|from_end>` and `duct_fixing.<…>` one number of a rail's or a
 /// duct's fixing, the others kept (a fixing back at its default is stored as none, so the project reads as before it

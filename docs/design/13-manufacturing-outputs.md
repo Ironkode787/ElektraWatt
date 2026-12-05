@@ -158,10 +158,10 @@ pub struct WorkshopSettings {                 // ProjectSettings.workshop; absen
     pub two_wires: TwoWires,                  // twin_ferrule (default) | ferrule_each
     pub device_labels: DeviceLabels,          // on_device (default) | on_device_and_beside
     pub label_profile: Option<ExportProfile>, // the label file's; absent: the generic one (§5.4, §7)
-    pub fixing: FixingRule,                   // a fixing hole in the plate: tapped (default) | self_tapping | through (12-3d §10.3)
+    pub fixing: FixingRule,                   // a fixing hole in the plate: tapped (default) | self_tapping | through (12 §10.3)
     pub rail_fixing: Option<CarrierFixing>,   // absent: M5, at most 300 mm apart, 25 mm from each end
     pub duct_fixing: Option<CarrierFixing>,   // absent: M4, at most 300 mm apart, 25 mm from each end
-    pub min_web: Option<Nm>,                  // the web kept between two holes; absent: 5 mm (12-3d §10.5)
+    pub min_web: Option<Nm>,                  // the web kept between two holes; absent: 5 mm (12 §10.5)
     pub datum: Option<Corner>,                // the corner holes are measured from; absent: bottom left (12 §2.8)
     pub door_loop: Option<Nm>,                // the loop across a door's hinge; absent: 300 mm (12-3d §9)
     pub fill_limit: Option<u8>,               // a duct's fill limit in percent; absent: 60 (12-3d §8.6)

@@ -243,7 +243,7 @@ pub struct HoleChoice {
 // Surface feature
 
 /// A hole a person added to a surface (doc 12 §2.2, rank 58, the layout file of its surface's space): by hand, or a
-/// cable's gland he placed (doc 12 §3.9). Every other hole is derived (doc 12-3d §10).
+/// cable's gland he placed (doc 12 §3.9). Every other hole is derived (doc 12 §10).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct SurfaceFeature {
     /// The record ID.
@@ -310,7 +310,7 @@ pub struct Carrier {
     /// Whether the carrier is bonded to PE (FR-LAY-058).
     #[serde(default, skip_serializing_if = "is_false")]
     pub pe_bond: bool,
-    /// Its fixing holes moved or left out (doc 12-3d §10.4).
+    /// Its fixing holes moved or left out (doc 12 §10.4).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hole_choices: Vec<HoleChoice>,
     /// Unknown members and plugin keys.
@@ -423,7 +423,7 @@ pub struct Placement {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<SurfacePt2S>")]
     pub label_at: Option<Pt2>,
-    /// The holes of its part moved or left out (doc 12-3d §10.4); an index the part no longer has is dropped by the
+    /// The holes of its part moved or left out (doc 12 §10.4); an index the part no longer has is dropped by the
     /// command that changes the part.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hole_choices: Vec<HoleChoice>,

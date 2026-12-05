@@ -173,7 +173,7 @@ impl SectionCx<'_, '_> {
                     && (rpath == "supply" || rpath.starts_with("supply."))
                     && self.cx.q.project().kind == ew_schema::ProjectKind::Schematic;
                 // The workshop's Rail fixing and Duct fixing show their members while unset, at their defaults:
-                // setting one sets the fixing (doc 12-3d §10.3).
+                // setting one sets the fixing (doc 12 §10.3).
                 let fixing = self.kind == "project"
                     && matches!(
                         rpath,
@@ -304,7 +304,7 @@ fn workshop_defaults(cx: &SheetCx<'_>, built: &mut [Built]) {
             "project/settings.workshop.device_labels",
             serde_json::to_value(ew_schema::DeviceLabels::default()),
         ),
-        // The holes (doc 12-3d §10.3, doc 12 §2.8): Fixing holes, Rail fixing, Duct fixing, Web between holes,
+        // The holes (doc 12 §10.3, doc 12 §2.8): Fixing holes, Rail fixing, Duct fixing, Web between holes,
         // Measured from.
         (
             "project/settings.workshop.fixing",

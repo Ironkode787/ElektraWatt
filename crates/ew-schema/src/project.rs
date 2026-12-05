@@ -468,7 +468,7 @@ pub struct WorkshopSettings {
     /// The columns of a label file with their headings (doc 13 §5.4); absent: the generic profile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label_profile: Option<ExportProfile>,
-    /// How a fixing hole in the mounting plate is made (doc 12-3d §10.3); absent: tapped.
+    /// How a fixing hole in the mounting plate is made (doc 12 §10.3); absent: tapped.
     #[serde(default, skip_serializing_if = "is_default")]
     pub fixing: FixingRule,
     /// How a rail is fixed; absent: M5, at most 300 mm apart, 25 mm from each end.
@@ -500,7 +500,7 @@ pub struct WorkshopSettings {
     pub extra: Extra,
 }
 
-/// How a fixing hole in the mounting plate is made ([`WorkshopSettings::fixing`], doc 12-3d §10.3).
+/// How a fixing hole in the mounting plate is made ([`WorkshopSettings::fixing`], doc 12 §10.3).
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[serde(remote = "Self")]
@@ -518,7 +518,7 @@ pub enum FixingRule {
     Unknown(Value),
 }
 
-/// How a rail or a duct is fixed ([`WorkshopSettings::rail_fixing`], doc 12-3d §10.3).
+/// How a rail or a duct is fixed ([`WorkshopSettings::rail_fixing`], doc 12 §10.3).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct CarrierFixing {
     /// The screw.

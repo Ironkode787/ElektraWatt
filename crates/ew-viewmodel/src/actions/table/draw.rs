@@ -828,7 +828,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_layout_choose_plate(),
         ),
     ),
-    // Add hole here… (doc 12-3d §10.6): a hole by hand on the panel page's surface, from its context menu.
+    // Add hole here… (doc 12 §10.6): a hole by hand on the panel page's surface, from its context menu.
     with_params(
         "x_mm?:mm, y_mm?:mm, kind?:text, size?:text, x?:text, y?:text, purpose?:text",
         with_icon(

@@ -111,7 +111,7 @@ pub const SETTABLE_WORKSHOP: &[&str] = &[
     "mark_jumpers",
     "device_labels",
     "label_profile",
-    // How the holes are made and measured (doc 12-3d §10.3, doc 12 §2.8; `hole_member`).
+    // How the holes are made and measured (doc 12 §10.3, doc 12 §2.8; `hole_member`).
     "fixing",
     "rail_fixing.screw",
     "rail_fixing.pitch",

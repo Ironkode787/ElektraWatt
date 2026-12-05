@@ -1151,7 +1151,7 @@ fn a_strips_own_end_cover_counts_in_its_width_on_the_rail() {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// EW-LAY-012 and EW-LAY-017: the holes of a surface (doc 12-3d §10.5)
+// EW-LAY-012 and EW-LAY-017: the holes of a surface (doc 12 §10.5)
 
 /// A hole by hand on the plate: `kind` and `hole` its stored form, at `(u, v)` mm.
 fn hole(fx: &mut Fx, n: u128, (u, v): (f64, f64), hole: Value) {

@@ -1404,7 +1404,7 @@ field-help-word-own = A field of the project's own: a value the title block prin
 field-help-project-own-new = Makes a field of the project's own: its name, whether it has one value for the whole project or one for each page, and its value now.
 choice-side-by-side = Side by side
 choice-one-above = One above
-# The cabinet's surfaces, their holes and cable glands (doc 12 §2.8, doc 12-3d §10).
+# The cabinet's surfaces, their holes and cable glands (doc 12 §2.8, doc 12 §10).
 choice-door = Door
 choice-m3 = M3
 choice-m4 = M4

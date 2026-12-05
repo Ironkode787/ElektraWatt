@@ -858,7 +858,7 @@ pub(super) fn layout_route(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     }
 }
 
-/// `project.settings.set` of a hole setting of the workshop (doc 12-3d §10.3, doc 12 §2.8): Fixing holes through or back
+/// `project.settings.set` of a hole setting of the workshop (doc 12 §10.3, doc 12 §2.8): Fixing holes through or back
 /// to tapped, a rail's or a duct's screw, pitch or distance from the ends, the web between holes or the corner holes are
 /// measured from (accepted; a fixing that moves holes resets the choices it no longer matches); refused: a web or a
 /// pitch of nothing, a corner of no name. After a commit no carrier's choice names a hole its fixing does not have.
