@@ -951,8 +951,8 @@ impl ShellModel {
         if all.is_empty() {
             return;
         }
-        // The row turns in one step; where a terminal of it cannot turn (its symbol's clamps do not face each other
-        // across it), each turns alone, so that one holds back no other. What turned is what the toast says.
+        // The row turns in one step; where a terminal of it cannot turn (Swap sides refuses it: no clamp on each side),
+        // each turns alone, so that one holds back no other. What turned is what the toast says.
         let turn: Vec<_> = if self.swap_folded(&all) {
             all
         } else {

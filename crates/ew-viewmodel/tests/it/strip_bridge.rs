@@ -1167,9 +1167,8 @@ fn a_terminal_turns_to_its_first_wire() {
     assert_eq!(sides(&s, &t1), flip(&before1), "the second wire turned nothing");
 }
 
-/// A terminal of the row drawn by a symbol that cannot turn (its clamps do not face each other across it) keeps the
-/// others from nothing (doc 08 §6.3): the terminal the first wire lands on still turns, the one that cannot stays, and
-/// the toast says only what happened.
+/// A row of two terminals drawn by two symbols, the second a contact's, whose clamps stand one above the other (doc 08
+/// §6.3): the terminal the first wire lands on turns, and the toast says only what happened.
 #[test]
 fn a_row_terminal_that_cannot_turn_holds_back_no_other() {
     let tmp = Tmp::new("turn-not-all");
@@ -1500,4 +1499,101 @@ fn a_block_of_three_levels_turns_to_its_first_wire_on_level_two() {
             .all(|c| c.function.to_string() != f || c.connections.is_empty()),
         "and the wire"
     );
+}
+
+/// A terminal drawn by a symbol of his own whose two clamps stand on one side of it (doc 08 §6.3): wired on both
+/// clamps, Swap sides leaves the drawing whole: every wire keeps its route and its end at the symbol's pin, and the
+/// pins draw each other's clamp, so the sides change places and nothing crosses the symbol.
+#[test]
+fn a_terminal_whose_clamps_stand_on_one_side_swaps_with_its_drawing_whole() {
+    let tmp = Tmp::new("swap-one-side");
+    let mut s = actual_size(&tmp, "102");
+    common::place_free_button(&mut s);
+    common::new_drawing(&mut s, "One-sided terminal");
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "symbol.what", "value": "ew.fn.terminal"}),
+    );
+    done(
+        &mut s,
+        "symbol.draw",
+        json!({"tool": "rectangle", "x": 0, "y": 0, "x2": 4, "y2": 8}),
+    );
+    for y in [0, 8] {
+        done(&mut s, "symbol.cp", json!({"x": 0, "y": y, "direction": "left"}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    let key = s.symbol_editor().expect("the drawing").draft.key.clone();
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "strip.new", json!({"letter": "X"}));
+    done(&mut s, "place.pick", json!({"symbol": key}));
+    let strip = (s.picker().expect("the strip chooser").catalogue.strips.iter())
+        .find(|st| st.next_designation == "1")
+        .expect("the new strip")
+        .id
+        .to_string();
+    done(&mut s, "ui.dismiss", json!({}));
+    let before: Vec<_> = tables(&s).reps.iter().map(|r| r.id).collect();
+    let at = free_row(&s, 1)[0];
+    place_terminal_at(&mut s, at, json!({"symbol": key, "strip": strip}));
+    let rep = (tables(&s).reps.iter())
+        .find(|r| !before.contains(&r.id))
+        .expect("the terminal")
+        .clone();
+    let f = function_of(&rep);
+    let clamp = |s: &ShellModel, i: usize| {
+        let mut v: Vec<_> = (tables(s).cps.iter())
+            .filter(|c| c.function.to_string() == f)
+            .cloned()
+            .collect();
+        v.sort_by_key(|c| c.at);
+        v[i].clone()
+    };
+    assert_eq!(clamp(&s, 0).at.0, clamp(&s, 1).at.0, "both clamps on one side");
+    // A wire from each clamp to the push button.
+    done(&mut s, "tool.wire", json!({}));
+    for (i, pin) in [(0, "-102S3:13"), (1, "-102S3:14")] {
+        let from = clamp(&s, i).at;
+        let to = (tables(&s).cps.iter())
+            .find(|c| c.label == pin)
+            .expect("the push button's CP")
+            .at;
+        cursor(&mut s, from);
+        done(&mut s, "canvas.activate", json!({}));
+        cursor(&mut s, to);
+        done(&mut s, "canvas.activate", json!({}));
+    }
+    done(&mut s, "tool.select", json!({}));
+    // Each clamp: (point, side, wires); and the wires' routes.
+    let ends = |s: &ShellModel| {
+        let t = tables(s);
+        let mut v: Vec<_> = (t.cps.iter())
+            .filter(|c| c.function.to_string() == f)
+            .map(|c| (c.at, c.side, c.connections.clone()))
+            .collect();
+        v.sort();
+        v
+    };
+    let routes = |s: &ShellModel| {
+        let mut v: Vec<_> = (tables(s).connections.iter())
+            .map(|c| (c.id, c.polyline.clone()))
+            .collect();
+        v.sort();
+        v
+    };
+    let (rest, drawn) = (ends(&s), routes(&s));
+    assert!(
+        rest.iter().all(|c| c.1.is_some() && c.2.len() == 1),
+        "both clamps with a side and wired: {rest:?}"
+    );
+    done(&mut s, "select.set", json!({"ids": [rep.id.to_string()]}));
+    done(&mut s, "terminal.swap_sides", json!({}));
+    let swapped: Vec<_> = rest
+        .iter()
+        .map(|(at, side, w)| (*at, side.map(|x| if x == "field" { "internal" } else { "field" }), w.clone()))
+        .collect();
+    assert_eq!(ends(&s), swapped, "the sides changed places, every wire at its pin");
+    assert_eq!(routes(&s), drawn, "no wire moved");
 }
