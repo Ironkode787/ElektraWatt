@@ -634,10 +634,17 @@ fn a_held_part_is_found_by_its_order_number_and_a_property_of_its_own() {
     };
     run(&mut s, &edit).expect("the part takes its order number and its property");
     let found = |s: &Session, text: &str| -> Vec<String> {
-        s.parts_find(text, ew_api::parts::PartScope::Project, None, ew_api::parts::Lacking::Off, None, 50)
-            .into_iter()
-            .map(|f| f.offer.part_number)
-            .collect()
+        s.parts_find(
+            text,
+            ew_api::parts::PartScope::Project,
+            None,
+            ew_api::parts::Lacking::Off,
+            None,
+            50,
+        )
+        .into_iter()
+        .map(|f| f.offer.part_number)
+        .collect()
     };
     assert_eq!(found(&s, "ORD-778899"), ["EW-GEN-TRM-1"], "by its order number");
     assert_eq!(found(&s, "grey-hx17"), ["EW-GEN-TRM-1"], "by its own property");

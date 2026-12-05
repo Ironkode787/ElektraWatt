@@ -739,7 +739,9 @@ fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
     assert!(
         body.contains(&format!("{} on page ", card.devices[0]))
             && body.contains("pin 13 becomes 23, pin 14 becomes 24")
-            && body.contains("another project that holds it keeps its copy until it is opened there and says Update"),
+            && body.contains(
+                "another project that holds it keeps its copy until it is opened there and says Update"
+            ),
         "{body}"
     );
     done(&mut s, "ui.dismiss", json!({}));

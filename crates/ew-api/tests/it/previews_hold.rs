@@ -517,10 +517,13 @@ fn rail_items_of(
     Id<ew_schema::Carrier>,
     Vec<ew_derive::layout::RailItem>,
 )> {
-    let (p, c) = q.table::<Placement>().iter().find_map(|(id, p)| match p.carrier {
-        ew_schema::CarrierRef::Carrier(c) if p.device == device => Some((id, c)),
-        _ => None,
-    })?;
+    let (p, c) = q
+        .table::<Placement>()
+        .iter()
+        .find_map(|(id, p)| match p.carrier {
+            ew_schema::CarrierRef::Carrier(c) if p.device == device => Some((id, c)),
+            _ => None,
+        })?;
     let items = ew_derive::layout::rail_items(q, c);
     let mine = *items.iter().find(|i| i.placement == Some(p))?;
     Some((mine, c, items))
@@ -912,7 +915,9 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
     );
     // The pins that take other names on the pages: each wire end that names another pin of its device after, as the
     // pin's names before and after and the wire, which stays connected; and the cross-references that follow.
-    let mut renamed: BTreeMap<Id<Device>, (BTreeSet<(String, String)>, BTreeSet<String>)> = BTreeMap::new();
+    /// A device's pins by their names before and after, and the numbers of the wires on them.
+    type Renamed = (BTreeSet<(String, String)>, BTreeSet<String>);
+    let mut renamed: BTreeMap<Id<Device>, Renamed> = BTreeMap::new();
     for (w, ends) in &before.ends {
         let Some(now) = after.ends.get(w) else {
             continue;

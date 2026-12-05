@@ -117,7 +117,10 @@ fn several_devices_show_the_technical_rows_they_share() {
     };
     let breakers = rows(&s, &[f1, other]);
     assert!(
-        matches!(value(&breakers, "rated_current"), RowValue::Varies { count: 2, .. }),
+        matches!(
+            value(&breakers, "rated_current"),
+            RowValue::Varies { count: 2, .. }
+        ),
         "{breakers:?}"
     );
     let mixed = rows(&s, &[f1, supply]);

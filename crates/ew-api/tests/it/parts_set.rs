@@ -284,7 +284,14 @@ fn a_table_of_parts_he_can_read_is_the_same_and_a_change_to_one_not_his_is_refus
             .expect(n)
     };
     let starter = s
-        .parts_find("EW-GEN-TRM-1", PartScope::All, None, ew_api::parts::Lacking::Off, None, 50)
+        .parts_find(
+            "EW-GEN-TRM-1",
+            PartScope::All,
+            None,
+            ew_api::parts::Lacking::Off,
+            None,
+            50,
+        )
         .into_iter()
         .find(|f| f.offer.part_number == "EW-GEN-TRM-1")
         .expect("the starter terminal");
@@ -389,7 +396,14 @@ fn save_refuses_a_set_my_parts_changed_under() {
     };
     assert_eq!(row(&set), SetStatus::Same);
     let (lib, item) = match s
-        .parts_find("FT-4", ew_api::parts::PartScope::Mine, None, ew_api::parts::Lacking::Off, None, 5)
+        .parts_find(
+            "FT-4",
+            ew_api::parts::PartScope::Mine,
+            None,
+            ew_api::parts::Lacking::Off,
+            None,
+            5,
+        )
         .into_iter()
         .find(|f| f.offer.part_number == "FT-4")
         .expect("in My parts")
