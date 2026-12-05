@@ -244,7 +244,7 @@ fn overlaps_a_box(cx: &ToolCx<'_>, pos: (i64, i64), outline: &[(i64, i64)]) -> b
 /// `pos` moved by whole grid steps so that the box `outline` at it stands inside the frame's drawing area `area` (page
 /// nm, [`super::ip::drawing_area`]); unmoved on a page without a frame grid. `Err` with the box's and the area's width
 /// and height (nm) when the box is wider or higher than the area.
-fn fit_in_area(
+pub(super) fn fit_in_area(
     area: Option<[i64; 4]>,
     grid: PageGridMap,
     pos: (i64, i64),

@@ -610,3 +610,39 @@ fn a_card_wider_than_a_row_is_placed_with_every_pin() {
         assert_eq!(laid_pins(&s, &before).1, pins, "{way}: every pin drawn again");
     }
 }
+
+/// Terminal… with a click past the frame (doc 08 §6.3, as a box placed by one click): the terminal of his own is moved
+/// inside the frame's drawing area by whole grid steps, every level's clamps on the page; before, it stood where the
+/// pointer was, past the frame.
+#[test]
+fn a_terminal_placed_past_the_frame_stands_inside_the_drawing_area() {
+    let tmp = Tmp::new("parts-placed-terminal-inside");
+    let mut s = project(&tmp);
+    let m = make(&mut s, "terminal", "EDGE-T", &[]);
+    assert!(m.levels > 0, "a terminal of levels");
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "page.create", "params": {
+            "number": 101, "title": "Control", "kind": "multi_line", "grid": {"num": 4_000_000, "den": 1},
+        }}),
+    );
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "strip.new", json!({"letter": "X"}));
+    let before = reps(&s);
+    // 800 mm right of the page's corner: past every frame of the program.
+    place(&mut s, "Terminal…", "EDGE-T", (200, 8), true).unwrap_or_else(|why| panic!("{why}"));
+    let area = ew_viewmodel::tools::ip::drawing_area(s.canvas().expect("a page").page()).expect("a frame");
+    let t = tables(&s);
+    let (laid, _) = laid_pins(&s, &before);
+    let cps: Vec<(i64, i64)> = (t.cps.iter())
+        .filter(|c| laid.contains(&c.rep.to_string()))
+        .map(|c| c.at)
+        .collect();
+    assert!(!cps.is_empty(), "the terminal's clamps on the page");
+    assert!(
+        cps.iter()
+            .all(|p| (area[0]..=area[2]).contains(&p.0) && (area[1]..=area[3]).contains(&p.1)),
+        "inside {area:?}: {cps:?}"
+    );
+}
