@@ -727,7 +727,9 @@ impl Session {
                     continue;
                 };
                 // A function whose FnDef the part still draws keeps its symbols.
-                if func.kind != ew_schema::FunctionKind::Normal || template.iter().any(|t| entry_def(t) == func.def) {
+                if func.kind != ew_schema::FunctionKind::Normal
+                    || template.iter().any(|t| entry_def(t) == func.def)
+                {
                     continue;
                 }
                 let main = func.role == ew_schema::FnRole::Main;
@@ -748,14 +750,17 @@ impl Session {
                 }
                 let def = entry_def(entry);
                 for r in q.idx().reps_of_function(f) {
-                    let Some((rep, page)) = q.reps().get(r).and_then(|r| Some((r, q.pages().get(r.page)?))) else {
+                    let Some((rep, page)) = q.reps().get(r).and_then(|r| Some((r, q.pages().get(r.page)?)))
+                    else {
                         continue;
                     };
                     let held = (q.symbols().iter()).map(|(_, s)| &**s);
                     if ew_commands::normalise::drawing_symbol(held, def, &rep.rep_type, page.grid).is_some() {
                         continue;
                     }
-                    if let Some(s) = ew_commands::normalise::drawing_symbol(&library, def, &rep.rep_type, page.grid) {
+                    if let Some(s) =
+                        ew_commands::normalise::drawing_symbol(&library, def, &rep.rep_type, page.grid)
+                    {
                         take(LibDocument::Symbol(s.clone()), &mut out);
                     }
                 }

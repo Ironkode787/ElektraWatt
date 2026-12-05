@@ -748,7 +748,11 @@ fn two_on_one_rail(fresh: &dyn Fn() -> Session) -> Audit {
             .expect("two breakers side by side")
     };
     for d in [f1, next] {
-        let uses = s.query().devices().get(d).map(|d| d.parts.iter().map(|u| u.part.copy.as_uuid()).collect::<Vec<_>>());
+        let uses = s
+            .query()
+            .devices()
+            .get(d)
+            .map(|d| d.parts.iter().map(|u| u.part.copy.as_uuid()).collect::<Vec<_>>());
         if uses == Some(vec![mcb1]) {
             continue;
         }
@@ -764,30 +768,38 @@ fn two_on_one_rail(fresh: &dyn Fn() -> Session) -> Audit {
         let q = s.query();
         let (one, c, items) = rail_items_of(&q, f1).expect("on a rail");
         let (two, ..) = rail_items_of(&q, next).expect("on the rail");
-        let length = ew_derive::layout::RailAxis::of(&q.table::<ew_schema::Carrier>().get(c).expect("its rail").path)
-            .expect("an axis")
-            .length;
-        let grow = |items: &[ew_derive::layout::RailItem], it: ew_derive::layout::RailItem, g: i128, limit: i128| {
-            let mine = *items.iter().find(|i| i.placement == it.placement).expect("on the rail");
-            let grown = ew_derive::layout::RailItem { s1: mine.s1 + g, ..mine };
-            let mut rest: Vec<_> = (items.iter())
-                .filter(|i| i.placement != it.placement && i.s0 >= mine.s0)
-                .copied()
-                .collect();
-            rest.sort_by_key(|i| (i.s0, i.s1, i.placement));
-            ew_derive::layout::cascade(grown, &rest, limit, true).map(|moves| {
-                let mut now = items.to_vec();
-                for i in &mut now {
-                    if i.placement == it.placement {
-                        *i = grown;
-                    } else if let Some((_, s0)) = moves.iter().find(|(p, _)| Some(*p) == i.placement) {
-                        i.s1 += s0 - i.s0;
-                        i.s0 = *s0;
+        let length =
+            ew_derive::layout::RailAxis::of(&q.table::<ew_schema::Carrier>().get(c).expect("its rail").path)
+                .expect("an axis")
+                .length;
+        let grow =
+            |items: &[ew_derive::layout::RailItem], it: ew_derive::layout::RailItem, g: i128, limit: i128| {
+                let mine = *items
+                    .iter()
+                    .find(|i| i.placement == it.placement)
+                    .expect("on the rail");
+                let grown = ew_derive::layout::RailItem {
+                    s1: mine.s1 + g,
+                    ..mine
+                };
+                let mut rest: Vec<_> = (items.iter())
+                    .filter(|i| i.placement != it.placement && i.s0 >= mine.s0)
+                    .copied()
+                    .collect();
+                rest.sort_by_key(|i| (i.s0, i.s1, i.placement));
+                ew_derive::layout::cascade(grown, &rest, limit, true).map(|moves| {
+                    let mut now = items.to_vec();
+                    for i in &mut now {
+                        if i.placement == it.placement {
+                            *i = grown;
+                        } else if let Some((_, s0)) = moves.iter().find(|(p, _)| Some(*p) == i.placement) {
+                            i.s1 += s0 - i.s0;
+                            i.s0 = *s0;
+                        }
                     }
-                }
-                now
-            })
-        };
+                    now
+                })
+            };
         (1..=length / 500_000)
             .map(|k| k * 500_000)
             .find(|g| {
@@ -807,7 +819,14 @@ fn two_on_one_rail(fresh: &dyn Fn() -> Session) -> Audit {
     embed(&mut s, vec![doc]);
     let pick = PartPick::Held(held(&s, "OWN-GROW"));
     let devices = [f1.as_uuid(), next.as_uuid()];
-    let mut a = audit_replace(&mut s, "two on one rail, room for one", &devices, mcb1, &pick, false);
+    let mut a = audit_replace(
+        &mut s,
+        "two on one rail, room for one",
+        &devices,
+        mcb1,
+        &pick,
+        false,
+    );
     let past = on_rail(&s, f1).is_some_and(|(_, length, end)| end > length);
     a.says("the two pass the rail's end", past, past);
     a
@@ -1064,7 +1083,11 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
             &wires,
         );
         a.says(
-            format!("{tag}: {} wires on them, {} without a number", said.wires.len() + said.unnumbered, said.unnumbered),
+            format!(
+                "{tag}: {} wires on them, {} without a number",
+                said.wires.len() + said.unnumbered,
+                said.unnumbered
+            ),
             said.wires.len() + said.unnumbered == every.len(),
             every.len(),
         );
@@ -1508,7 +1531,11 @@ fn audit_paste(s: &mut Session, case: &str, text: &str, folio: &str, at: [i64; 2
         };
         (receipt.created.iter())
             .filter(|k| k.0 == ew_schema::Kind::Connection)
-            .filter(|k| q.connections().get(k.1.cast()).is_some_and(|c| ours(&c.a) && ours(&c.b)))
+            .filter(|k| {
+                q.connections()
+                    .get(k.1.cast())
+                    .is_some_and(|c| ours(&c.a) && ours(&c.b))
+            })
             .count()
     };
     a.says(format!("{wires} wires"), laid == wires, laid);
@@ -1572,7 +1599,9 @@ fn a_paste_says_what_it_puts_down() {
     let page = common::first_page(&s);
     let button = |s: &mut Session, y: i64| -> Uuid {
         let library = common::library_part(s, "EW-GEN-PB-1");
-        let symbol = s.starter_symbol_copy("ew.iec.pushbutton-no@qet10").expect("a starter symbol");
+        let symbol = s
+            .starter_symbol_copy("ew.iec.pushbutton-no@qet10")
+            .expect("a starter symbol");
         let r = common::run_cmd(
             s,
             "device.place",
@@ -1603,7 +1632,13 @@ fn a_paste_says_what_it_puts_down() {
         anchor[1].as_i64().unwrap() + 20 * STEP - breaker_at[1],
     ];
     let wires_before = s.query().connections().len();
-    let mut a = audit_paste(&mut s, "a part of his own onto a wire of the page", &text, &folio, onto);
+    let mut a = audit_paste(
+        &mut s,
+        "a part of his own onto a wire of the page",
+        &text,
+        &folio,
+        onto,
+    );
     let cut = s.query().connections().len() - wires_before;
     a.says("the wire it lands on is cut at its pins", cut == 1, cut);
     audits.push(a);

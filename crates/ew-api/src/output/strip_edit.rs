@@ -878,7 +878,12 @@ fn insert(
     let names: Vec<String> = match designation {
         Some(d) => vec![d.to_owned()],
         None => (0..u64::from(count))
-            .map(|k| highest.saturating_add(1).saturating_add(k.saturating_mul(per)).to_string())
+            .map(|k| {
+                highest
+                    .saturating_add(1)
+                    .saturating_add(k.saturating_mul(per))
+                    .to_string()
+            })
             .collect(),
     };
     // The further levels of each block numbered on from its own number, else above the highest number in use.

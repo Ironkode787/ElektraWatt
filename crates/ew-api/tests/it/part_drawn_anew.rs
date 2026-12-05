@@ -143,8 +143,13 @@ fn a_device_drawn_anew_is_saved_and_opens_so() {
         store.state_dir = Some(tmp.0.join("state"));
         store
     };
-    let (mut s, _) = Session::open(&dir, store(), ew_api::SessionOptions::default(), ew_api::Recovery::Keep)
-        .expect("the copy opens");
+    let (mut s, _) = Session::open(
+        &dir,
+        store(),
+        ew_api::SessionOptions::default(),
+        ew_api::Recovery::Keep,
+    )
+    .expect("the copy opens");
     let target = PartTarget::Devices {
         devices: vec![s.resolve_reference("tag:-102F1").expect("-102F1")],
         mode: AssignMode::Replace {
@@ -159,8 +164,13 @@ fn a_device_drawn_anew_is_saved_and_opens_so() {
     assert_eq!(after.0, "ew.fn.mcb-3p");
     s.save().expect("saved");
     s.close();
-    let (s, _) = Session::open(&dir, store(), ew_api::SessionOptions::default(), ew_api::Recovery::Keep)
-        .expect("opens again");
+    let (s, _) = Session::open(
+        &dir,
+        store(),
+        ew_api::SessionOptions::default(),
+        ew_api::Recovery::Keep,
+    )
+    .expect("opens again");
     assert_eq!(drawn(&s), after, "opened as saved");
 }
 
@@ -201,7 +211,10 @@ fn sample_with_overview_symbols(root: &std::path::Path) -> (Session, Uuid) {
         libraries: Some(tiers),
         ..ew_api::SessionOptions::default()
     };
-    (Session::from_records(project, records, copies, options).expect("the sample"), lib)
+    (
+        Session::from_records(project, records, copies, options).expect("the sample"),
+        lib,
+    )
 }
 
 /// -102F1 drawn besides with the starter's 1-pole symbol of the 4 mm grid on a page of that grid, and with his own
@@ -227,7 +240,10 @@ fn a_device_drawn_on_another_grid_and_as_an_overview_follows_its_part_on_each() 
         r.outcome.primary.expect("the page").1.as_uuid()
     };
     // On a page of the 4 mm grid, with the starter's 1-pole symbol of that grid.
-    let mm4 = page(&mut s, json!({"after": after.to_string(), "grid": {"num": 4_000_000, "den": 1}}));
+    let mm4 = page(
+        &mut s,
+        json!({"after": after.to_string(), "grid": {"num": 4_000_000, "den": 1}}),
+    );
     let embed = s.starter_embed("ew.iec.mcb-1p").expect("the 4 mm symbol");
     common::run_cmd(&mut s, "library.embed", embed);
     let symbol_of = |s: &Session, key: &str| -> Uuid {
@@ -311,7 +327,12 @@ fn an_update_of_a_second_part_that_shares_the_definition_leaves_the_device_as_it
     next["version"] = json!("9.0.0");
     next["function_template"] = serde_json::to_value(&three.function_template).expect("JSON");
     next["cp_pattern"] = serde_json::to_value(&three.cp_pattern).expect("JSON");
-    for (i, cp) in next["cp_pattern"].as_array_mut().expect("pins").iter_mut().enumerate() {
+    for (i, cp) in next["cp_pattern"]
+        .as_array_mut()
+        .expect("pins")
+        .iter_mut()
+        .enumerate()
+    {
         cp["designation"] = json!(format!("L{}", i + 1));
     }
     let parsed = ew_schema::LibDocument::from_value(next.clone()).expect("a part document");
