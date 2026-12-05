@@ -229,12 +229,12 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `layout.feature_add` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_feature_add` `crates/ew-viewmodel/src/shell/features.rs` | `action-layout-feature-add`, `command-layout-feature-add` |
 | `layout.glands_place` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_glands_place` `crates/ew-viewmodel/src/shell/features.rs` | `action-layout-glands-place` |
 | `layout.surface_page` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_surface_page` `crates/ew-viewmodel/src/shell/surfaces.rs` | `action-layout-surface-page` |
-| `tool.rail_draw` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_tool_rail_draw` `crates/ew-viewmodel/src/shell/layout.rs` | `action-tool-rail-draw` |
-| `tool.duct_draw` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_tool_duct_draw` `crates/ew-viewmodel/src/shell/layout.rs` | `action-tool-duct-draw` |
-| `layout.auto_fill_rail` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_auto_fill_rail` `crates/ew-viewmodel/src/shell/layout.rs` | `action-layout-auto-fill-rail`, `refusal-layout-auto-fill-rail` |
-| `layout.locate_devices` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_locate_devices` `crates/ew-viewmodel/src/shell/layout.rs` | `action-layout-locate-devices` |
-| `layout.draw_options` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_draw_options` `crates/ew-viewmodel/src/shell/layout.rs` | `action-layout-draw-options` |
-| `layout.enclosure_new` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_enclosure_new` `crates/ew-viewmodel/src/shell/layout.rs` | `action-layout-enclosure-new` |
+| `tool.rail_draw` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_tool_rail_draw` `crates/ew-viewmodel/src/shell/layout/setup.rs` | `action-tool-rail-draw` |
+| `tool.duct_draw` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_tool_duct_draw` `crates/ew-viewmodel/src/shell/layout/setup.rs` | `action-tool-duct-draw` |
+| `layout.auto_fill_rail` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_auto_fill_rail` `crates/ew-viewmodel/src/shell/layout/setup.rs` | `action-layout-auto-fill-rail`, `refusal-layout-auto-fill-rail` |
+| `layout.locate_devices` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_locate_devices` `crates/ew-viewmodel/src/shell/layout/setup.rs` | `action-layout-locate-devices` |
+| `layout.draw_options` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_draw_options` `crates/ew-viewmodel/src/shell/layout/setup.rs` | `action-layout-draw-options` |
+| `layout.enclosure_new` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_enclosure_new` `crates/ew-viewmodel/src/shell/layout/setup.rs` | `action-layout-enclosure-new` |
 | `tool.connect_on_move` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_tool_connect_on_move` `crates/ew-viewmodel/src/shell.rs` | `action-tool-connect-on-move` |
 | `layout.route` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_route` `crates/ew-viewmodel/src/shell/wiring.rs` | `action-layout-route`, `command-layout-route`, `hud-layout-route-next`, `tooltip-layout-route` |
 | `layout.route_card` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_route_card` `crates/ew-viewmodel/src/shell/cabinet.rs` | `action-layout-route-card` |

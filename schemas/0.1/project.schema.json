@@ -58,7 +58,7 @@
     },
     "CarrierFixing": {
       "additionalProperties": true,
-      "description": "How a rail or a duct is fixed ([`WorkshopSettings::rail_fixing`], doc 12-3d §10.3).",
+      "description": "How a rail or a duct is fixed ([`WorkshopSettings::rail_fixing`], doc 12 §10.3).",
       "properties": {
         "from_end": {
           "$ref": "#/$defs/Nm",
@@ -290,7 +290,7 @@
       ]
     },
     "FixingRule": {
-      "description": "How a fixing hole in the mounting plate is made ([`WorkshopSettings::fixing`], doc 12-3d §10.3).",
+      "description": "How a fixing hole in the mounting plate is made ([`WorkshopSettings::fixing`], doc 12 §10.3).",
       "oneOf": [
         {
           "const": "tapped",
@@ -1501,7 +1501,7 @@
         },
         "fixing": {
           "$ref": "#/$defs/FixingRule",
-          "description": "How a fixing hole in the mounting plate is made (doc 12-3d §10.3); absent: tapped."
+          "description": "How a fixing hole in the mounting plate is made (doc 12 §10.3); absent: tapped."
         },
         "label_profile": {
           "anyOf": [

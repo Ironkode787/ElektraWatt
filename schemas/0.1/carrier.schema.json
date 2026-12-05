@@ -493,7 +493,7 @@
       "type": "integer"
     },
     "hole_choices": {
-      "description": "Its fixing holes moved or left out (doc 12-3d §10.4).",
+      "description": "Its fixing holes moved or left out (doc 12 §10.4).",
       "items": {
         "$ref": "#/$defs/HoleChoice"
       },

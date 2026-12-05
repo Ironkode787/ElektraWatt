@@ -458,7 +458,7 @@
       "description": "One function placed on its own (a door handle); absent: the whole device (delete policy cascade)."
     },
     "hole_choices": {
-      "description": "The holes of its part moved or left out (doc 12-3d §10.4); an index the part no longer has is dropped by the\ncommand that changes the part.",
+      "description": "The holes of its part moved or left out (doc 12 §10.4); an index the part no longer has is dropped by the\ncommand that changes the part.",
       "items": {
         "$ref": "#/$defs/HoleChoice"
       },

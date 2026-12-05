@@ -254,7 +254,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": true,
-  "description": "A hole a person added to a surface (doc 12 §2.2, rank 58, the layout file of its surface's space): by hand, or a\ncable's gland he placed (doc 12 §3.9). Every other hole is derived (doc 12-3d §10).",
+  "description": "A hole a person added to a surface (doc 12 §2.2, rank 58, the layout file of its surface's space): by hand, or a\ncable's gland he placed (doc 12 §3.9). Every other hole is derived (doc 12 §10).",
   "properties": {
     "$k": {
       "const": "surface_feature",
