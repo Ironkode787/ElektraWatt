@@ -3,9 +3,10 @@
 
 //! A device whose part is replaced by one drawn otherwise is drawn as its new part draws it (doc 07 §5.11, the
 //! normaliser `part_functions`): the sample's 1-pole breaker -102F1 given the 3-pole EW-GEN-MCB-3 by the part
-//! dialog's `part.assign` and by `fields.set` of its parts (Properties, a script) takes the 3-pole definition and
-//! symbol, its two wires stay on pins 1 and 2, in one undo step; given a part whose definition no symbol of the project
-//! draws, it stays as it was and the step says why.
+//! dialog's `part.assign` and by `fields.set` of its parts (Properties, a script), or keeping its part EW-GEN-MCB-1
+//! updated to a version drawn as a 3-pole one (Update library), takes the 3-pole definition and symbol, its two wires
+//! stay on pins 1 and 2, in one undo step; given a part whose definition no symbol of the project draws, it stays as it
+//! was and the step says why.
 
 use ew_api::{AnyCommand, AssignMode, PartPick, PartTarget, Session};
 use ew_ids::{Id, Uuid};
@@ -68,7 +69,7 @@ fn a_part_drawn_otherwise_draws_its_device_anew_by_every_path() {
     let before = drawn(&common::sample());
     assert_eq!(before.0, "ew.fn.mcb-1p");
     type Path<'a> = (&'a str, &'a dyn Fn(&Session) -> AnyCommand);
-    let paths: [Path<'_>; 2] = [
+    let paths: [Path<'_>; 3] = [
         ("the part dialog", &|s: &Session| {
             let target = PartTarget::Devices {
                 devices: vec![s.resolve_reference("tag:-102F1").expect("-102F1")],
@@ -84,11 +85,34 @@ fn a_part_drawn_otherwise_draws_its_device_anew_by_every_path() {
             params: json!({"kind": "device", "targets": [s.resolve_reference("tag:-102F1").expect("-102F1").to_string()],
                 "path": "parts", "value": [{"part": {"copy": held(s, "EW-GEN-MCB-3").to_string()}, "qty": "1"}]}),
         }),
+        ("its part updated", &|s: &Session| {
+            let q = s.query();
+            let part = |n: &str| {
+                (q.parts().iter())
+                    .find(|(_, c)| c.item.part_number.as_str() == n)
+                    .map(|(_, c)| (**c).clone())
+                    .expect(n)
+            };
+            let three = part("EW-GEN-MCB-3").item;
+            let mut next = part("EW-GEN-MCB-1");
+            next.version = "9.0.0".to_owned();
+            next.item.function_template = three.function_template;
+            next.item.cp_pattern = three.cp_pattern;
+            let hash = ew_format::library_copy_hash(&ew_schema::LibDocument::Part(next.clone())).unwrap();
+            next.sha256 = ew_schema::Sha256(hash);
+            let doc = ew_schema::LibDocument::Part(next);
+            drop(q);
+            s.update_from_documents(&[doc], &[]).expect("the update plan").command
+        }),
     ];
     for (path, cmd) in paths {
         let mut s = common::sample();
         let cmd = cmd(&s);
-        s.execute(&cmd).unwrap_or_else(|e| panic!("{path}: {e}"));
+        match s.execute(&cmd) {
+            Err(ew_api::CmdError::NeedsPreview { .. }) => s.preview(&cmd).and_then(|p| s.commit(p)),
+            other => other,
+        }
+        .unwrap_or_else(|e| panic!("{path}: {e}"));
         let (def, symbols, ends) = drawn(&s);
         assert_eq!(def, "ew.fn.mcb-3p", "{path}: the function follows the part");
         assert!(

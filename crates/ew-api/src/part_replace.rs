@@ -180,6 +180,25 @@ impl Session {
         })
     }
 
+    /// What each of `devices` is drawn as before (`q`) and after the change `preview` makes (`after`), where it differs
+    /// ([`Session::drawn_change`]), and the command's notices that say why one is still drawn as before.
+    pub(crate) fn drawn_changes(
+        &self,
+        q: &ew_derive::Q,
+        after: &ew_derive::Q,
+        preview: &ew_commands::Preview,
+        devices: &[Id<Device>],
+    ) -> (Vec<(Id<Device>, DrawnChange)>, Vec<crate::Text>) {
+        let drawn = (devices.iter())
+            .filter_map(|d| self.drawn_change(q, after, *d).map(|c| (*d, c)))
+            .collect();
+        let kept = (preview.outcome().notices.iter())
+            .filter(|n| n.key().starts_with("notice-part-drawing-kept"))
+            .cloned()
+            .collect();
+        (drawn, kept)
+    }
+
     /// What `device` is drawn as before (`q`) and after a change of its part (`after`), where it differs: its main
     /// function's definition in words, as the pages draw it after the change, else, where the pages still draw it as
     /// before, what its new part draws it as ([`Session::drawn_as`]); `None` where both draw it alike.

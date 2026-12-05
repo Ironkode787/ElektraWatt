@@ -1,16 +1,19 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Normaliser `part_functions` (doc 07 §5.11): a device whose part is replaced by one drawn otherwise is drawn as its
-//! new part draws it, whichever command replaced the part (`part.assign`, `fields.set` of `parts`), in the same step.
+//! Normaliser `part_functions` (doc 07 §5.11): a device is drawn as its part draws it, whichever way the part came to
+//! be drawn otherwise, in the same step: its part replaced by one drawn otherwise (`part.assign`, `fields.set` of
+//! `parts`, a Save that forks the part), or the copy it uses changed to draw otherwise (`library.update`, Save of a
+//! part in Parts, `part.edit_copy`).
 //!
-//! - **Trigger.** A device of the transaction whose `parts` differ from the base snapshot where one part copy left and
-//!   one joined (a replacement, as `part_placements` reads it), the joined one with a function template, and which has
-//!   no valve part (N-FL-1 `valve_functions` makes a valve's functions follow its part).
-//! - **Which functions.** Each normal function of the device that followed an entry of the copy that left in the base
-//!   snapshot (`template_entry_of`) and that no part use of the device follows now: the main function follows the
-//!   joined part's main entry, another one the entry at its own index where that entry is no main entry. A function the
-//!   joined part has no such entry for, or whose entry is a black box, stays as it is.
+//! - **Trigger.** (a) A device of the transaction whose `parts` differ from the base snapshot where one part copy left
+//!   and one joined (a replacement, as `part_placements` reads it); (b) a part copy of the transaction whose function
+//!   template differs from the base snapshot, for each device that uses it. In both the new part has a function
+//!   template, and the device has no valve part (N-FL-1 `valve_functions` makes a valve's functions follow its part).
+//! - **Which functions.** Each normal function of the device that followed an entry of the old part in the base
+//!   snapshot (`template_entry_of`) and that no part use of the device follows now: the main function follows the new
+//!   part's main entry, another one the entry at its own index where that entry is no main entry. A function the new
+//!   part has no such entry for, or whose entry is a black box, stays as it is.
 //! - **Effect.** The function takes the entry's FnDef and index (`def`, `template_entry`). Its CPs are matched by their
 //!   designation (ASCII case-insensitive) with the CPs the entry gives it (`TemplateFn::function_cps`), and what is
 //!   attached at a CP (connections, potential definitions, bonds, channel bindings) follows it to its new index
@@ -19,12 +22,15 @@
 //!   FnDef with the representation's type on its page's grid (the first by key, then by ID), variant 0, no pin map,
 //!   and the text overrides of the slots the new symbol still has; the wires at a CP the new drawing moves follow it
 //!   (`follow_moved_cps`).
-//! - **Kept, with a notice** that says why the device is still drawn as before: a function with something attached at
-//!   a pin whose designation the new part lacks (the part dialog offers such a part as one that cannot stand there,
-//!   doc 07 §4.3); a function with a representation no held symbol can draw, or one that draws several functions.
-//! - **Refused**, as `library.update` refuses it: where the joined part follows the function with the same FnDef, its
-//!   CPs follow the part by the CP derivation alone, so something attached at a pin the new part lacks would be left
-//!   on no pin.
+//! - **Kept, with a notice** that says why the device is still drawn as before: a replaced part's function with
+//!   something attached at a pin whose designation the new part lacks (the part dialog offers such a part as one that
+//!   cannot stand there, doc 07 §4.3); a function with a representation no held symbol can draw, or one that draws
+//!   several functions.
+//! - **Refused**: a changed copy whose new drawing lacks a pin with something attached, in the words of
+//!   `library.update` (an update is one step over every device that uses the copy; `library.update` and
+//!   `part.edit_copy` refuse it already, by [`lacking`], before anything moves); a replacement by a part that follows
+//!   the function with the same FnDef, whose CPs then follow the part by the CP derivation alone, so that something
+//!   attached at a pin the new part lacks would be left on no pin.
 //!
 //! Idempotent: a function that followed follows an entry of a part use of its device, so it is not taken again.
 
@@ -57,6 +63,7 @@ impl Normaliser for PartFunctions {
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
         let mut changed = false;
+        // (a) A part replaced by another.
         for key in tx.changed_of(Kind::Device) {
             let Some(dev) = tx.get::<Device>(key.1.cast()) else {
                 continue;
@@ -77,20 +84,65 @@ impl Normaliser for PartFunctions {
             else {
                 continue;
             };
-            if new.item.function_template.is_empty()
-                || crate::normalise::valve_functions::valve_part(tx, &dev).is_some()
-            {
+            changed |= follow_device(tx, &dev, Change::Replaced(&old, &new))?;
+        }
+        // (b) A part copy that draws otherwise now.
+        for key in tx.changed_of(Kind::Part) {
+            let Some(new) = tx.get::<LibCopy<Part>>(key.1.cast()) else {
+                continue;
+            };
+            let Some(old) = tx.base_row(&key).and_then(|r| r.get::<LibCopy<Part>>().cloned()) else {
+                continue;
+            };
+            if old.item.function_template == new.item.function_template {
                 continue;
             }
-            let mut functions = tx.functions_of_device(dev.id);
-            functions.sort();
-            let mut taken: BTreeSet<usize> = BTreeSet::new();
-            for f in functions {
-                changed |= follow(tx, &dev, f, (&old, &new), &mut taken)?;
+            let mut users: Vec<Arc<Device>> = tx
+                .iter::<Device>()
+                .into_iter()
+                .filter(|d| d.parts.iter().any(|u| u.part.copy == new.id))
+                .collect();
+            users.sort_by_key(|d| d.id);
+            for dev in users {
+                changed |= follow_device(tx, &dev, Change::Updated(&old.item, &new))?;
             }
         }
         Ok(changed)
     }
+}
+
+/// How a device's part came to be drawn otherwise: replaced (the copy that left, the one that joined), or its copy
+/// changed (its item in the base snapshot, the copy now).
+#[derive(Clone, Copy)]
+enum Change<'a> {
+    Replaced(&'a LibCopy<Part>, &'a LibCopy<Part>),
+    Updated(&'a Part, &'a LibCopy<Part>),
+}
+
+impl Change<'_> {
+    /// The part the device uses now.
+    fn new(&self) -> &LibCopy<Part> {
+        match self {
+            Change::Replaced(_, new) | Change::Updated(_, new) => new,
+        }
+    }
+}
+
+/// The functions of `dev` made to follow `change`; whether one changed.
+fn follow_device(tx: &mut TxBuilder<'_>, dev: &Device, change: Change<'_>) -> Result<bool, CmdError> {
+    if change.new().item.function_template.is_empty()
+        || crate::normalise::valve_functions::valve_part(tx, dev).is_some()
+    {
+        return Ok(false);
+    }
+    let mut functions = tx.functions_of_device(dev.id);
+    functions.sort();
+    let mut taken: BTreeSet<usize> = BTreeSet::new();
+    let mut changed = false;
+    for f in functions {
+        changed |= follow(tx, dev, f, change, &mut taken)?;
+    }
+    Ok(changed)
 }
 
 /// The FnDef copy a template entry names.
@@ -98,17 +150,28 @@ fn entry_def(t: &TemplateFn) -> Id<FnDef> {
     ew_ids::v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid())
 }
 
-/// The entry of `func` (a function of `dev`) among the part uses `parts`, as the CP derivation reads it.
-fn followed(tx: &TxBuilder<'_>, parts: &[ew_schema::PartUse], func: &Function) -> Option<(Id<Part>, usize)> {
+/// The entry of `func` among the part uses `parts`, as the CP derivation reads it, with the copy `instead` read as the
+/// part it was (a copy the transaction changed, read as in the base snapshot).
+fn followed(
+    tx: &TxBuilder<'_>,
+    parts: &[ew_schema::PartUse],
+    func: &Function,
+    instead: Option<(Id<Part>, &Part)>,
+) -> Option<(Id<Part>, usize)> {
     let held: Vec<(Id<Part>, Arc<LibCopy<Part>>)> = parts
         .iter()
         .filter_map(|u| tx.get::<LibCopy<Part>>(u.part.copy).map(|c| (u.part.copy, c)))
         .collect();
-    template_entry_of(
-        held.iter().map(|(id, c)| (*id, &c.item)),
-        func.template_entry,
-        |t| entry_def(t) == func.def,
-    )
+    let item = |id: Id<Part>, c: &'_ Arc<LibCopy<Part>>| -> Part {
+        match instead {
+            Some((i, p)) if i == id => p.clone(),
+            _ => c.item.clone(),
+        }
+    };
+    let items: Vec<(Id<Part>, Part)> = held.iter().map(|(id, c)| (*id, item(*id, c))).collect();
+    template_entry_of(items.iter().map(|(id, p)| (*id, p)), func.template_entry, |t| {
+        entry_def(t) == func.def
+    })
     .map(|(id, _, n)| (id, n))
 }
 
@@ -117,13 +180,88 @@ fn fold(s: &str) -> String {
     s.to_ascii_lowercase()
 }
 
-/// Function `f` of `dev` made to follow the joined part `new` where it followed the part `old` that left; whether it
-/// changed. `taken` holds the entries of `new` other functions of the device follow already.
+/// The entry a function follows once its part draws otherwise ([`follow`]): the main one for the main function, else
+/// the entry at its own index (`template_entry` in the base snapshot) where that entry is no main entry.
+fn entry_for(template: &[TemplateFn], main: bool, at: Option<u16>) -> Option<usize> {
+    if main {
+        template
+            .iter()
+            .position(|t| t.main)
+            .or((!template.is_empty()).then_some(0))
+    } else {
+        at.map(usize::from)
+            .filter(|i| template.get(*i).is_some_and(|t| !t.main))
+    }
+}
+
+/// The CPs of a function following entry `n` of part `new` with the FnDef copy `def`, each with its designation (the
+/// pattern entry's, else the FnDef's where the entry draws no pattern).
+fn entry_cps(new: &Part, n: usize, def: &FnDef) -> Vec<(u16, String)> {
+    let pattern: Vec<u16> = new.cp_pattern.iter().map(|c| c.idx).collect();
+    let def_cps: Vec<u16> = def.cps.iter().map(|c| c.idx).collect();
+    let cps: Vec<(u16, String)> = new.function_template[n]
+        .function_cps(&pattern, &def_cps)
+        .into_iter()
+        .filter_map(|t| {
+            let d = new.cp_pattern.iter().find(|c| c.idx == t.pattern)?;
+            Some((t.idx, d.designation.as_str().to_owned()))
+        })
+        .collect();
+    if cps.is_empty() {
+        def.cps
+            .iter()
+            .map(|c| (c.idx, c.designation.as_str().to_owned()))
+            .collect()
+    } else {
+        cps
+    }
+}
+
+/// The pins of function `f` with something attached that the new version `new` of its part copy would leave without a
+/// pin where the function follows it drawn otherwise: each CP index with what is attached, in words. `None` where the
+/// function would not follow (an entry it follows still names its FnDef, or none it would take, a black box, a
+/// FnDef the project lacks). `library.update` and `part.edit_copy` refuse such a pin before anything moves, as this
+/// normaliser would.
+pub(crate) fn lacking(
+    tx: &TxBuilder<'_>,
+    f: Id<Function>,
+    new: &Part,
+) -> Option<Vec<(u16, Vec<ew_l10n::Text>)>> {
+    let func = tx.get::<Function>(f)?;
+    if func.kind != FunctionKind::Normal || new.function_template.iter().any(|t| entry_def(t) == func.def) {
+        return None;
+    }
+    let n = entry_for(
+        &new.function_template,
+        func.role == FnRole::Main,
+        func.template_entry,
+    )?;
+    let def = tx.get::<LibCopy<FnDef>>(entry_def(&new.function_template[n]))?;
+    if def.item.contact_kind == ContactKind::BlackBox {
+        return None;
+    }
+    let after = entry_cps(new, n, &def.item);
+    let q = ew_derive::Q::new(tx.base_model());
+    let before: Vec<(u16, String)> = (q.get::<ew_derive::FunctionCps>(f).iter())
+        .map(|c| (c.idx, c.designation.to_string()))
+        .collect();
+    Some(
+        before
+            .into_iter()
+            .filter(|(_, d)| !after.iter().any(|(_, a)| fold(a) == fold(d)))
+            .map(|(idx, _)| (idx, attached(tx, f, idx)))
+            .filter(|(_, what)| !what.is_empty())
+            .collect(),
+    )
+}
+
+/// Function `f` of `dev` made to follow its part drawn otherwise (`change`); whether it changed. `taken` holds the
+/// entries of the new part other functions of the device follow already.
 fn follow(
     tx: &mut TxBuilder<'_>,
     dev: &Device,
     f: Id<Function>,
-    (old, new): (&LibCopy<Part>, &LibCopy<Part>),
+    change: Change<'_>,
     taken: &mut BTreeSet<usize>,
 ) -> Result<bool, CmdError> {
     let Some(func) = tx.get::<Function>(f) else {
@@ -139,26 +277,26 @@ fn follow(
         .base_row(&(Kind::Device, dev.id.cast()))
         .and_then(|r| r.get::<Device>().map(|d| d.parts.clone()))
         .unwrap_or_default();
-    if func.kind != FunctionKind::Normal || followed(tx, &base_parts, &base).map(|(p, _)| p) != Some(old.id) {
+    let new = change.new();
+    // It followed the old part in the base snapshot.
+    let (was, instead) = match change {
+        Change::Replaced(old, _) => (old.id, None),
+        Change::Updated(old, new) => (new.id, Some((new.id, old))),
+    };
+    if func.kind != FunctionKind::Normal
+        || followed(tx, &base_parts, &base, instead).map(|(p, _)| p) != Some(was)
+    {
         return Ok(false);
     }
-    // The entry it follows now: the joined part's entry of its FnDef where it has one (its pins are checked below),
-    // else the main one for the main function, else the entry at its own index.
+    // The entry it follows now: the new part's entry of its FnDef where it has one (a replacement's pins are checked
+    // below; an update moved them already), else the entry it takes.
     let template = &new.item.function_template;
-    let (n, same) = match followed(tx, &dev.parts, &func) {
-        Some((p, n)) if p == new.id => (Some(n), true),
-        Some(_) => return Ok(false),
-        None if func.role == FnRole::Main => (
-            template
-                .iter()
-                .position(|t| t.main)
-                .or((!template.is_empty()).then_some(0)),
-            false,
-        ),
-        None => (
-            base.template_entry
-                .map(usize::from)
-                .filter(|i| template.get(*i).is_some_and(|t| !t.main)),
+    let (n, same) = match (followed(tx, &dev.parts, &func, None), change) {
+        (Some(_), Change::Updated(..)) => return Ok(false),
+        (Some((p, n)), _) if p == new.id => (Some(n), true),
+        (Some(_), _) => return Ok(false),
+        (None, _) => (
+            entry_for(template, func.role == FnRole::Main, base.template_entry),
             false,
         ),
     };
@@ -182,24 +320,7 @@ fn follow(
             .map(|c| (c.idx, c.designation.to_string()))
             .collect()
     };
-    let pattern: Vec<u16> = new.item.cp_pattern.iter().map(|c| c.idx).collect();
-    let def_cps: Vec<u16> = def_copy.item.cps.iter().map(|c| c.idx).collect();
-    let mut after: Vec<(u16, String)> = entry
-        .function_cps(&pattern, &def_cps)
-        .into_iter()
-        .filter_map(|t| {
-            let d = new.item.cp_pattern.iter().find(|c| c.idx == t.pattern)?;
-            Some((t.idx, d.designation.as_str().to_owned()))
-        })
-        .collect();
-    if after.is_empty() {
-        after = def_copy
-            .item
-            .cps
-            .iter()
-            .map(|c| (c.idx, c.designation.as_str().to_owned()))
-            .collect();
-    }
+    let after = entry_cps(&new.item, n, &def_copy.item);
     let mut remap: BTreeMap<(Id<Function>, u16), u16> = BTreeMap::new();
     let mut kept: BTreeMap<u16, u16> = BTreeMap::new();
     for (idx, designation) in &before {
@@ -222,6 +343,11 @@ fn follow(
                 // is refused, as `library.update` refuses it; with another the function stays as it was.
                 if let Some(what) = attached(tx, f, *idx).into_iter().next() {
                     let number = new.item.part_number.as_str();
+                    if let Change::Updated(..) = change {
+                        let pin: ew_l10n::TextArg =
+                            text!("refusal-library-update-blocked-pin", words::cp(tx, f, *idx), what).into();
+                        return tx.reject(text!("refusal-library-update-blocked", words::list(vec![pin])));
+                    }
                     if same {
                         return tx.reject(text!(
                             "refusal-assign-pin-wired",

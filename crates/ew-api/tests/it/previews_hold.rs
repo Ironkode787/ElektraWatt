@@ -681,6 +681,8 @@ struct PartChange {
     asks_first: bool,
     refused: bool,
     derived: Option<ew_commands::DerivedDiff>,
+    /// The devices it says are drawn otherwise, and whether anew (else still as before).
+    drawn: Vec<(Id<Device>, bool)>,
 }
 
 /// The [`PartChange`] of an update plan or a correction's plan (`UpdatePlan`, `PartEditPlan`: the same members),
@@ -699,6 +701,7 @@ macro_rules! part_change {
             asks_first: p.asks_first(),
             refused: p.refused.is_some(),
             derived: $derived,
+            drawn: p.drawn.iter().map(|(d, c)| (*d, c.anew)).collect(),
         }
     }};
 }
@@ -745,6 +748,18 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
         others.is_empty(),
         &others,
     );
+    // The devices it draws anew, by the definition their main function takes and the symbols that draw it.
+    for (d, (was, _)) in &before.drawn {
+        let Some((is, symbols)) = after.drawn.get(d) else {
+            continue;
+        };
+        let said = plan.drawn.iter().find(|(x, _)| x == d).map(|(_, anew)| *anew);
+        a.says(
+            format!("{} drawn anew: {said:?}", before.tags[d]),
+            (was != is) == (said == Some(true)) && (was == is || symbols.iter().all(|s| s == is)),
+            (was != is, symbols.len()),
+        );
+    }
     // The boxes it draws anew.
     let boxed: BTreeSet<Id<Device>> = (before.reps.iter())
         .filter(|(id, (_, look))| {
@@ -859,18 +874,31 @@ fn saving_or_updating_a_part_says_what_follows() {
         d["function_template"] = mcb3.0.clone();
         d["cp_pattern"] = mcb3.1.clone();
     };
+    // Drawn otherwise, its pins named anew: pins 1 and 2, where the wires are, are no more.
+    let drawn_renamed = |d: &mut Value| {
+        drawn(d);
+        for (i, cp) in d["cp_pattern"].as_array_mut().expect("pins").iter_mut().enumerate() {
+            cp["designation"] = json!(format!("L{}", i + 1));
+        }
+    };
     type Edit<'a> = (&'a str, &'a str, &'a dyn Fn(&mut Value));
-    let updates: [Edit<'_>; 4] = [
+    let updates: [Edit<'_>; 5] = [
         ("another rating", "EW-GEN-MCB-1", &rating),
         ("pins renamed under wires", "EW-GEN-MCB-1", &renamed),
         ("a wired pin taken away", "EW-GEN-MCB-1", &taken),
-        ("drawn otherwise", "EW-GEN-MCB-1", &drawn),
+        ("drawn otherwise, wired on pins it has", "EW-GEN-MCB-1", &drawn),
+        ("drawn otherwise, wired on pins it lacks", "EW-GEN-MCB-1", &drawn_renamed),
     ];
     for (case, number, edit) in updates {
         let mut s = common::sample();
         let doc = next_version(&s, number, |d| edit(d));
         let plan = match s.update_from_documents(std::slice::from_ref(&doc), &[]) {
-            Ok(plan) => part_change!(plan, Some(plan.derived.clone())),
+            Ok(plan) => {
+                if case.starts_with("drawn otherwise") {
+                    assert!(plan.drawn.iter().any(|(_, c)| c.anew), "{case}: {:?}", plan.drawn);
+                }
+                part_change!(plan, Some(plan.derived.clone()))
+            }
             // A refused update has no plan: the card says why, and the command is refused too.
             Err(ew_api::ApiError::Cmd(_)) => {
                 let mut a = Audit::new("Update library", case);
@@ -1258,9 +1286,15 @@ const STEP: i64 = 7_937_500;
 /// page and wired at both pins to a push button each, and his own 3-pole breaker (OWN-MCB-3P) held: the session and
 /// the breaker.
 fn own_project() -> (Session, Uuid) {
+    own_project_with(false)
+}
+
+/// [`own_project`], its 1-pole breaker made in Parts for this project alone where `made_here` (`new_part_command`,
+/// a part of his own the sheet saves in place, `part.edit_copy`), else a copy of a library of his own.
+fn own_project_with(made_here: bool) -> (Session, Uuid) {
     let mut s = common::new_project(4501);
     let page = common::first_page(&s);
-    let (one, one_doc) = own_part(&s, "EW-GEN-MCB-1", "OWN-MCB-1P", |_| {});
+    let (one_library, one_doc) = own_part(&s, "EW-GEN-MCB-1", "OWN-MCB-1P", |_| {});
     let (_, three_doc) = own_part(&s, "EW-GEN-MCB-3", "OWN-MCB-3P", |_| {});
     let place = |s: &mut Session, starter: &str, key: &str, part: Option<Uuid>, x: i64| -> Uuid {
         let library = common::library_part(s, starter);
@@ -1291,7 +1325,25 @@ fn own_project() -> (Session, Uuid) {
         let fndefs: Vec<Value> = docs.into_iter().filter(|d| d["$k"] != "part").collect();
         embed(&mut s, fndefs);
     }
-    embed(&mut s, vec![one_doc]);
+    let one = if made_here {
+        let mut d = s.new_part_draft().expect("a new part");
+        d.to_library = false;
+        for (f, v) in [("part_number", "OWN-MCB-1P"), ("manufacturer", "Acme")] {
+            s.set_draft_field(&mut d, f, v).unwrap_or_else(|e| panic!("{f}: {e:?}"));
+        }
+        if d.pieces.is_empty() {
+            d.add_piece();
+        }
+        for (f, v) in [("pieces[0].what", "ew.fn.mcb-1p"), ("pieces[0].pins", "1,2")] {
+            s.set_draft_field(&mut d, f, v).unwrap_or_else(|e| panic!("{f}: {e:?}"));
+        }
+        let made = s.new_part_command(&d).expect("the new part's command");
+        common::run_cmd(&mut s, &made.command.name, made.command.params.clone());
+        held(&s, "OWN-MCB-1P")
+    } else {
+        embed(&mut s, vec![one_doc]);
+        one_library
+    };
     let breaker = place(
         &mut s,
         "EW-GEN-MCB-1",
@@ -1577,4 +1629,71 @@ fn the_previews_not_run_here_are_named() {
         a.cannot(what, why);
     }
     verdict(vec![a]);
+}
+
+/// The part a device of the small project uses drawn otherwise: Update library of his own 1-pole breaker to a version
+/// drawn as a 3-pole one, its wires on pins 1 and 2 (it follows), without them (it follows), its pins named anew under
+/// the wires (refused); and Save in Parts of the breaker made in this project, its piece made a 3-pole one (it
+/// follows).
+#[test]
+fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
+    let mut audits = Vec::new();
+    let three = |s: &Session| {
+        let q = s.query();
+        let c = (q.parts().iter())
+            .find(|(_, c)| c.item.part_number.as_str() == "OWN-MCB-3P")
+            .map(|(_, c)| c.item.clone())
+            .expect("OWN-MCB-3P");
+        (serde_json::to_value(&c.function_template).unwrap(), serde_json::to_value(&c.cp_pattern).unwrap())
+    };
+    for (case, unwired, renamed) in [
+        ("wired on pins it has", false, false),
+        ("unwired", true, false),
+        ("wired on pins it lacks", false, true),
+    ] {
+        let (mut s, breaker) = own_project();
+        if unwired {
+            let q = s.query();
+            let fs: Vec<_> = q.idx().functions_of_device(Id::from_uuid(breaker)).collect();
+            let wires: Vec<Value> = (q.connections().iter())
+                .filter(|(_, c)| [&c.a, &c.b].iter().any(|e| e.function().is_some_and(|f| fs.contains(&f))))
+                .map(|(id, _)| json!({"kind": "connection", "id": id.to_string()}))
+                .collect();
+            drop(q);
+            common::run_cmd(&mut s, "edit.delete", json!({ "targets": wires }));
+        }
+        let (template, pattern) = three(&s);
+        let doc = next_version(&s, "OWN-MCB-1P", |d| {
+            d["function_template"] = template.clone();
+            d["cp_pattern"] = pattern.clone();
+            if renamed {
+                for (i, cp) in d["cp_pattern"].as_array_mut().expect("pins").iter_mut().enumerate() {
+                    cp["designation"] = json!(format!("L{}", i + 1));
+                }
+            }
+        });
+        match s.update_from_documents(std::slice::from_ref(&doc), &[]) {
+            Ok(plan) => {
+                assert!(!renamed, "{case}: refused before anything is written");
+                assert!(plan.drawn.iter().all(|(_, c)| c.anew) && !plan.drawn.is_empty(), "{case}: {:?}", plan.drawn);
+                audits.push(audit_part_change(&mut s, "Update library", case, &part_change!(plan, Some(plan.derived.clone()))));
+            }
+            Err(ew_api::ApiError::Cmd(e)) => {
+                let mut a = Audit::new("Update library", case);
+                a.says("refused", renamed, e.to_string());
+                audits.push(a);
+            }
+            Err(e) => panic!("{case}: {e}"),
+        }
+    }
+    let (mut s, _) = own_project_with(true);
+    let copy = held(&s, "OWN-MCB-1P");
+    let mut sheet = s.part_draft(copy).expect("its sheet");
+    for (f, v) in [("pieces[0].what", "ew.fn.mcb-3p"), ("pieces[0].pins", "1,2,3,4,5,6")] {
+        s.set_draft_field(&mut sheet, f, v).unwrap_or_else(|e| panic!("{f}: {e:?}"));
+    }
+    let plan = s.part_edit_plan(&sheet).expect("a plan");
+    assert!(plan.drawn.iter().all(|(_, c)| c.anew) && !plan.drawn.is_empty(), "{:?} {:?}", plan.drawn, plan.refused);
+    audits.push(audit_part_change(&mut s, "Save of a part", "made here, its piece made 3-pole", &part_change!(plan, None)));
+    verdict(audits);
 }

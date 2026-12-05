@@ -203,6 +203,11 @@ pub struct UpdatePlan {
     pub own_symbols: Vec<crate::OwnSymbolGap>,
     /// The printed tags and cross-reference texts that change.
     pub derived: DerivedDiff,
+    /// The devices the change draws otherwise, each with what it is drawn as now and then and whether the pages draw
+    /// it so (doc 07 §5.11), read from the preview the command makes, in device order.
+    pub drawn: Vec<(Id<Device>, crate::part_replace::DrawnChange)>,
+    /// Why a device the part draws otherwise is still drawn as before (the command's notices).
+    pub kept: Vec<crate::Text>,
     /// Why the project refuses the change, found by the preview before anything is written (a pin that goes while a
     /// wire is on it and no pin takes its place); the lists read from the preview are then empty. Save's question
     /// shows it and stands greyed, a script's Save is refused in its words (doc 07 §5.4).
@@ -1034,6 +1039,8 @@ impl Session {
         let mut devices = BTreeSet::new();
         let mut reps = BTreeSet::new();
         let mut redraw = Vec::new();
+        // The symbols a part that draws otherwise now draws its devices with, where the project lacks them.
+        let mut embed: Vec<LibDocument> = embed.to_vec();
         for (held_doc, lib) in pairs {
             let (kind, copy, _, _, from, _) = identity(&held_doc).expect("a held copy");
             // A part whose box was arranged anew draws its boxes anew.
@@ -1043,6 +1050,17 @@ impl Session {
             let (_, _, _, _, to, _) = identity(&lib).expect("a typed document");
             let diff = classify_update(&held_doc, &lib);
             let (d, rp) = where_used(q, &held_doc);
+            if let LibDocument::Part(after) = &lib {
+                let users: Vec<Uuid> = d.iter().map(|d| d.as_uuid()).collect();
+                for doc in self.drawing_docs(&after.item, &users) {
+                    if !embed
+                        .iter()
+                        .any(|e| identity(e).map(|i| i.1) == identity(&doc).map(|i| i.1))
+                    {
+                        embed.push(doc);
+                    }
+                }
+            }
             devices.extend(d);
             reps.extend(rp);
             let major_reasons: Vec<String> = diff.major_reasons.iter().map(ToString::to_string).collect();
@@ -1110,6 +1128,8 @@ impl Session {
                     symbols: Vec::new(),
                     own_symbols: Vec::new(),
                     derived: DerivedDiff::default(),
+                    drawn: Vec::new(),
+                    kept: Vec::new(),
                     refused: Some(e),
                 });
             }
@@ -1121,6 +1141,8 @@ impl Session {
         let boxes = crate::part_editor::redrawn_boxes(q, &after);
         let symbols = crate::part_editor::redrawn_symbols(q, &after);
         let own_symbols = crate::part_editor::own_symbol_gaps(q, &after);
+        let users: Vec<Id<Device>> = devices.iter().copied().collect();
+        let (drawn, kept) = self.drawn_changes(q, &after, &preview, &users);
         let devices: Vec<Id<Device>> = devices.into_iter().collect();
         Ok(UpdatePlan {
             command,
@@ -1136,6 +1158,8 @@ impl Session {
             symbols,
             own_symbols,
             derived,
+            drawn,
+            kept,
             refused: None,
         })
     }

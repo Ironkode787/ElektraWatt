@@ -381,7 +381,9 @@ pub struct CpMapParam {
 /// pattern index): a part update moves it with that entry, a FnDef update keeps the entry and takes the endpoint the
 /// new FnDef gives it. Where an updated symbol draws a CP elsewhere, the routes of the connections at it on the
 /// representation's page follow it as a moved symbol's do (`geometry::follow_ends`: the end segments stretch, the
-/// vertices between stay). Referencing records change nowhere else.
+/// vertices between stay). Referencing records change nowhere else. A function a part's new version draws otherwise
+/// (its entry names another FnDef) is not mapped here: the normaliser `part_functions` draws it as the part draws it,
+/// its pins by their names; only a pin it would leave with something attached is refused here.
 ///
 /// Rejected: no copy (`/copies`), a copy listed twice, one the project does not hold (`/copies/i`), a version that
 /// is not semantic or is lower than the held one (`/copies/i/version`, a downgrade), a mapping for a copy not in
@@ -664,6 +666,26 @@ pub(crate) fn pin_moves(
     type Pins = (Id<Function>, Vec<TextArg>);
     let mut by_device: BTreeMap<Option<Id<Device>>, Pins> = BTreeMap::new();
     for f in affected_functions(tx, held) {
+        // A function the new version draws otherwise follows it in the normaliser `part_functions`, its pins by their
+        // names; here only what it would leave on no pin is refused.
+        if let LibDocument::Part(c) = new
+            && let Some(lacking) = crate::normalise::part_functions::lacking(tx, f, &c.item)
+        {
+            for (idx, whats) in lacking {
+                for what in whats {
+                    let entry: TextArg = text!(
+                        "refusal-library-update-blocked-pin",
+                        crate::words::cp(tx, f, idx),
+                        what
+                    )
+                    .into();
+                    if !out.blocked.contains(&entry) {
+                        out.blocked.push(entry);
+                    }
+                }
+            }
+            continue;
+        }
         let moves = function_moves(tx, f, held, new, &old_cps, &new_cps, (&target, &by_position));
         for (endpoint, designation, to, now) in moves {
             if let Some(now) = now

@@ -166,21 +166,17 @@ pub struct ReplaceWords {
     pub lists: Vec<String>,
 }
 
-/// Where `plan`'s new part is drawn otherwise than the old (`ReplacePlan::drawn`, read from the command's own
-/// preview): the pages draw the device `tag` anew as the new part draws it, its wires on the pins of the same name;
-/// else they still draw it as before (the command's notice says why) and the way on (doc 07 §5.11). The dialog and
-/// the toast say it.
-fn drawing_words(tag: &str, plan: &ew_api::part_replace::ReplacePlan) -> Option<String> {
-    let d = plan.drawn.as_ref()?;
+/// Where a device `tag`'s part draws otherwise than before (`DrawnChange`, read from the command's own preview): the
+/// pages draw it anew as the part draws it, its wires on the pins of the same name; else they still draw it as before
+/// (the command's notice says why) and the way on (doc 07 §5.11). The part dialog, its toast, Save's question and the
+/// update card say it.
+fn drawing_words(tag: &str, d: &ew_api::part_replace::DrawnChange) -> String {
     let key = if d.anew {
         key!("part-replace-drawing-anew")
     } else {
         key!("part-replace-drawing-stays")
     };
-    Some(strings::format(
-        key,
-        &[tag, &strings::render(&d.now), &strings::render(&d.then)],
-    ))
+    strings::format(key, &[tag, &strings::render(&d.now), &strings::render(&d.then)])
 }
 
 /// What New bus cable… and New plug… make: a cable or a plug for a bus, and the form field it returns to.
@@ -485,7 +481,7 @@ impl ShellModel {
         Some(ReplaceWords {
             stands,
             values,
-            drawing: drawing_words(&tag, &plan),
+            drawing: plan.drawn.as_ref().map(|d| drawing_words(&tag, d)),
             layout: plan.layout.iter().map(strings::render).collect(),
             crowded: plan.crowded || c.unplace,
             wires: plan.wires.iter().map(strings::render).collect(),
@@ -507,6 +503,19 @@ impl ShellModel {
             .as_ref()
             .and_then(|p| p.session.device_tag(d))
             .unwrap_or_else(|| d.to_string())
+    }
+
+    /// The devices a part's change draws otherwise, each in words ([`drawing_words`]), then why one is still drawn as
+    /// before (the command's notices).
+    pub(crate) fn drawing_lines<'a>(
+        &self,
+        drawn: impl IntoIterator<Item = (Uuid, &'a ew_api::part_replace::DrawnChange)>,
+        kept: &[ew_api::Text],
+    ) -> Vec<String> {
+        (drawn.into_iter())
+            .map(|(d, c)| drawing_words(&self.tag_of(d), c))
+            .chain(kept.iter().map(strings::render))
+            .collect()
     }
 
     /// The boxes a part's change draws anew, each in words ("Drawn anew: -201A3 on page 105, …").
@@ -894,7 +903,10 @@ impl ShellModel {
         let stays = project
             .session
             .replace_plan(&c.target, &offer.pick, c.unplace)
-            .and_then(|plan| drawing_words(c.tag.as_deref().unwrap_or_default(), &plan));
+            .and_then(|plan| {
+                plan.drawn
+                    .map(|d| drawing_words(c.tag.as_deref().unwrap_or_default(), &d))
+            });
         // What was done: the devices and the part they have now (doc 07 §5.11).
         let chosen = match &c.target {
             PartTarget::Devices { devices, .. } if !devices.is_empty() => Some(strings::format(

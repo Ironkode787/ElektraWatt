@@ -849,6 +849,12 @@ impl ShellModel {
             rows.push(notice(copy.title.clone(), false));
             rows.extend(copy.summary.iter().map(|t| notice(strings::render(t), true)));
         }
+        // The devices it draws otherwise: anew, or still as before and why.
+        rows.extend(
+            self.drawing_lines(plan.drawn.iter().map(|(d, c)| (d.as_uuid(), c)), &plan.kept)
+                .into_iter()
+                .map(|l| notice(l, false)),
+        );
         if !plan.device_tags.is_empty() {
             rows.push(notice(
                 strings::format(key!("preview-library-devices"), &[&plan.device_tags.join(", ")]),

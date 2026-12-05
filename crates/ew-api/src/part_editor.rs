@@ -558,6 +558,11 @@ pub struct PartEditPlan {
     pub symbols: Vec<RedrawnSymbol>,
     /// The parts' own bus symbols the correction leaves out of step ([`own_symbol_gaps`]).
     pub own_symbols: Vec<OwnSymbolGap>,
+    /// The devices the change draws otherwise, each with what it is drawn as now and then and whether the pages draw
+    /// it so (doc 07 §5.11), read from the preview the command makes, in device order.
+    pub drawn: Vec<(Id<Device>, crate::part_replace::DrawnChange)>,
+    /// Why a device the part draws otherwise is still drawn as before (the command's notices).
+    pub kept: Vec<crate::Text>,
     /// Why the project refuses the correction, found by the preview before anything is done (a pin that goes while a
     /// wire is on it); the lists read from the preview are then empty ([`crate::UpdatePlan::refused`]).
     pub refused: Option<ew_commands::CmdError>,
@@ -1443,6 +1448,13 @@ impl Session {
         if part == draft.original {
             return Err(PartDraftError::Refused(key!("reason-part-unchanged")));
         }
+        // The symbols that draw the devices that use it anew, where it draws otherwise now.
+        let mut copies = copies;
+        let users: Vec<Uuid> = (self.query().devices().iter())
+            .filter(|(_, d)| d.parts.iter().any(|u| u.part.copy.as_uuid() == draft.copy))
+            .map(|(id, _)| id.as_uuid())
+            .collect();
+        copies.extend((self.drawing_docs(&part, &users).iter()).filter_map(|d| serde_json::to_value(d).ok()));
         let cmd = EditPartCopy {
             copy: Id::from_uuid(draft.copy),
             part: serde_json::to_value(&part).expect("a part has a JSON form"),
@@ -1503,6 +1515,8 @@ impl Session {
             boxes: Vec::new(),
             symbols: Vec::new(),
             own_symbols: Vec::new(),
+            drawn: Vec::new(),
+            kept: Vec::new(),
             refused: None,
         };
         let preview = match engine.preview(&command) {
@@ -1518,6 +1532,7 @@ impl Session {
         plan.boxes = redrawn_boxes(&q, &after);
         plan.symbols = redrawn_symbols(&q, &after);
         plan.own_symbols = own_symbol_gaps(&q, &after);
+        (plan.drawn, plan.kept) = self.drawn_changes(&q, &after, &preview, &plan.devices);
         Ok(plan)
     }
 }

@@ -367,7 +367,7 @@ Rule engine, rule packs, the `RuleImpl` trait and registry, online checks as que
 | `src/normalise/module_pin_binding.rs` |  | Normaliser #14, module pin binding (N3; doc 06 §3.2 row 14, doc 10 §3.3). |
 | `src/normalise/online_numbering.rs` |  | Normaliser #4, online numbering (doc 06 §3.2, FR-NUM-007, FR-NUM-029), page-based scheme. |
 | `src/normalise/own_values.rs` |  | Normaliser #8a, a wire's own values follow the wire (doc 13 §2.3). |
-| `src/normalise/part_functions.rs` |  | Normaliser `part_functions` (doc 07 §5.11): a device whose part is replaced by one drawn otherwise is drawn as its new part draws it, whichever command replaced the part (`part.assign`, `fields.set` of `parts`), in the same step. |
+| `src/normalise/part_functions.rs` |  | Normaliser `part_functions` (doc 07 §5.11): a device is drawn as its part draws it, whichever way the part came to be drawn otherwise, in the same step: its part replaced by one drawn otherwise (`part.assign`, `fields.set` of `parts`, a Save that forks the part), or the copy it uses changed to draw otherwise (`library.update`, Save of a part in Parts, `part.edit_copy`). |
 | `src/normalise/part_placements.rs` |  | Normaliser `part_placements` (doc 07 §3.3, §5.11; doc 12 §3.5; FR-LAY-007): a device's placements follow its part uses, whichever command changed them (`part.assign`, `fields.set` of `parts` from Properties or Parts), so that a part replaced leaves no placement naming the part that left (EW-LAY-003). |
 | `src/normalise/plc_aspects.rs` |  | Normaliser #0, PLC aspects from the part (N0; doc 06 §3.2, doc 10 §3.3). |
 | `src/normalise/revision_ensure_open.rs` |  | Normaliser #18, the automatic open revision (`revision.ensure_open`; doc 15 §5.3, FR-REV-009). |

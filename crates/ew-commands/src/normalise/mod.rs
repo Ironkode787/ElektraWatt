@@ -52,7 +52,7 @@ mod junction_cleanup;
 pub(crate) mod module_pin_binding;
 mod online_numbering;
 mod own_values;
-mod part_functions;
+pub(crate) mod part_functions;
 mod part_placements;
 pub(crate) mod plc_aspects;
 mod revision_ensure_open;

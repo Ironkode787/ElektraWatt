@@ -406,6 +406,7 @@ impl ShellModel {
             added: plan.bom_added.iter().map(strings::render).collect(),
             changed: plan.bom_changed.iter().map(strings::render).collect(),
             boxes: [
+                self.drawing_lines(plan.drawn.iter().map(|(d, c)| (d.as_uuid(), c)), &plan.kept),
                 self.box_words(&plan.boxes),
                 self.symbol_words(&plan.symbols),
                 self.own_symbol_words(&plan.own_symbols),

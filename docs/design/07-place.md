@@ -295,7 +295,9 @@ saved yet. It names each thing by its word on the sheet, with its values as the 
 identifier, a version requirement or a member's path:
 
 - **On the pages:** each device with its page and what changes at it ("-103Q1 on page 103: pin 13 becomes 23, pin 14
-  becomes 24"), that what is connected stays connected, each box drawn anew and why;
+  becomes 24"), that what is connected stays connected, each box drawn anew and why; a device whose part draws it
+  otherwise now (another function, a 1-pole breaker made 3-pole) is drawn anew as the part draws it, or still as
+  before and why, by the one rule of §5.11, read from the preview the change makes;
 - **The part:** what is written to My parts, every part by its number, the parts kept in My parts with it (§3.1),
   and that another project keeps its copy until it is opened there;
 - **On the lists:** the lines of the parts list that change, or that none does.
@@ -607,7 +609,12 @@ recently used parts are scopes beside All, In this project and My parts.
    every wire on a pin of the same name staying there: the normaliser `part_functions`), and a line says so. Where it
    cannot be (a wired pin the new part lacks, no symbol of the project that draws it), the line says that the pages
    still draw it as before, why, and how to draw it anew. Both are read from the preview the command makes; the toast
-   after Replace says it again.
+   after Replace says it again. **One rule for both ways a part comes to draw otherwise:** a device is drawn as its
+   part draws it, whether another part took the place of its part (here) or the part it keeps changed (Save of a part
+   the project uses, §5.4; Update library, [07-behaviour-libraries](07-behaviour-libraries.md) §4.5), by the same normaliser in the same undo step. Only a wired pin the
+   new drawing lacks differs: Replace keeps the device as it was, with the line that says why, while Save and Update,
+   one step over every device that uses the part, are refused in words with the device, the pin and the wire, as a
+   pin that goes is.
 2. **On the layout,** for each placement of the devices: that nothing moves ("It stands where -102F1 stands"), or
    what does. A part of another width keeps the edge towards the rail's start; a wider one moves the items after
    it along the rail by the difference, as a growing strip does ([12](12-placement-pages.md) §3.5), and the line

@@ -619,7 +619,13 @@ CPs by the explicit pairs, else by index with the same designation, else designa
 under step 3's rule (`position_pairs`; `part.edit_copy` pairs a corrected card's pins the same way); it rewrites
 connection, potential, bond and channel endpoints and CP overrides, and refuses a connected CP left without a CP (an
 overridden one does not block), a downgrade and a copy the project does not hold. `ew-api`'s `update_from_library`
-plans it from a preview on a throwaway engine. It does not yet embed the new version's missing closure.
+plans it from a preview on a throwaway engine. It does not yet embed the new version's missing closure. **A part
+whose new version draws a device otherwise** (its function's entry names another FnDef, a 1-pole breaker made
+3-pole) does not map that function's CPs here: the normaliser `part_functions` draws the device as the part draws
+it in the same step, its pins matched by their designations, by the one rule a replaced part follows ([07-place](07-place.md)
+§5.11); here only a connected pin the new drawing lacks is refused, in these words, and `part.edit_copy` does the
+same. The update carries the symbols that draw the new FnDef where the project holds none, and its card says which
+devices are drawn anew and which stay as before and why.
 
 ### 4.6 Macro insertion pipeline
 
