@@ -688,7 +688,6 @@ refusal-swap-sides-none = kies de klemmen waarvan de zijden van plaats wisselen
 refusal-swap-sides-not-terminal = { $p0 } is geen klem; kies klemmen
 refusal-swap-sides-no-pair = { $p0 } heeft niet aan elke zijde een klemaansluiting om te wisselen
 refusal-swap-sides-segment = { $p0 } is getekend in een klemstrooksegment, waarvan de klemmen niet draaien; stel de veldzijde van de klemmenstrook in bij zijn eigenschappen
-refusal-swap-sides-not-opposite = het symbool van { $p0 } tekent niet beide aansluitingen van een zijdenpaar; zet de draden met de hand op de andere aansluitingen
 refusal-fields-wire-number-used = { $p0 } is het nummer van een andere draad; typ { $p1 }, het volgende vrije nummer van zijn pagina, of laat het veld leeg
 refusal-fields-section-divider-page = folio { $p0 } is bezet door een pagina; kies een ander folio voor de scheidingspagina van sectie { $p1 }
 refusal-fields-section-divider-report = folio { $p0 } is bezet door een rapportblok; kies een ander folio voor de scheidingspagina van sectie { $p1 }

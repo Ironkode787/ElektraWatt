@@ -202,3 +202,112 @@ fn another_strip_keeps_the_part_and_a_levels_that_misfits_says_why_it_changes() 
         Some("MY-TRM is not of this kind and number of levels: Part now proposes EW-GEN-TRM-3.")
     );
 }
+
+/// Swap sides on a terminal of his own of two levels (doc 08 §6.3): one of its symbols chosen, every level swaps in one
+/// undo step, each wire staying where it is drawn and on its level; a selection of a terminal of one level and a
+/// block swaps both. Before, a block was refused in words, its symbols each drawing one level.
+#[test]
+fn swap_sides_swaps_every_level_of_a_block() {
+    let tmp = Tmp::new("terminal-levels-swap");
+    let mut s = tmp.new_project_in(Mode::Gui, &[]);
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "MY-TRM-2L"), ("levels", "2")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "part": "MY-TRM-2L", "count": "2"}),
+    );
+    let at = |s: &ShellModel, k: (i64, i64)| {
+        let sn = &s.canvas().unwrap().page().snapper;
+        sn.page_to_sheet((sn.page_of_index(k.0), sn.page_of_index(k.1)))
+    };
+    let p = at(&s, (10, 20));
+    common::click(&mut s, p, json!({"alt": true}));
+    done(&mut s, "tool.place_terminal", json!({"strip": "new", "levels": "1", "count": "1"}));
+    let p = at(&s, (10, 50));
+    common::click(&mut s, p, json!({"alt": true}));
+    done(&mut s, "tool.select", json!({}));
+    // The two blocks (two symbols each) and the terminal of one level, each by its first symbol.
+    let symbols = terminal_symbols(&s);
+    let of = |d: &str| symbols.iter().filter(|(x, _)| x == d).count();
+    let blocks: Vec<&(String, String)> = symbols.iter().filter(|(d, _)| of(d) == 2).step_by(2).collect();
+    let single = symbols.iter().find(|(d, _)| of(d) == 1).expect("the terminal of one level");
+    assert_eq!(blocks.len(), 2, "two blocks: {symbols:?}");
+    // Wires across the levels: the first block's level 1 to the second's level 2, its level 2 to the single terminal.
+    let t = tables(&s);
+    let clamp = |device: &str, level: u8| {
+        t.cps
+            .iter()
+            .find(|c| {
+                c.side.is_some()
+                    && t.reps
+                        .iter()
+                        .any(|r| r.id == c.rep && r.device.is_some_and(|d| d.to_string() == device))
+                    && (c.level == Some(level) || level == 0)
+            })
+            .unwrap_or_else(|| panic!("a clamp of level {level}"))
+            .clone()
+    };
+    let (b1, b2) = (&blocks[0].0, &blocks[1].0);
+    let page = t.page.to_string();
+    for (a, b) in [(clamp(b1, 1), clamp(b2, 2)), (clamp(b1, 2), clamp(&single.0, 0))] {
+        let cp = |p: &ew_viewmodel::ew_api::output::TableCp| {
+            json!({"cp": {"function": p.function.to_string(), "idx": p.idx}})
+        };
+        done(
+            &mut s,
+            "command.run",
+            json!({"cmd": "connection.draw", "params": {"page": page, "a": cp(&a), "b": cp(&b)}}),
+        );
+    }
+    // A terminal's clamps as (point, level, side, wires), and the same with each side swapped.
+    type Clamp = ((i64, i64), Option<u8>, Option<&'static str>, Vec<ew_viewmodel::ew_api::output::Uuid>);
+    let clamps = |s: &ShellModel, device: &str| -> Vec<Clamp> {
+        let t = tables(s);
+        let mut v: Vec<Clamp> = t
+            .cps
+            .iter()
+            .filter(|c| {
+                c.side.is_some()
+                    && t.reps
+                        .iter()
+                        .any(|r| r.id == c.rep && r.device.is_some_and(|d| d.to_string() == device))
+            })
+            .map(|c| (c.at, c.level, c.side, c.connections.clone()))
+            .collect();
+        v.sort();
+        v
+    };
+    let swapped = |v: &[Clamp]| -> Vec<Clamp> {
+        v.iter()
+            .map(|(at, level, side, wires)| {
+                let other = side.map(|x| if x == "field" { "internal" } else { "field" });
+                (*at, *level, other, wires.clone())
+            })
+            .collect()
+    };
+    let (before1, before2, before_single) = (clamps(&s, b1), clamps(&s, b2), clamps(&s, &single.0));
+    assert!(
+        before1.iter().filter(|c| !c.3.is_empty()).count() == 2,
+        "a wire on each level: {before1:?}"
+    );
+    // One symbol of the first block chosen: both its levels swap, in one step.
+    done(&mut s, "select.set", json!({"ids": [blocks[0].1]}));
+    let rev = s.revision();
+    done(&mut s, "terminal.swap_sides", json!({}));
+    assert_eq!(s.revision(), rev.map(|r| r + 1), "one undo step");
+    assert_eq!(clamps(&s, b1), swapped(&before1), "every level swapped, the wires where they were");
+    assert_eq!(clamps(&s, b2), before2, "the other block keeps its sides");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(clamps(&s, b1), before1);
+    // The terminal of one level and the second block together.
+    done(&mut s, "select.set", json!({"ids": [single.1, blocks[1].1]}));
+    done(&mut s, "terminal.swap_sides", json!({}));
+    assert_eq!(clamps(&s, b2), swapped(&before2));
+    assert_eq!(clamps(&s, &single.0), swapped(&before_single));
+    assert_eq!(clamps(&s, b1), before1);
+}

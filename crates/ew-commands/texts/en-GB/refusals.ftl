@@ -687,7 +687,6 @@ refusal-swap-sides-none = choose the terminals whose sides change places
 refusal-swap-sides-not-terminal = { $p0 } is no terminal; choose terminals
 refusal-swap-sides-no-pair = { $p0 } has no clamp on each side to change places
 refusal-swap-sides-segment = { $p0 } is drawn in a strip segment, whose terminals do not turn; set the strip's Field side in its Properties
-refusal-swap-sides-not-opposite = the symbol of { $p0 } does not draw both clamps of a side pair; put its wires on the other clamps by hand
 refusal-fields-wire-number-used = { $p0 } is the number of another wire; type { $p1 }, the next free number of its page, or leave the field empty
 refusal-fields-section-divider-page = folio { $p0 } is held by a page; choose another folio for section { $p1 }'s divider
 refusal-fields-section-divider-report = folio { $p0 } is held by a report block; choose another folio for section { $p1 }'s divider

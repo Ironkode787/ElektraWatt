@@ -3,6 +3,8 @@
 
 //! `terminal.swap_sides` (`SwapTerminalSides`, doc 08 §6.3): the lever by hand for the side a wire lands on.
 
+use std::collections::BTreeSet;
+
 use ew_derive::{FunctionCps, Q};
 use ew_ids::Id;
 use ew_schema::{Connection, Device, Endpoint, KeyedList, PinMapEntry, Representation, Side};
@@ -17,11 +19,12 @@ use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
 
 /// `terminal.swap_sides` (`SwapTerminalSides`): each terminal's side 1 and side 2 change places (doc 08 §6.3). Every
-/// connection end on a side-1 clamp moves to the side-2 clamp of the same level (the n-th side-1 clamp in CP order to
-/// the n-th side-2 clamp) and back, and each representation that draws the terminal alone draws each clamp at its
-/// partner's pin (its pin map): nothing on the page moves, not the symbol nor its texts, and the letters at the pins
-/// follow the wires. Refused in words: a device that is no terminal, a terminal without a clamp on each side, one
-/// drawn in a strip segment or by a symbol that does not draw both clamps of a pair. One undo step. Outcome: none.
+/// connection end on a side-1 clamp moves to the side-2 clamp of the same level (the n-th side-1 clamp of a level in CP
+/// order to the n-th side-2 clamp of that level) and back, and each representation that draws the terminal alone draws
+/// each clamp at its partner's pin (its pin map): nothing on the page moves, not the symbol nor its texts, and the
+/// letters at the pins follow the wires. A terminal of several levels swaps every level at once, whichever of its
+/// symbols is chosen. Refused in words: a device that is no terminal, a terminal without a clamp on each side, one
+/// drawn in a strip segment. One undo step. Outcome: none.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SwapTerminalSides {
@@ -51,20 +54,28 @@ impl Command for SwapTerminalSides {
             }
             for f in tx.functions_of_device(*t) {
                 let cps = q.get::<FunctionCps>(f);
-                let side = |s: Side| -> Vec<u16> {
-                    let mut v: Vec<u16> = cps
-                        .iter()
-                        .filter(|c| c.side == Some(s.clone()))
-                        .map(|c| c.idx)
-                        .collect();
-                    v.sort_unstable();
-                    v
-                };
-                let (one, two) = (side(Side::Side1), side(Side::Side2));
-                if one.is_empty() || one.len() != two.len() {
+                // The pairs of each level: a block of several levels swaps them all, each wire staying on its level.
+                let levels: BTreeSet<Option<u8>> = cps.iter().filter(|c| c.side.is_some()).map(|c| c.level).collect();
+                let mut pairs: Vec<(u16, u16)> = Vec::new();
+                for level in levels {
+                    let side = |s: Side| -> Vec<u16> {
+                        let mut v: Vec<u16> = cps
+                            .iter()
+                            .filter(|c| c.level == level && c.side == Some(s.clone()))
+                            .map(|c| c.idx)
+                            .collect();
+                        v.sort_unstable();
+                        v
+                    };
+                    let (one, two) = (side(Side::Side1), side(Side::Side2));
+                    if one.len() != two.len() {
+                        return tx.reject(text!("refusal-swap-sides-no-pair", name));
+                    }
+                    pairs.extend(one.into_iter().zip(two));
+                }
+                if pairs.is_empty() {
                     return tx.reject(text!("refusal-swap-sides-no-pair", name));
                 }
-                let pairs: Vec<(u16, u16)> = one.into_iter().zip(two).collect();
                 let other = |i: u16| {
                     pairs
                         .iter()
@@ -76,12 +87,9 @@ impl Command for SwapTerminalSides {
                     if rep.functions.len() != 1 {
                         return tx.reject(text!("refusal-swap-sides-segment", name));
                     }
-                    // Each pin draws the partner of the clamp it drew; a pin of another function keeps its entry.
+                    // Each pin draws the partner of the clamp it drew, so the wire moved to the partner stays at the
+                    // pin; a pin of another function keeps its entry. Each symbol of a block draws its own level.
                     let drawn = rep_cps(tx, &rep);
-                    let pairs_drawn = |i: u16| drawn.iter().any(|c| c.function == f && c.idx == i);
-                    if pairs.iter().any(|(a, b)| !pairs_drawn(*a) || !pairs_drawn(*b)) {
-                        return tx.reject(text!("refusal-swap-sides-not-opposite", name));
-                    }
                     let entries: Vec<PinMapEntry> = drawn
                         .iter()
                         .map(|c| PinMapEntry {

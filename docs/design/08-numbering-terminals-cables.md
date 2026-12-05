@@ -296,7 +296,8 @@ The sample's script ends with Renumber wires on the project, so the sample's num
   - *By hand.* Swap sides in a terminal's menu (`terminal.swap_sides`) exchanges the two sides of the selected
     terminals: every wire, core and bridge end on a clamp of side 1 goes to the clamp of side 2 of its level and back,
     and the symbol draws each clamp at its partner's pin, so nothing moves on the page, not its texts, and the
-    letters at its ends change places. It puts right
+    letters at its ends change places. A terminal of several levels swaps every level at once, whichever of its
+    symbols is chosen, each wire staying on its level, in one undo step. It puts right
     a strip that was drawn before this rule or wired against it. Refused in words: a terminal that only a strip
     segment draws (set the strip's Field side in Properties), and a terminal whose wires of one side find no clamp
     each on the other.
