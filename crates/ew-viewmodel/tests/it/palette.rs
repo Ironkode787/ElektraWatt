@@ -14,6 +14,7 @@ use ew_viewmodel::palette::{FormPlan, form_plan};
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::json;
+use std::path::Path;
 
 fn query(shell: &mut ShellModel, q: &str) -> Vec<PaletteEntry> {
     if shell.palette().is_none() {
@@ -534,14 +535,19 @@ fn reimport_is_the_one_button_of_the_import_group() {
 
 /// No action a person can start from the command search answers "Missing parameter": each action listed there with
 /// parameters, started bare on the sample with page 103's whole drawing selected, runs, asks for what it needs in its
-/// form or refuses in words (Move to page answered "Missing parameter `folio`." and asked for nothing). Each on a fresh
-/// copy, so that one action's dialog or close leaves the next its own start. The actions are dealt over
-/// [`BARE_SHARDS`] tests, since every action opens the sample anew and their number grows: `shard` takes every
-/// action whose place in the table leaves that remainder.
+/// form or refuses in words (Move to page answered "Missing parameter `folio`." and asked for nothing). Each in a fresh
+/// shell with its own settings, so that one action's dialog or close leaves the next its own start. A bare start
+/// writes nothing into the project, so the actions of a shard open one writable copy of the sample in turn, and the
+/// shard ends by finding that copy byte for byte the sample still. The actions are dealt over [`BARE_SHARDS`]
+/// tests, since every action opens the sample anew and their number grows: `shard` takes every action whose place
+/// in the table leaves that remainder.
 fn bare_actions_that_answer_missing_parameter(shard: usize) -> Vec<String> {
     let probe = strings::format(key!("error-missing-param"), &["\u{1}"]);
     let missing = probe.split('\u{1}').next().unwrap_or_default().to_owned();
     let mut answered = Vec::new();
+    let copy = Tmp::new(&format!("pal-bare-{shard}"));
+    let dir = copy.sample_copy();
+    common::copy_dir(Path::new(common::SAMPLE), &dir);
     for (_, meta) in ACTIONS
         .iter()
         .filter(|m| !m.hidden && !m.headless_only && !m.params.is_empty())
@@ -549,7 +555,13 @@ fn bare_actions_that_answer_missing_parameter(shard: usize) -> Vec<String> {
         .filter(|(i, _)| i % BARE_SHARDS == shard)
     {
         let tmp = Tmp::new(&format!("pal-bare-{}", meta.id));
-        let mut shell = tmp.sample_in(Mode::Gui, true, "103");
+        let mut shell = tmp.empty_shell(Mode::Gui);
+        done(
+            &mut shell,
+            "file.open",
+            json!({"dir": dir.to_string_lossy(), "read_only": false}),
+        );
+        done(&mut shell, "page.goto", json!({"folio": "103"}));
         done(&mut shell, "edit.select_all", json!({}));
         let entries = query(&mut shell, meta.id);
         let Some(at) = entries.iter().position(|e| e.id == meta.id) else {
@@ -563,6 +575,10 @@ fn bare_actions_that_answer_missing_parameter(shard: usize) -> Vec<String> {
         }
         shell.shutdown();
     }
+    assert!(
+        crate::sample::files(&dir) == crate::sample::files(Path::new(common::SAMPLE)),
+        "a bare start wrote into the project: its actions need a copy each again"
+    );
     answered
 }
 

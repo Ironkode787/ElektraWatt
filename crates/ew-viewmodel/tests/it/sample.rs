@@ -96,7 +96,7 @@ fn make(tmp: &Tmp) -> PathBuf {
 }
 
 /// Every file under `root` by its path from `root` (with `/`), with its bytes.
-fn files(root: &Path) -> BTreeMap<String, Vec<u8>> {
+pub(crate) fn files(root: &Path) -> BTreeMap<String, Vec<u8>> {
     fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
         for entry in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display())) {
             let path = entry.expect("a directory entry").path();
