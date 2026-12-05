@@ -173,18 +173,8 @@ fn kind_of((key, c): (&'static str, &'static ew_schema::LibCopy<ew_schema::FnDef
             .unwrap_or_default(),
         keywords: crate::output::starter_function_keywords(c.id),
     };
-    // In the window's languages, each as the symbol's name reads in it.
     if let Some(name) = crate::output::starter_function_name(c.id) {
-        let named: Vec<(ew_mltext::LangTag, String)> = (crate::catalogue().tags().into_iter())
-            .filter_map(|tag| {
-                let lang: ew_mltext::LangTag = tag.parse().ok()?;
-                let base: ew_mltext::LangTag = tag.split('-').next()?.parse().ok()?;
-                let text = name.text_for(&lang).or_else(|| name.text_for(&base))?.to_owned();
-                Some((lang, text))
-            })
-            .collect();
-        let words = Text::bare(TextArg::Ml(ew_mltext::MlText::from_langs(named)));
-        return Some(kind(words));
+        return Some(kind(symbol_words(&name)));
     }
     let cps: Vec<String> = c
         .item
@@ -207,6 +197,24 @@ fn kind_of((key, c): (&'static str, &'static ew_schema::LibCopy<ew_schema::FnDef
         _ => words,
     };
     Some(kind(words))
+}
+
+/// A symbol by its name as Parts shows it ("Miniature circuit breaker, 1 pole"), in each of the window's languages as
+/// the name reads in it (its base language where the name has no string of the region's), else as it is written: the
+/// one form a person reads a symbol by, never its file's key.
+pub(crate) fn symbol_words(name: &ew_mltext::MlText) -> Text {
+    let named: Vec<(ew_mltext::LangTag, String)> = (crate::catalogue().tags().into_iter())
+        .filter_map(|tag| {
+            let lang: ew_mltext::LangTag = tag.parse().ok()?;
+            let base: ew_mltext::LangTag = tag.split('-').next()?.parse().ok()?;
+            let text = name.text_for(&lang).or_else(|| name.text_for(&base))?.to_owned();
+            Some((lang, text))
+        })
+        .collect();
+    if named.is_empty() {
+        return Text::bare(name.neutral_or_first().unwrap_or_default().to_owned());
+    }
+    Text::bare(ew_l10n::TextArg::Ml(ew_mltext::MlText::from_langs(named)))
 }
 
 /// The library address of library copy `c` (`library:<library>:<item>`), as a piece names its symbol.

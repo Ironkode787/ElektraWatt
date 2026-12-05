@@ -31,9 +31,9 @@ in the accent), so where it ends reads at a glance; a ring is no handle and prom
 
 CP rings 8s + 1 px in the accent on hover and while a wire tool is active; the snap target a crosshair with a 6-px gap;
 the keyboard grid cursor a 1s-px accent cross with its cell in the status bar (doc 16 §3.6). A hovered CP shows a
-tooltip with its printed label, its symbol name and its potential, in the inverse look:
-"`<printed label> · <symbol name> · <potential>`", for example "1X1:1/a · terminal · L"; a part the page tables
-do not know is left out.
+tooltip with its printed label, its symbol's name as Parts shows it (never the symbol file's key) and its potential,
+in the inverse look: "`<printed label> · <symbol name> · <potential>`", for example "1X1:1/a · Terminal · L"; a part
+the page tables do not know, or a symbol without a name, is left out.
 
 A connection point with no connection on its page shows a
 (4s + 1)-px hollow square in `canvas.open_cp` at all times, so that a wire drawn across it is visibly not connected; a

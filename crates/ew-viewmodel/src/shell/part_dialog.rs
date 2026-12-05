@@ -482,7 +482,10 @@ impl ShellModel {
             stands,
             values,
             drawing: plan.drawn.as_ref().map(|d| drawing_words(&tag, d)),
-            layout: plan.layout.iter().map(strings::render).collect(),
+            // Each a sentence, the command's notice that the rail cannot make room among them.
+            layout: (plan.layout.iter())
+                .map(|t| strings::sentence(&strings::render(t)))
+                .collect(),
             crowded: plan.crowded || c.unplace,
             wires: plan.wires.iter().map(strings::render).collect(),
             lists,
@@ -515,6 +518,38 @@ impl ShellModel {
         (drawn.into_iter())
             .map(|(d, c)| drawing_words(&self.tag_of(d), c))
             .chain(kept.iter().map(strings::render))
+            .collect()
+    }
+
+    /// Each device whose pins a part's change names otherwise on its pages, by its tag, with its line in words
+    /// ("-103Q1 on page 103: pin 13 becomes 23, pin 14 becomes 24; the 2 wires on them, 103.6, 103.7, stay connected;
+    /// its cross-references on page 103 follow"), as Save's question says it (doc 07 §5.4).
+    pub(crate) fn pin_lines<'a>(
+        &self,
+        pins: impl IntoIterator<Item = (Uuid, &'a ew_api::PinChange)>,
+    ) -> Vec<(String, String)> {
+        (pins.into_iter())
+            .map(|(d, c)| {
+                let tag = self.tag_of(d);
+                let renamed: Vec<String> = (c.renamed.iter())
+                    .map(|(was, is)| strings::format(key!("save-part-renamed"), &[was, is]))
+                    .collect();
+                let mut line = vec![strings::format(
+                    key!("save-part-pins"),
+                    &[&tag, &c.folios.join(", "), &renamed.join(", ")],
+                )];
+                if !c.wires.is_empty() {
+                    line.push(strings::render(&strings::counted(
+                        crate::count_key!("save-part-pins-wires"),
+                        c.wires.len(),
+                        vec![ew_api::TextArg::Plain(c.wires.join(", "))],
+                    )));
+                }
+                if !c.xrefs.is_empty() {
+                    line.push(strings::format(key!("save-part-pins-xrefs"), &[&c.xrefs.join(", ")]));
+                }
+                (tag, line.join("; "))
+            })
             .collect()
     }
 

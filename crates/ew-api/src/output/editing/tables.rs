@@ -246,6 +246,9 @@ pub struct TableRep {
     pub symbol: Uuid,
     /// The symbol's key (empty for a symbol copy the project does not hold).
     pub symbol_key: String,
+    /// The symbol's name as Parts shows it ([`crate::part_pieces::symbol_words`]); `None` for a symbol without a name
+    /// or one the project does not hold.
+    pub symbol_name: Option<crate::Text>,
     /// The orientation `0..=7` (A to H).
     pub orient: u8,
     /// The representation type in its JSON spelling.
@@ -681,6 +684,9 @@ impl Session {
                 device: first.as_ref().and_then(|f| f.device).map(|d| d.as_uuid()),
                 symbol: rep.symbol.as_uuid(),
                 symbol_key: shape.as_ref().map(|s| s.key.clone()).unwrap_or_default(),
+                symbol_name: (q.symbols().get(rep.symbol))
+                    .filter(|s| !s.item.name.is_empty())
+                    .map(|s| crate::part_pieces::symbol_words(&s.item.name)),
                 orient: o,
                 rep_type: rep_type_word(&rep.rep_type),
                 pos,

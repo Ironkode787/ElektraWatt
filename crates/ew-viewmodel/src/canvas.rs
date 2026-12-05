@@ -1367,28 +1367,24 @@ pub enum GridLabel {
 }
 
 /// A connection point's tooltip (doc 16a §7.2): its printed label, the name of the symbol of the representation that
-/// draws it (the function's kind as the page shows it: `terminal`, `mcb-1pn`) and its potential's derived name, joined
-/// by ` · `; a part the page tables do not know is left out (`1X1:1/a · terminal · L`).
+/// draws it as Parts shows it ("Miniature circuit breaker, 1 pole and neutral") and its potential's derived name,
+/// joined by ` · `; a part the page tables do not know, or a symbol without a name, is left out
+/// (`-X1:1/a · Feed-through terminal · L`).
 pub fn cp_tip(page: &CanvasPage, cp: &PageCp) -> String {
     let row = page.tables.cps.iter().find(|t| t.id == cp.id);
     let kind = row
         .and_then(|t| page.tables.reps.iter().find(|r| r.id == t.rep))
-        .map(|r| symbol_name(&r.symbol_key))
+        .and_then(|r| r.symbol_name.as_ref())
+        .map(crate::strings::render)
         .filter(|k| !k.is_empty());
     let potential = row
         .and_then(|t| t.potential.as_ref())
-        .map(|p| p.name.as_str())
+        .map(|p| p.name.clone())
         .filter(|p| !p.is_empty());
-    let mut parts = vec![cp.label.as_str()];
+    let mut parts = vec![cp.label.clone()];
     parts.extend(kind);
     parts.extend(potential);
     parts.join(" · ")
-}
-
-/// The name part of a symbol key: `ew.iec.terminal@qet10` → `terminal` (the text after the last dot, before `@`).
-pub fn symbol_name(key: &str) -> &str {
-    let base = key.split('@').next().unwrap_or(key);
-    base.rsplit('.').next().unwrap_or(base)
 }
 
 #[cfg(test)]
@@ -1494,14 +1490,6 @@ mod tests {
         let z = m.zoom();
         m.relayout(HEADLESS_PANE, 1.0);
         assert!(m.zoom() > z);
-    }
-
-    #[test]
-    fn a_symbol_key_names_the_cp_tooltips_kind() {
-        assert_eq!(symbol_name("ew.iec.terminal@qet10"), "terminal");
-        assert_eq!(symbol_name("ew.iec.mcb-1pn@qet10"), "mcb-1pn");
-        assert_eq!(symbol_name("plain"), "plain");
-        assert_eq!(symbol_name(""), "");
     }
 
     #[test]

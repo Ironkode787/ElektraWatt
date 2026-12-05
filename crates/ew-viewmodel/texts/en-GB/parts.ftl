@@ -498,8 +498,8 @@ parts-piece-none = Nothing here is called “{ $p0 }”. A piece is named as it 
 parts-piece-found-by = { $p0 } · found by “{ $p1 }”
 parts-menu-where-used = Show where it is used
 parts-menu-replace = Replace in this project…
-part-replace-drawing-anew = The pages draw { $p0 } anew as { $p2 } (now { $p1 }): its wires stay on the pins of the same name.
-part-replace-drawing-stays = The pages still draw { $p0 } as { $p1 }, and its function stays as it is: the new part is drawn as { $p2 }. To draw it so, place the part again with Device from part… and delete the old symbol.
+part-replace-drawing-anew = The pages draw { $p0 } anew with “{ $p2 }” (now “{ $p1 }”): its wires stay on the pins of the same name.
+part-replace-drawing-stays = The pages still draw { $p0 } with “{ $p1 }”, and its function stays as it is: the new part is drawn with “{ $p2 }”. To draw it so, place the part again with Device from part… and delete the old symbol.
 parts-menu-unused = No device of this project uses it.
 parts-strip-in-passing-plain = A new part for { $p0 }.
 parts-new-plate = New plate…
@@ -628,6 +628,14 @@ save-part-pages = On the pages: { $p0 }
 save-part-part = The part: { $p0 }
 save-part-lists = On the lists: { $p0 }
 save-part-connected = what is connected stays connected
+save-part-pins = { $p0 } on page { $p1 }: { $p2 }
+save-part-renamed = pin { $p0 } becomes { $p1 }
+save-part-pins-wires = { $p0 ->
+    [one] the wire on them, { $p1 }, stays connected
+   *[other] the { $p0 } wires on them, { $p1 }, stay connected
+    }
+save-part-pins-xrefs = its cross-references on page { $p0 } follow
+save-part-other-projects = another project that holds it keeps its copy until it is opened there and says Update
 save-part-lists-none = no line of the parts list changes
 reason-parts-save-asks = Save changes what is drawn or connected in this project. { $p0 } Save with confirm to make the change.
 parts-save-part = Save part

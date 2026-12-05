@@ -563,6 +563,9 @@ pub struct PartEditPlan {
     pub drawn: Vec<(Id<Device>, crate::part_replace::DrawnChange)>,
     /// Why a device the part draws otherwise is still drawn as before (the command's notices).
     pub kept: Vec<crate::Text>,
+    /// The devices whose pins take other names on their pages, with the wires on them and the cross-references that
+    /// follow ([`pin_changes`]), read from the preview the command makes, in device order.
+    pub pins: Vec<(Id<Device>, PinChange)>,
     /// Why the project refuses the correction, found by the preview before anything is done (a pin that goes while a
     /// wire is on it); the lists read from the preview are then empty ([`crate::UpdatePlan::refused`]).
     pub refused: Option<ew_commands::CmdError>,
@@ -599,6 +602,97 @@ pub struct RedrawnBox {
     pub folio: String,
     /// Whether it went back along its row to stay inside the page's drawing area.
     pub moved: bool,
+}
+
+/// What a part's change does at one device's pins on its pages (doc 07 §5.4, Save's question): the pins that take
+/// another name where they stand, the wires on them, which stay connected, and the pages its cross-references follow
+/// the new names on.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PinChange {
+    /// The folios of the pages that draw the pins, in natural order.
+    pub folios: Vec<String>,
+    /// Each pin that takes another name: its name now and then, in the order of its function's pins.
+    pub renamed: Vec<(String, String)>,
+    /// The numbers of the wires on those pins, in natural order.
+    pub wires: Vec<String>,
+    /// The folios of the pages whose cross-references at the device read otherwise after it, in natural order.
+    pub xrefs: Vec<String>,
+}
+
+/// Per device of `devices`, what a change from `before` to `after` does at its pins ([`PinChange`]), read from the
+/// preview the change makes: a pin of a function drawn as before that takes another name at its place. A device that
+/// is drawn anew (the normaliser `part_functions`, its own line) or whose pins keep their names is not listed.
+pub(crate) fn pin_changes(before: &Q, after: &Q, devices: &[Id<Device>]) -> Vec<(Id<Device>, PinChange)> {
+    let folio = |page| {
+        (after.table::<ew_schema::Page>().get(page))
+            .map(|p| ew_derive::folio_label(p))
+            .unwrap_or_default()
+    };
+    let sorted = |mut v: Vec<String>| {
+        v.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+        v.dedup();
+        v
+    };
+    let numbers = after.get::<ew_derive::WireNumbers>(());
+    let mut out = Vec::new();
+    for d in devices {
+        let functions: Vec<Id<ew_schema::Function>> = after.idx().functions_of_device(*d).collect();
+        let mut renamed = Vec::new();
+        let mut at: BTreeSet<(Id<ew_schema::Function>, u16)> = BTreeSet::new();
+        let mut folios = Vec::new();
+        for f in &functions {
+            let (Some(was), Some(is)) = (before.functions().get(*f), after.functions().get(*f)) else {
+                continue;
+            };
+            if was.def != is.def {
+                continue;
+            }
+            let (old, new) = (
+                before.get::<ew_derive::FunctionCps>(*f),
+                after.get::<ew_derive::FunctionCps>(*f),
+            );
+            for cp in new.iter() {
+                if let Some(o) = old.iter().find(|o| o.idx == cp.idx)
+                    && o.designation != cp.designation
+                {
+                    renamed.push((o.designation.to_string(), cp.designation.to_string()));
+                    at.insert((*f, cp.idx));
+                }
+            }
+            if at.iter().any(|(g, _)| g == f) {
+                folios.extend(
+                    (after.idx().reps_of_function(*f))
+                        .filter_map(|r| after.reps().get(r))
+                        .map(|r| folio(r.page)),
+                );
+            }
+        }
+        if renamed.is_empty() {
+            continue;
+        }
+        let on = |e: &ew_schema::Endpoint| matches!(e, ew_schema::Endpoint::Cp(f, i) if at.contains(&(*f, *i)));
+        let wires = (after.connections().iter())
+            .filter(|(_, c)| on(&c.a) || on(&c.b))
+            .filter_map(|(id, _)| numbers.number(id).map(|n| n.label.clone()))
+            .collect();
+        let idx = after.idx();
+        let xrefs = (functions.iter())
+            .flat_map(|f| idx.reps_of_function(*f))
+            .filter(|r| before.reps().get(*r).is_some())
+            .filter(|r| before.get::<ew_derive::XrefTextOf>(*r).text != after.get::<ew_derive::XrefTextOf>(*r).text)
+            .filter_map(|r| after.reps().get(r).map(|r| folio(r.page)))
+            .collect();
+        out.push((
+            *d,
+            PinChange {
+                folios: sorted(folios),
+                renamed,
+                wires: sorted(wires),
+                xrefs: sorted(xrefs),
+            },
+        ));
+    }
+    out
 }
 
 /// The boxes that a change from `before` to `after` draws anew: each representation drawn with a box whose box or
@@ -1517,6 +1611,7 @@ impl Session {
             own_symbols: Vec::new(),
             drawn: Vec::new(),
             kept: Vec::new(),
+            pins: Vec::new(),
             refused: None,
         };
         let preview = match engine.preview(&command) {
@@ -1533,6 +1628,7 @@ impl Session {
         plan.symbols = redrawn_symbols(&q, &after);
         plan.own_symbols = own_symbol_gaps(&q, &after);
         (plan.drawn, plan.kept) = self.drawn_changes(&q, &after, &preview, &plan.devices);
+        plan.pins = pin_changes(&q, &after, &plan.devices);
         Ok(plan)
     }
 }

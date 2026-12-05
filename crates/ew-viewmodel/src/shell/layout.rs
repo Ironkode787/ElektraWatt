@@ -2262,6 +2262,7 @@ impl ShellModel {
                 .map(|(w, old, new)| (strings::render(w), old.clone(), new.clone()))
                 .collect(),
             devices: vec![plan.tag.clone()],
+            pins: Vec::new(),
             removed: Vec::new(),
             added: Vec::new(),
             changed: Vec::new(),

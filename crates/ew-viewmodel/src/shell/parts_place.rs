@@ -2115,6 +2115,7 @@ impl ShellModel {
                 title,
                 fields: card_fields(Some(session), &plan.fields),
                 devices: self.device_words(plan.devices.iter().map(|d| d.as_uuid())),
+                pins: self.pin_lines(plan.pins.iter().map(|(d, c)| (d.as_uuid(), c))),
                 removed: plan.bom_removed.iter().map(strings::render).collect(),
                 added: plan.bom_added.iter().map(strings::render).collect(),
                 changed: plan.bom_changed.iter().map(strings::render).collect(),

@@ -208,6 +208,9 @@ pub struct UpdatePlan {
     pub drawn: Vec<(Id<Device>, crate::part_replace::DrawnChange)>,
     /// Why a device the part draws otherwise is still drawn as before (the command's notices).
     pub kept: Vec<crate::Text>,
+    /// The devices whose pins take other names on their pages, with the wires on them and the cross-references that
+    /// follow, read from the preview the command makes, in device order.
+    pub pins: Vec<(Id<Device>, crate::PinChange)>,
     /// Why the project refuses the change, found by the preview before anything is written (a pin that goes while a
     /// wire is on it and no pin takes its place); the lists read from the preview are then empty. Save's question
     /// shows it and stands greyed, a script's Save is refused in its words (doc 07 §5.4).
@@ -1130,6 +1133,7 @@ impl Session {
                     derived: DerivedDiff::default(),
                     drawn: Vec::new(),
                     kept: Vec::new(),
+                    pins: Vec::new(),
                     refused: Some(e),
                 });
             }
@@ -1143,6 +1147,7 @@ impl Session {
         let own_symbols = crate::part_editor::own_symbol_gaps(q, &after);
         let users: Vec<Id<Device>> = devices.iter().copied().collect();
         let (drawn, kept) = self.drawn_changes(q, &after, &preview, &users);
+        let pins = crate::part_editor::pin_changes(q, &after, &users);
         let devices: Vec<Id<Device>> = devices.into_iter().collect();
         Ok(UpdatePlan {
             command,
@@ -1160,6 +1165,7 @@ impl Session {
             derived,
             drawn,
             kept,
+            pins,
             refused: None,
         })
     }

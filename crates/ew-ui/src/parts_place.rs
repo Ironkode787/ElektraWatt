@@ -1608,6 +1608,8 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
                             strings::format(key!("parts-size-mm"), &[&text])
                         };
                         ui.label(shown);
+                        // The sides stand apart as the fields do ("above —  below —").
+                        ui.add_space(t.space_4);
                         return;
                     }
                     // The sheet's one field, as every other value of the form.

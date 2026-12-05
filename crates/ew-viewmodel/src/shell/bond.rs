@@ -470,6 +470,7 @@ mod tests {
             device: None,
             symbol: Uuid::from_u128(200),
             symbol_key: String::new(),
+            symbol_name: None,
             orient: 0,
             rep_type: "multi_line".to_owned(),
             pos: (0, 0),

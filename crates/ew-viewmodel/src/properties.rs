@@ -581,6 +581,9 @@ pub struct PartCard {
     pub fields: Vec<(String, String, String)>,
     /// The tags of the devices that use the copy.
     pub devices: Vec<String>,
+    /// Each device whose pins take other names on its pages, by its tag, with its line: the pins, the wires on them
+    /// that stay connected and the pages its cross-references follow on.
+    pub pins: Vec<(String, String)>,
     /// The component BOM's rows that go.
     pub removed: Vec<String>,
     /// The component BOM's rows that come.

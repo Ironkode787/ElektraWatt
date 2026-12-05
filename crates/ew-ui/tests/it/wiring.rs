@@ -500,8 +500,8 @@ fn hovering_a_fluid_line_names_its_kind() {
 }
 
 /// With the tooltip (doc 16a §7.2): the pointer over a connection point of folio 101 shows
-/// a tooltip with the CP's label as `cp_label` prints it, its kind and its potential (`-X1011:L1/a · terminal · L1`), and
-/// none once the pointer leaves it.
+/// a tooltip with the CP's label as `cp_label` prints it, its symbol by its name as Parts shows it, not its file's, and
+/// its potential (`-X1011:L1/a · Terminal · L1`), and none once the pointer leaves it.
 #[test]
 fn hovering_a_connection_point_shows_its_label_in_a_tooltip() {
     use egui_kittest::kittest::Queryable as _;
@@ -536,7 +536,7 @@ fn hovering_a_connection_point_shows_its_label_in_a_tooltip() {
             Some(label)
         );
         // The tooltip shows after egui's delay: frames until it does (bounded).
-        let tip = format!("{label} · terminal · L1");
+        let tip = format!("{label} · Terminal · L1");
         assert_eq!(
             h.state().shell().canvas().unwrap().hovered_cp_tip().as_deref(),
             Some(tip.as_str())

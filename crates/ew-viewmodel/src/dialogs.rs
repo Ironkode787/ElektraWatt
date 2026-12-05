@@ -733,13 +733,21 @@ fn devices_named(card: &crate::properties::PartCard) -> String {
 }
 
 /// What a Save that asks first changes (doc 07 §5.4), in the sheet's words, in three sections: on the pages (each
-/// device, each box drawn anew, a socket a bus line ends at), the part (its fields that change, what My parts gets),
-/// on the lists (the parts list's lines that change, or that none does); its lead says nothing is saved yet. The
-/// dialog's body, and a script's refusal.
+/// device, with the pins that take other names on its page, the wires on them that stay connected and the
+/// cross-references that follow; each box drawn anew, a socket a bus line ends at), the part (its fields that change,
+/// what My parts gets, and that another project keeps its copy until it says Update), on the lists (the parts list's
+/// lines that change, or that none does); its lead says nothing is saved yet. The dialog's body, and a script's refusal.
 pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
-    let mut pages: Vec<String> = card.devices.clone();
-    // Where the project refuses the change, what is connected would not stay so: the refusal says what.
-    if card.blocked.is_none() {
+    let mut pages: Vec<String> = (card.devices.iter())
+        .map(|d| {
+            (card.pins.iter())
+                .find(|(tag, _)| tag == d)
+                .map_or_else(|| d.clone(), |(_, line)| line.clone())
+        })
+        .collect();
+    // Where the project refuses the change, what is connected would not stay so: the refusal says what. Where pins take
+    // other names, each device's line says which wires stay connected.
+    if card.blocked.is_none() && card.pins.is_empty() {
         pages.push(strings::text(key!("save-part-connected")).to_owned());
     }
     pages.extend(card.boxes.iter().cloned());
@@ -751,6 +759,10 @@ pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
         .collect();
     if !card.kept.is_empty() {
         part.push(strings::format(key!("part-card-kept"), &[&card.kept.join(", ")]));
+    }
+    // A part of My parts: another project keeps its own copy until it takes the change.
+    if !card.saves.is_empty() {
+        part.push(strings::text(key!("save-part-other-projects")).to_owned());
     }
     let lists: Vec<String> = [
         card.removed

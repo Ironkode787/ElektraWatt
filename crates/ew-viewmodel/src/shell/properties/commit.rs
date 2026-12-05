@@ -1002,14 +1002,7 @@ impl ShellModel {
     /// Apply), each a sentence of its own: the toast's lines after a direct commit.
     pub(in crate::shell) fn notice_sentences(&self) -> Vec<String> {
         (self.tools.commit_notices.iter())
-            .map(|n| {
-                let n = strings::sentence_start(n);
-                if n.ends_with(['.', '!', '?']) {
-                    n.into_owned()
-                } else {
-                    format!("{n}.")
-                }
-            })
+            .map(|n| strings::sentence(n))
             .collect()
     }
 

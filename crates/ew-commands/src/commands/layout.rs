@@ -1176,12 +1176,10 @@ struct Wording<'n> {
 fn snap_text(tx: &TxBuilder<'_>, q: &Q, w: &Wording<'_>, e: SnapError) -> Text {
     let item = w.item.clone();
     let swap = w.mode == PlaceMode::Swap;
-    let placed = |p: Option<Id<Placement>>| match p.and_then(|p| w.names.get(&p)) {
-        Some(name) => TextArg::Plain(name.clone()),
-        None => p.and_then(|p| tx.get::<Placement>(p)).map_or_else(
-            || text!("refusal-layout-a-placement").into(),
-            |pl| tag(tx, pl.device),
-        ),
+    let placed = |p: Option<Id<Placement>>| match (p, p.and_then(|p| w.names.get(&p))) {
+        (_, Some(name)) => TextArg::Plain(name.clone()),
+        (Some(p), None) => placed_tag(tx, p),
+        (None, None) => text!("refusal-layout-a-placement").into(),
     };
     match e {
         SnapError::NoGap { width } => {
@@ -1222,6 +1220,14 @@ fn snap_text(tx: &TxBuilder<'_>, q: &Q, w: &Wording<'_>, e: SnapError) -> Text {
         SnapError::SwapAcrossRails => text!("refusal-layout-snap-swap-across"),
         SnapError::SwapNoTarget => text!("refusal-layout-snap-swap-no-target"),
     }
+}
+
+/// The device a placement places, by its tag in a sentence; "a placement" for one the transaction does not hold.
+fn placed_tag(tx: &TxBuilder<'_>, p: Id<Placement>) -> TextArg {
+    tx.get::<Placement>(p).map_or_else(
+        || text!("refusal-layout-a-placement").into(),
+        |pl| tag(tx, pl.device),
+    )
 }
 
 /// An item at the start of a sentence ("the assembly …" as "The assembly …"): a plain text with its first letter in
@@ -1833,7 +1839,8 @@ type Changed = (Id<Placement>, RailExtent, RailExtent);
 /// EW-LAY-003. On a rail, a placement whose part its rail no longer takes (a cut-out part for a rail device) is
 /// unplaced; one whose footprint changed keeps the edge towards the rail's start, and one that grew pushes the items
 /// after it by the difference, by the cascade a growing strip uses: free space first, a locked item stops it, past the
-/// rail's end the positions are written all the same (EW-LAY-010 says so). The changed placements of one rail are laid
+/// rail's end the positions are written all the same (EW-LAY-010 says so), and a notice says by how much it grew and
+/// why the rail cannot make room: what the rail has free after it, or the locked item. The changed placements of one rail are laid
 /// in rail order, so that a neighbour that grows too keeps the place the push gave it. A narrower part moves nothing
 /// else; a size unknown before or after moves nothing (as a strip of unknown size pushes nothing); on a surface nothing
 /// moves. Whether it changed anything (idempotent: a changed placement's pose is computed from the snapshot before the
@@ -1956,6 +1963,42 @@ pub(crate) fn follow_device_parts(
                 .copied()
                 .collect();
             rest.sort_by_key(|i| (i.s0, i.s1, i.placement));
+            // Where the rail cannot make room, the command says by how much and why (doc 07 §5.11): it grew by more
+            // than the rail has free after it, or a locked item stands in the way. It pushes all the same. Judged on
+            // the rail as it stood before the transaction, so that every pass of the normaliser says the same.
+            let wider = now.width - was.width;
+            let judged = before.iter().find(|i| i.placement == Some(*p)).map(|base| {
+                let mut after_base: Vec<RailItem> = (before.iter())
+                    .filter(|i| i.placement != Some(*p) && i.s0 >= base.s0)
+                    .copied()
+                    .collect();
+                after_base.sort_by_key(|i| (i.s0, i.s1, i.placement));
+                let grown_base = RailItem {
+                    s1: base.s0 + now.width,
+                    ..*base
+                };
+                cascade(grown_base, &after_base, axis.length, true)
+            });
+            let short = match judged {
+                Some(Err(SnapError::PastEnd { by, .. })) => Some(text!(
+                    "notice-part-rail-short",
+                    placed_tag(tx, *p),
+                    ew_derive::mm_exact(wider),
+                    rail_in_sentence(&qb, c),
+                    ew_derive::mm_exact((wider - by).max(0))
+                )),
+                Some(Err(SnapError::Locked(Some(locked)))) => Some(text!(
+                    "notice-part-rail-locked",
+                    placed_tag(tx, *p),
+                    ew_derive::mm_exact(wider),
+                    placed_tag(tx, locked),
+                    rail_in_sentence(&qb, c)
+                )),
+                _ => None,
+            };
+            if let Some(t) = short {
+                tx.notice(t);
+            }
             let moves = match cascade(grown, &rest, i128::MAX, true) {
                 Ok(moves) => moves,
                 Err(SnapError::Locked(Some(locked))) => {

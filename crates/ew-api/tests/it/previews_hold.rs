@@ -299,6 +299,8 @@ fn audit_replace(
         return a;
     };
     let before = Seen::of(s);
+    let first_device: Id<Device> = Id::from_uuid(devices[0]);
+    let rail_before = on_rail(s, first_device);
     s.execute(&plan.command)
         .expect("the command the dialog sends commits");
     let after = Seen::of(s);
@@ -342,11 +344,50 @@ fn audit_replace(
         plan.crowded == !moved_others.is_empty(),
         &moved_others,
     );
-    // A layout finding the change brings that none of the above says: the ways it says no longer hold (EW-LAY-011)
-    // and the devices it says leave their place (Unplaced, EW-LAY-001) are said.
+    // Where the rail cannot make room: by how much the part is wider, and what the rail has free after it (its last
+    // items then stand past its end by the rest) or the locked item in the way (which stays where it is).
+    let rail_said: Vec<&ew_api::Text> = (plan.layout.iter())
+        .filter(|t| t.key().starts_with("notice-part-rail-"))
+        .collect();
+    for t in &rail_said {
+        let arg = |i: usize| match t.args().get(i) {
+            Some(ew_api::TextArg::Plain(p)) => p.clone(),
+            other => format!("{other:?}"),
+        };
+        let (Some((was, ..)), Some((now, length, end))) = (rail_before, on_rail(s, first_device)) else {
+            a.says(format!("{t}: the device stays on its rail"), false, "");
+            continue;
+        };
+        let wider = now.width() - was.width();
+        a.says(
+            format!("{t}: wider by {} mm", arg(1)),
+            arg(1) == ew_derive::mm_exact(wider),
+            ew_derive::mm_exact(wider),
+        );
+        if t.key() == "notice-part-rail-short" {
+            // What the rail had free after it is what the push took before the last items passed the rail's end.
+            let free = ew_derive::mm_exact((wider - (end - length)).max(0));
+            a.says(
+                format!("{t}: its last items stand past the rail's end"),
+                end > length && arg(3) == free,
+                (end - length, free),
+            );
+        } else {
+            let locked = arg(2);
+            let stays = (before.places.iter())
+                .filter(|(_, (tag, _, _))| *tag == locked)
+                .all(|(id, place)| after.places.get(id) == Some(place));
+            a.says(format!("{t}: the locked item stays"), stays, &locked);
+        }
+    }
+    // A layout finding the change brings that none of the above says: the ways it says no longer hold (EW-LAY-011),
+    // the devices it says leave their place (Unplaced, EW-LAY-001) and the items it says stand past the rail's end
+    // (EW-LAY-010) or overlap a locked one (EW-LAY-006) are said.
     let new_findings: Vec<_> = (after.layout_findings.difference(&before.layout_findings))
         .filter(|(rule, subject)| {
             !(rule == "EW-LAY-011" && !plan.stale.is_empty()
+                || rule == "EW-LAY-010" && !rail_said.is_empty()
+                || rule == "EW-LAY-006" && rail_said.iter().any(|t| t.key() == "notice-part-rail-locked")
                 || rule == "EW-LAY-001" && said_leave.iter().any(|t| subject.ends_with(t.as_str())))
         })
         .collect();
@@ -434,9 +475,8 @@ fn audit_replace(
     );
 
     // The values now and then: the part the first device has after.
-    let first: Id<Device> = Id::from_uuid(devices[0]);
     let q = s.query();
-    let part = ew_derive::main_part(&q, first).map(|p| p.item.clone());
+    let part = ew_derive::main_part(&q, first_device).map(|p| p.item.clone());
     for v in &plan.values {
         let is = match (v.field, &part) {
             ("data", Some(p)) => ew_derive::part_data_text(p),
@@ -454,6 +494,54 @@ fn audit_replace(
         a.says(format!("{} becomes {}", v.field, v.then), is == v.then, &is);
     }
     a
+}
+
+/// `device`'s placement on a rail as the rail's items take it, the rail's length and where its items end (each one's end
+/// with its end gap, the furthest); `None` for a device on no rail.
+fn on_rail(s: &Session, device: Id<Device>) -> Option<(ew_derive::layout::RailItem, i128, i128)> {
+    let q = s.query();
+    let (mine, c, items) = rail_items_of(&q, device)?;
+    let length = ew_derive::layout::RailAxis::of(&q.table::<ew_schema::Carrier>().get(c)?.path)?.length;
+    let end = (items.iter())
+        .map(|i| i.s1 + ew_derive::layout::end_gap(i))
+        .max()?;
+    Some((mine, length, end))
+}
+
+/// `device`'s item on its rail, the rail and every item of it.
+fn rail_items_of(
+    q: &ew_derive::Q,
+    device: Id<Device>,
+) -> Option<(
+    ew_derive::layout::RailItem,
+    Id<ew_schema::Carrier>,
+    Vec<ew_derive::layout::RailItem>,
+)> {
+    let (p, c) = q.table::<Placement>().iter().find_map(|(id, p)| match p.carrier {
+        ew_schema::CarrierRef::Carrier(c) if p.device == device => Some((id, c)),
+        _ => None,
+    })?;
+    let items = ew_derive::layout::rail_items(q, c);
+    let mine = *items.iter().find(|i| i.placement == Some(p))?;
+    Some((mine, c, items))
+}
+
+/// Locks the item that stands next after `device` on its rail (`layout.lock`).
+fn lock_next(s: &mut Session, device: Uuid) {
+    let next = {
+        let q = s.query();
+        let (mine, _, items) = rail_items_of(&q, Id::from_uuid(device)).expect("on a rail");
+        (items.iter())
+            .filter(|i| i.s0 >= mine.s1)
+            .min_by_key(|i| i.s0)
+            .and_then(|i| i.placement)
+            .expect("an item after it")
+    };
+    common::run_cmd(
+        s,
+        "layout.lock",
+        json!({"placement": next.to_string(), "locked": true}),
+    );
 }
 
 /// The device tagged `tag`.
@@ -513,7 +601,8 @@ fn embed(s: &mut Session, docs: Vec<Value>) {
 /// one that differs in its number alone (nothing else follows), by the held 3-pole breaker drawn otherwise and wider
 /// on its full rail with routed ways (it moves the others, leaves their ways stale, and is drawn anew with its wires on
 /// pins 1 and 2), and the same taken off its rail instead; then a part of his own with no pin 2, where a wire is (the
-/// pages still draw it as before, and say so).
+/// pages still draw it as before, and say so); and where the rail cannot make room, a part of his own wider than the
+/// rail has free after it and the 3-pole breaker with a locked item after it (the line says by how much and why).
 #[test]
 fn the_part_dialog_says_what_replacing_a_part_does() {
     let mut audits = Vec::new();
@@ -530,6 +619,9 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
                 pattern.truncate(1);
                 d["function_template"][0]["cps"] = json!([0]);
             }),
+            own_part(&s, "EW-GEN-MCB-1", "OWN-WIDE", |d| {
+                d["mech"]["width"] = json!(300_000_000);
+            }),
         ]
         .into_iter()
         .map(|(_, d)| d)
@@ -537,8 +629,22 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
         embed(&mut s, own);
         s
     };
-    let cases: [(&str, &str, &str, &str, bool); 6] = [
+    let cases: [(&str, &str, &str, &str, bool); 8] = [
         ("another rating", "-102F1", "EW-GEN-MCB-1", "OWN-C10", false),
+        (
+            "wider than its rail has room for",
+            "-102F1",
+            "EW-GEN-MCB-1",
+            "OWN-WIDE",
+            false,
+        ),
+        (
+            "wider, a locked item after it",
+            "-102F1",
+            "EW-GEN-MCB-1",
+            "EW-GEN-MCB-3",
+            false,
+        ),
         ("nothing follows", "-102F1", "EW-GEN-MCB-1", "OWN-C16", false),
         (
             "drawn otherwise and wider on a full rail",
@@ -572,6 +678,9 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
     for (case, tag, from, number, unplace) in cases {
         let mut s = fresh();
         let d = device(&s, tag);
+        if case.contains("locked") {
+            lock_next(&mut s, d);
+        }
         let from = held(&s, from);
         let pick = match s
             .query()
@@ -683,6 +792,9 @@ struct PartChange {
     derived: Option<ew_commands::DerivedDiff>,
     /// The devices it says are drawn otherwise, and whether anew (else still as before).
     drawn: Vec<(Id<Device>, bool)>,
+    /// The devices whose pins it says take other names, with the wires on them and the pages of the cross-references
+    /// that follow.
+    pins: Vec<(Id<Device>, ew_api::PinChange)>,
 }
 
 /// The [`PartChange`] of an update plan or a correction's plan (`UpdatePlan`, `PartEditPlan`: the same members),
@@ -702,6 +814,7 @@ macro_rules! part_change {
             refused: p.refused.is_some(),
             derived: $derived,
             drawn: p.drawn.iter().map(|(d, c)| (*d, c.anew)).collect(),
+            pins: p.pins.clone(),
         }
     }};
 }
@@ -797,6 +910,57 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
         said_lost == lost_sorted,
         &lost_sorted,
     );
+    // The pins that take other names on the pages: each wire end that names another pin of its device after, as the
+    // pin's names before and after and the wire, which stays connected; and the cross-references that follow.
+    let mut renamed: BTreeMap<Id<Device>, (BTreeSet<(String, String)>, BTreeSet<String>)> = BTreeMap::new();
+    for (w, ends) in &before.ends {
+        let Some(now) = after.ends.get(w) else {
+            continue;
+        };
+        for (was, is) in ends.iter().zip(now) {
+            let (Some((tag, old)), Some((tag_now, new))) = (was.split_once(':'), is.split_once(':')) else {
+                continue;
+            };
+            let Some(d) = before.tags.iter().find(|(_, t)| *t == tag).map(|(d, _)| *d) else {
+                continue;
+            };
+            if tag == tag_now && old != new {
+                let entry = renamed.entry(d).or_default();
+                entry.0.insert((old.to_owned(), new.to_owned()));
+                entry.1.extend(after.numbers.get(w).cloned());
+            }
+        }
+    }
+    let said_devices: BTreeSet<Id<Device>> = plan.pins.iter().map(|(d, _)| *d).collect();
+    let did_devices: BTreeSet<Id<Device>> = renamed.keys().copied().collect();
+    a.says(
+        format!("the devices whose pins take other names: {said_devices:?}"),
+        did_devices.is_subset(&said_devices),
+        &did_devices,
+    );
+    for (d, said) in &plan.pins {
+        let tag = &before.tags[d];
+        let (pins, wires) = renamed.get(d).cloned().unwrap_or_default();
+        let said_pins: BTreeSet<(String, String)> = said.renamed.iter().cloned().collect();
+        a.says(
+            format!("{tag}: the wired pins {:?} take other names", said.renamed),
+            pins.is_subset(&said_pins),
+            &pins,
+        );
+        let said_wires: BTreeSet<String> = said.wires.iter().cloned().collect();
+        a.says(
+            format!("{tag}: the wires {:?} on them stay connected", said.wires),
+            said_wires == wires,
+            &wires,
+        );
+        let followed = (before.xrefs.iter())
+            .any(|(r, x)| before.reps[r].0 == Some(*d) && after.xrefs.get(r).is_some_and(|y| y != x));
+        a.says(
+            format!("{tag}: its cross-references follow on {:?}", said.xrefs),
+            followed == !said.xrefs.is_empty(),
+            followed,
+        );
+    }
     // The rows of the parts list.
     let (gone, come) = before.list_rows(&after);
     a.says(

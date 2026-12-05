@@ -983,6 +983,17 @@ pub fn sentence_start(part: &str) -> Cow<'_, str> {
     }
 }
 
+/// A phrase of a command (a notice) as a sentence of its own: [`sentence_start`], and a full stop where it ends without
+/// one.
+pub fn sentence(phrase: &str) -> String {
+    let s = sentence_start(phrase);
+    if s.ends_with(['.', '!', '?']) {
+        s.into_owned()
+    } else {
+        format!("{s}.")
+    }
+}
+
 /// A count-dependent string: the text of `key` with the count as its number `{ $p0 }`, whose selector gives the words
 /// for one and for any other count in the UI language. The key is a [`CountKey`], made by
 /// [`count_key!`](crate::count_key), which checks it at compile time.

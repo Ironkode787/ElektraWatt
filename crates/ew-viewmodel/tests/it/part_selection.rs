@@ -809,12 +809,13 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         w.values
     );
     // A part drawn otherwise: the pages draw the device anew as the new part draws it, its wires on the pins of the
-    // same name (the command's own preview says so).
+    // same name (the command's own preview says so), each symbol by its name as Parts shows it, never its file's.
     assert!(
         !w.values.iter().any(|(what, ..)| what == "Drawn as")
-            && w.drawing
-                .as_deref()
-                .is_some_and(|d| d.starts_with("The pages draw -102F1 anew as ")),
+            && w.drawing.as_deref().is_some_and(|d| d.starts_with(
+                "The pages draw -102F1 anew with “Miniature circuit breaker, 3 poles” \
+                 (now “Miniature circuit breaker, 1 pole”)"
+            )),
         "{:?} {:?}",
         w.values,
         w.drawing
@@ -830,12 +831,14 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         w.lists
     );
     assert!(ew_viewmodel::strings::set_locale("nl"));
-    let dutch = s.part_replace_words(mcb3).expect("what follows").lists.join(" ");
+    let words = s.part_replace_words(mcb3).expect("what follows");
+    let (dutch, drawing) = (words.lists.join(" "), words.drawing.unwrap_or_default());
     assert!(ew_viewmodel::strings::set_locale("en"));
     assert!(
         dutch.contains("Artikelnummer") && !dutch.contains("Part number"),
         "{dutch}"
     );
+    assert!(drawing.contains("“Installatieautomaat, 3-polig”"), "{drawing}");
     let n = steps(&s);
     done(&mut s, "part.pick", json!({"part": "OWN-1"}));
     assert_eq!(steps(&s), n + 1, "chosen by its number");

@@ -487,8 +487,8 @@ parts-piece-none = Niets heet hier “{ $p0 }”. Een deel heet naar hoe het get
 parts-piece-found-by = { $p0 } · gevonden via “{ $p1 }”
 parts-menu-where-used = Tonen waar het gebruikt wordt
 parts-menu-replace = In dit project vervangen…
-part-replace-drawing-anew = De pagina's tekenen { $p0 } opnieuw als { $p2 } (nu { $p1 }): zijn draden blijven op de pinnen met dezelfde naam.
-part-replace-drawing-stays = De pagina's tekenen { $p0 } nog als { $p1 }, en zijn functie blijft zoals ze is: het nieuwe artikel wordt getekend als { $p2 }. Om het zo te tekenen: plaats het artikel opnieuw met Apparaat uit artikel… en verwijder het oude symbool.
+part-replace-drawing-anew = De pagina's tekenen { $p0 } opnieuw met “{ $p2 }” (nu “{ $p1 }”): zijn draden blijven op de pinnen met dezelfde naam.
+part-replace-drawing-stays = De pagina's tekenen { $p0 } nog met “{ $p1 }”, en zijn functie blijft zoals ze is: het nieuwe artikel wordt getekend met “{ $p2 }”. Om het zo te tekenen: plaats het artikel opnieuw met Apparaat uit artikel… en verwijder het oude symbool.
 parts-menu-unused = Geen apparaat van dit project gebruikt het.
 parts-strip-in-passing-plain = Een nieuw artikel voor { $p0 }.
 parts-new-plate = Nieuwe plaat…
@@ -614,6 +614,14 @@ save-part-pages = Op de pagina's: { $p0 }
 save-part-part = Het artikel: { $p0 }
 save-part-lists = Op de lijsten: { $p0 }
 save-part-connected = wat verbonden is, blijft verbonden
+save-part-pins = { $p0 } op pagina { $p1 }: { $p2 }
+save-part-renamed = pin { $p0 } wordt { $p1 }
+save-part-pins-wires = { $p0 ->
+    [one] de draad erop, { $p1 }, blijft verbonden
+   *[other] de { $p0 } draden erop, { $p1 }, blijven verbonden
+    }
+save-part-pins-xrefs = zijn kruisverwijzingen op pagina { $p0 } volgen
+save-part-other-projects = een ander project dat het heeft, houdt zijn kopie tot het daar geopend wordt en Bijwerken kiest
 save-part-lists-none = geen regel van de stuklijst wijzigt
 reason-parts-save-asks = Opslaan wijzigt wat in dit project getekend of verbonden is. { $p0 } Sla op met confirm om de wijziging te maken.
 parts-save-part = Artikel opslaan

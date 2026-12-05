@@ -295,11 +295,13 @@ saved yet. It names each thing by its word on the sheet, with its values as the 
 identifier, a version requirement or a member's path:
 
 - **On the pages:** each device with its page and what changes at it ("-103Q1 on page 103: pin 13 becomes 23, pin 14
-  becomes 24"), that what is connected stays connected, each box drawn anew and why; a device whose part draws it
+  becomes 24"), the wires on those pins, which stay connected ("the 2 wires on them, 103.6, 103.7, stay connected"),
+  and the pages its cross-references follow on, all read from the preview the change makes; where no pin takes
+  another name, that what is connected stays connected; each box drawn anew and why; a device whose part draws it
   otherwise now (another function, a 1-pole breaker made 3-pole) is drawn anew as the part draws it, or still as
   before and why, by the one rule of §5.11, read from the preview the change makes;
 - **The part:** what is written to My parts, every part by its number, the parts kept in My parts with it (§3.1),
-  and that another project keeps its copy until it is opened there;
+  and that another project that holds it keeps its copy until it is opened there and says Update;
 - **On the lists:** the lines of the parts list that change, or that none does.
 
 Its one button, **Save and change -103Q1** ("and change 5 devices"), writes My parts and changes the project in one
@@ -606,7 +608,8 @@ recently used parts are scopes beside All, In this project and My parts.
 1. **Whether it can stand there,** in a sentence, and the values that differ, now and then: what it trips at or
    is rated for, its width, how it mounts. Where the new part is drawn otherwise, the device is drawn anew as the new
    part draws it in the same step (its function takes the new part's definition and its symbols those that draw it,
-   every wire on a pin of the same name staying there: the normaliser `part_functions`), and a line says so. Where it
+   every wire on a pin of the same name staying there: the normaliser `part_functions`), and a line says so, each
+   symbol by its name as Parts shows it ("Miniature circuit breaker, 3 poles"), never its file's key. Where it
    cannot be (a wired pin the new part lacks, no symbol of the project that draws it), the line says that the pages
    still draw it as before, why, and how to draw it anew. Both are read from the preview the command makes; the toast
    after Replace says it again. **One rule for both ways a part comes to draw otherwise:** a device is drawn as its

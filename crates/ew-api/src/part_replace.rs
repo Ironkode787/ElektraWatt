@@ -33,14 +33,17 @@ pub struct ValueChange {
 /// What a device is drawn as before and after a change of its part ([`Session::drawn_change`]).
 #[derive(Clone, PartialEq, Debug)]
 pub struct DrawnChange {
-    /// What its main function is drawn as now ("Circuit breaker 1-2").
+    /// The symbol its main function is drawn with now, by its name ("Miniature circuit breaker, 1 pole").
     pub now: crate::Text,
-    /// What its new part draws it as.
+    /// The symbol its new part draws it with, by its name.
     pub then: crate::Text,
     /// Whether the pages draw it so after the change (its function follows the new part, doc 07 §5.11); else they still
     /// draw it as now, and the command's notice says why.
     pub anew: bool,
 }
+
+/// The keys of `part.assign`'s notices that say why the rail cannot make room for a wider part (its end, a locked item).
+const RAIL_NOTICE: &str = "notice-part-rail-";
 
 /// What a choice of another part changes ([`Session::replace_plan`]).
 #[derive(Clone, Debug)]
@@ -56,7 +59,9 @@ pub struct ReplacePlan {
     /// The devices whose placement leaves its rail or its face, in placement order.
     pub leaving: Vec<Id<Device>>,
     /// What happens on the layout, one sentence each, worded from [`ReplacePlan::moves`] and
-    /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its corner.
+    /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its corner;
+    /// then, where the rail cannot make room, by how much the part is wider and why (the command's own notice: what
+    /// the rail has free after the device, or the locked item in the way).
     pub layout: Vec<crate::Text>,
     /// Whether making room moves other items on the rail: the dialog then offers to take the device off its rail
     /// instead.
@@ -157,9 +162,13 @@ impl Session {
             .filter(|v| v.now != v.then)
             .collect();
         let drawn = self.drawn_change(&q, &after, first);
-        let (moves, leaving, layout) = layout_changes(&q, &after, devices);
+        let (moves, leaving, mut layout) = layout_changes(&q, &after, devices);
         let crowded = !moves.is_empty();
-        let mut wires = preview.outcome().notices.clone();
+        // Where the rail cannot make room, the command's own notice says by how much and why: a line of the layout.
+        let (rail, mut wires): (Vec<crate::Text>, Vec<crate::Text>) = (preview.outcome().notices.iter())
+            .cloned()
+            .partition(|n| n.key().starts_with(RAIL_NOTICE));
+        layout.extend(rail);
         // The ways a move leaves stale, read from the same preview the command makes.
         let stale: Vec<Id<Connection>> = stale_ways(&after).difference(&stale_ways(&q)).copied().collect();
         if !stale.is_empty() {
@@ -199,9 +208,11 @@ impl Session {
         (drawn, kept)
     }
 
-    /// What `device` is drawn as before (`q`) and after a change of its part (`after`), where it differs: its main
-    /// function's definition in words, as the pages draw it after the change, else, where the pages still draw it as
-    /// before, what its new part draws it as ([`Session::drawn_as`]); `None` where both draw it alike.
+    /// What `device` is drawn as before (`q`) and after a change of its part (`after`), where it differs: the symbol its
+    /// main function is drawn with, by its name as Parts shows it ([`crate::part_pieces::symbol_words`]), as the pages
+    /// draw it after the change, else, where the pages still draw it as before, the symbol its new part is drawn with
+    /// ([`Session::drawn_with`]); `None` where both draw it alike. A function no named symbol draws is named by its
+    /// definition in words.
     pub(crate) fn drawn_change(
         &self,
         q: &ew_derive::Q,
@@ -212,17 +223,27 @@ impl Session {
             let f = (q.idx().functions_of_device(device))
                 .filter_map(|f| q.functions().get(f))
                 .find(|f| f.role == ew_schema::FnRole::Main)?;
-            let def = q.table::<ew_schema::LibCopy<ew_schema::FnDef>>().get(f.def)?;
-            let cps: Vec<String> = (q.get::<ew_derive::FunctionCps>(f.id).iter())
-                .map(|c| c.designation.to_string())
-                .collect();
-            let words = crate::output::navigators::kind_text(&def.item, &cps).or_else(|| {
-                def.item
-                    .meta
-                    .key
-                    .as_ref()
-                    .map(|k| crate::Text::bare(k.as_str().to_owned()))
-            })?;
+            let symbol = (q.idx().reps_of_function(f.id))
+                .filter_map(|r| q.reps().get(r))
+                .find_map(|r| q.symbols().get(r.symbol))
+                .filter(|s| !s.item.name.is_empty())
+                .map(|s| crate::part_pieces::symbol_words(&s.item.name));
+            let words = match symbol {
+                Some(words) => words,
+                None => {
+                    let def = q.table::<ew_schema::LibCopy<ew_schema::FnDef>>().get(f.def)?;
+                    let cps: Vec<String> = (q.get::<ew_derive::FunctionCps>(f.id).iter())
+                        .map(|c| c.designation.to_string())
+                        .collect();
+                    crate::output::navigators::kind_text(&def.item, &cps).or_else(|| {
+                        def.item
+                            .meta
+                            .key
+                            .as_ref()
+                            .map(|k| crate::Text::bare(k.as_str().to_owned()))
+                    })?
+                }
+            };
             Some((f.def, words))
         };
         let (was, now) = main(q)?;
@@ -235,12 +256,51 @@ impl Session {
             });
         }
         let part = ew_derive::main_part(after, device)?;
-        let then = self.drawn_as(after, &part.item)?;
+        let then = self.drawn_with(after, &part.item)?;
         (then != now).then_some(DrawnChange {
             now,
             then,
             anew: false,
         })
+    }
+
+    /// The symbol part `p` is drawn with, by its name ([`crate::part_pieces::symbol_words`]): its main entry's own
+    /// symbol (the project's copy, else the library's), else the project's first symbol by key that draws the entry's
+    /// function on a schematic page, else the starter's; a part none of whose symbols has a name, by its function in
+    /// words ([`Session::drawn_as`]).
+    fn drawn_with(&self, q: &ew_derive::Q, p: &ew_schema::Part) -> Option<crate::Text> {
+        let entry = (p.function_template.iter())
+            .find(|t| t.main)
+            .or(p.function_template.first())?;
+        let def: Id<ew_schema::FnDef> =
+            ew_ids::v5::lib_copy_id(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid());
+        let own = entry.symbol.as_ref().and_then(|r| {
+            let copy: Id<ew_schema::SymbolDef> =
+                ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+            q.symbols().get(copy).map(|c| c.item.name.clone()).or_else(|| {
+                match self.libraries().resolve(r) {
+                    Ok(ew_schema::LibDocument::Symbol(c)) => Some(c.item.name),
+                    _ => None,
+                }
+            })
+        });
+        let held = || {
+            (q.symbols().iter())
+                .filter(|(_, s)| {
+                    s.item.rep_type == ew_schema::RepType::MultiLine
+                        && ew_ids::v5::lib_copy_id::<ew_schema::FnDef>(
+                            s.item.fndef.library.as_uuid(),
+                            s.item.fndef.item.as_uuid(),
+                        ) == def
+                })
+                .min_by(|(a, x), (b, y)| (&x.item.meta.key, a).cmp(&(&y.item.meta.key, b)))
+                .map(|(_, s)| s.item.name.clone())
+        };
+        own.or_else(held)
+            .or_else(|| crate::output::starter_function_name(def))
+            .filter(|n| !n.is_empty())
+            .map(|n| crate::part_pieces::symbol_words(&n))
+            .or_else(|| self.drawn_as(q, p))
     }
 }
 
