@@ -44,9 +44,14 @@ pub(super) fn dialog(model: &ShellModel, lines: &mut Vec<String>) {
         Dialog::ConfirmJournalDiscard
         | Dialog::ConfirmRemovePart { .. }
         | Dialog::ConfirmLeavePart { .. }
-        | Dialog::SavePart(_)
         | Dialog::ConfirmReplaceDxf { .. } => {
             for line in &spec.body {
+                lines.push(format!("  label \"{line}\""));
+            }
+        }
+        // Its lead and each section on one line, the heading before its lines.
+        Dialog::SavePart(card) => {
+            for line in crate::dialogs::save_part_lines(card) {
                 lines.push(format!("  label \"{line}\""));
             }
         }

@@ -732,27 +732,63 @@ fn devices_named(card: &crate::properties::PartCard) -> String {
     }
 }
 
-/// What a Save that asks first changes (doc 07 §5.4), in the sheet's words, in three sections: on the pages (each
-/// device, with the pins that take other names on its page, the wires on them that stay connected and the
-/// cross-references that follow; each box drawn anew, a socket a bus line ends at), the part (its fields that change,
-/// what My parts gets, and that another project keeps its copy until it says Update), on the lists (the parts list's
-/// lines that change, or that none does); its lead says nothing is saved yet. The dialog's body, and a script's refusal.
-pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
-    let mut pages: Vec<String> = (card.devices.iter())
+/// One line of what follows a change, as the part dialog and Save's question show it (doc 07 §5.4, §5.11): its words,
+/// and whether it carries the warning mark (a drawing that changes, a wire that changes, a fault a check then reports).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FollowLine {
+    /// The words.
+    pub text: String,
+    /// Whether it carries the warning mark.
+    pub marked: bool,
+}
+
+impl FollowLine {
+    /// A line without the mark.
+    pub fn plain(text: impl Into<String>) -> FollowLine {
+        FollowLine {
+            text: text.into(),
+            marked: false,
+        }
+    }
+
+    /// A line with the warning mark.
+    pub fn marked(text: impl Into<String>) -> FollowLine {
+        FollowLine {
+            text: text.into(),
+            marked: true,
+        }
+    }
+}
+
+/// What a Save that asks first changes (doc 07 §5.4), in the sheet's words, in three sections, each a heading and its
+/// lines as the part dialog draws what follows: on the pages (each device a line of its own, with the pins that take
+/// other names on its page, the wires on them that stay connected and the cross-references that follow; the drawing of
+/// a device that changes and each box drawn anew, a socket a bus line ends at), the part (its fields that change, what
+/// My parts gets, and that another project keeps its copy until it says Update), on the lists (the parts list's lines
+/// that change, or that none does).
+pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Vec<FollowLine>)> {
+    let mut pages: Vec<FollowLine> = (card.devices.iter())
         .map(|d| {
-            (card.pins.iter())
-                .find(|(tag, _)| tag == d)
-                .map_or_else(|| d.clone(), |(_, line)| line.clone())
+            FollowLine::plain(
+                (card.pins.iter())
+                    .find(|(tag, _)| tag == d)
+                    .map_or_else(|| d.clone(), |(_, line)| line.clone()),
+            )
         })
         .collect();
     // Where the project refuses the change, what is connected would not stay so: the refusal says what. Where pins take
     // other names, each device's line says which wires stay connected.
     if card.blocked.is_none() && card.pins.is_empty() {
-        pages.push(strings::text(key!("save-part-connected")).to_owned());
+        pages.push(FollowLine::plain(strings::text(key!("save-part-connected"))));
     }
-    pages.extend(card.boxes.iter().cloned());
+    // A drawing that changes is marked, as the part dialog marks it.
+    pages.extend(card.drawn.iter().cloned().map(FollowLine::marked));
+    pages.extend(card.boxes.iter().cloned().map(FollowLine::plain));
     if !card.lost.is_empty() {
-        pages.push(strings::format(key!("part-card-lost"), &[&card.lost.join(", ")]));
+        pages.push(FollowLine::marked(strings::format(
+            key!("part-card-lost"),
+            &[&card.lost.join(", ")],
+        )));
     }
     let mut part: Vec<String> = (card.fields.iter())
         .map(|(member, old, new)| strings::format(key!("part-card-field"), &[member, old, new]))
@@ -784,26 +820,59 @@ pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
     } else {
         lists
     };
-    let lead = if card.saves.is_empty() {
+    let sections = [
+        (strings::text(key!("save-part-pages")).to_owned(), pages),
+        (
+            strings::text(key!("save-part-part")).to_owned(),
+            part.into_iter().map(FollowLine::plain).collect(),
+        ),
+        (
+            strings::text(key!("save-part-lists")).to_owned(),
+            lists.into_iter().map(FollowLine::plain).collect(),
+        ),
+    ];
+    // Each line a sentence of its own, as the part dialog's lines are.
+    (sections.into_iter())
+        .map(|(heading, lines)| {
+            let lines = (lines.into_iter())
+                .map(|l| FollowLine {
+                    text: strings::sentence(&l.text),
+                    ..l
+                })
+                .collect();
+            (heading, lines)
+        })
+        .collect()
+}
+
+/// The lead of a Save that asks first: that nothing is saved yet, and what its yes writes.
+fn save_part_lead(card: &crate::properties::PartCard) -> String {
+    if card.saves.is_empty() {
         strings::text(key!("save-part-lead-here")).to_owned()
     } else {
         crate::preview::part_save_lead(card)
-    };
-    vec![
-        lead,
-        strings::format(key!("save-part-pages"), &[&pages.join("; ")]),
-        strings::format(key!("save-part-part"), &[&part.join("; ")]),
-        strings::format(key!("save-part-lists"), &[&lists.join("; ")]),
-    ]
+    }
 }
 
-/// A Save that changes what is drawn or connected (doc 07 §5.4): headed by what its yes does, its body
-/// [`save_part_lines`]; Save and change… the Primary (`parts.save {confirm: true}`), Cancel beside it.
+/// A Save that asks first in words, its lead then each section of [`save_part_sections`] on one line, its heading
+/// before its lines: a script's refusal and the transcript's dialog.
+pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
+    std::iter::once(save_part_lead(card))
+        .chain(save_part_sections(card).into_iter().map(|(heading, lines)| {
+            let lines: Vec<String> = lines.into_iter().map(|l| l.text).collect();
+            strings::format(key!("part-form-message"), &[&heading, &lines.join(" ")])
+        }))
+        .collect()
+}
+
+/// A Save that changes what is drawn or connected (doc 07 §5.4): headed by what its yes does, its body its lead, then
+/// the window draws [`save_part_sections`] as the part dialog draws what follows; Save and change… the Primary
+/// (`parts.save {confirm: true}`), Cancel beside it.
 fn save_part_spec(card: &crate::properties::PartCard) -> DialogSpec {
     let devices = devices_named(card);
     DialogSpec {
         title: strings::format(key!("save-part-title"), &[&card.title, &devices]),
-        body: save_part_lines(card),
+        body: vec![save_part_lead(card)],
         primary: DialogButton {
             // Greyed where the project refuses the change: its words stand over the buttons in the error colour.
             disabled: card.blocked.clone(),

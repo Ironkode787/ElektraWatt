@@ -625,9 +625,9 @@ save-part-devices = { $p0 ->
    *[other] { $p0 } devices
     }
 save-part-lead-here = Nothing is saved yet: Save and change corrects this project's copy of the part; Cancel changes nothing.
-save-part-pages = On the pages: { $p0 }
-save-part-part = The part: { $p0 }
-save-part-lists = On the lists: { $p0 }
+save-part-pages = On the pages
+save-part-part = The part
+save-part-lists = On the lists
 save-part-connected = what is connected stays connected
 save-part-pins = { $p0 } on page { $p1 }: { $p2 }
 save-part-renamed = pin { $p0 } becomes { $p1 }

@@ -293,7 +293,8 @@ a bus line ends at (the update is major by §4.5, or it draws something anew). A
 field he typed in, so it is said before it is done. A dialog then stands in the middle of Parts, headed by what its
 yes does ("Save CON-18-24 and change -103Q1?"; "Save 3 parts and change 5 devices?"), and says that nothing is
 saved yet. It names each thing by its word on the sheet, with its values as the sheet shows them, and never by an
-identifier, a version requirement or a member's path:
+identifier, a version requirement or a member's path, in three sections drawn as the part dialog draws what follows
+(§5.11: each a heading and its lines, each device a line of its own, the warning mark on a drawing that changes):
 
 - **On the pages:** each device with its page and what changes at it ("-103Q1 on page 103: pin 13 becomes 23, pin 14
   becomes 24"), the wires on those pins, which stay connected ("the 2 wires on them, 103.6, 103.7, stay connected"),
@@ -628,7 +629,8 @@ recently used parts are scopes beside All, In this project and My parts.
    others to make room**; **Take it off the rail instead**, which leaves the others where they are and lists the
    device under Unplaced devices. A part the rail does not take at all leaves it, and the line says so; where it
    does not fit its place the line is to say by how much and why ("It is 72 mm wider, and rail 1 has 61 mm free
-   after -102F1"; "-103Q1 is locked"). A part that mounts another way (a part for a
+   after -102F1"; "-103Q1 is locked"), with the warning mark the wires' line carries, as the layout check then
+   reports it. A part that mounts another way (a part for a
    cut-out where a rail part stood) leaves its place and waits in Unplaced devices, and the line says where it
    goes. On a plate or in a door the part keeps its corner, and an overlap is named with its neighbour before it is
    made. No Replace leaves a placement that names a part its device no longer has.

@@ -624,13 +624,8 @@ fn what_follows(
                 }
                 ui.add(egui::Label::new(RichText::new(said).font(theme::font(&t.type_small))).wrap());
             });
-            let heading = |ui: &mut Ui, key: strings::Key<'static>| {
-                ui.add_space(t.space_3);
-                ui.label(RichText::new(strings::text(key)).font(theme::font(&t.type_label)));
-            };
-            let line = |ui: &mut Ui, text: &str| {
-                ui.add(egui::Label::new(RichText::new(text).font(theme::font(&t.type_small))).wrap());
-            };
+            let heading = |ui: &mut Ui, key: strings::Key<'static>| follows_heading(ui, strings::text(key));
+            let line = |ui: &mut Ui, text: &str| follows_line(ui, text, false);
             if !w.values.is_empty() {
                 egui::Grid::new("part-replace-values")
                     .num_columns(4)
@@ -660,14 +655,11 @@ fn what_follows(
             // drawing, marked as a wire that changes is.
             if let Some(d) = &w.drawing {
                 ui.add_space(t.space_2);
-                ui.horizontal_top(|ui| {
-                    crate::parts_place::mark(ui, IconId::alert_triangle, t.warning.color32());
-                    line(ui, d);
-                });
+                follows_line(ui, d, true);
             }
             heading(ui, key!("part-replace-layout"));
             for l in &w.layout {
-                line(ui, l);
+                follows_line(ui, &l.text, l.marked);
             }
             if w.crowded {
                 for (unplace, key) in [
@@ -686,10 +678,7 @@ fn what_follows(
             }
             // A wire that changes is a warning, with its cause (doc 07 §5.11, part 3).
             for l in &w.wires {
-                ui.horizontal_top(|ui| {
-                    crate::parts_place::mark(ui, IconId::alert_triangle, t.warning.color32());
-                    line(ui, l);
-                });
+                follows_line(ui, l, true);
             }
             heading(ui, key!("part-replace-lists"));
             if w.lists.is_empty() {
@@ -699,6 +688,41 @@ fn what_follows(
                 line(ui, l);
             }
         });
+}
+
+/// A heading of what follows a change (the part dialog's right side, Save's question; doc 07 §5.4, §5.11).
+pub(crate) fn follows_heading(ui: &mut Ui, text: &str) {
+    let t = theme::current(ui.ctx());
+    ui.add_space(t.space_3);
+    ui.label(RichText::new(text).font(theme::font(&t.type_label)));
+}
+
+/// A line of what follows a change, with the warning mark where it is `marked` (a drawing or a wire that changes, a
+/// fault a check then reports).
+pub(crate) fn follows_line(ui: &mut Ui, text: &str, marked: bool) {
+    let t = theme::current(ui.ctx());
+    let words = |ui: &mut Ui| {
+        ui.add(egui::Label::new(RichText::new(text).font(theme::font(&t.type_small))).wrap());
+    };
+    if marked {
+        ui.horizontal_top(|ui| {
+            crate::parts_place::mark(ui, IconId::alert_triangle, t.warning.color32());
+            words(ui);
+        });
+    } else {
+        words(ui);
+    }
+}
+
+/// What follows a change in its sections, each its heading and its lines ([`follows_heading`], [`follows_line`]):
+/// Save's question, as the part dialog draws its own.
+pub(crate) fn follows(ui: &mut Ui, sections: &[(String, Vec<ew_viewmodel::dialogs::FollowLine>)]) {
+    for (heading, lines) in sections {
+        follows_heading(ui, heading);
+        for l in lines {
+            follows_line(ui, &l.text, l.marked);
+        }
+    }
 }
 
 #[cfg(test)]

@@ -592,7 +592,9 @@ pub struct PartCard {
     pub changed: Vec<String>,
     /// The sockets a bus line ends at that the change takes away (`-3K2:P8`).
     pub lost: Vec<String>,
-    /// The drawn boxes the change draws anew, each in words ("-201A3 on page 105").
+    /// The devices the change draws otherwise, each in words, then why one is still drawn as before.
+    pub drawn: Vec<String>,
+    /// The drawn boxes and bus symbols the change draws anew, each in words ("-201A3 on page 105").
     pub boxes: Vec<String>,
     /// The parts only in this project that the Save keeps in My parts with it, by maker and number: Apply writes them
     /// and moves their uses in this project to them.

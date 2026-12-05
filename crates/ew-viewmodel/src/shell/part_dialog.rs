@@ -155,8 +155,8 @@ pub struct ReplaceWords {
     /// Where the new part is drawn otherwise than the old: that the pages draw the device anew as the new part draws
     /// it, else that they still draw it as before and the way to draw it as the new part ([`drawing_words`]).
     pub drawing: Option<String>,
-    /// What happens on the layout.
-    pub layout: Vec<String>,
+    /// What happens on the layout, a line the rail cannot make room for marked.
+    pub layout: Vec<crate::dialogs::FollowLine>,
     /// Whether the right side offers to take the device off its rail instead (making room moves other items, or the
     /// choice is taken).
     pub crowded: bool,
@@ -482,9 +482,13 @@ impl ShellModel {
             stands,
             values,
             drawing: plan.drawn.as_ref().map(|d| drawing_words(&tag, d)),
-            // Each a sentence, the command's notice that the rail cannot make room among them.
+            // Each a sentence; that the rail cannot make room is a fault the layout check then reports: marked.
             layout: (plan.layout.iter())
-                .map(|t| strings::sentence(&strings::render(t)))
+                .map(|t| crate::dialogs::FollowLine::plain(strings::sentence(&strings::render(t))))
+                .chain(
+                    (plan.rail.iter())
+                        .map(|t| crate::dialogs::FollowLine::marked(strings::sentence(&strings::render(t)))),
+                )
                 .collect(),
             crowded: plan.crowded || c.unplace,
             wires: plan.wires.iter().map(strings::render).collect(),
@@ -1073,6 +1077,8 @@ pub(super) fn card_fields(
             }
             rows
         })
+        // A value that reads the same before and after is no change a person sees.
+        .filter(|(_, old, new)| old != new)
         .collect()
 }
 

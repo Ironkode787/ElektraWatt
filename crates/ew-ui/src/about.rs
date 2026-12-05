@@ -375,8 +375,12 @@ pub fn show(
             | Dialog::ConfirmJournalDiscard
             | Dialog::ConfirmRemovePart { .. }
             | Dialog::ConfirmLeavePart { .. }
-            | Dialog::SavePart(_)
             | Dialog::ConfirmReplaceDxf { .. } => {}
+            // What the Save changes, in sections drawn as the part dialog draws what follows.
+            Dialog::SavePart(card) => {
+                ui.spacing_mut().item_spacing.y = crate::theme::current(ui.ctx()).space_1;
+                crate::part_dialog::follows(ui, &ew_viewmodel::dialogs::save_part_sections(card));
+            }
         },
     );
     let mut clicked = clicked.or(link_clicked);

@@ -346,9 +346,7 @@ fn audit_replace(
     );
     // Where the rail cannot make room: by how much the part is wider, and what the rail has free after it (its last
     // items then stand past its end by the rest) or the locked item in the way (which stays where it is).
-    let rail_said: Vec<&ew_api::Text> = (plan.layout.iter())
-        .filter(|t| t.key().starts_with("notice-part-rail-"))
-        .collect();
+    let rail_said: Vec<&ew_api::Text> = plan.rail.iter().collect();
     for t in &rail_said {
         let arg = |i: usize| match t.args().get(i) {
             Some(ew_api::TextArg::Plain(p)) => p.clone(),

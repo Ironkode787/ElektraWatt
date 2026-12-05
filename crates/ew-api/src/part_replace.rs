@@ -59,10 +59,12 @@ pub struct ReplacePlan {
     /// The devices whose placement leaves its rail or its face, in placement order.
     pub leaving: Vec<Id<Device>>,
     /// What happens on the layout, one sentence each, worded from [`ReplacePlan::moves`] and
-    /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its corner;
-    /// then, where the rail cannot make room, by how much the part is wider and why (the command's own notice: what
-    /// the rail has free after the device, or the locked item in the way).
+    /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its corner.
     pub layout: Vec<crate::Text>,
+    /// Where the rail cannot make room, by how much the part is wider and why, one sentence per device: what the rail
+    /// has free after it, or the locked item in the way (the command's own notice). A fault the layout check then
+    /// reports (EW-LAY-010, EW-LAY-006), so the dialog marks it.
+    pub rail: Vec<crate::Text>,
     /// Whether making room moves other items on the rail: the dialog then offers to take the device off its rail
     /// instead.
     pub crowded: bool,
@@ -162,13 +164,16 @@ impl Session {
             .filter(|v| v.now != v.then)
             .collect();
         let drawn = self.drawn_change(&q, &after, first);
-        let (moves, leaving, mut layout) = layout_changes(&q, &after, devices);
+        let (moves, leaving, layout) = layout_changes(&q, &after, devices);
         let crowded = !moves.is_empty();
-        // Where the rail cannot make room, the command's own notice says by how much and why: a line of the layout.
+        // Where the rail cannot make room, the command's own notice says by how much and why.
         let (rail, mut wires): (Vec<crate::Text>, Vec<crate::Text>) = (preview.outcome().notices.iter())
             .cloned()
             .partition(|n| n.key().starts_with(RAIL_NOTICE));
-        layout.extend(rail);
+        // Where the rail cannot make room, the device itself overlaps or passes its end: never "nothing moves".
+        let layout: Vec<crate::Text> = (layout.into_iter())
+            .filter(|t| rail.is_empty() || t.key() != "replace-layout-same")
+            .collect();
         // The ways a move leaves stale, read from the same preview the command makes.
         let stale: Vec<Id<Connection>> = stale_ways(&after).difference(&stale_ways(&q)).copied().collect();
         if !stale.is_empty() {
@@ -181,6 +186,7 @@ impl Session {
             moves,
             leaving,
             layout,
+            rail,
             crowded,
             lengths: (!stale.is_empty()).then(|| text!("replace-lengths-approximate")),
             stale,

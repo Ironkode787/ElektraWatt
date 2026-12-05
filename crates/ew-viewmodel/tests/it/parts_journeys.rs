@@ -734,13 +734,20 @@ fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
         "{}",
         spec.title
     );
-    // Per device the pins that change on its page, and that another project keeps its copy until it says Update.
-    let body = spec.body.join(" ");
+    // Per device the pins that change on its page, a line of its own under On the pages, and that another project keeps
+    // its copy until it says Update.
+    let sections = ew_viewmodel::dialogs::save_part_sections(card);
+    assert!(
+        sections[0].0 == "On the pages"
+            && (sections[0].1.iter()).any(|l| l.text.starts_with(&format!("{} on page ", card.devices[0]))),
+        "{sections:?}"
+    );
+    let body = ew_viewmodel::dialogs::save_part_lines(card).join(" ");
     assert!(
         body.contains(&format!("{} on page ", card.devices[0]))
             && body.contains("pin 13 becomes 23, pin 14 becomes 24")
             && body.contains(
-                "another project that holds it keeps its copy until it is opened there and says Update"
+                "Another project that holds it keeps its copy until it is opened there and says Update"
             ),
         "{body}"
     );

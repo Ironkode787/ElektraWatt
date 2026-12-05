@@ -611,9 +611,9 @@ save-part-devices = { $p0 ->
    *[other] { $p0 } apparaten
     }
 save-part-lead-here = Er is nog niets opgeslagen: Opslaan en wijzigen corrigeert de kopie van het artikel in dit project; Annuleren wijzigt niets.
-save-part-pages = Op de pagina's: { $p0 }
-save-part-part = Het artikel: { $p0 }
-save-part-lists = Op de lijsten: { $p0 }
+save-part-pages = Op de pagina's
+save-part-part = Het artikel
+save-part-lists = Op de lijsten
 save-part-connected = wat verbonden is, blijft verbonden
 save-part-pins = { $p0 } op pagina { $p1 }: { $p2 }
 save-part-renamed = pin { $p0 } wordt { $p1 }

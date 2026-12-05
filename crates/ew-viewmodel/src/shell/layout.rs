@@ -2267,6 +2267,7 @@ impl ShellModel {
             added: Vec::new(),
             changed: Vec::new(),
             lost: Vec::new(),
+            drawn: Vec::new(),
             boxes: lines,
             kept: Vec::new(),
             fork: false,

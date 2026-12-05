@@ -1922,7 +1922,7 @@ fn replace_part_on_a_placement_acts_on_its_device() {
     assert_eq!(c.tag.as_deref(), Some("-102S1"));
     let words = shell.part_replace_words(0).expect("what follows");
     assert!(
-        words.layout.iter().any(|l| l.contains("keeps its place on")),
+        words.layout.iter().any(|l| l.text.contains("keeps its place on")),
         "{:?}",
         words.layout
     );

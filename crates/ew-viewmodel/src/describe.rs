@@ -1091,7 +1091,7 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
                     for r in &p.kept {
                         lines.push(format!("  kept \"{}\"", user(r)));
                     }
-                    for r in &p.boxes {
+                    for r in p.drawn.iter().chain(&p.boxes) {
                         lines.push(format!("  box \"{}\"", user(r)));
                     }
                     if p.fork {
