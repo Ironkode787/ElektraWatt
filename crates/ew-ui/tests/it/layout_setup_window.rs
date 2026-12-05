@@ -569,7 +569,7 @@ fn the_editor_of_another_selection_shows_its_own_value() {
     }
 }
 
-/// Doc 16a §6.8: the editor's text starts `space.icon` (6 px) inside the field.
+/// Doc 16a §6.8, §6.21: the editor's text starts at the left of the room the cell editor gives it.
 #[test]
 fn the_editors_text_is_padded_from_the_fields_edge() {
     let tmp = Tmp::new();
@@ -593,7 +593,8 @@ fn the_editors_text_is_padded_from_the_fields_edge() {
                     .collect::<Vec<_>>()
             )
         });
-    assert!((at.x - rect.left() - 6.0).abs() < 1.0, "{at:?} in {rect:?}");
+    // The field is the text's room of the one cell editor, `space.4` in from the value cell's edge.
+    assert!((at.x - rect.left()).abs() < 1.0, "{at:?} in {rect:?}");
 }
 
 /// A panel page's Surface, Label mode and Datum rows sit under their own heading, "Surface view".

@@ -2181,8 +2181,8 @@ pub(crate) fn paint_cursor_cell(painter: &egui::Painter, t: &Tokens, cell: egui:
 }
 
 /// A grid's cell editor in `cell` (doc 16a §6.21 "Editing"): inset `space.1`, the panel fill, a 1-px accent border and a
-/// 1-px accent ring outside it, `radius.sm`. Returns the room of its text, where the cell's text stood. The data grids
-/// and the station view's channel table draw their cell editor with it; Properties still draws its own.
+/// 1-px accent ring outside it, `radius.sm`. Returns the room of its text, where the cell's text stood. Every grid of the
+/// window draws its cell editor with it: the data grids, the station view's channel table and Properties.
 pub(crate) fn paint_cell_editor(painter: &egui::Painter, t: &Tokens, cell: egui::Rect) -> egui::Rect {
     let frame = cell.shrink(t.space_1);
     let r = theme::radius(t.radius_sm);

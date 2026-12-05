@@ -1496,10 +1496,7 @@ impl PropertiesPane {
                 events.push(Event::Action("props.choose", json!({"step": -1})));
             }
         }
-        // Doc 16a §6.8 (the mockup's `.val.edit`): the value cell in its editing look, `color.surface.panel` with a
-        // 1-px `color.accent` border and a 1-px accent ring, `radius.sm`, `space.icon` padding.
         let t = crate::theme::current(ui.ctx());
-        let background = ui.painter().add(egui::Shape::Noop);
         // An editor opened on the stored value (Enter, F2, Edit) starts with the whole text
         // selected, so typing replaces it ("-101K2" then "-101K1" gave "-101K2-101K1"); one opened by typing keeps
         // its caret after the typed text.
@@ -1517,30 +1514,25 @@ impl PropertiesPane {
             ui.memory_mut(|m| m.request_focus(field_id));
             self.tabbed = None;
         }
-        let response = ui.add_sized(
-            Vec2::new(ui.available_width(), t.size_control_inline),
+        // The value cell in its editing look, the one cell editor of every grid of the window (doc 16a §6.8, §6.21).
+        let cell = egui::Rect::from_min_max(
+            egui::pos2(ui.cursor().min.x, ui.max_rect().top()),
+            ui.max_rect().right_bottom(),
+        );
+        let field = crate::components::paint_cell_editor(ui.painter(), &t, cell);
+        // The field is exactly `field` high, so that its centred text keeps the cell's middle.
+        ui.spacing_mut().interact_size.y = field.height();
+        let response = ui.put(
+            field,
             TextEdit::singleline(&mut self.buffer)
                 .id(field_id)
-                // The padding is the frame's inner margin: egui drops `margin` when a frame is given.
-                .frame(
-                    egui::Frame::NONE
-                        .inner_margin(egui::Margin::symmetric(crate::theme::margin_px(t.space_icon), 0)),
-                )
+                .frame(egui::Frame::NONE)
+                .margin(egui::Margin::ZERO)
                 .desired_width(f32::INFINITY)
                 // The text centred in its field, as the value's is in its cell.
                 .align(egui::Align2::LEFT_CENTER)
                 .hint_text(hint),
         );
-        let radius = crate::theme::radius(t.radius_sm);
-        ui.painter().set(
-            background,
-            egui::epaint::RectShape::filled(response.rect, radius, t.surface_panel.color32()),
-        );
-        let accent = crate::theme::stroke(t.border_width, t.accent);
-        ui.painter()
-            .rect_stroke(response.rect, radius, accent, egui::StrokeKind::Inside);
-        ui.painter()
-            .rect_stroke(response.rect, radius, accent, egui::StrokeKind::Outside);
         crate::focus::report_focus(
             &response,
             shell.focus() == Some(Focus::Properties),
