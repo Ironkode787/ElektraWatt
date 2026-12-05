@@ -458,3 +458,137 @@ fn the_wire_tool_s_chip_counts_a_block_s_wires_on_another_page() {
         .collect();
     assert_eq!(chips.len(), 1, "the chip at level 2's clamp: {chips:?}");
 }
+
+/// A block of his own of two levels and a terminal of one level on the first page, by device ID text: (block, single).
+fn block_and_single(tmp: &Tmp) -> (ShellModel, String, String) {
+    let mut s = tmp.new_project_in(Mode::Gui, &[]);
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "MY-TRM-2M"),
+        ("levels", "2"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    for (params, k) in [
+        (json!({"strip": "new", "part": "MY-TRM-2M", "count": "1"}), (10, 20)),
+        (json!({"strip": "new", "levels": "1", "count": "1"}), (10, 50)),
+    ] {
+        done(&mut s, "tool.place_terminal", params);
+        let p = {
+            let sn = &s.canvas().unwrap().page().snapper;
+            sn.page_to_sheet((sn.page_of_index(k.0), sn.page_of_index(k.1)))
+        };
+        common::click(&mut s, p, json!({"alt": true}));
+    }
+    done(&mut s, "tool.select", json!({}));
+    let symbols = terminal_symbols(&s);
+    let of = |d: &str| symbols.iter().filter(|(x, _)| x == d).count();
+    let device = |n: usize| symbols.iter().find(|(d, _)| of(d) == n).expect("a terminal").0.clone();
+    let (block, single) = (device(2), device(1));
+    (s, block, single)
+}
+
+/// A clamp of `device` on the page shown, on `level` (any level for `None`).
+fn clamp_of(t: &ew_viewmodel::ew_api::output::PageTables, device: &str, level: Option<u8>) -> Option<ew_viewmodel::ew_api::output::TableCp> {
+    t.cps
+        .iter()
+        .find(|c| {
+            c.side.is_some()
+                && (level.is_none() || c.level == level)
+                && t.reps
+                    .iter()
+                    .any(|r| r.id == c.rep && r.device.is_some_and(|d| d.to_string() == device))
+        })
+        .cloned()
+}
+
+/// Move to page of a block's symbols (doc 08-terminals, a level's symbol moves alone): each kind moves, cuts only the
+/// wires of the CPs the moved symbols draw into pairs of interruption points, and one undo takes it back. Before, a
+/// level symbol moved while another level of its block was wired failed with an internal error: the wire of the level
+/// that stays counted as the moved symbol's.
+#[test]
+fn moving_a_block_s_level_symbols_to_another_page() {
+    // (case, the levels wired to the single terminal, what moves: the block's levels, or the single terminal (0)).
+    let cases: [(&str, &[u8], &[u8]); 4] = [
+        ("level 2 alone, level 1 wired", &[1], &[2]),
+        ("the whole block, level 1 wired", &[1], &[1, 2]),
+        ("level 2 alone, level 2 wired", &[2], &[2]),
+        ("the one-level terminal, wired to level 1", &[1], &[0]),
+    ];
+    for (case, wired, moved) in cases {
+        let tmp = Tmp::new(&format!("terminal-levels-move-{}", case.len()));
+        let (mut s, block, single) = block_and_single(&tmp);
+        let t = tables(&s);
+        let cp = |p: &ew_viewmodel::ew_api::output::TableCp| json!({"cp": {"function": p.function.to_string(), "idx": p.idx}});
+        let far = clamp_of(&t, &single, None).expect("the single's clamp");
+        for level in wired {
+            let near = clamp_of(&t, &block, Some(*level)).expect("a level's clamp");
+            done(
+                &mut s,
+                "command.run",
+                json!({"cmd": "connection.draw", "params": {"page": t.page.to_string(), "a": cp(&near), "b": cp(&far)}}),
+            );
+        }
+        let before = tables(&s);
+        let reps: Vec<String> = moved
+            .iter()
+            .map(|l| match l {
+                0 => far.rep.to_string(),
+                l => clamp_of(&before, &block, Some(*l)).expect("a level's clamp").rep.to_string(),
+            })
+            .collect();
+        let wires_left = |t: &ew_viewmodel::ew_api::output::PageTables| -> Vec<_> {
+            let mut v: Vec<_> = t.cps.iter().map(|c| (c.function, c.idx, c.connections.clone())).collect();
+            v.sort();
+            v
+        };
+        done(&mut s, "select.set", json!({"ids": reps}));
+        let rev = s.revision();
+        let out = s.dispatch("edit.move_to_page", &json!({"page": "new"}));
+        assert_eq!(out, ew_viewmodel::shell::Outcome::Done, "{case}");
+        if s.preview_summary().is_some() {
+            done(&mut s, "preview.apply", json!({}));
+        }
+        assert_eq!(s.revision(), rev.map(|r| r + 1), "{case}: one step");
+        // The page left: the moved symbols are gone, a level that stays keeps its wire as it was.
+        let back = |s: &mut ShellModel| {
+            for step in ["page.previous", "page.previous", "page.next", "page.next", "page.next"] {
+                if tables(s).page == before.page {
+                    return;
+                }
+                let _ = s.dispatch(step, &json!({}));
+            }
+            assert_eq!(tables(s).page, before.page, "{case}: the page left on show");
+        };
+        back(&mut s);
+        let left = tables(&s);
+        assert!(
+            !left.reps.iter().any(|r| reps.contains(&r.id.to_string())),
+            "{case}: the moved symbols left the page"
+        );
+        let stays_wired = wired.iter().all(|l| moved.contains(l) || moved.contains(&0));
+        if !stays_wired {
+            let near = clamp_of(&before, &block, Some(wired[0])).expect("the wired level");
+            let now = clamp_of(&left, &block, Some(wired[0])).expect("the level that stays");
+            assert_eq!(now.connections, near.connections, "{case}: the wire of the level that stays is untouched");
+        } else {
+            // The wire is cut: its end that stays is on a source point of a pair, the moved end on the new page.
+            let stay = if moved.contains(&0) {
+                clamp_of(&left, &block, Some(wired[0])).expect("the level that stays")
+            } else {
+                clamp_of(&left, &single, None).expect("the single that stays")
+            };
+            assert_eq!(stay.connections.len(), 1, "{case}: the end that stays keeps its wire");
+            assert!(
+                left.reps.iter().any(|r| r.ip.is_some()),
+                "{case}: a source point on the page left"
+            );
+        }
+        done(&mut s, "edit.undo", json!({}));
+        back(&mut s);
+        assert_eq!(wires_left(&tables(&s)), wires_left(&before), "{case}: one undo takes it back");
+    }
+}

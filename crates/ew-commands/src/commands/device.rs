@@ -639,8 +639,10 @@ fn zero() -> Pt2 {
 /// §3.4, §5.7). Moves never change connectivity (FR-CON-004).
 ///
 /// **By a delta.** Every representation's `pos` moves by `delta`; with `page`, its `page` becomes `page`. Routes
-/// follow: for each connection with an endpoint CP drawn by a moved representation (a CP of one of its functions,
-/// the connection on the representation's old page), if both ends are drawn by moved representations the whole
+/// follow: for each connection with an endpoint CP drawn by a moved representation (a CP it draws, not every CP of
+/// its functions: a level symbol of a block draws its own level, a box of a card its own pins; a function whose drawn
+/// CPs are not known, as a strip segment's terminals, counts whole; the connection on the representation's old page),
+/// if both ends are drawn by moved representations the whole
 /// route translates by `delta`; otherwise the route end at the moved endpoint follows (`geometry::follow_end`: the
 /// end vertex moves by `delta`, its neighbour keeps the segment orthogonal). A cross-page move also moves every
 /// connection whose both ends move to the new page. With `keep` each wire whose other end stays behind is kept as a
@@ -1305,11 +1307,30 @@ impl MoveReps {
                 connections.extend(tx.connections_of_function(f));
             }
         }
+        // The connection points the moved representations draw, by page: a function whose drawn CPs a representation
+        // knows moves by those CPs only (a level symbol of a block draws its own level, a card's box its own pins; a
+        // wire on another level or another box stays behind), any other drawn function as a whole (a strip segment's
+        // terminals, a symbol not embedded).
+        let mut moved_cps: BTreeSet<(Id<Page>, Id<Function>, u16)> = BTreeSet::new();
+        let mut moved_whole: BTreeSet<(Id<Page>, Id<Function>)> = BTreeSet::new();
+        for rep in &reps {
+            let cps = crate::geometry::rep_cps(tx, rep);
+            for f in drawn_functions(rep) {
+                let of_f: Vec<u16> = cps.iter().filter(|c| c.function == f).map(|c| c.idx).collect();
+                if of_f.is_empty() {
+                    moved_whole.insert((rep.page, f));
+                } else {
+                    moved_cps.extend(of_f.into_iter().map(|i| (rep.page, f, i)));
+                }
+            }
+        }
         let drawn = |e: &Endpoint, page: Id<Page>| -> bool {
-            e.function().is_some_and(|f| {
-                reps.iter()
-                    .any(|r| r.page == page && drawn_functions(r).contains(&f))
-            })
+            match e {
+                Endpoint::Cp(f, i) => {
+                    moved_cps.contains(&(page, *f, *i)) || moved_whole.contains(&(page, *f))
+                }
+                _ => e.function().is_some_and(|f| moved_whole.contains(&(page, f))),
+            }
         };
         // A cross-page move with `keep`: the wires it cuts, and the junctions that go with the moved symbols.
         let plan = match (&self.keep, self.page) {
@@ -1323,10 +1344,7 @@ impl MoveReps {
                         crossing.push(*cid);
                     }
                 }
-                let moved_cp = |e: &Endpoint| {
-                    e.function()
-                        .is_some_and(|f| reps.iter().any(|r| drawn_functions(r).contains(&f)))
-                };
+                let moved_cp = |e: &Endpoint| reps.iter().any(|r| drawn(e, r.page));
                 super::move_keep::plan(tx, &crossing, &moved_cp)?
             }
             _ => super::move_keep::Plan::default(),

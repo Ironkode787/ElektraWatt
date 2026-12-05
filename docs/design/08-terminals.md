@@ -92,6 +92,7 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     point that a drawn or connected one would move to, a device link. A level's number is changed in Properties
     (Terminal ▸ Levels) or by `fields.set` on `terminal.levels`. The chooser lists the strip's free terminals only
     (none that lists two levels or more), the nearest on the strip first, on a tie the one before it.
+  - *A level's symbol moves alone* (2026-12-05). A move, on the page or to another page, moves the symbols chosen and the wires at the connection points they draw; a block's other levels stay where they are drawn, with their wires. To another page a wire of the moved level whose other end stays behind is kept as a pair of interruption points, as for any symbol (doc 06 §3.4); a wire of a level that stays is not touched. Choosing every symbol of the block moves the whole block. One undo step.
   - *A row of blocks* (0.3.5). Draw ▸ Place ▸ Terminal…'s Levels 2 (`tool.place_terminal`'s `levels`) lays each
     terminal of the row as a block: two symbols side by side, numbered on (1 and 2, 3 and 4 …), the second of each pair joined into
     the first as above after it gave up its part, all in one undo step; How many counts the blocks. The form then
