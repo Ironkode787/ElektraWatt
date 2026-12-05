@@ -3,8 +3,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
 # Builds the user guide (docs/book) offline into <dest> (NFR-DOC-01, NFR-DOC-06). The one user
-# of the mdBook pin: `docs.yml`'s `docs-book` job and `package.yml`'s `book` job call it, so the installers take the
-# same offline book that `docs-book` checks.
+# of the mdBook pin: `package.yml`'s `book` job calls it, so the installers take the offline book built here.
 #
 #   bash ci/build-book.sh <dest>      (Linux, from the repository root; needs curl, sha256sum, python3, cargo, unshare,
 #                                      sudo)

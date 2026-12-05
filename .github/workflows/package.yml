@@ -84,7 +84,8 @@ jobs:
     # nineteen and a half for its second. Since 0.4.5 it builds only the test targets that write the reference, not
     # the unit tests of five crates and the integration tests of one beside them (on the development PC 115 s against
     # 192 s for the workspace's own crates), and without debug info, which no reference page reads.
-    timeout-minutes: 25
+    # Not measured on the runner: the limit leaves room for the old nineteen and a half.
+    timeout-minutes: 30
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:

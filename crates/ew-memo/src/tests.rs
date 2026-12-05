@@ -4,7 +4,6 @@
 //! Engine tests over a toy database: cells of integers with revision stamps and durabilities.
 
 use std::collections::BTreeMap;
-use std::num::NonZeroU32;
 use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 
@@ -372,16 +371,6 @@ fn oracle_reports_the_dependency_trail() {
     assert_eq!((m.verified_at, m.changed_at), (db.rev, Rev(1)));
     assert_eq!(m.durability, Durability::Drawing);
     assert_eq!(m.deps, vec!["cell(0)@r1".to_owned(), "input(3)@r1".to_owned()]);
-}
-
-#[test]
-fn oracle_sampling_is_deterministic() {
-    let (db, store) = setup(4);
-    store.set_oracle(Oracle::OneIn(NonZeroU32::new(3).unwrap()));
-    for _ in 0..9 {
-        store.get::<Cell>(&db, &1).unwrap();
-    }
-    assert_eq!(counters(&store, "cell").oracle_checks, 3);
 }
 
 #[test]

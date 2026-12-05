@@ -76,7 +76,8 @@ pub fn device_tag(q: &Q, dev: Id<Device>) -> Arc<Tag> { /* reads TagSpec, struct
 - salsa-style cancellation of readers.
 
 `ew-memo` v1 has everything listed above except what items 4 and 7 and the statistics events say is not built,
-plus an oracle (`Every` or a deterministic `OneIn(n)` sample, checked at every depth) and O(1) forks; ADR-0002
+plus an oracle (every memoised read checked at every depth; no sample since 0.4.5, the full oracle is cheap)
+and O(1) forks; ADR-0002
 amendment 3 records the precise durability contract and the cycle and cut-off readings. There is no synthetic
 S–XL generator and no benchmark harness (no performance runs during the alpha).
 

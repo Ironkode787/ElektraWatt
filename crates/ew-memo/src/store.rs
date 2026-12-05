@@ -13,7 +13,6 @@ use std::any::{Any, TypeId};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Debug};
-use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use imbl::{OrdMap, OrdSet};
@@ -62,8 +61,6 @@ pub enum Oracle {
     Off,
     /// Every memoised read, at every depth, also runs its query cold.
     Every,
-    /// One read in `n`, counted over all reads of the store (deterministic, no randomness).
-    OneIn(NonZeroU32),
 }
 
 /// A memoised value that differed from its cold run, reported by oracle mode.
@@ -588,7 +585,6 @@ struct State<D: Db> {
     commit: Stats,
     total: Stats,
     oracle: Oracle,
-    oracle_reads: u64,
     mismatches: Vec<Mismatch>,
     panic_on_cycle: bool,
 }
@@ -860,7 +856,6 @@ impl<D: Db> Clone for Store<D> {
                 commit: Stats::default(),
                 total: Stats::default(),
                 oracle: s.oracle,
-                oracle_reads: s.oracle_reads,
                 mismatches: Vec::new(),
                 panic_on_cycle: s.panic_on_cycle,
             }),
@@ -939,7 +934,6 @@ impl<D: Db> Store<D> {
                 commit: Stats::default(),
                 total: Stats::default(),
                 oracle: Oracle::Off,
-                oracle_reads: 0,
                 mismatches: Vec::new(),
                 panic_on_cycle: cfg!(debug_assertions),
             }),
@@ -1813,18 +1807,7 @@ impl<D: Db> Store<D> {
         fid: FamilyId,
         slot: SlotId,
     ) {
-        let selected = {
-            let mut st = self.st.borrow_mut();
-            match st.oracle {
-                Oracle::Off => false,
-                Oracle::Every => true,
-                Oracle::OneIn(n) => {
-                    st.oracle_reads += 1;
-                    st.oracle_reads % u64::from(n.get()) == 0
-                }
-            }
-        };
-        if !selected {
+        if self.st.borrow().oracle == Oracle::Off {
             return;
         }
         self.record(Q::NAME, Event::OracleCheck);
