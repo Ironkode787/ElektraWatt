@@ -8,6 +8,22 @@
 //! records, its derived lists, its checks' findings). A statement the harness cannot compare is named in the test's
 //! output, never skipped in silence. Each preview is taken in its plain case, a case where nothing follows, and the
 //! case of its kind most likely wrong, on the sample and on a small project made here with parts of its own.
+//!
+//! The previews not run here, each with why:
+//!
+//! - Release's plan (the archive and the tag it writes, `Session::release_plan`): a release writes a saved project, an
+//!   archive and a git tag; `release.rs` and `release_gate.rs` compare them with the plan on a project of their own.
+//! - Purge unused images (`Session::purge_preview`): it removes files of a saved project; `preview_history.rs` and the
+//!   purge tests compare the files listed with those removed.
+//! - The re-import of a QET file (`Session::plan_qet_reimport`): its rows are classed against an earlier run; the
+//!   commit is the preview's own candidate (`Session::apply_reimport`), compared in `reimport.rs`.
+//! - Arrange and route (`Session::route_plan`, `Session::arrange_plan`): the plan is the command's parameters
+//!   (`Session::plan_params`): what it shows is what it sends.
+//! - The package (`Session::package_plan`): it writes files outside the project and changes no record.
+//! - Save of a part of My parts (the update plan of `Session::own_parts_save`): it writes the part's next version into
+//!   My parts first; its plan is Update library's (`UpdatePlan`), run here on the project's side.
+//! - Fix all's count (the findings whose fix previews): it joins the fixes run one by one here into one
+//!   `check.fix_all`; its toast counts them.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
@@ -1975,45 +1991,6 @@ fn the_copy_and_cabinet_cards_say_what_follows() {
     audits.push(audit_enclosure(&mut s, "the same cabinet again", larger));
     audits.push(audit_enclosure(&mut s, "a smaller cabinet of his own", smaller));
     verdict(audits);
-}
-
-/// The previews this harness does not run, each named with why, so that none is left out in silence.
-#[test]
-fn the_previews_not_run_here_are_named() {
-    let mut a = Audit::new("Previews not run here", "named");
-    for (what, why) in [
-        (
-            "Release's plan (the archive and the tag it writes, `Session::release_plan`)",
-            "a release writes a saved project, an archive and a git tag; release.rs and release_gate.rs compare them with the plan on a project of their own",
-        ),
-        (
-            "Purge unused images (`Session::purge_preview`)",
-            "it removes files of a saved project; preview_history.rs and the purge tests compare the files listed with those removed",
-        ),
-        (
-            "The re-import of a QET file (`Session::plan_qet_reimport`)",
-            "its rows are classed against an earlier run; the commit is the preview's own candidate (`Session::apply_reimport`), compared in reimport.rs",
-        ),
-        (
-            "Arrange and route (`Session::route_plan`, `Session::arrange_plan`)",
-            "the plan is the command's parameters (`Session::plan_params`): what it shows is what it sends",
-        ),
-        (
-            "The package (`Session::package_plan`)",
-            "it writes files outside the project and changes no record",
-        ),
-        (
-            "Save of a part of My parts (the update plan of `Session::own_parts_save`)",
-            "it writes the part's next version into My parts first; its plan is Update library's (`UpdatePlan`), run above on the project's side",
-        ),
-        (
-            "Fix all's count (the findings whose fix previews)",
-            "it joins the fixes run one by one above into one `check.fix_all`; its toast counts them",
-        ),
-    ] {
-        a.cannot(what, why);
-    }
-    verdict(vec![a]);
 }
 
 /// The part a device of the small project uses drawn otherwise: Update library of his own 1-pole breaker to a version
