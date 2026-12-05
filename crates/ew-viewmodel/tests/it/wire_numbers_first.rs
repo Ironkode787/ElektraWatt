@@ -122,9 +122,10 @@ fn new_projects_tick_sets_the_projects_wire_numbers() {
 }
 
 /// Renumber wires… in a wire's Wire number row menu (doc 08 §5.4, §5.6) opens the card on the selected wire, which
-/// names the wire by its two ends beside its old and new number; Apply gives the wire the number the card said.
+/// names the wire by its two ends in words beside its old and new number (that Apply does what the card says is the
+/// previews harness's, `previews_hold`).
 #[test]
-fn the_wire_number_rows_menu_renumbers_and_the_card_names_the_wires_ends() {
+fn the_wire_number_rows_menu_opens_the_card_that_names_the_wires_ends() {
     use ew_viewmodel::ew_api::output::{RowValue, TableEnd};
     use ew_viewmodel::properties::{RowMenuItem, find_row};
     const ROW: &str = "connection/derived.number";
@@ -192,6 +193,4 @@ fn the_wire_number_rows_menu_renumbers_and_the_card_names_the_wires_ends() {
         [format!("from {x} to {y}"), format!("from {y} to {x}")].contains(&listed[0].ends),
         "{listed:?}"
     );
-    done(&mut s, "preview.apply", json!({}));
-    assert_eq!(number(&s), listed[0].after, "the number the card said");
 }

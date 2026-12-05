@@ -966,8 +966,9 @@ fn saving_or_updating_a_part_says_what_follows() {
 // The cards of a bulk command: Renumber wires, renumbering devices and pages, the Fix of a finding.
 
 /// A bulk card's preview (`Session::preview`) compared with its commit: the records it lists
-/// (`Session::preview_entities`), the derived values it says change (`Session::derived_diff`) and, for Renumber
-/// wires, its lead's counts (`Session::renumber_wires_counts`: the numbers that change and the wire markers with them).
+/// (`Session::preview_entities`), the derived values it says change (`Session::derived_diff`), each wire whose number
+/// changes by its two ends (`Session::preview_wire_ends`) and, for Renumber wires, its lead's counts
+/// (`Session::renumber_wires_counts`: the numbers that change and the wire markers with them).
 fn audit_card(s: &mut Session, preview: &str, case: &str, cmd: &AnyCommand) -> Audit {
     let mut a = Audit::new(preview, case);
     let p = s
@@ -977,11 +978,25 @@ fn audit_card(s: &mut Session, preview: &str, case: &str, cmd: &AnyCommand) -> A
     let derived = s.derived_diff(&p);
     let counts = s.renumber_wires_counts(&p);
     let folios = s.preview_folios(&p);
+    // Each wire whose number changes, by its two ends (`Session::preview_wire_ends`, the Renumber wires card's rows).
+    let wires: Vec<Uuid> = derived.wires.iter().map(|w| w.key.as_uuid()).collect();
+    let ends = s.preview_wire_ends(&p, &wires);
     let (before, model) = (Seen::of(s), s.world().model.clone());
     s.commit(p).expect("the card's Apply commits");
     let after = Seen::of(s);
     entities_hold(&mut a, &entities, &model, &s.world().model);
     derived_holds(&mut a, &derived, &before, &after);
+    let q = s.query();
+    let set = q.get::<ew_derive::WireRecordSet>(());
+    for (w, said) in derived.wires.iter().zip(&ends) {
+        let did = (set.iter().find(|r| r.wire.id == w.key))
+            .map(|r| [0, 1].map(|i| ew_derive::end_label(&q, r, r.wire.ends[i].cp)));
+        a.says(
+            format!("wire {} runs {said:?}", w.after),
+            said.is_some() && *said == did,
+            &did,
+        );
+    }
     if let Some((in_scope, changed, markers)) = counts {
         let numbers: BTreeSet<Id<Connection>> = (before.numbers.iter())
             .filter(|(w, n)| after.numbers.get(*w).is_some_and(|m| m != *n))
