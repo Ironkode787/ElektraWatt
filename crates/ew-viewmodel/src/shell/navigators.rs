@@ -159,6 +159,8 @@ pub struct ShownRow {
     /// The station whose Station view the row's button opens (its ID text): a station's row of the PLC panel, and a
     /// valve terminal's row of the Fluid panel where the terminal is a PLC station (its bus node).
     pub station: Option<String>,
+    /// The meta column's text (doc 16a §6.6): a PLC module's slot and addresses ("slot 1 · I0.0–I0.7").
+    pub meta: Option<String>,
 }
 
 /// How a finding row is painted (doc 16a §6.24, FR-UI-025): the severity's icon and colour, muted and outlined when pending.
@@ -545,6 +547,7 @@ impl ShellModel {
                             drag,
                             finding: None,
                             station: None,
+                            meta: None,
                         }
                     })
                     .collect()
@@ -579,7 +582,7 @@ impl ShellModel {
                             node.label.clone()
                         };
                         let mut name = format!("{label}, {}", node.role.word());
-                        for b in &badges {
+                        for b in badges.iter().chain(&node.meta) {
                             name.push_str(&format!(", {b}"));
                         }
                         let mut text = label.clone();
@@ -703,6 +706,7 @@ impl ShellModel {
                             drag,
                             finding,
                             station,
+                            meta: node.meta.clone(),
                         }
                     })
                     .collect()
@@ -1661,8 +1665,10 @@ impl ShellModel {
         out
     }
 
-    /// `navigator.open {kind, key?, new_tab?}`: opens a row's target in the focused tab as a jump (a page row its page;
-    /// a device row the page of its first drawable with its drawables there selected); a node without a target toggles.
+    /// `navigator.open {kind, key?, column?, new_tab?}`: opens a row's target in the focused tab as a jump (a page row its
+    /// page; a device row the page of its first drawable with its drawables there selected); a node without a target
+    /// toggles. On a link cell that names another thing than the row (`column`, else the table's cursor cell), it goes
+    /// to that thing.
     pub(crate) fn act_navigator_open(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.open_kind(p));
         if self.as_built_pages(kind) {
@@ -1697,6 +1703,20 @@ impl ShellModel {
         let Some((_, node)) = self.generic(kind).and_then(|n| n.node_of(&key)) else {
             return failed(key!("error-nav-key"), &[&key, kind.word()]);
         };
+        // A link cell of the row other than its first (a channel's Target, its Module) goes to the thing it names (doc
+        // 16a §6.6): the cell given as `column` (a double click), else the table's cursor cell on this row (Enter).
+        let column = match string_param(p, "column") {
+            Err(e) => return e,
+            Ok(c) => c.map(str::to_owned).or_else(|| {
+                let n = self.generic(kind)?;
+                let (row, col) = n.cursor_cell()?;
+                (row == key).then(|| Some(n.table()?.columns.get(col)?.key.clone()))?
+            }),
+        };
+        if let Some(record) = column.and_then(|c| node.links.iter().find(|(k, _)| *k == c).map(|(_, r)| *r)) {
+            self.set_cursor(kind, &key);
+            return self.dispatch("nav.show", &json!({ "record": record.to_string() }));
+        }
         // Enter on a macro row arms the macro tool.
         if kind == NavKind::Macros && node.role == ew_api::output::NavRole::Macro {
             return self.arm_macro(&key);

@@ -87,3 +87,70 @@ fn a_signal_row_goes_to_its_station() {
     let selected: Vec<_> = s.selection().items.iter().map(|e| e.0).collect();
     assert_eq!(selected, [sensor.rep], "the sensor selected");
 }
+
+/// The PLC grid's Target and Module cells are links as its Address is (doc 16a §6.6, doc 10-window "Following a
+/// signal"): a double click on a channel's Target lands on the device the signal ends at, Enter with the cursor on its
+/// Module on the card. And a module's row of the panel says where the card sits, its slot and its addresses.
+#[test]
+fn the_target_and_module_cells_go_to_what_they_name() {
+    let tmp = Tmp::new("plc-link-cells");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut s, "navigator.show", json!({"kind": "plc"}));
+    let (key, target, module, meta) = {
+        let t = s.nav(NavKind::Plc).and_then(|n| n.table()).expect("the PLC rows");
+        let cell = |n: &ew_viewmodel::ew_api::output::NavNode, k: &str| {
+            let i = t.columns.iter().position(|c| c.key == k).expect(k);
+            n.cells[i].clone()
+        };
+        let link = |n: &ew_viewmodel::ew_api::output::NavNode, k: &str| {
+            n.links.iter().find(|(c, _)| c == k).map(|(_, r)| *r)
+        };
+        let node = t
+            .nodes
+            .iter()
+            .find(|n| n.role == NavRole::Channel && link(n, "target").is_some() && !cell(n, "slot").is_empty())
+            .expect("a channel with a target");
+        let module = link(node, "module").expect("its module's link");
+        // The module's slot and its first to its last address, as its channel rows print them.
+        let addresses: Vec<String> = t
+            .nodes
+            .iter()
+            .filter(|n| n.role == NavRole::Channel && link(n, "module") == Some(module))
+            .map(|n| cell(n, "address"))
+            .filter(|a| !a.is_empty())
+            .collect();
+        let meta = format!(
+            "slot {} \u{b7} {}\u{2013}{}",
+            cell(node, "slot"),
+            addresses.first().expect("an address"),
+            addresses.last().expect("an address")
+        );
+        (node.key.clone(), link(node, "target").unwrap(), module, meta)
+    };
+    let row = s
+        .shown_rows(NavKind::Plc)
+        .into_iter()
+        .find(|r| r.key.ends_with(&format!("module:{module}")))
+        .expect("the module's row");
+    assert_eq!(row.meta, Some(meta), "the module's row says its slot and addresses");
+    // The device a selection stands for: what its representation draws.
+    let selected_device = |s: &ew_viewmodel::shell::ShellModel| {
+        let t = tables(s);
+        let sel: Vec<_> = s.selection().items.iter().map(|e| e.0).collect();
+        t.reps
+            .iter()
+            .filter(|r| sel.contains(&r.id))
+            .filter_map(|r| r.device)
+            .collect::<Vec<_>>()
+    };
+    done(&mut s, "navigator.table", json!({"kind": "plc", "on": true}));
+    done(
+        &mut s,
+        "navigator.open",
+        json!({"kind": "plc", "key": key, "column": "target"}),
+    );
+    assert_eq!(selected_device(&s), [target], "the Target cell lands on its device");
+    done(&mut s, "table.cell", json!({"kind": "plc", "row": key, "column": "module"}));
+    done(&mut s, "navigator.open", json!({"kind": "plc"}));
+    assert_eq!(selected_device(&s), [module], "Enter on the Module cell lands on the card");
+}

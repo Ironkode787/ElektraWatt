@@ -726,6 +726,8 @@ mod tests {
             records: Vec::new(),
             kinds: Vec::new(),
             define_at: None,
+            links: Vec::new(),
+            meta: None,
             drawables: Vec::new(),
             open: None,
             cells: Vec::new(),

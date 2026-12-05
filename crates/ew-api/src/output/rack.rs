@@ -175,7 +175,7 @@ pub fn gives_text(plc: &ew_schema::PlcSection) -> String {
 
 /// A module's address range, its first to its last channel address as the profile prints them (`I0.0–I0.7`); empty
 /// when none is derived.
-fn address_range(q: &Q, module: Id<Device>) -> String {
+pub(crate) fn address_range(q: &Q, module: Id<Device>) -> String {
     let texts: Vec<String> = q
         .get::<ew_derive::ChannelAddresses>(module)
         .iter()

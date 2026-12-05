@@ -1287,8 +1287,9 @@ impl TableDelegate for Delegate<'_> {
         // ellipsis at the column.
         // An accessory row's texts are secondary, except its editable Part cell.
         let accessory = node.role == NavRole::Accessory && reason.is_some();
-        // The row's first cell names its record: a link, in the link colour (doc 16a §6.21); every other cell is a value.
-        let link = cell.col_nr == 0;
+        // The row's first cell names its record, and a cell that names another thing (a channel's Target, its Module)
+        // names that: a link, in the link colour (doc 16a §6.6, §6.21); every other cell is a value.
+        let link = cell.col_nr == 0 || node.links.iter().any(|(k, _)| *k == column.key);
         let colour = if link {
             t.accent
         } else if column.derived || accessory {
@@ -1366,8 +1367,8 @@ impl TableDelegate for Delegate<'_> {
             }
         }
         if response.double_clicked() {
-            // The link cell goes to its record, as Enter does (`navigator.open`); a value cell that is typed into is
-            // edited, any other opens the row too. F2 edits every typed cell, the link cell's as well.
+            // A link cell goes to what it names, as Enter does (`navigator.open` with its column); a value cell that is
+            // typed into is edited, any other opens the row too. F2 edits every typed cell, a link cell's as well.
             if !link && self.writable && reason.is_none() {
                 self.events.push(Event::Action(
                     "table.edit",
@@ -1376,7 +1377,7 @@ impl TableDelegate for Delegate<'_> {
             } else {
                 self.events.push(Event::Action(
                     "navigator.open",
-                    json!({"kind": word, "key": node.key}),
+                    json!({"kind": word, "key": node.key, "column": key}),
                 ));
             }
         } else if response.clicked() {

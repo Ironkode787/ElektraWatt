@@ -346,6 +346,13 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                         // stable when a slot is first authored.
                         b.nodes[n as usize].key =
                             format!("{}/module:{}", b.nodes[snode as usize].key, r.module.as_uuid());
+                        // Where the card sits, said on its row without the station view open.
+                        b.nodes[n as usize].meta = ew_derive::slot_short(r.slot).map(|slot| {
+                            match crate::output::rack::address_range(q, r.module) {
+                                range if range.is_empty() => text!("nav-module-slot", slot),
+                                range => text!("nav-module-slot-addresses", slot, range),
+                            }
+                        });
                         modules.insert(r.module.as_uuid(), n);
                         n
                     }
@@ -450,6 +457,13 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                 );
                 let node = &mut b.nodes[n as usize];
                 node.kinds = vec!["channel".to_owned(), "device".to_owned()];
+                // The Target cell goes to the device the signal ends at, the Module cell to the card.
+                node.links = r
+                    .target_device
+                    .map(|d| ("target".to_owned(), d.as_uuid()))
+                    .into_iter()
+                    .chain([("module".to_owned(), r.module.as_uuid())])
+                    .collect();
                 // A channel's place is its pin on its card, the card selected (doc 10-window, Following a signal).
                 node.open = page.map(|d| NavOpen {
                     page: d.page,

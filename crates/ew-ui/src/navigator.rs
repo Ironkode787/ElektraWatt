@@ -1143,6 +1143,17 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
                 .sum();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(t.space_4);
+                // The meta column at the row's end (doc 16a §6.6): a PLC module's slot and addresses.
+                if let Some(meta) = &row.meta {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(meta)
+                                .font(crate::theme::font(&t.type_small))
+                                .color(t.text_tertiary.color32()),
+                        )
+                        .wrap_mode(egui::TextWrapMode::Extend),
+                    );
+                }
                 // A station's row carries its Station view button, always shown (doc 10-window, the PLC navigator), and so
                 // does a valve terminal's row of the Fluid navigator that is a PLC station.
                 if let Some(station) = &row.station {

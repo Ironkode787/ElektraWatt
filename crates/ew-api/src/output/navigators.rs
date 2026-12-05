@@ -399,6 +399,13 @@ pub struct NavNode<W = String> {
     pub open: Option<NavOpen>,
     /// The cell texts, aligned with the table's columns, for a `table_row` node; empty otherwise.
     pub cells: Vec<W>,
+    /// The cells that name another record than the row's own (doc 16a §6.6, "a link goes"): (column key, the record a
+    /// double click or Enter on the cell goes to), a PLC channel's Target and Module. The first cell, which names the
+    /// row's own, is not listed.
+    pub links: Vec<(String, Uuid)>,
+    /// The tree row's meta column (doc 16a §6.6): a PLC module's slot and addresses ("slot 1 · I0.0–I0.7"); `None`
+    /// where the row has none.
+    pub meta: Option<W>,
     /// Whether the node is a row of the table.
     pub table_row: bool,
     /// The filter tokens: the rendered label's and cells', and those the session adds (a structure node's aliases),
@@ -468,6 +475,8 @@ impl NavTable<crate::Text> {
                     drawables: n.drawables,
                     open: n.open,
                     cells,
+                    links: n.links,
+                    meta: n.meta.as_ref().map(&words),
                     table_row: n.table_row,
                     tokens,
                     facets: n.facets,
@@ -617,6 +626,8 @@ impl Builder {
             drawables,
             open,
             cells,
+            links: Vec::new(),
+            meta: None,
             table_row,
             facets,
         });

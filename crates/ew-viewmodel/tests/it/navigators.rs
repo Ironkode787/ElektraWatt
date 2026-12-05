@@ -622,6 +622,8 @@ fn ten_thousand_nodes_flatten_filter_and_sort() {
             records: Vec::new(),
             kinds: Vec::new(),
             define_at: None,
+            links: Vec::new(),
+            meta: None,
             drawables: Vec::new(),
             open: None,
             cells: Vec::new(),
