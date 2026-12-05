@@ -71,7 +71,9 @@ type Changed = (Id<Placement>, RailExtent, RailExtent);
 /// unplaced; one whose footprint changed keeps the edge towards the rail's start, and one that grew pushes the items
 /// after it by the difference, by the cascade a growing strip uses: free space first, a locked item stops it, past the
 /// rail's end the positions are written all the same (EW-LAY-010 says so), and a notice says by how much it grew and
-/// why the rail cannot make room: what the rail has free after it, or the locked item. The changed placements of one rail are laid
+/// why the rail cannot make room: what the rail has free after it, or the locked item, judged with the growths of the
+/// placements before it on the same rail (two parts the rail has room for alone and not together). The changed
+/// placements of one rail are laid
 /// in rail order, so that a neighbour that grows too keeps the place the push gave it. A narrower part moves nothing
 /// else; a size unknown before or after moves nothing (as a strip of unknown size pushes nothing); on a surface nothing
 /// moves. Whether it changed anything (idempotent: a changed placement's pose is computed from the snapshot before the
@@ -174,6 +176,19 @@ pub(crate) fn follow_device_parts(
             let b = before.iter().find(|i| i.placement == Some(*p));
             (b.map(|i| (i.s0, i.s1)), *p)
         });
+        // The pushes of an item that grew: the items after it, up to a locked one, which stops them.
+        let push = |grown: RailItem, rest: &[RailItem]| match cascade(grown, rest, i128::MAX, true) {
+            Ok(moves) => moves,
+            Err(SnapError::Locked(Some(locked))) => {
+                let stop = rest.iter().position(|i| i.placement == Some(locked)).unwrap_or(0);
+                cascade(grown, &rest[..stop], i128::MAX, true).unwrap_or_default()
+            }
+            Err(_) => Vec::new(),
+        };
+        // Where the rail cannot make room is judged in rail order on one copy of the rail as it stood before the
+        // transaction, each growth pushed there before the next is judged: every pass of the normaliser says the same,
+        // and parts that grow together on one rail are judged together.
+        let mut judged_rail = before.clone();
         for (p, was, now) in order {
             let Some(k) = items.iter().position(|i| i.placement == Some(*p)) else {
                 continue;
@@ -185,6 +200,10 @@ pub(crate) fn follow_device_parts(
                 ..mine
             };
             items[k] = grown;
+            let jk = judged_rail.iter().position(|i| i.placement == Some(*p));
+            if let Some(jk) = jk {
+                judged_rail[jk].s1 = judged_rail[jk].s0 + now.width;
+            }
             if now.width <= was.width {
                 continue;
             }
@@ -195,20 +214,23 @@ pub(crate) fn follow_device_parts(
                 .collect();
             rest.sort_by_key(|i| (i.s0, i.s1, i.placement));
             // Where the rail cannot make room, the command says by how much and why (doc 07 §5.11): it grew by more
-            // than the rail has free after it, or a locked item stands in the way. It pushes all the same. Judged on
-            // the rail as it stood before the transaction, so that every pass of the normaliser says the same.
+            // than the rail has free after it, or a locked item stands in the way. It pushes all the same.
             let wider = now.width - was.width;
-            let judged = before.iter().find(|i| i.placement == Some(*p)).map(|base| {
-                let mut after_base: Vec<RailItem> = (before.iter())
+            let judged = jk.map(|jk| {
+                let base = judged_rail[jk];
+                let mut after_base: Vec<RailItem> = (judged_rail.iter())
                     .filter(|i| i.placement != Some(*p) && i.s0 >= base.s0)
                     .copied()
                     .collect();
                 after_base.sort_by_key(|i| (i.s0, i.s1, i.placement));
-                let grown_base = RailItem {
-                    s1: base.s0 + now.width,
-                    ..*base
-                };
-                cascade(grown_base, &after_base, axis.length, true)
+                let verdict = cascade(base, &after_base, axis.length, true);
+                for (moved, s0) in push(base, &after_base) {
+                    if let Some(i) = judged_rail.iter_mut().find(|i| i.placement == Some(moved)) {
+                        i.s1 += s0 - i.s0;
+                        i.s0 = s0;
+                    }
+                }
+                verdict
             });
             let short = match judged {
                 Some(Err(SnapError::PastEnd { by, .. })) => Some(text!(
@@ -230,15 +252,7 @@ pub(crate) fn follow_device_parts(
             if let Some(t) = short {
                 tx.notice(t);
             }
-            let moves = match cascade(grown, &rest, i128::MAX, true) {
-                Ok(moves) => moves,
-                Err(SnapError::Locked(Some(locked))) => {
-                    let stop = rest.iter().position(|i| i.placement == Some(locked)).unwrap_or(0);
-                    cascade(grown, &rest[..stop], i128::MAX, true).unwrap_or_default()
-                }
-                Err(_) => Vec::new(),
-            };
-            for (moved, s0) in moves {
+            for (moved, s0) in push(grown, &rest) {
                 if let Some(i) = items.iter_mut().find(|i| i.placement == Some(moved)) {
                     i.s1 += s0 - i.s0;
                     i.s0 = s0;

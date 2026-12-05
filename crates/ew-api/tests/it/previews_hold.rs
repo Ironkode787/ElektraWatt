@@ -704,7 +704,97 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
         };
         audits.push(audit_replace(&mut s, case, &[d], from, &pick, unplace));
     }
+    audits.push(two_on_one_rail(&fresh));
     verdict(audits);
+}
+
+/// Two breakers side by side on -102F1's rail (given its part first) both replaced by a wider part of his own, which the
+/// rail has room for on either alone and not on both: where the rail cannot make room is said for the two together.
+fn two_on_one_rail(fresh: &dyn Fn() -> Session) -> Audit {
+    let mut s = fresh();
+    let mcb1 = held(&s, "EW-GEN-MCB-1");
+    let (f1, next) = {
+        let q = s.query();
+        let mount = |d: Id<Device>| {
+            ew_derive::main_part(&q, d).and_then(|p| p.item.mech.as_ref().and_then(|m| m.mount_kind.clone()))
+        };
+        let f1 = Id::<Device>::from_uuid(device(&s, "-102F1"));
+        let (_, _, mut items) = rail_items_of(&q, f1).expect("on a rail");
+        items.sort_by_key(|i| i.s0);
+        let devices: Vec<Id<Device>> = (items.iter())
+            .filter_map(|i| i.placement)
+            .filter_map(|p| q.table::<Placement>().get(p).map(|p| p.device))
+            .collect();
+        // Two that stand next to each other and mount as a breaker does.
+        (devices.windows(2))
+            .find(|w| mount(w[0]).is_some() && mount(w[0]) == mount(f1) && mount(w[1]) == mount(f1))
+            .map(|w| (w[0], w[1]))
+            .expect("two breakers side by side")
+    };
+    for d in [f1, next] {
+        let uses = s.query().devices().get(d).map(|d| d.parts.iter().map(|u| u.part.copy.as_uuid()).collect::<Vec<_>>());
+        if uses == Some(vec![mcb1]) {
+            continue;
+        }
+        common::run_cmd(
+            &mut s,
+            "fields.set",
+            json!({"kind": "device", "targets": [d.to_string()], "path": "parts",
+                "value": [{"part": {"copy": mcb1.to_string()}, "qty": "1"}]}),
+        );
+    }
+    // The growth each takes alone and the two do not: laid as the push lays it, the first then the second.
+    let g = {
+        let q = s.query();
+        let (one, c, items) = rail_items_of(&q, f1).expect("on a rail");
+        let (two, ..) = rail_items_of(&q, next).expect("on the rail");
+        let length = ew_derive::layout::RailAxis::of(&q.table::<ew_schema::Carrier>().get(c).expect("its rail").path)
+            .expect("an axis")
+            .length;
+        let grow = |items: &[ew_derive::layout::RailItem], it: ew_derive::layout::RailItem, g: i128, limit: i128| {
+            let mine = *items.iter().find(|i| i.placement == it.placement).expect("on the rail");
+            let grown = ew_derive::layout::RailItem { s1: mine.s1 + g, ..mine };
+            let mut rest: Vec<_> = (items.iter())
+                .filter(|i| i.placement != it.placement && i.s0 >= mine.s0)
+                .copied()
+                .collect();
+            rest.sort_by_key(|i| (i.s0, i.s1, i.placement));
+            ew_derive::layout::cascade(grown, &rest, limit, true).map(|moves| {
+                let mut now = items.to_vec();
+                for i in &mut now {
+                    if i.placement == it.placement {
+                        *i = grown;
+                    } else if let Some((_, s0)) = moves.iter().find(|(p, _)| Some(*p) == i.placement) {
+                        i.s1 += s0 - i.s0;
+                        i.s0 = *s0;
+                    }
+                }
+                now
+            })
+        };
+        (1..=length / 500_000)
+            .map(|k| k * 500_000)
+            .find(|g| {
+                let alone = grow(&items, one, *g, length).is_ok() && grow(&items, two, *g, length).is_ok();
+                let pushed = grow(&items, one, *g, i128::MAX).expect("pushed");
+                alone && grow(&pushed, two, *g, length).is_err()
+            })
+            .expect("a growth the rail has room for once and not twice")
+    };
+    let width = (s.query().parts().get(Id::from_uuid(mcb1)))
+        .and_then(|c| c.item.mech.as_ref().and_then(|m| m.width))
+        .expect("the breaker's width")
+        .0;
+    let (_, doc) = own_part(&s, "EW-GEN-MCB-1", "OWN-GROW", |d| {
+        d["mech"]["width"] = json!(i128::from(width) + g);
+    });
+    embed(&mut s, vec![doc]);
+    let pick = PartPick::Held(held(&s, "OWN-GROW"));
+    let devices = [f1.as_uuid(), next.as_uuid()];
+    let mut a = audit_replace(&mut s, "two on one rail, room for one", &devices, mcb1, &pick, false);
+    let past = on_rail(&s, f1).is_some_and(|(_, length, end)| end > length);
+    a.says("the two pass the rail's end", past, past);
+    a
 }
 
 // -----------------------------------------------------------------------------------------------------------------
