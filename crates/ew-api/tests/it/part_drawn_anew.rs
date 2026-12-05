@@ -102,7 +102,9 @@ fn a_part_drawn_otherwise_draws_its_device_anew_by_every_path() {
             next.sha256 = ew_schema::Sha256(hash);
             let doc = ew_schema::LibDocument::Part(next);
             drop(q);
-            s.update_from_documents(&[doc], &[]).expect("the update plan").command
+            s.update_from_documents(&[doc], &[])
+                .expect("the update plan")
+                .command
         }),
     ];
     for (path, cmd) in paths {

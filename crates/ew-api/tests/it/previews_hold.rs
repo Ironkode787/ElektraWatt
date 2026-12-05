@@ -877,7 +877,12 @@ fn saving_or_updating_a_part_says_what_follows() {
     // Drawn otherwise, its pins named anew: pins 1 and 2, where the wires are, are no more.
     let drawn_renamed = |d: &mut Value| {
         drawn(d);
-        for (i, cp) in d["cp_pattern"].as_array_mut().expect("pins").iter_mut().enumerate() {
+        for (i, cp) in d["cp_pattern"]
+            .as_array_mut()
+            .expect("pins")
+            .iter_mut()
+            .enumerate()
+        {
             cp["designation"] = json!(format!("L{}", i + 1));
         }
     };
@@ -887,7 +892,11 @@ fn saving_or_updating_a_part_says_what_follows() {
         ("pins renamed under wires", "EW-GEN-MCB-1", &renamed),
         ("a wired pin taken away", "EW-GEN-MCB-1", &taken),
         ("drawn otherwise, wired on pins it has", "EW-GEN-MCB-1", &drawn),
-        ("drawn otherwise, wired on pins it lacks", "EW-GEN-MCB-1", &drawn_renamed),
+        (
+            "drawn otherwise, wired on pins it lacks",
+            "EW-GEN-MCB-1",
+            &drawn_renamed,
+        ),
     ];
     for (case, number, edit) in updates {
         let mut s = common::sample();
@@ -1329,13 +1338,15 @@ fn own_project_with(made_here: bool) -> (Session, Uuid) {
         let mut d = s.new_part_draft().expect("a new part");
         d.to_library = false;
         for (f, v) in [("part_number", "OWN-MCB-1P"), ("manufacturer", "Acme")] {
-            s.set_draft_field(&mut d, f, v).unwrap_or_else(|e| panic!("{f}: {e:?}"));
+            s.set_draft_field(&mut d, f, v)
+                .unwrap_or_else(|e| panic!("{f}: {e:?}"));
         }
         if d.pieces.is_empty() {
             d.add_piece();
         }
         for (f, v) in [("pieces[0].what", "ew.fn.mcb-1p"), ("pieces[0].pins", "1,2")] {
-            s.set_draft_field(&mut d, f, v).unwrap_or_else(|e| panic!("{f}: {e:?}"));
+            s.set_draft_field(&mut d, f, v)
+                .unwrap_or_else(|e| panic!("{f}: {e:?}"));
         }
         let made = s.new_part_command(&d).expect("the new part's command");
         common::run_cmd(&mut s, &made.command.name, made.command.params.clone());
@@ -1644,7 +1655,10 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
             .find(|(_, c)| c.item.part_number.as_str() == "OWN-MCB-3P")
             .map(|(_, c)| c.item.clone())
             .expect("OWN-MCB-3P");
-        (serde_json::to_value(&c.function_template).unwrap(), serde_json::to_value(&c.cp_pattern).unwrap())
+        (
+            serde_json::to_value(&c.function_template).unwrap(),
+            serde_json::to_value(&c.cp_pattern).unwrap(),
+        )
     };
     for (case, unwired, renamed) in [
         ("wired on pins it has", false, false),
@@ -1656,7 +1670,11 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
             let q = s.query();
             let fs: Vec<_> = q.idx().functions_of_device(Id::from_uuid(breaker)).collect();
             let wires: Vec<Value> = (q.connections().iter())
-                .filter(|(_, c)| [&c.a, &c.b].iter().any(|e| e.function().is_some_and(|f| fs.contains(&f))))
+                .filter(|(_, c)| {
+                    [&c.a, &c.b]
+                        .iter()
+                        .any(|e| e.function().is_some_and(|f| fs.contains(&f)))
+                })
                 .map(|(id, _)| json!({"kind": "connection", "id": id.to_string()}))
                 .collect();
             drop(q);
@@ -1667,7 +1685,12 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
             d["function_template"] = template.clone();
             d["cp_pattern"] = pattern.clone();
             if renamed {
-                for (i, cp) in d["cp_pattern"].as_array_mut().expect("pins").iter_mut().enumerate() {
+                for (i, cp) in d["cp_pattern"]
+                    .as_array_mut()
+                    .expect("pins")
+                    .iter_mut()
+                    .enumerate()
+                {
                     cp["designation"] = json!(format!("L{}", i + 1));
                 }
             }
@@ -1675,8 +1698,17 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
         match s.update_from_documents(std::slice::from_ref(&doc), &[]) {
             Ok(plan) => {
                 assert!(!renamed, "{case}: refused before anything is written");
-                assert!(plan.drawn.iter().all(|(_, c)| c.anew) && !plan.drawn.is_empty(), "{case}: {:?}", plan.drawn);
-                audits.push(audit_part_change(&mut s, "Update library", case, &part_change!(plan, Some(plan.derived.clone()))));
+                assert!(
+                    plan.drawn.iter().all(|(_, c)| c.anew) && !plan.drawn.is_empty(),
+                    "{case}: {:?}",
+                    plan.drawn
+                );
+                audits.push(audit_part_change(
+                    &mut s,
+                    "Update library",
+                    case,
+                    &part_change!(plan, Some(plan.derived.clone())),
+                ));
             }
             Err(ew_api::ApiError::Cmd(e)) => {
                 let mut a = Audit::new("Update library", case);
@@ -1689,11 +1721,25 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
     let (mut s, _) = own_project_with(true);
     let copy = held(&s, "OWN-MCB-1P");
     let mut sheet = s.part_draft(copy).expect("its sheet");
-    for (f, v) in [("pieces[0].what", "ew.fn.mcb-3p"), ("pieces[0].pins", "1,2,3,4,5,6")] {
-        s.set_draft_field(&mut sheet, f, v).unwrap_or_else(|e| panic!("{f}: {e:?}"));
+    for (f, v) in [
+        ("pieces[0].what", "ew.fn.mcb-3p"),
+        ("pieces[0].pins", "1,2,3,4,5,6"),
+    ] {
+        s.set_draft_field(&mut sheet, f, v)
+            .unwrap_or_else(|e| panic!("{f}: {e:?}"));
     }
     let plan = s.part_edit_plan(&sheet).expect("a plan");
-    assert!(plan.drawn.iter().all(|(_, c)| c.anew) && !plan.drawn.is_empty(), "{:?} {:?}", plan.drawn, plan.refused);
-    audits.push(audit_part_change(&mut s, "Save of a part", "made here, its piece made 3-pole", &part_change!(plan, None)));
+    assert!(
+        plan.drawn.iter().all(|(_, c)| c.anew) && !plan.drawn.is_empty(),
+        "{:?} {:?}",
+        plan.drawn,
+        plan.refused
+    );
+    audits.push(audit_part_change(
+        &mut s,
+        "Save of a part",
+        "made here, its piece made 3-pole",
+        &part_change!(plan, None),
+    ));
     verdict(audits);
 }

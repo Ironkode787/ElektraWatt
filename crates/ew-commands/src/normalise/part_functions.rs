@@ -121,7 +121,7 @@ enum Change<'a> {
 
 impl Change<'_> {
     /// The part the device uses now.
-    fn new(&self) -> &LibCopy<Part> {
+    fn part(&self) -> &LibCopy<Part> {
         match self {
             Change::Replaced(_, new) | Change::Updated(_, new) => new,
         }
@@ -130,7 +130,7 @@ impl Change<'_> {
 
 /// The functions of `dev` made to follow `change`; whether one changed.
 fn follow_device(tx: &mut TxBuilder<'_>, dev: &Device, change: Change<'_>) -> Result<bool, CmdError> {
-    if change.new().item.function_template.is_empty()
+    if change.part().item.function_template.is_empty()
         || crate::normalise::valve_functions::valve_part(tx, dev).is_some()
     {
         return Ok(false);
@@ -277,7 +277,7 @@ fn follow(
         .base_row(&(Kind::Device, dev.id.cast()))
         .and_then(|r| r.get::<Device>().map(|d| d.parts.clone()))
         .unwrap_or_default();
-    let new = change.new();
+    let new = change.part();
     // It followed the old part in the base snapshot.
     let (was, instead) = match change {
         Change::Replaced(old, _) => (old.id, None),

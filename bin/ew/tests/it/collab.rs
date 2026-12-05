@@ -151,7 +151,11 @@ impl Repo {
 fn drawn_anew((code, out, err): (Option<i32>, String, String)) -> (Option<i32>, String, String) {
     let anew = |l: &&str| l.starts_with("function ") || l.starts_with("representation ");
     assert_eq!(out.lines().filter(anew).count(), 2, "{out}");
-    let rest: String = out.lines().filter(|l| !anew(l)).map(|l| format!("{l}\n")).collect();
+    let rest: String = out
+        .lines()
+        .filter(|l| !anew(l))
+        .map(|l| format!("{l}\n"))
+        .collect();
     (code, rest, err)
 }
 
@@ -195,14 +199,20 @@ fn ew_diff_prints_the_changed_part_with_the_tags_of_each_side() {
     change_101f1(&copy);
     let sample = Path::new(SAMPLE);
     let plain = r.ew(&[OsStr::new("diff"), sample.as_os_str(), copy.as_os_str()]);
-    assert_eq!(drawn_anew(result(&plain)), (Some(0), PART_LINE.to_owned(), String::new()));
+    assert_eq!(
+        drawn_anew(result(&plain)),
+        (Some(0), PART_LINE.to_owned(), String::new())
+    );
     let exit = r.ew(&[
         OsStr::new("diff"),
         sample.as_os_str(),
         copy.as_os_str(),
         OsStr::new("--exit-code"),
     ]);
-    assert_eq!(drawn_anew(result(&exit)), (Some(1), PART_LINE.to_owned(), String::new()));
+    assert_eq!(
+        drawn_anew(result(&exit)),
+        (Some(1), PART_LINE.to_owned(), String::new())
+    );
     let json = r.ew(&[
         OsStr::new("diff"),
         sample.as_os_str(),
@@ -244,7 +254,10 @@ fn ew_diff_prints_the_changed_part_with_the_tags_of_each_side() {
     // `git:HEAD` against the working copy.
     change_101f1(&r.project());
     let head = r.ew(&["diff", "git:HEAD", "sample.ew", "--exit-code"]);
-    assert_eq!(drawn_anew(result(&head)), (Some(1), PART_LINE.to_owned(), String::new()));
+    assert_eq!(
+        drawn_anew(result(&head)),
+        (Some(1), PART_LINE.to_owned(), String::new())
+    );
     let missing = r.ew(&["diff", "git:no-such-revision", "sample.ew"]);
     assert_eq!(
         result(&missing),
