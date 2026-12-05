@@ -24,7 +24,7 @@ for both.
 
 | Candidate | Cut from | Checklist | State |
 |---|---|---|---|
-| `v0.4.5-rc.1` | `release/0.4`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-12-05 |
+| `v0.4.5-rc.1` | `release/0.4`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-12-05. Its release build passed (run 30 of `release.yml`: verify, the guide in ten and a half minutes, the Linux and the Windows package, the sums and the draft). Waits for the owner's test and go |
 
 Before the cut, on the tip that the release branch was moved to:
 
