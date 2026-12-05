@@ -120,3 +120,78 @@ fn new_projects_tick_sets_the_projects_wire_numbers() {
         assert_eq!(s.wire_numbers_on(), ticked, "{name}");
     }
 }
+
+/// Renumber wires… in a wire's Wire number row menu (doc 08 §5.4, §5.6) opens the card on the selected wire, which
+/// names the wire by its two ends beside its old and new number; Apply gives the wire the number the card said.
+#[test]
+fn the_wire_number_rows_menu_renumbers_and_the_card_names_the_wires_ends() {
+    use ew_viewmodel::ew_api::output::{RowValue, TableEnd};
+    use ew_viewmodel::properties::{RowMenuItem, find_row};
+    const ROW: &str = "connection/derived.number";
+    let tmp = Tmp::new("renumber-row-menu");
+    let mut s = tmp.new_project_in(Mode::Headless, &[("101", "multi_line", "Power supply")]);
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "view.zoom_actual", json!({}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-MCB-2", "template": 0}));
+    let p = page_point(&s, (40, 20));
+    click(&mut s, p);
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-PSU-1"}));
+    let p = page_point(&s, (60, 10));
+    click(&mut s, p);
+    done(&mut s, "tool.select", json!({}));
+    // Two wires, the first then deleted: the second's number leaves a gap before it.
+    let (a, b) = (pin(&s, ":2"), pin(&s, ":L"));
+    done(&mut s, "tool.wire", json!({}));
+    click(&mut s, a.at);
+    click(&mut s, b.at);
+    let (c, d) = (pin(&s, ":1"), pin(&s, ":N"));
+    click(&mut s, c.at);
+    click(&mut s, d.at);
+    done(&mut s, "tool.select", json!({}));
+    let wires = tables(&s).connections.clone();
+    assert_eq!(wires.len(), 2, "two wires");
+    let wire_at = |p: &TableCp| wires.iter().find(|w| p.connections.contains(&w.id)).expect("a wire").clone();
+    let now = |p: &TableCp| {
+        let t = tables(&s);
+        t.cps.iter().find(|q| q.function == p.function && q.idx == p.idx).cloned().expect("the pin")
+    };
+    let (first, second) = (wire_at(&now(&a)), wire_at(&now(&c)));
+    done(&mut s, "select.set", json!({"ids": [first.id.to_string()]}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    done(&mut s, "props.show", json!({"on": true}));
+    done(&mut s, "select.set", json!({"ids": [second.id.to_string()]}));
+    let number = |s: &ShellModel| match &find_row(s.properties().sheet().expect("a sheet"), ROW).expect("the row").1.value {
+        RowValue::One { text, .. } => text.clone(),
+        other => format!("{other:?}"),
+    };
+    let before = number(&s);
+    let at = s
+        .row_menu(ROW)
+        .iter()
+        .position(|i| *i == RowMenuItem::RenumberWires)
+        .expect("Renumber wires… in the row's menu");
+    done(&mut s, "props.row", json!({"to": ROW}));
+    done(&mut s, "props.row_menu", json!({}));
+    done(&mut s, "props.choose", json!({"index": at}));
+    // The card on the selected wire: its old number, its new one and its two ends.
+    let label = |e: &TableEnd| match e {
+        TableEnd::Cp { function, idx } => tables(&s)
+            .cps
+            .iter()
+            .find(|p| p.function == *function && p.idx == *idx)
+            .map(|p| p.label.clone())
+            .unwrap_or_default(),
+        TableEnd::Junction { .. } => String::new(),
+    };
+    let (x, y) = (label(&second.a), label(&second.b));
+    let listed = s.preview_pane().wires().to_vec();
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    assert_eq!(listed[0].before, before);
+    assert!(
+        [format!("from {x} to {y}"), format!("from {y} to {x}")].contains(&listed[0].ends),
+        "{listed:?}"
+    );
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(number(&s), listed[0].after, "the number the card said");
+}

@@ -408,6 +408,7 @@ preview-notices = Changes
 preview-tags = Tags
 preview-xrefs = Cross-references
 preview-wires = Wire numbers
+preview-wire-ends = from { $p0 } to { $p1 }
 preview-pages = Pages
 preview-open-chip = Preview open: { $p0 }
 preview-show = Show

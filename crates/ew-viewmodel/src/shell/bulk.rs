@@ -28,7 +28,7 @@ use super::navigation::bump;
 use super::tools::Kept;
 use super::{Dialog, Mode, Outcome, ShellModel, failed, string_param};
 use crate::layout::PaneKind;
-use crate::preview::{PreviewPane, XrefChange, card_key};
+use crate::preview::{PreviewPane, WireChange, XrefChange, card_key};
 use crate::properties::{Card, CardOrigin, PendingEdit};
 use crate::strings;
 use crate::strings::Key;
@@ -302,15 +302,27 @@ impl ShellModel {
                 .then_with(|| a.1.after.cmp(&b.1.after))
         });
         self.preview.xrefs = xrefs.into_iter().map(|(_, x)| x).collect();
-        let mut wires: Vec<(String, String)> = card
-            .preview
-            .derived
-            .wires
+        // Each with the wire's two ends, so that a person knows which wire a number is on (doc 08 §5.4).
+        let changes = &card.preview.derived.wires;
+        let keys: Vec<Uuid> = changes.iter().map(|w| w.key.as_uuid()).collect();
+        let ends = if keys.is_empty() {
+            Vec::new()
+        } else {
+            project.session.preview_wire_ends(preview, &keys)
+        };
+        let mut wires: Vec<WireChange> = changes
             .iter()
-            .map(|w| (w.before.clone(), w.after.clone()))
+            .zip(ends)
+            .map(|(w, ends)| WireChange {
+                before: w.before.clone(),
+                after: w.after.clone(),
+                ends: ends
+                    .map(|[a, b]| strings::format(key!("preview-wire-ends"), &[&a, &b]))
+                    .unwrap_or_default(),
+            })
             .collect();
         // In the order of the new numbers (doc 08 §5.4).
-        wires.sort_by(|a, b| crate::shell::natural_cmp(&a.1, &b.1).then_with(|| a.cmp(b)));
+        wires.sort_by(|a, b| crate::shell::natural_cmp(&a.after, &b.after).then_with(|| a.cmp(b)));
         self.preview.wires = wires;
     }
 

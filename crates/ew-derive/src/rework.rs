@@ -1106,8 +1106,9 @@ fn followed_from(
     })
 }
 
-/// An end as the Change cell names it: its CP's label, `ext. <name>` for an external end.
-fn end_label(q: &Q, r: &WireRecord, cp: CpRef) -> String {
+/// An end of a wire as the rework list's Change cell and the Renumber wires card name it: its CP's label, `ext. <name>`
+/// for an external end.
+pub fn end_label(q: &Q, r: &WireRecord, cp: CpRef) -> String {
     let external = r
         .wire
         .ends

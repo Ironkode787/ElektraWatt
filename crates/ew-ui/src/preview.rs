@@ -136,7 +136,18 @@ fn rows(t: &Tokens, shell: &ShellModel) -> [Vec<Row>; 5] {
             r
         })
         .collect();
-    let wires = pane.wires().iter().map(|(a, b)| arrow(a, b)).collect();
+    // A wire's number as it changes, then the wire's two ends.
+    let wires = pane
+        .wires()
+        .iter()
+        .map(|w| {
+            let mut r = arrow(&w.before, &w.after);
+            if !w.ends.is_empty() {
+                r.push((format!("  {}", w.ends), t.text_tertiary));
+            }
+            r
+        })
+        .collect();
     // A page whose folio changes as "106 → 104".
     let pages = pane
         .pages()
@@ -953,10 +964,14 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                     }
                     ui.add_space(t.space_2);
                 }
-                // The list that carries the change comes first and open (Tags for a renumber, the changed
-                // entities otherwise); the others follow, closed.
+                // The list that carries the change comes first and open (Tags for a renumber, the wire numbers for
+                // Renumber wires, the changed entities otherwise); the others follow, closed.
                 let renumber = card.tags_first() && !tags.is_empty();
+                let wires_first = matches!(card.origin, CardOrigin::Wires(_)) && !wires.is_empty();
                 let mut closed = 0.0;
+                if wires_first {
+                    closed += list(ui, strings::text(key!("preview-wires")), &wires, true);
+                }
                 if !notices.is_empty() {
                     closed += list_under(ui, strings::text(key!("preview-notices")), &notices, &under, true);
                     closed += list(ui, strings::text(key!("preview-entities")), &entities, false);
@@ -965,11 +980,13 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                     closed += list(ui, strings::text(key!("preview-tags")), &tags, true);
                     closed += list(ui, strings::text(key!("preview-entities")), &entities, false);
                 } else {
-                    closed += list(ui, strings::text(key!("preview-entities")), &entities, true);
+                    closed += list(ui, strings::text(key!("preview-entities")), &entities, !wires_first);
                     closed += list(ui, strings::text(key!("preview-tags")), &tags, false);
                 }
                 closed += list(ui, strings::text(key!("preview-xrefs")), &xrefs, false);
-                closed += list(ui, strings::text(key!("preview-wires")), &wires, false);
+                if !wires_first {
+                    closed += list(ui, strings::text(key!("preview-wires")), &wires, false);
+                }
                 closed += list(ui, strings::text(key!("preview-pages")), &pages, false);
                 closed
             });

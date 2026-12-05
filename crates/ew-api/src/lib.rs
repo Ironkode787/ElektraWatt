@@ -1267,6 +1267,21 @@ impl Session {
         Some((cmd.wires_in_scope(&before), changed.len(), markers))
     }
 
+    /// The two ends of each wire of `wires` (the connection a wire is known by, as [`Session::derived_diff`]'s wire
+    /// numbers key it) in a preview's candidate, From then To, as the Renumber wires card names them (doc 08 §5.4,
+    /// [`ew_derive::end_label`]); `None` for a connection that is no wire there.
+    pub fn preview_wire_ends(&self, preview: &Preview, wires: &[ew_ids::Uuid]) -> Vec<Option<[String; 2]>> {
+        let q = self.query_over(preview.candidate());
+        let set = q.get::<ew_derive::WireRecordSet>(());
+        wires
+            .iter()
+            .map(|w| {
+                let r = set.iter().find(|r| r.wire.id.as_uuid() == *w)?;
+                Some([0, 1].map(|i| ew_derive::end_label(&q, r, r.wire.ends[i].cp)))
+            })
+            .collect()
+    }
+
     /// Commits a preview after the rebase check; re-runs the command if its reads changed.
     ///
     /// The preview of `project.assets.purge` runs the purge ([`Session::purge_assets`] with the listed hashes) and

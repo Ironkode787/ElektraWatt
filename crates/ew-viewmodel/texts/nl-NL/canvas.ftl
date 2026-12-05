@@ -376,6 +376,7 @@ preview-notices = Wijzigingen
 preview-tags = Kenmerken
 preview-xrefs = Kruisverwijzingen
 preview-wires = Draadnummers
+preview-wire-ends = van { $p0 } naar { $p1 }
 preview-pages = Pagina's
 preview-open-chip = Voorbeeld open: { $p0 }
 preview-show = Tonen

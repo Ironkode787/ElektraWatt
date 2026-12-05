@@ -2582,6 +2582,8 @@ pub enum RowMenuItem {
     BridgeTerminals,
     /// Take out of the bridge on a terminal's Bridge row, where a selected terminal is in one: `strip.unbridge`.
     TakeOutOfBridge,
+    /// Renumber wires… on a wire's Wire number row (doc 08 §5.4): `wires.renumber`, its card on the selected wires.
+    RenumberWires,
 }
 
 /// What an entry of the row's actions menu does, its tooltip, where its label does not say it (Make variable read as the
@@ -2615,6 +2617,7 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
         RowMenuItem::RemoveField => strings::text(key!("action-field-remove")),
         RowMenuItem::BridgeTerminals => strings::text(key!("action-strip-bridge")),
         RowMenuItem::TakeOutOfBridge => strings::text(key!("action-strip-unbridge")),
+        RowMenuItem::RenumberWires => strings::text(key!("action-wires-renumber")),
     }
 }
 

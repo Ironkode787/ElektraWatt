@@ -119,6 +119,10 @@ impl ShellModel {
                 out.push(RowMenuItem::TakeOutOfBridge);
             }
         }
+        // A wire's Wire number row: Renumber wires…, which tidies the numbers its note says stay (doc 08 §5.4, §5.6).
+        if writable && row.key == "connection/derived.number" {
+            out.push(RowMenuItem::RenumberWires);
+        }
         out
     }
 

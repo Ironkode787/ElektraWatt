@@ -240,7 +240,7 @@ pub use query::{Changes, Policy, Query};
 // The rework list between a release and now (doc 13 §3.5).
 pub use rework::{
     FollowedFrom, MovedEnd, ReworkAction, ReworkChange, ReworkItem, ReworkReason, ReworkStep, ReworkSubject,
-    WirePair, WorkshopSetting, rework, wire_changes,
+    WirePair, WorkshopSetting, end_label, rework, wire_changes,
 };
 pub use settings::{
     DrawingSettingsQ, Member, SettingsIssue, SettingsMember, TextStyles,
