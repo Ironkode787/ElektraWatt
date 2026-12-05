@@ -2358,6 +2358,41 @@ fn table_import_oracles_hold() {
     );
 }
 
+/// Oracle (g) on a 0 V defined at each junction of the sample with an arm to an interruption point named `PE`, as the
+/// long run's seed 9 did at one: that arm becomes an earth bond (doc 08 §3.7), so a wire through the point can change
+/// its clamps, and then the length the fuzz base typed for it goes (doc 13 §2.3). Before, the normaliser of a wire's
+/// own values took no potential definition for a change of the wiring, and the changed wire kept the length.
+#[test]
+fn a_zero_volt_at_a_junction_of_the_pe_wiring_leaves_a_changed_wire_no_typed_length() {
+    use ew_schema::{Endpoint, FunctionKind};
+    let mut session = open_session(9);
+    let sample = session.query();
+    let at_pe = |e: &Endpoint| match e {
+        Endpoint::Cp(f, _) => sample
+            .functions()
+            .get(*f)
+            .is_some_and(|f| matches!(&f.kind, FunctionKind::Ip(ip) if ip.name.as_str() == "PE")),
+        _ => false,
+    };
+    let junctions: BTreeSet<_> = (sample.connections().iter())
+        .filter_map(|(_, c)| match (&c.a, &c.b) {
+            (Endpoint::Junction(j), e) | (e, Endpoint::Junction(j)) if at_pe(e) => Some(*j),
+            _ => None,
+        })
+        .collect();
+    assert!(!junctions.is_empty(), "the sample has a junction with an arm to a point named PE");
+    for junction in junctions {
+        let before = session.query();
+        let define = AnyCommand {
+            name: "potential.define".to_owned(),
+            params: serde_json::json!({"at": {"junction": {"junction": junction}}, "name": "0V", "ptype": "m"}),
+        };
+        session.execute(&define).expect("0 V at the junction");
+        wire_values::check(&before, &session.query()).unwrap_or_else(|e| panic!("0 V at {junction}: {e}"));
+        session.undo(&ew_api::Origin::Gui).expect("the definition undone");
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // The long run
 

@@ -11,7 +11,8 @@
 //! the command and the state after it, whatever the command was.
 //!
 //! It runs when the transaction changed the wiring (a connection made, removed, or given other ends or another kind; a
-//! junction; a bond, whose via the potentials leave out; an interruption point), over the potentials that holds, after `connection_split` and `junction_cleanup`,
+//! junction; a bond, whose via the potentials leave out; an interruption point; a potential definition, whose 0 V makes
+//! a wire to earth such a bond), over the potentials that holds, after `connection_split` and `junction_cleanup`,
 //! whose results it reads. Each wire after the command wants ([`want`]):
 //!
 //! - a wire with the same two clamps as a wire before (`ew_derive::wire_changes`): that wire's values, each end the
@@ -49,7 +50,8 @@ use crate::tx::TxBuilder;
 pub struct OwnValues;
 
 /// What the transaction changed of the wiring: the endpoints of the connections it made, removed or gave other ends or
-/// another kind (before and after), its junctions, the ends of its bonds and of their vias, and its interruption points.
+/// another kind (before and after), its junctions, the ends of its bonds and of their vias, the points of its potential
+/// definitions (before and after), and its interruption points.
 fn touched(tx: &TxBuilder<'_>) -> (BTreeSet<EndpointKey>, BTreeSet<Id<Function>>) {
     let mut keys = BTreeSet::new();
     let mut ips = BTreeSet::new();
@@ -106,6 +108,16 @@ fn touched(tx: &TxBuilder<'_>) -> (BTreeSet<EndpointKey>, BTreeSet<Id<Function>>
                 let is_ip = b.clone().flatten().is_some() || a.clone().flatten().is_some();
                 if is_ip && b != a {
                     ips.insert(key.1.cast());
+                }
+            }
+            // A potential definition of 0 V makes its net a 0 V point, and a wire from that net to an earth point an
+            // earth bond, which the potentials leave out (doc 08 §3.7): a definition made, removed or changed can change
+            // the wires around its point, before and after.
+            Kind::PotentialDef => {
+                for r in [&before, &after] {
+                    if let Some(AnyRow::PotentialDef(d)) = r {
+                        keys.extend(EndpointKey::of(&d.at));
+                    }
                 }
             }
             _ => {}
