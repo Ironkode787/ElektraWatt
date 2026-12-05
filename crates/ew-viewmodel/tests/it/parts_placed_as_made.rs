@@ -38,6 +38,8 @@ struct Made {
     drawn: bool,
     fluid: bool,
     ports: bool,
+    /// Whether it heads a station, set up in the PLC station view.
+    station: bool,
     /// The technical values typed, by key, as Properties must read them.
     tech: Vec<(String, String)>,
 }
@@ -98,6 +100,10 @@ fn make(s: &mut ShellModel, start: &str, number: &str) -> Made {
             }
         }
         done(s, "part.pin", json!({"add": true, "name": "PE"}));
+        // A station's head takes cards.
+        if sheet(s).plc.role == "station" {
+            field(s, "plc.max_modules", "8");
+        }
     } else if boxed {
         for name in ["W1", "W2"] {
             done(s, "part.pin", json!({"add": true, "name": name}));
@@ -113,11 +119,13 @@ fn make(s: &mut ShellModel, start: &str, number: &str) -> Made {
         field(s, &format!("tech:{k}"), v);
     }
     let d = sheet(s);
+    let station = d.plc.role == "station";
     let made = Made {
         pins: d.pins.iter().map(|p| p.name.clone()).collect(),
         pieces,
         levels: if levels { d.levels.len() } else { 0 },
-        drawn: ew_api::part_fields::Has::Drawn.holds(d.read()) && d.plc.role != "station",
+        drawn: ew_api::part_fields::Has::Drawn.holds(d.read()) && !station,
+        station,
         fluid: ew_api::part_fields::Has::Fluid.holds(d.read()),
         ports: s.part_bus_symbol(d).is_some(),
         tech,
@@ -329,3 +337,60 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
     );
 }
 
+
+/// A station of one's own set up in the PLC station view, for every start that heads a station, with a card of one's
+/// own (channels, supply and a pin added by hand): the card drawn on its page from there draws every pin.
+#[test]
+fn a_station_of_ones_own_draws_its_card_with_every_pin() {
+    let tmp = Tmp::new("parts-placed-station");
+    let mut s = project(&tmp);
+    let card = make(&mut s, "module", "CARD-1");
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "101", "type": "multi_line", "title": "Control"}),
+    );
+    let mut found: Vec<String> = Vec::new();
+    for (n, start) in ew_api::parts::STARTS.iter().enumerate() {
+        let number = format!("HEAD-{n}");
+        let head = make(&mut s, start.name, &number);
+        if !head.station {
+            continue;
+        }
+        done(&mut s, "page.goto", json!({"folio": "101"}));
+        for (action, params) in [
+            ("plc.new_station", json!({})),
+            ("plc.rack_set", json!({"head": number})),
+            ("plc.rack_add", json!({"part": "CARD-1"})),
+            ("plc.rack_create", json!({})),
+            // The card after the head, wherever the head's rack numbers it.
+            ("plc.rack_select", json!({"head": true})),
+            ("plc.rack_select", json!({"step": 1})),
+        ] {
+            let out = s.dispatch(action, &params);
+            if out != Outcome::Done {
+                found.push(format!("{number} ({}): {action}: {out:?}", start.name));
+            }
+        }
+        let before = reps(&s);
+        let out = s.dispatch("plc.module_draw", &json!({"folio": "101"}));
+        if out != Outcome::Done {
+            found.push(format!("{number} ({}): plc.module_draw: {out:?}", start.name));
+            continue;
+        }
+        if s.station_tab().is_some() {
+            done(&mut s, "ui.dismiss", json!({}));
+        }
+        done(&mut s, "page.goto", json!({"folio": "101"}));
+        let (_, pins) = laid_pins(&s, &before);
+        if !as_made(&card, &pins) {
+            found.push(format!(
+                "{number} ({}): its card drawn with {pins:?}, made with {:?}",
+                start.name, card.pins
+            ));
+        }
+    }
+    assert!(found.is_empty(), "{} findings:
+{}", found.len(), found.join("
+"));
+}
