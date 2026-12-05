@@ -5,9 +5,10 @@
 //! normaliser `part_functions`): the sample's 1-pole breaker -102F1 given the 3-pole EW-GEN-MCB-3 by the part
 //! dialog's `part.assign` and by `fields.set` of its parts (Properties, a script), or keeping its part EW-GEN-MCB-1
 //! updated to a version drawn as a 3-pole one (Update library), takes the 3-pole definition and symbol, its two wires
-//! stay on pins 1 and 2, in one undo step; drawn besides on a page of another grid and as an overview, it follows its
-//! part on each; with a second part that shares its definition, an update of that part leaves it as it was; given a
-//! part whose definition no symbol of the project draws, it stays as it was and the step says why.
+//! stay on pins 1 and 2, in one undo step that redo brings back whole, and a project saved after it opens the same;
+//! drawn besides on a page of another grid and as an overview, it follows its part on each; with a second part that
+//! shares its definition, an update of that part leaves it as it was; given a part whose definition no symbol of the
+//! project draws, it stays as it was and the step says why.
 
 use ew_api::{AnyCommand, AssignMode, PartPick, PartTarget, Session};
 use ew_ids::{Id, Uuid};
@@ -123,9 +124,44 @@ fn a_part_drawn_otherwise_draws_its_device_anew_by_every_path() {
             "{path}: {symbols:?}"
         );
         assert_eq!(ends, before.2, "{path}: the wires stay on pins 1 and 2");
+        let after = (def, symbols, ends);
         s.undo(&ew_api::Origin::Gui).expect("undo");
         assert_eq!(drawn(&s), before, "{path}: one undo step");
+        s.redo(&ew_api::Origin::Gui).expect("redo");
+        assert_eq!(drawn(&s), after, "{path}: redo brings it all back");
     }
+}
+
+/// Saved after the part dialog drew -102F1 anew, the project opens with it drawn so.
+#[test]
+fn a_device_drawn_anew_is_saved_and_opens_so() {
+    let tmp = ew_testdir::Tmp::new("drawn-anew-saved");
+    let dir = tmp.0.join("sample.ew");
+    common::copy_dir(std::path::Path::new(ew_testdir::SAMPLE), &dir);
+    let store = || {
+        let mut store = ew_api::StoreOptions::new("0.0.0-test");
+        store.state_dir = Some(tmp.0.join("state"));
+        store
+    };
+    let (mut s, _) = Session::open(&dir, store(), ew_api::SessionOptions::default(), ew_api::Recovery::Keep)
+        .expect("the copy opens");
+    let target = PartTarget::Devices {
+        devices: vec![s.resolve_reference("tag:-102F1").expect("-102F1")],
+        mode: AssignMode::Replace {
+            from: held(&s, "EW-GEN-MCB-1"),
+        },
+    };
+    let cmd = s
+        .part_pick_command(&target, &PartPick::Held(held(&s, "EW-GEN-MCB-3")))
+        .expect("part.assign");
+    s.execute(&cmd).expect("the part is replaced");
+    let after = drawn(&s);
+    assert_eq!(after.0, "ew.fn.mcb-3p");
+    s.save().expect("saved");
+    s.close();
+    let (s, _) = Session::open(&dir, store(), ew_api::SessionOptions::default(), ew_api::Recovery::Keep)
+        .expect("opens again");
+    assert_eq!(drawn(&s), after, "opened as saved");
 }
 
 /// The sample with a library of the person's own holding overview symbols of the 1-pole and the 3-pole breaker
