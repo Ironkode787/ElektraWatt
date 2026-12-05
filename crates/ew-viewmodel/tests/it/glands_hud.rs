@@ -457,3 +457,42 @@ fn row_note(shell: &ew_viewmodel::shell::ShellModel, key: &str) -> Option<String
         .unwrap_or_else(|| panic!("no row {key}"));
     row.note.as_ref().map(ew_viewmodel::strings::render)
 }
+
+/// A cable's gland placed by keys takes a typed measure (doc 12-3d §12.7 item 5), on the card every placing tool has:
+/// Place next floats -103W1's gland, the tool options card names it with its Centre X and Centre Y from the bottom's
+/// datum, the measures typed there move it, unsnapped by the row of glands beside it, and Enter places it there.
+#[test]
+fn a_gland_placed_by_keys_takes_its_centre_typed_on_the_card() {
+    let tmp = Tmp::new("gland-keys");
+    let mut s = tmp.sample_in(Mode::Gui, true, "905");
+    let t = s.panel_tables().expect("905's tables");
+    let own = t
+        .features
+        .iter()
+        .find(|f| (i128::from(f.at.0), i128::from(f.at.1)) == (112 * MM, 125 * MM))
+        .expect("-103W1's gland hole")
+        .id;
+    done(&mut s, "select.set", json!({"ids": [own.to_string()]}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    done(&mut s, "layout.place_next", json!({}));
+    assert_eq!(s.tool().name(), "gland_place");
+    let card = s.layout_place_card().expect("the card's place");
+    assert_eq!(card.label, "-103W1");
+    let fields: Vec<&str> = card.fields.iter().map(|f| f.0).collect();
+    assert_eq!(fields, ["x", "y"]);
+    done(&mut s, "layout.measure", json!({"field": "x", "text": "116"}));
+    done(&mut s, "layout.measure", json!({"field": "y", "text": "131"}));
+    let card = s.layout_place_card().expect("the card's place");
+    assert_eq!((card.fields[0].2.as_str(), card.error), ("116", None));
+    done(&mut s, "canvas.activate", json!({}));
+    let placed = s.panel_tables().expect("905's tables");
+    let want = t.from_measured((116 * MM, 131 * MM));
+    assert!(
+        placed
+            .features
+            .iter()
+            .any(|f| (i128::from(f.at.0), i128::from(f.at.1)) == want),
+        "placed where it was typed, not at the row's end"
+    );
+    s.shutdown();
+}

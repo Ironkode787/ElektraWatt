@@ -476,12 +476,15 @@ pub enum HostStep {
         /// The snapped point of the first mark, page nm.
         at: (i64, i64),
     },
-    /// The glands' drop on a panel page: `layout.glands_place` of `cables` at `at`, as the action places them.
+    /// The glands' drop on a panel page: `layout.glands_place` of `cables` at `at`, as the action places them; at
+    /// `measured` where the place was typed on the tool options card.
     GlandsPlace {
         /// The cables, as the dragged row names them.
         cables: String,
         /// The drop point, sheet nm.
         at: (i64, i64),
+        /// The first gland's centre typed on the card, nm from the face's datum: placed there, not snapped.
+        measured: Option<(i128, i128)>,
     },
     /// The Wire tool's click on the edge of a box whose pins are its own where no pin is: the host asks for the
     /// new pin's name, the Wire tool waiting, and ends the wire at the named pin.
@@ -755,6 +758,14 @@ pub trait Tool {
     /// The layout gesture in progress (the layout place tool, a placement dragged by Select); `None` otherwise.
     fn layout_gesture(&self) -> Option<&layout::LayoutGesture> {
         None
+    }
+
+    /// What floats on a panel page and where it stands, as the tool options card shows them and a measure typed there
+    /// moves it (doc 12-3d §12.7 items 4 and 5): the layout gesture's thing, or the glands the gland tool floats;
+    /// `None` while nothing floats.
+    fn place_card(&self) -> Option<(&str, &layout::Place)> {
+        let g = self.layout_gesture()?;
+        Some((g.label(), g.place()?))
     }
 
     /// What is chosen on the page's frame while the frame is changed on the page (the Edit frame tool, doc 09 §3.9);

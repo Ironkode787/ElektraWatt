@@ -37,9 +37,9 @@ impl App {
             .shell
             .layout_options_shown()
             .then(|| self.shell.layout_card_options());
-        // Where the floating thing stands, its measures typed on the card (doc 12-3d §12.7); a digit, a minus or a
-        // decimal sign typed on the page starts the first measure.
-        let place = layout.and(self.shell.layout_place_card());
+        // Where the floating thing stands (a device, a placement, a cable's gland), its measures typed on the card (doc
+        // 12-3d §12.7); a digit, a minus or a decimal sign typed on the page starts the first measure.
+        let place = self.shell.layout_place_card();
         let start = place
             .as_ref()
             .filter(|_| {
@@ -63,7 +63,7 @@ impl App {
             .shell
             .draw_card()
             .map(|card| (card, self.shell.layout_options().grid_mm));
-        if !(ip || text || marker || structure_box || layout.is_some() || draw.is_some()) {
+        if !(ip || text || marker || structure_box || layout.is_some() || place.is_some() || draw.is_some()) {
             self.options_rect = None;
             self.options_typing = false;
             return None;

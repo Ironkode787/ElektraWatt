@@ -4,7 +4,9 @@
 //! The glands of cables dragged from Unplaced devices over a panel page ([`GlandPlaceTool`], armed by
 //! `tool.place_glands {cables}` while the row hovers the canvas, as a device's row arms the layout place tool): the
 //! outline of each gland's nut, in the row `layout.glands_place` lays, floats under the pointer until the drop, where
-//! the host places them as the action does ([`HostStep::GlandsPlace`]).
+//! the host places them as the action does ([`HostStep::GlandsPlace`]). Where the first gland stands is the tool
+//! options card's, as for every thing placed on a face ([`Tool::place_card`]): its Centre X and Y, typed there to place
+//! it by keys (doc 12-3d §12.7 item 5).
 
 use super::{
     Button, CanvasEvent, Hint, HostStep, Overlay, OverlayItem, Style, Token, Tool, ToolCx, ToolOutput,
@@ -25,32 +27,51 @@ pub struct GlandPlaceTool {
     snap: Option<ew_api::output::GlandSnap>,
     /// The last pointer or cursor point, sheet nm.
     last: Option<(i64, i64)>,
+    /// The glands as the card names them: their cables' tags.
+    label: String,
+    /// Where the first gland's centre stands, from the face's datum, as the card shows it.
+    place: Option<super::layout::Place>,
+    /// The place came as typed (a move with Shift, as a measure typed on the card sends it): placed there, unsnapped.
+    typed: bool,
 }
 
 impl GlandPlaceTool {
-    /// The tool armed with the glands of `cables` laid as `row`, a single gland snapping by `snap`.
+    /// The tool armed with the glands of `cables` laid as `row`, a single gland snapping by `snap`, named `label` on the
+    /// card.
     pub fn new(
         cables: String,
         row: Vec<(i128, i128)>,
         snap: Option<ew_api::output::GlandSnap>,
+        label: String,
     ) -> GlandPlaceTool {
         GlandPlaceTool {
             cables,
             row,
             snap,
             last: None,
+            label,
+            place: None,
+            typed: false,
         }
     }
 
-    /// The outline of the glands with the first centred at `at` (sheet nm), a single gland where its drop snaps to:
-    /// each nut a dashed hexagon in the ghost's colour.
-    fn track(&mut self, at: (i64, i64), cx: &ToolCx<'_>) -> ToolOutput {
+    /// The outline of the glands with the first centred at `at` (sheet nm), a single gland where its drop snaps to
+    /// (`typed`: where it is, unsnapped): each nut a dashed hexagon in the ghost's colour.
+    fn track(&mut self, at: (i64, i64), typed: bool, cx: &ToolCx<'_>) -> ToolOutput {
         self.last = Some(at);
+        self.typed = typed;
         let Some(panel) = cx.page.panel.as_deref() else {
             return ToolOutput::None;
         };
         let at = super::layout::surface_of_sheet(cx, panel, at);
-        let (u, v) = self.snap.as_ref().map_or(at, |s| s.snap(at));
+        let (u, v) = match &self.snap {
+            Some(s) if !typed => s.snap(at),
+            _ => at,
+        };
+        // A typed place is the measure as typed: the way through the sheet's nanometres is undone to 0.01 mm.
+        let (x, y) = panel.measured((u, v));
+        let typed_mm = |n: i128| if typed { (n + 5_000).div_euclid(10_000) * 10_000 } else { n };
+        self.place = Some(super::layout::Place::Face((typed_mm(x), typed_mm(y))));
         let items = self
             .row
             .iter()
@@ -98,13 +119,13 @@ impl Tool for GlandPlaceTool {
             };
         }
         match ev {
-            CanvasEvent::PointerMove { at, .. }
-            | CanvasEvent::CursorMove { at }
+            CanvasEvent::PointerMove { at, mods } => self.track(*at, mods.shift, cx),
+            CanvasEvent::CursorMove { at }
             | CanvasEvent::Press {
                 at,
                 button: Button::Primary,
                 ..
-            } => self.track(*at, cx),
+            } => self.track(*at, false, cx),
             CanvasEvent::Release {
                 at,
                 button: Button::Primary,
@@ -112,11 +133,16 @@ impl Tool for GlandPlaceTool {
             } => ToolOutput::Host(HostStep::GlandsPlace {
                 cables: self.cables.clone(),
                 at: *at,
+                measured: None,
             }),
             CanvasEvent::Activate => match self.last {
                 Some(at) => ToolOutput::Host(HostStep::GlandsPlace {
                     cables: self.cables.clone(),
                     at,
+                    measured: match &self.place {
+                        Some(super::layout::Place::Face(m)) if self.typed => Some(*m),
+                        _ => None,
+                    },
                 }),
                 None => ToolOutput::None,
             },
@@ -127,6 +153,10 @@ impl Tool for GlandPlaceTool {
     // The drop ends the drag that armed it.
     fn gives_way_after_step(&self) -> bool {
         true
+    }
+
+    fn place_card(&self) -> Option<(&str, &super::layout::Place)> {
+        Some((&self.label, self.place.as_ref()?))
     }
 
     fn status_hint(&self) -> Hint {

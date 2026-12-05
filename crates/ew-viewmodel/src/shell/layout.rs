@@ -546,7 +546,7 @@ impl ShellModel {
             .to_owned();
         let (Some(panel), Some(place)) = (
             self.panel_tables(),
-            self.tools.tool.layout_gesture().and_then(|g| g.place().cloned()),
+            self.tools.tool.place_card().map(|(_, place)| place.clone()),
         ) else {
             return Outcome::refused(key!("reason-layout-no-ghost"));
         };
@@ -610,20 +610,20 @@ impl ShellModel {
         self.send_tool(&CanvasEvent::Activate)
     }
 
-    /// The tool options card's place while a layout ghost floats (doc 12-3d §12.7 item 4): the thing, its measures as
-    /// fields with their values (a typed one as typed), which has the keys, where they count from and why a typed one
-    /// cannot be; `None` while nothing floats.
+    /// The tool options card's place while a layout ghost or a cable's gland floats (doc 12-3d §12.7 item 4): the thing,
+    /// its measures as fields with their values (a typed one as typed), which has the keys, where they count from and
+    /// why a typed one cannot be; `None` while nothing floats.
     pub fn layout_place_card(&self) -> Option<PlaceCard> {
         use crate::tools::layout::Place;
         let panel = self.panel_tables()?;
-        let g = self.tools.tool.layout_gesture()?;
+        let (label, place) = self.tools.tool.place_card()?;
         let mm = |n: i128| ew_api::output::mm_words(n, panel.decimal_comma);
         let typed = self.tools.layout_measure.as_ref();
         let value = |field: &'static str, v: i128| match typed {
             Some((f, text, _)) if *f == field => text.clone(),
             _ => mm(v),
         };
-        let (fields, from) = match g.place()? {
+        let (fields, from) = match place {
             Place::Face((x, y)) => (
                 vec![
                     ("x", key!("field-word-centre-x"), value("x", *x)),
@@ -646,7 +646,7 @@ impl ShellModel {
             }
         };
         Some(PlaceCard {
-            label: g.label().to_owned(),
+            label: label.to_owned(),
             fields,
             from,
             typing: typed.map(|(f, _, _)| *f),

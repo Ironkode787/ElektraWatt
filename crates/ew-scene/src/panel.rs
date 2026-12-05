@@ -65,8 +65,8 @@
 //! descender glyph, plus [`LABEL_PAD`] on every side, turned with the text; a label with a balloon the box of both),
 //! grown to [`KNOCKOUT_GAP`] beyond the ink, as far as a schematic page's wire stops short of a text, so that a rail's
 //! axis, an outline or a hole under a text never runs through it. Nothing moves: a text stands where the
-//! rules put it. The labels layer draws every ground first, each with its text's entity, then the texts, so that no
-//! ground covers another text. The page's writers paint the ground white, as the paper; a DXF, which has no paper, has
+//! rules put it. The labels layer draws every ground first, then the texts, so that no ground covers another text; a
+//! ground names no entity, so that a click and a band select by the texts and lines as before. The page's writers paint the ground white, as the paper; a DXF, which has no paper, has
 //! no ground (its texts stand over the lines).
 
 use std::sync::Arc;
@@ -1293,16 +1293,17 @@ impl Builder<'_> {
         let labels = self.placed_labels(panel);
         let grounds = sizes
             .iter()
-            .map(|d| (d.ground, d.entity))
-            .chain(labels.iter().map(|o| (o.placed.knockout, o.entity)));
-        // A line stops as far short of a text as a schematic page's wire does (`KNOCKOUT_GAP`).
+            .map(|d| d.ground)
+            .chain(labels.iter().map(|o| o.placed.knockout));
+        // A line stops as far short of a text as a schematic page's wire does (`KNOCKOUT_GAP`). A ground names no
+        // entity: a click and a band select by the texts and lines, as without it.
         let grow = Nm(KNOCKOUT_GAP.0 - LABEL_PAD.0);
-        for (r, entity) in grounds.collect::<Vec<_>>() {
+        for r in grounds.collect::<Vec<_>>() {
             let r = Rect::from_points(
                 Pt2::new(r.min().x - grow, r.min().y - grow),
                 Pt2::new(r.max().x + grow, r.max().y + grow),
             );
-            self.push(Item::path(Path::rect(r), None, Some(Brush::Paper)).with_entity(entity));
+            self.push(Item::path(Path::rect(r), None, Some(Brush::Paper)));
         }
         for d in &sizes {
             self.text_shaped(

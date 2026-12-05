@@ -688,10 +688,11 @@ impl ShellModel {
             }
             // The Supply tool's click places its marks in one undo step.
             ToolOutput::Host(crate::tools::HostStep::SupplyPlace { at }) => self.supply_place_from_tool(at),
-            // The glands' drop places them as `layout.glands_place` does at a drop point.
-            ToolOutput::Host(crate::tools::HostStep::GlandsPlace { cables, at }) => {
-                self.glands_place(Some(&cables), Some(at), (None, None))
-            }
+            // The glands' drop places them as `layout.glands_place` does at a drop point, or where they were typed.
+            ToolOutput::Host(crate::tools::HostStep::GlandsPlace { cables, at, measured }) => match measured {
+                Some((x, y)) => self.glands_place(Some(&cables), None, (Some(x), Some(y))),
+                None => self.glands_place(Some(&cables), Some(at), (None, None)),
+            },
             ToolOutput::Host(crate::tools::HostStep::PinForWire { rep, pin }) => self.pin_for_wire(rep, pin),
             // The Edit frame tool's click, released drag and double click.
             ToolOutput::Host(crate::tools::HostStep::FrameChoose { choice }) => self.frame_choose(choice),
@@ -1840,8 +1841,8 @@ impl ShellModel {
             self.tools.notice_at = None;
             return self.act_props_focus();
         }
-        // A floating layout ghost is placed where it stands (doc 12-3d §12.7), never at the grid cursor.
-        if self.tools.tool.name() == "layout_place" {
+        // A floating layout ghost or cable gland is placed where it stands (doc 12-3d §12.7), never at the grid cursor.
+        if matches!(self.tools.tool.name(), "layout_place" | "gland_place") {
             return self.layout_enter();
         }
         // The paste tool commits without a grid cursor (its ghost stays where duplicate or the pointer put it), and so

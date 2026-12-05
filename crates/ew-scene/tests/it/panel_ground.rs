@@ -204,12 +204,8 @@ fn every_text_stands_on_a_paper_ground_over_the_lines_and_holes() {
     };
     assert!(holds(narrow.knockout, hole(129.0, 0.0)), "the hole under -101F1");
     assert!(ground_rects.iter().any(|g| holds(*g, hole(100.0, 120.0))), "the hole under the duct's size");
-    // A ground carries its text's entity, so that a click on it selects what the text names.
-    let entities: Vec<Option<EntityRef>> = grounds.iter().map(|(k, _)| labels.items[*k].entity).collect();
-    assert_eq!(
-        entities,
-        [DUCT, WIDE, NARROW].map(|n| Some(EntityRef(Uuid::from_u128(n))))
-    );
+    // A ground names no entity: a click and a band select by the texts and lines, as without it.
+    assert!(grounds.iter().all(|(k, _)| labels.items[*k].entity.is_none()));
 }
 
 #[test]

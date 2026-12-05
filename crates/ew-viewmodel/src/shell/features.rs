@@ -258,7 +258,13 @@ impl ShellModel {
             (Some(s), [one]) => s.gland_snap_of(tables.surface, *one),
             _ => None,
         };
-        self.activate_tool(Box::new(crate::tools::GlandPlaceTool::new(list, row, snap)));
+        // The card names the glands by their cables' tags.
+        let label = ids
+            .iter()
+            .filter_map(|c| session?.device_tag(*c))
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.activate_tool(Box::new(crate::tools::GlandPlaceTool::new(list, row, snap, label)));
         Outcome::Done
     }
 
