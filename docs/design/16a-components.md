@@ -147,7 +147,7 @@ a filter, n counts the advanced rows the filter leaves and the link goes at 0.
 **Rows** (`size.row`, `space.4` side padding, `space.3` gap): the label in `type.small` and `color.text.secondary` in
 the `size.property_label` column with ellipsis and tooltip; the value in a `size.control.inline` cell (`radius.sm`,
 `space.icon` padding, a transparent 1-px border that turns `color.border.control` on hover; while editing, the one cell
-editor of every grid, §6.21: inset 2 px, a 1-px accent border and ring, its text `space.4` in) in `color.text.primary`; unit as suffix; at the cell's right end a **provenance chip
+editor of every grid, §6.21: inset 2 px, a 1-px accent border and ring, its text where the value stood at rest, `space.icon` in) in `color.text.primary`; unit as suffix; at the cell's right end a **provenance chip
 only when the value is not authored**: a pill in `type.caption` and `color.text.tertiary` with a 1-px
 `color.border.default` naming the source in one word, "inherited", "varies", "page", "derived", "override", "frozen",
 "library" or "generated", with doc 16 §6.2's full chip text as tooltip and accessible description. Where every value row of the sheet shares one such source (a report page's rows, all generated), the header shows that chip once after the title and the rows show none.

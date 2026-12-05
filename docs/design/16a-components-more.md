@@ -117,7 +117,7 @@ room. A resize of the grid sizes the columns again (a width dragged by hand give
 | Marked (selected) | `color.accent.subtle` across the row; tertiary parts drawn in `color.text.secondary` (§4.15) |
 | Cursor row | a 2-px accent bar (`radius.mark`) at the key cell's left edge, inset 4 px top and bottom (the grid draws the key cell selected) |
 | Cursor cell | 2-px `color.table.cursor` ring inside the cell while the grid has the keyboard; 1-px `color.table.cursor_idle` ring otherwise (the grid draws underlined text on a selected fill) |
-| Editing | the cell holds an inline value cell in its editing look (§6.8: `color.surface.panel`, 1-px accent border and 1-px accent ring, `radius.sm`, inset 2 px) |
+| Editing | the cell holds an inline value cell in its editing look (§6.8: `color.surface.panel`, 1-px accent border and 1-px accent ring, `radius.sm`, inset 2 px); its text stands where the cell's text stood at rest, at the grid's own margin (`space.4` in a data grid and the station view's channel table, `space.icon` in Properties), so nothing moves when the cell goes into edit |
 | Disabled | a read-only project changes nothing visible; the double click does nothing |
 | Error | the error line above the grid; a pattern error inside the pattern card |
 
