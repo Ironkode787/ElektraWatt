@@ -236,6 +236,8 @@ impl Session {
                 .map(|s| crate::part_pieces::symbol_words(&s.item.name));
             let words = match symbol {
                 Some(words) => words,
+                // A symbol's name is optional in the format (an older project's symbol of one's own, an import's
+                // without one): such a function is named by its definition in words, else its key.
                 None => {
                     let def = q.table::<ew_schema::LibCopy<ew_schema::FnDef>>().get(f.def)?;
                     let cps: Vec<String> = (q.get::<ew_derive::FunctionCps>(f.id).iter())
@@ -303,6 +305,8 @@ impl Session {
                 .min_by(|(a, x), (b, y)| (&x.item.meta.key, a).cmp(&(&y.item.meta.key, b)))
                 .map(|(_, s)| s.item.name.clone())
         };
+        // A part whose symbol has no name (the format leaves it optional), or whose function of one's own no held
+        // symbol draws yet, is named by its function in words.
         own.or_else(held)
             .or_else(|| crate::output::starter_function_name(def))
             .filter(|n| !n.is_empty())
