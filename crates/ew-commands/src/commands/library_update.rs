@@ -668,8 +668,8 @@ pub(crate) fn pin_moves(
     for f in affected_functions(tx, held) {
         // A function the new version draws otherwise follows it in the normaliser `part_functions`, its pins by their
         // names; here only what it would leave on no pin is refused.
-        if let LibDocument::Part(c) = new
-            && let Some(lacking) = crate::normalise::part_functions::lacking(tx, f, &c.item)
+        if let (LibDocument::Part(h), LibDocument::Part(c)) = (held, new)
+            && let Some(lacking) = crate::normalise::part_functions::lacking(tx, f, h, &c.item)
         {
             for (idx, whats) in lacking {
                 for what in whats {

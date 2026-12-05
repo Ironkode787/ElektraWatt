@@ -218,18 +218,28 @@ fn entry_cps(new: &Part, n: usize, def: &FnDef) -> Vec<(u16, String)> {
     }
 }
 
-/// The pins of function `f` with something attached that the new version `new` of its part copy would leave without a
-/// pin where the function follows it drawn otherwise: each CP index with what is attached, in words. `None` where the
-/// function would not follow (an entry it follows still names its FnDef, or none it would take, a black box, a
-/// FnDef the project lacks). `library.update` and `part.edit_copy` refuse such a pin before anything moves, as this
-/// normaliser would.
+/// The pins of function `f` with something attached that the new version `new` of the part copy `held` would leave
+/// without a pin where the function follows it drawn otherwise: each CP index with what is attached, in words. `None`
+/// where the function would not follow: it follows another part use of its device in the base snapshot (a device of
+/// two parts that share a FnDef), an entry still names its FnDef, it would take none, a black box, a FnDef the project
+/// lacks. `library.update` and `part.edit_copy` refuse such a pin before anything moves, as this normaliser would.
 pub(crate) fn lacking(
     tx: &TxBuilder<'_>,
     f: Id<Function>,
+    held: &LibCopy<Part>,
     new: &Part,
 ) -> Option<Vec<(u16, Vec<ew_l10n::Text>)>> {
-    let func = tx.get::<Function>(f)?;
+    let func = tx
+        .base_row(&(Kind::Function, f.cast()))
+        .and_then(|r| r.get::<Function>().cloned())?;
     if func.kind != FunctionKind::Normal || new.function_template.iter().any(|t| entry_def(t) == func.def) {
+        return None;
+    }
+    // Only a function that follows the held copy follows its new version ([`follow`]'s rule).
+    let parts = tx
+        .base_row(&(Kind::Device, func.device?.cast()))
+        .and_then(|r| r.get::<Device>().map(|d| d.parts.clone()))?;
+    if followed(tx, &parts, &func, Some((held.id, &held.item))).map(|(p, _)| p) != Some(held.id) {
         return None;
     }
     let n = entry_for(

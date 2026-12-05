@@ -6,8 +6,8 @@
 //! dialog's `part.assign` and by `fields.set` of its parts (Properties, a script), or keeping its part EW-GEN-MCB-1
 //! updated to a version drawn as a 3-pole one (Update library), takes the 3-pole definition and symbol, its two wires
 //! stay on pins 1 and 2, in one undo step; drawn besides on a page of another grid and as an overview, it follows its
-//! part on each; given a part whose definition no symbol of the project draws, it stays as it was and the step says
-//! why.
+//! part on each; with a second part that shares its definition, an update of that part leaves it as it was; given a
+//! part whose definition no symbol of the project draws, it stays as it was and the step says why.
 
 use ew_api::{AnyCommand, AssignMode, PartPick, PartTarget, Session};
 use ew_ids::{Id, Uuid};
@@ -255,6 +255,42 @@ fn a_device_drawn_on_another_grid_and_as_an_overview_follows_its_part_on_each() 
             symbol.item.meta.key
         );
     }
+}
+
+/// -102F1 with a second part of his own drawn as its first (the same 1-pole definition): his part updated to a
+/// version drawn as a 3-pole breaker whose pins have other names is no reason to refuse, since -102F1's function follows
+/// its first part, which does not change; it stays drawn as it was, its wires where they were.
+#[test]
+fn an_update_of_a_second_part_that_shares_the_definition_leaves_the_device_as_it_was() {
+    let mut s = common::sample();
+    let (copy, doc) = common::own_breaker(&s, "16");
+    common::run_cmd(&mut s, "library.embed", json!({"copies": [doc.clone()]}));
+    common::add_part_use(&mut s, "-102F1", copy.parse().expect("a copy ID"), "1");
+    let before = drawn(&s);
+    let three = (s.query().parts().iter())
+        .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-3")
+        .map(|(_, c)| c.item.clone())
+        .expect("the 3-pole breaker");
+    let mut next = doc;
+    next["version"] = json!("9.0.0");
+    next["function_template"] = serde_json::to_value(&three.function_template).expect("JSON");
+    next["cp_pattern"] = serde_json::to_value(&three.cp_pattern).expect("JSON");
+    for (i, cp) in next["cp_pattern"].as_array_mut().expect("pins").iter_mut().enumerate() {
+        cp["designation"] = json!(format!("L{}", i + 1));
+    }
+    let parsed = ew_schema::LibDocument::from_value(next.clone()).expect("a part document");
+    next["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    let doc = ew_schema::LibDocument::from_value(next).expect("a part document");
+    let plan = s
+        .update_from_documents(&[doc], &[])
+        .unwrap_or_else(|e| panic!("the update is planned: {e}"));
+    assert!(plan.refused.is_none(), "{:?}", plan.refused);
+    match s.execute(&plan.command) {
+        Err(ew_api::CmdError::NeedsPreview { .. }) => s.preview(&plan.command).and_then(|p| s.commit(p)),
+        other => other,
+    }
+    .expect("the update commits");
+    assert_eq!(drawn(&s), before, "drawn as it was");
 }
 
 #[test]
