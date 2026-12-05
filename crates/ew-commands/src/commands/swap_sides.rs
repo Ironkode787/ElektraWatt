@@ -55,7 +55,8 @@ impl Command for SwapTerminalSides {
             for f in tx.functions_of_device(*t) {
                 let cps = q.get::<FunctionCps>(f);
                 // The pairs of each level: a block of several levels swaps them all, each wire staying on its level.
-                let levels: BTreeSet<Option<u8>> = cps.iter().filter(|c| c.side.is_some()).map(|c| c.level).collect();
+                let levels: BTreeSet<Option<u8>> =
+                    cps.iter().filter(|c| c.side.is_some()).map(|c| c.level).collect();
                 let mut pairs: Vec<(u16, u16)> = Vec::new();
                 for level in levels {
                     let side = |s: Side| -> Vec<u16> {

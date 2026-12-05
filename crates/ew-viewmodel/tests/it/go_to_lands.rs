@@ -108,7 +108,9 @@ fn the_target_and_module_cells_go_to_what_they_name() {
         let node = t
             .nodes
             .iter()
-            .find(|n| n.role == NavRole::Channel && link(n, "target").is_some() && !cell(n, "slot").is_empty())
+            .find(|n| {
+                n.role == NavRole::Channel && link(n, "target").is_some() && !cell(n, "slot").is_empty()
+            })
             .expect("a channel with a target");
         let module = link(node, "module").expect("its module's link");
         // The module's slot and its first to its last address, as its channel rows print them.
@@ -132,7 +134,11 @@ fn the_target_and_module_cells_go_to_what_they_name() {
         .into_iter()
         .find(|r| r.key.ends_with(&format!("module:{module}")))
         .expect("the module's row");
-    assert_eq!(row.meta, Some(meta), "the module's row says its slot and addresses");
+    assert_eq!(
+        row.meta,
+        Some(meta),
+        "the module's row says its slot and addresses"
+    );
     // The device a selection stands for: what its representation draws.
     let selected_device = |s: &ew_viewmodel::shell::ShellModel| {
         let t = tables(s);
@@ -149,8 +155,20 @@ fn the_target_and_module_cells_go_to_what_they_name() {
         "navigator.open",
         json!({"kind": "plc", "key": key, "column": "target"}),
     );
-    assert_eq!(selected_device(&s), [target], "the Target cell lands on its device");
-    done(&mut s, "table.cell", json!({"kind": "plc", "row": key, "column": "module"}));
+    assert_eq!(
+        selected_device(&s),
+        [target],
+        "the Target cell lands on its device"
+    );
+    done(
+        &mut s,
+        "table.cell",
+        json!({"kind": "plc", "row": key, "column": "module"}),
+    );
     done(&mut s, "navigator.open", json!({"kind": "plc"}));
-    assert_eq!(selected_device(&s), [module], "Enter on the Module cell lands on the card");
+    assert_eq!(
+        selected_device(&s),
+        [module],
+        "Enter on the Module cell lands on the card"
+    );
 }

@@ -347,12 +347,13 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                         b.nodes[n as usize].key =
                             format!("{}/module:{}", b.nodes[snode as usize].key, r.module.as_uuid());
                         // Where the card sits, said on its row without the station view open.
-                        b.nodes[n as usize].meta = ew_derive::slot_short(r.slot).map(|slot| {
-                            match crate::output::rack::address_range(q, r.module) {
-                                range if range.is_empty() => text!("nav-module-slot", slot),
-                                range => text!("nav-module-slot-addresses", slot, range),
-                            }
-                        });
+                        b.nodes[n as usize].meta =
+                            ew_derive::slot_short(r.slot).map(
+                                |slot| match crate::output::rack::address_range(q, r.module) {
+                                    range if range.is_empty() => text!("nav-module-slot", slot),
+                                    range => text!("nav-module-slot-addresses", slot, range),
+                                },
+                            );
                         modules.insert(r.module.as_uuid(), n);
                         n
                     }

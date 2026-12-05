@@ -307,10 +307,14 @@ fn column_outline(boxes: &[BoxLayout]) -> Vec<(i64, i64)> {
     let Some(&(origin, ..)) = boxes.first() else {
         return Vec::new();
     };
-    let points = boxes
-        .iter()
-        .flat_map(|(pos, outline, _)| outline.iter().map(|p| (pos.0 + p.0 - origin.0, pos.1 + p.1 - origin.1)));
-    bounds(points).map_or_else(Vec::new, |b| vec![(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])])
+    let points = boxes.iter().flat_map(|(pos, outline, _)| {
+        outline
+            .iter()
+            .map(|p| (pos.0 + p.0 - origin.0, pos.1 + p.1 - origin.1))
+    });
+    bounds(points).map_or_else(Vec::new, |b| {
+        vec![(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])]
+    })
 }
 
 /// The gap between two boxes of one card laid one under the other (nm).
@@ -446,7 +450,12 @@ impl BlackBoxTool {
         let grid = PageGridMap::new(cx.page.tables.grid);
         let (boxes, pitch) = self.boxes_at(cx, grid, *at)?;
         let pos = boxes.first()?.0;
-        match fit_in_area(super::ip::drawing_area(cx.page), grid, pos, &column_outline(&boxes)) {
+        match fit_in_area(
+            super::ip::drawing_area(cx.page),
+            grid,
+            pos,
+            &column_outline(&boxes),
+        ) {
             Ok(inside) if inside != pos => self.boxes_at(cx, grid, inside),
             _ => Some((boxes, pitch)),
         }
@@ -454,7 +463,12 @@ impl BlackBoxTool {
 
     /// The boxes one click places with the first's top-left corner at the grid point nearest `at` (a card's every box,
     /// any other target's one), and the cell width of a terminal drawn as its positions.
-    fn boxes_at(&self, cx: &ToolCx<'_>, grid: PageGridMap, at: (i64, i64)) -> Option<(Vec<BoxLayout>, Option<i64>)> {
+    fn boxes_at(
+        &self,
+        cx: &ToolCx<'_>,
+        grid: PageGridMap,
+        at: (i64, i64),
+    ) -> Option<(Vec<BoxLayout>, Option<i64>)> {
         // A card: its boxes as Draw on a page lays them, its channels in a row.
         if self.card().is_some() {
             return Some((self.card_boxes_at(cx, at)?, None));

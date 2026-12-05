@@ -208,10 +208,7 @@ fn button(
         // text, `radius.pill`, its centre `space.1` right of and below the icon's top right corner.
         let h = t.type_caption.line;
         let w = (galley.size().x + t.space_icon).max(h);
-        let pill = Rect::from_center_size(
-            pos2(icon.right() + t.space_1, icon.top() + t.space_1),
-            vec2(w, h),
-        );
+        let pill = Rect::from_center_size(pos2(icon.right() + t.space_1, icon.top() + t.space_1), vec2(w, h));
         painter.rect_filled(pill, theme::radius(t.radius_pill), t.accent.color32());
         let at = pos2(
             pill.center().x - galley.size().x / 2.0,

@@ -211,7 +211,11 @@ fn swap_sides_swaps_every_level_of_a_block() {
     let tmp = Tmp::new("terminal-levels-swap");
     let mut s = tmp.new_project_in(Mode::Gui, &[]);
     done(&mut s, "parts.new", json!({"start": "terminal"}));
-    for (field, value) in [("manufacturer", "Example"), ("part_number", "MY-TRM-2L"), ("levels", "2")] {
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "MY-TRM-2L"),
+        ("levels", "2"),
+    ] {
         done(&mut s, "parts.field", json!({"field": field, "value": value}));
     }
     done(&mut s, "parts.save", json!({}));
@@ -227,7 +231,11 @@ fn swap_sides_swaps_every_level_of_a_block() {
     };
     let p = at(&s, (10, 20));
     common::click(&mut s, p, json!({"alt": true}));
-    done(&mut s, "tool.place_terminal", json!({"strip": "new", "levels": "1", "count": "1"}));
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "levels": "1", "count": "1"}),
+    );
     let p = at(&s, (10, 50));
     common::click(&mut s, p, json!({"alt": true}));
     done(&mut s, "tool.select", json!({}));
@@ -235,7 +243,10 @@ fn swap_sides_swaps_every_level_of_a_block() {
     let symbols = terminal_symbols(&s);
     let of = |d: &str| symbols.iter().filter(|(x, _)| x == d).count();
     let blocks: Vec<&(String, String)> = symbols.iter().filter(|(d, _)| of(d) == 2).step_by(2).collect();
-    let single = symbols.iter().find(|(d, _)| of(d) == 1).expect("the terminal of one level");
+    let single = symbols
+        .iter()
+        .find(|(d, _)| of(d) == 1)
+        .expect("the terminal of one level");
     assert_eq!(blocks.len(), 2, "two blocks: {symbols:?}");
     // Wires across the levels: the first block's level 1 to the second's level 2, its level 2 to the single terminal.
     let t = tables(&s);
@@ -255,9 +266,7 @@ fn swap_sides_swaps_every_level_of_a_block() {
     let (b1, b2) = (&blocks[0].0, &blocks[1].0);
     let page = t.page.to_string();
     for (a, b) in [(clamp(b1, 1), clamp(b2, 2)), (clamp(b1, 2), clamp(&single.0, 0))] {
-        let cp = |p: &ew_viewmodel::ew_api::output::TableCp| {
-            json!({"cp": {"function": p.function.to_string(), "idx": p.idx}})
-        };
+        let cp = |p: &ew_viewmodel::ew_api::output::TableCp| json!({"cp": {"function": p.function.to_string(), "idx": p.idx}});
         done(
             &mut s,
             "command.run",
@@ -265,7 +274,12 @@ fn swap_sides_swaps_every_level_of_a_block() {
         );
     }
     // A terminal's clamps as (point, level, side, wires), and the same with each side swapped.
-    type Clamp = ((i64, i64), Option<u8>, Option<&'static str>, Vec<ew_viewmodel::ew_api::output::Uuid>);
+    type Clamp = (
+        (i64, i64),
+        Option<u8>,
+        Option<&'static str>,
+        Vec<ew_viewmodel::ew_api::output::Uuid>,
+    );
     let clamps = |s: &ShellModel, device: &str| -> Vec<Clamp> {
         let t = tables(s);
         let mut v: Vec<Clamp> = t
@@ -300,7 +314,11 @@ fn swap_sides_swaps_every_level_of_a_block() {
     let rev = s.revision();
     done(&mut s, "terminal.swap_sides", json!({}));
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one undo step");
-    assert_eq!(clamps(&s, b1), swapped(&before1), "every level swapped, the wires where they were");
+    assert_eq!(
+        clamps(&s, b1),
+        swapped(&before1),
+        "every level swapped, the wires where they were"
+    );
     assert_eq!(clamps(&s, b2), before2, "the other block keeps its sides");
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(clamps(&s, b1), before1);

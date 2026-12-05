@@ -980,7 +980,12 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                     closed += list(ui, strings::text(key!("preview-tags")), &tags, true);
                     closed += list(ui, strings::text(key!("preview-entities")), &entities, false);
                 } else {
-                    closed += list(ui, strings::text(key!("preview-entities")), &entities, !wires_first);
+                    closed += list(
+                        ui,
+                        strings::text(key!("preview-entities")),
+                        &entities,
+                        !wires_first,
+                    );
                     closed += list(ui, strings::text(key!("preview-tags")), &tags, false);
                 }
                 closed += list(ui, strings::text(key!("preview-xrefs")), &xrefs, false);

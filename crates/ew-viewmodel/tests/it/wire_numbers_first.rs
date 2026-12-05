@@ -133,7 +133,11 @@ fn the_wire_number_rows_menu_opens_the_card_that_names_the_wires_ends() {
     let mut s = tmp.new_project_in(Mode::Headless, &[("101", "multi_line", "Power supply")]);
     done(&mut s, "page.goto", json!({"folio": "101"}));
     done(&mut s, "view.zoom_actual", json!({}));
-    done(&mut s, "place.pick", json!({"part": "EW-GEN-MCB-2", "template": 0}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-MCB-2", "template": 0}),
+    );
     let p = page_point(&s, (40, 20));
     click(&mut s, p);
     done(&mut s, "tool.select", json!({}));
@@ -152,17 +156,31 @@ fn the_wire_number_rows_menu_opens_the_card_that_names_the_wires_ends() {
     done(&mut s, "tool.select", json!({}));
     let wires = tables(&s).connections.clone();
     assert_eq!(wires.len(), 2, "two wires");
-    let wire_at = |p: &TableCp| wires.iter().find(|w| p.connections.contains(&w.id)).expect("a wire").clone();
+    let wire_at = |p: &TableCp| {
+        wires
+            .iter()
+            .find(|w| p.connections.contains(&w.id))
+            .expect("a wire")
+            .clone()
+    };
     let now = |p: &TableCp| {
         let t = tables(&s);
-        t.cps.iter().find(|q| q.function == p.function && q.idx == p.idx).cloned().expect("the pin")
+        t.cps
+            .iter()
+            .find(|q| q.function == p.function && q.idx == p.idx)
+            .cloned()
+            .expect("the pin")
     };
     let (first, second) = (wire_at(&now(&a)), wire_at(&now(&c)));
     done(&mut s, "select.set", json!({"ids": [first.id.to_string()]}));
     done(&mut s, "edit.delete_selection", json!({}));
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "select.set", json!({"ids": [second.id.to_string()]}));
-    let number = |s: &ShellModel| match &find_row(s.properties().sheet().expect("a sheet"), ROW).expect("the row").1.value {
+    let number = |s: &ShellModel| match &find_row(s.properties().sheet().expect("a sheet"), ROW)
+        .expect("the row")
+        .1
+        .value
+    {
         RowValue::One { text, .. } => text.clone(),
         other => format!("{other:?}"),
     };
