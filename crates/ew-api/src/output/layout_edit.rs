@@ -666,7 +666,8 @@ fn surface_rows(q: &Q, id: Id<MountingSurface>) -> Option<Vec<PropRow>> {
 
 /// A hole's or a gland's rows (doc 12-3d §10.6, §12.6): Place, its Centre X and Centre Y from the surface's datum
 /// through `layout.centre`; then Hole: Kind, Size and For through `layout.feature.edit`, and Made, read-only: by hand,
-/// or for the gland of its cable, with Select the cable.
+/// or for the gland of its cable, with Select the cable; a cable's gland then its Gland, read-only, as the cable's
+/// sheet names it.
 fn feature_rows(q: &Q, id: Id<ew_schema::SurfaceFeature>) -> Option<Vec<PropRow>> {
     let f = q.table::<ew_schema::SurfaceFeature>().get(id)?;
     let s = q.table::<MountingSurface>().get(f.surface)?;
@@ -701,6 +702,18 @@ fn feature_rows(q: &Q, id: Id<ew_schema::SurfaceFeature>) -> Option<Vec<PropRow>
         text_row(k, "purpose", purpose, Provenance::Authored, cmd),
         made,
     ];
+    // A cable's gland names its part as the cable's Gland row does ("proposed for 11 mm" where the program chose it by
+    // the cable's outer diameter); it is chosen on the cable, which Made selects.
+    if let Some(g) = cable.and_then(|c| super::properties::cable_gland(q, c)) {
+        let (part, via) = super::properties::gland_part(q, &g);
+        hole.push(text_row(
+            k,
+            "gland",
+            part,
+            via.map_or(Provenance::Authored, derived_of),
+            None,
+        ));
+    }
     for r in &mut hole {
         r.category = Category::Hole;
     }

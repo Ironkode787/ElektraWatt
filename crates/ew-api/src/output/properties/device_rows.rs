@@ -35,6 +35,27 @@ pub(crate) fn cable_gland(q: &Q, d: Id<Device>) -> Option<ew_derive::layout::Cab
     })
 }
 
+/// The Gland row's value of a cable's gland, on the cable's sheet and on its hole's: the gland's part number, and how
+/// it is had in words the window renders (`None`: chosen for the cable; "proposed for 11 mm" where the program took it
+/// by the cable's outer diameter; why there is none).
+pub(crate) fn gland_part(q: &Q, g: &ew_derive::layout::CableGland) -> (String, Option<crate::Text>) {
+    let mm = |n: ew_units::Nm| crate::output::layout_edit::mm_text(q, i128::from(n.0));
+    match &g.part {
+        Ok(p) if g.chosen => (ew_derive::printed_number(q, p), None),
+        Ok(p) => (
+            ew_derive::printed_number(q, p),
+            Some(g.od.map_or_else(
+                || text!("via-gland-proposed"),
+                |od| text!("via-gland-proposed-for", mm(od)),
+            )),
+        ),
+        Err(ew_derive::layout::NoGland::NoDiameter) => (String::new(), Some(text!("via-gland-no-diameter"))),
+        Err(ew_derive::layout::NoGland::NoneSeals { od }) => {
+            (String::new(), Some(text!("via-gland-none-seals", mm(*od))))
+        }
+    }
+}
+
 /// Why the cable `d` has no gland, in words with what to do (doc 12 §3.9): one that leaves a cabinet without a gland
 /// part (its part gives no outer diameter, or no gland of the stock seals it), one that stays inside its cabinet, one
 /// with an end open or on a device without a location, one with no end in a cabinet. `None` for a cable with its
@@ -665,24 +686,7 @@ impl Session {
         if let [one] = devices.as_slice()
             && let Some(g) = cable_gland(q, *one)
         {
-            let mm = |n: ew_units::Nm| crate::output::layout_edit::mm_text(q, i128::from(n.0));
-            // How the gland is had, in words the window renders (a key and its arguments).
-            let (part, via) = match &g.part {
-                Ok(p) if g.chosen => (ew_derive::printed_number(q, p), None),
-                Ok(p) => (
-                    ew_derive::printed_number(q, p),
-                    Some(g.od.map_or_else(
-                        || text!("via-gland-proposed"),
-                        |od| text!("via-gland-proposed-for", mm(od)),
-                    )),
-                ),
-                Err(ew_derive::layout::NoGland::NoDiameter) => {
-                    (String::new(), Some(text!("via-gland-no-diameter")))
-                }
-                Err(ew_derive::layout::NoGland::NoneSeals { od }) => {
-                    (String::new(), Some(text!("via-gland-none-seals", mm(*od))))
-                }
-            };
+            let (part, via) = gland_part(q, &g);
             let mut row = derived(DerivedRow {
                 kind: "device",
                 name: "gland",

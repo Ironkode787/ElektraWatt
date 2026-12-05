@@ -1365,6 +1365,7 @@ field-surface-feature-derived-kind = Kind
 field-surface-feature-derived-size = Size
 field-surface-feature-derived-purpose = For
 field-surface-feature-derived-made = Made
+field-surface-feature-derived-gland = Gland
 choice-surface-feature-derived-kind-round = Hole
 choice-surface-feature-derived-kind-fixing = Fixing
 choice-surface-feature-derived-kind-cutout = Round cut-out

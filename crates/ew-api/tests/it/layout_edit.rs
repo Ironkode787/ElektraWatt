@@ -1337,3 +1337,73 @@ fn the_sample_glands_stand_in_a_row_and_a_second_place_or_the_door_is_refused() 
         "{in_door}"
     );
 }
+
+/// A cable gland's sheet names its gland part in a Gland row of its Hole section, as the cable's sheet does: the part
+/// the program proposed by the cable's outer diameter, saying so ("proposed for 11 mm"), and a gland part of one's own
+/// chosen for the cable by its number, as chosen.
+#[test]
+fn a_glands_sheet_names_its_gland_part_as_its_cables_does() {
+    let mut s = common::sample();
+    let q = s.query();
+    let cable = q
+        .devices()
+        .iter()
+        .find(|(id, _)| ew_derive::short_tag(&q, *id) == "-101W1")
+        .map(|(id, _)| id)
+        .expect("-101W1");
+    let gland = q
+        .table::<ew_schema::SurfaceFeature>()
+        .iter()
+        .find(|(_, f)| f.cable == Some(cable))
+        .map(|(id, _)| id.as_uuid())
+        .expect("its gland's hole");
+    drop(q);
+    let cable = cable.as_uuid();
+    let row = |s: &Session, id: Uuid, key: &str| {
+        s.property_sheet(&[id])
+            .sections
+            .iter()
+            .flat_map(|x| &x.rows)
+            .find(|r| r.key == key)
+            .cloned()
+            .unwrap_or_else(|| panic!("no row {key}"))
+    };
+    let said = |r: &PropRow| match &r.provenance {
+        ew_api::output::Provenance::Derived { via } => Some(via.to_string()),
+        _ => None,
+    };
+    let (on_gland, on_cable) = (
+        row(&s, gland, "surface_feature/derived.gland"),
+        row(&s, cable, "device/derived.gland"),
+    );
+    assert_eq!(on_gland.value, on_cable.value);
+    assert_eq!(said(&on_gland), said(&on_cable));
+    assert!(
+        said(&on_gland).is_some_and(|v| v.starts_with("proposed for ") && v.ends_with(" mm")),
+        "{:?}",
+        said(&on_gland)
+    );
+
+    // A gland of one's own, chosen for the cable.
+    let mut d = s.new_part_draft().expect("a new part");
+    d.to_library = false;
+    for (f, v) in [
+        ("manufacturer", "Acme"),
+        ("part_number", "OWN-GLD-M20"),
+        ("kind", "gland"),
+        ("sections.gland.thread", "m20"),
+        ("sections.gland.clamp_min", "6"),
+        ("sections.gland.clamp_max", "13"),
+        ("sections.gland.nut", "26"),
+    ] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    let made = s.new_part_command(&d).expect("the new part's command");
+    let preview = s.preview(&made.command).expect("the import's preview");
+    s.commit(preview).expect("the part is made");
+    let choose = edit(&s, "device", cable, "gland", "OWN-GLD-M20").expect("the gland chosen");
+    run(&mut s, &choose);
+    let on_gland = row(&s, gland, "surface_feature/derived.gland");
+    assert_eq!(text_of(&s, gland, "surface_feature/derived.gland"), "OWN-GLD-M20");
+    assert_eq!(said(&on_gland), None, "chosen, not proposed");
+}

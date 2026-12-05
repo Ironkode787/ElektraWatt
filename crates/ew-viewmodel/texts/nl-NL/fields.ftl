@@ -1355,6 +1355,7 @@ field-surface-feature-derived-kind = Soort
 field-surface-feature-derived-size = Grootte
 field-surface-feature-derived-purpose = Voor
 field-surface-feature-derived-made = Gemaakt
+field-surface-feature-derived-gland = Wartel
 choice-surface-feature-derived-kind-round = Gat
 choice-surface-feature-derived-kind-fixing = Bevestiging
 choice-surface-feature-derived-kind-cutout = Ronde uitsparing
