@@ -456,13 +456,16 @@ impl BlackBoxTool {
     }
 
     /// A card's box as Draw on a page lays it (doc 10 §3.6), its top-left corner at the grid point nearest `at`, in the
-    /// size its row needs; a row wider than the drawing area from there is its first box, the rest drawn later. `None`
-    /// for a target that is no card.
+    /// size its row needs, moved inside the drawing area as every one-click box is; a row wider than the drawing area
+    /// is its first box, the rest drawn later. `None` for a target that is no card.
     fn card_box_at(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> Option<BoxLayout> {
         let card = self.card()?;
         let grid = PageGridMap::new(cx.page.tables.grid);
-        let right = super::ip::drawing_area(cx.page).map_or(i64::MAX, |a| a[2]);
-        let room = grid.index(right).saturating_sub(grid.index(at.0));
+        // The whole width of the drawing area, not what is left of it right of the pointer: a card placed near the
+        // right edge keeps every channel pin and moves left, as Draw on a page lays it.
+        let room = super::ip::drawing_area(cx.page).map_or(i64::MAX / 4, |a| {
+            grid.index(a[2]).saturating_sub(grid.index(a[0]))
+        });
         let steps = card.boxes(room).into_iter().next()?;
         card_on_grid(&steps, cx.page.tables.grid, at)
     }

@@ -33,10 +33,13 @@ struct Made {
     pieces: bool,
     /// A terminal's levels; 0 for a part that is no terminal.
     levels: usize,
-    /// Whether it is drawn on a schematic page by the ways of a page (a station is drawn from its view, a pneumatic
-    /// part on a fluid page), and whether on a bus page.
+    /// Whether it is drawn on a page by the ways of a page (a station is drawn from its view), on a fluid page (a
+    /// pneumatic part), and whether on a bus page.
     drawn: bool,
+    fluid: bool,
     ports: bool,
+    /// The technical values typed, by key, as Properties must read them.
+    tech: Vec<(String, String)>,
 }
 
 /// The open sheet.
@@ -67,8 +70,17 @@ fn make(s: &mut ShellModel, start: &str, number: &str) -> Made {
     if levels {
         field(s, "levels", &ew_api::part_pieces::MOST_LEVELS.to_string());
     } else if pieces {
-        // A contactor's coil and main pole, drawn on a schematic page.
-        for (i, what) in ["ew.fn.coil", ew_api::part_pieces::MAIN_POLE].iter().enumerate() {
+        // A contactor's coil and main pole on a schematic page; a pneumatic part's first two pieces with pins.
+        let kinds: Vec<String> = if ew_api::part_fields::Has::Fluid.holds(sheet(s).read()) {
+            (ew_api::part_pieces::piece_kinds().into_iter())
+                .map(|k| k.key.to_owned())
+                .filter(|k| !ew_api::part_pieces::piece_pins(k).is_empty())
+                .take(2)
+                .collect()
+        } else {
+            vec!["ew.fn.coil".into(), ew_api::part_pieces::MAIN_POLE.into()]
+        };
+        for (i, what) in kinds.iter().enumerate() {
             done(s, "parts.row", json!({"table": "pieces"}));
             field(s, &format!("pieces[{i}].what"), what);
             let pins: Vec<String> = (0..ew_api::part_pieces::piece_pins(what).len())
@@ -91,15 +103,24 @@ fn make(s: &mut ShellModel, start: &str, number: &str) -> Made {
             done(s, "part.pin", json!({"add": true, "name": name}));
         }
     }
+    // A technical value of its kind, typed in its unit.
+    let tech: Vec<(String, String)> = (sheet(s).tech_rows().into_iter())
+        .filter_map(|(k, _)| Some((ew_api::unit_of(&format!("tech:{k}"))?, k)))
+        .take(1)
+        .map(|(unit, k)| (k, format!("7 {unit}")))
+        .collect();
+    for (k, v) in &tech {
+        field(s, &format!("tech:{k}"), v);
+    }
     let d = sheet(s);
     let made = Made {
         pins: d.pins.iter().map(|p| p.name.clone()).collect(),
         pieces,
         levels: if levels { d.levels.len() } else { 0 },
-        drawn: ew_api::part_fields::Has::Drawn.holds(d.read())
-            && !ew_api::part_fields::Has::Fluid.holds(d.read())
-            && d.plc.role != "station",
+        drawn: ew_api::part_fields::Has::Drawn.holds(d.read()) && d.plc.role != "station",
+        fluid: ew_api::part_fields::Has::Fluid.holds(d.read()),
         ports: s.part_bus_symbol(d).is_some(),
+        tech,
     };
     done(s, "parts.save", json!({}));
     assert!(s.dialog().is_none(), "{number} saved: {:?}", s.dialog());
@@ -202,6 +223,26 @@ fn place(s: &mut ShellModel, way: &str, number: &str, k: (i64, i64), alt: bool) 
     Ok(())
 }
 
+/// Properties of the one device placed (`laid`, its symbols) read the technical values its part was made with.
+fn properties(s: &mut ShellModel, m: &Made, laid: &[String], label: &str, found: &mut Vec<String>) {
+    done(s, "select.set", json!({"ids": laid}));
+    let Some(sheet) = s.properties().sheet().cloned() else {
+        found.push(format!("{label}: Properties shows no sheet"));
+        return;
+    };
+    let rows: Vec<String> = (sheet.sections.iter())
+        .flat_map(|x| &x.rows)
+        .map(|r| format!("{} {:?}", r.path, r.value))
+        .collect();
+    for (key, text) in &m.tech {
+        let number = text.split(' ').next().unwrap_or_default();
+        if !rows.iter().any(|r| r.contains(key.as_str()) && r.contains(number)) {
+            found.push(format!("{label}: Properties does not read {key} {text}"));
+        }
+    }
+    done(s, "select.set", json!({"ids": []}));
+}
+
 #[test]
 fn every_kind_of_part_is_placed_as_it_was_made() {
     let tmp = Tmp::new("parts-placed-as-made");
@@ -215,7 +256,8 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
             &mut s,
             "command.run",
             json!({"cmd": "page.create", "params": {
-                "number": folio, "title": "Control", "kind": "multi_line", "grid": {"num": 4_000_000, "den": 1},
+                "number": folio, "title": "Control", "kind": if m.fluid { "fluid" } else { "multi_line" },
+                "grid": {"num": 4_000_000, "den": 1},
             }}),
         );
         done(
@@ -254,7 +296,9 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
                 done(&mut s, "select.set", json!({"ids": last}));
             }
             let before = reps(&s);
-            let k = (10, 8 + 16 * i64::try_from(i).unwrap_or(0));
+            // The second way clicks near the drawing area's right edge: a box there moves inside it with every pin.
+            let x = if i == 1 { 90 } else { 10 };
+            let k = (x, 8 + 16 * i64::try_from(i).unwrap_or(0));
             if let Err(why) = place(&mut s, way, &number, k, m.levels > 0) {
                 found.push(format!("{number} ({}) by {way} on {page}: {why}", start.name));
                 continue;
@@ -271,6 +315,9 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
                     start.name, m.pins, m.levels
                 ));
             }
+            if i == 0 {
+                properties(&mut s, &m, &laid, &format!("{number} ({})", start.name), &mut found);
+            }
             last = laid;
         }
     }
@@ -281,3 +328,4 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
         found.join("\n")
     );
 }
+
