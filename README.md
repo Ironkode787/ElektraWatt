@@ -1,77 +1,84 @@
 # ElektraWatt
 
-ElektraWatt is an open-source desktop program for designing electrical control cabinets: you draw the schematic,
-and the program keeps the devices, terminals, cables, PLC addresses, panel layout and lists in step with it. It
-works offline, runs on Windows and Linux, and stores a project as plain text that works with Git.
+An open-source program for designing electrical control cabinets, from the schematic to the papers the workshop
+builds the cabinet from; it works offline, on Windows and Linux.
+
+<p align="center">
+  <a href="https://github.com/Ironkode787/ElektraWatt/releases/tag/v0.4.0">Download</a> ·
+  <a href="docs/book/src/tutorials/index.md">Tutorials</a> ·
+  <a href="docs/release-notes/0.4.0.md">Release notes</a> ·
+  <a href="ROADMAP.md">Roadmap</a>
+</p>
+
+![The ElektraWatt window with the sample project open: the pages and the page's properties on the left, and on the
+canvas the PLC page with its input and output cards, two lamps, a position switch on a cable, the wire numbers and the
+page links to the supply](docs/images/window-schematic.png)
+
+> [!NOTE]
+> ElektraWatt is an early alpha: try it out, but not yet for a job that has to be right. The latest release is
+> [0.4.0](https://github.com/Ironkode787/ElektraWatt/releases/tag/v0.4.0) of 2026-12-05.
 
 > **Funded by [TWE-O B.V.](https://www.twe-o.nl)** All funding for ElektraWatt comes from TWE-O B.V.; the project
 > has no other funders or sponsors.
 
-![The ElektraWatt window with the sample project open: the pages and the properties on the left, and on the canvas
-the 400 V supply page with its main switch, a breaker, a power supply and the page links to the other
-pages](docs/images/window-schematic.png)
+## From the schematic to the built cabinet
 
-**It is an early alpha.** The latest release is
-[0.4.0](https://github.com/Ironkode787/ElektraWatt/releases/tag/v0.4.0) of 2026-12-05: from the schematic to the built cabinet.
-Use it to try things out, not yet for a job that has to be right.
-
-## What it does
-
-- **Schematics.** Place symbols and devices, draw wires, and let Arrange and route tidy a page. Page links,
-  cross-references between a relay's coil and its contacts, wire numbers and device tags are worked out for you
-  and follow every change.
-- **Terminals and cables.** Add a strip's terminals in one step, turn selected wires into the cores of a cable, and
-  get the terminal diagram and the cable list from the drawing.
-- **Parts.** Give a device a part from the starter library, from an imported catalogue or one of your own; the
-  parts list counts what the drawing uses.
-- **PLC and bus.** Build a station from a CPU and its cards, let the program give the addresses, draw the cards on
-  a page, and exchange tags with PLC software (AutomationML, TIA Portal tag tables, PLCopen XML).
-- **Fluid power.** Draw valve terminals, cylinders and tubes on pneumatic pages that share devices with the
-  electrical ones.
-- **Panel layout.** Put an enclosure, rails, ducts and the devices on a mounting plate at scale, with a legend.
-- **Checks.** A project check reports what is missing or contradictory, in words, with a fix where there is one.
-- **Lists and output.** Parts list, terminal diagram, cable and wire lists, PLC overviews and more as pages of the
-  set; the whole set as PDF/A, SVG, PNG or DXF, and the lists as CSV or XLSX.
-- **Import.** QElectroTech projects, EPLAN parts and reports, DXF and PDF drawings as underlays, and parts
-  catalogues.
-- **Your own symbols.** A symbol editor for symbols and for the boxes of your own devices.
-- **Scripting.** Everything the window does is a recorded command: the `ew` command-line tool checks, exports and
-  changes a project without a window, and the window itself can run from a script.
-
-## What comes out
-
-The pages below are from the sample project, a small conveyor drive with a pneumatic clamp. The program drew the
-sample itself, from a script of its own actions.
+One job, the sample project that comes with the download: a small conveyor drive with a pneumatic clamp.
 
 | | |
 |---|---|
-| ![The supply page: three phases, neutral and earth come in through a cable and a terminal strip, pass the main switch and feed a 24 V power supply; arrows link to the pages that carry on](docs/images/page-supply.png) | ![The pneumatics page: a valve terminal with four valves, two of them spare, drives two cylinders](docs/images/page-pneumatics.png) |
-| **A schematic page** | **A pneumatic page** |
-| ![The panel layout: an enclosure and its mounting plate at scale 1:5 with two rails, a duct and the devices, each with its tag or a numbered balloon](docs/images/page-panel-layout.png) | ![The terminal diagram: one row per terminal with its strip, part, potential, what is wired to each side, its bridge and its state](docs/images/page-terminal-diagram.png) |
-| **The panel layout** | **The terminal diagram, made from the drawing** |
+| ![Part of the control page: a breaker feeds a terminal strip, a stop and a start button switch a contactor's coil, its own contact holds it and lights a lamp, and each wire has its number](docs/images/page-schematic.png) | ![The station view of the PLC: a CPU and an input and an output card in their slots, a free slot, and a table of each slot's module, part, inputs or outputs and addresses](docs/images/window-plc-station.png) |
+| **Draw.** Wire numbers, device tags and the cross-references between a coil and its contacts follow every change. | **Terminals, cables and the PLC.** A station of cards gets its addresses, and each card is drawn on its page. |
+| ![The door seen from outside: the main switch's handle with its fixing holes, three lamps and two pushbuttons, each in its round cut-out with its tag](docs/images/page-door.png) | ![The bottom of the cabinet seen from below: three cable glands, each with the cable it takes, and four smaller holes](docs/images/page-bottom.png) |
+| **The cabinet's door.** Devices go in the door as they go on the plate, each with its cut-out and its holes. | **And its other faces.** The bottom at scale, with a gland for each cable that leaves the cabinet. |
+| ![The fitter's wire list: two lines a wire, from and to, with the device, the connection point, the colour, the size, the length to cut and the ferrule or ring lug of each end](docs/images/page-wire-list.png) | ![The order list: position, quantity, unit, maker, part number and description, under a heading for terminals and one for devices](docs/images/page-order-list.png) |
+| **The fitter's wire list.** Each wire's two ends, with its colour, size, length through the ducts, ferrules and markers. | **What to order.** Parts and consumables under a heading per kind, counted from the drawing. |
+| ![The hole table: each hole of the mounting plate with its number, its centre in X and Y, its diameter and thread, and what it fixes](docs/images/page-hole-table.png) | ![The dialog Package for the workshop: the drawings, the wire list, the assembly lists, the cut list, the consumables and the hole table, each ticked, with what it holds](docs/images/window-package.png) |
+| **What to drill.** Every hole and cut-out of each face in a table, a template at full size and a DXF. | **Hand it over.** One package with the drawings, the lists, the label files and the drilling files, checked first. |
 
 ## In the window
 
-**The PLC station.** Slots, cards, addresses and where each card is drawn, with the parts you can add beside it.
+**Parts.** One place to look up, change and make a part of every kind, with its symbol and its picture in the cabinet.
 
-![The station view of the sample's PLC: a CPU with a digital input card and a digital output card in its slots, a
-free slot, the address range of each card and the page each is drawn on, and the catalogue of cards on the
-right](docs/images/window-plc-station.png)
+![Parts with a starter part open, a three-pole breaker: the list of parts on the left, its identity, its pieces on the
+schematic and its connection points in the middle, and at the right its symbol, its outline in the cabinet and what
+it is ready for](docs/images/window-parts.png)
 
-**Drawing a symbol.** New symbol on a page opens Parts on a drawing for that page at once: draw it, give it its pins,
-see it turned and mirrored, and Save and place puts it on the page.
+**Replacing a part.** The dialog lists the parts that fit, and shows what follows before you choose.
 
-![Parts with a new symbol drawn for page 102: its name and what it is on the left, the drawing with its pins 1 and 2
-and its texts, below it the symbol in its eight turned and mirrored variants, and Save and place on 102 at the top
-right](docs/images/window-symbol-editor.png)
+![The dialog Another part for -102F1 over the control page: four breakers that can stand there, the three-pole one
+chosen, and at the right its width now and then, a warning that the pages still draw the old symbol, and the devices
+that move along the rail to make room](docs/images/window-replace-part.png)
 
 **The dark theme.**
 
 ![The pneumatics page of the sample project in the dark theme](docs/images/window-dark-theme.png)
 
-All pictures show the sample project `fixtures/sample/sample.ew` as the program in this repository draws it today,
-which can be newer than the 0.4.0 download. The window pictures are 1920 × 1080 and were drawn by the program's own
-offscreen renderer (`elektrawatt --headless --visual`); the pages are the output of `ew render`.
+All pictures show the sample project `fixtures/sample/sample.ew` as the program in this repository draws it, which can
+be newer than the 0.4.0 download: the pages are `ew render` output, the window pictures frames of the program's own
+offscreen renderer (`elektrawatt --headless --visual`) at 1920 × 1080, and the scripts that make them anew are in
+[docs/images/src](docs/images/src/README.md).
+
+## What it does
+
+- **Schematics.** Symbols, devices and wires; page links, cross-references, wire numbers and tags follow each change.
+- **Terminals and cables.** A strip's terminals in one step, wires turned into a cable's cores, their lists from the
+  drawing.
+- **PLC and bus.** Stations, cards and addresses, the cards drawn on pages, tags exchanged with PLC software
+  (AutomationML, TIA Portal tag tables, PLCopen XML).
+- **Fluid power.** Valve terminals, cylinders and tubes on pneumatic pages that share devices with the electrical ones.
+- **The cabinet.** Plate, door, sides, top and bottom at scale, with rails, ducts, cut-outs, glands and clearances.
+- **Drilling.** Every hole and cut-out in a hole table, a template at full size and a DXF.
+- **Wire ways.** Route lays each wire through the ducts, gives it a length and shows each duct's fill.
+- **The workshop's lists.** The fitter's wire list, label files, assembly, cut, consumables and order lists, and after
+  a release the rework list.
+- **The package.** One file for the workshop with the drawings, the lists, the label files and the drilling files.
+- **Parts.** One place for parts of every kind and their symbols: the starter library, imported catalogues, your own.
+- **Checks.** What is missing or contradictory, in words, with a fix where there is one.
+- **Output.** The whole set as PDF/A, SVG, PNG or DXF; the lists as CSV or XLSX.
+- **Import.** QElectroTech projects, EPLAN parts and reports, DXF and PDF drawings as underlays, parts catalogues.
+- **Scripting.** Every action is a recorded command: the `ew` command-line tool checks, exports and changes a project
+  without a window.
 
 ## Get it
 
@@ -97,8 +104,8 @@ the download.
 
 | | |
 |---|---|
-| **Released** | 0.4.0 (2026-12-05): schematics, terminals and cables, the symbol editor, the 2D panel layout, lists and output, the PLC workspace with bus networks and the exchange with PLC software, fluid power, the imports, and Arrange and route; with 0.4.0 the way from the schematic to the built cabinet: the fitter's wire list with ferrules and markers, label files, assembly, cut and order lists, devices in the door, holes, cut-outs and cable glands with their drilling papers, wire ways through the ducts with a length for every wire, the rework list, one package for the workshop, and one place for parts of every kind |
-| **Next** | Fluid power designed, not only drawn ([roadmap](ROADMAP.md)) |
+| **Released** | [0.4.0](docs/release-notes/0.4.0.md) (2026-12-05): from the schematic to the built cabinet, with the workshop's lists, the cabinet's faces and their drilling, wire ways and lengths, one package for the workshop and one place for parts |
+| **Next** | A short round of fixes and hygiene, 0.4.5; then fluid power designed, not only drawn ([roadmap](ROADMAP.md)) |
 
 The aim for 1.0 is the scope of the established tools of this class: schematics, PLC and I/O, fluid power, a 3D
 panel layout and manufacturing outputs ([vision](docs/design/00-vision-and-scope.md)).

@@ -1,0 +1,4 @@
+{"$schema":"ew.uiscript/1","label":"README: the package for the workshop"}
+{"action":"file.open","params":{"dir":"sample.ew"}}
+{"action":"package.export"}
+{"frame":"window-package.png"}

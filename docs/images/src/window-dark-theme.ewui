@@ -1,0 +1,5 @@
+{"$schema":"ew.uiscript/1","label":"README: the pneumatics page in the dark theme"}
+{"action":"file.open","params":{"dir":"sample.ew"}}
+{"action":"view.theme","params":{"value":"dark"}}
+{"action":"page.goto","params":{"folio":"201"}}
+{"frame":"window-dark-theme.png"}

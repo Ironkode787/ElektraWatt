@@ -1,0 +1,4 @@
+{"$schema":"ew.uiscript/1","label":"README: the window on the PLC page of the sample"}
+{"action":"file.open","params":{"dir":"sample.ew"}}
+{"action":"page.goto","params":{"folio":"104"}}
+{"frame":"window-schematic.png"}

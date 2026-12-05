@@ -1,0 +1,4 @@
+{"$schema":"ew.uiscript/1","label":"README: the station view of the sample's PLC"}
+{"action":"file.open","params":{"dir":"sample.ew"}}
+{"action":"plc.rack_editor","params":{"station":"tag:-104A1"}}
+{"frame":"window-plc-station.png"}

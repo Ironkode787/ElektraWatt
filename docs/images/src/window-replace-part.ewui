@@ -1,0 +1,8 @@
+{"$schema":"ew.uiscript/1","label":"README: another part for a breaker, with what follows"}
+{"action":"file.open","params":{"dir":"sample.ew"}}
+{"action":"page.goto","params":{"folio":"102"}}
+{"action":"select.set","params":{"refs":["tag:-102F1"]}}
+{"action":"part.replace"}
+{"input":"key","chord":"down"}
+{"input":"key","chord":"down"}
+{"frame":"window-replace-part.png"}

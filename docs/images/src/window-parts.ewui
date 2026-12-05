@@ -1,0 +1,4 @@
+{"$schema":"ew.uiscript/1","label":"README: a starter part in Parts"}
+{"action":"file.open","params":{"dir":"sample.ew"}}
+{"action":"parts.open","params":{"part":"EW-GEN-MCB-3"}}
+{"frame":"window-parts.png"}
