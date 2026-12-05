@@ -1113,6 +1113,8 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                 .id_salt("parts-list")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
+                    // Rows edge to edge, as the navigators' (doc 16a §6.6): a press between two rows reaches one.
+                    ui.spacing_mut().item_spacing.y = 0.0;
                     for (group, rows, shut) in place.list_groups() {
                         let word = match &group {
                             ew_viewmodel::shell::parts_place::ListGroup::Recent => {

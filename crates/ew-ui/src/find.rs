@@ -479,8 +479,11 @@ impl FindPane {
         // One line of body text in a button's padding per result; only the rows on show are built.
         let height = (ui.text_style_height(&egui::TextStyle::Body) + 2.0 * ui.spacing().button_padding.y)
             .max(ui.spacing().interact_size.y);
-        let pitch = height + ui.spacing().item_spacing.y;
         ui.scope_builder(egui::UiBuilder::new().accessibility_parent(list_id), |ui| {
+            // Rows edge to edge, each as wide as the list, as the navigators' (doc 16a §6.6): a press between two
+            // rows reaches one of them.
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let pitch = height;
             let shown = egui::ScrollArea::vertical()
                 .id_salt("find-results-scroll")
                 .auto_shrink([false, false])
@@ -507,7 +510,8 @@ impl FindPane {
                         // carry the whole line.
                         let response = ui.add(
                             egui::Button::selectable(selected, Self::job(ui, hit))
-                                .wrap_mode(egui::TextWrapMode::Truncate),
+                                .wrap_mode(egui::TextWrapMode::Truncate)
+                                .min_size(egui::vec2(ui.available_width(), height)),
                         );
                         if selected {
                             response.scroll_to_me(None);

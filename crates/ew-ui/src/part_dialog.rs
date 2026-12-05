@@ -140,6 +140,9 @@ pub(crate) fn chooser(
                         .min_scrolled_height(height)
                         .show(ui, |ui| {
                             ui.set_min_width(ui.available_width());
+                            // Rows edge to edge, as the navigators' (doc 16a §6.6): a press between two rows
+                            // reaches one.
+                            ui.spacing_mut().item_spacing.y = 0.0;
                             for (i, o) in c.offers.iter().take(n).enumerate() {
                                 let selected = act == Some(i);
                                 let row = offer_row(ui, (c, i, o), selected, &columns, events);

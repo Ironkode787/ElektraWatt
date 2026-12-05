@@ -53,6 +53,8 @@ pub(super) fn list(ui: &mut Ui, place: &PartsPlace, shown: &ImportSet, events: &
         .id_salt("parts-set-list")
         .auto_shrink([false, false])
         .show(ui, |ui| {
+            // Rows edge to edge, as the navigators' (doc 16a §6.6): a press between two rows reaches one.
+            ui.spacing_mut().item_spacing.y = 0.0;
             let word = strings::format(key!("parts-set-group"), &[&shown.file]);
             super::list_group(ui, &word, rows.len(), false);
             for (i, row) in rows {
