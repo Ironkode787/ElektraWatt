@@ -874,23 +874,24 @@ fn insert(
         .max()
         .unwrap_or(0);
     let per = u64::from(levels);
+    // Saturating: a designation near the largest number gives the same number twice, never an overflow.
     let names: Vec<String> = match designation {
         Some(d) => vec![d.to_owned()],
         None => (0..u64::from(count))
-            .map(|k| (highest + 1 + k * per).to_string())
+            .map(|k| highest.saturating_add(1).saturating_add(k.saturating_mul(per)).to_string())
             .collect(),
     };
     // The further levels of each block numbered on from its own number, else above the highest number in use.
-    let terminals: Vec<Value> = (0..)
+    let terminals: Vec<Value> = (0u64..)
         .zip(&names)
         .map(|(k, d)| {
             let first = whole(d)
                 .filter(|_| designation.is_none())
-                .unwrap_or(highest + k * per);
+                .unwrap_or(highest.saturating_add(k.saturating_mul(per)));
             let levels: Vec<Value> = (1..=levels)
                 .map(|l| match l {
                     1 => json!({ "level": 1 }),
-                    _ => json!({ "level": l, "designation": (first + u64::from(l) - 1).to_string() }),
+                    _ => json!({ "level": l, "designation": first.saturating_add(u64::from(l) - 1).to_string() }),
                 })
                 .collect();
             match levels.len() {

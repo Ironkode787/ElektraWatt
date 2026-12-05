@@ -605,6 +605,9 @@ fn an_insert_after_a_terminal_of_three_levels_is_a_block_of_three() {
     let cmd = s.strip_edit(&typed("20")).expect("an insert");
     run(&mut s, &cmd);
     assert_eq!(levels(&s, "20"), block(20), "the typed block of 20");
+    // A typed number at the largest one makes no number past it: the insert is made, never an overflow.
+    s.strip_edit(&typed(&u64::MAX.to_string()))
+        .expect("an insert at the largest number");
 }
 
 /// Insert compiles to `terminal.insert` with the reference terminal's definition and parts and the next whole
