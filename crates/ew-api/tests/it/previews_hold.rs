@@ -1143,7 +1143,9 @@ fn the_update_card_of_a_part_of_his_own_made_3_pole_says_no_path_and_no_same_val
             from: held(&s, "EW-GEN-MCB-1"),
         },
     };
-    let cmd = s.part_pick_command(&target, &PartPick::Held(own)).expect("a command");
+    let cmd = s
+        .part_pick_command(&target, &PartPick::Held(own))
+        .expect("a command");
     s.execute(&cmd).expect("replaced");
     let mcb3 = {
         let q = s.query();
@@ -1167,9 +1169,14 @@ fn the_update_card_of_a_part_of_his_own_made_3_pole_says_no_path_and_no_same_val
         .map(ToString::to_string)
         .collect();
     for l in &lines {
-        let same = l.split_once(" → ").is_some_and(|(was, is)| was.ends_with(&format!(": {is}")));
+        let same = l
+            .split_once(" → ")
+            .is_some_and(|(was, is)| was.ends_with(&format!(": {is}")));
         assert!(!same, "a value that reads the same: {l}");
-        assert!(!l.contains('_') && !l.contains("template"), "a member's path or name: {l}");
+        assert!(
+            !l.contains('_') && !l.contains("template"),
+            "a member's path or name: {l}"
+        );
     }
 }
 
