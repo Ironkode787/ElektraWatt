@@ -11,11 +11,11 @@
 //! | the surface outlines | `surface` | the surface, its enclosure, the enclosure's and the plate's devices and their part copies (the enclosure and mounting-plate sections) |
 //! | the carriers | `carriers` | `carriers_of_surface`, `carrier_geometry`, the carriers' `params` |
 //! | the placements | `placements` | the placements on the surface's carriers and on the surface, `placement_geometry`; the end brackets of the surface's rails (`group_accessories`, `rail_occupancy` through `rail_items`) |
-//! | the labels | `labels` and `carriers` | the same placements, `layout_label`, [`ShapedText`] in the label style, the surface's usable polygon |
+//! | the labels | `labels` | the same placements, `layout_label`, [`ShapedText`] in the label style, the surface's usable polygon; the ducts' sizes (the carriers) and the glands' tags (the holes) |
 //!
-//! The carriers layer reads the labels for their knockout boxes (the carriers are cut around the labels).
-//! So a `layout.move` rebuilds the `placements`, `labels` and `carriers` families of its page
-//! only, never `surface`, `frame` or `tables`.
+//! The labels layer draws every text on a ground of the paper's colour; the carriers are drawn whole and read no label
+//! (decided 2026-12-05, `ew_scene::panel`, "The ground"). So a `layout.move` rebuilds the `placements` and `labels`
+//! families of its page only, never `carriers`, `surface`, `frame` or `tables`.
 
 use std::sync::Arc;
 

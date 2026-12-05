@@ -67,15 +67,15 @@ projection is built in `ew-scene`'s `panel` module from a view that `ew-api` fil
 
 A panel page is drawn by the same `page_display_list(page, layer, lang)` query as every page, with the panel layers
 surface, carriers, placements, features and dims plus the shared frame, labels, tables and highlights
-([09](09-reports-forms-output.md) §4.1). A placement move rebuilds `placements`, `labels`, `carriers` and `features`,
-never `frame` or `tables`.
+([09](09-reports-forms-output.md) §4.1). A placement move rebuilds `placements`, `labels` and `features`, never
+`carriers`, `frame` or `tables`.
 
 | Layer | Content |
 |---|---|
 | `surface` | the plate's page: the enclosure outline, the plate outline and the usable polygon thin dashed; any other surface's page: its sheet's outline and its edge margin thin dashed; a door's hinge as a row of short ticks outside its hinge edge with the word "Hinge"; the datum mark at the datum corner (two short arrows along the edges, "0"); and, on every page but the plate's (a plate is always seen from the front), under the drawing the caption, the surface seen from its side: "Door, seen from outside", "Bottom, seen from below; the door's edge at the top"; on the top's, the bottom's and a side's page "Door's edge" outside the edge that meets the door (along a side's upright edge, reading bottom to top); the caption in `text.normal`, the hinge's word, the door's edge and the datum's "0" in `data.small`, so that they read at the page's fit zoom |
-| `carriers` | per carrier by ID its outline rectangles, a rail's axis as a chain line and a duct's "W×H" label in millimetres |
+| `carriers` | per carrier by ID its outline rectangles and a rail's axis as a chain line, drawn whole |
 | `placements` | per placement by ID its `front_2d` outline, else its front shape (a rectangle, or a circle for `round`), else its footprint rectangle (an unknown footprint dashed); a screwed part on a door's or a wall's page dashed, since it sits inside |
-| `labels` | the labels (§5.3) |
+| `labels` | first the ground of every text below, then the page's notes, a duct's "W×H" in millimetres per carrier by ID, the labels (§5.3) and the glands' tags |
 | `features` | per hole of `surface_features`: a round hole as its circle at true size, a rectangle as its outline with its corner radius, each with a centre mark; thin solid where no footprint covers it, thin dashed under a footprint (a hidden line); a hole by hand carries its `SurfaceFeature`'s entity, a derived one its owner's; a cable's gland also draws the room of its nut thin dashed and its cable's tag under it |
 | `dims` | empty: dimensions are not built (§5.5) |
 | `tables` | an embedded legend |
@@ -88,9 +88,14 @@ project made before 0.4.0: its rails' and ducts' fixing holes, its parts' holes 
 it moves (owner, 2026-11-27).
 
 Carrier outlines and duct labels carry the carrier's entity, footprints and labels the placement's; the surface
-outlines and a rail's axis carry none, so a click on a footprint selects the placement. **Labels knock out the
-carriers:** the carriers layer cuts the rails' and ducts' outlines and the rails' axes around every label's ink box as
-placed (a cut, not a paper-coloured fill), so the carriers layer reads the labels' fit. The caption, the hinge word
+outlines and a rail's axis carry none, so a click on a footprint selects the placement. **Texts stand on a ground of
+the paper's colour** (decided 2026-12-05): every text of the labels layer (a tag, an item number, a duct's size, a
+gland's tag) is drawn after the lines and holes under it, on a ground of the paper's colour 0.25 mm beyond its ink, as
+far as a schematic page's wire stops short of a text, so that a rail's axis, an outline or a hole never runs through
+it; nothing moves. The layer draws every ground before any of its texts, a note of the page included, and a ground
+stays inside the frame's drawing area, so no ground covers a text. A ground names no entity: a click and a band select
+by the texts and lines. A DXF has no paper and writes no ground: there a text stands over the lines. The carriers are
+drawn whole (no longer cut round the labels), so a placement move rebuilds no `carriers` layer. The caption, the hinge word
 and the datum's "0" are in the project's language at the label style's paper height.
 
 ### 5.3 Labels
