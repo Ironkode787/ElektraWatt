@@ -72,7 +72,7 @@ impl<'a> Ground<'a> {
         let mut parts = BTreeMap::new();
         let pins = page.pins();
         let mut bodies = Vec::new();
-        let mut body_grid = Buckets::default();
+        let mut body_grid = Buckets::over(page.area);
         let mut sorted: Vec<&Part> = page.parts.iter().collect();
         sorted.sort_by_key(|p| p.id);
         for p in sorted {
@@ -84,7 +84,7 @@ impl<'a> Ground<'a> {
         }
         let wired = page.wired();
         let mut segs = Vec::new();
-        let mut seg_grid = Buckets::default();
+        let mut seg_grid = Buckets::over(page.area);
         let mut wires: Vec<_> = page.wires.iter().collect();
         wires.sort_by_key(|w| w.id);
         for w in wires {
@@ -104,7 +104,7 @@ impl<'a> Ground<'a> {
         }
         let mut fixed: Vec<Rect> = page.fixed_texts.iter().map(|t| t.rect).collect();
         fixed.sort();
-        let mut fixed_grid = Buckets::default();
+        let mut fixed_grid = Buckets::over(page.area);
         for (i, r) in fixed.iter().enumerate() {
             fixed_grid.insert(i, *r);
         }
@@ -332,9 +332,9 @@ pub fn settle_labels(page: &DraftPage) -> Vec<Settled> {
     order.sort_by_key(|&i| key(&units[i]));
     let mut placed: Vec<Option<(Rect, u32, bool)>> = vec![None; units.len()];
     let mut lists: Vec<Vec<(Rect, bool)>> = vec![Vec::new(); units.len()];
-    let mut grid = Buckets::default();
+    let mut grid = Buckets::over(page.area);
     // The first places the adapters gave: a label that has to leave its own does not take another's.
-    let mut firsts = Buckets::default();
+    let mut firsts = Buckets::over(page.area);
     for (u, unit) in units.iter().enumerate() {
         if let Some(r) = unit.given.first() {
             firsts.insert(u, *r);

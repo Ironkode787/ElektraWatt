@@ -266,22 +266,38 @@ pub fn runs(line: &[Pt]) -> Vec<Seg> {
 /// The size of a bucket of [`Buckets`]: four steps.
 const BUCKET: i64 = 64;
 
+/// The most buckets the drawing area spans on one axis. A tick is a sixteenth of the page's grid step, so on a page
+/// whose grid is a few nanometres a text spans millions of ticks: its buckets grow with the area instead, and a box
+/// still reaches into a few of them.
+const MOST_ACROSS: i64 = 1024;
+
 /// A grid of buckets over the page: each holds the numbers of the boxes that reach into it, so that a question about
-/// a place reads the things near it only.
-#[derive(Clone, Debug, Default)]
+/// a place reads the things near it only. The buckets' size changes how fast a question is answered, never its answer.
+#[derive(Clone, Debug)]
 pub struct Buckets {
+    size: i64,
     cells: BTreeMap<(i64, i64), Vec<usize>>,
 }
 
 impl Buckets {
-    fn span(lo: Tick, hi: Tick) -> std::ops::RangeInclusive<i64> {
-        i64::from(lo).div_euclid(BUCKET)..=i64::from(hi).div_euclid(BUCKET)
+    /// Empty buckets over a page whose drawing area is `area`: [`BUCKET`] ticks each, larger where the area spans more
+    /// than [`MOST_ACROSS`] of those.
+    pub fn over(area: Rect) -> Buckets {
+        let across = (i64::from(area.x1) - i64::from(area.x0)).max(i64::from(area.y1) - i64::from(area.y0));
+        Buckets {
+            size: BUCKET.max(across / MOST_ACROSS),
+            cells: BTreeMap::new(),
+        }
+    }
+
+    fn span(&self, lo: Tick, hi: Tick) -> std::ops::RangeInclusive<i64> {
+        i64::from(lo).div_euclid(self.size)..=i64::from(hi).div_euclid(self.size)
     }
 
     /// Files `r` under the number `n`.
     pub fn insert(&mut self, n: usize, r: Rect) {
-        for x in Buckets::span(r.x0, r.x1) {
-            for y in Buckets::span(r.y0, r.y1) {
+        for x in self.span(r.x0, r.x1) {
+            for y in self.span(r.y0, r.y1) {
                 self.cells.entry((x, y)).or_default().push(n);
             }
         }
@@ -289,8 +305,8 @@ impl Buckets {
 
     /// Takes the number `n` filed under `r` out again.
     pub fn remove(&mut self, n: usize, r: Rect) {
-        for x in Buckets::span(r.x0, r.x1) {
-            for y in Buckets::span(r.y0, r.y1) {
+        for x in self.span(r.x0, r.x1) {
+            for y in self.span(r.y0, r.y1) {
                 if let Some(v) = self.cells.get_mut(&(x, y)) {
                     v.retain(|k| *k != n);
                 }
@@ -301,8 +317,8 @@ impl Buckets {
     /// The numbers filed near `r`, each once, in increasing order.
     pub fn near(&self, r: Rect) -> Vec<usize> {
         let mut out = Vec::new();
-        for x in Buckets::span(r.x0, r.x1) {
-            for y in Buckets::span(r.y0, r.y1) {
+        for x in self.span(r.x0, r.x1) {
+            for y in self.span(r.y0, r.y1) {
                 if let Some(v) = self.cells.get(&(x, y)) {
                     out.extend_from_slice(v);
                 }
@@ -337,4 +353,26 @@ pub fn gap(a: Rect, b: Rect) -> Tick {
 /// The box of a segment.
 pub fn seg_box((a, b): Seg) -> Rect {
     Rect::new(a, b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// On a page whose grid is a nanometre a tick is a sixteenth of one, and a text a few millimetres high spans tens
+    /// of millions of ticks: it files under a few buckets, which grow with the drawing area, and is found there. Before,
+    /// the buckets were four steps on every page, and such a text reached into hundreds of thousands of them on each
+    /// axis: the labels layer of the page never finished (the command fuzzer's long run, a structure box's caption on a
+    /// page given a grid of one nanometre).
+    #[test]
+    fn a_text_of_a_page_of_a_fine_grid_files_under_few_buckets() {
+        let area = Rect::new(Pt::new(0, 0), Pt::new(Tick::MAX, Tick::MAX));
+        let text = Rect::new(Pt::new(1_000_000, 2_000_000), Pt::new(41_000_000, 42_000_000));
+        let mut buckets = Buckets::over(area);
+        buckets.insert(7, text);
+        assert!(buckets.cells.len() < 1_000, "{} buckets", buckets.cells.len());
+        assert_eq!(buckets.near(text), vec![7]);
+        let far = Pt::new(1_000_000_000, 1_000_000_000);
+        assert!(buckets.near(Rect::new(far, far)).is_empty());
+    }
 }
