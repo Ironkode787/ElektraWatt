@@ -477,6 +477,7 @@
   - [Glossary](reference/glossary.md)
   - [Keymaps](reference/keymaps.md)
   - [Release notes](reference/release-notes/index.md)
+    - [0.4.5](reference/release-notes/0.4.5.md)
     - [0.4.0](reference/release-notes/0.4.0.md)
     - [0.3.5](reference/release-notes/0.3.5.md)
     - [0.3.0](reference/release-notes/0.3.0.md)
