@@ -616,7 +616,7 @@ recently used parts are scopes beside All, In this project and My parts.
    still draw it as before, why, and how to draw it anew. Both are read from the preview the command makes; the toast
    after Replace says it again. **One rule for both ways a part comes to draw otherwise:** a device is drawn as its
    part draws it, whether another part took the place of its part (here) or the part it keeps changed (Save of a part
-   the project uses, §5.4; Update library, [07-behaviour-libraries](07-behaviour-libraries.md) §4.5), by the same normaliser in the same undo step. Only a wired pin the
+   the project uses, §5.4; Update library, [07-algorithms](07-algorithms.md) §4.5), by the same normaliser in the same undo step. Only a wired pin the
    new drawing lacks differs: Replace keeps the device as it was, with the line that says why, while Save and Update,
    one step over every device that uses the part, are refused in words with the device, the pin and the wire, as a
    pin that goes is.

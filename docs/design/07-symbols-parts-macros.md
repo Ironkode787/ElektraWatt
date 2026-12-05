@@ -17,10 +17,10 @@ How a symbol is drawn is specified in [07a: Symbol design standard](07a-symbol-d
 |---|---|
 | [§1. Scope and position in the architecture](07-concepts.md#1-scope-and-position-in-the-architecture) | [symbols, function definitions, parts and macros as data](07-concepts.md) |
 | [§2. Concepts and data](07-concepts.md#2-concepts-and-data) | [symbols, function definitions, parts and macros as data](07-concepts.md) |
-| [§3. Behaviour and rules](07-behaviour-libraries.md#3-behaviour-and-rules) | [behaviour, algorithms and library governance](07-behaviour-libraries.md) |
-| [§4. Algorithms](07-behaviour-libraries.md#4-algorithms) | [behaviour, algorithms and library governance](07-behaviour-libraries.md) |
+| [§3. Behaviour and rules](07-behaviour-libraries.md#3-behaviour-and-rules) | [behaviour and library governance](07-behaviour-libraries.md) |
+| [§4. Algorithms](07-algorithms.md#4-algorithms) | [algorithms](07-algorithms.md) |
 | [§5. UI and UX touchpoints](07-place.md#5-ui-and-ux-touchpoints) | [Parts, the place for parts and symbols, and the other windows of master data](07-place.md) |
-| [§6. Library governance and the community library](07-behaviour-libraries.md#6-library-governance-and-the-community-library) | [behaviour, algorithms and library governance](07-behaviour-libraries.md) |
-| [§7. Outputs](07-behaviour-libraries.md#7-outputs) | [behaviour, algorithms and library governance](07-behaviour-libraries.md) |
-| [§8. Edge cases and pitfalls](07-behaviour-libraries.md#8-edge-cases-and-pitfalls) | [behaviour, algorithms and library governance](07-behaviour-libraries.md) |
-| [§9. The starter set](07-behaviour-libraries.md#9-the-starter-set) | [behaviour, algorithms and library governance](07-behaviour-libraries.md) |
+| [§6. Library governance and the community library](07-behaviour-libraries.md#6-library-governance-and-the-community-library) | [behaviour and library governance](07-behaviour-libraries.md) |
+| [§7. Outputs](07-behaviour-libraries.md#7-outputs) | [behaviour and library governance](07-behaviour-libraries.md) |
+| [§8. Edge cases and pitfalls](07-behaviour-libraries.md#8-edge-cases-and-pitfalls) | [behaviour and library governance](07-behaviour-libraries.md) |
+| [§9. The starter set](07-behaviour-libraries.md#9-the-starter-set) | [behaviour and library governance](07-behaviour-libraries.md) |
