@@ -14,7 +14,8 @@
 //! - **Accessories**: one `fields.set` of `strip.accessories` per strip, kept sorted by `after_seq` (stable);
 //!   an accessory's part text is resolved among the part kinds of its kind ([`accessory_part_kinds`]).
 //! - **Insert and move**: one `terminal.insert` (the reference terminal's function definition and part uses,
-//!   the next free whole-number designations) or one `terminal.move`.
+//!   the next free whole-number designations, a block of its part's levels each with the next number) or one
+//!   `terminal.move`.
 //!
 //! Several field edits are applied in order to working copies of the values they touch and compile to one
 //! `fields.set` when every target gets the same (kind, path, value), else one `fields.set_many` with one entry per
@@ -804,7 +805,7 @@ impl Work {
 }
 
 /// `terminal.insert` before `before` (absent: at the end) with `count` terminals copying the reference terminal
-/// (`before`, else the strip's last terminal).
+/// (`before`, else the strip's last terminal): of a terminal part of several levels, each a block of its levels.
 fn insert(
     q: &Q,
     strip: Uuid,
@@ -846,32 +847,62 @@ fn insert(
                 .collect()
         })
         .unwrap_or_default();
+    // A terminal of a part of several levels is a block of them (doc 08 §6.3), as Terminal… and the Device browser
+    // place it: its first level is its own number, each further level the next number.
+    let levels = reference
+        .and_then(|r| q.devices().get(r))
+        .map(|d| {
+            (d.parts.iter())
+                .filter_map(|u| q.parts().get(u.part.copy))
+                .map(|c| super::editing::part_levels(&c.item))
+                .max()
+                .unwrap_or(1)
+        })
+        .unwrap_or(1);
+    // The whole-number designations the strip's terminals and their levels use.
+    let whole =
+        |d: &str| (!d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())).then(|| d.parse::<u64>().ok())?;
+    let highest = terminals
+        .iter()
+        .filter_map(|(_, t)| q.devices().get(*t)?.aspects.terminal.clone())
+        .flat_map(|a| {
+            let levels = a.levels.iter().filter_map(|l| l.designation.clone());
+            std::iter::once(a.designation).chain(levels).collect::<Vec<_>>()
+        })
+        .filter_map(|d| whole(d.as_str()))
+        .chain(designation.and_then(whole))
+        .max()
+        .unwrap_or(0);
+    let per = u64::from(levels);
     let names: Vec<String> = match designation {
         Some(d) => vec![d.to_owned()],
-        None => {
-            let highest = terminals
-                .iter()
-                .filter_map(|(_, t)| {
-                    q.devices()
-                        .get(*t)?
-                        .aspects
-                        .terminal
-                        .as_ref()
-                        .map(|a| a.designation.as_str().to_owned())
-                })
-                .filter(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
-                .filter_map(|d| d.parse::<u64>().ok())
-                .max()
-                .unwrap_or(0);
-            (1..=u64::from(count))
-                .map(|k| (highest + k).to_string())
-                .collect()
-        }
+        None => (0..u64::from(count))
+            .map(|k| (highest + 1 + k * per).to_string())
+            .collect(),
     };
+    // The further levels of each block numbered on from its own number, else above the highest number in use.
+    let terminals: Vec<Value> = (0..)
+        .zip(&names)
+        .map(|(k, d)| {
+            let first = whole(d)
+                .filter(|_| designation.is_none())
+                .unwrap_or(highest + k * per);
+            let levels: Vec<Value> = (1..=levels)
+                .map(|l| match l {
+                    1 => json!({ "level": 1 }),
+                    _ => json!({ "level": l, "designation": (first + u64::from(l) - 1).to_string() }),
+                })
+                .collect();
+            match levels.len() {
+                1 => json!({ "designation": d }),
+                _ => json!({ "designation": d, "levels": levels }),
+            }
+        })
+        .collect();
     let mut params = json!({
         "strip": strip.to_string(),
         "fndef": fndef.as_uuid().to_string(),
-        "terminals": names.iter().map(|d| json!({ "designation": d })).collect::<Vec<_>>(),
+        "terminals": terminals,
     });
     if let Some(b) = before {
         params["before"] = Value::String(b.to_string());

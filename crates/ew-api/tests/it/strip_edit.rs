@@ -531,6 +531,62 @@ fn the_provider_order_and_the_strip_facet() {
     }
 }
 
+/// A terminal inserted in the strips table after a terminal of a part of three levels of one's own is a block of its
+/// three levels (FT-2500), as Terminal… and the Device browser place it: its own number, then the next two on its
+/// levels; the next blocks number on after them.
+#[test]
+fn an_insert_after_a_terminal_of_three_levels_is_a_block_of_three() {
+    let mut s = common::sample();
+    let mut d = s
+        .start_sheet(ew_api::parts::start_named("terminal").expect("a start"))
+        .expect("a sheet");
+    d.to_library = false;
+    for (f, v) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-TB-3L"),
+        ("levels", "3"),
+    ] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    let made = s.new_part_command(&d).expect("saved");
+    let preview = s.preview(&made.command).expect("a preview");
+    s.commit(preview).expect("the part is held");
+    let copy = copy_of(&s, "OWN-TB-3L", "terminal").expect("held");
+    let x = strip(&s, "-X1021");
+    let last = terminal(&s, "-X1021", "8");
+    let set = AnyCommand {
+        name: "fields.set".into(),
+        params: json!({"kind": "device", "targets": [last.to_string()], "path": "parts",
+            "value": [{"part": {"copy": copy}, "qty": "1"}]}),
+    };
+    run(&mut s, &set);
+    let levels = |s: &Session, designation: &str| -> Vec<(u8, Option<String>)> {
+        let t = terminal(s, "-X1021", designation);
+        let q = s.query();
+        let d = q.devices().get(Id::<Device>::from_uuid(t)).expect("the terminal");
+        let a = d.aspects.terminal.as_ref().expect("a terminal");
+        a.levels
+            .iter()
+            .map(|l| (l.level, l.designation.as_ref().map(|d| d.as_str().to_owned())))
+            .collect()
+    };
+    let block = |a: u64| vec![(1, None), (2, Some((a + 1).to_string())), (3, Some((a + 2).to_string()))];
+    for (count, firsts) in [(1, vec![9]), (2, vec![12, 15])] {
+        let cmd = s
+            .strip_edit(&StripEdit::Insert {
+                strip: x,
+                before: None,
+                count,
+                designation: None,
+            })
+            .expect("an insert");
+        run(&mut s, &cmd);
+        for first in firsts {
+            assert_eq!(levels(&s, &first.to_string()), block(first), "the block of {first}");
+        }
+    }
+}
+
 /// Insert compiles to `terminal.insert` with the reference terminal's definition and parts and the next whole
 /// number; move to `terminal.move`; both alone.
 #[test]

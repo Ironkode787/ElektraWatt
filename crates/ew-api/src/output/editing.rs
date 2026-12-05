@@ -28,13 +28,13 @@ mod shape;
 mod supply;
 mod tables;
 pub(crate) use catalogue::catalogue_plc;
-pub(super) use catalogue::starter_fndef;
 pub use catalogue::starter_piece_symbol;
 pub use catalogue::{
     BusSymbolShape, CatalogueAccessory, CatalogueInterface, CataloguePart, CataloguePlc, CatalogueSymbol,
     CatalogueTemplateFn, PartBusSymbol, PlaceCatalogue, PlacedBy, PlcGroup, address_copy,
     bus_port_symbol_key, bus_symbol_shape, ip_direction_word, page_type_takes, part_interfaces,
 };
+pub(super) use catalogue::{part_levels, starter_fndef};
 pub(crate) use catalogue::{
     starter_fndef_by_key, starter_fndef_key, starter_function_keywords, starter_function_name,
     starter_piece_fndefs, starter_pinned_fndefs, starter_symbol_name,
