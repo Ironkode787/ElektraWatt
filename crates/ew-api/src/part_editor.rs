@@ -670,7 +670,8 @@ pub(crate) fn pin_changes(before: &Q, after: &Q, devices: &[Id<Device>]) -> Vec<
         if renamed.is_empty() {
             continue;
         }
-        let on = |e: &ew_schema::Endpoint| matches!(e, ew_schema::Endpoint::Cp(f, i) if at.contains(&(*f, *i)));
+        let on =
+            |e: &ew_schema::Endpoint| matches!(e, ew_schema::Endpoint::Cp(f, i) if at.contains(&(*f, *i)));
         let wires = (after.connections().iter())
             .filter(|(_, c)| on(&c.a) || on(&c.b))
             .filter_map(|(id, _)| numbers.number(id).map(|n| n.label.clone()))
@@ -679,7 +680,9 @@ pub(crate) fn pin_changes(before: &Q, after: &Q, devices: &[Id<Device>]) -> Vec<
         let xrefs = (functions.iter())
             .flat_map(|f| idx.reps_of_function(*f))
             .filter(|r| before.reps().get(*r).is_some())
-            .filter(|r| before.get::<ew_derive::XrefTextOf>(*r).text != after.get::<ew_derive::XrefTextOf>(*r).text)
+            .filter(|r| {
+                before.get::<ew_derive::XrefTextOf>(*r).text != after.get::<ew_derive::XrefTextOf>(*r).text
+            })
             .filter_map(|r| after.reps().get(r).map(|r| folio(r.page)))
             .collect();
         out.push((

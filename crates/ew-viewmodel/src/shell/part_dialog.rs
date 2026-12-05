@@ -546,7 +546,10 @@ impl ShellModel {
                     )));
                 }
                 if !c.xrefs.is_empty() {
-                    line.push(strings::format(key!("save-part-pins-xrefs"), &[&c.xrefs.join(", ")]));
+                    line.push(strings::format(
+                        key!("save-part-pins-xrefs"),
+                        &[&c.xrefs.join(", ")],
+                    ));
                 }
                 (tag, line.join("; "))
             })

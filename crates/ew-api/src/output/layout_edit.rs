@@ -1870,7 +1870,8 @@ impl Session {
                 let key = tech.trim_start_matches("tech.");
                 let mut edits = Vec::new();
                 for d in std::iter::once(edit.target).chain(edit.others.iter().copied()) {
-                    let list = match super::properties::tech_data_with(self, &q, Id::from_uuid(d), key, text) {
+                    let list = match super::properties::tech_data_with(self, &q, Id::from_uuid(d), key, text)
+                    {
                         Ok(list) => list,
                         Err(t) => return invalid(t),
                     };

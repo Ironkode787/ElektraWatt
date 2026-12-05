@@ -277,12 +277,13 @@ impl Session {
         let own = entry.symbol.as_ref().and_then(|r| {
             let copy: Id<ew_schema::SymbolDef> =
                 ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-            q.symbols().get(copy).map(|c| c.item.name.clone()).or_else(|| {
-                match self.libraries().resolve(r) {
+            q.symbols()
+                .get(copy)
+                .map(|c| c.item.name.clone())
+                .or_else(|| match self.libraries().resolve(r) {
                     Ok(ew_schema::LibDocument::Symbol(c)) => Some(c.item.name),
                     _ => None,
-                }
-            })
+                })
         });
         let held = || {
             (q.symbols().iter())
