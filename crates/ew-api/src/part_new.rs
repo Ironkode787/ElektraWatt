@@ -203,7 +203,8 @@ impl Session {
 
     /// The item of a new part or of a part of the person's own (`PartSheet::own`): the identity fields over the held
     /// item, and the bus and PLC sections of the forms over the held sections, keeping every member the forms do not
-    /// show (a port's connector and signal map, a station's I/O lengths, a valve terminal's positions). The pins and
+    /// show (a port's connector and signal map, a valve terminal's positions), then the PLC section's own rows (a
+    /// station's I/O lengths, the outputs' ratings) as typed. The pins and
     /// the function template are made again only when the PLC form's channels, pin pattern or supply pins changed;
     /// a template is given only to a part that has none.
     pub(crate) fn sectioned_item(&self, draft: &PartSheet) -> Result<Part, PartDraftError> {
@@ -241,6 +242,7 @@ impl Session {
             crate::part_plc::keep_unshown(&mut section, original.sections.plc.as_ref(), &draft.plc);
             p.sections.plc = Some(section);
         }
+        self.apply_plc_rows(draft, &mut p)?;
         // A part made for a symbol is drawn with it: its function definition is the main template entry.
         if p.function_template.is_empty()
             && let Some(r) = &draft.fndef

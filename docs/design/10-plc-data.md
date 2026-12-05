@@ -461,7 +461,9 @@ state.
 - **Made in the window.** New part… in Parts ([07](07-place.md) §5.5; also at the foot of the part dialog and the device browser) makes
   a part with its bus interfaces (a row each) and its PLC section as forms: the role, one channel spec (kind, count,
   data type, name pattern), the pin pattern (`pin_of`, previewed as "channel 0 → pin 1 … channel 7 → pin 8"), the
-  electronics supply groups, the allowed slots and a station's `max_modules`. *Supply pins as lists.* The L+
+  electronics supply groups, the allowed slots and a station's `max_modules`; under the form, a row each, a station's
+  `max_input_bytes` and `max_output_bytes` and the outputs' `ratings`, written over the section the form makes.
+  *Supply pins as lists.* The L+
   and the M field each take a list of pins, by commas or spaces ("1L+, 2L+"): a group is made of the two lists' pins by
   their places, or of the one pin of a list with each pin of the other (two L+ pins over one M); lists that do not pair
   so are refused at the M field in words, and the form previews the supply pins that come. Edit part… lists every

@@ -32,13 +32,12 @@ pub const HOLE_SIZE: &str = "hole.size";
 /// The member of a list's item that holds a [`Hole`], edited in two cells ([`HOLE_KIND`], [`HOLE_SIZE`]).
 const HOLE: &str = "hole";
 
-/// Whether the editor writes the fields of `group` through a form of its own (the identity, the technical data, the
-/// cable, the PLC and the network ports), not as declared rows.
+/// Whether the editor writes the fields of `group` typed one value each through a form of its own (the identity, the
+/// technical data, the cable), not as declared rows. The PLC's and the network ports' forms write their own members
+/// ([`Entry::Form`]); a field of theirs typed one value each that the form does not ask for (a station's I/O lengths,
+/// the outputs' ratings) is a declared row under the form.
 fn by_form(group: Group) -> bool {
-    matches!(
-        group,
-        Group::Identity | Group::Technical | Group::Cable | Group::Plc | Group::Ports
-    )
+    matches!(group, Group::Identity | Group::Technical | Group::Cable)
 }
 
 /// The declared rows: each field typed as one value, outside the groups with forms of their own.
@@ -1021,19 +1020,29 @@ impl Session {
     /// members the editor does not show stay. A row or a table the part as written no longer has (Keep free in front
     /// of a part moved into the door's cut-out, a device's rows after Kind made it an enclosure) is not written: the
     /// sheet no longer shows it, so what was typed there is not the person's entry, and the part keeps what it had
-    /// for it. Returns the documents the named library parts need.
+    /// for it. The PLC section's rows are written over the section its form makes ([`Session::apply_plc_rows`]). Returns
+    /// the documents the named library parts need.
     pub(crate) fn apply_rows(&self, draft: &PartSheet, p: &mut Part) -> Result<Vec<Value>, PartDraftError> {
         let base = p.clone();
-        let docs = self.write_rows(draft, p, &|_| true)?;
+        let docs = self.write_rows(draft, p, &|path| !of_plc(path))?;
         let written = p.clone();
         let gone = |path: &str| !holds(path, &written);
         if draft.rows.iter().any(|d| row_changed(d) && gone(d.path))
             || draft.tables.iter().any(|d| table_changed(d) && gone(d.path))
         {
             *p = base;
-            return self.write_rows(draft, p, &|path| holds(path, &written));
+            return self.write_rows(draft, p, &|path| !of_plc(path) && holds(path, &written));
         }
         Ok(docs)
+    }
+
+    /// The PLC section's own rows (a station's I/O lengths, the outputs' ratings) written into the section of `p` that
+    /// the PLC form made: the form makes the section anew, so its rows come after it. Nothing for a part without one.
+    pub(crate) fn apply_plc_rows(&self, draft: &PartSheet, p: &mut Part) -> Result<(), PartDraftError> {
+        if p.sections.plc.is_none() {
+            return Ok(());
+        }
+        self.write_rows(draft, p, &of_plc).map(|_| ())
     }
 
     /// [`Session::apply_rows`] of the rows and tables whose path `shown` takes.
@@ -1168,6 +1177,11 @@ fn holds(path: &str, part: &Part) -> bool {
         .iter()
         .filter(|f| f.path == path || f.path.starts_with(&list))
         .any(|f| f.has.holds(part))
+}
+
+/// Whether the declared row or table `path` stands in the PLC section's group.
+fn of_plc(path: &str) -> bool {
+    group_of(path) == Some(Group::Plc)
 }
 
 /// Whether a row's text differs from the one it was opened with.

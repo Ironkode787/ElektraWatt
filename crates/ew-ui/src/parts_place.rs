@@ -747,8 +747,8 @@ fn group_body(ui: &mut Ui, open: &OpenSheet, group: Group, anew: bool, events: &
 }
 
 /// The fields of `group` of the open sheet: the identity's, the technical data, the pins, the cabinet's rows with the
-/// front, the network ports, the PLC, the cable, else the group's declared rows and tables; About shows where the part
-/// came from and what is stored that nothing asks for. `true` when Enter was pressed in a field.
+/// front, the network ports, the PLC's form above its rows, the cable, else the group's declared rows and tables; About
+/// shows where the part came from and what is stored that nothing asks for. `true` when Enter was pressed in a field.
 fn group_fields(
     ui: &mut Ui,
     open: &OpenSheet,
@@ -768,7 +768,6 @@ fn group_fields(
         Group::Schematic => pins_section(ui, d, events),
         Group::Cabinet => save |= cabinet_rows(ui, open, editable, events),
         Group::Ports => bus_section(ui, d, anew, events),
-        Group::Plc => save |= plc_section(ui, d, events),
         Group::Cable => {
             save |= cable_section(ui, d, events);
             if let Some(plug) = open.bus_part.filter(|b| b.plug) {
@@ -777,6 +776,10 @@ fn group_fields(
         }
         Group::About => read_only_facts(ui, open),
         _ => {
+            // The PLC's form, then what it does not ask for as rows (a station's I/O lengths, the outputs' ratings).
+            if group == Group::Plc {
+                save |= plc_section(ui, d, events);
+            }
             let cells = d
                 .rows
                 .iter()
