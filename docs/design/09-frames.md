@@ -1,7 +1,7 @@
 # Reports, forms and page output: the frame and its title block, changed by a person
 
 A chapter of [Reports, forms and page output](09-reports-forms-output.md), whose table says where each section lives.
-The form records, the placeholders and the starter frames are in [§2.5 to §2.7](09-reports-forms.md#25-formdef);
+The form records, the placeholders and the starter frames are in [§2.5 to §2.7](09-forms.md#25-formdef);
 the cells and their columns and rows as the page derives them are in [06](06-schematic-editor.md) §2.4 and §5.1.
 
 ---

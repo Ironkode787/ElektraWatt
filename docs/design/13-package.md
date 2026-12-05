@@ -271,7 +271,7 @@ A project without a panel layout has no EW-MFG-001; Contents still counts its wi
 ### 8.7 Without personal data (FR-EXP-009)
 
 What the members carry of persons is the parties' names and addresses: the title block's party cells and the
-revision's author and checker, which name a party by its role ([09](09-reports-forms.md) §2.7). **Without
+revision's author and checker, which name a party by its role ([09](09-forms.md) §2.7). **Without
 personal data**, every member is made from a copy of the project in which the name and the address of each party
 marked as personal data are empty (Project properties ▸ Parties ▸ Personal data, `Party.personal_data`; the fields
 `ew-schema` marks personal, `PERSONAL_DATA_FIELDS`); the copy is never saved, and nothing else changes. A party not
