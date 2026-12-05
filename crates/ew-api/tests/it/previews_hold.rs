@@ -1019,8 +1019,8 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
     );
     // The pins that take other names on the pages: each wire end that names another pin of its device after, as the
     // pin's names before and after and the wire, which stays connected; and the cross-references that follow.
-    /// A device's pins by their names before and after, and the numbers of the wires on them.
-    type Renamed = (BTreeSet<(String, String)>, BTreeSet<String>);
+    /// A device's pins by their names before and after, the numbers of the wires on them, and every wire on them.
+    type Renamed = (BTreeSet<(String, String)>, BTreeSet<String>, BTreeSet<String>);
     let mut renamed: BTreeMap<Id<Device>, Renamed> = BTreeMap::new();
     for (w, ends) in &before.ends {
         let Some(now) = after.ends.get(w) else {
@@ -1037,6 +1037,7 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
                 let entry = renamed.entry(d).or_default();
                 entry.0.insert((old.to_owned(), new.to_owned()));
                 entry.1.extend(after.numbers.get(w).cloned());
+                entry.2.insert(format!("{w:?}"));
             }
         }
     }
@@ -1049,7 +1050,7 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
     );
     for (d, said) in &plan.pins {
         let tag = &before.tags[d];
-        let (pins, wires) = renamed.get(d).cloned().unwrap_or_default();
+        let (pins, wires, every) = renamed.get(d).cloned().unwrap_or_default();
         let said_pins: BTreeSet<(String, String)> = said.renamed.iter().cloned().collect();
         a.says(
             format!("{tag}: the wired pins {:?} take other names", said.renamed),
@@ -1061,6 +1062,11 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
             format!("{tag}: the wires {:?} on them stay connected", said.wires),
             said_wires == wires,
             &wires,
+        );
+        a.says(
+            format!("{tag}: {} wires on them, {} without a number", said.wires.len() + said.unnumbered, said.unnumbered),
+            said.wires.len() + said.unnumbered == every.len(),
+            every.len(),
         );
         let followed = (before.xrefs.iter())
             .any(|(r, x)| before.reps[r].0 == Some(*d) && after.xrefs.get(r).is_some_and(|y| y != x));

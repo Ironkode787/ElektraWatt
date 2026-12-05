@@ -613,8 +613,10 @@ pub struct PinChange {
     pub folios: Vec<String>,
     /// Each pin that takes another name: its name now and then, in the order of its function's pins.
     pub renamed: Vec<(String, String)>,
-    /// The numbers of the wires on those pins, in natural order.
+    /// The numbers of the wires on those pins that have one, in natural order.
     pub wires: Vec<String>,
+    /// How many wires on those pins have no number.
+    pub unnumbered: usize,
     /// The folios of the pages whose cross-references at the device read otherwise after it, in natural order.
     pub xrefs: Vec<String>,
 }
@@ -672,10 +674,11 @@ pub(crate) fn pin_changes(before: &Q, after: &Q, devices: &[Id<Device>]) -> Vec<
         }
         let on =
             |e: &ew_schema::Endpoint| matches!(e, ew_schema::Endpoint::Cp(f, i) if at.contains(&(*f, *i)));
-        let wires = (after.connections().iter())
+        let (numbered, unnumbered): (Vec<_>, Vec<_>) = (after.connections().iter())
             .filter(|(_, c)| on(&c.a) || on(&c.b))
-            .filter_map(|(id, _)| numbers.number(id).map(|n| n.label.clone()))
-            .collect();
+            .map(|(id, _)| numbers.number(id).map(|n| n.label.clone()))
+            .partition(Option::is_some);
+        let wires = numbered.into_iter().flatten().collect();
         let idx = after.idx();
         let xrefs = (functions.iter())
             .flat_map(|f| idx.reps_of_function(*f))
@@ -691,6 +694,7 @@ pub(crate) fn pin_changes(before: &Q, after: &Q, devices: &[Id<Device>]) -> Vec<
                 folios: sorted(folios),
                 renamed,
                 wires: sorted(wires),
+                unnumbered: unnumbered.len(),
                 xrefs: sorted(xrefs),
             },
         ));

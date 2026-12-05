@@ -629,13 +629,27 @@ save-part-pages = On the pages
 save-part-part = The part
 save-part-lists = On the lists
 save-part-connected = what is connected stays connected
-save-part-pins = { $p0 } on page { $p1 }: { $p2 }
+save-part-pins = { $p0 ->
+    [one] { $p1 } on page { $p2 }: { $p3 }
+   *[other] { $p1 } on pages { $p2 }: { $p3 }
+    }
 save-part-renamed = pin { $p0 } becomes { $p1 }
 save-part-pins-wires = { $p0 ->
     [one] the wire on them, { $p1 }, stays connected
    *[other] the { $p0 } wires on them, { $p1 }, stay connected
     }
-save-part-pins-xrefs = its cross-references on page { $p0 } follow
+save-part-pins-wires-some = { $p0 ->
+    [one] the wire on them stays connected
+   *[other] the { $p0 } wires on them stay connected, { $p1 } among them
+    }
+save-part-pins-wires-unnumbered = { $p0 ->
+    [one] the wire on them stays connected
+   *[other] the { $p0 } wires on them stay connected
+    }
+save-part-pins-xrefs = { $p0 ->
+    [one] its cross-references on page { $p1 } follow
+   *[other] its cross-references on pages { $p1 } follow
+    }
 save-part-other-projects = another project that holds it keeps its copy until it is opened there and says Update
 save-part-lists-none = no line of the parts list changes
 reason-parts-save-asks = Save changes what is drawn or connected in this project. { $p0 } Save with confirm to make the change.

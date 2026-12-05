@@ -538,21 +538,27 @@ impl ShellModel {
                 let renamed: Vec<String> = (c.renamed.iter())
                     .map(|(was, is)| strings::format(key!("save-part-renamed"), &[was, is]))
                     .collect();
-                let mut line = vec![strings::format(
-                    key!("save-part-pins"),
-                    &[&tag, &c.folios.join(", "), &renamed.join(", ")],
+                let mut line = vec![strings::format_counted(
+                    crate::count_key!("save-part-pins"),
+                    c.folios.len(),
+                    &[&tag, &strings::and_list(&c.folios), &renamed.join(", ")],
                 )];
-                if !c.wires.is_empty() {
-                    line.push(strings::render(&strings::counted(
-                        crate::count_key!("save-part-pins-wires"),
-                        c.wires.len(),
-                        vec![ew_api::TextArg::Plain(c.wires.join(", "))],
-                    )));
+                // Every wire on them counted; those with a number named.
+                let all = c.wires.len() + c.unnumbered;
+                let numbers = strings::and_list(&c.wires);
+                if all > 0 {
+                    let key = match (c.wires.len(), c.unnumbered) {
+                        (_, 0) => crate::count_key!("save-part-pins-wires"),
+                        (0, _) => crate::count_key!("save-part-pins-wires-unnumbered"),
+                        _ => crate::count_key!("save-part-pins-wires-some"),
+                    };
+                    line.push(strings::format_counted(key, all, &[&numbers]));
                 }
                 if !c.xrefs.is_empty() {
-                    line.push(strings::format(
-                        key!("save-part-pins-xrefs"),
-                        &[&c.xrefs.join(", ")],
+                    line.push(strings::format_counted(
+                        crate::count_key!("save-part-pins-xrefs"),
+                        c.xrefs.len(),
+                        &[&strings::and_list(&c.xrefs)],
                     ));
                 }
                 (tag, line.join("; "))

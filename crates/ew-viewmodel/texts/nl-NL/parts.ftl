@@ -615,13 +615,27 @@ save-part-pages = Op de pagina's
 save-part-part = Het artikel
 save-part-lists = Op de lijsten
 save-part-connected = wat verbonden is, blijft verbonden
-save-part-pins = { $p0 } op pagina { $p1 }: { $p2 }
+save-part-pins = { $p0 ->
+    [one] { $p1 } op pagina { $p2 }: { $p3 }
+   *[other] { $p1 } op pagina's { $p2 }: { $p3 }
+    }
 save-part-renamed = pin { $p0 } wordt { $p1 }
 save-part-pins-wires = { $p0 ->
     [one] de draad erop, { $p1 }, blijft verbonden
    *[other] de { $p0 } draden erop, { $p1 }, blijven verbonden
     }
-save-part-pins-xrefs = zijn kruisverwijzingen op pagina { $p0 } volgen
+save-part-pins-wires-some = { $p0 ->
+    [one] de draad erop blijft verbonden
+   *[other] de { $p0 } draden erop blijven verbonden, waaronder { $p1 }
+    }
+save-part-pins-wires-unnumbered = { $p0 ->
+    [one] de draad erop blijft verbonden
+   *[other] de { $p0 } draden erop blijven verbonden
+    }
+save-part-pins-xrefs = { $p0 ->
+    [one] zijn kruisverwijzingen op pagina { $p1 } volgen
+   *[other] zijn kruisverwijzingen op pagina's { $p1 } volgen
+    }
 save-part-other-projects = een ander project dat het heeft, houdt zijn kopie tot het daar geopend wordt en Bijwerken kiest
 save-part-lists-none = geen regel van de stuklijst wijzigt
 reason-parts-save-asks = Opslaan wijzigt wat in dit project getekend of verbonden is. { $p0 } Sla op met confirm om de wijziging te maken.
