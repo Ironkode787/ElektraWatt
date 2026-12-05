@@ -23,15 +23,24 @@ fn origins(h: &Window, text: &str) -> Vec<egui::Pos2> {
 
 /// Whether the cell's text in edit stands where it stood at rest (a choice list under the editor may print it again).
 fn holds(rest: &[egui::Pos2], edit: &[egui::Pos2]) -> bool {
-    edit.iter()
-        .any(|e| rest.iter().any(|r| (r.x - e.x).abs() < 0.5 && (r.y - e.y).abs() < 0.5))
+    edit.iter().any(|e| {
+        rest.iter()
+            .any(|r| (r.x - e.x).abs() < 0.5 && (r.y - e.y).abs() < 0.5)
+    })
 }
 
 /// A PLC channel of the sample with a function text: its row key, its channel, its module, its station and its text.
 fn channel(h: &Window) -> (String, String, String, String, String) {
     let shell = h.state().shell();
-    let t = shell.nav(NavKind::Plc).and_then(|n| n.table()).expect("the PLC rows");
-    let col = t.columns.iter().position(|c| c.key == "function_text").expect("Function text");
+    let t = shell
+        .nav(NavKind::Plc)
+        .and_then(|n| n.table())
+        .expect("the PLC rows");
+    let col = t
+        .columns
+        .iter()
+        .position(|c| c.key == "function_text")
+        .expect("Function text");
     let node = (t.nodes.iter())
         .find(|n| n.role == NavRole::Channel && n.cells.get(col).is_some_and(|s| !s.is_empty()))
         .expect("a channel with a function text");

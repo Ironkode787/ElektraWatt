@@ -1450,8 +1450,9 @@ fn a_block_of_three_levels_turns_to_its_first_wire_on_level_two() {
     let f = function_of(&reps[0]);
     assert!(reps.iter().all(|r| function_of(r) == f), "one terminal");
     // Each clamp of the block: (point, level, side).
+    type Clamp = ((i64, i64), Option<u8>, Option<&'static str>);
     let clamps = |s: &ShellModel| {
-        let mut v: Vec<((i64, i64), Option<u8>, Option<&'static str>)> = (tables(s).cps.iter())
+        let mut v: Vec<Clamp> = (tables(s).cps.iter())
             .filter(|c| c.function.to_string() == f && c.side.is_some())
             .map(|c| (c.at, c.level, c.side))
             .collect();
@@ -1460,7 +1461,10 @@ fn a_block_of_three_levels_turns_to_its_first_wire_on_level_two() {
     };
     let rest = clamps(&s);
     assert_eq!(
-        rest.iter().filter_map(|c| c.1).collect::<std::collections::BTreeSet<_>>().len(),
+        rest.iter()
+            .filter_map(|c| c.1)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
         3,
         "three levels: {rest:?}"
     );
@@ -1480,7 +1484,13 @@ fn a_block_of_three_levels_turns_to_its_first_wire_on_level_two() {
     done(&mut s, "tool.select", json!({}));
     let turned: Vec<_> = rest
         .iter()
-        .map(|(at, level, side)| (*at, *level, side.map(|x| if x == "field" { "internal" } else { "field" })))
+        .map(|(at, level, side)| {
+            (
+                *at,
+                *level,
+                side.map(|x| if x == "field" { "internal" } else { "field" }),
+            )
+        })
         .collect();
     assert_eq!(clamps(&s), turned, "every level turned, nothing moved");
     let landed = (tables(&s).cps.iter())
@@ -1495,8 +1505,7 @@ fn a_block_of_three_levels_turns_to_its_first_wire_on_level_two() {
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(clamps(&s), rest, "one undo takes the turn back");
     assert!(
-        (tables(&s).cps.iter())
-            .all(|c| c.function.to_string() != f || c.connections.is_empty()),
+        (tables(&s).cps.iter()).all(|c| c.function.to_string() != f || c.connections.is_empty()),
         "and the wire"
     );
 }
@@ -1592,8 +1601,18 @@ fn a_terminal_whose_clamps_stand_on_one_side_swaps_with_its_drawing_whole() {
     done(&mut s, "terminal.swap_sides", json!({}));
     let swapped: Vec<_> = rest
         .iter()
-        .map(|(at, side, w)| (*at, side.map(|x| if x == "field" { "internal" } else { "field" }), w.clone()))
+        .map(|(at, side, w)| {
+            (
+                *at,
+                side.map(|x| if x == "field" { "internal" } else { "field" }),
+                w.clone(),
+            )
+        })
         .collect();
-    assert_eq!(ends(&s), swapped, "the sides changed places, every wire at its pin");
+    assert_eq!(
+        ends(&s),
+        swapped,
+        "the sides changed places, every wire at its pin"
+    );
     assert_eq!(routes(&s), drawn, "no wire moved");
 }
