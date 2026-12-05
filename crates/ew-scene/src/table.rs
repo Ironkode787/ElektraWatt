@@ -578,7 +578,8 @@ fn remap_links(
                 Some(span) => {
                     let lo = span.start.max(range.start);
                     let hi = span.end.min(range.end);
-                    (lo < hi).then_some(TableLink {
+                    // Lazily: a span wholly before the line has `hi` before the line's start.
+                    (lo < hi).then(|| TableLink {
                         column: col,
                         span: Some((lo - range.start)..(hi - range.start)),
                         dest: l.dest,
@@ -1340,6 +1341,36 @@ pub fn lower_table(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A link of a cell that breaks onto two lines lands on the line that holds it: the link of the first line's text
+    /// gives the second line nothing (its span lies wholly before that line), and the second line's its own. Before, the
+    /// span of a link before the line was computed before it was judged empty, which underflowed (the command fuzzer's
+    /// long run, seeds 6 and 8).
+    #[test]
+    fn a_link_before_a_line_gives_that_line_nothing() {
+        let text = "alpha beta";
+        let lines = [0..6, 6..10];
+        let dest = Destination::Page(ew_ids::Uuid::from_u128(0x103));
+        let first = TableLink {
+            column: 2,
+            span: Some(0..5),
+            dest,
+            target: false,
+        };
+        let second = TableLink {
+            span: Some(6..10),
+            ..first.clone()
+        };
+        let links = [&first, &second];
+        assert_eq!(remap_links(&links, 2, text, &lines, 0), vec![first.clone()]);
+        assert_eq!(
+            remap_links(&links, 2, text, &lines, 1),
+            vec![TableLink {
+                span: Some(0..4),
+                ..second.clone()
+            }]
+        );
+    }
 
     use ew_dl::ItemKind;
     use ew_text::{Shaped, bundled};
