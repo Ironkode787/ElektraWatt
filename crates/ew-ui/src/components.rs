@@ -2181,16 +2181,27 @@ pub(crate) fn paint_cursor_cell(painter: &egui::Painter, t: &Tokens, cell: egui:
 }
 
 /// A grid's cell editor in `cell` (doc 16a §6.21 "Editing"): inset `space.1`, the panel fill, a 1-px accent border and a
-/// 1-px accent ring outside it, `radius.sm`. Returns the room of its text, where the cell's text stood. Every grid of the
-/// window draws its cell editor with it: the data grids, the station view's channel table and Properties.
-pub(crate) fn paint_cell_editor(painter: &egui::Painter, t: &Tokens, cell: egui::Rect) -> egui::Rect {
+/// 1-px accent ring outside it, `radius.sm`. Returns the room of its text: from `text_left`, the x where the cell's text
+/// stands at rest (each grid's own margin), so that the text does not move when the cell goes into edit, to `space.4`
+/// before the cell's right edge. Every grid of the window draws its cell editor with it: the data grids, the station
+/// view's channel table and Properties.
+pub(crate) fn paint_cell_editor(
+    painter: &egui::Painter,
+    t: &Tokens,
+    cell: egui::Rect,
+    text_left: f32,
+) -> egui::Rect {
     let frame = cell.shrink(t.space_1);
     let r = theme::radius(t.radius_sm);
     painter.rect_filled(frame, r, t.surface_panel.color32());
     let edge = theme::stroke(t.border_width, t.accent);
     painter.rect_stroke(frame, r, edge, egui::StrokeKind::Inside);
     painter.rect_stroke(frame, r, edge, egui::StrokeKind::Outside);
-    frame.shrink2(egui::vec2(t.space_4 - t.space_1, 0.0))
+    let room = frame.shrink2(egui::vec2(t.space_4 - t.space_1, 0.0));
+    egui::Rect::from_min_max(
+        egui::pos2(text_left.clamp(frame.left(), room.right()), room.top()),
+        room.max,
+    )
 }
 
 #[cfg(test)]

@@ -671,7 +671,9 @@ fn channel_field(
         .data(|d| d.get_temp::<bool>(id.with("started")))
         .unwrap_or(false);
     // In a grid's editor look, which the cursor's ring is not (a field taken for one left open after Enter).
-    let field = crate::components::paint_cell_editor(ui.painter(), t, ui.max_rect());
+    // The text where the cell's stands at rest: `space.4` in from the whole cell (`whole`).
+    let cell = ui.max_rect();
+    let field = crate::components::paint_cell_editor(ui.painter(), t, cell, cell.left() + t.space_4);
     ui.spacing_mut().interact_size.y = field.height();
     let response = ui.put(
         field,

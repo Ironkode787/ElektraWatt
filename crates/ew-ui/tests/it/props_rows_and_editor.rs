@@ -196,7 +196,7 @@ fn a_choice_list_with_no_match_opens_no_popup() {
 }
 
 /// "the list starts under the value cell". At 1920 × 1080 and at 2560 × 1440 the list's frame starts at the value cell's
-/// left edge, `space.4` left of the editor's text (the list box inside the frame by its padding), and stays inside the
+/// left edge, `space.icon` left of the editor's text (the list box inside the frame by its padding), and stays inside the
 /// window.
 #[test]
 fn the_choice_list_starts_under_the_value_cell() {
@@ -215,7 +215,7 @@ fn the_choice_list_starts_under_the_value_cell() {
         let tokens = ew_ui::theme::current(&h.ctx);
         let pad = tokens.space_2 + tokens.border_width;
         assert!(
-            (list.left() - pad - (field.left() - tokens.space_4)).abs() <= 0.5,
+            (list.left() - pad - (field.left() - tokens.space_icon)).abs() <= 0.5,
             "{list:?} under {field:?}"
         );
         assert!(h.ctx.content_rect().contains_rect(list), "{list:?} at {size:?}");

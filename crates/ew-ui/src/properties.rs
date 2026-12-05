@@ -1519,7 +1519,8 @@ impl PropertiesPane {
             egui::pos2(ui.cursor().min.x, ui.max_rect().top()),
             ui.max_rect().right_bottom(),
         );
-        let field = crate::components::paint_cell_editor(ui.painter(), &t, cell);
+        // The text where the value's stands at rest, `space.icon` into its cell (`value_cell`).
+        let field = crate::components::paint_cell_editor(ui.painter(), &t, cell, cell.left() + t.space_icon);
         // The field is exactly `field` high, so that its centred text keeps the cell's middle.
         ui.spacing_mut().interact_size.y = field.height();
         let response = ui.put(

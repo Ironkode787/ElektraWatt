@@ -989,7 +989,9 @@ impl Delegate<'_> {
         let all = focused && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter));
         let escape = ui.input(|i| i.key_pressed(Key::Escape));
         let enter = ui.input(|i| i.key_pressed(Key::Enter));
-        let field = crate::components::paint_cell_editor(ui.painter(), &t, ui.max_rect());
+        // The text where the cell's stands at rest, `space.4` in (the cell's content).
+        let cell = ui.max_rect();
+        let field = crate::components::paint_cell_editor(ui.painter(), &t, cell, cell.left() + t.space_4);
         // The field is exactly `field` high, so that its centred text sits on the cell text's baseline: egui would
         // grow it to `interact_size.y` (the row's height) downwards and the text would drop by the difference.
         ui.spacing_mut().interact_size.y = field.height();

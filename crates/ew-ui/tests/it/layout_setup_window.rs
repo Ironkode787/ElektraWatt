@@ -593,7 +593,7 @@ fn the_editors_text_is_padded_from_the_fields_edge() {
                     .collect::<Vec<_>>()
             )
         });
-    // The field is the text's room of the one cell editor, `space.4` in from the value cell's edge.
+    // The field is the text's room of the one cell editor, where the value's text stood at rest.
     assert!((at.x - rect.left()).abs() < 1.0, "{at:?} in {rect:?}");
 }
 
