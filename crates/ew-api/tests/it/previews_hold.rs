@@ -79,13 +79,16 @@ fn verdict(audits: Vec<Audit>) {
 // -----------------------------------------------------------------------------------------------------------------
 // What a project shows, read the same way before and after.
 
+/// A device's main function's FnDef and the FnDefs its representations' symbols draw.
+type Drawn = (Id<FnDef>, Vec<Id<FnDef>>);
+
 /// What a project shows that a preview speaks of.
 #[derive(Clone, Debug)]
 struct Seen {
     /// Each placement: its device's tag, its carrier and where it stands (`t`).
     places: BTreeMap<Id<Placement>, (String, String, [i64; 3])>,
     /// Each device's main function: its FnDef and the FnDefs its representations' symbols draw.
-    drawn: BTreeMap<Id<Device>, (Id<FnDef>, Vec<Id<FnDef>>)>,
+    drawn: BTreeMap<Id<Device>, Drawn>,
     /// Each wire's two ends, as device tag and pin.
     ends: BTreeMap<Id<Connection>, Vec<String>>,
     /// The wires whose stored way no longer holds.
@@ -856,7 +859,8 @@ fn saving_or_updating_a_part_says_what_follows() {
         d["function_template"] = mcb3.0.clone();
         d["cp_pattern"] = mcb3.1.clone();
     };
-    let updates: [(&str, &str, &dyn Fn(&mut Value)); 4] = [
+    type Edit<'a> = (&'a str, &'a str, &'a dyn Fn(&mut Value));
+    let updates: [Edit<'_>; 4] = [
         ("another rating", "EW-GEN-MCB-1", &rating),
         ("pins renamed under wires", "EW-GEN-MCB-1", &renamed),
         ("a wired pin taken away", "EW-GEN-MCB-1", &taken),
@@ -865,7 +869,7 @@ fn saving_or_updating_a_part_says_what_follows() {
     for (case, number, edit) in updates {
         let mut s = common::sample();
         let doc = next_version(&s, number, |d| edit(d));
-        let plan = match s.update_from_documents(&[doc.clone()], &[]) {
+        let plan = match s.update_from_documents(std::slice::from_ref(&doc), &[]) {
             Ok(plan) => part_change!(plan, Some(plan.derived.clone())),
             // A refused update has no plan: the card says why, and the command is refused too.
             Err(ew_api::ApiError::Cmd(_)) => {

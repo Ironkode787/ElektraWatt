@@ -67,7 +67,8 @@ fn held(s: &Session, number: &str) -> Uuid {
 fn a_part_drawn_otherwise_draws_its_device_anew_by_every_path() {
     let before = drawn(&common::sample());
     assert_eq!(before.0, "ew.fn.mcb-1p");
-    let paths: [(&str, &dyn Fn(&Session) -> AnyCommand); 2] = [
+    type Path<'a> = (&'a str, &'a dyn Fn(&Session) -> AnyCommand);
+    let paths: [Path<'_>; 2] = [
         ("the part dialog", &|s: &Session| {
             let target = PartTarget::Devices {
                 devices: vec![s.resolve_reference("tag:-102F1").expect("-102F1")],
