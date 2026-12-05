@@ -394,15 +394,14 @@ pub(super) fn rep_transform(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                     // A black box whose orientation changes turns about the centre of its bounding box (the
                     // outline's, else its CPs'), so its insertion point moves (`rep.transform`, "The pivot"): the
                     // centre, in grid half-steps, stays, or moves by the one half-step of a tie. A symbol turns
-                    // about the middle of its graphics the same way; one without graphics keeps its
+                    // about the middle of its graphics as the page draws it (`ew_derive::drawn`: a bus symbol's
+                    // are its part's, not its copy's empty item) the same way; one without graphics keeps its
                     // insertion point.
                     let local = match b.box_.as_ref() {
                         Some(x) if x.outline.is_empty() => x.cps.iter().map(|c| c.pos).collect(),
                         Some(x) => x.outline.clone(),
-                        None => before
-                            .symbols()
-                            .get(b.symbol)
-                            .and_then(|s| s.item.graphic_bounds())
+                        None => ew_derive::drawn(before, b)
+                            .and_then(|(s, _)| s.graphic_bounds())
                             .map_or(Vec::new(), |(lo, hi)| vec![lo, hi]),
                     };
                     if local.is_empty() || a.orient == b.orient {
