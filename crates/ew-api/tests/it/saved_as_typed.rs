@@ -490,7 +490,7 @@ fn library_item(s: &Session, lib: Uuid, item: Uuid) -> Option<Value> {
 #[test]
 fn every_kind_of_part_with_every_section_is_saved_as_typed() {
     let tmp = ew_testdir::Tmp::new("saved-as-typed");
-    let dir = tmp.sample("sample.ew");
+    let dir = tmp.0.join("walk.ew");
     let store = || {
         let mut store = ew_api::StoreOptions::new("0.0.0-test");
         store.state_dir = Some(tmp.0.join("state"));
@@ -500,7 +500,9 @@ fn every_kind_of_part_with_every_section_is_saved_as_typed() {
         libraries: Some(common::tiers(&tmp.0)),
         ..SessionOptions::default()
     };
-    let (mut s, _) = Session::open(&dir, store(), options(), ew_api::Recovery::Keep).expect("the copy opens");
+    let mut s = Session::new_project(ew_api::ProjectTemplate::Builtin, ew_api::NewProjectKind::Schematic, options())
+        .expect("a new project");
+    s.create(&dir, store()).expect("written");
     let mut found = Findings::default();
     // The parts the others name: a plate for a cabinet, an accessory for what a part comes with.
     for (start, number) in [("plate", PLATE), ("accessory", GOES_WITH)] {
