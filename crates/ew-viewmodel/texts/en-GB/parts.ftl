@@ -394,6 +394,7 @@ parts-new-part-with-it = New part drawn with it…
 parts-filter-kind = Kind
 parts-filter-kind-all = Every kind
 parts-filter-lacking = Lacks something
+parts-filter-lacking-field = Lacks its { $p0 }
 parts-count = { $p0 ->
     [one] { $p0 } part
    *[other] { $p0 } parts

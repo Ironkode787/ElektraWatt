@@ -143,7 +143,7 @@ fn named_offers(session: &ew_api::Session, sheet: &PartSheet) -> Vec<(&'static s
         "",
         PartScope::All,
         None,
-        false,
+        ew_api::parts::Lacking::Off,
         Some(strings::rule_language().to_owned()),
         usize::MAX,
     );
@@ -535,8 +535,8 @@ pub struct PartsPlace {
     pub scope: PartScope,
     /// The list's kind filter (a kind as the file spells it).
     pub kind: Option<String>,
-    /// Whether the list shows only the parts that lack something.
-    pub lacking: bool,
+    /// What Lacks something narrows the list to: nothing, the parts that lack something, or those that lack one field.
+    pub lacking: ew_api::parts::Lacking,
     /// The list's maker filter.
     pub maker: Option<String>,
     /// The list's rows, at most [`LIST_ROWS`].
@@ -968,7 +968,7 @@ impl ShellModel {
             query: String::new(),
             scope: PartScope::All,
             kind: None,
-            lacking: false,
+            lacking: ew_api::parts::Lacking::Off,
             maker: None,
             found: Vec::new(),
             counts: ListCounts::default(),
@@ -1019,7 +1019,7 @@ impl ShellModel {
                 "",
                 place.scope,
                 None,
-                false,
+                ew_api::parts::Lacking::Off,
                 Some(strings::rule_language().to_owned()),
                 usize::MAX,
             )
@@ -1320,7 +1320,8 @@ impl ShellModel {
     }
 
     /// `parts.find {text?, scope?, kind?, maker?, lacking?, shelf?}`: the list's search, scope (`all`, `project`,
-    /// `mine`), kind filter (`all` for none), maker, Lacks something, and the shelf it shows (`parts`, `symbols`).
+    /// `mine`), kind filter (`all` for none), maker, Lacks something (`true`, `false`, or a field's path, as
+    /// `order_number`: the parts that lack that one), and the shelf it shows (`parts`, `symbols`).
     pub(crate) fn act_parts_find(&mut self, p: &Map<String, Value>) -> Outcome {
         let text = or_return!(string_param(p, "text")).map(str::to_owned);
         let scope = match or_return!(string_param(p, "scope")) {
@@ -1333,6 +1334,16 @@ impl ShellModel {
         let kind = or_return!(string_param(p, "kind")).map(str::to_owned);
         let maker = or_return!(string_param(p, "maker")).map(str::to_owned);
         let fold = or_return!(string_param(p, "fold")).map(str::to_owned);
+        let lacking = match p.get("lacking") {
+            None => None,
+            Some(Value::Bool(false)) => Some(ew_api::parts::Lacking::Off),
+            Some(Value::Bool(true)) => Some(ew_api::parts::Lacking::Something),
+            Some(Value::String(path)) => match ew_api::part_fields::field(path) {
+                Some(f) => Some(ew_api::parts::Lacking::Field(f)),
+                None => return failed(key!("error-bad-param"), &["lacking"]),
+            },
+            Some(_) => return failed(key!("error-bad-param"), &["lacking"]),
+        };
         let shelf = match or_return!(string_param(p, "shelf")) {
             None => None,
             Some("parts") => Some(false),
@@ -1383,8 +1394,8 @@ impl ShellModel {
         if let Some(m) = maker {
             place.maker = (m != "all").then_some(m);
         }
-        if let Some(v) = p.get("lacking") {
-            place.lacking = v.as_bool().unwrap_or(false);
+        if let Some(l) = lacking {
+            place.lacking = l;
         }
         // A group of the list folded shut, or opened again.
         if let Some(id) = fold

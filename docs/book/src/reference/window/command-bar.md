@@ -109,7 +109,9 @@ Shows the project's parts list: every part with its quantity, its description an
 
 Shows the project's order list: every part of the job once, numbered through, with its order number and what its
 quantity is counted from, the parts under a heading per kind and then the wires, ferrules and lugs and markers. A
-project without one opens Report block… on it. Where parts have no order number, a toast says how many, with Parts.
+project without one opens Report block… on it. Where parts have no order number, a toast says how many, with Parts:
+it opens on In this project with only the parts that lack an order number, the first of them open at its Order
+number.
 
 ## Draw
 

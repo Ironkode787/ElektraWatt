@@ -384,6 +384,7 @@ parts-new-part-with-it = Nieuw artikel dat ermee getekend wordt…
 parts-filter-kind = Soort
 parts-filter-kind-all = Elke soort
 parts-filter-lacking = Mist iets
+parts-filter-lacking-field = Mist zijn { $p0 }
 parts-count = { $p0 ->
     [one] { $p0 } artikel
    *[other] { $p0 } artikelen

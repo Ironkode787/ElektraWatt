@@ -74,7 +74,7 @@ fn a_part_lives_in_my_parts_in_the_project_alone_or_in_the_starter() {
     assert_eq!(s.sheet_lives(&here), Lives::OnlyHere);
     // The list finds both in the project, the one of My parts under My parts, and a starter part as not his.
     let numbers = |scope| -> Vec<String> {
-        s.parts_find("", scope, Some("terminal"), false, None, 500)
+        s.parts_find("", scope, Some("terminal"), ew_api::parts::Lacking::Off, None, 500)
             .into_iter()
             .map(|f| f.offer.part_number)
             .collect()
@@ -85,7 +85,7 @@ fn a_part_lives_in_my_parts_in_the_project_alone_or_in_the_starter() {
     assert!(my_parts.contains(&"FT-4".to_owned()), "{my_parts:?}");
     assert!(!my_parts.contains(&"DL-2.5".to_owned()), "{my_parts:?}");
     let starter = s
-        .parts_find("EW-GEN-TRM-1", PartScope::All, None, false, None, 50)
+        .parts_find("EW-GEN-TRM-1", PartScope::All, None, ew_api::parts::Lacking::Off, None, 50)
         .into_iter()
         .find(|f| f.offer.part_number == "EW-GEN-TRM-1")
         .expect("the starter terminal");
@@ -96,7 +96,7 @@ fn a_part_lives_in_my_parts_in_the_project_alone_or_in_the_starter() {
     );
     // A terminal of a maker and a number alone lacks its size, its clamps and how it mounts: its row says so.
     let ft4 = s
-        .parts_find("FT-4", PartScope::Mine, None, true, None, 50)
+        .parts_find("FT-4", PartScope::Mine, None, ew_api::parts::Lacking::Something, None, 50)
         .into_iter()
         .find(|f| f.offer.part_number == "FT-4")
         .expect("found among the parts that lack something");

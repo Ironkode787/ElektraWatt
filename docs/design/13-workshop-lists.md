@@ -94,8 +94,9 @@ text with arguments, one phrase for each way the row's lines are counted, joined
 | markers | the labels by their set | "90 wire markers, 22 tube markers" |
 
 **A part without an order number** prints an empty cell, and the row is ordered by its part number. The window says
-how many rows that is when the list is opened by its button, "60 of the 61 parts have no order number", with Parts;
-on the page the cell, empty or not, follows to the part's Order number in Parts, where it is typed
+how many rows that is when the list is opened by its button, "60 of the 61 parts have no order number", with Parts,
+which opens on In this project narrowed by Lacks something to the parts without one ("Lacks its order number"), the
+first of them open at its Order number; on the page the cell, empty or not, follows to the part's Order number in Parts, where it is typed
 (the sheet's Identity group, for a part of every kind). The generic starter parts carry none, and a starter part is
 never changed: he makes his own from it and types the number there.
 

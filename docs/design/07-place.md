@@ -101,7 +101,8 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
   them counts the hits, those of My parts and those in use: on the parts list, as the Parts panel counts them, not
   every copy the project holds (its stock, a starter accessory).
 - **Filters**: Kind, Maker, each a menu with the count of hits per choice, and **Lacks something**, the parts that
-  lack a datum a feature reads.
+  lack a datum a feature reads. A way in that looks for one datum narrows it to that one, whatever reads it, and the
+  chip says which ("Lacks its order number", from the order list's toast, doc 13 §3.7); a click takes it off.
 - **A row** is two lines: the part number and the maker, then the description; at its right where the part lives
   (mine, starter, a library's name, only this project); a dot where it lacks something, whose tooltip says what in
   Ready for's sentences. With nothing searched the

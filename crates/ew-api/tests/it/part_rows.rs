@@ -544,7 +544,7 @@ fn a_gtin_is_typed_saved_and_finds_the_part() {
             "4011111222233",
             ew_api::parts::PartScope::Project,
             None,
-            false,
+            ew_api::parts::Lacking::Off,
             None,
             50,
         )
@@ -634,7 +634,7 @@ fn a_held_part_is_found_by_its_order_number_and_a_property_of_its_own() {
     };
     run(&mut s, &edit).expect("the part takes its order number and its property");
     let found = |s: &Session, text: &str| -> Vec<String> {
-        s.parts_find(text, ew_api::parts::PartScope::Project, None, false, None, 50)
+        s.parts_find(text, ew_api::parts::PartScope::Project, None, ew_api::parts::Lacking::Off, None, 50)
             .into_iter()
             .map(|f| f.offer.part_number)
             .collect()

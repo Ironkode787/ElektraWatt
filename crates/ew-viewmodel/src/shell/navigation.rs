@@ -1505,7 +1505,8 @@ impl ShellModel {
 
     /// `lists.order` (Output ▸ Order list, doc 13 §3.7): opens the project's order list as [`Self::act_open_list`] opens
     /// a list; where parts of it have no order number, a toast says how many and that they are ordered by their part
-    /// number, with Parts, where the number is typed (each Order number cell opens its part's field there).
+    /// number, with Parts, where the number is typed: on In this project narrowed by Lacks something to the parts that
+    /// lack it, the first of them open at its Order number (each Order number cell opens its part's field there too).
     pub(crate) fn act_lists_order(&mut self) -> Outcome {
         let out = self.act_open_list("order_list");
         if out != Outcome::Done {
@@ -1524,11 +1525,34 @@ impl ShellModel {
                 key!("toast-order-numbers-lacking"),
                 &[&none.to_string(), &all.to_string()],
             );
-            let parts = self.session_offer(
-                "parts",
-                key!("action-parts-open"),
-                vec![("parts.open", Value::Null)],
-            );
+            // Parts on In this project narrowed to the parts that lack it, the first of them open at its Order number.
+            let first = self.project_session().and_then(|s| {
+                let field = ew_api::part_fields::field("order_number")?;
+                let found = s.parts_find(
+                    "",
+                    ew_api::parts::PartScope::Project,
+                    None,
+                    ew_api::parts::Lacking::Field(field),
+                    Some(strings::rule_language().to_owned()),
+                    1,
+                );
+                found.first().map(|f| format!("id:{}", f.copy))
+            });
+            let mut steps = vec![
+                ("parts.open", Value::Null),
+                (
+                    "parts.find",
+                    serde_json::json!({"scope": "project", "lacking": "order_number", "text": "",
+                        "kind": "all", "maker": "all"}),
+                ),
+            ];
+            steps.extend(first.map(|part| {
+                (
+                    "parts.open",
+                    serde_json::json!({"part": part, "field": "order_number"}),
+                )
+            }));
+            let parts = self.session_offer("parts", key!("action-parts-open"), steps);
             self.notes
                 .push(crate::notifications::Note::of("edit", vec![text]).offering([parts]));
         }

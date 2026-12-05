@@ -2450,6 +2450,12 @@ pub fn lacks(p: &Part) -> Vec<Lack> {
     out
 }
 
+/// Whether part `p` has the declared field `field` and lacks its value, whatever reads it: what Parts' Lacks something
+/// narrowed to one field looks for (the order list's toast: the order number).
+pub fn lacks_field(p: &Part, field: &PartField) -> bool {
+    field.has.holds(p) && !present(&serde_json::to_value(p).unwrap_or(Value::Null), field.path)
+}
+
 /// The fields part `p` lacks that `feature` reads: the gate a query, a rule or a command asks.
 pub fn lacking(p: &Part, feature: Feature) -> Vec<&'static PartField> {
     lacks(p)

@@ -48,7 +48,14 @@ pub fn stock_rule(kind: &str) -> Option<&'static str> {
 /// How many parts of kind `kind` (as the file spells it) the project's workshop stock holds.
 fn stock_kind_count(session: &ew_api::Session, kind: &str) -> usize {
     session
-        .parts_find("", PartScope::Stock, Some(kind), false, None, usize::MAX)
+        .parts_find(
+            "",
+            PartScope::Stock,
+            Some(kind),
+            ew_api::parts::Lacking::Off,
+            None,
+            usize::MAX,
+        )
         .len()
 }
 
@@ -102,7 +109,7 @@ impl ShellModel {
                 "",
                 PartScope::All,
                 Some(kind),
-                false,
+                ew_api::parts::Lacking::Off,
                 Some(strings::rule_language().to_owned()),
                 usize::MAX,
             )

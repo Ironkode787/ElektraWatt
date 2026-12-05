@@ -1081,11 +1081,19 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                 if let Some(m) = picked {
                     events.push(Event::Action("parts.find", json!({ "maker": m })));
                 }
-                if ui
-                    .selectable_label(place.lacking, strings::text(key!("parts-filter-lacking")))
-                    .clicked()
-                {
-                    events.push(Event::Action("parts.find", json!({ "lacking": !place.lacking })));
+                // Lacks something, or the one thing it was narrowed to ("Lacks its order number"); a click takes it off.
+                let on = place.lacking != ew_viewmodel::ew_api::parts::Lacking::Off;
+                let label = match place.lacking {
+                    ew_viewmodel::ew_api::parts::Lacking::Field(f) => strings::format(
+                        key!("parts-filter-lacking-field"),
+                        &[&strings::render(&ew_viewmodel::ew_api::part_fields::word_in(
+                            f.word,
+                        ))],
+                    ),
+                    _ => strings::text(key!("parts-filter-lacking")).to_owned(),
+                };
+                if ui.selectable_label(on, label).clicked() {
+                    events.push(Event::Action("parts.find", json!({ "lacking": !on })));
                 }
             });
             if let (PartScope::Import, Some(shown)) = (place.scope, place.set.as_deref()) {

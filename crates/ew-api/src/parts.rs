@@ -36,6 +36,19 @@ pub enum Lives {
     New,
 }
 
+/// What Lacks something narrows the list to (doc 07 §5.7): nothing, the parts that lack something a feature needs, or
+/// the parts that lack one field (the order list's toast: the order number), whatever reads it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Lacking {
+    /// Every part: the list is not narrowed.
+    #[default]
+    Off,
+    /// The parts that lack something a feature needs (a warning, doc 07 §5.7), or name a part he does not have.
+    Something,
+    /// The parts that have the declared field and lack its value.
+    Field(&'static ew_derive::part_fields::PartField),
+}
+
 /// The list's scopes (doc 07 §5.3).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum PartScope {
@@ -227,14 +240,14 @@ impl Session {
     }
 
     /// The list of Parts: the parts that match `text` (as the choosers match it) in `scope`, of `kind` when given,
-    /// only those that lack something with `lacking`, each with where it lives; at most `limit` rows. The scope of an
-    /// import's set finds nothing: its rows are the set's; the stock's finds its parts in its order.
+    /// narrowed by `lacking` ([`Lacking`]), each with where it lives; at most `limit` rows. The scope of an import's set
+    /// finds nothing: its rows are the set's; the stock's finds its parts in its order.
     pub fn parts_find(
         &self,
         text: &str,
         scope: PartScope,
         kind: Option<&str>,
-        lacking: bool,
+        lacking: Lacking,
         lang: Option<String>,
         limit: usize,
     ) -> Vec<PartFound> {
@@ -284,7 +297,12 @@ impl Session {
             }
             let missing = self.names_missing(&part);
             let lacks = ew_derive::part_fields::lacks(&part);
-            if lacking && !lacks.iter().any(Lack::is_warning) && missing.is_empty() {
+            let shown = match lacking {
+                Lacking::Off => true,
+                Lacking::Something => lacks.iter().any(Lack::is_warning) || !missing.is_empty(),
+                Lacking::Field(field) => ew_derive::part_fields::lacks_field(&part, field),
+            };
+            if !shown {
                 continue;
             }
             out.push(PartFound {

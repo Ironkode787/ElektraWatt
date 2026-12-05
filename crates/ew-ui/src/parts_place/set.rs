@@ -25,7 +25,13 @@ fn passes(place: &PartsPlace, row: &SetRow) -> bool {
         .as_ref()
         .is_none_or(|k| kind.as_deref() == Some(k.as_str()))
         && place.maker.as_ref().is_none_or(|m| *m == row.maker)
-        && (!place.lacking || row.lacks())
+        && match place.lacking {
+            ew_viewmodel::ew_api::parts::Lacking::Off => true,
+            ew_viewmodel::ew_api::parts::Lacking::Something => row.lacks(),
+            ew_viewmodel::ew_api::parts::Lacking::Field(f) => {
+                (row.part.as_ref()).is_some_and(|p| ew_viewmodel::ew_api::part_fields::lacks_field(p, f))
+            }
+        }
 }
 
 /// The list's scope This import: the count line and the set's rows under the file's group.

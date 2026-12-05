@@ -522,3 +522,57 @@ fn the_stock_tab_is_not_narrowed_and_moves_by_the_stock() {
     done(&mut s, "parts.find", json!({"scope": "project"}));
     assert_eq!(s.parts_place().unwrap().query, "line");
 }
+
+/// The order list's toast where parts have no order number offers Parts on In this project, narrowed by Lacks
+/// something to the one thing it lacks, the order number, with the first such part open at its Order number; a click
+/// on the narrowed chip takes it off. The part without one is made and placed here.
+#[test]
+fn the_order_lists_toast_opens_parts_on_the_parts_without_an_order_number() {
+    use ew_viewmodel::ew_api::parts::Lacking;
+    let tmp = Tmp::new("retest-order-toast");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    done(&mut s, "parts.row", json!({"table": "pieces"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-NO-ORDER"),
+        ("pieces[0].what", "ew.fn.contact-no"),
+        ("pieces[0].pins", "13, 14"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "OWN-NO-ORDER"}));
+    done(&mut s, "cursor.set", json!({"x_mm": 100.0, "y_mm": 100.0}));
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "lists.order", json!({}));
+    let toast = s.toast().cloned().expect("the order list's toast");
+    assert!(toast.actions().contains(&"parts"), "{:?}", toast.actions());
+    done(
+        &mut s,
+        "notifications.run",
+        json!({"entry": toast.serial, "action": "parts"}),
+    );
+    let place = s.parts_place().expect("Parts");
+    assert_eq!(place.scope, PartScope::Project);
+    assert!(
+        matches!(place.lacking, Lacking::Field(f) if f.path == "order_number"),
+        "{:?}",
+        place.lacking
+    );
+    assert!(
+        place.found.iter().any(|f| f.offer.part_number == "OWN-NO-ORDER"),
+        "the part made here is among them"
+    );
+    let open = place.sheet.as_ref().expect("the first of them open");
+    assert_eq!(open.field, Some("order_number"));
+    assert_eq!(open.sheet.text("order_number"), "", "it lacks the order number");
+    // The narrowed chip is Lacks something's: a click takes it off.
+    done(&mut s, "parts.find", json!({"lacking": false}));
+    assert_eq!(s.parts_place().unwrap().lacking, Lacking::Off);
+}
