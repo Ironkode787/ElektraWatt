@@ -2380,7 +2380,10 @@ fn a_zero_volt_at_a_junction_of_the_pe_wiring_leaves_a_changed_wire_no_typed_len
             _ => None,
         })
         .collect();
-    assert!(!junctions.is_empty(), "the sample has a junction with an arm to a point named PE");
+    assert!(
+        !junctions.is_empty(),
+        "the sample has a junction with an arm to a point named PE"
+    );
     for junction in junctions {
         let before = session.query();
         let define = AnyCommand {

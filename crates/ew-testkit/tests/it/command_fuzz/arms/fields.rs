@@ -347,9 +347,16 @@ pub(super) fn edit_paste(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
 /// pieces of a wire that the pasted symbol stands in, split by normaliser 7. At most one new wire per connection point
 /// of the pasted functions.
 pub(super) fn pasted_wires(qb: &Q, qa: &Q) -> Result<(), String> {
-    let pasted: Vec<Id<Function>> = qa.functions().ids().filter(|f| !qb.functions().contains(*f)).collect();
-    let at_pasted =
-        |c: &Connection| [&c.a, &c.b].into_iter().any(|e| matches!(e, Endpoint::Cp(g, _) if pasted.contains(g)));
+    let pasted: Vec<Id<Function>> = qa
+        .functions()
+        .ids()
+        .filter(|f| !qb.functions().contains(*f))
+        .collect();
+    let at_pasted = |c: &Connection| {
+        [&c.a, &c.b]
+            .into_iter()
+            .any(|e| matches!(e, Endpoint::Cp(g, _) if pasted.contains(g)))
+    };
     if let Some(id) = qb.connections().ids().find(|id| !qa.connections().contains(*id)) {
         return Err(format!("the paste removed the wire {id:?}"));
     }
@@ -357,16 +364,27 @@ pub(super) fn pasted_wires(qb: &Q, qa: &Q) -> Result<(), String> {
     for (id, c) in qa.connections().iter() {
         match qb.connections().get(id) {
             None if at_pasted(c) => added += 1,
-            None => return Err(format!("the paste added the wire {id:?}, which ends at no pasted connection point")),
+            None => {
+                return Err(format!(
+                    "the paste added the wire {id:?}, which ends at no pasted connection point"
+                ));
+            }
             Some(old) if **old != **c && !at_pasted(c) => {
-                return Err(format!("the paste changed the wire {id:?}, which ends at no pasted connection point"));
+                return Err(format!(
+                    "the paste changed the wire {id:?}, which ends at no pasted connection point"
+                ));
             }
             Some(_) => {}
         }
     }
-    let cps: usize = pasted.iter().map(|f| qa.get::<ew_derive::FunctionCps>(*f).len()).sum();
+    let cps: usize = pasted
+        .iter()
+        .map(|f| qa.get::<ew_derive::FunctionCps>(*f).len())
+        .sum();
     if added > cps {
-        return Err(format!("the paste added {added} wires at functions of {cps} connection points"));
+        return Err(format!(
+            "the paste added {added} wires at functions of {cps} connection points"
+        ));
     }
     Ok(())
 }
