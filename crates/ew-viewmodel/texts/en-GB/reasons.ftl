@@ -11,7 +11,6 @@ reason-nothing-to-move = Nothing movable is selected
 reason-place-only = Only while placing a symbol
 reason-place-stacked = An identical symbol already stands here; move the pointer to place another
 reason-place-wire-off-sheet = Not placed: this wire runs off the sheet here; move its ends onto the sheet first
-reason-place-terminal-outside = The terminal would stand past the frame's drawing area: place it, or start its row, further inside the frame
 reason-nothing-selected = Nothing is selected
 error-wire-reference = No wire of the page shown runs "{ $p0 }"; name one as the page text does: wire:<end> -> <end>
 error-wire-ambiguous = Several wires of the page shown run "{ $p0 }"; click the one you mean

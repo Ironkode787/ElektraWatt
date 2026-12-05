@@ -11,7 +11,6 @@ reason-nothing-to-move = Er is niets verplaatsbaars geselecteerd
 reason-place-only = Alleen tijdens het plaatsen van een symbool
 reason-place-stacked = Hier staat al een gelijk symbool; verplaats de aanwijzer om er nog een te plaatsen
 reason-place-wire-off-sheet = Niet geplaatst: deze draad loopt hier buiten het blad; zet eerst zijn einden op het blad
-reason-place-terminal-outside = De klem zou buiten het tekenvlak van het kader staan: plaats hem, of begin zijn rij, verder binnen het kader
 reason-nothing-selected = Er is niets geselecteerd
 error-wire-reference = Geen draad van de getoonde pagina loopt "{ $p0 }"; noem er een zoals de paginatekst doet: wire:<end> -> <end>
 error-wire-ambiguous = Meerdere draden van de getoonde pagina lopen "{ $p0 }"; klik op de draad die u bedoelt

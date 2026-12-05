@@ -573,9 +573,6 @@ impl PlaceTool {
         let PlaceTarget::Terminal { strip_tag, .. } = &self.target else {
             return at;
         };
-        // A terminal stands inside the frame's drawing area, moved there by whole grid steps as a box placed by one
-        // click is ([`super::black_box::fit_in_area`]).
-        let at = self.fitted(cx, at).unwrap_or(at);
         let tables = &cx.page.tables;
         let taken = |p: (i64, i64)| {
             tables
@@ -611,23 +608,6 @@ impl PlaceTool {
             }
         }
         pos
-    }
-
-    /// `pos` moved by whole grid steps so that the floating symbol (its graphics and its connection points, as turned)
-    /// stands inside the frame's drawing area ([`super::black_box::fit_in_area`]); `Err` when it is larger than the area.
-    fn fitted(&self, cx: &ToolCx<'_>, pos: (i64, i64)) -> Result<(i64, i64), [i64; 4]> {
-        let b = self.shape.body;
-        let extent: Vec<(i64, i64)> = [(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])]
-            .into_iter()
-            .chain(self.shape.cps.iter().map(|cp| cp.at))
-            .map(|p| orient_point(self.orient, p))
-            .collect();
-        super::black_box::fit_in_area(
-            super::ip::drawing_area(cx.page),
-            super::wire::PageGridMap::new(cx.page.tables.grid),
-            pos,
-            &extent,
-        )
     }
 
     /// The command at the current point, with the proposals as hints unless `alt`; `None` while the tool asks for
@@ -909,16 +889,6 @@ impl PlaceTool {
         if self.on_off_sheet(cx) {
             return ToolOutput::Refused(key!("reason-place-wire-off-sheet"));
         }
-        // A terminal never stands past the frame: one too large for the drawing area, or a row's next one that its strip
-        // pushes past it, is refused in words.
-        if matches!(self.target, PlaceTarget::Terminal { .. })
-            && let Some((_, at)) = self.at
-        {
-            let pos = self.stacked_pos(cx, at);
-            if self.fitted(cx, pos) != Ok(pos) {
-                return ToolOutput::Refused(key!("reason-place-terminal-outside"));
-            }
-        }
         let Some(cmd) = self.command(cx, alt || self.suppressed) else {
             return ToolOutput::None;
         };
@@ -1182,7 +1152,7 @@ impl Tool for PlaceTool {
 
 /// The chip at a terminal's clamp a proposal or the Wire tool's end under the pointer lands on (doc 08 §6.3): "b · field
 /// side", its letter and its side; `None` for a CP without a side or a letter, and for a terminal with no wire yet on
-/// any of its levels, on any page (it turns to its first wire).
+/// any of its levels (it turns to its first wire).
 pub(super) fn clamp_chip(tables: &PageTables, function: ew_api::output::Uuid, idx: u16) -> Option<String> {
     let cp = tables
         .cps
