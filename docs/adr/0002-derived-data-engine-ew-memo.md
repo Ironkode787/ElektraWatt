@@ -114,8 +114,9 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
      (the query is pure), so `changed_at` stays.
    - **Cycles.** A cycle panics in debug builds and is an error (`Cycle`) otherwise; the error leaves the previous
      memo in place.
-   - **Oracle.** Oracle mode re-runs memoised reads cold at every depth, not only at the top-level read, and is
-     sampled deterministically (`Oracle::OneIn(n)`); mismatches are collected for the caller (`take_mismatches`).
+   - **Oracle.** Oracle mode re-runs memoised reads cold at every depth, not only at the top-level read, and
+     checks every memoised read (`Oracle::Every`; the deterministic sample `Oracle::OneIn(n)` went in 0.4.5, when the
+     cold twin made the full oracle cheap); mismatches are collected for the caller (`take_mismatches`).
    - **Statistics** are `tracing` events (target `ew_memo::stats`) emitted on `advance`, which also resets the
      commit window.
    - **Forks.** `fork()` is O(1) (`imbl`), and `adopt_if_unchanged` is the decision-5 exception and nothing more.

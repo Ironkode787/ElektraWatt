@@ -154,9 +154,8 @@ The oracle catches the architecture's top risk: a stale memo silently recreating
 
 ```text
 after Session::commit(tx) in oracle mode:
-  keys := memo keys read by the view-models of this frame
-        ∪ sample(all live memo keys, k, seed = (run_seed, rev))      # every check: k = all
-  for key in sort(keys):
+  keys := every memoised read of the request, at every depth   # no sample since 0.4.5
+  for key in keys:
     memo := memo_store.get(key)                       # may verify, re-execute or hit
     cold := Q::cold(snapshot).eval(key)               # the request's cold twin, no memo store
     if memo != cold:                                  # Eq, or 128-bit hash for bulky values
