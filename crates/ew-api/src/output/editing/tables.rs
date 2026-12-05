@@ -397,6 +397,10 @@ pub struct TableCp {
     pub side: Option<&'static str>,
     /// A terminal CP's level (doc 08 §6.3: a block of two levels); `None` for a CP without one.
     pub level: Option<u8>,
+    /// For a terminal CP (one with a `side`): whether a connection ends at a CP of its function anywhere in the project,
+    /// on this page or another, on any of its levels. A terminal with none turns to its first wire (doc 08-terminals
+    /// §6.3). `false` for a CP without a side.
+    pub wired: bool,
     /// Whether it is a fluid port (a pneumatic, vacuum or hydraulic CP): autoconnect joins a fluid port to a fluid port
     /// only.
     pub fluid: bool,
@@ -727,6 +731,7 @@ impl Session {
                 .map(|c| c.as_uuid())
                 .collect();
             let id: Id<()> = v5::cp_id(function, u32::from(idx));
+            let side = terminal_side(&q, function, idx);
             let potential = partition.potential_at(CpRef::new(function, idx).key()).map(|p| {
                 let name = &q.get::<PotentialNameOf>(p.id).name;
                 TablePotential {
@@ -744,7 +749,8 @@ impl Session {
                 dir,
                 connections,
                 potential,
-                side: terminal_side(&q, function, idx),
+                side,
+                wired: side.is_some() && !q.idx().connected_cps_of_function(function).is_empty(),
                 level: q
                     .get::<ew_derive::FunctionCps>(function)
                     .iter()

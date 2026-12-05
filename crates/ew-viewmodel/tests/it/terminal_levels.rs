@@ -329,3 +329,111 @@ fn swap_sides_swaps_every_level_of_a_block() {
     assert_eq!(clamps(&s, &single.0), swapped(&before_single));
     assert_eq!(clamps(&s, b1), before1);
 }
+
+/// The Wire tool's chip at a clamp of a wired terminal (doc 08 §6.3) counts the terminal's wires on every page: a block
+/// of his own whose level 1 is wired on 101 and whose level 2 is moved to a page of its own shows the chip at level 2's
+/// clamp there, as the block turns to no further wire. Before, the chip read the page's own wires and said nothing.
+#[test]
+fn the_wire_tool_s_chip_counts_a_block_s_wires_on_another_page() {
+    let tmp = Tmp::new("terminal-levels-chip");
+    let mut s = tmp.new_project_in(Mode::Gui, &[]);
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "MY-TRM-2C"),
+        ("levels", "2"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "part": "MY-TRM-2C", "count": "1"}),
+    );
+    let at = |s: &ShellModel, k: (i64, i64)| {
+        let sn = &s.canvas().unwrap().page().snapper;
+        sn.page_to_sheet((sn.page_of_index(k.0), sn.page_of_index(k.1)))
+    };
+    let p = at(&s, (10, 20));
+    common::click(&mut s, p, json!({"alt": true}));
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "levels": "1", "count": "1"}),
+    );
+    let p = at(&s, (10, 50));
+    common::click(&mut s, p, json!({"alt": true}));
+    done(&mut s, "tool.select", json!({}));
+    let symbols = terminal_symbols(&s);
+    let of = |d: &str| symbols.iter().filter(|(x, _)| x == d).count();
+    let block = symbols.iter().find(|(d, _)| of(d) == 2).expect("the block").0.clone();
+    let single = symbols.iter().find(|(d, _)| of(d) == 1).expect("the single").0.clone();
+    let t = tables(&s);
+    let clamp = |t: &ew_viewmodel::ew_api::output::PageTables, device: &str, level: Option<u8>| {
+        t.cps
+            .iter()
+            .find(|c| {
+                c.side.is_some()
+                    && (level.is_none() || c.level == level)
+                    && t.reps
+                        .iter()
+                        .any(|r| r.id == c.rep && r.device.is_some_and(|d| d.to_string() == device))
+            })
+            .cloned()
+            .unwrap_or_else(|| panic!("a clamp of {device} on level {level:?}"))
+    };
+    // Level 2's symbol to a page of its own, then level 1 wired to the single terminal on 101.
+    let level2 = clamp(&t, &block, Some(2)).rep;
+    done(&mut s, "select.set", json!({"ids": [level2.to_string()]}));
+    done(&mut s, "edit.move_to_page", json!({"page": "new"}));
+    if s.preview_summary().is_some() {
+        done(&mut s, "preview.apply", json!({}));
+    }
+    // To the page that shows the level `level` of the block, by the page keys.
+    let show = |s: &mut ShellModel, level: u8| {
+        let on = |s: &ShellModel| {
+            let t = tables(s);
+            t.cps.iter().any(|c| {
+                c.level == Some(level)
+                    && t.reps
+                        .iter()
+                        .any(|r| r.id == c.rep && r.device.is_some_and(|d| d.to_string() == block))
+            })
+        };
+        for step in ["page.previous", "page.previous", "page.next", "page.next", "page.next", "page.next"] {
+            if on(s) {
+                return;
+            }
+            let _ = s.dispatch(step, &json!({}));
+        }
+        assert!(on(s), "a page with level {level}");
+    };
+    show(&mut s, 1);
+    let t = tables(&s);
+    let cp = |p: &ew_viewmodel::ew_api::output::TableCp| json!({"cp": {"function": p.function.to_string(), "idx": p.idx}});
+    let (a, b) = (clamp(&t, &block, Some(1)), clamp(&t, &single, None));
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "connection.draw", "params": {"page": t.page.to_string(), "a": cp(&a), "b": cp(&b)}}),
+    );
+    show(&mut s, 2);
+    let there = tables(&s);
+    assert_ne!(there.page, t.page, "level 2 on a page of its own");
+    let c2 = clamp(&there, &block, Some(2));
+    assert!(
+        there.cps.iter().filter(|c| c.function == c2.function).all(|c| c.connections.is_empty()),
+        "no wire of the block on this page"
+    );
+    done(&mut s, "tool.wire", json!({}));
+    common::cursor(&mut s, c2.at);
+    let chips: Vec<String> = s
+        .tool_overlay()
+        .labels()
+        .filter(|l| l.ends_with(" side"))
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(chips.len(), 1, "the chip at level 2's clamp: {chips:?}");
+}

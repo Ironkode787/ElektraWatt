@@ -661,6 +661,7 @@ mod tests {
             connections: Vec::new(),
             potential: None,
             side: None,
+            wired: false,
             level: None,
             fluid: false,
             valve_port: None,

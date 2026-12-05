@@ -1159,12 +1159,7 @@ pub(super) fn clamp_chip(tables: &PageTables, function: ew_api::output::Uuid, id
         .iter()
         .find(|c| c.function == function && c.idx == idx)?;
     let side = cp.side?;
-    if tables
-        .cps
-        .iter()
-        .filter(|c| c.function == cp.function)
-        .all(|c| c.connections.is_empty())
-    {
+    if !cp.wired {
         return None;
     }
     let (_, letter) = cp.label.rsplit_once('/')?;
