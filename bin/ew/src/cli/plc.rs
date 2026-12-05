@@ -4,6 +4,9 @@
 //! The PLC exchange (doc 10 §7): `ew export plc-aml`, `plc-xlsx` and `plcopen`, `ew import plc-aml`, `plc-xlsx` and
 //! `instrument-list`, and `ew plc status`.
 
+use clap::Args;
+use clap::builder::{PossibleValue, TypedValueParser};
+
 use super::*;
 
 use ew_api::plc_exchange::{
@@ -522,4 +525,144 @@ pub(super) fn run_plc_status(a: &PlcStatusArgs, io: &mut Io<'_>) -> i32 {
         None => {}
     }
     0
+}
+
+/// `ew export plc-aml`, `plc-xlsx` and `plcopen`.
+#[derive(Args, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct PlcExportCli {
+    /// The project directory: the positional one or `--project`.
+    #[command(flatten)]
+    pub project: ProjectArg,
+    /// The configuration project by name (default: the project's only one).
+    #[arg(long, value_name = "name", allow_hyphen_values = true, overrides_with = "config", value_parser = tree::word)]
+    pub(super) config: Option<String>,
+    /// The AR APC version of `plc-aml`: 1.4.0 (default) or 1.2.0.
+    #[arg(long, value_name = "version", overrides_with = "apc", value_parser = apc_version())]
+    pub(super) apc: Option<ew_api::plc_exchange::ApcVersion>,
+    /// A station to export, by its tag (repeatable; default: every station of the configuration project).
+    #[arg(long, value_name = "tag", allow_hyphen_values = true, value_parser = tree::word)]
+    pub(super) station: Vec<String>,
+    /// The language of comments (`plc-xlsx`) and of the documentation (`plcopen`), as a language tag.
+    #[arg(long, value_name = "tag", overrides_with = "lang", value_parser = tree::word)]
+    pub(super) lang: Option<String>,
+    /// Leave person fields out; a PLC exchange file holds none either way.
+    #[arg(long, overrides_with = "omit_personal_data")]
+    pub(super) omit_personal_data: bool,
+    /// The file to write (required).
+    #[arg(long, value_name = "file", allow_hyphen_values = true, overrides_with = "out")]
+    pub(super) out: Option<PathBuf>,
+}
+
+/// `ew import plc-aml` and `plc-xlsx`.
+#[derive(Args, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct PlcImportCli {
+    /// The exchange file: an AML file or a tag workbook.
+    #[arg(value_name = "file", value_parser = path_word)]
+    pub(super) file: PathBuf,
+    /// The project directory: the positional one or `--project`.
+    #[command(flatten)]
+    pub project: ProjectArg,
+    /// The configuration project by name (default: the project's only one).
+    #[arg(long, value_name = "name", allow_hyphen_values = true, overrides_with = "config", value_parser = tree::word)]
+    pub(super) config: Option<String>,
+    /// The language of a tag workbook's comment column, as a language tag.
+    #[arg(long, value_name = "tag", overrides_with = "lang", value_parser = tree::word)]
+    pub(super) lang: Option<String>,
+    /// The file is complete: a station it does not hold was removed in the PLC software.
+    #[arg(long, overrides_with = "complete")]
+    pub(super) complete: bool,
+    /// Print the preview and write nothing (the default without `--accept`).
+    #[arg(long, overrides_with = "preview", conflicts_with = "accept")]
+    pub(super) preview: bool,
+    /// Apply the import with these choices: a JSON object from a change's key or a parked object's ID to `ours`,
+    /// `theirs` or `create` (`{}` takes every default).
+    #[arg(
+        long,
+        value_name = "choices.json",
+        allow_hyphen_values = true,
+        overrides_with = "accept"
+    )]
+    pub(super) accept: Option<PathBuf>,
+    /// Print the result as JSON.
+    #[arg(long, overrides_with = "json")]
+    pub(super) json: bool,
+}
+
+/// An `export plc-aml --apc`.
+fn apc_version() -> impl TypedValueParser<Value = ew_api::plc_exchange::ApcVersion> {
+    one_of(
+        ew_api::plc_exchange::ApcVersion::all()
+            .iter()
+            .map(|(v, text)| (PossibleValue::new(*text), *v))
+            .collect(),
+    )
+}
+
+/// The refusal of a PLC export without `--out`.
+pub(super) const PLC_NEEDS_OUT: &str = "a PLC export writes a file: give `--out <file>`";
+
+/// `ew export plc-aml`.
+#[derive(Args, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct PlcAmlCli {
+    /// The export's arguments.
+    #[command(flatten)]
+    pub(super) plc: PlcExportCli,
+}
+
+/// `ew export plc-xlsx`.
+#[derive(Args, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct PlcXlsxCli {
+    /// The export's arguments.
+    #[command(flatten)]
+    pub(super) plc: PlcExportCli,
+}
+
+/// `ew export plcopen`.
+#[derive(Args, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct PlcopenCli {
+    /// The export's arguments.
+    #[command(flatten)]
+    pub(super) plc: PlcExportCli,
+}
+
+impl PlcExportCli {
+    /// The file format of `export <word>` (`plc-aml`, `plc-xlsx`, `plcopen`) and the file it writes: `--apc` is an
+    /// option of `plc-aml` alone, and `--out` is needed.
+    pub(super) fn format_and_out(
+        &self,
+        word: &str,
+    ) -> Result<(ew_api::plc_exchange::PlcFormat, &PathBuf), clap::Error> {
+        use ew_api::plc_exchange::PlcFormat;
+        let format = match word {
+            "plc-aml" => PlcFormat::Aml(self.apc.unwrap_or_default()),
+            _ if self.apc.is_some() => {
+                return Err(usage_error(
+                    &["export", word],
+                    "`--apc` is an option of `export plc-aml`",
+                ));
+            }
+            "plc-xlsx" => PlcFormat::TiaXlsx,
+            _ => PlcFormat::Plcopen,
+        };
+        let Some(out) = &self.out else {
+            return Err(usage_error(&["export", word], PLC_NEEDS_OUT));
+        };
+        Ok((format, out))
+    }
+}
+
+/// `ew import plc-aml`.
+#[derive(Args, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct ImportPlcAmlCli {
+    /// The import's arguments.
+    #[command(flatten)]
+    pub(super) plc: PlcImportCli,
+}
+
+/// `ew import plc-xlsx`.
+#[derive(Args, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct ImportPlcXlsxCli {
+    /// The import's arguments.
+    #[command(flatten)]
+    pub(super) plc: PlcImportCli,
 }

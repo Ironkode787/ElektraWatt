@@ -5,8 +5,9 @@
 //! its doc comment. A subcommand is one structure: its arguments as clap parses them (`*Args`, `*Cli`), which its run
 //! function takes, and beside the run function its [`Leaf`]: its exit codes, the schema name of its `--json` result
 //! and the rules of its line that the tree's relations cannot say. Some structures live beside their run function
-//! (`dxf.rs`, `eplan.rs`, `symbol.rs`, the imports of `cli.rs`). A group of subcommands is an enum declared through
-//! [`group!`], which walks its variants for the check of a line and for the CLI catalogue (`catalogue.rs`).
+//! (`dxf.rs`, `eplan.rs`, `symbol.rs`, the exports of `export.rs`, `plc.rs` and `print.rs`, the imports of `cli.rs`).
+//! A group of subcommands is an enum declared through [`group!`], which walks its variants for the check of a line and
+//! for the CLI catalogue (`catalogue.rs`).
 //!
 //! The grammar (doc 17 §3.1): a valued flag takes the next word as its value even when it starts with
 //! `-`; a second `--project` is an error, `--company` and `lib search --kind` accumulate, every other flag is
@@ -21,18 +22,21 @@ use std::path::PathBuf;
 use clap::builder::{PossibleValue, PossibleValuesParser, TypedValueParser};
 use clap::error::ErrorKind;
 use clap::{ArgGroup, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
-use ew_api::BomMode;
 use ew_api::checks::CheckMode;
 use ew_api::import::migration::ReportFormat;
 use ew_api::output::print::Paper;
 use ew_api::output::{CsvOptions, LineEnd, PageSelection, Preset};
 
-use super::export::{DrillingCli, LabelsCli, PackageCli, ReworkCli};
+use super::export::{
+    BomCli, CablesCli, CsvCli, DrillingCli, DxfCli, EwzCli, LabelsCli, PackageCli, PdfCli, PngCli, ReportCli,
+    ReworkCli, SvgCli, TableCli, TerminalsCli, WiresCli,
+};
 use super::io::Io;
+use super::plc::{ImportPlcAmlCli, ImportPlcXlsxCli, PlcAmlCli, PlcXlsxCli, PlcopenCli};
+use super::print::PrintCli;
 use super::{
-    CheckFormat, ExportArgs, ExportKind, ExportPagesArgs, ImportCsvArgs, ImportPartsArgs, ImportQetArgs,
-    PageFormat, PrintVia, RecoverAction, RevisionAction, RevisionArgs, RowFormat, SqlFormat, SqlSource,
-    XLSX_NEEDS_OUT,
+    CheckFormat, ImportCsvArgs, ImportPartsArgs, ImportQetArgs, RecoverAction, RevisionAction, RevisionArgs,
+    SqlFormat, SqlSource, XLSX_NEEDS_OUT,
 };
 use crate::catalogue::{Entry, Exit};
 
@@ -1040,67 +1044,6 @@ pub(crate) enum ExportCli {
 }
 }
 
-/// `ew export plc-aml`, `plc-xlsx` and `plcopen`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct PlcExportCli {
-    /// The project directory: the positional one or `--project`.
-    #[command(flatten)]
-    pub project: ProjectArg,
-    /// The configuration project by name (default: the project's only one).
-    #[arg(long, value_name = "name", allow_hyphen_values = true, overrides_with = "config", value_parser = word)]
-    pub(super) config: Option<String>,
-    /// The AR APC version of `plc-aml`: 1.4.0 (default) or 1.2.0.
-    #[arg(long, value_name = "version", overrides_with = "apc", value_parser = apc_version())]
-    pub(super) apc: Option<ew_api::plc_exchange::ApcVersion>,
-    /// A station to export, by its tag (repeatable; default: every station of the configuration project).
-    #[arg(long, value_name = "tag", allow_hyphen_values = true, value_parser = word)]
-    pub(super) station: Vec<String>,
-    /// The language of comments (`plc-xlsx`) and of the documentation (`plcopen`), as a language tag.
-    #[arg(long, value_name = "tag", overrides_with = "lang", value_parser = word)]
-    pub(super) lang: Option<String>,
-    /// Leave person fields out; a PLC exchange file holds none either way.
-    #[arg(long, overrides_with = "omit_personal_data")]
-    pub(super) omit_personal_data: bool,
-    /// The file to write (required).
-    #[arg(long, value_name = "file", allow_hyphen_values = true, overrides_with = "out")]
-    pub(super) out: Option<PathBuf>,
-}
-
-/// `ew import plc-aml` and `plc-xlsx`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct PlcImportCli {
-    /// The exchange file: an AML file or a tag workbook.
-    #[arg(value_name = "file", value_parser = path_word)]
-    pub(super) file: PathBuf,
-    /// The project directory: the positional one or `--project`.
-    #[command(flatten)]
-    pub project: ProjectArg,
-    /// The configuration project by name (default: the project's only one).
-    #[arg(long, value_name = "name", allow_hyphen_values = true, overrides_with = "config", value_parser = word)]
-    pub(super) config: Option<String>,
-    /// The language of a tag workbook's comment column, as a language tag.
-    #[arg(long, value_name = "tag", overrides_with = "lang", value_parser = word)]
-    pub(super) lang: Option<String>,
-    /// The file is complete: a station it does not hold was removed in the PLC software.
-    #[arg(long, overrides_with = "complete")]
-    pub(super) complete: bool,
-    /// Print the preview and write nothing (the default without `--accept`).
-    #[arg(long, overrides_with = "preview", conflicts_with = "accept")]
-    pub(super) preview: bool,
-    /// Apply the import with these choices: a JSON object from a change's key or a parked object's ID to `ours`,
-    /// `theirs` or `create` (`{}` takes every default).
-    #[arg(
-        long,
-        value_name = "choices.json",
-        allow_hyphen_values = true,
-        overrides_with = "accept"
-    )]
-    pub(super) accept: Option<PathBuf>,
-    /// Print the result as JSON.
-    #[arg(long, overrides_with = "json")]
-    pub(super) json: bool,
-}
-
 /// `ew import instrument-list`.
 #[derive(Args, Clone, PartialEq, Eq, Debug)]
 pub struct InstrumentListArgs {
@@ -1148,113 +1091,6 @@ pub struct PlcStatusArgs {
     pub json: bool,
 }
 
-/// An `export plc-aml --apc`.
-fn apc_version() -> impl TypedValueParser<Value = ew_api::plc_exchange::ApcVersion> {
-    one_of(
-        ew_api::plc_exchange::ApcVersion::all()
-            .iter()
-            .map(|(v, text)| (PossibleValue::new(*text), *v))
-            .collect(),
-    )
-}
-
-/// The refusal of a PLC export without `--out`.
-pub(super) const PLC_NEEDS_OUT: &str = "a PLC export writes a file: give `--out <file>`";
-
-/// `ew export plc-aml`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct PlcAmlCli {
-    /// The export's arguments.
-    #[command(flatten)]
-    pub(super) plc: PlcExportCli,
-}
-
-/// `ew export plc-xlsx`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct PlcXlsxCli {
-    /// The export's arguments.
-    #[command(flatten)]
-    pub(super) plc: PlcExportCli,
-}
-
-/// `ew export plcopen`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct PlcopenCli {
-    /// The export's arguments.
-    #[command(flatten)]
-    pub(super) plc: PlcExportCli,
-}
-
-impl PlcExportCli {
-    /// The file format of `export <word>` (`plc-aml`, `plc-xlsx`, `plcopen`) and the file it writes: `--apc` is an
-    /// option of `plc-aml` alone, and `--out` is needed.
-    pub(super) fn format_and_out(
-        &self,
-        word: &str,
-    ) -> Result<(ew_api::plc_exchange::PlcFormat, &PathBuf), clap::Error> {
-        use ew_api::plc_exchange::PlcFormat;
-        let format = match word {
-            "plc-aml" => PlcFormat::Aml(self.apc.unwrap_or_default()),
-            _ if self.apc.is_some() => {
-                return Err(usage_error(
-                    &["export", word],
-                    "`--apc` is an option of `export plc-aml`",
-                ));
-            }
-            "plc-xlsx" => PlcFormat::TiaXlsx,
-            _ => PlcFormat::Plcopen,
-        };
-        let Some(out) = &self.out else {
-            return Err(usage_error(&["export", word], PLC_NEEDS_OUT));
-        };
-        Ok((format, out))
-    }
-}
-
-/// `ew import plc-aml`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct ImportPlcAmlCli {
-    /// The import's arguments.
-    #[command(flatten)]
-    pub(super) plc: PlcImportCli,
-}
-
-/// `ew import plc-xlsx`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct ImportPlcXlsxCli {
-    /// The import's arguments.
-    #[command(flatten)]
-    pub(super) plc: PlcImportCli,
-}
-
-/// `ew export ewz`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct EwzCli {
-    /// The project directory: the positional one or `--project`.
-    #[command(flatten)]
-    pub project: ProjectArg,
-    /// The .ewz file to write (required).
-    #[arg(
-        long,
-        value_name = "file.ewz",
-        allow_hyphen_values = true,
-        overrides_with = "out"
-    )]
-    pub(super) out: Option<PathBuf>,
-    /// Print the result as JSON.
-    #[arg(long, overrides_with = "json")]
-    pub(super) json: bool,
-}
-
-impl EwzCli {
-    /// The `.ewz` file to write: `--out` is needed.
-    pub(super) fn file(&self) -> Result<&PathBuf, clap::Error> {
-        self.out
-            .as_ref()
-            .ok_or_else(|| usage_error(&["export", "ewz"], EWZ_NEEDS_OUT))
-    }
-}
-
 /// `ew extract`.
 #[derive(Args, Clone, PartialEq, Eq, Debug)]
 pub struct ExtractArgs {
@@ -1267,640 +1103,6 @@ pub struct ExtractArgs {
     /// Print the result as JSON.
     #[arg(long, overrides_with = "json")]
     pub json: bool,
-}
-
-/// `ew export cables`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct CablesCli {
-    /// The export's arguments.
-    #[command(flatten)]
-    pub(super) rows: RowsCli,
-}
-
-/// `ew export wires`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct WiresCli {
-    /// The export's arguments.
-    #[command(flatten)]
-    pub(super) rows: RowsCli,
-}
-
-impl RowsCli {
-    /// The row export `export <what>` of `kind` (`cables`, `wires`).
-    pub(super) fn export(&self, what: &str, kind: ExportKind) -> Result<ExportArgs, clap::Error> {
-        csv_only(what, self.format)?;
-        let format = rows_format(&["export", what], self.format, &self.csv, self.out.as_ref())?;
-        Ok(ExportArgs {
-            kind,
-            block: self.block.clone(),
-            project: self.project.0.clone(),
-            out: self.out.clone(),
-            json: self.json,
-            format,
-        })
-    }
-}
-
-/// `ew export cables|wires`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct RowsCli {
-    /// The project directory: the positional one or `--project`.
-    #[command(flatten)]
-    pub project: ProjectArg,
-    /// The report block, by its ID or its first folio.
-    #[arg(
-        long,
-        value_name = "block",
-        allow_hyphen_values = true,
-        overrides_with = "block"
-    )]
-    pub(super) block: Option<String>,
-    /// The format: csv (default) or xlsx (with `--out`).
-    #[arg(long, value_name = "format", allow_hyphen_values = true, overrides_with = "format", value_parser = row_format())]
-    pub(super) format: Option<ReportPages>,
-    /// The CSV options.
-    #[command(flatten)]
-    pub(super) csv: CsvCli,
-    /// The output file (default: stdout).
-    #[arg(long, value_name = "file", allow_hyphen_values = true, overrides_with = "out")]
-    pub(super) out: Option<PathBuf>,
-    /// Print the result as JSON.
-    #[arg(long, overrides_with = "json")]
-    pub(super) json: bool,
-}
-
-/// `ew export bom`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct BomCli {
-    /// The project directory: the positional one or `--project`.
-    #[command(flatten)]
-    pub project: ProjectArg,
-    /// The report block, by its ID or its first folio.
-    #[arg(
-        long,
-        value_name = "block",
-        allow_hyphen_values = true,
-        overrides_with = "block"
-    )]
-    pub(super) block: Option<String>,
-    /// Every component part, or the configured products' rows in place of the parts they cover.
-    #[arg(
-        long,
-        value_name = "mode",
-        allow_hyphen_values = true,
-        overrides_with = "mode",
-        default_value = "parts"
-    )]
-    pub(super) mode: BomArg,
-    /// The format: csv (default) or xlsx (with `--out`).
-    #[arg(long, value_name = "format", allow_hyphen_values = true, overrides_with = "format", value_parser = row_format())]
-    pub(super) format: Option<ReportPages>,
-    /// The CSV options.
-    #[command(flatten)]
-    pub(super) csv: CsvCli,
-    /// The output file (default: stdout).
-    #[arg(long, value_name = "file", allow_hyphen_values = true, overrides_with = "out")]
-    pub(super) out: Option<PathBuf>,
-    /// Print the result as JSON.
-    #[arg(long, overrides_with = "json")]
-    pub(super) json: bool,
-}
-
-impl BomCli {
-    /// The row export `export bom` in its mode.
-    pub(super) fn export(&self) -> Result<ExportArgs, clap::Error> {
-        csv_only("bom", self.format)?;
-        let format = rows_format(&["export", "bom"], self.format, &self.csv, self.out.as_ref())?;
-        let mode = match self.mode {
-            BomArg::Parts => BomMode::Component,
-            BomArg::Assembly => BomMode::Assembly,
-        };
-        Ok(ExportArgs {
-            kind: ExportKind::Bom(mode),
-            block: self.block.clone(),
-            project: self.project.0.clone(),
-            out: self.out.clone(),
-            json: self.json,
-            format,
-        })
-    }
-}
-
-/// The mode of `ew export bom --mode`.
-#[derive(ValueEnum, Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum BomArg {
-    /// Every component part.
-    #[value(alias = "component")]
-    Parts,
-    /// The configured products' rows in place of the parts they cover.
-    Assembly,
-}
-
-/// `ew export terminals`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct TerminalsCli {
-    /// The project directory: the positional one or `--project`.
-    #[command(flatten)]
-    pub project: ProjectArg,
-    /// The report block, by its ID or its first folio (default: every terminal diagram block).
-    #[arg(
-        long,
-        value_name = "block",
-        allow_hyphen_values = true,
-        overrides_with = "block"
-    )]
-    pub(super) block: Option<String>,
-    /// One strip, by its tag (`-X1031`).
-    #[arg(
-        long,
-        value_name = "tag",
-        allow_hyphen_values = true,
-        overrides_with = "strip"
-    )]
-    pub(super) strip: Option<String>,
-    /// The format: csv (default) or xlsx (with `--out`).
-    #[arg(long, value_name = "format", allow_hyphen_values = true, overrides_with = "format", value_parser = row_format())]
-    pub(super) format: Option<ReportPages>,
-    /// The CSV options.
-    #[command(flatten)]
-    pub(super) csv: CsvCli,
-    /// The output file (default: stdout).
-    #[arg(long, value_name = "file", allow_hyphen_values = true, overrides_with = "out")]
-    pub(super) out: Option<PathBuf>,
-    /// Print the result as JSON.
-    #[arg(long, overrides_with = "json")]
-    pub(super) json: bool,
-}
-
-impl TerminalsCli {
-    /// The row export `export terminals` of one strip or every strip.
-    pub(super) fn export(&self) -> Result<ExportArgs, clap::Error> {
-        csv_only("terminals", self.format)?;
-        let format = rows_format(
-            &["export", "terminals"],
-            self.format,
-            &self.csv,
-            self.out.as_ref(),
-        )?;
-        Ok(ExportArgs {
-            kind: ExportKind::Terminals(self.strip.clone()),
-            block: self.block.clone(),
-            project: self.project.0.clone(),
-            out: self.out.clone(),
-            json: self.json,
-            format,
-        })
-    }
-}
-
-/// `ew export report`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-// The group allows both so that `ReportCli::export` refuses the pair in its own words.
-#[command(group(ArgGroup::new("rows").args(["block", "kind"]).required(true).multiple(true)))]
-pub(crate) struct ReportCli {
-    /// The project directory: the positional one or `--project`.
-    #[command(flatten)]
-    pub project: ProjectArg,
-    /// The report block, by its ID or its first folio.
-    #[arg(
-        long,
-        value_name = "block",
-        allow_hyphen_values = true,
-        overrides_with = "block"
-    )]
-    pub(super) block: Option<String>,
-    /// A report kind: its whole-project rows (CSV or XLSX, no block).
-    #[arg(
-        long,
-        value_name = "kind",
-        allow_hyphen_values = true,
-        overrides_with = "kind"
-    )]
-    pub(super) kind: Option<String>,
-    /// The format: csv (default), xlsx (with `--out`) or pdf (a block's pages, with `--out`).
-    #[arg(long, value_name = "format", allow_hyphen_values = true, overrides_with = "format", value_parser = report_format())]
-    pub(super) format: Option<ReportPages>,
-    /// The CSV options.
-    #[command(flatten)]
-    pub(super) csv: CsvCli,
-    /// The output file (default: stdout).
-    #[arg(
-        long,
-        value_name = "file",
-        allow_hyphen_values = true,
-        overrides_with = "out",
-        required_if_eq("format", "pdf")
-    )]
-    pub(super) out: Option<PathBuf>,
-    /// Print the result as JSON.
-    #[arg(long, overrides_with = "json")]
-    pub(super) json: bool,
-}
-
-impl ReportCli {
-    /// The rows of a block, its pages (`--format pdf`), or the whole-project rows of a report kind: a kind takes
-    /// neither a block nor pages, refused in the report layer's words, the pair first.
-    pub(super) fn export(&self) -> Result<ExportArgs, clap::Error> {
-        let pdf = self.format == Some(ReportPages::Pdf);
-        let kind = match &self.kind {
-            Some(name) => {
-                if self.block.is_some() {
-                    return Err(usage_error(
-                        &["export", "report"],
-                        ew_api::output::RowsError::KindAndBlock,
-                    ));
-                }
-                if pdf {
-                    return Err(usage_error(
-                        &["export", "report"],
-                        ew_api::output::RowsError::KindPages,
-                    ));
-                }
-                ExportKind::ReportKind(name.clone())
-            }
-            None => ExportKind::Report { pdf },
-        };
-        let format = rows_format(&["export", "report"], self.format, &self.csv, self.out.as_ref())?;
-        Ok(ExportArgs {
-            kind,
-            block: self.block.clone(),
-            project: self.project.0.clone(),
-            out: self.out.clone(),
-            json: self.json,
-            format,
-        })
-    }
-}
-
-/// `ew export table`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct TableCli {
-    /// The navigator.
-    #[arg(value_name = "navigator", value_parser = word)]
-    pub(super) navigator: String,
-    /// The project directory: the positional one or `--project`.
-    #[command(flatten)]
-    pub project: ProjectArg,
-    /// One strip of `export table strips`, by its tag (`-X1031`).
-    #[arg(
-        long,
-        value_name = "tag",
-        allow_hyphen_values = true,
-        overrides_with = "strip"
-    )]
-    pub(super) strip: Option<String>,
-    /// The format: csv (default) or xlsx (with `--out`).
-    #[arg(long, value_name = "format", allow_hyphen_values = true, overrides_with = "format", value_parser = table_format())]
-    pub(super) format: Option<ReportPages>,
-    /// The CSV options.
-    #[command(flatten)]
-    pub(super) csv: CsvCli,
-    /// The output file (default: stdout).
-    #[arg(long, value_name = "file", allow_hyphen_values = true, overrides_with = "out")]
-    pub(super) out: Option<PathBuf>,
-    /// Print the result as JSON.
-    #[arg(long, overrides_with = "json")]
-    pub(super) json: bool,
-}
-
-impl TableCli {
-    /// How the table is written: the navigator and the strip are refused first, in the round trip's words.
-    pub(super) fn row_format(&self) -> Result<RowFormat, clap::Error> {
-        let path = &["export", "table"];
-        if ew_api::output::NavKind::from_word(&self.navigator)
-            .is_none_or(|k| !ew_api::output::TABLE_NAVIGATORS.contains(&k))
-        {
-            return Err(usage_error(
-                path,
-                ew_api::output::TableError::UnknownNavigator(self.navigator.clone()),
-            ));
-        }
-        if self.strip.is_some() && self.navigator != "strips" {
-            return Err(usage_error(path, ew_api::output::TableError::StripElsewhere));
-        }
-        rows_format(path, self.format, &self.csv, self.out.as_ref())
-    }
-}
-
-/// What `ew export report --format` writes.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum ReportPages {
-    /// Rows as CSV.
-    Csv,
-    /// Rows as an XLSX workbook.
-    Xlsx,
-    /// A block's pages as PDF.
-    Pdf,
-}
-
-/// The CSV options of a row export and of `sql`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct CsvCli {
-    /// The CSV preset: ew (the default), excel-nl, excel-en or rfc4180.
-    #[arg(long, value_name = "preset", allow_hyphen_values = true, overrides_with = "preset", value_parser = preset())]
-    pub(super) preset: Option<Preset>,
-    /// A UTF-8 byte-order mark: on or off (default: the preset's).
-    #[arg(long, value_name = "on|off", allow_hyphen_values = true, overrides_with = "bom", value_parser = bom())]
-    pub(super) bom: Option<bool>,
-    /// The line end: crlf or lf (default: the preset's).
-    #[arg(long, value_name = "crlf|lf", allow_hyphen_values = true, overrides_with = "line_end", value_parser = line_end())]
-    pub(super) line_end: Option<LineEnd>,
-}
-
-impl CsvCli {
-    /// The options, or the refusal of a CSV option given with another format (`format`: its name).
-    pub(super) fn options(&self, path: &[&str], format: &str) -> Result<CsvOptions, clap::Error> {
-        if format != "csv" {
-            let given = [
-                ("preset", self.preset.is_some()),
-                ("bom", self.bom.is_some()),
-                ("line-end", self.line_end.is_some()),
-            ];
-            if let Some((flag, _)) = given.into_iter().find(|(_, g)| *g) {
-                return Err(usage_error(
-                    path,
-                    format!("`--{flag}` applies to CSV only; drop it, or give `--format csv`"),
-                ));
-            }
-        }
-        Ok(CsvOptions {
-            preset: self.preset.unwrap_or(Preset::Ew),
-            bom: self.bom,
-            line_end: self.line_end,
-        })
-    }
-}
-
-/// The format of a row export: `xlsx` takes no CSV option and needs `--out`; `pdf` takes no CSV option.
-fn rows_format(
-    path: &[&str],
-    format: Option<ReportPages>,
-    csv: &CsvCli,
-    out: Option<&PathBuf>,
-) -> Result<RowFormat, clap::Error> {
-    match format {
-        Some(ReportPages::Xlsx) => {
-            csv.options(path, "xlsx")?;
-            if out.is_none() {
-                return Err(usage_error(path, XLSX_NEEDS_OUT));
-            }
-            Ok(RowFormat::Xlsx)
-        }
-        Some(ReportPages::Pdf) => {
-            csv.options(path, "pdf")?;
-            Ok(RowFormat::default())
-        }
-        Some(ReportPages::Csv) | None => Ok(RowFormat::Csv(csv.options(path, "csv")?)),
-    }
-}
-
-/// `ew export dxf`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct DxfCli {
-    /// The pages, as for `export svg`.
-    #[command(flatten)]
-    pub(super) pages: PagesCli,
-    /// Name the DXF layer of a class (frame, symbols, wires, texts, graphics, tables, underlay): `wires=WIRING`
-    /// (repeatable; default `EW-FRAME`, `EW-SYMBOLS`, `EW-WIRES`, `EW-TEXTS`, `EW-GRAPHICS`, `EW-TABLES`,
-    /// `EW-UNDERLAY`).
-    #[arg(long, value_name = "class=name", allow_hyphen_values = true, value_parser = dxf_layer)]
-    pub(super) layer: Vec<(String, String)>,
-    /// Let the hyperlinks of the cross-references name the pages' `.dwg` files, for a set a converter turns into DWG
-    /// (default: their `.dxf` files).
-    #[arg(long)]
-    pub(super) dwg_links: bool,
-}
-
-impl DxfCli {
-    /// The page export `export dxf` with its layer names and links.
-    pub(super) fn export(&self) -> Result<ExportPagesArgs, clap::Error> {
-        let mut a = self.pages.export(PageFormat::Dxf)?;
-        for (class, name) in &self.layer {
-            a.dxf_layers
-                .set(class, name)
-                .map_err(|e| usage_error(&["export", "dxf"], e))?;
-        }
-        a.dxf_dwg_links = self.dwg_links;
-        Ok(a)
-    }
-}
-
-/// `ew export pdf`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct PdfCli {
-    /// The export's arguments.
-    #[command(flatten)]
-    pub(super) pages: PagesCli,
-}
-
-/// `ew export svg`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct SvgCli {
-    /// The export's arguments.
-    #[command(flatten)]
-    pub(super) pages: PagesCli,
-}
-
-impl PagesCli {
-    /// The page export in `format` (`export pdf|svg|dxf`): the flags not built yet are refused, and the selection is
-    /// `--pages` or `--sections`.
-    pub(super) fn export(&self, format: PageFormat) -> Result<ExportPagesArgs, clap::Error> {
-        let path: &[&str] = match format {
-            PageFormat::Pdf => &["export", "pdf"],
-            PageFormat::Svg | PageFormat::Png => &["export", "svg"],
-            PageFormat::Dxf => &["export", "dxf"],
-        };
-        not_built(path, self.lang.is_some(), self.omit_personal_data)?;
-        Ok(ExportPagesArgs {
-            format,
-            project: self.project.0.clone(),
-            out: self.out.clone(),
-            pages: selection(path, self.pages.clone(), self.sections.clone())?,
-            threads: self.threads,
-            dpi: ew_api::output::DEFAULT_DPI,
-            dxf_layers: ew_api::output::DxfLayers::default(),
-            dxf_dwg_links: false,
-            underlays: self.underlays,
-            json: self.json,
-        })
-    }
-}
-
-/// `ew export pdf|svg`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct PagesCli {
-    /// The project directory: the positional one or `--project`.
-    #[command(flatten)]
-    pub project: ProjectArg,
-    /// The PDF file, or the directory of the SVG files.
-    #[arg(long, value_name = "path", allow_hyphen_values = true, overrides_with = "out")]
-    pub(super) out: PathBuf,
-    /// The folio labels and ranges, in page order (`101-106,901`; default: every page).
-    #[arg(long, value_name = "folios", allow_hyphen_values = true, overrides_with = "pages", value_parser = pages)]
-    pub(super) pages: Option<PageSelection>,
-    /// The section numbers, each section's pages with its divider (`1,2`; instead of `--pages`).
-    #[arg(long, value_name = "numbers", allow_hyphen_values = true, overrides_with = "sections", value_parser = sections)]
-    pub(super) sections: Option<PageSelection>,
-    /// The threads of the page phase (1 to 256; default: the machine's parallelism).
-    #[arg(long, value_name = "n", allow_hyphen_values = true, overrides_with = "threads", value_parser = threads())]
-    pub(super) threads: Option<usize>,
-    /// Print the pages' underlays under them (a PDF page or a DXF drawing placed for redrawing; not printed by
-    /// default).
-    #[arg(long, overrides_with = "underlays")]
-    pub(super) underlays: bool,
-    /// Print the result as JSON.
-    #[arg(long, overrides_with = "json")]
-    pub(super) json: bool,
-    /// Not built yet: refused.
-    #[arg(long, hide = true, num_args = 0..=1, overrides_with = "lang")]
-    pub(super) lang: Option<Option<String>>,
-    /// Not built yet: refused.
-    #[arg(long, hide = true, overrides_with = "omit_personal_data")]
-    pub(super) omit_personal_data: bool,
-}
-
-/// `ew print`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct PrintCli {
-    /// The project directory: the positional one or `--project`.
-    #[command(flatten)]
-    pub project: ProjectArg,
-    /// The folio labels and ranges, in page order (`101-106,901`; default: every page).
-    #[arg(long, value_name = "folios", allow_hyphen_values = true, overrides_with = "pages", value_parser = pages)]
-    pub(super) pages: Option<PageSelection>,
-    /// The section numbers, each section's pages with its divider (`1,2`; instead of `--pages`).
-    #[arg(long, value_name = "numbers", allow_hyphen_values = true, overrides_with = "sections", value_parser = sections)]
-    pub(super) sections: Option<PageSelection>,
-    /// The paper (sheet, A5, A4, A3, A2, A1, A0, Letter, Legal, Tabloid; default: each page's sheet).
-    #[arg(long, value_name = "size", allow_hyphen_values = true, overrides_with = "paper", value_parser = paper)]
-    pub(super) paper: Option<Paper>,
-    /// Scale each page to the whole paper, up or down, and stamp a scaled page.
-    #[arg(long, overrides_with = "fit")]
-    pub(super) fit: bool,
-    /// Print in black and grey.
-    #[arg(long, overrides_with = "mono")]
-    pub(super) mono: bool,
-    /// The printer (with `--via lp` or `--via windows`; default: `lp`'s default printer, or the one chosen in the
-    /// Windows print dialog).
-    #[arg(
-        long,
-        value_name = "name",
-        allow_hyphen_values = true,
-        overrides_with = "printer",
-        conflicts_with = "out"
-    )]
-    pub(super) printer: Option<String>,
-    /// How the set reaches the printer (default: `lp` on Linux, `windows` on Windows, else `viewer`).
-    #[arg(
-        long,
-        value_name = "adapter",
-        allow_hyphen_values = true,
-        overrides_with = "via",
-        conflicts_with = "out"
-    )]
-    pub(super) via: Option<ViaArg>,
-    /// Write the print set to this PDF file instead of printing it.
-    #[arg(long, value_name = "file", allow_hyphen_values = true, overrides_with = "out")]
-    pub(super) out: Option<PathBuf>,
-    /// Print the result as JSON.
-    #[arg(long, overrides_with = "json")]
-    pub(super) json: bool,
-}
-
-impl PrintCli {
-    /// The page selection: `--pages` or `--sections`, not both; neither is every page.
-    pub(super) fn selection(&self) -> Result<PageSelection, clap::Error> {
-        selection(&["print"], self.pages.clone(), self.sections.clone())
-    }
-
-    /// The adapter, its platform default resolved: `windows` prints on Windows only, and the viewer takes no
-    /// `--printer`.
-    pub(super) fn adapter(&self) -> Result<PrintVia, clap::Error> {
-        let via = match self.via {
-            Some(ViaArg::Lp) => PrintVia::Lp,
-            Some(ViaArg::Viewer) => PrintVia::Viewer,
-            #[cfg(windows)]
-            Some(ViaArg::Windows) | None => PrintVia::Windows,
-            #[cfg(not(windows))]
-            Some(ViaArg::Windows) => {
-                return Err(usage_error(&["print"], "`--via windows` prints on Windows only"));
-            }
-            #[cfg(not(windows))]
-            None if cfg!(target_os = "linux") => PrintVia::Lp,
-            #[cfg(not(windows))]
-            None => PrintVia::Viewer,
-        };
-        if via == PrintVia::Viewer && self.printer.is_some() {
-            return Err(usage_error(&["print"], ew_print::PrintError::PrinterWithViewer));
-        }
-        Ok(via)
-    }
-}
-
-/// The adapter of `ew print --via`.
-#[derive(ValueEnum, Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum ViaArg {
-    /// The CUPS command `lp`.
-    Lp,
-    /// The default PDF application.
-    Viewer,
-    /// The Windows print dialog, or the printer `--printer` names (Windows only).
-    Windows,
-}
-
-/// `ew export png`.
-#[derive(Args, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct PngCli {
-    /// The project directory: the positional one or `--project`.
-    #[command(flatten)]
-    pub project: ProjectArg,
-    /// The directory of the PNG files.
-    #[arg(long, value_name = "dir", allow_hyphen_values = true, overrides_with = "out")]
-    pub(super) out: PathBuf,
-    /// The folio labels and ranges, in page order (`101-106,901`; default: every page).
-    #[arg(long, value_name = "folios", allow_hyphen_values = true, overrides_with = "pages", value_parser = pages)]
-    pub(super) pages: Option<PageSelection>,
-    /// The section numbers, each section's pages with its divider (`1,2`; instead of `--pages`).
-    #[arg(long, value_name = "numbers", allow_hyphen_values = true, overrides_with = "sections", value_parser = sections)]
-    pub(super) sections: Option<PageSelection>,
-    /// The resolution (72 to 600).
-    #[arg(long, value_name = "n", allow_hyphen_values = true, overrides_with = "dpi", value_parser = dpi(), default_value_t = ew_api::output::DEFAULT_DPI)]
-    pub(super) dpi: u32,
-    /// The threads of the page phase (1 to 256; default: the machine's parallelism).
-    #[arg(long, value_name = "n", allow_hyphen_values = true, overrides_with = "threads", value_parser = threads())]
-    pub(super) threads: Option<usize>,
-    /// Print the pages' underlays under them (a PDF page or a DXF drawing placed for redrawing; not printed by
-    /// default).
-    #[arg(long, overrides_with = "underlays")]
-    pub(super) underlays: bool,
-    /// Print the result as JSON.
-    #[arg(long, overrides_with = "json")]
-    pub(super) json: bool,
-    /// Not built yet: refused.
-    #[arg(long, hide = true, num_args = 0..=1, overrides_with = "lang")]
-    pub(super) lang: Option<Option<String>>,
-    /// Not built yet: refused.
-    #[arg(long, hide = true, overrides_with = "omit_personal_data")]
-    pub(super) omit_personal_data: bool,
-}
-
-impl PngCli {
-    /// The page export `export png` at its resolution.
-    pub(super) fn export(&self) -> Result<ExportPagesArgs, clap::Error> {
-        not_built(&["export", "png"], self.lang.is_some(), self.omit_personal_data)?;
-        Ok(ExportPagesArgs {
-            format: PageFormat::Png,
-            project: self.project.0.clone(),
-            out: self.out.clone(),
-            pages: selection(&["export", "png"], self.pages.clone(), self.sections.clone())?,
-            threads: self.threads,
-            dpi: self.dpi,
-            dxf_layers: ew_api::output::DxfLayers::default(),
-            dxf_dwg_links: false,
-            underlays: self.underlays,
-            json: self.json,
-        })
-    }
 }
 
 /// `ew render`.
@@ -2769,7 +1971,7 @@ pub(super) fn report(v: &str) -> Result<ReportFormat, String> {
 }
 
 /// A `--dpi` value: 72 to 600.
-fn dpi() -> impl TypedValueParser<Value = u32> {
+pub(super) fn dpi() -> impl TypedValueParser<Value = u32> {
     let (lo, hi) = (
         *ew_api::output::DPI_RANGE.start(),
         *ew_api::output::DPI_RANGE.end(),
@@ -2778,27 +1980,27 @@ fn dpi() -> impl TypedValueParser<Value = u32> {
 }
 
 /// A `--threads` value: 1 to 256.
-fn threads() -> impl TypedValueParser<Value = usize> {
+pub(super) fn threads() -> impl TypedValueParser<Value = usize> {
     clap::builder::RangedU64ValueParser::<usize>::new().range(1..=256)
 }
 
 /// A `--pages` selection.
-fn pages(v: &str) -> Result<PageSelection, String> {
+pub(super) fn pages(v: &str) -> Result<PageSelection, String> {
     PageSelection::parse(v).map_err(|e| e.to_string())
 }
 
 /// A `--sections` selection.
-fn sections(v: &str) -> Result<PageSelection, String> {
+pub(super) fn sections(v: &str) -> Result<PageSelection, String> {
     PageSelection::parse_sections(v).map_err(|e| e.to_string())
 }
 
 /// A `--paper` name.
-fn paper(v: &str) -> Result<Paper, String> {
+pub(super) fn paper(v: &str) -> Result<Paper, String> {
     Paper::parse(v).map_err(|e| e.to_string())
 }
 
 /// The selection of `--pages` or `--sections`: both together is a usage error, neither is every page.
-fn selection(
+pub(super) fn selection(
     path: &[&str],
     pages: Option<PageSelection>,
     sections: Option<PageSelection>,
@@ -2828,7 +2030,7 @@ fn sql_word(v: &str) -> Result<String, String> {
 /// A positional that takes hyphen values (`query`, `lib search`, `lib create`, `lib import parts`): a word starting
 /// with one `-` is a value (a bare tag `-X1031:5`, or `-` for a query without a key), but one starting with `--` is a
 /// mistyped option, as the old parser refused it.
-fn word(v: &str) -> Result<String, String> {
+pub(super) fn word(v: &str) -> Result<String, String> {
     if v.starts_with("--") {
         Err(format!("unknown option `{v}`"))
     } else {
@@ -2837,7 +2039,7 @@ fn word(v: &str) -> Result<String, String> {
 }
 
 /// [`word`] for a path positional.
-fn path_word(v: &str) -> Result<PathBuf, String> {
+pub(super) fn path_word(v: &str) -> Result<PathBuf, String> {
     word(v).map(PathBuf::from)
 }
 
@@ -2850,9 +2052,20 @@ fn sql_format() -> impl TypedValueParser<Value = SqlFormat> {
     ])
 }
 
+/// What `ew export report --format` writes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ReportPages {
+    /// Rows as CSV.
+    Csv,
+    /// Rows as an XLSX workbook.
+    Xlsx,
+    /// A block's pages as PDF.
+    Pdf,
+}
+
 /// The `--format` of a row export (`export cables|bom|wires|terminals`): CSV or XLSX; `pdf`, which the list of names
 /// leaves out, is refused by the row export with the subject's words ([`csv_only`]).
-fn row_format() -> impl TypedValueParser<Value = ReportPages> {
+pub(super) fn row_format() -> impl TypedValueParser<Value = ReportPages> {
     one_of(vec![
         ("csv".into(), ReportPages::Csv),
         ("xlsx".into(), ReportPages::Xlsx),
@@ -2880,17 +2093,17 @@ fn import_preset() -> impl TypedValueParser<Value = Preset> {
 }
 
 /// A `--preset`.
-fn preset() -> impl TypedValueParser<Value = Preset> {
+pub(super) fn preset() -> impl TypedValueParser<Value = Preset> {
     one_of(Preset::ALL.iter().map(|p| (p.name().into(), *p)).collect())
 }
 
 /// A `--bom`.
-fn bom() -> impl TypedValueParser<Value = bool> {
+pub(super) fn bom() -> impl TypedValueParser<Value = bool> {
     one_of(vec![("on".into(), true), ("off".into(), false)])
 }
 
 /// A `--line-end`.
-fn line_end() -> impl TypedValueParser<Value = LineEnd> {
+pub(super) fn line_end() -> impl TypedValueParser<Value = LineEnd> {
     one_of(
         [LineEnd::Crlf, LineEnd::Lf]
             .map(|l| (l.name().into(), l))
@@ -2899,7 +2112,7 @@ fn line_end() -> impl TypedValueParser<Value = LineEnd> {
 }
 
 /// A row export's `--format pdf`: the row exports write rows, and the refusal points to the report PDF.
-fn csv_only(what: &str, format: Option<ReportPages>) -> Result<(), clap::Error> {
+pub(super) fn csv_only(what: &str, format: Option<ReportPages>) -> Result<(), clap::Error> {
     match format {
         Some(ReportPages::Pdf) => Err(usage_error(
             &["export", what],
@@ -2912,7 +2125,7 @@ fn csv_only(what: &str, format: Option<ReportPages>) -> Result<(), clap::Error> 
 }
 
 /// The `--format` of `export report`.
-fn report_format() -> impl TypedValueParser<Value = ReportPages> {
+pub(super) fn report_format() -> impl TypedValueParser<Value = ReportPages> {
     one_of(vec![
         ("csv".into(), ReportPages::Csv),
         ("xlsx".into(), ReportPages::Xlsx),
@@ -2962,7 +2175,7 @@ fn json_alias(path: &[&str], json: bool, format: Option<&str>) -> Result<(), cla
 }
 
 /// The refused flags of `export pdf|svg|png`: accepted by the grammar, refused as not built.
-fn not_built(path: &[&str], lang: bool, omit_personal_data: bool) -> Result<(), clap::Error> {
+pub(super) fn not_built(path: &[&str], lang: bool, omit_personal_data: bool) -> Result<(), clap::Error> {
     match (lang, omit_personal_data) {
         (true, _) => Err(usage_error(path, "`--lang` is not built yet")),
         (_, true) => Err(usage_error(path, "`--omit-personal-data` is not built yet")),
@@ -2991,7 +2204,7 @@ fn counted_project(
 pub(super) const EWZ_NEEDS_OUT: &str = "`ew export ewz` writes a file: give `--out <file.ewz>`";
 
 /// A `--layer <class>=<name>` of `export dxf`, checked against the layer classes.
-fn dxf_layer(s: &str) -> Result<(String, String), String> {
+pub(super) fn dxf_layer(s: &str) -> Result<(String, String), String> {
     let (class, name) = s
         .split_once('=')
         .ok_or_else(|| format!("`{s}` is no `<class>=<name>`"))?;

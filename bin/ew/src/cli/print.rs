@@ -3,6 +3,9 @@
 
 //! `ew print`: the pages to a printer or a spool file.
 
+use clap::{Args, ValueEnum};
+use ew_api::output::print::Paper;
+
 use super::*;
 
 impl Leaf for PrintCli {
@@ -162,4 +165,93 @@ pub(super) fn spooled_line(pages: usize, printer: Option<&str>, adapter: &str) -
         "the Windows print spooler"
     };
     format!("{pages} pages sent to {to} through {through}")
+}
+
+/// `ew print`.
+#[derive(Args, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct PrintCli {
+    /// The project directory: the positional one or `--project`.
+    #[command(flatten)]
+    pub project: ProjectArg,
+    /// The folio labels and ranges, in page order (`101-106,901`; default: every page).
+    #[arg(long, value_name = "folios", allow_hyphen_values = true, overrides_with = "pages", value_parser = pages)]
+    pub(super) pages: Option<PageSelection>,
+    /// The section numbers, each section's pages with its divider (`1,2`; instead of `--pages`).
+    #[arg(long, value_name = "numbers", allow_hyphen_values = true, overrides_with = "sections", value_parser = sections)]
+    pub(super) sections: Option<PageSelection>,
+    /// The paper (sheet, A5, A4, A3, A2, A1, A0, Letter, Legal, Tabloid; default: each page's sheet).
+    #[arg(long, value_name = "size", allow_hyphen_values = true, overrides_with = "paper", value_parser = paper)]
+    pub(super) paper: Option<Paper>,
+    /// Scale each page to the whole paper, up or down, and stamp a scaled page.
+    #[arg(long, overrides_with = "fit")]
+    pub(super) fit: bool,
+    /// Print in black and grey.
+    #[arg(long, overrides_with = "mono")]
+    pub(super) mono: bool,
+    /// The printer (with `--via lp` or `--via windows`; default: `lp`'s default printer, or the one chosen in the
+    /// Windows print dialog).
+    #[arg(
+        long,
+        value_name = "name",
+        allow_hyphen_values = true,
+        overrides_with = "printer",
+        conflicts_with = "out"
+    )]
+    pub(super) printer: Option<String>,
+    /// How the set reaches the printer (default: `lp` on Linux, `windows` on Windows, else `viewer`).
+    #[arg(
+        long,
+        value_name = "adapter",
+        allow_hyphen_values = true,
+        overrides_with = "via",
+        conflicts_with = "out"
+    )]
+    pub(super) via: Option<ViaArg>,
+    /// Write the print set to this PDF file instead of printing it.
+    #[arg(long, value_name = "file", allow_hyphen_values = true, overrides_with = "out")]
+    pub(super) out: Option<PathBuf>,
+    /// Print the result as JSON.
+    #[arg(long, overrides_with = "json")]
+    pub(super) json: bool,
+}
+
+impl PrintCli {
+    /// The page selection: `--pages` or `--sections`, not both; neither is every page.
+    pub(super) fn selection(&self) -> Result<PageSelection, clap::Error> {
+        selection(&["print"], self.pages.clone(), self.sections.clone())
+    }
+
+    /// The adapter, its platform default resolved: `windows` prints on Windows only, and the viewer takes no
+    /// `--printer`.
+    pub(super) fn adapter(&self) -> Result<PrintVia, clap::Error> {
+        let via = match self.via {
+            Some(ViaArg::Lp) => PrintVia::Lp,
+            Some(ViaArg::Viewer) => PrintVia::Viewer,
+            #[cfg(windows)]
+            Some(ViaArg::Windows) | None => PrintVia::Windows,
+            #[cfg(not(windows))]
+            Some(ViaArg::Windows) => {
+                return Err(usage_error(&["print"], "`--via windows` prints on Windows only"));
+            }
+            #[cfg(not(windows))]
+            None if cfg!(target_os = "linux") => PrintVia::Lp,
+            #[cfg(not(windows))]
+            None => PrintVia::Viewer,
+        };
+        if via == PrintVia::Viewer && self.printer.is_some() {
+            return Err(usage_error(&["print"], ew_print::PrintError::PrinterWithViewer));
+        }
+        Ok(via)
+    }
+}
+
+/// The adapter of `ew print --via`.
+#[derive(ValueEnum, Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ViaArg {
+    /// The CUPS command `lp`.
+    Lp,
+    /// The default PDF application.
+    Viewer,
+    /// The Windows print dialog, or the printer `--printer` names (Windows only).
+    Windows,
 }
