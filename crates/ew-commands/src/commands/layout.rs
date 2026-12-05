@@ -1857,10 +1857,12 @@ pub(crate) fn follow_device_parts(
     let qb = Q::new(&base_model);
     let now_model = tx.planning_model()?.clone();
     let qn = Q::new(&now_model);
+    // A placement without a part of its own realises the device's primary part: none for a strip, which stands on its
+    // rail by its terminals whatever part uses it is given.
     let mount = |q: &Q, d: &Device, part: Option<&PartRef>| -> Option<MountKind> {
         let copy = part
             .map(|r| r.copy)
-            .or_else(|| d.parts.first().map(|u| u.part.copy))?;
+            .or_else(|| ew_derive::layout::primary_part(q, d).map(|p| p.copy))?;
         q.parts().get(copy)?.item.mech.as_ref()?.mount_kind.clone()
     };
     let known = |q: &Q, p: Id<Placement>| {

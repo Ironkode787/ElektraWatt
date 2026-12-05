@@ -23,7 +23,6 @@ use crate::Session;
 use crate::output::fields::{Category, EditRoute, FieldType};
 use crate::part_editor::tech_text;
 
-/// The part use of `device` whose part has variants (its first), with its index and the part copy.
 /// The gland of the cable `d` where it leaves a cabinet (the first cabinet by space order); `None` for a device that
 /// is no cable leaving one.
 pub(crate) fn cable_gland(q: &Q, d: Id<Device>) -> Option<ew_derive::layout::CableGland> {

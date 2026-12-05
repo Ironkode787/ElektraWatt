@@ -771,8 +771,6 @@ fn a_legend_counts_the_accessories_of_the_strips_placed_on_its_surface_only() {
             .expect("the lamp's part use");
         (dev(&probe, "-X1011"), lamp)
     };
-    // The part use is in the records: a part use given by a command unplaces the strip from its rail (its first part use
-    // is judged against the rail).
     let (project, mut records, lib) = common::sample_records();
     for r in &mut records {
         if let Record::Device(d) = r
@@ -804,4 +802,42 @@ fn a_legend_counts_the_accessories_of_the_strips_placed_on_its_surface_only() {
     assert_eq!(placed, 2, "-X1011 on its rail and its lamp in the door");
     assert_eq!(end_plates(&s, SurfaceKind::Door), None);
     assert_eq!(end_plates(&s, SurfaceKind::Plate).as_deref(), Some("4"));
+}
+
+/// A part use given to a device placed on a rail without a part of its own keeps it there as long as what it realises
+/// stands on the rail: a strip, which stands by its terminals, keeps its place given its first part use and a further
+/// one (they were judged against the rail as if the strip were its first part use, and it left the rail); a device
+/// that is no strip follows its part as before, and leaves the rail for a part the rail does not take.
+#[test]
+fn a_part_use_given_to_a_strip_keeps_it_on_its_rail_and_a_device_follows_its_part() {
+    let mut s = common::sample();
+    let placed = |s: &Session, tag: &str| {
+        let d = dev(s, tag);
+        s.query().table::<Placement>().iter().filter(|(_, p)| p.device == d).count()
+    };
+    let lamp = {
+        let q = s.query();
+        q.devices()
+            .get(dev(&s, "-102E1"))
+            .and_then(|d| d.parts.first())
+            .map(|u| u.part.copy)
+            .expect("the door lamp's part")
+    };
+    let end_plate = common::part_copy(&s, "EW-GEN-EP-1");
+    assert_eq!(placed(&s, "-X1011"), 1);
+    let x1011 = dev(&s, "-X1011").as_uuid();
+    common::add_part_use_to(&mut s, x1011, lamp.as_uuid(), "1");
+    assert_eq!(placed(&s, "-X1011"), 1, "a strip given its first part use stays on its rail");
+    common::add_part_use_to(&mut s, x1011, end_plate, "1");
+    assert_eq!(placed(&s, "-X1011"), 1, "and given a further one");
+    // -102F1, a breaker on rail 1, given the door's lamp in place of its own part: the rail does not take it.
+    let f1 = dev(&s, "-102F1").as_uuid();
+    assert_eq!(placed(&s, "-102F1"), 1);
+    run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [f1.to_string()], "path": "parts",
+               "value": [{"part": {"copy": lamp.as_uuid().to_string()}, "qty": "1"}]}),
+    );
+    assert_eq!(placed(&s, "-102F1"), 0, "a device that is no strip follows its part off the rail");
 }

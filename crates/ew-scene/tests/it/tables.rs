@@ -235,6 +235,27 @@ fn a_text_or_a_heading_its_column_would_shrink_takes_the_room_the_other_columns_
         .collect();
     let full = sizes[0].1;
     assert!(sizes.iter().all(|(_, s)| *s == full), "{sizes:?}");
+    // The widened column holds the cell's margin on both sides of its text, as a column that was never short does:
+    // from the end of "Function text" and of the part number to the start of the next column's heading lie the two
+    // margins of the line between them.
+    let span = |text: &str| {
+        l.list
+            .items
+            .iter()
+            .find_map(|i| match &i.kind {
+                ItemKind::Glyphs(r) if r.text == text => Some((
+                    r.to_parent(r.layout_box.min()).x.0,
+                    r.to_parent(r.layout_box.max()).x.0,
+                )),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{text}"))
+    };
+    let margins = 2 * ew_scene::forms::CELL_PADDING.0;
+    for (text, next) in [("Function text", "Part"), ("OWN-TRM-6-BU-PE", "Side 2")] {
+        let gap = span(next).0 - span(text).1;
+        assert!(gap >= margins, "{text}: {gap} nm to {next}, the margins {margins} nm");
+    }
 }
 
 #[test]
