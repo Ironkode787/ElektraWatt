@@ -254,7 +254,10 @@ fn a_text_or_a_heading_its_column_would_shrink_takes_the_room_the_other_columns_
     let margins = 2 * ew_scene::forms::CELL_PADDING.0;
     for (text, next) in [("Function text", "Part"), ("OWN-TRM-6-BU-PE", "Side 2")] {
         let gap = span(next).0 - span(text).1;
-        assert!(gap >= margins, "{text}: {gap} nm to {next}, the margins {margins} nm");
+        assert!(
+            gap >= margins,
+            "{text}: {gap} nm to {next}, the margins {margins} nm"
+        );
     }
 }
 

@@ -813,7 +813,11 @@ fn a_part_use_given_to_a_strip_keeps_it_on_its_rail_and_a_device_follows_its_par
     let mut s = common::sample();
     let placed = |s: &Session, tag: &str| {
         let d = dev(s, tag);
-        s.query().table::<Placement>().iter().filter(|(_, p)| p.device == d).count()
+        s.query()
+            .table::<Placement>()
+            .iter()
+            .filter(|(_, p)| p.device == d)
+            .count()
     };
     let lamp = {
         let q = s.query();
@@ -827,7 +831,11 @@ fn a_part_use_given_to_a_strip_keeps_it_on_its_rail_and_a_device_follows_its_par
     assert_eq!(placed(&s, "-X1011"), 1);
     let x1011 = dev(&s, "-X1011").as_uuid();
     common::add_part_use_to(&mut s, x1011, lamp.as_uuid(), "1");
-    assert_eq!(placed(&s, "-X1011"), 1, "a strip given its first part use stays on its rail");
+    assert_eq!(
+        placed(&s, "-X1011"),
+        1,
+        "a strip given its first part use stays on its rail"
+    );
     common::add_part_use_to(&mut s, x1011, end_plate, "1");
     assert_eq!(placed(&s, "-X1011"), 1, "and given a further one");
     // -102F1, a breaker on rail 1, given the door's lamp in place of its own part: the rail does not take it.
@@ -839,5 +847,9 @@ fn a_part_use_given_to_a_strip_keeps_it_on_its_rail_and_a_device_follows_its_par
         json!({"kind": "device", "targets": [f1.to_string()], "path": "parts",
                "value": [{"part": {"copy": lamp.as_uuid().to_string()}, "qty": "1"}]}),
     );
-    assert_eq!(placed(&s, "-102F1"), 0, "a device that is no strip follows its part off the rail");
+    assert_eq!(
+        placed(&s, "-102F1"),
+        0,
+        "a device that is no strip follows its part off the rail"
+    );
 }
