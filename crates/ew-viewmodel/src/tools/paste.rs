@@ -44,6 +44,9 @@ pub struct PasteTool {
     /// What the last accepted preview says the paste does besides (`Outcome::notices`: the wires it removes with the
     /// devices it brings back), for the label.
     notices: Vec<String>,
+    /// What the last accepted preview puts on the page (symbols, wires, other items), for the label; before one, the
+    /// fragment's own counts.
+    put_down: Option<(usize, usize, usize)>,
     /// The overlay of the last move, whose label a preview completes.
     last: Overlay,
     /// The held copies of another version the paste uses as the project holds them (`edit.paste`'s `adapt`); empty for a plain paste.
@@ -59,6 +62,7 @@ impl PasteTool {
             at: None,
             tags: Vec::new(),
             notices: Vec::new(),
+            put_down: None,
             last: Overlay::default(),
             adapt: Vec::new(),
         }
@@ -243,24 +247,11 @@ impl PasteTool {
     /// representations, wires the connections, other items the texts, graphics and boxes; the records behind them
     /// (devices, functions, junctions) are not counted.
     fn label(&self) -> String {
-        let count = |kinds: &[&str]| {
-            self.fragment.params["records"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|r| r["$k"].as_str().is_some_and(|k| kinds.contains(&k)))
-                .count()
-        };
+        let (symbols, wires, other) = self.put_down.unwrap_or_else(|| self.fragment.counts());
         let parts: Vec<String> = [
-            (
-                crate::count_key!("label-paste-symbols"),
-                count(&["representation"]),
-            ),
-            (crate::count_key!("label-paste-wires"), count(&["connection"])),
-            (
-                crate::count_key!("label-paste-other"),
-                count(&["page_item", "structure_box"]),
-            ),
+            (crate::count_key!("label-paste-symbols"), symbols),
+            (crate::count_key!("label-paste-wires"), wires),
+            (crate::count_key!("label-paste-other"), other),
         ]
         .into_iter()
         .filter(|(_, n)| *n > 0)
@@ -365,6 +356,7 @@ impl Tool for PasteTool {
     fn on_preview(&mut self, info: &PreviewInfo) -> Option<Overlay> {
         self.tags = predicted_tags(info);
         self.notices.clone_from(&info.notices);
+        self.put_down = info.put_down;
         let label = self.label();
         for item in &mut self.last.items {
             if let OverlayItem::Label { text, .. } = item {
@@ -403,6 +395,7 @@ mod tests {
             tags: tags.iter().map(|t| (String::new(), (*t).to_owned())).collect(),
             notices: Vec::new(),
             message: None,
+            put_down: None,
         };
         let one = predicted_tags(&info(&["-1S1", "-1E1", "-1S2", "-1S10"]));
         let other = predicted_tags(&info(&["-1S10", "-1S2", "-1S1", "-1E1"]));

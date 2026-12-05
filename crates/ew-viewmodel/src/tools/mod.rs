@@ -255,6 +255,9 @@ pub struct PreviewInfo {
     pub notices: Vec<String>,
     /// The refusal's message.
     pub message: Option<String>,
+    /// What a paste puts on the page (`ew_api::window::paste_counts`): its symbols, wires and other items; `None` for
+    /// another command.
+    pub put_down: Option<(usize, usize, usize)>,
 }
 
 /// What a tool floats or drags: the transcript's `ghost`, the describe text's `canvas ghost` line.

@@ -1451,6 +1451,9 @@ impl ShellModel {
                 .map(|p| notices_words(&p.outcome().notices))
                 .unwrap_or_default(),
             message: result.as_ref().err().map(|e| command_error_message(e, &json)),
+            put_down: (cmd.name() == "edit.paste")
+                .then(|| result.as_ref().ok().map(ew_api::window::paste_counts))
+                .flatten(),
         };
         // A paste that brings a cut device back to another page says before the click that its tag follows the page,
         // as its toast says after it.

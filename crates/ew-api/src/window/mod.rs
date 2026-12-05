@@ -27,7 +27,7 @@ pub use cable_form::{CableForm, CableRefused, TypeCore};
 pub(crate) use cable_form::{numbered_cores, written_cores};
 pub use clipboard::{
     CopiedFragment, CopyError, FRAGMENT_HEADER, FragmentError, ParsedFragment, parse_fragment,
-    parse_fragment_with,
+    parse_fragment_with, paste_counts,
 };
 pub use find::{FindError, FindField, FindHit, FindQuery, FindResults};
 pub use history::{ARRANGE_STEP, DRAWING_STEP, HistoryRow, HistoryView, SETTINGS_STEP};

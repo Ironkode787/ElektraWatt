@@ -48,7 +48,7 @@ fn own_part(s: &mut Session, kind: &str, fields: &[(&str, String)], doors: usize
 }
 
 /// A cabinet of `w` × `h` × `d` mm with one door and its plate of `pw` × `ph` mm, numbered `number`.
-fn cabinet(s: &mut Session, number: &str, (w, h, d): (i128, i128, i128), (pw, ph): (i128, i128)) -> Uuid {
+pub(crate) fn cabinet(s: &mut Session, number: &str, (w, h, d): (i128, i128, i128), (pw, ph): (i128, i128)) -> Uuid {
     let plate = format!("{number}-MP");
     own_part(
         s,

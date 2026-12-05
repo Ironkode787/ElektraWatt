@@ -120,6 +120,48 @@ pub struct ParsedFragment {
     pub free: Vec<usize>,
 }
 
+/// Which of a paste's counts a record of the kind `kind` (its word) adds to: the symbols (representations), the wires
+/// (connections) or the other items (texts, graphics and boxes); `None` for the records behind them (devices,
+/// functions, junctions).
+fn paste_count(kind: &str) -> Option<usize> {
+    match kind {
+        "representation" => Some(0),
+        "connection" => Some(1),
+        "page_item" | "structure_box" => Some(2),
+        _ => None,
+    }
+}
+
+/// The counts of a paste ([`paste_count`]) over the kinds of `records`.
+fn paste_counts_of<'a>(kinds: impl Iterator<Item = &'a str>) -> (usize, usize, usize) {
+    let mut n = [0; 3];
+    for i in kinds.filter_map(paste_count) {
+        n[i] += 1;
+    }
+    (n[0], n[1], n[2])
+}
+
+impl ParsedFragment {
+    /// What the paste carries, as its label says it before a preview: its symbols, its wires and its other items,
+    /// counted from its records ([`paste_counts`] says what a preview of it puts down).
+    pub fn counts(&self) -> (usize, usize, usize) {
+        paste_counts_of(
+            (self.params["records"].as_array().into_iter().flatten()).filter_map(|r| r["$k"].as_str()),
+        )
+    }
+}
+
+/// What a preview of `edit.paste` puts on the page, as the paste's label says it once previewed: the symbols, wires
+/// and other items it adds. A paste may put down fewer than its fragment carries: two of its wires that meet at a
+/// junction they alone are left at are one wire on the page.
+pub fn paste_counts(preview: &ew_commands::Preview) -> (usize, usize, usize) {
+    paste_counts_of(
+        (preview.diff().changes.iter())
+            .filter(|c| c.change == ew_commands::ChangeKind::Added)
+            .map(|c| c.key().0.name()),
+    )
+}
+
 /// Why clipboard text is not pasted.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum FragmentError {
