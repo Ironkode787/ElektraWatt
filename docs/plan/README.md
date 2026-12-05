@@ -1,7 +1,7 @@
 # The plan
 
-**Running:** no milestone. M5, fluid power, is decided and not started ([m5.md](m5.md)); the rows that 0.4.0
-left are in [the backlog](backlog.md). **Done:**
+**Running:** M4.5, fixes and hygiene, since 2026-12-05 ([m4.5.md](m4.5.md)); its release is 0.4.5. M5, fluid
+power, is decided and starts after it ([m5.md](m5.md)). **Done:**
 M4, from the schematic to the built cabinet, closed with the release of 0.4.0 on 2026-12-05 ([m4.md](https://github.com/Ironkode787/ElektraWatt/blob/724e53a3181bc7957ad38ec102ab2cae1b32c329/docs/plan/m4.md));
 M3.5, hygiene, one architecture and a fix round, closed with the release of 0.3.5 on 2026-11-26 ([m3.5.md](https://github.com/Ironkode787/ElektraWatt/blob/73b290039a04f6b58bd4b35a7004bfccbfee1de1/docs/plan/m3.5.md),
 [its rework's plan](https://github.com/Ironkode787/ElektraWatt/blob/73b290039a04f6b58bd4b35a7004bfccbfee1de1/docs/plan/m3.5-architecture.md));
@@ -11,6 +11,7 @@ M2.5, maintenance, closed on 2026-11-11 ([m2.5.md](https://github.com/Ironkode78
 
 | File | What it is |
 |---|---|
+| [m4.5.md](m4.5.md) | The milestone that is running: what it is for, its steps, the rows it takes |
 | [m5.md](m5.md) | The fluid milestone, decided and not started: its scope, its work packages, the order |
 | [backlog.md](backlog.md) | Open work, one row each, by milestone. A finished row is deleted |
 | [backlog-later.md](backlog-later.md) | Unscheduled rows: a seed for planning, not a commitment |
@@ -18,7 +19,7 @@ M2.5, maintenance, closed on 2026-11-11 ([m2.5.md](https://github.com/Ironkode78
 | [../../ROADMAP.md](../../ROADMAP.md) | The milestones by name and content |
 
 **How the plan is kept.**
-- A milestone has one file like [m5.md](m5.md): what it is for, its steps, and at the end what it did. When it
+- A milestone has one file like [m4.5.md](m4.5.md): what it is for, its steps, and at the end what it did. When it
   closes, the file goes and this page links its last text in git. A step's own design file goes when the step is
   done, and the milestone's file links it in git (step 9's,
   [m3.5-reference-project.md](https://github.com/Ironkode787/ElektraWatt/blob/cf5d3e1fb778c424c56f8a6827e6058dce11cdb6/docs/plan/m3.5-reference-project.md)).

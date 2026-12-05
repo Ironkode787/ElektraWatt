@@ -21,6 +21,7 @@ that is running and the open work are in [docs/plan/](docs/plan/README.md).
 | M3 | Automation breadth | New development only: PLC, bus and fluid models; exchange with TIA Portal and PLCopen tools; EDZ, DXF and DWG import; automation workspaces |
 | M3.5 | Hygiene: release 0.3.5 | The repository made cheaper to work in (the reference project retired for a sample the program draws, the tests weeded, files split), then a round of fixes from the first production job and the owner's tests |
 | M4 | Manufacturing and 2D/3D panel | The workshop's lists from the schematic: the production wire list with ferrules and markers, label files, assembly and cut lists; devices in the door, holes and cut-outs; wire ways through the ducts, wire lengths and duct fill; one package for the workshop and exports by profile. The 3D view and the STEP reader left it for M6 (owner, 2026-11-26) |
+| M4.5 | Fixes and hygiene: release 0.4.5 | No features: what 0.4.0 brought made to hold in the hand (the owner's test of 0.4.0, a test that every kind of part survives Save, a test that every preview says what its command does, the open rows a person meets), and the build and test loop made cheaper before M5 |
 | M5 | Fluid power | Pneumatics designed, not only drawn: makers' parts by kind, cylinders with their sensors wired or plugged into an input, the actuator list, valve terminals sized when placed, filled from a table and drawn over several pages, a cylinder driven from a valve position in one step, air consumption and force, and tubes with their numbers, sizes, lengths, fittings, cut list and labels |
 | M6 | 1.0 feature complete (beta) | Every 1.0 feature merged; beta releases for the pilot and early adopters |
 | M7 | 1.0 release | The format freeze and external acceptance. What the first release leaves for 1.0 comes in here: signed releases, the per-machine installer and the `.deb` package, the update check and the crash report with minidump, and the CRA processes |
@@ -36,6 +37,7 @@ that is running and the open work are in [docs/plan/](docs/plan/README.md).
 | M3 | Closed: 0.3.0 was released on 2026-11-20, automation breadth ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/935e1507e1f6a175c7d93615fb441ada68cc82dc/docs/plan/m3.md)) |
 | M3.5 | Closed: 0.3.5 was released on 2026-11-26, hygiene, one architecture and a fix round ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/73b290039a04f6b58bd4b35a7004bfccbfee1de1/docs/plan/m3.5.md)) |
 | M4 | Closed: 0.4.0 was released on 2026-12-05, from the schematic to the built cabinet ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/724e53a3181bc7957ad38ec102ab2cae1b32c329/docs/plan/m4.md)) |
+| M4.5 | Running since 2026-12-05: fixes and hygiene, release 0.4.5 ([plan](docs/plan/m4.5.md)) |
 | M5 to M7, 1.x | Not started |
 
 What works today, in short: the desktop window opens, edits and checks a project, with navigators, table mode, a
