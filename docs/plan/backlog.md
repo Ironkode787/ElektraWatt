@@ -74,7 +74,6 @@ Rows from the builds, the reviews and the persona runs of 0.4.0, from the schema
 ([ROADMAP.md](../../ROADMAP.md)). [m4.5.md](m4.5.md), step 3, says which of them M4.5 takes; a row a person meets at
 the window goes before a row of the code.
 
-- FT-2485 `ew-viewmodel, ew-derive`: The rest of the side a wire lands on (doc 08 §6.3): the chip at a terminal's end under the Wire tool's pointer.
 - FT-2486 `ew-ui, ew-api`: The rest of following a signal (doc 10-window): the PLC grid's Target and Module cells as link cells (today only a row's first cell is one), and the module rows' "slot n · I0.0–I0.7" in the PLC panel.
 - FT-2488 `ew-viewmodel, ew-ui`: The rest of Renumber wires and the switch (doc 08 §5.4, §5.6): each row of the card's list with the wire's two ends, Renumber wires… in the Wire number row's menu, and a placement's toast that ends with the first wire's sentence instead of a second toast.
 - FT-1905 `ew-model, ew-checks, ew-scene`: Three things a draughtsman's drawing shows and the model cannot hold: a wire that arrives at a pin and bends into the next one by a slanted corner (EW-CORE-068 allows a shared beginning only at a right angle); a text that reads downward (the program turns it to read upward); a length that is "about". Each is a format change; the first production job did without them (owner, 2026-11-20).

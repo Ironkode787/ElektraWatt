@@ -1255,7 +1255,7 @@ fn a_row_terminal_that_cannot_turn_holds_back_no_other() {
 }
 
 /// A contact placed above a wired terminal shows, at the clamp its stub lands on, the clamp's letter and side (doc 08
-/// §6.3): "· field side" where the wire comes from the field side.
+/// §6.3): "· field side" where the wire comes from the field side; the Wire tool shows it at the clamp under its pointer.
 #[test]
 fn the_stub_at_a_wired_terminal_names_its_clamp_and_side() {
     let tmp = Tmp::new("clamp-chip");
@@ -1287,11 +1287,6 @@ fn the_stub_at_a_wired_terminal_names_its_clamp_and_side() {
     done(&mut s, "ui.dismiss", json!({}));
     let free = clamp(&s, "field");
     assert!(free.connections.is_empty(), "the field side is free");
-    done(
-        &mut s,
-        "place.pick",
-        json!({"symbol": "ew.iec.contact-no@qet10", "letter": "K"}),
-    );
     let chips = |s: &ShellModel| -> Vec<String> {
         s.tool_overlay()
             .labels()
@@ -1299,6 +1294,33 @@ fn the_stub_at_a_wired_terminal_names_its_clamp_and_side() {
             .map(str::to_owned)
             .collect()
     };
+    let letter = free
+        .label
+        .rsplit_once('/')
+        .map(|(_, l)| l.to_owned())
+        .expect("a lettered clamp");
+    let want = vec![format!("{letter} \u{b7} field side")];
+    // The Wire tool's end under the pointer says it too: armed over the free clamp, and as the end of a wire drawn to it.
+    done(&mut s, "tool.wire", json!({}));
+    cursor(&mut s, free.at);
+    assert_eq!(chips(&s), want, "the Wire tool armed over the clamp");
+    let other = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.label == "-102S3:14")
+        .cloned()
+        .expect("the push button's other CP");
+    cursor(&mut s, other.at);
+    assert!(chips(&s).is_empty(), "no chip at a CP that is no clamp");
+    done(&mut s, "canvas.activate", json!({}));
+    cursor(&mut s, free.at);
+    assert_eq!(chips(&s), want, "the wire's end under the pointer");
+    done(&mut s, "tool.select", json!({}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"symbol": "ew.iec.contact-no@qet10", "letter": "K"}),
+    );
     let sn = s.canvas().unwrap().page().snapper.clone();
     let row = sn.grid_index_of(free.at.1);
     let found = (2..10).find_map(|k| {
@@ -1306,12 +1328,7 @@ fn the_stub_at_a_wired_terminal_names_its_clamp_and_side() {
         let c = chips(&s);
         (!c.is_empty()).then_some(c)
     });
-    let letter = free
-        .label
-        .rsplit_once('/')
-        .map(|(_, l)| l.to_owned())
-        .expect("a lettered clamp");
-    assert_eq!(found, Some(vec![format!("{letter} \u{b7} field side")]));
+    assert_eq!(found, Some(want));
 }
 
 /// The Bridge row of a terminal's Properties (doc 08 §6.5): -X1021:2 is in BR1, which joins 1 to 4; its menu takes it

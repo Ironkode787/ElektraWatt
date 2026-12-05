@@ -289,10 +289,10 @@ The sample's script ends with Renumber wires on the project, so the sample's num
     clamp.
   - *Which clamp of the side.* The first free clamp of that side in clamp order: on a twin terminal b before c.
   - *What is said.* While a part is on the pointer, the end of a wired terminal its stub lands on carries a chip with
-    the clamp and its side by the strip's setting ("b · field side", "a · cabinet side"); a terminal with no wire yet
-    shows none, since it turns to the wire. The step that turned a terminal ends its toast with the clamp the wire is
+    the clamp and its side by the strip's setting ("b · field side", "a · cabinet side"), and so does the clamp of a
+    wired terminal under the Wire tool's pointer, where the wire starts or ends; a terminal with no wire yet on any of
+    its levels shows none, since it turns to the wire. The step that turned a terminal ends its toast with the clamp the wire is
     on and its side ("The terminal turned to its first wire, which is on -X1041 terminal 3 clamp b, its field side.").
-    *Not built:* the chip at the Wire tool's end under the pointer.
   - *By hand.* Swap sides in a terminal's menu (`terminal.swap_sides`) exchanges the two sides of the selected
     terminals: every wire, core and bridge end on a clamp of side 1 goes to the clamp of side 2 of its level and back,
     and the symbol draws each clamp at its partner's pin, so nothing moves on the page, not its texts, and the

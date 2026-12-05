@@ -1146,6 +1146,16 @@ impl WireTool {
     /// The overlay of the current state.
     fn overlay(&self, cx: &ToolCx<'_>) -> Overlay {
         let mut items = Vec::new();
+        // At a wired terminal's clamp under the pointer, its letter and side (doc 08 §6.3); an unwired terminal turns
+        // to the wire, which its toast says.
+        let chip = |t: &WireTarget| {
+            let (function, idx) = t.cp()?;
+            Some(OverlayItem::Label {
+                at: cx.snapper.page_to_sheet(t.at()),
+                text: super::place::clamp_chip(&cx.page.tables, function, idx)?,
+                anchor: Anchor::Beside,
+            })
+        };
         match &self.state {
             State::Armed { target } => {
                 if let Some(t) = target {
@@ -1153,6 +1163,7 @@ impl WireTool {
                         at: cx.snapper.page_to_sheet(t.at()),
                         kind: t.marker(),
                     });
+                    items.extend(chip(t));
                 }
             }
             State::Routing {
@@ -1183,6 +1194,7 @@ impl WireTool {
                         at: cx.snapper.page_to_sheet(t.at()),
                         kind: t.marker(),
                     });
+                    items.extend(chip(t));
                 }
             }
         }

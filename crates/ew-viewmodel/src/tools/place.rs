@@ -1150,9 +1150,10 @@ impl Tool for PlaceTool {
     }
 }
 
-/// The chip at a terminal's clamp a proposal lands on (doc 08 §6.3): "b · field side", its letter and its side; `None`
-/// for a CP without a side or a letter, and for a terminal with no wire yet (it turns to its first wire).
-fn clamp_chip(tables: &PageTables, function: ew_api::output::Uuid, idx: u16) -> Option<String> {
+/// The chip at a terminal's clamp a proposal or the Wire tool's end under the pointer lands on (doc 08 §6.3): "b · field
+/// side", its letter and its side; `None` for a CP without a side or a letter, and for a terminal with no wire yet on
+/// any of its levels (it turns to its first wire).
+pub(super) fn clamp_chip(tables: &PageTables, function: ew_api::output::Uuid, idx: u16) -> Option<String> {
     let cp = tables
         .cps
         .iter()
@@ -1161,7 +1162,7 @@ fn clamp_chip(tables: &PageTables, function: ew_api::output::Uuid, idx: u16) -> 
     if tables
         .cps
         .iter()
-        .filter(|c| c.rep == cp.rep)
+        .filter(|c| c.function == cp.function)
         .all(|c| c.connections.is_empty())
     {
         return None;
