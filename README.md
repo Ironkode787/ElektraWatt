@@ -47,8 +47,9 @@ it is ready for](docs/images/window-parts.png)
 **Replacing a part.** The dialog lists the parts that fit, and shows what follows before you choose.
 
 ![The dialog Another part for -102F1 over the control page: four breakers that can stand there, the three-pole one
-chosen, and at the right its width now and then, a warning that the pages still draw the old symbol, and the devices
-that move along the rail to make room](docs/images/window-replace-part.png)
+chosen, and at the right its width now and then, a line that says the pages draw the device anew as a three-pole
+breaker with its wires on the pins of the same name, and the devices that move along the rail to make
+room](docs/images/window-replace-part.png)
 
 **The dark theme.**
 
