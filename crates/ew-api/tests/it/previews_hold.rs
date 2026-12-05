@@ -14,7 +14,6 @@ use std::fmt::Debug;
 
 use ew_api::{AnyCommand, AssignMode, PartPick, PartTarget, Session};
 
-
 use ew_ids::{Id, Uuid};
 use ew_schema::{Connection, Device, FnDef, FnRole, LibCopy, Placement, Representation, SymbolDef};
 use serde_json::{Value, json};
@@ -46,8 +45,11 @@ impl Audit {
     fn says(&mut self, says: impl AsRef<str>, holds: bool, did: impl Debug) {
         self.compared += 1;
         if !holds {
-            self.wrong
-                .push(format!("{}: says {}; the command did {did:?}", self.what, says.as_ref()));
+            self.wrong.push(format!(
+                "{}: says {}; the command did {did:?}",
+                self.what,
+                says.as_ref()
+            ));
         }
     }
 
@@ -67,7 +69,11 @@ fn verdict(audits: Vec<Audit>) {
         }
     }
     let wrong: Vec<String> = audits.into_iter().flat_map(|a| a.wrong).collect();
-    assert!(wrong.is_empty(), "previews that say what their command does not do:\n{}", wrong.join("\n"));
+    assert!(
+        wrong.is_empty(),
+        "previews that say what their command does not do:\n{}",
+        wrong.join("\n")
+    );
 }
 
 // -----------------------------------------------------------------------------------------------------------------
@@ -110,7 +116,10 @@ impl Seen {
             .iter()
             .map(|(id, p)| {
                 let t = [p.pose.t[0].0, p.pose.t[1].0, p.pose.t[2].0];
-                (id, (ew_derive::short_tag(&q, p.device), format!("{:?}", p.carrier), t))
+                (
+                    id,
+                    (ew_derive::short_tag(&q, p.device), format!("{:?}", p.carrier), t),
+                )
             })
             .collect();
         let mut drawn = BTreeMap::new();
@@ -174,9 +183,13 @@ impl Seen {
                 markers.insert((r.wire.id, i), format!("{:?}", end.marker));
             }
         }
-        let csv = ew_api::output::row_export(&q, &ew_api::output::RowExport::Bom(ew_api::BomMode::Component), None)
-            .map(|r| r.csv)
-            .unwrap_or_default();
+        let csv = ew_api::output::row_export(
+            &q,
+            &ew_api::output::RowExport::Bom(ew_api::BomMode::Component),
+            None,
+        )
+        .map(|r| r.csv)
+        .unwrap_or_default();
         let parts_list = csv
             .lines()
             .filter_map(|l| l.strip_prefix("data,"))
@@ -190,8 +203,18 @@ impl Seen {
         let mut reps = BTreeMap::new();
         let mut xrefs = BTreeMap::new();
         for (id, r) in q.reps().iter() {
-            let device = r.functions.first().and_then(|f| q.functions().get(*f)).and_then(|f| f.device);
-            reps.insert(id, (device, format!("{:?} {:?} {:?} {:?}", r.symbol, r.box_, r.pos, r.pin_map)));
+            let device = r
+                .functions
+                .first()
+                .and_then(|f| q.functions().get(*f))
+                .and_then(|f| f.device);
+            reps.insert(
+                id,
+                (
+                    device,
+                    format!("{:?} {:?} {:?} {:?}", r.symbol, r.box_, r.pos, r.pin_map),
+                ),
+            );
             xrefs.insert(id, q.get::<ew_derive::XrefTextOf>(id).text.clone());
         }
         drop(q);
@@ -235,7 +258,11 @@ impl Seen {
 /// The rows of the parts list a preview says go, come and change, counted as the part card pairs them: as many going
 /// as coming are that many changed.
 fn list_counts(gone: usize, come: usize) -> (usize, usize, usize) {
-    if gone == come { (0, 0, gone) } else { (gone, come, 0) }
+    if gone == come {
+        (0, 0, gone)
+    } else {
+        (gone, come, 0)
+    }
 }
 
 // -----------------------------------------------------------------------------------------------------------------
@@ -245,7 +272,14 @@ fn list_counts(gone: usize, come: usize) -> (usize, usize, usize) {
 /// command does: what moves on the layout and by how much, what leaves its rail, what the device is drawn as and
 /// whether its wires stay on their pins, the wires that take another size or colour, the ways that no longer hold,
 /// the parts list's rows, the values now and then, and the layout check's findings it does not name.
-fn audit_replace(s: &mut Session, case: &str, devices: &[Uuid], from: Uuid, pick: &PartPick, unplace: bool) -> Audit {
+fn audit_replace(
+    s: &mut Session,
+    case: &str,
+    devices: &[Uuid],
+    from: Uuid,
+    pick: &PartPick,
+    unplace: bool,
+) -> Audit {
     let mut a = Audit::new("Replace part", case);
     let target = PartTarget::Devices {
         devices: devices.to_vec(),
@@ -262,7 +296,8 @@ fn audit_replace(s: &mut Session, case: &str, devices: &[Uuid], from: Uuid, pick
         return a;
     };
     let before = Seen::of(s);
-    s.execute(&plan.command).expect("the command the dialog sends commits");
+    s.execute(&plan.command)
+        .expect("the command the dialog sends commits");
     let after = Seen::of(s);
     let ours: BTreeSet<Id<Device>> = devices.iter().map(|d| Id::from_uuid(*d)).collect();
 
@@ -288,9 +323,17 @@ fn audit_replace(s: &mut Session, case: &str, devices: &[Uuid], from: Uuid, pick
     let said_moves: BTreeMap<String, i128> = (plan.moves.iter())
         .map(|(d, by)| (before.tags[d].clone(), *by))
         .collect();
-    a.says(format!("the others that move: {said_moves:?}"), said_moves == moved_others, &moved_others);
+    a.says(
+        format!("the others that move: {said_moves:?}"),
+        said_moves == moved_others,
+        &moved_others,
+    );
     let said_leave: BTreeSet<String> = plan.leaving.iter().map(|d| before.tags[d].clone()).collect();
-    a.says(format!("what leaves its place: {said_leave:?}"), said_leave == left, &left);
+    a.says(
+        format!("what leaves its place: {said_leave:?}"),
+        said_leave == left,
+        &left,
+    );
     a.says(
         format!("others move: {}", plan.crowded),
         plan.crowded == !moved_others.is_empty(),
@@ -304,7 +347,11 @@ fn audit_replace(s: &mut Session, case: &str, devices: &[Uuid], from: Uuid, pick
                 || rule == "EW-LAY-001" && said_leave.iter().any(|t| subject.ends_with(t.as_str())))
         })
         .collect();
-    a.says("nothing else on the layout", new_findings.is_empty(), &new_findings);
+    a.says(
+        "nothing else on the layout",
+        new_findings.is_empty(),
+        &new_findings,
+    );
 
     // The drawing: anew where it says so, and every wire of ours on the pin of the same name.
     for d in &ours {
@@ -328,21 +375,46 @@ fn audit_replace(s: &mut Session, case: &str, devices: &[Uuid], from: Uuid, pick
             continue;
         }
         let now = after.ends.get(w);
-        a.says(format!("wire {} stays on {ends:?}", before.numbers.get(w).cloned().unwrap_or_default()), now == Some(ends), now);
+        a.says(
+            format!(
+                "wire {} stays on {ends:?}",
+                before.numbers.get(w).cloned().unwrap_or_default()
+            ),
+            now == Some(ends),
+            now,
+        );
     }
 
     // The wires: each that takes another size or colour named, the ways that no longer hold counted.
     let restyled: Vec<String> = (before.looks.iter())
-        .filter(|(w, l)| after.looks.get(*w).is_some_and(|n| n != *l && !l.is_empty() && !n.is_empty()))
+        .filter(|(w, l)| {
+            after
+                .looks
+                .get(*w)
+                .is_some_and(|n| n != *l && !l.is_empty() && !n.is_empty())
+        })
         .filter_map(|(w, _)| before.numbers.get(w).cloned())
         .collect();
-    let notices: String = plan.wires.iter().map(ToString::to_string).collect::<Vec<_>>().join(" | ");
+    let notices: String = plan
+        .wires
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(" | ");
     for n in &restyled {
-        a.says(format!("the wires that take another size or colour: {notices}"), notices.contains(n.as_str()) || notices.contains("more"), n);
+        a.says(
+            format!("the wires that take another size or colour: {notices}"),
+            notices.contains(n.as_str()) || notices.contains("more"),
+            n,
+        );
     }
     let stale: BTreeSet<Id<Connection>> = after.stale.difference(&before.stale).copied().collect();
     let said_stale: BTreeSet<Id<Connection>> = plan.stale.iter().copied().collect();
-    a.says(format!("ways that no longer hold: {}", said_stale.len()), said_stale == stale, stale.len());
+    a.says(
+        format!("ways that no longer hold: {}", said_stale.len()),
+        said_stale == stale,
+        stale.len(),
+    );
     a.says(
         format!("metres approximate: {}", plan.lengths.is_some()),
         plan.lengths.is_some() == !stale.is_empty(),
@@ -400,9 +472,16 @@ fn held(s: &Session, number: &str) -> Uuid {
 /// a library of his own; its copy ID and document, which `fields.set` and `library.embed` take.
 fn own_part(s: &Session, number: &str, own: &str, edit: impl FnOnce(&mut Value)) -> (Uuid, Value) {
     let library = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0c01);
-    let n = own.bytes().fold(0u64, |h, b| h.wrapping_mul(31).wrapping_add(u64::from(b)));
+    let n = own
+        .bytes()
+        .fold(0u64, |h, b| h.wrapping_mul(31).wrapping_add(u64::from(b)));
     let item = ew_ids::v5::fork_item_id(library, Some(n));
-    let held = s.query().parts().iter().find(|(_, c)| c.item.part_number.as_str() == number).map(|(_, c)| (**c).clone());
+    let held = s
+        .query()
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.part_number.as_str() == number)
+        .map(|(_, c)| (**c).clone());
     let copy = held.unwrap_or_else(|| {
         s.library_parts()
             .into_iter()
@@ -458,19 +537,52 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
     let cases: [(&str, &str, &str, &str, bool); 6] = [
         ("another rating", "-102F1", "EW-GEN-MCB-1", "OWN-C10", false),
         ("nothing follows", "-102F1", "EW-GEN-MCB-1", "OWN-C16", false),
-        ("drawn otherwise and wider on a full rail", "-102F1", "EW-GEN-MCB-1", "EW-GEN-MCB-3", false),
-        ("taken off its rail instead", "-102F1", "EW-GEN-MCB-1", "EW-GEN-MCB-3", true),
-        ("a wired pin the new part lacks", "-102F1", "EW-GEN-MCB-1", "OWN-ONE-PIN", false),
-        ("drawn otherwise, lacking a wired pin", "-101F1", "EW-GEN-MCB-4", "EW-GEN-MCB-2", false),
+        (
+            "drawn otherwise and wider on a full rail",
+            "-102F1",
+            "EW-GEN-MCB-1",
+            "EW-GEN-MCB-3",
+            false,
+        ),
+        (
+            "taken off its rail instead",
+            "-102F1",
+            "EW-GEN-MCB-1",
+            "EW-GEN-MCB-3",
+            true,
+        ),
+        (
+            "a wired pin the new part lacks",
+            "-102F1",
+            "EW-GEN-MCB-1",
+            "OWN-ONE-PIN",
+            false,
+        ),
+        (
+            "drawn otherwise, lacking a wired pin",
+            "-101F1",
+            "EW-GEN-MCB-4",
+            "EW-GEN-MCB-2",
+            false,
+        ),
     ];
     for (case, tag, from, number, unplace) in cases {
         let mut s = fresh();
         let d = device(&s, tag);
         let from = held(&s, from);
-        let pick = match s.query().parts().iter().find(|(_, c)| c.item.part_number.as_str() == number) {
+        let pick = match s
+            .query()
+            .parts()
+            .iter()
+            .find(|(_, c)| c.item.part_number.as_str() == number)
+        {
             Some((id, _)) => PartPick::Held(id.as_uuid()),
             None => {
-                let c = s.library_parts().into_iter().find(|c| c.item.part_number.as_str() == number).expect(number);
+                let c = s
+                    .library_parts()
+                    .into_iter()
+                    .find(|c| c.item.part_number.as_str() == number)
+                    .expect(number);
                 PartPick::Library {
                     library: c.library_id.as_uuid(),
                     item: c.item_id.as_uuid(),
@@ -482,29 +594,40 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
     verdict(audits);
 }
 
-
 // -----------------------------------------------------------------------------------------------------------------
 // What every card says alike: the derived values and the records it changes.
 
 /// The derived values a preview says change (`DerivedDiff`: the printed tags, the cross-references, the wire numbers),
 /// compared with those that changed.
 fn derived_holds(a: &mut Audit, said: &ew_commands::DerivedDiff, before: &Seen, after: &Seen) {
-    fn changed<K: Ord + Copy>(b: &BTreeMap<K, String>, a: &BTreeMap<K, String>) -> BTreeMap<K, (String, String)> {
+    fn changed<K: Ord + Copy>(
+        b: &BTreeMap<K, String>,
+        a: &BTreeMap<K, String>,
+    ) -> BTreeMap<K, (String, String)> {
         b.keys()
             .chain(a.keys())
             .filter_map(|k| {
-                let (x, y) = (b.get(k).cloned().unwrap_or_default(), a.get(k).cloned().unwrap_or_default());
+                let (x, y) = (
+                    b.get(k).cloned().unwrap_or_default(),
+                    a.get(k).cloned().unwrap_or_default(),
+                );
                 (x != y).then_some((*k, (x, y)))
             })
             .collect()
     }
     fn pairs<K: Ord + Copy>(v: &[ew_commands::DerivedChange<K>]) -> BTreeMap<K, (String, String)> {
-        v.iter().map(|c| (c.key, (c.before.clone(), c.after.clone()))).collect()
+        v.iter()
+            .map(|c| (c.key, (c.before.clone(), c.after.clone())))
+            .collect()
     }
     let tags = changed(&before.tags, &after.tags);
     a.says("the tags that change", pairs(&said.tags) == tags, &tags);
     let xrefs = changed(&before.xrefs, &after.xrefs);
-    a.says("the cross-references that change", pairs(&said.xrefs) == xrefs, &xrefs);
+    a.says(
+        "the cross-references that change",
+        pairs(&said.xrefs) == xrefs,
+        &xrefs,
+    );
     let numbers: BTreeMap<_, _> = changed(&before.numbers, &after.numbers)
         .into_iter()
         .filter(|(_, (b, a))| !b.is_empty() && !a.is_empty())
@@ -517,7 +640,12 @@ fn derived_holds(a: &mut Audit, said: &ew_commands::DerivedDiff, before: &Seen, 
 }
 
 /// The records a card lists (`Session::preview_entities`), compared with the records the command changed.
-fn entities_hold(a: &mut Audit, said: &[ew_api::output::PreviewEntity], before: &ew_model::Model, after: &ew_model::Model) {
+fn entities_hold(
+    a: &mut Audit,
+    said: &[ew_api::output::PreviewEntity],
+    before: &ew_model::Model,
+    after: &ew_model::Model,
+) {
     let diff = ew_commands::diff_model(before, after).expect("the two models compare");
     let did: BTreeSet<(String, Uuid)> = diff
         .changes
@@ -583,7 +711,11 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
         Err(ew_api::CmdError::NeedsPreview { .. }) => s.preview(&plan.command).and_then(|p| s.commit(p)),
         other => other,
     };
-    a.says(format!("refused: {}", plan.refused), plan.refused == done.is_err(), done.as_ref().err());
+    a.says(
+        format!("refused: {}", plan.refused),
+        plan.refused == done.is_err(),
+        done.as_ref().err(),
+    );
     if done.is_err() {
         return a;
     }
@@ -601,15 +733,31 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
             touched.insert(*d);
         }
     }
-    let others: Vec<String> = touched.difference(&ours).map(|d| before.tags[d].clone()).collect();
-    a.says("only the devices it names are drawn anew", others.is_empty(), &others);
+    let others: Vec<String> = touched
+        .difference(&ours)
+        .map(|d| before.tags[d].clone())
+        .collect();
+    a.says(
+        "only the devices it names are drawn anew",
+        others.is_empty(),
+        &others,
+    );
     // The boxes it draws anew.
     let boxed: BTreeSet<Id<Device>> = (before.reps.iter())
-        .filter(|(id, (_, look))| after.reps.get(*id).is_some_and(|(_, l)| l != look && l.contains("Some(")))
+        .filter(|(id, (_, look))| {
+            after
+                .reps
+                .get(*id)
+                .is_some_and(|(_, l)| l != look && l.contains("Some("))
+        })
         .filter_map(|(_, (d, _))| *d)
         .collect();
     let said_boxes: BTreeSet<Id<Device>> = plan.boxes.iter().copied().collect();
-    a.says("the boxes drawn anew", said_boxes.is_subset(&touched) && boxed.is_subset(&touched), (&said_boxes, &boxed));
+    a.says(
+        "the boxes drawn anew",
+        said_boxes.is_subset(&touched) && boxed.is_subset(&touched),
+        (&said_boxes, &boxed),
+    );
     // A bus symbol is drawn from its device's part, not stored: no record tells it drew anew.
     a.cannot(
         &format!("the bus symbols drawn anew ({}) and those left out of step ({})", plan.symbols, plan.own_symbols),
@@ -626,7 +774,11 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
     let mut lost_sorted = lost.clone();
     lost_sorted.sort();
     lost_sorted.dedup();
-    a.says(format!("the sockets that lose a line: {said_lost:?}"), said_lost == lost_sorted, &lost_sorted);
+    a.says(
+        format!("the sockets that lose a line: {said_lost:?}"),
+        said_lost == lost_sorted,
+        &lost_sorted,
+    );
     // The rows of the parts list.
     let (gone, come) = before.list_rows(&after);
     a.says(
@@ -689,8 +841,16 @@ fn saving_or_updating_a_part_says_what_follows() {
     let mcb3 = {
         let s = common::sample();
         let q = s.query();
-        let c = q.parts().iter().find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-3").map(|(_, c)| c.item.clone()).expect("MCB-3");
-        (serde_json::to_value(&c.function_template).unwrap(), serde_json::to_value(&c.cp_pattern).unwrap())
+        let c = q
+            .parts()
+            .iter()
+            .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-3")
+            .map(|(_, c)| c.item.clone())
+            .expect("MCB-3");
+        (
+            serde_json::to_value(&c.function_template).unwrap(),
+            serde_json::to_value(&c.cp_pattern).unwrap(),
+        )
     };
     let drawn = |d: &mut Value| {
         d["function_template"] = mcb3.0.clone();
@@ -728,9 +888,16 @@ fn saving_or_updating_a_part_says_what_follows() {
         let mut s = common::sample();
         let (_, own) = own_part(&s, "EW-GEN-MCB-1", "OWN-UNUSED", |_| {});
         embed(&mut s, vec![own]);
-        let doc = next_version(&s, "OWN-UNUSED", |d| d["description"] = json!({"en": "Unused breaker"}));
+        let doc = next_version(&s, "OWN-UNUSED", |d| {
+            d["description"] = json!({"en": "Unused breaker"})
+        });
         let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
-        audits.push(audit_part_change(&mut s, "Update library", "a part no device uses", &part_change!(plan, Some(plan.derived.clone()))));
+        audits.push(audit_part_change(
+            &mut s,
+            "Update library",
+            "a part no device uses",
+            &part_change!(plan, Some(plan.derived.clone())),
+        ));
     }
     // Save of a part only in this project.
     let saves: [(&str, &str, &str); 2] = [
@@ -741,9 +908,15 @@ fn saving_or_updating_a_part_says_what_follows() {
         let mut s = common::colleague_sample();
         let copy = held(&s, "EW-GEN-MCB-1");
         let mut sheet = s.part_draft(copy).expect("its sheet");
-        s.set_draft_field(&mut sheet, field, value).unwrap_or_else(|e| panic!("{field}: {e:?}"));
+        s.set_draft_field(&mut sheet, field, value)
+            .unwrap_or_else(|e| panic!("{field}: {e:?}"));
         let plan = s.part_edit_plan(&sheet).expect("a plan");
-        audits.push(audit_part_change(&mut s, "Save of a part", case, &part_change!(plan, None)));
+        audits.push(audit_part_change(
+            &mut s,
+            "Save of a part",
+            case,
+            &part_change!(plan, None),
+        ));
     }
     verdict(audits);
 }
@@ -756,7 +929,9 @@ fn saving_or_updating_a_part_says_what_follows() {
 /// wires, its lead's counts (`Session::renumber_wires_counts`: the numbers that change and the wire markers with them).
 fn audit_card(s: &mut Session, preview: &str, case: &str, cmd: &AnyCommand) -> Audit {
     let mut a = Audit::new(preview, case);
-    let p = s.preview(cmd).unwrap_or_else(|e| panic!("{preview} ({case}): {e}"));
+    let p = s
+        .preview(cmd)
+        .unwrap_or_else(|e| panic!("{preview} ({case}): {e}"));
     let entities = s.preview_entities(&p);
     let derived = s.derived_diff(&p);
     let counts = s.renumber_wires_counts(&p);
@@ -771,11 +946,19 @@ fn audit_card(s: &mut Session, preview: &str, case: &str, cmd: &AnyCommand) -> A
             .filter(|(w, n)| after.numbers.get(*w).is_some_and(|m| m != *n))
             .map(|(w, _)| *w)
             .collect();
-        a.says(format!("{changed} numbers change"), changed == numbers.len(), numbers.len());
+        a.says(
+            format!("{changed} numbers change"),
+            changed == numbers.len(),
+            numbers.len(),
+        );
         let marked = (before.markers.iter())
             .filter(|(k, m)| numbers.contains(&k.0) && after.markers.get(*k).is_some_and(|n| n != *m))
             .count();
-        a.says(format!("{markers} wire markers change"), markers == marked, marked);
+        a.says(
+            format!("{markers} wire markers change"),
+            markers == marked,
+            marked,
+        );
         a.says(
             format!("{} keep their number", in_scope.saturating_sub(changed)),
             in_scope >= changed,
@@ -821,15 +1004,26 @@ fn the_bulk_cards_say_what_their_apply_does() {
     // A wire before the others deleted.
     let mut s = common::sample();
     let gone = wire(&s, "102.2");
-    common::run_cmd(&mut s, "edit.delete", json!({"targets": [{"kind": "connection", "id": gone.to_string()}]}));
+    common::run_cmd(
+        &mut s,
+        "edit.delete",
+        json!({"targets": [{"kind": "connection", "id": gone.to_string()}]}),
+    );
     let cmd = renumber(&s, false);
     audits.push(audit_card(&mut s, "Renumber wires", "a gap closed", &cmd));
     // A number typed by hand inside the range: left, then taken.
-    for (case, frozen) in [("a number typed by hand, left", false), ("a number typed by hand, taken", true)] {
+    for (case, frozen) in [
+        ("a number typed by hand, left", false),
+        ("a number typed by hand, taken", true),
+    ] {
         // 102.4 deleted, its number typed on 102.8: a number by hand inside the range the others take.
         let mut s = common::sample();
         let gone = wire(&s, "102.4");
-        common::run_cmd(&mut s, "edit.delete", json!({"targets": [{"kind": "connection", "id": gone.to_string()}]}));
+        common::run_cmd(
+            &mut s,
+            "edit.delete",
+            json!({"targets": [{"kind": "connection", "id": gone.to_string()}]}),
+        );
         let typed = wire(&s, "102.8");
         common::run_cmd(
             &mut s,
@@ -851,15 +1045,31 @@ fn the_bulk_cards_say_what_their_apply_does() {
         name: "numbering.renumber".into(),
         params: json!({"scope": "project", "options": {"only_nonconforming": false}}),
     };
-    audits.push(audit_card(&mut s, "Renumber devices", "a counter typed by hand", &cmd));
+    audits.push(audit_card(
+        &mut s,
+        "Renumber devices",
+        "a counter typed by hand",
+        &cmd,
+    ));
     // Renumber pages of section 1 from 110 in steps of 3.
     let mut s = common::sample();
-    let section = s.query().sections().iter().find(|(_, x)| x.number == 1).map(|(id, _)| id.as_uuid()).expect("section 1");
+    let section = s
+        .query()
+        .sections()
+        .iter()
+        .find(|(_, x)| x.number == 1)
+        .map(|(id, _)| id.as_uuid())
+        .expect("section 1");
     let cmd = AnyCommand {
         name: "page.renumber".into(),
         params: json!({"scope": {"section": section.to_string()}, "start": 110, "step": 3}),
     };
-    audits.push(audit_card(&mut s, "Renumber pages", "a section from 110 in steps of 3", &cmd));
+    audits.push(audit_card(
+        &mut s,
+        "Renumber pages",
+        "a section from 110 in steps of 3",
+        &cmd,
+    ));
     verdict(audits);
 }
 
@@ -896,8 +1106,16 @@ fn audit_paste(s: &mut Session, case: &str, text: &str, folio: &str, at: [i64; 2
     let receipt = s.commit(p).expect("the paste commits");
     let after = Seen::of(s);
     let made = |kind: ew_schema::Kind| receipt.created.iter().filter(|k| k.0 == kind).count();
-    a.says(format!("{symbols} symbols"), made(ew_schema::Kind::Representation) == symbols, made(ew_schema::Kind::Representation));
-    a.says(format!("{wires} wires"), made(ew_schema::Kind::Connection) == wires, made(ew_schema::Kind::Connection));
+    a.says(
+        format!("{symbols} symbols"),
+        made(ew_schema::Kind::Representation) == symbols,
+        made(ew_schema::Kind::Representation),
+    );
+    a.says(
+        format!("{wires} wires"),
+        made(ew_schema::Kind::Connection) == wires,
+        made(ew_schema::Kind::Connection),
+    );
     let items = made(ew_schema::Kind::PageItem) + made(ew_schema::Kind::StructureBox);
     a.says(format!("{other} other items"), items == other, items);
     let tags: BTreeSet<String> = (after.tags.iter())
@@ -906,7 +1124,11 @@ fn audit_paste(s: &mut Session, case: &str, text: &str, folio: &str, at: [i64; 2
         .filter(|t| !t.is_empty())
         .collect();
     a.says(format!("the tags {predicted:?}"), predicted == tags, &tags);
-    a.says(format!("{notices} notices"), receipt.outcome.notices.len() == notices, receipt.outcome.notices.len());
+    a.says(
+        format!("{notices} notices"),
+        receipt.outcome.notices.len() == notices,
+        receipt.outcome.notices.len(),
+    );
     a
 }
 
@@ -927,15 +1149,27 @@ fn a_paste_says_what_it_puts_down() {
         let x = f["anchor"][0].as_i64().unwrap() + steps * 7_937_500;
         [x, f["anchor"][1].as_i64().unwrap()]
     };
-    for (case, folio, steps) in [("onto another page", "103", 0), ("onto the page that holds its tags", "102", 8)] {
+    for (case, folio, steps) in [
+        ("onto another page", "103", 0),
+        ("onto the page that holds its tags", "102", 8),
+    ] {
         let mut s = common::sample();
-        let text = s.copy_fragment(&reps(&s, &["-102F1", "-102Q1"])).expect("copied").text;
+        let text = s
+            .copy_fragment(&reps(&s, &["-102F1", "-102Q1"]))
+            .expect("copied")
+            .text;
         audits.push(audit_paste(&mut s, case, &text, folio, at(&text, steps)));
     }
     let (mut s, f1) = own_project();
     let text = s.copy_fragment(&reps_on_first_page(&s, f1)).expect("copied").text;
     let folio = s.page_labels().first().cloned().expect("a page");
-    audits.push(audit_paste(&mut s, "a part of his own beside itself", &text, &folio, at(&text, 6)));
+    audits.push(audit_paste(
+        &mut s,
+        "a part of his own beside itself",
+        &text,
+        &folio,
+        at(&text, 6),
+    ));
     verdict(audits);
 }
 
@@ -964,7 +1198,10 @@ fn audit_fixes(fresh: &dyn Fn() -> Session, setup: &str) -> Vec<Audit> {
         };
         if let Err(ew_api::CmdError::UnknownCommand { .. }) = s.preview(&cmd) {
             let mut a = Audit::new("Fix", &case);
-            a.cannot(&format!("{} {}", fix.command, fix.label), "it opens a place of the window and changes nothing");
+            a.cannot(
+                &format!("{} {}", fix.command, fix.label),
+                "it opens a place of the window and changes nothing",
+            );
             out.push(a);
             continue;
         }
@@ -974,7 +1211,11 @@ fn audit_fixes(fresh: &dyn Fn() -> Session, setup: &str) -> Vec<Audit> {
             .findings
             .into_iter()
             .find(|g| g.fingerprint == f.fingerprint && g.is_open() && g.fix.is_some());
-        a.says(format!("{} is fixed", f.subject_english()), still.is_none(), still.map(|g| g.rule));
+        a.says(
+            format!("{} is fixed", f.subject_english()),
+            still.is_none(),
+            still.map(|g| g.rule),
+        );
         out.push(a);
     }
     out
@@ -992,9 +1233,13 @@ fn a_fix_does_what_its_finding_says() {
     };
     let lamp = wire(&common::sample(), "102.9");
     let lamp: &'static Uuid = Box::leak(Box::new(lamp));
-    let mut audits = audit_fixes(&without(&|r| !matches!(r, ew_schema::Record::Bond(_))), "no bond B1");
-    let keep: &'static dyn Fn(&ew_schema::Record) -> bool =
-        Box::leak(Box::new(move |r: &ew_schema::Record| !matches!(r, ew_schema::Record::Connection(c) if c.id.as_uuid() == *lamp)));
+    let mut audits = audit_fixes(
+        &without(&|r| !matches!(r, ew_schema::Record::Bond(_))),
+        "no bond B1",
+    );
+    let keep: &'static dyn Fn(&ew_schema::Record) -> bool = Box::leak(Box::new(
+        move |r: &ew_schema::Record| !matches!(r, ew_schema::Record::Connection(c) if c.id.as_uuid() == *lamp),
+    ));
     audits.extend(audit_fixes(&without(keep), "no wire 102.9"));
     verdict(audits);
 }
@@ -1034,21 +1279,47 @@ fn own_project() -> (Session, Uuid) {
     };
     // The starter's breaker's closure first, so that his own, which names its definition, embeds.
     let library = common::library_part(&s, "EW-GEN-MCB-1");
-    let closure = s.starter_embed_part(library, "ew.iec.mcb-1p@qet10").expect("resolves");
+    let closure = s
+        .starter_embed_part(library, "ew.iec.mcb-1p@qet10")
+        .expect("resolves");
     if let Some(c) = closure {
         let docs: Vec<Value> = c["copies"].as_array().cloned().unwrap_or_default();
         let fndefs: Vec<Value> = docs.into_iter().filter(|d| d["$k"] != "part").collect();
         embed(&mut s, fndefs);
     }
     embed(&mut s, vec![one_doc]);
-    let breaker = place(&mut s, "EW-GEN-MCB-1", "ew.iec.mcb-1p@qet10", Some(one), 10 * STEP);
+    let breaker = place(
+        &mut s,
+        "EW-GEN-MCB-1",
+        "ew.iec.mcb-1p@qet10",
+        Some(one),
+        10 * STEP,
+    );
     let q = s.query();
-    let f = |d: Uuid| q.idx().functions_of_device(Id::from_uuid(d)).next().expect("a function").as_uuid();
+    let f = |d: Uuid| {
+        q.idx()
+            .functions_of_device(Id::from_uuid(d))
+            .next()
+            .expect("a function")
+            .as_uuid()
+    };
     let breaker_fn = f(breaker);
     drop(q);
     for (pin, x) in [(0u16, 20), (1, 30)] {
-        let button = place(&mut s, "EW-GEN-PB-1", "ew.iec.pushbutton-no@qet10", None, x * STEP);
-        let button_fn = s.query().idx().functions_of_device(Id::from_uuid(button)).next().expect("a function").as_uuid();
+        let button = place(
+            &mut s,
+            "EW-GEN-PB-1",
+            "ew.iec.pushbutton-no@qet10",
+            None,
+            x * STEP,
+        );
+        let button_fn = s
+            .query()
+            .idx()
+            .functions_of_device(Id::from_uuid(button))
+            .next()
+            .expect("a function")
+            .as_uuid();
         common::run_cmd(
             &mut s,
             "connection.draw",
@@ -1093,12 +1364,20 @@ fn the_part_dialog_says_what_replacing_a_part_of_his_own_does() {
         devices: vec![breaker],
         mode: AssignMode::Replace { from },
     };
-    let plan = s.replace_plan(&target, &PartPick::Held(to), false).expect("a plan");
+    let plan = s
+        .replace_plan(&target, &PartPick::Held(to), false)
+        .expect("a plan");
     assert!(plan.drawn.as_ref().is_some_and(|d| d.anew), "{:?}", plan.drawn);
-    let a = audit_replace(&mut s, "his own, drawn otherwise", &[breaker], from, &PartPick::Held(to), false);
+    let a = audit_replace(
+        &mut s,
+        "his own, drawn otherwise",
+        &[breaker],
+        from,
+        &PartPick::Held(to),
+        false,
+    );
     verdict(vec![a]);
 }
-
 
 // -----------------------------------------------------------------------------------------------------------------
 // A copy of pages, another cabinet for an enclosure.
@@ -1109,7 +1388,12 @@ fn the_part_dialog_says_what_replacing_a_part_of_his_own_does() {
 fn audit_page_copy(s: &mut Session, case: &str, spec: &ew_api::PageCopySpec) -> Audit {
     let mut a = Audit::new("Copy of pages", case);
     let plan = s.copy_pages(spec).expect("the copy composes");
-    let titles_before: BTreeSet<String> = s.query().pages().iter().map(|(_, p)| format!("{:?}", p.title)).collect();
+    let titles_before: BTreeSet<String> = s
+        .query()
+        .pages()
+        .iter()
+        .map(|(_, p)| format!("{:?}", p.title))
+        .collect();
     let copied: BTreeSet<Uuid> = spec.pages.iter().copied().collect();
     let q = s.query();
     let mut elsewhere: Vec<String> = q
@@ -1128,11 +1412,21 @@ fn audit_page_copy(s: &mut Session, case: &str, spec: &ew_api::PageCopySpec) -> 
     elsewhere.sort_by(|x, y| ew_mltext::natural_cmp(x, y));
     let mut said = plan.drawn_elsewhere.clone();
     said.sort_by(|x, y| ew_mltext::natural_cmp(x, y));
-    a.says(format!("drawn also elsewhere: {said:?}"), said == elsewhere, &elsewhere);
+    a.says(
+        format!("drawn also elsewhere: {said:?}"),
+        said == elsewhere,
+        &elsewhere,
+    );
     common::run_cmd(s, &plan.command.name, plan.command.params.clone());
-    let titles_after: BTreeSet<String> = s.query().pages().iter().map(|(_, p)| format!("{:?}", p.title)).collect();
+    let titles_after: BTreeSet<String> = s
+        .query()
+        .pages()
+        .iter()
+        .map(|(_, p)| format!("{:?}", p.title))
+        .collect();
     for (old, new) in &plan.titles {
-        let made = titles_after.iter().any(|t| t.contains(new.as_str())) && titles_before.iter().any(|t| t.contains(old.as_str()));
+        let made = titles_after.iter().any(|t| t.contains(new.as_str()))
+            && titles_before.iter().any(|t| t.contains(old.as_str()));
         a.says(format!("title {old} becomes {new}"), made, &titles_after);
     }
     a.cannot(
@@ -1170,19 +1464,36 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
     let before = outside(s);
     common::run_cmd(s, &plan.command.name, plan.command.params.clone());
     let new: Vec<String> = outside(s).difference(&before).cloned().collect();
-    a.says(format!("{} no longer inside", plan.outside.len()), plan.outside.len() == new.len(), &new);
+    a.says(
+        format!("{} no longer inside", plan.outside.len()),
+        plan.outside.len() == new.len(),
+        &new,
+    );
     let q = s.query();
-    let id = q.table::<ew_schema::Enclosure>().iter().find(|(_, e)| e.device.as_uuid() == enclosure).map(|(id, _)| id).expect("-UC1");
+    let id = q
+        .table::<ew_schema::Enclosure>()
+        .iter()
+        .find(|(_, e)| e.device.as_uuid() == enclosure)
+        .map(|(id, _)| id)
+        .expect("-UC1");
     let sizes: Vec<String> = ew_derive::layout::surfaces(&q, id)
         .into_iter()
         .filter_map(|f| f.size)
         .map(|(w, h)| format!("{} \u{d7} {} mm", w.0 / 1_000_000, h.0 / 1_000_000))
         .collect();
     for (what, _, then) in &plan.sizes {
-        a.says(format!("{what} becomes {then}"), sizes.iter().any(|s| s == then), &sizes);
+        a.says(
+            format!("{what} becomes {then}"),
+            sizes.iter().any(|s| s == then),
+            &sizes,
+        );
     }
     a.cannot(
-        &format!("the datum corner ({:?}) and the plate kept ({})", plan.datum.as_ref().map(ToString::to_string), plan.plate_kept),
+        &format!(
+            "the datum corner ({:?}) and the plate kept ({})",
+            plan.datum.as_ref().map(ToString::to_string),
+            plan.plate_kept
+        ),
         "enclosure_set_part.rs measures every place from its datum before and after",
     );
     a
@@ -1200,7 +1511,11 @@ fn the_copy_and_cabinet_cards_say_what_follows() {
         .collect();
     for (case, folios, rename) in [
         ("three pages renamed", vec!["101", "102", "103"], rename),
-        ("a page and a page of another kind", vec!["104", "201"], Vec::new()),
+        (
+            "a page and a page of another kind",
+            vec!["104", "201"],
+            Vec::new(),
+        ),
     ] {
         let (project, records, lib) = common::sample_records();
         let mut s = common::session_of(project, records, lib);
@@ -1226,13 +1541,34 @@ fn the_copy_and_cabinet_cards_say_what_follows() {
 fn the_previews_not_run_here_are_named() {
     let mut a = Audit::new("Previews not run here", "named");
     for (what, why) in [
-        ("Release's plan (the archive and the tag it writes, `Session::release_plan`)", "a release writes a saved project, an archive and a git tag; release.rs and release_gate.rs compare them with the plan on a project of their own"),
-        ("Purge unused images (`Session::purge_preview`)", "it removes files of a saved project; preview_history.rs and the purge tests compare the files listed with those removed"),
-        ("The re-import of a QET file (`Session::plan_qet_reimport`)", "its rows are classed against an earlier run; the commit is the preview's own candidate (`Session::apply_reimport`), compared in reimport.rs"),
-        ("Arrange and route (`Session::route_plan`, `Session::arrange_plan`)", "the plan is the command's parameters (`Session::plan_params`): what it shows is what it sends"),
-        ("The package (`Session::package_plan`)", "it writes files outside the project and changes no record"),
-        ("Save of a part of My parts (the update plan of `Session::own_parts_save`)", "it writes the part's next version into My parts first; its plan is Update library's (`UpdatePlan`), run above on the project's side"),
-        ("Fix all's count (the findings whose fix previews)", "it joins the fixes run one by one above into one `check.fix_all`; its toast counts them"),
+        (
+            "Release's plan (the archive and the tag it writes, `Session::release_plan`)",
+            "a release writes a saved project, an archive and a git tag; release.rs and release_gate.rs compare them with the plan on a project of their own",
+        ),
+        (
+            "Purge unused images (`Session::purge_preview`)",
+            "it removes files of a saved project; preview_history.rs and the purge tests compare the files listed with those removed",
+        ),
+        (
+            "The re-import of a QET file (`Session::plan_qet_reimport`)",
+            "its rows are classed against an earlier run; the commit is the preview's own candidate (`Session::apply_reimport`), compared in reimport.rs",
+        ),
+        (
+            "Arrange and route (`Session::route_plan`, `Session::arrange_plan`)",
+            "the plan is the command's parameters (`Session::plan_params`): what it shows is what it sends",
+        ),
+        (
+            "The package (`Session::package_plan`)",
+            "it writes files outside the project and changes no record",
+        ),
+        (
+            "Save of a part of My parts (the update plan of `Session::own_parts_save`)",
+            "it writes the part's next version into My parts first; its plan is Update library's (`UpdatePlan`), run above on the project's side",
+        ),
+        (
+            "Fix all's count (the findings whose fix previews)",
+            "it joins the fixes run one by one above into one `check.fix_all`; its toast counts them",
+        ),
     ] {
         a.cannot(what, why);
     }

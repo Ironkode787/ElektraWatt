@@ -31,14 +31,21 @@ fn drawn(s: &Session) -> (String, Vec<String>, Vec<String>) {
     let symbols = (q.idx().reps_of_function(f.id))
         .filter_map(|r| q.reps().get(r))
         .filter_map(|r| q.table::<LibCopy<SymbolDef>>().get(r.symbol))
-        .map(|c| key(ew_ids::v5::lib_copy_id(c.item.fndef.library.as_uuid(), c.item.fndef.item.as_uuid())))
+        .map(|c| {
+            key(ew_ids::v5::lib_copy_id(
+                c.item.fndef.library.as_uuid(),
+                c.item.fndef.item.as_uuid(),
+            ))
+        })
         .collect();
     let mut ends: Vec<String> = q
         .connections()
         .iter()
         .flat_map(|(_, c)| [c.a.clone(), c.b.clone()])
         .filter_map(|e| match e {
-            ew_schema::Endpoint::Cp(g, i) if g == f.id => Some(ew_derive::cp_label(&q, ew_derive::CpRef::new(g, i))),
+            ew_schema::Endpoint::Cp(g, i) if g == f.id => {
+                Some(ew_derive::cp_label(&q, ew_derive::CpRef::new(g, i)))
+            }
             _ => None,
         })
         .collect();
@@ -64,9 +71,12 @@ fn a_part_drawn_otherwise_draws_its_device_anew_by_every_path() {
         ("the part dialog", &|s: &Session| {
             let target = PartTarget::Devices {
                 devices: vec![s.resolve_reference("tag:-102F1").expect("-102F1")],
-                mode: AssignMode::Replace { from: held(s, "EW-GEN-MCB-1") },
+                mode: AssignMode::Replace {
+                    from: held(s, "EW-GEN-MCB-1"),
+                },
             };
-            s.part_pick_command(&target, &PartPick::Held(held(s, "EW-GEN-MCB-3"))).expect("part.assign")
+            s.part_pick_command(&target, &PartPick::Held(held(s, "EW-GEN-MCB-3")))
+                .expect("part.assign")
         }),
         ("its parts set", &|s: &Session| AnyCommand {
             name: "fields.set".into(),
@@ -80,7 +90,10 @@ fn a_part_drawn_otherwise_draws_its_device_anew_by_every_path() {
         s.execute(&cmd).unwrap_or_else(|e| panic!("{path}: {e}"));
         let (def, symbols, ends) = drawn(&s);
         assert_eq!(def, "ew.fn.mcb-3p", "{path}: the function follows the part");
-        assert!(symbols.iter().all(|k| k == "ew.fn.mcb-3p") && !symbols.is_empty(), "{path}: {symbols:?}");
+        assert!(
+            symbols.iter().all(|k| k == "ew.fn.mcb-3p") && !symbols.is_empty(),
+            "{path}: {symbols:?}"
+        );
         assert_eq!(ends, before.2, "{path}: the wires stay on pins 1 and 2");
         s.undo(&ew_api::Origin::Gui).expect("undo");
         assert_eq!(drawn(&s), before, "{path}: one undo step");
@@ -123,7 +136,8 @@ fn a_part_no_symbol_draws_leaves_the_device_as_it_was_and_says_why() {
     assert_eq!(drawn(&s), before, "drawn as before");
     let said: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
     assert!(
-        said.iter().any(|n| n.starts_with("-102F1 is still drawn as before: no symbol of the project draws")),
+        said.iter()
+            .any(|n| n.starts_with("-102F1 is still drawn as before: no symbol of the project draws")),
         "{said:?}"
     );
 }

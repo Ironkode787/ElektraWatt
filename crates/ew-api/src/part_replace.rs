@@ -237,14 +237,13 @@ fn stale_ways(q: &ew_derive::Q) -> BTreeSet<Id<Connection>> {
         .collect()
 }
 
+/// The other items that move with how far, the devices that leave their place, and those in words.
+type LayoutChanges = (Vec<(Id<Device>, i128)>, Vec<Id<Device>>, Vec<crate::Text>);
+
 /// What a change from `before` to `after` does on the layout around the `devices`' placements: each other item of their
 /// rails that moves, by how much; each device of theirs whose placement leaves its rail or its face; and those in
 /// words, with a placement on a face itself (a door, a side) that keeps its place said by the face.
-fn layout_changes(
-    before: &ew_derive::Q,
-    after: &ew_derive::Q,
-    devices: &[ew_ids::Uuid],
-) -> (Vec<(Id<Device>, i128)>, Vec<Id<Device>>, Vec<crate::Text>) {
+fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids::Uuid]) -> LayoutChanges {
     let ours = |d: Id<Device>| devices.contains(&d.as_uuid());
     let was = before.table::<Placement>();
     let now = after.table::<Placement>();
