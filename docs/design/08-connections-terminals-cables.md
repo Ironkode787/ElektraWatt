@@ -22,12 +22,12 @@ drawing set's project, the running example. ▲ and ▲U-nn mark test inputs tha
 | [§2. Concepts and data](08-connectivity-wires.md#2-concepts-and-data) | [connectivity and wire properties](08-connectivity-wires.md) |
 | [§3. Connectivity semantics](08-connectivity-wires.md#3-connectivity-semantics) | [connectivity and wire properties](08-connectivity-wires.md) |
 | [§4. Wire properties](08-connectivity-wires.md#4-wire-properties) | [connectivity and wire properties](08-connectivity-wires.md) |
-| [§5. Wire numbering](08-numbering-terminals-cables.md#5-wire-numbering) | [wire numbering, terminals, cables and checks](08-numbering-terminals-cables.md) |
-| [§6. Terminal strips and terminals](08-numbering-terminals-cables.md#6-terminal-strips-and-terminals) | [wire numbering, terminals, cables and checks](08-numbering-terminals-cables.md) |
-| [§7. Cables and conductors](08-numbering-terminals-cables.md#7-cables-and-conductors) | [wire numbering, terminals, cables and checks](08-numbering-terminals-cables.md) |
-| [§8. Check rules](08-numbering-terminals-cables.md#8-check-rules) | [wire numbering, terminals, cables and checks](08-numbering-terminals-cables.md) |
-| [§9. UI and UX touchpoints](08-numbering-terminals-cables.md#9-ui-and-ux-touchpoints) | [wire numbering, terminals, cables and checks](08-numbering-terminals-cables.md) |
-| [§10. Outputs](08-numbering-terminals-cables.md#10-outputs) | [wire numbering, terminals, cables and checks](08-numbering-terminals-cables.md) |
-| [§11. Performance and determinism](08-numbering-terminals-cables.md#11-performance-and-determinism) | [wire numbering, terminals, cables and checks](08-numbering-terminals-cables.md) |
-| [§12. Edge cases and pitfalls](08-numbering-terminals-cables.md#12-edge-cases-and-pitfalls) | [wire numbering, terminals, cables and checks](08-numbering-terminals-cables.md) |
-| [§13. Defects prevented](08-numbering-terminals-cables.md#13-defects-prevented) | [wire numbering, terminals, cables and checks](08-numbering-terminals-cables.md) |
+| [§5. Wire numbering](08-numbering-terminals-cables.md#5-wire-numbering) | [wire numbering, cables and checks](08-numbering-terminals-cables.md) |
+| [§6. Terminal strips and terminals](08-terminals.md#6-terminal-strips-and-terminals) | [terminal strips and terminals](08-terminals.md) |
+| [§7. Cables and conductors](08-numbering-terminals-cables.md#7-cables-and-conductors) | [wire numbering, cables and checks](08-numbering-terminals-cables.md) |
+| [§8. Check rules](08-numbering-terminals-cables.md#8-check-rules) | [wire numbering, cables and checks](08-numbering-terminals-cables.md) |
+| [§9. UI and UX touchpoints](08-numbering-terminals-cables.md#9-ui-and-ux-touchpoints) | [wire numbering, cables and checks](08-numbering-terminals-cables.md) |
+| [§10. Outputs](08-numbering-terminals-cables.md#10-outputs) | [wire numbering, cables and checks](08-numbering-terminals-cables.md) |
+| [§11. Performance and determinism](08-numbering-terminals-cables.md#11-performance-and-determinism) | [wire numbering, cables and checks](08-numbering-terminals-cables.md) |
+| [§12. Edge cases and pitfalls](08-numbering-terminals-cables.md#12-edge-cases-and-pitfalls) | [wire numbering, cables and checks](08-numbering-terminals-cables.md) |
+| [§13. Defects prevented](08-numbering-terminals-cables.md#13-defects-prevented) | [wire numbering, cables and checks](08-numbering-terminals-cables.md) |
