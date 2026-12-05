@@ -40,17 +40,20 @@ pub fn show(ctx: &egui::Context, shell: &ShellModel, buffer: &mut Option<String>
     crate::components::overlay_backdrop(ctx, id, false, events);
     let title = strings::text(popup.title_key);
     let mut next = false;
+    let t = crate::theme::current(ctx);
+    // Centred over the page, as wide as a small dialog (doc 16a §6.12), as the title block cell editor is.
     Window::new(title)
         .id(id)
         .order(egui::Order::Foreground)
         .title_bar(false)
-        .anchor(Align2::CENTER_TOP, [0.0, 60.0])
+        .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
+            ui.set_width(t.size_dialog_small);
             crate::components::overlay_title(ui, title, shell, events);
             ui.label(strings::text(key!("action-text-input")));
-            let edit = ui.add(egui::TextEdit::singleline(text).desired_width(320.0));
+            let edit = ui.add(egui::TextEdit::singleline(text).desired_width(ui.available_width()));
             // Named for assistive technology (and the tests), as the tool strip's fields are.
             let label = strings::text(key!("action-text-input")).to_owned();
             edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &label));

@@ -213,7 +213,7 @@ Show · On"). Frame statistics is drawn with its icon where its siblings show th
     slim scrollbar signals overflow and keeps every entry reachable without colliding with `History`.
   - **Optional pending-count badge (`RailButton`).** `RailButton` carries an optional `badge: Option<u32>` count. When
     present and non-zero, the button paints a compact pill badge (`radius.pill`, `type.caption`, 14 pt high,
-    `color.accent` fill with `color.text.on_accent` text, or semantic warning subtle fill for update counts) at the
+    `color.accent` fill with `color.text.on_accent` text, update counts too: an update is news, not a warning) at the
     top-right corner of the icon (in both labelled and icon-only modes) and appends the count to its tooltip and
     accessible name (for example, `"Libraries, 2 updates available"`). **Libraries** displays the count of project
     library copies with pending updates available.

@@ -62,7 +62,8 @@ pub fn show(ctx: &egui::Context, shell: &ShellModel, events: &mut Vec<Event>) {
         .id(id)
         .order(egui::Order::Foreground)
         .title_bar(false)
-        .anchor(Align2::CENTER_TOP, [0.0, 60.0])
+        // Centred over the page, as the window's other editors over it are (the text popup, a title block cell).
+        .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
         .collapsible(false)
         .resizable(false)
         // Kept at `size.dialog.small` on purpose: two button rows and a short member list, which a
