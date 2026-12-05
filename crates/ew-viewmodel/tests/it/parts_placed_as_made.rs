@@ -258,7 +258,10 @@ fn properties(s: &mut ShellModel, m: &Made, laid: &[String], label: &str, found:
         .collect();
     for (key, text) in &m.tech {
         let number = text.split(' ').next().unwrap_or_default();
-        if !rows.iter().any(|r| r.contains(key.as_str()) && r.contains(number)) {
+        if !rows
+            .iter()
+            .any(|r| r.contains(key.as_str()) && r.contains(number))
+        {
             found.push(format!("{label}: Properties does not read {key} {text}"));
         }
     }
@@ -338,7 +341,13 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
                 ));
             }
             if i == 0 {
-                properties(&mut s, &m, &laid, &format!("{number} ({})", start.name), &mut found);
+                properties(
+                    &mut s,
+                    &m,
+                    &laid,
+                    &format!("{number} ({})", start.name),
+                    &mut found,
+                );
             }
             last = laid;
         }
@@ -350,7 +359,6 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
         found.join("\n")
     );
 }
-
 
 /// A station of one's own set up in the PLC station view, for every start that heads a station, with a card of one's
 /// own (channels, supply and a pin added by hand): the card drawn on its page from there draws every pin.
@@ -404,9 +412,16 @@ fn a_station_of_ones_own_draws_its_card_with_every_pin() {
             ));
         }
     }
-    assert!(found.is_empty(), "{} findings:
-{}", found.len(), found.join("
-"));
+    assert!(
+        found.is_empty(),
+        "{} findings:
+{}",
+        found.len(),
+        found.join(
+            "
+"
+        )
+    );
 }
 
 /// Every part with a place by itself in the cabinet (the declaration's `Has::Placed`) drawn on a schematic page and
@@ -469,13 +484,19 @@ fn every_part_with_a_place_in_the_cabinet_is_placed_in_its_size() {
         }
         done(&mut s, "page.goto", json!({"folio": "101"}));
         let before = reps(&s);
-        let k = (10 + 22 * i64::try_from(devices.len() % 4).unwrap_or(0), 8 + 16 * i64::try_from(devices.len() / 4).unwrap_or(0));
+        let k = (
+            10 + 22 * i64::try_from(devices.len() % 4).unwrap_or(0),
+            8 + 16 * i64::try_from(devices.len() / 4).unwrap_or(0),
+        );
         if let Err(why) = place(&mut s, "the Device browser", &number, k, false) {
             found.push(format!("{number} ({}): {why}", start.name));
             continue;
         }
         let t = tables(&s);
-        if let Some(d) = (t.reps.iter()).find(|r| !before.contains(&r.id.to_string())).and_then(|r| r.device) {
+        if let Some(d) = (t.reps.iter())
+            .find(|r| !before.contains(&r.id.to_string()))
+            .and_then(|r| r.device)
+        {
             devices.push((d.to_string(), width, format!("{number} ({})", start.name)));
         }
     }
@@ -490,7 +511,12 @@ fn every_part_with_a_place_in_the_cabinet_is_placed_in_its_size() {
         .fields
         .iter()
         .find(|f| f.name == "part")
-        .and_then(|f| f.options.iter().find(|(_, w)| w.starts_with("LAY-CAB")).map(|(v, _)| v.clone()))
+        .and_then(|f| {
+            f.options
+                .iter()
+                .find(|(_, w)| w.starts_with("LAY-CAB"))
+                .map(|(v, _)| v.clone())
+        })
         .expect("his cabinet offered");
     s.set_form_field("part", &part);
     assert_eq!(s.submit_form(), Outcome::Done, "his cabinet drawn on 301");
@@ -533,5 +559,10 @@ fn every_part_with_a_place_in_the_cabinet_is_placed_in_its_size() {
         }
     }
     assert!(!devices.is_empty(), "parts placed in the cabinet");
-    assert!(found.is_empty(), "{} findings:\n{}", found.len(), found.join("\n"));
+    assert!(
+        found.is_empty(),
+        "{} findings:\n{}",
+        found.len(),
+        found.join("\n")
+    );
 }
