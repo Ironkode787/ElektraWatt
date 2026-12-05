@@ -339,7 +339,7 @@ pins**, and it **lives** in My parts, in a library, or only in a project (§3.1)
 
 **The record.** The library item `Part` is the full record, and a `PartCopy` ([03](03-domain-model.md) §7) is
 `LibCopy<Part>`, the same record embedded in a project. Its members, each with what it holds, are the struct `Part`
-of `crates/ew-schema/src/library.rs` and the sections of `part_sections.rs`; its stored form is the generated schema
+of `crates/ew-schema/src/library/part.rs` and the sections of `part_sections.rs`; its stored form is the generated schema
 (`schemas/0.1/part.schema.json`). What the code does not say: the part number is kept verbatim and search uses a
 normalised form (§4.3); the description is a noun phrase, never ratings (FR-DEV-010); quantities in the order unit
 are `Dec3` (FR-PRT-026); each section of `sections` is owned by its area (FR-PRT-010). The members stand in this

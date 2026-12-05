@@ -273,7 +273,7 @@ family or kind name; the log and the command line keep the name.
 
 ### 2.5 `FormDef`
 
-A form is the library item kind `form`: the struct `FormDef` of `crates/ew-schema/src/library.rs` with its frame grid,
+A form is the library item kind `form`: the struct `FormDef` of `crates/ew-schema/src/library/form.rs` with its frame grid,
 cells (`FormCell`, with its `Overflow` policy), data area (`DataArea`, one `RowTemplate` per row kind in
 `RowTemplates`) and page-to-sheet transform (`SheetTransform`), each member with what it holds; its stored form is the
 generated schema (`schemas/0.1/form.schema.json`). What the code does not say: the page-to-sheet transform is for

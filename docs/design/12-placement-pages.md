@@ -152,7 +152,7 @@ The sample's duct is 40 × 60 mm and prints "40×60". Busbar systems are not bui
 
 ### 2.5 Part data the layout reads
 
-A part's members are the struct `Part` of `crates/ew-schema/src/library.rs` ([07](07-symbols-parts-macros.md)
+A part's members are the struct `Part` of `crates/ew-schema/src/library/part.rs` ([07](07-symbols-parts-macros.md)
 §2.5). The layout reads `mech` and four sections:
 
 | Member | What it is | Read by |
