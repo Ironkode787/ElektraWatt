@@ -437,6 +437,7 @@ refusal-ip-arrange-too-far = the arrangement moves a connection point too far
 refusal-move-what-arrangement = the arrangement
 refusal-move-what-reshape = the reshape
 refusal-move-what-update = the library update
+refusal-move-what-part = drawing the new part
 refusal-move-what-bus-symbol = drawing the bus symbol
 refusal-move-route-out-of-range = { $p0 } moves the route of { $p1 } outside the drawable range; move it less far
 refusal-arrange-few-ips = arrange at least two interruption points
@@ -480,6 +481,7 @@ refusal-assign-from-without-replace = `from` goes with mode `replace` only
 refusal-assign-replace-needs-from = mode `replace` needs `from`, the part to replace
 refusal-assign-quantity = the quantity must be greater than 0
 refusal-assign-variant = { $p0 } has no variant { $p1 }
+refusal-assign-pin-wired = { $p0 } has no pin { $p1 }, and { $p3 } is on pin { $p1 } of { $p2 }: choose a part that has it, or take off what is on the pin first
 refusal-placeholder-no-description = say in a few words what the part is, so that the parts list can name it
 # rep.move and rep.transform.
 refusal-rep-move-surface-view = the surface view on { $p0 } does not move with a selection; leave it out of the selection, or change it with Set panel view

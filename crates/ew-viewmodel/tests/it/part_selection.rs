@@ -808,13 +808,13 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         "{:?}",
         w.values
     );
-    // A part drawn otherwise: what stays is said, not promised as a drawing (Replace changes the part, not the
-    // device's function or its symbol).
+    // A part drawn otherwise: the pages draw the device anew as the new part draws it, its wires on the pins of the
+    // same name (the command's own preview says so).
     assert!(
         !w.values.iter().any(|(what, ..)| what == "Drawn as")
             && w.drawing
                 .as_deref()
-                .is_some_and(|d| d.starts_with("The pages still draw -102F1 as ")),
+                .is_some_and(|d| d.starts_with("The pages draw -102F1 anew as ")),
         "{:?} {:?}",
         w.values,
         w.drawing

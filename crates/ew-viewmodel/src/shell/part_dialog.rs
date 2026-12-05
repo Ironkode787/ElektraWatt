@@ -152,9 +152,8 @@ pub struct ReplaceWords {
     pub stands: (bool, String),
     /// The values that differ: (what, now, then), Data, Width and Mounts on.
     pub values: Vec<(String, String, String)>,
-    /// Where the new part is drawn otherwise than the old: that the pages still draw the device as before, and the
-    /// way to draw it as the new part ([`drawing_stays`]). `part.assign` changes the part, not the device's function
-    /// or its symbol.
+    /// Where the new part is drawn otherwise than the old: that the pages draw the device anew as the new part draws
+    /// it, else that they still draw it as before and the way to draw it as the new part ([`drawing_words`]).
     pub drawing: Option<String>,
     /// What happens on the layout.
     pub layout: Vec<String>,
@@ -167,14 +166,20 @@ pub struct ReplaceWords {
     pub lists: Vec<String>,
 }
 
-/// Where `plan`'s new part is drawn otherwise than the old (`ReplacePlan::drawn`): the pages still draw the device
-/// `tag` as before and its function stays, and the way on (doc 07 §5.11). `part.assign` changes a device's part, not
-/// its function or its symbol, so the dialog and the toast say what stays rather than promise a drawing.
-fn drawing_stays(tag: &str, plan: &ew_api::part_replace::ReplacePlan) -> Option<String> {
-    let (now, then) = plan.drawn.as_ref()?;
+/// Where `plan`'s new part is drawn otherwise than the old (`ReplacePlan::drawn`, read from the command's own
+/// preview): the pages draw the device `tag` anew as the new part draws it, its wires on the pins of the same name;
+/// else they still draw it as before (the command's notice says why) and the way on (doc 07 §5.11). The dialog and
+/// the toast say it.
+fn drawing_words(tag: &str, plan: &ew_api::part_replace::ReplacePlan) -> Option<String> {
+    let d = plan.drawn.as_ref()?;
+    let key = if d.anew {
+        key!("part-replace-drawing-anew")
+    } else {
+        key!("part-replace-drawing-stays")
+    };
     Some(strings::format(
-        key!("part-replace-drawing-stays"),
-        &[tag, &strings::render(now), &strings::render(then)],
+        key,
+        &[tag, &strings::render(&d.now), &strings::render(&d.then)],
     ))
 }
 
@@ -480,7 +485,7 @@ impl ShellModel {
         Some(ReplaceWords {
             stands,
             values,
-            drawing: drawing_stays(&tag, &plan),
+            drawing: drawing_words(&tag, &plan),
             layout: plan.layout.iter().map(strings::render).collect(),
             crowded: plan.crowded || c.unplace,
             wires: plan.wires.iter().map(strings::render).collect(),
@@ -885,11 +890,11 @@ impl ShellModel {
         if c.unplace && cmd.name == "part.assign" {
             cmd.params["on_rail"] = Value::String("unplace".to_owned());
         }
-        // What stays as it was: the drawing of a device whose new part draws otherwise.
+        // The drawing of a device whose new part draws otherwise: drawn anew, or as it was.
         let stays = project
             .session
             .replace_plan(&c.target, &offer.pick, c.unplace)
-            .and_then(|plan| drawing_stays(c.tag.as_deref().unwrap_or_default(), &plan));
+            .and_then(|plan| drawing_words(c.tag.as_deref().unwrap_or_default(), &plan));
         // What was done: the devices and the part they have now (doc 07 §5.11).
         let chosen = match &c.target {
             PartTarget::Devices { devices, .. } if !devices.is_empty() => Some(strings::format(

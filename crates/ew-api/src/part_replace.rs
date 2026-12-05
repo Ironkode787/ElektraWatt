@@ -30,6 +30,18 @@ pub struct ValueChange {
     pub then: String,
 }
 
+/// What a device is drawn as before and after a change of its part ([`Session::drawn_change`]).
+#[derive(Clone, PartialEq, Debug)]
+pub struct DrawnChange {
+    /// What its main function is drawn as now ("Circuit breaker 1-2").
+    pub now: crate::Text,
+    /// What its new part draws it as.
+    pub then: crate::Text,
+    /// Whether the pages draw it so after the change (its function follows the new part, doc 07 §5.11); else they still
+    /// draw it as now, and the command's notice says why.
+    pub anew: bool,
+}
+
 /// What a choice of another part changes ([`Session::replace_plan`]).
 #[derive(Clone, Debug)]
 pub struct ReplacePlan {
@@ -37,15 +49,22 @@ pub struct ReplacePlan {
     pub command: AnyCommand,
     /// The values that differ now and then.
     pub values: Vec<ValueChange>,
-    /// What the part is drawn as now and then ([`Session::drawn_as`]), where it differs.
-    pub drawn: Option<(crate::Text, crate::Text)>,
-    /// What happens on the layout, one sentence each: what moves by how much, what leaves its rail.
+    /// What the device is drawn as now and then, where it differs, read from the preview the command makes.
+    pub drawn: Option<DrawnChange>,
+    /// The other items of the devices' rails that move, each by how much along its rail (nm), in placement order.
+    pub moves: Vec<(Id<Device>, i128)>,
+    /// The devices whose placement leaves its rail or its face, in placement order.
+    pub leaving: Vec<Id<Device>>,
+    /// What happens on the layout, one sentence each, worded from [`ReplacePlan::moves`] and
+    /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its corner.
     pub layout: Vec<crate::Text>,
     /// Whether making room moves other items on the rail: the dialog then offers to take the device off its rail
     /// instead.
     pub crowded: bool,
+    /// The routed wires whose stored way no longer holds after the change, read from the preview the command makes.
+    pub stale: Vec<Id<Connection>>,
     /// The wires whose size or colour the change gives another value, with the reason (the command's notices); then, where
-    /// items move, how many wires' ways no longer hold until Route, in the words of EW-LAY-011.
+    /// items move, how many wires' ways no longer hold until Route ([`ReplacePlan::stale`]), in the words of EW-LAY-011.
     pub wires: Vec<crate::Text>,
     /// Where ways no longer hold: that the wire metres of the lists are approximate until Route.
     pub lengths: Option<crate::Text>,
@@ -137,27 +156,71 @@ impl Session {
             })
             .filter(|v| v.now != v.then)
             .collect();
-        let drawn = |q: &ew_derive::Q| ew_derive::main_part(q, first).and_then(|p| self.drawn_as(q, &p.item));
-        let drawn = match (drawn(&q), drawn(&after)) {
-            (Some(now), Some(then)) if now != then => Some((now, then)),
-            _ => None,
-        };
-        let (layout, crowded) = layout_changes(&q, &after, devices);
+        let drawn = self.drawn_change(&q, &after, first);
+        let (moves, leaving, layout) = layout_changes(&q, &after, devices);
+        let crowded = !moves.is_empty();
         let mut wires = preview.outcome().notices.clone();
         // The ways a move leaves stale, read from the same preview the command makes.
-        let stale = stale_ways(&after).difference(&stale_ways(&q)).count();
-        if stale > 0 {
-            wires.push(crate::package::counted(key!("replace-ways-stale"), stale));
+        let stale: Vec<Id<Connection>> = stale_ways(&after).difference(&stale_ways(&q)).copied().collect();
+        if !stale.is_empty() {
+            wires.push(crate::package::counted(key!("replace-ways-stale"), stale.len()));
         }
         Some(ReplacePlan {
             command,
             values,
             drawn,
+            moves,
+            leaving,
             layout,
             crowded,
+            lengths: (!stale.is_empty()).then(|| text!("replace-lengths-approximate")),
+            stale,
             wires,
-            lengths: (stale > 0).then(|| text!("replace-lengths-approximate")),
             bom: crate::part_editor::bom_changes(&q, &after),
+        })
+    }
+
+    /// What `device` is drawn as before (`q`) and after a change of its part (`after`), where it differs: its main
+    /// function's definition in words, as the pages draw it after the change, else, where the pages still draw it as
+    /// before, what its new part draws it as ([`Session::drawn_as`]); `None` where both draw it alike.
+    pub(crate) fn drawn_change(
+        &self,
+        q: &ew_derive::Q,
+        after: &ew_derive::Q,
+        device: Id<Device>,
+    ) -> Option<DrawnChange> {
+        let main = |q: &ew_derive::Q| -> Option<(Id<ew_schema::FnDef>, crate::Text)> {
+            let f = (q.idx().functions_of_device(device))
+                .filter_map(|f| q.functions().get(f))
+                .find(|f| f.role == ew_schema::FnRole::Main)?;
+            let def = q.table::<ew_schema::LibCopy<ew_schema::FnDef>>().get(f.def)?;
+            let cps: Vec<String> = (q.get::<ew_derive::FunctionCps>(f.id).iter())
+                .map(|c| c.designation.to_string())
+                .collect();
+            let words = crate::output::navigators::kind_text(&def.item, &cps).or_else(|| {
+                def.item
+                    .meta
+                    .key
+                    .as_ref()
+                    .map(|k| crate::Text::bare(k.as_str().to_owned()))
+            })?;
+            Some((f.def, words))
+        };
+        let (was, now) = main(q)?;
+        let (is, then) = main(after)?;
+        if was != is {
+            return Some(DrawnChange {
+                now,
+                then,
+                anew: true,
+            });
+        }
+        let part = ew_derive::main_part(after, device)?;
+        let then = self.drawn_as(after, &part.item)?;
+        (then != now).then_some(DrawnChange {
+            now,
+            then,
+            anew: false,
         })
     }
 }
@@ -175,13 +238,13 @@ fn stale_ways(q: &ew_derive::Q) -> BTreeSet<Id<Connection>> {
 }
 
 /// What a change from `before` to `after` does on the layout around the `devices`' placements: each other item of their
-/// rails that moves, by how much, and each placement of theirs that leaves its rail; a placement on a face itself (a
-/// door, a side) that keeps its place says so by the face; and whether other items move.
+/// rails that moves, by how much; each device of theirs whose placement leaves its rail or its face; and those in
+/// words, with a placement on a face itself (a door, a side) that keeps its place said by the face.
 fn layout_changes(
     before: &ew_derive::Q,
     after: &ew_derive::Q,
     devices: &[ew_ids::Uuid],
-) -> (Vec<crate::Text>, bool) {
+) -> (Vec<(Id<Device>, i128)>, Vec<Id<Device>>, Vec<crate::Text>) {
     let ours = |d: Id<Device>| devices.contains(&d.as_uuid());
     let was = before.table::<Placement>();
     let now = after.table::<Placement>();
@@ -193,7 +256,8 @@ fn layout_changes(
         })
         .collect();
     let mut out = Vec::new();
-    let mut moved: Vec<(String, i128)> = Vec::new();
+    let mut moved: Vec<(Id<Device>, i128)> = Vec::new();
+    let mut leaving: Vec<Id<Device>> = Vec::new();
     // A placement of theirs on a face itself: it keeps its corner, said by the face a person looks at.
     for (id, p) in was.iter().filter(|(_, p)| ours(p.device)) {
         if let CarrierRef::Surface(face) = p.carrier {
@@ -205,6 +269,7 @@ fn layout_changes(
                     ew_derive::text::surface_words(before, face)
                 ));
             } else {
+                leaving.push(p.device);
                 out.push(text!(
                     "replace-leaves-face",
                     tag,
@@ -220,21 +285,26 @@ fn layout_changes(
         if !rails.contains(&c) {
             continue;
         }
-        let tag = ew_derive::short_tag(before, p.device);
         match now.get(id) {
             None if ours(p.device) => {
-                out.push(text!("replace-leaves-rail", tag));
+                leaving.push(p.device);
+                out.push(text!(
+                    "replace-leaves-rail",
+                    ew_derive::short_tag(before, p.device)
+                ));
             }
             Some(n) if !ours(p.device) && n.pose.t[0] != p.pose.t[0] => {
-                moved.push((tag, i128::from(n.pose.t[0].0) - i128::from(p.pose.t[0].0)));
+                moved.push((p.device, i128::from(n.pose.t[0].0) - i128::from(p.pose.t[0].0)));
             }
             _ => {}
         }
     }
-    let crowded = !moved.is_empty();
-    if crowded {
+    if !moved.is_empty() {
         let by = moved.iter().map(|(_, b)| b.abs()).max().unwrap_or(0);
-        let tags: Vec<String> = moved.into_iter().map(|(t, _)| t).collect();
+        let tags: Vec<String> = moved
+            .iter()
+            .map(|(d, _)| ew_derive::short_tag(before, *d))
+            .collect();
         out.push(text!(
             "replace-moves",
             tags.join(", "),
@@ -244,5 +314,5 @@ fn layout_changes(
     if out.is_empty() {
         out.push(text!("replace-layout-same"));
     }
-    (out, crowded)
+    (moved, leaving, out)
 }

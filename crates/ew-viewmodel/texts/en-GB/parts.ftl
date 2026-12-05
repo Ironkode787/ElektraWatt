@@ -498,6 +498,7 @@ parts-piece-none = Nothing here is called “{ $p0 }”. A piece is named as it 
 parts-piece-found-by = { $p0 } · found by “{ $p1 }”
 parts-menu-where-used = Show where it is used
 parts-menu-replace = Replace in this project…
+part-replace-drawing-anew = The pages draw { $p0 } anew as { $p2 } (now { $p1 }): its wires stay on the pins of the same name.
 part-replace-drawing-stays = The pages still draw { $p0 } as { $p1 }, and its function stays as it is: the new part is drawn as { $p2 }. To draw it so, place the part again with Device from part… and delete the old symbol.
 parts-menu-unused = No device of this project uses it.
 parts-strip-in-passing-plain = A new part for { $p0 }.

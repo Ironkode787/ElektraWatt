@@ -401,8 +401,9 @@ fn choosing_commits_one_command() {
     );
     let copies = cmd.params["copies"].as_array().unwrap();
     let kinds: Vec<&str> = copies.iter().map(|c| c["$k"].as_str().unwrap()).collect();
-    // The part and its FnDef travel; the manufacturer Generic is held already.
-    assert_eq!(kinds, ["part", "fndef"]);
+    // The part and its FnDef travel, with the symbol that draws -102F1 anew as it (doc 07 §5.11); the manufacturer
+    // Generic is held already.
+    assert_eq!(kinds, ["part", "fndef", "symbol"]);
     let before = lines(&s);
     s.execute(&cmd).unwrap();
     let PartPick::Library { library, item: it } = generic else {

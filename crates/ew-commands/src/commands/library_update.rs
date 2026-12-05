@@ -718,7 +718,7 @@ pub(crate) fn pin_moves(
 }
 
 /// What is attached at a function CP: connections, potential definitions, bonds and channel bindings, in words.
-fn attached(tx: &TxBuilder<'_>, f: Id<Function>, ep: u16) -> Vec<Text> {
+pub(crate) fn attached(tx: &TxBuilder<'_>, f: Id<Function>, ep: u16) -> Vec<Text> {
     let at = EndpointKey::Cp(f, ep);
     let mut out = Vec::new();
     out.extend(

@@ -871,10 +871,20 @@ impl Session {
                     AssignMode::ReplaceAll => (AssignModeParam::ReplaceAll, None),
                     AssignMode::Replace { from } => (AssignModeParam::Replace, Some(Id::from_uuid(*from))),
                 };
+                // A part that takes another's place may draw its devices anew, with symbols the project may lack.
+                let copies = match mode {
+                    AssignModeParam::Append => Vec::new(),
+                    _ => (q.parts().get(Id::from_uuid(*copy)))
+                        .map(|c| self.drawing_docs(&c.item, devices))
+                        .unwrap_or_default()
+                        .iter()
+                        .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
+                        .collect(),
+                };
                 let cmd = AssignPart {
                     devices: devices.iter().map(|d| Id::from_uuid(*d)).collect(),
                     part: Id::from_uuid(*copy),
-                    copies: Vec::new(),
+                    copies,
                     mode,
                     from,
                     qty: None,

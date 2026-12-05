@@ -55,7 +55,7 @@ const FRESH_TRIES: usize = 8;
 pub struct ValveFunctions;
 
 /// The valve part of a device: the copy of its first part use that has a fluid section with solenoids.
-fn valve_part(tx: &TxBuilder<'_>, dev: &Device) -> Option<std::sync::Arc<LibCopy<Part>>> {
+pub(crate) fn valve_part(tx: &TxBuilder<'_>, dev: &Device) -> Option<std::sync::Arc<LibCopy<Part>>> {
     dev.parts
         .iter()
         .filter_map(|u| tx.get::<LibCopy<Part>>(u.part.copy))

@@ -438,6 +438,7 @@ refusal-ip-arrange-too-far = de schikking verplaatst een aansluitpunt te ver
 refusal-move-what-arrangement = de schikking
 refusal-move-what-reshape = de vormwijziging
 refusal-move-what-update = het bijwerken uit de bibliotheek
+refusal-move-what-part = het tekenen van het nieuwe artikel
 refusal-move-what-bus-symbol = het tekenen van het bussymbool
 refusal-move-route-out-of-range = { $p0 } verplaatst het verloop van { $p1 } buiten het tekenbereik; verplaats minder ver
 refusal-arrange-few-ips = schik ten minste twee onderbrekingspunten
@@ -481,6 +482,7 @@ refusal-assign-from-without-replace = `from` hoort alleen bij modus `replace`
 refusal-assign-replace-needs-from = modus `replace` heeft `from` nodig, het artikel dat wordt vervangen
 refusal-assign-quantity = het aantal moet groter dan 0 zijn
 refusal-assign-variant = { $p0 } heeft geen variant { $p1 }
+refusal-assign-pin-wired = { $p0 } heeft geen pin { $p1 }, en { $p3 } zit op pin { $p1 } van { $p2 }: kies een artikel dat hem heeft, of haal eerst weg wat op de pin zit
 refusal-placeholder-no-description = zeg in een paar woorden wat het artikel is, zodat de stuklijst het kan noemen
 # rep.move and rep.transform.
 refusal-rep-move-surface-view = het paneelaanzicht op { $p0 } beweegt niet mee met een selectie; laat het buiten de selectie, of wijzig het met Paneelaanzicht instellen

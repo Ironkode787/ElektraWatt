@@ -487,6 +487,7 @@ parts-piece-none = Niets heet hier “{ $p0 }”. Een deel heet naar hoe het get
 parts-piece-found-by = { $p0 } · gevonden via “{ $p1 }”
 parts-menu-where-used = Tonen waar het gebruikt wordt
 parts-menu-replace = In dit project vervangen…
+part-replace-drawing-anew = De pagina's tekenen { $p0 } opnieuw als { $p2 } (nu { $p1 }): zijn draden blijven op de pinnen met dezelfde naam.
 part-replace-drawing-stays = De pagina's tekenen { $p0 } nog als { $p1 }, en zijn functie blijft zoals ze is: het nieuwe artikel wordt getekend als { $p2 }. Om het zo te tekenen: plaats het artikel opnieuw met Apparaat uit artikel… en verwijder het oude symbool.
 parts-menu-unused = Geen apparaat van dit project gebruikt het.
 parts-strip-in-passing-plain = Een nieuw artikel voor { $p0 }.

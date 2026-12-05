@@ -23,6 +23,7 @@
 //! | 14a | `bus_ports` | N5: a device that is new or whose bus part (the first part use with a `bus` section with ports) changed, or a bus-port function new to or moved onto a device with a bus part, gives the part's uncarried ports to the device's port-less bus-port functions in list and ID order: address `not_applicable` for a passive port, else `tbd`, no nets; it never rewrites a port, and a carried port that disagrees with the part gives a notice |
 //! | 14a' | `stale_choices` | Doc 07 §3.3 rule 8: a device whose parts changed (or that is new) drops the accessory choices whose accessory none of its parts names any more, and so does the strip of a terminal whose parts changed, for its terminals' parts: every way of changing a device's parts (`part.assign`, `fields.set` of `parts` from the Parts row or the strip editor's Part cell) passes it |
 //! | 14a''' | `part_placements` | Doc 07 §3.3, §5.11, FR-LAY-007: a device whose parts changed has its placements follow them, whichever command changed them: where one copy left and one joined, a placement that named the one names the other; on a rail a part the rail no longer takes is unplaced, a changed footprint keeps its edge towards the rail's start, and a wider one pushes the items after it as a growing strip does |
+//! | 14a'''' | `part_functions` | Doc 07 §5.11: a device whose part is replaced by one drawn otherwise is drawn as its new part draws it, whichever command replaced it: a function the old part drew takes the new part's FnDef, what is attached at a pin of the same name stays there, and its symbols are exchanged for those that draw the new FnDef; a wired pin the new part lacks, or no symbol to draw it with, keeps it as it was, with a notice |
 //! | 14a'' | `stale_hole_choices` | Doc 12 §2.2: a placement whose realised part has other holes (its placement, its device or its part's copy changed) drops its hole choices that answer its pattern by index, a carrier whose path's pieces have other lengths drops its choices; a placement's choice that names its part's hole stays |
 //! | 14b | `bus_nets` | N6: a new or changed `Bus` line between two ports of one bus system puts them in one logical net: the net one of them names, else a new net named for the bus system with the master or controller port as its master; it never changes a net a port names |
 //! | 16 | `drives_link` | N-FL-4: a new fluid line whose fluid net holds a valve's working port and the consumer port of exactly one other device outside the valve's parent chain links the valve to that device (`drives`), unless the valve has a `drives` link |
@@ -51,6 +52,7 @@ mod junction_cleanup;
 pub(crate) mod module_pin_binding;
 mod online_numbering;
 mod own_values;
+mod part_functions;
 mod part_placements;
 pub(crate) mod plc_aspects;
 mod revision_ensure_open;
@@ -58,7 +60,7 @@ mod solenoid_binding;
 mod stale_choices;
 mod stale_hole_choices;
 mod tube_tags;
-mod valve_functions;
+pub(crate) mod valve_functions;
 mod wire_numbering;
 
 pub use bond_wires::BondWires;
@@ -75,6 +77,7 @@ pub use junction_cleanup::JunctionCleanup;
 pub use module_pin_binding::ModulePinBinding;
 pub use online_numbering::OnlineNumbering;
 pub use own_values::OwnValues;
+pub use part_functions::PartFunctions;
 pub use part_placements::PartPlacements;
 pub use plc_aspects::PlcAspects;
 pub use revision_ensure_open::RevisionEnsureOpen;
@@ -123,6 +126,7 @@ pub fn registry() -> Vec<Box<dyn Normaliser>> {
         Box::new(BusPorts),
         Box::new(StaleChoices),
         Box::new(PartPlacements),
+        Box::new(PartFunctions),
         Box::new(StaleHoleChoices),
         Box::new(BusNets),
         Box::new(DrivesLink),

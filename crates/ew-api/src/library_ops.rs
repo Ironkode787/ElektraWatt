@@ -682,8 +682,55 @@ impl Session {
         AnyCommand::of(&cmd).map_err(ApiError::Cmd)
     }
 
+    /// The symbols that draw the FnDefs of part `part`'s function template where the project holds none that draws
+    /// one: an entry's own symbol where it names one, else each symbol of the libraries that draws its FnDef with the
+    /// type of a representation of `devices` on the grid of its page. A device whose part is replaced by `part` is drawn
+    /// as `part` draws it with one of them (the normaliser `part_functions` chooses, doc 07 §5.11), so `part.assign`
+    /// carries them.
+    pub(crate) fn drawing_docs(&self, part: &Part, devices: &[Uuid]) -> Vec<LibDocument> {
+        let q = self.query();
+        let drawn: Vec<(ew_units::Grid, String)> = devices
+            .iter()
+            .flat_map(|d| q.idx().functions_of_device(Id::from_uuid(*d)).collect::<Vec<_>>())
+            .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
+            .filter_map(|r| q.reps().get(r))
+            .filter_map(|r| Some((q.pages().get(r.page)?.grid, format!("{:?}", r.rep_type))))
+            .collect();
+        let fits = |s: &ew_schema::SymbolDef| drawn.contains(&(s.grid, format!("{:?}", s.rep_type)));
+        let draws = |s: &ew_schema::SymbolDef| -> Id<ew_schema::FnDef> {
+            ew_ids::v5::lib_copy_id(s.fndef.library.as_uuid(), s.fndef.item.as_uuid())
+        };
+        let reg = self.libraries();
+        let mut out: Vec<LibDocument> = Vec::new();
+        let mut seen: BTreeSet<Uuid> = BTreeSet::new();
+        for entry in &part.function_template {
+            let def: Id<ew_schema::FnDef> =
+                ew_ids::v5::lib_copy_id(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid());
+            let found: Vec<LibDocument> = match &entry.symbol {
+                Some(r) => reg.resolve(r).into_iter().collect(),
+                None if q.symbols().iter().any(|(_, s)| draws(&s.item) == def) => Vec::new(),
+                None => reg
+                    .libraries()
+                    .into_iter()
+                    .flat_map(|l| reg.documents(l.id, Kind::Symbol))
+                    .filter(|d| matches!(d, LibDocument::Symbol(s) if draws(&s.item) == def && fits(&s.item)))
+                    .collect(),
+            };
+            for doc in found {
+                if let LibDocument::Symbol(s) = &doc
+                    && !q.symbols().contains(s.id)
+                    && seen.insert(s.id.as_uuid())
+                {
+                    out.push(doc);
+                }
+            }
+        }
+        out
+    }
+
     /// `part.assign` by reference: resolves the part with its closure (template FnDefs, manufacturer)
-    /// and builds the command that embeds what the project lacks and sets the part uses of `devices` by `mode`.
+    /// and builds the command that embeds what the project lacks and sets the part uses of `devices` by `mode`, with
+    /// the symbols that draw the part ([`Session::drawing_docs`]).
     ///
     /// # Errors
     ///
@@ -707,7 +754,13 @@ impl Session {
         if !matches!(item, LibDocument::Part(_)) {
             return Err(ApiError::NotAPart(copy.as_uuid()));
         }
-        let docs = self.closure_docs(std::slice::from_ref(part))?;
+        let mut docs = self.closure_docs(std::slice::from_ref(part))?;
+        // A part that takes another's place may draw its devices anew; one added draws nothing.
+        if !matches!(mode, AssignMode::Append)
+            && let LibDocument::Part(c) = &item
+        {
+            docs.extend(self.drawing_docs(&c.item, devices));
+        }
         let (mode, from) = match mode {
             AssignMode::Append => (AssignModeParam::Append, None),
             AssignMode::ReplaceAll => (AssignModeParam::ReplaceAll, None),
