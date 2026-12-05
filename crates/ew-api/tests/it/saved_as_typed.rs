@@ -76,7 +76,9 @@ impl Typing<'_> {
                 Err(e) => why = e,
             }
         }
-        found.say(format!("{label}: the walk cannot fill {field} ({texts:?}: {why})"));
+        found.say(format!(
+            "{label}: the walk cannot fill {field} ({texts:?}: {why})"
+        ));
     }
 }
 
@@ -150,12 +152,20 @@ fn fill_table(t: &mut Typing<'_>, path: &str, found: &mut Findings, label: &str)
     let Some(table) = t.d.table(path).cloned() else {
         return;
     };
-    let rows = if keyed { 0..table.rows.len() } else { table.rows.len() - 1..table.rows.len() };
+    let rows = if keyed {
+        0..table.rows.len()
+    } else {
+        table.rows.len() - 1..table.rows.len()
+    };
     for i in rows {
         for (column, ty) in &table.columns {
             let field = format!("{path}[{i}].{column}");
             let texts = match *column {
-                ew_api::HOLE_KIND => ew_api::HoleKind::ALL.iter().map(|k| k.word().to_owned()).take(1).collect(),
+                ew_api::HOLE_KIND => ew_api::HoleKind::ALL
+                    .iter()
+                    .map(|k| k.word().to_owned())
+                    .take(1)
+                    .collect(),
                 ew_api::HOLE_SIZE => vec!["Ø 22".into(), "M5".into()],
                 _ => candidates(ty, &format!("{path}[].{column}"), t.k, true),
             };
@@ -281,7 +291,12 @@ fn fill(t: &mut Typing<'_>, group: Group, n: usize, number: &str, found: &mut Fi
 /// box's pins with what they carry, laid out on the box.
 fn schematic(t: &mut Typing<'_>, found: &mut Findings, label: &str) {
     if t.d.drawn_as_levels() {
-        t.set_any("levels", &[ew_api::part_pieces::MOST_LEVELS.to_string()], found, label);
+        t.set_any(
+            "levels",
+            &[ew_api::part_pieces::MOST_LEVELS.to_string()],
+            found,
+            label,
+        );
     } else if t.d.drawn_as_pieces() {
         let kinds: Vec<String> = ew_api::part_pieces::piece_kinds()
             .into_iter()
@@ -291,7 +306,12 @@ fn schematic(t: &mut Typing<'_>, found: &mut Findings, label: &str) {
             .collect();
         for (i, what) in kinds.iter().enumerate() {
             t.d.add_piece();
-            t.set_any(&format!("pieces[{i}].what"), std::slice::from_ref(what), found, label);
+            t.set_any(
+                &format!("pieces[{i}].what"),
+                std::slice::from_ref(what),
+                found,
+                label,
+            );
             let pins: Vec<String> = (0..ew_api::part_pieces::piece_pins(what).len())
                 .map(|k| format!("P{i}{k}"))
                 .collect();
@@ -303,7 +323,9 @@ fn schematic(t: &mut Typing<'_>, found: &mut Findings, label: &str) {
             let idx = t.d.add_pin(Some(name));
             let role = roles.get(k).cloned().unwrap_or_default();
             if let Err(e) = t.d.set_pin(idx, None, Some(&role)) {
-                found.say(format!("{label}: the walk cannot give {name} the potential {role}: {e:?}"));
+                found.say(format!(
+                    "{label}: the walk cannot give {name} the potential {role}: {e:?}"
+                ));
             }
         }
         if t.d.places_pins() {
@@ -367,7 +389,13 @@ fn groups_of(s: &Session, start: &'static ew_api::parts::Start) -> Vec<Group> {
 
 /// Makes the part of start `start` with the groups `groups` filled, numbered `number`; what it lacks in the fields typed
 /// one value at a time are findings.
-fn make(s: &mut Session, start: &'static ew_api::parts::Start, groups: &[Group], n: usize, found: &mut Findings) -> Made {
+fn make(
+    s: &mut Session,
+    start: &'static ew_api::parts::Start,
+    groups: &[Group],
+    n: usize,
+    found: &mut Findings,
+) -> Made {
     let number = format!("WALK-{n}");
     let label = format!("{number} ({} with {groups:?})", start.name);
     let mut t = Typing {
@@ -391,12 +419,16 @@ fn make(s: &mut Session, start: &'static ew_api::parts::Start, groups: &[Group],
     let part = serde_json::to_value(s.sheet_part(&d)).expect("JSON");
     // Every field typed one value at a time, or a column of a table, has its value where the part has the field (the
     // identity's are compared as typed).
-    for f in PART_FIELDS.iter().filter(|f| {
-        matches!(f.entry, Entry::Field | Entry::Column(_)) && groups.contains(&f.group)
-    }) {
+    for f in PART_FIELDS
+        .iter()
+        .filter(|f| matches!(f.entry, Entry::Field | Entry::Column(_)) && groups.contains(&f.group))
+    {
         let shape: ew_schema::Part = serde_json::from_value(part.clone()).expect("a part");
         if f.has.holds(&shape) && !filled(s, &part, f.path) {
-            found.say(format!("{label}: the walk cannot fill {} ({:?})", f.path, f.group));
+            found.say(format!(
+                "{label}: the walk cannot fill {} ({:?})",
+                f.path, f.group
+            ));
         }
     }
     let item = d.copy;
@@ -429,10 +461,16 @@ fn run(s: &mut Session, cmd: &ew_api::AnyCommand) {
 /// Compares the part `m` as it came back (`sheet`, its stored item `json`) with what was typed: every declared field's
 /// values, every field typed into the sheet's forms and rows, its pins, pieces, levels and box.
 fn compare(s: &Session, m: &Made, sheet: &PartSheet, json: &Value, place: &str, found: &mut Findings) {
-    for f in PART_FIELDS.iter().filter(|f| f.group != Group::About && f.entry != Entry::Form(ew_api::part_fields::Form::Maker)) {
+    for f in PART_FIELDS
+        .iter()
+        .filter(|f| f.group != Group::About && f.entry != Entry::Form(ew_api::part_fields::Form::Maker))
+    {
         let (typed, back) = (values_at(s, &m.part, f.path), values_at(s, json, f.path));
         if typed != back {
-            found.say(format!("{} in {place}: {} was {typed:?}, came back {back:?}", m.label, f.path));
+            found.say(format!(
+                "{} in {place}: {} was {typed:?}, came back {back:?}",
+                m.label, f.path
+            ));
         }
     }
     let texts = |d: &PartSheet| -> BTreeMap<String, String> {
@@ -453,15 +491,24 @@ fn compare(s: &Session, m: &Made, sheet: &PartSheet, json: &Value, place: &str, 
     let (typed, back) = (texts(&m.sheet), texts(sheet));
     for (field, text) in &typed {
         if back.get(field) != Some(text) {
-            found.say(format!("{} in {place}: {field} was typed {text:?}, reads {:?}", m.label, back.get(field)));
+            found.say(format!(
+                "{} in {place}: {field} was typed {text:?}, reads {:?}",
+                m.label,
+                back.get(field)
+            ));
         }
     }
     // The forms of the groups typed into, each as the sheet holds it.
-    let pins = |d: &PartSheet| format!("{:?}", d.pins.iter().map(|p| (&p.name, &p.role)).collect::<Vec<_>>());
+    let pins = |d: &PartSheet| {
+        format!(
+            "{:?}",
+            d.pins.iter().map(|p| (&p.name, &p.role)).collect::<Vec<_>>()
+        )
+    };
     // A part draws its pieces or its levels where the sheet asks for them: a PLC card's channels give its pins.
     let pieces = |d: &PartSheet| format!("{:?}", d.drawn_as_pieces().then_some(&d.pieces));
     let levels = |d: &PartSheet| format!("{:?}", d.drawn_as_levels().then_some(&d.levels));
-    let forms: [(&str, &[Group], fn(&PartSheet) -> String); 6] = [
+    let forms: [Form; 6] = [
         ("pins", &[Group::Schematic, Group::Plc], pins),
         ("pieces", &[Group::Schematic], pieces),
         ("levels", &[Group::Schematic], levels),
@@ -471,10 +518,18 @@ fn compare(s: &Session, m: &Made, sheet: &PartSheet, json: &Value, place: &str, 
     ];
     for (form, groups, of) in forms {
         if groups.iter().any(|g| m.groups.contains(g)) && of(&m.sheet) != of(sheet) {
-            found.say(format!("{} in {place}: {form} were {}, came back {}", m.label, of(&m.sheet), of(sheet)));
+            found.say(format!(
+                "{} in {place}: {form} were {}, came back {}",
+                m.label,
+                of(&m.sheet),
+                of(sheet)
+            ));
         }
     }
 }
+
+/// A form of the sheet compared after Save: its name, the groups it is typed in, and its state as text.
+type Form = (&'static str, &'static [Group], fn(&PartSheet) -> String);
 
 /// The stored item of part `item` of library `lib`, as JSON.
 fn library_item(s: &Session, lib: Uuid, item: Uuid) -> Option<Value> {
@@ -482,7 +537,9 @@ fn library_item(s: &Session, lib: Uuid, item: Uuid) -> Option<Value> {
         .documents(lib, ew_schema::Kind::Part)
         .into_iter()
         .find_map(|d| match d {
-            ew_schema::LibDocument::Part(c) if c.item_id.as_uuid() == item => serde_json::to_value(&c.item).ok(),
+            ew_schema::LibDocument::Part(c) if c.item_id.as_uuid() == item => {
+                serde_json::to_value(&c.item).ok()
+            }
             _ => None,
         })
 }
@@ -500,13 +557,19 @@ fn every_kind_of_part_with_every_section_is_saved_as_typed() {
         libraries: Some(common::tiers(&tmp.0)),
         ..SessionOptions::default()
     };
-    let mut s = Session::new_project(ew_api::ProjectTemplate::Builtin, ew_api::NewProjectKind::Schematic, options())
-        .expect("a new project");
+    let mut s = Session::new_project(
+        ew_api::ProjectTemplate::Builtin,
+        ew_api::NewProjectKind::Schematic,
+        options(),
+    )
+    .expect("a new project");
     s.create(&dir, store()).expect("written");
     let mut found = Findings::default();
     // The parts the others name: a plate for a cabinet, an accessory for what a part comes with.
     for (start, number) in [("plate", PLATE), ("accessory", GOES_WITH)] {
-        let mut d = s.start_sheet(ew_api::parts::start_named(start).expect(start)).expect("a sheet");
+        let mut d = s
+            .start_sheet(ew_api::parts::start_named(start).expect(start))
+            .expect("a sheet");
         for (f, v) in [("manufacturer", "Walk"), ("part_number", number)] {
             s.set_draft_field(&mut d, f, v).expect(f);
         }
@@ -538,7 +601,10 @@ fn every_kind_of_part_with_every_section_is_saved_as_typed() {
             }
             None => found.say(format!("{}: the project does not hold it", m.label)),
         }
-        match (library_item(&mine, lib, m.item), mine.library_part_draft(lib, m.item)) {
+        match (
+            library_item(&mine, lib, m.item),
+            mine.library_part_draft(lib, m.item),
+        ) {
             (Some(json), Ok(sheet)) => compare(&mine, m, &sheet, &json, "My parts", &mut found),
             _ => found.say(format!("{}: My parts does not hold it", m.label)),
         }
@@ -549,7 +615,8 @@ fn every_kind_of_part_with_every_section_is_saved_as_typed() {
             continue;
         };
         let again = format!("{} again", m.sheet.text("description"));
-        mine.set_draft_field(&mut sheet, "description", &again).expect("a description");
+        mine.set_draft_field(&mut sheet, "description", &again)
+            .expect("a description");
         match mine.own_parts_save(&[&sheet]) {
             Ok(save) => mine.write_own_save(&save).expect("written"),
             Err(e) => {
@@ -557,15 +624,24 @@ fn every_kind_of_part_with_every_section_is_saved_as_typed() {
                 continue;
             }
         }
-        mine.set_draft_field(&mut m.sheet, "description", &again).expect("a description");
+        mine.set_draft_field(&mut m.sheet, "description", &again)
+            .expect("a description");
         m.part["description"] = Value::String(again);
     }
     let mine = Session::libraries_only(options());
     for m in &made {
-        match (library_item(&mine, lib, m.item), mine.library_part_draft(lib, m.item)) {
+        match (
+            library_item(&mine, lib, m.item),
+            mine.library_part_draft(lib, m.item),
+        ) {
             (Some(json), Ok(sheet)) => compare(&mine, m, &sheet, &json, "My parts saved again", &mut found),
             _ => found.say(format!("{}: My parts does not hold it", m.label)),
         }
     }
-    assert!(found.0.is_empty(), "{} findings:\n{}", found.0.len(), found.0.join("\n"));
+    assert!(
+        found.0.is_empty(),
+        "{} findings:\n{}",
+        found.0.len(),
+        found.0.join("\n")
+    );
 }

@@ -60,7 +60,10 @@ fn make(s: &mut ShellModel, start: &str, number: &str) -> Made {
     let d = sheet(s);
     let (levels, pieces) = (d.drawn_as_levels(), d.drawn_as_pieces());
     let card = d.pins_from() == Some(ew_api::part_box::PinsFrom::Channels);
-    let boxed = !levels && !pieces && d.places_pins() && d.sections().contains(&ew_api::part_fields::Group::Schematic);
+    let boxed = !levels
+        && !pieces
+        && d.places_pins()
+        && d.sections().contains(&ew_api::part_fields::Group::Schematic);
     if levels {
         field(s, "levels", &ew_api::part_pieces::MOST_LEVELS.to_string());
     } else if pieces {
@@ -223,7 +226,11 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
         let mut ways: Vec<(&str, String)> = Vec::new();
         if m.drawn {
             // A terminal by its strip's ways: the Device browser and Terminal….
-            let by = if m.levels > 0 { "Terminal…" } else { "the Place tool" };
+            let by = if m.levels > 0 {
+                "Terminal…"
+            } else {
+                "the Place tool"
+            };
             ways.extend(["the Device browser", by].map(|w| (w, folio.to_string())));
             ways.push(("a paste", folio.to_string()));
         }
@@ -234,7 +241,10 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
         for (i, (way, page)) in ways.into_iter().enumerate() {
             done(&mut s, "page.goto", json!({"folio": page}));
             if s.canvas().is_none() {
-                found.push(format!("{number} ({}): no page {page} on show for {way}", start.name));
+                found.push(format!(
+                    "{number} ({}): no page {page} on show for {way}",
+                    start.name
+                ));
                 continue;
             }
             if m.levels > 0 && i == 0 {
@@ -251,7 +261,10 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
             }
             let (laid, pins) = laid_pins(&s, &before);
             if laid.is_empty() {
-                found.push(format!("{number} ({}) by {way} on {page}: nothing placed", start.name));
+                found.push(format!(
+                    "{number} ({}) by {way} on {page}: nothing placed",
+                    start.name
+                ));
             } else if page == folio.to_string() && !as_made(&m, &pins) {
                 found.push(format!(
                     "{number} ({}) by {way} on {page}: drawn with {pins:?}, made with {:?} ({} levels)",
@@ -261,5 +274,10 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
             last = laid;
         }
     }
-    assert!(found.is_empty(), "{} findings:\n{}", found.len(), found.join("\n"));
+    assert!(
+        found.is_empty(),
+        "{} findings:\n{}",
+        found.len(),
+        found.join("\n")
+    );
 }

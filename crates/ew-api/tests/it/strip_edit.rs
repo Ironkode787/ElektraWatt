@@ -570,7 +570,13 @@ fn an_insert_after_a_terminal_of_three_levels_is_a_block_of_three() {
             .map(|l| (l.level, l.designation.as_ref().map(|d| d.as_str().to_owned())))
             .collect()
     };
-    let block = |a: u64| vec![(1, None), (2, Some((a + 1).to_string())), (3, Some((a + 2).to_string()))];
+    let block = |a: u64| {
+        vec![
+            (1, None),
+            (2, Some((a + 1).to_string())),
+            (3, Some((a + 2).to_string())),
+        ]
+    };
     for (count, firsts) in [(1, vec![9]), (2, vec![12, 15])] {
         let cmd = s
             .strip_edit(&StripEdit::Insert {
@@ -582,7 +588,11 @@ fn an_insert_after_a_terminal_of_three_levels_is_a_block_of_three() {
             .expect("an insert");
         run(&mut s, &cmd);
         for first in firsts {
-            assert_eq!(levels(&s, &first.to_string()), block(first), "the block of {first}");
+            assert_eq!(
+                levels(&s, &first.to_string()),
+                block(first),
+                "the block of {first}"
+            );
         }
     }
 }
