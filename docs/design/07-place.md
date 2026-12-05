@@ -618,10 +618,11 @@ recently used parts are scopes beside All, In this project and My parts.
    after Replace says it again. **One rule for both ways a part comes to draw otherwise:** a device is drawn as its
    part draws it, whether another part took the place of its part (here) or the part it keeps changed (Save of a part
    the project uses, §5.4; Update library, [07-algorithms](07-algorithms.md) §4.5), by the same normaliser in the same undo step. Only a wired pin the
-   new drawing lacks differs: Replace keeps the device as it was, with the line that says why, while Save and Update,
-   one step over every device that uses the part, are refused in words with the device, the pin and the wire, as a
-   pin that goes is. A function that follows another part of its device (two parts that share a definition) does not
-   follow this one.
+   new drawing lacks differs: Replace by a part of another definition keeps the device as it was, with the line that
+   says why; Replace by a part of the same definition, whose pins follow the part by themselves, is refused in words
+   with the pin and the wire, as it would leave the wire on no pin; Save and Update, one step over every device that
+   uses the part, are refused in words with the device, the pin and the wire, as a pin that goes is. A function that
+   follows another part of its device (two parts that share a definition) does not follow this one.
 2. **On the layout,** for each placement of the devices: that nothing moves ("It stands where -102F1 stands"), or
    what does. A part of another width keeps the edge towards the rail's start; a wider one moves the items after
    it along the rail by the difference, as a growing strip does ([12](12-placement-pages.md) §3.5), and the line

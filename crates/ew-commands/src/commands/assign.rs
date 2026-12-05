@@ -75,8 +75,10 @@ fn is_push(o: &OnRail) -> bool {
 /// the accessory choices that the parts left on the device no longer name (rule 8, the normaliser `stale_choices`, which
 /// every way of changing a device's parts passes).
 ///
-/// `qty` defaults to 1. Template functions are not matched onto existing functions (part-first placement
-/// does that). Rejected, with the pointer: an empty device list (`/devices`), a device listed twice or that does
+/// `qty` defaults to 1. A device whose part is replaced by one drawn otherwise is drawn as its new part draws it, its
+/// functions following the new part's entries and its wires the pins of the same name (the normaliser
+/// `part_functions`, doc 07 §5.11); a replacement by a part of the same definition that lacks a pin something is on is
+/// refused, as it would leave it on no pin. Rejected, with the pointer: an empty device list (`/devices`), a device listed twice or that does
 /// not exist (`/devices/i`), `part` neither held nor in `copies` (`/part`), a copy listed twice or held at another
 /// version (`/copies/i`), `replace` without `from` and `from` with another mode (`/from`), a device that does not
 /// use `from` (`/devices/i`), `qty` ≤ 0 (`/qty`), a variant the part does not hold (`/variant`). Cost: `Interactive` below 50 devices, `Bulk` from 50
