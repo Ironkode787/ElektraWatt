@@ -151,8 +151,7 @@ impl Repo {
 fn drawn_anew((code, out, err): (Option<i32>, String, String)) -> (Option<i32>, String, String) {
     let anew = |l: &&str| l.starts_with("function ") || l.starts_with("representation ");
     assert_eq!(out.lines().filter(anew).count(), 2, "{out}");
-    let rest: String = out.lines().filter(|l| !anew(l)).map(|l| format!("{l}
-")).collect();
+    let rest: String = out.lines().filter(|l| !anew(l)).map(|l| format!("{l}\n")).collect();
     (code, rest, err)
 }
 
