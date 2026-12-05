@@ -148,6 +148,9 @@ pub enum NoLengthWhy {
     NotLaid,
     /// The project has no panel layout, so Route lays none of them, and none is typed.
     NoLayout,
+    /// An end of each is on a device without a location, so Route lays no way for it (doc 13 §3.2): wires of the
+    /// cabinet [`NoLength::cabinet`] names.
+    NoLocation,
     /// The way Route laid no longer holds: their length is printed after "≈".
     Stale,
 }
@@ -174,6 +177,7 @@ impl NoLength {
             (NoLengthWhy::NotLaid, Some(_)) => key!("package-no-length-not-laid-in"),
             (NoLengthWhy::NotLaid, None) => key!("package-no-length-not-laid"),
             (NoLengthWhy::NoLayout, _) => key!("package-no-length-no-layout"),
+            (NoLengthWhy::NoLocation, _) => key!("package-no-length-no-location"),
             (NoLengthWhy::Stale, _) => key!("package-no-length-stale"),
         };
         counted(key, self.count).with("cabinet", self.cabinet.clone().unwrap_or_default())
@@ -189,6 +193,7 @@ impl NoLength {
             (NoLengthWhy::NotLaid, Some(_)) => key!("package-no-length-measure-in"),
             (NoLengthWhy::NotLaid, None) => key!("package-no-length-elsewhere"),
             (NoLengthWhy::NoLayout, _) => key!("package-no-length-measure"),
+            (NoLengthWhy::NoLocation, _) => key!("package-no-length-measure-no-location"),
             (NoLengthWhy::Stale, _) => key!("package-no-length-stale-check"),
         };
         counted(key, self.count).with("cabinet", self.cabinet.clone().unwrap_or_default())
@@ -453,10 +458,10 @@ fn iso(d: PdfDate) -> String {
 }
 
 /// The wires without a length that holds, by why: an end made on site; not laid yet, per cabinet as EW-MFG-001 counts
-/// them (the cabinet's wires that Route lays), then those of no cabinet; every one in a project without a panel layout;
-/// a way that no longer holds.
+/// them (the cabinet's wires that Route lays), and per cabinet those with an end on a device without a location, then
+/// those of no cabinet; every one in a project without a panel layout; a way that no longer holds.
 fn without_length(q: &Q) -> Vec<NoLength> {
-    use ew_derive::layout::{CabinetWire, cabinet_name, cabinet_wires};
+    use ew_derive::layout::{CabinetWire, NoWay, cabinet_name, cabinet_wires};
     let records = q.get::<WireRecordSet>(());
     let missing = |r: &&ew_derive::WireRecord| r.length == WireLength::Missing && !r.flags.field;
     let group = |why, cabinet, wires: Vec<&ew_derive::WireRecord>| {
@@ -483,18 +488,23 @@ fn without_length(q: &Q) -> Vec<NoLength> {
     } else {
         let mut laid_by_route = std::collections::BTreeSet::new();
         for space in spaces {
-            let wires: std::collections::BTreeSet<_> = cabinet_wires(q, space)
-                .into_iter()
-                .filter(|(r, k)| *k == CabinetWire::Routed && r.length == WireLength::Missing)
-                .map(|(r, _)| r.wire.id)
-                .collect();
-            let of_cabinet = records.iter().filter(|r| wires.contains(&r.wire.id)).collect();
-            laid_by_route.extend(wires);
-            out.extend(group(
-                NoLengthWhy::NotLaid,
-                Some(cabinet_name(q, space)),
-                of_cabinet,
-            ));
+            let of_cabinet = cabinet_wires(q, space);
+            // The cabinet's wires without a length that Route lays, and those it cannot as an end's device has no
+            // location (the cut list names the device).
+            let routed = |k: &CabinetWire| *k == CabinetWire::Routed;
+            let unlocated = |k: &CabinetWire| matches!(k, CabinetWire::Unfinished(NoWay::NoLocation(_)));
+            let kinds: [(NoLengthWhy, &dyn Fn(&CabinetWire) -> bool); 2] =
+                [(NoLengthWhy::NotLaid, &routed), (NoLengthWhy::NoLocation, &unlocated)];
+            for (why, of_why) in kinds {
+                let wires: std::collections::BTreeSet<_> = of_cabinet
+                    .iter()
+                    .filter(|(r, k)| of_why(k) && r.length == WireLength::Missing)
+                    .map(|(r, _)| r.wire.id)
+                    .collect();
+                let these = records.iter().filter(|r| wires.contains(&r.wire.id)).collect();
+                laid_by_route.extend(wires);
+                out.extend(group(why, Some(cabinet_name(q, space)), these));
+            }
         }
         let rest = records
             .iter()

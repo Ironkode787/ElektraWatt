@@ -260,6 +260,7 @@ cell-off = off
 cell-tbd = TBD
 cell-piece = pc
 cell-length-missing = length missing
+cell-length-missing-no-location = length missing: { $p0 } has no location
 cell-part-missing = part missing
 cell-cross-section-missing = cross-section missing
 cell-colour-missing = colour missing

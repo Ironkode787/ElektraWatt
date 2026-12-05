@@ -260,6 +260,7 @@ cell-off = uit
 cell-tbd = n.t.b.
 cell-piece = st.
 cell-length-missing = lengte ontbreekt
+cell-length-missing-no-location = lengte ontbreekt: { $p0 } heeft geen locatie
 cell-part-missing = artikel ontbreekt
 cell-cross-section-missing = doorsnede ontbreekt
 cell-colour-missing = kleur ontbreekt

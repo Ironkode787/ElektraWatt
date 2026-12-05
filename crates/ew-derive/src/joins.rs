@@ -23,6 +23,7 @@
 
 use ew_ids::Id;
 use ew_model::EndpointKey;
+use ew_rds::Aspect;
 use ew_schema::{ConnectionKind, Junction, JunctionStyle, JunctionWiring, Page};
 
 use crate::nets::{CpRef, ends};
@@ -237,8 +238,9 @@ pub fn cp_pin(q: &Q, cp: CpRef) -> String {
 /// The device or terminal at a CP by its tag, as a wire's end prints it against its other end at `other`
 /// (doc 13 §3.2): without the structure the two ends' devices share, so a wire inside one location reads
 /// `-104A1-A2` and an end in another location `+FLD-104B1`. A terminal prints its level's own number
-/// (`level_short_tag`). Without a device at `other` (an external end, or `None`) the tag prints without structure;
-/// empty for a CP of no device.
+/// (`level_short_tag`). An end prints its location only where the other end has one of its own: a device without a
+/// location is no site end, the wire is made where this end is (`-101F2` to `-102K2`, not `+CAB-101F2`). Without a
+/// device at `other` (an external end, or `None`) the tag prints without structure; empty for a CP of no device.
 pub fn cp_tag_from(q: &Q, cp: CpRef, other: Option<CpRef>) -> String {
     let device_at = |cp: CpRef| q.functions().get(cp.function).and_then(|f| f.device);
     let Some(device) = device_at(cp) else {
@@ -256,7 +258,15 @@ pub fn cp_tag_from(q: &Q, cp: CpRef, other: Option<CpRef>) -> String {
         .and_then(device_at)
         .and_then(|d| q.get::<crate::DeviceTag>(d).as_ref().clone())
     {
-        Some(far) => tag.displayed(&far.structure),
+        Some(far) => {
+            let mut against = far.structure;
+            if against.node(Aspect::Location).is_none()
+                && let Some(own) = tag.structure.slots.get(&Aspect::Location)
+            {
+                against.slots.insert(Aspect::Location, own.clone());
+            }
+            tag.displayed(&against)
+        }
         None => tag.short(),
     }
 }

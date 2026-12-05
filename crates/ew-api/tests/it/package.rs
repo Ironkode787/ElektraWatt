@@ -403,6 +403,58 @@ fn contents_says_a_wire_outside_the_built_cabinets_is_not_the_fitters_to_measure
     );
 }
 
+/// The contactor -102Q1 of the sample's cabinet without a location, and no way laid: its wires are made in the shop, so
+/// the wire list prints neither end with +CAB, as if the wire left the cabinet; the cut list says that -102Q1 has no
+/// location where it would say only that the length is missing, and Contents says so of the cabinet's wires.
+#[test]
+fn a_wire_to_a_device_without_a_location_stays_in_the_cabinet_and_the_lists_say_why_it_has_no_length() {
+    let probe = common::sample();
+    let q = probe.query();
+    let contactor = q
+        .devices()
+        .iter()
+        .find(|(d, _)| ew_derive::short_tag(&q, *d) == "-102Q1")
+        .map(|(d, _)| d)
+        .expect("-102Q1");
+    drop(q);
+    let (project, mut records, lib) = common::sample_records();
+    records.retain(|r| !matches!(r, Record::CommittedRoute(_)));
+    for r in &mut records {
+        if let Record::Device(d) = r
+            && d.id == contactor
+        {
+            d.structure.location = Some(ew_schema::Slot::None);
+        }
+    }
+    let s = common::session_of(project, records, lib);
+    let lines = |kind: &str| {
+        let q = s.query();
+        ew_api::output::row_export(&q, &RowExport::Kind(kind.to_owned()), None)
+            .unwrap_or_else(|e| panic!("{kind}: {e}"))
+            .csv
+            .lines()
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let wires: Vec<String> = lines("wire_list")
+        .into_iter()
+        .filter(|l| l.contains("-102Q1,"))
+        .collect();
+    assert!(!wires.is_empty());
+    assert!(wires.iter().all(|l| !l.contains("+CAB")), "{wires:#?}");
+    let cut = lines("cut_list");
+    assert!(
+        cut.iter().any(|l| l.contains("length missing: -102Q1 has no location")),
+        "{cut:#?}"
+    );
+    let (_, entries) = package(&s, &ask());
+    let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
+    assert!(
+        contents.contains("has no location; the fitter measures"),
+        "{contents}"
+    );
+}
+
 /// Without personal data no entry names a party marked as personal data (the sample's panel builder, and its end user
 /// marked so here, whom the title blocks print); with them kept, the drawings name the end user; the session keeps both.
 #[test]

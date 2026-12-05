@@ -31,7 +31,8 @@ fn cut_columns() -> Vec<ColumnDef> {
 /// The cut list: per group of `cut_rows` (Rails, Ducts, Cables, Wires, Tubes) a heading row and its rows, a group
 /// without rows left out. A row is one piece: it prints the part's number and description (a wire without a part its
 /// size and colour, a tube without one its material, size and colour), the piece it is for by its name, one piece, the
-/// piece length in millimetres and the total in metres; a piece without a length prints "length missing" and no total.
+/// piece length in millimetres and the total in metres; a piece without a length prints "length missing" and no total,
+/// a wire with an end on a device without a location why ("length missing: -102K2 has no location").
 /// Row IDs: a heading `("cut", group)`, a row its record's (a duct's cover row the duct's with the cover's part).
 #[derive(Clone, Copy, Debug)]
 pub struct CutList;
@@ -204,7 +205,13 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
                 ),
             );
         }
-        None => set("piece_length", Cell::Missing(MissingReason::Length)),
+        // Why, where a device at an end of the wire has no location (doc 13 §3.2).
+        None => set(
+            "piece_length",
+            r.no_location.map_or(Cell::Missing(MissingReason::Length), |d| {
+                words_cell(&text!("cell-length-missing-no-location", short_tag(q, d)))
+            }),
+        ),
     }
     // The row is its record's (a duct's row and its cover's, of one duct, by their parts).
     let id = match &r.what {

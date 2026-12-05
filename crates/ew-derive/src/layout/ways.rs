@@ -878,6 +878,16 @@ pub fn space_of_wire(q: &Q, r: &WireRecord) -> Option<(Id<LayoutSpace>, CabinetW
         .find_map(|(space, s)| Some((space, classify(q, &r.wire, s.location)?)))
 }
 
+/// The device without a location at an end of a cabinet's wire ([`NoWay::NoLocation`]), which keeps the wire from a
+/// way and so from its length: what the cut list and Contents name as why its length is missing; `None` for any other
+/// wire.
+pub fn unlocated_end(q: &Q, r: &WireRecord) -> Option<Id<Device>> {
+    match space_of_wire(q, r)? {
+        (_, CabinetWire::Unfinished(NoWay::NoLocation((f, _)))) => q.functions().get(f)?.device,
+        _ => None,
+    }
+}
+
 /// The first panel page in page order that shows a space's plate: where Route runs for its cabinet.
 pub fn cabinet_page(q: &Q, space: Id<LayoutSpace>) -> Option<Id<ew_schema::Page>> {
     let plate = plate_of_space(q, space)?;

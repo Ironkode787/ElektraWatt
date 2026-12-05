@@ -1052,6 +1052,10 @@ package-no-length-no-layout = { $count ->
         [one] 1 draad heeft geen lengte: dit project heeft geen paneellayout; typ hem, of maak de paneellayout en routeer
        *[many] { $n } draden hebben geen lengte: dit project heeft geen paneellayout; typ ze, of maak de paneellayout en routeer
     }
+package-no-length-no-location = { $count ->
+        [one] 1 draad van { $cabinet } heeft geen lengte: een apparaat aan een van zijn einden heeft geen locatie; geef het apparaat zijn locatie en routeer
+       *[many] { $n } draden van { $cabinet } hebben geen lengte: een apparaat aan een van hun einden heeft geen locatie; geef de apparaten hun locatie en routeer
+    }
 package-no-length-stale = { $count ->
         [one] 1 draad heeft een lengte langs een weg die niet meer klopt, afgedrukt na "≈": Routeren geeft hem een nieuwe
        *[many] { $n } draden hebben een lengte langs een weg die niet meer klopt, afgedrukt na "≈": Routeren geeft ze nieuwe
@@ -1063,6 +1067,10 @@ package-no-length-measure-in = { $count ->
 package-no-length-measure = { $count ->
         [one] 1 draad heeft nog geen lengte: de monteur meet hem
        *[many] { $n } draden hebben nog geen lengte: de monteur meet ze
+    }
+package-no-length-measure-no-location = { $count ->
+        [one] 1 draad van { $cabinet } heeft geen lengte: een apparaat aan een van zijn einden heeft geen locatie; de monteur meet hem
+       *[many] { $n } draden van { $cabinet } hebben geen lengte: een apparaat aan een van hun einden heeft geen locatie; de monteur meet ze
     }
 package-no-length-elsewhere = { $count ->
         [one] 1 draad heeft geen lengte: zijn einden liggen niet allebei in een kast die dit pakket bouwt

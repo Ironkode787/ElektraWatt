@@ -121,6 +121,9 @@ pub struct CutRow {
     pub source: AnyId,
     /// Whether the wire's length is along a way that no longer holds (doc 12 §8.5): printed with "≈".
     pub stale: bool,
+    /// A wire without a length whose end is on a device without a location ([`crate::layout::unlocated_end`]): that
+    /// device, which the list names as why the length is missing; `None` for every other piece.
+    pub no_location: Option<Id<Device>>,
 }
 
 /// `cut_rows()`: the cut list's rows by group, in its order (see the module documentation).
@@ -170,6 +173,7 @@ fn carrier_rows(q: &Q) -> (Vec<CutRow>, Vec<CutRow>) {
                 length,
                 source: c.cast(),
                 stale: false,
+                no_location: None,
             };
             if kind == CarrierKind::Rail {
                 rails.push(row(part.clone().map_or(CutWhat::Unknown, CutWhat::Part)));
@@ -236,6 +240,7 @@ fn cable_rows(q: &Q) -> Vec<CutRow> {
             length,
             source: id.cast(),
             stale: false,
+            no_location: None,
         })
         .collect()
 }
@@ -271,6 +276,12 @@ fn wire_rows(q: &Q) -> Vec<CutRow> {
                 length: r.length.value().map(|n| i128::from(n.0)),
                 source: r.wire.id.cast(),
                 stale: !r.length.exact(),
+                no_location: r
+                    .length
+                    .value()
+                    .is_none()
+                    .then(|| crate::layout::unlocated_end(q, r))
+                    .flatten(),
             };
             (key, row)
         })
@@ -365,6 +376,7 @@ fn tube_rows(q: &Q) -> Vec<CutRow> {
                 length,
                 source: t.id.cast(),
                 stale: false,
+                no_location: None,
             },
         ));
     }

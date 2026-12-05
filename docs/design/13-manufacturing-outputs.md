@@ -369,7 +369,10 @@ To marker are editable there (§12).
   says that the wire leaves the cabinet and where it goes. Such an end, outside the cabinet's location, is a site end
   (§2.1): the wire is cut on site, so the cut list leaves it out and the consumables count no metres of it
   ([the workshop lists](13-workshop-lists.md) §3.6, §9.3); the site lays and lands the whole wire, its cabinet end
-  too, and the consumables hold that end's ferrule and marker for it.
+  too, and the consumables hold that end's ferrule and marker for it. An end prints its location only where the
+  other end has one of its own: a device without a location is no site end, so a wire from `+CAB-101F2` to a device
+  without one reads `-101F2` to `-102K2`, not as if it left the cabinet; its length is missing until the device has
+  its location, and the cut list and Contents say so.
 - **A door end** (a device placed in the door, [12](12-panel-layout.md)) prints `(door)` after its tag, so that the
   fitter takes the wire through the hinge loop.
 - **A core** is a row of the wire list: the fitter treats, lands and (where the shop does) marks its ends. It is cut

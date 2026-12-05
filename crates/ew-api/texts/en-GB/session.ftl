@@ -1070,6 +1070,10 @@ package-no-length-no-layout = { $count ->
         [one] 1 wire has no length: this project has no panel layout; type it, or lay out the cabinet and Route
        *[many] { $n } wires have no length: this project has no panel layout; type them, or lay out the cabinet and Route
     }
+package-no-length-no-location = { $count ->
+        [one] 1 wire of { $cabinet } has no length: a device at an end of it has no location; give the device its location, then Route
+       *[many] { $n } wires of { $cabinet } have no length: a device at an end of each has no location; give the devices their location, then Route
+    }
 package-no-length-stale = { $count ->
         [one] 1 wire has a length along a way that no longer holds, printed after "≈": Route gives it a new one
        *[many] { $n } wires have a length along a way that no longer holds, printed after "≈": Route gives them new ones
@@ -1081,6 +1085,10 @@ package-no-length-measure-in = { $count ->
 package-no-length-measure = { $count ->
         [one] 1 wire has no length yet: the fitter measures it
        *[many] { $n } wires have no length yet: the fitter measures them
+    }
+package-no-length-measure-no-location = { $count ->
+        [one] 1 wire of { $cabinet } has no length: a device at an end of it has no location; the fitter measures it
+       *[many] { $n } wires of { $cabinet } have no length: a device at an end of each has no location; the fitter measures them
     }
 package-no-length-elsewhere = { $count ->
         [one] 1 wire has no length: its ends do not both lie in a cabinet this package builds
