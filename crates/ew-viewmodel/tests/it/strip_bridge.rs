@@ -1414,3 +1414,90 @@ fn the_bridge_row_names_the_bridge_and_its_menu_changes_it() {
         assert!(ids.iter().any(|i| i == id), "{id} in {ids:?}");
     }
 }
+
+/// A block of his own of three levels drawn alone turns to its first wire as one terminal (doc 08 §6.3): the wire
+/// drawn from the field-side clamp of level 2 to a push button of the same place lands on the cabinet side, every level
+/// turning with it; the wire stays where it was drawn, on level 2; one undo takes the wire and the turn back.
+#[test]
+fn a_block_of_three_levels_turns_to_its_first_wire_on_level_two() {
+    let tmp = Tmp::new("turn-block");
+    let mut s = actual_size(&tmp, "102");
+    common::place_free_button(&mut s);
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "MY-TRM-3L"),
+        ("levels", "3"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    let before: Vec<_> = tables(&s).reps.iter().map(|r| r.id).collect();
+    let at = free_row(&s, 3)[0];
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "part": "MY-TRM-3L", "count": "1"}),
+    );
+    cursor(&mut s, at);
+    done(&mut s, "canvas.activate", json!({"alt": true}));
+    done(&mut s, "tool.select", json!({}));
+    let reps: Vec<TableRep> = (tables(&s).reps.iter())
+        .filter(|r| !before.contains(&r.id))
+        .cloned()
+        .collect();
+    assert_eq!(reps.len(), 3, "one block of three level symbols");
+    let f = function_of(&reps[0]);
+    assert!(reps.iter().all(|r| function_of(r) == f), "one terminal");
+    // Each clamp of the block: (point, level, side).
+    let clamps = |s: &ShellModel| {
+        let mut v: Vec<((i64, i64), Option<u8>, Option<&'static str>)> = (tables(s).cps.iter())
+            .filter(|c| c.function.to_string() == f && c.side.is_some())
+            .map(|c| (c.at, c.level, c.side))
+            .collect();
+        v.sort();
+        v
+    };
+    let rest = clamps(&s);
+    assert_eq!(
+        rest.iter().filter_map(|c| c.1).collect::<std::collections::BTreeSet<_>>().len(),
+        3,
+        "three levels: {rest:?}"
+    );
+    let field = (tables(&s).cps.iter())
+        .find(|c| c.function.to_string() == f && c.level == Some(2) && c.side == Some("field"))
+        .expect("level 2's field-side clamp")
+        .clone();
+    let button = (tables(&s).cps.iter())
+        .find(|c| c.label == "-102S3:13")
+        .expect("the push button's CP")
+        .clone();
+    done(&mut s, "tool.wire", json!({}));
+    cursor(&mut s, field.at);
+    done(&mut s, "canvas.activate", json!({}));
+    cursor(&mut s, button.at);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "tool.select", json!({}));
+    let turned: Vec<_> = rest
+        .iter()
+        .map(|(at, level, side)| (*at, *level, side.map(|x| if x == "field" { "internal" } else { "field" })))
+        .collect();
+    assert_eq!(clamps(&s), turned, "every level turned, nothing moved");
+    let landed = (tables(&s).cps.iter())
+        .find(|c| c.function.to_string() == f && c.at == field.at)
+        .expect("the clamp at the wire's end")
+        .clone();
+    assert_eq!(
+        (landed.level, landed.side, landed.connections.len()),
+        (Some(2), Some("internal"), 1),
+        "the wire on level 2, on its cabinet side, where it was drawn"
+    );
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(clamps(&s), rest, "one undo takes the turn back");
+    assert!(
+        (tables(&s).cps.iter())
+            .all(|c| c.function.to_string() != f || c.connections.is_empty()),
+        "and the wire"
+    );
+}
