@@ -17,10 +17,10 @@
 //! lines [`LINE_WIDTH`] (0.183 mm), text style `text.normal` (8.88 pt), left aligned and centred on the row's
 //! midline, inset by [`CELL_PADDING`]. Column widths split the table width by the columns' weights
 //! (the integer rounding of a cumulative share, so the edges are exact and the last edge is the right
-//! edge). Where a text of the page would be cut (see "Overflow"), the columns with room to spare give it to the
-//! columns that cut, up to the width their widest text takes at the full size ([`MeasuredTable::edges`]); a text that
-//! still does not fit at the smallest size breaks onto further lines ([`MeasuredTable::page`]), by the one measure the
-//! pagination counts the page's rows with ([`MeasuredTable`]).
+//! edge). Where a text or a header of the page would shrink (see "Overflow"), the columns with room to spare give it to
+//! the columns that shrink, up to the width their widest text takes at the full size ([`MeasuredTable::edges`]); a text
+//! that still does not fit at the smallest size breaks onto further lines ([`MeasuredTable::page`]), by the one measure
+//! the pagination counts the page's rows with ([`MeasuredTable`]).
 //!
 //! A caption ([`TableView::caption`]) stands in its own row above the header in style [`CAPTION_STYLE`], a legend
 //! ([`TableView::legend`]) in a row directly under the last row drawn, in the rows' style; both left aligned, without
@@ -363,14 +363,15 @@ fn redistribute_widths(mut edges: Vec<Nm>, lacking: &[i64], spare: &[i64]) -> Ve
 }
 
 /// The column edges widened from precomputed column widths at full size (`need`), smallest size (`need_floor`),
-/// header smallest size (`header_floor`), and whether any text in the column hits shrink limit (`cuts`). Shared by
-/// [`widened`] and [`MeasuredTable`].
+/// header smallest size (`header_floor`), whether a text or the header of the column would shrink at its weight's width
+/// (`shrinks`), and whether one would be cut there (`cuts`, a column that also shrinks): [`MeasuredTable::edges`].
 fn widened_from_needs(
     columns: &[TableColumn],
     mut edges: Vec<Nm>,
     need: &[i64],
     need_floor: &[i64],
     header_floor: &[i64],
+    shrinks: &[bool],
     cuts: &[bool],
 ) -> Vec<Nm> {
     let n = columns.len();
@@ -417,15 +418,15 @@ fn widened_from_needs(
     }
 
     let width = |c: usize| edges[c + 1].0 - edges[c].0;
-    let lacking_at = |target: &[i64]| -> Vec<i64> {
+    let lacking_at = |target: &[i64], of: &[bool]| -> Vec<i64> {
         (0..n)
-            .map(|c| if cuts[c] { (target[c] - width(c)).max(0) } else { 0 })
+            .map(|c| if of[c] { (target[c] - width(c)).max(0) } else { 0 })
             .collect()
     };
-    let spare_at = |target: &[i64]| -> Vec<i64> {
+    let spare_at = |target: &[i64], of: &[bool]| -> Vec<i64> {
         (0..n)
             .map(|c| {
-                if columns[c].weight > 0 && !cuts[c] {
+                if columns[c].weight > 0 && !of[c] {
                     (width(c) - target[c].max(header_floor[c])).max(0)
                 } else {
                     0
@@ -433,18 +434,25 @@ fn widened_from_needs(
             })
             .collect()
     };
-    let mut lacking = lacking_at(need);
+    // A column takes the width its texts and its header need at the full size before any of them shrinks, from the
+    // room the others spare at that size; where that room is not enough, it is shared in proportion to what each lacks.
+    let lacking = lacking_at(need, shrinks);
     let lack: i64 = lacking.iter().sum();
     if lack == 0 {
         return edges;
     }
-    let mut spare = spare_at(need);
-    // Where the room the other columns spare at the full size is not enough (a table of many columns, whose texts
-    // print smaller than the full size), each cut column takes what it lacks at the smallest size, from the room the
-    // others spare at that size: no text is cut while the columns hold them all at that size.
-    if spare.iter().sum::<i64>() < lack {
-        lacking = lacking_at(need_floor);
-        spare = spare_at(need_floor);
+    let spare = spare_at(need, shrinks);
+    if !cuts.contains(&true) || spare.iter().sum::<i64>() >= lack {
+        return redistribute_widths(edges, &lacking, &spare);
+    }
+    // A text would be cut and the room is not enough for every column: the columns that cut take it first, what they
+    // lack at the full size; where the others' room at that size is not enough either (a table of many columns, whose
+    // texts print smaller than the full size), what they lack at the smallest size from the room the others spare at
+    // that size: no text is cut while the columns hold them all at that size.
+    let (mut lacking, mut spare) = (lacking_at(need, cuts), spare_at(need, cuts));
+    if spare.iter().sum::<i64>() < lacking.iter().sum::<i64>() {
+        lacking = lacking_at(need_floor, cuts);
+        spare = spare_at(need_floor, cuts);
     }
     redistribute_widths(edges, &lacking, &spare)
 }
@@ -786,10 +794,10 @@ impl<'f> MeasuredTable<'f> {
         cell.bound.map_or(i64::MAX, |units| self.scaled(units, size))
     }
 
-    /// Whether `cell` fits `avail` (page coordinates) on one line at `floor`, the smallest size on `sheet`: by its
-    /// bound where that settles it, else shaped.
-    fn fits(&self, cell: &MeasuredCell, floor: &TextStyle, avail: i64) -> bool {
-        self.bound(cell, floor.size) <= avail || self.advance(cell, floor.size) <= avail
+    /// Whether `cell` fits `avail` (page coordinates) on one line at the size of `style` (the full size, or the smallest
+    /// on a sheet): by its bound where that settles it, else shaped.
+    fn fits(&self, cell: &MeasuredCell, style: &TextStyle, avail: i64) -> bool {
+        self.bound(cell, style.size) <= avail || self.advance(cell, style.size) <= avail
     }
 
     /// The widest of `cells` by `exact` (`None` for no cell): the cell of the greatest upper bound `bound` shaped
@@ -810,8 +818,8 @@ impl<'f> MeasuredTable<'f> {
     }
 
     /// The column edges of a page that prints the rows `range` on `area` (sheet coordinates): the weights' edges, where
-    /// a header or a text of those rows would be cut at the smallest size the columns with room to spare give some of
-    /// it to those that lack it ([`widened_from_needs`]).
+    /// a header or a text of those rows would shrink the columns with room to spare give some of it to those that lack
+    /// it ([`widened_from_needs`]).
     pub fn edges(&self, range: Range<usize>, area: &ListArea, sheet: SheetMap) -> Vec<Nm> {
         let n = self.columns.len();
         let base_edges = column_edges_in(&self.columns, area.left, area.right);
@@ -833,6 +841,7 @@ impl<'f> MeasuredTable<'f> {
                 .filter(|cell| !cell.text.is_empty())
         };
         let mut cuts = vec![false; n];
+        let mut shrinks = vec![false; n];
         let mut header_lacks = false;
         for (c, col) in self.columns.iter().enumerate() {
             if col.weight == 0 {
@@ -849,12 +858,14 @@ impl<'f> MeasuredTable<'f> {
                     header_lacks |= width(h_floor) > base_width;
                     cuts[c] |= avail_base <= 0 || h_floor > avail_base;
                 }
+                shrinks[c] |= !self.fits(header, &self.style, avail_base);
             }
             cuts[c] |= texts(c).any(|cell| avail_base <= 0 || !self.fits(cell, &floor, avail_base));
+            shrinks[c] |= cuts[c] || texts(c).any(|cell| !self.fits(cell, &self.style, avail_base));
         }
-        // Without a text that is cut and a header that lacks room, the edges stay the weights' (as
-        // `widened_from_needs` leaves them): no widest text is asked for.
-        if !header_lacks && !cuts.contains(&true) {
+        // Without a text or a header that shrinks, the edges stay the weights' (as `widened_from_needs` leaves them):
+        // no widest text is asked for.
+        if !header_lacks && !shrinks.contains(&true) {
             return base_edges;
         }
         let mut need = vec![0i64; n];
@@ -889,6 +900,7 @@ impl<'f> MeasuredTable<'f> {
             &need,
             &need_floor,
             &header_floor,
+            &shrinks,
             &cuts,
         )
     }
@@ -942,8 +954,9 @@ impl<'f> MeasuredTable<'f> {
         let rows = &self.rows[range.start.min(self.rows.len())..range.end.min(self.rows.len())];
         let floor = self.floor_for(sheet);
         let across = avail_page_width(area.left, area.right, sheet);
-        // Where no header lacks room and no text of the rows is cut, the page has the weights' edges and each row the
-        // lines it has there, counted once for every page.
+        // Where no header lacks room and no text of the rows is cut, each row has the lines it has at the weights' edges,
+        // counted once for every page: a column the page widens so that a text need not shrink breaks no line, and one
+        // that gives room keeps the full size of its texts.
         let base = self.base(area, sheet);
         let at = range.start.min(self.rows.len());
         let rows_base = &base.rows[at..at + rows.len()];

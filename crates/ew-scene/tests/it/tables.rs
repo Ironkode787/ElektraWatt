@@ -201,6 +201,41 @@ fn a_text_its_column_would_cut_takes_the_room_the_other_columns_spare() {
     assert!(glyph_texts(&l.list).iter().any(|s| s == long));
 }
 
+/// A column takes the width its texts need before any of them shrinks (the terminal diagram shrank its heading
+/// "Function text" and a part number beside columns with room to give): a heading and a part number of one's own that
+/// would shrink in their narrow columns print at the full size, as every other text of the page does.
+#[test]
+fn a_text_or_a_heading_its_column_would_shrink_takes_the_room_the_other_columns_spare() {
+    let t = TableView {
+        columns: [("Strip", 9), ("Function text", 9), ("Part", 9), ("Side 2", 100)]
+            .into_iter()
+            .map(|(h, weight)| TableColumn {
+                header: h.to_owned(),
+                weight,
+            })
+            .collect(),
+        rows: vec![TableRow {
+            kind: TableRowKind::Data,
+            cells: ["-X1", "", "OWN-TRM-6-BU-PE", ""].map(str::to_owned).to_vec(),
+            links: Vec::new(),
+        }],
+        ..TableView::default()
+    };
+    let l = drawn(t);
+    assert!(l.findings.is_empty(), "{:?}", l.findings);
+    let sizes: Vec<(String, Nm)> = l
+        .list
+        .items
+        .iter()
+        .filter_map(|i| match &i.kind {
+            ItemKind::Glyphs(run) => Some((run.text.clone(), run.size)),
+            _ => None,
+        })
+        .collect();
+    let full = sizes[0].1;
+    assert!(sizes.iter().all(|(_, s)| *s == full), "{sizes:?}");
+}
+
 #[test]
 fn rows_beyond_the_page_capacity_are_not_drawn_and_are_reported() {
     let rows: Vec<Vec<String>> = (0..26)
@@ -337,15 +372,18 @@ fn a_span_link_covers_its_item_only() {
 }
 
 /// A cell that shrinks to fit draws its span boxes at the size the text was laid out
-/// in. In the narrow Folio column a long folio list shrinks; the first span's box starts where the text starts, the
-/// last one's ends where it ends, and both run from the shrunk text's ascent to its descent.
+/// in. In a table of one column, which no other column gives room to, a folio list wider than the table shrinks; the
+/// first span's box starts where the text starts, the last one's ends where it ends, and both run from the shrunk
+/// text's ascent to its descent.
 #[test]
 fn the_span_boxes_of_a_shrunk_cell_follow_the_shrunk_text() {
-    let folios = "101, 103, 105, 107, 109, 111, 113, 115, 117, 119, 121";
-    let mut t = table(&[&[folios, "Title", "+J"]]);
+    let folios = (0..40).map(|i| (101 + 2 * i).to_string()).collect::<Vec<_>>().join(", ");
+    let folios = folios.as_str();
+    let mut t = table(&[&[folios]]);
+    t.columns.truncate(1);
     let (d1, d2) = (
         ew_dl::Destination::Page(Uuid::from_u128(0x101)),
-        ew_dl::Destination::Page(Uuid::from_u128(0x121)),
+        ew_dl::Destination::Page(Uuid::from_u128(0x179)),
     );
     let last = folios.len() - 3..folios.len();
     t.rows[0].links = vec![
@@ -382,10 +420,10 @@ fn the_span_boxes_of_a_shrunk_cell_follow_the_shrunk_text() {
     let header = items
         .iter()
         .find_map(|i| match &i.kind {
-            ItemKind::Glyphs(r) if r.text == "+J" => Some(r.size),
+            ItemKind::Glyphs(r) if r.text == "Folio" => Some(r.size),
             _ => None,
         })
-        .expect("a cell in the default size");
+        .expect("a header in the default size");
     assert!(
         glyphs.size < header,
         "the list shrank: {} < {}",
