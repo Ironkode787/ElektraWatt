@@ -15,8 +15,13 @@ use serde_json::{Value, json};
 
 /// A shell on a new project, the person's user folder (My parts) under `tmp`.
 fn project(tmp: &Tmp) -> ShellModel {
+    project_in(tmp, Mode::Headless)
+}
+
+/// [`project`] in `mode` (the window's dialogs ask in `Mode::Gui`).
+fn project_in(tmp: &Tmp, mode: Mode) -> ShellModel {
     let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
-    let mut s = ShellModel::new(Mode::Headless, tmp.config().with_libraries(Some(mine)));
+    let mut s = ShellModel::new(mode, tmp.config().with_libraries(Some(mine)));
     done(
         &mut s,
         "file.new",
@@ -38,6 +43,8 @@ struct Made {
     drawn: bool,
     fluid: bool,
     ports: bool,
+    /// Whether it is placed on a rail or a surface of the cabinet by itself.
+    placed: bool,
     /// Whether it heads a station, set up in the PLC station view.
     station: bool,
     /// The technical values typed, by key, as Properties must read them.
@@ -58,10 +65,16 @@ fn field(s: &mut ShellModel, field: &str, value: &str) {
 
 /// Makes the part `number` of start `start` with what On the schematic asks of it: a terminal's three levels, a
 /// device's two pieces, a card's channels and supply with a PE of its own, a box's two pins; then Save.
-fn make(s: &mut ShellModel, start: &str, number: &str) -> Made {
+fn make(s: &mut ShellModel, start: &str, number: &str, sizes: &[(&str, String)]) -> Made {
     done(s, "parts.new", json!({"start": start}));
     field(s, "manufacturer", "Walk");
     field(s, "part_number", number);
+    // The rows of its place in the cabinet that its kind has.
+    for (path, text) in sizes {
+        if sheet(s).shows(path) {
+            field(s, path, text);
+        }
+    }
     let d = sheet(s);
     let (levels, pieces) = (d.drawn_as_levels(), d.drawn_as_pieces());
     let card = d.pins_from() == Some(ew_api::part_box::PinsFrom::Channels);
@@ -125,6 +138,7 @@ fn make(s: &mut ShellModel, start: &str, number: &str) -> Made {
         pieces,
         levels: if levels { d.levels.len() } else { 0 },
         drawn: ew_api::part_fields::Has::Drawn.holds(d.read()) && !station,
+        placed: ew_api::part_fields::Has::Placed.holds(d.read()),
         station,
         fluid: ew_api::part_fields::Has::Fluid.holds(d.read()),
         ports: s.part_bus_symbol(d).is_some(),
@@ -258,7 +272,7 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
     let mut found: Vec<String> = Vec::new();
     for (n, start) in ew_api::parts::STARTS.iter().enumerate() {
         let number = format!("PLACED-{n}");
-        let m = make(&mut s, start.name, &number);
+        let m = make(&mut s, start.name, &number, &[]);
         let folio = 101 + 2 * n;
         done(
             &mut s,
@@ -344,7 +358,7 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
 fn a_station_of_ones_own_draws_its_card_with_every_pin() {
     let tmp = Tmp::new("parts-placed-station");
     let mut s = project(&tmp);
-    let card = make(&mut s, "module", "CARD-1");
+    let card = make(&mut s, "module", "CARD-1", &[]);
     done(
         &mut s,
         "page.new",
@@ -353,7 +367,7 @@ fn a_station_of_ones_own_draws_its_card_with_every_pin() {
     let mut found: Vec<String> = Vec::new();
     for (n, start) in ew_api::parts::STARTS.iter().enumerate() {
         let number = format!("HEAD-{n}");
-        let head = make(&mut s, start.name, &number);
+        let head = make(&mut s, start.name, &number, &[]);
         if !head.station {
             continue;
         }
@@ -393,4 +407,131 @@ fn a_station_of_ones_own_draws_its_card_with_every_pin() {
     assert!(found.is_empty(), "{} findings:
 {}", found.len(), found.join("
 "));
+}
+
+/// Every part with a place by itself in the cabinet (the declaration's `Has::Placed`) drawn on a schematic page and
+/// given its size in the window, and a cabinet of one's own with its plate: the cabinet comes on a layout page as his
+/// with its plate's size, and Auto-fill rail places each device in its part's size.
+#[test]
+fn every_part_with_a_place_in_the_cabinet_is_placed_in_its_size() {
+    let tmp = Tmp::new("parts-placed-layout");
+    let mut s = project_in(&tmp, Mode::Gui);
+    let mut found: Vec<String> = Vec::new();
+    done(&mut s, "parts.new", json!({"start": "enclosure"}));
+    for (f, v) in [
+        ("manufacturer", "Walk"),
+        ("part_number", "LAY-CAB"),
+        ("sections.enclosure.width", "800"),
+        ("sections.enclosure.height", "1000"),
+        ("sections.enclosure.depth", "300"),
+    ] {
+        field(&mut s, f, v);
+    }
+    done(
+        &mut s,
+        "parts.new",
+        json!({"start": "plate", "for_field": "sections.enclosure.plate"}),
+    );
+    for (f, v) in [
+        ("manufacturer", "Walk"),
+        ("part_number", "LAY-CAB-MP"),
+        ("sections.mounting_plate.width", "760"),
+        ("sections.mounting_plate.height", "960"),
+    ] {
+        field(&mut s, f, v);
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "101", "type": "multi_line", "title": "Control"}),
+    );
+    let rail = ew_api::mount_words()
+        .into_iter()
+        .find(|w| w.contains("35"))
+        .expect("a 35 mm rail's mounting");
+    // (device, width in mm) of each part placed.
+    let mut devices: Vec<(String, i64, String)> = Vec::new();
+    for (n, start) in ew_api::parts::STARTS.iter().enumerate() {
+        let number = format!("LAY-{n}");
+        let width = 20 + i64::try_from(n).unwrap_or(0);
+        let sizes = [
+            ("mech.width", width.to_string()),
+            ("mech.height", "60".to_owned()),
+            ("mech.depth", "70".to_owned()),
+            ("mech.mount_kind", rail.clone()),
+        ];
+        let m = make(&mut s, start.name, &number, &sizes);
+        if !(m.placed && m.drawn && !m.fluid) || m.levels > 0 {
+            continue;
+        }
+        done(&mut s, "page.goto", json!({"folio": "101"}));
+        let before = reps(&s);
+        let k = (10 + 22 * i64::try_from(devices.len() % 4).unwrap_or(0), 8 + 16 * i64::try_from(devices.len() / 4).unwrap_or(0));
+        if let Err(why) = place(&mut s, "the Device browser", &number, k, false) {
+            found.push(format!("{number} ({}): {why}", start.name));
+            continue;
+        }
+        let t = tables(&s);
+        if let Some(d) = (t.reps.iter()).find(|r| !before.contains(&r.id.to_string())).and_then(|r| r.device) {
+            devices.push((d.to_string(), width, format!("{number} ({})", start.name)));
+        }
+    }
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "301", "type": "panel_layout", "title": "Layout"}),
+    );
+    done(&mut s, "page.goto", json!({"folio": "301"}));
+    done(&mut s, "layout.enclosure_new", json!({}));
+    let part = crate::common::form(&s)
+        .fields
+        .iter()
+        .find(|f| f.name == "part")
+        .and_then(|f| f.options.iter().find(|(_, w)| w.starts_with("LAY-CAB")).map(|(v, _)| v.clone()))
+        .expect("his cabinet offered");
+    s.set_form_field("part", &part);
+    assert_eq!(s.submit_form(), Outcome::Done, "his cabinet drawn on 301");
+    let t = s.panel_tables().expect("the plate on 301");
+    let xs: Vec<i64> = t.usable.iter().map(|p| p.0).collect();
+    let plate = xs.iter().max().unwrap_or(&0) - xs.iter().min().unwrap_or(&0);
+    if plate != 760_000_000 {
+        found.push(format!("his cabinet's plate is {plate} nm wide, made 760 mm"));
+    }
+    // A rail across the plate, filled with the devices.
+    let click_mm = |s: &mut ShellModel, u: i128, v: i128| {
+        let t = s.panel_tables().expect("the plate");
+        let p = s
+            .canvas()
+            .unwrap()
+            .page()
+            .snapper
+            .page_to_sheet(t.to_page((u * 1_000_000, v * 1_000_000)));
+        cursor(s, p);
+        done(s, "canvas.activate", json!({}));
+    };
+    done(&mut s, "tool.rail_draw", json!({}));
+    click_mm(&mut s, 20, 300);
+    click_mm(&mut s, 740, 300);
+    done(&mut s, "tool.finish", json!({}));
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "layout.auto_fill_rail", json!({}));
+    assert_eq!(s.submit_form(), Outcome::Done, "Fill");
+    let t = s.panel_tables().expect("the plate");
+    for (device, width, label) in &devices {
+        match t.placements.iter().find(|p| p.device.to_string() == *device) {
+            None => found.push(format!("{label}: not placed by Auto-fill rail")),
+            Some(p) => {
+                let (w, h) = (p.footprint.width().0, p.footprint.height().0);
+                let along = if p.pose.2 % 2 == 0 { w } else { h };
+                if along != *width * 1_000_000 {
+                    found.push(format!("{label}: placed {along} nm wide, made {width} mm"));
+                }
+            }
+        }
+    }
+    assert!(!devices.is_empty(), "parts placed in the cabinet");
+    assert!(found.is_empty(), "{} findings:\n{}", found.len(), found.join("\n"));
 }
