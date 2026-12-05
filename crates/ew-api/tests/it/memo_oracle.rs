@@ -19,11 +19,9 @@
 //!   derivation notes, and a second memoising `Q` (mostly memo hits) is equal again, with hits in the
 //!   commit statistics.
 //! - `oracle_finds_no_mismatch_over_every_state` (`MemoMode::Oracle`): the same states with the engine's own
-//!   oracle re-running one memoised read in 64 cold (a fixed, deterministic sample); no mismatch and no cycle. Per
-//!   gate the value equality of every family and key is `memo_equals_cold_over_every_state`'s; this test checks
-//!   the engine's own oracle path (one sampled run instead of five shards at one in eight). Its
-//!   `#[ignore]`d twins `oracle_on_every_read_over_the_states_shard_1_of_4` to `…_shard_4_of_4` re-run every
-//!   read, in four shards that run side by side (the deep run).
+//!   oracle re-running every memoised read at every depth cold; no mismatch and no cycle. The value equality of
+//!   every family and key is `memo_equals_cold_over_every_state`'s; this test checks the engine's own oracle path,
+//!   the reads inside the memo executions among them.
 //! - `every_family_the_store_memoises_is_swept`: after the states and a sweep, every family holding memos in
 //!   the session's store is one the sweep read (a memoised family that `ew verify-derived` misses fails here).
 //! - `a_cold_q_evaluates_every_query_once` (review, finding 1): a cold `Q` evaluates each (family,
@@ -37,7 +35,6 @@
 use crate::common;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::num::NonZeroU32;
 use std::rc::Rc;
 
 use ew_api::{AnyCommand, CmdError, MemoMode, Session, SessionOptions};
@@ -45,14 +42,10 @@ use ew_derive::{
     FunctionCps, PotentialId, PotentialNameOf, PotentialPartition, Q, RecordingTracker, XrefTextOf,
 };
 use ew_ids::Id;
-use ew_memo::Oracle;
 use ew_model::{AnyRow, EndpointKey, Model, Op};
 use ew_schema::{Kind, Page};
 use ew_testids::seeded_ids;
 use serde_json::{Value, json};
-
-/// The oracle samples one memoised read in this many (see `oracle_finds_no_mismatch_over_every_state`).
-const ORACLE_ONE_IN: u32 = 64;
 
 /// The sample (which holds colour and size profiles) over its records, with a seeded ID source and the given memo
 /// mode.
@@ -470,24 +463,15 @@ fn with_edited_profile(model: &Model) -> (Model, Vec<ew_model::AnyKey>) {
 /// The number of states [`run_states`] applies.
 const STATES: usize = 20;
 
-/// Applies the states `1..=last` in order (all of them for `last >= STATES`); after each one `visit` gets the
-/// session, the state's number and label and the snapshot that the memo store and `session.query()` see.
-/// Returns the number of states visited. The states do not depend on what `visit` does, except through the
-/// memo store's contents and counters: a sharded test replays the earlier states with the same reads.
-fn run_states(
-    session: &mut Session,
-    last: usize,
-    mut visit: impl FnMut(&Session, usize, &str, &Model),
-) -> usize {
+/// Applies the states in order; after each one `visit` gets the session, the state's number and label and the
+/// snapshot that the memo store and `session.query()` see. Returns the number of states visited.
+fn run_states(session: &mut Session, mut visit: impl FnMut(&Session, usize, &str, &Model)) -> usize {
     let targets = Targets::of(&session.query_over(&session.world().model));
     let mut model = session.world().model.clone();
     let visited = std::cell::Cell::new(1);
     visit(session, 1, "1 open", &model);
 
     let mut step = |session: &mut Session, label: &str, run: &dyn Fn(&mut Session) -> String| {
-        if visited.get() >= last {
-            return;
-        }
         let before = session.world().rev;
         let what = run(session);
         assert!(
@@ -548,9 +532,6 @@ fn run_states(
     });
 
     // The topology cases of the incremental potential partition.
-    if visited.get() >= last {
-        return visited.get();
-    }
     let joined = std::cell::Cell::new(None);
     step(session, "16 join two potentials", &|s| {
         let ends = draw_between_potentials(s, "16 join two potentials", None);
@@ -569,18 +550,11 @@ fn run_states(
         bridged.set(Some(ends));
         format!("connection.draw bridge {ends:?}")
     });
-    if visited.get() >= last {
-        return visited.get();
-    }
     let ends = bridged.get().expect("the bridge state ran");
     step(session, "19 bridge removed", &|s| {
         delete_between(s, "19 bridge removed", ends);
         format!("edit.delete {ends:?}")
     });
-
-    if visited.get() >= last {
-        return visited.get();
-    }
 
     // The profile edits go to the memo store directly: no command edits the project settings. The colour
     // and the size edit are one advance; no session command may follow.
@@ -609,7 +583,7 @@ fn memo_q_sweep(session: &Session, model: &Model, state: &str) -> BTreeMap<&'sta
 #[test]
 fn every_family_the_store_memoises_is_swept() {
     let mut session = session(MemoMode::On);
-    run_states(&mut session, STATES, |_, _, _, _| {});
+    run_states(&mut session, |_, _, _, _| {});
     // The checks memoise their findings in the same store.
     session.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
     let swept = ew_api::verify::sweep(&session.query(), None).keys;
@@ -633,7 +607,7 @@ fn every_family_the_store_memoises_is_swept() {
 fn memo_equals_cold_over_every_state() {
     let mut session = session(MemoMode::On);
     let mut counts_at_open = None;
-    run_states(&mut session, STATES, |session, _, state, model| {
+    run_states(&mut session, |session, _, state, model| {
         let counts = memo_q_sweep(session, model, state);
         // The second pass: a new memoising `Q`, mostly memo hits.
         let second = session.query();
@@ -652,60 +626,12 @@ fn memo_equals_cold_over_every_state() {
     );
 }
 
-/// The sampled oracle over every state, per gate. `Oracle::Every` (the Session's own setting) re-runs every
-/// memoised read cold at every depth: about five minutes over the 20 states in a debug build, so the deep nightly
-/// runs it (the ignored twin below). One read in `ORACLE_ONE_IN`, counted over all reads of the store
-/// (deterministic), samples them instead.
+/// The engine's own oracle over every state: `MemoMode::Oracle` (`Oracle::Every`) re-runs every memoised read at
+/// every depth cold, in the reading `Q`'s cold twin, and compares; at no state a mismatch or a cycle, and at every
+/// state the oracle checked reads of its own.
 #[test]
 fn oracle_finds_no_mismatch_over_every_state() {
-    oracle_finds_no_mismatch(
-        Oracle::OneIn(NonZeroU32::new(ORACLE_ONE_IN).expect("n is not zero")),
-        1,
-        STATES,
-    );
-}
-
-/// The full oracle of the deep run: the same states, with every memoised read at every depth re-run cold. Four
-/// shards, so that they run side by side: its time grows with every family the store memoises, and two shards
-/// came to the ten minutes the runner allows the long tests once the workshop's lists joined (a shard replays the
-/// states before its own without checking them). The shards have a limit of their own in `.config/nextest.toml`.
-#[test]
-#[ignore = "deep run: the oracle on every read, the first quarter of the states"]
-fn oracle_on_every_read_over_the_states_shard_1_of_4() {
-    oracle_finds_no_mismatch(Oracle::Every, 1, STATES / 4);
-}
-
-/// The second shard of [`oracle_on_every_read_over_the_states_shard_1_of_4`].
-#[test]
-#[ignore = "deep run: the oracle on every read, the second quarter of the states"]
-fn oracle_on_every_read_over_the_states_shard_2_of_4() {
-    oracle_finds_no_mismatch(Oracle::Every, STATES / 4 + 1, STATES / 2);
-}
-
-/// The third shard of [`oracle_on_every_read_over_the_states_shard_1_of_4`].
-#[test]
-#[ignore = "deep run: the oracle on every read, the third quarter of the states"]
-fn oracle_on_every_read_over_the_states_shard_3_of_4() {
-    oracle_finds_no_mismatch(Oracle::Every, STATES / 2 + 1, STATES / 4 * 3);
-}
-
-/// The fourth shard of [`oracle_on_every_read_over_the_states_shard_1_of_4`].
-#[test]
-#[ignore = "deep run: the oracle on every read, the last quarter of the states"]
-fn oracle_on_every_read_over_the_states_shard_4_of_4() {
-    oracle_finds_no_mismatch(Oracle::Every, STATES / 4 * 3 + 1, STATES);
-}
-
-/// The oracle over the states `first..=last`; the states before `first` are replayed with the same reads and
-/// an oracle that counts the reads (`OneIn`) but checks none of them. A count of `u32::MAX` reads selects no
-/// read before the 4,294,967,295th, far beyond the reads of a run.
-fn oracle_finds_no_mismatch(oracle: Oracle, first: usize, last: usize) {
     let mut session = session(MemoMode::Oracle);
-    let counting = Oracle::OneIn(NonZeroU32::MAX);
-    session
-        .memo()
-        .expect("memoising session")
-        .set_oracle(if first == 1 { oracle } else { counting });
     let oracle_checks = |s: &Session| {
         s.memo()
             .expect("memoising session")
@@ -713,45 +639,22 @@ fn oracle_finds_no_mismatch(oracle: Oracle, first: usize, last: usize) {
             .total()
             .oracle_checks
     };
-    // The checks of the shard's states: from here (the session's own checks at open are not a state's).
-    let checks_before = std::cell::Cell::new(oracle_checks(&session));
-    let mut checked = 0;
-    let visited = run_states(&mut session, last, |session, n, state, _model| {
-        let q = session.query();
-        sweep(&q, None, state);
+    let visited = run_states(&mut session, |session, _, state, _model| {
+        let before = oracle_checks(session);
+        sweep(&session.query(), None, state);
         let mismatches = session.take_oracle_mismatches();
-        if n < first {
-            assert!(mismatches.is_empty(), "{state}: replayed states check nothing");
-            if n + 1 == first {
-                // The next state's command and reads are the shard's own.
-                session.memo().expect("memoising session").set_oracle(oracle);
-                checks_before.set(oracle_checks(session));
-            }
-            return;
-        }
-        checked += 1;
         assert!(
             mismatches.is_empty(),
             "{state}: oracle mismatches: {mismatches:#?}"
         );
         let total = session.memo().expect("memoising session").total_stats().total();
         assert_eq!(total.cycles, 0, "{state}: cycles detected");
-        assert!(total.oracle_checks > 0, "{state}: the oracle checked nothing");
+        assert!(
+            oracle_checks(session) > before,
+            "{state}: the oracle checked nothing"
+        );
     });
-    assert_eq!(
-        visited,
-        last.min(STATES),
-        "the run reaches the shard's last state"
-    );
-    assert_eq!(
-        checked,
-        last.min(STATES) + 1 - first,
-        "the shard checks its states"
-    );
-    eprintln!(
-        "oracle checks in states {first} to {last}: {}",
-        oracle_checks(&session) - checks_before.get()
-    );
+    assert_eq!(visited, STATES, "the run reaches the last state");
 }
 
 /// A cold `Q` (`MemoMode::Off`, `Session::query_over`, the oracle's cold twin)

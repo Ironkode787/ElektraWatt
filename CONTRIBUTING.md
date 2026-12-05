@@ -68,9 +68,9 @@ There is no continuous integration until 1.0. `check` is the check.
 - Mutation testing says which lines no test guards (`cargo install cargo-mutants --locked`; nothing of it is in the
   repository). One file: `cargo mutants -p <crate> -f <path> --test-tool nextest -j 2 -o target/mutants -- --fail-fast`.
   The router's never-worse rule hides a wrong route as an unrouted wire, so a router test asks for the route too.
-- A test that is too slow for every change is `#[ignore = "deep run: …"]`: the oracle on every read, the long
-  fuzz. The deep run takes them all, at the end of a milestone and before a release: `cargo xtask check --deep`.
-  The tests of the private corpus are among them and skip without `EW_PRIVATE_CORPUS`.
+- A test that is too slow for every change is `#[ignore = "deep run: …"]`: the long fuzz. The deep run
+  takes them all, at the end of a milestone and before a release: `cargo xtask check --deep`. The tests of the
+  private corpus are among them and skip without `EW_PRIVATE_CORPUS`.
 - A test waits on an event, never on the wall clock: a job's end (`finish_jobs`, a job waker of the test), the page's
   tiles (the window tests run on the frame clock, where a frame takes the tiles the frame before asked for), a file
   time it set. In every test build the model's structural check runs after each changing command on a project that

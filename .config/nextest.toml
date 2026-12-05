@@ -17,17 +17,7 @@ slow-timeout = { period = "60s", terminate-after = 2 }
 # four heavy test binaries started first (`priority`) 294 s against 286 s without. A test's own threads (the tile
 # workers, the software rasteriser) run inside that load; the suite keeps the cores at 85 to 90 % throughout.
 
-# The deep run's full oracle: each of its four shards replays the states before its own and re-runs every memoised
-# read of its states cold, so its time grows with every family the store memoises. The fourth shard passed the ten
-# minutes of the long tests below once the order list, the signal ways and the stored wire numbers joined; the three
-# before it stood at seven to nine minutes. An override that comes first wins.
-[[profile.default.overrides]]
-filter = 'test(/^memo_oracle::oracle_on_every_read_over_the_states_shard_/)'
-slow-timeout = { period = "60s", terminate-after = 20 }
-
 # The long tests: the command fuzzer, the memo oracle and the page output take about two minutes on a busy machine.
-# `ew verify-derived` of the sample is one of them since list pages are measured: it works every derived value out
-# afresh, the lists' measures among them, and takes about a hundred seconds alone.
 [[profile.default.overrides]]
-filter = 'test(/^(command_fuzz|memo_oracle|page_output)::/) | test(=cli::verify_derived_of_the_sample_is_clean)'
+filter = 'test(/^(command_fuzz|memo_oracle|page_output)::/)'
 slow-timeout = { period = "60s", terminate-after = 10 }

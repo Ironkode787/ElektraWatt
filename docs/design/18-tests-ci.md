@@ -88,7 +88,7 @@ flowchart BT
 |---|---|---|---|---|---|
 | 1 | Unit, invariant, rule | cargo-nextest 0.9.148 | Per crate; one test per invariant of `ew-model/invariants.md`; positive and negative fixture per rule | PR | NFR-MAINT-06 |
 | 2 | Property | proptest 1.12.0 | Algebraic laws (§3.3) | PR 256 cases; N 20,000 | NFR-REL-04, NFR-REL-08 |
-| 3 | Oracle differential | `ew-testkit::oracle` | Memoised = cold after each transaction (§3.4) | PR sampled on the sample project; N all memos | NFR-REL-08 |
+| 3 | Oracle differential | `ew-testkit::oracle` | Memoised = cold after each transaction (§3.4) | Every check: all memos on the sample project | NFR-REL-08 |
 | 4 | Determinism | `ew-testkit::digest` | Order, threads, platform, locale, clock, path (§3.5) | PR (Linux); N (cross-platform) | NFR-REL-07, NFR-I18N-03 |
 | 5 | Command fuzzer | cargo-fuzz 0.13.2, `arbitrary` | Random command streams with oracle, undo and round trip (§3.6) | PR 60 s; N 1 h | NFR-REL-08 |
 | 6 | Snapshots | insta 1.49.0 | Typed query outputs, import batches, exports, engine statistics | PR | NFR-REL-09, NFR-PERF-20 |
@@ -155,10 +155,10 @@ The oracle catches the architecture's top risk: a stale memo silently recreating
 ```text
 after Session::commit(tx) in oracle mode:
   keys := memo keys read by the view-models of this frame
-        ∪ sample(all live memo keys, k, seed = (run_seed, rev))      # PR: k = 64; nightly: k = all
+        ∪ sample(all live memo keys, k, seed = (run_seed, rev))      # every check: k = all
   for key in sort(keys):
     memo := memo_store.get(key)                       # may verify, re-execute or hit
-    cold := Q::cold(snapshot).eval(key)               # fresh request-scoped cache, no memo store
+    cold := Q::cold(snapshot).eval(key)               # the request's cold twin, no memo store
     if memo != cold:                                  # Eq, or 128-bit hash for bulky values
       fail(OracleMismatch { tx.command, key, diff(memo, cold),
                             trail: explain(key) })    # same output as `ew query --explain`

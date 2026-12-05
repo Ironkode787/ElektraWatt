@@ -252,8 +252,10 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
      `crates/ew-api/tests/it/memo_oracle.rs`: over 16 edit states of the golden project (moves on and across pages,
      wires, a delete, an override, a rename, renumbers, undo and redo, a colour-profile edit) it reads every key of
      every memoised family twice through memoising `Q`s and once cold, comparing values and notes, and runs the
-     same states in `Oracle` mode sampled at `OneIn(8)`; a nightly or release run at `Oracle::Every` is FT-113.
-     The cold reference of the oracle is a fresh cold `Q` over the same snapshot.
+     same states in `Oracle` mode, every memoised read re-run cold (`Oracle::Every`), in every check.
+     The cold reference of the oracle is a cold `Q` over the same snapshot, one per memoising `Q` (its cold twin):
+     the checks of one request read each cold value computed once from nothing, not their whole dependency tree
+     again per check (2026-12-05).
    - **Stamp content rule.** The `Db` stamp contract is one-sided: every change of what a read observes must change
      its stamp, but a changed stamp with equal content need not be avoided or reported specially. A row put twice
      in one batch bumps an index bucket's stamp without changing its content; that costs a verification, never a

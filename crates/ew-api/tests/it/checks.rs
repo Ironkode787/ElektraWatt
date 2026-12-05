@@ -94,29 +94,14 @@ fn the_check_memoised_equals_cold_and_the_oracle_is_quiet_memo() {
     assert_eq!(first, cold, "memoised and cold runs agree");
 }
 
-/// The oracle is quiet over the full online check and the pre-delivery check of the sample, re-running one memoised
-/// read in 16 cold per gate (a fixed, deterministic sample). The value equality of the whole report is the `_memo`
-/// half's; every read runs through the oracle in the deep nightly (`nightly_the_check_oracle_is_quiet_on_every_read`).
+/// The oracle is quiet over the full online check and the pre-delivery check of the sample, re-running every
+/// memoised read at every depth cold (`MemoMode::Oracle`). The value equality of the whole report is the `_memo`
+/// half's.
 #[test]
 fn the_check_memoised_equals_cold_and_the_oracle_is_quiet_oracle() {
-    check_oracle_is_quiet(ew_memo::Oracle::OneIn(
-        std::num::NonZeroU32::new(16).expect("n is not zero"),
-    ));
-}
-
-/// The deep nightly's twin of `the_check_memoised_equals_cold_and_the_oracle_is_quiet_oracle`: every memoised read
-/// of both checks re-run cold.
-#[test]
-#[ignore = "deep run: the check oracle on every read"]
-fn nightly_the_check_oracle_is_quiet_on_every_read() {
-    check_oracle_is_quiet(ew_memo::Oracle::Every);
-}
-
-fn check_oracle_is_quiet(sample: ew_memo::Oracle) {
     let oracle = sample_with(MemoMode::Oracle, |_| {});
     let _ = oracle.take_oracle_mismatches();
     let store = oracle.memo().expect("memoising session");
-    store.set_oracle(sample);
     let checks_before = store.total_stats().total().oracle_checks;
     let _ = oracle.check(&checks::FULL, CheckMode::Online);
     let _ = oracle.check(&PRE_DELIVERY, CheckMode::Release);

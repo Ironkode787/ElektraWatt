@@ -3,7 +3,7 @@
 
 //! The tracked-read context [`Q`] (ADR-0002 decision 1, ARCH §3 rule 1, §6.1).
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -74,6 +74,8 @@ pub struct Q {
     memo: Option<Rc<DeriveStore>>,
     /// Per memo execution in progress (innermost last): whether its family is a producer ([`Query::PRODUCER`], checked in debug builds).
     parts_declared: RefCell<Vec<PartsFrame>>,
+    /// The cold reference of oracle mode ([`Q::cold_twin`]), made at the first check and kept for the request.
+    cold_twin: OnceCell<Box<Q>>,
 }
 
 /// Prints nothing a query could use to tell snapshots apart: no revision, no cache state.
@@ -176,6 +178,7 @@ impl Q {
             report_pages: crate::pages::ProviderSlot::default(),
             memo: None,
             parts_declared: RefCell::new(Vec::new()),
+            cold_twin: OnceCell::new(),
         }
     }
 
@@ -192,11 +195,15 @@ impl Q {
         q
     }
 
-    /// A cold context over the same snapshot with the same report engine: the reference of oracle mode.
-    pub(crate) fn cold_twin(&self) -> Q {
-        let mut q = Q::new(&self.model);
-        q.report_pages = crate::pages::ProviderSlot(self.report_pages.0.clone());
-        q
+    /// A cold context over the same snapshot with the same report engine: the reference of oracle mode. One per
+    /// `Q`, so every check of the request reads the cold values of the snapshot computed once (each from nothing,
+    /// none from a memo), not its whole dependency tree again per check.
+    pub(crate) fn cold_twin(&self) -> &Q {
+        self.cold_twin.get_or_init(|| {
+            let mut q = Q::new(&self.model);
+            q.report_pages = crate::pages::ProviderSlot(self.report_pages.0.clone());
+            Box::new(q)
+        })
     }
 
     /// The memo store, when this `Q` memoises and its snapshot is the store's current one.
@@ -415,6 +422,7 @@ impl Q {
     pub fn with_report_pages(mut self, provider: Arc<dyn crate::ReportPagesProvider>) -> Q {
         self.report_pages = crate::pages::ProviderSlot(Some(provider));
         *self.cache.get_mut() = vec![Cache::default()];
+        self.cold_twin = OnceCell::new();
         // A provider switched on a memoising `Q` would mix configurations in one store: memoise no more.
         self.memo = None;
         self

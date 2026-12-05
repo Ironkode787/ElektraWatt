@@ -11,8 +11,8 @@
 //!   memoises the `Memo` families.
 //! - **The bridge** `MemoOf<F>` runs `F::run` (or `F::run_incremental`) on the reading `Q` inside a memo
 //!   frame: the tracked reads of the body and its cold families go to the execution; a nested memoised family
-//!   is one memo dependency. Cold (oracle mode), it evaluates `F` in a fresh cold `Q`: the cold family stays the
-//!   reference.
+//!   is one memo dependency. Cold (oracle mode), it evaluates `F` in the reading `Q`'s cold twin, a cold `Q` over
+//!   the same snapshot kept for the request: the cold family stays the reference.
 
 use std::cell::{Cell, RefCell};
 use std::fmt;
@@ -43,7 +43,7 @@ fn run<F: Query>(
 ) -> Arc<F::Value> {
     let q = cx.db();
     if cx.is_cold() {
-        // The reference: `F` evaluated cold, nested families too, in a fresh `Q`.
+        // The reference: `F` evaluated cold, nested families too, in the request's cold twin.
         return q.cold_twin().get::<F>(key.clone());
     }
     q.memo_frame::<F>(key, || {
