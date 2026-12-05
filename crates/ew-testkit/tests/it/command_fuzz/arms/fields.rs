@@ -4,6 +4,9 @@
 //! Arms for field values, paste and delete.
 
 use super::*;
+use ew_derive::Q;
+use ew_ids::Id;
+use ew_schema::{Connection, Endpoint, Function};
 
 pub(super) fn fields_set(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     if rng.chance(7)
@@ -225,7 +228,10 @@ pub(super) fn fields_set(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
 /// on the source page; refused: no record, another grid, a point off the grid, a record of a kind that is not pasted,
 /// a representation whose function is not in the fragment (a mandatory reference), and an `adapt` that names no held
 /// copy of another version or names one twice. The boundary case pastes a wire marker that names a
-/// connection outside the fragment: the marker is left out, the paste succeeds.
+/// connection outside the fragment: the marker is left out, the paste succeeds. The fragment holds no wire, but a symbol
+/// pasted with its two connection points on one segment of a wire is put into it (normaliser 7, `connection_split`): a
+/// committed paste adds no wire but the split's second piece, whose one end is the pasted function's
+/// ([`pasted_wires`]).
 pub(super) fn edit_paste(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     let pages = pages_taking_reps(live);
     let page = *rng.pick(&pages)?;
@@ -305,9 +311,9 @@ pub(super) fn edit_paste(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                     (Table::Reps, 1),
                     (Table::Functions, 1),
                     (Table::Devices, 1),
-                    (Table::Connections, 0),
                     (Table::PageItems, 0),
-                ]),
+                ])
+                .check(pasted_wires),
             )
         }
         // `adapt` naming no copy of the fragment that the project holds in another version, or one
@@ -324,15 +330,45 @@ pub(super) fn edit_paste(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
             Some(Step::cmd("edit.paste", p).refuse())
         }
         _ => Some(
-            Step::cmd("edit.paste", params(&at, fragment(all(), page.grid))).counts(&[
-                (Table::Reps, 1),
-                (Table::Functions, 1),
-                (Table::Devices, 1),
-                (Table::Connections, 0),
-                (Table::PageItems, 1),
-            ]),
+            Step::cmd("edit.paste", params(&at, fragment(all(), page.grid)))
+                .counts(&[
+                    (Table::Reps, 1),
+                    (Table::Functions, 1),
+                    (Table::Devices, 1),
+                    (Table::PageItems, 1),
+                ])
+                .check(pasted_wires),
         ),
     }
+}
+
+/// The wires a paste of a fragment without wires may change: none is removed, and each wire it adds or rewires has an
+/// end at a connection point of a pasted function (a function the step made: a paste mints its records' IDs): the
+/// pieces of a wire that the pasted symbol stands in, split by normaliser 7. At most one new wire per connection point
+/// of the pasted functions.
+pub(super) fn pasted_wires(qb: &Q, qa: &Q) -> Result<(), String> {
+    let pasted: Vec<Id<Function>> = qa.functions().ids().filter(|f| !qb.functions().contains(*f)).collect();
+    let at_pasted =
+        |c: &Connection| [&c.a, &c.b].into_iter().any(|e| matches!(e, Endpoint::Cp(g, _) if pasted.contains(g)));
+    if let Some(id) = qb.connections().ids().find(|id| !qa.connections().contains(*id)) {
+        return Err(format!("the paste removed the wire {id:?}"));
+    }
+    let mut added = 0;
+    for (id, c) in qa.connections().iter() {
+        match qb.connections().get(id) {
+            None if at_pasted(c) => added += 1,
+            None => return Err(format!("the paste added the wire {id:?}, which ends at no pasted connection point")),
+            Some(old) if **old != **c && !at_pasted(c) => {
+                return Err(format!("the paste changed the wire {id:?}, which ends at no pasted connection point"));
+            }
+            Some(_) => {}
+        }
+    }
+    let cps: usize = pasted.iter().map(|f| qa.get::<ew_derive::FunctionCps>(*f).len()).sum();
+    if added > cps {
+        return Err(format!("the paste added {added} wires at functions of {cps} connection points"));
+    }
+    Ok(())
 }
 
 /// `fields.set` with `copies`: a connection's wire part set to a part of another library carried in the command

@@ -181,3 +181,50 @@ fn branch_split_preserves_wire_id_frozen_number_and_committed_route() {
         "CommittedRoute keyed by v5::route_id(wire) still resolves"
     );
 }
+
+/// A paste puts a symbol into a wire as a placement does (normaliser 7, `connection_split`): a fragment of one device
+/// without wires, its symbol's two connection points pasted onto one segment of a wire, adds the split's second piece,
+/// one end at the pasted function, and one undo takes the paste and the split back. The command fuzzer's paste expected
+/// no new wire there and failed on it (seed 4 of the long run).
+#[test]
+fn a_symbol_pasted_onto_a_wire_is_put_into_it() {
+    let wire: Id<Connection> = id(0x4100);
+    let mut original = connection(wire, Some(PAGE_102), cp(FN_102G1, 0), cp(FN_T1, 1));
+    original.route = vec![pt(0, -MM10), pt(0, 2 * MM10)];
+    let model = {
+        let (p, mut records, _) = mini_project_parts();
+        records.push(Record::Connection(original));
+        Model::from_records(p, records, library()).expect("valid model")
+    };
+    let (d, f, r) = (uuid(0x4201), uuid(0x4202), uuid(0x4203));
+    let fragment = serde_json::json!({"format": "0.1", "project": uuid(0x4200).to_string(), "grid": [7_937_500, 3],
+        "page_kind": "multi_line", "anchor": [0, 0], "copies": [], "nodes": [],
+        "records": [
+            {"$k": "device", "id": d.to_string(), "tag": {"letter": "S", "counter": 5}},
+            {"$k": "function", "id": f.to_string(), "device": d.to_string(), "def": fndef_two().to_string()},
+            {"$k": "representation", "id": r.to_string(), "functions": [f.to_string()], "page": PAGE_102.to_string(),
+                "symbol": SYM_TWO.to_string(), "rep_type": "multi_line", "pos": [0, 0]},
+        ]});
+    let paste = ew_commands::commands::PasteFragment {
+        page: PAGE_102,
+        at: pt(0, 0),
+        fragment: serde_json::from_value(fragment).expect("a fragment"),
+        adapt: Vec::new(),
+    };
+    let mut e = engine(model);
+    let before = e.model().table::<Connection>().len();
+    let r = e.execute(&paste).expect("the paste commits");
+    assert_eq!(e.model().table::<Connection>().len(), before + 1, "the wire split in two");
+    let pasted: Vec<Id<Function>> = created(&r, Kind::Function);
+    let new: Vec<Id<Connection>> = created(&r, Kind::Connection);
+    assert_eq!(new.len(), 1);
+    let half = row(&e, new[0]);
+    assert!(
+        [&half.a, &half.b]
+            .iter()
+            .any(|end| matches!(end, Endpoint::Cp(fun, _) if pasted.contains(fun))),
+        "the new piece ends at the pasted device: {half:?}"
+    );
+    e.undo(&ew_commands::Origin::Gui).expect("an undo");
+    assert_eq!(e.model().table::<Connection>().len(), before, "one undo takes the split back");
+}
