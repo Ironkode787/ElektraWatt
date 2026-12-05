@@ -255,6 +255,7 @@ fn glands_dragged_from_unplaced_show_their_outline_until_dropped() {
         .filter(|i| matches!(i, ew_viewmodel::tools::OverlayItem::Polyline { .. }))
         .count();
     assert_eq!(outlines, 2, "each gland's nut under the pointer");
+    assert!(s.tool_hint().contains("Release"), "the drag's hint: {}", s.tool_hint());
     done(&mut s, "canvas.release", at(drop, json!({})));
     assert!(!hud(&s).prompt.contains("glands to place"), "{}", hud(&s).prompt);
     assert_eq!(s.tool().name(), "select");
@@ -476,6 +477,9 @@ fn a_gland_placed_by_keys_takes_its_centre_typed_on_the_card() {
     done(&mut s, "edit.delete_selection", json!({}));
     done(&mut s, "layout.place_next", json!({}));
     assert_eq!(s.tool().name(), "gland_place");
+    // Nothing is held: the hint speaks of Enter and the card, not of a release.
+    let hint = s.tool_hint();
+    assert!(hint.contains("Enter") && hint.contains("card") && !hint.contains("Release"), "{hint}");
     let card = s.layout_place_card().expect("the card's place");
     assert_eq!(card.label, "-103W1");
     let fields: Vec<&str> = card.fields.iter().map(|f| f.0).collect();

@@ -467,6 +467,7 @@ tool-layout_place = Apparaat plaatsen
 tool-gland_place = Wartels plaatsen
 hint-layout-place = Klik of laat los om te plaatsen; { $p0 } stopt
 hint-gland-place = Laat los om de wartels te plaatsen; { $p0 } stopt
+hint-gland-place-keys = { $p0 } plaatst de wartels waar ze zweven, of typ het midden van de eerste op de kaart; { $p1 } stopt
 hint-layout-idle = Sleep een apparaat uit Ongeplaatste apparaten naar de pagina
 hud-layout-place = { $p0 } plaatsen · typ een maat of gebruik de pijltoetsen · Enter plaatst · { $p1 } volgende · { $p2 } klaar
 hud-layout-place-field = { $p0 } plaatsen · Tab volgende maat · Enter plaatst · { $p1 } terug naar de pagina

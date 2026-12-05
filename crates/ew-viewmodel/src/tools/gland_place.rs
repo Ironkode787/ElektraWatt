@@ -33,6 +33,9 @@ pub struct GlandPlaceTool {
     place: Option<super::layout::Place>,
     /// The place came as typed (a move with Shift, as a measure typed on the card sends it): placed there, unsnapped.
     typed: bool,
+    /// The glands float by keys (Place next, the arrows, a measure typed on the card), not under a held pointer: the
+    /// hint says that Enter places them.
+    by_keys: bool,
 }
 
 impl GlandPlaceTool {
@@ -52,6 +55,7 @@ impl GlandPlaceTool {
             label,
             place: None,
             typed: false,
+            by_keys: false,
         }
     }
 
@@ -125,13 +129,23 @@ impl Tool for GlandPlaceTool {
             };
         }
         match ev {
-            CanvasEvent::PointerMove { at, mods } => self.track(*at, mods.shift, cx),
-            CanvasEvent::CursorMove { at }
-            | CanvasEvent::Press {
+            // A drag's moves keep the drag's words; a place sent as typed (Place next, a measure on the card) is by keys.
+            CanvasEvent::PointerMove { at, mods } => {
+                self.by_keys |= mods.shift;
+                self.track(*at, mods.shift, cx)
+            }
+            CanvasEvent::CursorMove { at } => {
+                self.by_keys = true;
+                self.track(*at, false, cx)
+            }
+            CanvasEvent::Press {
                 at,
                 button: Button::Primary,
                 ..
-            } => self.track(*at, false, cx),
+            } => {
+                self.by_keys = false;
+                self.track(*at, false, cx)
+            }
             CanvasEvent::Release {
                 at,
                 button: Button::Primary,
@@ -166,6 +180,13 @@ impl Tool for GlandPlaceTool {
     }
 
     fn status_hint(&self) -> Hint {
-        Hint::new(crate::key!("hint-gland-place"), &[super::ESCAPE])
+        if self.by_keys {
+            Hint::new(
+                crate::key!("hint-gland-place-keys"),
+                &[super::ENTER, super::ESCAPE],
+            )
+        } else {
+            Hint::new(crate::key!("hint-gland-place"), &[super::ESCAPE])
+        }
     }
 }
