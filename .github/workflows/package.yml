@@ -79,10 +79,14 @@ jobs:
   book:
     name: book
     runs-on: ubuntu-24.04
-    # The guide's build works the reference pages out first (`cargo xtask docs-gen` builds the program and the tests
-    # that write them, without a cache except on main): fifteen minutes for 0.4.0's first candidate, nineteen and a
-    # half for its second, which the twenty minutes this job had ended before the book was uploaded.
-    timeout-minutes: 45
+    # The guide's build works the reference pages out first (`cargo xtask docs-gen` builds the tests that write them,
+    # without a cache: a candidate's tag never finds one): fifteen minutes for 0.4.0's first and third candidates,
+    # nineteen and a half for its second. Since 0.4.5 it builds only the test targets that write the reference, not
+    # the unit tests of five crates and the integration tests of one beside them (on the development PC 115 s against
+    # 192 s for the workspace's own crates), and without debug info, which no reference page reads.
+    timeout-minutes: 25
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -320,25 +320,38 @@ fn tests_run(stdout: &str) -> usize {
         .sum()
 }
 
-/// Builds the test binaries of [`REFERENCE`] in one cargo invocation, so that they compile and link side by side.
-/// The runs that follow then find them built: run one after the other on a tree that changed, each waited for its
-/// own crate's compile and link in turn, which was most of the time `gen` took. A failure here is left to the
-/// runs, which report it against their package.
+/// Builds the test binaries of [`REFERENCE`] before the runs, one cargo invocation per kind of test target (`--test
+/// it`, `--lib`) with every package that has a test of that kind, so that they compile and link side by side. The
+/// runs that follow then find them built: run one after the other on a tree that changed, each waited for its own
+/// crate's compile and link in turn, which was most of the time `gen` took. Only the targets [`REFERENCE`] names are
+/// built: a crate's unit tests compile the whole crate once more, and the release's guide build has no cache. A
+/// failure here is left to the runs, which report it against their package.
 fn build_reference_tests(root: &Path) -> Result<()> {
-    let mut packages: Vec<&str> = REFERENCE.iter().map(|(p, _, _)| *p).collect();
-    packages.sort_unstable();
-    packages.dedup();
-    let mut command = Command::new(crate::cargo());
-    command
-        .current_dir(root)
-        .args(["test", "--quiet", "--no-run", "--all-features"]);
-    for package in packages {
-        command.args(["-p", package]);
+    let mut by_target: std::collections::BTreeMap<&[&str], Vec<&str>> = std::collections::BTreeMap::new();
+    for (package, args, _) in REFERENCE {
+        let target = if args[0] == "--test" {
+            &args[..2]
+        } else {
+            &args[..1]
+        };
+        let packages = by_target.entry(target).or_default();
+        if !packages.contains(package) {
+            packages.push(package);
+        }
     }
-    command
-        .args(["--test", "it", "--lib"])
-        .status()
-        .context("building the reference tests")?;
+    for (target, packages) in by_target {
+        let mut command = Command::new(crate::cargo());
+        command
+            .current_dir(root)
+            .args(["test", "--quiet", "--no-run", "--all-features"]);
+        for package in packages {
+            command.args(["-p", package]);
+        }
+        command
+            .args(target)
+            .status()
+            .context("building the reference tests")?;
+    }
     Ok(())
 }
 
