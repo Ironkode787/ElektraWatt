@@ -690,46 +690,74 @@ impl Session {
         AnyCommand::of(&cmd).map_err(ApiError::Cmd)
     }
 
-    /// The symbols that draw the FnDefs of part `part`'s function template where the project holds none that draws
-    /// one: an entry's own symbol where it names one, else each symbol of the libraries that draws its FnDef with the
-    /// type of a representation of `devices` on the grid of its page. A device whose part is replaced by `part` is drawn
-    /// as `part` draws it with one of them (the normaliser `part_functions` chooses, doc 07 §5.11), so `part.assign`
-    /// carries them.
+    /// The symbols the normaliser `part_functions` draws the functions of `devices` with once their part draws as `part`
+    /// does (doc 07 §5.11), where the project holds none: for each normal function, the entry of `part` it would follow
+    /// (`ew_commands::normalise::entry_for`) where that entry names another FnDef; its own symbol where it names one
+    /// and a library holds it, else for each representation of the function the one symbol of the libraries that
+    /// `ew_commands::normalise::drawing_symbol` chooses for the entry's FnDef, the representation's type and its page's
+    /// grid, where it chooses none among the project's. A part's command carries them (`part.assign`, `library.update`,
+    /// `part.edit_copy`).
     pub(crate) fn drawing_docs(&self, part: &Part, devices: &[Uuid]) -> Vec<LibDocument> {
         let q = self.query();
-        let drawn: Vec<(ew_units::Grid, String)> = devices
-            .iter()
-            .flat_map(|d| q.idx().functions_of_device(Id::from_uuid(*d)).collect::<Vec<_>>())
-            .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
-            .filter_map(|r| q.reps().get(r))
-            .filter_map(|r| Some((q.pages().get(r.page)?.grid, format!("{:?}", r.rep_type))))
-            .collect();
-        let fits = |s: &ew_schema::SymbolDef| drawn.contains(&(s.grid, format!("{:?}", s.rep_type)));
-        let draws = |s: &ew_schema::SymbolDef| -> Id<ew_schema::FnDef> {
-            ew_ids::v5::lib_copy_id(s.fndef.library.as_uuid(), s.fndef.item.as_uuid())
-        };
         let reg = self.libraries();
+        let library: Vec<LibCopy<ew_schema::SymbolDef>> = (reg.libraries().into_iter())
+            .flat_map(|l| reg.documents(l.id, Kind::Symbol))
+            .filter_map(|d| match d {
+                LibDocument::Symbol(s) => Some(s),
+                _ => None,
+            })
+            .collect();
+        let template = &part.function_template;
+        let entry_def = |t: &ew_schema::TemplateFn| -> Id<ew_schema::FnDef> {
+            ew_ids::v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid())
+        };
         let mut out: Vec<LibDocument> = Vec::new();
         let mut seen: BTreeSet<Uuid> = BTreeSet::new();
-        for entry in &part.function_template {
-            let def: Id<ew_schema::FnDef> =
-                ew_ids::v5::lib_copy_id(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid());
-            let found: Vec<LibDocument> = match &entry.symbol {
-                Some(r) => reg.resolve(r).into_iter().collect(),
-                None if q.symbols().iter().any(|(_, s)| draws(&s.item) == def) => Vec::new(),
-                None => reg
-                    .libraries()
-                    .into_iter()
-                    .flat_map(|l| reg.documents(l.id, Kind::Symbol))
-                    .filter(|d| matches!(d, LibDocument::Symbol(s) if draws(&s.item) == def && fits(&s.item)))
-                    .collect(),
-            };
-            for doc in found {
-                if let LibDocument::Symbol(s) = &doc
-                    && !q.symbols().contains(s.id)
-                    && seen.insert(s.id.as_uuid())
-                {
-                    out.push(doc);
+        let mut take = |doc: LibDocument, out: &mut Vec<LibDocument>| {
+            if let LibDocument::Symbol(s) = &doc
+                && !q.symbols().contains(s.id)
+                && seen.insert(s.id.as_uuid())
+            {
+                out.push(doc);
+            }
+        };
+        for d in devices {
+            for f in q.idx().functions_of_device(Id::from_uuid(*d)) {
+                let Some(func) = q.functions().get(f) else {
+                    continue;
+                };
+                // A function whose FnDef the part still draws keeps its symbols.
+                if func.kind != ew_schema::FunctionKind::Normal || template.iter().any(|t| entry_def(t) == func.def) {
+                    continue;
+                }
+                let main = func.role == ew_schema::FnRole::Main;
+                let Some(n) = ew_commands::normalise::entry_for(template, main, func.template_entry) else {
+                    continue;
+                };
+                let entry = &template[n];
+                if let Some(r) = &entry.symbol {
+                    let own: Id<ew_schema::SymbolDef> =
+                        ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+                    if q.symbols().contains(own) {
+                        continue;
+                    }
+                    if let Ok(doc) = reg.resolve(r) {
+                        take(doc, &mut out);
+                        continue;
+                    }
+                }
+                let def = entry_def(entry);
+                for r in q.idx().reps_of_function(f) {
+                    let Some((rep, page)) = q.reps().get(r).and_then(|r| Some((r, q.pages().get(r.page)?))) else {
+                        continue;
+                    };
+                    let held = (q.symbols().iter()).map(|(_, s)| &**s);
+                    if ew_commands::normalise::drawing_symbol(held, def, &rep.rep_type, page.grid).is_some() {
+                        continue;
+                    }
+                    if let Some(s) = ew_commands::normalise::drawing_symbol(&library, def, &rep.rep_type, page.grid) {
+                        take(LibDocument::Symbol(s.clone()), &mut out);
+                    }
                 }
             }
         }

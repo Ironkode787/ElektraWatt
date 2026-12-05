@@ -5,8 +5,9 @@
 //! normaliser `part_functions`): the sample's 1-pole breaker -102F1 given the 3-pole EW-GEN-MCB-3 by the part
 //! dialog's `part.assign` and by `fields.set` of its parts (Properties, a script), or keeping its part EW-GEN-MCB-1
 //! updated to a version drawn as a 3-pole one (Update library), takes the 3-pole definition and symbol, its two wires
-//! stay on pins 1 and 2, in one undo step; given a part whose definition no symbol of the project draws, it stays as it
-//! was and the step says why.
+//! stay on pins 1 and 2, in one undo step; drawn besides on a page of another grid and as an overview, it follows its
+//! part on each; given a part whose definition no symbol of the project draws, it stays as it was and the step says
+//! why.
 
 use ew_api::{AnyCommand, AssignMode, PartPick, PartTarget, Session};
 use ew_ids::{Id, Uuid};
@@ -124,6 +125,135 @@ fn a_part_drawn_otherwise_draws_its_device_anew_by_every_path() {
         assert_eq!(ends, before.2, "{path}: the wires stay on pins 1 and 2");
         s.undo(&ew_api::Origin::Gui).expect("undo");
         assert_eq!(drawn(&s), before, "{path}: one undo step");
+    }
+}
+
+/// The sample with a library of the person's own holding overview symbols of the 1-pole and the 3-pole breaker
+/// (made from the starter's): the session over it and the library.
+fn sample_with_overview_symbols(root: &std::path::Path) -> (Session, Uuid) {
+    let tiers = ew_api::library::LibraryTiers {
+        company: vec![root.join("company")],
+        ..common::tiers(root)
+    };
+    let mut reg = ew_api::library::Registry::open(&tiers).expect("the libraries");
+    let lib = reg
+        .create(&root.join("company").join("own.ewlib"), "own", "Own", "CC0-1.0")
+        .expect("a library of his own");
+    let starter = |key: &str| -> serde_json::Value {
+        (reg.libraries().into_iter())
+            .flat_map(|l| reg.documents(l.id, ew_schema::Kind::Symbol))
+            .find(|d| matches!(d, ew_schema::LibDocument::Symbol(c) if c.item.meta.key.as_ref().is_some_and(|k| k.as_str() == key)))
+            .map(|d| serde_json::to_value(d).expect("JSON"))
+            .unwrap_or_else(|| panic!("{key}"))
+    };
+    let overview = |key: &str, item: u128| {
+        let mut v = starter(key);
+        v["library_id"] = json!(lib.to_string());
+        v["item_id"] = json!(Uuid::from_u128(item).to_string());
+        v["version"] = json!("1.0.0");
+        v["meta"]["key"] = json!(format!("own.{key}.overview"));
+        v["rep_type"] = json!("overview");
+        ew_schema::LibDocument::from_value(v).expect("a symbol document")
+    };
+    let docs = [
+        overview("ew.iec.mcb-1p@qet10", 0x5e47_0000_0000_4000_8000_0000_0000_0d01),
+        overview("ew.iec.mcb-3p@qet10", 0x5e47_0000_0000_4000_8000_0000_0000_0d03),
+    ];
+    reg.write(lib, &docs).expect("written");
+    let (project, records, copies) = common::sample_records();
+    let options = ew_api::SessionOptions {
+        libraries: Some(tiers),
+        ..ew_api::SessionOptions::default()
+    };
+    (Session::from_records(project, records, copies, options).expect("the sample"), lib)
+}
+
+/// -102F1 drawn besides with the starter's 1-pole symbol of the 4 mm grid on a page of that grid, and with his own
+/// overview symbol on an overview page, given the 3-pole breaker by the part dialog: the project holds the 3-pole
+/// symbol of the QET grid alone, so the command carries the 4 mm one and his overview one, the ones the normaliser draws
+/// with, and every page draws it 3-pole.
+#[test]
+fn a_device_drawn_on_another_grid_and_as_an_overview_follows_its_part_on_each() {
+    let root = common::Dir(ew_testdir::fresh_dir("drawn-anew-kinds"));
+    let (mut s, lib) = sample_with_overview_symbols(&root.0);
+    let d = s.resolve_reference("tag:-102F1").expect("-102F1");
+    let main = {
+        let q = s.query();
+        (q.idx().functions_of_device(Id::<Device>::from_uuid(d)))
+            .filter_map(|f| q.functions().get(f))
+            .find(|f| f.role == FnRole::Main)
+            .map(|f| f.id.as_uuid())
+            .expect("its main function")
+    };
+    let after = common::first_page(&s);
+    let page = |s: &mut Session, params: serde_json::Value| -> Uuid {
+        let r = common::run_cmd(s, "page.create", params);
+        r.outcome.primary.expect("the page").1.as_uuid()
+    };
+    // On a page of the 4 mm grid, with the starter's 1-pole symbol of that grid.
+    let mm4 = page(&mut s, json!({"after": after.to_string(), "grid": {"num": 4_000_000, "den": 1}}));
+    let embed = s.starter_embed("ew.iec.mcb-1p").expect("the 4 mm symbol");
+    common::run_cmd(&mut s, "library.embed", embed);
+    let symbol_of = |s: &Session, key: &str| -> Uuid {
+        (s.query().symbols().iter())
+            .find(|(_, c)| c.item.meta.key.as_ref().is_some_and(|k| k.as_str() == key))
+            .map(|(id, _)| id.as_uuid())
+            .unwrap_or_else(|| panic!("{key} is held"))
+    };
+    let at = |k: i64| [k * 4_000_000, k * 4_000_000];
+    let one_pole = symbol_of(&s, "ew.iec.mcb-1p");
+    common::run_cmd(
+        &mut s,
+        "device.place",
+        json!({"page": mm4.to_string(), "symbol": one_pole.to_string(), "pos": at(20),
+            "target": {"existing_function": {"function": main.to_string()}}}),
+    );
+    // On an overview page, with his own overview symbol of the 1-pole breaker.
+    let overview = page(&mut s, json!({"after": after.to_string(), "kind": "overview"}));
+    let own = (s.libraries().documents(lib, ew_schema::Kind::Symbol).into_iter())
+        .find(|doc| matches!(doc, ew_schema::LibDocument::Symbol(c) if c.item.meta.key.as_ref().is_some_and(|k| k.as_str() == "own.ew.iec.mcb-1p@qet10.overview")))
+        .expect("his overview symbol");
+    common::run_cmd(&mut s, "library.embed", json!({"copies": [own]}));
+    let step: i64 = 7_937_500;
+    let own_overview = symbol_of(&s, "own.ew.iec.mcb-1p@qet10.overview");
+    common::run_cmd(
+        &mut s,
+        "device.place",
+        json!({"page": overview.to_string(), "symbol": own_overview.to_string(),
+            "pos": [10 * step, 10 * step], "target": {"existing_function": {"function": main.to_string()}}}),
+    );
+    let before = drawn(&s);
+    assert_eq!(before.1.len(), 3, "drawn on three pages: {before:?}");
+    let target = PartTarget::Devices {
+        devices: vec![d],
+        mode: AssignMode::Replace {
+            from: held(&s, "EW-GEN-MCB-1"),
+        },
+    };
+    let cmd = s
+        .part_pick_command(&target, &PartPick::Held(held(&s, "EW-GEN-MCB-3")))
+        .expect("part.assign");
+    let receipt = s.execute(&cmd).expect("the part is replaced");
+    let said: Vec<String> = receipt.outcome.notices.iter().map(ToString::to_string).collect();
+    let (def, symbols, ends) = drawn(&s);
+    assert_eq!(def, "ew.fn.mcb-3p", "the function follows the part: {said:?}");
+    assert!(
+        symbols.len() == 3 && symbols.iter().all(|k| k == "ew.fn.mcb-3p"),
+        "{symbols:?}"
+    );
+    assert_eq!(ends, before.2, "the wires stay on pins 1 and 2");
+    // Each drawn with a symbol of its own page's grid and its own type.
+    let q = s.query();
+    for r in q.idx().reps_of_function(Id::from_uuid(main)) {
+        let rep = q.reps().get(r).expect("a representation");
+        let symbol = q.symbols().get(rep.symbol).expect("a held symbol");
+        let page = q.pages().get(rep.page).expect("its page");
+        assert_eq!(
+            (&symbol.item.rep_type, symbol.item.grid),
+            (&rep.rep_type, page.grid),
+            "{:?}",
+            symbol.item.meta.key
+        );
     }
 }
 

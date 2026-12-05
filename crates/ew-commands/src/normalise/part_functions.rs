@@ -40,9 +40,9 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_schema::{
     ContactKind, Device, FnDef, FnRole, Function, FunctionKind, KeyedList, Kind, LibCopy, Page, Part,
-    Representation, SymbolDef, TemplateFn, template_entry_of,
+    RepType, Representation, SymbolDef, TemplateFn, template_entry_of,
 };
-use ew_units::Pt2;
+use ew_units::{Grid, Pt2};
 
 use crate::commands::connection::follow_moved_cps;
 use crate::commands::library_update::{apply_remap, attached};
@@ -180,9 +180,10 @@ fn fold(s: &str) -> String {
     s.to_ascii_lowercase()
 }
 
-/// The entry a function follows once its part draws otherwise ([`follow`]): the main one for the main function, else
-/// the entry at its own index (`template_entry` in the base snapshot) where that entry is no main entry.
-fn entry_for(template: &[TemplateFn], main: bool, at: Option<u16>) -> Option<usize> {
+/// The entry a function follows once its part draws otherwise: the main one for the main function, else the entry at
+/// its own index (`template_entry` in the base snapshot) where that entry is no main entry. The one rule: the
+/// normaliser follows it, and `ew-api` reads it to know which symbols a part's command carries.
+pub fn entry_for(template: &[TemplateFn], main: bool, at: Option<u16>) -> Option<usize> {
     if main {
         template
             .iter()
@@ -469,18 +470,27 @@ fn symbol_for(
             return Some(own);
         }
     }
-    let mut held: Vec<Arc<LibCopy<SymbolDef>>> = tx
-        .iter::<LibCopy<SymbolDef>>()
+    let held: Vec<Arc<LibCopy<SymbolDef>>> = tx.iter::<LibCopy<SymbolDef>>();
+    drawing_symbol(held.iter().map(AsRef::as_ref), def, &rep.rep_type, page.grid).map(|s| s.id)
+}
+
+/// The symbol among `symbols` that draws FnDef `def` as a representation of type `rep_type` on a page of grid `grid`:
+/// the first by key, then by ID; `None` where none does. The one rule: the normaliser chooses among the project's
+/// symbols with it, and `ew-api` among the libraries' where the project holds none, so that a part's command carries
+/// the symbol the normaliser then draws with.
+pub fn drawing_symbol<'a>(
+    symbols: impl IntoIterator<Item = &'a LibCopy<SymbolDef>>,
+    def: Id<FnDef>,
+    rep_type: &RepType,
+    grid: Grid,
+) -> Option<&'a LibCopy<SymbolDef>> {
+    let key = |s: &LibCopy<SymbolDef>| s.item.meta.key.as_ref().map(|k| k.as_str().to_owned());
+    symbols
         .into_iter()
         .filter(|s| {
             let draws: Id<FnDef> =
                 ew_ids::v5::lib_copy_id(s.item.fndef.library.as_uuid(), s.item.fndef.item.as_uuid());
-            draws == def && s.item.rep_type == rep.rep_type && s.item.grid == page.grid
+            draws == def && s.item.rep_type == *rep_type && s.item.grid == grid
         })
-        .collect();
-    held.sort_by(|a, b| {
-        let key = |s: &LibCopy<SymbolDef>| s.item.meta.key.as_ref().map(|k| k.as_str().to_owned());
-        key(a).cmp(&key(b)).then_with(|| a.id.cmp(&b.id))
-    });
-    held.first().map(|s| s.id)
+        .min_by(|a, b| key(a).cmp(&key(b)).then_with(|| a.id.cmp(&b.id)))
 }

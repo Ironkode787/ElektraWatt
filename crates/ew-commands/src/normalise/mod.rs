@@ -77,7 +77,7 @@ pub use junction_cleanup::JunctionCleanup;
 pub use module_pin_binding::ModulePinBinding;
 pub use online_numbering::OnlineNumbering;
 pub use own_values::OwnValues;
-pub use part_functions::PartFunctions;
+pub use part_functions::{PartFunctions, drawing_symbol, entry_for};
 pub use part_placements::PartPlacements;
 pub use plc_aspects::PlcAspects;
 pub use revision_ensure_open::RevisionEnsureOpen;
