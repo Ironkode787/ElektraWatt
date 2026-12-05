@@ -748,7 +748,10 @@ fn two_on_one_rail(fresh: &dyn Fn() -> Session, apart: bool) -> Audit {
         if apart {
             // -102F1 and the first breaker after it with an item between.
             let i = devices.iter().position(|d| *d == f1).expect("-102F1 on its rail");
-            let next = devices[i + 2..].iter().find(|d| breaker(d)).expect("a breaker further on");
+            let next = devices[i + 2..]
+                .iter()
+                .find(|d| breaker(d))
+                .expect("a breaker further on");
             (f1, *next)
         } else {
             // Two that stand next to each other and mount as a breaker does.

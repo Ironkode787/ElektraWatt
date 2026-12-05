@@ -69,7 +69,11 @@ fn give(s: &mut Session, tags: &[&str], width: i64) {
 
 /// Where the item of `tag` starts.
 fn start(items: &[(String, RailItem)], tag: &str) -> i128 {
-    items.iter().find(|(t, _)| t == tag).map(|(_, i)| i.s0).unwrap_or_else(|| panic!("{tag} on the rail"))
+    items
+        .iter()
+        .find(|(t, _)| t == tag)
+        .map(|(_, i)| i.s0)
+        .unwrap_or_else(|| panic!("{tag} on the rail"))
 }
 
 /// The device after -102Q1 on the rail that mounts as a breaker does.
@@ -95,13 +99,17 @@ fn two_devices_with_an_item_between_given_a_wider_part_overlap_nothing() {
     let mut s = common::sample();
     let before = rail(&s);
     assert!(
-        start(&before, "-102F1") < start(&before, "-X1021") && start(&before, "-X1021") < start(&before, "-102Q1"),
+        start(&before, "-102F1") < start(&before, "-X1021")
+            && start(&before, "-X1021") < start(&before, "-102Q1"),
         "the strip stands between: {before:?}"
     );
     give(&mut s, &["-102F1", "-102Q1"], WIDE);
     let after = rail(&s);
     assert_eq!(overlaps(&after), Vec::<(String, String)>::new(), "{after:?}");
-    assert!(start(&after, "-102Q1") > start(&before, "-102Q1"), "-102Q1 is pushed: {after:?}");
+    assert!(
+        start(&after, "-102Q1") > start(&before, "-102Q1"),
+        "-102Q1 is pushed: {after:?}"
+    );
     s.undo(&ew_api::Origin::Gui).expect("undo");
     assert_eq!(rail(&s), before, "undo takes the step back whole");
     s.redo(&ew_api::Origin::Gui).expect("redo");
@@ -124,12 +132,24 @@ fn a_device_after_a_locked_item_keeps_its_place() {
         .find(|(t, _)| t == "-X1021")
         .and_then(|(_, i)| i.placement)
         .expect("the strip's placement");
-    common::run_cmd(&mut s, "layout.lock", json!({"placement": strip.as_uuid().to_string(), "locked": true}));
+    common::run_cmd(
+        &mut s,
+        "layout.lock",
+        json!({"placement": strip.as_uuid().to_string(), "locked": true}),
+    );
     let before = rail(&s);
     give(&mut s, &["-102F1", "-102Q1"], WIDE);
     let after = rail(&s);
-    assert_eq!(start(&after, "-X1021"), start(&before, "-X1021"), "the locked strip stays");
-    assert_eq!(start(&after, "-102Q1"), start(&before, "-102Q1"), "nothing pushes -102Q1 past the locked strip");
+    assert_eq!(
+        start(&after, "-X1021"),
+        start(&before, "-X1021"),
+        "the locked strip stays"
+    );
+    assert_eq!(
+        start(&after, "-102Q1"),
+        start(&before, "-102Q1"),
+        "nothing pushes -102Q1 past the locked strip"
+    );
     let said: Vec<(String, String)> = vec![("-102F1".into(), "-X1021".into())];
     assert!(
         overlaps(&after).iter().all(|o| said.contains(o)),
