@@ -368,8 +368,18 @@ fn the_wire_tool_s_chip_counts_a_block_s_wires_on_another_page() {
     done(&mut s, "tool.select", json!({}));
     let symbols = terminal_symbols(&s);
     let of = |d: &str| symbols.iter().filter(|(x, _)| x == d).count();
-    let block = symbols.iter().find(|(d, _)| of(d) == 2).expect("the block").0.clone();
-    let single = symbols.iter().find(|(d, _)| of(d) == 1).expect("the single").0.clone();
+    let block = symbols
+        .iter()
+        .find(|(d, _)| of(d) == 2)
+        .expect("the block")
+        .0
+        .clone();
+    let single = symbols
+        .iter()
+        .find(|(d, _)| of(d) == 1)
+        .expect("the single")
+        .0
+        .clone();
     let t = tables(&s);
     let clamp = |t: &ew_viewmodel::ew_api::output::PageTables, device: &str, level: Option<u8>| {
         t.cps
@@ -402,7 +412,14 @@ fn the_wire_tool_s_chip_counts_a_block_s_wires_on_another_page() {
                         .any(|r| r.id == c.rep && r.device.is_some_and(|d| d.to_string() == block))
             })
         };
-        for step in ["page.previous", "page.previous", "page.next", "page.next", "page.next", "page.next"] {
+        for step in [
+            "page.previous",
+            "page.previous",
+            "page.next",
+            "page.next",
+            "page.next",
+            "page.next",
+        ] {
             if on(s) {
                 return;
             }
@@ -424,7 +441,11 @@ fn the_wire_tool_s_chip_counts_a_block_s_wires_on_another_page() {
     assert_ne!(there.page, t.page, "level 2 on a page of its own");
     let c2 = clamp(&there, &block, Some(2));
     assert!(
-        there.cps.iter().filter(|c| c.function == c2.function).all(|c| c.connections.is_empty()),
+        there
+            .cps
+            .iter()
+            .filter(|c| c.function == c2.function)
+            .all(|c| c.connections.is_empty()),
         "no wire of the block on this page"
     );
     done(&mut s, "tool.wire", json!({}));

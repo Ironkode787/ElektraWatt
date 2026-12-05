@@ -595,9 +595,23 @@ fn a_box_s_data_stand_clear_of_the_pins_on_its_left_edge() {
             ("M", p(0, 2), ew_drafting::Side::Left),
         ],
     );
-    b.label(Owner::Part(card), 0, LabelKind::BoxTag, TAG, Places::At(Vec::new()));
+    b.label(
+        Owner::Part(card),
+        0,
+        LabelKind::BoxTag,
+        TAG,
+        Places::At(Vec::new()),
+    );
     let data: Vec<LabelId> = (2..5)
-        .map(|n| b.label(Owner::Part(card), n, LabelKind::BoxData, TAG, Places::At(Vec::new())))
+        .map(|n| {
+            b.label(
+                Owner::Part(card),
+                n,
+                LabelKind::BoxData,
+                TAG,
+                Places::At(Vec::new()),
+            )
+        })
         .collect();
     let settled = settle_labels(&b.page);
     let g = LABEL_CLEAR;
