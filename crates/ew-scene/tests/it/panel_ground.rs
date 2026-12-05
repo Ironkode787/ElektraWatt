@@ -5,8 +5,9 @@
 //! ground of the paper's colour a little larger than the text, and the lines under it are drawn whole.
 //!
 //! - `every_text_stands_on_a_paper_ground_over_the_lines_and_holes`: a rail with a horizontal and a turned label, a
-//!   fixing hole under the turned one, a duct with its size and a hole under it: the carriers are whole, each text
-//!   comes after the ground that holds it, every ground before every text.
+//!   fixing hole under the turned one, a duct with its size and a hole under it, a note of the page beside a tag:
+//!   the carriers are whole, each text comes after the ground that holds it, every ground before every text, the
+//!   note's too, so that no ground covers it.
 //! - `end_brackets_draw_after_the_footprints_in_their_pen`: the brackets are rectangles in the footprints'
 //!   pen after the footprints, each with its strip's placement as its entity.
 
@@ -136,7 +137,21 @@ fn placed(text: &str, fp: Rect) -> PlacedLabel {
 /// their knockout boxes, the duct's size among them; the turned tag's ground holds its hole's centre, the duct's size's its.
 #[test]
 fn every_text_stands_on_a_paper_ground_over_the_lines_and_holes() {
-    let v = view(true);
+    let mut v = view(true);
+    // A note of the page whose start stands in the ground of -X1 (its ink about 13 to 16 mm across, at 50 mm down).
+    let note: ew_schema::PageItem = serde_json::from_value(serde_json::json!({
+        "id": Uuid::from_u128(0x71).hyphenated().to_string(),
+        "page": Uuid::from_u128(0x01).hyphenated().to_string(),
+        "kind": {"free_text": {"text": "spare", "at": [15_800_000, 50_600_000], "align": "left"}},
+    }))
+    .expect("a free text");
+    v.items = vec![ew_scene::items::ItemView {
+        item: std::sync::Arc::new(note),
+        text: "spare".to_owned(),
+        shown: true,
+        asset: None,
+        cable: None,
+    }];
     let wide = placed("-X1", Rect::from_points(mm(20.0, -40.0), mm(70.0, 40.0)));
     let narrow = placed("-101F1", Rect::from_points(mm(120.0, -45.0), mm(138.0, 45.0)));
     assert_eq!((wide.fit, narrow.fit), (LabelFit::Horizontal, LabelFit::Turned));
@@ -198,7 +213,7 @@ fn every_text_stands_on_a_paper_ground_over_the_lines_and_holes() {
         })
         .collect();
     let names: Vec<&str> = texts.iter().map(|(_, s, _)| s.as_str()).collect();
-    assert_eq!(names, ["40\u{d7}60", "-X1", "-101F1"]);
+    assert_eq!(names, ["spare", "40\u{d7}60", "-X1", "-101F1"]);
     let first_text = texts.iter().map(|(k, _, _)| *k).min().expect("texts");
     assert!(
         grounds.iter().all(|(k, _)| *k < first_text),
@@ -210,7 +225,8 @@ fn every_text_stands_on_a_paper_ground_over_the_lines_and_holes() {
             && r.max().x >= inner.max().x
             && r.max().y >= inner.max().y
     };
-    for (_, text, ink) in &texts {
+    // The note has no ground of its own; no ground covers it, as every ground comes before it.
+    for (_, text, ink) in texts.iter().filter(|(_, t, _)| t != "spare") {
         // The glyphs' box spans the ascent to the descent; the ground holds the text's advance at its middle.
         let mid = Pt2::new(
             Nm((ink.min().x.0 + ink.max().x.0) / 2),
@@ -237,6 +253,45 @@ fn every_text_stands_on_a_paper_ground_over_the_lines_and_holes() {
     );
     // A ground names no entity: a click and a band select by the texts and lines, as without it.
     assert!(grounds.iter().all(|(k, _)| labels.items[*k].entity.is_none()));
+}
+
+/// A ground stays inside the frame's drawing area (on a page without a frame, the page), so that it never covers a text
+/// of the frame: a tag that crosses the page's top edge has its ground cut there.
+#[test]
+fn a_ground_stays_inside_the_drawing_area() {
+    let mut v = view(true);
+    // 50 × 60 mm, 5 × 6 mm on the page, its middle on the page's top edge.
+    let top = Rect::from_points(mm(20.0, 470.0), mm(70.0, 530.0));
+    let panel = v.panel.as_mut().expect("a surface view");
+    panel.placements.push(PlacementDraw {
+        placement: Id::from_uuid(Uuid::from_u128(0x63)),
+        footprint: top,
+        unknown: false,
+        outline: Vec::new(),
+        round: false,
+    });
+    panel.labels.push(PanelLabel {
+        placement: Id::from_uuid(Uuid::from_u128(0x63)),
+        text: "-X9".to_owned(),
+        footprint: top,
+        shaped: None,
+        item: None,
+        moved: None,
+        outside: false,
+    });
+    let grounds: Vec<Rect> = layer(&v, Layer::Labels)
+        .items
+        .iter()
+        .filter_map(|i| match &i.kind {
+            ItemKind::Path(p) if p.fill == Some(Brush::Paper) => p.path.bounds(),
+            _ => None,
+        })
+        .collect();
+    assert!(grounds.iter().all(|g| g.min().y >= Nm::ZERO), "{grounds:?}");
+    assert!(
+        grounds.iter().any(|g| g.min().y == Nm::ZERO),
+        "the tag's ground cut at the edge: {grounds:?}"
+    );
 }
 
 #[test]

@@ -27,7 +27,7 @@
 //! | [`Layer::Carriers`](ew_dl::Layer::Carriers) | per carrier by ID: its outline rectangles ([`Pen::P026`]); a rail's axis as a chain line ([`Pen::P013`], dash-dot) |
 //! | [`Layer::Features`](ew_dl::Layer::Features) | per hole of the surface ([`FeatureDraw`]): a round hole as its circle at true size, a rectangle as its outline, each with a centre cross ([`Pen::P013`]); dashed under a footprint (thin, in the dashes of [`Pen::P026`], so that they show at 1:5); a cable's gland with its nut's room thin dashed; its cable's tag is a label of [`Layer::Labels`](ew_dl::Layer::Labels), under the room with a leader and crowded as the placements' labels are |
 //! | [`Layer::Placements`](ew_dl::Layer::Placements) | per placement by ID: its `front_2d` outline (FR-LAY-011), else its footprint rectangle ([`Pen::P026`]; an unknown footprint 4:2 dashed); then each derived end bracket ([`BracketDraw`]) as a rectangle in the footprints' pen ([`Pen::P026`]), by its strip's placement, then its rectangle |
-//! | [`Layer::Labels`](ew_dl::Layer::Labels) | after the page items' texts, the ground of every text below (see "The ground"), then per carrier by ID a duct's "W×H" in mm, in the layout-label style, centred on its longest segment and turned to read bottom to top on a vertical one, then per placement by ID its label (see below) |
+//! | [`Layer::Labels`](ew_dl::Layer::Labels) | first the ground of every text below (see "The ground"), then the page items' texts, then per carrier by ID a duct's "W×H" in mm, in the layout-label style, centred on its longest segment and turned to read bottom to top on a vertical one, then per placement by ID its label (see below) |
 //!
 //! Carrier outlines and duct labels carry the carrier's entity, placement and label items the placement's (an end
 //! bracket the placement of the strip it is attributed to: a bracket is derived, not a record), so that
@@ -65,9 +65,12 @@
 //! descender glyph, plus [`LABEL_PAD`] on every side, turned with the text; a label with a balloon the box of both),
 //! grown to [`KNOCKOUT_GAP`] beyond the ink, as far as a schematic page's wire stops short of a text, so that a rail's
 //! axis, an outline or a hole under a text never runs through it. Nothing moves: a text stands where the
-//! rules put it. The labels layer draws every ground first, then the texts, so that no ground covers another text; a
-//! ground names no entity, so that a click and a band select by the texts and lines as before. The page's writers paint the ground white, as the paper; a DXF, which has no paper, has
-//! no ground (its texts stand over the lines).
+//! rules put it. The labels layer draws every ground before any of its texts (a page item's note beside a tag
+//! included), and the layers drawn before it hold lines and holes, the frame's texts aside: a ground is cut to the
+//! frame's drawing area, so no ground covers a text. A ground names no entity, so that a click and a band select by
+//! the texts and lines as before. The page's writers paint the ground white, as the paper; a DXF, which has no paper,
+//! has no ground (its texts stand over the lines). Decided on 2026-12-05 (FT-2501), in place of cutting the carriers
+//! round the labels.
 
 use std::sync::Arc;
 
@@ -407,6 +410,13 @@ struct DuctSize {
     entity: EntityRef,
     /// Its ground: its padded ink box.
     ground: Rect,
+}
+
+/// The panel's texts of the labels layer, placed: the ducts' sizes and the labels, whose grounds are drawn before any
+/// text of the layer ([`Builder::panel_grounds`]) and the texts after them ([`Builder::panel_labels`]).
+pub(crate) struct PanelTexts<'p> {
+    sizes: Vec<DuctSize>,
+    labels: Vec<PlacedOnPage<'p>>,
 }
 
 /// The gap between two labels a crowded row stacks above or below each other: 0.5 mm.
@@ -1286,25 +1296,46 @@ impl Builder<'_> {
         }
     }
 
-    /// The panel labels of [`Layer::Labels`](ew_dl::Layer::Labels) (see the module documentation).
-    pub(crate) fn panel_labels(&mut self, view: &PageView) {
-        let Some(panel) = &view.panel else { return };
+    /// The grounds of the panel's texts in [`Layer::Labels`](ew_dl::Layer::Labels), drawn before any text of the layer
+    /// (see "The ground" in the module documentation), and the texts they are for, which
+    /// [`panel_labels`](Self::panel_labels) draws; `None` on a page without a surface view.
+    pub(crate) fn panel_grounds<'p>(&mut self, view: &'p PageView) -> Option<PanelTexts<'p>> {
+        let panel = view.panel.as_ref()?;
         let sizes = self.duct_sizes(panel);
         let labels = self.placed_labels(panel);
         let grounds = sizes
             .iter()
             .map(|d| d.ground)
             .chain(labels.iter().map(|o| o.placed.knockout));
-        // A line stops as far short of a text as a schematic page's wire does (`KNOCKOUT_GAP`). A ground names no
-        // entity: a click and a band select by the texts and lines, as without it.
+        // A line stops as far short of a text as a schematic page's wire does (`KNOCKOUT_GAP`). A ground stays inside
+        // the frame's drawing area, so that it never covers the frame's texts. A ground names no entity: a click and a
+        // band select by the texts and lines, as without it.
         let grow = Nm(KNOCKOUT_GAP.0 - LABEL_PAD.0);
+        let area = crate::page::drawing_area(view);
         for r in grounds.collect::<Vec<_>>() {
-            let r = Rect::from_points(
-                Pt2::new(r.min().x - grow, r.min().y - grow),
-                Pt2::new(r.max().x + grow, r.max().y + grow),
+            let lo = Pt2::new(
+                (r.min().x - grow).max(area.min().x),
+                (r.min().y - grow).max(area.min().y),
             );
-            self.push(Item::path(Path::rect(r), None, Some(Brush::Paper)));
+            let hi = Pt2::new(
+                (r.max().x + grow).min(area.max().x),
+                (r.max().y + grow).min(area.max().y),
+            );
+            if lo.x < hi.x && lo.y < hi.y {
+                self.push(Item::path(
+                    Path::rect(Rect::from_points(lo, hi)),
+                    None,
+                    Some(Brush::Paper),
+                ));
+            }
         }
+        Some(PanelTexts { sizes, labels })
+    }
+
+    /// The panel's texts of [`Layer::Labels`](ew_dl::Layer::Labels), over the grounds
+    /// [`panel_grounds`](Self::panel_grounds) drew (see the module documentation).
+    pub(crate) fn panel_labels(&mut self, texts: PanelTexts<'_>) {
+        let PanelTexts { sizes, labels } = texts;
         for d in &sizes {
             self.text_shaped(
                 &TextSpec {

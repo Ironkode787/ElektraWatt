@@ -815,9 +815,13 @@ pub fn page_display_list(
         Layer::Frame => b.frame(view),
         Layer::Symbols => b.symbols(view),
         Layer::Wires => b.wires(view),
+        // A panel page's grounds come before every text of the layer, so that none covers a text (a note beside a tag).
         Layer::Labels => {
+            let panel = b.panel_grounds(view);
             b.labels(view);
-            b.panel_labels(view);
+            if let Some(texts) = panel {
+                b.panel_labels(texts);
+            }
         }
         Layer::Tables => b.tables(view),
         Layer::Surface => b.panel_surface(view),
