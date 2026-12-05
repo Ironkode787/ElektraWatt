@@ -70,7 +70,13 @@ impl GlandPlaceTool {
         };
         // A typed place is the measure as typed: the way through the sheet's nanometres is undone to 0.01 mm.
         let (x, y) = panel.measured((u, v));
-        let typed_mm = |n: i128| if typed { (n + 5_000).div_euclid(10_000) * 10_000 } else { n };
+        let typed_mm = |n: i128| {
+            if typed {
+                (n + 5_000).div_euclid(10_000) * 10_000
+            } else {
+                n
+            }
+        };
         self.place = Some(super::layout::Place::Face((typed_mm(x), typed_mm(y))));
         let items = self
             .row

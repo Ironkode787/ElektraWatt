@@ -264,7 +264,9 @@ impl ShellModel {
             .filter_map(|c| session?.device_tag(*c))
             .collect::<Vec<_>>()
             .join(", ");
-        self.activate_tool(Box::new(crate::tools::GlandPlaceTool::new(list, row, snap, label)));
+        self.activate_tool(Box::new(crate::tools::GlandPlaceTool::new(
+            list, row, snap, label,
+        )));
         Outcome::Done
     }
 

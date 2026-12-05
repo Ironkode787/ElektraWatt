@@ -11,8 +11,8 @@
 //!   520 × 720 mm plate at 1:5 on paper (printed 120 × 160 mm and 104 × 144 mm), clear of the legend; the rails with
 //!   their axis lines, the duct with "40×60", every placement's footprint; a part with a `front_2d` drawing draws it
 //!   instead.
-//! - `the_carriers_are_cut_around_the_labels_of_902`: with the tags as labels no carrier stroke runs through a label's
-//!   knockout box, and the footprints and the labels stay whole.
+//! - `the_labels_of_902_stand_on_their_grounds_over_whole_carriers`: with the tags as labels every label's knockout box
+//!   lies on a ground of the paper's colour, and the carriers and the footprints are drawn whole.
 //! - `labels_print_in_the_device_style_turn_inside_or_take_a_leader`: the labels in `xref.device` at 1.83 mm em,
 //!   none scaled; -102F1 turned inside its 3.6 mm footprint; the full mode; a 6 mm part takes a leader.
 //! - `the_title_block_reads_the_scale_and_a_new_scale_writes_no_layout_record`: "Panel layout · Scale 1:5", the
@@ -397,6 +397,8 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
     );
 
     let carriers = layer(&q, "902", Layer::Carriers);
+    // A duct's size is a text of the labels layer, on its ground over the lines and holes.
+    let texts = layer(&q, "902", Layer::Labels);
     let is_dashed = |i: &Item| matches!(&i.kind, ItemKind::Path(p) if p.stroke.as_ref().is_some_and(|s| s.dash.is_some()));
     // The rails' axis lines carry no entity: a press on a footprint picks the placement, not the rail under it.
     let axes: Vec<Rect> = carriers
@@ -414,8 +416,10 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
             .filter(|i| i.entity == Some(entity(id)))
             .collect();
         let dashed = items.iter().filter(|i| is_dashed(i)).count();
-        let labels: Vec<String> = items
+        let labels: Vec<String> = texts
+            .items
             .iter()
+            .filter(|i| i.entity == Some(entity(id)))
             .filter_map(|i| match &i.kind {
                 ItemKind::Glyphs(r) => Some(r.text.clone()),
                 _ => None,
@@ -429,7 +433,7 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
                 let axis = projection
                     .rect(Rect::from_points(path[0], path[path.len() - 1]))
                     .expect("in range");
-                // Cut around the labels on it, the axis stays on its line within its ends.
+                // The axis stays on its line within its ends, drawn whole.
                 assert!(
                     axes.iter()
                         .any(|a| contains(axis, a.min()) && contains(axis, a.max())),
@@ -526,42 +530,10 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
     assert_ne!(expected, footprint_902(&s, "-102F1"), "not the footprint");
 }
 
-/// Whether the axis-parallel segment `a`–`b` runs through the open interior of `r`.
-fn enters(a: Pt2, b: Pt2, r: Rect) -> bool {
-    let open = |lo: i64, hi: i64, p: i64, q: i64| p.min(q) < hi && p.max(q) > lo;
-    let inside = |lo: i64, hi: i64, v: i64| lo < v && v < hi;
-    if a.y == b.y {
-        inside(r.min().y.0, r.max().y.0, a.y.0) && open(r.min().x.0, r.max().x.0, a.x.0, b.x.0)
-    } else {
-        inside(r.min().x.0, r.max().x.0, a.x.0) && open(r.min().y.0, r.max().y.0, a.y.0, b.y.0)
-    }
-}
-
-/// The straight segments of a path of moves and lines (a closing element closes the subpath).
-fn segments(els: &[PathEl]) -> Vec<(Pt2, Pt2)> {
-    let mut out = Vec::new();
-    let (mut at, mut start) = (None, None);
-    for el in els {
-        match *el {
-            PathEl::MoveTo(a) => (at, start) = (Some(a), Some(a)),
-            PathEl::LineTo(b) => {
-                out.extend(at.map(|a| (a, b)));
-                at = Some(b);
-            }
-            PathEl::ClosePath => {
-                out.extend(at.zip(start));
-                at = start;
-            }
-            _ => panic!("a carrier draws straight lines: {el:?}"),
-        }
-    }
-    out
-}
-
-/// On 902 with the tags as labels no carrier stroke runs through a label's knockout box; the turned labels of -102F1
-/// and -X1031 cut their rail; the footprints stay whole rectangles.
+/// On 902 with the tags as labels every label, the turned ones of -102F1 and -X1031 among them, stands on a ground of
+/// the paper's colour that holds its knockout box; the carriers and the footprints are drawn whole.
 #[test]
-fn the_carriers_are_cut_around_the_labels_of_902() {
+fn the_labels_of_902_stand_on_their_grounds_over_whole_carriers() {
     let mut s = common::sample();
     set_view(&mut s, json!({"labels": "tags"}));
     let projection = projection_902(&s);
@@ -595,46 +567,30 @@ fn the_carriers_are_cut_around_the_labels_of_902() {
         assert!(b.height() > b.width(), "{tag} is turned");
     }
 
-    let carriers = layer(&q, "902", Layer::Carriers);
-    let mut cut = 0;
-    for item in &carriers.items {
-        let ItemKind::Path(p) = &item.kind else { continue };
-        if p.path
-            .els
-            .iter()
-            .filter(|e| matches!(e, PathEl::MoveTo(_)))
-            .count()
-            > 1
-        {
-            cut += 1;
-        }
-        for (a, b) in segments(&p.path.els) {
-            for (tag, r) in &boxes {
-                assert!(
-                    !enters(a, b, *r),
-                    "{a:?}–{b:?} runs through {tag}'s label box {r:?}"
-                );
-            }
-        }
-    }
-    assert!(cut > 0, "a carrier is cut");
-    // -102F1's and -X1031's boxes cross rail 1's axis line: some carrier item ends a run on each box's edge.
-    let ends: Vec<Pt2> = carriers
+    let grounds: Vec<Rect> = labels
         .items
         .iter()
         .filter_map(|i| match &i.kind {
-            ItemKind::Path(p) => Some(segments(&p.path.els)),
+            ItemKind::Path(p) if p.fill == Some(ew_dl::Brush::Paper) => p.path.bounds(),
             _ => None,
         })
-        .flatten()
-        .flat_map(|(a, b)| [a, b])
         .collect();
-    for tag in ["-102F1", "-X1031"] {
-        let b = box_of(tag);
-        assert!(
-            ends.iter().any(|p| p.x == b.min().x || p.x == b.max().x),
-            "a carrier is cut at {tag}'s label"
-        );
+    let holds = |g: &Rect, r: &Rect| {
+        g.min().x <= r.min().x && g.min().y <= r.min().y && g.max().x >= r.max().x && g.max().y >= r.max().y
+    };
+    for (tag, r) in &boxes {
+        assert!(grounds.iter().any(|g| holds(g, r)), "{tag}'s label on its ground");
+    }
+    let carriers = layer(&q, "902", Layer::Carriers);
+    for item in &carriers.items {
+        let ItemKind::Path(p) = &item.kind else { continue };
+        let moves = p
+            .path
+            .els
+            .iter()
+            .filter(|e| matches!(e, PathEl::MoveTo(_)))
+            .count();
+        assert_eq!(moves, 1, "a whole carrier line: {:?}", p.path.els);
     }
 
     let placements = layer(&q, "902", Layer::Placements);
@@ -930,8 +886,8 @@ fn pick(entities: &[(EntityRef, Rect)], at: Pt2) -> Option<EntityRef> {
     best.map(|(_, e)| e)
 }
 
-/// A `layout.move` of -101G1 runs 902's placements, labels and carriers layers again (the carriers are cut around the
-/// labels, so they read the labels' fit) and the tables of the assembly lists, which print where -101G1 stands; the
+/// A `layout.move` of -101G1 runs 902's placements and labels layers again, not its carriers (drawn whole, the labels'
+/// grounds over them) and the tables of the assembly lists, which print where -101G1 stands; the
 /// gap the move opens on rail 1 is a row more there, so the page order is read again, and with it the labels of the
 /// drawn pages. No other layer runs (a list page's title says "(continued)" whatever row it starts with, so no frame
 /// prints another title), and the second export equals the cold one; a press at a footprint's centre picks
@@ -1008,7 +964,7 @@ fn a_move_rebuilds_902s_layers_and_the_assembly_lists_and_a_footprint_picks_its_
         (WiresLayer::FAMILY, 0),
         (LabelsLayer::FAMILY, drawn_pages),
         (SurfaceLayer::FAMILY, 0),
-        (CarriersLayer::FAMILY, 1),
+        (CarriersLayer::FAMILY, 0),
         (PlacementsLayer::FAMILY, 1),
     ]);
     assert_eq!(runs, expected);

@@ -132,8 +132,8 @@ pub use ways::{
     CabinetWire, DOOR_LOOP, DuctGraph, DuctGraphV, DuctLine, EndPlace, Entry, FILL_LIMIT, Joint, LaidSpaces,
     NoWay, Planned, PlannedWire, RESERVE, RoutePlan, RouteScope, RouteStatus, StaleWhy, Way, cabinet_page,
     cabinet_wire, cabinet_wires, door_loop, end_place, entries, fill_limit, mark_ends, measure, plan_routes,
-    plate_of_space, reserve, route_status, routed_length, space_of_wire, stored_way, unlocated_end, way_points,
-    way_surface,
+    plate_of_space, reserve, route_status, routed_length, space_of_wire, stored_way, unlocated_end,
+    way_points, way_surface,
 };
 pub(crate) use ways::{device_place, is_site_end, laid_locations};
 

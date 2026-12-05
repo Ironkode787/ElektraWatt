@@ -444,7 +444,8 @@ fn a_wire_to_a_device_without_a_location_stays_in_the_cabinet_and_the_lists_say_
     assert!(wires.iter().all(|l| !l.contains("+CAB")), "{wires:#?}");
     let cut = lines("cut_list");
     assert!(
-        cut.iter().any(|l| l.contains("length missing: -102Q1 has no location")),
+        cut.iter()
+            .any(|l| l.contains("length missing: -102Q1 has no location")),
         "{cut:#?}"
     );
     let (_, entries) = package(&s, &ask());
@@ -1061,8 +1062,14 @@ fn the_screen_shows_the_draft_mark_of_a_revision_open_after_a_release() {
             })
             .collect::<Vec<String>>()
     };
-    assert!(marks(&common::sample()).iter().all(String::is_empty), "V1.0 open, nothing released");
-    assert!(marks(&released(|_, _| {}, false)).iter().all(String::is_empty), "V1.0 released, none open");
+    assert!(
+        marks(&common::sample()).iter().all(String::is_empty),
+        "V1.0 open, nothing released"
+    );
+    assert!(
+        marks(&released(|_, _| {}, false)).iter().all(String::is_empty),
+        "V1.0 released, none open"
+    );
     let reopened = released(
         |_, records| {
             let v1 = records

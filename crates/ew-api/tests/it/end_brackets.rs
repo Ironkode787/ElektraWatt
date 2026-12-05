@@ -795,7 +795,12 @@ fn a_legend_counts_the_accessories_of_the_strips_placed_on_its_surface_only() {
         json!({"device": id_json(x1011), "part": id_json(lamp.part.copy), "carrier": {"surface": id_json(door)},
                "pose": {"t": [100 * MM, 150 * MM, 0], "q": [1_000_000_000, 0, 0, 0]}}),
     );
-    let placed = s.query().table::<Placement>().iter().filter(|(_, p)| p.device == x1011).count();
+    let placed = s
+        .query()
+        .table::<Placement>()
+        .iter()
+        .filter(|(_, p)| p.device == x1011)
+        .count();
     assert_eq!(placed, 2, "-X1011 on its rail and its lamp in the door");
     assert_eq!(end_plates(&s, SurfaceKind::Door), None);
     assert_eq!(end_plates(&s, SurfaceKind::Plate).as_deref(), Some("4"));

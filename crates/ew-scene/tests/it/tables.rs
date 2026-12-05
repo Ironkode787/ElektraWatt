@@ -378,7 +378,10 @@ fn a_span_link_covers_its_item_only() {
 /// text's ascent to its descent.
 #[test]
 fn the_span_boxes_of_a_shrunk_cell_follow_the_shrunk_text() {
-    let folios = (0..40).map(|i| (101 + 2 * i).to_string()).collect::<Vec<_>>().join(", ");
+    let folios = (0..40)
+        .map(|i| (101 + 2 * i).to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
     let folios = folios.as_str();
     let mut t = table(&[&[folios]]);
     t.columns.truncate(1);

@@ -689,10 +689,12 @@ impl ShellModel {
             // The Supply tool's click places its marks in one undo step.
             ToolOutput::Host(crate::tools::HostStep::SupplyPlace { at }) => self.supply_place_from_tool(at),
             // The glands' drop places them as `layout.glands_place` does at a drop point, or where they were typed.
-            ToolOutput::Host(crate::tools::HostStep::GlandsPlace { cables, at, measured }) => match measured {
-                Some((x, y)) => self.glands_place(Some(&cables), None, (Some(x), Some(y))),
-                None => self.glands_place(Some(&cables), Some(at), (None, None)),
-            },
+            ToolOutput::Host(crate::tools::HostStep::GlandsPlace { cables, at, measured }) => {
+                match measured {
+                    Some((x, y)) => self.glands_place(Some(&cables), None, (Some(x), Some(y))),
+                    None => self.glands_place(Some(&cables), Some(at), (None, None)),
+                }
+            }
             ToolOutput::Host(crate::tools::HostStep::PinForWire { rep, pin }) => self.pin_for_wire(rep, pin),
             // The Edit frame tool's click, released drag and double click.
             ToolOutput::Host(crate::tools::HostStep::FrameChoose { choice }) => self.frame_choose(choice),

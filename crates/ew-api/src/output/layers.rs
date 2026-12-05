@@ -274,20 +274,18 @@ impl ViewParts {
                 },
                 ..none
             },
-            Layer::Surface | Layer::Carriers | Layer::Placements | Layer::Features => {
-                ViewParts {
-                    panel: Parts {
-                        surface: layer == Layer::Surface,
-                        carriers: layer == Layer::Carriers,
-                        placements: layer == Layer::Placements,
-                        labels: false,
-                        behind: false,
-                        features: layer == Layer::Features,
-                    },
-                    needs_panel: true,
-                    ..drawn
-                }
-            }
+            Layer::Surface | Layer::Carriers | Layer::Placements | Layer::Features => ViewParts {
+                panel: Parts {
+                    surface: layer == Layer::Surface,
+                    carriers: layer == Layer::Carriers,
+                    placements: layer == Layer::Placements,
+                    labels: false,
+                    behind: false,
+                    features: layer == Layer::Features,
+                },
+                needs_panel: true,
+                ..drawn
+            },
             _ => return None,
         })
     }

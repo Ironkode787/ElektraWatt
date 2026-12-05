@@ -491,14 +491,14 @@ fn without_length(q: &Q) -> Vec<NoLength> {
             let of_cabinet = cabinet_wires(q, space);
             // The cabinet's wires without a length that Route lays, and those it cannot as an end's device has no
             // location (the cut list names the device).
-            let routed = |k: &CabinetWire| *k == CabinetWire::Routed;
-            let unlocated = |k: &CabinetWire| matches!(k, CabinetWire::Unfinished(NoWay::NoLocation(_)));
-            let kinds: [(NoLengthWhy, &dyn Fn(&CabinetWire) -> bool); 2] =
-                [(NoLengthWhy::NotLaid, &routed), (NoLengthWhy::NoLocation, &unlocated)];
-            for (why, of_why) in kinds {
+            let of_why = |why: NoLengthWhy, k: &CabinetWire| match why {
+                NoLengthWhy::NoLocation => matches!(k, CabinetWire::Unfinished(NoWay::NoLocation(_))),
+                _ => *k == CabinetWire::Routed,
+            };
+            for why in [NoLengthWhy::NotLaid, NoLengthWhy::NoLocation] {
                 let wires: std::collections::BTreeSet<_> = of_cabinet
                     .iter()
-                    .filter(|(r, k)| of_why(k) && r.length == WireLength::Missing)
+                    .filter(|(r, k)| of_why(why, k) && r.length == WireLength::Missing)
                     .map(|(r, _)| r.wire.id)
                     .collect();
                 let these = records.iter().filter(|r| wires.contains(&r.wire.id)).collect();

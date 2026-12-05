@@ -143,9 +143,21 @@ fn every_text_stands_on_a_paper_ground_over_the_lines_and_holes() {
 
     let p = projection();
     let whole: Vec<Vec<PathEl>> = vec![
-        Path::rect(p.rect(Rect::from_points(mm(0.0, -5.0), mm(200.0, 5.0))).expect("in range")).els,
-        Path::line(p.point(mm(0.0, 0.0)).expect("in range"), p.point(mm(200.0, 0.0)).expect("in range")).els,
-        Path::rect(p.rect(Rect::from_points(mm(0.0, 100.0), mm(200.0, 140.0))).expect("in range")).els,
+        Path::rect(
+            p.rect(Rect::from_points(mm(0.0, -5.0), mm(200.0, 5.0)))
+                .expect("in range"),
+        )
+        .els,
+        Path::line(
+            p.point(mm(0.0, 0.0)).expect("in range"),
+            p.point(mm(200.0, 0.0)).expect("in range"),
+        )
+        .els,
+        Path::rect(
+            p.rect(Rect::from_points(mm(0.0, 100.0), mm(200.0, 140.0)))
+                .expect("in range"),
+        )
+        .els,
     ];
     let carriers: Vec<Vec<PathEl>> = layer(&v, Layer::Carriers)
         .items
@@ -166,7 +178,9 @@ fn every_text_stands_on_a_paper_ground_over_the_lines_and_holes() {
         .iter()
         .enumerate()
         .filter_map(|(k, i)| match &i.kind {
-            ItemKind::Path(p) if p.fill == Some(Brush::Paper) && p.stroke.is_none() => Some((k, p.path.bounds()?)),
+            ItemKind::Path(p) if p.fill == Some(Brush::Paper) && p.stroke.is_none() => {
+                Some((k, p.path.bounds()?))
+            }
             _ => None,
         })
         .collect();
@@ -186,24 +200,41 @@ fn every_text_stands_on_a_paper_ground_over_the_lines_and_holes() {
     let names: Vec<&str> = texts.iter().map(|(_, s, _)| s.as_str()).collect();
     assert_eq!(names, ["40\u{d7}60", "-X1", "-101F1"]);
     let first_text = texts.iter().map(|(k, _, _)| *k).min().expect("texts");
-    assert!(grounds.iter().all(|(k, _)| *k < first_text), "every ground before every text");
-    let holds = |r: Rect, inner: Rect| r.min().x <= inner.min().x && r.min().y <= inner.min().y && r.max().x >= inner.max().x && r.max().y >= inner.max().y;
+    assert!(
+        grounds.iter().all(|(k, _)| *k < first_text),
+        "every ground before every text"
+    );
+    let holds = |r: Rect, inner: Rect| {
+        r.min().x <= inner.min().x
+            && r.min().y <= inner.min().y
+            && r.max().x >= inner.max().x
+            && r.max().y >= inner.max().y
+    };
     for (_, text, ink) in &texts {
         // The glyphs' box spans the ascent to the descent; the ground holds the text's advance at its middle.
-        let mid = Pt2::new(Nm((ink.min().x.0 + ink.max().x.0) / 2), Nm((ink.min().y.0 + ink.max().y.0) / 2));
+        let mid = Pt2::new(
+            Nm((ink.min().x.0 + ink.max().x.0) / 2),
+            Nm((ink.min().y.0 + ink.max().y.0) / 2),
+        );
         let dot = Rect::from_points(mid, mid);
         assert!(grounds.iter().any(|(_, g)| holds(*g, dot)), "{text} on a ground");
     }
     let ground_rects: Vec<Rect> = grounds.iter().map(|(_, g)| *g).collect();
     for k in [wide.knockout, narrow.knockout] {
-        assert!(ground_rects.iter().any(|g| holds(*g, k)), "a ground holds the knockout box {k:?}");
+        assert!(
+            ground_rects.iter().any(|g| holds(*g, k)),
+            "a ground holds the knockout box {k:?}"
+        );
     }
     let hole = |x: f64, y: f64| {
         let c = p.point(mm(x, y)).expect("in range");
         Rect::from_points(c, c)
     };
     assert!(holds(narrow.knockout, hole(129.0, 0.0)), "the hole under -101F1");
-    assert!(ground_rects.iter().any(|g| holds(*g, hole(100.0, 120.0))), "the hole under the duct's size");
+    assert!(
+        ground_rects.iter().any(|g| holds(*g, hole(100.0, 120.0))),
+        "the hole under the duct's size"
+    );
     // A ground names no entity: a click and a band select by the texts and lines, as without it.
     assert!(grounds.iter().all(|(k, _)| labels.items[*k].entity.is_none()));
 }
