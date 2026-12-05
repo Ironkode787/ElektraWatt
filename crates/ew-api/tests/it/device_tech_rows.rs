@@ -84,6 +84,65 @@ fn a_devices_technical_values_are_rows_of_their_own() {
     assert_eq!(row(&s, "rated_current"), Some(("10 A".to_owned(), false)));
 }
 
+/// Several devices selected: the technical rows every one of them has, one value where they agree and "varies" where
+/// they differ, a row one of them lacks left out; a value typed is given to each in one command. Two breakers, one with
+/// a part of his own and one with the sample's, then a breaker with the power supply, a device of another kind.
+#[test]
+fn several_devices_show_the_technical_rows_they_share() {
+    let mut s = common::sample();
+    let (copy, doc) = common::own_breaker(&s, "6");
+    let f1 = s.resolve_reference("tag:-102F1").expect("-102F1");
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [f1.to_string()], "path": "parts",
+               "value": [{"part": {"copy": copy}, "qty": "1"}], "copies": [doc]}),
+    );
+    let other = s.resolve_reference("tag:-101F1").expect("-101F1");
+    let supply = s.resolve_reference("tag:-101G1").expect("-101G1");
+    let rows = |s: &ew_api::Session, targets: &[ew_ids::Uuid]| -> Vec<(String, RowValue)> {
+        (s.property_sheet(targets).sections.iter())
+            .flat_map(|x| &x.rows)
+            .filter_map(|r| {
+                let key = r.key.strip_prefix("device/derived.tech.")?;
+                Some((key.to_owned(), r.value.clone()))
+            })
+            .collect()
+    };
+    let value = |rows: &[(String, RowValue)], key: &str| {
+        rows.iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_else(|| panic!("{key}: {rows:?}"))
+    };
+    let breakers = rows(&s, &[f1, other]);
+    assert!(
+        matches!(value(&breakers, "rated_current"), RowValue::Varies { count: 2, .. }),
+        "{breakers:?}"
+    );
+    let mixed = rows(&s, &[f1, supply]);
+    assert!(
+        !mixed.is_empty() && !mixed.iter().any(|(k, _)| k == "characteristic"),
+        "a row the supply has not is left out: {mixed:?}"
+    );
+    // Typed once, given to both in one command.
+    let cmd = s
+        .layout_edit(&LayoutEdit {
+            kind: "device".into(),
+            target: f1,
+            others: vec![other],
+            row: "derived.tech.rated_current".into(),
+            text: "10 A".into(),
+        })
+        .expect("10 A reads");
+    common::run_cmd(&mut s, &cmd.name, cmd.params);
+    let breakers = rows(&s, &[f1, other]);
+    assert!(
+        matches!(value(&breakers, "rated_current"), RowValue::One { text, .. } if text == "10 A"),
+        "{breakers:?}"
+    );
+}
+
 /// A value typed that equals the part's is not the device's own: it takes the part's back, as an empty row does, so a
 /// later part change is followed.
 #[test]

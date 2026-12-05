@@ -1864,23 +1864,22 @@ impl Session {
                     json!({"kind": "device", "targets": [edit.target.to_string()], "path": "gland", "value": value}),
                 )
             }
-            // A technical value of a device, typed in its own row: the device's own, an empty text its part's again.
+            // A technical value of a device, typed in its own row: the device's own, an empty text its part's again. Over
+            // several devices each one's list with the value, in one step (`fields.set_many`, each its own list).
             ("device", tech) if tech.starts_with("tech.") => {
                 let key = tech.trim_start_matches("tech.");
-                let list = match super::properties::tech_data_with(
-                    self,
-                    &q,
-                    Id::from_uuid(edit.target),
-                    key,
-                    text,
-                ) {
-                    Ok(list) => list,
-                    Err(t) => return invalid(t),
-                };
-                command(
-                    "fields.set",
-                    json!({"kind": "device", "targets": [edit.target.to_string()], "path": "tech_data", "value": list}),
-                )
+                let mut edits = Vec::new();
+                for d in std::iter::once(edit.target).chain(edit.others.iter().copied()) {
+                    let list = match super::properties::tech_data_with(self, &q, Id::from_uuid(d), key, text) {
+                        Ok(list) => list,
+                        Err(t) => return invalid(t),
+                    };
+                    edits.push(json!({"kind": "device", "targets": [d.to_string()], "path": "tech_data", "value": list}));
+                }
+                match <[Value; 1]>::try_from(edits) {
+                    Ok([one]) => command("fields.set", one),
+                    Err(edits) => command("fields.set_many", json!({ "edits": edits })),
+                }
             }
             ("device", "variant") => {
                 let uses = match super::properties::variant_parts(&q, Id::from_uuid(edit.target), text) {

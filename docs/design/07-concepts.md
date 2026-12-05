@@ -413,7 +413,9 @@ show its technical data as Parts shows a part's, one row per value with its word
 the values its part's kind declares, set or not, then every other its part or it holds; the part's value until the
 device has its own. A text typed there is the device's own, read by the rule of Parts (a number with its unit, else a
 word); an empty one, or one equal to the part's value, takes the part's back, so the device holds a value of its own
-only where it differs from its part and a later part change is followed. The stored list is no row of its own. A slot text follows
+only where it differs from its part and a later part change is followed. The stored list is no row of its own. Over
+several devices selected, the rows every one of them has stand, "varies" where their values differ, and a text typed
+is given to each in one undo step. A slot text follows
 these rules: a device's own value wins over its variant's, which wins over its part's; a circuit breaker prints
 characteristic and rated current composed; other values print as value and unit ("40 A", "15 °C"); several values
 are joined with ", " in key order (`tech_data_text`, `main_part` and `manufacturer_name` of `ew-derive`). **What a

@@ -230,8 +230,14 @@ pub(crate) fn variant_options(part: &ew_schema::Part) -> Vec<String> {
         .collect()
 }
 
-/// The technical rows of `device` (`device/derived.tech.<key>`), see [`Session::derived_rows_of_device`].
-fn tech_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
+/// One technical value of a device: its key, its text (`None` where neither the device nor its part gives one) and
+/// where it comes from (the device's own, else its part's).
+type TechValue = (String, Option<String>, Provenance);
+
+/// The technical values of `device` (doc 07 §9.1 step 4): the values its part's kind declares
+/// (`ew_derive::part_fields`), set or not, then every other its part or itself holds, each with its text and where it
+/// comes from.
+fn tech_values(q: &Q, device: Id<Device>) -> Vec<TechValue> {
     let Some(dev) = q.devices().get(device) else {
         return Vec::new();
     };
@@ -263,20 +269,38 @@ fn tech_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
                     .find(|t| t.key.as_str() == key)
                     .map(|t| (p, t))
             });
-            let one = |text: String| RowValue::One {
-                json: Value::String(text.clone()),
-                text,
-            };
-            let (value, provenance) = match (own, of_part) {
-                (Some(t), _) => (one(tech_text(&t.value)), Provenance::Authored),
+            let (text, provenance) = match (own, of_part) {
+                (Some(t), _) => (Some(tech_text(&t.value)), Provenance::Authored),
                 (None, Some((p, t))) => (
-                    one(tech_text(&t.value)),
+                    Some(tech_text(&t.value)),
                     Provenance::Inherited {
                         from: crate::Text::bare(p.item.part_number.as_str().to_owned()),
                     },
                 ),
-                (None, None) => (RowValue::Absent, Provenance::Authored),
+                (None, None) => (None, Provenance::Authored),
             };
+            (key, text, provenance)
+        })
+        .collect()
+}
+
+/// The technical rows of `devices` (`device/derived.tech.<key>`), see [`Session::derived_rows_of_device`]: the values
+/// every one of them has a row for, in the first one's order, each one value where they agree, else "varies".
+fn tech_rows(q: &Q, cx: &SheetCx<'_>, devices: &[Id<Device>]) -> Vec<Built> {
+    let per_device: Vec<Vec<TechValue>> = devices.iter().map(|d| tech_values(q, *d)).collect();
+    let Some(first) = per_device.first() else {
+        return Vec::new();
+    };
+    let ty = FieldType::Optional(Box::new(FieldType::Text));
+    (first.iter())
+        .map(|(key, ..)| key)
+        .filter(|key| per_device.iter().all(|vs| vs.iter().any(|(k, ..)| k == *key)))
+        .map(|key| {
+            let per: Vec<(Option<Value>, Provenance)> = (per_device.iter())
+                .filter_map(|vs| vs.iter().find(|(k, ..)| k == key))
+                .map(|(_, text, provenance)| (text.clone().map(Value::String), provenance.clone()))
+                .collect();
+            let (value, provenance) = merge(cx, &ty, per);
             let name = format!("tech.{key}");
             let path = format!("derived.{name}");
             derived(DerivedRow {
@@ -290,7 +314,7 @@ fn tech_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
                     false,
                 )),
                 category: Category::Part,
-                ty: FieldType::Optional(Box::new(FieldType::Text)),
+                ty: ty.clone(),
                 value,
                 provenance,
                 actions: vec![RowAction::Edit],
@@ -617,10 +641,9 @@ impl Session {
         // part's: the values the part's kind declares (`ew_derive::part_fields`), set or not, then every other the part
         // or the device holds. The device's own value wins over its part's; a text typed is the device's own, read as
         // Parts reads it, and an empty one takes it back to the part's (`fields.set` of `tech_data`, through
-        // `Session::layout_edit`). The stored list has no row of its own.
-        if let [one] = devices.as_slice() {
-            out.extend(tech_rows(q, *one));
-        }
+        // `Session::layout_edit`). The stored list has no row of its own. Over several devices, the rows every one has,
+        // "varies" where they differ; a text typed is given to each in one step.
+        out.extend(tech_rows(q, cx, &devices));
         // A strip's accessories its terminals' parts bring: one row per kind, the part counted, typed over to take
         // another part, emptied to leave it off the strip (the strip's choice, through `Session::layout_edit`).
         if let [one] = devices.as_slice() {
