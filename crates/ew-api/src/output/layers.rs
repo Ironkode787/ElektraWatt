@@ -10,10 +10,10 @@
 //! | [`FrameLayer`] | [`Layer::Frame`] | `page_frame`, `page_bindings` (`title_block(page)`, the date format) |
 //! | [`SymbolsLayer`] | [`Layer::Symbols`] | `page_reps`, `page_cp_targets`, `assembly_break_marks`, `page_grid` (the pen of the break marks and graphics), the page items and structure boxes without texts |
 //! | [`WiresLayer`] | [`Layer::Wires`] | `page_reps`, `page_connections`, `page_junctions`, `page_grid`, `page_frame` (the page rectangle), `page_knockouts` (the texts its lines are cut round, [`PageKnockoutsOf`]), the bridges of the strips its terminals belong to (`page_bridges`) |
-//! | [`LabelsLayer`] | [`Layer::Labels`] | `page_reps`, `page_slots`, `page_connections`, `page_junctions`, `page_grid` (the step of a black box's caption), `page_frame`, the page items with texts, the structure boxes with captions the strip tags of terminals drawn alone (`page_strip_tags`), the valve cells, the plug notes and the strips' bridges (for the layout's page, `ew_scene::page::LayerList::draft`); on a panel-layout page also the placement labels (`panel.rs`) |
+//! | [`LabelsLayer`] | [`Layer::Labels`] | `page_reps`, `page_slots`, `page_connections`, `page_junctions`, `page_grid` (the step of a black box's caption), `page_frame`, the page items with texts, the structure boxes with captions the strip tags of terminals drawn alone (`page_strip_tags`), the valve cells, the plug notes and the strips' bridges (for the layout's page, `ew_scene::page::LayerList::draft`); on a panel-layout page also the placement labels, the glands' tags and the ducts' sizes, each on its ground (`panel.rs`) |
 //! | [`TablesLayer`] | [`Layer::Tables`] | `page_frame` (the sheet map), `page_table` or `page_embedded` |
 //! | [`SurfaceLayer`] | [`Layer::Surface`] | the surface outlines of the page's surface view (`panel.rs`) |
-//! | [`CarriersLayer`] | [`Layer::Carriers`] | the carriers of the page's surface view and its placement labels, which the carriers are cut around (`panel.rs`) |
+//! | [`CarriersLayer`] | [`Layer::Carriers`] | the carriers of the page's surface view (`panel.rs`) |
 //! | [`PlacementsLayer`] | [`Layer::Placements`] | the placements of the page's surface view (`panel.rs`) |
 //! | [`HighlightsLayer`] | [`Layer::Highlights`] | on a door's page, the placements of its enclosure's plate (`panel.rs`); screen only |
 //! | [`FeaturesLayer`] | [`Layer::Features`] | the holes of a panel page's surface (`panel.rs`, `ew_derive::layout::SurfaceFeatures`) |
@@ -246,10 +246,11 @@ impl ViewParts {
                 valve_cells: true,
                 plug_notes: true,
                 bridges: true,
-                // The glands' tags are labels too (the holes of the surface).
+                // The glands' tags are labels too (the holes of the surface), and so are the ducts' sizes (the carriers).
                 panel: Parts {
                     labels: true,
                     features: true,
+                    carriers: true,
                     ..Parts::NONE
                 },
                 ..drawn
@@ -265,10 +266,9 @@ impl ViewParts {
                         surface: layer == Layer::Surface,
                         carriers: layer == Layer::Carriers,
                         placements: layer == Layer::Placements,
-                        // The carriers are cut around the labels' knockout boxes, the glands' tags among them.
-                        labels: layer == Layer::Carriers,
+                        labels: false,
                         behind: layer == Layer::Highlights,
-                        features: matches!(layer, Layer::Features | Layer::Carriers),
+                        features: layer == Layer::Features,
                     },
                     needs_panel: true,
                     ..drawn

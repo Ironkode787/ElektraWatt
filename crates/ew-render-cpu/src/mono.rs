@@ -39,6 +39,7 @@ fn grey(c: Color) -> Color {
 fn map_brush(b: Brush, f: impl Fn(Color) -> Color) -> Brush {
     match b {
         Brush::Solid(c) => Brush::Solid(f(c)),
+        Brush::Paper => Brush::Paper,
     }
 }
 

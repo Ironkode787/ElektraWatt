@@ -956,7 +956,7 @@ fn transform(t: Transform) -> kg::Transform {
 }
 
 fn colour(brush: Brush) -> (rgb::Color, NormalizedF32) {
-    let Brush::Solid(c) = brush;
+    let c = brush.color();
     let opacity = if c.a == 255 {
         NormalizedF32::ONE
     } else {

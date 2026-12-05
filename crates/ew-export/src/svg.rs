@@ -653,7 +653,7 @@ fn escape_text(s: &str) -> String {
 
 /// `#rrggbb` and the opacity when it is not 1.
 fn colour(brush: Brush) -> (String, Option<String>) {
-    let Brush::Solid(c) = brush;
+    let c = brush.color();
     let hex = format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b);
     let a = (c.a != 255).then(|| decimal(f64::from(c.a) / 255.0, 3));
     (hex, a)

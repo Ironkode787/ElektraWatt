@@ -70,6 +70,10 @@ impl Color {
 pub enum Brush {
     /// One colour.
     Solid(Color),
+    /// The colour of the paper the page is drawn on, white on the screen and on every sheet: the ground a text stands on
+    /// over the lines under it. A writer without paper (DXF, whose drawing stands on the CAD program's background)
+    /// leaves a fill of it out.
+    Paper,
 }
 
 impl Brush {
@@ -80,6 +84,7 @@ impl Brush {
     pub const fn color(self) -> Color {
         match self {
             Brush::Solid(c) => c,
+            Brush::Paper => Color::WHITE,
         }
     }
 }

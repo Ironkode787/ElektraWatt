@@ -1278,7 +1278,7 @@ fn render_variant(out: &mut String, v: Orient2, g: &SymbolGeometry) {
 fn render_item(item: &ew_dl::Item) -> String {
     use ew_dl::{Brush, ItemKind, PathEl};
     let colour = |b: &Brush| {
-        let Brush::Solid(c) = b;
+        let c = b.color();
         format!("#{:02x}{:02x}{:02x}{:02x}", c.r, c.g, c.b, c.a)
     };
     match &item.kind {

@@ -24,10 +24,10 @@
 //! | Layer | Items, in order |
 //! |---|---|
 //! | [`Layer::Surface`](ew_dl::Layer::Surface) | the enclosure outline ([`Pen::P052`]), the plate outline ([`Pen::P026`]), the usable polygon thin dashed ([`Pen::P013`], 4:2) |
-//! | [`Layer::Carriers`](ew_dl::Layer::Carriers) | per carrier by ID: its outline rectangles ([`Pen::P026`]); a rail's axis as a chain line ([`Pen::P013`], dash-dot); a duct's "W×H" label in mm, in the layout-label style, centred on its longest segment and turned to read bottom to top on a vertical one. The outlines and the axis are cut around every placement label's knockout box (see below) |
+//! | [`Layer::Carriers`](ew_dl::Layer::Carriers) | per carrier by ID: its outline rectangles ([`Pen::P026`]); a rail's axis as a chain line ([`Pen::P013`], dash-dot) |
 //! | [`Layer::Features`](ew_dl::Layer::Features) | per hole of the surface ([`FeatureDraw`]): a round hole as its circle at true size, a rectangle as its outline, each with a centre cross ([`Pen::P013`]); dashed under a footprint (thin, in the dashes of [`Pen::P026`], so that they show at 1:5); a cable's gland with its nut's room thin dashed; its cable's tag is a label of [`Layer::Labels`](ew_dl::Layer::Labels), under the room with a leader and crowded as the placements' labels are |
 //! | [`Layer::Placements`](ew_dl::Layer::Placements) | per placement by ID: its `front_2d` outline (FR-LAY-011), else its footprint rectangle ([`Pen::P026`]; an unknown footprint 4:2 dashed); then each derived end bracket ([`BracketDraw`]) as a rectangle in the footprints' pen ([`Pen::P026`]), by its strip's placement, then its rectangle |
-//! | [`Layer::Labels`](ew_dl::Layer::Labels) | per placement by ID: its label (see below), after the page items' texts |
+//! | [`Layer::Labels`](ew_dl::Layer::Labels) | after the page items' texts, the ground of every text below (see "The ground"), then per carrier by ID a duct's "W×H" in mm, in the layout-label style, centred on its longest segment and turned to read bottom to top on a vertical one, then per placement by ID its label (see below) |
 //!
 //! Carrier outlines and duct labels carry the carrier's entity, placement and label items the placement's (an end
 //! bracket the placement of the strip it is attributed to: a bracket is derived, not a record), so that
@@ -57,30 +57,27 @@
 //! target of its placement's [`Destination::Placement`], where its legend row's link lands. The labels link nowhere:
 //! a click on a label selects and drags its device, and Follow reference goes from the device to its row.
 //!
-//! # The knockout
+//! # The ground
 //!
-//! Every placement label, inside its footprint or outside with a leader, clears the carriers under it: its
-//! **knockout box** is its ink box as placed ([`place_label`]: the advance along the text by the cap height across it,
-//! plus the descent with a descender glyph, plus [`LABEL_PAD`] on every side, turned with the label) on the page. The
-//! carriers layer cuts each outline rectangle and each rail axis around every knockout box: the parts of a stroke
-//! inside a box (its edges included) are left out, the rest is drawn as the subpaths of the same item, so every
-//! carrier keeps one item per rectangle and per axis (the axis's dash pattern starts again at each subpath, PDF
-//! semantics). Only the carriers are cut: the surface outlines (drawn before), the footprints and the labels (drawn
-//! after) stay whole. A duct's "W×H" text is not cut (glyphs cannot be clipped without a clip item); a placement label
-//! on a duct label is not expected, since footprints do not sit on ducts.
-//!
-//! Cutting instead of a paper-coloured fill: `ew-dl` has no brush that resolves to the page background (a
-//! [`Brush`](ew_dl::Brush) is a literal colour), and a fill at the end of the carriers layer would also erase the
-//! surface outlines under the box.
+//! Every text of the page (a tag, a duct's size, an item number) is drawn after the lines and holes, on a ground of the
+//! paper's colour ([`Brush::Paper`](ew_dl::Brush::Paper)) a little larger than the text: its **knockout box**, the ink
+//! box as placed ([`place_label`]: the advance along the text by the cap height across it, plus the descent with a
+//! descender glyph, plus [`LABEL_PAD`] on every side, turned with the text; a label with a balloon the box of both),
+//! grown to [`KNOCKOUT_GAP`] beyond the ink, as far as a schematic page's wire stops short of a text, so that a rail's
+//! axis, an outline or a hole under a text never runs through it. Nothing moves: a text stands where the
+//! rules put it. The labels layer draws every ground first, each with its text's entity, then the texts, so that no
+//! ground covers another text. The page's writers paint the ground white, as the paper; a DXF, which has no paper, has
+//! no ground (its texts stand over the lines).
 
 use std::sync::Arc;
 
-use ew_dl::{DashPattern, Destination, EntityRef, Item, Link, Path, PathBuilder, Pen, Stroke};
+use ew_dl::{Brush, DashPattern, Destination, EntityRef, Item, Link, Path, PathBuilder, Pen, Stroke};
 use ew_ids::Id;
 use ew_schema::{Align, Carrier, Enclosure, MountingSurface, PageItem, Placement, Scale};
 use ew_text::{Shaped, TextStyle};
 use ew_units::{Angle2, Nm, Pt2, Rect, arith};
 
+use crate::knockout::KNOCKOUT_GAP;
 use crate::page::{Builder, PageView, TextSpec};
 
 /// The text style the label slot kind is bound to (doc 12 §5.2): `xref.device`.
@@ -172,8 +169,7 @@ pub struct PanelView {
     /// The surface's outlines ([`Layer::Surface`](ew_dl::Layer::Surface)); `None` draws none.
     pub surface: Option<SurfaceOutline>,
     /// The bounds of the surface in its frame (its usable polygon's), which a label placed outside its footprint
-    /// stays within when it can ([`Layer::Labels`](ew_dl::Layer::Labels), and the knockout of
-    /// [`Layer::Carriers`](ew_dl::Layer::Carriers)).
+    /// stays within when it can ([`Layer::Labels`](ew_dl::Layer::Labels)).
     pub bounds: Option<Rect>,
     /// The carriers on the surface ([`Layer::Carriers`](ew_dl::Layer::Carriers)).
     pub carriers: Vec<CarrierDraw>,
@@ -181,8 +177,7 @@ pub struct PanelView {
     pub placements: Vec<PlacementDraw>,
     /// The derived end brackets on the surface's rails ([`Layer::Placements`](ew_dl::Layer::Placements)).
     pub brackets: Vec<BracketDraw>,
-    /// The placements' labels ([`Layer::Labels`](ew_dl::Layer::Labels), and the knockout of
-    /// [`Layer::Carriers`](ew_dl::Layer::Carriers)).
+    /// The placements' labels ([`Layer::Labels`](ew_dl::Layer::Labels)).
     pub labels: Vec<PanelLabel>,
     /// What each placement is labelled with.
     pub show: LabelShow,
@@ -360,8 +355,8 @@ pub fn fit(w: Nm, h: Nm, fw: Nm, fh: Nm) -> Option<LabelFit> {
     }
 }
 
-/// A label as the fit places it on the page: what [`Layer::Labels`](ew_dl::Layer::Labels) draws and what
-/// [`Layer::Carriers`](ew_dl::Layer::Carriers) cuts the carriers around (see the module documentation).
+/// A label as the fit places it on the page: what [`Layer::Labels`](ew_dl::Layer::Labels) draws, on its ground (see
+/// the module documentation).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PlacedLabel {
     /// The fit step taken.
@@ -374,7 +369,7 @@ pub struct PlacedLabel {
     pub align: Align,
     /// The leader of a label placed outside, from the label's end to the footprint's edge.
     pub leader: Option<(Pt2, Pt2)>,
-    /// The knockout box: the ink box as placed, padded by [`LABEL_PAD`] on every side, on the page.
+    /// The knockout box: the ink box as placed, padded by [`LABEL_PAD`] on every side, on the page: its ground.
     pub knockout: Rect,
     /// The item number's balloon: its centre and radius on the page.
     pub balloon: Option<(Pt2, Nm)>,
@@ -394,6 +389,24 @@ struct PlacedOnPage<'p> {
     entity: EntityRef,
     /// The label style.
     style: TextStyle,
+}
+
+/// A duct's size as the labels layer prints it (the builder's working form).
+struct DuctSize {
+    /// "W×H" in mm.
+    text: String,
+    /// Its anchor on the page, the middle of the duct's longest segment.
+    at: Pt2,
+    /// Its angle: 90° on a vertical duct.
+    angle: Angle2,
+    /// The text shaped.
+    shaped: Shaped,
+    /// The label style.
+    style: TextStyle,
+    /// The duct.
+    entity: EntityRef,
+    /// Its ground: its padded ink box.
+    ground: Rect,
 }
 
 /// The gap between two labels a crowded row stacks above or below each other: 0.5 mm.
@@ -598,107 +611,6 @@ fn outside_box(fp: Rect, side: LabelFit, w: Nm, h: Nm) -> (Rect, (Pt2, Pt2)) {
         let bx = Rect::from_points(Pt2::new(x0, Nm(bottom.0 - h.0)), Pt2::new(Nm(x0.0 + w.0), bottom));
         (bx, (Pt2::new(cx, bottom), Pt2::new(cx, fp.min().y)))
     }
-}
-
-/// The pieces of the axis-parallel segment `a`–`b` outside every box of `boxes` (a box's edges count as inside), in
-/// the order from `a` to `b`; pieces of no length are left out. A segment at another angle is returned whole (carriers
-/// are axis-parallel).
-fn cut_segment(a: Pt2, b: Pt2, boxes: &[Rect]) -> Vec<(Pt2, Pt2)> {
-    let horizontal = a.y == b.y;
-    if !horizontal && a.x != b.x {
-        return vec![(a, b)];
-    }
-    // The coordinate along the segment and the one across it.
-    let along = |p: Pt2| if horizontal { p.x.0 } else { p.y.0 };
-    let across = |p: Pt2| if horizontal { p.y.0 } else { p.x.0 };
-    let at = |t: i64| {
-        if horizontal {
-            Pt2::new(Nm(t), a.y)
-        } else {
-            Pt2::new(a.x, Nm(t))
-        }
-    };
-    let (s, e) = (along(a), along(b));
-    let (lo, hi) = (s.min(e), s.max(e));
-    let c = across(a);
-    let mut gaps: Vec<(i64, i64)> = boxes
-        .iter()
-        .filter(|r| across(r.min()) <= c && c <= across(r.max()))
-        .map(|r| (along(r.min()).max(lo), along(r.max()).min(hi)))
-        .filter(|(g0, g1)| g0 <= g1)
-        .collect();
-    if gaps.is_empty() {
-        return vec![(a, b)];
-    }
-    gaps.sort_unstable();
-    let mut pieces = Vec::new();
-    let mut from = lo;
-    for (g0, g1) in gaps {
-        if g0 > from {
-            pieces.push((from, g0));
-        }
-        from = from.max(g1);
-    }
-    if hi > from {
-        pieces.push((from, hi));
-    }
-    if s > e {
-        pieces.reverse();
-        pieces.iter().map(|&(p0, p1)| (at(p1), at(p0))).collect()
-    } else {
-        pieces.iter().map(|&(p0, p1)| (at(p0), at(p1))).collect()
-    }
-}
-
-/// The closed polyline `pts` (the last point joins the first) cut around `boxes` as one path of subpaths: `None` when
-/// no box touches it (the caller draws it whole), an empty path when every edge lies inside a box.
-fn cut_closed(pts: &[Pt2], boxes: &[Rect]) -> Option<Path> {
-    let n = pts.len();
-    let mut cut = false;
-    let mut pieces: Vec<(Pt2, Pt2)> = Vec::new();
-    for i in 0..n {
-        let (a, b) = (pts[i], pts[(i + 1) % n]);
-        let p = cut_segment(a, b, boxes);
-        cut |= p != [(a, b)];
-        pieces.extend(p);
-    }
-    if !cut {
-        return None;
-    }
-    Some(chain(&pieces, true))
-}
-
-/// One path of the pieces, each run of pieces that meet end to start one subpath; with `closed` the last run joins
-/// the first when it ends where the first begins.
-fn chain(pieces: &[(Pt2, Pt2)], closed: bool) -> Path {
-    let mut runs: Vec<Vec<Pt2>> = Vec::new();
-    for &(a, b) in pieces {
-        match runs.last_mut() {
-            Some(run) if run.last() == Some(&a) => run.push(b),
-            _ => runs.push(vec![a, b]),
-        }
-    }
-    if closed
-        && runs.len() > 1
-        && let (Some(first), Some(last)) = (runs.first(), runs.last())
-        && last.last() == first.first()
-    {
-        let first = runs.remove(0);
-        if let Some(last) = runs.last_mut() {
-            last.extend(first.into_iter().skip(1));
-        }
-    }
-    let mut b = Path::builder();
-    for run in &runs {
-        let mut it = run.iter();
-        if let Some(&p) = it.next() {
-            b = b.move_to(p);
-        }
-        for &p in it {
-            b = b.line_to(p);
-        }
-    }
-    b.build()
 }
 
 /// The midpoint of the longest of `rects` (the first of equal ones) and whether it is taller than wide.
@@ -1051,10 +963,9 @@ impl Builder<'_> {
     }
 
     /// The labels of `panel` as placed on the page, by placement ID, with their entity, style and shaped texts (labels
-    /// with nothing to print and footprints outside the `Nm` range left out; see the module documentation). With
-    /// `report`, an unknown label style is reported (the labels layer); the carriers layer reads the same placement
-    /// quietly.
-    fn placed_labels<'p>(&mut self, panel: &'p PanelView, report: bool) -> Vec<PlacedOnPage<'p>> {
+    /// with nothing to print and footprints outside the `Nm` range left out; see the module documentation); an unknown
+    /// label style is reported.
+    fn placed_labels<'p>(&mut self, panel: &'p PanelView) -> Vec<PlacedOnPage<'p>> {
         let p = panel.projection;
         let bounds = panel.bounds.and_then(|b| p.rect(b));
         let mut labels: Vec<&PanelLabel> = panel.labels.iter().collect();
@@ -1076,11 +987,7 @@ impl Builder<'_> {
             }
             let Some(fp) = p.rect(l.footprint) else { continue };
             let entity = EntityRef(l.placement.as_uuid());
-            let style = if report {
-                self.style(LAYOUT_LABEL_STYLE, entity)
-            } else {
-                self.style_quiet(LAYOUT_LABEL_STYLE)
-            };
+            let style = self.style(LAYOUT_LABEL_STYLE, entity);
             let mut shaped = match &l.shaped {
                 Some(s) if !text.is_empty() => Arc::clone(s),
                 _ => Arc::new(self.fonts.shape(text, &style, None)),
@@ -1195,11 +1102,7 @@ impl Builder<'_> {
                 Pt2::new(Nm(c.x.0 + room), Nm(c.y.0 + room)),
             );
             let entity = EntityRef(f.entity.unwrap_or_default());
-            let style = if report {
-                self.style(LAYOUT_LABEL_STYLE, entity)
-            } else {
-                self.style_quiet(LAYOUT_LABEL_STYLE)
-            };
+            let style = self.style(LAYOUT_LABEL_STYLE, entity);
             let shaped = Arc::new(self.fonts.shape(tag, &style, None));
             let m = self.fonts.vertical_metrics(&style);
             let desc = if has_descender(tag) { m.descent } else { Nm::ZERO };
@@ -1259,74 +1162,71 @@ impl Builder<'_> {
             }
             taken.push(out[i].placed.knockout);
         }
-        if report {
-            // A placement's label is one a person moves; a gland's tag is not.
-            for o in out.iter().take(placements) {
-                self.out.panel_labels.insert(o.entity.0, o.placed.knockout);
-            }
+        // A placement's label is one a person moves; a gland's tag is not.
+        for o in out.iter().take(placements) {
+            self.out.panel_labels.insert(o.entity.0, o.placed.knockout);
         }
         out
     }
 
-    /// [`Layer::Carriers`](ew_dl::Layer::Carriers), the outlines and axes cut around the labels' knockout boxes.
+    /// [`Layer::Carriers`](ew_dl::Layer::Carriers).
     pub(crate) fn panel_carriers(&mut self, view: &PageView) {
         let Some(panel) = &view.panel else { return };
         let p = panel.projection;
-        let knockouts: Vec<Rect> = self
-            .placed_labels(panel, false)
-            .into_iter()
-            .map(|o| o.placed.knockout)
-            .collect();
         let mut carriers: Vec<&CarrierDraw> = panel.carriers.iter().collect();
         carriers.sort_by_key(|c| c.carrier);
         for c in carriers {
             let entity = EntityRef(c.carrier.as_uuid());
-            let outline: Vec<Rect> = c.outline.iter().filter_map(|r| p.rect(*r)).collect();
-            for r in &outline {
-                let (a, b) = (r.min(), r.max());
-                let corners = [a, Pt2::new(a.x, b.y), b, Pt2::new(b.x, a.y)];
-                let path = match cut_closed(&corners, &knockouts) {
-                    None => Path::rect(*r),
-                    Some(path) if path.is_empty() => continue,
-                    Some(path) => path,
-                };
-                self.push(Item::path(path, Some(Stroke::pen(Pen::P026)), None).with_entity(entity));
+            for r in c.outline.iter().filter_map(|r| p.rect(*r)) {
+                self.push(Item::path(Path::rect(r), Some(Stroke::pen(Pen::P026)), None).with_entity(entity));
             }
             if let Some((a, b)) = c.axis
                 && let (Some(a), Some(b)) = (p.point(a), p.point(b))
             {
-                let pieces = cut_segment(a, b, &knockouts);
-                let path = if pieces == [(a, b)] {
-                    Path::line(a, b)
-                } else {
-                    chain(&pieces, false)
-                };
-                if !path.is_empty() {
-                    self.push(Item::path(
-                        path,
-                        Some(Stroke::pen(Pen::P013).dashed(DashPattern::DashDot)),
-                        None,
-                    ));
-                }
-            }
-            if let (Some((w, h)), Some((at, vertical))) = (c.duct, longest(&outline)) {
-                let text = format!(
-                    "{}\u{d7}{}",
-                    ew_derive::mm_truncated(w),
-                    ew_derive::mm_truncated(h)
-                );
-                self.text(&TextSpec {
-                    text: &text,
-                    at,
-                    angle: if vertical { Angle2(90_000) } else { Angle2::ZERO },
-                    align: &Align::Centre,
-                    style_key: LAYOUT_LABEL_STYLE,
-                    entity,
-                    link: None,
-                    items: &[],
-                });
+                self.push(Item::path(
+                    Path::line(a, b),
+                    Some(Stroke::pen(Pen::P013).dashed(DashPattern::DashDot)),
+                    None,
+                ));
             }
         }
+    }
+
+    /// The ducts' sizes of `panel` as the labels layer prints them, by carrier ID: each duct's "W×H" in mm, centred on
+    /// its longest segment and turned to read bottom to top on a vertical one, with its ground.
+    fn duct_sizes(&mut self, panel: &PanelView) -> Vec<DuctSize> {
+        let p = panel.projection;
+        let mut carriers: Vec<&CarrierDraw> = panel.carriers.iter().collect();
+        carriers.sort_by_key(|c| c.carrier);
+        let mut out = Vec::new();
+        for c in carriers {
+            let outline: Vec<Rect> = c.outline.iter().filter_map(|r| p.rect(*r)).collect();
+            let (Some((w, h)), Some((at, vertical))) = (c.duct, longest(&outline)) else {
+                continue;
+            };
+            let entity = EntityRef(c.carrier.as_uuid());
+            let text = format!(
+                "{}\u{d7}{}",
+                ew_derive::mm_truncated(w),
+                ew_derive::mm_truncated(h)
+            );
+            let style = self.style(LAYOUT_LABEL_STYLE, entity);
+            let shaped = self.fonts.shape(&text, &style, None);
+            let angle = if vertical { Angle2(90_000) } else { Angle2::ZERO };
+            let m = self.fonts.vertical_metrics(&style);
+            let desc = if has_descender(&text) { m.descent } else { Nm::ZERO };
+            let ground = ink_box(at, 0, angle, shaped.advance(), &m, desc);
+            out.push(DuctSize {
+                text,
+                at,
+                angle,
+                shaped,
+                style,
+                entity,
+                ground,
+            });
+        }
+        out
     }
 
     /// [`Layer::Placements`](ew_dl::Layer::Placements).
@@ -1389,7 +1289,38 @@ impl Builder<'_> {
     /// The panel labels of [`Layer::Labels`](ew_dl::Layer::Labels) (see the module documentation).
     pub(crate) fn panel_labels(&mut self, view: &PageView) {
         let Some(panel) = &view.panel else { return };
-        for o in self.placed_labels(panel, true) {
+        let sizes = self.duct_sizes(panel);
+        let labels = self.placed_labels(panel);
+        let grounds = sizes
+            .iter()
+            .map(|d| (d.ground, d.entity))
+            .chain(labels.iter().map(|o| (o.placed.knockout, o.entity)));
+        // A line stops as far short of a text as a schematic page's wire does (`KNOCKOUT_GAP`).
+        let grow = Nm(KNOCKOUT_GAP.0 - LABEL_PAD.0);
+        for (r, entity) in grounds.collect::<Vec<_>>() {
+            let r = Rect::from_points(
+                Pt2::new(r.min().x - grow, r.min().y - grow),
+                Pt2::new(r.max().x + grow, r.max().y + grow),
+            );
+            self.push(Item::path(Path::rect(r), None, Some(Brush::Paper)).with_entity(entity));
+        }
+        for d in &sizes {
+            self.text_shaped(
+                &TextSpec {
+                    text: &d.text,
+                    at: d.at,
+                    angle: d.angle,
+                    align: &Align::Centre,
+                    style_key: LAYOUT_LABEL_STYLE,
+                    entity: d.entity,
+                    link: None,
+                    items: &[],
+                },
+                &d.style,
+                &d.shaped,
+            );
+        }
+        for o in labels {
             let (l, entity) = (&o.placed, o.entity);
             if let Some((a, b)) = l.leader {
                 self.push(
@@ -1538,88 +1469,6 @@ mod tests {
         let x = Projection::on_sheet(Pt2::ORIGIN, &Scale::OneTo(u32::MAX), u32::MAX);
         assert_eq!((x.num, x.den), (40_000_000, 737_869_762_604_784_681));
         assert_eq!(x.length(i128::from(i64::MAX)), 500_000_000);
-    }
-
-    fn mm(x: f64, y: f64) -> Pt2 {
-        Pt2::new(Nm((x * 1e6).round() as i64), Nm((y * 1e6).round() as i64))
-    }
-
-    #[test]
-    fn a_segment_is_cut_around_the_boxes_it_crosses() {
-        let boxes = [
-            Rect::from_points(mm(2.0, -1.0), mm(3.0, 1.0)),
-            Rect::from_points(mm(2.5, -1.0), mm(4.0, 1.0)),
-            Rect::from_points(mm(6.0, 2.0), mm(7.0, 3.0)),
-        ];
-        // Horizontal, left to right: the two overlapping boxes cut one gap; the box off the line cuts nothing.
-        assert_eq!(
-            cut_segment(mm(0.0, 0.0), mm(10.0, 0.0), &boxes),
-            vec![(mm(0.0, 0.0), mm(2.0, 0.0)), (mm(4.0, 0.0), mm(10.0, 0.0))]
-        );
-        // Right to left keeps the direction.
-        assert_eq!(
-            cut_segment(mm(10.0, 0.0), mm(0.0, 0.0), &boxes),
-            vec![(mm(10.0, 0.0), mm(4.0, 0.0)), (mm(2.0, 0.0), mm(0.0, 0.0))]
-        );
-        // On a box's edge counts as inside; a box over an end leaves no piece of no length.
-        assert_eq!(
-            cut_segment(mm(0.0, 1.0), mm(3.0, 1.0), &boxes),
-            vec![(mm(0.0, 1.0), mm(2.0, 1.0))]
-        );
-        // Vertical.
-        assert_eq!(
-            cut_segment(mm(6.5, 0.0), mm(6.5, 5.0), &boxes),
-            vec![(mm(6.5, 0.0), mm(6.5, 2.0)), (mm(6.5, 3.0), mm(6.5, 5.0))]
-        );
-        // Untouched and diagonal segments stay whole.
-        assert_eq!(
-            cut_segment(mm(0.0, 5.0), mm(9.0, 5.0), &boxes),
-            vec![(mm(0.0, 5.0), mm(9.0, 5.0))]
-        );
-        assert_eq!(
-            cut_segment(mm(0.0, 0.0), mm(9.0, 9.0), &boxes),
-            vec![(mm(0.0, 0.0), mm(9.0, 9.0))]
-        );
-    }
-
-    #[test]
-    fn a_rectangle_is_cut_into_subpaths_that_keep_their_corners() {
-        use ew_dl::PathEl::{LineTo, MoveTo};
-        let corners = [mm(0.0, 0.0), mm(0.0, 4.0), mm(10.0, 4.0), mm(10.0, 0.0)];
-        assert_eq!(cut_closed(&corners, &[]), None, "untouched: drawn whole");
-        // A turned label's box across both long edges splits the outline in two, each around its corners.
-        let across = [Rect::from_points(mm(4.0, -1.0), mm(5.0, 5.0))];
-        let path = cut_closed(&corners, &across).expect("cut");
-        assert_eq!(
-            path.els,
-            vec![
-                MoveTo(mm(5.0, 4.0)),
-                LineTo(mm(10.0, 4.0)),
-                LineTo(mm(10.0, 0.0)),
-                LineTo(mm(5.0, 0.0)),
-                MoveTo(mm(4.0, 0.0)),
-                LineTo(mm(0.0, 0.0)),
-                LineTo(mm(0.0, 4.0)),
-                LineTo(mm(4.0, 4.0)),
-            ]
-        );
-        // A box over one edge only leaves one subpath that runs on around the start corner.
-        let top = [Rect::from_points(mm(4.0, 3.5), mm(5.0, 4.5))];
-        let path = cut_closed(&corners, &top).expect("cut");
-        assert_eq!(
-            path.els,
-            vec![
-                MoveTo(mm(5.0, 4.0)),
-                LineTo(mm(10.0, 4.0)),
-                LineTo(mm(10.0, 0.0)),
-                LineTo(mm(0.0, 0.0)),
-                LineTo(mm(0.0, 4.0)),
-                LineTo(mm(4.0, 4.0)),
-            ]
-        );
-        // A box over the whole outline leaves nothing.
-        let all = [Rect::from_points(mm(-1.0, -1.0), mm(11.0, 5.0))];
-        assert!(cut_closed(&corners, &all).expect("cut").is_empty());
     }
 
     #[test]

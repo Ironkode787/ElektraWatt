@@ -316,6 +316,7 @@ impl Canonical {
                 self.u8(0);
                 self.fixed(&[c.r, c.g, c.b, c.a]);
             }
+            Brush::Paper => self.u8(1),
         }
     }
 

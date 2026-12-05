@@ -15,7 +15,7 @@
 //! | the texts right after an `Instance` with its entity | the symbol's own texts, in its block (the first insert's; an insert whose own texts differ keeps them as `TEXT`s) |
 //! | [`DxfSheet::attributes`] | the `ATTRIB`s of the insert with that entity, named as given (`_2`, `_3` for a name again), on the texts layer; an `ATTDEF` per name in the block, where its first insert has it |
 //! | `Path` | one `LWPOLYLINE` per subpath (closed with `70 = 1`); quadratic and cubic Béziers flattened to within [`FLATNESS_NM`]; the stroke width as the nearest standard lineweight; a dash pattern as an `LTYPE` |
-//! | a filled `Path` | a solid `HATCH` per closed subpath; a colour other than black as a true colour (420) |
+//! | a filled `Path` | a solid `HATCH` per closed subpath; a colour other than black as a true colour (420); a fill of the paper's colour (`Brush::Paper`, the ground of a layout page's text) none: a DXF has no paper, its drawing stands on the CAD program's background |
 //! | `Glyphs` | a `TEXT` at the start of its glyphs on the baseline, its face's cap height ([`DxfFace::cap`]: 0.714 em for the Noto faces), angle and width factor (`text`); one `STYLE` per face, naming its font file and its family (doc 09 §4.8) |
 //! | a `Link::Source` | a hyperlink (`PE_URL`) on its texts to the file of the page that draws the target |
 //! | `Group` | its transform applied to its items; a clip is not written |
@@ -733,12 +733,12 @@ impl Writer<'_> {
             let link = item.link.or(link);
             match &item.kind {
                 ItemKind::Path(p) => {
-                    if p.stroke.is_none() && p.fill.is_none() {
+                    if p.stroke.is_none() && p.fill.is_none_or(|f| f == Brush::Paper) {
                         continue;
                     }
                     let lay = self.layer(dl, "path");
                     for (pts, closed) in subpaths(&p.path.els, t) {
-                        if let Some(fill) = &p.fill
+                        if let Some(fill) = p.fill.as_ref().filter(|f| **f != Brush::Paper)
                             && pts.len() >= 3
                         {
                             out.push(self.hatch(&pts, fill, &lay, block));

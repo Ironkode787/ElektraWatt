@@ -128,7 +128,7 @@ pub(super) fn width_factor(parts: &[(&ShapedRun, &DxfFace)]) -> Option<f64> {
 
 /// The colour of a brush other than black, as a true colour.
 pub(super) fn colour(brush: Brush) -> Option<u32> {
-    let Brush::Solid(c) = brush;
+    let c = brush.color();
     (c != ew_dl::Color::BLACK).then(|| (u32::from(c.r) << 16) | (u32::from(c.g) << 8) | u32::from(c.b))
 }
 

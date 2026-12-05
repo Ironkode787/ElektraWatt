@@ -171,7 +171,9 @@ fn a_moved_label_stands_where_it_was_put_with_a_leader() {
         .list
         .items
         .iter()
-        .filter(|i| i.entity.is_some_and(|e| e.0 == id) && matches!(i.kind, ItemKind::Path(_)))
+        .filter(|i| {
+            i.entity.is_some_and(|e| e.0 == id) && matches!(&i.kind, ItemKind::Path(p) if p.stroke.is_some())
+        })
         .count();
     assert_eq!(leaders, 1, "one leader to the device");
 }
