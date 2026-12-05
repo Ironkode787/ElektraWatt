@@ -198,6 +198,10 @@ toast-wires-unrouted = { $p0 ->
         [one] Eén draad vond geen weg en is als dunne gestreepte lijn getekend: zet de elementen verder uit elkaar en kies Routeren
        *[other] { $p0 } draden vonden geen weg en zijn als dunne gestreepte lijnen getekend: zet de elementen verder uit elkaar en kies Routeren
     }.
+toast-card-pins-not-drawn = { $p0 ->
+        [one] Pin { $p1 } van de kaart is niet getekend: { $p3 }. Maak ongedaan en plaats de kaart waar de pagina er ruimte voor heeft
+       *[other] { $p0 } pinnen van de kaart, { $p1 } tot { $p2 }, zijn niet getekend: { $p3 }. Maak ongedaan en plaats de kaart waar de pagina er ruimte voor heeft
+    }.
 toast-device-retagged = { $p0 } (nu { $p1 })
 toast-placed-connected = { $p0 ->
         [one] { $p1 } en { $p3 } verbonden met { $p4 }

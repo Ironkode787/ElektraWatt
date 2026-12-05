@@ -204,6 +204,10 @@ toast-wires-unrouted = { $p0 ->
         [one] One wire found no way and is drawn as a thin dashed line: move the items apart and choose Route
        *[other] { $p0 } wires found no way and are drawn as thin dashed lines: move the items apart and choose Route
     }.
+toast-card-pins-not-drawn = { $p0 ->
+        [one] Pin { $p1 } of the card is not drawn: { $p3 }. Undo, and place the card where the page has room for it
+       *[other] { $p0 } pins of the card, { $p1 } to { $p2 }, are not drawn: { $p3 }. Undo, and place the card where the page has room for it
+    }.
 
 # A delete that leaves a device without a symbol keeps the device; the toast says where it stays.
 toast-device-unplaced = { $p0 } has no symbol on a page now; it stays in the Devices navigator and the parts list.

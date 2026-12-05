@@ -640,9 +640,10 @@ impl BlackBoxTool {
         }
     }
 
-    /// The boxes of a card after its first (`{pos, box}` each), which the host draws in the step of the first, as
-    /// further drawings of the device the first made (`box.black` of its function); empty for a station's device, whose
-    /// `plc.draw_station` draws them all, and for any other target.
+    /// The boxes of a card after its first (`{pos, box, pins}` each, `pins` the names of its pins, which the host says
+    /// where a box cannot be drawn), which the host draws in the step of the first, as further drawings of the device
+    /// the first made (`box.black` of its function); empty for a station's device, whose `plc.draw_station` draws them
+    /// all, and for any other target.
     fn further_boxes(&self, cx: &ToolCx<'_>) -> Vec<Value> {
         if matches!(self.target, BoxTarget::Station { .. }) {
             return Vec::new();
@@ -650,8 +651,17 @@ impl BlackBoxTool {
         let Some((layouts, _)) = self.layouts(cx) else {
             return Vec::new();
         };
+        let name = |idx: u16| {
+            self.cps()
+                .iter()
+                .find(|(i, _)| *i == idx)
+                .map_or_else(|| idx.to_string(), |(_, n)| n.clone())
+        };
         (layouts.iter().skip(1))
-            .map(|(pos, outline, cps)| json!({ "pos": [pos.0, pos.1], "box": box_json(outline, cps, None) }))
+            .map(|(pos, outline, cps)| {
+                let pins: Vec<String> = cps.iter().map(|(i, ..)| name(*i)).collect();
+                json!({ "pos": [pos.0, pos.1], "box": box_json(outline, cps, None), "pins": pins })
+            })
             .collect()
     }
 

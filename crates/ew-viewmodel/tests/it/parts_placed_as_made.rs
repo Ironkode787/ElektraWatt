@@ -602,7 +602,11 @@ fn a_card_wider_than_a_row_is_placed_with_every_pin() {
         let (laid, drawn) = laid_pins(&s, &before);
         assert!(laid.len() > 1, "{way}: the row split into boxes: {laid:?}");
         assert_eq!(drawn, pins, "{way}: every pin drawn");
+        let placed = reps(&s);
         done(&mut s, "edit.undo", json!({}));
         assert_eq!(reps(&s), before, "{way}: one undo takes the card whole");
+        done(&mut s, "edit.redo", json!({}));
+        assert_eq!(reps(&s), placed, "{way}: one redo brings every box back");
+        assert_eq!(laid_pins(&s, &before).1, pins, "{way}: every pin drawn again");
     }
 }

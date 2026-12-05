@@ -875,24 +875,32 @@ impl ShellModel {
 
     /// A card's boxes after the first, which the `box.black` `first` just drew (doc 10 §3.6): each a further drawing of
     /// the function the first made (`box.black` of its function), folded into the first's step, so that one undo takes
-    /// the card whole. One that cannot be drawn ends it; what is drawn stays.
+    /// the card whole. One that cannot be drawn ends it: what is drawn stays, and a toast names the pins left undrawn
+    /// and why.
     fn draw_further_boxes(&mut self, first: Option<&Value>, boxes: &[Value]) {
-        let (Some(first), Some(before)) = (first, self.tools.before_commit.clone()) else {
-            return;
-        };
+        let Some(first) = first else { return };
+        let before = self.tools.before_commit.clone();
         self.sync_views();
-        let Some(now) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
+        let now = self.canvas().map(|c| Arc::clone(&c.page().tables));
+        let function = now.as_ref().and_then(|now| {
+            now.reps
+                .iter()
+                .find(|r| {
+                    r.black_box.is_some()
+                        && !before
+                            .as_ref()
+                            .is_some_and(|b| b.reps.iter().any(|b| b.id == r.id))
+                })
+                .and_then(|r| r.functions.first().copied())
+        });
+        let Some(function) = function else {
+            self.say_boxes_left(
+                boxes,
+                strings::text(key!("reason-card-first-box-not-found")).to_owned(),
+            );
             return;
         };
-        let Some(function) = now
-            .reps
-            .iter()
-            .find(|r| r.black_box.is_some() && !before.reps.iter().any(|b| b.id == r.id))
-            .and_then(|r| r.functions.first().copied())
-        else {
-            return;
-        };
-        for b in boxes {
+        for (k, b) in boxes.iter().enumerate() {
             let mut params = serde_json::json!({
                 "page": first["page"], "symbol": first["symbol"], "pos": b["pos"], "box": b["box"],
                 "target": {"existing_function": {"function": function.to_string()}},
@@ -905,7 +913,14 @@ impl ShellModel {
                 name: "box.black".into(),
                 params,
             };
-            if self.run_commit(&cmd) != Outcome::Done || self.revision() == rev {
+            let why = match self.run_commit(&cmd) {
+                Outcome::Done if self.revision() != rev => None,
+                Outcome::Done => Some(strings::text(key!("reason-card-box-changed-nothing")).to_owned()),
+                Outcome::Refused { reason } => Some(strings::render(&reason)),
+                Outcome::Failed { message } => Some(message),
+            };
+            if let Some(why) = why {
+                self.say_boxes_left(&boxes[k..], why);
                 break;
             }
             if let Some(p) = &mut self.project {
@@ -913,6 +928,25 @@ impl ShellModel {
             }
         }
         self.sync_views();
+    }
+
+    /// The toast of a card's boxes `left` that were not drawn ([`ShellModel::draw_further_boxes`]): how many pins, the
+    /// first and the last by name, and `why`.
+    fn say_boxes_left(&mut self, left: &[Value], why: String) {
+        let pins: Vec<String> = left
+            .iter()
+            .flat_map(|b| b["pins"].as_array().cloned().unwrap_or_default())
+            .filter_map(|p| p.as_str().map(str::to_owned))
+            .collect();
+        let (Some(first), Some(last)) = (pins.first(), pins.last()) else {
+            return;
+        };
+        let text = strings::format_counted(
+            crate::count_key!("toast-card-pins-not-drawn"),
+            pins.len(),
+            &[first, last, &why],
+        );
+        self.notify(text, true);
     }
 
     /// The tags of the devices a commit draws again, before it ([`ShellModel::redrawn_tags`]); a paste that brings
