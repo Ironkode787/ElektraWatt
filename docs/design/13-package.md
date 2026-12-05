@@ -129,7 +129,7 @@ In the project's language, in a folder per kind; the sample's names (drawing num
 is the order list's; a page of the rework list (its rows' changes run over several lines, which the house table of a
 list page cuts, so it travels as its Excel file); the 3D model, since there is no 3D view; a wire file for a machine (§7.4);
 and the data for a wiring viewer (wire records as JSON, the positions of the ends, a page index), which come with the
-viewer ([13](13-manufacturing-outputs.md) §11).
+viewer ([13](13-verification-as-built.md) §11).
 
 ### 8.3 The manifest (FR-MFG-032)
 

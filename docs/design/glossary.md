@@ -85,7 +85,7 @@ The IEC 81346 prefixes that appear in tags:
 | **api_v1** | The versioned namespace of the read-only SQL projection (`api_v1_*` views). It is tied to the format major version and is the public contract for user SQL reports, rules, MCP agents and acceptance tests. | — | — | [04 §10.2](04-architecture.md), [ADR-0017](../adr/0017-read-only-sql-projection-api-v1.md) |
 | **AR APC** | AutomationML application recommendation for PLC configuration data (stations, modules, address ranges). | AML PLC export | — | [10 §4.3](10-plc-and-bus.md) |
 | **As-built archive** | The released state of a project kept as an immutable generation plus a PDF, written at release and used for revision comparison and customer hand-over. It lives outside the editing state. | Revision archive (revision management) | — | [05 §14](05-project-format-and-persistence.md), [15 §5](15-checks-revisions-collaboration.md), [ADR-0013](../adr/0013-revisions-and-as-built-archive.md) |
-| **As-built package** | The package of a release with what the shop recorded beside it (status log, machine feedback, filled checklists), so that the as-built state flows back into the project (later). | Smart Production feedback | — | [13 §11.5](13-manufacturing-outputs.md) |
+| **As-built package** | The package of a release with what the shop recorded beside it (status log, machine feedback, filled checklists), so that the as-built state flows back into the project (later). | Smart Production feedback | — | [13 §11.5](13-verification-as-built.md) |
 | **Aspect (reference-designation aspect)** | One of the viewpoints of IEC 81346 under which a structure tree is built (function, product, location, and others). Each aspect has a sign and its own `StructureNode` tree, except the product aspect, which is the device tree. | Identifier block | — (plant and location strings only) | [03 §5](03-domain-model.md), [04 §4.2](04-architecture.md) |
 | **Assembly (aspect)** | A device aspect for a configured product with child devices, for example a valve terminal with its order code (`AssemblyConfig`) and a BOM basis of assembly or components. | Part assembly, module overview | — | [03 §7](03-domain-model.md), [11 §3.2](11-fluid-power.md) |
 | **Assembly mode (BOM)** | A bill-of-materials mode that lists configured assemblies by order code instead of every child component (the other mode is component mode). | Parts list with assemblies | — | [09 §2.4](09-reports-forms-output.md) |
@@ -267,7 +267,7 @@ The IEC 81346 prefixes that appear in tags:
 | **IEC 60750 legacy set** | A selectable identifier set shipped for migrated QET projects. | — | DIN-style letters | [ADR-0026](../adr/0026-default-device-tag-identifier-set.md) |
 | **IEC 61082** | The standard for documents used in electrotechnology (page structure, document kinds). | — | — | [standards](../research/standards.md) |
 | **IEC 61355** | Classification and designation of documents for plants, systems and equipment (document kind). | Document type | — | [03 §5](03-domain-model.md) |
-| **IEC 61439** | Low-voltage switchgear assemblies; EW checks clause 11 routine verification and clause 10 temperature rise (thermal calculation). | — | — | [12 §11](12-panel-layout.md), [13 §10.2](13-manufacturing-outputs.md) |
+| **IEC 61439** | Low-voltage switchgear assemblies; EW checks clause 11 routine verification and clause 10 temperature rise (thermal calculation). | — | — | [12 §11](12-panel-layout.md), [13 §10.2](13-verification-as-built.md) |
 | **IEC 81346** | The structuring principles and reference designations standard; its aspects give the prefixes =, +, - and others. | Structure identifiers | — | [03 §5](03-domain-model.md), [03 §8](03-domain-model.md) |
 | **Import lineage (`ImportLineage`)** | The identity anchor of one imported source, so re-importing keeps the IDs of unchanged records. | — | — | [03 §5](03-domain-model.md), [14 §2.3](14-interop.md) |
 | **Import run (`ImportRun`)** | One persisted import with its report entries, options and record hashes; written in the import transaction. | — | — | [14 §2.4](14-interop.md) |
@@ -506,7 +506,7 @@ The IEC 81346 prefixes that appear in tags:
 | **Value set** | A named set of variable values used on macro insertion. | Value set (macro variants) | — | [07 §2.7](07-symbols-parts-macros.md) |
 | **Valve model (`ValveModel`)** | The data of a valve: ports, positions, sections and actuation. | Valve model | — | [11 §2.3](11-fluid-power.md) |
 | **Valve terminal** | A manifold of valves with sub-bases and a bus node, modelled as one device with four aspects (-201U1). | Valve terminal | — | [11 §3.2](11-fluid-power.md) |
-| **Verification checklist** | A generated EN 60204-1 clause 18 or IEC 61439 clause 11 form for sign-off. | Verification report | — | [13 §10](13-manufacturing-outputs.md) |
+| **Verification checklist** | A generated EN 60204-1 clause 18 or IEC 61439 clause 11 form for sign-off. | Verification report | — | [13 §10](13-verification-as-built.md) |
 
 ### W
 
@@ -522,7 +522,7 @@ The IEC 81346 prefixes that appear in tags:
 | **Wire-property inheritance** | The chain from project defaults through profile rules, potential definition and net to connection overrides that fixes colour and size, each with provenance. | Connection properties by potential | Conductor properties | [08 §4.1](08-connections-terminals-cables.md) |
 | **Wiring manager** | EPLAN's table of routed wires; in EW the Connections table in table mode, with each wire's length and its source. | Wiring Manager | — | [12 §8.8](12-panel-layout.md) |
 | **Wiring sequence** | The order in which wires of a bundle or junction are made. | Wiring order | — | [12 §8.7](12-panel-layout.md) |
-| **Wiring viewer (`ew-wiring-viewer`)** | A read-only viewer for shop-floor use of the production package (1.0 Should). | Smart Wiring | — | [13 §11](13-manufacturing-outputs.md) |
+| **Wiring viewer (`ew-wiring-viewer`)** | A read-only viewer for shop-floor use of the production package (1.0 Should). | Smart Wiring | — | [13 §11](13-verification-as-built.md) |
 | **Work copy** | A copy of a project for working without git, with a base generation for later merge (1.0). | — | — | [15 §6.8](15-checks-revisions-collaboration.md) |
 | **Workshop settings** | `ProjectSettings.workshop`: the shop's stock of wire, ferrule and marker parts and its cut increment, and its choices for the marker text, marking cores and jumpers, ferrules, two wires in one clamp, device labels and the label files' columns. | — | — | [07 §2.5](07-symbols-parts-macros.md), [13 §2.3](13-manufacturing-outputs.md) |
 | **World** | A (model, memo snapshot) pair that jobs fork in O(1). | — | — | [04 §2](04-architecture.md) |

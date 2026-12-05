@@ -200,7 +200,7 @@ backing in 2025, and its 2026 maintenance status is unconfirmed (RE §10.1).
 | Linux x64 (arm64 best effort) | `.deb` for Ubuntu 22.04+ and Debian 12+ (1.0) | System | Built against glibc 2.35; depends on the Vulkan loader and xkbcommon; fonts bundled |
 | | `.AppImage` | User; the Linux package of 0.1.0 | Type-2 runtime; documents `--appimage-extract-and-run` where FUSE 2 is missing |
 | | Flatpak on Flathub | User | 1.0 Should; offline build with vendored crates; file and print portals |
-| All (1.0) | `ew-wiring-viewer` in every installer, plus a portable archive per target | Shop PCs; per user, no administrator rights | The read-only wiring viewer of the production package (ARCH §3, [13](13-manufacturing-outputs.md) §11); signed and covered by SBOM and provenance like `elektrawatt` |
+| All (1.0) | `ew-wiring-viewer` in every installer, plus a portable archive per target | Shop PCs; per user, no administrator rights | The read-only wiring viewer of the production package (ARCH §3, [13](13-verification-as-built.md) §11); signed and covered by SBOM and provenance like `elektrawatt` |
 | All | CLI archives, split debug symbols (PDB, DWARF), SBOMs, notices | — | Symbols are public, so users can symbolicate their own crash dumps |
 
 **0.1.0 ships** the per-user setup, the AppImage and the CLI archives. The per-machine MSI with its
