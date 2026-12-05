@@ -29,13 +29,11 @@
 //! document, byte for byte; any other set adds ` print <paper> <fit>` to the export's document ID text.
 
 use std::fmt;
-use std::sync::Arc;
 
 use ew_derive::Q;
 use ew_dl::{DisplayList, Item};
 use ew_export::{Parallelism, PdfPage, PdfReport};
 use ew_mltext::LangTag;
-use ew_text::TextStyle;
 use ew_units::{Nm, Pt2, Rect, arith};
 
 pub use ew_render_cpu::PagePlacement;
@@ -333,47 +331,17 @@ fn stamp(text: &str, pw: Nm, ph: Nm) -> Item {
     )
 }
 
-/// `text` in the house font, black, at cap height `cap`, its baseline's end at `end`.
+/// `text` in the house font of the bundled fonts, black, at cap height `cap`, its baseline's end at `end`
+/// ([`ew_scene::page::run_ending_at`]).
 fn run_ending_at(text: &str, cap: Nm, end: Pt2) -> Item {
-    let fonts = ew_text::bundled();
-    // The em height whose cap height is `cap`, from the face's cap height at a 1 mm em.
-    let unit = TextStyle::regular(Nm::from_mm(1));
-    let face_cap = fonts.vertical_metrics(&unit).cap_height.0.max(1);
-    let em = i128::from(cap.0) * i128::from(Nm::from_mm(1).0) / i128::from(face_cap);
-    let style = unit.with_size(Nm(i64::try_from(em).unwrap_or(cap.0)));
-    let shaped = fonts.shape(text, &style, None);
-    let mut run = (*shaped.run).clone();
-    run.origin = Pt2::new(end.x - shaped.advance(), end.y);
-    Item::glyphs(Arc::new(run))
+    ew_scene::page::run_ending_at(ew_text::bundled(), text, cap, end)
 }
 
-/// The draft mark's largest cap height.
-pub const MARK_CAP_HEIGHT: Nm = Nm(2_500_000);
-/// The draft mark's inset from the frame's top right corner on a sheet with no margin above its frame.
-const MARK_INSET: Nm = Nm(2_000_000);
-
-/// The draft mark `text` of a page whose frame is `frame` (sheet coordinates, y down) on a paper placed by `at`: in the
-/// margin above the frame, right-aligned to its right edge, its cap height 2.5 mm or half the margin where that is less,
-/// centred in the margin; inside the frame's top right corner where the sheet has no margin above it.
+/// The draft mark `text` of a page whose frame is `frame` (sheet coordinates, y down) on a paper placed by `at`, where
+/// [`ew_scene::page::draft_mark_place`] puts it.
 fn draft_mark(text: &str, frame: Rect, at: &PagePlacement) -> Item {
-    let on_paper = |n: Nm| {
-        let v = i128::from(n.0) * i128::from(at.scale.0) / i128::from(at.scale.1.max(1));
-        Nm(i64::try_from(v).unwrap_or(i64::MAX))
-    };
-    let right = at.offset.x + on_paper(frame.max().x);
-    let margin = on_paper(frame.min().y);
-    let top = at.offset.y + margin;
-    if margin.0 > 0 {
-        let cap = Nm(MARK_CAP_HEIGHT.0.min(margin.0 / 2));
-        // The cap height's middle at the margin's.
-        run_ending_at(text, cap, Pt2::new(right, Nm(top.0 - (margin.0 - cap.0) / 2)))
-    } else {
-        run_ending_at(
-            text,
-            MARK_CAP_HEIGHT,
-            Pt2::new(right - MARK_INSET, top + MARK_INSET + MARK_CAP_HEIGHT),
-        )
-    }
+    let (cap, end) = ew_scene::page::draft_mark_place(frame, at.scale, at.offset);
+    run_ending_at(text, cap, end)
 }
 
 /// The print set of the pages `options` selects over `q`: the export's pages, placed and stamped, written by
@@ -687,7 +655,7 @@ mod tests {
         let end = run.origin.x + run.layout_box.max().x;
         assert_eq!(end, Nm::from_mm(210 - 5));
         let cap = ew_text::bundled()
-            .vertical_metrics(&TextStyle::regular(run.size))
+            .vertical_metrics(&ew_text::TextStyle::regular(run.size))
             .cap_height;
         assert!((cap.0 - STAMP_CAP_HEIGHT.0).abs() <= 1, "{cap:?}");
     }
@@ -711,7 +679,7 @@ mod tests {
         };
         let cap = |run: &ew_dl::ShapedRun| {
             ew_text::bundled()
-                .vertical_metrics(&TextStyle::regular(run.size))
+                .vertical_metrics(&ew_text::TextStyle::regular(run.size))
                 .cap_height
         };
         let frame = |top: i64| {
@@ -727,7 +695,7 @@ mod tests {
             "{:?}",
             wide.origin
         );
-        assert!((cap(&wide).0 - MARK_CAP_HEIGHT.0).abs() <= 1);
+        assert!((cap(&wide).0 - ew_scene::page::MARK_CAP_HEIGHT.0).abs() <= 1);
         let narrow = run(frame(3));
         assert!((cap(&narrow).0 - 1_500_000).abs() <= 1, "half the margin");
         let none = run(frame(0));

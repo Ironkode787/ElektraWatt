@@ -177,6 +177,10 @@ V1.0: not released", so that a page of the shop never passes for a released one.
   overlay, which also carries the print's scale), in the project's language. The lists, the label files and the
   drawings for drilling of a draft carry no mark: a label is printed as it reads, and the draft is said by the
   package's name, its contents and its pages.
+- **On the screen** every page of a revision open after a release shows the same mark in the same place (decided in
+  M4.5: a maintainer read the sheet of an open V2.0 as the released drawing, its title block saying "Revision: V2.0").
+  It is drawn on the screen-only layer, so Export PDF, print, SVG, PNG and DXF carry it with FT-2341, not before;
+  before the first release no page could pass for a released one, and the screen shows none.
 - **A release package is written only without an open error of the check before export** (§8.6); its warnings and
   infos are listed and stop nothing. The release gate ran that same check ([15](15-revisions-collaboration.md) §5.5),
   so a package written right after a release meets no error; where a newer program judges the release otherwise,

@@ -137,5 +137,6 @@ pub fn blank_page(page: u128) -> PageView {
         knockouts: Vec::new(),
         bridges: Vec::new(),
         draft: Default::default(),
+        draft_mark: None,
     }
 }

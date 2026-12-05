@@ -15,10 +15,6 @@ added here.
 #### The window's finish
 
 - FT-2333 `ew-derive`: A wire's length is a member of the one wire record set, so every edit of a layout builds every wire record again (not measured). The length as a query of its own per wire, which the lists, Properties and the checks read.
-- FT-2361 `ew-scene, ew-api`: On screen a sheet of an open revision after a release says "Revision: V2.0" in its title
-  block and nothing of a draft, while every exported page carries the draft mark "Draft V2.0: not released" in its
-  margin (FR-OUT-021, doc 09-reports-forms, "Revision") and the status bar says "V2.0 open". A maintainer read the screen as the
-  released drawing. Decide whether the sheet on screen shows the draft mark as the print does, then build it.
 
 #### The page's drawing
 

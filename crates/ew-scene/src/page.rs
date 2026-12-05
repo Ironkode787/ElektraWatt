@@ -551,6 +551,54 @@ pub struct PageView {
     /// What the layout reads of the page's records beside their geometry, which the labels layer's page
     /// ([`LayerList::draft`]) carries; the default is a page of none.
     pub draft: DraftFacts,
+    /// The draft mark of a revision open after a release ("Draft V2.0: not released"), which the screen shows above the
+    /// frame where the package's drawings print it ([`draft_mark_place`]): drawn into [`Layer::Highlights`], so never
+    /// exported; `None` draws none.
+    pub draft_mark: Option<String>,
+}
+
+/// `text` in the house font of `fonts`, black, at cap height `cap`, its baseline's end at `end`: the draft mark and a
+/// print's scale stamp.
+pub fn run_ending_at(fonts: &FontSet, text: &str, cap: Nm, end: Pt2) -> Item {
+    // The em height whose cap height is `cap`, from the face's cap height at a 1 mm em.
+    let unit = TextStyle::regular(Nm::from_mm(1));
+    let face_cap = fonts.vertical_metrics(&unit).cap_height.0.max(1);
+    let em = i128::from(cap.0) * i128::from(Nm::from_mm(1).0) / i128::from(face_cap);
+    let style = unit.with_size(Nm(i64::try_from(em).unwrap_or(cap.0)));
+    let shaped = fonts.shape(text, &style, None);
+    let mut run = (*shaped.run).clone();
+    run.origin = Pt2::new(end.x - shaped.advance(), end.y);
+    Item::glyphs(Arc::new(run))
+}
+
+/// The draft mark's largest cap height, on paper.
+pub const MARK_CAP_HEIGHT: Nm = Nm(2_500_000);
+/// The draft mark's inset from the frame's top right corner on a sheet with no margin above its frame.
+const MARK_INSET: Nm = Nm(2_000_000);
+
+/// Where the draft mark of a page whose frame is `frame` (sheet coordinates, y down) stands on a paper that holds the
+/// sheet scaled by `scale` (numerator, denominator) at `offset`: its cap height and the end of its baseline. In the
+/// margin above the frame, right-aligned to its right edge, its cap height 2.5 mm or half the margin where that is less,
+/// centred in the margin; inside the frame's top right corner where the sheet has no margin above it. The one place of
+/// the mark, for the package's drawings and the screen.
+pub fn draft_mark_place(frame: Rect, scale: (u64, u64), offset: Pt2) -> (Nm, Pt2) {
+    let on_paper = |n: Nm| {
+        let v = i128::from(n.0) * i128::from(scale.0) / i128::from(scale.1.max(1));
+        Nm(i64::try_from(v).unwrap_or(i64::MAX))
+    };
+    let right = offset.x + on_paper(frame.max().x);
+    let margin = on_paper(frame.min().y);
+    let top = offset.y + margin;
+    if margin.0 > 0 {
+        let cap = Nm(MARK_CAP_HEIGHT.0.min(margin.0 / 2));
+        // The cap height's middle at the margin's.
+        (cap, Pt2::new(right, Nm(top.0 - (margin.0 - cap.0) / 2)))
+    } else {
+        (
+            MARK_CAP_HEIGHT,
+            Pt2::new(right - MARK_INSET, top + MARK_INSET + MARK_CAP_HEIGHT),
+        )
+    }
 }
 
 /// What the layout reads of a page's records beside their geometry (docs/design/06a-drafting.md §1.6, §2.2), filled
@@ -775,7 +823,10 @@ pub fn page_display_list(
         Layer::Surface => b.panel_surface(view),
         Layer::Carriers => b.panel_carriers(view),
         Layer::Placements => b.panel_placements(view),
-        Layer::Highlights => b.panel_highlights(view),
+        Layer::Highlights => {
+            b.panel_highlights(view);
+            b.draft_mark(view);
+        }
         Layer::Features => b.panel_features(view),
         _ => {}
     }
@@ -926,5 +977,18 @@ impl<'a> Builder<'a> {
     /// The layer list built.
     pub(crate) fn finish(self) -> LayerList {
         self.out
+    }
+
+    /// The draft mark of [`PageView::draft_mark`] where the package's drawings print it ([`draft_mark_place`]), on the
+    /// page: on the sheet its cap height and its place are the print's.
+    fn draft_mark(&mut self, view: &PageView) {
+        let Some(text) = &view.draft_mark else { return };
+        let form = view.frame.as_ref();
+        let map = sheet_of(form.map(|f| &*f.form)).2;
+        let frame = frame_rect(form.map(|f| (&*f.form, f.title_block.as_deref())));
+        let on_sheet = Rect::from_points(map.apply(frame.min()), map.apply(frame.max()));
+        let (cap, end) = draft_mark_place(on_sheet, (1, 1), Pt2::ORIGIN);
+        let item = run_ending_at(self.fonts, text, map.unscale_len(cap), map.unapply(end));
+        self.push(item);
     }
 }

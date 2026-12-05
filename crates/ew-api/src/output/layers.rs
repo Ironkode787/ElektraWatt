@@ -15,7 +15,7 @@
 //! | [`SurfaceLayer`] | [`Layer::Surface`] | the surface outlines of the page's surface view (`panel.rs`) |
 //! | [`CarriersLayer`] | [`Layer::Carriers`] | the carriers of the page's surface view (`panel.rs`) |
 //! | [`PlacementsLayer`] | [`Layer::Placements`] | the placements of the page's surface view (`panel.rs`) |
-//! | [`HighlightsLayer`] | [`Layer::Highlights`] | on a door's page, the placements of its enclosure's plate (`panel.rs`); screen only |
+//! | [`HighlightsLayer`] | [`Layer::Highlights`] | the draft mark of a revision open after a release (`page_frame`, the revisions), on a door's page the placements of its enclosure's plate (`panel.rs`); screen only |
 //! | [`FeaturesLayer`] | [`Layer::Features`] | the holes of a panel page's surface (`panel.rs`, `ew_derive::layout::SurfaceFeatures`) |
 //!
 //! The other layers (revision marks, features, dimensions) are drawn by no rule of `ew-scene` yet and are empty. Each family is `ew_scene::page::page_display_list` over a partial view; a test holds every layer equal
@@ -98,6 +98,7 @@ fn base_view(page: PageRef) -> PageView {
         knockouts: Vec::new(),
         bridges: Vec::new(),
         draft: ew_scene::page::DraftFacts::default(),
+        draft_mark: None,
     }
 }
 
@@ -167,6 +168,8 @@ struct ViewParts {
     draft: bool,
     /// The report table of a generated page, or the embedded blocks of a drawn one.
     tables: bool,
+    /// The draft mark of a revision open after a release (`PageView::draft_mark`).
+    draft_mark: bool,
     panel: Parts,
     /// Whether the layer draws nothing without a surface view.
     needs_panel: bool,
@@ -192,6 +195,7 @@ impl ViewParts {
         strip_tags: false,
         draft: false,
         tables: false,
+        draft_mark: false,
         panel: Parts::NONE,
         needs_panel: false,
     };
@@ -260,14 +264,24 @@ impl ViewParts {
                 tables: true,
                 ..none
             },
-            Layer::Surface | Layer::Carriers | Layer::Placements | Layer::Highlights | Layer::Features => {
+            // Every page's draft mark above its frame, and on a door's page the plate behind it.
+            Layer::Highlights => ViewParts {
+                frame: Form::Plain,
+                draft_mark: true,
+                panel: Parts {
+                    behind: true,
+                    ..Parts::NONE
+                },
+                ..none
+            },
+            Layer::Surface | Layer::Carriers | Layer::Placements | Layer::Features => {
                 ViewParts {
                     panel: Parts {
                         surface: layer == Layer::Surface,
                         carriers: layer == Layer::Carriers,
                         placements: layer == Layer::Placements,
                         labels: false,
-                        behind: layer == Layer::Highlights,
+                        behind: false,
                         features: layer == Layer::Features,
                     },
                     needs_panel: true,
@@ -299,6 +313,7 @@ impl ViewParts {
             strip_tags: self.strip_tags || o.strip_tags,
             draft: self.draft || o.draft,
             tables: self.tables || o.tables,
+            draft_mark: self.draft_mark || o.draft_mark,
             panel: Parts {
                 surface: self.panel.surface || o.panel.surface,
                 carriers: self.panel.carriers || o.panel.carriers,
@@ -338,6 +353,9 @@ fn view_of(q: &Q, page: PageRef, parts: ViewParts) -> Option<PageView> {
     }
     if parts.grid {
         v.grid = page_grid(q, page);
+    }
+    if parts.draft_mark {
+        v.draft_mark = draft_mark(q);
     }
     if parts.tables {
         match drawn {
@@ -401,6 +419,19 @@ fn view_of(q: &Q, page: PageRef, parts: ViewParts) -> Option<PageView> {
         }
     }
     Some(v)
+}
+
+/// The draft mark the screen shows above every page's frame while a revision is open after a release, the words of the
+/// package's drawings ("Draft V2.0: not released", doc 13-package §8.4); `None` without one, and before the first
+/// release, when no page could pass for a released one.
+fn draft_mark(q: &Q) -> Option<String> {
+    ew_derive::last_released_revision(q)?;
+    let open = ew_derive::open_revision(q)?;
+    let lang = ew_derive::print_language(q);
+    Some(super::print::in_print_language(
+        &text!("package-draft-mark", open.label.as_str().to_owned()),
+        lang.as_ref(),
+    ))
 }
 
 /// The partial view `layer` of `page` reads (see the module documentation); `None` for a layer that draws

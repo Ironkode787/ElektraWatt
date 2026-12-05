@@ -1035,3 +1035,55 @@ fn contents_names_two_cabinets_as_a_list() {
     );
     assert!(!line.contains("to go with"), "{line}");
 }
+
+/// A revision open after a release: every page on the screen says it is a draft above its frame, in the words and the
+/// place of the package's drawings ("Draft V2.0: not released"), on the screen-only layer, so that no export carries
+/// it; before the first release, and with no revision open after it, no page does.
+#[test]
+fn the_screen_shows_the_draft_mark_of_a_revision_open_after_a_release() {
+    let marks = |s: &Session| {
+        let q = s.query();
+        let order = q.get::<ew_derive::PageOrder>(());
+        order
+            .entries
+            .iter()
+            .map(|e| {
+                ew_api::output::page_layer(&q, e.page, ew_dl::Layer::Highlights)
+                    .list
+                    .items
+                    .iter()
+                    .filter_map(|i| match &i.kind {
+                        ew_dl::ItemKind::Glyphs(run) => Some(run.text.clone()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect::<Vec<String>>()
+    };
+    assert!(marks(&common::sample()).iter().all(String::is_empty), "V1.0 open, nothing released");
+    assert!(marks(&released(|_, _| {}, false)).iter().all(String::is_empty), "V1.0 released, none open");
+    let reopened = released(
+        |_, records| {
+            let v1 = records
+                .iter()
+                .find_map(|r| match r {
+                    Record::Revision(rev) => Some(rev.clone()),
+                    _ => None,
+                })
+                .expect("V1.0");
+            let mut v2 = serde_json::to_value(&v1).expect("JSON");
+            v2["id"] = serde_json::json!(ew_ids::Uuid::from_u128(0x2000).to_string());
+            v2["label"] = serde_json::json!("V2.0");
+            v2["state"] = serde_json::json!("open");
+            v2.as_object_mut().expect("an object").remove("date");
+            v2.as_object_mut().expect("an object").remove("release");
+            v2["$k"] = serde_json::json!("revision");
+            records.push(serde_json::from_value(v2).expect("the revision V2.0"));
+        },
+        false,
+    );
+    let marks = marks(&reopened);
+    assert!(!marks.is_empty());
+    assert!(marks.iter().all(|m| m == "Draft V2.0: not released"), "{marks:?}");
+}

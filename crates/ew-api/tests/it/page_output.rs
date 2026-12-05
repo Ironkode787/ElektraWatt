@@ -306,6 +306,7 @@ fn hostile_view() -> PageView {
         knockouts: Vec::new(),
         bridges: Vec::new(),
         draft: Default::default(),
+        draft_mark: None,
     }
 }
 
