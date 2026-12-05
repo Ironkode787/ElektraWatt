@@ -736,3 +736,67 @@ fn a_wider_part_pushes_a_strip_with_its_brackets() {
     );
     assert_eq!(layout_findings(&s), before);
 }
+
+/// A surface's legend counts the end plates and own accessories of the strips placed there as strips, not of a strip
+/// whose placement there realises another of its parts: -X1011 holding a part use of the door's lamp, placed as a strip on
+/// its rail and with the lamp in the door, the door's legend lists none of -X1011's end plates, and the plate's lists
+/// its four.
+#[test]
+fn a_legend_counts_the_accessories_of_the_strips_placed_on_its_surface_only() {
+    use ew_derive::layout::{LegendItem, layout_legend};
+    use ew_schema::{MountingSurface, Record, SurfaceKind};
+    let end_plates = |s: &Session, kind: SurfaceKind| {
+        let q = s.query();
+        let surface = q
+            .table::<MountingSurface>()
+            .iter()
+            .find(|(_, f)| f.kind == kind)
+            .map(|(id, _)| id)
+            .expect("the surface");
+        let plate = part_of(&q, "EW-GEN-EP-1");
+        layout_legend(&q, surface)
+            .iter()
+            .find(|r| matches!(&r.item, LegendItem::Accessory(p) if p.copy == plate))
+            .and_then(|r| r.qty)
+            .map(|d| d.to_string())
+    };
+    let probe = common::sample();
+    let (x1011, lamp) = {
+        let q = probe.query();
+        let lamp = q
+            .devices()
+            .get(dev(&probe, "-102E1"))
+            .and_then(|d| d.parts.first())
+            .cloned()
+            .expect("the lamp's part use");
+        (dev(&probe, "-X1011"), lamp)
+    };
+    // The part use is in the records: a part use given by a command unplaces the strip from its rail (its first part use
+    // is judged against the rail).
+    let (project, mut records, lib) = common::sample_records();
+    for r in &mut records {
+        if let Record::Device(d) = r
+            && d.id == x1011
+        {
+            d.parts.push(lamp.clone());
+        }
+    }
+    let mut s = common::session_of(project, records, lib);
+    let door = s
+        .query()
+        .table::<MountingSurface>()
+        .iter()
+        .find(|(_, f)| f.kind == SurfaceKind::Door)
+        .map(|(id, _)| id)
+        .expect("the door");
+    run_cmd(
+        &mut s,
+        "layout.place",
+        json!({"device": id_json(x1011), "part": id_json(lamp.part.copy), "carrier": {"surface": id_json(door)},
+               "pose": {"t": [100 * MM, 150 * MM, 0], "q": [1_000_000_000, 0, 0, 0]}}),
+    );
+    let placed = s.query().table::<Placement>().iter().filter(|(_, p)| p.device == x1011).count();
+    assert_eq!(placed, 2, "-X1011 on its rail and its lamp in the door");
+    assert_eq!(end_plates(&s, SurfaceKind::Door), None);
+    assert_eq!(end_plates(&s, SurfaceKind::Plate).as_deref(), Some("4"));
+}

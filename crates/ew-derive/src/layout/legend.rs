@@ -267,8 +267,9 @@ fn part_use_where(q: &Q, device: &Device, pred: impl Fn(&Part) -> bool) -> Optio
 /// 5. the layout-only accessories (doc 12 §5.4's last group): one row per part (and variant) of the brackets
 ///    `group_accessories` derives on the surface's rails, of the `unit` accessories of the surface's carriers' parts
 ///    (`carrier_accessories`, a duct's cover as long as the duct), of what the parts of rows 4 and 4a bring
-///    (`part_brings`, a gland's locknut) and of the accessories that stand in the strips of row 4 (`strip_layout`: an
-///    end plate, a strip's own), so that the page shows every piece the assembly list fixes on its rails; the DT empty,
+///    (`part_brings`, a gland's locknut) and of the accessories that stand in the strips placed as strips in row 4
+///    (`strip_layout`: an end plate, a strip's own; not in a placement of another part of the strip), so that the page
+///    shows every piece the assembly list fixes on its rails; the DT empty,
 ///    the number of brackets plus the accessories' quantity as the quantity, by part number in natural order (then the
 ///    part copy's ID and the variant).
 ///
@@ -370,7 +371,13 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
     let mut placed: Vec<(Id<Device>, PartRef)> = Vec::new();
     let mut strips: Vec<Id<Device>> = Vec::new();
     for (_, device, p, part) in keyed {
-        if devices.get(device).is_some_and(|d| d.aspects.strip.is_some()) && !strips.contains(&device) {
+        // A strip's end plates and own accessories stand in the strip placed here, not in a placement of another of
+        // its parts.
+        if devices
+            .get(device)
+            .is_some_and(|d| super::places_strip(q, d, part.as_ref()))
+            && !strips.contains(&device)
+        {
             strips.push(device);
         }
         placed.extend(part.clone().map(|part| (device, part)));
