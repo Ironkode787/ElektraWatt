@@ -1475,11 +1475,21 @@ fn audit_paste(s: &mut Session, case: &str, text: &str, folio: &str, at: [i64; 2
         made(ew_schema::Kind::Representation) == symbols,
         made(ew_schema::Kind::Representation),
     );
-    a.says(
-        format!("{wires} wires"),
-        made(ew_schema::Kind::Connection) == wires,
-        made(ew_schema::Kind::Connection),
-    );
+    // The wires it puts down end at what it puts down; a wire of the page that a pasted symbol cuts is not one of them.
+    let laid = {
+        let q = s.query();
+        let created: BTreeSet<_> = receipt.created.iter().copied().collect();
+        let ours = |e: &ew_schema::Endpoint| match e {
+            ew_schema::Endpoint::Cp(f, _) => created.contains(&(ew_schema::Kind::Function, f.cast())),
+            ew_schema::Endpoint::Junction(j) => created.contains(&(ew_schema::Kind::Junction, j.cast())),
+            ew_schema::Endpoint::Unknown(_) => false,
+        };
+        (receipt.created.iter())
+            .filter(|k| k.0 == ew_schema::Kind::Connection)
+            .filter(|k| q.connections().get(k.1.cast()).is_some_and(|c| ours(&c.a) && ours(&c.b)))
+            .count()
+    };
+    a.says(format!("{wires} wires"), laid == wires, laid);
     let items = made(ew_schema::Kind::PageItem) + made(ew_schema::Kind::StructureBox);
     a.says(format!("{other} other items"), items == other, items);
     let tags: BTreeSet<String> = (after.tags.iter())
@@ -1534,6 +1544,47 @@ fn a_paste_says_what_it_puts_down() {
         &folio,
         at(&text, 6),
     ));
+    // His breaker pasted onto a straight wire of the page between two push buttons: the wire is cut at its pins
+    // (`connection_split` adds a connection), which the paste does not put down.
+    let (mut s, f1) = own_project();
+    let page = common::first_page(&s);
+    let button = |s: &mut Session, y: i64| -> Uuid {
+        let library = common::library_part(s, "EW-GEN-PB-1");
+        let symbol = s.starter_symbol_copy("ew.iec.pushbutton-no@qet10").expect("a starter symbol");
+        let r = common::run_cmd(
+            s,
+            "device.place",
+            json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [40 * STEP, y * STEP],
+                "target": {"from_part": {"part": library.to_string(), "template": 0, "letter": "S"}}}),
+        );
+        let rep: Id<Representation> = r.outcome.primary.expect("the representation").1.cast();
+        s.query().reps().get(rep).expect("placed").functions[0].as_uuid()
+    };
+    let (top, bottom) = (button(&mut s, 10), button(&mut s, 50));
+    common::run_cmd(
+        &mut s,
+        "connection.draw",
+        json!({"a": {"cp": {"function": top.to_string(), "idx": 1}},
+            "b": {"cp": {"function": bottom.to_string(), "idx": 0}}, "page": page.to_string(),
+            "route": [[40 * STEP, 11 * STEP], [40 * STEP, 50 * STEP]]}),
+    );
+    let text = s.copy_fragment(&reps_on_first_page(&s, f1)).expect("copied").text;
+    let breaker_at = {
+        let q = s.query();
+        let r = reps_on_first_page(&s, f1)[0];
+        let rep = q.reps().get(Id::from_uuid(r)).expect("the breaker's symbol");
+        [rep.pos.x.0, rep.pos.y.0]
+    };
+    let anchor = ew_api::window::parse_fragment(&text).expect("reads").params["anchor"].clone();
+    let onto = [
+        anchor[0].as_i64().unwrap() + 40 * STEP - breaker_at[0],
+        anchor[1].as_i64().unwrap() + 20 * STEP - breaker_at[1],
+    ];
+    let wires_before = s.query().connections().len();
+    let mut a = audit_paste(&mut s, "a part of his own onto a wire of the page", &text, &folio, onto);
+    let cut = s.query().connections().len() - wires_before;
+    a.says("the wire it lands on is cut at its pins", cut == 1, cut);
+    audits.push(a);
     verdict(audits);
 }
 

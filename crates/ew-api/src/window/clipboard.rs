@@ -153,12 +153,28 @@ impl ParsedFragment {
 
 /// What a preview of `edit.paste` puts on the page, as the paste's label says it once previewed: the symbols, wires
 /// and other items it adds. A paste may put down fewer than its fragment carries: two of its wires that meet at a
-/// junction they alone are left at are one wire on the page.
+/// junction they alone are left at are one wire on the page. A wire counts where both its ends are records the paste
+/// adds (a pasted function's pin, a pasted junction), as every wire of a fragment ends at its records: the connection a
+/// normaliser adds where a pasted symbol splits a wire of the page (`connection_split`) ends at the page's own pin and
+/// is not one the paste puts down.
 pub fn paste_counts(preview: &ew_commands::Preview) -> (usize, usize, usize) {
+    let added: std::collections::BTreeSet<ew_model::AnyKey> = (preview.diff().changes.iter())
+        .filter(|c| c.change == ew_commands::ChangeKind::Added)
+        .map(|c| c.key())
+        .collect();
+    let pasted = |e: &ew_schema::Endpoint| match e {
+        ew_schema::Endpoint::Cp(f, _) => added.contains(&(ew_schema::Kind::Function, f.cast())),
+        ew_schema::Endpoint::Junction(j) => added.contains(&(ew_schema::Kind::Junction, j.cast())),
+        ew_schema::Endpoint::Unknown(_) => false,
+    };
+    let q = ew_derive::Q::new(preview.candidate());
     paste_counts_of(
-        (preview.diff().changes.iter())
-            .filter(|c| c.change == ew_commands::ChangeKind::Added)
-            .map(|c| c.key().0.name()),
+        (added.iter())
+            .filter(|(kind, id)| {
+                *kind != ew_schema::Kind::Connection
+                    || (q.connections().get(id.cast())).is_some_and(|c| pasted(&c.a) && pasted(&c.b))
+            })
+            .map(|(kind, _)| kind.name()),
     )
 }
 
