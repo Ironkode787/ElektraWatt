@@ -720,13 +720,16 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
         };
         audits.push(audit_replace(&mut s, case, &[d], from, &pick, unplace));
     }
-    audits.push(two_on_one_rail(&fresh));
+    audits.push(two_on_one_rail(&fresh, false));
+    audits.push(two_on_one_rail(&fresh, true));
     verdict(audits);
 }
 
-/// Two breakers side by side on -102F1's rail (given its part first) both replaced by a wider part of his own, which the
-/// rail has room for on either alone and not on both: where the rail cannot make room is said for the two together.
-fn two_on_one_rail(fresh: &dyn Fn() -> Session) -> Audit {
+/// Two breakers on -102F1's rail (given its part first), side by side or with an item between that keeps its part
+/// (`apart`), both replaced by a wider part of his own, which the rail has room for on either alone and not on both:
+/// where the rail cannot make room is said for the two together, and what stands after names no layout finding the
+/// dialog did not say (no overlap where the item between is pushed).
+fn two_on_one_rail(fresh: &dyn Fn() -> Session, apart: bool) -> Audit {
     let mut s = fresh();
     let mcb1 = held(&s, "EW-GEN-MCB-1");
     let (f1, next) = {
@@ -741,11 +744,19 @@ fn two_on_one_rail(fresh: &dyn Fn() -> Session) -> Audit {
             .filter_map(|i| i.placement)
             .filter_map(|p| q.table::<Placement>().get(p).map(|p| p.device))
             .collect();
-        // Two that stand next to each other and mount as a breaker does.
-        (devices.windows(2))
-            .find(|w| mount(w[0]).is_some() && mount(w[0]) == mount(f1) && mount(w[1]) == mount(f1))
-            .map(|w| (w[0], w[1]))
-            .expect("two breakers side by side")
+        let breaker = |d: &Id<Device>| mount(*d).is_some() && mount(*d) == mount(f1);
+        if apart {
+            // -102F1 and the first breaker after it with an item between.
+            let i = devices.iter().position(|d| *d == f1).expect("-102F1 on its rail");
+            let next = devices[i + 2..].iter().find(|d| breaker(d)).expect("a breaker further on");
+            (f1, *next)
+        } else {
+            // Two that stand next to each other and mount as a breaker does.
+            (devices.windows(2))
+                .find(|w| breaker(&w[0]) && breaker(&w[1]))
+                .map(|w| (w[0], w[1]))
+                .expect("two breakers side by side")
+        }
     };
     for d in [f1, next] {
         let uses = s
@@ -821,7 +832,11 @@ fn two_on_one_rail(fresh: &dyn Fn() -> Session) -> Audit {
     let devices = [f1.as_uuid(), next.as_uuid()];
     let mut a = audit_replace(
         &mut s,
-        "two on one rail, room for one",
+        if apart {
+            "two on one rail with an item between, room for one"
+        } else {
+            "two on one rail, room for one"
+        },
         &devices,
         mcb1,
         &pick,

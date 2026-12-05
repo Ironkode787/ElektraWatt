@@ -73,11 +73,13 @@ type Changed = (Id<Placement>, RailExtent, RailExtent);
 /// rail's end the positions are written all the same (EW-LAY-010 says so), and a notice says by how much it grew and
 /// why the rail cannot make room: what the rail has free after it, or the locked item, judged with the growths of the
 /// placements before it on the same rail (two parts the rail has room for alone and not together). The changed
-/// placements of one rail are laid
-/// in rail order, so that a neighbour that grows too keeps the place the push gave it. A narrower part moves nothing
-/// else; a size unknown before or after moves nothing (as a strip of unknown size pushes nothing); on a surface nothing
-/// moves. Whether it changed anything (idempotent: a changed placement's pose is computed from the snapshot before the
-/// transaction, the others' from where the transaction holds them).
+/// placements of one rail are laid in the rail's order before the step, so that a neighbour that grows too keeps the
+/// place the push gave it, and an item whose part did not change between two that grow is pushed by the first and
+/// pushes the second. A narrower part moves nothing else; a size unknown before or after moves nothing (as a strip of
+/// unknown size pushes nothing); on a surface nothing moves. Whether it changed anything (idempotent over any number of
+/// changed placements of one rail: a changed placement is read from the snapshot before the transaction and laid after
+/// the item before it where that item stands moved, the others where the transaction holds them, so that a later pass
+/// lays what the first laid).
 pub(crate) fn follow_device_parts(
     tx: &mut TxBuilder<'_>,
     changed: &[(Id<Device>, Vec<Id<Part>>)],
@@ -171,6 +173,14 @@ pub(crate) fn follow_device_parts(
                 if mine { *b } else { *h }
             })
             .collect();
+        // The rail's order before the step: each item's rank in it, and the items by rank. The pushes run in it, so
+        // that every pass of the normaliser reads the items in the same order, wherever an earlier pass left them.
+        let mut by_rank: Vec<usize> = (0..before.len()).collect();
+        by_rank.sort_by_key(|i| (before[*i].s0, before[*i].s1, before[*i].placement));
+        let mut rank = vec![0; before.len()];
+        for (r, i) in by_rank.iter().enumerate() {
+            rank[*i] = r;
+        }
         let mut order: Vec<&Changed> = changed_here.iter().collect();
         order.sort_by_key(|(p, _, _)| {
             let b = before.iter().find(|i| i.placement == Some(*p));
@@ -193,6 +203,16 @@ pub(crate) fn follow_device_parts(
             let Some(k) = items.iter().position(|i| i.placement == Some(*p)) else {
                 continue;
             };
+            // A changed item is read where it stood before the step; where the item before it stands moved (an earlier
+            // pass pushed it), it stands after it as that push laid it, so that a later pass lays what the first did.
+            if let Some(left) = rank[k].checked_sub(1).map(|r| by_rank[r]) {
+                let l = items[left];
+                let need = l.s1 + min_gap(&l, &items[k]);
+                if l.s0 != before[left].s0 && items[k].s0 < need {
+                    items[k].s1 += need - items[k].s0;
+                    items[k].s0 = need;
+                }
+            }
             // The edge towards the rail's start stays where it is (pushed there by a neighbour that grew before it).
             let mine = items[k];
             let grown = RailItem {
@@ -207,12 +227,7 @@ pub(crate) fn follow_device_parts(
             if now.width <= was.width {
                 continue;
             }
-            let mut rest: Vec<RailItem> = items
-                .iter()
-                .filter(|i| i.placement != Some(*p) && i.s0 >= mine.s0)
-                .copied()
-                .collect();
-            rest.sort_by_key(|i| (i.s0, i.s1, i.placement));
+            let rest: Vec<RailItem> = by_rank[rank[k] + 1..].iter().map(|j| items[*j]).collect();
             // Where the rail cannot make room, the command says by how much and why (doc 07 §5.11): it grew by more
             // than the rail has free after it, or a locked item stands in the way. It pushes all the same.
             let wider = now.width - was.width;

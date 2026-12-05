@@ -627,7 +627,9 @@ recently used parts are scopes beside All, In this project and My parts.
    what does. A part of another width keeps the edge towards the rail's start; a wider one moves the items after
    it along the rail by the difference, as a growing strip does ([12](12-placement-pages.md) §3.5), and the line
    names them and what the rail keeps free ("It is 18 mm wider. Strip -X1021, -103Q1 and -103F1 move 18 mm along
-   rail 1. Rail 1 keeps 43 mm free at its end"); the wires whose ways Route must find again are counted. **Where
+   rail 1. Rail 1 keeps 43 mm free at its end"); several devices of one rail replaced in one step push in the rail's
+   order, an item between two of them pushed by the first and pushing the second, none overlapping another; the wires
+   whose ways Route must find again are counted. **Where
    making room moves other items** the right side offers a choice of two (`part.assign`'s `on_rail`): **Move the
    others to make room**; **Take it off the rail instead**, which leaves the others where they are and lists the
    device under Unplaced devices. A part the rail does not take at all leaves it, and the line says so; where it
