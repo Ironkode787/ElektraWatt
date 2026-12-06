@@ -321,6 +321,42 @@ fn empty_set_cases() {
 }
 
 #[test]
+fn block_spec_of_block_with_omit_pages_gives_one_empty_state_page() {
+    let blk = ew_schema::ReportBlock {
+        id: block(),
+        v: 1,
+        source: ew_schema::ReportSource::Kind(ew_schema::ReportKind::PartsList),
+        manual: Default::default(),
+        sort: Vec::new(),
+        group: None,
+        form: form(1),
+        section: Some(section()),
+        first_folio: Some(912),
+        continuation: ew_schema::ContinuationPolicy::SubPage,
+        title: MlText::neutral("Parts list {n}"),
+        empty: ew_schema::EmptyPolicy::OmitPages,
+        embedded: None,
+        source_ref: None,
+        extra: Default::default(),
+        columns: Vec::new(),
+        caption: MlText::default(),
+        legend: MlText::default(),
+        added_rows: Vec::new(),
+        layout_page: None,
+    };
+    let spec = BlockSpec::of_block(block(), &blk).expect("page-oriented block spec");
+    let pages = paged(&data_set(0), &spec, &house());
+    assert_eq!(pages.len(), 1);
+    assert_eq!(pages[0].label, "912");
+    assert_eq!(pages[0].rows, 0..0);
+    let note = pages[0].note.as_ref().expect("quiet empty-state note");
+    let en: ew_mltext::LangTag = "en-GB".parse().unwrap();
+    let nl: ew_mltext::LangTag = "nl-NL".parse().unwrap();
+    assert_eq!(note.get(&en), Some("No rows to list"));
+    assert_eq!(note.get(&nl), Some("Geen rijen om weer te geven"));
+}
+
+#[test]
 fn a_not_derived_set_is_one_placeholder_page_with_the_reason() {
     let set = RowSet::not_derived(columns(), NotDerived::Unsupported("wire_rows".into()));
     // Even a block that omits empty pages prints the placeholder.

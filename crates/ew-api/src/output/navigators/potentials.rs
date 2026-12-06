@@ -59,12 +59,15 @@ pub(super) fn potentials_table(q: &Q, b: &mut Builder) {
             facets,
         );
         // The overview's row entity: the bond, the potential's definition, or (a potential without one) its CP.
-        let kind = if bond {
-            "bond"
+        let (kind, potential_id) = if bond {
+            ("bond", None)
         } else if q.potential_defs().contains(Id::from_uuid(record)) {
-            "potential_def"
+            (
+                "potential_def",
+                Some(ew_derive::PotentialId::Def(Id::from_uuid(record))),
+            )
         } else {
-            "cp"
+            ("cp", Some(ew_derive::PotentialId::Cp(Id::from_uuid(record))))
         };
         b.nodes[n as usize].kinds = vec![kind.to_owned()];
         if kind == "cp" {
@@ -79,13 +82,10 @@ pub(super) fn potentials_table(q: &Q, b: &mut Builder) {
             select: Vec::new(),
             pin: None,
         });
-        if bond {
+        let Some(pid) = potential_id else {
             continue;
-        }
-        for w in wires
-            .iter()
-            .filter(|w| !w.bridge && w.potential.split('\u{21C4}').map(str::trim).any(|p| p == name))
-        {
+        };
+        for w in wires.iter().filter(|w| !w.bridge && w.potentials.contains(&pid)) {
             push_wire_row(b, n, w, false);
         }
     }

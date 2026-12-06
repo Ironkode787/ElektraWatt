@@ -35,6 +35,8 @@ pub(super) struct WireListRow {
     drawables: Vec<Drawable>,
     /// The potential cell.
     pub(super) potential: String,
+    /// The potential partition identities of this wire (`PhysicalWire::potentials`: one for a wire, two for a bond).
+    pub(super) potentials: Vec<ew_derive::PotentialId>,
     /// Whether it is a bridge row (after the "Bridges" heading).
     pub(super) bridge: bool,
 }
@@ -77,6 +79,9 @@ pub(super) fn wire_list_rows(q: &Q) -> Vec<WireListRow> {
             continue;
         }
         let texts = ew_reports::csv::row_texts(q, &set, i);
+        let wire_rec = (!after_heading)
+            .then(|| row_entity(&r.id, 0).and_then(|w| by_wire.get(&w).copied()))
+            .flatten();
         let mut cons: Vec<Id<Connection>> = if after_heading {
             let group = r.id.0.iter().find_map(|k| match k {
                 ew_reports::RowKey::Index(g) => Some(*g),
@@ -87,19 +92,13 @@ pub(super) fn wire_list_rows(q: &Q) -> Vec<WireListRow> {
                 _ => Vec::new(),
             }
         } else {
-            row_entity(&r.id, 0)
-                .and_then(|w| by_wire.get(&w))
-                .map(|w| w.wire.constituents.clone())
-                .unwrap_or_default()
+            wire_rec.map(|w| w.wire.constituents.clone()).unwrap_or_default()
         };
         cons.sort();
         cons.dedup();
         // A wire row's first record is the one its cells set (`table_edit::row_targets`): the first connection where
         // the wire keeps its own values.
-        let own: &[Id<Connection>] = (!after_heading)
-            .then(|| row_entity(&r.id, 0).and_then(|w| by_wire.get(&w)))
-            .flatten()
-            .map_or(&[], |w| w.own());
+        let own: &[Id<Connection>] = wire_rec.map_or(&[], |w| w.own());
         if let Some(at) = own.first().and_then(|s| cons.iter().position(|c| c == s)) {
             let c = cons.remove(at);
             cons.insert(0, c);
@@ -130,6 +129,7 @@ pub(super) fn wire_list_rows(q: &Q) -> Vec<WireListRow> {
             segment: row_segment(&r.id),
             label,
             potential: cell_of(&set, &texts, "potential").to_owned(),
+            potentials: wire_rec.map(|w| w.wire.potentials.clone()).unwrap_or_default(),
             records: cons.iter().map(|c| c.as_uuid()).collect(),
             kinds,
             drawables: connection_drawables(q, &folios, &cons),

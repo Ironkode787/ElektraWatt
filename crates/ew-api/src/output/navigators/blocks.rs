@@ -63,7 +63,7 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
                 .filter_map(|(tag, name)| Some((tag.parse().ok()?, name)));
             Text::bare(TextArg::Ml(ew_mltext::MlText::from_langs(in_each)))
         };
-        let title = crate::output::view::neutral(&block.title);
+        let title = display_title(&crate::output::view::neutral(&block.title));
         let title = if title.is_empty() {
             kind.clone()
         } else {
@@ -125,5 +125,32 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             select: vec![id],
             pin: None,
         });
+    }
+}
+
+/// Strips page-title placeholders (`{n}`, `{count}`, `{group}`) for the navigator row label.
+fn display_title(raw: &str) -> String {
+    let stripped = ew_reports::paginate::fill_title(raw, "", "", "");
+    let cleaned: String = stripped.split_whitespace().collect::<Vec<_>>().join(" ");
+    if (raw.contains("{n}/{count}") || raw.contains("{n} / {count}"))
+        && let Some(trimmed) = cleaned.strip_suffix(" /").or_else(|| cleaned.strip_suffix('/'))
+    {
+        return trimmed.trim_end().to_owned();
+    }
+    cleaned
+}
+
+#[cfg(test)]
+mod tests {
+    use super::display_title;
+
+    #[test]
+    fn display_title_strips_pagination_placeholders() {
+        assert_eq!(display_title("Partlist {n}"), "Partlist");
+        assert_eq!(display_title("Wire List {n}/{count}"), "Wire List");
+        assert_eq!(display_title("List {group} {n} / {count}"), "List");
+        assert_eq!(display_title("I/O List {n}"), "I/O List");
+        assert_eq!(display_title("{{literal}} {n}"), "{literal}");
+        assert_eq!(display_title("{n}"), "");
     }
 }

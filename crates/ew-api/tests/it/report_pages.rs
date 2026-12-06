@@ -393,3 +393,77 @@ fn a_generated_page_on_a_drawn_folio_follows_the_drawn_page() {
     assert_eq!(order.entries[i].origin, Origin::Drawn);
     assert_eq!(order.entries[i + 1].origin, Origin::Generated);
 }
+
+#[test]
+fn an_empty_report_block_with_default_policy_produces_one_navigable_page() {
+    use ew_api::output::{NavKind, NavRole, page_view};
+    use ew_api::{AnyCommand, NewProjectKind, ProjectTemplate, Session, SessionOptions};
+    use serde_json::{Value, json};
+
+    let mut s = Session::new_project(
+        ProjectTemplate::Builtin,
+        NewProjectKind::Schematic,
+        SessionOptions::default(),
+    )
+    .expect("built-in basic project");
+    let repo = common::repo();
+    let parse = |rel: &str| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(repo.join(rel)).unwrap()).unwrap()
+    };
+    let nogrid = parse("content/forms/ew.frame.qet-a4-landscape-nogrid.json");
+    let title_block = parse("content/forms/ew.titleblock.qet-a4.json");
+    let receipt = s
+        .execute(&AnyCommand {
+            name: "report_block.create".into(),
+            params: json!({
+                "source": {"kind": "tube_list"},
+                "form": nogrid["id"],
+                "form_copies": [nogrid, title_block],
+                "first_folio": 912,
+                "title": "Tube list {n}",
+            }),
+        })
+        .expect("report_block.create");
+    let block_id: Id<ReportBlock> = receipt.outcome.primary.expect("block").1.cast();
+    let q = s.query();
+    let order = q.get::<PageOrder>(());
+    let entry = order
+        .by_folio("912")
+        .expect("empty block at 912 still emits a page")
+        .clone();
+    assert_eq!(
+        entry.page,
+        PageRef::Generated {
+            block: block_id,
+            index: 0,
+        }
+    );
+    let table = page_view(&q, &entry)
+        .table
+        .expect("table view of empty generated page");
+    assert!(table.rows.is_empty());
+    assert_eq!(table.note.as_deref(), Some("No rows to list"));
+
+    let pages_nav = s.navigator_table(NavKind::Pages);
+    assert!(
+        pages_nav
+            .nodes
+            .iter()
+            .any(|n| n.role == NavRole::Page && n.label == "912"),
+        "912 must be visible in Pages navigator"
+    );
+
+    let blocks_nav = s.navigator_table(NavKind::Blocks);
+    let node = blocks_nav
+        .nodes
+        .iter()
+        .find(|n| n.role == NavRole::ReportBlock && n.records == [block_id.as_uuid()])
+        .expect("block in Report blocks navigator");
+    assert_eq!(node.label, "Tube list", "{{n}} stripped in navigator");
+    assert_eq!(node.cells[2], "912");
+    assert_eq!(node.cells[4], "1");
+    assert_eq!(
+        node.open.as_ref().map(|o| (o.page, o.select.clone())),
+        Some((ew_api::output::page_uuid(entry.page), vec![block_id.as_uuid()]))
+    );
+}

@@ -250,6 +250,7 @@ list-heading-continued = { $p0 } (continued)
 
 not-derived-unsupported = Not derived: this build does not make this list
 not-derived-cycle = Not derived: the list depends on its own pages
+list-empty = No rows to list
 
 ## A value in words, and a value still to be decided or missing
 

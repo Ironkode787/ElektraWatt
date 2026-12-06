@@ -250,6 +250,7 @@ list-heading-continued = { $p0 } (vervolg)
 
 not-derived-unsupported = Niet afgeleid: deze versie maakt deze lijst niet
 not-derived-cycle = Niet afgeleid: de lijst hangt af van haar eigen pagina's
+list-empty = Geen rijen om weer te geven
 
 ## A value in words, and a value still to be decided or missing
 

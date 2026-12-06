@@ -523,3 +523,79 @@ fn part_data_lists_an_assemblys_configurations_and_the_parts_list_its_configured
     covered.sort();
     assert_eq!(covered, valves);
 }
+
+#[test]
+fn profile_tables_also_renders_as_a_standalone_page_oriented_block() {
+    use ew_api::AnyCommand;
+    use serde_json::Value;
+
+    let (project, records, lib) = common::sample_records();
+    let mut s = common::session_of(project, records, lib);
+    let repo = common::repo();
+    let parse = |rel: &str| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(repo.join(rel)).unwrap()).unwrap()
+    };
+    let nogrid = parse("content/forms/ew.frame.qet-a4-landscape-nogrid.json");
+    let title_block = parse("content/forms/ew.titleblock.qet-a4.json");
+    let receipt = s
+        .execute(&AnyCommand {
+            name: "report_block.create".into(),
+            params: json!({
+                "source": {"kind": "profile_tables"},
+                "form": nogrid["id"],
+                "form_copies": [nogrid, title_block],
+                "first_folio": 920,
+                "title": "Wire Colour & Size Standards {n}",
+            }),
+        })
+        .expect("report_block.create for profile_tables");
+    let block_id: Id<ReportBlock> = receipt.outcome.primary.expect("block").1.cast();
+    let q = s.query();
+    let order = q.get::<PageOrder>(());
+    let entries: Vec<_> = order
+        .entries
+        .iter()
+        .filter(|e| matches!(e.page, PageRef::Generated { block, .. } if block == block_id))
+        .cloned()
+        .collect();
+    assert!(!entries.is_empty(), "profile_tables generated at least one page");
+    assert_eq!(entries[0].folio, "920");
+    let tables: Vec<_> = entries
+        .iter()
+        .map(|e| page_view(&q, e).table.expect("table view on generated page"))
+        .collect();
+    assert_eq!(
+        tables[0]
+            .columns
+            .iter()
+            .map(|c| c.header.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "Voltage class",
+            "Function",
+            "Potential type",
+            "Colour",
+            "Code",
+            "Size"
+        ],
+        "internal `table` column is not printed on the generated page"
+    );
+    let first_cells: Vec<&str> = tables
+        .iter()
+        .flat_map(|t| t.rows.iter())
+        .filter_map(|r| r.cells.first().map(String::as_str))
+        .collect();
+    assert!(
+        first_cells.contains(&"CABLE COLOUR DEFINITIONS"),
+        "{first_cells:?}"
+    );
+    assert!(first_cells.contains(&"STANDARD SIZES CONTROL"), "{first_cells:?}");
+    assert!(first_cells.contains(&"STANDARD SIZES MAINS"), "{first_cells:?}");
+    assert!(
+        tables
+            .iter()
+            .flat_map(|t| t.rows.iter())
+            .any(|r| r.cells.len() >= 6 && r.cells[4] == "DBU" && r.cells[5] == "0.75 mm²"),
+        "control size row rendered cleanly"
+    );
+}

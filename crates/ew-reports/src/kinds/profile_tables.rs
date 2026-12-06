@@ -48,20 +48,35 @@ impl ReportKindDef for ProfileTables {
         ReportKind::ProfileTables
     }
 
-    /// Embedded on a drawn page only.
+    /// Works both embedded on a cover/drawn page and as a standalone page-oriented report block.
     fn page_oriented(&self) -> bool {
-        false
+        true
+    }
+
+    fn printed(&self) -> Option<&'static [&'static str]> {
+        Some(&[
+            "voltage_class",
+            "function",
+            "potential_type",
+            "colour",
+            "code",
+            "size",
+        ])
+    }
+
+    fn filed(&self) -> &'static [&'static str] {
+        &["table"]
     }
 
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
-            ColumnDef::new("voltage_class", CellType::Text, text!("column-voltage-class")),
-            ColumnDef::new("function", CellType::Text, text!("column-function")),
-            ColumnDef::new("potential_type", CellType::Text, text!("column-potential-type")),
-            ColumnDef::new("colour", CellType::Text, text!("column-colour")),
-            ColumnDef::new("code", CellType::Colour, text!("column-code")),
-            ColumnDef::new("size", CellType::Qty, text!("column-size")),
-            ColumnDef::new("table", CellType::Ident, text!("column-table")),
+            ColumnDef::new("voltage_class", CellType::Text, text!("column-voltage-class")).weighted(16),
+            ColumnDef::new("function", CellType::Text, text!("column-function")).weighted(18),
+            ColumnDef::new("potential_type", CellType::Text, text!("column-potential-type")).weighted(14),
+            ColumnDef::new("colour", CellType::Text, text!("column-colour")).weighted(16),
+            ColumnDef::new("code", CellType::Colour, text!("column-code")).weighted(10),
+            ColumnDef::new("size", CellType::Qty, text!("column-size")).weighted(10),
+            ColumnDef::new("table", CellType::Ident, text!("column-table")).weighted(10),
         ]
     }
 
@@ -241,5 +256,31 @@ fn sizes(profile: &Value, set: &mut RowSet, names: &BTreeMap<String, (MlText, Co
         set.rows
             .push(text_row(group, RowKind::GroupHeader, "title", title_of(group)));
         set.rows.extend(rows);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ProfileTables;
+    use crate::kind::ReportKindDef;
+
+    #[test]
+    fn profile_tables_supports_page_oriented_and_cover_modes() {
+        assert!(ProfileTables.page_oriented());
+        assert!(ProfileTables.offered());
+        assert_eq!(
+            ProfileTables.printed(),
+            Some(
+                &[
+                    "voltage_class",
+                    "function",
+                    "potential_type",
+                    "colour",
+                    "code",
+                    "size"
+                ][..]
+            )
+        );
+        assert_eq!(ProfileTables.filed(), &["table"]);
     }
 }

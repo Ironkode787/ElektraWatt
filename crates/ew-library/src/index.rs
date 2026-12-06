@@ -148,6 +148,44 @@ fn valid(conn: &Connection) -> rusqlite::Result<bool> {
     Ok(true)
 }
 
+fn drop_user_schema(conn: &mut Connection) -> rusqlite::Result<()> {
+    let tx = conn.transaction()?;
+    let objects: Vec<(String, String, Option<String>)> = {
+        let mut stmt =
+            tx.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")?;
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?
+    };
+    let quote = |name: &str| format!("\"{}\"", name.replace('"', "\"\""));
+    let is_virtual = |sql: &Option<String>| {
+        sql.as_deref()
+            .is_some_and(|s| s.trim_start().to_ascii_uppercase().starts_with("CREATE VIRTUAL"))
+    };
+    // Drop views, triggers, and indexes first; then virtual tables (so SQLite drops their shadow
+    // tables cleanly under defensive mode); then any remaining tables.
+    for (kind, name, _) in &objects {
+        let q = quote(name);
+        match kind.as_str() {
+            "view" => tx.execute_batch(&format!("DROP VIEW IF EXISTS {q}"))?,
+            "trigger" => tx.execute_batch(&format!("DROP TRIGGER IF EXISTS {q}"))?,
+            "index" => tx.execute_batch(&format!("DROP INDEX IF EXISTS {q}"))?,
+            _ => {}
+        }
+    }
+    for (kind, name, sql) in &objects {
+        if kind == "table" && is_virtual(sql) {
+            tx.execute_batch(&format!("DROP TABLE IF EXISTS {}", quote(name)))?;
+        }
+    }
+    for (kind, name, sql) in &objects {
+        if kind == "table" && !is_virtual(sql) {
+            tx.execute_batch(&format!("DROP TABLE IF EXISTS {}", quote(name)))?;
+        }
+    }
+    tx.execute_batch("PRAGMA user_version = 0")?;
+    tx.commit()
+}
+
 fn create_schema(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(SCHEMA)?;
     conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))
@@ -188,11 +226,19 @@ impl Index {
                     false,
                 ));
             }
+            // Drop any open SQLite handle before deleting the file on Windows.
+            drop(attempt);
             // Corrupt, truncated, foreign or of another schema: deleted and rebuilt.
             remove_index_files(path);
         }
-        let conn = Connection::open(path)?;
+        let still_existed = existed && path.exists();
+        let mut conn = Connection::open(path)?;
         configure(&conn)?;
+        if still_existed {
+            // Another handle in this process or elsewhere kept the file from being deleted on Windows;
+            // drop every non-internal schema object before recreating the schema.
+            drop_user_schema(&mut conn)?;
+        }
         create_schema(&conn)?;
         Ok((
             Index {
@@ -1118,4 +1164,65 @@ fn insert_part(
         .map_err(|x| x.to_string())?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn open_file_rebuilds_index_with_older_user_version_even_when_locked() {
+        let dir = ew_testdir::Tmp::new("index-rebuild");
+        let path = dir.join(INDEX_FILE);
+
+        let (idx, created) = Index::open_file(&path).expect("initial open");
+        assert!(created);
+        drop(idx);
+
+        // Case 1: older schema version with no other open handle.
+        {
+            let conn = Connection::open(&path).expect("reopen to downgrade user_version");
+            conn.execute_batch("PRAGMA user_version = 1;")
+                .expect("set old version");
+        }
+        let (idx, created) = Index::open_file(&path).expect("rebuild closed older index");
+        assert!(created);
+        assert_eq!(idx.counts().expect("counts"), (0, 0));
+        drop(idx);
+
+        // Case 2: older schema version while another read/write handle keeps the file open
+        // (simulates a Windows sharing lock preventing std::fs::remove_file).
+        let locked = Connection::open_with_flags(
+            &path,
+            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .expect("hold second handle");
+        locked
+            .execute_batch("PRAGMA user_version = 2;")
+            .expect("downgrade user_version under lock");
+
+        let (idx, created) =
+            Index::open_file(&path).expect("rebuild older index while another handle is open");
+        assert!(created);
+        assert_eq!(idx.counts().expect("counts after locked rebuild"), (0, 0));
+        let idx_version: i64 = idx
+            .conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .expect("read user_version from rebuilt index");
+        assert_eq!(idx_version, SCHEMA_VERSION);
+        drop(idx);
+        drop(locked);
+
+        // Also exercise drop_user_schema + create_schema directly on an existing schema
+        // (the Windows path when another handle prevents removing the file).
+        let mut conn = Connection::open(&path).expect("reopen rebuilt index");
+        configure(&conn).expect("configure");
+        conn.execute_batch("PRAGMA user_version = 1;").expect("downgrade");
+        drop_user_schema(&mut conn).expect("drop user schema with FTS5 tables");
+        create_schema(&conn).expect("recreate schema");
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .expect("read user_version after schema rebuild");
+        assert_eq!(version, SCHEMA_VERSION);
+    }
 }

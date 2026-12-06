@@ -739,3 +739,124 @@ fn a_potential_without_a_definition_routes_to_its_connection_point() {
         }
     }
 }
+
+#[test]
+fn two_disconnected_potentials_with_the_same_name_keep_their_own_wires() {
+    use serde_json::{Value, json};
+
+    let (project, records, lib) = common::sample_records();
+    let mut values: Vec<Value> = records
+        .iter()
+        .map(|r| serde_json::to_value(r).expect("a record"))
+        .collect();
+    // Pick an existing wired device function in the sample to clone 4 disconnected instances.
+    let (sample_fn_id, sample_cp, page) = values
+        .iter()
+        .find_map(|v| {
+            if v["$k"] != "connection" {
+                return None;
+            }
+            let cp = v.get("a")?.get("cp")?;
+            let fid = cp.get(0)?.as_str()?.to_owned();
+            let idx = cp.get(1)?.as_u64()?;
+            let page = v.get("page")?.as_str()?.to_owned();
+            values
+                .iter()
+                .any(|f| f["$k"] == "function" && f["id"] == fid.as_str() && f["device"].is_string())
+                .then_some((fid, idx, page))
+        })
+        .expect("a wired device function");
+    let template_fn = values
+        .iter()
+        .find(|v| v["$k"] == "function" && v["id"] == sample_fn_id.as_str())
+        .expect("template function")
+        .clone();
+    let template_dev_id = template_fn["device"].as_str().unwrap().to_owned();
+    let template_dev = values
+        .iter()
+        .find(|v| v["$k"] == "device" && v["id"] == template_dev_id.as_str())
+        .expect("its device")
+        .clone();
+
+    let mk_id = |n: u128| Uuid::from_u128(0x9999_0000 + n).to_string();
+    let mut fns = Vec::new();
+    for i in 1u128..=4 {
+        let dev_id = mk_id(10 + i);
+        let fn_id = mk_id(20 + i);
+        let mut dev = template_dev.clone();
+        dev["id"] = json!(dev_id);
+        dev["tag"]["counter"] = json!(900 + i);
+        values.push(dev);
+        let mut func = template_fn.clone();
+        func["id"] = json!(fn_id);
+        func["device"] = json!(dev_id);
+        values.push(func);
+        fns.push(fn_id);
+    }
+    let w1 = mk_id(31);
+    let w2 = mk_id(32);
+    values.push(json!({
+        "$k": "connection",
+        "id": w1,
+        "a": {"cp": [fns[0], sample_cp]},
+        "b": {"cp": [fns[1], sample_cp]},
+        "page": page,
+    }));
+    values.push(json!({
+        "$k": "connection",
+        "id": w2,
+        "a": {"cp": [fns[2], sample_cp]},
+        "b": {"cp": [fns[3], sample_cp]},
+        "page": page,
+    }));
+    let def1 = mk_id(41);
+    let def2 = mk_id(42);
+    values.push(json!({
+        "$k": "potential_def",
+        "id": def1,
+        "at": {"cp": [fns[0], sample_cp]},
+        "name": "L3",
+    }));
+    values.push(json!({
+        "$k": "potential_def",
+        "id": def2,
+        "at": {"cp": [fns[2], sample_cp]},
+        "name": "L3",
+    }));
+
+    let records: Vec<Record> = values
+        .into_iter()
+        .map(|v| Record::from_value(v).expect("valid record"))
+        .collect();
+    let s = common::session_of(project, records, lib);
+    let t = s.navigator_table(NavKind::Potentials);
+    assert_tree_contract(&t);
+    let l3_nodes: Vec<(usize, &NavNode)> = t
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n.role == NavRole::Potential && n.label == "L3")
+        .collect();
+    assert_eq!(
+        l3_nodes.len(),
+        3,
+        "sample's L3 plus two new disconnected L3 potentials in navigator"
+    );
+    let children_of = |def_id: &str| -> Vec<Vec<Uuid>> {
+        let uuid: Uuid = def_id.parse().unwrap();
+        let parent_idx = l3_nodes
+            .iter()
+            .find(|(_, n)| n.records == [uuid])
+            .expect("L3 potential node by definition ID")
+            .0;
+        t.nodes
+            .iter()
+            .filter(|n| n.parent == Some(parent_idx as u32) && n.role == NavRole::Connection)
+            .map(|n| n.records.clone())
+            .collect()
+    };
+    let c1 = children_of(&def1);
+    let c2 = children_of(&def2);
+    assert_eq!(c1, vec![vec![w1.parse::<Uuid>().unwrap()]]);
+    assert_eq!(c2, vec![vec![w2.parse::<Uuid>().unwrap()]]);
+}

@@ -84,8 +84,10 @@ pub struct BlockSpec {
 
 impl BlockSpec {
     /// The pagination parameters of a page-oriented block; `None` for an embedded block or one without a
-    /// first folio (the model's rule EW-INV-014 rules the latter out), which have no pages. A value of a
-    /// newer format falls back to the default (sub-pages, omit when empty, no break).
+    /// first folio (the model's rule EW-INV-014 rules the latter out), which have no pages. A block with
+    /// `EmptyPolicy::OmitPages` still receives one page with a quiet empty-state note so its reserved
+    /// folio stays visible, navigable and removable in Pages. A value of a newer format falls back to
+    /// the default (sub-pages, empty-state page, no break).
     pub fn of_block(id: Id<ReportBlock>, block: &ReportBlock) -> Option<BlockSpec> {
         if block.embedded.is_some() {
             return None;
@@ -103,7 +105,9 @@ impl BlockSpec {
             title: block.title.clone(),
             empty: match &block.empty {
                 EmptyPolicy::OnePage(text) => Some(text.clone()),
-                EmptyPolicy::OmitPages | EmptyPolicy::Unknown(_) => None,
+                EmptyPolicy::OmitPages | EmptyPolicy::Unknown(_) => {
+                    Some(crate::words::in_languages(&text!("list-empty")))
+                }
             },
             group_break: match block.group.as_ref().map(|g| &g.break_) {
                 Some(GroupBreak::NewPage) => Break::NewPage,
