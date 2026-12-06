@@ -103,6 +103,29 @@ In **Company standards…** choose **No company standard**: new projects start w
 unless you choose a company standard in the New project dialog. **Remove from the list** in a row's **More** also takes it out
 of the list; the folder stays on the disk.
 
+## Wire colour and size standard tables
+
+When you choose a **Colour profile** and a **Size profile** (in the **New company standard** wizard, or later in
+**Project ▸ Setup ▸ Project properties** under **Colour profile** and **Size profile**), EW builds the project's
+standard wire tables directly from those profiles so you never type the rows by hand:
+
+- **Cable colour definitions**: voltage class, function, potential type and colour name/code, with the profile's
+  standards line beneath it.
+- **Standard wire sizes**: the default cross-sections (in mm²) for **control** and **mains** circuits, with the
+  standard note below them.
+
+To print these tables automatically using the `profile_tables` report block
+([`report_block.create`](../reference/commands/report_block.create.md)):
+
+- **On the cover page**: embed a `profile_tables` report block on the cover page (`title_page`) by setting `embedded`
+  to that page and rectangle; EW draws the three formatted tables and note inside that area on the front page.
+- **On a dedicated report page**: create a page-oriented `profile_tables` report block with a `first_folio` (and no
+  `embedded`) so the colour and size rows appear on their own generated report page (or export the rows directly with
+  `ew export report --kind profile_tables`).
+
+Because the block reads the project's **Colour profile** and **Size profile**, any change to either profile updates
+the printed tables automatically.
+
 ## Text styles
 
 Every text on a drawing prints in a text style: device tags in **Device tag**, wire numbers in **Wire marker**, the

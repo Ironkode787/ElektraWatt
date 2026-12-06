@@ -98,6 +98,12 @@ answers is deleted with a line in its report.
 - FT-1784 `ew-viewmodel` (WP-S2.21): A Blanking plate row in the device browser of a valve terminal's cell, beside the valves made for a terminal; the cell's menu has Blanking plate at position.
 - FT-1793 `ew-api, ew-commands` (WP-S2.21): A valve stays undrawn when a valve terminal's positions are filled through `ew apply` without the symbols (`copies`); the command could find the symbols itself, or say so. Draw its valves in the valve terminal draws them.
 
+## M6
+
+Rows scheduled for M6 (1.0 feature complete / Alpha exit).
+
+- NF-3 `crates/*/texts, docs/book`: Alpha-exit wording overhaul across all `.ftl` strings (`en-GB`, `nl-NL`) and the user guide (`docs/book/src/`): rewrite copy for end-user engineers, removing meta/decision phrasing (such as "The customer's drawing rules decide"), developer jargon, and internal design notes in favour of direct, natural engineering prose (per [16a wording rules](../design/16a-overlays-wording.md#8-wording-and-capitalisation)).
+
 ## Later
 
 New development and polish for M3 and after, not scheduled: [backlog-later.md](backlog-later.md).

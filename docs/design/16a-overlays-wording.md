@@ -131,6 +131,11 @@ HUD; chips avoid it (§7.4).
    the label `-1A4:-#2`. The ordinal is English only.
 9. **Titles of dialogs** are the question or the task, not the subject: "Recover unsaved changes?", not "Recovery".
    Primary buttons repeat the verb ("Recover", "Export", "Discard"), never "OK" or "Yes".
+10. **Written for the end-user engineer, never the developer**: every string shown in the window and every sentence in
+    the user guide addresses the engineer drawing or reviewing a cabinet directly in clear, natural engineering prose.
+    Meta or design-decision phrasing (such as "The customer's drawing rules decide", "the model holds", "the format
+    keeps", "provisional until…", or developer commentary) is forbidden in user-facing copy and documentation; state
+    directly what the setting, control or drawing behaviour does for the user's project.
 
 ---
 

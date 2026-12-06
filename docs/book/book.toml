@@ -30,3 +30,9 @@ enable = true
 # The bundle is read offline: no "run" button that would post code to the Rust playground.
 [output.html.playground]
 runnable = false
+
+# Collapse nested reference sections (Command reference, Rule reference, CLI reference, Format reference,
+# Release notes) in the sidebar by default while keeping top-level sections expanded.
+[output.html.fold]
+enable = true
+level = 1

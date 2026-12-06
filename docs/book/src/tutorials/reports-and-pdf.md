@@ -48,6 +48,11 @@ drawn: EW generates them from the schematic, so they follow every change.
   own, its pages take the report's name ("916 Tube list"). A block with nothing to list yet makes no page: its toast
   says so and what gives it rows, such as a valve terminal for the valve-terminal configuration.
 - Report pages follow the drawing: change a device, a terminal or a cable, and its report pages change with it.
+- Wire colour and standard wire size tables can be generated automatically from the project's **Colour profile** and
+  **Size profile** with a `profile_tables` report block: embed it on the cover page (`title_page`) to print the
+  colour definitions and standard control and mains sizes on the front page, or create it with a `first_folio` via
+  [`report_block.create`](../reference/commands/report_block.create.md) to show those tables on a dedicated report
+  page (see [Wire colour and size standard tables](../how-to/start-a-project.md#wire-colour-and-size-standard-tables)).
 - **Output ▸ Export PDF…** writes the pages you choose (every page by default) into one PDF; **Output ▸ Print…**
   shows each page before it prints.
 - [A terminal strip and a cable](terminal-strip-and-cable.md) shows where the terminal diagrams and the cable list
