@@ -84,7 +84,7 @@ fn the_layout_matches_the_mockup() {
             "Terminal strips",
             "Cables",
             "Potentials",
-            "Structure identifiers"
+            "Project structure"
         ],
         "{names:?}"
     );

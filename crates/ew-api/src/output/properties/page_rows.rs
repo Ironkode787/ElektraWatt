@@ -6,13 +6,17 @@
 //!
 //! Not here: a device's rows (`device_rows.rs`); a connection's rows (`connection_rows.rs`).
 
-use ew_derive::{PageRef, Q, TbValue, TitleBlockValues, XrefTextOf};
+use ew_derive::{
+    PAGE_ASPECTS, PageRef, PageStructure, Q, ResolvedStructure, SlotSource, TbValue, TitleBlockValues,
+    XrefTextOf,
+};
 use ew_ids::{Id, Uuid};
-use ew_schema::Kind;
+use ew_rds::{Aspect, RdsSyntax};
+use ew_schema::{Kind, Slot};
 use serde_json::Value;
 
 use super::DerivedRow;
-use super::context::SheetCx;
+use super::context::{SheetCx, member_of_aspect};
 use super::sections::{Built, derived, merge};
 use super::{Provenance, RowAction, RowValue, SourceLink, device_tag_text, ml_text};
 use crate::Session;
@@ -83,6 +87,132 @@ impl Session {
             });
         }
         out.push(built);
+
+        // The page's structure slots: explicit node, explicit "none" blocking section inheritance, or
+        // inherited from its section (`SlotSource::Section`).
+        let structures: Vec<std::sync::Arc<ResolvedStructure>> = targets
+            .iter()
+            .map(|t| q.get::<PageStructure>(Id::from_uuid(*t)))
+            .collect();
+        let mut aspects: std::collections::BTreeSet<Aspect> =
+            structures.iter().flat_map(|s| s.slots.keys().copied()).collect();
+        aspects.insert(Aspect::Function);
+        aspects.insert(Aspect::Location);
+        for t in targets {
+            if let Some(p) = q.pages().get(Id::from_uuid(*t)) {
+                for a in PAGE_ASPECTS {
+                    if p.structure.slot(a).is_some() {
+                        aspects.insert(a);
+                    }
+                }
+            }
+        }
+        for aspect in aspects {
+            let member = member_of_aspect(aspect);
+            let mut per = Vec::new();
+            let mut explicit = false;
+            let mut inherited = false;
+            let mut source_section: Option<Uuid> = None;
+            for ((t, j), s) in targets.iter().zip(jsons).zip(&structures) {
+                let page = q.pages().get(Id::from_uuid(*t));
+                let section = page
+                    .as_ref()
+                    .and_then(|p| p.folio.section)
+                    .and_then(|sid| q.sections().get(sid));
+                let raw = page.as_ref().and_then(|p| p.structure.slot(aspect));
+                let sec_has_slot = section
+                    .as_ref()
+                    .and_then(|sec| sec.structure.slot(aspect))
+                    .is_some_and(|sl| matches!(sl, Slot::Node(_)));
+                let sec_label = section
+                    .as_ref()
+                    .map(|sec| {
+                        let title = crate::output::view::neutral(&sec.title);
+                        if title.trim().is_empty() {
+                            sec.number.to_string()
+                        } else {
+                            format!("{} - {title}", sec.number)
+                        }
+                    })
+                    .unwrap_or_default();
+                if matches!(raw, Some(Slot::None)) {
+                    explicit = true;
+                    let provenance = if sec_has_slot {
+                        Provenance::Overridden {
+                            note: text!("via-section-structure", sec_label),
+                        }
+                    } else {
+                        Provenance::Authored
+                    };
+                    per.push((Some(Value::String("none".to_owned())), provenance));
+                    continue;
+                }
+                let Some(slot) = s.slots.get(&aspect) else {
+                    per.push((None, Provenance::Authored));
+                    continue;
+                };
+                match slot.source {
+                    SlotSource::Section => {
+                        inherited = true;
+                        source_section = section.as_ref().map(|sec| sec.id.as_uuid());
+                        let text = s.render_aspect(aspect, &RdsSyntax::default());
+                        per.push((
+                            Some(Value::String(text)),
+                            Provenance::Inherited {
+                                from: text!("via-section-structure", sec_label),
+                            },
+                        ));
+                    }
+                    _ => {
+                        explicit = true;
+                        let json = j
+                            .get("structure")
+                            .and_then(|st| st.get(member))
+                            .cloned()
+                            .unwrap_or_else(|| Value::String(slot.node.as_uuid().to_string()));
+                        let provenance = if sec_has_slot {
+                            Provenance::Overridden {
+                                note: text!("via-section-structure", sec_label),
+                            }
+                        } else {
+                            Provenance::Authored
+                        };
+                        per.push((Some(json), provenance));
+                    }
+                }
+            }
+            let (value, provenance) = merge(cx, &FieldType::Slot, per);
+            let mut actions = vec![RowAction::Edit];
+            if inherited {
+                actions.push(RowAction::Override);
+            }
+            if explicit {
+                actions.push(RowAction::Reset);
+            }
+            let path = format!("structure.{member}");
+            let mut row = derived(DerivedRow {
+                kind: "page",
+                name: &path,
+                partner: Some((&path, editable(&path), false)),
+                category: Category::Structure,
+                ty: FieldType::Slot,
+                value,
+                provenance,
+                actions,
+            });
+            // Keep the stored row key (`page/structure.<aspect>`) so existing callers and `props.set` align.
+            row.row.key = format!("page/{path}");
+            if matches!(row.row.provenance, Provenance::Inherited { .. })
+                && targets.len() == 1
+                && let Some(sec_id) = source_section
+            {
+                row.row.source = Some(SourceLink::Record {
+                    id: sec_id,
+                    row: format!("section/{path}"),
+                });
+            }
+            out.push(row);
+        }
         out
     }
 

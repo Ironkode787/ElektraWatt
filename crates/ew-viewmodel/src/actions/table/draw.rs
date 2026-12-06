@@ -98,25 +98,109 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_strip_new(p),
         ),
     )),
-    // The structure node and the external reference, one previewed command each.
-    with_params(
-        "kind?:enum(@STRUCTURE_KINDS), designation?:text, parent?:text",
+    // Project Structure pane (split button in Project bar), node creation, and unified structure actions.
+    keeps_banner(with_params(
+        "on?:bool",
         placed(
             place(Group::Project, 2, CommandSize::Small, Some(key!("bar-structure"))),
             "sitemap",
-            with_aliases(
-                &[("parent", ParamForm::Whole)],
-                act(
-                    "structure.new",
-                    Command,
-                    Menu::Project,
-                    &[],
-                    writable,
-                    None,
-                    |s, p| s.act_structure_new(p),
-                ),
+            act(
+                "structure.show",
+                View,
+                Menu::Project,
+                &[],
+                has_pages,
+                None,
+                |s, p| s.act_structure_show(p),
             ),
         ),
+    )),
+    with_params(
+        "kind?:enum(@STRUCTURE_KINDS), designation?:text, parent?:text, description?:text",
+        with_aliases(
+            &[("parent", ParamForm::Whole)],
+            act(
+                "structure.new",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                grp(Group::Project),
+                |s, p| s.act_structure_new(p),
+            ),
+        ),
+    ),
+    keeps_banner(with_params(
+        "on?:bool",
+        hidden(act(
+            "structure.more_aspects",
+            View,
+            Menu::Project,
+            &[],
+            has_pages,
+            None,
+            |s, p| s.act_structure_more_aspects(p),
+        )),
+    )),
+    with_params(
+        "target_kind:text, target_id?:text, target_ids?:text, aspect:text, node?:text",
+        hidden(act(
+            "structure.assign",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.act_structure_assign(p),
+        )),
+    ),
+    with_params(
+        "node:text, parent?:text, order?:uint",
+        hidden(act(
+            "structure.move_node",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.act_structure_move_node(p),
+        )),
+    ),
+    with_params(
+        "from:text, into?:text",
+        hidden(act(
+            "structure.merge",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.act_structure_merge(p),
+        )),
+    ),
+    with_params(
+        "node:text, resolution?:text, target?:text, delete_children?:bool",
+        hidden(act(
+            "structure.delete",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.act_structure_delete(p),
+        )),
+    ),
+    with_params(
+        "space:text, location?:text",
+        hidden(act(
+            "structure.move_layout",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.act_structure_move_layout(p),
+        )),
     ),
     with_params(
         "location?:text, device?:text, connection?:text, project?:text",

@@ -16,6 +16,7 @@ use std::str::FromStr;
 
 use ew_ids::{Id, Uuid};
 use ew_mltext::Ident;
+use ew_rds::Aspect;
 use ew_units::{Dec3, Pt2, Rect};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
@@ -921,6 +922,55 @@ impl StructureAssignment {
     /// Whether every slot inherits and nothing unknown is held (the default, omitted on write).
     pub fn is_empty(&self) -> bool {
         *self == StructureAssignment::default()
+    }
+
+    /// Returns the slot for `aspect`, or `None` for `Aspect::Product`.
+    pub fn slot(&self, aspect: Aspect) -> Option<&Slot> {
+        match aspect {
+            Aspect::FunctionalAssignment => self.functional_assignment.as_ref(),
+            Aspect::Function => self.function.as_ref(),
+            Aspect::InstallationSite => self.installation_site.as_ref(),
+            Aspect::Location => self.location.as_ref(),
+            Aspect::DocumentKind => self.document_kind.as_ref(),
+            Aspect::UserDefined => self.user_defined.as_ref(),
+            Aspect::Type => self.type_.as_ref(),
+            Aspect::Product => None,
+        }
+    }
+
+    /// Returns a mutable reference to the slot option for `aspect`, or `None` for `Aspect::Product`.
+    pub fn slot_mut(&mut self, aspect: Aspect) -> Option<&mut Option<Slot>> {
+        match aspect {
+            Aspect::FunctionalAssignment => Some(&mut self.functional_assignment),
+            Aspect::Function => Some(&mut self.function),
+            Aspect::InstallationSite => Some(&mut self.installation_site),
+            Aspect::Location => Some(&mut self.location),
+            Aspect::DocumentKind => Some(&mut self.document_kind),
+            Aspect::UserDefined => Some(&mut self.user_defined),
+            Aspect::Type => Some(&mut self.type_),
+            Aspect::Product => None,
+        }
+    }
+
+    /// The seven slots with their aspects and JSON field names, in canonical aspect order.
+    pub fn slots(&self) -> [(Aspect, &'static str, Option<&Slot>); 7] {
+        [
+            (
+                Aspect::FunctionalAssignment,
+                "functional_assignment",
+                self.functional_assignment.as_ref(),
+            ),
+            (Aspect::Function, "function", self.function.as_ref()),
+            (
+                Aspect::InstallationSite,
+                "installation_site",
+                self.installation_site.as_ref(),
+            ),
+            (Aspect::Location, "location", self.location.as_ref()),
+            (Aspect::DocumentKind, "document_kind", self.document_kind.as_ref()),
+            (Aspect::UserDefined, "user_defined", self.user_defined.as_ref()),
+            (Aspect::Type, "type", self.type_.as_ref()),
+        ]
     }
 }
 

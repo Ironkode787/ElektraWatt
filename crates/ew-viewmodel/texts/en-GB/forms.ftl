@@ -221,3 +221,21 @@ form-list-caption = Caption
 form-list-legend = Legend
 form-hint-report-block-columns-caption = The line above the table on every page of the list, such as "Terminal list X1"; empty for none.
 form-hint-report-block-columns-legend = The line under the table on every page of the list, such as "BN = brown, BU = blue"; empty for none.
+
+form-structure-function = Function (=)
+form-structure-location = Location (+)
+form-description = Description
+choice-structure-none = (None)
+choice-structure-inherit = Inherit from section ({ $p0 })
+choice-structure-explicit-none = None (override section)
+field-structure-merge-from = Merge node
+field-structure-merge-into = Into node
+field-structure-delete-node = Node
+field-structure-delete-resolution = Action
+field-structure-delete-target = Reassign to
+field-structure-delete-children = Delete child nodes too
+choice-structure-delete-fail-if-used = Delete unused node
+choice-structure-delete-reassign-to = Move references and children to another node
+choice-structure-delete-clear-references = Unassign references
+field-structure-layout-space = Panel layout
+field-structure-layout-location = Location (+)

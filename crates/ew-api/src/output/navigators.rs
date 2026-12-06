@@ -253,6 +253,8 @@ pub enum NavRole {
     Ip,
     /// A structure node.
     StructureNode,
+    /// A panel layout space attached to a location node.
+    LayoutSpace,
     /// A manufacturer group.
     Manufacturer,
     /// A part (BOM row).
@@ -306,6 +308,7 @@ impl NavRole {
             NavRole::Name => "name",
             NavRole::Ip => "ip",
             NavRole::StructureNode => "structure_node",
+            NavRole::LayoutSpace => "layout_space",
             NavRole::Manufacturer => "manufacturer",
             NavRole::Part => "part",
             NavRole::ReportBlock => "report_block",
@@ -677,6 +680,19 @@ impl Session {
         self.texts_of(kind, false)
     }
 
+    /// The Project structure navigator table with optional secondary IEC 81346 aspects shown even when empty.
+    pub fn structure_navigator_texts(&self, show_all_aspects: bool) -> NavTable<crate::Text> {
+        let rev = self.world().rev.0;
+        let mut b = Builder {
+            nodes: Vec::new(),
+            keys: BTreeSet::new(),
+            point: false,
+        };
+        let q = self.query();
+        structure_table(&q, &mut b, show_all_aspects);
+        b.finish(NavKind::Structure, rev)
+    }
+
     /// The table of `kind` in texts, a measured number written with a point when `point` ([`Builder::point`]).
     fn texts_of(&self, kind: NavKind, point: bool) -> NavTable<crate::Text> {
         let rev = self.world().rev.0;
@@ -699,7 +715,7 @@ impl Session {
             NavKind::Media => media_table(&q, &mut b),
             NavKind::Potentials => potentials_table(&q, &mut b),
             NavKind::Ips => ips_table(&q, &mut b),
-            NavKind::Structure => structure_table(&q, &mut b),
+            NavKind::Structure => structure_table(&q, &mut b, false),
             NavKind::Parts => parts_table(&q, &mut b),
             NavKind::Blocks => blocks_table(&q, &mut b),
             NavKind::Unplaced => unplaced_table(&q, &mut b),

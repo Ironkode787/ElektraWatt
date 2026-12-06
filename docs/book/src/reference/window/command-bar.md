@@ -12,6 +12,10 @@ dialog of its own opens that dialog's section.
 Shows the project's own rows in Properties: the document title, the drawing number, the parties and the settings the
 title blocks print. See [Properties](panels.md#properties).
 
+### Project structure
+
+Opens the Project structure navigator; its split menu offers **New Function (=)…**, **New Location (+)…**, **Structure node…**, and **New section…**. See [Structure identifiers](panels.md#structure-identifiers).
+
 ### Structure node…
 
 Makes a structure node: a function (`=`), a location (`+`, a cabinet such as `+CAB1`) or a product (`-`). Devices and

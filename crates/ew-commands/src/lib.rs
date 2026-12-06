@@ -46,6 +46,7 @@
 //!         folio_range: (100, 199),
 //!         title: MlText::neutral("Wiring Definition"),
 //!         divider: false,
+//!         structure: Default::default(),
 //!     })
 //!     .unwrap();
 //! let section_id = section.outcome.primary.unwrap().1.cast();

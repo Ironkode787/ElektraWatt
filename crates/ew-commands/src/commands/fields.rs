@@ -112,8 +112,12 @@ pub const SETTABLE: &[(KindName, &[&str])] = &[
             "gland",
             "state",
             "structure",
-            // The location alone, its other aspects kept (many devices given a cabinet at once).
+            "structure.functional_assignment",
+            "structure.function",
+            "structure.installation_site",
             "structure.location",
+            "structure.user_defined",
+            "structure.type",
             "strip.label_mode",
             "strip.designation_scheme",
             "strip.accessories",
@@ -169,6 +173,13 @@ pub const SETTABLE: &[(KindName, &[&str])] = &[
             "title",
             "description_override",
             "structure",
+            "structure.functional_assignment",
+            "structure.function",
+            "structure.installation_site",
+            "structure.location",
+            "structure.document_kind",
+            "structure.user_defined",
+            "structure.type",
             "form",
             "scale",
             "grid",
@@ -211,7 +222,22 @@ pub const SETTABLE: &[(KindName, &[&str])] = &[
         KindName::StructureNode,
         &["code", "aliases", "description", "order"],
     ),
-    (KindName::Section, &["title", "divider", "folio_range"]),
+    (
+        KindName::Section,
+        &[
+            "title",
+            "divider",
+            "folio_range",
+            "structure",
+            "structure.functional_assignment",
+            "structure.function",
+            "structure.installation_site",
+            "structure.location",
+            "structure.document_kind",
+            "structure.user_defined",
+            "structure.type",
+        ],
+    ),
     (
         KindName::Project,
         &[
@@ -519,11 +545,21 @@ impl SetFields {
         value: &Value,
     ) -> Result<(), CmdError> {
         match self.kind {
-            KindName::Device => set_one::<Device>(tx, t, path, value)?,
+            KindName::Device => {
+                set_one::<Device>(tx, t, path, value)?;
+                if path == "structure" || path.starts_with("structure.") {
+                    let d = tx.require::<Device>(t.cast())?;
+                    check_structure_fields(tx, &d.structure)?;
+                }
+            }
             KindName::Function => set_function(tx, t, path, value)?,
             KindName::Page => {
                 let grid = tx.require::<Page>(t.cast())?.grid;
                 set_one::<Page>(tx, t, path, value)?;
+                if path == "structure" || path.starts_with("structure.") {
+                    let p = tx.require::<Page>(t.cast())?;
+                    check_structure_fields(tx, &p.structure)?;
+                }
                 if path == "scale" {
                     refuse_bad_scale(tx, t)?;
                 }
@@ -563,9 +599,24 @@ impl SetFields {
                 }
             }
             KindName::PotentialDef => set_one::<PotentialDef>(tx, t, path, value)?,
-            KindName::StructureNode => set_one::<StructureNode>(tx, t, path, value)?,
+            KindName::StructureNode => {
+                set_one::<StructureNode>(tx, t, path, value)?;
+                if path == "code" {
+                    let n = tx.require::<StructureNode>(t.cast())?;
+                    let clash = tx.iter::<StructureNode>().iter().any(|o| {
+                        o.id != n.id && o.aspect == n.aspect && o.parent == n.parent && o.code == n.code
+                    });
+                    if clash {
+                        return tx.reject(text!("refusal-structure-code-used", n.code.as_str()));
+                    }
+                }
+            }
             KindName::Section => {
                 set_one::<Section>(tx, t, path, value)?;
+                if path == "structure" || path.starts_with("structure.") {
+                    let s = tx.require::<Section>(t.cast())?;
+                    check_structure_fields(tx, &s.structure)?;
+                }
                 // A divider onto a folio a page or a page-oriented report block of the
                 // section holds is refused, as `page.create` and `report_block.create` keep the divider's free.
                 if path == "divider" || path == "folio_range" {
@@ -647,6 +698,18 @@ impl SetFields {
         }
         Ok(())
     }
+}
+
+/// Validates `StructureAssignment` edits in `fields.set` at `/value`.
+fn check_structure_fields(tx: &TxBuilder<'_>, a: &ew_schema::StructureAssignment) -> Result<(), CmdError> {
+    crate::commands::structure_box::check_structure_assignment(tx, SetFields::NAME, "", a).map_err(
+        |e| match e {
+            CmdError::InvalidParams { text, .. } => {
+                CmdError::invalid_params(SetFields::NAME, "/value", *text)
+            }
+            other => other,
+        },
+    )
 }
 
 /// The field set on a function: an interruption point's and a bus port's members only on such a function, a bus port

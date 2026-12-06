@@ -124,6 +124,7 @@ fn create_page_makes_its_section_in_the_same_step() {
         folio_range: (700, 799),
         title: ew_mltext::MlText::neutral("Graphic"),
         divider: false,
+        structure: Default::default(),
     };
     let mut cmd = CreatePage::at(None, 700);
     cmd.new_section = Some(made.clone());
@@ -748,6 +749,7 @@ fn section_cmd(number: u16, from: u32, to: u32) -> CreateSection {
         folio_range: (from, to),
         title: ew_mltext::MlText::neutral("Terminals"),
         divider: true,
+        structure: Default::default(),
     }
 }
 
@@ -1147,4 +1149,165 @@ fn report_block_create_refuses_a_form_copy_that_does_not_fit() {
     let hash = ew_format::library_copy_hash(&parsed).unwrap();
     other["sha256"] = serde_json::json!(ew_schema::Sha256(hash).to_string());
     assert!(reason(e.execute(&with_copy(960, form, &other))).contains("update from library"));
+}
+
+#[test]
+fn structure_move_merge_delete_and_fields_set() {
+    use ew_commands::commands::{
+        DeleteNodeMode, DeleteStructureNode, KindName, MergeStructureNodes, MoveStructureNode, SetFields,
+    };
+
+    let mut e = engine(mini_model());
+    let fn_a: Id<StructureNode> = typed(
+        e.execute(&node(Aspect::Function, "A", None))
+            .unwrap()
+            .outcome
+            .primary
+            .unwrap(),
+    );
+    let fn_b: Id<StructureNode> = typed(
+        e.execute(&node(Aspect::Function, "B", None))
+            .unwrap()
+            .outcome
+            .primary
+            .unwrap(),
+    );
+    let fn_sub: Id<StructureNode> = typed(
+        e.execute(&node(Aspect::Function, "S1", Some(fn_a)))
+            .unwrap()
+            .outcome
+            .primary
+            .unwrap(),
+    );
+
+    // Move refuses cross-aspect and cycle.
+    assert!(
+        reason(e.execute(&MoveStructureNode {
+            node: fn_sub,
+            parent: Some(LOC),
+            order: None,
+        }))
+        .contains("another aspect")
+    );
+    assert!(
+        reason(e.preview(&MoveStructureNode {
+            node: fn_a,
+            parent: Some(fn_sub),
+            order: None,
+        }))
+        .contains("descendants")
+    );
+
+    // Move reparents fn_sub under fn_b.
+    e.execute(&MoveStructureNode {
+        node: fn_sub,
+        parent: Some(fn_b),
+        order: Some(0),
+    })
+    .unwrap();
+    assert_eq!(
+        e.model().table::<StructureNode>().get(&fn_sub).unwrap().parent,
+        Some(fn_b)
+    );
+
+    // Set Section.structure.function via fields.set and reject wrong aspect.
+    e.execute(&SetFields {
+        kind: KindName::Section,
+        targets: vec![SEC1.cast()],
+        path: "structure.function".into(),
+        value: serde_json::json!(fn_a.to_string()),
+        copies: vec![],
+    })
+    .unwrap();
+    assert!(
+        e.execute(&SetFields {
+            kind: KindName::Section,
+            targets: vec![SEC1.cast()],
+            path: "structure.function".into(),
+            value: serde_json::json!(LOC.to_string()),
+            copies: vec![],
+        })
+        .is_err()
+    );
+
+    // Merge fn_a into fn_b (rewires SEC1 from fn_a -> fn_b and deletes fn_a).
+    let merge = MergeStructureNodes {
+        from: fn_a,
+        into: fn_b,
+        keep_alias: true,
+    };
+    let preview = e.preview(&merge).unwrap();
+    e.commit(preview).unwrap();
+    assert!(e.model().table::<StructureNode>().get(&fn_a).is_none());
+    assert_eq!(
+        e.model()
+            .table::<Section>()
+            .get(&SEC1)
+            .unwrap()
+            .structure
+            .function,
+        Some(ew_schema::Slot::Node(fn_b))
+    );
+    assert!(
+        e.model()
+            .table::<StructureNode>()
+            .get(&fn_b)
+            .unwrap()
+            .aliases
+            .iter()
+            .any(|a| a.as_str() == "A")
+    );
+
+    // Delete fn_b fails with FailIfUsed because it has fn_sub and SEC1.
+    assert!(
+        reason(e.execute(&DeleteStructureNode {
+            node: fn_b,
+            mode: DeleteNodeMode::FailIfUsed,
+        }))
+        .contains("in use")
+    );
+
+    // ClearReferences { delete_children: true } removes fn_b and fn_sub and clears SEC1.structure.function.
+    let del = DeleteStructureNode {
+        node: fn_b,
+        mode: DeleteNodeMode::ClearReferences {
+            delete_children: true,
+        },
+    };
+    let preview = e.preview(&del).unwrap();
+    e.commit(preview).unwrap();
+    assert!(e.model().table::<StructureNode>().get(&fn_b).is_none());
+    assert!(e.model().table::<StructureNode>().get(&fn_sub).is_none());
+    assert_eq!(
+        e.model()
+            .table::<Section>()
+            .get(&SEC1)
+            .unwrap()
+            .structure
+            .function,
+        None
+    );
+
+    // Deleting a location with a LayoutSpace via ClearReferences is refused.
+    let loc_cab: Id<StructureNode> = typed(
+        e.execute(&node(Aspect::Location, "CAB_DEL", None))
+            .unwrap()
+            .outcome
+            .primary
+            .unwrap(),
+    );
+    e.execute(&ew_commands::commands::CreateLayoutSpace {
+        location: loc_cab,
+        name: None,
+    })
+    .unwrap();
+    assert!(
+        reason(e.preview(&DeleteStructureNode {
+            node: loc_cab,
+            mode: DeleteNodeMode::ClearReferences {
+                delete_children: false,
+            },
+        }))
+        .contains("panel layout")
+    );
 }

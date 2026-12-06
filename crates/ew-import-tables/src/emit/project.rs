@@ -230,6 +230,7 @@ pub(crate) fn emit_sections(cx: &mut Cx<'_>, table: Option<&Table>) {
             title,
             divider,
             source_ref: Some(source_ref("sections", row.key())),
+            structure: Default::default(),
             extra: Default::default(),
         }));
     }

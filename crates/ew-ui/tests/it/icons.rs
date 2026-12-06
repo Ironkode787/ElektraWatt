@@ -158,8 +158,8 @@ fn no_icon_key_serves_two_concepts() {
     const SHARED: &[(&str, &[&str])] = &[
         // The Interruption points navigator and the tool that places one.
         ("ew-interruption-point", &["pane ips", "tool.ip"]),
-        // The Structure identifiers navigator and the command that adds one.
-        ("sitemap", &["pane structure", "structure.new"]),
+        // The Project structure navigator and the command that opens it.
+        ("sitemap", &["pane structure", "structure.show"]),
         // The Terminal strips navigator and the command that places a terminal.
         ("ew-terminal-strip", &["pane strips", "tool.place_terminal"]),
         // The Cables navigator and the command that makes the selected wires a cable.

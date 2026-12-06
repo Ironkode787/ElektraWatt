@@ -464,7 +464,7 @@ impl Session {
                         explicit = true;
                         Provenance::Authored
                     }
-                    SlotSource::MainRepPage => {
+                    SlotSource::MainRepPage | SlotSource::Section => {
                         inherited = true;
                         let folio = (*q.get::<MainRep>(*d))
                             .and_then(|r| q.reps().get(r))

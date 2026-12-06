@@ -25,7 +25,7 @@ use crate::revision::LabelFormat;
 use crate::set::Set;
 use crate::text_style::TextStyleSpec;
 use crate::track::{invalid, malformed, open_enum};
-use crate::value::{AnyId, Date, PartRef, Quantity, Sha256, SourceRef};
+use crate::value::{AnyId, Date, PartRef, Quantity, Sha256, SourceRef, StructureAssignment};
 
 // ---------------------------------------------------------------------------------------------------------
 // Project
@@ -1275,6 +1275,9 @@ pub struct Section {
     /// Import provenance.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_ref: Option<SourceRef>,
+    /// Default structure assignment inherited by pages in this section.
+    #[serde(default, skip_serializing_if = "StructureAssignment::is_empty")]
+    pub structure: StructureAssignment,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

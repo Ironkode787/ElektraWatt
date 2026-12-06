@@ -6,19 +6,21 @@
 
 use ew_drafting::consts::SUPPLY_GROUP_REACH;
 use ew_ids::Id;
-use ew_mltext::{Ident, MlText};
+use ew_mltext::{Ident, MlText, natural_key};
+use ew_model::{AnyKey, Model, ModelError};
 use ew_rds::Aspect;
 use ew_schema::{
-    ContinuationPolicy, EmbedSpec, EmptyPolicy, ExternalRef, Extra, FormDef, Function, FunctionKind,
-    GroupSpec, Kind, LibCopy, LibDocument, ManualSelection, Open, Page, PageType, ReportBlock, ReportColumn,
-    ReportKind, ReportSource, Representation, Section, Set, SortKey, StructureNode,
+    ContinuationPolicy, Device, EmbedSpec, EmptyPolicy, ExternalRef, Extra, FormDef, Function, FunctionKind,
+    GroupSpec, Kind, LayoutSpace, LibCopy, LibDocument, ManualSelection, Open, Page, PageType, ReportBlock,
+    ReportColumn, ReportKind, ReportSource, Representation, Section, Set, Slot, SortKey, StructureAssignment,
+    StructureBox, StructureNode,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::command::{Command, Outcome};
 use crate::error::CmdError;
-use crate::meta::CommandMeta;
+use crate::meta::{CommandMeta, Cost};
 use crate::proxy::{AspectS, IdentS, MlTextS, UuidS};
 use crate::tx::TxBuilder;
 
@@ -76,6 +78,13 @@ impl Command for CreateStructureNode {
         if clash {
             return tx.reject(text!("refusal-structure-code-used", self.code.as_str()));
         }
+        let next_order = tx
+            .iter::<StructureNode>()
+            .iter()
+            .filter(|n| n.aspect == aspect && n.parent == self.parent)
+            .filter_map(|n| n.order.checked_add(1))
+            .max()
+            .unwrap_or(0);
         let id: Id<StructureNode> = tx.mint();
         tx.insert(StructureNode {
             id,
@@ -85,12 +94,464 @@ impl Command for CreateStructureNode {
             aliases: Set::from(self.aliases.clone()),
             parent: self.parent,
             description: self.description.clone(),
-            order: 0,
+            order: next_order,
             source_ref: None,
             extra: Extra::new(),
         })?;
         Ok(Outcome::primary((Kind::StructureNode, id.cast())))
     }
+}
+
+/// `structure.move_node`: reparents or reorders a structure node within its aspect tree.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MoveStructureNode {
+    /// The structure node to move.
+    #[schemars(with = "UuidS")]
+    pub node: Id<StructureNode>,
+    /// The new parent of the same aspect (`null` for top level).
+    #[serde(default)]
+    #[schemars(with = "Option<UuidS>")]
+    pub parent: Option<Id<StructureNode>>,
+    /// New 0-based position among the target parent's children (defaults to appending at the end).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<u32>,
+}
+
+impl Command for MoveStructureNode {
+    const NAME: &'static str = "structure.move_node";
+
+    fn meta() -> CommandMeta {
+        CommandMeta::edit(Self::NAME)
+    }
+
+    fn cost(&self, model: &Model) -> Cost {
+        match model.delete_plan(&(Kind::StructureNode, self.node.cast())) {
+            Err(ModelError::Referenced { .. }) => Cost::Bulk,
+            _ => Cost::Interactive,
+        }
+    }
+
+    fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        let node = tx.require::<StructureNode>(self.node)?;
+        if let Some(parent_id) = self.parent {
+            let parent = tx.require::<StructureNode>(parent_id)?;
+            if parent.aspect != node.aspect {
+                return tx.reject(text!("refusal-structure-move-aspect"));
+            }
+            let mut cur = Some(parent_id);
+            let mut steps = 0usize;
+            let limit = tx.iter::<StructureNode>().len() + 1;
+            while let Some(id) = cur {
+                if id == self.node {
+                    return tx.reject(text!("refusal-structure-move-cycle"));
+                }
+                steps += 1;
+                if steps > limit {
+                    break;
+                }
+                cur = tx.get::<StructureNode>(id).and_then(|n| n.parent);
+            }
+        }
+        let clash = tx.iter::<StructureNode>().iter().any(|n| {
+            n.id != self.node && n.aspect == node.aspect && n.parent == self.parent && n.code == node.code
+        });
+        if clash {
+            return tx.reject(text!("refusal-structure-code-used", node.code.as_str()));
+        }
+        let mut siblings: Vec<_> = tx
+            .iter::<StructureNode>()
+            .into_iter()
+            .filter(|n| n.id != self.node && n.aspect == node.aspect && n.parent == self.parent)
+            .collect();
+        siblings.sort_by(|a, b| {
+            a.order
+                .cmp(&b.order)
+                .then_with(|| natural_key(a.code.as_str()).cmp(&natural_key(b.code.as_str())))
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        let insert_at = self
+            .order
+            .map_or(siblings.len(), |o| (o as usize).min(siblings.len()));
+        let mut ordered_ids: Vec<Id<StructureNode>> = siblings.into_iter().map(|n| n.id).collect();
+        ordered_ids.insert(insert_at, self.node);
+        for (idx, id) in ordered_ids.into_iter().enumerate() {
+            let new_order = u32::try_from(idx).unwrap_or(u32::MAX);
+            if id == self.node {
+                let target_parent = self.parent;
+                tx.update::<StructureNode>(id, |n| {
+                    n.parent = target_parent;
+                    n.order = new_order;
+                })?;
+            } else if tx.get::<StructureNode>(id).is_some_and(|n| n.order != new_order) {
+                tx.update::<StructureNode>(id, |n| n.order = new_order)?;
+            }
+        }
+        Ok(Outcome::primary((Kind::StructureNode, self.node.cast())))
+    }
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// `structure.merge_nodes` (FR-PRJ-018): merges `from` into `into` within the same aspect, rewiring all
+/// children, sections, pages, devices, structure boxes, external references and any layout space, then deletes `from`.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MergeStructureNodes {
+    /// The node to merge away (deleted).
+    #[schemars(with = "UuidS")]
+    pub from: Id<StructureNode>,
+    /// The surviving node of the same aspect.
+    #[schemars(with = "UuidS")]
+    pub into: Id<StructureNode>,
+    /// Preserve `from.code` (and its aliases) in `into.aliases` (default `true`).
+    #[serde(default = "default_true")]
+    pub keep_alias: bool,
+}
+
+impl Command for MergeStructureNodes {
+    const NAME: &'static str = "structure.merge_nodes";
+
+    fn meta() -> CommandMeta {
+        CommandMeta::edit(Self::NAME).bulk()
+    }
+
+    fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        let into = rewire_structure_node(tx, self.from, self.into, self.keep_alias)?;
+        tx.delete((Kind::StructureNode, self.from.cast()))?;
+        Ok(Outcome::primary((Kind::StructureNode, into.cast())))
+    }
+}
+
+/// How [`DeleteStructureNode`] handles a node that has children or references.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DeleteNodeMode {
+    /// Refuse if the node has children or any reference.
+    #[default]
+    FailIfUsed,
+    /// Reassign all children and references to another node of the same aspect.
+    ReassignTo(#[schemars(with = "UuidS")] Id<StructureNode>),
+    /// Clear all references (optionally deleting descendant nodes).
+    ClearReferences {
+        /// Delete descendant nodes as well; otherwise reparent direct children to this node's parent.
+        #[serde(default)]
+        delete_children: bool,
+    },
+}
+
+/// `structure.delete_node`: safely deletes a structure node, optionally reassigning or clearing references.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeleteStructureNode {
+    /// The structure node to delete.
+    #[schemars(with = "UuidS")]
+    pub node: Id<StructureNode>,
+    /// How to handle children and references.
+    #[serde(default)]
+    pub mode: DeleteNodeMode,
+}
+
+impl Command for DeleteStructureNode {
+    const NAME: &'static str = "structure.delete_node";
+
+    fn meta() -> CommandMeta {
+        CommandMeta::edit(Self::NAME)
+    }
+
+    fn cost(&self, model: &Model) -> Cost {
+        match self.mode {
+            DeleteNodeMode::FailIfUsed => Cost::Interactive,
+            DeleteNodeMode::ReassignTo(_) | DeleteNodeMode::ClearReferences { .. } => {
+                match model.delete_plan(&(Kind::StructureNode, self.node.cast())) {
+                    Err(ModelError::Referenced { .. }) => Cost::Bulk,
+                    _ => Cost::Interactive,
+                }
+            }
+        }
+    }
+
+    fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        let node = tx.require::<StructureNode>(self.node)?;
+        match self.mode {
+            DeleteNodeMode::FailIfUsed => {
+                if node_is_used(tx, self.node) {
+                    return tx.reject(text!("refusal-structure-delete-used", node.code.as_str()));
+                }
+                tx.delete((Kind::StructureNode, self.node.cast()))?;
+            }
+            DeleteNodeMode::ReassignTo(target) => {
+                rewire_structure_node(tx, self.node, target, false)?;
+                tx.delete((Kind::StructureNode, self.node.cast()))?;
+            }
+            DeleteNodeMode::ClearReferences { delete_children } => {
+                let mut to_delete = Vec::new();
+                if delete_children {
+                    collect_subtree_bottom_up(tx, self.node, &mut to_delete);
+                } else {
+                    let children: Vec<_> = tx
+                        .iter::<StructureNode>()
+                        .into_iter()
+                        .filter(|n| n.parent == Some(self.node))
+                        .collect();
+                    let siblings: Vec<_> = tx
+                        .iter::<StructureNode>()
+                        .into_iter()
+                        .filter(|n| n.id != self.node && n.aspect == node.aspect && n.parent == node.parent)
+                        .collect();
+                    for child in &children {
+                        if siblings.iter().any(|s| s.code == child.code) {
+                            return tx
+                                .reject(text!("refusal-structure-merge-child-clash", child.code.as_str()));
+                        }
+                    }
+                    for child in children {
+                        let new_parent = node.parent;
+                        tx.update::<StructureNode>(child.id, |c| c.parent = new_parent)?;
+                    }
+                    to_delete.push(self.node);
+                }
+                let deleted_set: std::collections::BTreeSet<Id<StructureNode>> =
+                    to_delete.iter().copied().collect();
+                for space in tx.iter::<LayoutSpace>() {
+                    if deleted_set.contains(&space.location) {
+                        let loc_code = tx
+                            .get::<StructureNode>(space.location)
+                            .map_or_else(|| node.code.as_str().to_owned(), |n| n.code.as_str().to_owned());
+                        return tx.reject(text!("refusal-structure-delete-has-layout", loc_code));
+                    }
+                }
+                clear_slot_refs(tx, &deleted_set)?;
+                let keys: Vec<AnyKey> = to_delete
+                    .into_iter()
+                    .map(|id| (Kind::StructureNode, id.cast()))
+                    .collect();
+                tx.delete_many(&keys)?;
+            }
+        }
+        Ok(Outcome::default())
+    }
+}
+
+fn node_is_used(tx: &TxBuilder<'_>, id: Id<StructureNode>) -> bool {
+    let slot_has = |a: &StructureAssignment| {
+        a.slots()
+            .iter()
+            .any(|(_, _, s)| matches!(s, Some(Slot::Node(n)) if *n == id))
+    };
+    tx.iter::<StructureNode>().iter().any(|n| n.parent == Some(id))
+        || tx.iter::<Section>().iter().any(|s| slot_has(&s.structure))
+        || tx.iter::<Page>().iter().any(|p| slot_has(&p.structure))
+        || tx.iter::<Device>().iter().any(|d| slot_has(&d.structure))
+        || tx.iter::<StructureBox>().iter().any(|b| slot_has(&b.assigns))
+        || tx.iter::<ExternalRef>().iter().any(|e| e.location == Some(id))
+        || tx.iter::<LayoutSpace>().iter().any(|l| l.location == id)
+}
+
+fn collect_subtree_bottom_up(tx: &TxBuilder<'_>, root: Id<StructureNode>, out: &mut Vec<Id<StructureNode>>) {
+    let children: Vec<Id<StructureNode>> = tx
+        .iter::<StructureNode>()
+        .into_iter()
+        .filter(|n| n.parent == Some(root))
+        .map(|n| n.id)
+        .collect();
+    for child in children {
+        if child != root && !out.contains(&child) {
+            collect_subtree_bottom_up(tx, child, out);
+        }
+    }
+    if !out.contains(&root) {
+        out.push(root);
+    }
+}
+
+fn replace_slots(
+    a: &mut StructureAssignment,
+    from: Id<StructureNode>,
+    to: Option<Id<StructureNode>>,
+) -> bool {
+    let mut changed = false;
+    for slot in [
+        &mut a.functional_assignment,
+        &mut a.function,
+        &mut a.installation_site,
+        &mut a.location,
+        &mut a.document_kind,
+        &mut a.user_defined,
+        &mut a.type_,
+    ] {
+        if matches!(slot, Some(Slot::Node(n)) if *n == from) {
+            *slot = to.map(Slot::Node);
+            changed = true;
+        }
+    }
+    changed
+}
+
+fn clear_slot_refs(
+    tx: &mut TxBuilder<'_>,
+    deleted: &std::collections::BTreeSet<Id<StructureNode>>,
+) -> Result<(), CmdError> {
+    let clear_in = |a: &mut StructureAssignment| {
+        let mut changed = false;
+        for slot in [
+            &mut a.functional_assignment,
+            &mut a.function,
+            &mut a.installation_site,
+            &mut a.location,
+            &mut a.document_kind,
+            &mut a.user_defined,
+            &mut a.type_,
+        ] {
+            if let Some(Slot::Node(n)) = slot
+                && deleted.contains(n)
+            {
+                *slot = None;
+                changed = true;
+            }
+        }
+        changed
+    };
+    for s in tx.iter::<Section>() {
+        let mut a = s.structure.clone();
+        if clear_in(&mut a) {
+            tx.update::<Section>(s.id, |r| r.structure = a)?;
+        }
+    }
+    for p in tx.iter::<Page>() {
+        let mut a = p.structure.clone();
+        if clear_in(&mut a) {
+            tx.update::<Page>(p.id, |r| r.structure = a)?;
+        }
+    }
+    for d in tx.iter::<Device>() {
+        let mut a = d.structure.clone();
+        if clear_in(&mut a) {
+            tx.update::<Device>(d.id, |r| r.structure = a)?;
+        }
+    }
+    for b in tx.iter::<StructureBox>() {
+        let mut a = b.assigns.clone();
+        if clear_in(&mut a) {
+            tx.update::<StructureBox>(b.id, |r| r.assigns = a)?;
+        }
+    }
+    for e in tx.iter::<ExternalRef>() {
+        if e.location.is_some_and(|l| deleted.contains(&l)) {
+            tx.update::<ExternalRef>(e.id, |r| r.location = None)?;
+        }
+    }
+    Ok(())
+}
+
+fn rewire_structure_node(
+    tx: &mut TxBuilder<'_>,
+    from: Id<StructureNode>,
+    into: Id<StructureNode>,
+    keep_alias: bool,
+) -> Result<Id<StructureNode>, CmdError> {
+    if from == into {
+        return tx.reject(text!("refusal-structure-merge-same"));
+    }
+    let from_node = tx.require::<StructureNode>(from)?;
+    let into_node = tx.require::<StructureNode>(into)?;
+    if from_node.aspect != into_node.aspect {
+        return tx.reject(text!("refusal-structure-merge-aspect"));
+    }
+    let mut cur = into_node.parent;
+    let mut steps = 0usize;
+    let limit = tx.iter::<StructureNode>().len() + 1;
+    while let Some(id) = cur {
+        if id == from {
+            return tx.reject(text!("refusal-structure-merge-descendant"));
+        }
+        steps += 1;
+        if steps > limit {
+            break;
+        }
+        cur = tx.get::<StructureNode>(id).and_then(|n| n.parent);
+    }
+    let from_children: Vec<_> = tx
+        .iter::<StructureNode>()
+        .into_iter()
+        .filter(|n| n.parent == Some(from))
+        .collect();
+    let into_children: Vec<_> = tx
+        .iter::<StructureNode>()
+        .into_iter()
+        .filter(|n| n.parent == Some(into))
+        .collect();
+    for child in &from_children {
+        if into_children.iter().any(|c| c.code == child.code) {
+            return tx.reject(text!("refusal-structure-merge-child-clash", child.code.as_str()));
+        }
+    }
+    let spaces = tx.iter::<LayoutSpace>();
+    let from_space = spaces.iter().find(|s| s.location == from);
+    let into_space = spaces.iter().find(|s| s.location == into);
+    if from_space.is_some() && into_space.is_some() {
+        return tx.reject(text!("refusal-structure-merge-both-layouts"));
+    }
+    let mut next_order = into_children
+        .iter()
+        .filter_map(|n| n.order.checked_add(1))
+        .max()
+        .unwrap_or(0);
+    for child in from_children {
+        let ord = next_order;
+        next_order = next_order.saturating_add(1);
+        tx.update::<StructureNode>(child.id, |c| {
+            c.parent = Some(into);
+            c.order = ord;
+        })?;
+    }
+    for s in tx.iter::<Section>() {
+        let mut a = s.structure.clone();
+        if replace_slots(&mut a, from, Some(into)) {
+            tx.update::<Section>(s.id, |r| r.structure = a)?;
+        }
+    }
+    for p in tx.iter::<Page>() {
+        let mut a = p.structure.clone();
+        if replace_slots(&mut a, from, Some(into)) {
+            tx.update::<Page>(p.id, |r| r.structure = a)?;
+        }
+    }
+    for d in tx.iter::<Device>() {
+        let mut a = d.structure.clone();
+        if replace_slots(&mut a, from, Some(into)) {
+            tx.update::<Device>(d.id, |r| r.structure = a)?;
+        }
+    }
+    for b in tx.iter::<StructureBox>() {
+        let mut a = b.assigns.clone();
+        if replace_slots(&mut a, from, Some(into)) {
+            tx.update::<StructureBox>(b.id, |r| r.assigns = a)?;
+        }
+    }
+    for e in tx.iter::<ExternalRef>() {
+        if e.location == Some(from) {
+            tx.update::<ExternalRef>(e.id, |r| r.location = Some(into))?;
+        }
+    }
+    if let Some(space) = from_space {
+        tx.update::<LayoutSpace>(space.id, |s| s.location = into)?;
+    }
+    if keep_alias {
+        tx.update::<StructureNode>(into, |n| {
+            if from_node.code != n.code {
+                n.aliases.insert(from_node.code.clone());
+            }
+            for a in from_node.aliases.iter() {
+                if *a != n.code {
+                    n.aliases.insert(a.clone());
+                }
+            }
+        })?;
+    }
+    Ok(into)
 }
 
 /// `section.create`: a folio range with a title (doc 03 §6, FR-PAG-008).
@@ -111,6 +572,9 @@ pub struct CreateSection {
     /// Whether a divider page is generated.
     #[serde(default)]
     pub divider: bool,
+    /// Default structure assignment inherited by pages in this section.
+    #[serde(default, skip_serializing_if = "StructureAssignment::is_empty")]
+    pub structure: StructureAssignment,
 }
 
 impl Command for CreateSection {
@@ -121,6 +585,12 @@ impl Command for CreateSection {
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        crate::commands::structure_box::check_structure_assignment(
+            tx,
+            Self::NAME,
+            "/structure",
+            &self.structure,
+        )?;
         let (from, to) = self.folio_range;
         if from > to {
             return tx.reject(text!("refusal-section-range-order"));
@@ -150,6 +620,7 @@ impl Command for CreateSection {
             title: self.title.clone(),
             divider: self.divider,
             source_ref: None,
+            structure: self.structure.clone(),
             extra: Extra::new(),
         })?;
         Ok(Outcome::primary((Kind::Section, id.cast())))

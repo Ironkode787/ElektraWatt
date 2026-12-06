@@ -395,3 +395,110 @@ fn opening_a_paged_report_block_goes_to_its_first_folio() {
     assert_eq!(shell.current_folio(), Some("907"), "the page is unchanged");
     shell.shutdown();
 }
+
+#[test]
+fn structure_unified_attach_merge_delete_and_page_form() {
+    let tmp = Tmp::new("nav2-struct-unified");
+    let mut shell = tmp.sample_in(Mode::Gui, true, "101");
+
+    // 1. structure.show opens Structure pane; structure.more_aspects toggles secondary aspects.
+    done(&mut shell, "structure.show", json!({}));
+    assert!(!shell.structure_show_all_aspects());
+    done(&mut shell, "structure.more_aspects", json!({ "on": true }));
+    assert!(shell.structure_show_all_aspects());
+    let labels_all: Vec<_> = shell
+        .shown_rows(NavKind::Structure)
+        .into_iter()
+        .map(|r| r.label)
+        .collect();
+    assert!(
+        labels_all.iter().any(|l| l.contains("Functional assignment")),
+        "{labels_all:?}"
+    );
+    done(&mut shell, "structure.more_aspects", json!({ "on": false }));
+
+    // 2. Create two locations and attach a new section to +PANEL1; verify page.new shows section inheritance.
+    done(
+        &mut shell,
+        "structure.new",
+        json!({ "kind": "location", "designation": "+PANEL1", "description": "Control panel 1" }),
+    );
+    done(
+        &mut shell,
+        "structure.new",
+        json!({ "kind": "location", "designation": "+PANEL2" }),
+    );
+    done(
+        &mut shell,
+        "section.new",
+        json!({
+            "number": 4,
+            "title": "Controls",
+            "first": 400,
+            "last": 499,
+            "location": "+PANEL1",
+        }),
+    );
+
+    // Open page.new for section 4 and verify live location options reflect inheritance from +PANEL1.
+    done(&mut shell, "page.new", json!({ "section": "4" }));
+    let loc_options = match shell.dialog() {
+        Some(Dialog::Form(f)) if f.action == "page.new" => f
+            .fields
+            .iter()
+            .find(|x| x.name == "location")
+            .expect("location field on page.new")
+            .options
+            .clone(),
+        other => panic!("expected page.new dialog, got {other:?}"),
+    };
+    assert!(
+        loc_options
+            .iter()
+            .any(|(v, l)| v.is_empty() && l.contains("+PANEL1")),
+        "expected inherit option naming +PANEL1: {loc_options:?}"
+    );
+    assert!(
+        loc_options.iter().any(|(v, _)| v == "__none__"),
+        "expected explicit none option to override section: {loc_options:?}"
+    );
+    done(&mut shell, "ui.dismiss", json!({}));
+
+    // Create page 401 inheriting section 4's +PANEL1, then check Structure navigator shows inherited badge.
+    done(
+        &mut shell,
+        "page.new",
+        json!({ "folio": "401", "type": "multi_line", "title": "Loop 1", "section": "4" }),
+    );
+    let rows = shell.shown_rows(NavKind::Structure);
+    assert!(
+        rows.iter()
+            .any(|r| r.label.starts_with("401") && r.badges.iter().any(|b| b == "inherited")),
+        "page 401 should appear with inherited badge: {rows:?}"
+    );
+
+    // 3. structure.merge opens GUI target picker when `into` is omitted, and merges +PANEL2 into +PANEL1.
+    done(&mut shell, "structure.merge", json!({ "from": "+PANEL2" }));
+    assert!(
+        matches!(shell.dialog(), Some(Dialog::Form(f)) if f.action == "structure.merge"),
+        "expected merge dialog"
+    );
+    done(
+        &mut shell,
+        "structure.merge",
+        json!({ "from": "+PANEL2", "into": "+PANEL1" }),
+    );
+
+    // 4. structure.delete on used +PANEL1 opens impact dialog when resolution is omitted, then reassigns to +CAB.
+    done(&mut shell, "structure.delete", json!({ "node": "+PANEL1" }));
+    assert!(
+        matches!(shell.dialog(), Some(Dialog::Form(f)) if f.action == "structure.delete"),
+        "expected delete dialog"
+    );
+    done(
+        &mut shell,
+        "structure.delete",
+        json!({ "node": "+PANEL1", "resolution": "reassign_to", "target": "+CAB" }),
+    );
+    shell.shutdown();
+}

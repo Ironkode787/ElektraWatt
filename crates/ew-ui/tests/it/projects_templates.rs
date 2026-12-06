@@ -328,7 +328,9 @@ fn a_running_projects_sections_are_made_renamed_and_ranged() {
             ("title".to_owned(), "Cabinet".to_owned()),
             ("first".to_owned(), "300".to_owned()),
             ("last".to_owned(), "399".to_owned()),
-            ("number".to_owned(), "3".to_owned())
+            ("number".to_owned(), "3".to_owned()),
+            ("function".to_owned(), String::new()),
+            ("location".to_owned(), String::new()),
         ]
     );
     // A range that runs backwards is refused in words; a good one is applied with the new title.

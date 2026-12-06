@@ -116,6 +116,20 @@ pub enum DragSource {
     /// A station's row of the PLC navigator, or a device's row of the Bus or the Devices navigator (the device's ID
     /// text): dropped on a bus-topology page, `bus.put_station` puts it there at the drop point.
     Station(String),
+    /// A section row of the Pages or Structure navigator (the section's ID or number text): dropped on a structure
+    /// node, assigns the section to that node's aspect.
+    Section(String),
+    /// A structure node row of the Structure navigator (its ID and aspect word): dropped on another node of the same
+    /// aspect (or its aspect root) to move/reorder, or onto a page/section to attach.
+    StructureNode {
+        /// Node UUID string.
+        id: String,
+        /// Aspect word (e.g. `function`, `location`).
+        aspect: String,
+    },
+    /// A panel layout space row of the Structure navigator (its `LayoutSpace` UUID): dropped on a location node to
+    /// reassign its 1:1 location.
+    LayoutSpace(String),
 }
 
 /// One row on show of any navigator, as the widget paints it and the describe text prints it.
@@ -502,7 +516,7 @@ impl ShellModel {
                 let rows = self.page_rows();
                 let current = self.current_page();
                 let nav = &self.navigator;
-                let draggable = nav.mode != crate::navigator::NavMode::Structure;
+                let q = self.project.as_ref().map(|p| p.session.query());
                 self.navigator_rows()
                     .into_iter()
                     .map(|r| {
@@ -510,7 +524,27 @@ impl ShellModel {
                         let mut badges = Vec::new();
                         let (label, role, current, openable, drag) = match &r.kind {
                             RowKind::Node { label, aspect } => {
-                                (label.clone(), aspect.word(), false, false, None)
+                                let drag = (*aspect == crate::navigator::NodeAspect::Section)
+                                    .then(|| {
+                                        let num = r
+                                            .key
+                                            .rsplit('/')
+                                            .next()
+                                            .and_then(|s| s.strip_prefix("s:"))
+                                            .and_then(|n| n.parse::<u16>().ok())?;
+                                        let sec_id = q
+                                            .as_ref()
+                                            .and_then(|q| {
+                                                q.sections()
+                                                    .iter()
+                                                    .find(|(_, s)| s.number == num)
+                                                    .map(|(id, _)| id.as_uuid().to_string())
+                                            })
+                                            .unwrap_or_else(|| num.to_string());
+                                        Some(DragSource::Section(sec_id))
+                                    })
+                                    .flatten();
+                                (label.clone(), aspect.word(), false, false, drag)
                             }
                             RowKind::Page(i) => {
                                 let p = &rows[*i];
@@ -520,8 +554,7 @@ impl ShellModel {
                                 if p.qet_grid {
                                     badges.push(strings::text(key!("badge-qet-grid")).to_owned());
                                 }
-                                let drag =
-                                    (draggable && is_record(p)).then(|| DragSource::Page(p.folio.clone()));
+                                let drag = is_record(p).then(|| DragSource::Page(p.folio.clone()));
                                 let label = format!("{} {}", p.folio, p.title);
                                 (label, "page", Some(PageId::of(p)) == current, true, drag)
                             }
@@ -663,6 +696,47 @@ impl ShellModel {
                             };
                             station
                                 .then(|| node.records.first().map(|r| DragSource::Station(r.to_string())))
+                                .flatten()
+                        })
+                        // Structure navigator rows (nodes, sections, pages, layout spaces) drag to attach or re-parent.
+                        .or_else(|| {
+                            (k == NavKind::Structure && node.role == ew_api::output::NavRole::StructureNode)
+                                .then(|| {
+                                    let r = node.records.first()?;
+                                    let id = r.to_string().parse().ok()?;
+                                    let sn = query.as_ref()?.structure_nodes().get(id)?;
+                                    Some(DragSource::StructureNode {
+                                        id: r.to_string(),
+                                        aspect: super::structure::aspect_word(&sn.aspect),
+                                    })
+                                })
+                                .flatten()
+                        })
+                        .or_else(|| {
+                            (k == NavKind::Structure && node.role == ew_api::output::NavRole::Section)
+                                .then(|| node.records.first().map(|r| DragSource::Section(r.to_string())))
+                                .flatten()
+                        })
+                        .or_else(|| {
+                            (k == NavKind::Structure && node.role == ew_api::output::NavRole::LayoutSpace)
+                                .then(|| {
+                                    node.records
+                                        .first()
+                                        .map(|r| DragSource::LayoutSpace(r.to_string()))
+                                })
+                                .flatten()
+                        })
+                        .or_else(|| {
+                            (node.role == ew_api::output::NavRole::Page)
+                                .then(|| {
+                                    let r = node.records.first()?;
+                                    let folio = self
+                                        .page_rows()
+                                        .iter()
+                                        .find(|p| p.id == *r && !p.generated)
+                                        .map(|p| p.folio.clone())?;
+                                    Some(DragSource::Page(folio))
+                                })
                                 .flatten()
                         });
                         // The Station view button (doc 10-window): a station's row of the PLC panel, and a valve
@@ -1026,6 +1100,11 @@ impl ShellModel {
             // The Messages table carries the release's housekeeping warnings.
             let table = if k == NavKind::Messages {
                 Self::messages_table_of(project, &self.messages)
+            } else if k == NavKind::Structure {
+                project
+                    .session
+                    .structure_navigator_texts(self.structure_show_all_aspects)
+                    .render(nav_words)
             } else {
                 project.session.navigator_texts(k).render(nav_words)
             };

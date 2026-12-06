@@ -120,7 +120,7 @@ fn every_tab_of_the_left_dock_is_reachable() {
         ("Terminal strips", PaneKind::Navigator(NavKind::Strips)),
         ("Cables", PaneKind::Navigator(NavKind::Cables)),
         ("Potentials", PaneKind::Navigator(NavKind::Potentials)),
-        ("Structure identifiers", PaneKind::Navigator(NavKind::Structure)),
+        ("Project structure", PaneKind::Navigator(NavKind::Structure)),
         ("Connections", PaneKind::Navigator(NavKind::Connections)),
         ("PLC", PaneKind::Navigator(NavKind::Plc)),
         ("Interruption points", PaneKind::Navigator(NavKind::Ips)),
@@ -277,5 +277,46 @@ fn the_strip_editor_and_its_chooser_list() {
         h.query_by_label_contains("Pos 8.1, row 10 of 12").is_some(),
         "the accessory row's Pos cell"
     );
+    h.state_mut().shell_mut().shutdown();
+}
+
+#[test]
+fn pages_mode_toggle_and_structure_toolbar_work() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample_first_page(&tmp);
+
+    // Pages mode segmented toggle switches Sections -> Structure -> Flat -> Sections.
+    h.get_by_role_and_label(egui::Role::Tab, "Structure").click();
+    settle(&mut h);
+    assert_eq!(
+        h.state().shell().navigator().mode,
+        ew_viewmodel::navigator::NavMode::Structure
+    );
+    h.get_by_role_and_label(egui::Role::Tab, "Flat").click();
+    settle(&mut h);
+    assert_eq!(
+        h.state().shell().navigator().mode,
+        ew_viewmodel::navigator::NavMode::Flat
+    );
+    h.get_by_role_and_label(egui::Role::Tab, "Sections").click();
+    settle(&mut h);
+    assert_eq!(
+        h.state().shell().navigator().mode,
+        ew_viewmodel::navigator::NavMode::Section
+    );
+
+    // Open Project structure pane and test toolbar buttons.
+    h.get_by_role_and_label(egui::Role::Button, "Project structure").click();
+    settle(&mut h);
+    assert!(!h.state().shell().structure_show_all_aspects());
+    h.get_by_role_and_label(egui::Role::Button, "More aspects").click();
+    settle(&mut h);
+    assert!(h.state().shell().structure_show_all_aspects());
+    h.get_by_role_and_label(egui::Role::Button, "+ Function (=)").click();
+    settle(&mut h);
+    assert!(matches!(
+        h.state().shell().dialog(),
+        Some(ew_viewmodel::shell::Dialog::Form(f)) if f.action == "structure.new"
+    ));
     h.state_mut().shell_mut().shutdown();
 }

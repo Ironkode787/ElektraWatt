@@ -6,7 +6,6 @@
 
 use ew_ids::Id;
 use ew_mltext::MlText;
-use ew_rds::Aspect;
 use ew_schema::{
     BoxStyle, ExternalRef, Extra, Open, Page, Slot, StructureAssignment, StructureBox, StructureNode,
 };
@@ -30,25 +29,39 @@ pub enum BoxStyleParam {
     DashDot,
 }
 
-/// The slots of an assignment with their aspects, in canonical aspect order.
-fn slots(a: &StructureAssignment) -> [(Aspect, &'static str, Option<&Slot>); 7] {
-    [
-        (
-            Aspect::FunctionalAssignment,
-            "functional_assignment",
-            a.functional_assignment.as_ref(),
-        ),
-        (Aspect::Function, "function", a.function.as_ref()),
-        (
-            Aspect::InstallationSite,
-            "installation_site",
-            a.installation_site.as_ref(),
-        ),
-        (Aspect::Location, "location", a.location.as_ref()),
-        (Aspect::DocumentKind, "document_kind", a.document_kind.as_ref()),
-        (Aspect::UserDefined, "user_defined", a.user_defined.as_ref()),
-        (Aspect::Type, "type", a.type_.as_ref()),
-    ]
+/// Checks that every node named in `a` exists and has the aspect of its slot.
+pub(crate) fn check_structure_assignment(
+    tx: &TxBuilder<'_>,
+    command: &str,
+    pointer: &str,
+    a: &StructureAssignment,
+) -> Result<(), CmdError> {
+    for (aspect, name, slot) in a.slots() {
+        let Some(Slot::Node(n)) = slot else {
+            continue;
+        };
+        let at = format!("{pointer}/{name}");
+        let Some(node) = tx.get::<StructureNode>(*n) else {
+            return Err(CmdError::invalid_params(
+                command,
+                at,
+                text!("refusal-box-structure-node-gone", n.to_string()),
+            ));
+        };
+        if node.aspect != Open::Known(aspect) {
+            return Err(CmdError::invalid_params(
+                command,
+                at,
+                text!(
+                    "refusal-box-structure-node-aspect",
+                    n.to_string(),
+                    node.code.to_string(),
+                    name.to_string()
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Checks a structure box's members (`box.structure`): at least three outline vertices; every node of
@@ -81,31 +94,7 @@ pub(crate) fn check_box(
             text!("refusal-box-structure-style"),
         ));
     }
-    for (aspect, name, slot) in slots(&b.assigns) {
-        let Some(Slot::Node(n)) = slot else {
-            continue;
-        };
-        let at = format!("{pointer}/assigns/{name}");
-        let Some(node) = tx.get::<StructureNode>(*n) else {
-            return Err(CmdError::invalid_params(
-                command,
-                at,
-                text!("refusal-box-structure-node-gone", n.to_string()),
-            ));
-        };
-        if node.aspect != Open::Known(aspect) {
-            return Err(CmdError::invalid_params(
-                command,
-                at,
-                text!(
-                    "refusal-box-structure-node-aspect",
-                    n.to_string(),
-                    node.code.to_string(),
-                    name.to_string()
-                ),
-            ));
-        }
-    }
+    check_structure_assignment(tx, command, &format!("{pointer}/assigns"), &b.assigns)?;
     if let Some(e) = b.external {
         if !tx.exists::<ExternalRef>(e) {
             return Err(CmdError::invalid_params(

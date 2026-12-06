@@ -118,6 +118,7 @@ pub use plc_exchange::{field_text, object_text};
 pub use renumber::{DeviceScope, NumberingScheme, RenumberOptions, WireScope};
 pub use revision::{ApprovedPack, LABEL_ORDER_RULE, NewRevisionState, ReleasedArchive, RevisionPageNote};
 pub use settings::SETTABLE_SETTINGS;
+pub use structure::DeleteNodeMode;
 pub use structure_box::BoxStyleParam;
 pub use supply::SETTABLE_SUPPLY;
 pub use terminal::{ConductorSpec, TerminalDesignation, TerminalSpec};
@@ -149,6 +150,9 @@ commands! {
     // A copy of pages for a second installation
     page_copy::CopyPages,
     structure::CreateStructureNode,
+    structure::MoveStructureNode,
+    structure::MergeStructureNodes,
+    structure::DeleteStructureNode,
     structure::CreateSection,
     structure::CreateReportBlock,
     structure::CreateExternalRef,

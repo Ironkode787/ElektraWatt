@@ -513,6 +513,39 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     ] {
         checked.insert(check_form(&mut h, action, json!({})));
     }
+    // Project structure dialogs (merge, delete, move_layout).
+    dispatch(&mut h, "structure.show", json!({}));
+    settle(&mut h);
+    let space_id = h
+        .state()
+        .shell()
+        .nav(NavKind::Structure)
+        .and_then(|n| n.table())
+        .and_then(|t| {
+            t.nodes
+                .iter()
+                .find(|n| n.role == NavRole::LayoutSpace)
+                .and_then(|n| n.records.first().copied())
+        })
+        .map(|u| u.to_string())
+        .expect("a layout space in the sample");
+    dispatch(
+        &mut h,
+        "structure.new",
+        json!({ "kind": "location", "designation": "+TMP1" }),
+    );
+    dispatch(
+        &mut h,
+        "structure.new",
+        json!({ "kind": "location", "designation": "+TMP2" }),
+    );
+    checked.insert(check_form(&mut h, "structure.merge", json!({ "from": "+TMP1" })));
+    checked.insert(check_form(&mut h, "structure.delete", json!({ "node": "+TMP2" })));
+    checked.insert(check_form(
+        &mut h,
+        "structure.move_layout",
+        json!({ "space": space_id }),
+    ));
     h.state_mut().shell_mut().shutdown();
     drop(h);
 

@@ -828,7 +828,9 @@ fn the_window_asks_for_the_fields_and_keeps_a_refusal_in_the_dialog() {
             ("title", "Typed first"),
             ("section", ""),
             ("place", "after"),
-            ("grid", "qet_10px")
+            ("grid", "qet_10px"),
+            ("function", ""),
+            ("location", ""),
         ]
     );
     assert!(form.fields[1].choices.contains(&"single_line") && !form.fields[1].choices.contains(&"report"));
@@ -941,6 +943,8 @@ fn the_dialog_describes_itself() {
             "  field \"Section number\": \"\"",
             "  field \"Place\": \"After 1\"",
             "  field \"Connection grid\": \"qet_10px\"",
+            "  field \"Function (=)\": \"(None)\"",
+            "  field \"Location (+)\": \"(None)\"",
             "  error: A folio starts with its number: \"A1\" does not.",
             "  button \"Create\"",
             "  button \"Cancel\"",

@@ -551,7 +551,7 @@ fn ips_structure_blocks() {
     let t = s.navigator_table(NavKind::Structure);
     assert_tree_contract(&t);
     let nodes: Vec<&str> = table_rows(&t).iter().map(|n| n.label.as_str()).collect();
-    assert_eq!(nodes, ["=P01", "+CAB", "+FLD", "+UP"]);
+    assert_eq!(nodes, ["=P01", "+UP", "+FLD", "+CAB"]);
     let cab = find(&t, NavRole::StructureNode, "+CAB");
     let structure: Vec<Vec<String>> = block_rows(&s, 910)
         .into_iter()
@@ -574,7 +574,7 @@ fn ips_structure_blocks() {
     let aspect = &t.nodes[cab.parent.unwrap() as usize];
     assert_eq!(
         (aspect.role, aspect.label.as_str()),
-        (NavRole::Location, "location")
+        (NavRole::Location, "Locations (+)")
     );
     // Report blocks: the wizard's standard layout, nine page blocks, the legends Enclosure… and Surface… made as 902's,
     // 904's and 905's pages, the workshop lists 912 to 914, the order list 915 and the hole table 925.
@@ -859,4 +859,109 @@ fn two_disconnected_potentials_with_the_same_name_keep_their_own_wires() {
     let c2 = children_of(&def2);
     assert_eq!(c1, vec![vec![w1.parse::<Uuid>().unwrap()]]);
     assert_eq!(c2, vec![vec![w2.parse::<Uuid>().unwrap()]]);
+}
+
+#[test]
+fn structure_navigator_shows_attachments_empty_nodes_and_aspect_toggle() {
+    let mut s = Session::new_project(
+        ew_api::ProjectTemplate::Builtin,
+        ew_api::NewProjectKind::Basic,
+        Default::default(),
+    )
+    .unwrap();
+    let fn_p01 = s
+        .execute(&ew_commands::commands::CreateStructureNode {
+            aspect: ew_rds::Aspect::Function,
+            code: "P01".parse().unwrap(),
+            parent: None,
+            aliases: vec![],
+            description: ew_mltext::MlText::neutral("Power"),
+        })
+        .unwrap()
+        .outcome
+        .primary
+        .unwrap()
+        .1;
+    let loc_cab = s
+        .execute(&ew_commands::commands::CreateStructureNode {
+            aspect: ew_rds::Aspect::Location,
+            code: "CAB1".parse().unwrap(),
+            parent: None,
+            aliases: vec![],
+            description: ew_mltext::MlText::default(),
+        })
+        .unwrap()
+        .outcome
+        .primary
+        .unwrap()
+        .1;
+    let sec_id = s
+        .execute(&ew_commands::commands::CreateSection {
+            number: 2,
+            folio_range: (200, 299),
+            title: ew_mltext::MlText::neutral("Power Supply"),
+            divider: false,
+            structure: ew_schema::StructureAssignment {
+                function: Some(ew_schema::Slot::Node(fn_p01.cast())),
+                ..Default::default()
+            },
+        })
+        .unwrap()
+        .outcome
+        .primary
+        .unwrap()
+        .1;
+    let page_id = s
+        .execute(&ew_commands::commands::CreatePage::at(Some(sec_id.cast()), 201))
+        .unwrap()
+        .outcome
+        .primary
+        .unwrap()
+        .1;
+    s.execute(&ew_commands::commands::CreateLayoutSpace {
+        location: loc_cab.cast(),
+        name: Some("Main".parse().unwrap()),
+    })
+    .unwrap();
+
+    let t = s.navigator_table(NavKind::Structure);
+    assert_tree_contract(&t);
+    // Only StructureNode rows are table rows.
+    let tbl: Vec<&str> = table_rows(&t).iter().map(|n| n.label.as_str()).collect();
+    assert!(tbl.contains(&"=P01  Power") && tbl.contains(&"+CAB1"), "{tbl:?}");
+    // Nested layout space under +CAB1, nested section + inheriting page under =P01, and unassigned location page.
+    assert!(
+        t.nodes
+            .iter()
+            .any(|n| n.role == NavRole::LayoutSpace && n.label.contains("Main"))
+    );
+    assert!(
+        t.nodes
+            .iter()
+            .any(|n| n.role == NavRole::Section && n.records == [sec_id.as_uuid()])
+    );
+    assert!(t.nodes.iter().any(|n| n.role == NavRole::Page
+        && n.records == [page_id.as_uuid()]
+        && n.badges.contains(&"inherited".to_owned())));
+    assert!(t.nodes.iter().any(|n| n.key.contains("unassigned:location")));
+    // Secondary aspects hidden by default, shown when show_all_aspects=true.
+    assert!(!t.nodes.iter().any(|n| n.key == "aspect:document_kind"));
+    let full = s.structure_navigator_texts(true).render(ToString::to_string);
+    assert!(full.nodes.iter().any(|n| n.key == "aspect:document_kind"));
+
+    // Page property sheet shows inherited section structure with SourceLink to section.
+    let sheet = s.property_sheet(&[page_id.as_uuid()]);
+    let fn_row = sheet
+        .sections
+        .iter()
+        .flat_map(|sec| &sec.rows)
+        .find(|r| r.key == "page/structure.function")
+        .expect("page/structure.function row");
+    assert!(matches!(
+        fn_row.provenance,
+        ew_api::output::Provenance::Inherited { .. }
+    ));
+    assert!(
+        matches!(fn_row.source, Some(ew_api::output::SourceLink::Record { id, .. }) if id == sec_id.as_uuid())
+    );
 }

@@ -156,6 +156,7 @@ pub fn section(section_id: Id<Section>, number: u16, from: u32, to: u32, title: 
         title: MlText::neutral(title),
         divider: false,
         source_ref: None,
+        structure: Default::default(),
         extra: Extra::new(),
     }
 }

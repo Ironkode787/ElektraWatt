@@ -30,7 +30,7 @@ A chapter of [User experience and user interface](16-ux-ui.md), whose table says
 | PLC | configuration project → station → rack → module → channel; bus ports | the PLC grid columns (FR-PLC-021) | coil or channel symbol | MVP (FR-PLC-020) | [10](10-plc-and-bus.md) |
 | Potentials | potential → signals → nets → CPs | canonical name, aliases, type, voltage, class, colour, size, pages, members | — | MVP | 08 |
 | Interruption points | name → points with direction and star source → partner cell | name, page-cell, direction, partner, state | — | MVP | 06 |
-| Structure identifiers | aspect → node | code, description, aliases, usage count | — | MVP | [03](03-domain-model.md) §5 |
+| Project structure | aspect → node → layout / section / page; Unassigned | code, description, counts, aliases | attach sections/pages, move/reorder nodes, move layout | MVP | [03](03-project-pages.md) §5 |
 | Messages | severity → rule → finding | §8.4 | — | MVP | [15](15-checks-revisions-collaboration.md) |
 | Parts | manufacturer → part → devices, under a line that leads to the Parts place (Open Parts) | quantity, library status (current, update available, local fork) | — | MVP Should | 07 |
 | Unplaced devices | location → device | part, dimensions | rail or surface | MVP | [12](12-panel-layout.md) |
@@ -59,15 +59,21 @@ made elsewhere (§4.2), and the visible rows are rebuilt from the page rows on e
 revision and navigator state.
 
 **Twelve navigators on one framework.**
-Pages, Devices, Connections, Terminal strips, Cables, PLC, Potentials, Interruption points, Structure
-identifiers, Parts, Report blocks and Unplaced devices are shown from View ▸ Navigators and the left rail; the first eleven read their rows from
+Pages, Devices, Connections, Terminal strips, Cables, PLC, Potentials, Interruption points, Project
+structure, Parts, Report blocks and Unplaced devices are shown from View ▸ Navigators and the left rail; the first eleven read their rows from
 `Session::navigator_texts`, nine through `ew_reports::project_rows`, so each equals its stored report block. Every heading, label and cell leaves the session as a text, which the window renders once in its language (a column of a list kind under the list's heading, a list's own words in the list's words); a table sorts and filters by the words it shows, the command line and the round-trip export by its English. **Pages** keeps its actions, keys and lines; a click marks and a double click or Enter opens. **Devices:** function `=` › location `+` › devices › child devices by position, then
 tag › functions, labelled by their FnDef key (a function has no text of its own) with `main` or `aux` ›
 representations `<folio>-<cell>`; -201U3 sits at level 4, under -201U1. **Connections:** the wire list's rows, under
 potentials, with the bridges under a group "Bridges"; a connection's drawable is the cell of its first end that is a
 CP drawn on the page; an unnumbered wire reads `<from> <cp> → <to> <cp>`; every wire and core connection appears at
-least once, shared only by junction arms. **Structure identifiers:** aspect groups in the Function and Location roles;
-aliases are filter tokens. **PLC:** a channel's label is its address, else its number; it opens at its pin on its
+least once, shared only by junction arms. **Project structure:** shows **Functions (`=`)** and **Locations (`+`)** roots by default
+with a **More aspects** toggle revealing secondary aspects (`==`, `++`, `&`, `#`, `%`); nodes are sorted by `order` then code, displaying
+descriptions, device/page/layout counts, nested panel `LayoutSpace` rows, attached `Section` rows (with inheriting pages marked `inherited`),
+directly assigned or overriding `Page` rows (`override`), and per-aspect **Unassigned** buckets. Its toolbar provides `+ Function (=)`,
+`+ Location (+)`, and `More aspects`; the `Pages` navigator adds a segmented mode toggle (**Sections | Structure | Flat**). Dragging
+pages or sections onto structure nodes (or **Unassigned**), dragging structure nodes within an aspect, or dragging a panel layout onto a
+`Location (+)` node attaches or moves them directly, alongside row context menus (`Merge into…`, `Delete…`, `Move layout to another location…`,
+and `Override`/`Reset` in Properties). **PLC:** a channel's label is its address, else its number; it opens at its pin on its
 card, ringed ([16](16-ux-ui.md) §3.5). **Report blocks:** an embedded block shows its host page as first folio, a page count of 0
 and no open target; a block's section is that of its first page.
 

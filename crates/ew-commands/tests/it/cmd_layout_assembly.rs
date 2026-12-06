@@ -540,6 +540,7 @@ fn a_prepared_route_reads_every_table() {
         folio_range: (700, 799),
         title: ew_mltext::MlText::neutral("Later"),
         divider: false,
+        structure: Default::default(),
     })
     .unwrap();
     assert!(
@@ -922,6 +923,7 @@ fn the_edits_change_one_member() {
     f.e.execute(&EditLayoutSpace {
         space: f.space,
         name: Some(Some(ident("Cabinet"))),
+        location: None,
     })
     .unwrap();
     let mut want = space.clone();
@@ -931,13 +933,15 @@ fn the_edits_change_one_member() {
     f.e.execute(&EditLayoutSpace {
         space: f.space,
         name: Some(None),
+        location: None,
     })
     .unwrap();
     assert_eq!(get(&f.e, f.space).unwrap().name, None);
     assert_eq!(
         invalid(f.e.execute(&EditLayoutSpace {
             space: f.space,
-            name: None
+            name: None,
+            location: None,
         })),
         (
             "/name".to_owned(),
@@ -947,7 +951,8 @@ fn the_edits_change_one_member() {
     assert_eq!(
         invalid(f.e.execute(&EditLayoutSpace {
             space: id(0xeeee),
-            name: Some(None)
+            name: Some(None),
+            location: None,
         })),
         (
             "/space".to_owned(),

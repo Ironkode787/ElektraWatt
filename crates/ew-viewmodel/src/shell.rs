@@ -107,6 +107,7 @@ mod messages;
 mod move_page;
 mod navigation;
 mod navigators;
+mod structure;
 pub(crate) use navigators::undrawn_port;
 // The PLC and Fluid tabs' own entries: workspaces, guides, panels, pages and pickers of a discipline.
 mod command_tabs;
@@ -847,6 +848,8 @@ pub struct ShellModel {
     navigator: PageNavigator,
     /// The open navigators other than Pages, by kind.
     navs: std::collections::BTreeMap<crate::navigators::NavKind, crate::navigators::Navigator>,
+    /// Whether the Structure navigator currently shows secondary (empty) aspects as well as Function & Location.
+    structure_show_all_aspects: bool,
     /// The Pages navigator in table mode, a generic navigator over `navigator_table(Pages)`.
     pages_table: Option<crate::navigators::Navigator>,
     /// The tree row whose label is being renamed.
@@ -1374,6 +1377,7 @@ impl ShellModel {
             area: None,
             navigator: PageNavigator::new(),
             navs: std::collections::BTreeMap::new(),
+            structure_show_all_aspects: false,
             pages_table: None,
             rename: None,
             parts_map: None,

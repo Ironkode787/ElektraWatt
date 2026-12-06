@@ -39,6 +39,18 @@ fn examples() -> Vec<(&'static str, Value)> {
                 "aliases": ["P2"], "description": "Second"}),
         ),
         (
+            "structure.move_node",
+            json!({"node": FUNC_P01.to_string(), "parent": null, "order": 0}),
+        ),
+        (
+            "structure.merge_nodes",
+            json!({"from": FUNC_P01.to_string(), "into": LOC.to_string()}),
+        ),
+        (
+            "structure.delete_node",
+            json!({"node": FUNC_P01.to_string(), "mode": "fail_if_used"}),
+        ),
+        (
             "section.create",
             json!({"number": 2, "folio_range": [200, 299], "title": "Wiring", "divider": true}),
         ),

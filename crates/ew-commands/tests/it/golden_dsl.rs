@@ -149,6 +149,7 @@ impl Dsl {
             folio_range: range,
             title: MlText::neutral(title),
             divider: false,
+            structure: Default::default(),
         });
         primary(&r)
     }

@@ -193,6 +193,8 @@ reason-no-previous-page = This is the first page
 reason-no-recent = There are no recent projects
 reason-no-page = No page is shown
 reason-parameters-later = Parameter forms come with a later version; run it from a script
+reason-structure-no-merge-target = There is no other node in this aspect to merge into
+reason-structure-no-free-location = Every location already has a panel layout
 
 # An action with a file or reference parameter in the palette.
 reason-palette-needs-file = Needs a file or a selection: use its menu

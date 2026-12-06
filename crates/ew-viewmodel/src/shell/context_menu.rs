@@ -824,9 +824,186 @@ impl ShellModel {
                     out.extend(self.aimed("place.pick", params, label));
                 }
             }
+            (NavKind::Structure, _, _) => self.structure_row_fits(node, &mut out),
             _ => {}
         }
         out
+    }
+
+    /// Context menu entries for a row in the Project Structure navigator (`aspect:*`, `StructureNode`,
+    /// `LayoutSpace`, `Section`, `Page`).
+    fn structure_row_fits(&self, node: &NavNode, out: &mut Vec<ActionItem>) {
+        let Some(table) = self.nav(NavKind::Structure).and_then(|n| n.table()) else {
+            return;
+        };
+        let mut aspect: Option<&str> = None;
+        let mut unassigned = false;
+        let mut cur_key = Some(node.key.as_str());
+        let mut steps = 0usize;
+        while let Some(k) = cur_key {
+            if steps > table.nodes.len() {
+                break;
+            }
+            steps += 1;
+            if k.starts_with("unassigned:") {
+                unassigned = true;
+            }
+            if let Some(a) = k.strip_prefix("aspect:") {
+                aspect = Some(a);
+                break;
+            }
+            cur_key = table
+                .nodes
+                .iter()
+                .find(|n| n.key == k)
+                .and_then(|n| n.parent)
+                .and_then(|pi| table.nodes.get(pi as usize))
+                .map(|p| p.key.as_str());
+        }
+
+        if let Some(a) = node.key.strip_prefix("aspect:") {
+            let label = strings::text(key!("action-structure-new")).to_owned();
+            out.extend(self.aimed("structure.new", json!({ "kind": a }), label));
+            return;
+        }
+        if node.key.starts_with("unassigned:") {
+            return;
+        }
+
+        match (node.role, node.records.first().copied()) {
+            (NavRole::StructureNode, Some(id)) => {
+                if let Some(a) = aspect {
+                    let label = strings::text(key!("action-structure-new-child")).to_owned();
+                    out.extend(self.aimed(
+                        "structure.new",
+                        json!({ "kind": a, "parent": id.to_string() }),
+                        label,
+                    ));
+                }
+                let ren_label = strings::text(key!("action-field-rename")).to_owned();
+                out.extend(self.aimed(
+                    "navigator.rename",
+                    json!({ "kind": "structure", "key": node.key }),
+                    ren_label,
+                ));
+                let has_parent = self.project_session().is_some_and(|s| {
+                    let q = s.query();
+                    id.to_string()
+                        .parse()
+                        .ok()
+                        .and_then(|tid| q.structure_nodes().get(tid))
+                        .is_some_and(|n| n.parent.is_some())
+                });
+                if has_parent {
+                    let root_label = strings::text(key!("action-structure-move-root")).to_owned();
+                    out.extend(self.aimed(
+                        "structure.move_node",
+                        json!({ "node": id.to_string(), "parent": "" }),
+                        root_label,
+                    ));
+                }
+                let merge_label = strings::text(key!("action-structure-merge")).to_owned();
+                out.extend(self.aimed("structure.merge", json!({ "from": id.to_string() }), merge_label));
+                let del_label = strings::text(key!("action-structure-delete")).to_owned();
+                out.extend(self.aimed("structure.delete", json!({ "node": id.to_string() }), del_label));
+                out.extend(self.menu_item("props.focus"));
+            }
+            (NavRole::LayoutSpace, Some(space)) => {
+                self.go_to(NavKind::Structure, Some(node), out);
+                let move_label = strings::text(key!("action-structure-move-layout")).to_owned();
+                out.extend(self.aimed(
+                    "structure.move_layout",
+                    json!({ "space": space.to_string() }),
+                    move_label,
+                ));
+                out.extend(self.menu_item("props.focus"));
+            }
+            (NavRole::Section, Some(sec_id)) => {
+                if let Some(number) = self.project_session().and_then(|s| {
+                    let q = s.query();
+                    sec_id
+                        .to_string()
+                        .parse()
+                        .ok()
+                        .and_then(|tid| q.sections().get(tid))
+                        .map(|sec| sec.number)
+                }) {
+                    let edit_label = strings::text(key!("action-section-edit")).to_owned();
+                    out.extend(self.aimed("section.edit", json!({ "number": number }), edit_label));
+                }
+                if !unassigned && let Some(a) = aspect {
+                    let unassign_label = strings::text(key!("action-structure-unassign")).to_owned();
+                    out.extend(self.aimed(
+                        "structure.assign",
+                        json!({
+                            "target_kind": "section",
+                            "target_id": sec_id.to_string(),
+                            "aspect": a,
+                            "node": "",
+                        }),
+                        unassign_label,
+                    ));
+                }
+                out.extend(self.menu_item("props.focus"));
+            }
+            (NavRole::Page, Some(page_id)) => {
+                let open = json!({ "kind": NavKind::Structure.word(), "key": node.key, "new_tab": true });
+                out.extend(self.aimed(
+                    "navigator.open",
+                    open,
+                    strings::text(key!("action-tab-open")).to_owned(),
+                ));
+                if !unassigned && let Some(a) = aspect {
+                    if node.badges.iter().any(|b| b == "inherited") {
+                        let lbl = strings::text(key!("action-structure-block-inherit")).to_owned();
+                        out.extend(self.aimed(
+                            "structure.assign",
+                            json!({
+                                "target_kind": "page",
+                                "target_id": page_id.to_string(),
+                                "aspect": a,
+                                "node": "__none__",
+                            }),
+                            lbl,
+                        ));
+                    } else {
+                        let has_sec_slot = self.project_session().is_some_and(|s| {
+                            let q = s.query();
+                            page_id
+                                .to_string()
+                                .parse()
+                                .ok()
+                                .and_then(|pid| q.pages().get(pid))
+                                .and_then(|pg| pg.folio.section)
+                                .and_then(|sid| q.sections().get(sid))
+                                .is_some_and(|sec| {
+                                    sec.structure
+                                        .slots()
+                                        .iter()
+                                        .any(|(_, w, sl)| *w == a && sl.is_some())
+                                })
+                        });
+                        let key_id = if has_sec_slot {
+                            key!("action-structure-reset")
+                        } else {
+                            key!("action-structure-unassign")
+                        };
+                        out.extend(self.aimed(
+                            "structure.assign",
+                            json!({
+                                "target_kind": "page",
+                                "target_id": page_id.to_string(),
+                                "aspect": a,
+                                "node": "",
+                            }),
+                            strings::text(key_id).to_owned(),
+                        ));
+                    }
+                }
+                out.extend(self.menu_item("props.focus"));
+            }
+            _ => {}
+        }
     }
 
     /// The PLC panel's and the PLC grid's Addresses menu (so that Freeze addresses is not found only through

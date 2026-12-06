@@ -39,16 +39,7 @@ pub const PAGE_ASPECTS: [Aspect; 7] = [
 
 /// The slot of `aspect` in an assignment; `None` means inherit (absent).
 pub fn slot(assign: &StructureAssignment, aspect: Aspect) -> Option<&Slot> {
-    match aspect {
-        Aspect::FunctionalAssignment => assign.functional_assignment.as_ref(),
-        Aspect::Function => assign.function.as_ref(),
-        Aspect::InstallationSite => assign.installation_site.as_ref(),
-        Aspect::Location => assign.location.as_ref(),
-        Aspect::DocumentKind => assign.document_kind.as_ref(),
-        Aspect::UserDefined => assign.user_defined.as_ref(),
-        Aspect::Type => assign.type_.as_ref(),
-        Aspect::Product => None,
-    }
+    assign.slot(aspect)
 }
 
 /// The path of a structure node from its tree's root.
@@ -109,6 +100,8 @@ impl Query for StructurePath {
 pub enum SlotSource {
     /// The record's own slot.
     Explicit,
+    /// Inherited from the page's section.
+    Section,
     /// The parent device (child tags) or the strip (terminals).
     Parent,
     /// The page of the device's main representation.
@@ -180,8 +173,8 @@ pub(crate) fn resolved_slot(q: &Q, node: Id<StructureNode>, source: SlotSource) 
     })
 }
 
-/// `page_structure(page)`: the page's own structure. Pages do not inherit: an absent, `none` or unknown
-/// slot leaves the aspect empty.
+/// `page_structure(page)`: the page's resolved structure. Each slot takes the page's own node when set,
+/// blocks inheritance on `none`, and otherwise inherits from its section's `structure`.
 #[derive(Debug)]
 pub struct PageStructure;
 
@@ -196,11 +189,21 @@ impl Query for PageStructure {
         let Some(page) = q.pages().get(*key) else {
             return Arc::new(out);
         };
+        let section = page.folio.section.and_then(|sid| q.sections().get(sid));
         for aspect in PAGE_ASPECTS {
-            if let Some(Slot::Node(n)) = slot(&page.structure, aspect) {
-                if let Some(s) = resolved_slot(q, *n, SlotSource::Explicit) {
-                    out.slots.insert(aspect, s);
-                }
+            let resolved =
+                match slot(&page.structure, aspect) {
+                    Some(Slot::Node(n)) => resolved_slot(q, *n, SlotSource::Explicit),
+                    Some(Slot::None) => None,
+                    None | Some(Slot::Unknown(_)) => section
+                        .and_then(|s| slot(&s.structure, aspect))
+                        .and_then(|s| match s {
+                            Slot::Node(n) => resolved_slot(q, *n, SlotSource::Section),
+                            Slot::None | Slot::Unknown(_) => None,
+                        }),
+                };
+            if let Some(s) = resolved {
+                out.slots.insert(aspect, s);
             }
         }
         Arc::new(out)

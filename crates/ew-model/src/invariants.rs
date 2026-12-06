@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_ids::Id;
 use ew_schema::{
     AnyId, Connection, ConnectionKind, Device, Discipline, Endpoint, FnDef, FnRole, Function, FunctionKind,
-    Junction, Kind, PageItem, PageItemKind, Representation, Revision, RevisionState, StructureNode,
-    template_entry_of,
+    Junction, Kind, Open, PageItem, PageItemKind, Representation, Revision, RevisionState, Section, Slot,
+    StructureNode, template_entry_of,
 };
 
 use crate::entity::{AnyKey, AnyRow, get_row, table_keys, typed};
@@ -107,6 +107,8 @@ pub const FLUID_LINES: &str = "EW-INV-024";
 /// EW-INV-025 (FI-06, doc 11 §4.1): a `drives` link targets neither its own device nor an ancestor of it; judged on
 /// the edit path only.
 pub const DRIVES_TARGET: &str = "EW-INV-025";
+/// EW-INV-026: every slot of a section's structure names a structure node of that slot's aspect.
+pub const SECTION_STRUCTURE_ASPECT: &str = "EW-INV-026";
 
 /// The catalogue in evaluation order: the structural invariants, then the delete-time rule.
 pub static RULES: &[Rule] = &[
@@ -264,6 +266,11 @@ pub static RULES: &[Rule] = &[
                     an ancestor of it an edit changes, and of those only a link that kept the rule before the edit",
     },
     Rule {
+        id: SECTION_STRUCTURE_ASPECT,
+        class: RuleClass::Structural,
+        statement: "Every slot of a section's structure names a structure node of that slot's aspect",
+    },
+    Rule {
         id: LIB_REF_KEEP_ALIVE,
         class: RuleClass::DeleteTime,
         statement: "An edit does not remove an embedded library copy that a record still names through a LibRef \
@@ -409,7 +416,8 @@ fn rules(m: &Model, scope: &Scope, out: &mut Violations) -> Result<(), ModelErro
     // EW-INV-022 is the page links' half of EW-INV-001 (above).
     marker_connections(m, scope, out)?;
     fluid_lines(m, scope, out)?;
-    drives_target(m, scope, out)
+    drives_target(m, scope, out)?;
+    section_structure_aspect(m, scope, out)
 }
 
 /// EW-INV-025, on the edit path only (see [`DRIVES_TARGET`]): a `drives` link the batch touches, or one whose device
@@ -943,6 +951,45 @@ fn structure_same_aspect(m: &Model, scope: &Scope, out: &mut Violations) -> Resu
                     key_of(Kind::StructureNode, parent.id),
                 ],
             ))?;
+        }
+    }
+    Ok(())
+}
+
+/// EW-INV-026: touched sections and sections referring to touched structure nodes.
+fn section_structure_aspect(m: &Model, scope: &Scope, out: &mut Violations) -> Result<(), ModelError> {
+    let mut sections: BTreeSet<Id<Section>> = scope.of_kind(Kind::Section).map(typed).collect();
+    if scope.of_kind(Kind::StructureNode).next().is_some() {
+        let node_links: Vec<_> = links_to(Kind::StructureNode)
+            .filter(|(_, l)| l.from == Kind::Section)
+            .map(|(lid, _)| lid)
+            .collect();
+        for key in scope.of_kind(Kind::StructureNode) {
+            for lid in &node_links {
+                for src in m.referrers_via(*lid, key) {
+                    sections.insert(src.cast());
+                }
+            }
+        }
+    }
+    for sid in sections {
+        let Some(section) = m.sections.get(&sid) else {
+            continue;
+        };
+        for (aspect, field, slot) in section.structure.slots() {
+            let Some(Slot::Node(nid)) = slot else { continue };
+            let Some(node) = m.structure.get(nid) else {
+                continue;
+            };
+            if node.aspect != Open::Known(aspect) {
+                out.report(violation(
+                    SECTION_STRUCTURE_ASPECT,
+                    format!(
+                        "section {sid} slot structure.{field} names structure node {nid} with wrong aspect"
+                    ),
+                    vec![key_of(Kind::Section, sid), key_of(Kind::StructureNode, *nid)],
+                ))?;
+            }
         }
     }
     Ok(())

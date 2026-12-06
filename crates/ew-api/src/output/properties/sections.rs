@@ -794,13 +794,20 @@ impl Session {
         if kind == Kind::Device {
             built.retain(|b| b.derived || !b.row.path.starts_with("tech_data"));
         }
-        if kind == Kind::Device {
+        if kind == Kind::Device || kind == Kind::Page {
             let derived: BTreeSet<String> = built
                 .iter()
                 .filter(|b| b.derived && b.row.path.starts_with("structure."))
                 .map(|b| b.row.path.clone())
                 .collect();
             built.retain(|b| b.derived || !derived.contains(&b.row.path));
+        }
+        if kind == Kind::Section || kind == Kind::Page {
+            built.retain(|b| {
+                !b.row.path.starts_with("structure.")
+                    || matches!(b.row.path.as_str(), "structure.function" | "structure.location")
+                    || b.row.value != RowValue::Absent
+            });
         }
         if fluid_lines {
             built.extend(fluid_line_rows(q, cx, &targets));

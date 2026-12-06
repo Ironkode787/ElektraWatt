@@ -1005,6 +1005,15 @@ refusal-purge-asset-hash = an asset hash is `sha256:` and 64 lower-case hex digi
 refusal-structure-product-aspect = the product aspect is the device tree, not a structure node; pick another aspect
 refusal-structure-parent-aspect = the parent belongs to another aspect; pick a parent of the same aspect
 refusal-structure-code-used = a sibling with code `{ $p0 }` already exists in this aspect; choose another code
+refusal-structure-move-aspect = cannot move a structure node under a parent of another aspect
+refusal-structure-move-cycle = cannot move a structure node into itself or one of its descendants
+refusal-structure-merge-same = choose another structure node to merge into
+refusal-structure-merge-aspect = cannot merge structure nodes of different aspects
+refusal-structure-merge-descendant = cannot merge a structure node into one of its descendants
+refusal-structure-merge-child-clash = target node already has a child with code `{ $p0 }`
+refusal-structure-merge-both-layouts = both locations already own a panel layout; move or remove one layout first
+refusal-structure-delete-used = structure node `{ $p0 }` is still in use; reassign or clear its references first
+refusal-structure-delete-has-layout = location `{ $p0 }` owns a panel layout; reassign it to another location or remove the panel layout first
 refusal-section-range-order = `folio_range` starts after it ends; give first <= last
 refusal-section-number-used = section number { $p0 } already exists; choose another number
 refusal-section-range-overlap = folio range { $p0 }-{ $p1 } overlaps section { $p2 } ({ $p3 }-{ $p4 }); choose a free range

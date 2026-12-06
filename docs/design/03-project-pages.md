@@ -427,7 +427,7 @@ classDiagram
 
 | Entity and purpose | Kind | Key attributes | Relationships, identity, lifecycle | Invariants |
 |---|---|---|---|---|
-| `Section`: a folio range with a title | A, `structure.jsonl` | `number: u16` (1, 2, 9), `folio_range: (u32, u32)` (100–199), `title: MlText` ("Wiring Definition"), `divider: bool` | Its divider page is a generated page (FR-PAG-009) | Chk (FR-CHK-038): a page outside its section's range |
+| `Section`: a folio range with a title | A, `structure.jsonl` | `number: u16` (1, 2, 9), `folio_range: (u32, u32)` (100–199), `title: MlText` ("Wiring Definition"), `divider: bool`, `structure: StructureAssignment` | Its divider page is a generated page (FR-PAG-009); its `structure` provides inherited aspect assignments for its pages | Chk (FR-CHK-038): a page outside its section's range; EW-INV-026: each `structure` slot names a `StructureNode` of that aspect |
 | `Page`: one drawn sheet | A, `pages/<uuid>.jsonl` | `folio: Folio{section?, number: u32, label?: Ident}` (sparse, gaps allowed, labels "101a", "101.1"; FR-PAG-005/006); `kind: PageType`; `structure`; `form?` (frame override); `title: MlText` (page description); `description_override?` (added, D-06); `scale: OneTo(u32) \| NotToScale`; `grid: Grid` | Owns its representations, connections, junctions, interruption-point functions with their representations, macro instances, embedded report blocks and page items ([05](05-project-format-and-persistence.md) §2.2). UUIDv7. Delete cascades page-owned rows (FR-PAG-025) | P: full page name `=P01+J-E-2416/101` unique (FR-PAG-012). Chk: a description override is reported (FR-REP-036) |
 | `PageType`: governs page semantics | value | see diagram (FR-PAG-001) | Overview, Graphic, AssemblyOverview and PanelLayout pages create no net connections and disable autoconnect; Report pages reject edits (FR-PAG-002) | S: a `Report` page is never stored; it is always generated (EW-INV-012). The persisted enum keeps the `report` value only so that generated pages share the page-type vocabulary: it is derived-only |
 | `FormDef`: frame, title block, cover, report form or label | L, `lib/forms/` | frame: sheet size, margins, `columns{count, start_index, width: Grid, labels}`, `rows{count, labels, skip_io, height: Grid}`, header bands, title-block form, grid and no-grid variants; cells with typed placeholders (FR-REP-032/033); `page_to_sheet?: SheetTransform` (uniform integer scale and offset, QET-compatible frames only, FR-PAG-029); `continuation?: FormRef` (the "next form" of report pages, FR-REP-032) | Assigned by project default, page-type default, or page override (FR-PAG-018) | S: placeholders valid for the form kind (FR-REP-034) |
@@ -467,6 +467,16 @@ A build from before part 4a keeps `page_item` records verbatim and does not enfo
 arrive with a marker that lists a deleted connection or one on another page. On load this is **reported, not refused**:
 a load finding names the marker and the connection, the derivation and the drawing ignore the stale entry, and the next
 edit of the marker writes a clean list ([05](05-project-format-and-persistence.md) §2.2).
+
+**Section-level structure inheritance and structural operations.** `Section.structure` carries optional `StructureAssignment`
+slots (load-tolerant on `SECTION_SLOTS`, validated by `EW-INV-026` so every populated slot references a `StructureNode` of that
+slot's aspect). `PageStructure` resolves each page aspect in precedence order: an explicit page `Slot::Node(n)` (`SlotSource::Explicit`)
+or explicit `Slot::None` (blocking inheritance), else the containing section's `Section.structure` `Slot::Node(n)` (`SlotSource::Section`).
+`SectionStructure` reads explicit section slots first and falls back per aspect to consensus across its pages' resolved nodes.
+`fields.set` accepts single-aspect `structure.<aspect>` paths on `page`, `section`, and `device`, rejecting cross-aspect assignments.
+`structure.move_node`, `structure.merge_nodes`, and `structure.delete_node` manage hierarchy re-parenting/reordering, reference
+rewiring with alias preservation, and deletion modes (`fail_if_used`, `reassign_to`, `clear_references`), enforcing the 1:1
+`LayoutSpace.location` invariant so a location bound to a panel layout must be reassigned rather than cleared.
 
 A cross-page `rep.move` takes each moved connection out of the old page's wire annotations in the same transaction (a marker left empty is deleted), so EW-INV-023 holds after a move; when the junction clean-up dissolves a junction, the kept member takes the removed one's place in every marker list. `item.place` and `box.structure` also refuse collinear polygons and box outlines of zero area. A page file whose items an older build wrote (reserved kinds, members in byte-wise order) loads typed and is rewritten canonically with a `NonCanonical` finding ([05](05-project-format-and-persistence.md) §10.3).
 

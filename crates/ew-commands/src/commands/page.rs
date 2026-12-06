@@ -255,6 +255,12 @@ impl Command for CreatePage {
         if self.kind == PageType::Report {
             return tx.reject(text!("refusal-page-create-report"));
         }
+        crate::commands::structure_box::check_structure_assignment(
+            tx,
+            Self::NAME,
+            "/structure",
+            &self.structure,
+        )?;
         if let Some(form) = self.form {
             tx.require::<ew_schema::LibCopy<FormDef>>(form)?;
         }

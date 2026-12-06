@@ -1006,6 +1006,15 @@ refusal-purge-asset-hash = een bestandshash is `sha256:` met 64 hexadecimale cij
 refusal-structure-product-aspect = het productaspect is de apparatenboom, geen structuurknooppunt; kies een ander aspect
 refusal-structure-parent-aspect = de ouder hoort bij een ander aspect; kies een ouder van hetzelfde aspect
 refusal-structure-code-used = een knooppunt op hetzelfde niveau met code "{ $p0 }" bestaat al in dit aspect; kies een andere code
+refusal-structure-move-aspect = kan een structuurknooppunt niet verplaatsen naar een ouder van een ander aspect
+refusal-structure-move-cycle = kan een structuurknooppunt niet in zichzelf of een onderliggend knooppunt verplaatsen
+refusal-structure-merge-same = kies een ander structuurknooppunt om in samen te voegen
+refusal-structure-merge-aspect = kan geen structuurknooppunten van verschillende aspecten samenvoegen
+refusal-structure-merge-descendant = kan een structuurknooppunt niet samenvoegen in een onderliggend knooppunt
+refusal-structure-merge-child-clash = het doelknooppunt heeft al een onderliggend knooppunt met code "{ $p0 }"
+refusal-structure-merge-both-layouts = beide locaties hebben al een paneellayout; verplaats of verwijder eerst een paneellayout
+refusal-structure-delete-used = structuurknooppunt "{ $p0 }" is nog in gebruik; wijs verwijzingen opnieuw toe of wis ze eerst
+refusal-structure-delete-has-layout = locatie "{ $p0 }" heeft een paneellayout; wijs deze toe aan een andere locatie of verwijder eerst de paneellayout
 refusal-section-range-order = `folio_range` begint na zijn einde; geef eerste <= laatste
 refusal-section-number-used = sectienummer { $p0 } bestaat al; kies een ander nummer
 refusal-section-range-overlap = foliobereik { $p0 }-{ $p1 } overlapt sectie { $p2 } ({ $p3 }-{ $p4 }); kies een vrij bereik

@@ -364,6 +364,7 @@ fn explain_names_the_dependencies_of_a_device_tag() {
     main representation of -101F1 on folio 101 (rev 0)
     rep_structure_box(main representation of -101F1 on folio 101) (rev 0)
     page 101 Supply 400 V AC (rev 0)
+    section Wiring Definition (rev 0)
     structure node +CAB (rev 0)
     project settings · identifier set, numbering rules, master data and derivation profile (rev 0)
   provenance numbering scheme 'page-based'

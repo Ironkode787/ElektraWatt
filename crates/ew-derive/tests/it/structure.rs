@@ -11,7 +11,10 @@
 use crate::common;
 
 use common::{Fx, id};
-use ew_derive::{NumberingSettingsOf, PageRef, Q, StructurePath, list_display_structure};
+use ew_derive::{
+    NumberingSettingsOf, PageRef, PageStructure, PageTitle, Q, SectionStructure, SlotSource, StructurePath,
+    list_display_structure,
+};
 use ew_rds::Aspect;
 use ew_schema::StructureNode;
 use serde_json::json;
@@ -119,4 +122,90 @@ fn a_list_page_of_no_location_prints_against_the_projects_one_cabinet() {
     assert_eq!(location(&[], PAGE_NONE), None, "no cabinet");
     assert_eq!(location(&[CAB, FLD], PAGE_NONE), None, "two cabinets");
     assert_eq!(location(&[CAB], PAGE_FLD), Some(FLD), "its own location");
+}
+
+#[test]
+fn section_structure_inheritance_and_consensus() {
+    const FN_P01: u128 = 0x4001;
+    const FN_P02: u128 = 0x4002;
+    const LOC_CAB: u128 = 0x4003;
+    const SEC: u128 = 0x4010;
+    const P_INHERIT: u128 = 0x4101;
+    const P_EXPLICIT_SAME: u128 = 0x4102;
+    const P_OVERRIDE: u128 = 0x4103;
+    const P_BLOCKED: u128 = 0x4104;
+
+    let mut fx = Fx::new();
+    fx.node(FN_P01, "function", "P01", None)
+        .node(FN_P02, "function", "P02", None)
+        .node(LOC_CAB, "location", "CAB", None);
+    fx.push(json!({
+        "$k": "section", "id": common::uid(SEC), "number": 1, "folio_range": [100, 199],
+        "title": {"en": "Power"}, "divider": true,
+        "structure": {"function": common::uid(FN_P01)},
+    }));
+    // Inherits =P01 from section.
+    fx.page(
+        P_INHERIT,
+        101,
+        Some(SEC),
+        "multi_line",
+        &[("location", LOC_CAB)],
+        "In",
+    );
+    // Explicitly sets =P01 (same node as section).
+    fx.page(
+        P_EXPLICIT_SAME,
+        102,
+        Some(SEC),
+        "multi_line",
+        &[("function", FN_P01), ("location", LOC_CAB)],
+        "Same",
+    );
+    // Explicitly overrides with =P02.
+    fx.page(
+        P_OVERRIDE,
+        103,
+        Some(SEC),
+        "multi_line",
+        &[("function", FN_P02), ("location", LOC_CAB)],
+        "Over",
+    );
+    // Explicitly blocks function inheritance with "none".
+    fx.push(json!({
+        "$k": "page", "id": common::uid(P_BLOCKED), "folio": {"number": 104, "section": common::uid(SEC)},
+        "kind": "multi_line", "structure": {"function": "none", "location": common::uid(LOC_CAB)},
+        "title": {"en": "Blocked"}, "grid": {"num": 4_000_000, "den": 1},
+    }));
+
+    let m = fx.build();
+    let q = Q::new(&m);
+
+    let s_inherit = q.get::<PageStructure>(id(P_INHERIT));
+    assert_eq!(s_inherit.slots[&Aspect::Function].node, id(FN_P01));
+    assert_eq!(s_inherit.slots[&Aspect::Function].source, SlotSource::Section);
+
+    let s_same = q.get::<PageStructure>(id(P_EXPLICIT_SAME));
+    assert_eq!(s_same.slots[&Aspect::Function].node, id(FN_P01));
+    assert_eq!(s_same.slots[&Aspect::Function].source, SlotSource::Explicit);
+
+    let s_over = q.get::<PageStructure>(id(P_OVERRIDE));
+    assert_eq!(s_over.slots[&Aspect::Function].node, id(FN_P02));
+    assert_eq!(s_over.slots[&Aspect::Function].source, SlotSource::Explicit);
+
+    let s_blocked = q.get::<PageStructure>(id(P_BLOCKED));
+    assert!(!s_blocked.slots.contains_key(&Aspect::Function));
+
+    // SectionStructure resolves function from Section.structure (=P01) and location from consensus (+CAB).
+    let sec_struct = q.get::<SectionStructure>(id(SEC));
+    assert_eq!(sec_struct.node(Aspect::Function), Some(id(FN_P01)));
+    assert_eq!(sec_struct.node(Aspect::Location), Some(id(LOC_CAB)));
+
+    // Divider title prints =P01+CAB prefix.
+    let div_title = q.get::<PageTitle>(PageRef::Divider(id(SEC)));
+    assert!(
+        ew_derive::text_in(&div_title, None).starts_with("=P01+CAB - "),
+        "divider title was: {:?}",
+        div_title
+    );
 }

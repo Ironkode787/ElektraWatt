@@ -348,6 +348,7 @@ impl CopyPages {
             folio_range: (first, last),
             title,
             divider: false,
+            structure: Default::default(),
         }
         .make(tx)?;
         Ok((tx.require::<Section>(id)?, Some(notice)))

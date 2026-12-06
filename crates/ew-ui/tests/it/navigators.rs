@@ -189,8 +189,8 @@ fn dragging_104_before_103_opens_the_card_and_apply_commits() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp);
     // Properties sits under Pages, so the page list has half the column; a taller window
-    // keeps folio 104 laid out.
-    h.set_size(egui::Vec2::new(1000.0, 1000.0));
+    // keeps folio 104 fully inside the scroll area below the mode toggle.
+    h.set_size(egui::Vec2::new(1000.0, 1120.0));
     settle(&mut h);
     let rows = h.state().shell().page_rows().to_vec();
     let title = |f: &str| rows.iter().find(|r| r.folio == f).unwrap().title.clone();

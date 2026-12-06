@@ -359,6 +359,21 @@ macro_rules! slot_links {
     };
 }
 
+const fn load_tolerant_slot(mut d: LinkDecl) -> LinkDecl {
+    d.load_tolerant = true;
+    d
+}
+
+const SECTION_SLOTS_RAW: [LinkDecl; 7] = slot_links!(Section);
+const SECTION_SLOTS: [LinkDecl; 7] = [
+    load_tolerant_slot(SECTION_SLOTS_RAW[0]),
+    load_tolerant_slot(SECTION_SLOTS_RAW[1]),
+    load_tolerant_slot(SECTION_SLOTS_RAW[2]),
+    load_tolerant_slot(SECTION_SLOTS_RAW[3]),
+    load_tolerant_slot(SECTION_SLOTS_RAW[4]),
+    load_tolerant_slot(SECTION_SLOTS_RAW[5]),
+    load_tolerant_slot(SECTION_SLOTS_RAW[6]),
+];
 const PAGE_SLOTS: [LinkDecl; 7] = slot_links!(Page);
 const DEVICE_SLOTS: [LinkDecl; 7] = slot_links!(Device);
 
@@ -489,6 +504,13 @@ pub static LINKS: &[LinkDecl] = &[
     link!(StructureNode."parent" -> StructureNode, Forbid, Some(I::StructureChildren), |v, out| opt(v.parent, out)),
     lineage_link!(StructureNode),
     // section
+    SECTION_SLOTS[0],
+    SECTION_SLOTS[1],
+    SECTION_SLOTS[2],
+    SECTION_SLOTS[3],
+    SECTION_SLOTS[4],
+    SECTION_SLOTS[5],
+    SECTION_SLOTS[6],
     lineage_link!(Section),
     // external_ref
     link!(ExternalRef."location" -> StructureNode, Forbid, None, |v, out| opt(v.location, out)),

@@ -477,6 +477,9 @@ impl ShellModel {
         } else if matches!(name, "folio" | "section") && self.in_form_of(PAGE_NEW.action) {
             // The Place choice names the page the folio in the field stands after, as the line under it does.
             self.page_place_options();
+            self.page_structure_options();
+        } else if name == "kind" && self.in_form_of(super::creation::STRUCTURE_NEW.action) {
+            self.structure_new_form_refresh();
         }
     }
 

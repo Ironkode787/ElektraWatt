@@ -217,3 +217,21 @@ form-list-caption = Bijschrift
 form-list-legend = Legenda
 form-hint-report-block-columns-caption = De regel boven de tabel op elke pagina van de lijst, zoals "Klemmenlijst X1"; leeg voor geen.
 form-hint-report-block-columns-legend = De regel onder de tabel op elke pagina van de lijst, zoals "BN = bruin, BU = blauw"; leeg voor geen.
+
+form-structure-function = Functie (=)
+form-structure-location = Locatie (+)
+form-description = Beschrijving
+choice-structure-none = (Geen)
+choice-structure-inherit = Overnemen van sectie ({ $p0 })
+choice-structure-explicit-none = Geen (sectie overschrijven)
+field-structure-merge-from = Knooppunt samenvoegen
+field-structure-merge-into = In knooppunt
+field-structure-delete-node = Knooppunt
+field-structure-delete-resolution = Actie
+field-structure-delete-target = Opnieuw toewijzen aan
+field-structure-delete-children = Onderliggende knooppunten ook verwijderen
+choice-structure-delete-fail-if-used = Ongebruikt knooppunt verwijderen
+choice-structure-delete-reassign-to = Verwijzingen en onderliggende knooppunten verplaatsen
+choice-structure-delete-clear-references = Verwijzingen loskoppelen
+field-structure-layout-space = Paneellayout
+field-structure-layout-location = Locatie (+)

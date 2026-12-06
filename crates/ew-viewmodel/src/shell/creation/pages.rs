@@ -33,7 +33,8 @@ impl ShellModel {
                 Err(e) => return e,
             }
         }
-        let [folio, ty, title, section, place, grid] = <[String; 6]>::try_from(v).expect("six fields");
+        let [folio, ty, title, section, place, grid, function, location] =
+            <[String; 8]>::try_from(v).expect("eight fields");
         let surface = match text_param(p, "surface") {
             Ok(t) => t,
             Err(e) => return e,
@@ -76,6 +77,7 @@ impl ShellModel {
                 if self.mode == Mode::Gui {
                     let out = self.open_dialog(Dialog::Form(PAGE_NEW.dialog(&filled)));
                     self.page_place_options();
+                    self.page_structure_options();
                     return out;
                 }
             }
@@ -135,10 +137,14 @@ impl ShellModel {
         // The section to make for a page of this kind where no section is for it (doc 06 §2.3, "Where a made page
         // goes"), when it holds the folio: the proposal names it by the number it will have.
         let to_make = self.new_section_for(kind, number);
+        let mut target_section_id: Option<String> = None;
         if !section.is_empty() {
             let project = or_return!(crate::shell::gated(&self.project));
             match project.session.resolve_reference(&format!("section:{section}")) {
-                Ok(id) => params["section"] = Value::String(id.to_string()),
+                Ok(id) => {
+                    target_section_id = Some(id.to_string());
+                    params["section"] = Value::String(id.to_string());
+                }
                 Err(why) => match to_make {
                     Some((n, made)) if n.to_string() == section.trim() => params["new_section"] = made,
                     _ => {
@@ -152,23 +158,54 @@ impl ShellModel {
         } else if let Some(id) = section_of(self, number) {
             // A new page belongs to the section whose folio range holds its number (window check, item 7): a sub-page
             // of 102 in the range 100–199 sits beside 102 in the navigator, not in the section-less group.
+            target_section_id = Some(id.clone());
             params["section"] = Value::String(id);
         } else if let Some((_, made)) = to_make {
             params["new_section"] = made;
         }
-        // The location of the page it is made after (doc 03 §8.2): the Pages row New page was asked on, else the page
-        // open; none where that page has none. Its devices take it, as a device takes its page's.
-        let at = p
-            .get("at")
-            .and_then(Value::as_str)
-            .map(str::to_owned)
-            .or_else(|| {
-                self.in_form_of(PAGE_NEW.action)
-                    .then(|| self.tools.page_proposal.as_ref().and_then(|(_, at)| at.clone()))
-                    .flatten()
+        let section_has_location = target_section_id
+            .as_deref()
+            .zip(self.project.as_ref())
+            .is_some_and(|(sid, p)| {
+                sid.parse().ok().is_some_and(|id| {
+                    p.session
+                        .query()
+                        .sections()
+                        .get(id)
+                        .is_some_and(|s| s.structure.location.is_some())
+                })
             });
-        if let Some(location) = self.made_after_location(at.as_deref()) {
-            params["structure"] = json!({ "location": location.to_string() });
+        // Explicit structure overrides/inheritance on page.new; fallback to made_after_location when no location is
+        // passed and the target section has no location of its own.
+        let mut structure_map = Map::new();
+        for (aspect, raw) in [("function", function.trim()), ("location", location.trim())] {
+            if raw == "__none__" || raw == "none" {
+                structure_map.insert(aspect.to_owned(), Value::String("none".to_owned()));
+            } else if !raw.is_empty() {
+                match self.structure_node(aspect, raw) {
+                    Ok(id) => {
+                        structure_map.insert(aspect.to_owned(), Value::String(id));
+                    }
+                    Err(message) => return self.form_failed(PAGE_NEW.action, message),
+                }
+            }
+        }
+        if !structure_map.contains_key("location") && location.trim().is_empty() && !section_has_location {
+            let at = p
+                .get("at")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+                .or_else(|| {
+                    self.in_form_of(PAGE_NEW.action)
+                        .then(|| self.tools.page_proposal.as_ref().and_then(|(_, at)| at.clone()))
+                        .flatten()
+                });
+            if let Some(loc) = self.made_after_location(at.as_deref()) {
+                structure_map.insert("location".to_owned(), Value::String(loc.to_string()));
+            }
+        }
+        if !structure_map.is_empty() {
+            params["structure"] = Value::Object(structure_map);
         }
         let (out, notices) = self.host_create_noticed("page.create", params);
         let out = self.form_done(PAGE_NEW.action, out);
@@ -227,8 +264,9 @@ impl ShellModel {
         (number + 1, first, first + 99)
     }
 
-    /// `section.new {title, first, last, number?}`: one `section.create` of the folio range `first` to `last`.
-    /// Without a range the window opens the form with the number and the range proposed.
+    /// `section.new {title, first, last, number?, function?, location?}`: one `section.create` of the folio range
+    /// `first` to `last`, with optional structure attachments inherited by its pages. Without a range the window opens
+    /// the form with the number and the range proposed.
     pub(crate) fn act_section_new(&mut self, p: &Map<String, Value>) -> Outcome {
         let mut v = Vec::new();
         for f in SECTION_NEW.fields {
@@ -237,7 +275,8 @@ impl ShellModel {
                 Err(e) => return e,
             }
         }
-        let [title, first, last, number] = <[String; 4]>::try_from(v).expect("four fields");
+        let [title, first, last, number, function, location] =
+            <[String; 6]>::try_from(v).expect("six fields");
         let (next, from, to) = self.new_section_proposal();
         if first.is_empty() || last.is_empty() {
             if self.mode == Mode::Gui && !self.in_form_of(SECTION_NEW.action) {
@@ -251,7 +290,9 @@ impl ShellModel {
                         filled.insert(name.into(), Value::String(proposal.to_string()));
                     }
                 }
-                return self.open_dialog(Dialog::Form(SECTION_NEW.dialog(&filled)));
+                let out = self.open_dialog(Dialog::Form(SECTION_NEW.dialog(&filled)));
+                self.section_structure_options();
+                return out;
             }
             let missing = if first.is_empty() { "first" } else { "last" };
             return self.form_missing(&SECTION_NEW, p, missing);
@@ -280,6 +321,20 @@ impl ShellModel {
         if !title.is_empty() {
             params["title"] = Value::String(title.clone());
         }
+        let mut structure_map = Map::new();
+        for (aspect, raw) in [("function", function.trim()), ("location", location.trim())] {
+            if !raw.is_empty() && raw != "__none__" {
+                match self.structure_node(aspect, raw) {
+                    Ok(id) => {
+                        structure_map.insert(aspect.to_owned(), Value::String(id));
+                    }
+                    Err(message) => return self.form_failed(SECTION_NEW.action, message),
+                }
+            }
+        }
+        if !structure_map.is_empty() {
+            params["structure"] = Value::Object(structure_map);
+        }
         let out = self.host_create("section.create", params);
         if out == Outcome::Done {
             self.notify(
@@ -298,26 +353,29 @@ impl ShellModel {
         self.project.as_ref().map_or(&[], |p| p.sections.as_slice())
     }
 
-    /// `section.edit {number, title?, first?, last?}` (Edit section… on a section of the Pages list, a section's link in
-    /// Project properties): the section's title and folio range in one step, so a section of a running project is
-    /// renamed and given its range there, not only in the template. Without a title or a range the window opens the
-    /// form with the section's own; a range is whole numbers, the first not after the last.
+    /// `section.edit {number, title?, first?, last?, function?, location?}` (Edit section… on a section of the Pages
+    /// list, Project properties): the section's title, folio range, and structure attachments in one step.
     pub(crate) fn act_section_edit(&mut self, p: &Map<String, Value>) -> Outcome {
         let mut v = Vec::new();
-        for name in ["number", "title", "first", "last"] {
+        for name in ["number", "title", "first", "last", "function", "location"] {
             match text_param(p, name) {
                 Ok(t) => v.push(t),
                 Err(e) => return e,
             }
         }
-        let [number, title, first, last] = <[String; 4]>::try_from(v).expect("four fields");
+        let [number, title, first, last, function, location] =
+            <[String; 6]>::try_from(v).expect("six fields");
         let project = or_return!(crate::shell::gated(&self.project));
         let q = project.session.query();
         let found = number.parse::<u16>().ok().and_then(|n| {
-            q.sections()
-                .iter()
-                .find(|(_, s)| s.number == n)
-                .map(|(id, s)| (id.as_uuid().to_string(), s.folio_range))
+            q.sections().iter().find(|(_, s)| s.number == n).map(|(id, s)| {
+                (
+                    id.as_uuid().to_string(),
+                    s.folio_range,
+                    crate::shell::structure::slot_node_uuid(&s.structure, "function").unwrap_or_default(),
+                    crate::shell::structure::slot_node_uuid(&s.structure, "location").unwrap_or_default(),
+                )
+            })
         });
         let shown = project
             .sections
@@ -325,12 +383,18 @@ impl ShellModel {
             .find(|(n, _)| n.to_string() == number)
             .map(|(_, t)| t.clone())
             .unwrap_or_default();
-        let Some((id, (from, to))) = found else {
+        let Some((id, (from, to), cur_fn, cur_loc)) = found else {
             let message = strings::format(key!("error-section-missing"), &[&number]);
             return self.form_failed(SECTION_EDIT, message);
         };
         let in_form = self.in_form_of(SECTION_EDIT);
-        if !in_form && title.is_empty() && first.is_empty() && last.is_empty() {
+        if !in_form
+            && title.is_empty()
+            && first.is_empty()
+            && last.is_empty()
+            && function.is_empty()
+            && location.is_empty()
+        {
             if self.mode != Mode::Gui {
                 return failed(key!("error-missing-param"), &["title"]);
             }
@@ -342,7 +406,7 @@ impl ShellModel {
                 options: Vec::new(),
                 value,
             };
-            return self.open_dialog(Dialog::Form(FormDialog {
+            let out = self.open_dialog(Dialog::Form(FormDialog {
                 action: SECTION_EDIT,
                 title_key: key!("edit-section-title"),
                 ok_key: key!("dialog-apply"),
@@ -351,10 +415,14 @@ impl ShellModel {
                     field("first", key!("form-first-folio"), from.to_string()),
                     field("last", key!("form-section-last"), to.to_string()),
                     field("number", key!("form-section"), number),
+                    field("function", key!("form-structure-function"), cur_fn),
+                    field("location", key!("form-structure-location"), cur_loc),
                 ],
                 error: None,
                 table: None,
             }));
+            self.section_structure_options();
+            return out;
         }
         let whole = |name: &str, text: &str, kept: u32| {
             if text.is_empty() {
@@ -377,6 +445,19 @@ impl ShellModel {
         if !title.is_empty() || in_form {
             edits.push(edit("title", Value::String(title)));
         }
+        for (aspect, raw) in [("function", function.trim()), ("location", location.trim())] {
+            if in_form || !raw.is_empty() {
+                let value = if raw.is_empty() || raw == "__none__" {
+                    Value::Null
+                } else {
+                    match self.structure_node(aspect, raw) {
+                        Ok(nid) => Value::String(nid),
+                        Err(message) => return self.form_failed(SECTION_EDIT, message),
+                    }
+                };
+                edits.push(edit(&format!("structure.{aspect}"), value));
+            }
+        }
         let cmd = ew_api::AnyCommand {
             name: "fields.set_many".to_owned(),
             params: json!({ "edits": edits }),
@@ -386,35 +467,64 @@ impl ShellModel {
     }
 
     /// The parent the New structure node dialog proposes for a node of aspect `kind`: the
-    /// first marked node of the Structure identifiers navigator (else its cursor row) when that node's aspect is `kind`,
+    /// first marked node of the Structure navigator (else its cursor row) when that node's aspect is `kind`,
     /// by its designation when the designation names it, else by its ID; empty otherwise.
     pub fn new_structure_parent(&self, kind: &str) -> String {
         let Some(nav) = self.nav(crate::navigators::NavKind::Structure) else {
             return String::new();
         };
-        let prefix = format!("aspect:{kind}/");
+        let q = self.project.as_ref().map(|p| p.session.query());
+        let matches_aspect = |k: &str| {
+            let Some((_, node)) = nav.node_of(k) else {
+                return false;
+            };
+            if node.role != crate::navigators::NavRole::StructureNode {
+                return false;
+            }
+            if k.starts_with(&format!("aspect:{kind}/")) {
+                return true;
+            }
+            node.records
+                .first()
+                .zip(q.as_ref())
+                .and_then(|(id, q)| {
+                    id.to_string()
+                        .parse()
+                        .ok()
+                        .and_then(|tid| q.structure_nodes().get(tid))
+                })
+                .is_some_and(|sn| crate::shell::structure::aspect_word(&sn.aspect) == kind)
+        };
         let pick = nav
             .marked()
             .iter()
-            .find(|k| k.starts_with(&prefix))
+            .find(|k| matches_aspect(k))
             .cloned()
-            .or_else(|| nav.cursor_key().filter(|k| k.starts_with(&prefix)));
+            .or_else(|| nav.cursor_key().filter(|k| matches_aspect(k)));
         let Some((_, node)) = pick.as_deref().and_then(|k| nav.node_of(k)) else {
             return String::new();
         };
-        if node.role != crate::navigators::NavRole::StructureNode {
-            return String::new();
-        }
         let Some(id) = node.records.first().map(ToString::to_string) else {
             return String::new();
         };
-        match self.structure_node(kind, &node.label) {
-            Ok(found) if found == id => node.label.clone(),
+        let code_label = q
+            .as_ref()
+            .and_then(|q| id.parse().ok().and_then(|tid| q.structure_nodes().get(tid)))
+            .map(|sn| {
+                format!(
+                    "{}{}",
+                    crate::shell::structure::aspect_sign(kind),
+                    sn.code.as_str()
+                )
+            })
+            .unwrap_or_else(|| node.label.clone());
+        match self.structure_node(kind, &code_label) {
+            Ok(found) if found == id => code_label,
             _ => id,
         }
     }
 
-    /// `structure.new {kind, designation, parent?}`: one `structure.create_node`.
+    /// `structure.new {kind, designation, parent?, description?}`: one `structure.create_node`.
     pub(crate) fn act_structure_new(&mut self, p: &Map<String, Value>) -> Outcome {
         let mut v = Vec::new();
         for f in STRUCTURE_NEW.fields {
@@ -423,23 +533,25 @@ impl ShellModel {
                 Err(e) => return e,
             }
         }
-        let [kind, designation, parent] = <[String; 3]>::try_from(v).expect("three fields");
+        let [kind, designation, parent, description] = <[String; 4]>::try_from(v).expect("four fields");
         for (name, value) in [("kind", &kind), ("designation", &designation)] {
             if value.is_empty() {
-                // The dialog opens with the marked structure node as the parent
-                // when its aspect is the chosen kind's.
-                if self.mode == Mode::Gui && !self.in_form_of(STRUCTURE_NEW.action) && parent.is_empty() {
+                if self.mode == Mode::Gui && !self.in_form_of(STRUCTURE_NEW.action) {
                     let chosen = if kind.is_empty() {
                         STRUCTURE_NEW.fields[0].default
                     } else {
                         kind.as_str()
                     };
-                    let proposal = self.new_structure_parent(chosen);
-                    if !proposal.is_empty() {
-                        let mut filled = p.clone();
-                        filled.insert("parent".into(), Value::String(proposal));
-                        return self.open_dialog(Dialog::Form(STRUCTURE_NEW.dialog(&filled)));
+                    let mut filled = p.clone();
+                    if parent.is_empty() {
+                        let proposal = self.new_structure_parent(chosen);
+                        if !proposal.is_empty() {
+                            filled.insert("parent".into(), Value::String(proposal));
+                        }
                     }
+                    let out = self.open_dialog(Dialog::Form(STRUCTURE_NEW.dialog(&filled)));
+                    self.structure_new_form_refresh();
+                    return out;
                 }
                 return self.form_missing(&STRUCTURE_NEW, p, name);
             }
@@ -465,6 +577,9 @@ impl ShellModel {
                 Err(message) => return self.form_failed(STRUCTURE_NEW.action, message),
             }
         }
+        if !description.trim().is_empty() {
+            params["description"] = Value::String(description.trim().to_owned());
+        }
         let out = self.host_create("structure.create_node", params);
         if out == Outcome::Done {
             self.notify(
@@ -473,5 +588,178 @@ impl ShellModel {
             );
         }
         self.form_done(STRUCTURE_NEW.action, out)
+    }
+
+    /// Populates `function` and `location` dropdown options on the open `page.new` dialog, reflecting inheritance
+    /// from the selected (or folio-matched) section.
+    pub(crate) fn page_structure_options(&mut self) {
+        let Some(project) = &self.project else { return };
+        let (folio, section_text) = match &self.dialog {
+            Some(Dialog::Form(f)) if f.action == PAGE_NEW.action => (
+                f.fields
+                    .iter()
+                    .find(|x| x.name == "folio")
+                    .map(|x| x.value.trim().to_owned())
+                    .unwrap_or_default(),
+                f.fields
+                    .iter()
+                    .find(|x| x.name == "section")
+                    .map(|x| x.value.trim().to_owned())
+                    .unwrap_or_default(),
+            ),
+            _ => return,
+        };
+        let q = project.session.query();
+        let target_sec = if !section_text.is_empty() {
+            project
+                .session
+                .resolve_reference(&format!("section:{section_text}"))
+                .ok()
+                .and_then(|id| id.to_string().parse().ok())
+                .or_else(|| {
+                    section_text.parse::<u16>().ok().and_then(|num| {
+                        q.sections()
+                            .iter()
+                            .find(|(_, s)| s.number == num)
+                            .map(|(id, _)| id)
+                    })
+                })
+        } else if let Ok((num, _)) = parse_folio(&folio) {
+            section_of(self, num).and_then(|s| s.parse().ok())
+        } else {
+            None
+        };
+        let sec = target_sec.and_then(|id| q.sections().get(id));
+
+        let build_opts = |aspect: &str| {
+            let sign = crate::shell::structure::aspect_sign(aspect);
+            let inherited_label = sec
+                .and_then(|s| crate::shell::structure::slot_node_uuid(&s.structure, aspect))
+                .and_then(|nid_str| nid_str.parse().ok())
+                .and_then(|nid| q.structure_nodes().get(nid))
+                .map(|sn| format!("{sign}{}", sn.code.as_str()));
+            let mut opts = Vec::new();
+            if let Some(lbl) = inherited_label {
+                opts.push((
+                    String::new(),
+                    strings::format(key!("choice-structure-inherit"), &[&lbl]),
+                ));
+                opts.push((
+                    "__none__".to_owned(),
+                    strings::text(key!("choice-structure-explicit-none")).to_owned(),
+                ));
+            } else {
+                opts.push((
+                    String::new(),
+                    strings::text(key!("choice-structure-none")).to_owned(),
+                ));
+            }
+            opts.extend(crate::shell::structure::structure_node_options(
+                &project.session,
+                aspect,
+                &Default::default(),
+                false,
+            ));
+            opts
+        };
+
+        let fn_opts = build_opts("function");
+        let loc_opts = build_opts("location");
+        if let Some(Dialog::Form(f)) = &mut self.dialog
+            && f.action == PAGE_NEW.action
+        {
+            for field in &mut f.fields {
+                if field.name == "function" {
+                    field.options = fn_opts.clone();
+                } else if field.name == "location" {
+                    field.options = loc_opts.clone();
+                }
+            }
+        }
+    }
+
+    /// Populates `function` and `location` dropdown options on `section.new` / `section.edit`.
+    fn section_structure_options(&mut self) {
+        let Some(project) = &self.project else { return };
+        let build_opts = |aspect: &str| {
+            let mut opts = vec![(
+                String::new(),
+                strings::text(key!("choice-structure-none")).to_owned(),
+            )];
+            opts.extend(crate::shell::structure::structure_node_options(
+                &project.session,
+                aspect,
+                &Default::default(),
+                false,
+            ));
+            opts
+        };
+        let fn_opts = build_opts("function");
+        let loc_opts = build_opts("location");
+        if let Some(Dialog::Form(f)) = &mut self.dialog
+            && matches!(f.action, "section.new" | "section.edit")
+        {
+            for field in &mut f.fields {
+                if field.name == "function" {
+                    field.options = fn_opts.clone();
+                } else if field.name == "location" {
+                    field.options = loc_opts.clone();
+                }
+            }
+        }
+    }
+
+    /// Refreshes `kind` options (Function `=` & Location `+` first) and `parent` node options on `structure.new`.
+    pub(crate) fn structure_new_form_refresh(&mut self) {
+        let kind = match &self.dialog {
+            Some(Dialog::Form(f)) if f.action == STRUCTURE_NEW.action => f
+                .fields
+                .iter()
+                .find(|x| x.name == "kind")
+                .map(|x| x.value.clone())
+                .unwrap_or_else(|| "location".to_owned()),
+            _ => return,
+        };
+        let kind_order = [
+            "function",
+            "location",
+            "functional_assignment",
+            "installation_site",
+            "document_kind",
+            "user_defined",
+            "type",
+        ];
+        let kind_opts: Vec<(String, String)> = kind_order
+            .into_iter()
+            .map(|k| (k.to_owned(), strings::choice_text(k)))
+            .collect();
+        let mut parent_opts = vec![(
+            String::new(),
+            strings::text(key!("choice-structure-none")).to_owned(),
+        )];
+        if let Some(project) = &self.project {
+            parent_opts.extend(crate::shell::structure::structure_node_options(
+                &project.session,
+                &kind,
+                &Default::default(),
+                true,
+            ));
+        }
+        let proposed = self.new_structure_parent(&kind);
+        if let Some(Dialog::Form(f)) = &mut self.dialog
+            && f.action == STRUCTURE_NEW.action
+        {
+            for field in &mut f.fields {
+                if field.name == "kind" {
+                    field.options = kind_opts.clone();
+                } else if field.name == "parent" {
+                    let valid = parent_opts.iter().any(|(v, _)| v == &field.value);
+                    if !valid {
+                        field.value.clone_from(&proposed);
+                    }
+                    field.options = parent_opts.clone();
+                }
+            }
+        }
     }
 }

@@ -623,7 +623,33 @@ fn button_of(
         Some(key) => strings::text(key).to_owned(),
         None => short_label(&item.label),
     };
-    let kind = if meta.id == "parts.new_symbol" {
+    let kind = if meta.id == "structure.show" {
+        let mut entries = Vec::new();
+        if let Some(new_meta) = actions::find("structure.new") {
+            let base = actions::item_of(new_meta, model);
+            for (kind_word, label_key) in [
+                ("function", key!("action-structure-new-function")),
+                ("location", key!("action-structure-new-location")),
+            ] {
+                entries.push(actions::ActionItem {
+                    params: serde_json::json!({ "kind": kind_word }),
+                    label: strings::text(label_key).to_owned(),
+                    shortcut: String::new(),
+                    ..base.clone()
+                });
+            }
+            entries.push(actions::ActionItem {
+                shortcut: String::new(),
+                ..base
+            });
+        }
+        if let Some(sec_meta) = actions::find("section.new") {
+            let mut sec_item = actions::item_of(sec_meta, model);
+            sec_item.shortcut = String::new();
+            entries.push(sec_item);
+        }
+        ButtonKind::Split(entries)
+    } else if meta.id == "parts.new_symbol" {
         // New symbol's menu: its starts, each the same action with its `like`.
         let mut starts = vec![item.clone()];
         starts.extend(

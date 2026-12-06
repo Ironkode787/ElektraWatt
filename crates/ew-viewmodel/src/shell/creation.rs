@@ -340,6 +340,8 @@ pub(super) static PAGE_NEW: Spec = Spec {
             choices: &super::choices::PAGE_GRIDS,
             default: "",
         },
+        field("function", key!("form-structure-function")),
+        field("location", key!("form-structure-location")),
     ],
 };
 
@@ -368,10 +370,12 @@ static SECTION_NEW: Spec = Spec {
         field("first", key!("form-first-folio")),
         field("last", key!("form-section-last")),
         field("number", key!("form-section")),
+        field("function", key!("form-structure-function")),
+        field("location", key!("form-structure-location")),
     ],
 };
 
-static STRUCTURE_NEW: Spec = Spec {
+pub(super) static STRUCTURE_NEW: Spec = Spec {
     action: "structure.new",
     title_key: key!("new-structure-title"),
     fields: &[
@@ -383,6 +387,7 @@ static STRUCTURE_NEW: Spec = Spec {
         },
         field("designation", key!("form-designation")),
         field("parent", key!("form-parent")),
+        field("description", key!("form-description")),
     ],
 };
 

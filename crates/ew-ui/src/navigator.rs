@@ -43,6 +43,8 @@ use serde_json::{Value, json};
 use crate::app::Event;
 use crate::components::Tip as _;
 
+mod structure;
+
 /// The height of one row in points: `size.row` of the theme on show (doc 16a §6.6; 28, Compact 24).
 pub fn row_height(ctx: &egui::Context) -> f32 {
     crate::theme::current(ctx).size_row
@@ -334,10 +336,13 @@ impl NavigatorPane {
             }
         }
         if pages {
+            structure::pages_mode_toggle(ui, shell, events);
             reorder_card(ui, shell, events);
+        } else if self.kind == NavKind::Structure {
+            structure::structure_toolbar(ui, shell, events);
         }
-        // Where Delete page starts, the strip of its waiting card.
-        if self.kind == NavKind::Pages {
+        // Where Delete page / Structure merge or delete starts, the strip of its waiting card.
+        if matches!(self.kind, NavKind::Pages | NavKind::Structure) {
             crate::components::bulk_strip(ui, shell, events);
         }
         // The Libraries navigator's Update… and the Macros navigator's detail block.
@@ -1073,6 +1078,7 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
         let under = ew_viewmodel::help::row_help(shell, kind, &row.key, &row.label);
         (under.topic, under.subject)
     });
+    structure::paint_drop_highlight(ui, kind, pages, shell, row, gap_rect);
     let (glyph_clicked, response) = ui
         .horizontal(|ui| {
             // The row's `space.4` padding (doc 16a §6.6), then 20 px of indent per level.
@@ -1380,7 +1386,10 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
         Some(DragSource::Device(id)) => response.dnd_set_drag_payload(DeviceDrag(id.clone())),
         Some(DragSource::Gland(cables)) => response.dnd_set_drag_payload(GlandDrag(cables.clone())),
         Some(DragSource::Station(id)) => response.dnd_set_drag_payload(StationDrag(id.clone())),
-        None => {}
+        _ => structure::set_drag_payload(row, visible, &response),
+    }
+    if structure::handle_drop(kind, pages, shell, row, &response, events) {
+        return;
     }
     // A card dropped on a station's row of the PLC navigator is attached to it; one that cannot be is refused in words.
     if kind == NavKind::Plc

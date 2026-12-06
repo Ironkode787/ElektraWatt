@@ -2218,8 +2218,9 @@ impl Command for SetEnclosurePart {
     }
 }
 
-/// `layout.space.edit` (`EditLayoutSpace`): renames a layout space; `name: null` clears its name. Nothing else
-/// changes. Rejected: a space that does not exist (`/space`); `name` absent (`/name`). Interactive. Outcome: the space.
+/// `layout.space.edit` (`EditLayoutSpace`): renames a layout space (`name: null` clears its name) and/or moves it
+/// to another location node (`location`). Rejected: a space that does not exist (`/space`); neither `name` nor
+/// `location` given (`/name`); a target location that is not a location node or already owns a layout space.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EditLayoutSpace {
@@ -2234,6 +2235,10 @@ pub struct EditLayoutSpace {
     )]
     #[schemars(with = "Option<IdentS>")]
     pub name: Option<Option<Ident>>,
+    /// The new location structure node (must be a `Location` without another layout space).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<UuidS>")]
+    pub location: Option<Id<StructureNode>>,
 }
 
 impl Command for EditLayoutSpace {
@@ -2251,14 +2256,35 @@ impl Command for EditLayoutSpace {
                 text!("refusal-params-space-gone"),
             ));
         }
-        let Some(name) = self.name.clone() else {
+        if self.name.is_none() && self.location.is_none() {
             return Err(CmdError::invalid_params(
                 Self::NAME,
                 "/name",
                 text!("refusal-layout-space-edit-no-name"),
             ));
-        };
-        tx.update::<LayoutSpace>(self.space, |s| s.name = name)?;
+        }
+        if let Some(loc) = self.location {
+            let node = checked_location(tx, Self::NAME, loc)?;
+            if let Some(existing) = tx
+                .iter::<LayoutSpace>()
+                .into_iter()
+                .find(|s| s.id != self.space && s.location == loc)
+            {
+                let code = node.code.as_str();
+                return tx.reject(match existing.name.as_ref() {
+                    Some(n) => text!("refusal-layout-space-named-exists", code, n.as_str()),
+                    None => text!("refusal-layout-space-exists", code),
+                });
+            }
+        }
+        tx.update::<LayoutSpace>(self.space, |s| {
+            if let Some(name) = self.name.clone() {
+                s.name = name;
+            }
+            if let Some(loc) = self.location {
+                s.location = loc;
+            }
+        })?;
         Ok(Outcome::primary((Kind::LayoutSpace, self.space.cast())))
     }
 }

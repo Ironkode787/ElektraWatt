@@ -23,7 +23,7 @@ use ew_schema::{FormDef, Page, PageType, ReportBlock, ReportKind, ReportSource, 
 
 use crate::Q;
 use crate::query::{Policy, Query};
-use crate::structure::{PageStructure, ResolvedStructure};
+use crate::structure::{PAGE_ASPECTS, PageStructure, ResolvedStructure, SlotSource, resolved_slot};
 use crate::toc::TocRow;
 
 /// The printed folio label of a drawn page: its label, else its number (`101`, `101.1`, `101a`).
@@ -122,8 +122,8 @@ fn section_structure(q: &Q, section: Id<Section>) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-/// `section_structure(section)`: the structure every drawn page of a section shares; empty when the
-/// pages disagree in any aspect or the section has no pages. Dividers and generated pages of the section
+/// `section_structure(section)`: per aspect, the section's explicit structure slot if set, else the node
+/// every drawn page of the section shares (ignoring `SlotSource`). Dividers and generated pages of the section
 /// print it (FR-PAG-009).
 #[derive(Debug)]
 pub struct SectionStructure;
@@ -135,16 +135,29 @@ impl Query for SectionStructure {
     const POLICY: Policy = Policy::Cold;
 
     fn run(q: &Q, key: &Id<Section>) -> Arc<ResolvedStructure> {
-        let mut common: Option<Arc<ResolvedStructure>> = None;
-        for page in q.idx().pages_of_section(*key) {
-            let s = q.get::<PageStructure>(page);
-            match &common {
-                None => common = Some(s),
-                Some(c) if **c == *s => {}
-                Some(_) => return Arc::new(ResolvedStructure::default()),
+        let mut out = ResolvedStructure::default();
+        let section = q.sections().get(*key);
+        let pages: Vec<Arc<ResolvedStructure>> = q
+            .idx()
+            .pages_of_section(*key)
+            .map(|p| q.get::<PageStructure>(p))
+            .collect();
+        for aspect in PAGE_ASPECTS {
+            if let Some(ew_schema::Slot::Node(n)) = section.and_then(|s| s.structure.slot(aspect)) {
+                if let Some(rs) = resolved_slot(q, *n, SlotSource::Explicit) {
+                    out.slots.insert(aspect, rs);
+                }
+            } else if !pages.is_empty()
+                && let Some(first_node) = pages[0].slots.get(&aspect).map(|s| s.node)
+                && pages[1..]
+                    .iter()
+                    .all(|p| p.slots.get(&aspect).map(|s| s.node) == Some(first_node))
+                && let Some(rs) = resolved_slot(q, first_node, SlotSource::Explicit)
+            {
+                out.slots.insert(aspect, rs);
             }
         }
-        common.unwrap_or_default()
+        Arc::new(out)
     }
 }
 
@@ -181,6 +194,14 @@ impl Query for PageRefStructure {
     }
 }
 
+/// Compares two resolved structures by their resolved node IDs per aspect, ignoring `SlotSource`.
+fn same_structure_nodes(a: &ResolvedStructure, b: &ResolvedStructure) -> bool {
+    a.slots.len() == b.slots.len()
+        && a.slots
+            .iter()
+            .all(|(aspect, slot)| b.slots.get(aspect).is_some_and(|other| other.node == slot.node))
+}
+
 /// The structure every drawn page of the project shares; empty when the pages disagree in any aspect or
 /// the project has no drawn page (the project-wide counterpart of [`SectionStructure`]).
 fn project_structure(q: &Q) -> Arc<ResolvedStructure> {
@@ -189,7 +210,7 @@ fn project_structure(q: &Q) -> Arc<ResolvedStructure> {
         let s = q.get::<PageStructure>(page);
         match &common {
             None => common = Some(s),
-            Some(c) if **c == *s => {}
+            Some(c) if same_structure_nodes(c, &s) => {}
             Some(_) => return Arc::new(ResolvedStructure::default()),
         }
     }

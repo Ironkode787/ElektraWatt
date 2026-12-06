@@ -1520,3 +1520,25 @@ fn inv025_move_under_the_driven_device_rejected() {
     let op = upd(&m, DEV_102G1, |d: &mut Device| d.parent = Some(DEV_102F2));
     rejected_by(edit(&m, &[op]), crate::DRIVES_TARGET);
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-INV-026
+
+#[test]
+fn inv026_section_structure_aspect_ok() {
+    let m = mini_project();
+    let op = upd(&m, SEC1, |s: &mut ew_schema::Section| {
+        s.structure.function = Some(ew_schema::Slot::Node(FUNC_P01));
+        s.structure.location = Some(ew_schema::Slot::Node(LOC));
+    });
+    assert!(edit(&m, &[op]).is_ok());
+}
+
+#[test]
+fn inv026_section_structure_aspect_rejected() {
+    let m = mini_project();
+    let op = upd(&m, SEC1, |s: &mut ew_schema::Section| {
+        s.structure.function = Some(ew_schema::Slot::Node(LOC));
+    });
+    rejected_by(edit(&m, &[op]), crate::SECTION_STRUCTURE_ASPECT);
+}
