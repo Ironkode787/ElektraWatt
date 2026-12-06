@@ -255,6 +255,7 @@ impl NavigatorPane {
                         NavKind::Plc => &["plc.new_station"],
                         NavKind::Fluid => &["fluid.settings", "fluid.medium_new"],
                         NavKind::Unplaced => &["layout.surface_page", "layout.glands_place"],
+                        NavKind::Blocks => &["report_block.new"],
                         _ => &[],
                     };
                     for id in own {
@@ -1382,10 +1383,20 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
             open(events, kind, pages, &row.key, true);
         }
     } else if response.double_clicked() {
-        // A double click does what Enter does (`navigator.open`): the row's place on its page, a finding's place or
-        // where it is mended, the placing of an unplaced row, a group's rows shown or hidden; one rule for every
-        // navigator's rows.
-        open(events, kind, pages, &row.key, false);
+        // A double click toggles a non-openable section/group header, and otherwise acts like Enter (e.g. a
+        // finding row in Messages whose `navigator.open` resolves or highlights its subject).
+        if !row.openable && row.expanded.is_some() {
+            if pages {
+                events.push(Event::Action("pages.toggle", json!({ "key": row.key })));
+            } else {
+                events.push(Event::Action(
+                    "navigator.toggle",
+                    json!({ "kind": word, "key": row.key }),
+                ));
+            }
+        } else {
+            open(events, kind, pages, &row.key, false);
+        }
     } else if response.clicked() {
         events.push(Event::Action(
             "ui.focus",

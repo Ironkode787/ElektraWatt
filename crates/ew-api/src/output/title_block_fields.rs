@@ -51,6 +51,9 @@ pub struct TitleBlockFacts {
     pub page_props: Value,
     /// The project's values of its fields of its own, in their JSON form.
     pub project_props: Value,
+    /// When the shown page is a section divider (`PageRef::Divider`), its section's ID and title; `None` for a drawn
+    /// page.
+    pub section: Option<(Uuid, String)>,
 }
 
 /// A field of the project's own that a title block prints (doc 09 §2.10).
@@ -76,13 +79,25 @@ impl Session {
         ew_derive::frame_form_of(&q, None, &record.kind, true).map(|form| form.as_uuid())
     }
 
-    /// The title block's facts of the drawn page `page` (see [`TitleBlockFacts`]); `None` for a page that is not in the
-    /// project.
+    /// The open revision's ID and label, if the project has an open revision.
+    pub fn open_revision_info(&self) -> Option<(Uuid, String)> {
+        let q = self.query();
+        open_revision(&q).map(|r| (r.id.as_uuid(), r.label.to_string()))
+    }
+
+    /// The title block's facts of the drawn page or section divider `page` (see [`TitleBlockFacts`]); `None` for a
+    /// page that is not in the project.
     pub fn title_block_facts(&self, page: Uuid) -> Option<TitleBlockFacts> {
         let q = self.query();
         let id: Id<Page> = Id::from_uuid(page);
-        let record = q.pages().get(id)?;
-        let key = PageRef::Drawn(id);
+        let record = q.pages().get(id);
+        let (key, section) = if record.is_some() {
+            (PageRef::Drawn(id), None)
+        } else {
+            let sec_id: Id<ew_schema::Section> = Id::from_uuid(page);
+            let sec = q.sections().get(sec_id).filter(|s| s.divider)?;
+            (PageRef::Divider(sec_id), Some((page, neutral(&sec.title))))
+        };
         let mut paths = Vec::new();
         let mut fixed_texts = false;
         let mut cells: Vec<(String, String)> = Vec::new();
@@ -157,14 +172,17 @@ impl Session {
         }
         Some(TitleBlockFacts {
             own_fields,
-            page_props: serde_json::to_value(&record.user_props).unwrap_or(Value::Null),
+            page_props: record.as_ref().map_or(Value::Null, |r| {
+                serde_json::to_value(&r.user_props).unwrap_or(Value::Null)
+            }),
             project_props: serde_json::to_value(&project.user_props).unwrap_or(Value::Null),
+            section,
             fields,
             cells,
             project: project.id.as_uuid(),
             description_overridden: record
-                .description_override
                 .as_ref()
+                .and_then(|r| r.description_override.as_ref())
                 .is_some_and(|d| !d.is_empty()),
             open_revision: open_revision(&q).map(|r| r.id.as_uuid()),
             has_revisions: q.table::<Revision>().iter().next().is_some(),

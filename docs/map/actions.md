@@ -110,6 +110,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `report_block.new` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_report_block_new` `crates/ew-viewmodel/src/shell/creation/forms.rs` | `action-report-block-new`, `report-block-new-title`, `toast-report-block-new` |
 | `report_block.columns` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_report_block_columns` `crates/ew-viewmodel/src/shell/list_look.rs` | `action-report-block-columns`, `field-help-report-block-columns-item-key`, `field-report-block-columns-item-key`, `form-hint-report-block-columns-caption`, `form-hint-report-block-columns-legend` |
 | `report_block.rows` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_report_block_rows` `crates/ew-viewmodel/src/shell/list_look.rs` | `action-report-block-rows` |
+| `report_block.wire_standard` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_report_block_wire_standard` `crates/ew-viewmodel/src/shell/creation/forms.rs` | `action-report-block-wire-standard` |
 | `lists.parts` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_lists_parts` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-lists-parts`, `bar-lists-parts` |
 | `lists.order` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_lists_order` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-lists-order`, `bar-lists-order` |
 | `lists.wires` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_open_list` `crates/ew-viewmodel/src/shell/navigation.rs` | `action-lists-wires`, `bar-lists-wires` |
@@ -289,6 +290,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `cable.new` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_cable_new` `crates/ew-viewmodel/src/shell/cables.rs` | `action-cable-new`, `cable-new-title`, `toast-cable-new`, `toast-cable-new-cores` |
 | `cable.connect_cores` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_cable_connect_cores` `crates/ew-viewmodel/src/shell/cables.rs` | `action-cable-connect-cores` |
 | `cable.from_wires` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_cable_from_wires` `crates/ew-viewmodel/src/shell/cables.rs` | `action-cable-from-wires` |
+| `cable.delete` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_cable_delete` `crates/ew-viewmodel/src/shell/cables.rs` | `action-cable-delete`, `command-cable-delete`, `refusal-cable-delete-not-cable` |
 | `bus.one_symbol` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_one_symbol` `crates/ew-viewmodel/src/shell/editing/actions.rs` | `action-bus-one-symbol` |
 | `bus.cable` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_bus_cable` `crates/ew-viewmodel/src/shell/cables.rs` | `action-bus-cable`, `bus-cable-lines-count`, `command-bus-cable-set`, `error-bus-cable-length`, `field-connection-derived-bus-cable`, `field-help-connection-derived-bus-cable`, `form-bus-cable-length`, `form-bus-cable-new`, `form-bus-cable-new-part`, `form-bus-cable-not-for`, `part-field-bus-cable-for`, `part-field-bus-cable-for-in`, `refusal-bus-cable-length`, `refusal-bus-cable-twice`, `report-kind-bus-cable-list`, `report-rows-bus-cable-list`, `toast-bus-cable` |
 | `potential.draw_row` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_potential_draw_row` `crates/ew-viewmodel/src/shell/bond.rs` | `action-potential-draw-row` |
@@ -419,6 +421,8 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `first_run.back` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_first_run_step` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-first-run-back` |
 | `first_run.finish` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_first_run_finish` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-first-run-finish` |
 | `wizard.set` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_wizard_set` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-wizard-set` |
+| `wizard.set_colour_row` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_wizard_set_colour_row` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-wizard-set-colour-row` |
+| `wizard.reset_colours` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_wizard_reset_colours` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-wizard-reset-colours` |
 | `wizard.next` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_wizard_step` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-wizard-next`, `wizard-next` |
 | `wizard.back` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_wizard_step` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-wizard-back`, `wizard-back` |
 | `wizard.goto` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_wizard_goto` `crates/ew-viewmodel/src/shell/onboarding.rs` | `action-wizard-goto` |

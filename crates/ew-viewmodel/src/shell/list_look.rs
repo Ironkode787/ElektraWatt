@@ -194,8 +194,23 @@ impl ShellModel {
     /// at all. Without `path` the window asks for the file, whose dialog asks about a file that exists; a script's file
     /// that exists is replaced only with `replace`. Refused in words: no list on show, a file inside the project, a
     /// file that exists.
+    /// The look of the list `block` when given (from Report blocks' context menu), else the list on show (`legend`
+    /// allows a selected panel legend).
+    fn list_look_for(&self, legend: bool, block: Option<&str>) -> Option<ListLook> {
+        let session = &self.project.as_ref()?.session;
+        let lang = strings::rule_language();
+        if let Some(b) = block.and_then(|s| s.parse::<ew_api::output::Uuid>().ok()) {
+            return session.block_look(b, lang);
+        }
+        self.list_on_show(legend)
+    }
+
     pub(crate) fn act_list_export(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(block) = self.list_on_show(false).map(|l| l.block) else {
+        let block_param = match string_param(p, "block") {
+            Ok(b) => b.and_then(|s| s.parse::<ew_api::output::Uuid>().ok()),
+            Err(e) => return e,
+        };
+        let Some(block) = block_param.or_else(|| self.list_on_show(false).map(|l| l.block)) else {
             return Outcome::refused(key!("reason-no-list"));
         };
         let path = match string_param(p, "path") {
@@ -265,13 +280,28 @@ impl ShellModel {
     /// page, its printed columns only. Refused in words: no list on show and no legend selected, a width that is not a
     /// whole number of 1 or more, an order that is not a whole number, no column ticked.
     pub(crate) fn act_report_block_columns(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some(look) = self.list_on_show(true) else {
+        let block_param = match string_param(p, "block") {
+            Ok(b) => b.map(str::to_owned),
+            Err(e) => return e,
+        };
+        let form_block = self
+            .in_form_of(COLUMNS)
+            .then_some(self.form_target)
+            .flatten()
+            .map(|u| u.to_string());
+        let look_id = block_param.as_deref().or(form_block.as_deref());
+        let Some(look) = self.list_look_for(true, look_id) else {
             return Outcome::refused(key!("reason-no-list-or-legend"));
         };
         // A legend prints neither a caption nor a legend line: its form offers its columns only.
-        let legend = !self.shows_list();
+        let legend = look_id.is_none() && !self.shows_list();
         let words = column_words();
-        if p.is_empty() && !self.in_form_of(COLUMNS) {
+        if !p.contains_key("columns")
+            && !p.contains_key("caption")
+            && !p.contains_key("legend")
+            && !self.in_form_of(COLUMNS)
+        {
+            self.form_target = Some(look.block);
             let rows = look
                 .columns
                 .iter()

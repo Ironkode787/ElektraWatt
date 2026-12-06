@@ -79,6 +79,75 @@ impl Session {
         })
     }
 
+    /// The existing potential's `(name, type, voltage)` at `end` when `end` already belongs to a named potential, for
+    /// pre-filling Define potential… (NIT-10).
+    pub fn existing_potential_at(&self, end: crate::output::TableEnd) -> Option<(String, String, String)> {
+        let q = self.query();
+        let ep = match end {
+            crate::output::TableEnd::Cp { function, idx } => EndpointKey::Cp(Id::from_uuid(function), idx),
+            crate::output::TableEnd::Junction { id } => EndpointKey::Junction(Id::from_uuid(id)),
+        };
+        let pid = ew_derive::potential_id_at(&q, ep)?;
+        let names = q.get::<ew_derive::PotentialNameOf>(pid);
+        if matches!(names.name.source, ew_derive::NameSource::Fallback(_)) {
+            return None;
+        }
+        let name = names.name.text.clone();
+        let attrs = q.get::<ew_derive::PotentialAttrsOf>(pid);
+        let flow = q.get::<ew_derive::PotentialFlow>(pid);
+        let ptype = flow
+            .as_ref()
+            .as_ref()
+            .and_then(|f| f.ptype.as_ref().map(|a| &a.value))
+            .or_else(|| attrs.ptype.as_ref().map(|a| &a.value))
+            .and_then(|t| serde_json::to_value(t).ok())
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_default();
+        let def_at = q
+            .potential_defs()
+            .iter()
+            .filter(|(_, d)| EndpointKey::of(&d.at) == Some(ep))
+            .min_by_key(|(id, _)| *id)
+            .map(|(_, d)| d);
+        let voltage = if let Some(d) = def_at {
+            let current = match d.env.ac_dc {
+                Some(ew_schema::AcDc::Ac) => " AC",
+                Some(ew_schema::AcDc::Dc) => " DC",
+                _ => "",
+            };
+            d.voltage.map(|v| format!("{v} V{current}")).unwrap_or_default()
+        } else {
+            let v = flow
+                .as_ref()
+                .as_ref()
+                .and_then(|f| f.voltage.as_ref().map(|a| a.value))
+                .or_else(|| attrs.voltage.as_ref().map(|a| a.value));
+            let ac_dc = flow
+                .as_ref()
+                .as_ref()
+                .and_then(|f| f.env.as_ref().and_then(|a| a.value.ac_dc.as_ref()))
+                .or_else(|| attrs.env.as_ref().and_then(|a| a.value.ac_dc.as_ref()));
+            let current = match ac_dc {
+                Some(ew_schema::AcDc::Ac) => " AC",
+                Some(ew_schema::AcDc::Dc) => " DC",
+                _ => "",
+            };
+            v.map(|v| format!("{v} V{current}")).unwrap_or_default()
+        };
+        Some((name, ptype, voltage))
+    }
+
+    /// The cable device UUID of a connection `conn` (whether `Core` or `Bus` carrying a cable), if any (GAP-3).
+    pub fn connection_cable(&self, conn: Uuid) -> Option<Uuid> {
+        let q = self.query();
+        let c = q.connections().get(Id::from_uuid(conn))?;
+        match &c.kind {
+            ew_schema::ConnectionKind::Core(cond) => q.conductors().get(*cond).map(|k| k.cable.as_uuid()),
+            ew_schema::ConnectionKind::Bus(b) => b.cable.map(|id| id.as_uuid()),
+            _ => None,
+        }
+    }
+
     /// The voltage of a phase of the project's incoming supply, as typed (`400 V AC`; `24 V DC` for a DC supply);
     /// `None` without supply settings.
     pub fn supply_phase_voltage(&self) -> Option<String> {

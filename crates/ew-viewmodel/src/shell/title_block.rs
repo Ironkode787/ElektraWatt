@@ -371,7 +371,7 @@ impl ShellModel {
         let own_pages = facts
             .own_fields
             .iter()
-            .filter(|o| o.page)
+            .filter(|o| o.page && facts.section.is_none())
             .filter_map(|o| own_field(&o.path).map(|(_, f)| f));
         let rest = facts.fields.iter().filter_map(|(path, text)| {
             if let Some((page, field)) = own_field(path) {
@@ -379,6 +379,7 @@ impl ShellModel {
             }
             let (name, label_key, source) = FIELDS.iter().find(|(p, _, _)| p == path)?;
             let writable = match source {
+                Source::PageText(member) if facts.section.is_some() => *member == "title",
                 Source::RevisionLabel => facts.open_revision.is_some() || !facts.has_revisions,
                 // A released revision's author is history: its party's name only, while it names one. An open
                 // revision without one gets it by `revision.set_author`, which only a person at the window runs: a
@@ -392,13 +393,17 @@ impl ShellModel {
                 Source::Edited | Source::Derived => false,
                 _ => true,
             };
+            let value = match (source, &facts.section) {
+                (Source::PageText("title"), Some((_, sec_title))) => sec_title.clone(),
+                _ => text.clone(),
+            };
             writable.then(|| FormField {
                 label: None,
                 name: (*name).into(),
                 label_key: *label_key,
                 choices: &super::choices::NONE,
                 options: Vec::new(),
-                value: text.clone(),
+                value,
             })
         });
         let fields: Vec<FormField> = own_pages.chain(rest).collect();
@@ -597,7 +602,15 @@ impl ShellModel {
                 }
             };
             match *source {
-                Source::PageText(member) => edits.push(edit("page", &page, member, Value::String(text))),
+                Source::PageText(member) => {
+                    if let Some((sec_id, _)) = facts.section {
+                        if member == "title" {
+                            edits.push(edit("section", &sec_id.to_string(), "title", Value::String(text)));
+                        }
+                    } else {
+                        edits.push(edit("page", &page, member, Value::String(text)));
+                    }
+                }
                 Source::Description if facts.description_overridden => {
                     edits.push(edit("page", &page, "description_override", or_null(&text)));
                 }

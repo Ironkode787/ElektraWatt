@@ -6,7 +6,8 @@
 use super::{
     CHANNEL_SETTINGS, DRAW_PLUG, DRAW_SOLENOID, EXTERNAL_REF_NEW, FLUID_SETTINGS, MEDIUM_NEW, MEDIUM_PRESETS,
     MODULE_SAFETY, PLC_EXPORT, PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL,
-    VALVE_TERMINAL, medium_preset, report_kind_title, report_kind_words, report_kinds, section_of,
+    VALVE_TERMINAL, WIRE_STANDARD, medium_preset, report_kind_title, report_kind_words, report_kinds,
+    section_of,
 };
 use crate::key;
 use crate::shell::forms::{FormDialog, Spec, given_flag, given_text, text_param};
@@ -949,24 +950,7 @@ impl ShellModel {
     /// holds the form): the set's own frame when it has one (`Session::new_list_form`, doc 09 §3.8), else the shipped
     /// frame without the grid with its title block. `None` without a project.
     pub(in crate::shell) fn list_form(&self) -> Option<(Value, Option<Value>)> {
-        let project = self.project.as_ref()?;
-        let own = project.session.new_list_form();
-        let form = own
-            .map(|id| Value::String(id.to_string()))
-            .or_else(|| crate::wizard::shipped_form_id(crate::wizard_data::NOGRID_FRAME))?;
-        let held = own.is_some()
-            || form.as_str().is_some_and(|id| {
-                project
-                    .session
-                    .query()
-                    .forms()
-                    .iter()
-                    .any(|(f, _)| f.as_uuid().to_string() == id)
-            });
-        let keys = [crate::wizard_data::NOGRID_FRAME, crate::wizard_data::TITLE_BLOCK];
-        let copies =
-            (!held).then(|| Value::Array(crate::wizard::shipped_forms_lacking(&project.session, &keys)));
-        Some((form, copies))
+        list_form_of(&self.project.as_ref()?.session)
     }
 
     /// The first pages of the lists of report kind `kind` that print on pages of their own, each its folio and its
@@ -1107,13 +1091,10 @@ impl ShellModel {
             return self.form_done(REPORT_NEW.action, out);
         }
         if out == Outcome::Done {
-            // A block with nothing to list makes no page: the toast says so and what gives it rows.
-            let empty = self.project_session().is_some_and(|s| {
-                matches!(
-                    ew_api::output::report_folios(&s.query(), &number.to_string()),
-                    Err(ew_api::output::RowsError::NoPages(_))
-                )
-            });
+            // A block with nothing to list shows an empty note on its page: the toast says so and what gives it rows.
+            let empty = self
+                .project_session()
+                .is_some_and(|s| ew_api::output::report_block_has_no_rows(&s.query(), &number.to_string()));
             let words = report_kind_words(&kind);
             let text = if empty {
                 let rows =
@@ -1129,4 +1110,307 @@ impl ShellModel {
         }
         self.form_done(REPORT_NEW.action, out)
     }
+
+    /// `report_block.wire_standard {place?, folio?}` (Output ▸ Reports ▸ Wire colour & size table…, Cover context menu):
+    /// embeds `profile_tables` on the cover page or creates it as a separate report page, guarded when the project has
+    /// no colour or size profile rows.
+    pub(crate) fn act_report_block_wire_standard(&mut self, p: &Map<String, Value>) -> Outcome {
+        let has_rows = {
+            let project = or_return!(crate::shell::gated(&self.project));
+            ew_api::output::kind_has_rows(&project.session.query(), "profile_tables")
+        };
+        if !has_rows {
+            return Outcome::refused(key!("reason-no-wire-profile"));
+        }
+        let place = match text_param(p, "place") {
+            Ok(v) => v,
+            Err(e) => return e,
+        };
+        let folio = match text_param(p, "folio") {
+            Ok(v) => v,
+            Err(e) => return e,
+        };
+        if place.trim().is_empty() {
+            if self.mode == Mode::Gui && !self.in_form_of(WIRE_STANDARD.action) {
+                let next = self
+                    .page_labels()
+                    .iter()
+                    .filter_map(|l| l.split('.').next()?.parse::<u32>().ok())
+                    .max()
+                    .map_or(1, |n| n.saturating_add(1));
+                let mut filled = p.clone();
+                if folio.is_empty() {
+                    filled.insert("folio".into(), Value::String(next.to_string()));
+                }
+                let mut dialog = WIRE_STANDARD.dialog(&filled);
+                if let Some(f) = dialog.fields.iter_mut().find(|f| f.name == "place") {
+                    f.options = vec![
+                        (
+                            "cover".to_owned(),
+                            strings::text(key!("choice-wire-standard-cover")).to_owned(),
+                        ),
+                        (
+                            "page".to_owned(),
+                            strings::text(key!("choice-wire-standard-page")).to_owned(),
+                        ),
+                    ];
+                    if f.value.is_empty() {
+                        "cover".clone_into(&mut f.value);
+                    }
+                }
+                return self.open_dialog(Dialog::Form(dialog));
+            }
+            return self.form_missing(&WIRE_STANDARD, p, "place");
+        }
+        match place.trim() {
+            "cover" => {
+                let cover = {
+                    let project = or_return!(crate::shell::gated(&self.project));
+                    ew_api::output::cover_page_info(&project.session.query())
+                };
+                let Some((cover_id, already)) = cover else {
+                    let msg = strings::text(key!("reason-no-cover-page")).to_owned();
+                    return if self.in_form_of(WIRE_STANDARD.action) {
+                        self.form_failed(WIRE_STANDARD.action, msg)
+                    } else {
+                        Outcome::refused(key!("reason-no-cover-page"))
+                    };
+                };
+                if already {
+                    let msg = strings::text(key!("reason-wire-standard-on-cover")).to_owned();
+                    return if self.in_form_of(WIRE_STANDARD.action) {
+                        self.form_failed(WIRE_STANDARD.action, msg)
+                    } else {
+                        Outcome::refused(key!("reason-wire-standard-on-cover"))
+                    };
+                }
+                let Some((form, copies)) = self.list_form() else {
+                    return Outcome::refused(key!("reason-no-project"));
+                };
+                let mut params = json!({
+                    "source": { "kind": "profile_tables" },
+                    "form": form,
+                    "embedded": {
+                        "page": cover_id.to_string(),
+                        "rect": [[120_381_321_i64, 38_366_287_i64], [268_553_867_i64, 165_368_429_i64]],
+                    },
+                    "title": report_kind_title("profile_tables"),
+                });
+                if let Some(copies) = copies {
+                    params["form_copies"] = copies;
+                }
+                let out = self.host_create("report_block.create", params);
+                if out == Outcome::Done {
+                    self.notify(strings::text(key!("toast-wire-standard-cover")).to_owned(), true);
+                }
+                self.form_done(WIRE_STANDARD.action, out)
+            }
+            "page" => {
+                if folio.trim().is_empty() {
+                    return self.form_missing(&WIRE_STANDARD, p, "folio");
+                }
+                let Ok(number) = folio.trim().parse::<u32>() else {
+                    return self.form_failed(
+                        WIRE_STANDARD.action,
+                        strings::format(key!("error-first-folio"), &[folio.trim()]),
+                    );
+                };
+                let Some((form, copies)) = self.list_form() else {
+                    return Outcome::refused(key!("reason-no-project"));
+                };
+                let mut params = json!({
+                    "source": { "kind": "profile_tables" },
+                    "form": form,
+                    "first_folio": number,
+                    "title": report_kind_title("profile_tables"),
+                });
+                if let Some(copies) = copies {
+                    params["form_copies"] = copies;
+                }
+                if let Some(id) = section_of(self, number) {
+                    params["section"] = Value::String(id);
+                }
+                let out = self.host_create("report_block.create", params);
+                if out == Outcome::Done {
+                    let words = report_kind_words("profile_tables");
+                    self.notify(
+                        strings::format(key!("toast-report-block-new"), &[&words, folio.trim()]),
+                        true,
+                    );
+                }
+                self.form_done(WIRE_STANDARD.action, out)
+            }
+            _ => failed(key!("error-bad-param"), &["place"]),
+        }
+    }
+
+    /// Cached single-page preview for `kind` (using the open project when it has rows for `kind`, else `sample.ew`)
+    /// so `report_block.new` and `report_block.wire_standard` can show a live `PageView` preview (NF-2).
+    pub fn report_preview_for(
+        &self,
+        kind: &str,
+        cover: bool,
+    ) -> (u64, String, Result<ew_api::output::ExportPages, String>) {
+        let epoch = self.project_epoch().zip(self.revision());
+        let cache_key = (epoch, kind.to_owned(), cover);
+        {
+            let cache = self.report_previews.borrow();
+            if let Some(hit) = cache.1.get(&cache_key) {
+                return hit.clone();
+            }
+        }
+        let computed = self.build_report_preview(kind, cover);
+        let mut cache = self.report_previews.borrow_mut();
+        if cache.1.len() > 64 {
+            cache.1.clear();
+        }
+        cache.0 += 1;
+        let rev = cache.0;
+        let entry = (rev, computed.0, computed.1);
+        cache.1.insert(cache_key, entry.clone());
+        entry
+    }
+
+    fn build_report_preview(
+        &self,
+        kind: &str,
+        cover: bool,
+    ) -> (String, Result<ew_api::output::ExportPages, String>) {
+        if kind.trim().is_empty() {
+            return (
+                String::new(),
+                Err(strings::text(key!("form-preview-unavailable")).to_owned()),
+            );
+        }
+        // 1. Try current project when it has data rows for `kind`.
+        if let Some(project) = &self.project
+            && ew_api::output::kind_has_rows(&project.session.query(), kind)
+            && let Some(out) = self.preview_on_session(&project.session, kind, cover)
+        {
+            return out;
+        }
+        // 2. Fallback to the bundled sample project.
+        if let Some(sample_dir) = self.config.resources.sample_dir.as_deref()
+            && let Ok((sample, _)) = ew_api::Session::open_read_only(sample_dir, &self.config.app_version)
+            && let Some(out) = self.preview_on_session(&sample, kind, cover)
+        {
+            return out;
+        }
+        (
+            String::new(),
+            Err(strings::text(key!("form-preview-unavailable")).to_owned()),
+        )
+    }
+
+    fn preview_on_session(
+        &self,
+        base: &ew_api::Session,
+        kind: &str,
+        cover: bool,
+    ) -> Option<(String, Result<ew_api::output::ExportPages, String>)> {
+        use ew_api::output::{ExportOptions, PageSelection};
+        if cover {
+            let (cover_id, has_table) = ew_api::output::cover_page_info(&base.query())?;
+            let mut tmp = base.clone_detached();
+            if !has_table {
+                let (form, copies) = list_form_of(&tmp)?;
+                let mut params = json!({
+                    "source": { "kind": "profile_tables" },
+                    "form": form,
+                    "embedded": {
+                        "page": cover_id.to_string(),
+                        "rect": [[120_381_321_i64, 38_366_287_i64], [268_553_867_i64, 165_368_429_i64]],
+                    },
+                    "title": report_kind_title("profile_tables"),
+                });
+                if let Some(copies) = copies {
+                    params["form_copies"] = copies;
+                }
+                let log = crate::wizard::Draft::cmdlog("report-preview", &[("report_block.create", params)]);
+                let parsed = ew_api::CmdLog::parse(&log).ok()?;
+                tmp.run_script(&parsed, "report-preview").ok()?;
+            }
+            let folio = tmp
+                .page_rows()
+                .into_iter()
+                .find(|r| r.id == cover_id)
+                .map(|r| r.folio)?;
+            let pages = tmp
+                .export_pages(&ExportOptions {
+                    pages: PageSelection::Folios(vec![folio.clone()]),
+                    ..ExportOptions::default()
+                })
+                .map_err(|e| e.to_string());
+            return Some((folio, pages));
+        }
+        // Check if `base` already has a non-empty page block of `kind`.
+        if let Some(existing_folio) = {
+            let q = base.query();
+            q.report_blocks()
+                .iter()
+                .filter(|(_, b)| b.embedded.is_none() && ew_api::output::block_kind(b) == kind)
+                .filter_map(|(id, _)| {
+                    let s = id.to_string();
+                    (!ew_api::output::report_block_has_no_rows(&q, &s))
+                        .then(|| ew_api::output::report_folios(&q, &s).ok())
+                        .flatten()?
+                        .into_iter()
+                        .next()
+                })
+                .next()
+        } {
+            let pages = base
+                .export_pages(&ExportOptions {
+                    pages: PageSelection::Folios(vec![existing_folio.clone()]),
+                    ..ExportOptions::default()
+                })
+                .map_err(|e| e.to_string());
+            return Some((existing_folio, pages));
+        }
+        // Otherwise create a temporary block on a detached copy at a high folio.
+        let mut tmp = base.clone_detached();
+        let (form, copies) = list_form_of(&tmp)?;
+        let preview_folio = 99_999_u32;
+        let mut params = json!({
+            "source": { "kind": kind },
+            "form": form,
+            "first_folio": preview_folio,
+            "title": report_kind_title(kind),
+        });
+        if let Some(copies) = copies {
+            params["form_copies"] = copies;
+        }
+        let log = crate::wizard::Draft::cmdlog("report-preview", &[("report_block.create", params)]);
+        let parsed = ew_api::CmdLog::parse(&log).ok()?;
+        tmp.run_script(&parsed, "report-preview").ok()?;
+        let folio = ew_api::output::report_folios(&tmp.query(), &preview_folio.to_string())
+            .ok()?
+            .into_iter()
+            .next()?;
+        let pages = tmp
+            .export_pages(&ExportOptions {
+                pages: PageSelection::Folios(vec![folio.clone()]),
+                ..ExportOptions::default()
+            })
+            .map_err(|e| e.to_string());
+        Some((folio, pages))
+    }
+}
+
+fn list_form_of(session: &ew_api::Session) -> Option<(Value, Option<Value>)> {
+    let own = session.new_list_form();
+    let form = own
+        .map(|id| Value::String(id.to_string()))
+        .or_else(|| crate::wizard::shipped_form_id(crate::wizard_data::NOGRID_FRAME))?;
+    let held = own.is_some()
+        || form.as_str().is_some_and(|id| {
+            session
+                .query()
+                .forms()
+                .iter()
+                .any(|(f, _)| f.as_uuid().to_string() == id)
+        });
+    let keys = [crate::wizard_data::NOGRID_FRAME, crate::wizard_data::TITLE_BLOCK];
+    let copies = (!held).then(|| Value::Array(crate::wizard::shipped_forms_lacking(session, &keys)));
+    Some((form, copies))
 }

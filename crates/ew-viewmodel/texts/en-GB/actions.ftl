@@ -443,6 +443,8 @@ action-first-run-next = First run: next step
 action-first-run-back = First run: previous step
 action-first-run-finish = First run: finish
 action-wizard-set = Wizard: set a field
+action-wizard-set-colour-row = Wizard: set a custom wire colour
+action-wizard-reset-colours = Wizard: copy wire colours from preset
 action-wizard-next = Wizard: next step
 action-wizard-back = Wizard: previous step
 action-wizard-goto = Wizard: go to a step
@@ -861,6 +863,9 @@ action-cable-connect-cores = Connect cores…
 
 # Draw ▸ Connect ▸ Cable…: the selected wires as a cable's cores, in one form.
 action-cable-from-wires = Cable…
+action-cable-delete = Delete cable (keep wires)
+menu-report-open = Open
+menu-report-edit-columns = Edit columns…
 
 # F20: Cable… on a bus line: its cable and the plug at each end.
 action-bus-cable = Bus cable…
@@ -870,6 +875,7 @@ action-bus-one-symbol = Draw as one symbol
 
 # Output ▸ Reports ▸ Report block….
 action-report-block-new = Report block…
+action-report-block-wire-standard = Wire colour & size table…
 action-symbol-undo = Undo symbol edit
 action-symbol-redo = Redo symbol edit
 action-symbol-variant = Preview symbol variant

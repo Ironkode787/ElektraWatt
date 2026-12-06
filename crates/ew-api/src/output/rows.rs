@@ -1081,6 +1081,48 @@ pub fn report_folios(q: &Q, block: &str) -> Result<Vec<String>, RowsError> {
     Ok(folios)
 }
 
+/// Whether the report block named `block` (ID or first folio) has no rows to list (or no pages).
+pub fn report_block_has_no_rows(q: &Q, block: &str) -> bool {
+    match find_block(q, block) {
+        Ok((id, _)) => rows_of(q, id).rows.is_empty(),
+        Err(_) => true,
+    }
+}
+
+/// Whether the project has at least one row of data for the built-in report kind `kind`.
+pub fn kind_has_rows(q: &Q, kind: &str) -> bool {
+    if kind == "terminal_diagram" {
+        return q.devices().iter().any(|(_, d)| d.aspects.strip.is_some());
+    }
+    let Some(def) = Registry::builtin().by_name(kind) else {
+        return false;
+    };
+    project_rows(q, &def.kind(), None).is_some_and(|s| !s.rows.is_empty())
+}
+
+/// The project's first cover page (`PageType::TitlePage`) ID and whether it already embeds a `profile_tables` block.
+pub fn cover_page_info(q: &Q) -> Option<(ew_ids::Uuid, bool)> {
+    let order = q.get::<PageOrder>(());
+    let cover = order.entries.iter().find_map(|e| match e.page {
+        PageRef::Drawn(id)
+            if q.pages()
+                .get(id)
+                .is_some_and(|p| p.kind == ew_schema::PageType::TitlePage) =>
+        {
+            Some(id)
+        }
+        _ => None,
+    })?;
+    let has_table = q.report_blocks().iter().any(|(_, b)| {
+        b.embedded.as_ref().is_some_and(|e| e.page == cover)
+            && matches!(
+                b.source,
+                ew_schema::ReportSource::Kind(ew_schema::ReportKind::ProfileTables)
+            )
+    });
+    Some((cover.as_uuid(), has_table))
+}
+
 /// The devices the parts list leaves out because they have no part (those EW-CORE-041 names), in natural order of
 /// their full tags: what the window counts and selects when it shows the parts list.
 pub fn unlisted_devices(q: &Q) -> Vec<Id<Device>> {

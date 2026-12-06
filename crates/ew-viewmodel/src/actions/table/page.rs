@@ -214,14 +214,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Edit section… (the Pages list's section row, Project properties): a section's title and folio range.
     with_params(
         "number:uint, title?:text, first?:uint, last?:uint",
-        hidden(act(
-            "section.edit",
-            Command,
-            Menu::Page,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_section_edit(p),
+        hidden(with_icon(
+            "pencil",
+            act(
+                "section.edit",
+                Command,
+                Menu::Page,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_section_edit(p),
+            ),
         )),
     ),
     // Page, Renumber pages…

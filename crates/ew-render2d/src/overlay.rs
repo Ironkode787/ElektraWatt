@@ -666,11 +666,21 @@ pub fn build(input: &OverlayInput<'_>) -> Overlay {
                 *token
             }
             ToolMark::Rect { r, dash, token } => {
-                rect_px(t, *r, (0, 0), width, *dash, &pane, &mut px);
+                let w = if *token == ToolToken::Selection {
+                    width * 2
+                } else {
+                    width
+                };
+                rect_px(t, *r, (0, 0), w, *dash, &pane, &mut px);
                 *token
             }
             ToolMark::Hatch { r, token } => {
-                rect_px(t, *r, (0, 0), width, Dash::Solid, &pane, &mut px);
+                let w = if *token == ToolToken::Selection {
+                    width * 2
+                } else {
+                    width
+                };
+                rect_px(t, *r, (0, 0), w, Dash::Solid, &pane, &mut px);
                 let (a, b) = (
                     screen((r.min().x.0, r.min().y.0)),
                     screen((r.max().x.0, r.max().y.0)),

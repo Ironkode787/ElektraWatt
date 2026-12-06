@@ -505,6 +505,71 @@ impl ShellModel {
         }
     }
 
+    pub(crate) fn act_wizard_set_colour_row(&mut self, p: &Map<String, Value>) -> Outcome {
+        let Some(row) = p
+            .get("row")
+            .and_then(Value::as_u64)
+            .and_then(|n| usize::try_from(n).ok())
+        else {
+            return failed(key!("error-missing-param"), &["row"]);
+        };
+        let colour = match string_param(p, "colour") {
+            Err(e) => return e,
+            Ok(Some(c)) => c.to_owned(),
+            Ok(None) => return failed(key!("error-missing-param"), &["colour"]),
+        };
+        let Some(w) = &mut self.onboarding.wizard else {
+            return Outcome::refused(key!("reason-no-wizard"));
+        };
+        if w.finished.is_some() {
+            return Outcome::refused(key!("reason-wizard-finished"));
+        }
+        match w.draft.set_colour_row(row, &colour) {
+            Ok(()) => {
+                w.error = None;
+                w.refused = None;
+                self.persist_draft();
+                self.wizard_prepare_preview();
+                Outcome::Done
+            }
+            Err(why) => {
+                let message = why.words();
+                w.error = Some(message.clone());
+                self.said_at(super::said::Said::Wizard);
+                Outcome::Failed { message }
+            }
+        }
+    }
+
+    pub(crate) fn act_wizard_reset_colours(&mut self, p: &Map<String, Value>) -> Outcome {
+        let preset = match string_param(p, "preset") {
+            Err(e) => return e,
+            Ok(Some(v)) => v.to_owned(),
+            Ok(None) => return failed(key!("error-missing-param"), &["preset"]),
+        };
+        let Some(w) = &mut self.onboarding.wizard else {
+            return Outcome::refused(key!("reason-no-wizard"));
+        };
+        if w.finished.is_some() {
+            return Outcome::refused(key!("reason-wizard-finished"));
+        }
+        match w.draft.reset_custom_colours(&preset) {
+            Ok(()) => {
+                w.error = None;
+                w.refused = None;
+                self.persist_draft();
+                self.wizard_prepare_preview();
+                Outcome::Done
+            }
+            Err(why) => {
+                let message = why.words();
+                w.error = Some(message.clone());
+                self.said_at(super::said::Said::Wizard);
+                Outcome::Failed { message }
+            }
+        }
+    }
+
     /// While a field's text is refused the wizard stays on its step, saying why under the field (a refused text was
     /// put back silently when Next followed the click that refused it).
     fn wizard_refused(&mut self) -> Option<Outcome> {

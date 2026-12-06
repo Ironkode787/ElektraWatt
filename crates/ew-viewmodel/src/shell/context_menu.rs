@@ -83,6 +83,10 @@ impl ShellModel {
                 .all(|(e, _)| tables.connections.iter().any(|c| c.id == e.0 && c.kind == "bus"));
             if bus {
                 out.extend(self.menu_item("cable.from_wires"));
+                if let Some(cable) = self.selected_cable() {
+                    let label = strings::text(key!("action-cable-delete")).to_owned();
+                    out.extend(self.aimed("cable.delete", json!({ "cable": cable.to_string() }), label));
+                }
                 for id in ["layout.route", "tool.marker"] {
                     out.extend(self.menu_item(id));
                 }
@@ -98,11 +102,19 @@ impl ShellModel {
                 ] {
                     out.extend(self.menu_item(id));
                 }
+                if let Some(cable) = self.selected_cable() {
+                    let label = strings::text(key!("action-cable-delete")).to_owned();
+                    out.extend(self.aimed("cable.delete", json!({ "cable": cable.to_string() }), label));
+                }
             } else {
                 out.extend(self.menu_item("cable.from_wires").map(|mut i| {
                     i.label = strings::text(key!("canvas-make-cable")).to_owned();
                     i
                 }));
+                if let Some(cable) = self.selected_cable() {
+                    let label = strings::text(key!("action-cable-delete")).to_owned();
+                    out.extend(self.aimed("cable.delete", json!({ "cable": cable.to_string() }), label));
+                }
                 out.extend(self.menu_item("layout.route"));
                 // Renumber these wires… (doc 08 §5.4).
                 out.extend(self.menu_item("wires.renumber").map(|mut i| {
@@ -730,7 +742,9 @@ impl ShellModel {
             (NavKind::Cables, NavRole::Cable, Some(cable)) => {
                 let label = strings::text(key!("action-cable-from-wires")).to_owned();
                 let params = json!({ "cable": cable.to_string() });
-                out.extend(self.aimed("cable.from_wires", params, label));
+                out.extend(self.aimed("cable.from_wires", params.clone(), label));
+                let del_label = strings::text(key!("action-cable-delete")).to_owned();
+                out.extend(self.aimed("cable.delete", params, del_label));
                 // Its first wire: the first core row under it that draws one.
                 let table = self.nav(kind).and_then(|n| n.table());
                 let wire = table.and_then(|t| {

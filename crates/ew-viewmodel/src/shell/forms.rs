@@ -158,14 +158,35 @@ impl FormDialog {
         }
     }
 
-    /// Whether the field `field` shows for what the form holds now: Label file…'s Delimiter for a CSV only; every other
-    /// field always.
+    /// Whether the field `field` shows for what the form holds now: Label file…'s Delimiter for a CSV only;
+    /// Wire colour & size table's First folio for a separate page only; every other field always.
     pub fn shows(&self, field: &str) -> bool {
         match (self.action, field) {
             ("labels.columns", "delimiter") => {
                 self.fields.iter().any(|f| f.name == "file" && f.value == "csv")
             }
+            ("report_block.wire_standard", "folio") => {
+                self.fields.iter().any(|f| f.name == "place" && f.value == "page")
+            }
             _ => true,
+        }
+    }
+}
+
+impl ShellModel {
+    /// Descriptive hover tooltip for one option `choice` of a form field (NIT-4: `page.new` types and
+    /// `report_block.new` kinds).
+    pub fn form_choice_tip(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
+        match (form.action, field) {
+            ("page.new", "type") => {
+                strings::lookup(&format!("form-page-type-note-{}", choice.replace('_', "-")))
+                    .or_else(|| Some(strings::text(key!("form-page-type-note"))))
+                    .map(str::to_owned)
+            }
+            ("report_block.new", "kind") => {
+                strings::lookup(&format!("report-rows-{}", choice.replace('_', "-"))).map(str::to_owned)
+            }
+            _ => None,
         }
     }
 }

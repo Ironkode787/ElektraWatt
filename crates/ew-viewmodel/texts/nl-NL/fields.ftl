@@ -103,6 +103,7 @@ category-other = Overig
 category-extra = Extra
 choice-colour-en60204-machine = EN 60204-1 machine
 choice-colour-iec60445-installation = IEC 60445 installatie
+choice-colour-custom = Aangepast (tabel hieronder bewerken)
 choice-report_blocks-standard = Alle lijsten en overzichten
 choice-report_blocks-none = Geen
 choice-frame-qet-grid = QET-compatibel A4 liggend, met raster

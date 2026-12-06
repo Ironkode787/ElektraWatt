@@ -219,7 +219,8 @@ impl ShellModel {
             }
         };
         if texts[0].2.is_none() {
-            let out = self.open_potential_form();
+            let existing_at = pin.or_else(|| self.potential_point().ok());
+            let out = self.open_potential_form_with(existing_at);
             if pin.is_some() {
                 self.potential_at = pin;
             }
@@ -306,8 +307,9 @@ impl ShellModel {
         Ok((value, extra.map(|(_, ac_dc)| ac_dc)))
     }
 
-    /// The parameter form of `potential.draw` in the palette, its name required.
-    fn open_potential_form(&mut self) -> Outcome {
+    /// The parameter form of `potential.draw` in the palette, its name required; pre-fills existing potential
+    /// fields when `at` already belongs to one (NIT-10).
+    fn open_potential_form_with(&mut self, at: Option<TableEnd>) -> Outcome {
         self.potential_at = None;
         let Some(meta) = crate::actions::find("potential.draw") else {
             return Outcome::Done;
@@ -323,17 +325,28 @@ impl ShellModel {
         }
         // The type is a list, the choices Properties offers for a definition's Type, an empty one first
         // (no type); the window words each as Properties does.
-        if let Some(project) = &self.project
-            && let Some(ty) = form.fields.iter_mut().find(|f| f.name == "type")
-        {
-            let words: Vec<String> = project
-                .session
-                .field_choices("potential_def", "ptype", "")
-                .into_iter()
-                .filter_map(|c| c.value.as_str().map(str::to_owned))
-                .collect();
-            if !words.is_empty() {
-                ty.ty = format!("enum(|{})", words.join("|"));
+        if let Some(project) = &self.project {
+            if let Some(ty) = form.fields.iter_mut().find(|f| f.name == "type") {
+                let words: Vec<String> = project
+                    .session
+                    .field_choices("potential_def", "ptype", "")
+                    .into_iter()
+                    .filter_map(|c| c.value.as_str().map(str::to_owned))
+                    .collect();
+                if !words.is_empty() {
+                    ty.ty = format!("enum(|{})", words.join("|"));
+                }
+            }
+            if let Some(end) = at
+                && let Some((name, ptype, voltage)) = project.session.existing_potential_at(end)
+            {
+                for (field_name, value) in [("name", name), ("type", ptype), ("voltage", voltage)] {
+                    if !value.is_empty()
+                        && let Some(f) = form.fields.iter_mut().find(|f| f.name == field_name)
+                    {
+                        f.value = value;
+                    }
+                }
             }
         }
         self.dialog = None;
@@ -375,8 +388,9 @@ impl ShellModel {
         let Some((function, idx)) = at else {
             return Outcome::refused(key!("reason-potential-row"));
         };
-        let out = self.open_potential_form();
-        self.potential_at = Some(TableEnd::Cp { function, idx });
+        let end = TableEnd::Cp { function, idx };
+        let out = self.open_potential_form_with(Some(end));
+        self.potential_at = Some(end);
         out
     }
 

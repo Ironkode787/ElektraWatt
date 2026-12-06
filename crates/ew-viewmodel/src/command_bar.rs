@@ -900,6 +900,9 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
         }
         // A schematic page offers New station… (the rack comes first).
         let kind = model.page_rows().get(model.page_index()).map(|r| &r.kind);
+        if kind == Some(&ew_api::PageType::TitlePage) {
+            items.extend(item("report_block.wire_standard"));
+        }
         if kind.is_some_and(ew_api::PageType::is_schematic) {
             items.extend(item("plc.new_station"));
         }
@@ -1074,7 +1077,7 @@ pub fn pages_tree_menu(model: &ShellModel, row: &crate::shell::ShownRow) -> Vec<
         model.page_row_fits(&row.key, &mut items);
         return items;
     }
-    let mut items: Vec<ActionItem> = ["page.new", "section.new"]
+    let mut items: Vec<ActionItem> = ["page.new", "section.new", "props.project"]
         .into_iter()
         .filter_map(actions::find)
         .map(|meta| actions::item_of(meta, model))
@@ -1207,6 +1210,39 @@ pub fn navigator_row_menu(
             })
             .into_iter()
             .collect(),
+        // A Report blocks row: Open, Rename…, Edit columns…, Export list…, Delete, Properties… (NIT-12b).
+        (NavKind::Blocks, NavRole::ReportBlock, Some(block)) => {
+            let mut out = Vec::new();
+            if node.open.is_some() {
+                out.extend(item(
+                    "navigator.open",
+                    serde_json::json!({ "kind": "blocks", "key": node.key }),
+                    key!("menu-report-open"),
+                ));
+            }
+            out.extend(item(
+                "navigator.rename",
+                serde_json::json!({ "kind": "blocks", "key": node.key }),
+                key!("action-field-rename"),
+            ));
+            out.extend(item(
+                "report_block.columns",
+                serde_json::json!({ "block": block.to_string() }),
+                key!("menu-report-edit-columns"),
+            ));
+            out.extend(item(
+                "lists.export",
+                serde_json::json!({ "block": block.to_string() }),
+                key!("action-lists-export"),
+            ));
+            out.extend(item(
+                "navigator.delete",
+                serde_json::json!({ "kind": "blocks" }),
+                key!("action-edit-delete-selection"),
+            ));
+            out.extend(model.menu_item("props.focus"));
+            out
+        }
         _ => model.row_fits(kind, node),
     }
 }

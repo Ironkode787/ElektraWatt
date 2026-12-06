@@ -1096,4 +1096,57 @@ impl ShellModel {
             table: None,
         }
     }
+
+    /// The cable device UUID of the current canvas selection (a selected core/bus wire carrying a cable), if all
+    /// selected connections belong to the same cable.
+    pub(crate) fn selected_cable(&self) -> Option<Uuid> {
+        let project = self.project.as_ref()?;
+        let c = self.canvas()?;
+        let kinds = selection_kinds(&self.tools.selection, &c.page().tables);
+        let mut cable: Option<Uuid> = None;
+        for (e, k) in kinds {
+            if k != EntityKind::Connection {
+                return None;
+            }
+            let found = project.session.connection_cable(e.0)?;
+            match cable {
+                None => cable = Some(found),
+                Some(prev) if prev == found => {}
+                Some(_) => return None,
+            }
+        }
+        cable
+    }
+
+    /// `cable.delete {cable?}` (GAP-3): removes a cable designation from its wires without deleting the wires.
+    pub(crate) fn act_cable_delete(&mut self, p: &Map<String, Value>) -> Outcome {
+        let project = or_return!(crate::shell::gated(&self.project));
+        let cable = match super::string_param(p, "cable") {
+            Err(e) => return e,
+            Ok(Some(s)) => match s.parse::<Uuid>() {
+                Ok(id) => id,
+                Err(_) => return failed(key!("error-bad-param"), &["cable"]),
+            },
+            Ok(None) => match self.selected_cable() {
+                Some(id) => id,
+                None => return Outcome::refused(key!("reason-no-cable-selected")),
+            },
+        };
+        let label = project
+            .session
+            .cables()
+            .into_iter()
+            .find(|c| c.0 == cable)
+            .map(|c| c.1)
+            .unwrap_or_else(|| cable.to_string());
+        let cmd = ew_api::AnyCommand {
+            name: "cable.delete".into(),
+            params: serde_json::json!({ "cable": cable.to_string() }),
+        };
+        let out = self.commit_from_host(&cmd);
+        if out == Outcome::Done {
+            self.notify(strings::format(key!("toast-cable-deleted"), &[&label]), true);
+        }
+        out
+    }
 }

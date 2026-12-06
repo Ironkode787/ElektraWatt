@@ -43,6 +43,7 @@ report-rows-cut-list = Een rail, een kabelgoot, een kabel, een draad of een slan
 report-rows-consumables = Een draad of een label van de werkplaats geeft het rijen
 report-rows-hole-table = Een gat van een vlak geeft het rijen
 report-rows-order-list = Een artikel van het werk, een draad of een label van de werkplaats geeft het rijen
+report-rows-profile-tables = Een aderkleur- of aderdoorsnederegel in Projecteigenschappen geeft het rijen
 # The export toast names its pages by kind.
 export-pages-drawing = { $p0 ->
         [one] 1 tekeningpagina

@@ -66,14 +66,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     // Edit, Properties of selection (E and Alt+Enter on the canvas) and Project properties: the shell has no Project
     // menu yet, so the project's properties sit beside the selection's.
-    keeps_banner(in_canvas(act(
-        "props.focus",
-        View,
-        Menu::Edit,
-        &["E", "Alt+Enter"],
-        project_open,
-        slot_sep(Menu::Edit),
-        |s, _| s.act_props_focus(),
+    keeps_banner(in_canvas(with_icon(
+        "info-circle",
+        act(
+            "props.focus",
+            View,
+            Menu::Edit,
+            &["E", "Alt+Enter"],
+            project_open,
+            slot_sep(Menu::Edit),
+            |s, _| s.act_props_focus(),
+        ),
     ))),
     keeps_banner(placed(
         place(

@@ -704,6 +704,7 @@ impl App {
         about::show(
             ctx,
             &self.shell,
+            &mut self.preview_view,
             crate::components::opened(ctx, egui::Id::unique("dialog-opened"), opening),
             form_key,
             events,

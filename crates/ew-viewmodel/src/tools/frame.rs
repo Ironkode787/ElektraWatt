@@ -157,10 +157,22 @@ impl FrameTool {
             FrameChoice::Frame => {}
             FrameChoice::Cells(cells) => {
                 for i in cells {
-                    outline(FrameHit::Cell(*i), Style::solid(Token::Ghost), &mut items);
+                    if let Some(cell) = facts.cells.get(*i) {
+                        items.push(OverlayItem::Hatch {
+                            r: rect(&cell.rect),
+                            token: Token::Selection,
+                        });
+                    }
                 }
             }
-            FrameChoice::Rulers => outline(FrameHit::Rulers, Style::solid(Token::Ghost), &mut items),
+            FrameChoice::Rulers => {
+                for band in facts.columns_band.iter().chain(&facts.rows_band) {
+                    items.push(OverlayItem::Hatch {
+                        r: rect(band),
+                        token: Token::Selection,
+                    });
+                }
+            }
         }
         if let Some(d) = self.drag
             && let Some((a, b)) = facts.lines.get(d.line)

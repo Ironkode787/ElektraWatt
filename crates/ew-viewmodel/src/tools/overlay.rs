@@ -50,6 +50,8 @@ pub enum Token {
     Measure,
     /// A rubber band.
     RubberBand,
+    /// Selected cell / frame part highlight (NIT-6).
+    Selection,
 }
 
 /// Solid, dashed 4 pixels on and 4 off, or dotted 1 pixel on and 2 off.
@@ -159,6 +161,13 @@ pub enum OverlayItem {
         r: Rect,
         /// How it is drawn.
         style: Style,
+    },
+    /// A hatched rectangle with a solid outline (used for prominent cell selection in Edit frame, NIT-6).
+    Hatch {
+        /// The rectangle.
+        r: Rect,
+        /// Colour token.
+        token: Token,
     },
     /// The geometric ghost of a drag: entity rectangles moved by `offset`, dashed in the `ghost` token.
     Ghost {

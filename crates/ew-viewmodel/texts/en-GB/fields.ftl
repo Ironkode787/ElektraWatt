@@ -103,6 +103,7 @@ category-other = Other
 category-extra = Extra
 choice-colour-en60204-machine = EN 60204-1 machine
 choice-colour-iec60445-installation = IEC 60445 installation
+choice-colour-custom = Custom (edit table below)
 choice-report_blocks-standard = All lists and overviews
 choice-report_blocks-none = None
 choice-frame-qet-grid = QET-compatible A4 landscape, with grid

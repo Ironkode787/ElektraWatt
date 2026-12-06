@@ -1641,8 +1641,8 @@ fn round3_a_report_block_with_nothing_to_list_says_so() {
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
     assert_eq!(
         toast,
-        "Added the report block Valve-terminal configuration from folio 913; it has nothing to list yet, so it makes \
-         no page. A valve terminal gives it rows: place one from Device ▸ Valve terminals."
+        "Added the report block Valve-terminal configuration from folio 913; it has nothing to list yet, so the page \
+         shows an empty note. A valve terminal gives it rows: place one from Device ▸ Valve terminals."
     );
     let rows: Vec<String> = d
         .shell_mut()
@@ -1650,7 +1650,7 @@ fn round3_a_report_block_with_nothing_to_list_says_so() {
         .into_iter()
         .map(|r| r.label)
         .collect();
-    assert!(!rows.iter().any(|r| r.starts_with("913")), "{rows:?}");
+    assert!(rows.iter().any(|r| r.starts_with("913")), "{rows:?}");
     one_tube(&mut d);
     let report = json!({"kind": "tube_list", "folio": "912"});
     assert_eq!(d.shell_mut().dispatch("report_block.new", &report), Outcome::Done);

@@ -534,8 +534,10 @@ toast-cores-connected = Wires connected to the cores of { $p1 }: { $p0 }.
 toast-cable-wires = Cable { $p0 } made from { $p1 }.
 toast-cable-wires-changed = Cable { $p0 } now carries { $p1 }.
 toast-bus-cable = Cable { $p0 } carries { $p1 }.
+toast-cable-deleted = Deleted cable { $p0 } (kept its wires).
 toast-report-block-new = Added the report block { $p0 } from folio { $p1 }.
-toast-report-block-empty = Added the report block { $p0 } from folio { $p1 }; it has nothing to list yet, so it makes no page. { $p2 }.
+toast-report-block-empty = Added the report block { $p0 } from folio { $p1 }; it has nothing to list yet, so the page shows an empty note. { $p2 }.
+toast-wire-standard-cover = Added the wire colour and size table on the cover page.
 toast-report-block-had = Added the report block { $p0 } from folio { $p1 }. The set already had one on page { $p2 }: go to it, or undo this one.
 toast-parts-unlisted = { $p0 ->
         [one] 1 device has no part and is not in the parts list. Select it, then Edit ▸ Choose part… gives it one, or Type not known yet… lists it by a description until it is known

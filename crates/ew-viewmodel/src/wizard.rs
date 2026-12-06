@@ -291,7 +291,13 @@ pub static FIELDS: &[FieldMeta] = &[
         Step::Colour,
         "colour",
         key!("wizard-field-colour"),
-        Choice(&["sample", "en60204-machine", "iec60445-installation", "default"]),
+        Choice(&[
+            "sample",
+            "en60204-machine",
+            "iec60445-installation",
+            "custom",
+            "default",
+        ]),
         "sample",
         true,
     ),
@@ -420,6 +426,16 @@ pub static FIELDS: &[FieldMeta] = &[
 /// The metadata of a field.
 pub fn field_meta(key: &str) -> Option<&'static FieldMeta> {
     FIELDS.iter().find(|f| f.key == key)
+}
+
+/// Validates a single wizard field value without mutating a [`Draft`].
+///
+/// # Errors
+///
+/// The refusal reason if `key` is unknown or `value` is invalid for it.
+pub fn validate_field(key: &str, value: &str) -> Result<(), Refusal> {
+    let meta = field_meta(key).ok_or(key!("wizard-error-field"))?;
+    Ok(validate(meta, value)?)
 }
 
 /// The fields of a step.
@@ -692,6 +708,8 @@ impl Refusal {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Draft {
     values: BTreeMap<String, String>,
+    /// The edited colour profile when `colour == "custom"`, seeded from the active preset on first selection.
+    custom_colour: Option<Value>,
     /// The file of the `company_logo` field, read when it was set.
     logo: Option<Logo>,
     /// Whether [`Draft::from_json`] found a logo path whose file could not be read again.
@@ -705,10 +723,26 @@ impl Default for Draft {
                 .iter()
                 .map(|f| (f.key.to_owned(), f.default.to_owned()))
                 .collect(),
+            custom_colour: None,
             logo: None,
             logo_lost: false,
         }
     }
+}
+
+/// One editable row of the wizard's custom colour profile table.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CustomColourRow {
+    /// Circuit group (`"24 VDC"`, `"AC"`…).
+    pub group: String,
+    /// Conductor function (`"Positive"`, `"Neutral"`…).
+    pub function: String,
+    /// Potential type label (`"L+"`, `"PE"`…).
+    pub potential_type: String,
+    /// Displayed colour code (`"DBU"`, `"GN/YE"`…).
+    pub code: String,
+    /// RGB swatch colours for this row's colour code(s).
+    pub swatches: Vec<(u8, u8, u8)>,
 }
 
 impl Draft {
@@ -734,6 +768,10 @@ impl Draft {
         };
         let value = canonical.as_deref().unwrap_or(value);
         validate(meta, value)?;
+        if key == "colour" && value == "custom" && self.custom_colour.is_none() {
+            let preset = self.get("colour").to_owned();
+            self.seed_custom_colour(&preset);
+        }
         if key == LOGO_FIELD {
             self.logo = if value.is_empty() {
                 None
@@ -743,6 +781,122 @@ impl Draft {
         }
         self.values.insert(key.to_owned(), value.to_owned());
         Ok(())
+    }
+
+    /// Seeds `self.custom_colour` from `preset` (falling back to `"sample"` for `"default"` or unknown presets).
+    fn seed_custom_colour(&mut self, preset: &str) {
+        let mut profile = preset_colour_value(preset)
+            .or_else(|| preset_colour_value("sample"))
+            .unwrap_or(Value::Null);
+        if let Some(obj) = profile.as_object_mut() {
+            obj.insert("key".to_owned(), Value::from("company.custom"));
+            obj.insert("name".to_owned(), json!({ "en": "Custom", "nl": "Aangepast" }));
+            obj.insert("basis".to_owned(), Value::from("company_convention"));
+        }
+        self.custom_colour = Some(profile);
+    }
+
+    /// Resets the custom colour table from `preset` (`"sample"`, `"en60204-machine"`, or `"iec60445-installation"`)
+    /// and activates `"custom"`.
+    ///
+    /// # Errors
+    ///
+    /// `wizard-error-choice` if `preset` is not a built-in preset.
+    pub fn reset_custom_colours(&mut self, preset: &str) -> Result<(), Refusal> {
+        if preset_colour_value(preset).is_none() {
+            return Err(key!("wizard-error-choice").into());
+        }
+        self.seed_custom_colour(preset);
+        self.values.insert("colour".to_owned(), "custom".to_owned());
+        Ok(())
+    }
+
+    /// Updates row `row_index` of the custom colour profile to colour code(s) `input` (`"RD"`, `"GN/YE"`, `"DBU"`…).
+    ///
+    /// # Errors
+    ///
+    /// Refuses an out-of-range `row_index` (`wizard-error-colour-row`) or an invalid colour code (`wizard-error-colour-code`).
+    pub fn set_colour_row(&mut self, row_index: usize, input: &str) -> Result<(), Refusal> {
+        if self.custom_colour.is_none() {
+            let preset = self.get("colour").to_owned();
+            self.seed_custom_colour(&preset);
+        }
+        self.values.insert("colour".to_owned(), "custom".to_owned());
+        let Some(profile) = self.custom_colour.as_mut() else {
+            return Err(key!("wizard-error-colour-row").into());
+        };
+        let declared = company_colours_of(profile);
+        let codes = parse_colour_codes(input, &declared).ok_or(key!("wizard-error-colour-code"))?;
+        if codes.iter().any(|c| c == "DBU") && !declared.iter().any(|c| c.code == "DBU") {
+            if let Some(arr) = profile.get_mut("codes").and_then(Value::as_array_mut) {
+                arr.push(json!({
+                    "base": "BU",
+                    "code": "DBU",
+                    "export_as": "DBU",
+                    "shade": "dark",
+                }));
+            } else {
+                profile["codes"] = json!([{
+                    "base": "BU",
+                    "code": "DBU",
+                    "export_as": "DBU",
+                    "shade": "dark",
+                }]);
+            }
+        }
+        let updated_declared = company_colours_of(profile);
+        let names: Vec<String> = codes
+            .iter()
+            .map(|c| colour_display_name(c, &updated_declared))
+            .collect();
+        let Some(row) = profile
+            .get_mut("rows")
+            .and_then(Value::as_array_mut)
+            .and_then(|rows| rows.get_mut(row_index))
+        else {
+            return Err(key!("wizard-error-colour-row").into());
+        };
+        row["colour"] = json!(codes);
+        row["colour_name"] = json!({ "en": names.join(" / ") });
+        Ok(())
+    }
+
+    /// The editable rows of the custom colour profile (seeding from `"sample"` if none has been seeded yet).
+    pub fn custom_colour_rows(&self) -> Vec<CustomColourRow> {
+        let owned;
+        let profile = if let Some(p) = &self.custom_colour {
+            p
+        } else {
+            owned = preset_colour_value(self.get("colour"))
+                .or_else(|| preset_colour_value("sample"))
+                .unwrap_or(Value::Null);
+            &owned
+        };
+        let company = company_colours_of(profile);
+        profile["rows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|row| {
+                let codes: Vec<String> = row["colour"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|c| c.as_str().map(str::to_owned))
+                    .collect();
+                let swatches = codes
+                    .iter()
+                    .filter_map(|c| crate::wire_colours::colour_of(c, &company))
+                    .collect();
+                CustomColourRow {
+                    group: en(&row["group"]).to_owned(),
+                    function: en(&row["function"]).to_owned(),
+                    potential_type: en(&row["potential_type"]).to_owned(),
+                    code: codes.join("/"),
+                    swatches,
+                }
+            })
+            .collect()
     }
 
     /// Whether the saved draft named a logo file that could not be read again (the wizard says so when it opens).
@@ -757,12 +911,14 @@ impl Draft {
 
     /// The draft file's text: `{"$schema":...,"step":<0-based>,"values":{...}}`, one line, members sorted.
     pub fn to_json(&self, step: Step) -> String {
-        let value = json!({
-            "$schema": DRAFT_SCHEMA,
-            "step": step.index(),
-            "values": self.values,
-        });
-        format!("{value}\n")
+        let mut map = serde_json::Map::new();
+        map.insert("$schema".to_owned(), json!(DRAFT_SCHEMA));
+        map.insert("step".to_owned(), json!(step.index()));
+        map.insert("values".to_owned(), json!(self.values));
+        if let Some(custom) = &self.custom_colour {
+            map.insert("custom_colour".to_owned(), custom.clone());
+        }
+        format!("{}\n", Value::Object(map))
     }
 
     /// Reads a draft file; values that are not valid are dropped (the field keeps its default), unknown fields too.
@@ -779,6 +935,9 @@ impl Draft {
             .and_then(Step::from_index)
             .unwrap_or(Step::Company);
         let mut draft = Draft::default();
+        if let Some(custom) = value.get("custom_colour").filter(|v| v.is_object()) {
+            draft.custom_colour = Some(custom.clone());
+        }
         if let Some(Value::Object(values)) = value.get("values") {
             for (k, v) in values {
                 if let Some(v) = v.as_str() {
@@ -796,17 +955,18 @@ impl Draft {
         Some((draft, step))
     }
 
-    /// The colour profile value, or `None` for the profile default (no member): the sample project's convention or
-    /// a shipped profile ([`SHIPPED_COLOUR_PROFILES`]).
+    /// The colour profile value, or `None` for the profile default (no member): the sample project's convention,
+    /// a shipped profile ([`SHIPPED_COLOUR_PROFILES`]), or the user's `"custom"` table.
     pub(crate) fn colour_value(&self) -> Option<Value> {
-        let text = match self.get("colour") {
-            "sample" => COLOUR_PROFILE_SAMPLE,
-            choice => SHIPPED_COLOUR_PROFILES
-                .iter()
-                .find(|(c, _)| *c == choice)
-                .map(|(_, text)| *text)?,
-        };
-        Some(serde_json::from_str(text).unwrap_or(Value::Null))
+        if self.get("colour") == "custom" {
+            return Some(
+                self.custom_colour
+                    .clone()
+                    .or_else(|| preset_colour_value("sample"))
+                    .unwrap_or(Value::Null),
+            );
+        }
+        preset_colour_value(self.get("colour"))
     }
 
     /// The size profile value, or `None` for the profile default. The sample profile with the draft's cross
@@ -1031,7 +1191,12 @@ impl Draft {
     pub fn preview_key(&self) -> String {
         let company =
             self.company_command_with(|logo| format!("fnv1a:{:016x}:{}", logo.digest, logo.bytes.len()));
-        Draft::cmdlog("preview", &self.preview_commands_with(company))
+        let mut cmds = self.preview_commands_with(company);
+        let rev = self.get("first_revision");
+        if rev != "V1.0" {
+            cmds.push(("revision.preview", json!({ "label": rev })));
+        }
+        Draft::cmdlog("preview", &cmds)
     }
 
     /// The review step's lines: each field with its value, and whether it is written or kept in the draft.
@@ -1601,8 +1766,112 @@ impl Wizard {
 fn build_preview(dir: &Path, app_version: &str, draft: &Draft) -> Result<Session, String> {
     let (mut session, _report) = Session::open_read_only(dir, app_version)
         .map_err(|_| strings::text(key!("wizard-preview-no-sample")).to_owned())?;
-    run_commands(&mut session, "wizard-preview", &draft.preview_commands())?;
+    let mut cmds = draft.preview_commands();
+    let rev = draft.get("first_revision");
+    match session.open_revision_info() {
+        Some((id, label)) if label != rev => {
+            cmds.push((
+                "fields.set",
+                json!({
+                    "kind": "revision",
+                    "target": id.to_string(),
+                    "path": "label",
+                    "value": rev,
+                }),
+            ));
+        }
+        Some(_) => {}
+        None => {
+            cmds.push(("revision.create", json!({ "label": rev })));
+        }
+    }
+    run_commands(&mut session, "wizard-preview", &cmds)?;
     Ok(session)
+}
+
+fn preset_colour_value(choice: &str) -> Option<Value> {
+    let text = match choice {
+        "sample" => COLOUR_PROFILE_SAMPLE,
+        other => SHIPPED_COLOUR_PROFILES
+            .iter()
+            .find(|(c, _)| *c == other)
+            .map(|(_, text)| *text)?,
+    };
+    serde_json::from_str(text).ok()
+}
+
+fn company_colours_of(profile: &Value) -> Vec<crate::wire_colours::CompanyColour> {
+    profile["codes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| {
+            Some(crate::wire_colours::CompanyColour {
+                code: c.get("code")?.as_str()?.to_owned(),
+                base: c.get("base")?.as_str()?.to_owned(),
+                shade: c.get("shade").and_then(Value::as_str).map(str::to_owned),
+            })
+        })
+        .collect()
+}
+
+fn is_known_colour_code(code: &str, declared: &[crate::wire_colours::CompanyColour]) -> bool {
+    crate::wire_colours::IEC_CODES.contains(&code) || code == "DBU" || declared.iter().any(|c| c.code == code)
+}
+
+fn parse_colour_codes(input: &str, declared: &[crate::wire_colours::CompanyColour]) -> Option<Vec<String>> {
+    let upper = input.trim().to_ascii_uppercase();
+    if upper.is_empty() {
+        return None;
+    }
+    let parts: Vec<&str> = upper
+        .split(['/', '+', ' ', '\t'])
+        .filter(|s| !s.is_empty())
+        .collect();
+    let codes: Vec<String> = if parts.len() == 1 && !is_known_colour_code(parts[0], declared) {
+        let whole = parts[0];
+        let mut split = None;
+        for (i, _) in whole.char_indices().skip(1) {
+            let (a, b) = whole.split_at(i);
+            if is_known_colour_code(a, declared) && is_known_colour_code(b, declared) {
+                split = Some(vec![a.to_owned(), b.to_owned()]);
+                break;
+            }
+        }
+        split?
+    } else if matches!(parts.len(), 1 | 2) && parts.iter().all(|c| is_known_colour_code(c, declared)) {
+        parts.into_iter().map(str::to_owned).collect()
+    } else {
+        return None;
+    };
+    Some(codes)
+}
+
+fn colour_display_name(code: &str, declared: &[crate::wire_colours::CompanyColour]) -> String {
+    match code {
+        "BK" => "Black",
+        "BN" => "Brown",
+        "RD" => "Red",
+        "OG" => "Orange",
+        "YE" => "Yellow",
+        "GN" => "Green",
+        "BU" => "Blue",
+        "VT" => "Violet",
+        "GY" => "Grey",
+        "WH" => "White",
+        "PK" => "Pink",
+        "GD" => "Gold",
+        "TQ" => "Turquoise",
+        "SR" => "Silver",
+        "DBU" => "Dark Blue",
+        other => {
+            if let Some(c) = declared.iter().find(|c| c.code == other) {
+                return colour_display_name(&c.base, &[]);
+            }
+            other
+        }
+    }
+    .to_owned()
 }
 
 /// Runs model commands on `session` as one command log, one undo step each, origin `CmdLog`.
@@ -2262,5 +2531,31 @@ mod tests {
             assert_ne!(l.value, "-", "{}", l.key);
             assert!(l.sentence().starts_with(&format!("{}: ", l.label)), "{}", l.key);
         }
+    }
+
+    #[test]
+    fn custom_colour_profile_seeds_edits_and_round_trips() {
+        let mut d = Draft::default();
+        d.set("colour", "iec60445-installation").unwrap();
+        d.set("colour", "custom").unwrap();
+        let before = d.custom_colour_rows();
+        assert!(!before.is_empty());
+        d.set_colour_row(0, "GN/YE").unwrap();
+        assert_eq!(d.custom_colour_rows()[0].code, "GN/YE");
+        assert_eq!(d.custom_colour_rows()[0].swatches.len(), 2);
+        let saved = d.to_json(Step::Colour);
+        let (loaded, step) = Draft::from_json(&saved).unwrap();
+        assert_eq!(step, Step::Colour);
+        assert_eq!(loaded.get("colour"), "custom");
+        assert_eq!(loaded.custom_colour_rows()[0].code, "GN/YE");
+        assert!(d.set_colour_row(0, "NOTACOLOUR").is_err());
+    }
+
+    #[test]
+    fn first_revision_updates_preview_key() {
+        let mut d = Draft::default();
+        let k1 = d.preview_key();
+        d.set("first_revision", "V2.0").unwrap();
+        assert_ne!(d.preview_key(), k1);
     }
 }

@@ -835,6 +835,11 @@ impl Session {
         (session, numbered)
     }
 
+    /// A detached in-memory copy of the current model for read-only report previews.
+    pub fn clone_detached(&self) -> Session {
+        Session::new(self.engine.model().clone(), SessionOptions::default())
+    }
+
     /// A session over records (`Model::from_records`: tables, indexes and the integrity check).
     pub fn from_records(
         project: Project,

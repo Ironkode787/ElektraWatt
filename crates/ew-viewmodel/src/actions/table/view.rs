@@ -294,18 +294,22 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Output ▸ List columns… and Rows of your own… of the list on show (doc 09 §3.8), beside Report.
     with_params(
-        "caption?:text, legend?:text, columns?:json",
+        "caption?:text, legend?:text, columns?:json, block?:text",
         placed(
             place(Group::Reports, 2, CommandSize::Small, None),
             "table-options",
-            act(
-                "report_block.columns",
-                Command,
-                Menu::Output,
-                &[],
-                writable_columns,
-                None,
-                |s, p| s.act_report_block_columns(p),
+            enabled_when_named(
+                &["block"],
+                writable_columns_named,
+                act(
+                    "report_block.columns",
+                    Command,
+                    Menu::Output,
+                    &[],
+                    writable_columns,
+                    None,
+                    |s, p| s.act_report_block_columns(p),
+                ),
             ),
         ),
     ),
@@ -322,6 +326,21 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 writable_list,
                 None,
                 |s, p| s.act_report_block_rows(p),
+            ),
+        ),
+    ),
+    with_params(
+        "place?:enum(cover|page), folio?:text",
+        with_icon(
+            "sparkles",
+            act(
+                "report_block.wire_standard",
+                Command,
+                Menu::Output,
+                &[],
+                writable,
+                slot(Menu::Output),
+                |s, p| s.act_report_block_wire_standard(p),
             ),
         ),
     ),
@@ -433,18 +452,22 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Output ▸ Workshop ▸ Export list…: the list on show as an Excel or CSV file (doc 13-workshop-lists), after the
     // lists; greyed with its reason where no list page is shown. A list page's menu offers it too.
     with_params(
-        "path?:path, replace?:bool",
+        "path?:path, replace?:bool, block?:text",
         placed(
             place(Group::Workshop, 5, CommandSize::Small, None),
             "table-export",
-            act(
-                "lists.export",
-                Command,
-                Menu::Output,
-                &[],
-                list_shown,
-                None,
-                |s, p| s.act_list_export(p),
+            enabled_when_named(
+                &["block"],
+                list_shown_named,
+                act(
+                    "lists.export",
+                    Command,
+                    Menu::Output,
+                    &[],
+                    list_shown,
+                    None,
+                    |s, p| s.act_list_export(p),
+                ),
             ),
         ),
     ),

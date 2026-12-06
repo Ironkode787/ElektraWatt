@@ -167,7 +167,7 @@ fn check_form(h: &mut Harness<'_, App>, action: &str, params: Value) -> String {
     let primary = ew_viewmodel::dialogs::spec(&Dialog::Form(form.clone()), h.state().shell())
         .primary
         .label;
-    match form.fields.iter().find(|f| f.is_text()) {
+    match form.fields.iter().find(|f| form.shows(&f.name) && f.is_text()) {
         Some(first) => {
             let label = strings::text(first.label_key);
             assert!(h.ctx.text_edit_focused(), "{action}: a text field has the focus");
@@ -210,7 +210,7 @@ fn check_form(h: &mut Harness<'_, App>, action: &str, params: Value) -> String {
         );
         assert_eq!(toggles(after), toggles(&form), "{action}: no check box toggled");
         // The refusal's line above the footer leaves the focus where it was: the Primary pressed keeps it.
-        if !saved && !form.fields.iter().any(|f| f.is_text()) {
+        if !saved && !form.fields.iter().any(|f| form.shows(&f.name) && f.is_text()) {
             assert!(
                 support::off_chrome(h, &primary).is_some_and(|n| n.accesskit_node().is_focused()),
                 "{action}: the Primary {primary} keeps the focus after the refusal"

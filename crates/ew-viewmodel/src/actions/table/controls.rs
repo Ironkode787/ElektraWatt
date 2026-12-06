@@ -61,6 +61,30 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_wizard_set(p),
         )),
     ),
+    with_params(
+        "row:uint, colour:text",
+        hidden(act(
+            "wizard.set_colour_row",
+            View,
+            Menu::Project,
+            &[],
+            wizard_open,
+            None,
+            |s, p| s.act_wizard_set_colour_row(p),
+        )),
+    ),
+    with_params(
+        "preset:text",
+        hidden(act(
+            "wizard.reset_colours",
+            View,
+            Menu::Project,
+            &[],
+            wizard_open,
+            None,
+            |s, p| s.act_wizard_reset_colours(p),
+        )),
+    ),
     hidden(act(
         "wizard.next",
         View,

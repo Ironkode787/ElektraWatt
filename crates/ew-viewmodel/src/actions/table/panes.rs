@@ -452,16 +452,19 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "kind:text, key?:text, new_tab?:bool",
-        hidden(in_navigator(with_aliases(
-            &[("key", ParamForm::Embedded)],
-            act(
-                "navigator.open",
-                View,
-                Menu::View,
-                &[],
-                has_pages,
-                None,
-                |s, p| s.act_navigator_open(p),
+        hidden(in_navigator(with_icon(
+            "file-arrow-right",
+            with_aliases(
+                &[("key", ParamForm::Embedded)],
+                act(
+                    "navigator.open",
+                    View,
+                    Menu::View,
+                    &[],
+                    has_pages,
+                    None,
+                    |s, p| s.act_navigator_open(p),
+                ),
             ),
         ))),
     )),

@@ -359,34 +359,43 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         grp(Group::Arrange),
         |s, _| s.act_tool_move(),
     ))),
-    keeps_banner(in_canvas(act(
-        "edit.delete_selection",
-        Command,
-        Menu::Edit,
-        &["Delete"],
-        editable_selection,
-        slot_sep(Menu::Edit),
-        |s, _| s.act_delete_selection(),
+    keeps_banner(in_canvas(with_icon(
+        "trash",
+        act(
+            "edit.delete_selection",
+            Command,
+            Menu::Edit,
+            &["Delete"],
+            editable_selection,
+            slot_sep(Menu::Edit),
+            |s, _| s.act_delete_selection(),
+        ),
     ))),
     // The clipboard. The chords are the canvas's: a text field of the property grid or the find
     // pane keeps egui's own copy and paste, and the window routes no chord while a text field has the keyboard.
-    in_canvas(act(
-        "edit.cut",
-        Command,
-        Menu::Edit,
-        &["Ctrl+X"],
-        selection_editable,
-        slot(Menu::Edit),
-        |s, _| s.act_cut(),
+    in_canvas(with_icon(
+        "scissors",
+        act(
+            "edit.cut",
+            Command,
+            Menu::Edit,
+            &["Ctrl+X"],
+            selection_editable,
+            slot(Menu::Edit),
+            |s, _| s.act_cut(),
+        ),
     )),
-    in_canvas(act(
-        "edit.copy",
-        View,
-        Menu::Edit,
-        &["Ctrl+C"],
-        selection_shown,
-        slot(Menu::Edit),
-        |s, _| s.act_copy(),
+    in_canvas(with_icon(
+        "copy",
+        act(
+            "edit.copy",
+            View,
+            Menu::Edit,
+            &["Ctrl+C"],
+            selection_shown,
+            slot(Menu::Edit),
+            |s, _| s.act_copy(),
+        ),
     )),
     reads_clipboard(with_params(
         "text?:text",
@@ -1567,14 +1576,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // `ShellModel::shortcut_action`).
     with_params(
         "kind?:text",
-        hidden(in_navigator(act(
-            "navigator.delete",
-            Command,
-            Menu::Edit,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_navigator_delete(p),
+        hidden(in_navigator(with_icon(
+            "trash",
+            act(
+                "navigator.delete",
+                Command,
+                Menu::Edit,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_navigator_delete(p),
+            ),
         ))),
     ),
     // Location… on Devices rows (fifteen devices without a location took fifteen edits): the marked devices, or
@@ -1593,14 +1605,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "kind?:text, text?:text, cancel?:bool",
-        hidden(in_navigator(act(
-            "navigator.rename",
-            Command,
-            Menu::Edit,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_navigator_rename(p),
+        hidden(in_navigator(with_icon(
+            "pencil",
+            act(
+                "navigator.rename",
+                Command,
+                Menu::Edit,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_navigator_rename(p),
+            ),
         ))),
     ),
     // G-PP triage row 7: Draw ▸ Bond, `bond.create` on the selected connection or two named CPs, previewed. Its two
@@ -1625,17 +1640,20 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // its parameter form. A device's menu names the pin a potential is defined at (`at`).
     keeps_banner(with_params(
         "name?:text, type?:text, voltage?:text, at?:text",
-        in_canvas(enabled_when_named(
-            &["at"],
-            |m, _| editable_page(m),
-            act(
-                "potential.draw",
-                Command,
-                Menu::Draw,
-                &[],
-                potential_point,
-                grp(Group::Connect),
-                |s, p| s.act_potential_draw(p),
+        in_canvas(with_icon(
+            "ew-potential",
+            enabled_when_named(
+                &["at"],
+                |m, _| editable_page(m),
+                act(
+                    "potential.draw",
+                    Command,
+                    Menu::Draw,
+                    &[],
+                    potential_point,
+                    grp(Group::Connect),
+                    |s, p| s.act_potential_draw(p),
+                ),
             ),
         )),
     )),
@@ -1688,6 +1706,25 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         )),
     ),
+    with_params(
+        "cable?:text",
+        with_icon(
+            "trash",
+            enabled_when_named(
+                &["cable"],
+                cable_deletable_named,
+                act(
+                    "cable.delete",
+                    Command,
+                    Menu::Draw,
+                    &[],
+                    cable_deletable,
+                    grp(Group::Connect),
+                    |s, p| s.act_cable_delete(p),
+                ),
+            ),
+        ),
+    ),
     // Draw as one symbol (doc 10 §2.7): the selected boxes of a device on a bus page, drawn by an earlier version, become
     // its bus symbol.
     keeps_banner(hidden(in_canvas(act(
@@ -1715,14 +1752,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Define potential… from a Potentials row's context menu, at the row's point.
     keeps_banner(with_params(
         "row:text",
-        hidden(in_navigator(act(
-            "potential.draw_row",
-            Command,
-            Menu::Draw,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_potential_draw_row(p),
+        hidden(in_navigator(with_icon(
+            "ew-potential",
+            act(
+                "potential.draw_row",
+                Command,
+                Menu::Draw,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_potential_draw_row(p),
+            ),
         ))),
     )),
     // The supply marks' Potential panel (it opens when marks are placed; Potential… on their right-click menu).

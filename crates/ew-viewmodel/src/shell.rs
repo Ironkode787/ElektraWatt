@@ -961,6 +961,15 @@ pub struct ShellModel {
     /// What the selection shows on a panel page (the ways of its wires, a duct's fullest piece), kept for the revision,
     /// the page and the selection it was worked out for: once per change, not once per frame.
     marks_cache: std::cell::RefCell<Option<(cabinet::MarksKey, std::sync::Arc<cabinet::SelectionMarks>)>>,
+    /// Cached demo/project previews of report kinds for the New report block & Wire colour/size table dialogs (NF-2).
+    #[allow(clippy::type_complexity)]
+    report_previews: std::cell::RefCell<(
+        u64,
+        std::collections::BTreeMap<
+            (Option<(u64, u64)>, String, bool),
+            (u64, String, Result<ew_api::output::ExportPages, String>),
+        >,
+    )>,
     /// The station a module was last given to (a rack opened, a module attached): the default of the station chooser.
     last_station: Option<ew_api::output::Uuid>,
     /// The wires whose reasoned potential was declined in this session: it is not offered again.
@@ -1428,6 +1437,7 @@ impl ShellModel {
             package_after_fix: None,
             station_cache: std::cell::RefCell::new(Vec::new()),
             marks_cache: std::cell::RefCell::new(None),
+            report_previews: std::cell::RefCell::new((1, std::collections::BTreeMap::new())),
             last_station: None,
             declined_offers: std::collections::BTreeSet::new(),
             wire_colours: wire_colours::WireColourState::default(),

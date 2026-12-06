@@ -454,6 +454,8 @@ action-first-run-next = Eerste start: volgende stap
 action-first-run-back = Eerste start: vorige stap
 action-first-run-finish = Eerste start: voltooien
 action-wizard-set = Wizard: een veld instellen
+action-wizard-set-colour-row = Wizard: een eigen aderkleur instellen
+action-wizard-reset-colours = Wizard: aderkleuren uit voorinstelling kopiëren
 action-wizard-next = Wizard: volgende stap
 action-wizard-back = Wizard: vorige stap
 action-wizard-goto = Wizard: naar een stap
@@ -832,6 +834,9 @@ action-cable-connect-cores = Aders verbinden…
 
 # Tekenen ▸ Verbinden ▸ Kabel…: de geselecteerde draden als aders van een kabel, in één formulier.
 action-cable-from-wires = Kabel…
+action-cable-delete = Kabel verwijderen (draden behouden)
+menu-report-open = Openen
+menu-report-edit-columns = Kolommen bewerken…
 
 # F20: Kabel… op een buslijn: de kabel en de stekker aan elk eind.
 action-bus-cable = Buskabel…
@@ -839,6 +844,7 @@ action-bus-one-symbol = Als één symbool tekenen
 
 # Uitvoer ▸ Rapporten ▸ Rapportblok….
 action-report-block-new = Rapportblok…
+action-report-block-wire-standard = Tabel aderkleuren en -doorsneden…
 action-symbol-undo = Symboolbewerking ongedaan maken
 action-symbol-redo = Symboolbewerking opnieuw uitvoeren
 action-symbol-variant = Symboolvariant bekijken

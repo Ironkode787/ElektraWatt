@@ -18,7 +18,7 @@ use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::strings;
 use ew_viewmodel::wizard::{
     CHECK_SCHEME_FIELD, FieldKind, FieldMeta, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
-    fields_of,
+    fields_of, validate_field,
 };
 use serde_json::{Value, json};
 
@@ -77,6 +77,15 @@ fn text_field(ui: &mut Ui, events: &mut Vec<Event>, meta: &FieldMeta, value: &st
             response
         })
         .inner;
+    if response.changed()
+        && meta.key == "first_revision"
+        && buffer != value
+        && validate_field(meta.key, &buffer).is_ok()
+    {
+        ui.data_mut(|d| d.insert_temp(id, buffer.clone()));
+        set(events, meta.key, &buffer);
+        return Some(buffer);
+    }
     if response.lost_focus() {
         ui.data_mut(|d| d.remove::<String>(id));
         if buffer != value {
@@ -333,6 +342,14 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
                     typed = Some((meta.key, text));
                 }
             }
+        }
+        if meta.key == "colour" && value == "custom" {
+            ui.add_space(t.space_3);
+            custom_colour_editor(ui, wizard, events);
+        }
+        if meta.key == "xref" {
+            ui.add_space(t.space_3);
+            xref_comparison_cards(ui, &value, events);
         }
         if refused.is_some()
             && let Some(error) = wizard.error()
@@ -607,6 +624,234 @@ fn example(
     preview.show_source(&mut child, wizard.preview_rev(), folio, &|_| {
         shell.wizard_preview_content()
     });
+}
+
+/// The editable colour profile table shown when `"custom"` is selected in the Colour step (NF-1).
+fn custom_colour_editor(ui: &mut Ui, wizard: &Wizard, events: &mut Vec<Event>) {
+    let t = components::tokens(ui);
+    ui.horizontal(|ui| {
+        ui.label(components::small_secondary(
+            &t,
+            strings::text(key!("wizard-colour-copy-from")),
+        ));
+        for (preset, label_key) in [
+            ("sample", key!("choice-colour-sample")),
+            ("en60204-machine", key!("choice-colour-en60204-machine")),
+            (
+                "iec60445-installation",
+                key!("choice-colour-iec60445-installation"),
+            ),
+        ] {
+            if components::button(ui, Kind::Secondary, strings::text(label_key), None, 0.0).clicked() {
+                events.push(Event::Action("wizard.reset_colours", json!({ "preset": preset })));
+            }
+        }
+    });
+    ui.add_space(t.space_2);
+    let rows = wizard.draft().custom_colour_rows();
+    egui::Grid::new("wizard-custom-colour-grid")
+        .num_columns(5)
+        .spacing([t.space_3, t.space_2])
+        .striped(true)
+        .show(ui, |ui| {
+            ui.label(components::small_secondary(
+                &t,
+                strings::text(key!("wizard-colour-col-group")),
+            ));
+            ui.label(components::small_secondary(
+                &t,
+                strings::text(key!("wizard-colour-col-function")),
+            ));
+            ui.label(components::small_secondary(
+                &t,
+                strings::text(key!("wizard-colour-col-potential")),
+            ));
+            ui.label(String::new());
+            ui.label(components::small_secondary(
+                &t,
+                strings::text(key!("wizard-colour-col-code")),
+            ));
+            ui.end_row();
+            for (idx, row) in rows.iter().enumerate() {
+                ui.label(RichText::new(&row.group).font(theme::font(&t.type_small)));
+                ui.label(RichText::new(&row.function).font(theme::font(&t.type_small)));
+                ui.label(RichText::new(&row.potential_type).font(theme::font(&t.type_small)));
+                let (swatch_rect, _) = ui.allocate_exact_size(Vec2::splat(12.0), egui::Sense::hover());
+                paint_swatch(ui.painter(), swatch_rect, &row.swatches, &t);
+                let cell_id = ui.make_persistent_id(("wizard-colour-row", idx));
+                let mut buf = ui
+                    .data(|d| d.get_temp::<String>(cell_id))
+                    .unwrap_or_else(|| row.code.clone());
+                let resp = ui.add(
+                    TextEdit::singleline(&mut buf)
+                        .id(cell_id.with("edit"))
+                        .desired_width(68.0)
+                        .min_size(Vec2::new(0.0, t.size_control_inline)),
+                );
+                let enter = resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if enter || resp.lost_focus() {
+                    ui.data_mut(|d| d.remove::<String>(cell_id));
+                    if buf.trim() != row.code {
+                        events.push(Event::Action(
+                            "wizard.set_colour_row",
+                            json!({ "row": idx, "colour": buf }),
+                        ));
+                    }
+                } else if resp.has_focus() {
+                    ui.data_mut(|d| d.insert_temp(cell_id, buf));
+                } else {
+                    ui.data_mut(|d| d.remove::<String>(cell_id));
+                }
+                ui.end_row();
+            }
+        });
+}
+
+/// Paints a 12×12 px colour swatch (solid for 1 code, diagonal/split half-and-half for 2 codes).
+fn paint_swatch(painter: &egui::Painter, rect: egui::Rect, swatches: &[(u8, u8, u8)], t: &theme::Tokens) {
+    let color = |(r, g, b)| egui::Color32::from_rgb(r, g, b);
+    match swatches {
+        [one] => {
+            painter.rect_filled(rect, theme::SQUARE, color(*one));
+        }
+        [a, b, ..] => {
+            let left = egui::Rect::from_min_max(rect.min, egui::pos2(rect.center().x, rect.max.y));
+            let right = egui::Rect::from_min_max(egui::pos2(rect.center().x, rect.min.y), rect.max);
+            painter.rect_filled(left, theme::SQUARE, color(*a));
+            painter.rect_filled(right, theme::SQUARE, color(*b));
+        }
+        [] => {
+            painter.rect_filled(rect, theme::SQUARE, t.canvas_sheet.color32());
+        }
+    }
+    painter.rect_stroke(
+        rect,
+        theme::SQUARE,
+        theme::stroke(t.border_width, t.border_default),
+        egui::StrokeKind::Inside,
+    );
+}
+
+/// Side-by-side clickable vector cards comparing QET (`102-A1`) vs EPLAN (`/102.A1`) cross-reference formatting (MCU-1).
+fn xref_comparison_cards(ui: &mut Ui, selected: &str, events: &mut Vec<Event>) {
+    let t = components::tokens(ui);
+    secondary(ui, &t, strings::text(key!("wizard-xref-cards-hint")));
+    ui.add_space(t.space_2);
+    ui.columns(2, |cols| {
+        let specs = [
+            (
+                "qet",
+                strings::text(key!("wizard-xref-qet-target")),
+                strings::text(key!("wizard-xref-qet-note")),
+            ),
+            (
+                "eplan",
+                strings::text(key!("wizard-xref-eplan-target")),
+                strings::text(key!("wizard-xref-eplan-note")),
+            ),
+        ];
+        for (col, (choice, target, note)) in cols.iter_mut().zip(specs) {
+            let is_selected = selected == choice;
+            let border = if is_selected {
+                theme::stroke(2.0 * t.border_width, t.accent)
+            } else {
+                theme::stroke(t.border_width, t.border_default)
+            };
+            let card_bg = if is_selected {
+                t.surface_raised.color32()
+            } else {
+                t.surface_panel.color32()
+            };
+            let resp = egui::Frame::new()
+                .fill(card_bg)
+                .stroke(border)
+                .corner_radius(theme::radius(t.radius_md))
+                .inner_margin(t.space_3)
+                .show(col, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(
+                        RichText::new(target)
+                            .font(theme::font(&t.type_body))
+                            .strong()
+                            .color(if is_selected {
+                                t.accent.color32()
+                            } else {
+                                t.text_primary.color32()
+                            }),
+                    );
+                    ui.add_space(t.space_2);
+                    let (diagram, _) =
+                        ui.allocate_exact_size(Vec2::new(ui.available_width(), 54.0), egui::Sense::hover());
+                    paint_xref_diagram(ui.painter(), diagram, target, &t);
+                    ui.add_space(t.space_1);
+                    secondary(ui, &t, note);
+                })
+                .response
+                .interact(egui::Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, is_selected, note));
+            if resp.clicked() && !is_selected {
+                set(events, "xref", choice);
+            }
+        }
+    });
+}
+
+fn paint_xref_diagram(painter: &egui::Painter, rect: egui::Rect, xref_text: &str, t: &theme::Tokens) {
+    painter.rect_filled(rect, theme::radius(t.radius_sm), t.canvas_sheet.color32());
+    painter.rect_stroke(
+        rect,
+        theme::radius(t.radius_sm),
+        theme::stroke(t.border_width, t.border_subtle),
+        egui::StrokeKind::Inside,
+    );
+    let sym = theme::stroke(1.5 * t.border_width, t.text_primary);
+    let wire = theme::stroke(t.border_width, t.text_secondary);
+    let cy = rect.center().y - 6.0;
+    let left_x = rect.left() + 26.0;
+    // Coil box + vertical leads on the left.
+    let coil = egui::Rect::from_center_size(egui::pos2(left_x, cy), Vec2::new(16.0, 12.0));
+    painter.line_segment([egui::pos2(left_x, rect.top() + 6.0), coil.center_top()], wire);
+    painter.line_segment([coil.center_bottom(), egui::pos2(left_x, cy + 16.0)], wire);
+    painter.rect_stroke(coil, theme::SQUARE, sym, egui::StrokeKind::Middle);
+    painter.text(
+        egui::pos2(coil.right() + 6.0, cy),
+        egui::Align2::LEFT_CENTER,
+        strings::text(key!("wizard-xref-coil")),
+        theme::font(&t.type_small),
+        t.text_secondary.color32(),
+    );
+    // Dashed cross-reference arrow from coil area to contact on the right.
+    let contact_x = rect.right() - 48.0;
+    painter.line_segment(
+        [egui::pos2(contact_x - 20.0, cy), egui::pos2(contact_x - 6.0, cy)],
+        wire,
+    );
+    painter.line_segment(
+        [
+            egui::pos2(contact_x - 6.0, cy - 6.0),
+            egui::pos2(contact_x - 6.0, cy + 6.0),
+        ],
+        sym,
+    );
+    painter.line_segment(
+        [
+            egui::pos2(contact_x + 4.0, cy - 6.0),
+            egui::pos2(contact_x + 4.0, cy + 6.0),
+        ],
+        sym,
+    );
+    painter.line_segment(
+        [egui::pos2(contact_x + 4.0, cy), egui::pos2(contact_x + 18.0, cy)],
+        wire,
+    );
+    painter.text(
+        egui::pos2(contact_x, cy + 12.0),
+        egui::Align2::CENTER_TOP,
+        xref_text,
+        theme::font(&t.type_body),
+        t.accent.color32(),
+    );
 }
 
 /// Paints the wizard into `ui` in three columns (doc 16 §9.2): the step list, the step with its bar at its foot, and

@@ -20,6 +20,7 @@ fn token(t: tools::Token) -> ToolToken {
         tools::Token::Snap => ToolToken::Snap,
         tools::Token::Measure => ToolToken::Measure,
         tools::Token::RubberBand => ToolToken::RubberBand,
+        tools::Token::Selection => ToolToken::Selection,
     }
 }
 
@@ -54,6 +55,10 @@ pub fn marks(overlay: &Overlay, snapper: &tools::Snapper) -> Vec<ToolMark> {
                     r: *r,
                     dash: dash(style.dash),
                     token: token(style.token),
+                },
+                OverlayItem::Hatch { r, token: tk } => ToolMark::Hatch {
+                    r: *r,
+                    token: token(*tk),
                 },
                 OverlayItem::Ghost { rects, offset } => ToolMark::Ghost {
                     rects: rects.clone(),

@@ -104,6 +104,7 @@ fn name_field(
 pub fn show(
     ctx: &egui::Context,
     shell: &ShellModel,
+    preview: &mut crate::page_view::PageView,
     just_opened: bool,
     form_key: bool,
     events: &mut Vec<Event>,
@@ -137,6 +138,9 @@ pub fn show(
     let (t, window) = (crate::theme::current(ctx), ctx.content_rect().width());
     let width = match d {
         Dialog::Print(_) => Some(crate::dialog::preview_width(&t, window)),
+        Dialog::Form(f) if matches!(f.action, "report_block.new" | "report_block.wire_standard") => {
+            Some(crate::dialog::preview_width(&t, window))
+        }
         Dialog::Form(_) => Some(crate::dialog::fields_form_width(&t, window)),
         // New project's starts and the templates' list grow with the window.
         Dialog::NewProject(_) | Dialog::Templates(_) => Some(crate::dialog::form_width(&t, window)),
@@ -172,7 +176,7 @@ pub fn show(
         just_opened
     } else if let Dialog::Form(form) = d {
         // Doc 16a §6.12: a form's first focus is its first text field, else its Primary, never a check box.
-        just_opened && !form.fields.iter().any(|f| f.is_text())
+        just_opened && !form.fields.iter().any(|f| form.shows(&f.name) && f.is_text())
     } else {
         just_opened && !has_field
     };
@@ -360,7 +364,15 @@ pub fn show(
                         ui.add(egui::Label::new(crate::components::small_secondary(&t, line)).wrap());
                     }
                 }
-                submit |= form_fields(ui, shell, form, just_opened, primary_disabled, events);
+                if matches!(form.action, "report_block.new" | "report_block.wire_standard") {
+                    ui.columns(2, |cols| {
+                        submit |=
+                            form_fields(&mut cols[0], shell, form, just_opened, primary_disabled, events);
+                        report_form_preview(&mut cols[1], shell, form, preview);
+                    });
+                } else {
+                    submit |= form_fields(ui, shell, form, just_opened, primary_disabled, events);
+                }
             }
             Dialog::NewProject(d) => submit |= crate::templates::new_project(ui, d, just_opened, events),
             Dialog::Templates(d) => crate::templates::templates(ui, d, events),
@@ -490,7 +502,8 @@ fn form_fields(
     let mut submit = false;
     let mut first = just_opened;
     // With no text field to take it, the first control takes the first focus while the Primary is disabled.
-    let mut first_control = just_opened && primary_disabled && !form.fields.iter().any(|f| f.is_text());
+    let mut first_control =
+        just_opened && primary_disabled && !form.fields.iter().any(|f| form.shows(&f.name) && f.is_text());
     // The label column is at least `size.dialog.label` and grows to the widest label, up to half
     // the body; a label wider still wraps, so a label is never cut ("Library (cannot be undone)").
     let font = egui::TextStyle::Body.resolve(ui.style());
@@ -574,7 +587,11 @@ fn form_fields(
                     |ui| {
                         menu_rows(ui, &t);
                         for (value, words) in &f.options {
-                            if ui.selectable_label(f.value == *value, words).clicked() {
+                            let mut item = ui.selectable_label(f.value == *value, words);
+                            if let Some(tip) = shell.form_choice_tip(form, &f.name, value) {
+                                item = item.on_hover_text(tip);
+                            }
+                            if item.clicked() {
                                 events.push(Event::FormField(f.name.to_string(), value.clone()));
                             }
                         }
@@ -616,7 +633,11 @@ fn form_fields(
                         menu_rows(ui, &t);
                         for choice in f.choices {
                             let word = strings::choice_text(choice);
-                            if ui.selectable_label(f.value == *choice, word).clicked() {
+                            let mut item = ui.selectable_label(f.value == *choice, word);
+                            if let Some(tip) = shell.form_choice_tip(form, &f.name, choice) {
+                                item = item.on_hover_text(tip);
+                            }
+                            if item.clicked() {
                                 events.push(Event::FormField(f.name.to_string(), (*choice).to_owned()));
                             }
                         }
@@ -670,6 +691,69 @@ fn form_fields(
         ui.data_mut(|d| d.insert_temp(room_id, used));
     }
     submit
+}
+
+/// Live sample/project report preview column for `report_block.new` and `report_block.wire_standard` (NF-2).
+fn report_form_preview(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    form: &FormDialog,
+    preview: &mut crate::page_view::PageView,
+) {
+    let t = crate::theme::current(ui.ctx());
+    ui.label(crate::components::small_secondary(
+        &t,
+        strings::text(key!("form-preview-heading")),
+    ));
+    ui.add_space(t.space_2);
+    let (kind, cover) = if form.action == "report_block.wire_standard" {
+        let on_cover = form
+            .fields
+            .iter()
+            .find(|f| f.name == "place")
+            .is_some_and(|f| f.value == "cover");
+        ("profile_tables", on_cover)
+    } else {
+        let kind = form
+            .fields
+            .iter()
+            .find(|f| f.name == "kind")
+            .map(|f| f.value.as_str())
+            .unwrap_or("");
+        (kind, false)
+    };
+    let (rev, folio, result) = shell.report_preview_for(kind, cover);
+    let avail_w = ui.available_width().max(260.0);
+    let height = (avail_w * 0.72).clamp(240.0, 380.0);
+    let (pane, _) = ui.allocate_exact_size(egui::vec2(avail_w, height), egui::Sense::hover());
+    ui.painter().rect_filled(
+        pane,
+        crate::theme::radius(t.radius_sm),
+        t.canvas_surround.color32(),
+    );
+    ui.painter().rect_stroke(
+        pane,
+        crate::theme::radius(t.radius_sm),
+        crate::theme::stroke(t.border_width, t.border_subtle),
+        egui::StrokeKind::Inside,
+    );
+    let inner = pane.shrink(t.space_3);
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
+    match &result {
+        Ok(_) if !folio.is_empty() => {
+            preview.show_source(&mut child, rev, &folio, &|_| {
+                shell.report_preview_for(kind, cover).2
+            });
+        }
+        _ => {
+            child.centered_and_justified(|ui| {
+                ui.label(crate::components::small_secondary(
+                    &t,
+                    strings::text(key!("form-preview-unavailable")),
+                ));
+            });
+        }
+    }
 }
 
 /// A line in a form's field column under the row above it: `space.1` under it, `type.small` secondary, wrapped.

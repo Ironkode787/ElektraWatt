@@ -483,8 +483,10 @@ toast-cores-connected = Draden verbonden met de aders van { $p1 }: { $p0 }.
 toast-cable-wires = Kabel { $p0 } gemaakt van { $p1 }.
 toast-cable-wires-changed = Kabel { $p0 } bevat nu { $p1 }.
 toast-bus-cable = Kabel { $p0 } draagt { $p1 }.
+toast-cable-deleted = Kabel { $p0 } verwijderd (draden behouden).
 toast-report-block-new = Rapportblok { $p0 } toegevoegd vanaf folio { $p1 }.
-toast-report-block-empty = Rapportblok { $p0 } toegevoegd vanaf folio { $p1 }; het heeft nog niets te tonen en maakt dus geen pagina. { $p2 }.
+toast-report-block-empty = Rapportblok { $p0 } toegevoegd vanaf folio { $p1 }; het heeft nog niets te tonen, dus de pagina toont een lege melding. { $p2 }.
+toast-wire-standard-cover = Tabel met aderkleuren en -doorsneden toegevoegd op de voorpagina.
 toast-report-block-had = Rapportblok { $p0 } toegevoegd vanaf folio { $p1 }. De set had er al een op pagina { $p2 }: ga ernaartoe, of maak dit ongedaan.
 toast-parts-unlisted = { $p0 ->
         [one] 1 apparaat heeft geen artikel en staat niet in de stuklijst. Selecteer het; Bewerken ▸ Artikel kiezen… geeft het er een, of Type nog onbekend… zet het met een omschrijving in de lijst tot het bekend is

@@ -71,6 +71,14 @@ pub(super) fn writable_columns(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
+pub(super) fn writable_columns_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+    if p.contains_key("block") {
+        writable(m)
+    } else {
+        writable_columns(m)
+    }
+}
+
 /// A list page is on show (Export list…), else why not in words.
 pub(super) fn list_shown(m: &ShellModel) -> Result<(), Text> {
     project_open(m)?;
@@ -78,6 +86,14 @@ pub(super) fn list_shown(m: &ShellModel) -> Result<(), Text> {
         Ok(())
     } else {
         Err(key!("reason-no-list").into())
+    }
+}
+
+pub(super) fn list_shown_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+    if p.contains_key("block") {
+        project_open(m)
+    } else {
+        list_shown(m)
     }
 }
 
@@ -843,6 +859,23 @@ pub(super) fn cable_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), 
     match (m.project_session(), named_record(p, "cable")) {
         (Some(s), Some(cable)) if s.cable_wires(cable).is_empty() => Err(key!("reason-cable-no-wire").into()),
         _ => Ok(()),
+    }
+}
+
+pub(super) fn cable_deletable(m: &ShellModel) -> Result<(), Text> {
+    writable(m)?;
+    if m.selected_cable().is_some() {
+        Ok(())
+    } else {
+        Err(key!("reason-no-cable-selected").into())
+    }
+}
+
+pub(super) fn cable_deletable_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+    if p.contains_key("cable") {
+        writable(m)
+    } else {
+        cable_deletable(m)
     }
 }
 
