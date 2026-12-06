@@ -473,6 +473,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `props.list` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_props_list` `crates/ew-viewmodel/src/shell/properties/rows.rs` | `action-props-list` |
 | `props.mltext` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_props_mltext` `crates/ew-viewmodel/src/shell/properties/rows.rs` | `action-props-mltext` |
 | `cp.unused` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_cp_unused` `crates/ew-viewmodel/src/shell/properties/rows.rs` | `action-cp-unused`, `canvas-cp-unused`, `props-cp-unused`, `toast-fix-all-fix-mark-cp-unused` |
+| `cp.rename` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_cp_rename` `crates/ew-viewmodel/src/shell/properties/rows.rs` | `action-cp-rename`, `canvas-cp-rename`, `props-cp-rename-field`, `props-cp-rename-hint`, `props-cp-rename-title` |
 | `preview.apply` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_preview_apply` `crates/ew-viewmodel/src/shell/properties/rows.rs` | `action-preview-apply`, `preview-apply` |
 | `preview.cancel` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_preview_cancel` `crates/ew-viewmodel/src/shell/properties/rows.rs` | `action-preview-cancel`, `preview-cancel` |
 | `project.size_profile` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_project_size_profile` `crates/ew-viewmodel/src/shell/properties/edit.rs` | `action-project-size-profile` |

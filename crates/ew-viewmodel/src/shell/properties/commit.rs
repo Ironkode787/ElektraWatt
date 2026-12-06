@@ -359,7 +359,13 @@ impl ShellModel {
         text: &str,
     ) -> Outcome {
         let shown = match &row.value {
-            RowValue::One { text, .. } => Some(text.clone()),
+            RowValue::One { json, text } => Some(if crate::properties::is_cp_row(row) {
+                json.get("designation")
+                    .and_then(Value::as_str)
+                    .map_or_else(|| text.clone(), str::to_owned)
+            } else {
+                text.clone()
+            }),
             RowValue::Absent => Some(String::new()),
             RowValue::Varies { .. } => None,
         };

@@ -149,6 +149,11 @@ fn the_editors_text_is_centred_as_the_values() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "902");
     dispatch(&mut h, "select.set", json!({"ids": []}));
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "placement", "kind": "page", "expanded": true}),
+    );
     settle(&mut h);
     let cell = h
         .get_all_by_role(egui::Role::Button)
@@ -178,6 +183,11 @@ fn a_choice_list_with_no_match_opens_no_popup() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "902");
     dispatch(&mut h, "select.set", json!({"ids": []}));
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "placement", "kind": "page", "expanded": true}),
+    );
     settle(&mut h);
     dispatch(&mut h, "props.edit", json!({"row": "page/derived.label_mode"}));
     settle(&mut h);

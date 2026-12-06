@@ -50,6 +50,7 @@ impl ShellModel {
         action: RowAction,
         buffer: Option<String>,
     ) -> Outcome {
+        self.ensure_row_visible(key, false);
         let Some((section, row)) = self.props_find(key) else {
             return failed(key!("error-no-row"), &[key]);
         };
@@ -100,6 +101,16 @@ impl ShellModel {
             None => match (&row.value, self.mltext_object(&section, &row)) {
                 // A multi-language value edits its source language's text inside the object.
                 (_, Some(object)) => self.source_text(&object),
+                // A connection point row edits its designation even when the display text carries " · not used".
+                (RowValue::One { json, .. }, None)
+                    if crate::properties::is_cp_row(&row)
+                        && json.get("designation").and_then(Value::as_str).is_some() =>
+                {
+                    json.get("designation")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned()
+                }
                 // The Connection grid is edited in its words ("4 mm"), as its choices show it.
                 (RowValue::One { text, .. }, None) if row.key == GRID_ROW || row.key == STYLE_ROW => {
                     text.clone()

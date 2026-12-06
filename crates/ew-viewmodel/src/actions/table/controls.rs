@@ -574,6 +574,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_cp_unused(p),
         )),
     ),
+    with_params(
+        "function:text, idx:uint, designation?:text",
+        hidden(act(
+            "cp.rename",
+            Command,
+            Menu::Edit,
+            &[],
+            writable,
+            None,
+            |s, p| s.act_cp_rename(p),
+        )),
+    ),
     keeps_banner(hidden(act(
         "preview.apply",
         Command,

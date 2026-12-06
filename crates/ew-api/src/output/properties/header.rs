@@ -274,6 +274,26 @@ impl Session {
         } else {
             (items, kinds)
         };
+        let part_summary = device
+            .and_then(|d| ew_derive::main_part(q, d))
+            .map(|p| p.item.part_number.as_str().to_owned());
+        let structure_summary = if let Some(d) = device {
+            let s = q
+                .get::<ew_derive::StructureOf>(d)
+                .designation(|a| matches!(a, ew_rds::Aspect::Function | ew_rds::Aspect::Location))
+                .format(&ew_rds::RdsSyntax::default());
+            (!s.is_empty()).then_some(s)
+        } else if let [one] = picked
+            && one.kind == Kind::Page
+            && let Some(p) = one.reach.get(&Kind::Page).and_then(|s| s.iter().next())
+        {
+            let s = q
+                .get::<ew_derive::PageStructure>(Id::from_uuid(*p))
+                .render(&ew_rds::RdsSyntax::default());
+            (!s.is_empty()).then_some(s)
+        } else {
+            None
+        };
         SheetHeader {
             title,
             items,
@@ -287,6 +307,8 @@ impl Session {
                 ..sheet_what(q, d)
             }),
             thing: None,
+            part_summary,
+            structure_summary,
         }
     }
 }

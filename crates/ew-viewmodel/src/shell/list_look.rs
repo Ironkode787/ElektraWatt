@@ -631,7 +631,7 @@ impl ShellModel {
             section.rows.push(PropRow {
                 key: LISTS_FRAME_ROW.to_owned(),
                 path: "lists.form".to_owned(),
-                category: Category::Other,
+                category: Category::DrawingFormatting,
                 depth: 0,
                 ty: FieldType::Link {
                     kind: "form".to_owned(),
@@ -677,6 +677,10 @@ impl ShellModel {
                 label: strings::text(key!("props-offer-lists-frame")).to_owned(),
                 steps: vec![
                     ("props.project", json!({})),
+                    (
+                        "props.category",
+                        json!({ "kind": "project", "category": "drawing_formatting", "expanded": true }),
+                    ),
                     ("props.row", json!({ "to": LISTS_FRAME_ROW })),
                 ],
             },

@@ -483,17 +483,22 @@ fn device_from_part_places_an_imported_a9f78116_as_102f2() {
         h.state().shell().toast().map(|t| t.text.clone()).as_deref(),
         Some("Placed -102F2 at 102-E8.")
     );
-    // The placed device is selected; its Properties name the part.
+    // The placed device is selected; expanding Part reveals its part use and technical rows too.
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "part", "kind": "device", "expanded": true}),
+    );
     let describe = h.state().shell().describe();
     let lines: Vec<&str> = describe.lines().filter(|l| l.contains("A9F78116")).collect();
     assert_eq!(
         lines,
         [
             "    row \"device/parts\" \"Parts\" \"A9F78116 × 1\" authored actions edit clear",
-            "    row \"device/parts[0].part\" \"Part\" \"A9F78116 (Schneider Electric)\" library \"v1.0.0\" actions edit",
-            // The imported part's technical values, each its own row with its word and unit.
+            // The imported part's technical values and part row under Category::Part.
             "    row \"device/derived.tech.rated_current\" \"Rated current\" \"16 A\" inherited \"A9F78116\" actions edit",
-            "    row \"device/derived.tech.characteristic\" \"characteristic\" \"B\" inherited \"A9F78116\" actions edit"
+            "    row \"device/derived.tech.characteristic\" \"characteristic\" \"B\" inherited \"A9F78116\" actions edit",
+            "    row \"device/parts[0].part\" \"Part\" \"A9F78116 (Schneider Electric)\" library \"v1.0.0\" actions edit"
         ]
     );
     // One undo step takes the device and its part use back.

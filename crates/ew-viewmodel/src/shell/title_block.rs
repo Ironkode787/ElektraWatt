@@ -273,6 +273,7 @@ impl ShellModel {
                     PropRow {
                         key: format!("{PEOPLE}{role}"),
                         path: format!("people.{role}"),
+                        category: crate::properties::Category::PartiesRevision,
                         depth: 0,
                         ty: crate::properties::FieldType::Text,
                         value: RowValue::One {
@@ -504,6 +505,9 @@ impl ShellModel {
     pub fn form_foot(&self, form: &FormDialog) -> Option<String> {
         if form.action == "page.fit_grid" {
             return self.grid_fit_foot(form);
+        }
+        if form.action == "cp.rename" {
+            return Some(strings::text(key!("props-cp-rename-hint")).to_owned());
         }
         if form.action != TITLE_BLOCK {
             return None;

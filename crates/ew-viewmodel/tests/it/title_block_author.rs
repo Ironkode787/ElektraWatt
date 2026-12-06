@@ -75,12 +75,12 @@ fn the_designer_is_a_plain_row_that_the_author_cell_prints() {
     );
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.project", json!({}));
-    let labels = |s: &ShellModel| -> Vec<String> {
+    let labels = |s: &ShellModel, group: ew_viewmodel::properties::RowGroup| -> Vec<String> {
         let sheet = s.properties().sheet().expect("the project's sheet");
         let section = &sheet.sections[0];
         ew_viewmodel::properties::groups(section, false)
             .into_iter()
-            .find(|(g, _)| *g == ew_viewmodel::properties::RowGroup::Main)
+            .find(|(g, _)| *g == group)
             .map(|(_, rows)| {
                 rows.iter()
                     .map(|r| ew_viewmodel::properties::row_label(section, r))
@@ -88,10 +88,17 @@ fn the_designer_is_a_plain_row_that_the_author_cell_prints() {
             })
             .unwrap_or_default()
     };
-    let main = labels(&s);
+    let parties_rev = labels(
+        &s,
+        ew_viewmodel::properties::RowGroup::Category(ew_viewmodel::properties::Category::PartiesRevision),
+    );
     for person in ["Author", "Checker", "Customer", "End user"] {
-        assert!(main.iter().any(|l| l == person), "{person}: {main:?}");
+        assert!(
+            parties_rev.iter().any(|l| l == person),
+            "{person}: {parties_rev:?}"
+        );
     }
+    let main = labels(&s, ew_viewmodel::properties::RowGroup::Main);
     assert!(
         !main.iter().any(|l| l == "Parties"),
         "the raw list waits under More: {main:?}"

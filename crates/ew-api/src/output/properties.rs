@@ -56,7 +56,8 @@ pub(crate) use bus_rows::port_words;
 use connection_rows::{ip_ends, potential_defs_at, prop_via};
 pub(crate) use context::SheetCx;
 pub(crate) use device_rows::{
-    cable_gland, gland_part, no_gland_why, strip_accessory_rows, tech_data_with, variant_parts, variant_use,
+    base_cp_designation, cable_gland, cp_designation_command, device_cp_entries, duplicate_cp_host,
+    gland_part, no_gland_why, strip_accessory_rows, tech_data_with, variant_parts, variant_use,
 };
 pub use fluid_rows::DeviceMedia;
 pub(crate) use fluid_rows::source_port;
@@ -108,6 +109,10 @@ pub struct SheetHeader {
     /// 3 cable glands") and the line under it ("hole H1 · on Bottom of -UC1 · page 905"), a window renders them in its
     /// language; `None` for every other selection.
     pub thing: Option<(crate::Text, crate::Text)>,
+    /// The main part number of the one selected device, if a part is assigned.
+    pub part_summary: Option<String>,
+    /// Compact resolved structure designation (`=P01+UC1`) for one selected device or page.
+    pub structure_summary: Option<String>,
 }
 
 /// What the one selected device is, for the header's line under the title ("Compressed-air supply point ·

@@ -1,102 +1,195 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Properties pane's header: the title of what is shown, its lines, and the chips of its findings by severity.
+//! The Properties pane's Hero Identity Card: bounded header with kind glyph, title, severity chips,
+//! quick-glance metadata strip, function text + clickable Part pill (inline `part_card`), and contextual footer.
 
 use super::*;
 
+#[derive(Default)]
+pub(super) struct HeaderContext<'a> {
+    pub editing: Option<&'a str>,
+    pub link: Option<ew_viewmodel::actions::ActionItem>,
+    pub style: Option<ew_viewmodel::actions::ActionItem>,
+    pub part_card: Option<(
+        ew_viewmodel::ew_api::output::Uuid,
+        &'a ew_viewmodel::part_card::PartCardView,
+    )>,
+    pub part_actions: Option<(ew_viewmodel::ew_api::output::Uuid, bool, bool)>,
+    pub project_sections: &'a [(u16, String)],
+}
+
+fn kind_icon(sheet: &PropertySheet) -> crate::icons::IconId {
+    use crate::icons::IconId;
+    let kind = sheet
+        .header
+        .kinds
+        .first()
+        .map(|(k, _)| k.as_str())
+        .or_else(|| sheet.sections.first().map(|s| s.kind.as_str()))
+        .unwrap_or_default();
+    match kind {
+        "device" => IconId::circuit_switch_open,
+        "function" => IconId::cpu,
+        "representation" => IconId::circles,
+        "connection" => IconId::ew_cable,
+        "potential_def" => IconId::ew_potential,
+        "page" => IconId::file,
+        "project" => IconId::file_settings,
+        "report_block" => IconId::clipboard_list,
+        "placement" | "carrier" | "mounting_surface" | "enclosure" | "layout_space" => {
+            IconId::ew_mounting_plate
+        }
+        "surface_feature" => IconId::crosshair,
+        "structure_box" | "structure_node" => IconId::ew_structure_box,
+        _ => IconId::category,
+    }
+}
+
+fn sheet_row_text(sheet: &PropertySheet, key: &str) -> Option<String> {
+    let (_, row) = ew_viewmodel::properties::find_row(sheet, key)?;
+    let s = value_text(row);
+    (!s.is_empty()).then_some(s)
+}
+
+fn meta_strip(sheet: &PropertySheet) -> Vec<String> {
+    let mut parts = Vec::new();
+    if let Some(what) = &sheet.header.what {
+        parts.push(ew_viewmodel::properties::what_words(what));
+        if let Some(loc) = sheet.header.location.as_deref().filter(|s| !s.is_empty()) {
+            parts.push(loc.to_owned());
+        }
+        if let Some(st) = sheet
+            .header
+            .structure_summary
+            .as_deref()
+            .filter(|s| !s.is_empty())
+        {
+            parts.push(st.to_owned());
+        }
+    } else if sheet.header.kinds.as_slice() == [("connection".to_owned(), 1)]
+        || (sheet.header.items == 1 && sheet.sections.first().is_some_and(|s| s.kind == "connection"))
+    {
+        if let Some(pot) = sheet_row_text(sheet, "connection/derived.potential") {
+            parts.push(pot);
+        } else if let Some(k) =
+            sheet_row_text(sheet, "connection/line_kind").or_else(|| sheet_row_text(sheet, "connection/kind"))
+        {
+            parts.push(ew_viewmodel::strings::choice_text(&k));
+        }
+        if let (Some(a), Some(b)) = (
+            sheet_row_text(sheet, "connection/a"),
+            sheet_row_text(sheet, "connection/b"),
+        ) {
+            parts.push(format!("{a} \u{2192} {b}"));
+        }
+    } else if sheet.header.kinds.as_slice() == [("page".to_owned(), 1)] {
+        if let Some(k) = sheet_row_text(sheet, "page/kind").or_else(|| sheet_row_text(sheet, "page/type")) {
+            parts.push(ew_viewmodel::strings::choice_text(&k));
+        }
+        if let Some(st) = sheet
+            .header
+            .structure_summary
+            .as_deref()
+            .filter(|s| !s.is_empty())
+        {
+            parts.push(st.to_owned());
+        }
+    } else if sheet.header.kinds.as_slice() == [("project".to_owned(), 1)] {
+        if let Some(r) = sheet_row_text(sheet, "project/master.project_ref") {
+            parts.push(r);
+        }
+        if let Some(d) = sheet_row_text(sheet, "project/master.drawing_id") {
+            parts.push(d);
+        }
+    } else if let Some(s) = &sheet.header.subtitle {
+        parts.push(s.clone());
+    }
+    parts
+}
+
 impl PropertiesPane {
-    /// The header: title, subtitle, location, finding chips (doc 16a §6.8: the title in `type.title`, the
-    /// subtitle and the location in `type.small`, secondary; one severity chip per finding at the right of the
-    /// title line, its icon and word, the rule and message as the tooltip and in its node's name).
+    /// Bounded Hero Identity Card at the top of the Properties pane.
     pub(super) fn header(
         ui: &mut Ui,
         sheet: &PropertySheet,
-        editing: Option<&str>,
-        link: Option<ew_viewmodel::actions::ActionItem>,
-        style: Option<ew_viewmodel::actions::ActionItem>,
+        ctx: HeaderContext<'_>,
         events: &mut Vec<Event>,
     ) {
         let t = crate::theme::current(ui.ctx());
-        // The chips are laid out first, at the right, and the title takes what is left,
-        // ellipsised; the findings collapse into one count chip per severity ("3 Warnings", every rule and message in
-        // its tooltip), so the header keeps its width whatever the count (doc 16a §6.8: "the findings badge").
-        // Always one chip per severity, also for one or two findings ("2 Warnings", not
-        // "Warning Warning").
-        // The chips never take the title's room. When the title at its full width and the chips
-        // with their words do not fit the line, each severity becomes one glyph chip (its icon, and the count when
-        // more than one), the words in its tooltip and node name; the title is then ellipsised by the panel only.
         let findings = &sheet.header.findings;
-        let groups = severity_groups(findings, editing);
-        let compact = {
-            let measure = |text: String, font: &crate::theme::TypeToken| {
-                ui.painter()
-                    .layout_no_wrap(text, crate::theme::font(font), t.text_primary.color32())
-                    .size()
-                    .x
-            };
-            let chip = |word: String| {
-                t.space_2
-                    + t.type_caption.size
-                    + t.space_1
-                    + t.space_1
-                    + measure(word, &t.type_caption)
-                    + t.space_2
-            };
-            let chips: f32 = groups
-                .iter()
-                .map(|(severity, of)| chip(crate::messages::count_words(*severity, of.len())))
-                .sum();
-            // The chip that says where every value is from stands in the same line, with its gap.
-            let shared = ew_viewmodel::properties::shared_provenance(sheet).map_or(0.0, |p| {
-                crate::components::caption_chip_layout(ui, &t, chip_word(p)).1.x + t.space_1
-            });
-            let gaps = t.space_1 * groups.len().saturating_sub(1) as f32 + shared;
-            // The title elides first (whole in its tooltip), down to its first three
-            // characters and the ellipsis; only past that do the chips lose their words.
-            let shortest: String = sheet
-                .header
-                .title
-                .chars()
-                .take(3)
-                .chain(std::iter::once('\u{2026}'))
-                .collect();
-            let title = measure(shortest, &t.type_title);
-            !findings.is_empty() && title + t.space_2 + chips + gaps > ui.available_width() - 2.0 * t.space_4
+        let groups = severity_groups(findings, ctx.editing);
+        let fill = if t.border_raised_width > 0.0 {
+            t.surface_panel
+        } else {
+            t.surface_sunken
         };
-        // The header keeps the pane's `space.4` gutter on both sides, as the filter field and the row labels, so
-        // a chip at the right end is never clipped by the pane's edge.
+        let border = if t.border_raised_width > 0.0 {
+            t.border_default
+        } else {
+            t.border_subtle
+        };
         egui::Frame::new()
-            .inner_margin(egui::Margin::symmetric(crate::theme::margin_px(t.space_4), 0))
+            .outer_margin(egui::Margin::symmetric(
+                crate::theme::margin_px(t.space_3),
+                crate::theme::margin_px(t.space_2),
+            ))
+            .inner_margin(egui::Margin::same(crate::theme::margin_px(t.space_3)))
+            .fill(fill.color32())
+            .stroke(crate::theme::stroke(t.border_width, border))
+            .corner_radius(crate::theme::radius(t.radius_md))
             .show(ui, |ui| {
-                Self::header_lines(
-                    ui,
-                    sheet,
-                    &groups,
-                    compact,
-                    [link.as_ref(), style.as_ref()],
-                    events,
-                )
+                let compact = {
+                    let measure = |text: String, font: &crate::theme::TypeToken| {
+                        ui.painter()
+                            .layout_no_wrap(text, crate::theme::font(font), t.text_primary.color32())
+                            .size()
+                            .x
+                    };
+                    let chip = |word: String| {
+                        t.space_2
+                            + t.type_caption.size
+                            + t.space_1
+                            + t.space_1
+                            + measure(word, &t.type_caption)
+                            + t.space_2
+                    };
+                    let chips: f32 = groups
+                        .iter()
+                        .map(|(severity, of)| chip(crate::messages::count_words(*severity, of.len())))
+                        .sum();
+                    let shared = ew_viewmodel::properties::shared_provenance(sheet).map_or(0.0, |p| {
+                        crate::components::caption_chip_layout(ui, &t, chip_word(p)).1.x + t.space_1
+                    });
+                    let gaps = t.space_1 * groups.len().saturating_sub(1) as f32 + shared;
+                    let shortest: String = sheet
+                        .header
+                        .title
+                        .chars()
+                        .take(3)
+                        .chain(std::iter::once('\u{2026}'))
+                        .collect();
+                    let title = measure(shortest, &t.type_title);
+                    !findings.is_empty()
+                        && t.icon_sm + t.space_icon + title + t.space_2 + chips + gaps > ui.available_width()
+                };
+                Self::header_lines(ui, sheet, &groups, compact, &ctx, events);
             });
-        ui.separator();
     }
 
-    /// The header's lines inside its gutter: the title line with its chips, what the device is, the subtitle, the
-    /// location, the read-only reason ([`Self::header`]).
+    /// The Hero Identity Card's inner lines: title + findings, metadata strip, function text + Part pill, and footer.
     pub(super) fn header_lines(
         ui: &mut Ui,
         sheet: &PropertySheet,
         groups: &[(crate::messages::Severity, Vec<(&str, &str)>)],
         compact: bool,
-        links: [Option<&ew_viewmodel::actions::ActionItem>; 2],
+        ctx: &HeaderContext<'_>,
         events: &mut Vec<Event>,
     ) {
         let t = crate::theme::current(ui.ctx());
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = t.space_1;
-                // Right to left: info, warning, error, so the most severe reads first. A chip is a button
-                // that opens Messages filtered to the record (the existing `messages.show` and `navigator.filter`).
                 for (severity, of) in groups.iter().rev() {
                     let chip = if compact {
                         glyph_chip(ui, *severity, of)
@@ -107,57 +200,249 @@ impl PropertiesPane {
                         events.extend(findings_events(&sheet.header));
                     }
                 }
-                // Where every value shares its source (a report page's, generated), the header says it once.
                 if let Some(p) = ew_viewmodel::properties::shared_provenance(sheet) {
                     crate::components::caption_chip(ui, chip_word(p)).tip(chip_text(p));
                 }
                 ui.add_space(t.space_2);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    ui.add(
+                    let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(t.icon_sm), Sense::hover());
+                    crate::icons::paint(
+                        ui.painter(),
+                        kind_icon(sheet),
+                        icon_rect,
+                        t.text_secondary.color32(),
+                        t.icon_stroke,
+                    );
+                    let title = ui.add(
                         egui::Label::new(
-                            RichText::new(&sheet.header.title).font(crate::theme::font(&t.type_title)),
+                            RichText::new(&sheet.header.title)
+                                .font(crate::theme::font(&t.type_title))
+                                .color(t.text_primary.color32()),
                         )
                         .truncate(),
                     );
+                    title.on_hover_text(&sheet.header.title);
                 });
             });
         });
-        let small = |s: &str| crate::components::small_secondary(&t, s);
-        // What the device is ("Compressed-air supply point · pneumatic").
-        if let Some(what) = &sheet.header.what {
-            ui.label(small(&ew_viewmodel::properties::what_words(what)));
+
+        let meta = meta_strip(sheet);
+        if !meta.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                for (idx, part) in meta.iter().enumerate() {
+                    if idx > 0 {
+                        ui.label(crate::components::styled(
+                            " \u{00b7} ",
+                            &t.type_small,
+                            t.text_secondary,
+                        ));
+                    }
+                    ui.label(crate::components::styled(part, &t.type_small, t.text_secondary));
+                }
+            });
         }
-        if let Some(s) = &sheet.header.subtitle {
-            ui.label(small(s));
-        }
-        if let Some(l) = &sheet.header.location {
-            ui.label(small(l));
-        }
-        // One page's sheet links its title block's fields, where a person looks for them.
-        if sheet.read_only.is_none() && sheet.header.kinds.as_slice() == [("page".to_owned(), 1)] {
-            let link = egui::Link::new(crate::components::styled(
-                strings::text(key!("action-page-title-block")),
-                &t.type_small,
-                t.accent,
-            ));
-            if ui.add(link).clicked() {
-                events.push(Event::Action("page.title_block", json!({})));
+
+        // Line 3: Function text + clickable Part pill (single device/symbol only).
+        if sheet.header.what.is_some() {
+            if let Some(sub) = &sheet.header.subtitle {
+                ui.add_space(t.space_1);
+                let mut job = egui::text::LayoutJob::single_section(
+                    sub.clone(),
+                    egui::TextFormat::simple(crate::theme::font(&t.type_body), t.text_primary.color32()),
+                );
+                job.wrap = egui::text::TextWrapping {
+                    max_width: ui.available_width().max(0.0),
+                    max_rows: 2,
+                    break_anywhere: false,
+                    overflow_character: Some('\u{2026}'),
+                };
+                let galley = ui.painter().layout_job(job);
+                let elided = galley.elided;
+                let resp = ui.add(egui::Label::new(galley).selectable(false));
+                if elided {
+                    resp.on_hover_text(sub);
+                }
+            }
+            if let Some(part_num) = &sheet.header.part_summary {
+                ui.add_space(t.space_1);
+                let mut open_id_opt = None;
+                let mut open = false;
+                if let Some((dev_id, _)) = &ctx.part_card {
+                    let id = egui::Id::unique(("part-details-open", *dev_id));
+                    open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+                    open_id_opt = Some(id);
+                }
+                let galley = ui.painter().layout_no_wrap(
+                    part_num.clone(),
+                    crate::theme::font(&t.type_small),
+                    t.text_primary.color32(),
+                );
+                let pill_size = Vec2::new(
+                    (galley.size().x + 2.0 * t.space_2).min(ui.available_width().max(t.space_4)),
+                    t.size_control_inline,
+                );
+                let (pill_rect, pill) = ui.allocate_exact_size(pill_size, Sense::click());
+                let tip_label = strings::text(key!("action-part-details"));
+                pill.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, open, part_num));
+                let fill = if pill.hovered() || open {
+                    t.surface_chrome
+                } else {
+                    t.surface_panel
+                };
+                ui.painter()
+                    .rect_filled(pill_rect, crate::theme::radius(t.radius_sm), fill.color32());
+                ui.painter().rect_stroke(
+                    pill_rect,
+                    crate::theme::radius(t.radius_sm),
+                    crate::theme::stroke(t.border_width, t.border_subtle),
+                    egui::StrokeKind::Inside,
+                );
+                ui.painter().galley(
+                    egui::pos2(
+                        pill_rect.left() + t.space_2,
+                        pill_rect.center().y - galley.size().y / 2.0,
+                    ),
+                    galley,
+                    t.text_primary.color32(),
+                );
+                let pill = pill.on_hover_cursor(egui::CursorIcon::PointingHand);
+                if let (Some(open_id), Some((_, view))) = (open_id_opt, &ctx.part_card) {
+                    if pill.clicked() {
+                        open = !open;
+                        ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
+                    }
+                    if !open {
+                        crate::part_card::hover(pill, || (None, Some((*view).clone())));
+                    }
+                } else {
+                    pill.on_hover_text(tip_label);
+                }
+            } else if sheet.read_only.is_none() && ctx.part_actions.is_some() {
+                ui.add_space(t.space_1);
+                let link = egui::Link::new(crate::components::styled(
+                    strings::text(key!("props-hero-assign-part")),
+                    &t.type_small,
+                    t.accent,
+                ));
+                if ui.add(link).clicked() {
+                    events.push(Event::Action("part.choose", json!({})));
+                }
             }
         }
-        // An interruption point's sheet links Supply comes in here…, or Remove the supply mark; a text's
-        // and a device's sheet name their text style and open Text styles at it.
-        for item in links
+
+        // Card Footer: contextual links and/or read-only reason.
+        let is_page = sheet.read_only.is_none() && sheet.header.kinds.as_slice() == [("page".to_owned(), 1)];
+        let is_project =
+            sheet.read_only.is_none() && sheet.header.kinds.as_slice() == [("project".to_owned(), 1)];
+        let active_links: Vec<&ew_viewmodel::actions::ActionItem> = [ctx.link.as_ref(), ctx.style.as_ref()]
             .into_iter()
             .flatten()
             .filter(|i| sheet.read_only.is_none() && i.enabled)
-        {
-            let link = egui::Link::new(crate::components::styled(&item.label, &t.type_small, t.accent));
-            if ui.add(link).clicked() {
-                events.push(Event::Action(item.id, item.params.clone()));
+            .collect();
+        let part_links = sheet
+            .read_only
+            .is_none()
+            .then_some(ctx.part_actions)
+            .flatten()
+            .filter(|(_, has_part, _)| *has_part);
+        let has_footer = is_page
+            || is_project
+            || !active_links.is_empty()
+            || part_links.is_some()
+            || sheet.read_only.is_some();
+        if has_footer {
+            ui.add_space(t.space_2);
+            let y = ui.cursor().top();
+            let x_range = ui.available_rect_before_wrap().x_range();
+            ui.painter()
+                .hline(x_range, y, crate::theme::stroke(t.border_width, t.border_subtle));
+            ui.add_space(t.space_2);
+
+            if is_page || is_project || !active_links.is_empty() || part_links.is_some() {
+                let small_link = |s: &str, colour: crate::theme::Rgba| {
+                    RichText::new(s)
+                        .font(crate::theme::font(&t.type_small))
+                        .color(colour.color32())
+                };
+                ui.horizontal_wrapped(|ui| {
+                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                    if is_page {
+                        let link = egui::Link::new(small_link(
+                            strings::text(key!("action-page-title-block")),
+                            t.accent,
+                        ));
+                        if ui.add(link).clicked() {
+                            events.push(Event::Action("page.title_block", json!({})));
+                        }
+                    }
+                    for item in &active_links {
+                        let link = egui::Link::new(small_link(&item.label, t.accent));
+                        if ui.add(link).clicked() {
+                            events.push(Event::Action(item.id, item.params.clone()));
+                        }
+                    }
+                    if let Some((dev_id, _, hosts_aux)) = part_links {
+                        if ui
+                            .add(egui::Link::new(small_link(
+                                strings::text(key!("action-part-replace")),
+                                t.accent,
+                            )))
+                            .clicked()
+                        {
+                            events.push(Event::Action("part.choose", json!({ "use": 0 })));
+                        }
+                        if hosts_aux
+                            && ui
+                                .add(egui::Link::new(small_link(
+                                    strings::text(key!("action-part-attach-aux")),
+                                    t.accent,
+                                )))
+                                .clicked()
+                        {
+                            events.push(Event::Action(
+                                "part.attach_aux",
+                                json!({ "device": dev_id.to_string() }),
+                            ));
+                        }
+                    }
+                    if is_project {
+                        ui.label(small_link(
+                            strings::text(key!("props-sections")),
+                            t.text_secondary,
+                        ));
+                        for (number, title) in ctx.project_sections {
+                            let label = format!("{number} {title}");
+                            if ui.add(egui::Link::new(small_link(&label, t.accent))).clicked() {
+                                events.push(Event::Action("section.edit", json!({ "number": number })));
+                            }
+                        }
+                        if ui
+                            .add(egui::Link::new(small_link(
+                                strings::text(key!("action-section-new")),
+                                t.accent,
+                            )))
+                            .clicked()
+                        {
+                            events.push(Event::Action("section.new", serde_json::Value::Null));
+                        }
+                    }
+                });
             }
-        }
-        if let Some(r) = &sheet.read_only {
-            ui.label(RichText::new(r).italics());
+            if let Some(r) = &sheet.read_only {
+                egui::Frame::new()
+                    .fill(t.warning_subtle.color32())
+                    .corner_radius(crate::theme::radius(t.radius_sm))
+                    .inner_margin(egui::Margin::symmetric(
+                        crate::theme::margin_px(t.space_2),
+                        crate::theme::margin_px(t.space_1),
+                    ))
+                    .show(ui, |ui| {
+                        ui.add(
+                            egui::Label::new(crate::components::styled(r, &t.type_small, t.warning)).wrap(),
+                        );
+                    });
+            }
         }
     }
 }
@@ -349,7 +634,7 @@ mod tests {
                     return;
                 }
                 ui.allocate_ui(egui::vec2(width, 100.0), |ui| {
-                    PropertiesPane::header(ui, &sheet, None, None, None, &mut Vec::new());
+                    PropertiesPane::header(ui, &sheet, HeaderContext::default(), &mut Vec::new());
                 });
             });
         h.run();
@@ -381,7 +666,7 @@ mod tests {
         assert!(chip > word, "wide, the chip keeps its word");
         let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
         // Wider than the title and the worded chip need, narrower than that with the source chip beside them.
-        let width = 2.0 * t.space_4 + title + t.space_2 + chip + source / 2.0;
+        let width = 4.0 * t.space_3 + t.icon_sm + t.space_icon + title + t.space_2 + chip + source / 2.0;
         let (chip, word, _, _) = header_at(width);
         assert!(
             chip < word,

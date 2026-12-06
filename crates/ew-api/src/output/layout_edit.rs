@@ -453,6 +453,30 @@ impl Session {
         comma(&self.query())
     }
 
+    /// Compiles a connection-point designation rename (`fields.set` on `cp_overrides`) for `function` pin `idx`.
+    pub fn cp_designation_command(
+        &self,
+        function: Uuid,
+        idx: u16,
+        designation: &str,
+    ) -> Result<AnyCommand, LayoutEditError> {
+        let q = self.query();
+        super::properties::cp_designation_command(&q, Id::from_uuid(function), idx, designation)
+    }
+
+    /// The `(label, designation)` of connection point `idx` on `function`, if it exists.
+    pub fn cp_info(&self, function: Uuid, idx: u16) -> Option<(String, String)> {
+        let q = self.query();
+        let func = Id::from_uuid(function);
+        let cp = q
+            .get::<ew_derive::FunctionCps>(func)
+            .iter()
+            .find(|c| c.idx == idx)?
+            .clone();
+        let label = ew_derive::cp_label(&q, ew_derive::CpRef { function: func, idx });
+        Some((label, cp.designation))
+    }
+
     /// The one command of a layout row's edit: the door through which the view model commits every row of
     /// [`EditRoute::Command`].
     ///
@@ -486,6 +510,22 @@ impl Session {
             })
         };
         match (edit.kind.as_str(), name) {
+            ("function", cp) if cp.starts_with("cp[") && cp.ends_with(']') => {
+                let Some(idx) = cp[3..cp.len() - 1].parse::<u16>().ok() else {
+                    return invalid(text!("refusal-cp-missing"));
+                };
+                super::properties::cp_designation_command(&q, Id::from_uuid(edit.target), idx, text)
+            }
+            ("device", cp) if cp.starts_with("cp[") && cp.ends_with(']') => {
+                let Some(n) = cp[3..cp.len() - 1].parse::<usize>().ok() else {
+                    return invalid(text!("refusal-cp-missing"));
+                };
+                let entries = super::properties::device_cp_entries(&q, Id::from_uuid(edit.target));
+                let Some(entry) = entries.get(n) else {
+                    return invalid(text!("refusal-cp-missing"));
+                };
+                super::properties::cp_designation_command(&q, entry.function, entry.idx, text)
+            }
             // The centre of a free thing on a face, or of each of several (doc 12-3d §12.6): one `layout.centre`.
             ("placement" | "surface_feature", "centre_x" | "centre_y") => {
                 let Some(v) = parse_mm(text).and_then(|v| i64::try_from(v).ok()) else {

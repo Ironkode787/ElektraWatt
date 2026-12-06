@@ -141,19 +141,7 @@ impl Query for FunctionCps {
         let Some(function) = q.functions().get(*key) else {
             return Arc::new(Vec::new());
         };
-        let pattern = port_cps(q, function)
-            .or_else(|| template_cps(q, function))
-            .or_else(|| match function.kind {
-                FunctionKind::BlackBox => pattern_cps(q, function),
-                _ => None,
-            });
-        let own = pattern.is_none() && matches!(function.kind, FunctionKind::BlackBox);
-        let mut cps = pattern.unwrap_or_else(|| fndef_cps(q, function));
-        if own {
-            box_pin_cps(q, *key, &mut cps);
-        }
-        level_cps(q, function, &mut cps);
-        supply_role_fallback(q, function, &mut cps);
+        let mut cps = base_cps(q, *key, function);
         for o in &function.cp_overrides {
             let Some(cp) = cps.iter_mut().find(|c| c.idx == o.idx) else {
                 continue;
@@ -172,6 +160,32 @@ impl Query for FunctionCps {
         }
         Arc::new(cps)
     }
+}
+
+/// The non-overridden designation of connection point `idx` on `function` (before `cp_overrides`).
+pub fn base_cp_designation(q: &Q, key: Id<Function>, idx: u16) -> Option<String> {
+    let function = q.functions().get(key)?;
+    base_cps(q, key, function)
+        .into_iter()
+        .find(|c| c.idx == idx)
+        .map(|c| c.designation)
+}
+
+fn base_cps(q: &Q, key: Id<Function>, function: &Function) -> Vec<Cp> {
+    let pattern = port_cps(q, function)
+        .or_else(|| template_cps(q, function))
+        .or_else(|| match function.kind {
+            FunctionKind::BlackBox => pattern_cps(q, function),
+            _ => None,
+        });
+    let own = pattern.is_none() && matches!(function.kind, FunctionKind::BlackBox);
+    let mut cps = pattern.unwrap_or_else(|| fndef_cps(q, function));
+    if own {
+        box_pin_cps(q, key, &mut cps);
+    }
+    level_cps(q, function, &mut cps);
+    supply_role_fallback(q, function, &mut cps);
+    cps
 }
 
 /// The CPs the listed levels of the function's terminal add (`Terminal::level_copies`): each a copy of the CP it

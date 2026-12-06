@@ -521,7 +521,7 @@ impl ShellModel {
             section.rows.push(PropRow {
                 key: Self::WIRE_NUMBERS_ROW.to_owned(),
                 path: "settings.drawing.wire_numbers".to_owned(),
-                category: crate::properties::Category::Other,
+                category: crate::properties::Category::DrawingFormatting,
                 depth: 0,
                 ty: crate::properties::FieldType::Bool,
                 value: RowValue::One {

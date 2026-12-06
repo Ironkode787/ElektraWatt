@@ -908,9 +908,15 @@ fn the_properties_filter_for_more_than_twelve_rows() {
             .find(|n| n.accesskit_node().label().as_deref() == Some("Filter properties"))
             .map(|n| n.rect())
     };
-    // The page's sheet: the field stands exactly when its open rows are more than twelve.
-    let n = open_rows(&h);
-    assert_eq!(field(&h).is_some(), n > FILTER_ROWS, "{n} open rows");
+    // The page's sheet: the filter field stands whenever total non-advanced rows exceed FILTER_ROWS (even when
+    // Tier-2 categories start collapsed).
+    let n = {
+        let shell = h.state().shell();
+        let sheet = shell.properties().sheet().expect("a sheet");
+        ew_viewmodel::properties::groups_row_count(sheet, shell.properties_show_advanced())
+    };
+    let _ = open_rows(&h);
+    assert_eq!(field(&h).is_some(), n > FILTER_ROWS, "{n} non-advanced rows");
     // The project's sheet holds more than twelve rows.
     dispatch(&mut h, "props.project", json!({}));
     settle(&mut h);
@@ -1211,6 +1217,12 @@ fn a_prose_value_wraps_and_is_never_cut() {
             json!({"row": "project/master.description", "value": "Conveyor drive with a clamp"}),
         );
         dispatch(&mut h, "select.set", json!({"refs": ["folio:101"]}));
+        dispatch(
+            &mut h,
+            "props.set",
+            json!({"row": "page/title", "value": "Main power supply and control"}),
+        );
+        dispatch(&mut h, "select.set", json!({"refs": ["folio:101"]}));
         h.set_size(size);
         settle(&mut h);
         settle(&mut h);
@@ -1338,6 +1350,13 @@ fn an_identifier_stays_whole_beside_its_chip_in_a_narrow_column() {
             ("-X1031:71".to_owned(), false)
         ]
     );
+    // Expanding Identity makes Tag letter ("Kenmerkletter") visible beside Tag in the narrow column.
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "identity", "kind": "device", "expanded": true}),
+    );
+    settle(&mut h);
     // A label whose word is longer than the column left is cut on one line, its whole text in
     // its tooltip (the label button's description).
     let line = ew_ui::theme::current(&h.ctx).size_control_inline;

@@ -555,6 +555,11 @@ fn make_variable_is_in_the_row_menu() {
     let mut shell = shell_with(&tmp, "a", Mode::Gui, &t, "101");
     done(&mut shell, "select.set", json!({"refs": ["tag:-101G1"]}));
     done(&mut shell, "props.show", json!({"on": true}));
+    done(
+        &mut shell,
+        "props.category",
+        json!({"category": "texts", "expanded": true}),
+    );
     done(&mut shell, "props.row", json!({"to": "device/process_tag"}));
     let menu = shell.row_menu("device/process_tag");
     let at = menu

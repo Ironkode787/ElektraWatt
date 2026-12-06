@@ -913,75 +913,289 @@ impl Session {
             provenance,
             actions: Vec::new(),
         }));
-        // The connection points of the device's functions, one read-only row each with the label
-        // the junction notation prints (`-X1:1/a`, `-102G1:−#1`), in natural order of the label; over several
-        // devices the n-th rows merge.
-        // One device's row names its connection point too (`function`, `idx` and whether it is marked unused), so that
-        // it can be marked unused or used again.
-        let per_device: Vec<Vec<(String, Value)>> = devices
-            .iter()
-            .map(|d| {
-                let mut labels: Vec<(String, Value)> = q
-                    .idx()
-                    .functions_of_device(*d)
-                    .flat_map(|function| {
-                        q.get::<ew_derive::FunctionCps>(function)
-                            .iter()
-                            .map(|cp| {
-                                let label = cp_label(
-                                    q,
-                                    ew_derive::CpRef {
-                                        function,
-                                        idx: cp.idx,
-                                    },
-                                );
-                                let point = serde_json::json!({
-                                    "label": label,
-                                    "function": function.as_uuid().to_string(),
-                                    "idx": cp.idx,
-                                    "unused": cp.unused,
-                                });
-                                (label, point)
-                            })
-                            .collect::<Vec<_>>()
-                    })
-                    .collect();
-                labels.sort_by(|(a, _), (b, _)| ew_mltext::natural_cmp(a, b).then_with(|| a.cmp(b)));
-                labels
-            })
-            .collect();
-        let rows = per_device.iter().map(Vec::len).max().unwrap_or(0);
-        for n in 0..rows {
-            let per: Vec<(Option<Value>, Provenance)> = per_device
-                .iter()
-                .map(|labels| {
-                    (
-                        labels.get(n).map(|(l, _)| Value::String(l.clone())),
-                        Provenance::Derived {
-                            via: text!("via-function-definition"),
+        // The connection points of the device's functions: for one device, each pin is editable in place
+        // (`cp_overrides[].designation`) with its designation as text, Overridden provenance, Reset, and duplicate
+        // collision notes; over several devices, read-only labels merged by position.
+        if let [device] = devices.as_slice() {
+            let tag = device_tag_text(q, *device);
+            for (n, entry) in device_cp_entries(q, *device).into_iter().enumerate() {
+                let point = serde_json::json!({
+                    "label": entry.label,
+                    "function": entry.function.as_uuid().to_string(),
+                    "idx": entry.idx,
+                    "pin": entry.pin_num,
+                    "designation": entry.cp.designation,
+                    "default": entry.base,
+                    "overridden": entry.overridden,
+                    "unused": entry.cp.unused,
+                });
+                let provenance = if entry.overridden {
+                    Provenance::Overridden {
+                        note: text!("via-cp-override", entry.base.clone()),
+                    }
+                } else {
+                    Provenance::Derived {
+                        via: text!("via-function-definition"),
+                    }
+                };
+                let mut actions = vec![RowAction::Edit];
+                if entry.overridden {
+                    actions.push(RowAction::Reset);
+                }
+                let mut built = derived(DerivedRow {
+                    kind: "device",
+                    name: &format!("cp[{n}]"),
+                    partner: Some((
+                        &format!("derived.cp[{n}]"),
+                        EditRoute::Command {
+                            command: "fields.set".to_owned(),
                         },
-                    )
+                        false,
+                    )),
+                    category: Category::ConnectionPoints,
+                    ty: FieldType::Ident,
+                    value: RowValue::One {
+                        json: point,
+                        text: entry.cp.designation,
+                    },
+                    provenance,
+                    actions,
+                });
+                built.row.note = entry
+                    .duplicate
+                    .map(|other| text!("props-cp-duplicate", tag.clone(), other));
+                if let Some(fk) = entry.fn_kind {
+                    built.row.words = vec![fk];
+                }
+                out.push(built);
+            }
+        } else {
+            let per_device: Vec<Vec<(String, Value)>> = devices
+                .iter()
+                .map(|d| {
+                    device_cp_entries(q, *d)
+                        .into_iter()
+                        .map(|e| {
+                            let point = serde_json::json!({
+                                "label": e.label,
+                                "function": e.function.as_uuid().to_string(),
+                                "idx": e.idx,
+                                "unused": e.cp.unused,
+                            });
+                            (e.label, point)
+                        })
+                        .collect()
                 })
                 .collect();
-            let (mut value, provenance) = merge(cx, &FieldType::Text, per);
-            if let ([labels], RowValue::One { json, .. }) = (per_device.as_slice(), &mut value)
-                && let Some((_, point)) = labels.get(n)
-            {
-                json.clone_from(point);
+            let rows = per_device.iter().map(Vec::len).max().unwrap_or(0);
+            for n in 0..rows {
+                let per: Vec<(Option<Value>, Provenance)> = per_device
+                    .iter()
+                    .map(|labels| {
+                        (
+                            labels.get(n).map(|(l, _)| Value::String(l.clone())),
+                            Provenance::Derived {
+                                via: text!("via-function-definition"),
+                            },
+                        )
+                    })
+                    .collect();
+                let (value, provenance) = merge(cx, &FieldType::Text, per);
+                out.push(derived(DerivedRow {
+                    kind: "device",
+                    name: &format!("cp[{n}]"),
+                    partner: None,
+                    category: Category::ConnectionPoints,
+                    ty: FieldType::Text,
+                    value,
+                    provenance,
+                    actions: Vec::new(),
+                }));
             }
-            out.push(derived(DerivedRow {
-                kind: "device",
-                name: &format!("cp[{n}]"),
-                partner: None,
-                category: Category::ConnectionPoints,
-                ty: FieldType::Text,
-                value,
-                provenance,
-                actions: Vec::new(),
-            }));
         }
         out
     }
+}
+
+/// One connection point of a device in deterministic display order.
+pub(crate) struct DeviceCpEntry {
+    pub function: Id<ew_schema::Function>,
+    pub idx: u16,
+    pub pin_num: usize,
+    pub cp: ew_derive::Cp,
+    pub label: String,
+    pub base: String,
+    pub overridden: bool,
+    pub duplicate: Option<String>,
+    pub fn_kind: Option<crate::Text>,
+}
+
+/// The non-overridden designation of connection point `idx` on `function`.
+pub(crate) fn base_cp_designation(q: &Q, function: Id<ew_schema::Function>, idx: u16) -> Option<String> {
+    ew_derive::base_cp_designation(q, function, idx)
+}
+
+/// Another symbol/function place on `device` that already uses `designation`, if any.
+pub(crate) fn duplicate_cp_host(
+    q: &Q,
+    device: Id<Device>,
+    function: Id<ew_schema::Function>,
+    designation: &str,
+) -> Option<String> {
+    if designation.is_empty() {
+        return None;
+    }
+    for other in q.idx().functions_of_device(device) {
+        if other == function {
+            continue;
+        }
+        if q.get::<ew_derive::FunctionCps>(other)
+            .iter()
+            .any(|cp| cp.designation == designation)
+        {
+            let place = q
+                .idx()
+                .reps_of_function(other)
+                .filter_map(|r| super::rep_location(q, r))
+                .min()
+                .or_else(|| {
+                    q.functions()
+                        .get(other)
+                        .and_then(|f| crate::output::navigators::function_kind_words(q, f))
+                        .map(str::to_owned)
+                })
+                .unwrap_or_default();
+            return Some(place);
+        }
+    }
+    None
+}
+
+/// All connection points of `device` sorted in natural label order.
+pub(crate) fn device_cp_entries(q: &Q, device: Id<Device>) -> Vec<DeviceCpEntry> {
+    let fns: Vec<Id<ew_schema::Function>> = q.idx().functions_of_device(device).collect();
+    let multi = fns.len() > 1;
+    let mut entries = Vec::new();
+    for function in fns {
+        let func = q.functions().get(function);
+        let fn_kind = multi
+            .then(|| func.and_then(|f| crate::output::navigators::function_kind_short(q, f)))
+            .flatten();
+        let cps = q.get::<ew_derive::FunctionCps>(function);
+        for (pin_pos, cp) in cps.iter().enumerate() {
+            let label = cp_label(
+                q,
+                ew_derive::CpRef {
+                    function,
+                    idx: cp.idx,
+                },
+            );
+            let base = base_cp_designation(q, function, cp.idx).unwrap_or_else(|| cp.designation.clone());
+            let overridden = func.is_some_and(|f| {
+                f.cp_overrides
+                    .iter()
+                    .any(|o| o.idx == cp.idx && o.designation.is_some())
+            });
+            let duplicate = duplicate_cp_host(q, device, function, &cp.designation);
+            entries.push(DeviceCpEntry {
+                function,
+                idx: cp.idx,
+                pin_num: pin_pos + 1,
+                cp: cp.clone(),
+                label,
+                base,
+                overridden,
+                duplicate,
+                fn_kind: fn_kind.clone(),
+            });
+        }
+    }
+    entries.sort_by(|a, b| {
+        ew_mltext::natural_cmp(&a.label, &b.label)
+            .then_with(|| a.label.cmp(&b.label))
+            .then_with(|| a.function.cmp(&b.function))
+            .then_with(|| a.idx.cmp(&b.idx))
+    });
+    entries
+}
+
+/// Builds the `fields.set` command that sets or clears the designation override of CP `idx` on `function`,
+/// preserving all other override fields (`unused`, `alias`, `description`, `closure`, `extra`).
+pub(crate) fn cp_designation_command(
+    q: &Q,
+    function: Id<ew_schema::Function>,
+    idx: u16,
+    text: &str,
+) -> Result<crate::AnyCommand, crate::output::LayoutEditError> {
+    let Some(func) = q.functions().get(function) else {
+        return Err(crate::output::LayoutEditError::Refused(text!(
+            "refusal-cp-missing"
+        )));
+    };
+    if !q
+        .get::<ew_derive::FunctionCps>(function)
+        .iter()
+        .any(|c| c.idx == idx)
+    {
+        return Err(crate::output::LayoutEditError::Refused(text!(
+            "refusal-cp-missing"
+        )));
+    }
+    let base = base_cp_designation(q, function, idx);
+    let trimmed = text.trim();
+    let clear = trimmed.is_empty() || base.as_deref() == Some(trimmed);
+    let ident = if clear {
+        None
+    } else {
+        Some(
+            ew_mltext::Ident::from_input(trimmed)
+                .map_err(|e| crate::output::LayoutEditError::Refused(crate::ident_error_text(&e)))?,
+        )
+    };
+    let mut list: Vec<ew_schema::CpOverride> = func.cp_overrides.iter().cloned().collect();
+    let at = list.iter().position(|o| o.idx == idx);
+    match (at, ident) {
+        (Some(i), Some(d)) => list[i].designation = Some(d),
+        (None, Some(d)) => {
+            list.push(ew_schema::CpOverride {
+                idx,
+                designation: Some(d),
+                alias: None,
+                description: None,
+                unused: false,
+                closure: None,
+                extra: Default::default(),
+            });
+            list.sort_by_key(|o| o.idx);
+        }
+        (Some(i), None) => {
+            list[i].designation = None;
+            let o = &list[i];
+            if o.alias.is_none()
+                && o.description.is_none()
+                && !o.unused
+                && o.closure.is_none()
+                && o.extra.is_empty()
+            {
+                list.remove(i);
+            }
+        }
+        (None, None) => {}
+    }
+    let value = if list.is_empty() {
+        Value::Null
+    } else {
+        serde_json::to_value(&list).unwrap_or(Value::Null)
+    };
+    Ok(crate::AnyCommand {
+        name: "fields.set".into(),
+        params: serde_json::json!({
+            "kind": "function",
+            "targets": [function.as_uuid().to_string()],
+            "path": "cp_overrides",
+            "value": value,
+        }),
+    })
 }
 
 /// The Bus symbol rows' Drawn with of a device's bus symbol selected on a page (doc 10 §2.7): with what a bus page

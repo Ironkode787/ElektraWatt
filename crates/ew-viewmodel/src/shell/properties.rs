@@ -29,7 +29,7 @@ use crate::key;
 use crate::navigators::NavKind;
 use crate::properties::{
     CardOrigin, PropRow, PropertiesState, PropertySheet, RowAction, RowValue, SheetKey, SheetSection,
-    filter_shown, find_row, is_derived, visible_rows,
+    filter_shown, find_row, group_key, group_of, is_advanced, is_derived, visible_rows,
 };
 use crate::strings;
 use crate::strings::Key;
@@ -250,29 +250,62 @@ impl ShellModel {
                 .contains(&crate::layout::PaneKind::Properties)
     }
 
-    /// The collapsed categories (`device/identity`), from the settings file (`properties.collapsed`). A section's More
-    /// group is closed until a person opens it: its key in the settings means it is open.
+    /// Whether `key` is collapsed by default for the current sheet (Tier 2, `More`/`Extra`, `device/connection_points`
+    /// when a `function` section is also present, and `project/own_fields` when no custom fields exist).
+    fn is_group_default_collapsed(&self, key: &str) -> bool {
+        if key == "device/connection_points"
+            && self
+                .props
+                .sheet
+                .as_ref()
+                .is_some_and(|s| s.sections.iter().any(|sec| sec.kind == "function"))
+        {
+            return true;
+        }
+        if key == "project/own_fields" {
+            let has_custom = self
+                .props
+                .sheet
+                .as_ref()
+                .and_then(|s| s.sections.iter().find(|sec| sec.kind == "project"))
+                .is_some_and(|sec| {
+                    sec.rows.iter().any(|r| {
+                        crate::shell::own_fields::is_own_row(r)
+                            && r.key != crate::shell::own_fields::OWN_NEW_ROW
+                    })
+                });
+            return !has_custom;
+        }
+        crate::properties::is_default_collapsed(key)
+    }
+
+    /// The collapsed categories (`device/identity`), from the settings file (`properties.collapsed`). Default-collapsed
+    /// groups are closed until a person opens them: their key in the settings means they are open.
     pub fn properties_collapsed(&self) -> BTreeSet<String> {
         let stored = &self.settings.properties_collapsed;
         let mut out: BTreeSet<String> = stored
             .iter()
-            .filter(|k| !crate::properties::is_more_key(k))
+            .filter(|k| !self.is_group_default_collapsed(k))
             .cloned()
             .collect();
         for s in self.props.sheet.iter().flat_map(|sheet| &sheet.sections) {
-            let more = crate::properties::group_key(&s.key(), crate::properties::RowGroup::More);
-            if !stored.contains(&more) {
-                out.insert(more);
+            let skey = s.key();
+            for (group, _) in crate::properties::groups(s, self.settings.properties_show_advanced) {
+                let gk = crate::properties::group_key(&skey, group);
+                if self.is_group_default_collapsed(&gk) && !stored.contains(&gk) {
+                    out.insert(gk);
+                }
             }
         }
         out
     }
 
-    /// Opens or closes the group `key` in the settings (a More group's key is stored while it is open); whether that
-    /// changed them.
+    /// Opens or closes the group `key` in the settings (a default-collapsed group's key is stored while it is open);
+    /// whether that changed them.
     fn set_group_open(&mut self, key: String, open: bool) -> bool {
+        let default_collapsed = self.is_group_default_collapsed(&key);
         let stored = &mut self.settings.properties_collapsed;
-        let keep = open == crate::properties::is_more_key(&key);
+        let keep = open == default_collapsed;
         if stored.contains(&key) == keep {
             return false;
         }
@@ -848,8 +881,33 @@ impl ShellModel {
         }
     }
 
+    /// Ensures `key` is visible on the sheet by expanding its collapsed group (and enabling Advanced when
+    /// `open_advanced` is true and the row is advanced).
+    pub(in crate::shell) fn ensure_row_visible(&mut self, key: &str, open_advanced: bool) {
+        let Some(sheet) = self.props.sheet.clone() else {
+            return;
+        };
+        let Some((section, row)) = find_row(&sheet, key) else {
+            return;
+        };
+        if open_advanced && !self.settings.properties_show_advanced && is_advanced(row) {
+            self.settings.properties_show_advanced = true;
+            self.save_settings();
+        }
+        let gkey = group_key(&section.key(), group_of(section, row));
+        if self.properties_collapsed().contains(&gkey) {
+            self.set_group_open(gkey, true);
+        }
+    }
+
     /// `props.row`: `step` (±n, clamped) or `to` (a row key, `first`, `last`).
     pub(crate) fn act_props_row(&mut self, p: &Map<String, Value>) -> Outcome {
+        if let Ok(Some(key)) = string_param(p, "to")
+            && key != "first"
+            && key != "last"
+        {
+            self.ensure_row_visible(key, true);
+        }
         let Some(sheet) = self.props.sheet.clone() else {
             return Outcome::refused(key!("reason-no-sheet"));
         };
@@ -915,7 +973,7 @@ impl ShellModel {
         let section = match string_param(p, "kind") {
             Err(e) => return e,
             Ok(None) => section,
-            Ok(Some(kind)) => match sheet.sections.iter().find(|s| s.kind == kind) {
+            Ok(Some(kind)) => match sheet.sections.iter().find(|s| s.key() == kind || s.kind == kind) {
                 Some(s) => s,
                 None => return failed(key!("error-bad-param"), &["kind"]),
             },

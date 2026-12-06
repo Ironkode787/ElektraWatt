@@ -41,6 +41,16 @@ pub(crate) fn function_kind_text(q: &Q, f: &Function) -> Text {
     function_kind_or_key(q, f).unwrap_or_else(|| super::plain(fndef_name(q, f)))
 }
 
+/// The localized kind words of a function without its CP designations (`"NO contact"` / `"NO-contact"`).
+pub(crate) fn function_kind_short(q: &Q, f: &Function) -> Option<Text> {
+    let fndefs = q.fndefs();
+    let def = fndefs
+        .get(f.def)
+        .map(|c| &c.item)
+        .or_else(|| crate::output::editing::starter_fndef(f.def).map(|c| &c.item))?;
+    kind_text(def, &[])
+}
+
 /// [`function_kind_text`] without its last fallback, the copy's UUID text: the category's words, else the FnDef's key,
 /// else `None` (the live description's `<kind>`).
 pub(crate) fn function_kind_or_key(q: &Q, f: &Function) -> Option<Text> {

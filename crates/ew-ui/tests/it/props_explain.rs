@@ -50,10 +50,18 @@ fn a_click_on_a_category_header_folds_it() {
             .shell()
             .properties_collapsed()
             .into_iter()
-            // More is closed until opened.
-            .filter(|k| !k.ends_with("/more"))
+            // Tier-2 categories start collapsed by default; track Placement explicitly.
+            .filter(|k| k == "representation/placement")
             .collect::<Vec<_>>()
     };
+    let expand_placement = json!({"category": "placement", "kind": "representation", "expanded": true});
+    dispatch(&mut h, "props.category", expand_placement);
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "placement", "kind": "device", "expanded": true}),
+    );
+    settle(&mut h);
     let headers = |h: &Harness<'_, App>| {
         h.get_all_by_role(egui::Role::Button)
             .filter(|n| n.accesskit_node().label().as_deref() == Some("Placement"))
@@ -135,7 +143,7 @@ fn a_connection_point_is_marked_not_used_from_its_row() {
     let f1 = symbol_on_101(&h, "ew.iec.mcb-2p@qet10");
     dispatch(&mut h, "select.set", json!({"ids": [f1]}));
     settle(&mut h);
-    let key = "device/derived.cp[0]";
+    let key = "function/derived.cp[0]";
     let point = |h: &Harness<'_, App>| match find_row(h.state().shell().properties().sheet().unwrap(), key)
         .map(|(_, r)| r.value.clone())
     {
@@ -149,11 +157,11 @@ fn a_connection_point_is_marked_not_used_from_its_row() {
     );
     assert!(!h.state().shell().cp_unused(function, idx));
     let rev = h.state().shell().revision();
-    choose_from_row_menu(&mut h, "Connection point 1", "Mark not used");
+    choose_from_row_menu(&mut h, "Pin 1", "Mark not used");
     assert!(h.state().shell().cp_unused(function, idx), "marked not used");
     assert_eq!(h.state().shell().revision(), rev.map(|r| r + 1), "one step");
     assert_eq!(point(&h).1, format!("{label} · not used"));
-    choose_from_row_menu(&mut h, "Connection point 1", "Mark used");
+    choose_from_row_menu(&mut h, "Pin 1", "Mark used");
     assert!(!h.state().shell().cp_unused(function, idx), "used again");
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     settle(&mut h);

@@ -320,6 +320,91 @@ impl ShellModel {
         self.commit_from_host(&cmd)
     }
 
+    /// Title of the open `cp.rename` form (`Rename connection point <label>`).
+    pub(crate) fn cp_rename_title(&self) -> String {
+        let label = self.cp_renamed.as_ref().map_or("", |(_, _, l)| l.as_str());
+        strings::format(key!("props-cp-rename-title"), &[label])
+    }
+
+    /// `cp.rename {function, idx, designation?}` (Rename connection point…): overrides `cp_overrides[].designation`
+    /// (preserving `unused` and other fields), or clears it when `designation` is empty or matches the default;
+    /// without `designation` in GUI mode, opens a compact 1-field form pre-filled with the current designation.
+    pub(crate) fn act_cp_rename(&mut self, p: &Map<String, Value>) -> Outcome {
+        const ACTION: &str = "cp.rename";
+        let in_form = self.in_form_of(ACTION);
+        let project = or_return!(crate::shell::gated(&self.project));
+        let (id, idx) = match (
+            string_param(p, "function"),
+            p.get("idx")
+                .and_then(Value::as_u64)
+                .and_then(|i| u16::try_from(i).ok()),
+        ) {
+            (Err(e), _) => return e,
+            (Ok(Some(f)), Some(idx)) => {
+                let Some(id) = ew_api::output::Uuid::parse_str(f)
+                    .ok()
+                    .filter(|id| project.session.stored_field("function", *id, "id").is_some())
+                else {
+                    return failed(key!("error-bad-param"), &["function"]);
+                };
+                (id, idx)
+            }
+            (Ok(None), None) if in_form => match self.cp_renamed {
+                Some((id, idx, _)) => (id, idx),
+                None => return failed(key!("error-missing-param"), &["function"]),
+            },
+            (Ok(None), _) => return failed(key!("error-missing-param"), &["function"]),
+            (Ok(Some(_)), None) => return failed(key!("error-missing-param"), &["idx"]),
+        };
+        let designation = match string_param(p, "designation") {
+            Err(e) => return e,
+            Ok(d) => d,
+        };
+        if designation.is_none() && !in_form {
+            if self.mode == crate::shell::Mode::Headless {
+                return failed(key!("error-missing-param"), &["designation"]);
+            }
+            let Some((label, current)) = project.session.cp_info(id, idx) else {
+                return Outcome::refused(key!("reason-action-not-offered"));
+            };
+            self.cp_renamed = Some((id, idx, label));
+            return self.open_dialog(crate::shell::Dialog::Form(crate::shell::FormDialog {
+                action: ACTION,
+                title_key: key!("props-cp-rename-title"),
+                ok_key: key!("dialog-apply"),
+                fields: vec![crate::shell::FormField {
+                    label: None,
+                    name: "designation".into(),
+                    label_key: key!("props-cp-rename-field"),
+                    choices: &crate::shell::choices::NONE,
+                    options: Vec::new(),
+                    value: current,
+                }],
+                error: None,
+                table: None,
+            }));
+        }
+        let text = designation.unwrap_or_default().trim().to_owned();
+        match project.session.cp_designation_command(id, idx, &text) {
+            Ok(cmd) => {
+                let out = self.commit_from_host(&cmd);
+                let out = self.form_done(ACTION, out);
+                if out == Outcome::Done {
+                    self.cp_renamed = None;
+                }
+                out
+            }
+            Err(ew_api::output::LayoutEditError::Refused(reason)) => {
+                let message = crate::shell::text_words(&reason);
+                if in_form {
+                    self.form_failed(ACTION, message)
+                } else {
+                    Outcome::Failed { message }
+                }
+            }
+        }
+    }
+
     /// `props.row_menu` (Shift+F10, the Menu key): the focused row's actions as a popup list; with the list open,
     /// `step` (±1) moves its highlight (Up, Down) and Enter is `props.choose` with the highlighted index.
     pub(crate) fn act_props_row_menu(&mut self, p: &Map<String, Value>) -> Outcome {

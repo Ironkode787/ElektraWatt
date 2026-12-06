@@ -90,6 +90,24 @@ impl SectionCx<'_, '_> {
     fn emit(&self, spec: &FieldSpec, rpath: &str, depth: u8, out: &mut Vec<Built>) {
         let values = values_at(self.jsons, rpath);
         let value = row_value(self.cx, &spec.ty, &values);
+        // Flatten bare container headers on Project (`master`, `settings`, `settings.workshop`), emitting their
+        // children directly at depth 0 in their split categories.
+        if (depth == 0 && self.kind == "project" && ["master", "settings"].contains(&rpath))
+            || (self.kind == "project" && rpath == "settings.workshop")
+        {
+            if let FieldType::Group(children) = spec.ty.inner() {
+                for c in children {
+                    let seg = segment(&c.name);
+                    let gchild = format!("{}.{seg}", spec.path);
+                    if let Some(cs) = self.catalogue.iter().find(|s| s.path == gchild) {
+                        self.emit(cs, &format!("{rpath}.{seg}"), depth, out);
+                    }
+                }
+                let listed: Vec<&str> = children.iter().map(|c| c.name.as_str()).collect();
+                self.emit_unlisted(rpath, &listed, spec.category, depth, out);
+            }
+            return;
+        }
         // A device's PLC aspect is no value a person types:
         // a station comes with its CPU's part and a card's station is chosen by attaching the card, so the aspect has
         // no row of its own, absent or present, and a present one shows its members (the role and the order in words).
@@ -262,7 +280,9 @@ impl SectionCx<'_, '_> {
                         kind: self.kind.to_owned(),
                         path: path.clone(),
                         ty: FieldType::Json,
-                        category: if rpath.is_empty() {
+                        category: if self.kind == "project" && !rpath.is_empty() {
+                            Category::of_project_path(&path)
+                        } else if rpath.is_empty() {
                             Category::Extra
                         } else {
                             category
@@ -779,6 +799,15 @@ impl Session {
             label_file_row(q, &mut built);
             company_notice_row(q, cx, &mut built);
             company_name_row(q, cx, &mut built);
+            if let Some(stock) = built
+                .iter_mut()
+                .find(|b| b.row.key == "project/settings.workshop.stock")
+            {
+                stock.row.link = Some(super::RowLink {
+                    label: text!("action-edit-stock-link"),
+                    actions: vec![("parts.stock", Value::Null)],
+                });
+            }
         }
         // A valve's position is its derived row, not the stored member a second time; an aspect's structure row (with
         // Override and Reset) stands for its stored member likewise, so two rows never share a label.
@@ -939,43 +968,117 @@ impl Session {
             Kind::Function => {
                 let ends: Vec<Vec<EndpointKey>> =
                     targets.iter().map(|f| ip_ends(q, Id::from_uuid(*f))).collect();
-                if ends.iter().any(Vec::is_empty) {
-                    return super::bus_rows::sockets_row(q, targets).into_iter().collect();
-                }
-                let mut out = vec![potential_row(q, cx, "function", &ends)];
-                // A marked supply point: where it comes from, the place and the device there, each changed in
-                // its row (`ip.supply_in`, its group with it).
-                if let [one] = targets
-                    && let Some((place, device)) = self.supply_source(&[*one])
-                {
-                    let mut places: Vec<String> = q
-                        .structure_nodes()
-                        .iter()
-                        .filter(|(_, n)| n.aspect == ew_schema::Open::Known(ew_rds::Aspect::Location))
-                        .map(|(_, n)| n.code.as_str().to_owned())
-                        .collect();
-                    places.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
-                    places.dedup();
-                    for (name, text, ty) in [
-                        ("supply_place", place, FieldType::Enum { options: places }),
-                        ("supply_device", device, FieldType::Text),
-                    ] {
-                        let route = EditRoute::Command {
-                            command: "ip.supply_in".to_owned(),
-                        };
-                        out.push(derived(DerivedRow {
-                            kind: "function",
-                            name,
-                            partner: Some((&format!("derived.{name}"), route, false)),
-                            category: Category::Structure,
-                            ty,
-                            value: RowValue::One {
-                                json: Value::String(text.clone()),
-                                text,
-                            },
-                            provenance: Provenance::Authored,
-                            actions: vec![RowAction::Edit],
-                        }));
+                let mut out = if ends.iter().any(Vec::is_empty) {
+                    super::bus_rows::sockets_row(q, targets).into_iter().collect()
+                } else {
+                    let mut out = vec![potential_row(q, cx, "function", &ends)];
+                    // A marked supply point: where it comes from, the place and the device there, each changed in
+                    // its row (`ip.supply_in`, its group with it).
+                    if let [one] = targets
+                        && let Some((place, device)) = self.supply_source(&[*one])
+                    {
+                        let mut places: Vec<String> = q
+                            .structure_nodes()
+                            .iter()
+                            .filter(|(_, n)| n.aspect == ew_schema::Open::Known(ew_rds::Aspect::Location))
+                            .map(|(_, n)| n.code.as_str().to_owned())
+                            .collect();
+                        places.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+                        places.dedup();
+                        for (name, text, ty) in [
+                            ("supply_place", place, FieldType::Enum { options: places }),
+                            ("supply_device", device, FieldType::Text),
+                        ] {
+                            let route = EditRoute::Command {
+                                command: "ip.supply_in".to_owned(),
+                            };
+                            out.push(derived(DerivedRow {
+                                kind: "function",
+                                name,
+                                partner: Some((&format!("derived.{name}"), route, false)),
+                                category: Category::Structure,
+                                ty,
+                                value: RowValue::One {
+                                    json: Value::String(text.clone()),
+                                    text,
+                                },
+                                provenance: Provenance::Authored,
+                                actions: vec![RowAction::Edit],
+                            }));
+                        }
+                    }
+                    out
+                };
+                if let [func_uuid] = targets {
+                    let func_id = Id::from_uuid(*func_uuid);
+                    if let Some(func) = q.functions().get(func_id)
+                        && !matches!(func.kind, ew_schema::FunctionKind::Ip(_))
+                    {
+                        let device_tag = func
+                            .device
+                            .map(|d| super::device_tag_text(q, d))
+                            .unwrap_or_default();
+                        for cp in q.get::<ew_derive::FunctionCps>(func_id).iter() {
+                            let label = ew_derive::cp_label(
+                                q,
+                                ew_derive::CpRef {
+                                    function: func_id,
+                                    idx: cp.idx,
+                                },
+                            );
+                            let base = super::base_cp_designation(q, func_id, cp.idx)
+                                .unwrap_or_else(|| cp.designation.clone());
+                            let has_desig_override = func
+                                .cp_overrides
+                                .iter()
+                                .any(|o| o.idx == cp.idx && o.designation.is_some());
+                            let dup = func
+                                .device
+                                .and_then(|d| super::duplicate_cp_host(q, d, func_id, &cp.designation));
+                            let provenance = if has_desig_override {
+                                Provenance::Overridden {
+                                    note: text!("via-cp-override", base.clone()),
+                                }
+                            } else {
+                                Provenance::Derived {
+                                    via: text!("via-function-definition"),
+                                }
+                            };
+                            let mut actions = vec![RowAction::Edit];
+                            if has_desig_override {
+                                actions.push(RowAction::Reset);
+                            }
+                            let mut built = derived(DerivedRow {
+                                kind: "function",
+                                name: &format!("cp[{}]", cp.idx),
+                                partner: Some((
+                                    &format!("derived.cp[{}]", cp.idx),
+                                    EditRoute::Command {
+                                        command: "fields.set".to_owned(),
+                                    },
+                                    false,
+                                )),
+                                category: Category::ConnectionPoints,
+                                ty: FieldType::Ident,
+                                value: RowValue::One {
+                                    text: cp.designation.clone(),
+                                    json: serde_json::json!({
+                                        "label": label,
+                                        "function": func_uuid.to_string(),
+                                        "idx": cp.idx,
+                                        "designation": cp.designation,
+                                        "default": base,
+                                        "overridden": has_desig_override,
+                                        "unused": cp.unused,
+                                    }),
+                                },
+                                provenance,
+                                actions,
+                            });
+                            built.row.note =
+                                dup.map(|other| text!("props-cp-duplicate", device_tag.clone(), other));
+                            out.push(built);
+                        }
                     }
                 }
                 out

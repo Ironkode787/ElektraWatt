@@ -26,9 +26,9 @@
 use egui::{Key, Modifiers, RichText, Sense, TextEdit, Ui, Vec2};
 use ew_viewmodel::key;
 use ew_viewmodel::properties::{
-    ChoiceKind, FieldType, LabelPath as _, Popup, PropRow, PropertySheet, Provenance, RowAction, RowValue,
-    SheetSection, ValueChooser, advanced_count, chip_text, chip_word, filtered, group_key, groups, is_header,
-    read_only_reason, row_label, value_text,
+    ChoiceKind, FieldType, LabelPath as _, Popup, PropRow, PropertySheet, Provenance, ProvenanceTone,
+    RowAction, RowValue, SheetSection, ValueChooser, advanced_count, chip_text, chip_word, filtered,
+    group_key, groups, is_header, provenance_tone, read_only_reason, row_label, value_text,
 };
 use ew_viewmodel::shell::{Focus, ShellModel};
 use ew_viewmodel::strings;
@@ -119,6 +119,8 @@ struct RowParts<'a> {
     show_chip: bool,
     /// The chip's word: the source in one word.
     word: &'static str,
+    /// The chip's semantic tone.
+    tone: ProvenanceTone,
     /// The colour of tertiary parts (the chip, an empty value).
     tertiary: crate::theme::Rgba,
     /// The row's `Group` node.
@@ -219,15 +221,32 @@ impl PropertiesPane {
                 ui.label(strings::text(key!("props-empty")));
                 return;
             };
+            let one_device = sheet
+                .sections
+                .iter()
+                .find(|s| s.kind == "device")
+                .and_then(|s| match s.targets.as_slice() {
+                    [one] => Some(*one),
+                    _ => None,
+                });
+            let part_card = one_device.and_then(|d| shell.device_part_card(d).map(|v| (d, v)));
+            let part_actions = one_device.map(|d| {
+                let (has_part, hosts_aux) = shell.device_part_actions(d);
+                (d, has_part, hosts_aux)
+            });
             Self::header(
                 ui,
                 sheet,
-                shell.editing_folio().as_deref(),
-                shell.supply_in_item(),
-                shell.text_style_link(),
+                header::HeaderContext {
+                    editing: shell.editing_folio().as_deref(),
+                    link: shell.supply_in_item(),
+                    style: shell.text_style_link(),
+                    part_card: part_card.as_ref().map(|(d, v)| (*d, v)),
+                    part_actions,
+                    project_sections: shell.project_sections(),
+                },
                 events,
             );
-            project_sections(ui, shell, sheet, events);
             // Doc 16a §6.8: "Filter properties" under the header while the open categories hold more than
             // twelve rows.
             let filter = shell.properties_filter().to_owned();
@@ -297,38 +316,84 @@ impl PropertiesPane {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    // Part details scrolls with the rows: a card open under the header left them no room.
-                    part_details(ui, shell, sheet, events);
+                    // Inline part card toggled by the Hero Card's Part pill scrolls with the rows below it.
+                    if let Some((dev_id, view)) = &part_card {
+                        let open_id = egui::Id::unique(("part-details-open", *dev_id));
+                        if ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(false)) {
+                            egui::Frame::new()
+                                .outer_margin(egui::Margin::symmetric(
+                                    crate::theme::margin_px(t.space_3),
+                                    crate::theme::margin_px(t.space_1),
+                                ))
+                                .inner_margin(egui::Margin::same(crate::theme::margin_px(t.space_3)))
+                                .fill(t.surface_panel.color32())
+                                .stroke(crate::theme::stroke(t.border_width, t.border_subtle))
+                                .corner_radius(crate::theme::radius(t.radius_md))
+                                .show(ui, |ui| {
+                                    crate::part_card::body(ui, &t, view, true, events);
+                                });
+                            ui.add_space(t.space_1);
+                        }
+                    }
                     // Rows of `size.row`, as the trees beside them have: no gap between rows (the grid stood at
                     // 32 points a row where the navigators stand at 28).
                     ui.spacing_mut().item_spacing.y = 0.0;
                     for section in &sheet.sections {
+                        let visible_groups: Vec<_> = groups(section, advanced)
+                            .into_iter()
+                            .filter_map(|(group, rows)| {
+                                let key = group_key(&section.key(), group);
+                                let shut = ew_viewmodel::properties::group_shut(
+                                    &collapsed,
+                                    &section.key(),
+                                    group,
+                                    &filter,
+                                );
+                                let badge_count = if key.ends_with("/stock_parts")
+                                    && rows.iter().any(|r| r.path == "settings.workshop.stock")
+                                {
+                                    rows.len().saturating_sub(1)
+                                } else {
+                                    rows.len()
+                                };
+                                let rows: Vec<&PropRow> = filtered(section, rows, &filter);
+                                if !shut && rows.is_empty() {
+                                    return None;
+                                }
+                                Some((group, key, shut, badge_count, rows))
+                            })
+                            .collect();
+                        if visible_groups.is_empty() {
+                            continue;
+                        }
                         if sheet.sections.len() > 1 {
-                            ui.label(
-                                RichText::new(ew_viewmodel::properties::section_title(sheet, section))
-                                    .font(crate::theme::font(&t.type_body_strong)),
+                            section_divider(
+                                ui,
+                                &t,
+                                &ew_viewmodel::properties::section_title(sheet, section),
                             );
                         }
-                        for (group, rows) in groups(section, advanced) {
-                            let key = group_key(&section.key(), group);
-                            let shut = ew_viewmodel::properties::group_shut(
-                                &collapsed,
-                                &section.kind,
-                                group,
-                                &filter,
-                            );
-                            // The filter keeps the rows it matches (with their parents); an open group left without rows hides.
-                            let rows: Vec<&PropRow> = filtered(section, rows, &filter);
-                            if !shut && rows.is_empty() {
-                                continue;
+                        let mut first_group = true;
+                        for (group, key, shut, badge_count, rows) in visible_groups {
+                            if !first_group {
+                                ui.add_space(t.space_1);
                             }
-                            let heading = group_heading(ui, &t, group.title(), &key, shut);
+                            first_group = false;
+                            let show_count = shut || key.ends_with("/stock_parts");
+                            let heading = group_heading(
+                                ui,
+                                &t,
+                                group.title(),
+                                &key,
+                                shut,
+                                show_count.then_some(badge_count),
+                            );
                             self.headings.push(heading.id);
                             if heading.clicked() {
                                 events.push(Event::Action("ui.focus", json!({"area": "properties"})));
                                 events.push(Event::Action(
                                     "props.category",
-                                    json!({"category": group.word(), "kind": section.kind, "expanded": shut}),
+                                    json!({"category": group.word(), "kind": section.key(), "expanded": shut}),
                                 ));
                             }
                             if shut {
@@ -617,7 +682,7 @@ impl PropertiesPane {
         // column, so its label runs on across it (all but the last `size.control.inline`, where the "…" button
         // stands). The column and its cap stay for a row with a value.
         let valueless = value.is_empty()
-            && !(row.actions.contains(&RowAction::Edit) || is_link(row))
+            && !(row.actions.contains(&RowAction::Edit) || is_link(row) || row.link.is_some())
             && !props.edit().is_some_and(|e| e.row == row.key);
         let mut label_width = label_column_width;
         let natural = ui
@@ -637,6 +702,14 @@ impl PropertiesPane {
         // Doc 16a §6.8: a prose value too wide for its cell wraps at its words onto up to three
         // lines and the row grows with it; only a longer one is cut, its whole text in the tooltip.
         let editing = props.edit().is_some_and(|e| e.row == row.key);
+        // A row with an entry in its actions menu (a row action, Go to source, Mark not used) has the "…" button and the
+        // right-click menu.
+        let menu = !row.actions.is_empty() || !shell.row_menu(&row.key).is_empty();
+        let reserve = if menu {
+            t.size_control_inline + t.space_1
+        } else {
+            0.0
+        };
         // A value with a link beside it (Label file's Change…) stays on one line and elides, so the link keeps its place
         // after it and before the chip: wrapped, the link stood over the chip.
         let prose = (!editing && !header && !is_link(row) && row.link.is_none())
@@ -646,7 +719,7 @@ impl PropertiesPane {
                     &t,
                     row,
                     &value,
-                    width - 2.0 * t.space_4 - label_width - t.space_3,
+                    width - 2.0 * t.space_4 - label_width - t.space_3 - reserve,
                 )
             })
             .flatten();
@@ -656,9 +729,6 @@ impl PropertiesPane {
             .max(galley.size().y + 2.0 * t.space_1)
             .max(value_height);
         let (rect, _) = ui.allocate_exact_size(Vec2::new(width, row_height), Sense::hover());
-        // A row with an entry in its actions menu (a row action, Go to source, Mark not used) has the "…" button and the
-        // right-click menu.
-        let menu = !row.actions.is_empty() || !shell.row_menu(&row.key).is_empty();
         let group_id = Self::row_node(ui, row, menu, rect, &label, description, events);
         let selected = focused == Some(row.key.as_str());
         // The cursor row moved to (an arrow, Home, End) scrolls into view.
@@ -668,6 +738,9 @@ impl PropertiesPane {
         }
         if selected {
             Self::paint_cursor(ui, &t, rect);
+        } else if ui.rect_contains_pointer(rect) {
+            ui.painter()
+                .rect_filled(rect, crate::theme::SQUARE, t.state_hover.color32());
         }
         // F1 on the row: its place in the properties reference.
         crate::help::offer(ui, rect, || {
@@ -695,6 +768,7 @@ impl PropertiesPane {
             show_chip,
             // The chip's word: the source in one word, the whole text in the tooltip (doc 16a §6.8).
             word: chip_word(&row.provenance),
+            tone: provenance_tone(&row.provenance),
             tertiary,
             group_id,
             rect,
@@ -978,7 +1052,7 @@ impl PropertiesPane {
                 child,
                 t,
                 p.word,
-                p.tertiary,
+                p.tone,
                 egui::pos2(area.right() - t.space_icon - reserve, area.center().y),
             );
             child
@@ -1112,7 +1186,7 @@ impl PropertiesPane {
                 Some(_) => egui::pos2(cell.right() - t.space_icon, cell.bottom() - t.size_chip / 2.0),
                 None => egui::pos2(text_right, cell.center().y),
             };
-            let chip_rect = crate::components::paint_provenance_chip(child, t, p.word, p.tertiary, at);
+            let chip_rect = crate::components::paint_provenance_chip(child, t, p.word, p.tone, at);
             if prose.is_none() {
                 text_right = chip_rect.left() - t.space_2;
             }
@@ -1704,108 +1778,6 @@ pub(crate) fn choices_placement(
 }
 
 /// Whether `row` is a link the grid follows: a device link with a value.
-/// The project's sheet: its sections, each a link to Edit section… (its title and folio range), and New section…, so
-/// a running project's sections are changed where its properties are, not only in the template.
-fn project_sections(ui: &mut Ui, shell: &ShellModel, sheet: &PropertySheet, events: &mut Vec<Event>) {
-    if sheet.read_only.is_some() || sheet.header.kinds.as_slice() != [("project".to_owned(), 1)] {
-        return;
-    }
-    let t = crate::theme::current(ui.ctx());
-    let small = |s: &str, colour: crate::theme::Rgba| {
-        RichText::new(s)
-            .font(crate::theme::font(&t.type_small))
-            .color(colour.color32())
-    };
-    egui::Frame::new()
-        .inner_margin(egui::Margin::symmetric(crate::theme::margin_px(t.space_4), 0))
-        .show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                // A link stays whole and moves to the next line, rather than breaking across two.
-                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                ui.label(small(strings::text(key!("props-sections")), t.text_secondary));
-                for (number, title) in shell.project_sections() {
-                    let label = format!("{number} {title}");
-                    if ui.add(egui::Link::new(small(&label, t.accent))).clicked() {
-                        events.push(Event::Action("section.edit", json!({ "number": number })));
-                    }
-                }
-                if ui
-                    .add(egui::Link::new(small(
-                        strings::text(key!("action-section-new")),
-                        t.accent,
-                    )))
-                    .clicked()
-                {
-                    events.push(Event::Action("section.new", serde_json::Value::Null));
-                }
-                // The workshop: how many parts its stock holds, and Edit stock… (doc 07 §2.5), on a line of its own.
-                if let Some(n) = shell.workshop_stock_count() {
-                    ui.end_row();
-                    ui.label(small(
-                        &strings::format(key!("stock-summary"), &[&n.to_string()]),
-                        t.text_secondary,
-                    ));
-                    if ui
-                        .add(egui::Link::new(small(
-                            strings::text(key!("action-parts-stock")),
-                            t.accent,
-                        )))
-                        .clicked()
-                    {
-                        events.push(Event::Action("parts.stock", serde_json::Value::Null));
-                    }
-                }
-            });
-        });
-    ui.separator();
-}
-
-/// A sheet of one device with a part: the link Part details (F22), whose hover shows the part's card and whose click
-/// keeps it open under the header until clicked again.
-fn part_details(ui: &mut Ui, shell: &ShellModel, sheet: &PropertySheet, events: &mut Vec<Event>) {
-    let Some(device) =
-        sheet
-            .sections
-            .iter()
-            .find(|s| s.kind == "device")
-            .and_then(|s| match s.targets.as_slice() {
-                [one] => Some(*one),
-                _ => None,
-            })
-    else {
-        return;
-    };
-    let Some(view) = shell.device_part_card(device) else {
-        return;
-    };
-    // A filtered sheet shows the rows that match, nothing above them.
-    if !shell.properties_filter().is_empty() {
-        return;
-    }
-    let t = crate::theme::current(ui.ctx());
-    let open_id = egui::Id::unique(("part-details-open", device));
-    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
-    egui::Frame::new()
-        .inner_margin(egui::Margin::symmetric(crate::theme::margin_px(t.space_4), 0))
-        .show(ui, |ui| {
-            let link = egui::Link::new(crate::components::styled(
-                strings::text(key!("action-part-details")),
-                &t.type_small,
-                t.accent,
-            ));
-            let response = ui.add(link);
-            if response.clicked() {
-                open = !open;
-                ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
-            }
-            if open {
-                crate::part_card::body(ui, &t, &view, true, events);
-            } else {
-                crate::part_card::hover(response, || (None, Some(view.clone())));
-            }
-        });
-}
-
 fn is_link(row: &PropRow) -> bool {
     matches!(row.ty.inner(), FieldType::Link { kind } if kind == "device")
         && matches!(&row.value, RowValue::One { json, .. } if json.is_string())
@@ -1908,39 +1880,94 @@ fn actions_menu(
     }
 }
 
-/// A group's heading (doc 16a §6.8, the mockup's `.psec`): `size.row` high with `space.4` side padding, a chevron and
-/// the title in `type.small` SemiBold `color.text.secondary`, as written ("Main", not upper case); a button that
-/// collapses or expands the group on a click, and on Enter or Space while it has the focus. Returns its response.
+/// Multi-section divider: top margin, 1-px `color.border.subtle` top rule, and uppercase `type.label` heading.
+fn section_divider(ui: &mut Ui, t: &crate::theme::Tokens, title: &str) {
+    ui.add_space(t.space_3);
+    let y = ui.cursor().top();
+    let x_range = ui.available_rect_before_wrap().x_range();
+    ui.painter()
+        .hline(x_range, y, crate::theme::stroke(t.border_width, t.border_subtle));
+    ui.add_space(t.space_2);
+    let heading = title.to_uppercase();
+    let font = crate::theme::font(&crate::theme::TypeToken {
+        semibold: true,
+        ..t.type_label
+    });
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), t.type_label.line + t.space_1),
+        Sense::hover(),
+    );
+    ui.painter().text(
+        egui::pos2(rect.left() + t.space_4, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        heading,
+        font,
+        t.text_tertiary.color32(),
+    );
+}
+
+/// A group's heading (doc 16a §6.8, the mockup's `.psec`): `size.row` high with `space.4` side padding, a chevron,
+/// the title in `type.small` SemiBold, and a right-aligned tabular count badge when collapsed or for `Stock parts`.
 fn group_heading(
     ui: &mut Ui,
     t: &crate::theme::Tokens,
     title: &str,
     key: &str,
     shut: bool,
+    count: Option<usize>,
 ) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), t.size_row), Sense::hover());
     let id = ui.scope_id().with(("prop-group", key));
     let response = ui.interact(rect, id, Sense::click());
     let name = title.to_owned();
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, !shut, &name));
+    if !shut || response.hovered() {
+        ui.painter()
+            .rect_filled(rect, crate::theme::SQUARE, t.surface_chrome.color32());
+        ui.painter().hline(
+            rect.x_range(),
+            rect.top(),
+            crate::theme::stroke(t.border_width, t.border_subtle),
+        );
+    }
     crate::command_bar::state_overlay(ui, t, &response, true, t.radius_sm);
-    let chevron = if shut { "chevron-right" } else { "chevron-down" };
+    let chevron = if shut {
+        crate::icons::IconId::chevron_right
+    } else {
+        crate::icons::IconId::chevron_down
+    };
     let icon = egui::Rect::from_min_size(
         egui::pos2(rect.left() + t.space_4, rect.center().y - t.icon_sm / 2.0),
         Vec2::splat(t.icon_sm),
     );
-    crate::command_bar::paint_icon(ui, chevron, icon, t.text_secondary.color32(), t.icon_stroke);
+    crate::icons::paint(
+        ui.painter(),
+        chevron,
+        icon,
+        t.text_tertiary.color32(),
+        t.icon_stroke,
+    );
     let font = crate::theme::font(&crate::theme::TypeToken {
         semibold: true,
         ..t.type_small
     });
+    let text_colour = if shut { t.text_secondary } else { t.text_primary };
     ui.painter().text(
         egui::pos2(icon.right() + t.space_icon, rect.center().y),
         egui::Align2::LEFT_CENTER,
         title,
         font,
-        t.text_secondary.color32(),
+        text_colour.color32(),
     );
+    if let Some(n) = count {
+        ui.painter().text(
+            egui::pos2(rect.right() - t.space_4, rect.center().y),
+            egui::Align2::RIGHT_CENTER,
+            n.to_string(),
+            crate::theme::font(&t.type_caption),
+            t.text_tertiary.color32(),
+        );
+    }
     if response.has_focus() {
         ui.painter().rect_stroke(
             rect,

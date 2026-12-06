@@ -855,33 +855,40 @@ pub(crate) fn tinted_chip(ui: &mut Ui, text: &str, tint: (Rgba, Rgba)) -> Respon
     response
 }
 
-/// A property row's provenance chip (doc 16a §6.8, the mockup's `.chip`): a pill (`radius.pill`) `size.chip` high
-/// with a 1-px `color.border.default`, the source's word in `type.caption` and `colour` (`color.text.tertiary`, or
-/// `color.text.secondary` on a selected row), its right edge's middle at `right_centre`. No node: the row's
-/// description carries the chip's whole text. Returns its rectangle.
+/// A property row's provenance pill: quiet tinted `radius.sm` pill `size.chip` high with semantic fill/text tint
+/// (borderless in Light/Dark, 1-px `color.border.default` in High-Contrast), its right edge's middle at `right_centre`.
+/// No node: the row's description carries the chip's whole text. Returns its rectangle.
 pub(crate) fn paint_provenance_chip(
     ui: &Ui,
     t: &Tokens,
     word: &str,
-    colour: Rgba,
+    tone: ew_viewmodel::properties::ProvenanceTone,
     right_centre: egui::Pos2,
 ) -> egui::Rect {
+    let (fill, text) = match tone {
+        ew_viewmodel::properties::ProvenanceTone::Passive => (t.surface_sunken, t.text_secondary),
+        ew_viewmodel::properties::ProvenanceTone::Active => (t.accent_subtle, t.accent),
+        ew_viewmodel::properties::ProvenanceTone::Warning => (t.warning_subtle, t.warning),
+    };
     let galley = ui
         .painter()
-        .layout_no_wrap(word.to_owned(), theme::font(&t.type_caption), colour.color32());
+        .layout_no_wrap(word.to_owned(), theme::font(&t.type_caption), text.color32());
     let size = Vec2::new(galley.size().x + 2.0 * t.space_icon, t.size_chip);
     let rect = egui::Rect::from_min_size(
         egui::pos2(right_centre.x - size.x, right_centre.y - size.y / 2.0),
         size,
     );
     let painter = ui.painter();
-    painter.rect_stroke(
-        rect,
-        theme::radius(t.radius_pill),
-        theme::stroke(t.border_width, t.border_default),
-        egui::StrokeKind::Inside,
-    );
-    painter.galley(rect.center() - galley.size() / 2.0, galley, colour.color32());
+    painter.rect_filled(rect, theme::radius(t.radius_sm), fill.color32());
+    if t.border_raised_width > 0.0 {
+        painter.rect_stroke(
+            rect,
+            theme::radius(t.radius_sm),
+            theme::stroke(t.border_width, t.border_default),
+            egui::StrokeKind::Inside,
+        );
+    }
+    painter.galley(rect.center() - galley.size() / 2.0, galley, text.color32());
     rect
 }
 

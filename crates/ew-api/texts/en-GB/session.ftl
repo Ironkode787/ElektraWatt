@@ -1177,3 +1177,7 @@ props-carrier-start-x = Start X
 props-carrier-start-y = Start Y
 props-carrier-end-x = End X
 props-carrier-end-y = End Y
+via-cp-override = override · default is { $p0 }
+props-cp-duplicate = Also used on another symbol of { $p0 } ({ $p1 })
+action-edit-stock-link = Edit stock…
+refusal-cp-missing = That connection point no longer exists.

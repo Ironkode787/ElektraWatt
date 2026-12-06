@@ -147,6 +147,11 @@ fn f1_on_a_row_of_properties_opens_its_anchor() {
     done(&mut shell, "select.set", json!({"refs": ["tag:-102S1"]}));
     done(&mut shell, "props.show", json!({"on": true}));
     done(&mut shell, "ui.focus", json!({"area": "properties"}));
+    done(
+        &mut shell,
+        "props.category",
+        json!({"category": "texts", "expanded": true}),
+    );
     done(&mut shell, "props.row", json!({"to": "device/process_tag"}));
     assert_eq!(f1(&mut shell), "reference/properties.html#device-process-tag");
     shell.shutdown();

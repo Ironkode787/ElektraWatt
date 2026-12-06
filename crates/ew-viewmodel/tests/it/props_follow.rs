@@ -112,6 +112,11 @@ fn the_placement_rows_of_902_read_in_words_and_the_scale_edits_as_it_shows() {
     let mut s = tmp.sample_in(Mode::Headless, true, "902");
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "select.set", json!({"ids": []}));
+    done(
+        &mut s,
+        "props.category",
+        json!({"category": "placement", "kind": "page", "expanded": true}),
+    );
     let of = |rows: Vec<(String, String)>| -> Vec<(String, String)> {
         rows.into_iter()
             .filter(|(l, _)| PLACEMENT_ROWS.contains(&l.as_str()))
@@ -165,6 +170,11 @@ fn the_project_sheet_reads_in_words_and_a_filter_keeps_the_parents() {
     let mut s = tmp.sample_in(Mode::Headless, true, "102");
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.project", json!({}));
+    done(
+        &mut s,
+        "props.category",
+        json!({"kind": "project", "category": "parties_revision", "expanded": true}),
+    );
     let values = |s: &ShellModel| {
         let sheet = s.properties().sheet().expect("a sheet");
         let rows = shown(s, true);
@@ -192,13 +202,10 @@ fn the_project_sheet_reads_in_words_and_a_filter_keeps_the_parents() {
         )
     );
 
-    // The sample's settings row with its size profile under it (the sample has no parties list).
+    // The size profile row found by filter.
     assert_eq!(
         filtered(&s, "size profile"),
-        [
-            ("Settings".to_owned(), String::new()),
-            ("Size profile".to_owned(), "0.75/1.5".to_owned())
-        ]
+        [("Size profile".to_owned(), "0.75/1.5".to_owned())]
     );
     done(&mut s, "view.language", json!({"value": "nl"}));
     let sheet = s.properties().sheet().expect("a sheet");

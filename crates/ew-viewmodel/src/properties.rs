@@ -460,6 +460,11 @@ const PRIMARY: &[(&str, &[&str])] = &[
             // A bus line's cable and plugs.
             "derived.bus_cable",
             "derived.bus_plugs",
+            // A fluid tube's line kind, part, length and medium.
+            "line_kind",
+            "tube_part",
+            "tube_length",
+            "derived.medium",
         ],
     ),
     // A bus port's address: the device name and IP, the station address.
@@ -470,27 +475,24 @@ const PRIMARY: &[(&str, &[&str])] = &[
             "bus_port.address",
             "derived.supply_place",
             "derived.supply_device",
+            "derived.potential",
+            "kind.ip",
         ],
     ),
     // A wire's and an interruption point's potential: its name, the kind of signal and the voltage.
     ("potential_def", &["name", "ptype", "voltage"]),
-    // What a drafter fills first and the title block prints (a long flat list, the drawing number
-    // ten rows down): the title, the project and drawing numbers, the description, the parties (customer, designer)
-    // and the dates.
+    // What a drafter fills first and the title block prints: the company name, document title, project/drawing/object
+    // numbers, description, and notice.
     (
         "project",
         &[
+            "derived.company_name",
             "master.document_title",
             "master.project_ref",
             "master.drawing_id",
+            "master.object_id",
             "master.description",
-            // The people the title block prints, one plain row each (`ShellModel::people_in_rows`).
-            "people",
-            "master.created",
-            // Show wire numbers on the pages, for the whole project (`ShellModel::wire_numbers_in_row`).
-            "settings.drawing.wire_numbers",
-            // The frame every list prints on (`ShellModel::lists_frame_in_row`).
-            "lists.form",
+            "[ew.company].notice",
         ],
     ),
 ];
@@ -502,8 +504,11 @@ const PRIMARY: &[(&str, &[&str])] = &[
 /// data, not words) is one too.
 const MORE: &[(&str, &[&str])] = &[
     ("device", &["kind", "tag", "parent", "position", "structure"]),
-    // The parties with their addresses and personal data; their names are the people rows of Main.
-    ("project", &["parties"]),
+    // Rare/identity metadata of the project.
+    (
+        "project",
+        &["parties", "kind", "basic_project", "derivation_profile"],
+    ),
     (
         "function",
         &["kind", "def", "device", "role", "template_entry", "cp_overrides"],
@@ -538,9 +543,32 @@ pub fn is_more(kind: &str, row: &PropRow) -> bool {
             .is_some_and(|(_, paths)| paths.iter().any(|p| under(rest, p)))
 }
 
-/// Whether a group's collapse key is a More group's (`device/more`), which the settings store while it is open.
-pub fn is_more_key(key: &str) -> bool {
-    key.ends_with("/more")
+/// Whether a group's collapse key is collapsed by default (Tier 2 or `More`/`Extra`), which the settings store
+/// while it is open.
+pub fn is_default_collapsed(key: &str) -> bool {
+    let Some((section, group)) = key.split_once('/') else {
+        return false;
+    };
+    let kind = section.split('@').next().unwrap_or(section);
+    if matches!(group, "more" | "extra") {
+        return true;
+    }
+    if group == "main" {
+        return false;
+    }
+    match kind {
+        "device" => !matches!(
+            group,
+            "electrical" | "terminal" | "cable" | "plc" | "connection_points"
+        ),
+        "function" => group != "connection_points",
+        "representation" => group != "bus_symbol",
+        "connection" => !matches!(group, "electrical" | "fluid"),
+        "potential_def" => group != "electrical",
+        "page" => group != "surface_view",
+        "project" => group != "standards",
+        _ => false,
+    }
 }
 
 /// The internal members shown only under Advanced, by the row's path: the ID, the source reference
@@ -574,10 +602,15 @@ pub fn is_primary(kind: &str, row: &PropRow) -> bool {
 /// The place of `row`'s primary field in its kind's [`PRIMARY`] list; `None` for another row.
 fn primary_rank(kind: &str, row: &PropRow) -> Option<usize> {
     let rest = row.key.split_once('/').map_or(row.key.as_str(), |(_, r)| r);
-    PRIMARY
-        .iter()
-        .find(|(k, _)| *k == kind)
-        .and_then(|(_, paths)| paths.iter().position(|p| under(rest, p)))
+    PRIMARY.iter().find(|(k, _)| *k == kind).and_then(|(_, paths)| {
+        paths.iter().position(|p| {
+            if kind == "device" && *p == "parts" {
+                rest == "parts"
+            } else {
+                under(rest, p)
+            }
+        })
+    })
 }
 
 /// Whether `row` is an internal member, shown only while Advanced is on.
@@ -732,10 +765,20 @@ pub fn filtered<'r>(section: &SheetSection, rows: Vec<&'r PropRow>, filter: &str
 /// this many rows.
 pub const FILTER_ROWS: usize = 12;
 
-/// Whether the Properties filter field is on show: the rows of the open categories, unfiltered, are more than
-/// [`FILTER_ROWS`].
-pub fn filter_shown(sheet: &PropertySheet, collapsed: &BTreeSet<String>, advanced: bool) -> bool {
-    visible_rows(sheet, collapsed, advanced, "").len() > FILTER_ROWS
+/// Total non-advanced (or all, when `advanced`) rows across every section of `sheet`, regardless of collapse state.
+pub fn groups_row_count(sheet: &PropertySheet, advanced: bool) -> usize {
+    sheet
+        .sections
+        .iter()
+        .flat_map(|s| groups(s, advanced))
+        .map(|(_, rows)| rows.len())
+        .sum()
+}
+
+/// Whether the Properties filter field is on show: the non-advanced rows across all sections, unfiltered, are
+/// more than [`FILTER_ROWS`] (even when Tier-2 categories are collapsed, so collapsed rows stay searchable).
+pub fn filter_shown(sheet: &PropertySheet, _collapsed: &BTreeSet<String>, advanced: bool) -> bool {
+    groups_row_count(sheet, advanced) > FILTER_ROWS
 }
 
 /// Whether `row` matches the Properties filter `filter`: an empty filter matches every row, else the row's label or
@@ -833,6 +876,34 @@ pub fn row_label(section: &SheetSection, row: &PropRow) -> String {
             _ => {}
         }
     }
+    // A function's or device's connection point row: Pin {n} / {fn_kind} · pin {n}.
+    if row.key.starts_with("function/derived.cp[") {
+        let n = section
+            .rows
+            .iter()
+            .filter(|r| r.key.starts_with("function/derived.cp["))
+            .position(|r| r.key == row.key)
+            .map_or(1, |i| i + 1);
+        return strings::format(key!("props-cp-pin"), &[&n.to_string()]);
+    }
+    if let Some(rest) = row.key.strip_prefix("device/derived.cp[") {
+        let n = rest
+            .strip_suffix(']')
+            .and_then(|s| s.parse::<usize>().ok())
+            .map_or(1, |i| i + 1);
+        let pin = match &row.value {
+            RowValue::One { json, .. } => json
+                .get("pin")
+                .and_then(Value::as_u64)
+                .and_then(|p| usize::try_from(p).ok())
+                .unwrap_or(n),
+            _ => n,
+        };
+        if let Some(fk) = row.words.first() {
+            return strings::format(key!("props-cp-pin-of"), &[&strings::render(fk), &pin.to_string()]);
+        }
+        return strings::format(key!("props-cp-pin"), &[&pin.to_string()]);
+    }
     strings::field_label(&section.kind, &row.path_for_label())
 }
 
@@ -925,9 +996,9 @@ pub fn solenoid_seat_words(seat: &Value) -> Option<String> {
     })
 }
 
-/// Whether a row is one of a device's connection points (its value names the point: `function`, `idx`, `unused`).
+/// Whether a row is a connection point row (its value names the point: `function`, `idx`, `unused`).
 pub fn is_cp_row(row: &PropRow) -> bool {
-    row.key.starts_with("device/derived.cp[")
+    row.key.starts_with("device/derived.cp[") || row.key.starts_with("function/derived.cp[")
 }
 
 /// Writes a device's connection point marked not used as "<label> · not used". The JSON value is unchanged.
@@ -2072,6 +2143,33 @@ pub fn chip_word(p: &Provenance) -> &'static str {
         Provenance::Library { .. } => strings::text(key!("chip-word-library")),
         Provenance::Generated { .. } => strings::text(key!("chip-word-generated")),
         Provenance::Varies { .. } => strings::text(key!("chip-word-varies")),
+    }
+}
+
+/// Visual tone for a provenance pill in Properties.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ProvenanceTone {
+    /// Passive source (`derived`, `page`, `inherited`, `default`, `library`, `generated`, `varies`).
+    Passive,
+    /// Active user exception (`override`, `frozen`).
+    Active,
+    /// Missing upstream requirement (`no supply`, `no protection`).
+    Warning,
+}
+
+/// Visual tone for `p`'s provenance pill.
+pub fn provenance_tone(p: &Provenance) -> ProvenanceTone {
+    match p {
+        Provenance::Overridden { .. } | Provenance::Frozen { .. } => ProvenanceTone::Active,
+        Provenance::Derived { via }
+            if says(
+                via,
+                &["via-no-supply-upstream", "via-no-supply", "via-no-protection"],
+            ) =>
+        {
+            ProvenanceTone::Warning
+        }
+        _ => ProvenanceTone::Passive,
     }
 }
 

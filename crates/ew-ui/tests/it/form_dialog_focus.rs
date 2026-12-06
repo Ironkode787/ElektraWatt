@@ -468,6 +468,23 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     dispatch(&mut h, "ui.dismiss", json!({}));
     dispatch(&mut h, "ui.dismiss", json!({}));
     settle(&mut h);
+    let func = h
+        .state()
+        .shell()
+        .canvas()
+        .unwrap()
+        .page()
+        .tables
+        .reps
+        .iter()
+        .find_map(|r| r.functions.first().copied())
+        .expect("a placed function")
+        .to_string();
+    checked.insert(check_form(
+        &mut h,
+        "cp.rename",
+        json!({ "function": func, "idx": 0 }),
+    ));
     goto(&mut h, "902");
     for action in [
         "layout.enclosure_new",

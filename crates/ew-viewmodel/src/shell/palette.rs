@@ -378,18 +378,23 @@ impl ShellModel {
         let mut rows = Vec::new();
         for section in &sheet.sections {
             for row in section.rows.iter().filter(|r| r.path.starts_with("settings.")) {
-                // The rows it stands under: those whose path leads to its own.
-                let parents: Vec<String> = section
-                    .rows
-                    .iter()
-                    .filter(|o| {
-                        row.path.len() > o.path.len()
-                            && row.path.starts_with(&o.path)
-                            && row.path.as_bytes()[o.path.len()] == b'.'
-                            && o.path.contains('.')
-                    })
-                    .map(|o| crate::properties::row_label(section, o))
-                    .collect();
+                // The rows it stands under: the Workshop category when flattened, plus any parent rows whose path leads to its own.
+                let mut parents: Vec<String> = Vec::new();
+                if row.path.starts_with("settings.workshop.") {
+                    parents.push(strings::field_label("project", "settings.workshop"));
+                }
+                parents.extend(
+                    section
+                        .rows
+                        .iter()
+                        .filter(|o| {
+                            row.path.len() > o.path.len()
+                                && row.path.starts_with(&o.path)
+                                && row.path.as_bytes()[o.path.len()] == b'.'
+                                && o.path.contains('.')
+                        })
+                        .map(|o| crate::properties::row_label(section, o)),
+                );
                 let label = crate::properties::row_label(section, row);
                 let member = row.path.rsplit('.').next().unwrap_or_default().replace('_', " ");
                 rows.push(SettingRow {

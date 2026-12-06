@@ -991,15 +991,15 @@ fn selected_page_item_properties_refresh_after_edit() {
     shell.shutdown();
 }
 
-/// A selected terminal lists its connection points under Properties ▸ Connection points, one read-only row
-/// each with the label `cp_label` prints, in natural order; a device's CPs likewise.
+/// A selected terminal lists its connection points under Properties ▸ Connection points, editable for one
+/// device (showing the pin designation) and merged read-only labels over several devices.
 #[test]
 fn a_terminal_lists_its_connection_point_labels() {
     let tmp = Tmp::new("props-ft512");
     let mut shell = writable(&tmp, "101");
     done(&mut shell, "select.set", json!({"refs": ["tag:-X1011:L1"]}));
-    assert_eq!(text(&shell, "device/derived.cp[0]"), "-X1011:L1/a");
-    assert_eq!(text(&shell, "device/derived.cp[1]"), "-X1011:L1/b");
+    assert_eq!(text(&shell, "device/derived.cp[0]"), "1");
+    assert_eq!(text(&shell, "device/derived.cp[1]"), "2");
     assert_eq!(
         ew_viewmodel::properties::chip_text(&provenance(&shell, "device/derived.cp[0]")),
         "derived · function definition"
@@ -1007,16 +1007,14 @@ fn a_terminal_lists_its_connection_point_labels() {
     let d = shell.describe();
     assert!(d.contains("  category \"Connection points\" expanded"), "{d}");
     assert!(
-        d.contains(
-            "    row \"device/derived.cp[0]\" \"Connection point 1\" \"-X1011:L1/a\" derived \"function definition\""
-        ),
+        d.contains("    row \"device/derived.cp[0]\" \"Pin 1\" \"1\" derived \"function definition\""),
         "{d}"
     );
-    // Read-only: no action, and an edit is refused.
+    // Editable for one device: Edit action is offered.
     let sheet = shell.properties().sheet().unwrap();
     let (_, row) = find_row(sheet, "device/derived.cp[1]").unwrap();
-    assert!(row.actions.is_empty());
-    // Two terminals: the n-th rows merge.
+    assert!(row.actions.contains(&ew_viewmodel::properties::RowAction::Edit));
+    // Two terminals: the n-th rows merge read-only.
     done(
         &mut shell,
         "select.set",
@@ -1024,6 +1022,7 @@ fn a_terminal_lists_its_connection_point_labels() {
     );
     let sheet = shell.properties().sheet().unwrap();
     let (_, row) = find_row(sheet, "device/derived.cp[0]").unwrap();
+    assert!(row.actions.is_empty());
     assert!(
         matches!(&row.value, RowValue::Varies { count: 2, texts } if texts == &["-X1011:L1/a", "-X1011:L2/a"]),
         "{:?}",
@@ -1042,12 +1041,12 @@ fn a_terminal_lists_its_connection_point_labels() {
         })
         .collect();
     assert!(!labels.is_empty());
-    assert!(labels.iter().all(|l| l.starts_with("-101F1:")), "{labels:?}");
+    assert!(labels.iter().all(|l| !l.is_empty()), "{labels:?}");
     shell.shutdown();
 }
 
 /// In a Dutch window a placed device's connection points are labelled in Dutch ("Aansluitpunt 1"),
-/// by `field_label`'s item rule, never the humanised English "Connection point 1".
+/// never the English "Pin 1".
 #[test]
 fn a_dutch_window_labels_the_connection_points_in_dutch() {
     let tmp = Tmp::new("props-ft1531");
@@ -1070,9 +1069,9 @@ fn a_dutch_window_labels_the_connection_points_in_dutch() {
         line.split('"').nth(3).unwrap_or_default().to_owned()
     };
     assert_eq!(label(&shell), "Aansluitpunt 1");
-    assert!(!shell.describe().contains("Connection point"));
+    assert!(!shell.describe().contains("Pin 1"));
     done(&mut shell, "view.language", json!({"value": "en"}));
-    assert_eq!(label(&shell), "Connection point 1");
+    assert_eq!(label(&shell), "Pin 1");
     shell.shutdown();
 }
 
@@ -1518,4 +1517,136 @@ fn every_thing_a_page_offers_to_select_has_its_sheet() {
     }
     assert!(gone.is_empty(), "selected without a sheet: {gone:?}");
     s.shutdown();
+}
+
+/// GAP-2: renaming an auxiliary contact's connection points (`1` -> `1.1` via `function/derived.cp[0]` and `2` ->
+/// `1-1` via `cp.rename`) updates `Function.cp_overrides`, preserves `unused`, clears duplicate pin notes, resets cleanly
+/// via `RowAction::Reset`, and undoes in one step.
+#[test]
+fn aux_contact_cp_rename_updates_overrides_preserves_unused_and_undoes() {
+    use ew_viewmodel::properties::{Provenance, RowAction};
+    let tmp = Tmp::new("props-gap2-cp-rename");
+    let mut shell = writable(&tmp, "101");
+    done(
+        &mut shell,
+        "page.new",
+        json!({"folio": "199", "title": "Contacts"}),
+    );
+    done(&mut shell, "page.goto", json!({"folio": "199"}));
+    done(
+        &mut shell,
+        "place.pick",
+        json!({"symbol": "ew.iec.contact-no@qet10", "letter": "K"}),
+    );
+    let p1 = {
+        let sn = &shell.canvas().unwrap().page().snapper;
+        sn.page_to_sheet((sn.page_of_index(10), sn.page_of_index(10)))
+    };
+    let at1 = common::at(p1, json!({"alt": true}));
+    done(&mut shell, "canvas.press", at1.clone());
+    done(&mut shell, "canvas.release", at1);
+    done(&mut shell, "ui.dismiss", json!({}));
+    let rep1 = shell.canvas().unwrap().page().tables.reps[0].clone();
+    let tag = shell
+        .canvas()
+        .unwrap()
+        .page()
+        .tables
+        .cps
+        .iter()
+        .find(|c| c.rep == rep1.id)
+        .unwrap()
+        .label
+        .rsplit_once(':')
+        .unwrap()
+        .0
+        .to_owned();
+    done(
+        &mut shell,
+        "place.pick",
+        json!({"symbol": "ew.iec.contact-no@qet10", "device": tag}),
+    );
+    let p2 = {
+        let sn = &shell.canvas().unwrap().page().snapper;
+        sn.page_to_sheet((sn.page_of_index(16), sn.page_of_index(10)))
+    };
+    let at2 = common::at(p2, json!({"alt": true}));
+    done(&mut shell, "canvas.press", at2.clone());
+    done(&mut shell, "canvas.release", at2);
+    done(&mut shell, "ui.dismiss", json!({}));
+    let rep2 = shell
+        .canvas()
+        .unwrap()
+        .page()
+        .tables
+        .reps
+        .iter()
+        .find(|r| r.id != rep1.id)
+        .unwrap()
+        .clone();
+    let fn2 = rep2.functions[0];
+    done(&mut shell, "select.set", json!({"ids": [rep2.id.to_string()]}));
+    let sheet = shell.properties().sheet().expect("contact sheet");
+    let (_, row0) = find_row(sheet, "function/derived.cp[0]").expect("cp[0]");
+    assert!(row0.note.is_some(), "duplicate pin note before rename");
+    let orig0 = text(&shell, "function/derived.cp[0]");
+
+    done(
+        &mut shell,
+        "cp.unused",
+        json!({"function": fn2.to_string(), "idx": 0, "unused": true}),
+    );
+    assert!(shell.cp_unused(fn2, 0));
+
+    // Rename pin 0 -> "1.1" via properties row edit; unused must stay true.
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": "function/derived.cp[0]", "value": "1.1"}),
+    );
+    assert!(shell.cp_unused(fn2, 0), "unused must survive designation rename");
+    assert!(matches!(
+        provenance(&shell, "function/derived.cp[0]"),
+        Provenance::Overridden { .. }
+    ));
+    assert!(text(&shell, "function/derived.cp[0]").starts_with("1.1"));
+
+    // Rename pin 1 -> "1-1" via cp.rename command; duplicate notes clear on both pins.
+    done(
+        &mut shell,
+        "cp.rename",
+        json!({"function": fn2.to_string(), "idx": 1, "designation": "1-1"}),
+    );
+    let sheet = shell.properties().sheet().expect("updated contact sheet");
+    let (_, r0) = find_row(sheet, "function/derived.cp[0]").unwrap();
+    let (_, r1) = find_row(sheet, "function/derived.cp[1]").unwrap();
+    assert!(
+        r0.note.is_none() && r1.note.is_none(),
+        "duplicate notes should clear: {:?} {:?}",
+        r0.note,
+        r1.note
+    );
+    assert!(matches!(r1.provenance, Provenance::Overridden { .. }));
+    assert_eq!(text(&shell, "function/derived.cp[1]"), "1-1");
+
+    // Reset cp[0] via RowAction::Reset: clears override designation cleanly while preserving unused, and undoes in 1 step.
+    assert!(r0.actions.contains(&RowAction::Reset));
+    let rev_before_reset = shell.revision();
+    done(
+        &mut shell,
+        "props.action",
+        json!({"row": "function/derived.cp[0]", "action": "reset"}),
+    );
+    assert_eq!(
+        shell.revision(),
+        rev_before_reset.map(|r| r + 1),
+        "reset is 1 step"
+    );
+    assert!(shell.cp_unused(fn2, 0), "unused survives reset of designation");
+    assert!(text(&shell, "function/derived.cp[0]").starts_with(&orig0));
+    done(&mut shell, "edit.undo", json!({}));
+    assert_eq!(shell.revision(), rev_before_reset.map(|r| r + 2));
+    assert!(shell.cp_unused(fn2, 0));
+    assert!(text(&shell, "function/derived.cp[0]").starts_with("1.1"));
+    shell.shutdown();
 }

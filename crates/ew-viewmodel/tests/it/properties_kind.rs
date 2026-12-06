@@ -362,11 +362,80 @@ fn the_project_shows_what_a_drafter_fills_first_under_main() {
         "project/master.project_ref",
         "project/master.drawing_id",
         "project/master.description",
-        "project/people.customer",
-        "project/people.author",
-        "project/master.created",
     ];
     let first: Vec<&str> = main.iter().copied().filter(|k| want.contains(k)).collect();
     assert_eq!(first, want, "{main:?}");
+    s.shutdown();
+}
+
+/// NIT-2 & NIT-3: the Project sheet has 0 rows in Category::Other, and `settings.workshop.stock*` lives exclusively
+/// in Category::StockParts, which starts collapsed by default.
+#[test]
+fn project_sheet_has_no_other_rows_and_collapses_stock_parts() {
+    use ew_viewmodel::ew_api::output::Category;
+    let tmp = Tmp::new("props-project-nit2-nit3");
+    let mut s = tmp.sample_shell("101");
+    done(&mut s, "props.project", json!({}));
+    let sheet = s.properties().sheet().expect("a project sheet").clone();
+    let project = sheet
+        .sections
+        .iter()
+        .find(|x| x.kind == "project")
+        .expect("project section");
+    let other: Vec<&str> = project
+        .rows
+        .iter()
+        .filter(|r| r.category == Category::Other)
+        .map(|r| r.key.as_str())
+        .collect();
+    assert!(
+        other.is_empty(),
+        "Project sheet should have 0 Other rows, got {other:?}"
+    );
+    let stock_rows: Vec<&str> = project
+        .rows
+        .iter()
+        .filter(|r| r.path.starts_with("settings.workshop.stock"))
+        .map(|r| r.key.as_str())
+        .collect();
+    assert!(!stock_rows.is_empty(), "expected workshop stock rows on sample");
+    for r in &project.rows {
+        let is_stock = r.path.starts_with("settings.workshop.stock");
+        assert_eq!(
+            r.category == Category::StockParts,
+            is_stock,
+            "stock category mismatch for {} ({:?})",
+            r.key,
+            r.category
+        );
+    }
+    assert!(
+        s.properties_collapsed().contains("project/stock_parts"),
+        "project/stock_parts must start collapsed by default"
+    );
+    s.shutdown();
+}
+
+/// NF-6: `filter_shown` counts all non-advanced rows across sections even when Tier-2 categories are collapsed.
+#[test]
+fn filter_shown_stays_true_with_tier2_categories_collapsed() {
+    use ew_viewmodel::properties::{FILTER_ROWS, filter_shown, visible_rows};
+    let tmp = Tmp::new("props-filter-collapsed");
+    let mut s = tmp.sample_shell("101");
+    done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
+    let sheet = s.properties().sheet().expect("a device sheet").clone();
+    let collapsed = s.properties_collapsed();
+    let open = visible_rows(&sheet, &collapsed, false, "").len();
+    assert!(open > 0);
+    assert!(
+        s.properties_filter_shown() && filter_shown(&sheet, &collapsed, false),
+        "filter must stay shown with Tier-2 categories collapsed (open={open}, threshold={FILTER_ROWS})"
+    );
+    done(&mut s, "props.project", json!({}));
+    let proj_sheet = s.properties().sheet().expect("a project sheet").clone();
+    assert!(
+        filter_shown(&proj_sheet, &s.properties_collapsed(), false),
+        "project filter must stay shown with Tier-2 categories collapsed"
+    );
     s.shutdown();
 }

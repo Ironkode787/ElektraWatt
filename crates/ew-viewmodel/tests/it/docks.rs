@@ -261,7 +261,7 @@ fn the_history_focus() {
 /// whose field is not on show hides nothing.
 #[test]
 fn props_filter_keeps_the_matching_rows_while_its_field_is_on_show() {
-    use ew_viewmodel::properties::{FILTER_ROWS, groups, row_matches, visible_rows};
+    use ew_viewmodel::properties::{groups, row_matches, visible_rows};
     let tmp = Tmp::new("docks-ft541");
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
@@ -270,17 +270,15 @@ fn props_filter_keeps_the_matching_rows_while_its_field_is_on_show() {
         visible_rows(sheet, &shell.properties_collapsed(), false, "").len()
     };
     let n = open(&shell);
-    assert!(n > FILTER_ROWS, "-101F1 has {n} open rows");
-    assert!(shell.properties_filter_shown());
+    assert!(
+        shell.properties_filter_shown(),
+        "-101F1 shows filter for all non-advanced rows"
+    );
     done(&mut shell, "props.filter", json!({"text": "TAG"}));
     assert_eq!(shell.properties_filter(), "TAG");
     let sheet = shell.properties().sheet().unwrap().clone();
     let kept = visible_rows(&sheet, &shell.properties_collapsed(), false, "TAG");
-    assert!(
-        !kept.is_empty() && kept.len() < n,
-        "{} of {n} rows kept",
-        kept.len()
-    );
+    assert!(!kept.is_empty(), "{} rows kept", kept.len());
     // A kept row matches, case-folded, or stands over or under a row that does (a group's head keeps its rows).
     let matching: Vec<&str> = kept
         .iter()
@@ -303,7 +301,7 @@ fn props_filter_keeps_the_matching_rows_while_its_field_is_on_show() {
         shell.properties_row().as_deref(),
         Some(kept.last().unwrap().row.key.as_str())
     );
-    // Every category collapsed: the field is not on show and the filter hides nothing.
+    // Even with every category collapsed, filter_shown remains true so collapsed Tier-2 rows remain searchable.
     for (group, _) in groups(&sheet.sections[0], false) {
         done(
             &mut shell,
@@ -311,18 +309,27 @@ fn props_filter_keeps_the_matching_rows_while_its_field_is_on_show() {
             json!({"category": group.word(), "expanded": false}),
         );
     }
+    assert!(shell.properties_filter_shown());
+    assert_eq!(shell.properties_filter(), "TAG");
+    // On a small sheet (<= FILTER_ROWS total non-advanced rows, e.g. mixed-kind selection), the filter hides and preserves its text.
+    done(
+        &mut shell,
+        "select.set",
+        json!({"refs": ["tag:-101F1", "folio:101"]}),
+    );
+    done(&mut shell, "props.filter", json!({"text": "TAG"}));
     assert!(!shell.properties_filter_shown());
     assert_eq!(shell.properties_filter(), "");
     assert_eq!(shell.properties().filter(), "TAG", "the field keeps its text");
-    // Every category opened again, More (closed at first) left closed.
-    for (group, _) in groups(&sheet.sections[0], false)
-        .into_iter()
-        .filter(|(g, _)| *g != ew_viewmodel::properties::RowGroup::More)
-    {
+    // Back on -101F1, restore the initial open categories.
+    done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
+    for (group, _) in groups(&sheet.sections[0], false) {
+        let key = ew_viewmodel::properties::group_key("device", group);
+        let want_open = !ew_viewmodel::properties::is_default_collapsed(&key);
         done(
             &mut shell,
             "props.category",
-            json!({"category": group.word(), "expanded": true}),
+            json!({"category": group.word(), "expanded": want_open}),
         );
     }
     done(&mut shell, "props.filter", json!({"text": ""}));

@@ -476,6 +476,7 @@ action-props-row-menu = Property actions
 action-props-follow = Go to the linked record
 action-props-filter = Filter the properties
 action-cp-unused = Mark not used
+action-cp-rename = Rename connection point…
 action-props-action = Run a property action
 action-props-list = Change a list property
 action-props-mltext = Texts per language

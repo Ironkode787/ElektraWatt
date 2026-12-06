@@ -489,17 +489,15 @@ fn a_connection_point_chosen_in_properties_is_marked_on_the_drawing() {
     assert_eq!(d.shell_mut().properties_cp_point(), None, "no row chosen yet");
     press(&mut d, "Filter properties");
     d.input(&Input::Type {
-        text: "Connection point".to_owned(),
+        text: "Pin".to_owned(),
     });
     d.settle();
-    // The first "+" of the supply, its row's value cell (the row's label is its first widget, its value its second):
-    // the points are listed by their labels, -1, -2, +1.
+    // The first "+" of the supply, its row's value cell ("+1" on Pin 4):
     let value = d
         .labels()
         .into_iter()
-        .filter(|(l, _)| l == "Connection point 3")
-        .nth(1)
-        .expect("the value cell")
+        .find(|(l, _)| l == "+1")
+        .unwrap_or_else(|| panic!("the value cell: {:?}", d.labels()))
         .1;
     d.input(&click(value));
     d.settle();

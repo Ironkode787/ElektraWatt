@@ -258,6 +258,13 @@ fn properties_main_first_and_advanced_on_demand() {
     // More is the last group.
     let more = h.get_by_role_and_label(egui::Role::Button, "More").rect();
     assert!(main.top() < more.top(), "Main first");
+    // Expand Identity (Tier-2 collapsed by default) so its advanced Tag counter row shows when Advanced opens.
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "identity", "kind": "device", "expanded": true}),
+    );
+    settle(&mut h);
     let groups = |h: &Harness<'_, App>| h.get_all_by_role(egui::Role::Group).count();
     let shown = groups(&h);
     let link = h

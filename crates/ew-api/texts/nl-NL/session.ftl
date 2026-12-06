@@ -1159,3 +1159,7 @@ props-carrier-start-x = Begin X
 props-carrier-start-y = Begin Y
 props-carrier-end-x = Eind X
 props-carrier-end-y = Eind Y
+via-cp-override = overschreven · standaard is { $p0 }
+props-cp-duplicate = Ook gebruikt op een ander symbool van { $p0 } ({ $p1 })
+action-edit-stock-link = Voorraad bewerken…
+refusal-cp-missing = Dat aansluitpunt bestaat niet meer.

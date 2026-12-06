@@ -72,37 +72,61 @@ fn the_device_browser_shows_a_parts_data_and_a_placed_device_links_them() {
         d.shell_mut().dispatch("select.set", &json!({"ids": [rep]})),
         Outcome::Done
     );
+    for (kind, cat) in [
+        ("device", "part"),
+        ("device", "identity"),
+        ("device", "placement"),
+        ("device", "texts"),
+        ("device", "more"),
+        ("device", "connection_points"),
+        ("function", "general"),
+        ("function", "more"),
+        ("function", "texts"),
+        ("representation", "placement"),
+        ("representation", "texts"),
+        ("representation", "other"),
+        ("representation", "more"),
+    ] {
+        let _ = d.shell_mut().dispatch(
+            "props.category",
+            &json!({"category": cat, "kind": kind, "expanded": true}),
+        );
+    }
     d.input(&Input::Wait { ms: 100 });
-    let link = d
+    let pill = d
         .labels()
         .into_iter()
-        .find(|(l, _)| l == "Part details")
-        .expect("the device's Properties link Part details")
+        .find(|(l, _)| l == "EW-GEN-CON-1")
+        .expect("the device's Hero card Part pill")
         .1;
-    // Opened, the card scrolls with the rows under it: the wheel over it brings up what stood below (the
-    // panel did not scroll and cut off its foot).
+    // Opened, the inline part card toggles open inside the Hero card and the rows below still scroll.
     d.input(&Input::Click {
-        at: link,
+        at: pill,
         button: egui::PointerButton::Primary,
         mods: egui::Modifiers::NONE,
     });
     d.input(&Input::Wait { ms: 100 });
-    let tag_row = |d: &mut ew_ui::visual::Driver| {
+    let texts = d.texts();
+    assert!(
+        texts.iter().any(|t| t == "Size") && texts.iter().any(|t| t == "Gives"),
+        "the inline part card opened under the Hero card"
+    );
+    let row_y = |d: &mut ew_ui::visual::Driver| {
         d.labels()
             .into_iter()
-            .find(|(l, _)| l == "Part details")
+            .find(|(l, _)| l == "Function text")
             .map(|(_, at)| at.1)
     };
-    let before = tag_row(&mut d).expect("the link");
+    let before = row_y(&mut d).expect("the Function text row below the card");
     d.input(&Input::Scroll {
-        at: (link.0, link.1 + 200),
+        at: (pill.0, pill.1 + 120),
         dx: 0,
         dy: 6,
         mods: egui::Modifiers::NONE,
     });
     d.input(&Input::Wait { ms: 300 });
     assert!(
-        tag_row(&mut d).is_none_or(|after| after < before),
+        row_y(&mut d).is_none_or(|after| after < before),
         "the panel scrolled"
     );
 }

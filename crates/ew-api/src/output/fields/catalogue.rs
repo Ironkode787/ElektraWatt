@@ -618,6 +618,11 @@ fn spec(
     exposure: &dyn Fn(&str) -> Option<Exposure>,
 ) -> FieldSpec {
     let flat = settable_form(path);
+    let category = if kind == "project" {
+        Category::of_project_path(path)
+    } else {
+        category
+    };
     FieldSpec {
         kind: kind.to_owned(),
         path: path.to_owned(),

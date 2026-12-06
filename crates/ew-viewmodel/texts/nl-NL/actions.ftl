@@ -485,6 +485,7 @@ action-props-row-menu = Eigenschapsacties
 action-props-follow = Naar het gekoppelde record
 action-props-filter = De eigenschappen filteren
 action-cp-unused = Markeren als niet gebruikt
+action-cp-rename = Aansluitpunt hernoemen…
 action-props-action = Een eigenschapsactie uitvoeren
 action-props-list = Een lijsteigenschap wijzigen
 action-props-mltext = Teksten per taal

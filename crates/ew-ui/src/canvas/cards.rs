@@ -86,14 +86,15 @@ impl CanvasHost {
         let cp = self.views[group]
             .menu_cp
             .filter(|_| spot == MenuSpot::Object)
-            .and_then(|cp| ew_viewmodel::command_bar::cp_menu(shell, cp));
+            .map(|cp| ew_viewmodel::command_bar::cp_menu(shell, cp))
+            .unwrap_or_default();
         let popup = egui::Popup::context_menu(response).id(id).open_memory(open);
         let popup = match self.views[group].menu_at {
             Some(at) => popup.at_position(at),
             None => popup,
         };
         popup.show(|ui| {
-            // Over a connection point, Mark not used or Mark used first.
+            // Over a connection point, Rename pin… and Mark not used / Mark used first.
             let items: Vec<_> = cp
                 .into_iter()
                 .chain(canvas_menu(shell, spot, self.views[group].menu_point))
