@@ -145,3 +145,28 @@ check-level-full = Elke controle, ook de netheidscontroles, zoals een structuurc
 messages-offer-cable-type = Kies een kabeltype…
 messages-offer-length = Typ de lengte…
 messages-offer-plc-section = Open het PLC-deel van het artikel…
+messages-filter-hint = Berichten filteren…
+messages-filter-all = Alle
+messages-filter-clear = Filters wissen
+messages-filter-errors-tip = Klik om op fouten te filteren
+messages-filter-warnings-tip = Klik om op waarschuwingen te filteren
+messages-filter-infos-tip = Klik om op meldingen te filteren
+messages-filter-waived-tip = Klik om alleen vrijgestelde bevindingen te tonen
+messages-view-flat = Platte lijst
+messages-view-tree = Groeperen op regel
+messages-detail-pane = Berichtdetails
+messages-detail-resize = Breedte van berichtdetails aanpassen
+messages-detail-target = Doel
+messages-detail-goto = Ga naar
+messages-detail-fix-options = Oplossingen
+messages-detail-no-fix = Geen automatische snelle oplossing voor deze regel.
+messages-detail-how-to-fix = Oplossen
+messages-detail-fix-preview-note = Toont eerst een voorbeeld vóór toepassen.
+messages-detail-select-hint = Selecteer een bevinding voor details en oplossingen, of dubbelklik om naar de pagina te gaan.
+messages-detail-rule-count = { $p0 ->
+        [one] 1 bevinding bij deze regel
+       *[other] { $p0 } bevindingen bij deze regel
+    }
+messages-row-fix-tip = Snelle oplossing: { $p0 }
+messages-empty-filtered = Geen bevindingen komen overeen met het actieve filter
+messages-detail-goto-hint = Naar doel gaan

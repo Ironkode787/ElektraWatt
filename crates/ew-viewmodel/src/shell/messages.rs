@@ -21,8 +21,8 @@ use super::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed, st
 use crate::canvas::PageId;
 use crate::key;
 use crate::layout::PaneKind;
-use crate::navigators::messages::{self, FindingDetail, MessageCounts, OnlineFacts};
-use crate::navigators::{NavRole, Navigator, Query, visible_rows};
+use crate::navigators::messages::{self, FindingDetail, MessageCounts, OnlineFacts, RuleDetail};
+use crate::navigators::{NavRole, Navigator, visible_rows};
 use crate::notifications::NoteTone;
 use crate::properties::{Card, CardOrigin, PendingEdit};
 use crate::strings;
@@ -95,13 +95,17 @@ impl ShellModel {
 
     /// The detail block of the Messages cursor's finding, with the waiver's ID while it is waived.
     pub fn messages_detail(&self) -> Option<FindingDetail> {
+        let editing = self.editing_folio();
         let nav = self.navs.get(&NavKind::Messages)?;
         let key = nav.cursor_key()?;
-        let mut d = nav.node_of(&key).and_then(|(_, n)| messages::detail(n))?;
+        let (_, node) = nav.node_of(&key)?;
+        let mut d = messages::detail(node)?;
+        d.pending = messages::is_pending(node, editing.as_deref());
         // The message in the UI language, by `ew check --lang`'s rule
         // (the rule's pattern of that language where it has one, the en-GB message otherwise), for the finding of the
         // online report with this fingerprint.
         let lang = strings::rule_language();
+        d.hint = ew_api::checks::messages::hint(&d.rule, lang);
         if lang != "en-GB"
             && let Some(project) = &self.project
         {
@@ -130,6 +134,76 @@ impl ShellModel {
                 .flatten();
         }
         Some(d)
+    }
+
+    /// The detail block of the Messages cursor's rule group row, when a rule group is selected.
+    pub fn messages_rule_detail(&self) -> Option<RuleDetail> {
+        let nav = self.navs.get(&NavKind::Messages)?;
+        let table = nav.table()?;
+        let key = nav.cursor_key()?;
+        let (_, node) = nav.node_of(&key)?;
+        if node.role != NavRole::Rule {
+            return None;
+        }
+        let rule = messages::rule_of(node)?;
+        let lang = strings::rule_language();
+        let release = messages::is_release_note(node);
+        let title = if release {
+            node.label.clone()
+        } else {
+            ew_api::checks::messages::title(&rule, lang)
+                .or_else(|| ew_api::checks::rule(&rule).map(|r| r.meta().title()))
+                .unwrap_or_else(|| node.label.clone())
+        };
+        let severity = node
+            .parent
+            .and_then(|p| table.nodes.get(p as usize))
+            .and_then(|p| messages::group_severity(&p.key))
+            .map_or_else(String::new, |s| s.name().to_owned());
+        let count = node
+            .badges
+            .first()
+            .and_then(|b| b.parse::<usize>().ok())
+            .unwrap_or(0);
+        let hint = (!release)
+            .then(|| ew_api::checks::messages::hint(&rule, lang))
+            .flatten();
+        Some(RuleDetail {
+            rule,
+            title,
+            severity,
+            count,
+            fix_all: self.fix_all_offer(&key),
+            hint,
+        })
+    }
+
+    /// The active severity filter pills of the Messages pane (empty means all severities).
+    pub fn messages_severity_filter(&self) -> &std::collections::BTreeSet<ew_api::checks::Severity> {
+        static EMPTY: std::collections::BTreeSet<ew_api::checks::Severity> =
+            std::collections::BTreeSet::new();
+        self.navs
+            .get(&NavKind::Messages)
+            .map_or(&EMPTY, |n| &n.severity_filter)
+    }
+
+    /// Whether the Messages pane is filtered to waived findings only.
+    pub fn messages_waived_only(&self) -> bool {
+        self.navs.get(&NavKind::Messages).is_some_and(|n| n.waived_only)
+    }
+
+    /// Whether any Messages severity/state filter pill is active.
+    pub fn messages_has_pill_filter(&self) -> bool {
+        !self.messages_severity_filter().is_empty() || self.messages_waived_only()
+    }
+
+    /// Whether any text or pill filter is active on the Messages pane.
+    pub fn messages_has_filter(&self) -> bool {
+        self.messages_has_pill_filter()
+            || self
+                .navs
+                .get(&NavKind::Messages)
+                .is_some_and(|n| !n.filter.is_empty())
     }
 
     /// The polylines (sheet coordinates) of the wires of canvas group `group`'s page that belong to the potential of
@@ -369,6 +443,57 @@ impl ShellModel {
         Outcome::Done
     }
 
+    /// `messages.filter {severity?, on?}`: filters the Messages pane by severity (`error`, `warning`, `info`),
+    /// `waived`, or resets all pill filters (`all`, or omitted `severity`).
+    pub(crate) fn act_messages_filter(&mut self, p: &Map<String, Value>) -> Outcome {
+        let severity = or_return!(string_param(p, "severity"));
+        if !self.navs.contains_key(&NavKind::Messages) {
+            return failed(key!("error-nav-closed"), &[NavKind::Messages.word()]);
+        }
+        use ew_api::checks::Severity;
+        match severity {
+            None | Some("all") => {
+                if let Some(nav) = self.navs.get_mut(&NavKind::Messages) {
+                    nav.severity_filter.clear();
+                    nav.waived_only = false;
+                }
+                Outcome::Done
+            }
+            Some("waived") => {
+                let current = self.navs.get(&NavKind::Messages).is_some_and(|n| n.waived_only);
+                let on = or_return!(super::jobs::bool_param(p, "on", !current));
+                if let Some(nav) = self.navs.get_mut(&NavKind::Messages) {
+                    nav.waived_only = on;
+                }
+                Outcome::Done
+            }
+            Some(word @ ("error" | "warning" | "info")) => {
+                let sev = match word {
+                    "error" => Severity::Error,
+                    "warning" => Severity::Warning,
+                    _ => Severity::Info,
+                };
+                let current = self
+                    .navs
+                    .get(&NavKind::Messages)
+                    .is_some_and(|n| n.severity_filter.contains(&sev));
+                let on = or_return!(super::jobs::bool_param(p, "on", !current));
+                if let Some(nav) = self.navs.get_mut(&NavKind::Messages) {
+                    if on {
+                        nav.severity_filter.insert(sev);
+                    } else {
+                        nav.severity_filter.remove(&sev);
+                    }
+                }
+                Outcome::Done
+            }
+            Some(other) => failed(
+                key!("error-nav-value"),
+                &["severity", other, "error, warning, info, waived, all"],
+            ),
+        }
+    }
+
     /// `messages.show {on?}` (View ▸ Messages): `navigator.show` with the kind `messages` (the pane in the bottom
     /// dock, focused), or `on: false` to close it.
     pub(crate) fn act_messages_show(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -408,7 +533,7 @@ impl ShellModel {
             nav.view,
             &nav.sort,
             nav.descending,
-            &Query::parse(&nav.filter),
+            &nav.query(),
             &std::collections::BTreeSet::new(),
         );
         let keys: Vec<&str> = rows

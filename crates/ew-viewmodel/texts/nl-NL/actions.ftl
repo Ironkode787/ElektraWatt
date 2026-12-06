@@ -654,6 +654,7 @@ action-messages-next = Volgende bevinding
 action-messages-previous = Vorige bevinding
 action-messages-fix = Snelle oplossing toepassen…
 action-messages-check = Project controleren
+action-messages-filter = Berichten filteren
 action-messages-waive = Bevinding vrijstellen…
 action-messages-unwaive = Vrijstelling van de bevinding opheffen
 action-ui-focus = Een gebied focussen

@@ -153,3 +153,28 @@ check-level-full = Every check, the tidiness checks too, such as a structure cod
 messages-offer-cable-type = Choose a cable type…
 messages-offer-length = Type the length…
 messages-offer-plc-section = Open the part's PLC section…
+messages-filter-hint = Filter messages…
+messages-filter-all = All
+messages-filter-clear = Clear filters
+messages-filter-errors-tip = Click to filter to errors
+messages-filter-warnings-tip = Click to filter to warnings
+messages-filter-infos-tip = Click to filter to info messages
+messages-filter-waived-tip = Click to show only waived findings
+messages-view-flat = Flat list
+messages-view-tree = Group by rule
+messages-detail-pane = Message details
+messages-detail-resize = Resize message details
+messages-detail-target = Target
+messages-detail-goto = Go to
+messages-detail-fix-options = Fix options
+messages-detail-no-fix = No automatic quick fix for this rule.
+messages-detail-how-to-fix = How to resolve
+messages-detail-fix-preview-note = Previews changes before applying.
+messages-detail-select-hint = Select a finding to inspect details and fix options, or double-click to jump to its page.
+messages-detail-rule-count = { $p0 ->
+        [one] 1 finding in this rule
+       *[other] { $p0 } findings in this rule
+    }
+messages-row-fix-tip = Quick fix: { $p0 }
+messages-empty-filtered = No findings match the active filter
+messages-detail-goto-hint = Go to target

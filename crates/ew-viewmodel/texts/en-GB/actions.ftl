@@ -664,6 +664,7 @@ action-messages-next = Next finding
 action-messages-previous = Previous finding
 action-messages-fix = Apply quick fix…
 action-messages-check = Check project
+action-messages-filter = Filter messages
 
 # Waive… and Unwaive; the check toast's waived and pending counts in its title.
 action-messages-waive = Waive finding…

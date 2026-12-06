@@ -56,7 +56,7 @@ impl PartialEq for TableRef {
 impl Eq for TableRef {}
 
 /// The facets of the closed list that take a value (doc 16 §5.3).
-pub const FACETS: [&str; 8] = [
+pub const FACETS: [&str; 9] = [
     "page",
     "potential",
     "state",
@@ -65,6 +65,7 @@ pub const FACETS: [&str; 8] = [
     "strip",
     "config",
     "bus",
+    "severity",
 ];
 
 /// The flags that a query word alone matches.
@@ -139,6 +140,10 @@ pub struct Query {
     pub numbers: Vec<String>,
     /// The plain text, case-folded and trimmed (the substring alternative).
     pub text: String,
+    /// Allowed severities when filtering by severity pills (empty matches any severity; OR-matched when non-empty).
+    pub severities: BTreeSet<ew_api::checks::Severity>,
+    /// Whether only waived findings match.
+    pub waived_only: bool,
 }
 
 impl Query {
@@ -198,7 +203,12 @@ impl Query {
 
     /// Whether the query is empty (everything matches).
     pub fn is_empty(&self) -> bool {
-        self.facets.is_empty() && self.flags.is_empty() && self.tokens.is_empty() && self.text.is_empty()
+        self.facets.is_empty()
+            && self.flags.is_empty()
+            && self.tokens.is_empty()
+            && self.text.is_empty()
+            && self.severities.is_empty()
+            && !self.waived_only
     }
 
     /// Whether a node with these tokens (sorted), facets, label and cells matches (doc 16 §5.3): every facet and flag
@@ -217,7 +227,12 @@ impl Query {
             .iter()
             .all(|(f, v)| facets.iter().any(|(nf, nv)| nf == f && nv.to_lowercase() == *v));
         let flags_ok = self.flags.iter().all(|f| facets.iter().any(|(nf, _)| nf == f));
-        if !(facet_ok && flags_ok) {
+        let severity_ok = self.severities.is_empty()
+            || facets
+                .iter()
+                .any(|(nf, nv)| nf == "severity" && self.severities.iter().any(|s| s.name() == nv));
+        let waived_ok = !self.waived_only || facets.iter().any(|(nf, nv)| nf == "state" && nv == "waived");
+        if !(facet_ok && flags_ok && severity_ok && waived_ok) {
             return false;
         }
         if self.tokens.is_empty() && self.text.is_empty() {
@@ -292,6 +307,8 @@ struct VisKey {
     sort: SortBy,
     descending: bool,
     filter: String,
+    severity_filter: BTreeSet<ew_api::checks::Severity>,
+    waived_only: bool,
     scope: Option<String>,
     collapsed: BTreeSet<String>,
     table_mode: bool,
@@ -321,6 +338,8 @@ pub struct NavStamp {
     sort: SortBy,
     descending: bool,
     filter: String,
+    severity_filter: BTreeSet<ew_api::checks::Severity>,
+    waived_only: bool,
     scope: Option<String>,
     collapsed: BTreeSet<String>,
     marked: BTreeSet<String>,
@@ -341,6 +360,10 @@ pub struct Navigator {
     pub descending: bool,
     /// The filter text.
     pub filter: String,
+    /// Active severity filter pills for Messages (empty matches all severities).
+    pub severity_filter: BTreeSet<ew_api::checks::Severity>,
+    /// Whether only waived findings are shown in Messages.
+    pub waived_only: bool,
     /// The key of the one strip whose rows the table shows (`strip.edit` on a strip without a tag yet, by its ID,
     /// never by a filter built from its placeholder tag); cleared by a new filter and by leaving table
     /// mode.
@@ -374,6 +397,8 @@ impl Navigator {
             sort: SortBy::default_for(kind),
             descending: false,
             filter: String::new(),
+            severity_filter: BTreeSet::new(),
+            waived_only: false,
             scope: None,
             collapsed: BTreeSet::new(),
             marked: BTreeSet::new(),
@@ -423,12 +448,24 @@ impl Navigator {
             sort: self.sort.clone(),
             descending: self.descending,
             filter: self.filter.clone(),
+            severity_filter: self.severity_filter.clone(),
+            waived_only: self.waived_only,
             scope: self.scope.clone(),
             collapsed: self.collapsed.clone(),
             marked: self.marked.clone(),
             cursor: self.cursor.clone(),
             table_mode: self.table_mode.clone(),
         }
+    }
+
+    /// The parsed filter query for this navigator, including active Messages severity/state pills.
+    pub fn query(&self) -> Query {
+        let mut q = Query::parse_for(self.kind, &self.filter);
+        if self.kind == NavKind::Messages {
+            q.severities = self.severity_filter.clone();
+            q.waived_only = self.waived_only;
+        }
+        q
     }
 
     /// How many times the visible rows were built (tests: scrolling and repainting build none).
@@ -448,6 +485,8 @@ impl Navigator {
             sort: self.sort.clone(),
             descending: self.descending,
             filter: self.filter.clone(),
+            severity_filter: self.severity_filter.clone(),
+            waived_only: self.waived_only,
             scope: self.scope.clone(),
             collapsed: self.collapsed.clone(),
             table_mode: self.table_mode.is_some(),
@@ -457,7 +496,7 @@ impl Navigator {
         {
             return Arc::clone(rows);
         }
-        let query = Query::parse_for(self.kind, &self.filter);
+        let query = self.query();
         let rows = Arc::new(if self.table_mode.is_some() {
             // A scope whose strip is gone (deleted) scopes nothing.
             let scope = self

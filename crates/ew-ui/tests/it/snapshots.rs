@@ -481,9 +481,10 @@ fn node_rect(h: &Harness<'_, App>, name: &str) -> Option<egui::Rect> {
     })
 }
 
-/// The Messages pane's rectangle: from its header to the status bar, across its tree.
+/// The Messages pane's rectangle: from its toolbar to the status bar, across its tree and detail inspector.
 fn messages_pane(h: &Harness<'_, App>) -> egui::Rect {
     let list = node_rect(h, "Messages navigator").expect("the Messages tree");
+    let right = node_rect(h, "Message details").map_or(list.right(), |d| list.right().max(d.right()));
     let shell = h.state().shell();
     let top = shell
         .messages_counts()
@@ -502,7 +503,7 @@ fn messages_pane(h: &Harness<'_, App>) -> egui::Rect {
     let bottom = crate::messages::status_top(h) - 8.0;
     egui::Rect::from_min_max(
         egui::pos2(list.left(), top - 4.0),
-        egui::pos2(list.right(), bottom + 4.0),
+        egui::pos2(right, bottom + 4.0),
     )
 }
 

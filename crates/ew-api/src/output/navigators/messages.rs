@@ -355,6 +355,7 @@ fn finding_node(
         facets.push(("page".to_owned(), folio.to_lowercase()));
     }
     facets.push(("state".to_owned(), state.to_owned()));
+    facets.push(("severity".to_owned(), word.to_owned()));
     // A rule whose message already leads with its subject (EW-BUS-001, EW-CORE-033: "X: X has
     // no ...") shows the subject once; the findings themselves, the CSV and the reports are unchanged.
     let label = in_each(|tag| {

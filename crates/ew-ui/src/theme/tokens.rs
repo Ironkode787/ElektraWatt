@@ -212,6 +212,7 @@ pub(crate) mod ramp {
 
     pub const GRID_DOT: Rgba = Rgba::hex(0xB8BEC7);
     pub const SURROUND_DARK: Rgba = Rgba::hex(0x2E3238);
+    pub const TOAST_DARK: Rgba = Rgba::hex(0x31363E);
 
     // High contrast (doc 16a §4.7's starting values, moved only where the token test needs it).
     pub const HC_DARK_SECONDARY: Rgba = Rgba::hex(0xD7DBE0);
@@ -403,6 +404,9 @@ pub struct Tokens {
     /// `color.surface.sunken` is the chrome itself: `color.border.subtle`; the high-contrast themes keep the sunken
     /// fill and outline the pill with `color.border.default`.
     pub badge_on_chrome: Rgba,
+    pub toast_surface: Rgba,
+    pub toast_border: Rgba,
+    pub elevation_toast: Elevation,
 
     // Radii and borders (doc 16a §4.10).
     pub radius_none: f32,
@@ -535,6 +539,10 @@ pub const PAIRS: &[Pair] = &[
     pair("color.border.control", "color.surface.raised", PairKind::NonText),
     pair("color.focus", "color.surface.panel", PairKind::NonText),
     pair("color.warning.icon", "color.surface.panel", PairKind::NonText),
+    pair("color.text.primary", "color.toast.surface", PairKind::Text),
+    pair("color.text.secondary", "color.toast.surface", PairKind::Text),
+    pair("color.accent", "color.toast.surface", PairKind::Text),
+    pair("color.toast.border", "color.surface.panel", PairKind::NonText),
     pair("canvas.selection", "canvas.sheet", PairKind::Canvas),
     pair("canvas.hover", "canvas.sheet", PairKind::Canvas),
     pair("canvas.snap", "canvas.sheet", PairKind::Canvas),
@@ -632,6 +640,7 @@ impl Tokens {
             ("canvas.highlight.label", Colour(self.canvas_highlight_label)),
             ("elevation.1", Shadow(self.elevation_1)),
             ("elevation.2", Shadow(self.elevation_2)),
+            ("elevation.toast", Shadow(self.elevation_toast)),
             ("border.raised", Px(self.border_raised_width)),
             ("type.caption", Type(self.type_caption)),
             ("type.small", Type(self.type_small)),
@@ -706,6 +715,8 @@ impl Tokens {
             ("color.history.undone", Colour(self.history_undone)),
             ("color.card.strip", Colour(self.card_strip)),
             ("color.badge.on_chrome", Colour(self.badge_on_chrome)),
+            ("color.toast.surface", Colour(self.toast_surface)),
+            ("color.toast.border", Colour(self.toast_border)),
             ("radius.none", Px(self.radius_none)),
             ("radius.mark", Px(self.radius_mark)),
             ("radius.sm", Px(self.radius_sm)),
@@ -783,6 +794,9 @@ struct Palette {
     backdrop: Rgba,
     elevation_1: Elevation,
     elevation_2: Elevation,
+    elevation_toast: Elevation,
+    toast_surface: Rgba,
+    toast_border: Rgba,
     raised_border: f32,
 }
 
@@ -840,6 +854,14 @@ fn palette(theme: Theme) -> Palette {
                     layer(0, 2, 6, 0, INK.alpha(20)),
                 ],
             },
+            elevation_toast: Elevation {
+                layers: [
+                    layer(0, 4, 16, 1, INK.alpha(66)),
+                    layer(0, 1, 4, 0, INK.alpha(31)),
+                ],
+            },
+            toast_surface: SLATE_50,
+            toast_border: SLATE_400,
             raised_border: 0.0,
         },
         Theme::Dark => Palette {
@@ -887,6 +909,14 @@ fn palette(theme: Theme) -> Palette {
                     layer(0, 2, 6, 0, BLACK.alpha(77)),
                 ],
             },
+            elevation_toast: Elevation {
+                layers: [
+                    layer(0, 6, 20, 2, BLACK.alpha(178)),
+                    layer(0, 2, 6, 0, BLACK.alpha(102)),
+                ],
+            },
+            toast_surface: TOAST_DARK,
+            toast_border: SLATE_400,
             raised_border: 0.0,
         },
         Theme::HighContrastDark => Palette {
@@ -921,6 +951,9 @@ fn palette(theme: Theme) -> Palette {
             backdrop: BLACK.alpha(102),
             elevation_1: Elevation::NONE,
             elevation_2: Elevation::NONE,
+            elevation_toast: Elevation::NONE,
+            toast_surface: BLACK,
+            toast_border: WHITE,
             raised_border: 1.0,
         },
         Theme::HighContrastLight => Palette {
@@ -955,6 +988,9 @@ fn palette(theme: Theme) -> Palette {
             backdrop: SLATE_900.alpha(61),
             elevation_1: Elevation::NONE,
             elevation_2: Elevation::NONE,
+            elevation_toast: Elevation::NONE,
+            toast_surface: WHITE,
+            toast_border: BLACK,
             raised_border: 1.0,
         },
     }
@@ -1028,6 +1064,9 @@ pub fn tokens(theme: Theme, density: Density) -> Tokens {
         canvas_highlight_label: BLACK,
         elevation_1: p.elevation_1,
         elevation_2: p.elevation_2,
+        elevation_toast: p.elevation_toast,
+        toast_surface: p.toast_surface,
+        toast_border: p.toast_border,
         border_raised_width: p.raised_border,
         type_caption: TypeToken::regular(11.0, 14.0),
         type_small: TypeToken::regular(12.0, 16.0),

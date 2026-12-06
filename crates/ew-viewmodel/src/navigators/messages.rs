@@ -29,6 +29,8 @@ const RULE: usize = 1;
 const MESSAGE: usize = 2;
 /// The column of a finding row's subject, as printed.
 const SUBJECT: usize = 3;
+/// The column of a finding row's page and cell (`103-B2`).
+const PAGE_CELL: usize = 4;
 /// The column of a finding row's quick-fix label.
 const FIX: usize = 5;
 /// The column of a finding row's state (`open`, `waived`).
@@ -135,6 +137,33 @@ pub struct FindingDetail {
     /// The waiver's record ID while it is waived, what `check.unwaive` takes; the shell fills it from the online
     /// report ([`detail`] leaves it `None`).
     pub waiver: Option<String>,
+    /// The finding's subject as printed (e.g. `-3W1`).
+    pub subject: String,
+    /// The finding's page and cell (`103-B2`).
+    pub page_cell: String,
+    /// Whether the finding has a target or place to jump to (`Go to`).
+    pub has_open: bool,
+    /// The rule's guidance text ("How to resolve") in the UI language.
+    pub hint: Option<String>,
+    /// Whether the finding is pending on the editing page.
+    pub pending: bool,
+}
+
+/// The detail block of a rule group row: rule ID, title, severity, finding count, optional Fix all offer, and hint.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RuleDetail {
+    /// The rule ID (or `release` for release housekeeping notes).
+    pub rule: String,
+    /// The rule's title in the UI language.
+    pub title: String,
+    /// The severity word (`error`, `warning`, `info`).
+    pub severity: String,
+    /// The number of findings in this rule group.
+    pub count: usize,
+    /// The `Fix all` offer `(group_key, count)` when all findings of this rule share one quick-fix command.
+    pub fix_all: Option<(String, usize)>,
+    /// The rule's guidance text ("How to resolve") in the UI language.
+    pub hint: Option<String>,
 }
 
 impl FindingDetail {
@@ -389,7 +418,10 @@ pub fn with_release_notes(mut table: NavTable, notes: &[String]) -> NavTable {
             text.clone(),
             vec!["warning".to_owned()],
             cells,
-            vec![("state".to_owned(), "open".to_owned())],
+            vec![
+                ("state".to_owned(), "open".to_owned()),
+                ("severity".to_owned(), "warning".to_owned()),
+            ],
         );
         table.nodes.push(ranked(row, at));
     }
@@ -425,6 +457,11 @@ pub fn detail(node: &NavNode) -> Option<FindingDetail> {
         .unwrap_or_default();
     let cell = |i: usize| node.cells.get(i).cloned().unwrap_or_default();
     let fix = cell(FIX);
+    let lang = crate::strings::rule_language();
+    let hint = ew_api::checks::messages::hint(&rule, lang);
+    let has_open = node.open.is_some()
+        || !node.records.is_empty()
+        || rule == ew_api::checks::rules::page::TEXT_BELOW_MINIMUM.id;
     Some(FindingDetail {
         title,
         kind: facet(node, "kind").unwrap_or_default().to_owned(),
@@ -434,6 +471,11 @@ pub fn detail(node: &NavNode) -> Option<FindingDetail> {
         fingerprint: fingerprint_of(&node.key).unwrap_or_default().to_owned(),
         waived: cell(STATE) == "waived",
         waiver: None,
+        subject: cell(SUBJECT),
+        page_cell: cell(PAGE_CELL),
+        has_open,
+        hint,
+        pending: false,
         rule,
     })
 }

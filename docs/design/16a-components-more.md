@@ -228,19 +228,9 @@ accessible name of every finding row carries the severity word. A **pending** fi
 title in `color.text.tertiary` and carries a "Pending" status badge in the neutral style (`color.surface.sunken`,
 `color.text.secondary`), as in the badge list. Enter and the double click jump to the object.
 
-**The Messages header** (under the panel header): the scheme in `type.small` `color.text.secondary`, then one count
-badge per severity (§6.16, the severity icon at 12 px, the number, the semantic subtle fill and text), then "waived n"
-and "pending n" in `color.text.tertiary`; the polite live value is the sentence ("<scheme> · E 1 · W 2 · I
-0 · waived 0 · pending 1"). **The detail block** of the cursor's finding, under a 1-px `color.border.subtle` line: the
-rule ID and title in `type.body.strong`; the kind and severity in `type.small` `color.text.secondary`; the message in
-`type.body`; "Quick fix: <label>" in `type.small` with **Fix…** as a Secondary button (disabled on a read-only project,
-with the reason as tooltip, §6.1); **Rule page** as a link in `color.accent`. The quick-fix card is §6.23's inline
-card. A finding row's Fix status badge is a button too: a click opens the same card for that row. A Properties
-finding chip opens Messages filtered to the record at its first row; with several records selected it opens Messages
-without a filter. The filter is the words the
-findings name the record by: a page's folio facet, a tube's name (its tag, else its two ends) and an unnumbered wire's
-ends, else the title. The pane has no footer (the owner, 2026-11-12); About keeps the disclaimer's one line
-(NFR-COMP-04).
+**The Messages toolbar** (one `size.panel_header` row under the dock tab bar): on the left, the scheme in `type.small` `color.text.secondary` (or the `Drafting | Migration report` segmented toggle when the project holds an import), a 1-px divider, then interactive severity filter pills (§6.16, `Errors`, `Warnings`, `Infos`) that isolate or combine severities on click, an interactive `Waived` filter pill when waived findings exist, an `All` reset button while filtered, and a `Pending` pill whose tooltip carries the pending explanation; the polite live value remains the sentence ("<scheme> · E 1 · W 2 · I 0 · waived 0 · pending 1"). On the right, an inline filter field, a `Flat | Tree` view toggle, and `Check project`.
+
+**The side-by-side split and inspector** (when the pane is at least 680 px wide; stacked vertically below that): on the left (`~60–62%`), the virtualised finding tree/list with a 2-px `color.accent` selection bar, clickable `Fix` pills with quick-fix tooltips, and muted location tags at the far right; separated by a draggable vertical splitter from the right **Message details** inspector (`color.surface.sunken`, `38%` clamped to `340–560 px`, own vertical scroll). The inspector shows the severity pill, rule kind, `Pending`/`Waived` badge, and `Rule page` link; the wrapped rule title and full message; an affected **Target** bar (`surface.panel`) with **Go to**; a **Fix options** card (`surface.panel`) containing the staged quick-fix inline preview card (§6.23) or **Apply quick fix…** (`Primary`), **Fix all like this…**, and guided offers; **How to resolve** rule guidance; and the **Waive…** / **Unwaive** footer. A finding row's Fix status badge opens the same quick-fix preview inside the inspector. A Properties finding chip opens Messages filtered to the record at its first row; with several records selected it opens Messages without a filter. The filter is the words the findings name the record by: a page's folio facet, a tube's name (its tag, else its two ends) and an unnumbered wire's ends, else the title. The pane has no disclaimer footer; About keeps the disclaimer's one line (NFR-COMP-04).
 
 **History rows** (the History panel; newest first): `size.row` list rows: a 16-px state
 icon column (the current entry `arrow-right` in `color.accent`, an undone entry `arrow-back-up` in
@@ -276,7 +266,7 @@ states, density and the keyboard and accessibility it keeps.
 | Table mode grid (`nav_table.rs`) | Data grid §6.21 (header, frozen key column, cursor, editor) on §6.7 | `size.table_header`, `size.table_column`, `size.row`, `color.surface.sunken`, `color.table.frozen_edge`, `color.table.cursor`, `color.table.cursor_idle`, `color.accent.subtle`, `color.state.hover` | Rest, hover, marked, cursor row, cursor cell (focused and idle), editing, read-only, error | Row height | §6.21: a `Table` with `Cell` and `Splitter` nodes, sort buttons, the cell cursor's keys |
 | Table toggle, Columns menu, pattern fill card, table card | Icon button §6.3; menu §6.13; card §6.9 and §6.23 | `size.control.inline`, `color.surface.raised`, `elevation.1` | Toggle Selected; menu items checked or disabled with reason; card stale or failed | Menu rows `size.row` | Named toggle, check boxes, "Move <column> left/right"; the pattern field's Enter and Escape |
 | Messages tree rows and severity icons (`navigator.rs`, `messages.rs`) | Tree row §6.6 with the finding-row anatomy §6.24 | `size.severity_icon`, `color.error`, the warning icon colour, `color.accent`, `color.text.tertiary` | Rest, hover, selected, focused, pending | Row height | `Tree` and `TreeItem` with level, position, expanded; severity word in the name; F8, Enter, `navigator.jump` |
-| Messages header counts, detail block, footer | Count badges §6.16; text styles §4.8; Secondary button and link §6.2 | `color.*.subtle` fills, `type.small`, `type.body.strong`, `type.caption` | Fix… disabled with reason on a read-only project | None | Header a polite live region; buttons named by their text |
+| Messages toolbar, filter pills, and right inspector | Count badges §6.16; text styles §4.8; Primary/Secondary buttons and links §6.2 | `color.*.subtle` fills, `color.surface.sunken`, `type.small`, `type.body.strong`, `type.caption` | Filter pills toggled, dimmed when excluded; Fix… disabled with reason on a read-only project | None | Toolbar a polite live region; toggled filter pills; splitter and inspector Group named by their text |
 | Messages in table mode (not built) | Data grid §6.21; the severity cell draws icon and word in SemiBold in the severity colour (the mockup's Severity column) | as the grid, plus `size.severity_icon` | as the grid | Row height | as the grid |
 | Messages quick-fix card | Inline card §6.23 | as §6.9 | Stale, failed | None | Live summary; Apply, Cancel |
 | Preview tab (`preview.rs`) | Preview tab §6.23 | `size.preview_list`, `size.row`, `type.body.strong`, status badges | Card open, stale, failed, empty | List row height | `Group` "Preview"; polite header; Apply, Cancel |
@@ -287,7 +277,7 @@ states, density and the keyboard and accessibility it keeps.
 | Chip line "Not on this page" (`navigator.rs`) | Jump chip §6.24 | `radius.pill`, `color.border.default`, `color.accent` | Rest, hover, focused | None | Buttons "Go to page <folio>, <cell>" |
 | Highlights and their name chips | §4.6, §7.4, §7.5 (complete) | `canvas.highlight.1` to `.4`, `canvas.highlight.label` | — | None | View state only; no node |
 | Jobs pane (`jobs.rs`) | Table rows §6.7; progress §6.19; outcome badges; empty state §6.17 | `color.accent` (progress line), status badges | Running, done, cancelled, failed | Row height | `Group` "Jobs"; a running entry a `ProgressIndicator`; Cancel, Open |
-| Toasts and the notifications log (`notifications.rs`) | §6.10 (complete; it moves the stack to the canvas's top right) | `elevation.2`, `radius.lg` | Action valid or not | None | Polite live; 8 s on the window's clock; the log never takes the focus |
+| Toasts and the notifications log (`notifications.rs`) | §6.10 (complete; it moves the stack to the canvas's top right) | `color.toast.surface`, `color.toast.border`, `elevation.toast`, `radius.lg` | Action valid or not | None | Polite live; 8 s on the window's clock; the log never takes the focus |
 | Recovery dialog and the read-only banner | §6.12, §6.11 (complete) | `elevation.2`, the warning subtle fill | — | None | Escape cancels; Enter the Primary |
 
 **Proposed follow-ups** (behaviour the design language suggests; none is built):

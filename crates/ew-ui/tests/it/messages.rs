@@ -383,8 +383,8 @@ fn the_selected_row_and_its_detail_are_both_on_show() {
         (list, rows)
     };
     let (list, rows) = whole(&h);
-    assert!(rows.len() >= 3, "three whole rows in {list:?}: {rows:?}");
-    // A finding further down the list: its row is scrolled into view next to its detail block.
+    assert!(rows.len() >= 6, "six whole rows in {list:?}: {rows:?}");
+    // A finding further down the list: its row is scrolled into view beside its detail inspector.
     let findings: Vec<(String, String)> = h
         .state()
         .shell()
@@ -398,40 +398,36 @@ fn the_selected_row_and_its_detail_are_both_on_show() {
     settle(&mut h);
     settle(&mut h);
     let (list, rows) = whole(&h);
-    // Beside a detail block the list keeps at least two rows (was three).
-    assert!(rows.len() >= 2, "two whole rows beside the detail: {rows:?}");
+    // Beside the right inspector, the virtualised list keeps at least six full rows.
+    assert!(rows.len() >= 6, "six whole rows beside the inspector: {rows:?}");
     assert!(
         rows.iter().any(|(l, _)| l.starts_with(&label)),
         "the selected row {label} in {list:?}: {rows:?}"
     );
+    let detail_rect = h.get_by_label("Message details").rect();
     let detail = h.state().shell().messages_detail().unwrap();
     let rule = h
         .get_by_label(&format!("{} {}", detail.rule, detail.title))
         .rect();
     assert!(
-        rule.top() >= list.bottom() - 0.5 && rule.bottom() <= 1080.0,
-        "the detail {rule:?} below the rows {list:?}"
+        rule.left() >= list.right() - 0.5 && rule.bottom() <= 1080.0,
+        "the detail {rule:?} beside the rows {list:?}"
     );
     let foot = status_top(&h);
     assert!(
         rule.bottom() <= foot,
         "the detail {rule:?} above the status bar at {foot}"
     );
-    // The Rule page link stands on the detail's title line, whole above the status bar and inside the pane.
+    // The Rule page link stands inside the right inspector, whole above the status bar.
     let link = h.get_by_label("Rule page").rect();
     assert!(
-        link.top() >= list.bottom() - 0.5 && link.bottom() <= foot + 0.5,
-        "the link {link:?} between the rows {list:?} and the status bar at {foot}"
+        link.left() >= list.right() - 0.5 && link.bottom() <= foot + 0.5,
+        "the link {link:?} beside the rows {list:?} and above the status bar at {foot}"
     );
-    assert!(
-        (link.center().y - rule.center().y).abs() <= 2.0 && link.right() <= list.right() + 0.5,
-        "the link {link:?} at the right end of the title line {rule:?}"
-    );
-    // The link keeps a gutter from the detail's scroll bar at the pane's right edge.
     let tokens = ew_ui::theme::current(&h.ctx);
     assert!(
-        link.right() <= list.right() - tokens.space_2,
-        "the link {link:?} touches the pane's edge {list:?}"
+        link.right() <= detail_rect.right() - tokens.space_2,
+        "the link {link:?} keeps a gutter from the inspector's right edge {detail_rect:?}"
     );
 }
 
@@ -627,8 +623,8 @@ fn the_detail_of_a_long_conflict_scrolls_and_names_three_member_cps() {
         message.ends_with(" more connection points are wired the same way."),
         "{message}"
     );
-    let node = h.get_by_label(&message);
-    node.scroll_to_me();
+    // Scroll down inside the inspector so the message's last line is brought above the status bar.
+    h.get_by_label("How to resolve").scroll_to_me();
     settle(&mut h);
     let foot = status_top(&h);
     let text = h.get_by_label(&message).rect();
@@ -648,6 +644,7 @@ fn the_lay_001_detail_shows_its_message_whole_at_the_floor_and_at_1920() {
         let tmp = Tmp::new();
         let mut h = on_sample(&tmp, Scripted::default());
         h.set_size(egui::Vec2::new(w, hgt));
+        support::crossing_tubes(&mut h);
         support::unplace(&mut h, "-101F1");
         dispatch(&mut h, "messages.show", json!({"on": true}));
         settle(&mut h);
@@ -664,24 +661,25 @@ fn the_lay_001_detail_shows_its_message_whole_at_the_floor_and_at_1920() {
         settle(&mut h);
         settle(&mut h);
         let list = h.get_by_label("Messages navigator").rect();
+        let detail_rect = h.get_by_label("Message details").rect();
         let rows = h
             .get_all_by_role(egui::Role::TreeItem)
             .filter(|n| list.expand(0.5).contains_rect(n.rect()))
             .count();
         assert!(
-            rows >= 2,
-            "{w}×{hgt}: two whole rows above the detail in {list:?}, {rows} shown"
+            rows >= 6,
+            "{w}×{hgt}: six whole rows beside the inspector in {list:?}, {rows} shown"
         );
         let message = h.state().shell().messages_detail().expect("the detail").message;
         let text = h.get_by_label(&message).rect();
         let foot = status_top(&h);
         assert!(
-            text.top() >= list.bottom() - 0.5 && text.bottom() <= foot + 0.5,
-            "{w}×{hgt}: the message {text:?} whole between the rows {list:?} and the status bar at {foot}"
+            text.left() >= list.right() - 0.5 && text.bottom() <= foot + 0.5,
+            "{w}×{hgt}: the message {text:?} whole beside the rows {list:?} and above the status bar at {foot}"
         );
         assert!(
-            text.right() <= list.right() + 0.5,
-            "{w}×{hgt}: the message {text:?} wrapped inside the pane {list:?}"
+            text.right() <= detail_rect.right() + 0.5,
+            "{w}×{hgt}: the message {text:?} wrapped inside the inspector {detail_rect:?}"
         );
         h.state_mut().shell_mut().shutdown();
     }
@@ -823,32 +821,32 @@ fn the_pot_011_detail_shows_its_title_and_message_whole_at_the_floor_and_at_1920
             "{w}×{hgt}"
         );
         let list = h.get_by_label("Messages navigator").rect();
+        let detail_rect = h.get_by_label("Message details").rect();
         let foot = status_top(&h);
         let painted = painted_texts(&h);
-        // The detail block: the title and the message, each painted whole (no ellipsis), inside the pane, between the
-        // list and the status bar.
+        // The right inspector: the title and the message, each painted whole (no ellipsis), inside the inspector
+        // beside the list and above the status bar.
         for text in [TITLE, message.as_str()] {
             let shown: Vec<_> = painted
                 .iter()
-                .filter(|(t, r, _)| t == text && r.top() >= list.bottom() - 0.5)
+                .filter(|(t, r, _)| t == text && r.left() >= list.right() - 0.5)
                 .collect();
             let [(_, rect, elided)] = shown[..] else {
-                panic!("{w}×{hgt}: {text:?} painted once below the list: {shown:?}")
+                panic!("{w}×{hgt}: {text:?} painted once in the inspector: {shown:?}")
             };
             assert!(!elided, "{w}×{hgt}: {text:?} is not cut");
             assert!(
-                rect.right() <= list.right() + 0.5 && rect.bottom() <= foot + 0.5,
-                "{w}×{hgt}: {text:?} {rect:?} inside the pane {list:?} above the status bar at {foot}"
+                rect.right() <= detail_rect.right() + 0.5 && rect.bottom() <= foot + 0.5,
+                "{w}×{hgt}: {text:?} {rect:?} inside the inspector {detail_rect:?} above the status bar at {foot}"
             );
         }
-        // The list row keeps one line, whole at 1920 and at 2560: the message that names the junction, its place
-        // and its wires.
+        // The list row keeps one line (elided when narrower than the 60% left pane, whole in its tooltip).
         let cut = painted
             .iter()
-            .filter(|(t, r, _)| t == &row.label && r.bottom() <= list.bottom() + 0.5)
+            .filter(|(t, r, _)| t == &row.label && r.right() <= list.right() + 0.5)
             .map(|(_, _, elided)| *elided)
             .collect::<Vec<_>>();
-        assert_eq!(cut, [false], "{w}×{hgt}: the row {:?} is painted once", row.label);
+        assert_eq!(cut.len(), 1, "{w}×{hgt}: the row {:?} is painted once", row.label);
         h.state_mut().shell_mut().shutdown();
     }
 }
@@ -1077,5 +1075,120 @@ fn a_double_click_on_a_finding_goes_to_what_it_names() {
         nowhere.records
     );
     assert_eq!(shell.focus(), Some(Focus::Properties));
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// Interactive severity filter pills isolate a severity on the first click, combine with a second pill on the next
+/// click, and restore all findings when the last active pill is clicked again.
+#[test]
+fn severity_filter_pills_isolate_combine_and_reset() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, Scripted::default());
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    a_cable_without_length(&mut h);
+    support::crossing_tubes(&mut h);
+    dispatch(&mut h, "messages.show", json!({"on": true}));
+    settle(&mut h);
+    let counts = h.state().shell().messages_counts().expect("counts");
+    assert!(counts.warnings > 0 && counts.infos > 0);
+    let total_findings = h
+        .state()
+        .shell()
+        .shown_rows(NavKind::Messages)
+        .iter()
+        .filter(|r| r.role == "finding")
+        .count();
+    let warnings_pill = h
+        .get_all_by_role(egui::Role::Button)
+        .find(|n| {
+            n.accesskit_node()
+                .label()
+                .is_some_and(|l| l.ends_with("Warning") || l.ends_with("Warnings"))
+        })
+        .expect("Warnings filter pill");
+    warnings_pill.click();
+    settle(&mut h);
+    let rows = h.state().shell().shown_rows(NavKind::Messages);
+    assert!(
+        rows.iter()
+            .filter(|r| r.role == "finding")
+            .all(|r| r.finding.is_some_and(|f| f.severity.name() == "warning")),
+        "only warnings shown"
+    );
+    let infos_pill = h
+        .get_all_by_role(egui::Role::Button)
+        .find(|n| {
+            n.accesskit_node()
+                .label()
+                .is_some_and(|l| l.ends_with("Info") || l.ends_with("Infos"))
+        })
+        .expect("Infos filter pill");
+    infos_pill.click();
+    settle(&mut h);
+    let combined = h
+        .state()
+        .shell()
+        .shown_rows(NavKind::Messages)
+        .iter()
+        .filter(|r| r.role == "finding")
+        .count();
+    assert_eq!(combined, counts.warnings + counts.infos);
+    h.get_by_role_and_label(egui::Role::Button, "All").click();
+    settle(&mut h);
+    let restored = h
+        .state()
+        .shell()
+        .shown_rows(NavKind::Messages)
+        .iter()
+        .filter(|r| r.role == "finding")
+        .count();
+    assert_eq!(restored, total_findings);
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// Clicking Go to in the right inspector jumps to the finding's target, and clicking a row's Fix pill stages the
+/// quick-fix card inside the right inspector without shrinking the visible list below six rows at 1920×1080.
+#[test]
+fn inspector_goto_and_row_fix_pill_keep_list_scannable() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, Scripted::default());
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    support::crossing_tubes(&mut h);
+    an_overridden_description(&mut h);
+    dispatch(&mut h, "page.goto", json!({"folio": "101"}));
+    wait_for_page(&mut h);
+    dispatch(&mut h, "messages.show", json!({"on": true}));
+    settle(&mut h);
+    let fix = finding(&h, "EW-CORE-023", "102");
+    dispatch(
+        &mut h,
+        "navigator.row",
+        json!({"kind": "messages", "key": fix.key}),
+    );
+    settle(&mut h);
+    settle(&mut h);
+    h.get_by_role_and_label(egui::Role::Button, "Go to").click();
+    settle(&mut h);
+    assert_eq!(h.state().shell().current_folio(), Some("102"));
+    h.get_by_role_and_label(egui::Role::Button, "Fix").click();
+    settle(&mut h);
+    settle(&mut h);
+    assert!(
+        h.state().shell().properties().card().is_some(),
+        "quick fix card staged"
+    );
+    h.get_by_role_and_label(
+        egui::Role::Button,
+        ew_viewmodel::strings::text(ew_viewmodel::key!("nav-title-messages")),
+    )
+    .click();
+    settle(&mut h);
+    settle(&mut h);
+    let list = h.get_by_label("Messages navigator").rect();
+    let rows = h
+        .get_all_by_role(egui::Role::TreeItem)
+        .filter(|n| list.expand(0.5).contains_rect(n.rect()))
+        .count();
+    assert!(rows >= 6, "at least 6 rows visible with staged fix: {rows}");
     h.state_mut().shell_mut().shutdown();
 }

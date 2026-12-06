@@ -161,6 +161,10 @@ pub struct ShownRow {
     pub station: Option<String>,
     /// The meta column's text (doc 16a §6.6): a PLC module's slot and addresses ("slot 1 · I0.0–I0.7").
     pub meta: Option<String>,
+    /// The location tag of a Messages finding row (`page_cell`, e.g. `103-B2`).
+    pub location: Option<String>,
+    /// The quick-fix label of a Messages finding row (`fix` cell), shown in the Fix pill tooltip.
+    pub fix_tip: Option<String>,
 }
 
 /// How a finding row is painted (doc 16a §6.24, FR-UI-025): the severity's icon and colour, muted and outlined when pending.
@@ -548,6 +552,8 @@ impl ShellModel {
                             finding: None,
                             station: None,
                             meta: None,
+                            location: None,
+                            fix_tip: None,
                         }
                     })
                     .collect()
@@ -682,6 +688,15 @@ impl ShellModel {
                         }
                         .then(|| node.records.first().map(ToString::to_string))
                         .flatten();
+                        let (location, fix_tip) =
+                            if k == NavKind::Messages && node.role == ew_api::output::NavRole::Finding {
+                                (
+                                    node.cells.get(4).filter(|s| !s.is_empty()).cloned(),
+                                    node.cells.get(5).filter(|s| !s.is_empty()).cloned(),
+                                )
+                            } else {
+                                (None, None)
+                            };
                         ShownRow {
                             key: node.key.clone(),
                             parent: node.parent.map(|p| t.nodes[p as usize].key.clone()),
@@ -707,6 +722,8 @@ impl ShellModel {
                             finding,
                             station,
                             meta: node.meta.clone(),
+                            location,
+                            fix_tip,
                         }
                     })
                     .collect()

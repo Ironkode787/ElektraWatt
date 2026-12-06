@@ -138,6 +138,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `rework.export` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_rework_export` `crates/ew-viewmodel/src/shell/rework.rs` | `action-rework-export`, `rework-export` |
 | `notifications.show` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_notifications_show` `crates/ew-viewmodel/src/shell/jobs.rs` | `action-notifications-show` |
 | `messages.migration` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_messages_migration` `crates/ew-viewmodel/src/shell/messages.rs` | `action-messages-migration` |
+| `messages.filter` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_messages_filter` `crates/ew-viewmodel/src/shell/messages.rs` | `action-messages-filter`, `messages-filter-all`, `messages-filter-clear`, `messages-filter-errors-tip`, `messages-filter-hint`, `messages-filter-infos-tip`, `messages-filter-waived-tip`, `messages-filter-warnings-tip` |
 | `messages.show` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_messages_show` `crates/ew-viewmodel/src/shell/messages.rs` | `action-messages-show` |
 | `messages.next` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_messages_walk` `crates/ew-viewmodel/src/shell/messages.rs` | `action-messages-next` |
 | `messages.previous` | `crates/ew-viewmodel/src/actions/table/view.rs` | `act_messages_walk` `crates/ew-viewmodel/src/shell/messages.rs` | `action-messages-previous` |

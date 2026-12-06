@@ -2,23 +2,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The message panel's own parts of the navigator pane (restyled to
-//! doc 16a §6.24): the header with the scheme and one count badge per severity, the quick-fix card, the detail block
-//! of the cursor's finding with its Fix button and rule page link, and the severity icon and word of the
-//! finding rows (FR-UI-025: an icon, a colour and the word).
+//! doc 16a §6.24): the compact single-row toolbar with scheme/migration toggle, interactive severity and state filter
+//! pills, inline filter, view toggle and check button; the side-by-side right inspector with target jump bar, quick-fix
+//! options, rule guidance and waiver footer; and the severity icon and word of the finding rows (FR-UI-025).
 //!
 //! **Icons.** Error `circle-x` in `color.error`, warning `alert-triangle` in `color.warning.icon`, info `info-circle`
 //! in `color.accent` (doc 16a §6.24), at `size.severity_icon`: three distinct shapes. A pending row draws its icon,
 //! word and title in `color.text.tertiary` and carries the "Pending" status badge, so no state rests on colour alone.
 //!
-//! **Accessibility.** The header is one `Label` node named by the as-built sentence (`<scheme> · E 1 · W 2 · I 0 ·
-//! waived 0 · pending 1`), a polite live region; the badges it paints are not separate nodes.
+//! **Accessibility.** The toolbar carries one `Label` node named by the as-built sentence (`<scheme> · E 1 · W 2 · I 0 ·
+//! waived 0 · pending 1`), a polite live region; each interactive filter pill is a toggled `Button`; the inspector is a
+//! `Group` named "Message details".
 
 use crate::components::{self, Badge, Kind};
 use crate::icons::{self, IconId};
 use crate::theme::{self, Rgba, Tokens};
 use egui::{Color32, RichText, Sense, Ui, Vec2};
+use ew_viewmodel::ew_api::checks::Severity as ApiSeverity;
 use ew_viewmodel::key;
-use ew_viewmodel::navigators::NavKind;
+use ew_viewmodel::navigators::{NavKind, NavView};
 use ew_viewmodel::properties::CardOrigin;
 use ew_viewmodel::shell::{FindingLook, ShellModel};
 use ew_viewmodel::strings;
@@ -165,30 +167,76 @@ pub(crate) fn finding_badge(word: &str) -> Option<Badge> {
     }
 }
 
-/// One count badge of the header (doc 16a §6.24, §6.16): `radius.pill`, the severity's subtle fill, its icon at 12 px
-/// and the number in `type.caption` in its text colour. Paints no node.
-fn count_badge(ui: &mut Ui, t: &Tokens, severity: Severity, count: usize) {
-    let (fill, text) = severity.count_colours(t);
+/// An interactive severity filter pill in the Messages toolbar: at rest (when no severity filter is active) it shows
+/// its subtle semantic fill; when active in the filter set it shows a 1-px semantic stroke and SemiBold count; when
+/// other severities are active it dims to `surface.panel` with `border.subtle` and `text.tertiary`.
+fn filter_severity_pill(
+    ui: &mut Ui,
+    t: &Tokens,
+    shell: &ShellModel,
+    (ui_sev, api_sev, count, tip_key): (Severity, ApiSeverity, usize, strings::Key<'_>),
+    events: &mut Vec<Event>,
+) {
+    let sevs = shell.messages_severity_filter();
+    let any_sev_active = !sevs.is_empty();
+    let active = sevs.contains(&api_sev);
+    let (subtle_fill, sem_text) = ui_sev.count_colours(t);
+    let dimmed = any_sev_active && !active;
+    let fill = if dimmed { t.surface_panel } else { subtle_fill };
+    let text_col = if dimmed { t.text_tertiary } else { sem_text };
+    let icon_col = if dimmed {
+        t.text_tertiary
+    } else {
+        ui_sev.icon_colour(t)
+    };
+    let font = theme::font(&theme::TypeToken {
+        semibold: active,
+        ..t.type_caption
+    });
     let galley = ui
         .painter()
-        .layout_no_wrap(count.to_string(), theme::font(&t.type_caption), text.color32());
+        .layout_no_wrap(count.to_string(), font, text_col.color32());
     let icon = t.type_caption.size + t.space_1;
     let size = Vec2::new(
         t.space_2 + icon + t.space_1 + galley.size().x + t.space_2,
         t.size_badge,
     );
-    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let pill_name = count_words(ui_sev, count);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &pill_name));
+    ui.ctx().accesskit_node_builder(response.id, |n| {
+        n.set_toggled(egui::accesskit::Toggled::from(active));
+    });
     let painter = ui.painter();
     painter.rect_filled(rect, theme::radius(t.radius_pill), fill.color32());
+    if active {
+        painter.rect_stroke(
+            rect,
+            theme::radius(t.radius_pill),
+            theme::stroke(t.border_width, sem_text),
+            egui::StrokeKind::Inside,
+        );
+    } else if dimmed {
+        painter.rect_stroke(
+            rect,
+            theme::radius(t.radius_pill),
+            theme::stroke(t.border_width, t.border_subtle),
+            egui::StrokeKind::Inside,
+        );
+    }
+    crate::command_bar::state_overlay(ui, t, &response, true, t.radius_pill);
+    if response.has_focus() {
+        components::focus_ring(ui, &response, t.radius_pill);
+    }
     let icon_rect = egui::Rect::from_center_size(
         egui::pos2(rect.left() + t.space_2 + icon / 2.0, rect.center().y),
         Vec2::splat(icon),
     );
     icons::paint(
         painter,
-        severity.icon(),
+        ui_sev.icon(),
         icon_rect,
-        severity.icon_colour(t).color32(),
+        icon_col.color32(),
         t.icon_stroke,
     );
     painter.galley(
@@ -197,8 +245,378 @@ fn count_badge(ui: &mut Ui, t: &Tokens, severity: Severity, count: usize) {
             rect.center().y - galley.size().y / 2.0,
         ),
         galley,
-        text.color32(),
+        text_col.color32(),
     );
+    let response = response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .tip(strings::text(tip_key));
+    if response.clicked() {
+        events.push(Event::Action(
+            "messages.filter",
+            json!({ "severity": api_sev.name() }),
+        ));
+    }
+}
+
+/// An interactive or informational state pill (`Waived n` or `Pending n`) in the Messages toolbar.
+fn state_pill(
+    ui: &mut Ui,
+    t: &Tokens,
+    icon: IconId,
+    label: &str,
+    active: bool,
+    interactive: bool,
+    tip: &str,
+) -> egui::Response {
+    let fill = if active { t.accent_subtle } else { t.surface_sunken };
+    let text_col = if active {
+        t.accent
+    } else if interactive {
+        t.text_secondary
+    } else {
+        t.text_tertiary
+    };
+    let font = theme::font(&theme::TypeToken {
+        semibold: active,
+        ..t.type_caption
+    });
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font, text_col.color32());
+    let icon_size = t.type_caption.size + t.space_1;
+    let size = Vec2::new(
+        t.space_2 + icon_size + t.space_1 + galley.size().x + t.space_2,
+        t.size_badge,
+    );
+    let sense = if interactive {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(size, sense);
+    let name = label.to_owned();
+    response.widget_info(|| {
+        if interactive {
+            egui::WidgetInfo::labeled(egui::Role::Button, true, &name)
+        } else {
+            egui::WidgetInfo::labeled(egui::Role::Label, true, &name)
+        }
+    });
+    if interactive {
+        ui.ctx().accesskit_node_builder(response.id, |n| {
+            n.set_toggled(egui::accesskit::Toggled::from(active));
+        });
+    }
+    let painter = ui.painter();
+    painter.rect_filled(rect, theme::radius(t.radius_pill), fill.color32());
+    let stroke_col = if active { t.accent } else { t.border_subtle };
+    painter.rect_stroke(
+        rect,
+        theme::radius(t.radius_pill),
+        theme::stroke(t.border_width, stroke_col),
+        egui::StrokeKind::Inside,
+    );
+    if interactive {
+        crate::command_bar::state_overlay(ui, t, &response, true, t.radius_pill);
+        if response.has_focus() {
+            components::focus_ring(ui, &response, t.radius_pill);
+        }
+    }
+    let icon_rect = egui::Rect::from_center_size(
+        egui::pos2(rect.left() + t.space_2 + icon_size / 2.0, rect.center().y),
+        Vec2::splat(icon_size),
+    );
+    icons::paint(painter, icon, icon_rect, text_col.color32(), t.icon_stroke);
+    painter.galley(
+        egui::pos2(
+            icon_rect.right() + t.space_1,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        text_col.color32(),
+    );
+    let response = if interactive {
+        response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        response
+    };
+    response.tip(tip)
+}
+
+/// The single-row Messages toolbar (`size.panel_header` = 32 px): scheme or migration toggle, interactive severity and
+/// waived filter pills, pending tooltip pill, and right-aligned filter field, Flat|Tree toggle and Check project button.
+/// Preserves the `Live::Polite` `Label` node named by `key!("messages-header")`.
+pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, filter: &mut String, events: &mut Vec<Event>) {
+    let t = theme::current(ui.ctx());
+    let (toolbar_rect, _) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width().max(1.0), t.size_panel_header),
+        Sense::hover(),
+    );
+    ui.painter().line_segment(
+        [
+            egui::pos2(toolbar_rect.left(), toolbar_rect.bottom() - t.border_width * 0.5),
+            egui::pos2(toolbar_rect.right(), toolbar_rect.bottom() - t.border_width * 0.5),
+        ],
+        theme::stroke(t.border_width, t.border_subtle),
+    );
+    let counts = shell.messages_counts();
+    if let Some(c) = counts {
+        let scheme = shell.messages_scheme().unwrap_or_default();
+        let line = strings::format(
+            key!("messages-header"),
+            &[
+                scheme,
+                &c.errors.to_string(),
+                &c.warnings.to_string(),
+                &c.infos.to_string(),
+                &c.waived.to_string(),
+                &c.pending.to_string(),
+            ],
+        );
+        // Registered before the interactive pills so hover/clicks on pills are never shadowed.
+        let id = ui.scope_id().with("messages-header");
+        let node = ui.interact(toolbar_rect, id, Sense::hover());
+        let name = line.clone();
+        node.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &name));
+        ui.ctx().accesskit_node_builder(id, |n| {
+            n.set_live(egui::accesskit::Live::Polite);
+            n.set_value(line);
+        });
+    }
+    let inner = toolbar_rect.shrink2(Vec2::new(t.space_4, 0.0));
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .max_rect(inner)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        |ui| {
+            ui.set_min_size(inner.size());
+            ui.spacing_mut().item_spacing.x = t.space_2;
+            let scheme = shell.messages_scheme().unwrap_or_default();
+            if shell.messages_offers_migration() {
+                let migration = shell.messages_shows_migration();
+                let choices = [
+                    (
+                        shell.messages_project_scheme().unwrap_or_default(),
+                        !migration,
+                        false,
+                    ),
+                    (strings::text(key!("messages-scheme-migration")), migration, true),
+                ];
+                for (label, chosen, on) in choices {
+                    let text = RichText::new(label).font(theme::font(&t.type_small));
+                    if ui.selectable_label(chosen, text).clicked() && !chosen {
+                        events.push(Event::Action("messages.migration", json!({ "on": on })));
+                    }
+                }
+            } else {
+                let galley = ui.painter().layout_no_wrap(
+                    scheme.to_owned(),
+                    theme::font(&t.type_small),
+                    t.text_secondary.color32(),
+                );
+                let (rect, _) = ui.allocate_exact_size(galley.size(), Sense::hover());
+                ui.painter().galley(rect.min, galley, t.text_secondary.color32());
+            }
+            // 1 x 16 px vertical divider.
+            let (sep, _) = ui.allocate_exact_size(Vec2::new(t.border_width, t.icon_sm), Sense::hover());
+            ui.painter().rect_filled(sep, 0.0, t.border_subtle.color32());
+            if let Some(c) = counts {
+                filter_severity_pill(
+                    ui,
+                    &t,
+                    shell,
+                    (
+                        Severity::Error,
+                        ApiSeverity::Error,
+                        c.errors,
+                        key!("messages-filter-errors-tip"),
+                    ),
+                    events,
+                );
+                filter_severity_pill(
+                    ui,
+                    &t,
+                    shell,
+                    (
+                        Severity::Warning,
+                        ApiSeverity::Warning,
+                        c.warnings,
+                        key!("messages-filter-warnings-tip"),
+                    ),
+                    events,
+                );
+                filter_severity_pill(
+                    ui,
+                    &t,
+                    shell,
+                    (
+                        Severity::Info,
+                        ApiSeverity::Info,
+                        c.infos,
+                        key!("messages-filter-infos-tip"),
+                    ),
+                    events,
+                );
+                if c.waived > 0 {
+                    let waived = strings::format(key!("messages-header-waived"), &[&c.waived.to_string()]);
+                    let waived_on = shell.messages_waived_only();
+                    if state_pill(
+                        ui,
+                        &t,
+                        IconId::check,
+                        &waived,
+                        waived_on,
+                        true,
+                        strings::text(key!("messages-filter-waived-tip")),
+                    )
+                    .clicked()
+                    {
+                        events.push(Event::Action("messages.filter", json!({ "severity": "waived" })));
+                    }
+                }
+                if shell.messages_has_pill_filter()
+                    && components::button(
+                        ui,
+                        Kind::Subtle,
+                        strings::text(key!("messages-filter-all")),
+                        None,
+                        0.0,
+                    )
+                    .clicked()
+                {
+                    events.push(Event::Action("messages.filter", json!({ "severity": "all" })));
+                }
+                if c.pending > 0 {
+                    let pending = strings::format(key!("messages-header-pending"), &[&c.pending.to_string()]);
+                    state_pill(
+                        ui,
+                        &t,
+                        IconId::pencil,
+                        &pending,
+                        false,
+                        false,
+                        strings::text(key!("tip-pending")),
+                    );
+                }
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = t.space_2;
+                if let Some(b) = ew_viewmodel::command_bar::action_button(shell, "messages.check") {
+                    let reason = b.reason.as_deref().filter(|_| !b.enabled);
+                    if components::button_with_icon(
+                        ui,
+                        Kind::Subtle,
+                        Some(IconId::refresh),
+                        b.name(),
+                        reason,
+                        0.0,
+                    )
+                    .clicked()
+                    {
+                        events.push(Event::Action(b.id, Value::Null));
+                    }
+                }
+                let is_flat = shell
+                    .nav(NavKind::Messages)
+                    .is_some_and(|n| n.view == NavView::Flat);
+                let (view_icon, view_tip, next_view) = if is_flat {
+                    (IconId::list, strings::text(key!("messages-view-tree")), "tree")
+                } else {
+                    (
+                        IconId::list_details,
+                        strings::text(key!("messages-view-flat")),
+                        "flat",
+                    )
+                };
+                if components::icon_toggle_tip(ui, view_icon, view_tip, view_tip, None, Some(is_flat))
+                    .clicked()
+                {
+                    events.push(Event::Action(
+                        "navigator.view",
+                        json!({ "kind": "messages", "view": next_view }),
+                    ));
+                }
+                let window_w = ui.ctx().content_rect().width();
+                let max_w = if window_w >= 2400.0 { 380.0 } else { 320.0 };
+                let avail = ui.available_width().max(0.0);
+                let field_w = if avail >= 160.0 { avail.min(max_w) } else { avail };
+                if field_w >= 48.0 {
+                    let resp = ui
+                        .allocate_ui_with_layout(
+                            Vec2::new(field_w, t.size_control),
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                components::filter_field(
+                                    ui,
+                                    filter,
+                                    strings::text(key!("messages-filter-hint")),
+                                )
+                            },
+                        )
+                        .inner;
+                    if resp.changed() {
+                        events.push(Event::Action(
+                            "navigator.filter",
+                            json!({ "kind": "messages", "text": filter.as_str() }),
+                        ));
+                    }
+                }
+            });
+        },
+    );
+}
+
+/// Computes the left list and right inspector rectangles across `rect` and handles the draggable vertical splitter.
+pub(crate) fn split_layout(ui: &mut Ui, rect: egui::Rect) -> (egui::Rect, egui::Rect) {
+    use crate::theme::shares::{MESSAGES_DETAIL_MAX, MESSAGES_DETAIL_MIN, MESSAGES_DETAIL_SHARE};
+    let t = theme::current(ui.ctx());
+    let splitter_w = 4.0_f32;
+    let min_list_w = 240.0_f32;
+    let min_w = MESSAGES_DETAIL_MIN.min((rect.width() - min_list_w - splitter_w).max(160.0));
+    let max_w = MESSAGES_DETAIL_MAX.min((rect.width() - min_list_w - splitter_w).max(min_w));
+    let default_w = (rect.width() * MESSAGES_DETAIL_SHARE).clamp(min_w, max_w);
+    let width_id = egui::Id::unique("messages-detail-width");
+    let mut detail_w = ui
+        .ctx()
+        .data(|d| d.get_temp::<f32>(width_id))
+        .unwrap_or(default_w)
+        .clamp(min_w, max_w);
+    let split_x = rect.right() - detail_w - splitter_w;
+    let splitter_rect = egui::Rect::from_min_max(
+        egui::pos2(split_x, rect.top()),
+        egui::pos2(split_x + splitter_w, rect.bottom()),
+    );
+    let splitter = ui.interact(
+        splitter_rect,
+        ui.scope_id().with("messages-detail-splitter"),
+        Sense::click_and_drag(),
+    );
+    let resize_name = strings::text(key!("messages-detail-resize"));
+    splitter.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Splitter, true, resize_name));
+    if splitter.hovered() || splitter.dragged() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+    }
+    if splitter.dragged() {
+        detail_w = (detail_w - splitter.drag_delta().x).clamp(min_w, max_w);
+        ui.ctx().data_mut(|d| d.insert_temp(width_id, detail_w));
+    } else if splitter.double_clicked() {
+        detail_w = default_w;
+        ui.ctx().data_mut(|d| d.insert_temp(width_id, detail_w));
+    }
+    let split_x = rect.right() - detail_w - splitter_w;
+    let line_x = split_x + splitter_w * 0.5;
+    let line_colour = if splitter.hovered() || splitter.dragged() {
+        t.accent
+    } else {
+        t.border_subtle
+    };
+    ui.painter().line_segment(
+        [egui::pos2(line_x, rect.top()), egui::pos2(line_x, rect.bottom())],
+        theme::stroke(t.border_width, line_colour),
+    );
+    let left = egui::Rect::from_min_max(rect.min, egui::pos2(split_x, rect.bottom()));
+    let right = egui::Rect::from_min_max(egui::pos2(split_x + splitter_w, rect.top()), rect.max);
+    (left, right)
 }
 
 /// "<n> <Word>" of a severity, singular for one ("1 Warning", "3 Warnings"): a count chip's word. Pending findings say
@@ -286,95 +704,6 @@ fn paint_severity_chip(ui: &mut Ui, severity: Severity, word: &str, name: &str, 
     response.tip(tip)
 }
 
-/// The header (doc 16a §6.24): the scheme in `type.small` `color.text.secondary`, one count badge per severity, then
-/// "waived n" and "pending n" in `color.text.tertiary`; one `Label` node named by the as-built sentence, a polite live
-/// region. Then the quick-fix card.
-pub(crate) fn header(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
-    if let Some(c) = shell.messages_counts() {
-        let scheme = shell.messages_scheme().unwrap_or_default();
-        let line = strings::format(
-            key!("messages-header"),
-            &[
-                scheme,
-                &c.errors.to_string(),
-                &c.warnings.to_string(),
-                &c.infos.to_string(),
-                &c.waived.to_string(),
-                &c.pending.to_string(),
-            ],
-        );
-        let t = theme::current(ui.ctx());
-        let row = ui.horizontal(|ui| {
-            ui.set_min_height(t.size_row);
-            ui.spacing_mut().item_spacing.x = t.space_2;
-            // The pane's `space.4` gutter.
-            ui.add_space(t.space_4);
-            let small = |ui: &mut Ui, text: &str, colour: Rgba| {
-                let galley = ui.painter().layout_no_wrap(
-                    text.to_owned(),
-                    theme::font(&t.type_small),
-                    colour.color32(),
-                );
-                let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::hover());
-                ui.painter().galley(rect.min, galley, colour.color32());
-                response
-            };
-            // A project with an import offers its migration report beside its scheme.
-            if shell.messages_offers_migration() {
-                let migration = shell.messages_shows_migration();
-                let choices = [
-                    (
-                        shell.messages_project_scheme().unwrap_or_default(),
-                        !migration,
-                        false,
-                    ),
-                    (strings::text(key!("messages-scheme-migration")), migration, true),
-                ];
-                for (label, chosen, on) in choices {
-                    let text = RichText::new(label).font(theme::font(&t.type_small));
-                    if ui.selectable_label(chosen, text).clicked() && !chosen {
-                        events.push(Event::Action("messages.migration", json!({ "on": on })));
-                    }
-                }
-            } else {
-                small(ui, scheme, t.text_secondary);
-            }
-            count_badge(ui, &t, Severity::Error, c.errors);
-            count_badge(ui, &t, Severity::Warning, c.warnings);
-            count_badge(ui, &t, Severity::Info, c.infos);
-            let waived = strings::format(key!("messages-header-waived"), &[&c.waived.to_string()]);
-            small(ui, &waived, t.text_tertiary);
-            let pending = strings::format(key!("messages-header-pending"), &[&c.pending.to_string()]);
-            // "pending n" says what it counts, in its tooltip (the Pending chips' text).
-            let response = small(ui, &pending, t.text_tertiary);
-            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &pending));
-            response.tip(strings::text(key!("tip-pending")));
-        });
-        let id = ui.scope_id().with("messages-header");
-        let node = ui.interact(row.response.rect, id, Sense::hover());
-        let name = line.clone();
-        node.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &name));
-        ui.ctx().accesskit_node_builder(id, |n| {
-            n.set_live(egui::accesskit::Live::Polite);
-            n.set_value(line);
-        });
-        // While findings are pending, one sentence under the header says what pending means.
-        if c.pending > 0 {
-            ui.horizontal(|ui| {
-                ui.add_space(t.space_4);
-                ui.add(
-                    egui::Label::new(crate::components::small_secondary(
-                        &t,
-                        strings::text(key!("messages-pending-note")),
-                    ))
-                    .wrap(),
-                );
-            });
-        }
-    }
-    fix_card(ui, shell, events);
-}
-
 /// The quick-fix card (doc 16a §6.23): "Quick fix `<rule>`" with its revision and status badge,
 /// what the fix changes, Apply and Cancel.
 fn fix_card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
@@ -395,133 +724,575 @@ fn fix_card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     crate::components::inline_card(ui, shell, card, events, |_, _| {});
 }
 
-/// The detail block of the cursor's finding, below the rows (doc 16a §6.24): a 1-px `color.border.subtle` line, the
-/// rule ID and title in `type.body.strong`, the kind and severity in `type.small` `color.text.secondary`, the message
-/// in `type.body`, "Quick fix: `<label>`" in `type.small` with **Fix…** as a Secondary button (disabled with its reason
-/// as the tooltip on a read-only project), and at the title line's right end **Waive…** (on a waived finding
-/// "Waived" in `color.text.secondary` with **Unwaive**) and **Rule page**, links in `type.small` `color.accent`, so the
-/// waiver costs the block no height.
-pub(crate) fn detail(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
-    let Some(d) = shell.messages_detail() else {
-        return;
+/// Why the action `id` called with `params` is refused now, the shell's answer; `None` while it can run.
+fn action_refusal(shell: &ShellModel, id: &str, params: serde_json::Map<String, Value>) -> Option<String> {
+    ew_viewmodel::actions::find(id)
+        .and_then(|a| ew_viewmodel::actions::enabled_with(a, shell, &params).err())
+        .map(|r| strings::render(&r))
+}
+
+/// Paints a small semantic severity badge (`Error`, `Warning`, `Info`) with its icon.
+fn severity_pill(ui: &mut Ui, t: &Tokens, word: &str) {
+    let sev = match word {
+        "error" => Severity::Error,
+        "warning" => Severity::Warning,
+        _ => Severity::Info,
     };
+    let (fill, text_col) = sev.count_colours(t);
+    let label = sev.word();
+    let font = theme::font(&theme::TypeToken {
+        semibold: true,
+        ..t.type_caption
+    });
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font, text_col.color32());
+    let icon = t.type_caption.size + t.space_1;
+    let size = Vec2::new(
+        t.space_2 + icon + t.space_1 + galley.size().x + t.space_2,
+        t.size_badge,
+    );
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, theme::radius(t.radius_sm), fill.color32());
+    let icon_rect = egui::Rect::from_center_size(
+        egui::pos2(rect.left() + t.space_2 + icon / 2.0, rect.center().y),
+        Vec2::splat(icon),
+    );
+    icons::paint(
+        painter,
+        sev.icon(),
+        icon_rect,
+        sev.icon_colour(t).color32(),
+        t.icon_stroke,
+    );
+    painter.galley(
+        egui::pos2(
+            icon_rect.right() + t.space_1,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        text_col.color32(),
+    );
+}
+
+/// Paints the "Rule page" link button.
+fn rule_page_link(ui: &mut Ui, t: &Tokens, events: &mut Vec<Event>) {
+    let link = ui.add(egui::Link::new(components::styled(
+        strings::text(key!("messages-rule-page")),
+        &t.type_small,
+        t.accent,
+    )));
+    if link.clicked() {
+        events.push(Event::Action(
+            "ui.focus",
+            json!({"area": "navigator", "kind": NavKind::Messages.word()}),
+        ));
+        events.push(Event::Action("help.documentation", Value::Null));
+    }
+}
+
+/// Paints a small accent text link enabled when `id` is allowed.
+fn small_action_link(
+    ui: &mut Ui,
+    t: &Tokens,
+    shell: &ShellModel,
+    label_key: strings::Key<'_>,
+    id: &str,
+) -> egui::Response {
+    let reason = action_refusal(shell, id, serde_json::Map::new());
+    let colour = if reason.is_none() {
+        t.accent
+    } else {
+        t.text_disabled
+    };
+    let link = ui.add_enabled(
+        reason.is_none(),
+        egui::Link::new(
+            RichText::new(strings::text(label_key))
+                .font(theme::font(&t.type_small))
+                .color(colour.color32()),
+        ),
+    );
+    match reason {
+        Some(r) => link.disabled_tip(r),
+        None => link,
+    }
+}
+
+/// Returns whether a quick-fix preview card is currently staged.
+fn has_quick_fix_card(shell: &ShellModel) -> bool {
+    shell
+        .properties()
+        .card()
+        .is_some_and(|c| matches!(c.origin, CardOrigin::QuickFix { .. }))
+}
+
+/// Renders the right-side Messages inspector into `rect`, returning its measured height (capped at 260 px for dock sizing).
+pub(crate) fn inspector(ui: &mut Ui, rect: egui::Rect, shell: &ShellModel, events: &mut Vec<Event>) -> f32 {
     let t = theme::current(ui.ctx());
-    rule_line(ui, &t);
-    ui.spacing_mut().item_spacing.y = t.space_1;
-    ui.add_space(t.space_1);
-    // Why the action `id` called with `params` is refused now, the shell's answer; `None` while it can run.
-    let refusal = |id: &str, params: serde_json::Map<String, Value>| {
-        ew_viewmodel::actions::find(id)
-            .and_then(|a| ew_viewmodel::actions::enabled_with(a, shell, &params).err())
-            .map(|r| strings::render(&r))
-    };
-    let small_link = |ui: &mut Ui, key: strings::Key<'_>, id: &str| {
-        let reason = refusal(id, serde_json::Map::new());
-        let colour = if reason.is_none() {
-            t.accent
-        } else {
-            t.text_disabled
-        };
-        let link = ui.add_enabled(
-            reason.is_none(),
-            egui::Link::new(
-                RichText::new(strings::text(key))
-                    .font(theme::font(&t.type_small))
-                    .color(colour.color32()),
-            ),
-        );
-        match reason {
-            Some(r) => link.disabled_tip(r),
-            None => link,
+    let group_id = ui.scope_id().with("messages-detail-group");
+    let group = ui.interact(rect, group_id, Sense::hover());
+    let pane_name = strings::text(key!("messages-detail-pane"));
+    group.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Group, true, pane_name));
+    ui.painter()
+        .rect_filled(rect, theme::radius(t.radius_none), t.surface_sunken.color32());
+    let content_id = group_id.with("content-height");
+    let mut measured = 0.0_f32;
+    let inner_rect = rect.shrink2(Vec2::new(t.space_4, t.space_2));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(inner_rect), |ui| {
+        let avail_h = ui.available_height().max(0.0);
+        if ui
+            .data(|d| d.get_temp::<f32>(content_id))
+            .is_some_and(|h| h > avail_h + 1.0)
+        {
+            ui.spacing_mut().scroll.dormant_handle_opacity = 0.6;
         }
+        let shown = egui::ScrollArea::vertical()
+            .id_salt("messages-detail-scroll")
+            .auto_shrink([false, false])
+            .max_height(avail_h)
+            .min_scrolled_height(avail_h)
+            .show(ui, |ui| {
+                let gutter = ui.spacing().scroll.bar_width + t.space_2;
+                egui::Frame::new()
+                    .inner_margin(egui::Margin {
+                        right: crate::theme::margin_px(gutter),
+                        ..egui::Margin::ZERO
+                    })
+                    .show(ui, |ui| inspector_contents(ui, &t, shell, events));
+            });
+        measured = shown.content_size.y;
+        if ui.data(|d| d.get_temp::<f32>(content_id)) != Some(measured) {
+            ui.data_mut(|d| d.insert_temp(content_id, measured));
+            ui.ctx().request_repaint();
+        }
+    });
+    let floor = if shell.messages_detail().is_some()
+        || shell.messages_rule_detail().is_some()
+        || has_quick_fix_card(shell)
+    {
+        220.0
+    } else {
+        140.0
     };
-    // The Rule page link at the right end of the title line, the title cut with an ellipsis before it (whole
-    // in its tooltip), so the block keeps its link in view in a short pane. Waive… (or "Waived" with
-    // Unwaive) stands before it on the same line.
-    let title = strings::format(key!("messages-detail-rule"), &[&d.rule, &d.title]);
-    ui.scope(|ui| {
-        ui.spacing_mut().interact_size.y = 0.0;
+    (measured + 2.0 * t.space_2).clamp(floor, 260.0)
+}
+
+/// Narrow-pane (< 680 px) vertical fallback: renders the inspector in a bottom panel so narrow side docks remain usable.
+pub(crate) fn inspector_bottom(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
+    if shell.messages_detail().is_none()
+        && shell.messages_rule_detail().is_none()
+        && !has_quick_fix_card(shell)
+    {
+        return;
+    }
+    let t = theme::current(ui.ctx());
+    let row = t.size_row;
+    let pane = ui.available_height();
+    let id = ui.scope_id().with("messages-detail");
+    let content = id.with("content-height");
+    let wanted = ui
+        .data(|d| d.get_temp::<f32>(content))
+        .map_or(pane / 2.0, |h| h + 2.0 * t.space_1);
+    let size = wanted.min(pane - 2.0 * row).max(row);
+    let frame = egui::Frame::new()
+        .fill(t.surface_sunken.color32())
+        .inner_margin(egui::Margin::symmetric(
+            crate::theme::margin_px(t.space_4),
+            crate::theme::margin_px(t.space_1),
+        ));
+    egui::Panel::bottom(id)
+        .resizable(false)
+        .exact_size(size)
+        .frame(frame)
+        .show(ui, |ui| {
+            let group = ui.interact(ui.max_rect(), id.with("group"), Sense::hover());
+            let pane_name = strings::text(key!("messages-detail-pane"));
+            group.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Group, true, pane_name));
+            let inner = ui.available_height().max(0.0);
+            if ui
+                .data(|d| d.get_temp::<f32>(content))
+                .is_some_and(|h| h > inner + 1.0)
+            {
+                ui.spacing_mut().scroll.dormant_handle_opacity = 0.6;
+            }
+            let shown = egui::ScrollArea::vertical()
+                .id_salt("messages-detail-scroll")
+                .max_height(inner)
+                .min_scrolled_height(inner)
+                .show(ui, |ui| {
+                    let gutter = ui.spacing().scroll.bar_width + t.space_2;
+                    egui::Frame::new()
+                        .inner_margin(egui::Margin {
+                            right: crate::theme::margin_px(gutter),
+                            ..egui::Margin::ZERO
+                        })
+                        .show(ui, |ui| inspector_contents(ui, &t, shell, events));
+                });
+            let measured = shown.content_size.y;
+            if ui.data(|d| d.get_temp::<f32>(content)) != Some(measured) {
+                ui.data_mut(|d| d.insert_temp(content, measured));
+                ui.ctx().request_repaint();
+            }
+        });
+}
+
+/// Renders the contents of the Messages inspector: finding details & fix options (State 1), rule group summary
+/// (State 2), or overall summary & shortcut hints (State 3).
+fn inspector_contents(ui: &mut Ui, t: &Tokens, shell: &ShellModel, events: &mut Vec<Event>) {
+    ui.spacing_mut().item_spacing.y = t.space_2;
+    let staged_fix = has_quick_fix_card(shell);
+    if let Some(d) = shell.messages_detail() {
+        let cursor_key = shell.nav_cursor(NavKind::Messages);
+        // 1. Meta row: severity pill + rule kind + Pending/Waived chip on left, Waive… and Rule page on right.
         ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = t.space_2;
+            severity_pill(ui, t, &d.severity);
+            let kind_word = strings::lookup(&format!("finding-kind-{}", d.kind)).unwrap_or(&d.kind);
+            ui.label(components::small_secondary(t, kind_word));
+            if d.pending {
+                components::status_badge(ui, Badge::Pending);
+            } else if d.waived {
+                components::status_badge(ui, Badge::Waived);
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = t.space_3;
-                let link = ui.add(egui::Link::new(crate::components::styled(
-                    strings::text(key!("messages-rule-page")),
-                    &t.type_small,
-                    t.accent,
-                )));
-                if link.clicked() {
-                    events.push(Event::Action(
-                        "ui.focus",
-                        json!({"area": "navigator", "kind": NavKind::Messages.word()}),
-                    ));
-                    events.push(Event::Action("help.documentation", Value::Null));
-                }
-                if d.waived {
-                    if small_link(ui, key!("messages-unwaive-button"), "messages.unwaive").clicked() {
-                        events.push(Event::Action("messages.unwaive", Value::Null));
-                    }
-                    ui.label(crate::components::small_secondary(
-                        &t,
-                        strings::text(key!("messages-detail-waived")),
-                    ));
-                } else if small_link(ui, key!("messages-waive-button"), "messages.waive").clicked() {
-                    // The window reads the date; the shell never does.
+                rule_page_link(ui, t, events);
+                if !d.waived
+                    && !d.fingerprint.is_empty()
+                    && small_action_link(ui, t, shell, key!("messages-waive-button"), "messages.waive")
+                        .clicked()
+                {
                     events.push(Event::Action(
                         "messages.waive",
                         json!({ "date": crate::clock::Clock::of(ui.ctx()).today() }),
                     ));
                 }
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    ui.add(egui::Label::new(crate::components::body_strong(&t, &title)).truncate());
-                });
             });
         });
-    });
-    ui.label(crate::components::small_secondary(&t, d.kind_line()));
-    ui.add(egui::Label::new(crate::components::body(&t, &d.message)).wrap());
-    // Where the finding asks for a step the window can take the person to (Choose a cable type…).
-    if let Some(offer) = shell
-        .nav_cursor(ew_viewmodel::navigators::NavKind::Messages)
-        .and_then(|k| shell.finding_offer(&k))
-        .filter(|_| !d.waived)
-        && components::button(ui, Kind::Secondary, &offer.label, offer.reason.as_deref(), 0.0).clicked()
-    {
-        events.push(Event::Action(offer.id, offer.params.clone()));
-    }
-    if let (Some(fix), false) = (&d.fix, d.waived) {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = t.space_3;
-            ui.label(crate::components::small_secondary(
-                &t,
-                strings::format(key!("messages-detail-fix"), &[fix]),
-            ));
-            components::action_button(ui, shell, "messages.fix", Some(Kind::Secondary), events);
-            // Every finding of its group with a fix of this kind: Fix all like this (n)….
-            if let Some((group, n)) = shell
-                .nav_cursor(ew_viewmodel::navigators::NavKind::Messages)
-                .and_then(|k| shell.fix_all_offer(&k))
-            {
-                let label = strings::format(key!("messages-fix-all-like"), &[&n.to_string()]);
-                let reason = refusal(
-                    "messages.fix_all",
-                    serde_json::Map::from_iter([("key".to_owned(), Value::from(group.as_str()))]),
-                );
-                if components::button(ui, Kind::Secondary, &label, reason.as_deref(), 0.0).clicked() {
-                    events.push(Event::Action(
-                        "messages.fix_all",
-                        serde_json::json!({ "key": group }),
+        // 2. Title (never truncated) + accessible kind_line.
+        let title = strings::format(key!("messages-detail-rule"), &[&d.rule, &d.title]);
+        let title_resp = ui.add(egui::Label::new(components::body_strong(t, &title)).wrap());
+        let kind_desc = d.kind_line();
+        ui.ctx()
+            .accesskit_node_builder(title_resp.id, |n| n.set_description(kind_desc));
+        // 3. Full wrapped message.
+        ui.add(egui::Label::new(components::body(t, &d.message)).wrap());
+        // 4. Affected Target bar.
+        if !d.subject.is_empty() || !d.page_cell.is_empty() || d.has_open {
+            egui::Frame::new()
+                .fill(t.surface_panel.color32())
+                .stroke(theme::stroke(t.border_width, t.border_subtle))
+                .corner_radius(theme::radius(t.radius_md))
+                .inner_margin(egui::Margin::symmetric(
+                    crate::theme::margin_px(t.space_3),
+                    crate::theme::margin_px(t.space_2),
+                ))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = t.space_2;
+                        ui.label(components::small_tertiary(
+                            t,
+                            strings::text(key!("messages-detail-target")),
+                        ));
+                        if !d.subject.is_empty() {
+                            ui.label(components::body_strong(t, &d.subject));
+                        }
+                        if !d.page_cell.is_empty() {
+                            ui.label(components::small_secondary(t, &d.page_cell));
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if d.has_open
+                                && let Some(key) = &cursor_key
+                                && components::button_with_icon(
+                                    ui,
+                                    Kind::Subtle,
+                                    Some(IconId::arrow_right),
+                                    strings::text(key!("messages-detail-goto")),
+                                    None,
+                                    0.0,
+                                )
+                                .clicked()
+                            {
+                                events.push(Event::Action(
+                                    "navigator.open",
+                                    json!({ "kind": "messages", "key": key }),
+                                ));
+                            }
+                        });
+                    });
+                });
+        }
+        // 5. Fix Options Card.
+        let offer = cursor_key
+            .as_deref()
+            .and_then(|k| shell.finding_offer(k))
+            .filter(|_| !d.waived);
+        let fix_all = cursor_key.as_deref().and_then(|k| shell.fix_all_offer(k));
+        if staged_fix || !d.waived {
+            egui::Frame::new()
+                .fill(t.surface_panel.color32())
+                .stroke(theme::stroke(t.border_width, t.border_default))
+                .corner_radius(theme::radius(t.radius_md))
+                .inner_margin(egui::Margin::same(crate::theme::margin_px(t.space_3)))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.spacing_mut().item_spacing.y = t.space_2;
+                    ui.label(components::styled(
+                        strings::text(key!("messages-detail-fix-options")),
+                        &t.type_label,
+                        t.text_secondary,
                     ));
+                    if staged_fix {
+                        fix_card(ui, shell, events);
+                    } else if d.fix.is_some() || offer.is_some() {
+                        if let Some(fix) = &d.fix {
+                            ui.add(egui::Label::new(components::small_secondary(t, fix)).wrap());
+                            ui.label(components::styled(
+                                strings::text(key!("messages-detail-fix-preview-note")),
+                                &t.type_caption,
+                                t.text_tertiary,
+                            ));
+                        }
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing.x = t.space_2;
+                            if d.fix.is_some() {
+                                components::action_button(
+                                    ui,
+                                    shell,
+                                    "messages.fix",
+                                    Some(Kind::Primary),
+                                    events,
+                                );
+                            }
+                            if let Some(offer) = offer {
+                                let kind = if d.fix.is_none() {
+                                    Kind::Primary
+                                } else {
+                                    Kind::Secondary
+                                };
+                                if components::button(ui, kind, &offer.label, offer.reason.as_deref(), 0.0)
+                                    .clicked()
+                                {
+                                    events.push(Event::Action(offer.id, offer.params.clone()));
+                                }
+                            }
+                            if let Some((group, n)) = fix_all {
+                                let label = strings::format(key!("messages-fix-all-like"), &[&n.to_string()]);
+                                let reason = action_refusal(
+                                    shell,
+                                    "messages.fix_all",
+                                    serde_json::Map::from_iter([(
+                                        "key".to_owned(),
+                                        Value::from(group.as_str()),
+                                    )]),
+                                );
+                                if components::button(ui, Kind::Secondary, &label, reason.as_deref(), 0.0)
+                                    .clicked()
+                                {
+                                    events.push(Event::Action(
+                                        "messages.fix_all",
+                                        serde_json::json!({ "key": group }),
+                                    ));
+                                }
+                            }
+                        });
+                    } else {
+                        ui.label(components::styled(
+                            strings::text(key!("messages-detail-no-fix")),
+                            &t.type_small,
+                            t.text_tertiary,
+                        ));
+                    }
+                });
+        }
+        // 6. How to resolve guidance.
+        if let Some(hint) = d.hint.as_deref().filter(|h| !h.is_empty()) {
+            ui.label(components::styled(
+                strings::text(key!("messages-detail-how-to-fix")),
+                &t.type_label,
+                t.text_secondary,
+            ));
+            ui.add(egui::Label::new(components::small_secondary(t, hint)).wrap());
+        }
+        // 7. Waiver footer (Unwaive bar when waived) & pending note when applicable.
+        if d.waived {
+            egui::Frame::new()
+                .fill(t.surface_panel.color32())
+                .stroke(theme::stroke(t.border_width, t.border_subtle))
+                .corner_radius(theme::radius(t.radius_md))
+                .inner_margin(egui::Margin::symmetric(
+                    crate::theme::margin_px(t.space_3),
+                    crate::theme::margin_px(t.space_2),
+                ))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = t.space_2;
+                        let (r, _) = ui.allocate_exact_size(Vec2::splat(t.icon_sm), Sense::hover());
+                        icons::paint(
+                            ui.painter(),
+                            IconId::check,
+                            r,
+                            t.text_secondary.color32(),
+                            t.icon_stroke,
+                        );
+                        ui.label(components::small_secondary(
+                            t,
+                            strings::text(key!("messages-detail-waived")),
+                        ));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if small_action_link(
+                                ui,
+                                t,
+                                shell,
+                                key!("messages-unwaive-button"),
+                                "messages.unwaive",
+                            )
+                            .clicked()
+                            {
+                                events.push(Event::Action("messages.unwaive", Value::Null));
+                            }
+                        });
+                    });
+                });
+        }
+        if shell.messages_counts().is_some_and(|c| c.pending > 0) {
+            ui.add(
+                egui::Label::new(components::small_secondary(
+                    t,
+                    strings::text(key!("messages-pending-note")),
+                ))
+                .wrap(),
+            );
+        }
+        return;
+    }
+    if staged_fix {
+        fix_card(ui, shell, events);
+    }
+    if let Some(rd) = shell.messages_rule_detail() {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = t.space_2;
+            if !rd.severity.is_empty() {
+                severity_pill(ui, t, &rd.severity);
+            }
+            if rd.rule != "release" {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    rule_page_link(ui, t, events);
+                });
+            }
+        });
+        let title = if rd.rule == "release" {
+            rd.title.clone()
+        } else {
+            strings::format(key!("messages-detail-rule"), &[&rd.rule, &rd.title])
+        };
+        ui.add(egui::Label::new(components::body_strong(t, &title)).wrap());
+        let count_line =
+            strings::format_count(ew_viewmodel::count_key!("messages-detail-rule-count"), rd.count);
+        ui.label(components::small_secondary(t, count_line));
+        if let Some((group, n)) = rd.fix_all {
+            egui::Frame::new()
+                .fill(t.surface_panel.color32())
+                .stroke(theme::stroke(t.border_width, t.border_default))
+                .corner_radius(theme::radius(t.radius_md))
+                .inner_margin(egui::Margin::same(crate::theme::margin_px(t.space_3)))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.spacing_mut().item_spacing.y = t.space_2;
+                    ui.label(components::styled(
+                        strings::text(key!("messages-detail-fix-options")),
+                        &t.type_label,
+                        t.text_secondary,
+                    ));
+                    let label = strings::format(key!("messages-fix-all"), &[&n.to_string()]);
+                    let reason = action_refusal(
+                        shell,
+                        "messages.fix_all",
+                        serde_json::Map::from_iter([("key".to_owned(), Value::from(group.as_str()))]),
+                    );
+                    if components::button(ui, Kind::Primary, &label, reason.as_deref(), 0.0).clicked() {
+                        events.push(Event::Action("messages.fix_all", json!({ "key": group })));
+                    }
+                });
+        }
+        if let Some(hint) = rd.hint.as_deref().filter(|h| !h.is_empty()) {
+            ui.label(components::styled(
+                strings::text(key!("messages-detail-how-to-fix")),
+                &t.type_label,
+                t.text_secondary,
+            ));
+            ui.add(egui::Label::new(components::small_secondary(t, hint)).wrap());
+        }
+        ui.add(
+            egui::Label::new(components::styled(
+                strings::text(key!("messages-detail-select-hint")),
+                &t.type_small,
+                t.text_tertiary,
+            ))
+            .wrap(),
+        );
+        if shell.messages_counts().is_some_and(|c| c.pending > 0) {
+            ui.add(
+                egui::Label::new(components::small_secondary(
+                    t,
+                    strings::text(key!("messages-pending-note")),
+                ))
+                .wrap(),
+            );
+        }
+        return;
+    }
+    // State 3 — Severity group or no selection (does not repeat the `messages-header` live-region string).
+    ui.label(components::body_strong(
+        t,
+        strings::text(key!("messages-detail-pane")),
+    ));
+    if let Some(c) = shell.messages_counts() {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = t.space_2;
+            for (word, n) in [("error", c.errors), ("warning", c.warnings), ("info", c.infos)] {
+                if n > 0 {
+                    severity_pill(ui, t, word);
+                    ui.label(components::small_secondary(t, n.to_string()));
                 }
             }
         });
+        if c.pending > 0 {
+            ui.add(
+                egui::Label::new(components::small_secondary(
+                    t,
+                    strings::text(key!("messages-pending-note")),
+                ))
+                .wrap(),
+            );
+        }
     }
-}
-
-/// A 1-px `color.border.subtle` line across the space left.
-pub(crate) fn rule_line(ui: &mut Ui, t: &Tokens) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), t.border_width), Sense::hover());
-    ui.painter()
-        .rect_filled(rect, theme::radius(t.radius_none), t.border_subtle.color32());
+    ui.add(
+        egui::Label::new(components::small_secondary(
+            t,
+            strings::text(key!("messages-detail-select-hint")),
+        ))
+        .wrap(),
+    );
+    ui.horizontal_wrapped(|ui| {
+        components::action_button(ui, shell, "messages.check", Some(Kind::Secondary), events);
+    });
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = t.space_2;
+        components::key_chip(ui, "F8");
+        ui.label(components::small_secondary(
+            t,
+            strings::text(key!("action-messages-next")),
+        ));
+        ui.add_space(t.space_2);
+        components::key_chip(ui, "Enter");
+        ui.label(components::small_secondary(
+            t,
+            strings::text(key!("messages-detail-goto-hint")),
+        ));
+    });
 }
 
 #[cfg(test)]

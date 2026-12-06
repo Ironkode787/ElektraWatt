@@ -233,12 +233,12 @@ Secondary (Cancel). A stale card shows the warning banner style inside its top (
 ### 6.10 Toasts and the notifications log
 
 Toasts stack at the canvas's top right, `space.4` from its edges, newest at the top, at most three:
-300 px wide, `color.surface.raised`, `elevation.2`, `radius.lg`, `space.4` padding. Anatomy, in three columns with
+300 px wide, `color.toast.surface` with a 1-px `color.toast.border` outline in every theme, `elevation.toast`, `radius.lg`, `space.4` padding, and a 3-px vertical semantic tone bar (`radius.mark`) inside the left padding. Anatomy, in three columns with
 `space.3` gaps: the 20-px semantic icon; the title in `type.body.strong`, an optional line in `type.small` and
 `color.text.secondary` ("6 pages, 1 warning"), and an optional action as a text link in `type.small` SemiBold
 `color.accent` ("Open folder", "Undo"); a 24-px close icon button. They
 fade in (`motion.base`) and leave after 8 s; hovering or focusing one pauses it; every toast is also in the log, so no
-action depends on its time (NFR-A11Y-04). The **notifications log** is a popover from the status bar's bell: a list
+action depends on its time (NFR-A11Y-04). The **notifications log** is a popover from the status bar's bell (`color.surface.raised`, 1-px `color.toast.border`): a list
 in tree-row style, newest first, each with its time, message and still-valid actions; "Clear" at its foot.
 
 **Where the stack stands, by one rule: never over a button it speaks about.** Over a page, at the canvas's top right;

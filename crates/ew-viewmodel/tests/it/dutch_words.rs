@@ -148,6 +148,11 @@ fn the_finding_detail_names_kind_and_severity_in_words() {
         fingerprint: String::new(),
         waived: false,
         waiver: None,
+        subject: String::new(),
+        page_cell: String::new(),
+        has_open: false,
+        hint: None,
+        pending: false,
     };
     assert_eq!(detail.kind_line(), "Kind: completeness · severity: error");
     assert!(strings::set_locale("nl"));

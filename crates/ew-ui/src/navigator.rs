@@ -101,7 +101,7 @@ enum Stamp {
     ),
     /// Another navigator: its state, and for Messages the editing page's folio, which marks the pending rows
     /// (a row kept its `pending` badge after the tab left the page while the counts no longer had it).
-    Other(NavStamp, Option<String>),
+    Other(Box<NavStamp>, Option<String>),
 }
 
 /// A navigator pane's state between frames.
@@ -180,7 +180,7 @@ impl NavigatorPane {
             )),
             k => shell.nav(k).map(|n| {
                 let editing = (k == NavKind::Messages).then(|| shell.editing_folio()).flatten();
-                Stamp::Other(n.stamp(), editing)
+                Stamp::Other(Box::new(n.stamp()), editing)
             }),
         };
         stamp.map(|s| Stamped(strings::generation(), s))
@@ -228,42 +228,43 @@ impl NavigatorPane {
         // filter field taking what is left, then in table mode the Columns menu as a Subtle button with a chevron. One
         // row at any width: the filter shrinks first.
         let t = crate::theme::current(ui.ctx());
-        let line = {
-            let free = ui.available_rect_before_wrap();
-            egui::Rect::from_min_size(free.min, egui::vec2(free.width(), t.size_control))
-                .shrink2(egui::vec2(t.space_4, 0.0))
-        };
-        let field = ui
-            .scope_builder(
-                egui::UiBuilder::new()
-                    .max_rect(line)
-                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                |ui| {
-                    ui.set_min_size(line.size());
-                    ui.spacing_mut().item_spacing.x = t.space_2;
-                    if pages {
-                        // The New page entry beside the filter: the same action as Page, New page, disabled
-                        // with its reason.
-                        crate::components::action_button(ui, shell, "page.new", None, events);
-                        // New section beside it: the same action as Page, New section.
-                        crate::components::action_button(ui, shell, "section.new", None, events);
-                    }
-                    // The Fluid panel's Fluid settings… and New medium… (so they are not found only through
-                    // the command search): the same actions as the Project tab's, disabled with their reasons.
-                    // The PLC panel's New station… (the rack comes first).
-                    let own: &[&str] = match self.kind {
-                        NavKind::Plc => &["plc.new_station"],
-                        NavKind::Fluid => &["fluid.settings", "fluid.medium_new"],
-                        NavKind::Unplaced => &["layout.surface_page", "layout.glands_place"],
-                        NavKind::Blocks => &["report_block.new"],
-                        _ => &[],
-                    };
-                    for id in own {
-                        crate::components::action_button(ui, shell, id, None, events);
-                    }
-                    // The Table toggle (`navigator.table`); the Messages pane
-                    // has no table mode, so no toggle.
-                    if self.kind != NavKind::Messages {
+        if self.kind == NavKind::Messages {
+            crate::messages::toolbar(ui, shell, &mut self.filter, events);
+        } else {
+            let line = {
+                let free = ui.available_rect_before_wrap();
+                egui::Rect::from_min_size(free.min, egui::vec2(free.width(), t.size_control))
+                    .shrink2(egui::vec2(t.space_4, 0.0))
+            };
+            let field = ui
+                .scope_builder(
+                    egui::UiBuilder::new()
+                        .max_rect(line)
+                        .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                    |ui| {
+                        ui.set_min_size(line.size());
+                        ui.spacing_mut().item_spacing.x = t.space_2;
+                        if pages {
+                            // The New page entry beside the filter: the same action as Page, New page, disabled
+                            // with its reason.
+                            crate::components::action_button(ui, shell, "page.new", None, events);
+                            // New section beside it: the same action as Page, New section.
+                            crate::components::action_button(ui, shell, "section.new", None, events);
+                        }
+                        // The Fluid panel's Fluid settings… and New medium… (so they are not found only through
+                        // the command search): the same actions as the Project tab's, disabled with their reasons.
+                        // The PLC panel's New station… (the rack comes first).
+                        let own: &[&str] = match self.kind {
+                            NavKind::Plc => &["plc.new_station"],
+                            NavKind::Fluid => &["fluid.settings", "fluid.medium_new"],
+                            NavKind::Unplaced => &["layout.surface_page", "layout.glands_place"],
+                            NavKind::Blocks => &["report_block.new"],
+                            _ => &[],
+                        };
+                        for id in own {
+                            crate::components::action_button(ui, shell, id, None, events);
+                        }
+                        // The Table toggle (`navigator.table`).
                         let toggle = crate::components::icon_toggle(
                             ui,
                             crate::icons::IconId::table,
@@ -277,59 +278,59 @@ impl NavigatorPane {
                                 json!({"kind": self.kind_word(), "on": !in_table}),
                             ));
                         }
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = t.space_2;
-                        if let Some(nav) = table_nav {
-                            crate::nav_table::chooser(ui, shell, nav, events);
-                        }
-                        // The PLC panel's and grid's Addresses menu: Re-address…, Make manual addresses automatic…
-                        // and Freeze addresses… where a person looks for them, not only on a row's right-click.
-                        if matches!(self.kind, NavKind::Plc | NavKind::PlcGrid) {
-                            addresses_menu(ui, shell, events);
-                        }
-                        // The strip editor's scope (one strip, by its ID) stands in the filter's place in
-                        // words, with its Clear; Clear, or Escape on the empty filter, ends it.
-                        if let Some(words) = scope.as_deref() {
-                            let clear = crate::components::icon_button(
-                                ui,
-                                crate::icons::IconId::x,
-                                strings::text(key!("nav-scope-clear")),
-                            );
-                            if clear.clicked() {
-                                events.push(Event::Action(
-                                    "navigator.filter",
-                                    json!({ "kind": self.kind_word(), "text": "" }),
-                                ));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing.x = t.space_2;
+                            if let Some(nav) = table_nav {
+                                crate::nav_table::chooser(ui, shell, nav, events);
                             }
-                            let text = strings::format(key!("nav-scope-strip"), &[words]);
-                            return ui
-                                .with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                                    // The scope takes the width it has; cut there with "…", its whole
-                                    // text is its tooltip.
-                                    ui.add(egui::Label::new(text).truncate())
-                                })
-                                .inner;
-                        }
-                        crate::components::filter_field(
-                            ui,
-                            &mut self.filter,
-                            strings::text(key!("nav-filter-hint")),
-                        )
-                    })
-                    .inner
-                },
-            )
-            .inner;
-        ui.add_space(t.space_2);
-        if field.changed() {
-            if pages {
-                events.push(Event::Action("pages.filter", json!({ "text": self.filter })));
-            } else {
-                events.push(Event::Action(
-                    "navigator.filter",
-                    json!({ "kind": self.kind_word(), "text": self.filter }),
-                ));
+                            // The PLC panel's and grid's Addresses menu: Re-address…, Make manual addresses automatic…
+                            // and Freeze addresses… where a person looks for them, not only on a row's right-click.
+                            if matches!(self.kind, NavKind::Plc | NavKind::PlcGrid) {
+                                addresses_menu(ui, shell, events);
+                            }
+                            // The strip editor's scope (one strip, by its ID) stands in the filter's place in
+                            // words, with its Clear; Clear, or Escape on the empty filter, ends it.
+                            if let Some(words) = scope.as_deref() {
+                                let clear = crate::components::icon_button(
+                                    ui,
+                                    crate::icons::IconId::x,
+                                    strings::text(key!("nav-scope-clear")),
+                                );
+                                if clear.clicked() {
+                                    events.push(Event::Action(
+                                        "navigator.filter",
+                                        json!({ "kind": self.kind_word(), "text": "" }),
+                                    ));
+                                }
+                                let text = strings::format(key!("nav-scope-strip"), &[words]);
+                                return ui
+                                    .with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                                        // The scope takes the width it has; cut there with "…", its whole
+                                        // text is its tooltip.
+                                        ui.add(egui::Label::new(text).truncate())
+                                    })
+                                    .inner;
+                            }
+                            crate::components::filter_field(
+                                ui,
+                                &mut self.filter,
+                                strings::text(key!("nav-filter-hint")),
+                            )
+                        })
+                        .inner
+                    },
+                )
+                .inner;
+            ui.add_space(t.space_2);
+            if field.changed() {
+                if pages {
+                    events.push(Event::Action("pages.filter", json!({ "text": self.filter })));
+                } else {
+                    events.push(Event::Action(
+                        "navigator.filter",
+                        json!({ "kind": self.kind_word(), "text": self.filter }),
+                    ));
+                }
             }
         }
         if pages {
@@ -338,70 +339,6 @@ impl NavigatorPane {
         // Where Delete page starts, the strip of its waiting card.
         if self.kind == NavKind::Pages {
             crate::components::bulk_strip(ui, shell, events);
-        }
-        // The message panel's header line and quick-fix card above the rows, its detail block below them.
-        if self.kind == NavKind::Messages {
-            crate::messages::header(ui, shell, events);
-            // Header, the rows in their own scroll area, then the detail block (as tall as its content, and
-            // never so tall that fewer than two rows fit).
-            let row = row_height(ui.ctx());
-            // The detail block keeps the pane's `space.4` gutter.
-            let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(
-                crate::theme::margin_px(t.space_4),
-                crate::theme::margin_px(t.space_1),
-            ));
-            if shell.messages_detail().is_some() {
-                let pane = ui.available_height();
-                // The detail block is as tall as its content (measured on the last frame; half the pane
-                // until then), so its Rule page link and its wrapped message are not cut in a 1280 x 800 window (doc
-                // 16a §2), but never so tall that fewer than two rows fit; beyond that it scrolls. No pixel cap: the
-                // split scales with the pane.
-                let id = ui.scope_id().with("messages-detail");
-                let content = id.with("content-height");
-                let wanted = ui
-                    .data(|d| d.get_temp::<f32>(content))
-                    .map_or(pane / 2.0, |h| h + 2.0 * t.space_1);
-                let size = wanted.min(pane - 2.0 * row).max(row);
-                egui::Panel::bottom(id)
-                    .resizable(false)
-                    .exact_size(size)
-                    .frame(frame)
-                    .show(ui, |ui| {
-                        // Scrolled inside the panel's own height: egui's default minimum of 64 points would grow the
-                        // panel past `size` and push its top over the rows.
-                        let inner = ui.available_height().max(0.0);
-                        // The floating bar stays visible at rest when the text (measured on
-                        // the last frame) is longer than the block's room by more than a point, so a cut message reads
-                        // as one that scrolls (egui's dormant floating bar is invisible); it takes no width, and a
-                        // block that fits but for rounding shows none.
-                        if ui
-                            .data(|d| d.get_temp::<f32>(content))
-                            .is_some_and(|h| h > inner + 1.0)
-                        {
-                            ui.spacing_mut().scroll.dormant_handle_opacity = 0.6;
-                        }
-                        let shown = egui::ScrollArea::vertical()
-                            .id_salt("messages-detail-scroll")
-                            .max_height(inner)
-                            .min_scrolled_height(inner)
-                            .show(ui, |ui| {
-                                // The text keeps a gutter from the scroll bar, so the
-                                // Rule page link and a wrapped line never touch the bar or the pane's edge.
-                                let gutter = ui.spacing().scroll.bar_width + t.space_2;
-                                egui::Frame::new()
-                                    .inner_margin(egui::Margin {
-                                        right: crate::theme::margin_px(gutter),
-                                        ..egui::Margin::ZERO
-                                    })
-                                    .show(ui, |ui| crate::messages::detail(ui, shell, events));
-                            });
-                        let measured = shown.content_size.y;
-                        if ui.data(|d| d.get_temp::<f32>(content)) != Some(measured) {
-                            ui.data_mut(|d| d.insert_temp(content, measured));
-                            ui.ctx().request_repaint();
-                        }
-                    });
-            }
         }
         // The Libraries navigator's Update… and the Macros navigator's detail block.
         crate::library_panes::show(ui, shell, self.kind, events);
@@ -417,9 +354,86 @@ impl NavigatorPane {
         table_card(ui, shell, self.kind, events);
         let visible = self.visible_rows(shell);
         let cursor = shell.nav_cursor(self.kind);
+        if self.kind == NavKind::Messages {
+            let split_rect = ui
+                .available_rect_before_wrap()
+                .intersect(ui.cursor())
+                .with_max_y(pane_bottom.max(ui.cursor().top()));
+            let row = row_height(ui.ctx());
+            let list_needed = if visible.is_empty() {
+                4.0 * row
+            } else {
+                visible.len() as f32 * row
+            };
+            if split_rect.width() >= crate::theme::shares::MESSAGES_SPLIT_MIN_WIDTH {
+                let (left_rect, right_rect) = crate::messages::split_layout(ui, split_rect);
+                let detail_needed = crate::messages::inspector(ui, right_rect, shell, events);
+                ui.scope_builder(egui::UiBuilder::new().max_rect(left_rect), |ui| {
+                    self.show_list(
+                        ui,
+                        shell,
+                        pages,
+                        in_table,
+                        table_nav,
+                        &visible,
+                        cursor.as_deref(),
+                        events,
+                    );
+                });
+                crate::dock::report_content(
+                    ui,
+                    ew_viewmodel::layout::PaneKind::Navigator(self.kind),
+                    split_rect,
+                    list_needed.max(detail_needed),
+                );
+            } else {
+                crate::messages::inspector_bottom(ui, shell, events);
+                let list_rect = self.show_list(
+                    ui,
+                    shell,
+                    pages,
+                    in_table,
+                    table_nav,
+                    &visible,
+                    cursor.as_deref(),
+                    events,
+                );
+                let below = (pane_bottom - list_rect.bottom()).max(0.0);
+                crate::dock::report_content(
+                    ui,
+                    ew_viewmodel::layout::PaneKind::Navigator(self.kind),
+                    list_rect.with_max_y(pane_bottom),
+                    list_needed + below,
+                );
+            }
+            return;
+        }
+        self.show_list(
+            ui,
+            shell,
+            pages,
+            in_table,
+            table_nav,
+            &visible,
+            cursor.as_deref(),
+            events,
+        );
+    }
+
+    /// Renders the navigator's tree/table list (and empty state) into `ui`, returning the list's rectangle.
+    #[allow(clippy::too_many_arguments)]
+    fn show_list(
+        &mut self,
+        ui: &mut Ui,
+        shell: &ShellModel,
+        pages: bool,
+        in_table: bool,
+        table_nav: Option<&ew_viewmodel::navigators::Navigator>,
+        visible: &[ShownRow],
+        cursor: Option<&str>,
+        events: &mut Vec<Event>,
+    ) -> egui::Rect {
         // The list itself: one focusable node with the role `Tree` (`Table` in table mode).
-        // It ends where the Messages detail panel begins: the panel moves the cursor's bottom up, which
-        // `available_rect_before_wrap` alone does not see.
         let list_rect = ui.available_rect_before_wrap().intersect(ui.cursor());
         let list_id = ui.scope_id().with(("navigator", self.kind_word()));
         let list = ui.interact(list_rect, list_id, Sense::focusable_noninteractive());
@@ -471,7 +485,7 @@ impl NavigatorPane {
                     let card = shell.table_gesture().is_some();
                     crate::nav_table::keys(ui, nav, card, events);
                 }
-                None => self.keys(ui, shell, &visible, cursor.as_deref(), events),
+                None => self.keys(ui, shell, visible, cursor, events),
             }
         }
         if list.gained_focus() && !ours {
@@ -490,7 +504,7 @@ impl NavigatorPane {
                 self.view = 0..0;
                 self.empty_state(ui, shell, false, events);
             }
-            return;
+            return list_rect;
         }
         // Doc 16a §6.17: an empty list says why and what to do, once its rows are built.
         if visible.is_empty() {
@@ -504,29 +518,23 @@ impl NavigatorPane {
                 self.view = 0..0;
                 self.empty_state(ui, shell, pages, events);
             }
-            return;
+            return list_rect;
         }
         // The cursor is scrolled into view when it moved to a row outside the rows on show (the first and last ones may
         // be cut).
-        // The rows on show end where this frame's list ends, not where last frame's did (the Messages detail
-        // block that opens with the cursor, or a shorter pane, shortens the list).
         let fits = (list_rect.height().max(0.0) / row_height(ui.ctx())).floor() as usize;
         let shown_end = self.view.end.min(self.view.start + fits);
         let inside = |i: usize| self.view.start < i && i + 1 < shown_end;
-        // A list that got shorter (the Messages detail block opened below it, a dock or the window made
-        // smaller) scrolls its cursor back into view, in every navigator.
+        // A list that got shorter (a dock or the window made smaller) scrolls its cursor back into view, in every navigator.
         let shrunk = list_rect.height() + 0.5 < self.list_height;
         self.list_height = list_rect.height();
         let scroll_to = cursor
-            .as_ref()
-            .filter(|c| self.scrolled_to.as_ref() != Some(*c) || shrunk || self.scroll_area.1)
-            .and_then(|c| visible.iter().position(|r| &r.key == c))
+            .filter(|c| self.scrolled_to.as_deref() != Some(*c) || shrunk || self.scroll_area.1)
+            .and_then(|c| visible.iter().position(|r| r.key == c))
             .filter(|i| !inside(*i));
-        self.scrolled_to.clone_from(&cursor);
+        self.scrolled_to = cursor.map(str::to_owned);
         self.scroll_area.1 = false;
         let row = row_height(ui.ctx());
-        // The list keeps to that room: neither the rest of the pane nor egui's default minimum of 64 points may run
-        // it under the Messages detail block, which the token sizes made reachable in a short pane.
         // A list with more rows than room ends on a whole row, so its last row is never cut mid-glyph.
         let room = list_rect.height().max(0.0);
         let list_height = if visible.len() as f32 * row > room {
@@ -539,9 +547,6 @@ impl NavigatorPane {
             .auto_shrink([false, false])
             .max_height(list_height)
             .min_scrolled_height(list_height);
-        // The scroll is a scroll target without animation inside the list (two rows above the cursor at the
-        // top), not a set offset: egui clamps a target to this frame's room, while an offset past the last frame's room
-        // (the list just got shorter) springs back with momentum and carries the cursor row out of view again.
         if scroll_to.is_some() {
             area = area.animated(false);
         }
@@ -557,10 +562,7 @@ impl NavigatorPane {
             ui.spacing_mut().interact_size.y = row;
             let shown = area.show_rows(ui, row, visible.len(), |ui, range| {
                 if let Some(i) = scroll_to {
-                    // The closure's rectangle starts at the first row it paints, `range.start`.
                     let first = ui.max_rect().top() - range.start as f32 * row;
-                    // Two rows above the cursor, fewer in a list of fewer than three rows (the Messages list
-                    // beside a tall detail block keeps two), so the cursor row stays on show.
                     let lead = 2.min(fits.saturating_sub(1)) as f32;
                     let top = first + (i as f32 - lead).max(0.0) * row;
                     let target = egui::Rect::from_min_size(
@@ -575,8 +577,8 @@ impl NavigatorPane {
                 }
                 view = range.clone();
                 let tree = Tree {
-                    cursor: cursor.as_deref(),
-                    visible: &visible,
+                    cursor,
+                    visible,
                     shell,
                 };
                 for row in &visible[range] {
@@ -601,42 +603,48 @@ impl NavigatorPane {
                 }
             }
         });
-        // The dock follows the Messages rows and what stands under them (the detail block, the footer).
-        if kind == NavKind::Messages {
-            let below = (pane_bottom - list_rect.bottom()).max(0.0);
-            crate::dock::report_content(
-                ui,
-                ew_viewmodel::layout::PaneKind::Navigator(kind),
-                list_rect.with_max_y(pane_bottom),
-                visible.len() as f32 * row + below,
-            );
-        }
         self.painted = painted;
         self.view = view;
+        list_rect
     }
 
     /// The empty state of a list without rows (doc 16a §6.17): with a filter, "Nothing matches "abc"" and Clear filter;
     /// without, the navigator's own line ("No devices yet", Messages "No findings") and what fills it.
     fn empty_state(&mut self, ui: &mut Ui, shell: &ShellModel, pages: bool, events: &mut Vec<Event>) {
         use crate::icons::IconId;
-        if !self.filter.is_empty() {
-            let line = strings::format(key!("empty-nav-filter"), &[&self.filter]);
+        let pill_filter = self.kind == NavKind::Messages && shell.messages_has_pill_filter();
+        if !self.filter.is_empty() || pill_filter {
+            let line = if !self.filter.is_empty() {
+                strings::format(key!("empty-nav-filter"), &[&self.filter])
+            } else {
+                strings::text(key!("messages-empty-filtered")).to_owned()
+            };
+            let clear_label = if pill_filter {
+                strings::text(key!("messages-filter-clear"))
+            } else {
+                strings::text(key!("empty-nav-clear"))
+            };
             let clear = crate::components::empty_state(
                 ui,
                 IconId::filter,
                 &line,
                 strings::text(key!("empty-nav-filter-text")),
-                Some(strings::text(key!("empty-nav-clear"))),
+                Some(clear_label),
             );
             if clear.is_some_and(|r| r.clicked()) {
-                self.filter.clear();
-                if pages {
-                    events.push(Event::Action("pages.filter", json!({ "text": "" })));
-                } else {
-                    events.push(Event::Action(
-                        "navigator.filter",
-                        json!({ "kind": self.kind_word(), "text": "" }),
-                    ));
+                if !self.filter.is_empty() {
+                    self.filter.clear();
+                    if pages {
+                        events.push(Event::Action("pages.filter", json!({ "text": "" })));
+                    } else {
+                        events.push(Event::Action(
+                            "navigator.filter",
+                            json!({ "kind": self.kind_word(), "text": "" }),
+                        ));
+                    }
+                }
+                if pill_filter {
+                    events.push(Event::Action("messages.filter", json!({ "severity": "all" })));
                 }
             }
             return;
@@ -1048,6 +1056,16 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
         ui.scope_id().with(("row-gap", &row.key)),
         Sense::click_and_drag(),
     );
+    if kind == NavKind::Messages && (row.marked || is_cursor) {
+        let t = crate::theme::current(ui.ctx());
+        ui.painter().rect_filled(gap_rect, 0.0, t.accent_subtle.color32());
+        let bar = egui::Rect::from_min_max(
+            egui::pos2(gap_rect.left() + 1.0, gap_rect.top() + 4.0),
+            egui::pos2(gap_rect.left() + 3.0, gap_rect.bottom() - 4.0),
+        );
+        ui.painter()
+            .rect_filled(bar, crate::theme::radius(t.radius_mark), t.accent.color32());
+    }
     // A pointer's convenience only: the row's node for a screen reader and the keyboard is its name.
     ui.ctx().accesskit_node_builder(gap.id, |n| n.set_hidden());
     // F1 on the row: what its thing is, a finding's rule, else the list's section.
@@ -1144,6 +1162,24 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
                 .sum();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(t.space_4);
+                // The location tag of a Messages finding row sits at the row's far right (`103-B2`).
+                if kind == NavKind::Messages
+                    && let Some(loc) = &row.location
+                {
+                    let col = if selected {
+                        t.text_secondary
+                    } else {
+                        t.text_tertiary
+                    };
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(loc)
+                                .font(crate::theme::font(&t.type_small))
+                                .color(col.color32()),
+                        )
+                        .wrap_mode(egui::TextWrapMode::Extend),
+                    );
+                }
                 // The meta column at the row's end (doc 16a §6.6): a PLC module's slot and addresses.
                 if let Some(meta) = &row.meta {
                     ui.add(
@@ -1205,7 +1241,14 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
                             button.widget_info(|| {
                                 egui::WidgetInfo::labeled(egui::Role::Button, true, status.word())
                             });
-                            fix_clicked |= button.on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
+                            crate::command_bar::state_overlay(ui, &t, &button, true, t.radius_sm);
+                            let button = button.on_hover_cursor(egui::CursorIcon::PointingHand);
+                            let button = if let Some(tip) = &row.fix_tip {
+                                button.tip(strings::format(key!("messages-row-fix-tip"), &[tip]))
+                            } else {
+                                button
+                            };
+                            fix_clicked |= button.clicked();
                         }
                     }
                 }

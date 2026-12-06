@@ -7,13 +7,13 @@ color.surface.panel #FFFFFF
 color.surface.raised #FFFFFF
 color.surface.sunken #F4F5F7
 color.surface.inverse #1A1D21
-color.text.primary #1A1D21 on color.surface.panel 16.91 on color.surface.chrome 15.50 on color.surface.raised 16.91 on color.surface.sunken 15.50 on color.accent.subtle 14.71
-color.text.secondary #555C66 on color.surface.panel 6.75 on color.surface.chrome 6.19 on color.badge.on_chrome 5.40 on color.surface.raised 6.75 on color.accent.subtle 5.88
+color.text.primary #1A1D21 on color.surface.panel 16.91 on color.surface.chrome 15.50 on color.surface.raised 16.91 on color.surface.sunken 15.50 on color.accent.subtle 14.71 on color.toast.surface 15.50
+color.text.secondary #555C66 on color.surface.panel 6.75 on color.surface.chrome 6.19 on color.badge.on_chrome 5.40 on color.surface.raised 6.75 on color.accent.subtle 5.88 on color.toast.surface 6.19
 color.text.tertiary #646C78 on color.surface.chrome 4.86 on color.surface.panel 5.31 on color.surface.raised 5.31
 color.text.disabled #A7AEB8
 color.text.on_accent #FFFFFF on color.accent 5.69
 color.text.on_inverse #ECEEF1 on color.surface.inverse 14.55
-color.accent #0B63CE on color.surface.panel 5.69 on color.accent.subtle 4.95
+color.accent #0B63CE on color.surface.panel 5.69 on color.accent.subtle 4.95 on color.toast.surface 5.22
 color.accent.hover #0A58B8
 color.accent.pressed #094C9F
 color.accent.subtle #E7F0FC
@@ -54,6 +54,7 @@ canvas.chip_text #ECEEF1
 canvas.highlight.label #000000 on canvas.highlight.1 6.43 on canvas.highlight.2 6.86 on canvas.highlight.3 6.14 on canvas.highlight.4 5.43
 elevation.1 0 1 2 0 #1018281A, 0 0 0 1 #1018280A
 elevation.2 0 8 24 0 #10182829, 0 2 6 0 #10182814
+elevation.toast 0 4 16 1 #10182842, 0 1 4 0 #1018281F
 border.raised 0px
 type.caption 11/14 regular
 type.small 12/16 regular
@@ -125,6 +126,8 @@ color.table.cursor_idle #0B63CE on color.accent.subtle 4.95
 color.history.undone #646C78 on color.surface.panel 5.31
 color.card.strip #F4F5F7
 color.badge.on_chrome #E3E6EA
+color.toast.surface #F4F5F7
+color.toast.border #868E99 on color.surface.panel 3.31
 radius.none 0px
 radius.mark 2px
 radius.sm 4px
@@ -147,13 +150,13 @@ color.surface.panel #FFFFFF
 color.surface.raised #FFFFFF
 color.surface.sunken #F4F5F7
 color.surface.inverse #1A1D21
-color.text.primary #1A1D21 on color.surface.panel 16.91 on color.surface.chrome 15.50 on color.surface.raised 16.91 on color.surface.sunken 15.50 on color.accent.subtle 14.71
-color.text.secondary #555C66 on color.surface.panel 6.75 on color.surface.chrome 6.19 on color.badge.on_chrome 5.40 on color.surface.raised 6.75 on color.accent.subtle 5.88
+color.text.primary #1A1D21 on color.surface.panel 16.91 on color.surface.chrome 15.50 on color.surface.raised 16.91 on color.surface.sunken 15.50 on color.accent.subtle 14.71 on color.toast.surface 15.50
+color.text.secondary #555C66 on color.surface.panel 6.75 on color.surface.chrome 6.19 on color.badge.on_chrome 5.40 on color.surface.raised 6.75 on color.accent.subtle 5.88 on color.toast.surface 6.19
 color.text.tertiary #646C78 on color.surface.chrome 4.86 on color.surface.panel 5.31 on color.surface.raised 5.31
 color.text.disabled #A7AEB8
 color.text.on_accent #FFFFFF on color.accent 5.69
 color.text.on_inverse #ECEEF1 on color.surface.inverse 14.55
-color.accent #0B63CE on color.surface.panel 5.69 on color.accent.subtle 4.95
+color.accent #0B63CE on color.surface.panel 5.69 on color.accent.subtle 4.95 on color.toast.surface 5.22
 color.accent.hover #0A58B8
 color.accent.pressed #094C9F
 color.accent.subtle #E7F0FC
@@ -194,6 +197,7 @@ canvas.chip_text #ECEEF1
 canvas.highlight.label #000000 on canvas.highlight.1 6.43 on canvas.highlight.2 6.86 on canvas.highlight.3 6.14 on canvas.highlight.4 5.43
 elevation.1 0 1 2 0 #1018281A, 0 0 0 1 #1018280A
 elevation.2 0 8 24 0 #10182829, 0 2 6 0 #10182814
+elevation.toast 0 4 16 1 #10182842, 0 1 4 0 #1018281F
 border.raised 0px
 type.caption 11/14 regular
 type.small 12/16 regular
@@ -265,6 +269,8 @@ color.table.cursor_idle #0B63CE on color.accent.subtle 4.95
 color.history.undone #646C78 on color.surface.panel 5.31
 color.card.strip #F4F5F7
 color.badge.on_chrome #E3E6EA
+color.toast.surface #F4F5F7
+color.toast.border #868E99 on color.surface.panel 3.31
 radius.none 0px
 radius.mark 2px
 radius.sm 4px
@@ -287,13 +293,13 @@ color.surface.panel #212429
 color.surface.raised #2A2E34
 color.surface.sunken #1A1D21
 color.surface.inverse #ECEEF1
-color.text.primary #ECEEF1 on color.surface.panel 13.39 on color.surface.chrome 14.55 on color.surface.raised 11.74 on color.surface.sunken 14.55 on color.accent.subtle 10.41
-color.text.secondary #A7AEB8 on color.surface.panel 6.96 on color.surface.chrome 7.56 on color.badge.on_chrome 5.19 on color.surface.raised 6.10 on color.accent.subtle 5.41
+color.text.primary #ECEEF1 on color.surface.panel 13.39 on color.surface.chrome 14.55 on color.surface.raised 11.74 on color.surface.sunken 14.55 on color.accent.subtle 10.41 on color.toast.surface 10.46
+color.text.secondary #A7AEB8 on color.surface.panel 6.96 on color.surface.chrome 7.56 on color.badge.on_chrome 5.19 on color.surface.raised 6.10 on color.accent.subtle 5.41 on color.toast.surface 5.43
 color.text.tertiary #959DA8 on color.surface.chrome 6.17 on color.surface.panel 5.68 on color.surface.raised 4.98
 color.text.disabled #555C66
 color.text.on_accent #0B1A33 on color.accent 6.65
 color.text.on_inverse #1A1D21 on color.surface.inverse 14.55
-color.accent #5AA2FF on color.surface.panel 5.96 on color.accent.subtle 4.64
+color.accent #5AA2FF on color.surface.panel 5.96 on color.accent.subtle 4.64 on color.toast.surface 4.66
 color.accent.hover #77B3FF
 color.accent.pressed #4A90EA
 color.accent.subtle #203754
@@ -334,6 +340,7 @@ canvas.chip_text #1A1D21
 canvas.highlight.label #000000 on canvas.highlight.1 6.43 on canvas.highlight.2 6.86 on canvas.highlight.3 6.14 on canvas.highlight.4 5.43
 elevation.1 0 1 2 0 #00000066, 0 0 0 1 #FFFFFF0A
 elevation.2 0 8 24 0 #00000080, 0 2 6 0 #0000004D
+elevation.toast 0 6 20 2 #000000B2, 0 2 6 0 #00000066
 border.raised 0px
 type.caption 11/14 regular
 type.small 12/16 regular
@@ -405,6 +412,8 @@ color.table.cursor_idle #5AA2FF on color.accent.subtle 4.64
 color.history.undone #959DA8 on color.surface.panel 5.68
 color.card.strip #1A1D21
 color.badge.on_chrome #343941
+color.toast.surface #31363E
+color.toast.border #868E99 on color.surface.panel 4.70
 radius.none 0px
 radius.mark 2px
 radius.sm 4px
@@ -427,13 +436,13 @@ color.surface.panel #212429
 color.surface.raised #2A2E34
 color.surface.sunken #1A1D21
 color.surface.inverse #ECEEF1
-color.text.primary #ECEEF1 on color.surface.panel 13.39 on color.surface.chrome 14.55 on color.surface.raised 11.74 on color.surface.sunken 14.55 on color.accent.subtle 10.41
-color.text.secondary #A7AEB8 on color.surface.panel 6.96 on color.surface.chrome 7.56 on color.badge.on_chrome 5.19 on color.surface.raised 6.10 on color.accent.subtle 5.41
+color.text.primary #ECEEF1 on color.surface.panel 13.39 on color.surface.chrome 14.55 on color.surface.raised 11.74 on color.surface.sunken 14.55 on color.accent.subtle 10.41 on color.toast.surface 10.46
+color.text.secondary #A7AEB8 on color.surface.panel 6.96 on color.surface.chrome 7.56 on color.badge.on_chrome 5.19 on color.surface.raised 6.10 on color.accent.subtle 5.41 on color.toast.surface 5.43
 color.text.tertiary #959DA8 on color.surface.chrome 6.17 on color.surface.panel 5.68 on color.surface.raised 4.98
 color.text.disabled #555C66
 color.text.on_accent #0B1A33 on color.accent 6.65
 color.text.on_inverse #1A1D21 on color.surface.inverse 14.55
-color.accent #5AA2FF on color.surface.panel 5.96 on color.accent.subtle 4.64
+color.accent #5AA2FF on color.surface.panel 5.96 on color.accent.subtle 4.64 on color.toast.surface 4.66
 color.accent.hover #77B3FF
 color.accent.pressed #4A90EA
 color.accent.subtle #203754
@@ -474,6 +483,7 @@ canvas.chip_text #1A1D21
 canvas.highlight.label #000000 on canvas.highlight.1 6.43 on canvas.highlight.2 6.86 on canvas.highlight.3 6.14 on canvas.highlight.4 5.43
 elevation.1 0 1 2 0 #00000066, 0 0 0 1 #FFFFFF0A
 elevation.2 0 8 24 0 #00000080, 0 2 6 0 #0000004D
+elevation.toast 0 6 20 2 #000000B2, 0 2 6 0 #00000066
 border.raised 0px
 type.caption 11/14 regular
 type.small 12/16 regular
@@ -545,6 +555,8 @@ color.table.cursor_idle #5AA2FF on color.accent.subtle 4.64
 color.history.undone #959DA8 on color.surface.panel 5.68
 color.card.strip #1A1D21
 color.badge.on_chrome #343941
+color.toast.surface #31363E
+color.toast.border #868E99 on color.surface.panel 4.70
 radius.none 0px
 radius.mark 2px
 radius.sm 4px
@@ -567,13 +579,13 @@ color.surface.panel #000000
 color.surface.raised #000000
 color.surface.sunken #000000
 color.surface.inverse #FFFFFF
-color.text.primary #FFFFFF on color.surface.panel 21.00 on color.surface.chrome 21.00 on color.surface.raised 21.00 on color.surface.sunken 21.00 on color.accent.subtle 17.56
-color.text.secondary #D7DBE0 on color.surface.panel 15.10 on color.surface.chrome 15.10 on color.badge.on_chrome 15.10 on color.surface.raised 15.10 on color.accent.subtle 12.63
+color.text.primary #FFFFFF on color.surface.panel 21.00 on color.surface.chrome 21.00 on color.surface.raised 21.00 on color.surface.sunken 21.00 on color.accent.subtle 17.56 on color.toast.surface 21.00
+color.text.secondary #D7DBE0 on color.surface.panel 15.10 on color.surface.chrome 15.10 on color.badge.on_chrome 15.10 on color.surface.raised 15.10 on color.accent.subtle 12.63 on color.toast.surface 15.10
 color.text.tertiary #D7DBE0 on color.surface.chrome 15.10 on color.surface.panel 15.10 on color.surface.raised 15.10
 color.text.disabled #8A9099 on color.surface.panel 6.53
 color.text.on_accent #000000 on color.accent 10.11
 color.text.on_inverse #000000 on color.surface.inverse 21.00
-color.accent #79B8FF on color.surface.panel 10.11 on color.accent.subtle 8.46
+color.accent #79B8FF on color.surface.panel 10.11 on color.accent.subtle 8.46 on color.toast.surface 10.11
 color.accent.hover #A3CEFF
 color.accent.pressed #A3CEFF
 color.accent.subtle #001A33
@@ -614,6 +626,7 @@ canvas.chip_text #000000
 canvas.highlight.label #000000 on canvas.highlight.1 6.43 on canvas.highlight.2 6.86 on canvas.highlight.3 6.14 on canvas.highlight.4 5.43
 elevation.1 0 0 0 0 #00000000, 0 0 0 0 #00000000
 elevation.2 0 0 0 0 #00000000, 0 0 0 0 #00000000
+elevation.toast 0 0 0 0 #00000000, 0 0 0 0 #00000000
 border.raised 1px
 type.caption 11/14 regular
 type.small 12/16 regular
@@ -685,6 +698,8 @@ color.table.cursor_idle #79B8FF on color.accent.subtle 8.46
 color.history.undone #D7DBE0 on color.surface.panel 15.10
 color.card.strip #000000
 color.badge.on_chrome #000000
+color.toast.surface #000000
+color.toast.border #FFFFFF on color.surface.panel 21.00
 radius.none 0px
 radius.mark 2px
 radius.sm 4px
@@ -707,13 +722,13 @@ color.surface.panel #000000
 color.surface.raised #000000
 color.surface.sunken #000000
 color.surface.inverse #FFFFFF
-color.text.primary #FFFFFF on color.surface.panel 21.00 on color.surface.chrome 21.00 on color.surface.raised 21.00 on color.surface.sunken 21.00 on color.accent.subtle 17.56
-color.text.secondary #D7DBE0 on color.surface.panel 15.10 on color.surface.chrome 15.10 on color.badge.on_chrome 15.10 on color.surface.raised 15.10 on color.accent.subtle 12.63
+color.text.primary #FFFFFF on color.surface.panel 21.00 on color.surface.chrome 21.00 on color.surface.raised 21.00 on color.surface.sunken 21.00 on color.accent.subtle 17.56 on color.toast.surface 21.00
+color.text.secondary #D7DBE0 on color.surface.panel 15.10 on color.surface.chrome 15.10 on color.badge.on_chrome 15.10 on color.surface.raised 15.10 on color.accent.subtle 12.63 on color.toast.surface 15.10
 color.text.tertiary #D7DBE0 on color.surface.chrome 15.10 on color.surface.panel 15.10 on color.surface.raised 15.10
 color.text.disabled #8A9099 on color.surface.panel 6.53
 color.text.on_accent #000000 on color.accent 10.11
 color.text.on_inverse #000000 on color.surface.inverse 21.00
-color.accent #79B8FF on color.surface.panel 10.11 on color.accent.subtle 8.46
+color.accent #79B8FF on color.surface.panel 10.11 on color.accent.subtle 8.46 on color.toast.surface 10.11
 color.accent.hover #A3CEFF
 color.accent.pressed #A3CEFF
 color.accent.subtle #001A33
@@ -754,6 +769,7 @@ canvas.chip_text #000000
 canvas.highlight.label #000000 on canvas.highlight.1 6.43 on canvas.highlight.2 6.86 on canvas.highlight.3 6.14 on canvas.highlight.4 5.43
 elevation.1 0 0 0 0 #00000000, 0 0 0 0 #00000000
 elevation.2 0 0 0 0 #00000000, 0 0 0 0 #00000000
+elevation.toast 0 0 0 0 #00000000, 0 0 0 0 #00000000
 border.raised 1px
 type.caption 11/14 regular
 type.small 12/16 regular
@@ -825,6 +841,8 @@ color.table.cursor_idle #79B8FF on color.accent.subtle 8.46
 color.history.undone #D7DBE0 on color.surface.panel 15.10
 color.card.strip #000000
 color.badge.on_chrome #000000
+color.toast.surface #000000
+color.toast.border #FFFFFF on color.surface.panel 21.00
 radius.none 0px
 radius.mark 2px
 radius.sm 4px
@@ -847,13 +865,13 @@ color.surface.panel #FFFFFF
 color.surface.raised #FFFFFF
 color.surface.sunken #FFFFFF
 color.surface.inverse #000000
-color.text.primary #000000 on color.surface.panel 21.00 on color.surface.chrome 21.00 on color.surface.raised 21.00 on color.surface.sunken 21.00 on color.accent.subtle 18.27
-color.text.secondary #2A2E34 on color.surface.panel 13.65 on color.surface.chrome 13.65 on color.badge.on_chrome 13.65 on color.surface.raised 13.65 on color.accent.subtle 11.87
+color.text.primary #000000 on color.surface.panel 21.00 on color.surface.chrome 21.00 on color.surface.raised 21.00 on color.surface.sunken 21.00 on color.accent.subtle 18.27 on color.toast.surface 21.00
+color.text.secondary #2A2E34 on color.surface.panel 13.65 on color.surface.chrome 13.65 on color.badge.on_chrome 13.65 on color.surface.raised 13.65 on color.accent.subtle 11.87 on color.toast.surface 13.65
 color.text.tertiary #2A2E34 on color.surface.chrome 13.65 on color.surface.panel 13.65 on color.surface.raised 13.65
 color.text.disabled #6B717A on color.surface.panel 4.92
 color.text.on_accent #FFFFFF on color.accent 8.64
 color.text.on_inverse #FFFFFF on color.surface.inverse 21.00
-color.accent #0047A3 on color.surface.panel 8.64 on color.accent.subtle 7.52
+color.accent #0047A3 on color.surface.panel 8.64 on color.accent.subtle 7.52 on color.toast.surface 8.64
 color.accent.hover #003A85
 color.accent.pressed #003A85
 color.accent.subtle #E6F0FF
@@ -894,6 +912,7 @@ canvas.chip_text #FFFFFF
 canvas.highlight.label #000000 on canvas.highlight.1 6.43 on canvas.highlight.2 6.86 on canvas.highlight.3 6.14 on canvas.highlight.4 5.43
 elevation.1 0 0 0 0 #00000000, 0 0 0 0 #00000000
 elevation.2 0 0 0 0 #00000000, 0 0 0 0 #00000000
+elevation.toast 0 0 0 0 #00000000, 0 0 0 0 #00000000
 border.raised 1px
 type.caption 11/14 regular
 type.small 12/16 regular
@@ -965,6 +984,8 @@ color.table.cursor_idle #0047A3 on color.accent.subtle 7.52
 color.history.undone #2A2E34 on color.surface.panel 13.65
 color.card.strip #FFFFFF
 color.badge.on_chrome #FFFFFF
+color.toast.surface #FFFFFF
+color.toast.border #000000 on color.surface.panel 21.00
 radius.none 0px
 radius.mark 2px
 radius.sm 4px
@@ -987,13 +1008,13 @@ color.surface.panel #FFFFFF
 color.surface.raised #FFFFFF
 color.surface.sunken #FFFFFF
 color.surface.inverse #000000
-color.text.primary #000000 on color.surface.panel 21.00 on color.surface.chrome 21.00 on color.surface.raised 21.00 on color.surface.sunken 21.00 on color.accent.subtle 18.27
-color.text.secondary #2A2E34 on color.surface.panel 13.65 on color.surface.chrome 13.65 on color.badge.on_chrome 13.65 on color.surface.raised 13.65 on color.accent.subtle 11.87
+color.text.primary #000000 on color.surface.panel 21.00 on color.surface.chrome 21.00 on color.surface.raised 21.00 on color.surface.sunken 21.00 on color.accent.subtle 18.27 on color.toast.surface 21.00
+color.text.secondary #2A2E34 on color.surface.panel 13.65 on color.surface.chrome 13.65 on color.badge.on_chrome 13.65 on color.surface.raised 13.65 on color.accent.subtle 11.87 on color.toast.surface 13.65
 color.text.tertiary #2A2E34 on color.surface.chrome 13.65 on color.surface.panel 13.65 on color.surface.raised 13.65
 color.text.disabled #6B717A on color.surface.panel 4.92
 color.text.on_accent #FFFFFF on color.accent 8.64
 color.text.on_inverse #FFFFFF on color.surface.inverse 21.00
-color.accent #0047A3 on color.surface.panel 8.64 on color.accent.subtle 7.52
+color.accent #0047A3 on color.surface.panel 8.64 on color.accent.subtle 7.52 on color.toast.surface 8.64
 color.accent.hover #003A85
 color.accent.pressed #003A85
 color.accent.subtle #E6F0FF
@@ -1034,6 +1055,7 @@ canvas.chip_text #FFFFFF
 canvas.highlight.label #000000 on canvas.highlight.1 6.43 on canvas.highlight.2 6.86 on canvas.highlight.3 6.14 on canvas.highlight.4 5.43
 elevation.1 0 0 0 0 #00000000, 0 0 0 0 #00000000
 elevation.2 0 0 0 0 #00000000, 0 0 0 0 #00000000
+elevation.toast 0 0 0 0 #00000000, 0 0 0 0 #00000000
 border.raised 1px
 type.caption 11/14 regular
 type.small 12/16 regular
@@ -1105,6 +1127,8 @@ color.table.cursor_idle #0047A3 on color.accent.subtle 7.52
 color.history.undone #2A2E34 on color.surface.panel 13.65
 color.card.strip #FFFFFF
 color.badge.on_chrome #FFFFFF
+color.toast.surface #FFFFFF
+color.toast.border #000000 on color.surface.panel 21.00
 radius.none 0px
 radius.mark 2px
 radius.sm 4px

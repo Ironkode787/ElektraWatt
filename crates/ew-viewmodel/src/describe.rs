@@ -437,7 +437,7 @@ fn other_navigator_lines(model: &ShellModel, lines: &mut Vec<String>) {
         if kind == crate::navigators::NavKind::Messages
             && let Some(c) = model.messages_counts()
         {
-            lines.push(format!(
+            let mut line = format!(
                 "  messages scheme \"{}\" errors {} warnings {} infos {} waived {} pending {}",
                 user(model.messages_scheme().unwrap_or_default()),
                 c.errors,
@@ -445,7 +445,16 @@ fn other_navigator_lines(model: &ShellModel, lines: &mut Vec<String>) {
                 c.infos,
                 c.waived,
                 c.pending
-            ));
+            );
+            let sevs = model.messages_severity_filter();
+            if !sevs.is_empty() {
+                let csv: Vec<&str> = sevs.iter().map(|s| s.name()).collect();
+                line.push_str(&format!(" filter-severities {}", csv.join(",")));
+            }
+            if model.messages_waived_only() {
+                line.push_str(" waived-only");
+            }
+            lines.push(line);
         }
         let table = nav.table();
         // The table's lines.

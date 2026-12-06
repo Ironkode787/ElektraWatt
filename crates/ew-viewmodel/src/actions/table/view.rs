@@ -743,6 +743,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_messages_migration(p),
         )),
     ),
+    with_params(
+        "severity?:text, on?:bool",
+        hidden(act(
+            "messages.filter",
+            View,
+            Menu::Check,
+            &[],
+            project_open,
+            None,
+            |s, p| s.act_messages_filter(p),
+        )),
+    ),
     // View ▸ Messages, F8 and Shift+F8, the quick fix of a finding row.
     with_params(
         "on?:bool",

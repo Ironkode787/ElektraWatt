@@ -156,6 +156,22 @@ fn is_cut(ui: &Ui, text: &str, font: egui::FontId, rows: usize, width: f32) -> b
     ui.ctx().fonts_mut(|f| f.layout_job(job)).elided
 }
 
+/// The width of the vertical semantic tone bar inside a toast's left padding.
+const TOAST_BAR_WIDTH: f32 = 3.0;
+
+/// The frame of a notification toast (doc 16a §6.10): `color.toast.surface`, a 1-px `color.toast.border` line in
+/// every theme, `radius.lg`, `elevation.toast`, and `space.4` padding.
+pub(crate) fn toast_frame(t: &Tokens) -> egui::Frame {
+    egui::Frame::new()
+        .fill(t.toast_surface.color32())
+        .stroke(theme::stroke(t.border_width, t.toast_border))
+        .corner_radius(theme::radius(t.radius_lg))
+        .shadow(theme::shadow(&t.elevation_toast))
+        .inner_margin(egui::Margin::same(theme::margin_px(
+            (t.space_4 - t.border_width).max(0.0),
+        )))
+}
+
 /// One toast (doc 16a §6.10); returns whether the pointer is over it and whether it holds the keyboard focus (either
 /// pauses it).
 fn toast(
@@ -166,7 +182,7 @@ fn toast(
     events: &mut Vec<Event>,
 ) -> (bool, bool) {
     let width = toast_width(t, ui.ctx().content_rect().width());
-    let frame = crate::components::raised_frame(t, t.space_4).show(ui, |ui| {
+    let frame = toast_frame(t).show(ui, |ui| {
         let inner = width - 2.0 * t.space_4;
         ui.set_width(inner);
         ui.horizontal_top(|ui| {
@@ -246,6 +262,16 @@ fn toast(
             }
         });
     });
+    let r = frame.response.rect;
+    let bar = Rect::from_min_max(
+        egui::pos2(r.left() + t.space_2, r.top() + t.space_3),
+        egui::pos2(r.left() + t.space_2 + TOAST_BAR_WIDTH, r.bottom() - t.space_3),
+    );
+    ui.painter().rect_filled(
+        bar,
+        theme::radius(t.radius_mark),
+        tone_icon(t, n.tone()).1.color32(),
+    );
     // A `Group` node over the card, named "Notification" (its text is the live region inside).
     // Hovering it shows the whole text in doc 16a §6.18's tooltip only when the title or the line is cut, or the toast
     // shows a brief of it, unless a control inside shows its own tooltip.
@@ -568,7 +594,7 @@ pub(crate) fn show_log(ctx: &Context, shell: &ShellModel, events: &mut Vec<Event
         .show(ctx, |ui| {
             egui::Frame::new()
                 .fill(t.surface_raised.color32())
-                .stroke(theme::stroke(t.border_raised_width, t.border_default))
+                .stroke(theme::stroke(t.border_width, t.toast_border))
                 .corner_radius(theme::radius(t.radius_md))
                 .shadow(theme::shadow(&t.elevation_1))
                 .inner_margin(egui::Margin::same(crate::theme::margin_px(t.space_2)))
@@ -860,5 +886,23 @@ mod tests {
         });
         output.textures_delta.clear();
         assert_eq!(broken, Vec::<String>::new());
+    }
+
+    #[test]
+    fn toast_surface_and_border_separate_cleanly_in_every_theme() {
+        for theme in Theme::ALL {
+            let t = theme::tokens(theme, Density::Comfortable);
+            assert_eq!(t.toast_border.a, 255, "{theme:?}: opaque border");
+            assert_eq!(t.toast_surface.a, 255, "{theme:?}: opaque surface");
+            let frame = toast_frame(&t);
+            assert_eq!(frame.stroke.width, t.border_width, "{theme:?}: 1-px border");
+            if !theme.is_high_contrast() {
+                assert_ne!(t.toast_surface, t.canvas_sheet, "{theme:?}: distinct from sheet");
+                assert_ne!(
+                    t.toast_surface, t.canvas_surround,
+                    "{theme:?}: distinct from surround"
+                );
+            }
+        }
     }
 }
