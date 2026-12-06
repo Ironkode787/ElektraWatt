@@ -10,7 +10,7 @@ use std::path::Path;
 
 use ew_ids::{Id, Uuid, v5};
 pub use ew_mltext::{MlText, MlTextView};
-pub use ew_scene::page::pin_text_place;
+pub use ew_scene::page::{pin_text_place, symbol_pin_text_place};
 pub use ew_scene::symbol::{SymbolGeometry, TextSource, lower};
 pub use ew_schema as schema;
 use ew_schema::{FnDef, LibCopy, LibDocument, LibRef, Sha256, SymbolDef};
@@ -279,7 +279,7 @@ impl crate::Session {
             cps.push(
                 json!({"idx": at, "fn_cp": pin.idx, "dir": dir, "discipline": pin.discipline, "pos": pos}),
             );
-            if let Some((off, rot, align)) = pin_text_place(&dir, pin.designation.as_str()) {
+            if let Some((off, rot, align)) = symbol_pin_text_place(&dir) {
                 slots.push(
                     json!({"kind": {"cp_designation": at}, "pos": [pos[0] + off.x.0, pos[1] + off.y.0],
                     "rot": rot, "align": align, "visible": true}),
@@ -393,6 +393,18 @@ pub fn preview_display_list(
     styles: &TextStyleTable,
     slot_placeholder: &dyn Fn(&schema::SlotKind) -> String,
 ) -> ew_dl::DisplayList {
+    preview_display_list_for_pins(draft, geometry, styles, slot_placeholder, None)
+}
+
+/// [`preview_display_list`] with optional per-pin designation overrides (used by `Drawing::Piece` so the symbol editor
+/// previews the piece row's actual pin names without mutating `draft.function`).
+pub fn preview_display_list_for_pins(
+    draft: &SymbolDraft,
+    geometry: &SymbolGeometry,
+    styles: &TextStyleTable,
+    slot_placeholder: &dyn Fn(&schema::SlotKind) -> String,
+    pin_names: Option<&[String]>,
+) -> ew_dl::DisplayList {
     let mut list = geometry.graphics.clone();
     let terminal = schema::draws_terminal(&draft.symbol, &draft.function);
     for text in &geometry.texts {
@@ -411,8 +423,21 @@ pub fn preview_display_list(
                 .cps
                 .iter()
                 .find(|c| c.idx == *idx)
-                .and_then(|c| draft.function.cps.iter().find(|p| p.idx == c.fn_cp))
-                .map(|p| p.designation.to_string())
+                .and_then(|c| {
+                    let pos = draft.function.cps.iter().position(|p| p.idx == c.fn_cp);
+                    pos.and_then(|i| pin_names.and_then(|names| names.get(i)))
+                        .map(|s| s.trim())
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                        .or_else(|| {
+                            draft
+                                .function
+                                .cps
+                                .iter()
+                                .find(|p| p.idx == c.fn_cp)
+                                .map(|p| p.designation.to_string())
+                        })
+                })
                 .unwrap_or_default(),
             TextSource::Slot(kind) => slot_placeholder(kind),
         };

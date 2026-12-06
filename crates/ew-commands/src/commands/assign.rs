@@ -8,7 +8,9 @@ use std::collections::BTreeSet;
 use ew_ids::Id;
 use ew_mltext::Ident;
 
-use ew_schema::{Device, Kind, LibCopy, Part, PartRef, PartUse};
+use ew_schema::{
+    ContactKind, Device, Extra, FnDef, FnRole, Function, FunctionKind, Kind, LibCopy, Part, PartRef, PartUse,
+};
 use ew_units::Dec3;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -114,6 +116,102 @@ pub struct AssignPart {
     /// What a device placed on a rail does: `push` (the default) or `unplace`.
     #[serde(default, skip_serializing_if = "is_push")]
     pub on_rail: OnRail,
+    /// When `mode` is `append`, also instantiate the appended part's `function_template` entries as unplaced
+    /// `FnRole::Aux` functions attributed to the appended `PartUse` (without touching `parts[0]` or `Main`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub instantiate_aux: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// `part.attach_aux` (`AttachAuxPart`): appends an auxiliary part to a device (with `qty` and optional `variant`)
+/// and instantiates its `function_template` entries as unplaced `FnRole::Aux` functions without ever replacing
+/// `parts[0]` or the parent's `Main` function.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AttachAuxPart {
+    /// The parent device.
+    #[schemars(with = "UuidS")]
+    pub device: Id<Device>,
+    /// The auxiliary part's copy ID, `v5(NS_LIBCOPY, library ‖ item)`: held by the project or in `copies`.
+    #[schemars(with = "UuidS")]
+    pub part: Id<Part>,
+    /// The library documents to embed (`lib/` JSON form): the part and its closure.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub copies: Vec<Value>,
+    /// The quantity in the part's order unit; default 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<Dec3S>")]
+    pub qty: Option<Dec3>,
+    /// A variant key of the part; absent: the part's own numbers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<IdentS>")]
+    pub variant: Option<Ident>,
+}
+
+impl Command for AttachAuxPart {
+    const NAME: &'static str = "part.attach_aux";
+
+    fn meta() -> CommandMeta {
+        CommandMeta::edit(Self::NAME)
+    }
+
+    fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        AssignPart {
+            devices: vec![self.device],
+            part: self.part,
+            copies: self.copies.clone(),
+            mode: AssignModeParam::Append,
+            from: None,
+            qty: self.qty,
+            variant: self.variant.clone(),
+            on_rail: OnRail::Push,
+            instantiate_aux: true,
+        }
+        .run(tx)
+    }
+}
+
+/// Instantiates every `function_template` entry of `part_id` onto `device` as an unplaced `FnRole::Aux` function
+/// attributed to `PartUse` index `use_idx`.
+fn instantiate_aux_functions(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
+    part_id: Id<Part>,
+    use_idx: Option<u16>,
+) -> Result<(), CmdError> {
+    let part = tx.require::<LibCopy<Part>>(part_id)?;
+    let entries = part.item.function_template.clone();
+    for (i, entry) in entries.iter().enumerate() {
+        let def: Id<FnDef> =
+            ew_ids::v5::lib_copy_id(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid());
+        let kind = if tx
+            .get::<LibCopy<FnDef>>(def)
+            .is_some_and(|d| d.item.contact_kind == ContactKind::BlackBox)
+        {
+            FunctionKind::BlackBox
+        } else {
+            FunctionKind::Normal
+        };
+        let f_id: Id<Function> = tx.mint();
+        tx.insert(Function {
+            id: f_id,
+            v: 1,
+            device: Some(device),
+            def,
+            role: FnRole::Aux,
+            kind,
+            cp_overrides: Default::default(),
+            source_ref: None,
+            template_entry: u16::try_from(i).ok(),
+            part_use: use_idx,
+            bus_port: None,
+            extra: Extra::new(),
+        })?;
+    }
+    Ok(())
 }
 
 pub(super) fn is_append(m: &AssignModeParam) -> bool {
@@ -238,6 +336,13 @@ impl Command for AssignPart {
             }
             _ => {}
         }
+        if self.instantiate_aux && self.mode != AssignModeParam::Append {
+            return Err(CmdError::invalid_params(
+                name,
+                "/mode",
+                text!("refusal-assign-instantiate-aux-mode"),
+            ));
+        }
         if let Some(from) = self.from {
             for (i, d) in self.devices.iter().enumerate() {
                 let dev = tx.require::<Device>(*d)?;
@@ -283,7 +388,15 @@ impl Command for AssignPart {
         };
         for d in &self.devices {
             match self.mode {
-                AssignModeParam::Append => tx.update::<Device>(*d, |dev| dev.parts.push(new_use(qty)))?,
+                AssignModeParam::Append => {
+                    let use_idx = tx
+                        .get::<Device>(*d)
+                        .and_then(|dev| u16::try_from(dev.parts.len()).ok());
+                    tx.update::<Device>(*d, |dev| dev.parts.push(new_use(qty)))?;
+                    if self.instantiate_aux {
+                        instantiate_aux_functions(tx, *d, self.part, use_idx)?;
+                    }
+                }
                 AssignModeParam::ReplaceAll => {
                     tx.update::<Device>(*d, |dev| dev.parts = vec![new_use(qty)])?
                 }

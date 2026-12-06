@@ -239,6 +239,7 @@ fn new_ip(tx: &mut TxBuilder<'_>, ip: NewIp) -> Result<Id<Function>, CmdError> {
         source_ref: None,
         template_entry: None,
         bus_port: None,
+        part_use: None,
         extra: Extra::new(),
     })?;
     tx.insert(Representation {

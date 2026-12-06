@@ -705,6 +705,7 @@ fn a_part_change_follows_the_placement() {
         qty: None,
         variant: None,
         on_rail: Default::default(),
+        instantiate_aux: false,
     })
     .unwrap();
     assert_eq!(e.history().cursor(), cursor + 1);
@@ -732,6 +733,7 @@ fn a_part_change_follows_the_placement() {
         qty: None,
         variant: None,
         on_rail: Default::default(),
+        instantiate_aux: false,
     })
     .unwrap();
     assert_eq!(get(&e, DEV_K2).unwrap().parts, uses(&[ITEM_MCB]));
@@ -766,6 +768,7 @@ fn replace_all_moves_one_placement_of_two() {
         qty: None,
         variant: None,
         on_rail: Default::default(),
+        instantiate_aux: false,
     })
     .unwrap();
     assert_eq!(e.history().cursor(), cursor + 1);
@@ -957,6 +960,7 @@ fn replace_k1(e: &mut Engine, to: u128, on_rail: ew_commands::commands::OnRail) 
         qty: None,
         variant: None,
         on_rail,
+        instantiate_aux: false,
     })
     .unwrap();
 }
@@ -1038,6 +1042,7 @@ fn two_neighbours_that_both_grow_stand_side_by_side() {
         qty: None,
         variant: None,
         on_rail: Default::default(),
+        instantiate_aux: false,
     })
     .expect("one step");
     // 18 mm wide with the clip at the centre, now 36 mm: each start edge stays, the second after the first.

@@ -11,7 +11,7 @@
 
 use std::cmp::Ordering;
 
-use ew_commands::commands::JoinClass;
+use ew_commands::commands::{JoinClass, fndef_takes_auxiliary};
 use ew_derive::{FunctionCps, PageOrder, PageRef, Q, RepAnchorCell, short_tag};
 use ew_ids::{Id, Uuid, v5};
 use ew_schema::{ContactKind, Device, FnDef, FnRole, Function, FunctionKind, LibRef, Representation};
@@ -133,32 +133,61 @@ fn held_or_starter(q: &Q, def: Id<FnDef>) -> Option<FnDef> {
         .or_else(|| super::editing::starter_fndef(def).map(|c| c.item.clone()))
 }
 
-/// Whether `device`'s family takes auxiliary functions of FnDef `def` (D2): its main function is a coil (a relay or
-/// a contactor), or one of its parts' templates has an entry of `def`; a function of the join class `Own`
-/// (`ew_commands::commands::JoinClass`) any device does. Terminals and strips never do.
+/// Whether `device` is a pure contact device (its main function is NO/NC/CO and it hosts no aux).
+fn is_pure_contact(q: &Q, id: Id<Device>) -> bool {
+    let mut has_contact_main = false;
+    for f in q.idx().functions_of_device(id) {
+        let Some(f) = q.functions().get(f) else {
+            continue;
+        };
+        if f.role == FnRole::Main
+            && let Some(d) = q.fndefs().get(f.def)
+        {
+            if fndef_takes_auxiliary(&d.item) {
+                return false;
+            }
+            if matches!(
+                d.item.contact_kind,
+                ContactKind::No | ContactKind::Nc | ContactKind::Co
+            ) {
+                has_contact_main = true;
+            }
+        }
+    }
+    has_contact_main
+}
+
+/// Whether `device`'s family takes auxiliary functions of FnDef `def` (D2): its main function hosts auxiliaries
+/// (coils, main switches, disconnectors, MCBs, RCDs, switchgear, PLCs, PSUs; never terminals, strips, cables,
+/// graphics, indicator lamps, or pure contacts), or one of its parts' templates has an entry of `def`; a function
+/// of the join class `Own` (`ew_commands::commands::JoinClass`) any non-terminal, non-pure-contact device does.
 fn takes_auxiliary(q: &Q, id: Id<Device>, device: &Device, def: Id<FnDef>) -> bool {
     if device.aspects.terminal.is_some() || device.aspects.strip.is_some() {
         return false;
     }
     if held_or_starter(q, def).is_some_and(|d| JoinClass::of(&d) == JoinClass::Own) {
-        return true;
+        return !is_pure_contact(q, id);
     }
-    let coil = q.idx().functions_of_device(id).any(|f| {
+    if device.aspects.cable.is_some() {
+        return false;
+    }
+    let hosts_aux = q.idx().functions_of_device(id).any(|f| {
         q.functions().get(f).is_some_and(|f| {
             f.role == FnRole::Main
                 && q.fndefs()
                     .get(f.def)
-                    .is_some_and(|d| d.item.contact_kind == ContactKind::Coil)
+                    .is_some_and(|d| fndef_takes_auxiliary(&d.item))
         })
     });
-    coil || device.parts.iter().any(|u| {
-        q.parts().get(u.part.copy).is_some_and(|p| {
-            p.item
-                .function_template
-                .iter()
-                .any(|t| fndef_copy(&t.fndef) == def)
+    hosts_aux
+        || device.parts.iter().any(|u| {
+            q.parts().get(u.part.copy).is_some_and(|p| {
+                p.item
+                    .function_template
+                    .iter()
+                    .any(|t| fndef_copy(&t.fndef) == def)
+            })
         })
-    })
 }
 
 /// The one representation of `device` when D3 lets it join another device: exactly one function of the device is
@@ -429,6 +458,29 @@ impl Session {
             .collect();
         out.sort_by(|a, b| natural_cmp(&a.1, &b.1).then_with(|| a.0.cmp(&b.0)));
         out
+    }
+
+    /// Whether `device` has a part assigned, and whether its main function can host auxiliary parts/contacts
+    /// (`(has_part, hosts_aux)`).
+    pub fn device_can_attach_aux(&self, device: Uuid) -> (bool, bool) {
+        let q = self.query();
+        let id: Id<Device> = Id::from_uuid(device);
+        let Some(d) = q.devices().get(id) else {
+            return (false, false);
+        };
+        let has_part = !d.parts.is_empty();
+        if d.aspects.terminal.is_some() || d.aspects.strip.is_some() || d.aspects.cable.is_some() {
+            return (has_part, false);
+        }
+        let hosts_aux = q.idx().functions_of_device(id).any(|f| {
+            q.functions().get(f).is_some_and(|f| {
+                f.role == FnRole::Main
+                    && q.fndefs()
+                        .get(f.def)
+                        .is_some_and(|def| fndef_takes_auxiliary(&def.item))
+            })
+        });
+        (has_part, hosts_aux)
     }
 }
 

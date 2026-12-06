@@ -135,6 +135,7 @@
     - [`page.set_grid`](reference/commands/page.set_grid.md)
     - [`page.surface_view.set`](reference/commands/page.surface_view.set.md)
     - [`part.assign`](reference/commands/part.assign.md)
+    - [`part.attach_aux`](reference/commands/part.attach_aux.md)
     - [`part.delete`](reference/commands/part.delete.md)
     - [`part.edit_copy`](reference/commands/part.edit_copy.md)
     - [`part.keep`](reference/commands/part.keep.md)

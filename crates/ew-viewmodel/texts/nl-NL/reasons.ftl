@@ -471,6 +471,7 @@ reason-variable-derived = Een afgeleide waarde kan geen variabele zijn
 error-no-library = Geen geïnstalleerde bibliotheek heet "{ $p0 }"
 error-macro-save = De macro is niet opgeslagen: { $p0 }
 reason-part-choose-target = Selecteer eerst een apparaat, een klem of een artikelcel
+reason-part-attach-aux-target = Selecteer eerst een apparaat dat hulpartikelen kan opnemen
 reason-part-choose-none = Kies eerst een artikel uit de lijst
 reason-part-not-installed = De bibliotheek van dit artikel is niet geïnstalleerd
 reason-part-other-version = Het project bevat een andere versie van dit artikel; werk het eerst bij vanuit de navigator Bibliotheken

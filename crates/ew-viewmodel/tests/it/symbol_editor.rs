@@ -1667,3 +1667,120 @@ fn the_describe_text_prints_the_bar_the_window_shows_over_the_drawing() {
     assert_eq!(tab, "commandbar tab \"Drawing\"");
     shell.shutdown();
 }
+
+/// NIT-7a: editing a CP's designation on a standalone symbol using a starter function auto-forks `function_ref` to an
+/// owned `FnDef` preserving `contact_kind` and `category`, and "Reset to standard pins" (`symbol.reset_pins`) restores
+/// the starter function and standard pin designations.
+#[test]
+fn editing_cp_designation_on_standalone_symbol_autoforks_and_resets() {
+    let tmp = Tmp::new("symbol-cp-autofork-reset");
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    new_drawing(&mut shell, "Single-pole contact");
+    done(
+        &mut shell,
+        "parts.field",
+        json!({ "field": "symbol.what", "value": "ew.fn.contact-no" }),
+    );
+    for (x, y, dir) in [(0, -4, "up"), (0, 4, "down")] {
+        done(
+            &mut shell,
+            "symbol.cp",
+            json!({ "x": x, "y": y, "direction": dir }),
+        );
+    }
+    assert!(shell.symbol_editor().unwrap().draft.function_ref.is_some());
+    done(&mut shell, "symbol.select", json!({ "items": ["cp:0"] }));
+    // CP name row is unlocked on standalone symbols!
+    let sheet = shell.symbol_sheet().unwrap();
+    let name_row = sheet.rows.iter().find(|r| r.key == "name").unwrap();
+    assert!(name_row.locked.is_none(), "{:?}", name_row.locked);
+
+    // Edit 13 -> 1: auto-forks function_ref while preserving ContactKind::No and category.
+    done(&mut shell, "symbol.prop", json!({ "key": "name", "value": "1" }));
+    let ed = shell.symbol_editor().unwrap();
+    let cp0_fn_cp = ed.draft.symbol.cps.iter().next().unwrap().fn_cp;
+    assert!(ed.draft.function_ref.is_none(), "auto-forked to owned FnDef");
+    assert_eq!(
+        ed.draft.function.contact_kind,
+        ew_viewmodel::ew_api::symbols::schema::ContactKind::No
+    );
+    assert_eq!(
+        ed.draft
+            .function
+            .cps
+            .get(&cp0_fn_cp)
+            .unwrap()
+            .designation
+            .as_str(),
+        "1"
+    );
+    assert!(ed.can_reset_pins());
+
+    // Reset to standard pins restores function_ref and "13".
+    done(&mut shell, "symbol.reset_pins", json!({}));
+    let ed = shell.symbol_editor().unwrap();
+    let cp0_fn_cp = ed.draft.symbol.cps.iter().next().unwrap().fn_cp;
+    assert!(ed.draft.function_ref.is_some());
+    assert_eq!(
+        ed.draft
+            .function
+            .cps
+            .get(&cp0_fn_cp)
+            .unwrap()
+            .designation
+            .as_str(),
+        "13"
+    );
+    assert!(!ed.can_reset_pins());
+    shell.shutdown();
+}
+
+/// NIT-7b: `symbol_pin_text_place` clears the wire horizontally for all four directions, and changing a CP's
+/// direction preserves a user-customized label offset.
+#[test]
+fn symbol_pin_text_place_clears_wire_and_preserves_custom_offset() {
+    use ew_viewmodel::ew_api::symbols::{schema::Dir4, symbol_pin_text_place};
+    for dir in [Dir4::Up, Dir4::Down, Dir4::Left, Dir4::Right] {
+        let (off, rot, _) = symbol_pin_text_place(&dir).expect("placement");
+        assert_eq!(rot.0, 0, "horizontal text for {dir:?}");
+        assert!(
+            off.x.0 != 0 && off.y.0 != 0,
+            "offset clears wire axis for {dir:?}: {off:?}"
+        );
+    }
+
+    let tmp = Tmp::new("symbol-cp-label-custom-offset");
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    new_drawing(&mut shell, "Label offset");
+    done(
+        &mut shell,
+        "symbol.cp",
+        json!({ "x": 0, "y": 0, "designation": "1", "direction": "left" }),
+    );
+    done(&mut shell, "symbol.select", json!({ "items": ["cp:0"] }));
+    done(
+        &mut shell,
+        "symbol.prop",
+        json!({ "key": "label_dx", "value": 4.0 }),
+    );
+    done(&mut shell, "symbol.prop", json!({ "key": "dir", "value": "up" }));
+    let slot = shell
+        .symbol_editor()
+        .unwrap()
+        .draft
+        .symbol
+        .text_slots
+        .iter()
+        .find(|s| {
+            matches!(
+                s.kind,
+                ew_viewmodel::ew_api::symbols::schema::SlotKind::CpDesignation(_)
+            )
+        })
+        .unwrap();
+    assert_eq!(
+        slot.pos.x.0, 4_000_000,
+        "custom X offset preserved across dir change"
+    );
+    shell.shutdown();
+}

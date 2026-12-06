@@ -65,6 +65,7 @@ dialog-save-macro = Save to library
 dialog-part-choose-title = A part for { $p0 }
 dialog-part-choose-title-another = Another part for { $p0 }
 dialog-part-choose-title-project = Replace { $p0 } in this project
+dialog-part-attach-aux-title = Attach auxiliary part to { $p0 }
 
 # The lane's own additions beside §9.5 (proposed): the dialogs' targets and buttons, the kind, category and
 # value messages, the detail line and the favourite of a project-local part.

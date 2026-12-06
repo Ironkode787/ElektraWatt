@@ -207,7 +207,7 @@ pub use revision::{
 };
 pub use schema::{kind_schema, schema_file_name, schema_files};
 pub use set::{Keyed, KeyedList, Set};
-pub use template::{TemplateCp, pair_template_cps, template_entry_of};
+pub use template::{TemplateCp, pair_template_cps, template_entry_for_use, template_entry_of};
 pub use text_style::{
     BUILTIN_TEXT_STYLES, CAP_RATIO_MILLI, EffectiveStyle, MIN_CAP_HEIGHT, NEW_PROJECT_TEXT_STYLES,
     TEXT_STYLE_MAX_SIZE, TEXT_STYLE_MIN_SIZE, TYPEFACES, TextStyleError, TextStyleGroup, TextStyleProblem,

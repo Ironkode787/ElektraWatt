@@ -1382,6 +1382,14 @@ pub(super) fn part_replaceable(m: &ShellModel) -> Result<(), Text> {
     Ok(())
 }
 
+/// Attach auxiliary part…: a project open and writable.
+pub(super) fn part_attachable(m: &ShellModel) -> Result<(), Text> {
+    if m.project_session().is_none() {
+        return Err(key!("reason-no-project").into());
+    }
+    writable(m)
+}
+
 /// Parts is shown (doc 07 §5).
 pub(super) fn parts_shown(m: &ShellModel) -> Result<(), Text> {
     if m.parts_place().is_some() {

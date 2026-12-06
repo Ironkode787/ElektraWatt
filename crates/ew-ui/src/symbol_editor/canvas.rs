@@ -9,7 +9,7 @@
 //! §7.1). The drawing tools draw by a drag or by clicks, each on the drawing grid; a connection point lands on the
 //! connection grid.
 
-use super::paint::{Bounds, paint};
+use super::paint::{Bounds, paint_with_pins};
 use super::{EditorView, action, label};
 use crate::app::Event;
 use crate::theme;
@@ -32,6 +32,8 @@ pub(super) enum Gesture {
     Move { from: Pos2 },
     /// A handle of the one selected shape dragged.
     Grip(usize),
+    /// A selected connection point's label handle dragged.
+    CpLabel { cp_pos: symbols::units::Pt2 },
 }
 
 /// The side of a selection handle in points (doc 16a §7.1).
@@ -224,7 +226,11 @@ impl EditorView {
         for d in [Vec2::new(t.space_3, 0.0), Vec2::new(0.0, t.space_3)] {
             painter.line_segment([view.origin - d, view.origin + d], cross);
         }
-        paint(
+        let pin_names = match &editor.purpose {
+            ew_viewmodel::shell::symbol_editor::Drawing::Piece(p) => Some(p.pins.as_slice()),
+            _ => None,
+        };
+        paint_with_pins(
             &painter,
             draft,
             editor.variant,
@@ -232,6 +238,7 @@ impl EditorView {
             view.zoom,
             true,
             styles,
+            pin_names,
         );
 
         let editing = editor.variant == 0;
@@ -287,6 +294,17 @@ impl EditorView {
                     .collect(),
                 _ => Vec::new(),
             };
+            let cp_label_handle: Option<(symbols::units::Pt2, Pos2)> = match editor.selection[..] {
+                [Item::Cp(i)] => draft.symbol.cps.iter().as_slice().get(i).and_then(|cp| {
+                    let slot =
+                        draft.symbol.text_slots.iter().find(|s| {
+                            s.visible && s.kind == symbols::schema::SlotKind::CpDesignation(cp.idx)
+                        })?;
+                    let screen = view.screen(Vec2::new(slot.pos.x.0 as f32, slot.pos.y.0 as f32) / 1e6);
+                    Some((cp.pos, screen))
+                }),
+                _ => None,
+            };
             if response.clicked()
                 && let Some(pointer) = response.interact_pointer_pos()
             {
@@ -301,16 +319,20 @@ impl EditorView {
                 && let Some(press) = ui.input(|i| i.pointer.press_origin())
             {
                 let on_grip = grip_points.iter().position(|g| (*g - press).length() <= HANDLE);
-                self.gesture = match (on_grip, bounds.pick(view.mm(press), slop, reach)) {
-                    (Some(grip), _) => Gesture::Grip(grip),
-                    (None, Some(item)) => {
+                let on_cp_label = cp_label_handle
+                    .filter(|(_, pos)| (*pos - press).length() <= HANDLE)
+                    .map(|(cp_pos, _)| cp_pos);
+                self.gesture = match (on_grip, on_cp_label, bounds.pick(view.mm(press), slop, reach)) {
+                    (Some(grip), _, _) => Gesture::Grip(grip),
+                    (None, Some(cp_pos), _) => Gesture::CpLabel { cp_pos },
+                    (None, None, Some(item)) => {
                         // A drag moves the selection when it starts on a selected thing, else that thing alone.
                         if !editor.selection.contains(&item) {
                             select(events, vec![item], mode);
                         }
                         Gesture::Move { from: press }
                     }
-                    (None, None) => Gesture::Band {
+                    (None, None, None) => Gesture::Band {
                         from: press,
                         add: mods.shift,
                     },
@@ -326,6 +348,14 @@ impl EditorView {
             }
             for g in &grip_points {
                 handle(&painter, &t, *g);
+            }
+            if let Some((cp_pos, pos)) = cp_label_handle {
+                let cp_screen = view.screen(Vec2::new(cp_pos.x.0 as f32, cp_pos.y.0 as f32) / 1e6);
+                painter.line_segment(
+                    [cp_screen, pos],
+                    Stroke::new(t.border_width, t.canvas_snap.color32()),
+                );
+                handle(&painter, &t, pos);
             }
             if self.gesture == Gesture::None
                 && let Some(pointer) = response.hover_pos()
@@ -407,6 +437,28 @@ impl EditorView {
                     handle(&painter, &t, view.screen(Vec2::new(x as f32, y as f32)));
                     if released {
                         action(events, "symbol.grip", json!({ "grip": grip, "x": x, "y": y }));
+                    }
+                }
+                (Gesture::CpLabel { cp_pos }, Some(now)) => {
+                    let snap = Self::snap_mm(editor);
+                    let at = view.mm(now);
+                    let on = |v: f32| (f64::from(v) / snap).round() * snap;
+                    let (x, y) = (on(at.x), on(at.y));
+                    let cp_screen = view.screen(Vec2::new(cp_pos.x.0 as f32, cp_pos.y.0 as f32) / 1e6);
+                    let target = view.screen(Vec2::new(x as f32, y as f32));
+                    painter.line_segment(
+                        [cp_screen, target],
+                        Stroke::new(t.focus_width, t.canvas_snap.color32()),
+                    );
+                    handle(&painter, &t, target);
+                    if released {
+                        let dx = x - cp_pos.x.0 as f64 / 1e6;
+                        let dy = y - cp_pos.y.0 as f64 / 1e6;
+                        action(
+                            events,
+                            "symbol.prop",
+                            json!({ "key": "label_offset", "value": { "dx": dx, "dy": dy } }),
+                        );
                     }
                 }
                 _ => {}

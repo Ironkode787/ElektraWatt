@@ -66,6 +66,7 @@ picker-trade-enclosure = Enclosure and mounting
 picker-group-libraries = From libraries
 picker-cps = Connection points: { $p0 }
 chooser-join-question = Join device
+chooser-rep-join-question = Attach to parent device
 chooser-new-device = New device
 chooser-kind-slot = slot { $p0 }
 chooser-kind-auxiliary = auxiliary

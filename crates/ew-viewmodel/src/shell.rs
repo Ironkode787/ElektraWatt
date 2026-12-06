@@ -126,6 +126,7 @@ pub use recent::{LastOpened, RecentRow, StartPage, StartsFrom};
 pub mod stock;
 mod templates;
 pub mod text_styles;
+pub mod what_picker;
 pub use templates::{
     CHECK_LEVELS, NewProjectDialog, StartLine, TemplateRow, TemplatesDialog, level_sentence, level_words,
 };

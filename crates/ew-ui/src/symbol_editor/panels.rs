@@ -203,9 +203,22 @@ fn varies() -> &'static str {
     label(key!("symbol-varies"))
 }
 
+/// Optional state for rendering a searchable "What it is" selector on `r.key == "what"`.
+pub(super) struct WhatSelector<'a> {
+    pub filter: &'a str,
+    pub choices: &'a [ew_viewmodel::shell::what_picker::WhatChoice],
+}
+
 /// One row of Properties: its label in the label column and its value's editor; returns the value an edit gave.
 /// `owner` names what the rows belong to, for the editor's accessible name ("x (mm) of Line 1").
-fn sheet_row(ui: &mut Ui, r: &SheetRow, label_w: f32, owner: &str) -> Option<Value> {
+fn sheet_row(
+    ui: &mut Ui,
+    r: &SheetRow,
+    label_w: f32,
+    owner: &str,
+    what: Option<&WhatSelector<'_>>,
+    events: &mut Vec<Event>,
+) -> Option<Value> {
     let t = theme::current(ui.ctx());
     let name = strings::format(key!("symbol-owned"), &[&r.label, owner]);
     let mut out = None;
@@ -301,27 +314,49 @@ fn sheet_row(ui: &mut Ui, r: &SheetRow, label_w: f32, owner: &str) -> Option<Val
                         .map_or(word.as_str(), |(_, text)| text.as_str()),
                     None => varies(),
                 };
-                let mut chosen = value.clone();
-                crate::components::choice(
-                    ui,
-                    // A long choice is cut at the field's width rather than widening the pane under every row.
-                    egui::ComboBox::from_id_salt(("sheet", r.key))
-                        .selected_text(shown)
-                        .truncate()
-                        .width(width)
-                        .height(t.size_chooser_rows as f32 * 1.5 * t.size_row),
-                    |ui| {
-                        for (word, text) in options {
-                            ui.selectable_value(&mut chosen, Some(word.clone()), text);
-                        }
-                    },
-                )
-                .response
-                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, ui.is_enabled(), &name));
-                if chosen != *value
-                    && let Some(word) = chosen
+                if r.key == "what"
+                    && let (Some(w), Some(current)) = (what, value.as_deref())
                 {
-                    out = Some(json!(word));
+                    let (_, picked) = crate::what_selector::what_selector(
+                        ui,
+                        ("sheet", r.key),
+                        width,
+                        shown,
+                        current,
+                        &name,
+                        w.filter,
+                        w.choices,
+                        |text| Event::Action("symbol.what_filter", json!({ "text": text })),
+                        events,
+                    );
+                    if let Some(word) = picked
+                        && word != current
+                    {
+                        out = Some(json!(word));
+                    }
+                } else {
+                    let mut chosen = value.clone();
+                    crate::components::choice(
+                        ui,
+                        // A long choice is cut at the field's width rather than widening the pane under every row.
+                        egui::ComboBox::from_id_salt(("sheet", r.key))
+                            .selected_text(shown)
+                            .truncate()
+                            .width(width)
+                            .height(t.size_chooser_rows as f32 * 1.5 * t.size_row),
+                        |ui| {
+                            for (word, text) in options {
+                                ui.selectable_value(&mut chosen, Some(word.clone()), text);
+                            }
+                        },
+                    )
+                    .response
+                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, ui.is_enabled(), &name));
+                    if chosen != *value
+                        && let Some(word) = chosen
+                    {
+                        out = Some(json!(word));
+                    }
                 }
             }
             RowValue::Flag(v) => {
@@ -395,6 +430,19 @@ pub(super) fn sheet_rows(
     events: &mut Vec<Event>,
     after_main: impl FnOnce(&mut Ui, &mut Vec<Event>),
 ) {
+    sheet_rows_with(ui, rows, owner, set, None, events, after_main);
+}
+
+/// [`sheet_rows`] with optional searchable "What it is" selector state.
+pub(super) fn sheet_rows_with(
+    ui: &mut Ui,
+    rows: &[SheetRow],
+    owner: &str,
+    set: &'static str,
+    what: Option<WhatSelector<'_>>,
+    events: &mut Vec<Event>,
+    after_main: impl FnOnce(&mut Ui, &mut Vec<Event>),
+) {
     let t = theme::current(ui.ctx());
     let width = ui.available_width();
     let show = |ui: &mut Ui, rows: Vec<&SheetRow>, events: &mut Vec<Event>| {
@@ -403,7 +451,7 @@ pub(super) fn sheet_rows(
             ui.push_id(r.key, |ui| {
                 // A field that commits as it loses the focus to a click on the bar goes before the bar's action: Save
                 // and Test on a page take what was typed.
-                if let Some(value) = sheet_row(ui, r, label_w, owner) {
+                if let Some(value) = sheet_row(ui, r, label_w, owner, what.as_ref(), events) {
                     events.insert(0, Event::Action(set, json!({ "key": r.key, "value": value })));
                 }
             });

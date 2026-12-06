@@ -176,26 +176,71 @@ pub(super) fn declared_table(
         } else {
             vec2(t.space_3, t.space_2)
         };
-        // Where the table is wider than its room, its free-text cells give way first (doc 16a §6.27): the last
-        // frame's overflow is taken off them, down to two controls each.
+        // Compute text column width deterministically in a single pass so the layout converges in 1 frame
+        // without temp-data feedback oscillation or extra repaints.
         let full = t.size_control * TEXT_CONTROLS * scale;
-        let texts = table
-            .columns
-            .iter()
-            .filter(|(_, ty)| controls(ty).is_none())
-            .count();
         let room = ui.available_width();
-        let measured = ui.scope_id().with(("table-width", table.path));
-        let text_width = match ui.data(|m| m.get_temp::<(f32, f32)>(measured)) {
-            Some((w, width)) if texts > 0 => w - (width - room) / texts as f32,
-            _ => full,
+        let measure = |text: &str, font: egui::FontId| -> f32 {
+            ui.painter()
+                .layout_no_wrap(text.to_owned(), font, theme::NONE)
+                .size()
+                .x
+        };
+        let key_w = table.key.map_or(0.0, |k| {
+            let hw = measure(&header(k), theme::font(&t.type_small));
+            table
+                .keys
+                .iter()
+                .map(|s| measure(s, theme::font(&t.type_body_strong)))
+                .fold(hw, f32::max)
+        });
+        let picker_w = measure(strings::text(key!("parts-choose")), theme::font(&t.type_body))
+            + 2.0 * t.space_2
+            + t.icon_sm
+            + ui.spacing().item_spacing.x;
+        let mut fixed = key_w;
+        let mut texts = 0usize;
+        for (member, ty) in &table.columns {
+            let hw = measure(&header(member), theme::font(&t.type_small));
+            if controls(ty).is_some() {
+                fixed += cell_width(&t, ty, scale).max(hw);
+            } else {
+                texts += 1;
+                if editable
+                    && table
+                        .rows
+                        .iter()
+                        .enumerate()
+                        .any(|(i, _)| !open.offers(&format!("{}[{i}].{member}", table.path)).is_empty())
+                {
+                    fixed += picker_w;
+                }
+            }
         }
-        .clamp((t.size_control * 2.0).min(full), full);
+        if editable && table.path == "accessories" {
+            fixed += measure(
+                strings::text(key!("parts-new-accessory")),
+                theme::font(&t.type_body),
+            ) + 2.0 * ui.spacing().button_padding.x;
+        }
+        if editable && table.key.is_none() {
+            fixed += measure("\u{d7}", theme::font(&t.type_body)) + 2.0 * ui.spacing().button_padding.x;
+        }
+        let grid_cols = usize::from(table.key.is_some())
+            + table.columns.len()
+            + usize::from(editable && table.path == "accessories")
+            + usize::from(editable && table.key.is_none());
+        fixed += spacing.x * grid_cols.saturating_sub(1) as f32;
+        let text_width = if texts > 0 {
+            ((room - fixed) / texts as f32).clamp((t.size_control * 2.0).min(full), full)
+        } else {
+            full
+        };
         let scale_of = |ty: &ew_viewmodel::ew_api::output::FieldType| match controls(ty) {
             Some(_) => scale,
             None => text_width / (t.size_control * TEXT_CONTROLS),
         };
-        let shown = egui::Grid::new(("part-table", table.path))
+        egui::Grid::new(("part-table", table.path))
             .num_columns(table.columns.len() + 3)
             .spacing(spacing)
             .striped(true)
@@ -271,13 +316,6 @@ pub(super) fn declared_table(
                     ui.end_row();
                 }
             });
-        let width = shown.response.rect.width();
-        if ui.data(|m| m.get_temp::<(f32, f32)>(measured)) != Some((text_width, width)) {
-            ui.data_mut(|m| m.insert_temp(measured, (text_width, width)));
-            if (width - room).abs() > 0.5 && texts > 0 {
-                ui.ctx().request_repaint();
-            }
-        }
     }
     crate::parts_sheet::message_line(ui, open.table_says(table.path).as_ref());
     if editable

@@ -703,6 +703,16 @@
       "$ref": "#/$defs/FunctionKind",
       "description": "Normal, interruption point or black box; default normal."
     },
+    "part_use": {
+      "description": "The 0-based index in `Device.parts` of the part use that owns this function (such as an attached auxiliary\ncontact block); absent for legacy records or primary part 0. Appended, since 0.1: an optional member without\ncascade semantics, additive within format 0.1 (ADR-0011).",
+      "format": "uint16",
+      "maximum": 65535,
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
     "role": {
       "$ref": "#/$defs/FnRole",
       "description": "Main or auxiliary; default main (exactly one main per device)."

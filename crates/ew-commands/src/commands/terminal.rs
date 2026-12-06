@@ -253,6 +253,7 @@ pub(crate) fn insert_terminal(
         source_ref: None,
         template_entry: None,
         bus_port: None,
+        part_use: None,
         extra: Extra::new(),
     })?;
     Ok((device, function))

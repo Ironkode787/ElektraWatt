@@ -937,6 +937,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     with_params(
+        "device?:text, use?:uint",
+        act(
+            "part.attach_aux",
+            View,
+            Menu::Edit,
+            &[],
+            part_attachable,
+            slot(Menu::Edit),
+            |s, p| s.act_part_attach_aux(p),
+        ),
+    ),
+    with_params(
         "text?:text, kind?:text, category?:text, fits?:bool, view?:enum(all|project|favourites|recent), inactive?:bool, on_rail?:enum(push|unplace)",
         hidden(act(
             "part.search",
@@ -949,7 +961,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         )),
     ),
     with_params(
-        "index?:uint, part?:text",
+        "index?:uint, part?:text, attach_aux?:bool",
         hidden(act(
             "part.pick",
             Command,
@@ -1447,6 +1459,27 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             s.act_symbol("prop", p)
         })),
     ),
+    with_params(
+        "text?:text",
+        hidden(act(
+            "symbol.what_filter",
+            View,
+            Menu::Edit,
+            &[],
+            always,
+            None,
+            |s, p| s.act_symbol("what_filter", p),
+        )),
+    ),
+    hidden(act(
+        "symbol.reset_pins",
+        View,
+        Menu::Edit,
+        &[],
+        always,
+        None,
+        |s, p| s.act_symbol("reset_pins", p),
+    )),
     with_params(
         "variant:uint",
         hidden(act(

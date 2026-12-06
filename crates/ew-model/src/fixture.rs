@@ -257,6 +257,7 @@ pub fn function(function_id: Id<Function>, device: Id<Device>, def: Id<FnDef>, r
         source_ref: None,
         template_entry: None,
         bus_port: None,
+        part_use: None,
         extra: Extra::new(),
     }
 }
@@ -281,6 +282,7 @@ pub fn ip_function(function_id: Id<Function>, name: &str, direction: IpDirection
         source_ref: None,
         template_entry: None,
         bus_port: None,
+        part_use: None,
         extra: Extra::new(),
     }
 }

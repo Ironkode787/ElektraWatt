@@ -65,6 +65,7 @@ picker-trade-enclosure = Kast en montage
 picker-group-libraries = Uit bibliotheken
 picker-cps = Aansluitpunten: { $p0 }
 chooser-join-question = Bij apparaat voegen
+chooser-rep-join-question = Koppelen aan hoofdapparaat
 chooser-new-device = Nieuw apparaat
 chooser-kind-slot = positie { $p0 }
 chooser-kind-auxiliary = hulp

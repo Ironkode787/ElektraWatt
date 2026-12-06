@@ -394,7 +394,7 @@ impl ShellModel {
         self.palette = None;
         self.tools.picker = None;
         self.tools.chooser = Some(Chooser::new(
-            strings::text(key!("chooser-join-question")).to_owned(),
+            strings::text(key!("chooser-rep-join-question")).to_owned(),
             rows,
             0,
         ));

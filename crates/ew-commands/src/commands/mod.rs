@@ -95,7 +95,7 @@ pub use items::{
     AlignParam, AnchorParam, DashParam, FreeTextParam, GraphicParam, ImageParam, ItemKindParam, ShapeParam,
     StrokeParam,
 };
-pub use join::JoinClass;
+pub use join::{JoinClass, fndef_takes_auxiliary};
 pub use layout::{
     CarrierKindParam, CarrierParamsParam, CarrierThen, FaceParam, FillOrder, PlaceMode, PlaceOnParam,
 };
@@ -258,6 +258,7 @@ commands! {
     items::PlaceMarker,
     parts::ImportParts,
     assign::AssignPart,
+    assign::AttachAuxPart,
     // A part whose type is not known yet
     placeholder::AssignPlaceholder,
     library_update::UpdateLibraryCopies,

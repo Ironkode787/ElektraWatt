@@ -55,6 +55,9 @@ impl ShellModel {
         // row names a part), Add part… and, when it names a part, Edit part….
         if row.ty.is_part_uses() && row.actions.contains(&RowAction::Edit) {
             let has_part = matches!(&row.value, RowValue::One { json, .. } if json.as_array().is_some_and(|a| !a.is_empty()));
+            if has_part {
+                out.push(RowMenuItem::AttachAuxPart);
+            }
             out.push(RowMenuItem::ChoosePart { first_use: has_part });
             out.push(RowMenuItem::Placeholder);
             out.push(RowMenuItem::AddPart);

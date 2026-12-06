@@ -9,7 +9,7 @@
 use ew_derive::Q;
 use ew_ids::Id;
 use ew_mltext::MlText;
-use ew_schema::{FnDef, Function, TemplateFn, template_entry_of};
+use ew_schema::{FnDef, Function, TemplateFn, template_entry_for_use};
 
 use crate::{Text, TextArg};
 
@@ -267,11 +267,15 @@ fn template_entry_resolves(q: &Q, f: &Function) -> bool {
         return false;
     };
     let parts = q.parts();
+    let preferred = f
+        .part_use
+        .and_then(|u| device.parts.get(usize::from(u)))
+        .and_then(|u| parts.get(u.part.copy).map(|p| ((), &p.item)));
     let uses = device
         .parts
         .iter()
         .filter_map(|u| parts.get(u.part.copy).map(|p| ((), &p.item)));
-    template_entry_of(uses, f.template_entry, |t| names_def(t, f)).is_some()
+    template_entry_for_use(uses, preferred, f.template_entry, |t| names_def(t, f)).is_some()
 }
 
 /// Whether a template entry names the function's FnDef copy (`v5(NS_LIBCOPY, library ‖ item)`).
@@ -285,11 +289,15 @@ fn names_def(t: &TemplateFn, f: &Function) -> bool {
 fn template_cp_designations(q: &Q, f: &Function, def: &FnDef) -> Option<Vec<String>> {
     let device = q.devices().get(f.device?)?;
     let parts = q.parts();
+    let preferred = f
+        .part_use
+        .and_then(|u| device.parts.get(usize::from(u)))
+        .and_then(|u| parts.get(u.part.copy).map(|p| ((), &p.item)));
     let uses = device
         .parts
         .iter()
         .filter_map(|u| parts.get(u.part.copy).map(|p| ((), &p.item)));
-    let ((), part, n) = template_entry_of(uses, f.template_entry, |t| names_def(t, f))?;
+    let ((), part, n) = template_entry_for_use(uses, preferred, f.template_entry, |t| names_def(t, f))?;
     let pattern: Vec<u16> = part.cp_pattern.iter().map(|c| c.idx).collect();
     let def_idx: Vec<u16> = def.cps.iter().map(|c| c.idx).collect();
     let mut pairs = part.function_template[n].function_cps(&pattern, &def_idx);

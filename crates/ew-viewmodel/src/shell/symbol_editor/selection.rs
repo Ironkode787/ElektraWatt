@@ -142,8 +142,9 @@ pub(super) fn translate(v: &mut Value, dx: i64, dy: i64) {
 }
 
 /// The texts that write the number of connection point `before` (its value before a change) follow it:
-/// moved by as much as it moved, or, given another edge, placed again as a new point's number text is placed, inside
-/// the body at the point and turned by its edge. A text that is itself in `selection` stays the person's.
+/// moved by as much as it moved, or, given another edge when still at the default offset, placed again as a new
+/// point's number text is placed. A text with a user-customized offset keeps its offset across direction changes; a
+/// text that is itself in `selection` stays the person's.
 pub(super) fn cp_texts_follow(doc: &mut Value, before: &Value, selection: &[Item]) {
     let Some(after) = doc["symbol"]["cps"]
         .as_array()
@@ -156,16 +157,15 @@ pub(super) fn cp_texts_follow(doc: &mut Value, before: &Value, selection: &[Item
     let (Some(from), Some(to)) = (pos(before), pos(&after)) else {
         return;
     };
-    let name = doc["function"]["cps"]
-        .as_array()
-        .and_then(|a| a.iter().find(|p| p["idx"] == after["fn_cp"]))
-        .and_then(|p| p["designation"].as_str())
-        .unwrap_or_default()
-        .to_owned();
-    let turned = (before["dir"] != after["dir"])
+    let dir_changed = before["dir"] != after["dir"];
+    let before_default = dir_changed
+        .then(|| serde_json::from_value::<ew_api::symbols::schema::Dir4>(before["dir"].clone()).ok())
+        .flatten()
+        .and_then(|dir| ew_api::symbols::symbol_pin_text_place(&dir));
+    let turned = dir_changed
         .then(|| serde_json::from_value::<ew_api::symbols::schema::Dir4>(after["dir"].clone()).ok())
         .flatten()
-        .and_then(|dir| ew_api::symbols::pin_text_place(&dir, &name));
+        .and_then(|dir| ew_api::symbols::symbol_pin_text_place(&dir));
     let Some(slots) = doc["symbol"]["text_slots"].as_array_mut() else {
         return;
     };
@@ -173,13 +173,24 @@ pub(super) fn cp_texts_follow(doc: &mut Value, before: &Value, selection: &[Item
         if slot["kind"].get("cp_designation") != Some(&after["idx"]) || selection.contains(&Item::Slot(i)) {
             continue;
         }
-        match &turned {
-            Some((off, rot, align)) => {
+        let is_default = if let Some((def_off, def_rot, def_align)) = &before_default {
+            let slot_pos = pos(slot);
+            let slot_rot = serde_json::from_value::<ew_api::symbols::units::Angle2>(slot["rot"].clone()).ok();
+            let slot_align =
+                serde_json::from_value::<ew_api::symbols::schema::Align>(slot["align"].clone()).ok();
+            slot_pos == Some((from.0 + def_off.x.0, from.1 + def_off.y.0))
+                && slot_rot == Some(*def_rot)
+                && slot_align.as_ref() == Some(def_align)
+        } else {
+            false
+        };
+        match (&turned, is_default) {
+            (Some((off, rot, align)), true) => {
                 slot["pos"] = json!([to.0 + off.x.0, to.1 + off.y.0]);
                 slot["rot"] = json!(rot);
                 slot["align"] = json!(align);
             }
-            None => translate(slot, to.0 - from.0, to.1 - from.1),
+            _ => translate(slot, to.0 - from.0, to.1 - from.1),
         }
     }
 }

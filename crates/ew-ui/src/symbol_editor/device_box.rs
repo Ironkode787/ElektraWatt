@@ -6,7 +6,7 @@
 //! part is drawn, on the right Properties of the selected pins or of the box. A pin is dragged along its edge or onto
 //! another one, any edge or corner of the box is dragged to size it; the page's keys act on the selected pins.
 
-use super::{EditorView, action, back_command, bar_command, divider, label, next_step, panels};
+use super::{EditorView, action, back_command, bar_command, label, next_step, panels};
 use crate::app::Event;
 use crate::components::{self, Kind};
 use crate::theme;
@@ -65,7 +65,7 @@ impl EditorView {
         let add_refusal = b.pins_from();
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             back_command(ui, editor, events);
-            divider(ui);
+            crate::command_bar::bar_divider(ui);
             bar_command(
                 ui,
                 (key!("symbol-select").as_str(), key!("symbol-select"), "pointer"),

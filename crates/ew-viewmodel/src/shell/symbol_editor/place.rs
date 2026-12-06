@@ -50,6 +50,8 @@ pub struct PieceDrawing {
     pub piece: String,
     /// The part's number.
     pub part: String,
+    /// The piece row's actual pin names (`A1`, `A2`, etc.) for previewing designations without mutating `draft.function`.
+    pub pins: Vec<String>,
 }
 
 /// The page a new symbol is drawn for.
@@ -494,6 +496,7 @@ impl ShellModel {
             index: i,
             piece: piece_words(&row),
             part: open.title(),
+            pins: row.pins.clone(),
         };
         if let Some(out) = self.in_hand_asks("parts.draw", p) {
             return out;

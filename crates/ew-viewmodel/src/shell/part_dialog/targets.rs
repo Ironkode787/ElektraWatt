@@ -72,6 +72,7 @@ impl ShellModel {
                         .map(|k| (*k).to_owned())
                         .collect(),
                     replacing: None,
+                    attach_aux: false,
                 })
             }
             "accessory_part" => {
@@ -104,6 +105,7 @@ impl ShellModel {
                         .map(|k| (*k).to_owned())
                         .collect(),
                     replacing: None,
+                    attach_aux: false,
                 })
             }
             _ => {
@@ -133,6 +135,7 @@ impl ShellModel {
                     function,
                     kinds: Vec::new(),
                     replacing: None,
+                    attach_aux: false,
                 })
             }
         }
@@ -216,6 +219,7 @@ impl ShellModel {
             function,
             kinds,
             replacing: None,
+            attach_aux: false,
         }))
     }
 
@@ -241,6 +245,7 @@ impl ShellModel {
             function: session.main_function(device).map(|f| f.0),
             kinds: Vec::new(),
             replacing: None,
+            attach_aux: false,
         })
     }
 
@@ -366,6 +371,7 @@ impl ShellModel {
             tag: Some(tag),
             kinds: Vec::new(),
             replacing: None,
+            attach_aux: false,
         })
     }
 }

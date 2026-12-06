@@ -16,7 +16,7 @@ use ew_ids::{Id, v5};
 use ew_mltext::MlText;
 use ew_schema::{
     ClampKey, ClampType, CpData, CpDef, Discipline, FluidPortRole, FnDef, Function, FunctionKind, PinFace,
-    PotentialType, Representation, Side, TemplateFn, template_entry_of,
+    PotentialType, Representation, Side, TemplateFn, template_entry_for_use,
 };
 use ew_units::Dec3;
 
@@ -344,11 +344,15 @@ fn template_cps(q: &Q, function: &Function) -> Option<Vec<Cp>> {
         let copy: Id<FnDef> = v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid());
         copy == function.def
     };
+    let preferred = function
+        .part_use
+        .and_then(|u| device.parts.get(usize::from(u)))
+        .and_then(|u| parts.get(u.part.copy).map(|p| ((), &p.item)));
     let uses = device
         .parts
         .iter()
         .filter_map(|u| parts.get(u.part.copy).map(|p| ((), &p.item)));
-    let ((), part, n) = template_entry_of(uses, function.template_entry, names_def)?;
+    let ((), part, n) = template_entry_for_use(uses, preferred, function.template_entry, names_def)?;
     let template = &part.function_template[n];
     let fndefs = q.fndefs();
     let def = fndefs.get(function.def);

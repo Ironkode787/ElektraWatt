@@ -254,7 +254,7 @@ fn own_cps(
     func: &Function,
     device: &ew_schema::Device,
 ) -> Vec<(u16, Option<u8>, Option<ew_schema::Side>)> {
-    use ew_schema::{FnDef, FunctionKind, LibCopy, Part, TemplateFn, template_entry_of};
+    use ew_schema::{FnDef, FunctionKind, LibCopy, Part, TemplateFn, template_entry_for_use};
     let def_cps: Vec<(u16, Option<u8>, Option<ew_schema::Side>)> = tx
         .get::<LibCopy<FnDef>>(func.def)
         .map(|c| {
@@ -292,8 +292,13 @@ fn own_cps(
         let copy: Id<FnDef> = ew_ids::v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid());
         copy == func.def
     };
-    let template = template_entry_of(
+    let preferred = func
+        .part_use
+        .and_then(|u| device.parts.get(usize::from(u)))
+        .and_then(|u| tx.get::<LibCopy<Part>>(u.part.copy).map(|c| (u.part.copy, c)));
+    let template = template_entry_for_use(
         parts.iter().map(|(id, c)| (*id, &c.item)),
+        preferred.as_ref().map(|(id, c)| (*id, &c.item)),
         func.template_entry,
         names_def,
     );

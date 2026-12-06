@@ -113,6 +113,26 @@ where
     })
 }
 
+/// Like [`template_entry_of`], checking `preferred` (the part use named by `Function::part_use`) first when present.
+pub fn template_entry_for_use<'a, K, I, F>(
+    parts: I,
+    preferred: Option<(K, &'a Part)>,
+    template_entry: Option<u16>,
+    names_def: F,
+) -> Option<(K, &'a Part, usize)>
+where
+    K: Copy,
+    I: IntoIterator<Item = (K, &'a Part)> + Clone,
+    F: Fn(&TemplateFn) -> bool,
+{
+    if let Some(one) = preferred
+        && let Some(hit) = template_entry_of(std::iter::once(one), template_entry, &names_def)
+    {
+        return Some(hit);
+    }
+    template_entry_of(parts, template_entry, names_def)
+}
+
 #[cfg(test)]
 mod tests {
     use super::TemplateCp;

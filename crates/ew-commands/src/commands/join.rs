@@ -86,10 +86,12 @@ impl JoinClass {
     fn takes(self, tx: &TxBuilder<'_>, def: Id<FnDef>, target: &Device) -> bool {
         match self {
             Self::Contact => {
-                !terminal_or_strip(target) && (main_is_coil(tx, target.id) || templated(tx, target, def))
+                !terminal_or_strip(target)
+                    && target.aspects.cable.is_none()
+                    && (main_takes_auxiliary(tx, target.id) || templated(tx, target, def))
             }
             Self::BusPort => has_free_bus_port(tx, target),
-            Self::Own => !terminal_or_strip(target),
+            Self::Own => !terminal_or_strip(target) && !is_pure_contact(tx, target.id),
             Self::None => false,
         }
     }
@@ -105,14 +107,48 @@ impl JoinClass {
     }
 }
 
-/// Whether the main function of `device` is a coil (a relay or a contactor).
-fn main_is_coil(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
+/// Whether a device whose main function has `def` accepts auxiliary contacts (coils, main switches, disconnectors,
+/// MCBs, RCDs, switchgear, PLCs, PSUs; never terminals, graphics, indicator lamps, or pure contacts).
+pub fn fndef_takes_auxiliary(def: &FnDef) -> bool {
+    if matches!(
+        def.category.0.as_str(),
+        "Terminal" | "TerminalEarth" | "InterruptionPoint" | "Graphic" | "ExternalReference" | "Lighting"
+    ) {
+        return false;
+    }
+    matches!(
+        def.contact_kind,
+        ContactKind::Coil | ContactKind::Pole | ContactKind::BlackBox | ContactKind::PlcIo
+    )
+}
+
+/// Whether the main function of `device` accepts auxiliary contacts.
+fn main_takes_auxiliary(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
     tx.functions_of_device(device).into_iter().any(|m| {
         tx.get::<Function>(m).is_some_and(|m| {
             m.role == FnRole::Main
                 && tx
                     .get::<LibCopy<FnDef>>(m.def)
-                    .is_some_and(|d| d.item.contact_kind == ContactKind::Coil)
+                    .is_some_and(|d| fndef_takes_auxiliary(&d.item))
+        })
+    })
+}
+
+/// Whether `device` is a pure contact device (its main function is NO/NC/CO contact and it does not host aux).
+fn is_pure_contact(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
+    let fns = tx.functions_of_device(device);
+    if fns.is_empty() || main_takes_auxiliary(tx, device) {
+        return false;
+    }
+    fns.into_iter().any(|m| {
+        tx.get::<Function>(m).is_some_and(|m| {
+            m.role == FnRole::Main
+                && tx.get::<LibCopy<FnDef>>(m.def).is_some_and(|d| {
+                    matches!(
+                        d.item.contact_kind,
+                        ContactKind::No | ContactKind::Nc | ContactKind::Co
+                    )
+                })
         })
     })
 }
@@ -372,17 +408,31 @@ impl Command for JoinDevice {
             self.check_takes_fndef(tx, &f, &target)?;
         }
         // The function the representation draws afterwards, as it will be.
+        let transfer_parts = slot.is_none() && !source_device.parts.is_empty();
         let after = match slot {
             Some(s) => (*tx.require::<Function>(s)?).clone(),
             None => {
                 let mut moved = (*f).clone();
                 moved.device = Some(self.device);
                 moved.role = FnRole::Aux;
-                moved.template_entry = None;
+                if transfer_parts {
+                    let base = u16::try_from(target.parts.len()).unwrap_or(u16::MAX);
+                    moved.part_use = Some(base.saturating_add(f.part_use.unwrap_or(0)));
+                } else {
+                    moved.template_entry = None;
+                    moved.part_use = None;
+                }
                 moved
             }
         };
-        let fn_cps = self.check_attached_cps_stay(tx, &f, &source_device, &after, &target)?;
+        let target_after = if transfer_parts {
+            let mut t = (*target).clone();
+            t.parts.extend(source_device.parts.iter().cloned());
+            t
+        } else {
+            (*target).clone()
+        };
+        let fn_cps = self.check_attached_cps_stay(tx, &f, &source_device, &after, &target_after)?;
         match slot {
             Some(slot) => {
                 // The pin map keeps its keys (the symbol CPs): only the function it names changes.
@@ -405,12 +455,26 @@ impl Command for JoinDevice {
                 })?;
                 move_attached(tx, function, &fn_cps, slot, &|i| i)?;
             }
-            None => tx.put(after),
+            None => {
+                tx.put(after);
+                if transfer_parts {
+                    tx.update::<Device>(self.device, |d| {
+                        d.parts.extend(source_device.parts.iter().cloned());
+                    })?;
+                }
+            }
         }
         // The emptied source device goes (in the slot case with the old function, which nothing names now); the
         // notices name what goes with them.
         let mut outcome = Outcome::primary((Kind::Representation, self.rep.cast()));
-        outcome.notices = dropped_notices(&source_device, &target, &f, !others.is_empty(), slot.is_some());
+        outcome.notices = dropped_notices(
+            &source_device,
+            &target,
+            &f,
+            !others.is_empty(),
+            slot.is_some(),
+            transfer_parts,
+        );
         tx.delete((Kind::Device, source.cast()))?;
         Ok(outcome)
     }
@@ -482,6 +546,11 @@ impl JoinDevice {
             .get::<LibCopy<FnDef>>(f.def)
             .map_or(JoinClass::None, |d| JoinClass::of(&d.item));
         if !class.takes(tx, f.def, target) {
+            let refusal = if class == JoinClass::Own && is_pure_contact(tx, target.id) {
+                text!("refusal-join-target-pure-contact")
+            } else {
+                class.refusal()
+            };
             let fndef_words = tx.get::<LibCopy<FnDef>>(f.def).map_or_else(
                 || ew_derive::text::record(ew_schema::Kind::Fndef),
                 |d| {
@@ -496,7 +565,7 @@ impl JoinDevice {
                     "refusal-join-no-function",
                     crate::words::device(tx, self.device),
                     fndef_words,
-                    class.refusal()
+                    refusal
                 ),
             ));
         }
@@ -561,10 +630,11 @@ fn dropped_notices(
     f: &Function,
     others: bool,
     slot: bool,
+    transferred_parts: bool,
 ) -> Vec<Text> {
     let mut notices = Vec::new();
     let mut device_members = dropped_device_members(source_device, target);
-    if !source_device.parts.is_empty() {
+    if !source_device.parts.is_empty() && !transferred_parts {
         device_members.push(text!("notice-member-part"));
     }
     if others {
@@ -621,5 +691,28 @@ mod tests {
         ] {
             assert_eq!(class("terminal", category), JoinClass::None, "{category}");
         }
+    }
+
+    #[test]
+    fn fndef_takes_auxiliary_matches_parent_families_and_excludes_lamps_and_terminals() {
+        let takes = |kind: &str, category: &str| {
+            let def: ew_schema::FnDef = serde_json::from_value(serde_json::json!({
+                "category": [category, "x", "y"],
+                "contact_kind": kind,
+            }))
+            .expect("a FnDef");
+            super::fndef_takes_auxiliary(&def)
+        };
+        assert!(takes("coil", "Contactor"));
+        assert!(takes("pole", "CircuitBreaker"));
+        assert!(takes("pole", "Switch"));
+        assert!(takes("black_box", "PowerSupply"));
+        assert!(takes("plc_io", "Plc"));
+        assert!(!takes("pole", "Lighting"));
+        assert!(!takes("no", "Contactor"));
+        assert!(!takes("nc", "Contactor"));
+        assert!(!takes("co", "Contactor"));
+        assert!(!takes("terminal", "Terminal"));
+        assert!(!takes("coil", "Graphic"));
     }
 }

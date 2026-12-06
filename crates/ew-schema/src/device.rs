@@ -677,6 +677,11 @@ pub struct Function {
     /// unreleased format under ADR-0011 amendment 4.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bus_port: Option<crate::BusPort>,
+    /// The 0-based index in `Device.parts` of the part use that owns this function (such as an attached auxiliary
+    /// contact block); absent for legacy records or primary part 0. Appended, since 0.1: an optional member without
+    /// cascade semantics, additive within format 0.1 (ADR-0011).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part_use: Option<u16>,
     /// Unknown members and plugin keys.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

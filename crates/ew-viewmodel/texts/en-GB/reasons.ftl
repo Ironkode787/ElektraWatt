@@ -502,6 +502,7 @@ error-macro-save = The macro was not saved: { $p0 }
 
 # The part selection dialog and the part editor.
 reason-part-choose-target = Select a device, a terminal or a part cell first
+reason-part-attach-aux-target = Select a device that can host auxiliary parts first
 reason-part-choose-none = Choose a part from the list first
 reason-part-not-installed = The library of this part is not installed
 reason-part-other-version = The project holds another version of this part; update it from the Libraries navigator first

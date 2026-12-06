@@ -40,7 +40,7 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_schema::{
     ContactKind, Device, FnDef, FnRole, Function, FunctionKind, KeyedList, Kind, LibCopy, Page, Part,
-    RepType, Representation, SymbolDef, TemplateFn, template_entry_of,
+    RepType, Representation, SymbolDef, TemplateFn, template_entry_for_use,
 };
 use ew_units::{Grid, Pt2};
 
@@ -71,6 +71,12 @@ impl Normaliser for PartFunctions {
             let Some(before) = tx.base_row(&key).and_then(|r| r.get::<Device>().cloned()) else {
                 continue;
             };
+            // Guard: appending auxiliary parts while keeping parts[0] unchanged never rewrites Main.
+            if before.parts.len() < dev.parts.len()
+                && before.parts.first().map(|u| u.part.copy) == dev.parts.first().map(|u| u.part.copy)
+            {
+                continue;
+            }
             let was: BTreeSet<Id<Part>> = before.parts.iter().map(|u| u.part.copy).collect();
             let now: BTreeSet<Id<Part>> = dev.parts.iter().map(|u| u.part.copy).collect();
             let (left, joined): (Vec<_>, Vec<_>) = (
@@ -169,9 +175,17 @@ fn followed(
         }
     };
     let items: Vec<(Id<Part>, Part)> = held.iter().map(|(id, c)| (*id, item(*id, c))).collect();
-    template_entry_of(items.iter().map(|(id, p)| (*id, p)), func.template_entry, |t| {
-        entry_def(t) == func.def
-    })
+    let preferred = func
+        .part_use
+        .and_then(|u| parts.get(usize::from(u)))
+        .and_then(|u| items.iter().find(|(id, _)| *id == u.part.copy))
+        .map(|(id, p)| (*id, p));
+    template_entry_for_use(
+        items.iter().map(|(id, p)| (*id, p)),
+        preferred,
+        func.template_entry,
+        |t| entry_def(t) == func.def,
+    )
     .map(|(id, _, n)| (id, n))
 }
 
@@ -295,6 +309,8 @@ fn follow(
         Change::Updated(old, new) => (new.id, Some((new.id, old))),
     };
     if func.kind != FunctionKind::Normal
+        || (func.role == FnRole::Main
+            && base_parts.first().map(|u| u.part.copy) == dev.parts.first().map(|u| u.part.copy))
         || followed(tx, &base_parts, &base, instead).map(|(p, _)| p) != Some(was)
     {
         return Ok(false);

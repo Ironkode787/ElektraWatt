@@ -816,6 +816,7 @@ impl Session {
             qty: (qty != Dec3::ONE).then_some(qty),
             variant: None,
             on_rail: Default::default(),
+            instantiate_aux: false,
         };
         AnyCommand::of(&cmd).map_err(ApiError::Cmd)
     }

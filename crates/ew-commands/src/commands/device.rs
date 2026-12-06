@@ -2239,6 +2239,7 @@ pub(crate) fn insert_function_of_kind(
         source_ref: None,
         template_entry,
         bus_port: None,
+        part_use: None,
         extra: Extra::new(),
     })
 }

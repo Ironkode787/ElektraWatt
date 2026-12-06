@@ -274,6 +274,7 @@ fn plate_functions(tx: &mut TxBuilder<'_>, plate: Id<Device>, part: Id<Part>) ->
             source_ref: None,
             template_entry: u16::try_from(i).ok(),
             bus_port: None,
+            part_use: None,
             extra: Extra::new(),
         })?;
     }

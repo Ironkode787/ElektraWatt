@@ -503,7 +503,7 @@ impl PlaceView {
                             crate::parts_sheet::message_line(ui, foot.as_ref());
                             // Room past the end, so that a group chosen in the contents stands at the top whatever
                             // follows it, and a message under a field below moves nothing above.
-                            ui.add_space(ui.clip_rect().height());
+                            ui.add_space(2.0 * t.size_row);
                             keep_in_place(ui, sent, events);
                         })
                     });
@@ -573,7 +573,8 @@ pub(crate) fn focus_added_row(r: &egui::Response, table: &str, i: usize) {
 fn spans_both_columns(open: &OpenSheet, group: Group) -> bool {
     let d = &open.sheet;
     (group == Group::Schematic && d.drawn_as_pieces() && !d.drawn_as_levels())
-        || (d.tables.iter()).any(|x| x.group == group && x.key.is_some() && d.shows(x.path))
+        || (d.tables.iter())
+            .any(|x| x.group == group && (x.key.is_some() || x.path == "accessories") && d.shows(x.path))
 }
 
 /// The groups of the open part's sheet, in its order, About last.

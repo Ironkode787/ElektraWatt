@@ -269,38 +269,9 @@ impl OpenSheet {
     pub fn piece_choices(&self, piece: usize) -> Vec<PieceChoice> {
         let typed = (self.piece_filter.as_ref())
             .filter(|(p, _)| *p == piece)
-            .map(|(_, t)| t.trim().to_owned())
+            .map(|(_, t)| t.as_str())
             .unwrap_or_default();
-        let needle = typed.to_lowercase();
-        let (categories, kinds) = super::part_dialog::purposes(&typed);
-        ew_api::part_pieces::piece_kinds()
-            .into_iter()
-            .filter_map(|k| {
-                let words = strings::render(&k.words);
-                let names: Vec<String> = match k.words.args() {
-                    [ew_api::TextArg::Ml(m)] => m
-                        .languages()
-                        .filter_map(|l| m.get(l))
-                        .map(str::to_lowercase)
-                        .collect(),
-                    _ => vec![words.to_lowercase()],
-                };
-                let by = if needle.is_empty() || names.iter().any(|n| n.contains(&needle)) {
-                    None
-                } else if let Some(w) = k.keywords.iter().find(|w| w.to_lowercase().starts_with(&needle)) {
-                    Some(w.clone())
-                } else if categories.contains(&k.category) || kinds.contains(&k.contact_kind) {
-                    Some(typed.clone())
-                } else {
-                    return None;
-                };
-                Some(PieceChoice {
-                    key: k.key.to_owned(),
-                    words,
-                    found_by: by,
-                })
-            })
-            .collect()
+        super::what_picker::filter_choices(typed, false)
     }
 
     /// Whether the person may change the part's fields: his own, or new, in a project he can write.
@@ -387,15 +358,7 @@ impl OpenSheet {
 }
 
 /// A choice of a piece's What it is ([`OpenSheet::piece_choices`]).
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct PieceChoice {
-    /// The starter function's key.
-    pub key: String,
-    /// What it is, in the window's language.
-    pub words: String,
-    /// The word it was found by where that is not in its name (a keyword `make`, a purpose).
-    pub found_by: Option<String>,
-}
+pub type PieceChoice = super::what_picker::WhatChoice;
 
 /// What the sheet of Parts says at a field, a table or a form (doc 07 §5.4, §5.7).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

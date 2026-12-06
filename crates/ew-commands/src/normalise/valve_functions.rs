@@ -281,6 +281,7 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
             source_ref: None,
             template_entry: u16::try_from(i).ok(),
             bus_port: None,
+            part_use: None,
             extra: Extra::new(),
         })?;
         changed = true;

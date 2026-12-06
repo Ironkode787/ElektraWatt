@@ -526,7 +526,7 @@ fn a_device_rows_menu_offers_what_its_symbol_offers_and_goes_to_it() {
     settle(&mut h);
     let at = item_at(&h, "-103F1, device");
     right_click(&mut h, at);
-    for label in ["Go to 103-C2", "Choose part…", "Properties of selection"] {
+    for label in ["Go to 103-C2", "Replace part…", "Properties of selection"] {
         entry(&h, at, label);
     }
     let shell = h.state().shell();
@@ -534,7 +534,7 @@ fn a_device_rows_menu_offers_what_its_symbol_offers_and_goes_to_it() {
         shell.nav(NavKind::Devices).unwrap().marked().contains(&node.key),
         "the right click selected the row"
     );
-    entry(&h, at, "Choose part…").click();
+    entry(&h, at, "Replace part…").click();
     settle(&mut h);
     assert!(h.state().shell().dialog().is_some(), "the part dialog");
     h.key_press(egui::Key::Escape);

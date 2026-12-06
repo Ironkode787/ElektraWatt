@@ -322,6 +322,12 @@ impl SymbolEditor {
             }
             return words;
         }
+        if let super::Drawing::Piece(piece) = &self.purpose
+            && let Some(pos) = self.draft.function.cps.iter().position(|p| p.idx == cp.fn_cp)
+            && let Some(name) = piece.pins.get(pos).map(|s| s.trim()).filter(|s| !s.is_empty())
+        {
+            return name.to_owned();
+        }
         self.draft
             .function
             .cps
@@ -675,8 +681,15 @@ impl SymbolEditor {
                 };
                 let pin = self.draft.function.cps.get(&cp.fn_cp);
                 let pin_json = pin.and_then(|p| serde_json::to_value(p).ok()).unwrap_or_default();
+                let cp_name_locked = match (&self.purpose, self.draft.function_ref.is_some()) {
+                    (super::Drawing::Piece(_), _) => Some(label("symbol-cp-piece-locked")),
+                    (super::Drawing::BusSymbol(_), true) => Some(label("symbol-function-locked")),
+                    _ => None,
+                };
                 rows.push(SheetRow {
-                    locked: locked.clone(),
+                    locked: cp_name_locked,
+                    help: matches!(self.purpose, super::Drawing::Piece(_))
+                        .then(|| label("symbol-cp-piece-help")),
                     ..row(
                         "name",
                         "symbol-designation",
@@ -703,6 +716,84 @@ impl SymbolEditor {
                     choice(v["dir"].as_str().unwrap_or(""), directions),
                 ));
                 rows.extend(plain());
+                // Pin label placement and visibility controls directly on the CP.
+                let slot = self
+                    .draft
+                    .symbol
+                    .text_slots
+                    .iter()
+                    .find(|s| s.kind == symbols::schema::SlotKind::CpDesignation(cp.idx));
+                let visible = slot.is_some_and(|s| s.visible);
+                rows.push(row(
+                    "label_visible",
+                    "symbol-pin-label-show",
+                    RowValue::Flag(Some(visible)),
+                ));
+                let (dx_nm, dy_nm, rot_deg) = if let Some(s) = slot {
+                    (
+                        s.pos.x.0 - cp.pos.x.0,
+                        s.pos.y.0 - cp.pos.y.0,
+                        (s.rot.0.rem_euclid(360_000) / 1000).to_string(),
+                    )
+                } else if let Some((off, rot, _)) = symbols::symbol_pin_text_place(&cp.dir) {
+                    (off.x.0, off.y.0, (rot.0.rem_euclid(360_000) / 1000).to_string())
+                } else {
+                    (0, 0, "0".to_owned())
+                };
+                let g = ew_api::symbols::units::Nm(1_000_000).0;
+                let auto_off = symbols::symbol_pin_text_place(&cp.dir).map(|(o, _, _)| (o.x.0, o.y.0));
+                let side_key = if auto_off == Some((dx_nm, dy_nm)) {
+                    "auto"
+                } else if (dx_nm, dy_nm) == (0, -g) {
+                    "above"
+                } else if (dx_nm, dy_nm) == (0, g) {
+                    "below"
+                } else if (dx_nm, dy_nm) == (-g, 0) {
+                    "left"
+                } else if (dx_nm, dy_nm) == (g, 0) {
+                    "right"
+                } else {
+                    "custom"
+                };
+                let mut side_options = vec![
+                    ("auto".to_owned(), label("symbol-pin-label-auto")),
+                    ("above".to_owned(), label("symbol-pin-label-above")),
+                    ("below".to_owned(), label("symbol-pin-label-below")),
+                    ("left".to_owned(), label("symbol-pin-label-left")),
+                    ("right".to_owned(), label("symbol-pin-label-right")),
+                ];
+                if side_key == "custom" {
+                    side_options.push(("custom".to_owned(), label("symbol-pin-label-custom")));
+                }
+                rows.push(row(
+                    "label_side",
+                    "symbol-pin-label-side",
+                    choice(side_key, side_options),
+                ));
+                let rot_options = [
+                    ("0", "0\u{00b0}"),
+                    ("90", "90\u{00b0}"),
+                    ("180", "180\u{00b0}"),
+                    ("270", "270\u{00b0}"),
+                ]
+                .into_iter()
+                .map(|(k, t)| (k.to_owned(), t.to_owned()))
+                .collect();
+                rows.push(row(
+                    "label_rot",
+                    "symbol-pin-label-rot",
+                    choice(&rot_deg, rot_options),
+                ));
+                rows.push(row(
+                    "label_dx",
+                    "symbol-pin-label-dx",
+                    RowValue::Mm(Some(dx_nm as f64 / 1e6)),
+                ));
+                rows.push(row(
+                    "label_dy",
+                    "symbol-pin-label-dy",
+                    RowValue::Mm(Some(dy_nm as f64 / 1e6)),
+                ));
                 let pins = self
                     .draft
                     .function
@@ -1002,6 +1093,41 @@ impl SymbolEditor {
         if let (Item::Cp(_), Some(fn_cp), "name" | "role" | "source_output" | "optional") =
             (item, &fn_cp, key)
         {
+            if key == "name" {
+                let Some(s) = value.as_str().map(str::trim).filter(|s| !s.is_empty()) else {
+                    return false;
+                };
+                if matches!(
+                    self.purpose,
+                    super::Drawing::Piece(_) | super::Drawing::BusSymbol(_)
+                ) && !own_function
+                {
+                    return false;
+                }
+                let current_des = doc["function"]["cps"]
+                    .as_array()
+                    .and_then(|pins| pins.iter().find(|p| p["idx"] == *fn_cp))
+                    .and_then(|p| p["designation"].as_str())
+                    .unwrap_or_default();
+                if s != current_des && !own_function {
+                    doc["function_ref"] = Value::Null;
+                    if let Some(function) = doc["function"].as_object_mut() {
+                        function.remove("internal");
+                        if let Some(meta) = function.get_mut("meta").and_then(Value::as_object_mut) {
+                            meta.remove("key");
+                        }
+                    }
+                }
+                let Some(pin) = doc["function"]["cps"]
+                    .as_array_mut()
+                    .and_then(|pins| pins.iter_mut().find(|p| p["idx"] == *fn_cp))
+                    .and_then(Value::as_object_mut)
+                else {
+                    return false;
+                };
+                pin.insert("designation".into(), json!(s));
+                return true;
+            }
             if !own_function {
                 return false;
             }
@@ -1013,9 +1139,6 @@ impl SymbolEditor {
                 return false;
             };
             match (key, value) {
-                ("name", Value::String(s)) if !s.trim().is_empty() => {
-                    pin.insert("designation".into(), json!(s.trim()));
-                }
                 ("role", Value::String(s)) if s == "none" => {
                     pin.remove("potential_role");
                 }
@@ -1028,6 +1151,148 @@ impl SymbolEditor {
                 _ => return false,
             }
             return true;
+        }
+        if let (
+            Item::Cp(_),
+            "label_visible" | "label_side" | "label_rot" | "label_dx" | "label_dy" | "label_offset",
+        ) = (item, key)
+        {
+            let Some(cp_val) = value_of(doc, item).cloned() else {
+                return false;
+            };
+            let (Some(cp_idx), Some(cx), Some(cy)) = (
+                cp_val["idx"].as_u64(),
+                cp_val["pos"][0].as_i64(),
+                cp_val["pos"][1].as_i64(),
+            ) else {
+                return false;
+            };
+            let dir: symbols::schema::Dir4 =
+                serde_json::from_value(cp_val["dir"].clone()).unwrap_or(symbols::schema::Dir4::Left);
+            let slots = match doc["symbol"]
+                .as_object_mut()
+                .map(|m| m.entry("text_slots").or_insert(json!([])))
+                .and_then(Value::as_array_mut)
+            {
+                Some(a) => a,
+                None => return false,
+            };
+            let existing = slots
+                .iter()
+                .position(|s| s["kind"].get("cp_designation").and_then(Value::as_u64) == Some(cp_idx));
+            if key == "label_visible" {
+                let Some(on) = value.as_bool() else {
+                    return false;
+                };
+                if let Some(idx) = existing {
+                    slots[idx]["visible"] = json!(on);
+                    return true;
+                }
+                if !on {
+                    return true;
+                }
+                if let Some((off, rot, align)) = symbols::symbol_pin_text_place(&dir) {
+                    slots.push(json!({
+                        "kind": { "cp_designation": cp_idx },
+                        "pos": [cx + off.x.0, cy + off.y.0],
+                        "rot": rot,
+                        "align": align,
+                        "visible": true,
+                    }));
+                    return true;
+                }
+                return false;
+            }
+            let slot_idx = match existing {
+                Some(idx) => idx,
+                None => {
+                    let Some((off, rot, align)) = symbols::symbol_pin_text_place(&dir) else {
+                        return false;
+                    };
+                    slots.push(json!({
+                        "kind": { "cp_designation": cp_idx },
+                        "pos": [cx + off.x.0, cy + off.y.0],
+                        "rot": rot,
+                        "align": align,
+                        "visible": true,
+                    }));
+                    slots.len() - 1
+                }
+            };
+            let slot = &mut slots[slot_idx];
+            match (key, value) {
+                ("label_side", Value::String(s)) => {
+                    let g: i64 = 1_000_000;
+                    match s.as_str() {
+                        "auto" => {
+                            let Some((off, rot, align)) = symbols::symbol_pin_text_place(&dir) else {
+                                return false;
+                            };
+                            slot["pos"] = json!([cx + off.x.0, cy + off.y.0]);
+                            slot["rot"] = json!(rot);
+                            slot["align"] = json!(align);
+                        }
+                        "above" => {
+                            slot["pos"] = json!([cx, cy - g]);
+                            slot["align"] = json!("bottom_centre");
+                        }
+                        "below" => {
+                            slot["pos"] = json!([cx, cy + g]);
+                            slot["align"] = json!("top_centre");
+                        }
+                        "left" => {
+                            slot["pos"] = json!([cx - g, cy]);
+                            slot["align"] = json!("middle_right");
+                        }
+                        "right" => {
+                            slot["pos"] = json!([cx + g, cy]);
+                            slot["align"] = json!("middle_left");
+                        }
+                        _ => return false,
+                    }
+                    slot["visible"] = json!(true);
+                    return true;
+                }
+                ("label_rot", Value::String(s)) => {
+                    let Ok(deg) = s.parse::<i64>() else {
+                        return false;
+                    };
+                    if !matches!(deg, 0 | 90 | 180 | 270) {
+                        return false;
+                    }
+                    slot["rot"] = json!(deg * 1000);
+                    slot["visible"] = json!(true);
+                    return true;
+                }
+                ("label_dx", n) => {
+                    let Some(dx) = nm(n) else {
+                        return false;
+                    };
+                    let sy = slot["pos"][1].as_i64().unwrap_or(cy);
+                    slot["pos"] = json!([cx + dx, sy]);
+                    slot["visible"] = json!(true);
+                    return true;
+                }
+                ("label_dy", n) => {
+                    let Some(dy) = nm(n) else {
+                        return false;
+                    };
+                    let sx = slot["pos"][0].as_i64().unwrap_or(cx);
+                    slot["pos"] = json!([sx, cy + dy]);
+                    slot["visible"] = json!(true);
+                    return true;
+                }
+                ("label_offset", Value::Object(map)) => {
+                    let (Some(dx), Some(dy)) = (map.get("dx").and_then(nm), map.get("dy").and_then(nm))
+                    else {
+                        return false;
+                    };
+                    slot["pos"] = json!([cx + dx, cy + dy]);
+                    slot["visible"] = json!(true);
+                    return true;
+                }
+                _ => return false,
+            }
         }
         let Some(v) = value_mut(doc, item) else {
             return false;

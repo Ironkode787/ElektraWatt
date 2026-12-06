@@ -823,7 +823,7 @@ fn the_canvas_context_menu_offers_what_fits_then_the_bar_selection_commands_and_
         .collect();
     let first = |w: &str| words.iter().position(|l| l == w).unwrap_or(usize::MAX);
     for (fits, general) in [
-        ("Choose part…", "Rotate clockwise"),
+        ("Replace part…", "Rotate clockwise"),
         ("Draw a symbol like this one…", "Cut"),
     ] {
         assert!(first(fits) < first(general), "{fits} before {general}: {words:?}");

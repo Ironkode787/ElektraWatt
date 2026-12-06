@@ -18,7 +18,9 @@ mod sheet;
 pub use device_box::{DeviceBox, PinLine, SIDES, side_word, side_words};
 pub use place::{Drawing, PageDrawing, PieceDrawing};
 pub use selection::{Clipboard, Item, bounds, grips, role_words};
-pub use sheet::{Outline, OutlineGroup, OutlineRow, RowValue, Sheet, SheetRow, Todo, trim_mm, what_kinds};
+pub use sheet::{
+    BOX, Outline, OutlineGroup, OutlineRow, RowValue, Sheet, SheetRow, Todo, trim_mm, what_kinds,
+};
 
 /// The editor's drawing tools, in the order of its bar.
 pub const TOOLS: [&str; 13] = [
@@ -187,6 +189,10 @@ pub struct SymbolEditor {
     pub snap: bool,
     /// Counts the changes of the draft, so the window reads what it measured of the drawing again.
     pub revision: u64,
+    /// Search filter typed in the Drawing tab's "What it is" selector (`symbol.what_filter`).
+    pub what_filter: String,
+    /// Last starter function key the draft used (preserved across auto-fork so `symbol.reset_pins` can restore it).
+    pub standard_what: Option<String>,
     /// A part's device box, arranged in the drawing's place; the symbol draft waits under it.
     device_box: Option<DeviceBox>,
 }
@@ -219,6 +225,11 @@ impl SymbolEditor {
         if draft.key.is_empty() && draft.identity.is_none() {
             draft.key = key_of_name(&name_words(&draft.symbol.name));
         }
+        let standard_what = draft
+            .function_ref
+            .as_ref()
+            .and_then(ew_api::symbols::starter_function_key)
+            .map(str::to_owned);
         Self {
             generation: 0,
             draft: draft.clone(),
@@ -247,8 +258,42 @@ impl SymbolEditor {
             grid: 0,
             snap: true,
             revision: 0,
+            what_filter: String::new(),
+            standard_what,
             device_box: None,
         }
+    }
+
+    /// Filtered choices for the Drawing tab's "What it is" selector (`symbol.what_filter`).
+    pub fn what_choices(&self) -> Vec<crate::shell::what_picker::WhatChoice> {
+        crate::shell::what_picker::filter_choices(&self.what_filter, true)
+    }
+
+    /// The starter function key to reset pins back to when auto-forked to an owned function.
+    pub fn standard_what(&self) -> Option<String> {
+        if let Some(k) = &self.standard_what {
+            return Some(k.clone());
+        }
+        let kind_val = serde_json::to_value(&self.draft.function.contact_kind).ok()?;
+        let kind_str = kind_val.as_str()?;
+        let cat_str = self.draft.function.category.0.as_str();
+        let count = self.draft.function.cps.len();
+        let candidates: Vec<_> = ew_api::part_pieces::symbol_kinds()
+            .into_iter()
+            .filter(|k| k.contact_kind == kind_str && k.category == cat_str)
+            .collect();
+        candidates
+            .iter()
+            .find(|k| ew_api::symbols::starter_function(k.key).is_some_and(|d| d.cps.len() == count))
+            .or_else(|| candidates.first())
+            .map(|k| k.key.to_owned())
+    }
+
+    /// Whether "Reset to standard pins" is available for the current symbol draft.
+    pub fn can_reset_pins(&self) -> bool {
+        self.draft.function_ref.is_none()
+            && !matches!(self.purpose, Drawing::Piece(_) | Drawing::BusSymbol(_))
+            && self.standard_what().is_some()
     }
 
     /// Whether the editor holds work: a draft with something drawn, with unsaved changes, or one of a library.
@@ -341,6 +386,17 @@ impl SymbolEditor {
         }
         if self.draft == draft {
             return;
+        }
+        if let Some(k) = draft
+            .function_ref
+            .as_ref()
+            .and_then(ew_api::symbols::starter_function_key)
+        {
+            self.standard_what = Some(k.to_owned());
+        } else if self.draft.function_ref.is_some()
+            && let Some(k) = self.what().filter(|w| w != BOX)
+        {
+            self.standard_what = Some(k);
         }
         self.undo.push(std::mem::replace(&mut self.draft, draft));
         // Bounded document history; a document is at most 4 MiB.
@@ -760,7 +816,7 @@ impl ShellModel {
         // A drawing that is not his reads as it is: what changes it is refused with why.
         let changes = !matches!(
             action,
-            "tool" | "variant" | "validate" | "select" | "copy" | "export" | "grid"
+            "tool" | "variant" | "validate" | "select" | "copy" | "export" | "grid" | "what_filter"
         );
         if changes && let Some(why) = self.symbol_editor.as_ref().and_then(|e| e.locked.clone()) {
             return Err(why);
@@ -811,6 +867,10 @@ impl ShellModel {
                         .filter(|v| *v < 8)
                         .ok_or_else(|| words(key!("symbol-variant-invalid")))? as u8;
             }
+            "what_filter" => {
+                editor.what_filter = text(p, "text").to_owned();
+            }
+            "reset_pins" => Self::symbol_reset_pins(editor)?,
             "validate" => {
                 let issues = editor.draft.validate();
                 if !issues.is_empty() {
@@ -1230,7 +1290,25 @@ impl ShellModel {
         points.retain(|v| v["idx"] != index);
         points.push(cp);
         points.sort_by_key(|v| v["idx"].as_u64());
-        if editor.draft.function_ref.is_none() {
+        let needs_fork = if editor.draft.function_ref.is_some()
+            && !matches!(editor.purpose, Drawing::Piece(_) | Drawing::BusSymbol(_))
+        {
+            d["function"]["cps"]
+                .as_array()
+                .is_none_or(|a| !a.iter().any(|v| v["idx"] == fn_cp))
+        } else {
+            false
+        };
+        if needs_fork {
+            d["function_ref"] = Value::Null;
+            if let Some(function) = d["function"].as_object_mut() {
+                function.remove("internal");
+                if let Some(meta) = function.get_mut("meta").and_then(Value::as_object_mut) {
+                    meta.remove("key");
+                }
+            }
+        }
+        if d["function_ref"].is_null() {
             let fpoints = d["function"]
                 .as_object_mut()
                 .ok_or_else(damaged)?
@@ -1250,17 +1328,11 @@ impl ShellModel {
             fpoints.push(fcp);
             fpoints.sort_by_key(|v| v["idx"].as_u64());
         }
-        // A new point's number is written by a text of its own, inside the body at the point, turned by the edge it
-        // stands on: where a device box prints a pin's name (doc 07 §2.5), so the drawing shows what the page prints.
+        // A new point's number is written by a text of its own, clear of the wire line (horizontal by default), so the
+        // drawing shows what the page prints.
         if new {
-            let name = d["function"]["cps"]
-                .as_array()
-                .and_then(|a| a.iter().find(|v| v["idx"] == fn_cp))
-                .and_then(|v| v["designation"].as_str())
-                .unwrap_or_default()
-                .to_owned();
             let dir: symbols::schema::Dir4 = serde_json::from_value(dir).map_err(|e| e.to_string())?;
-            if let Some((off, rot, align)) = symbols::pin_text_place(&dir, &name) {
+            if let Some((off, rot, align)) = symbols::symbol_pin_text_place(&dir) {
                 let slot = json!({"kind":{"cp_designation":index},"pos":[pos[0] + off.x.0, pos[1] + off.y.0],
                     "rot":rot,"align":align,"visible":true});
                 d["symbol"]
@@ -1286,6 +1358,33 @@ impl ShellModel {
             editor.selection = vec![Item::Cp(at)];
         }
         Ok(())
+    }
+
+    /// `symbol.reset_pins`: restores a standalone symbol's forked function back to its matching starter function and
+    /// standard pin designations.
+    fn symbol_reset_pins(editor: &mut SymbolEditor) -> Result<(), String> {
+        if matches!(editor.purpose, Drawing::Piece(_) | Drawing::BusSymbol(_)) {
+            return Err(words(key!("symbol-prop-invalid")));
+        }
+        let Some(what) = editor.standard_what() else {
+            return Err(words(key!("symbol-prop-invalid")));
+        };
+        let (Some(def), Some(r)) = (
+            ew_api::symbols::starter_function(&what),
+            ew_api::symbols::piece_function(&what),
+        ) else {
+            return Err(words(key!("symbol-prop-invalid")));
+        };
+        let mut d = serde_json::to_value(&editor.draft).map_err(|e| e.to_string())?;
+        let pins: Vec<u16> = def.cps.iter().map(|c| c.idx).collect();
+        if let Some(points) = d.pointer_mut("/symbol/cps").and_then(Value::as_array_mut) {
+            for (point, pin) in points.iter_mut().zip(&pins) {
+                point["fn_cp"] = json!(pin);
+            }
+        }
+        d["function"] = serde_json::to_value(def).map_err(|e| e.to_string())?;
+        d["function_ref"] = serde_json::to_value(r).map_err(|e| e.to_string())?;
+        editor.take(&d)
     }
 
     /// Adds a text slot of `kind` (a tag by default) at `x`/`y`.

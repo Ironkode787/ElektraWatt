@@ -524,6 +524,32 @@ pub(crate) fn inline_command(ui: &mut Ui, b: &CommandButton) -> Response {
     command_button(ui, &t, b, rect).0
 }
 
+/// Two small commands of a contextual command bar, one over the other, as the main ribbon stacks them.
+pub(crate) fn stacked_commands(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    let t = theme::current(ui.ctx());
+    ui.allocate_ui_with_layout(
+        Vec2::new(0.0, 2.0 * t.size_command_small + t.space_1),
+        egui::Layout::top_down(egui::Align::Min),
+        |ui| {
+            ui.spacing_mut().item_spacing.y = t.space_1;
+            add(ui);
+        },
+    );
+}
+
+/// The vertical divider between two groups of a contextual command bar.
+pub(crate) fn bar_divider(ui: &mut Ui) {
+    let t = theme::current(ui.ctx());
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(2.0 * t.space_2 + t.border_width, t.size_command_large_height),
+        Sense::hover(),
+    );
+    ui.painter().line_segment(
+        [rect.center_top(), rect.center_bottom()],
+        theme::stroke(t.border_width, t.border_subtle),
+    );
+}
+
 /// A menu of `items` ([`crate::menu::items`]).
 fn items_menu(ui: &mut Ui, items: &[ActionItem], events: &mut Vec<Event>) {
     crate::menu::items(ui, items, events);

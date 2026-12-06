@@ -38,6 +38,20 @@ pub(super) fn paint(
     texts: bool,
     styles: &symbols::TextStyleTable,
 ) {
+    paint_with_pins(painter, draft, variant, origin, scale, texts, styles, None);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn paint_with_pins(
+    painter: &egui::Painter,
+    draft: &SymbolDraft,
+    variant: u8,
+    origin: Pos2,
+    scale: f32,
+    texts: bool,
+    styles: &symbols::TextStyleTable,
+    pin_names: Option<&[String]>,
+) {
     let t = theme::current(painter.ctx());
     let Ok(g) = draft.preview(variant) else {
         return;
@@ -45,7 +59,7 @@ pub(super) fn paint(
     let at = |p: symbols::units::Pt2| {
         origin + Vec2::new(p.x.0 as f32 / 1_000_000.0, p.y.0 as f32 / 1_000_000.0) * scale
     };
-    let list = symbols::preview_display_list(draft, &g, styles, &slot_placeholder);
+    let list = symbols::preview_display_list_for_pins(draft, &g, styles, &slot_placeholder, pin_names);
     paint_graphics(painter, &list, variant, origin, scale);
     for cp in &g.cps {
         let p = at(cp.pos);
@@ -65,8 +79,18 @@ pub(super) fn paint(
                 .function
                 .cps
                 .iter()
-                .find(|c| c.idx == cp.fn_cp)
-                .map(|c| c.designation.as_str())
+                .position(|c| c.idx == cp.fn_cp)
+                .and_then(|pos| pin_names.and_then(|names| names.get(pos)))
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .or_else(|| {
+                    draft
+                        .function
+                        .cps
+                        .iter()
+                        .find(|c| c.idx == cp.fn_cp)
+                        .map(|c| c.designation.as_str())
+                })
                 .unwrap_or("");
             painter.text(
                 p + Vec2::new(NAME_OFFSET_PT, -NAME_OFFSET_PT),

@@ -106,85 +106,26 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                 for (i, row) in d.pieces.iter().enumerate() {
                     let n = (i + 1).to_string();
                     if editable {
-                        let mut picked = None;
                         let name = strings::format(key!("parts-piece-what-of"), &[&n]);
-                        // A long list: what is typed at its top narrows it (`parts.piece_filter`, the view model's
-                        // list), and Enter takes the first left.
-                        let filtered = (open.piece_filter.as_ref()).filter(|(p, _)| *p == i);
-                        let shown = components::choice(
+                        let filtered = (open.piece_filter.as_ref())
+                            .filter(|(p, _)| *p == i)
+                            .map_or("", |(_, t)| t.as_str());
+                        let choices = open.piece_choices(i);
+                        let (response, picked) = crate::what_selector::what_selector(
                             ui,
-                            egui::ComboBox::from_id_salt(("part-piece-what", i))
-                                .selected_text(words(&row.what))
-                                .width(t.size_control * 7.0),
-                            |ui| {
-                                let mut typed = filtered.map(|(_, t)| t.clone()).unwrap_or_default();
-                                let edit = ui.add(
-                                    egui::TextEdit::singleline(&mut typed)
-                                        .hint_text(strings::text(key!("parts-piece-what-type"))),
-                                );
-                                if !edit.has_focus() && typed.is_empty() {
-                                    edit.request_focus();
-                                }
-                                if edit.changed() {
-                                    events.push(Event::Action(
-                                        "parts.piece_filter",
-                                        json!({ "piece": i + 1, "text": typed }),
-                                    ));
-                                }
-                                let enter =
-                                    edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                                let choices = open.piece_choices(i);
-                                for c in &choices {
-                                    // A piece found by another word than its name says which.
-                                    let text = match &c.found_by {
-                                        Some(w) => {
-                                            strings::format(key!("parts-piece-found-by"), &[&c.words, w])
-                                        }
-                                        None => c.words.clone(),
-                                    };
-                                    if crate::components::choice_row(ui, c.key == row.what, text).clicked() {
-                                        picked = Some(c.key.clone());
-                                    }
-                                }
-                                // Nothing found: how a piece is named, where the list stood empty, with the normally
-                                // open contact a main pole is drawn as one click away.
-                                if choices.is_empty() {
-                                    ui.set_max_width(t.size_control * 12.0);
-                                    // Left-aligned, as running text reads: the list's own layout would justify it.
-                                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                                        ui.add(
-                                            egui::Label::new(
-                                                RichText::new(strings::format(
-                                                    key!("parts-piece-none"),
-                                                    &[&typed],
-                                                ))
-                                                .color(t.text_secondary.color32()),
-                                            )
-                                            .wrap(),
-                                        );
-                                    });
-                                    let no = ew_viewmodel::ew_api::part_pieces::MAIN_POLE;
-                                    if ui.link(words(no)).clicked() {
-                                        picked = Some(no.to_owned());
-                                        ui.close();
-                                    }
-                                }
-                                if enter && picked.is_none() {
-                                    picked = choices.first().map(|c| c.key.clone());
-                                    ui.close();
-                                }
+                            ("part-piece-what", i),
+                            t.size_control * 7.0,
+                            &words(&row.what),
+                            &row.what,
+                            &name,
+                            filtered,
+                            &choices,
+                            |text| {
+                                Event::Action("parts.piece_filter", json!({ "piece": i + 1, "text": text }))
                             },
+                            events,
                         );
-                        if filtered.is_some() && !egui::ComboBox::is_open(ui.ctx(), shown.response.id) {
-                            events.push(Event::Action(
-                                "parts.piece_filter",
-                                json!({ "piece": i + 1, "text": "" }),
-                            ));
-                        }
-                        shown
-                            .response
-                            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
-                        super::focus_added_row(&shown.response, "pieces", i);
+                        super::focus_added_row(&response, "pieces", i);
                         if let Some(k) = picked {
                             events.push(Event::Action(
                                 "parts.field",

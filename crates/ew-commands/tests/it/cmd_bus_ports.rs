@@ -182,6 +182,7 @@ fn assign(
         qty: None,
         variant: None,
         on_rail: Default::default(),
+        instantiate_aux: false,
     }
 }
 

@@ -112,6 +112,19 @@ pub fn pin_text_place(dir: &Dir4, text: &str) -> Option<(Pt2, Angle2, Align)> {
     })
 }
 
+/// Default placement for a symbol editor connection point's designation label: horizontal (`Angle2::ZERO`) and
+/// offset by [`PIN_TEXT_GAP`] so the label sits clear of the wire line regardless of wire direction.
+pub fn symbol_pin_text_place(dir: &Dir4) -> Option<(Pt2, Angle2, Align)> {
+    let g = PIN_TEXT_GAP;
+    Some(match dir {
+        Dir4::Up => (Pt2::new(g, g), Angle2::ZERO, Align::MiddleLeft),
+        Dir4::Down => (Pt2::new(g, Nm(-g.0)), Angle2::ZERO, Align::MiddleLeft),
+        Dir4::Left => (Pt2::new(g, Nm(-g.0)), Angle2::ZERO, Align::BottomLeft),
+        Dir4::Right => (Pt2::new(Nm(-g.0), Nm(-g.0)), Angle2::ZERO, Align::BottomRight),
+        Dir4::Unknown(_) => return None,
+    })
+}
+
 /// The pin texts of the page's black boxes, by representation ID then box-CP order (module documentation, "Pin
 /// texts").
 pub(crate) fn pin_texts(view: &PageView) -> Vec<PlacedPin> {

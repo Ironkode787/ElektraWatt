@@ -65,14 +65,19 @@ pub struct PartChooser {
     /// The line under each offer that lacks a value the part in use gives ([`ew_api::Session::offer_note`]), in the
     /// offers' order.
     pub notes: Vec<Option<String>>,
+    /// Whether the dialog attaches an auxiliary part onto the selected parent device instead of replacing its main part.
+    pub attach_aux: bool,
 }
 
 impl PartChooser {
     /// The title: "A part for -102F1", "Another part for -102F1" where a part is replaced, "Replace EW-GEN-MCB-1 in this
-    /// project".
+    /// project", or "Attach auxiliary part to -102F1".
     pub fn title(&self) -> String {
         if let Some(number) = &self.replacing {
             return strings::format(key!("dialog-part-choose-title-project"), &[number]);
+        }
+        if self.attach_aux {
+            return strings::format(key!("dialog-part-attach-aux-title"), &[&self.target_text]);
         }
         let key = if self.another {
             key!("dialog-part-choose-title-another")
@@ -164,6 +169,9 @@ pub struct ReplaceWords {
     pub wires: Vec<String>,
     /// The parts list's lines that change.
     pub lists: Vec<String>,
+    /// Safety warning when replacing a parent device's main part with a different FnDef that would wipe its `Main`
+    /// function; offers 1-click "Attach as auxiliary instead".
+    pub replace_main_warning: Option<String>,
 }
 
 /// Where a device `tag`'s part draws otherwise than before (`DrawnChange`, read from the command's own preview): the
@@ -414,6 +422,7 @@ struct Target {
     kinds: Vec<String>,
     /// The part replaced in the whole project, by its number (Replace in this project…).
     replacing: Option<String>,
+    attach_aux: bool,
 }
 
 impl ShellModel {
@@ -478,6 +487,21 @@ impl ShellModel {
         .concat();
         // Where ways no longer hold, the wire metres are approximate until Route (doc 07 §5.11, part 4).
         lists.extend(plan.lengths.as_ref().map(strings::render));
+        let replace_main_warning = if !c.attach_aux
+            && c.in_use.is_some()
+            && c.query.function.is_some()
+            && offer.fit != Fit::SameFnDef
+            && let PartTarget::Devices { devices, .. } = &c.target
+            && devices.len() == 1
+            && session.device_can_attach_aux(devices[0]).1
+        {
+            Some(strings::format(
+                key!("part-replace-main-warning"),
+                &[&tag, &offer.part_number],
+            ))
+        } else {
+            None
+        };
         Some(ReplaceWords {
             stands,
             values,
@@ -493,6 +517,7 @@ impl ShellModel {
             crowded: plan.crowded || c.unplace,
             wires: plan.wires.iter().map(strings::render).collect(),
             lists,
+            replace_main_warning,
         })
     }
 
@@ -649,6 +674,7 @@ impl ShellModel {
                 function: None,
                 kinds: vec!["cable".to_owned()],
                 replacing: None,
+                attach_aux: false,
             });
         }
         // A bridge by one of its terminals (a new bridge's toast): the part of its group, as its Bridge part cell gives.
@@ -675,6 +701,7 @@ impl ShellModel {
                     .map(|k| (*k).to_owned())
                     .collect(),
                 replacing: None,
+                attach_aux: false,
             });
         }
         if let Some(strip) = or_return!(string_param(p, "strip")) {
@@ -777,6 +804,55 @@ impl ShellModel {
             function,
             kinds: Vec::new(),
             replacing: Some(number),
+            attach_aux: false,
+        })
+    }
+
+    /// `part.attach_aux {device?, use?}`: opens the part dialog to attach an auxiliary part onto a parent device without
+    /// replacing its main part.
+    pub(crate) fn act_part_attach_aux(&mut self, p: &Map<String, Value>) -> Outcome {
+        let Some(session) = self.project_session() else {
+            return Outcome::refused(key!("reason-no-project"));
+        };
+        let devices = match or_return!(string_param(p, "device")) {
+            Some(raw) => {
+                let Ok(id) = raw.parse::<Uuid>() else {
+                    return failed(key!("error-bad-param"), &["device"]);
+                };
+                if session.device_tag(id).is_none() {
+                    return failed(key!("error-bad-param"), &["device"]);
+                }
+                vec![id]
+            }
+            None => match self.grid_part_target(None, true) {
+                Ok(Some(Target {
+                    target: PartTarget::Devices { devices, .. },
+                    ..
+                })) if !devices.is_empty() => devices,
+                Ok(_) => return Outcome::refused(key!("reason-part-attach-aux-target")),
+                Err(e) => return e,
+            },
+        };
+        if !devices.iter().all(|d| session.device_can_attach_aux(*d).1) {
+            return Outcome::refused(key!("reason-part-attach-aux-target"));
+        }
+        let tag = self.tag_of(devices[0]);
+        let text = if devices.len() == 1 {
+            tag.clone()
+        } else {
+            strings::format(key!("part-choose-target-devices"), &[&devices.len().to_string()])
+        };
+        self.open_part_chooser(Target {
+            text,
+            target: PartTarget::Devices {
+                devices,
+                mode: AssignMode::Append,
+            },
+            tag: Some(tag),
+            function: None,
+            kinds: Vec::new(),
+            replacing: None,
+            attach_aux: true,
         })
     }
 
@@ -817,6 +893,7 @@ impl ShellModel {
             standing: 0,
             in_use,
             notes: Vec::new(),
+            attach_aux: t.attach_aux,
         };
         let out = self.open_dialog(Dialog::PartChoose(Box::new(chooser)));
         self.part_refresh();
@@ -929,9 +1006,22 @@ impl ShellModel {
         let Some(project) = &self.project else {
             return Outcome::Done;
         };
+        let attach_aux = flag(p, "attach_aux") || c.attach_aux;
+        let pick_target = if attach_aux {
+            match &c.target {
+                PartTarget::Devices { devices, .. } => PartTarget::Devices {
+                    devices: devices.clone(),
+                    mode: AssignMode::Append,
+                },
+                other => other.clone(),
+            }
+        } else {
+            c.target.clone()
+        };
         // A cabinet chosen for an enclosure's device changes the enclosure with its plate and its surfaces, one step,
         // its card first (doc 12 §3.1).
-        if let PartTarget::Devices { devices, .. } = &c.target
+        if !attach_aux
+            && let PartTarget::Devices { devices, .. } = &pick_target
             && let [device] = devices.as_slice()
             && let Some(plan) = project.session.enclosure_part_plan(*device, &offer.pick)
         {
@@ -940,25 +1030,34 @@ impl ShellModel {
                 Err(e) => api_refusal(e),
             };
         }
-        let mut cmd = match project.session.part_pick_command(&c.target, &offer.pick) {
+        let mut cmd = match project.session.part_pick_command(&pick_target, &offer.pick) {
             Ok(cmd) => cmd,
             Err(e) => return api_refusal(e),
         };
+        if attach_aux && cmd.name == "part.assign" {
+            cmd.params["instantiate_aux"] = Value::Bool(true);
+        }
         if c.unplace && cmd.name == "part.assign" {
             cmd.params["on_rail"] = Value::String("unplace".to_owned());
         }
         // The drawing of a device whose new part draws otherwise: drawn anew, or as it was.
-        let stays = project
-            .session
-            .replace_plan(&c.target, &offer.pick, c.unplace)
-            .and_then(|plan| {
-                plan.drawn
-                    .map(|d| drawing_words(c.tag.as_deref().unwrap_or_default(), &d))
-            });
+        let stays = if attach_aux {
+            None
+        } else {
+            project
+                .session
+                .replace_plan(&pick_target, &offer.pick, c.unplace)
+                .and_then(|plan| {
+                    plan.drawn
+                        .map(|d| drawing_words(c.tag.as_deref().unwrap_or_default(), &d))
+                })
+        };
         // What was done: the devices and the part they have now (doc 07 §5.11).
-        let chosen = match &c.target {
+        let chosen = match &pick_target {
             PartTarget::Devices { devices, .. } if !devices.is_empty() => Some(strings::format(
-                if devices.len() == 1 {
+                if attach_aux {
+                    key!("toast-part-attached")
+                } else if devices.len() == 1 {
                     key!("toast-part-chosen")
                 } else {
                     key!("toast-part-chosen-many")
@@ -970,6 +1069,11 @@ impl ShellModel {
             )),
             _ => None,
         };
+        let attach_device = if attach_aux && let PartTarget::Devices { devices, .. } = &pick_target {
+            devices.first().copied()
+        } else {
+            None
+        };
         let out = self.run_commit(&cmd);
         if matches!(out, Outcome::Done) {
             self.dialog = None;
@@ -978,9 +1082,24 @@ impl ShellModel {
             let mut sentences = self.notice_sentences();
             sentences.splice(0..0, chosen.into_iter().chain(stays));
             if !sentences.is_empty() {
-                let undo = self.undo_offer();
+                let mut offers = Vec::new();
+                if let Some(dev) = attach_device
+                    && let Some(project) = &self.project
+                    && let Some((fn_id, _slot)) = project.session.unplaced_contacts(dev).into_iter().next()
+                {
+                    offers.push(Some(
+                        crate::notifications::Offer::steps(
+                            "place_contact",
+                            key!("toast-place-contact"),
+                            crate::notifications::Validity::Session { epoch: project.epoch },
+                            vec![("place.pick", serde_json::json!({ "function": fn_id.to_string() }))],
+                        )
+                        .once(),
+                    ));
+                }
+                offers.push(self.undo_offer());
                 self.notes
-                    .push(crate::notifications::Note::of("edit", sentences).offering([undo]));
+                    .push(crate::notifications::Note::of("edit", sentences).offering(offers));
             }
             if let Some(item) = offer.item {
                 self.settings.record_part_use(&item_text(item));

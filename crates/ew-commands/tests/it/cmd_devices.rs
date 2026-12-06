@@ -1382,6 +1382,7 @@ fn a_part_given_to_a_cable_sets_its_cores() {
         qty: None,
         variant: None,
         on_rail: Default::default(),
+        instantiate_aux: false,
     };
     let rev = e.model().rev();
     rejected(e.execute(&assign(2)));

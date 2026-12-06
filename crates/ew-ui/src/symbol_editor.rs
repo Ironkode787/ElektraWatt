@@ -178,31 +178,7 @@ fn bar_command(
     )
 }
 
-/// Two small commands of the bar, one over the other, as the main bar stacks them.
-fn stacked(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    let t = theme::current(ui.ctx());
-    ui.allocate_ui_with_layout(
-        Vec2::new(0.0, 2.0 * t.size_command_small + t.space_1),
-        Layout::top_down(Align::Min),
-        |ui| {
-            ui.spacing_mut().item_spacing.y = t.space_1;
-            add(ui);
-        },
-    );
-}
-
-/// The divider between two groups of the bar.
-fn divider(ui: &mut Ui) {
-    let t = theme::current(ui.ctx());
-    let (rect, _) = ui.allocate_exact_size(
-        Vec2::new(2.0 * t.space_2 + t.border_width, t.size_command_large_height),
-        Sense::hover(),
-    );
-    ui.painter().line_segment(
-        [rect.center_top(), rect.center_bottom()],
-        theme::stroke(t.border_width, t.border_subtle),
-    );
-}
+// Layout helpers stacked_commands and bar_divider live in crate::command_bar.
 
 impl EditorView {
     fn sync(&mut self, shell: &ShellModel) {
@@ -290,13 +266,13 @@ impl EditorView {
         }
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             back_command(ui, editor, events);
-            divider(ui);
+            crate::command_bar::bar_divider(ui);
             self.tool_button(ui, shell, editor, "select", CommandSize::Large, events);
-            stacked(ui, |ui| {
+            crate::command_bar::stacked_commands(ui, |ui| {
                 self.tool_button(ui, shell, editor, "line", CommandSize::Small, events);
                 self.tool_button(ui, shell, editor, "rectangle", CommandSize::Small, events);
             });
-            stacked(ui, |ui| {
+            crate::command_bar::stacked_commands(ui, |ui| {
                 self.tool_button(ui, shell, editor, "circle", CommandSize::Small, events);
                 let more = ["ellipse", "arc", "polyline", "polygon"];
                 let menu = bar_command(
@@ -315,12 +291,12 @@ impl EditorView {
                 let items = tool_items(shell, editor, &more);
                 egui::Popup::menu(&menu).show(|ui| crate::menu::items(ui, &items, events));
             });
-            stacked(ui, |ui| {
+            crate::command_bar::stacked_commands(ui, |ui| {
                 self.tool_button(ui, shell, editor, "text", CommandSize::Small, events);
             });
-            divider(ui);
+            crate::command_bar::bar_divider(ui);
             self.tool_button(ui, shell, editor, "cp", CommandSize::Large, events);
-            stacked(ui, |ui| {
+            crate::command_bar::stacked_commands(ui, |ui| {
                 self.tool_button(ui, shell, editor, "slot", CommandSize::Small, events);
                 // The marks a rare symbol needs: its cross-reference point, a mechanical link point.
                 let more = ["anchor", "link"];
@@ -354,12 +330,12 @@ impl EditorView {
                 });
                 egui::Popup::menu(&menu).show(|ui| crate::menu::items(ui, &items, events));
             });
-            divider(ui);
+            crate::command_bar::bar_divider(ui);
             grid_controls(ui, editor, events);
-            divider(ui);
+            crate::command_bar::bar_divider(ui);
             let scratch = refusal(shell, "symbol.scratch");
             let can_scratch = scratch.is_none();
-            stacked(ui, |ui| {
+            crate::command_bar::stacked_commands(ui, |ui| {
                 if bar_command(
                     ui,
                     ("symbol.scratch", key!("symbol-scratch"), "flask"),
@@ -1019,6 +995,12 @@ fn short_sheet(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, events: &
             label(key!("symbol-what-kept")),
         ));
     }
+    if editor.can_reset_pins() {
+        ui.add_space(t.space_1);
+        if panels::button(ui, key!("symbol-reset-pins")) {
+            action(events, "symbol.reset_pins", json!({}));
+        }
+    }
     short_sheet_lines(ui, shell, editor, events);
 }
 
@@ -1032,9 +1014,25 @@ fn own_rows(
 ) {
     let mut own = Vec::new();
     let name = ew_viewmodel::shell::symbol_editor::display_name(&editor.draft);
-    panels::sheet_rows(ui, rows, &name, "symbol.prop", &mut own, |_, _| {});
+    let choices = editor.what_choices();
+    panels::sheet_rows_with(
+        ui,
+        rows,
+        &name,
+        "symbol.prop",
+        Some(panels::WhatSelector {
+            filter: &editor.what_filter,
+            choices: &choices,
+        }),
+        &mut own,
+        |_, _| {},
+    );
     for e in own.into_iter().rev() {
-        if let Event::Action(_, params) = e {
+        if let Event::Action(cmd, params) = e {
+            if cmd == "symbol.what_filter" {
+                events.push(Event::Action(cmd, params));
+                continue;
+            }
             let key = params["key"].as_str().unwrap_or_default().to_owned();
             let value = match &params["value"] {
                 Value::String(s) => s.clone(),
@@ -1218,6 +1216,14 @@ fn piece_head(
                 ui.end_row();
             }
         });
+    ui.add_space(t.space_2);
+    ui.add(
+        egui::Label::new(crate::components::small_secondary(
+            &t,
+            label(key!("symbol-piece-pins-hint")),
+        ))
+        .wrap(),
+    );
 }
 
 /// The drawing grid's step and Snap to grid; the tooltip names the connection grid that connection points
