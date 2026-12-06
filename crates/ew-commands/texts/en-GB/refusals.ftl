@@ -1028,6 +1028,7 @@ refusal-terminal-move-remedy-outside = put the terminals before terminal { $p0 }
 refusal-terminal-move-remedy-remove = remove terminal { $p0 } from the group first (delete its bridges), or move the whole group
 refusal-terminal-move-splits-group = the move would split bridge group { $p0 } (terminals { $p1 }); { $p2 }
 refusal-conductor-not-cable = the device is not a cable; pick a device with the cable aspect
+refusal-cable-delete-not-cable = { $p0 } is not a cable; only a cable device can be removed here
 refusal-conductor-add-none = give at least one conductor to add
 refusal-conductor-core-used = core { $p0 } is already used in the cable; choose another
 refusal-cable-part-cores = { $p0 } has { $p1 } wires as cores, but the part { $p2 } has only { $p3 } cores; choose a cable part with enough cores

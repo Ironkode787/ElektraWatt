@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Terminal and cable commands (doc 03 §11–§12): `terminal.add`, `terminal.designate`, `terminal.insert`,
-//! `terminal.move`, `cable.create`, `conductor.add`.
+//! `terminal.move`, `cable.create`, `cable.delete`, `conductor.add`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -812,6 +812,70 @@ impl Command for CreateCable {
         })?;
         insert_conductors(tx, id, &self.conductors)?;
         Ok(Outcome::primary((Kind::Device, id.cast())))
+    }
+}
+
+/// `cable.delete`: removes a cable designation from its wires without deleting the wires.
+///
+/// Converts all `ConnectionKind::Core` connections of the cable back to `ConnectionKind::Wire` (keeping their
+/// endpoints, routes, overrides and wire numbers), clears any bus cable reference to the cable, deletes the cable's
+/// `Conductor` records and any cable-only wire-marker `PageItem`s, and deletes the cable `Device` in one undoable
+/// transaction.
+///
+/// Rejected: the device does not exist or has no cable aspect. Outcome: none.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeleteCable {
+    /// The cable device to remove.
+    #[schemars(with = "UuidS")]
+    pub cable: Id<Device>,
+}
+
+impl Command for DeleteCable {
+    const NAME: &'static str = "cable.delete";
+
+    fn meta() -> CommandMeta {
+        CommandMeta::edit(Self::NAME)
+    }
+
+    fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        let device = tx.require::<Device>(self.cable)?;
+        if device.aspects.cable.is_none() {
+            return tx.reject(text!(
+                "refusal-cable-delete-not-cable",
+                crate::words::device(tx, self.cable)
+            ));
+        }
+        let conductors = tx.conductors_of_cable(self.cable);
+        let conductor_set: BTreeSet<Id<Conductor>> = conductors.iter().copied().collect();
+        let mut affected = Vec::new();
+        for conn in tx.iter::<Connection>() {
+            match &conn.kind {
+                ConnectionKind::Core(k) if conductor_set.contains(k) => {
+                    tx.update::<Connection>(conn.id, |c| c.kind = ConnectionKind::Wire)?;
+                    affected.push(conn.id);
+                }
+                ConnectionKind::Bus(b) if b.cable == Some(self.cable) => {
+                    tx.update::<Connection>(conn.id, |c| {
+                        if let ConnectionKind::Bus(bus) = &mut c.kind {
+                            bus.cable = None;
+                        }
+                    })?;
+                    affected.push(conn.id);
+                }
+                _ => {}
+            }
+        }
+        if !affected.is_empty() {
+            crate::commands::cable_mark::follow_kinds(tx, &affected)?;
+        }
+        let mut keys: Vec<ew_model::AnyKey> = conductors
+            .into_iter()
+            .map(|c| (Kind::Conductor, c.cast()))
+            .collect();
+        keys.push((Kind::Device, self.cable.cast()));
+        tx.delete_many(&keys)?;
+        Ok(Outcome::default())
     }
 }
 

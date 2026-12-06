@@ -345,7 +345,7 @@ Rule engine, rule packs, the `RuleImpl` trait and registry, online checks as que
 | `src/commands/structure_box.rs` |  | `box.structure` (`CreateStructureBox`, FR-PRJ-020): a dotted or dash-dot box that assigns a structure to the representations it encloses, and the checks `fields.set` repeats after it writes a box. |
 | `src/commands/supply.rs` |  | The members `supply.<path>` of `project.settings.set`: one member of the project's supply (doc 03 §5). |
 | `src/commands/swap_sides.rs` |  | `terminal.swap_sides` (`SwapTerminalSides`, doc 08 §6.3): the lever by hand for the side a wire lands on. |
-| `src/commands/terminal.rs` | large | Terminal and cable commands (doc 03 §11–§12): `terminal.add`, `terminal.designate`, `terminal.insert`, `terminal.move`, `cable.create`, `conductor.add`. |
+| `src/commands/terminal.rs` | large | Terminal and cable commands (doc 03 §11–§12): `terminal.add`, `terminal.designate`, `terminal.insert`, `terminal.move`, `cable.create`, `cable.delete`, `conductor.add`. |
 | `src/commands/typeface.rs` |  | `project.typeface.set` (`SetTypeface`): the project's typeface (doc 09 §4.8), a font file of the user's that every text of the Standard typeface prints in, held as a project asset (`assets/<sha256>.ttf` or `.otf`, doc 05 §13.3). |
 | `src/commands/user_prop.rs` |  | `user_prop.define`, `user_prop.rename` and `user_prop.remove`: the fields of the project's own, values a title block prints that the program does not know (doc 09 §2.10, FR-PRJ-007). |
 | `src/commands/workshop.rs` |  | `workshop.stock` (`SetWorkshopStock`): the project's workshop stock (doc 07 §2.5 "The workshop stock"). |

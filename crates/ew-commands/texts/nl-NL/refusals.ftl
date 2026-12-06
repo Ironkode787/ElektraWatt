@@ -1029,6 +1029,7 @@ refusal-terminal-move-remedy-outside = zet de klemmen vóór klem { $p0 } of na 
 refusal-terminal-move-remedy-remove = haal klem { $p0 } eerst uit de groep (verwijder zijn bruggen), of verplaats de hele groep
 refusal-terminal-move-splits-group = de verplaatsing zou brugroep { $p0 } splitsen (klemmen { $p1 }); { $p2 }
 refusal-conductor-not-cable = het apparaat is geen kabel; kies een apparaat met het aspect kabel
+refusal-cable-delete-not-cable = { $p0 } is geen kabel; alleen een kabelapparaat kan hier worden verwijderd
 refusal-conductor-add-none = geef ten minste één ader om toe te voegen
 refusal-conductor-core-used = ader { $p0 } wordt al gebruikt in de kabel; kies een andere
 refusal-cable-part-cores = { $p0 } heeft { $p1 } draden als aders, maar het artikel { $p2 } heeft maar { $p3 } aders; kies een kabelartikel met genoeg aders

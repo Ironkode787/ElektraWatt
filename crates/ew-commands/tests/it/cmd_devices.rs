@@ -10,8 +10,8 @@ use crate::common;
 
 use common::*;
 use ew_commands::commands::{
-    AddConductors, AddTerminals, ConductorSpec, ConnectHint, CreateCable, CreateDevice, EndpointParam,
-    MoveReps, PlaceSymbol, PlaceTarget, SetAnchorPolicy, TerminalSpec, TransformReps,
+    AddConductors, AddTerminals, ConductorSpec, ConnectHint, CreateCable, CreateDevice, DeleteCable,
+    EndpointParam, MoveReps, PlaceSymbol, PlaceTarget, SetAnchorPolicy, TerminalSpec, TransformReps,
 };
 use ew_commands::{AnyCommand, CmdError, Engine, Receipt};
 use ew_model::fixture::*;
@@ -1610,4 +1610,91 @@ fn a_device_placed_on_a_bond_s_wire_leaves_the_bond_without_a_wire() {
         "{:?}",
         r.outcome.notices
     );
+}
+
+#[test]
+fn delete_cable_converts_cores_to_wires_removes_marks_and_is_undoable() {
+    let mm = |x: i64, y: i64| Pt2::new(ew_units::Nm(x * 1_000_000), ew_units::Nm(y * 1_000_000));
+    let w1: ew_ids::Id<Connection> = id(0x4101);
+    let w2: ew_ids::Id<Connection> = id(0x4102);
+    let other_wire: ew_ids::Id<Connection> = id(0x4103);
+    let make = |n: u128, x: i64, num: NumberSpec| {
+        let mut c = connection(id(n), Some(PAGE_102), cp(FN_102G1, 0), cp(FN_T1, 1));
+        c.route = vec![mm(x, 20), mm(x, 60)];
+        c.number = num;
+        c
+    };
+    let mut c1 = make(0x4101, 40, NumberSpec::Frozen(ident("W-101")));
+    c1.overrides.colour = Some(ew_schema::ColourSpec::one(ew_schema::ColourCode::Iec(
+        ew_schema::IecColour::Bu,
+    )));
+    let c2 = make(0x4102, 48, NumberSpec::Unassigned);
+    let c3 = make(0x4103, 56, NumberSpec::Unassigned);
+    let model = mini_model_with(|r| {
+        r.push(Record::Connection(c1.clone()));
+        r.push(Record::Connection(c2.clone()));
+        r.push(Record::Connection(c3));
+        // An unrelated wire marker on `other_wire` that must remain untouched.
+        r.push(Record::PageItem(ew_schema::PageItem {
+            id: id(0x4201),
+            v: 1,
+            page: PAGE_102,
+            layer: None,
+            kind: ew_schema::PageItemKind::WireMarker(ew_schema::WireMarker {
+                connections: vec![other_wire],
+                at: mm(56, 40),
+                angle: ew_units::Angle2::ZERO,
+                fields: vec![ew_schema::MarkerField::Csa],
+                tag_at: None,
+                extra: Default::default(),
+            }),
+            extra: Default::default(),
+        }));
+    });
+    let mut e = engine(model);
+    let mut cmd = cable_cmd(&["BN", "BU"]);
+    cmd.conductors[0].wires = vec![w1];
+    cmd.conductors[1].wires = vec![w2];
+    let created_res = e.execute(&cmd).unwrap();
+    let cable_id: ew_ids::Id<Device> = primary(&created_res);
+    let conductors: Vec<ew_ids::Id<Conductor>> = created(&created_res, Kind::Conductor);
+    assert_eq!(marks_on(&e, PAGE_102).len(), 2);
+
+    // Deleting the cable converts cores back to wires, deletes conductors & cable-only mark, and keeps other marks.
+    e.execute(&DeleteCable { cable: cable_id }).unwrap();
+    e.model()
+        .integrity_check()
+        .expect("integrity check after cable.delete");
+    assert!(maybe_row(&e, cable_id).is_none());
+    for cond in &conductors {
+        assert!(maybe_row(&e, *cond).is_none());
+    }
+    let w1_after = row(&e, w1);
+    assert_eq!(w1_after.kind, ConnectionKind::Wire);
+    assert_eq!(w1_after.a, c1.a);
+    assert_eq!(w1_after.b, c1.b);
+    assert_eq!(w1_after.route, c1.route);
+    assert_eq!(w1_after.number, NumberSpec::Frozen(ident("W-101")));
+    assert_eq!(w1_after.overrides.colour, c1.overrides.colour);
+
+    let w2_after = row(&e, w2);
+    assert_eq!(w2_after.kind, ConnectionKind::Wire);
+    assert_eq!(w2_after.route, c2.route);
+    assert_eq!(marks_on(&e, PAGE_102), vec![vec![other_wire]]);
+
+    // Undo restores the cable, conductors, core links, and cable mark.
+    e.undo(&ew_commands::Origin::Gui).unwrap();
+    e.model().integrity_check().expect("integrity check after undo");
+    assert!(maybe_row(&e, cable_id).is_some());
+    assert_eq!(row(&e, w1).kind, ConnectionKind::Core(conductors[0]));
+    assert_eq!(row(&e, w2).kind, ConnectionKind::Core(conductors[1]));
+    assert_eq!(marks_on(&e, PAGE_102).len(), 2);
+}
+
+#[test]
+fn delete_cable_rejects_missing_or_non_cable_device() {
+    let mut e = engine(mini_model());
+    not_found(e.execute(&DeleteCable { cable: id(0x9999) }));
+    rejected(e.execute(&DeleteCable { cable: DEV_102F2 }));
+    assert_eq!(e.model().rev().0, 0);
 }

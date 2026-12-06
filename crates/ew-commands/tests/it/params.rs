@@ -117,6 +117,7 @@ fn examples() -> Vec<(&'static str, Value)> {
             "cable.create",
             json!({"letter": "W", "counter": 2, "conductors": [{"core": "1", "shield": false, "pair": 1}]}),
         ),
+        ("cable.delete", json!({"cable": DEV_3W1.to_string()})),
         (
             "conductor.add",
             json!({"cable": DEV_3W1.to_string(), "conductors": [{"core": "D"}]}),

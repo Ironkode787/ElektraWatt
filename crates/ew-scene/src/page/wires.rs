@@ -63,6 +63,7 @@ impl Builder<'_> {
             .collect();
         let step = Nm(view.grid.at(1).map_or(0, |n| n.0) - view.grid.at(0).map_or(0, |n| n.0));
         crate::route::bevel_partings(&mut lines, &pins, step);
+        trim_bevel_junctions(view, &drawn, &mut lines);
         // Crossings as hops are found on the lines as drawn, their partings bevelled.
         let hopped = match view.crossings {
             Crossings::Plain => Vec::new(),
@@ -72,6 +73,9 @@ impl Builder<'_> {
         let cut = |path: Path| crate::knockout::knock_out(&path, &view.knockouts).unwrap_or(path);
         for (k, (id, _)) in drawn.iter().enumerate() {
             let pts = &lines[k];
+            if pts.len() < 2 {
+                continue;
+            }
             let path = match hopped.get(k) {
                 _ if flexible[k] => flexible_arc(pts),
                 Some(h) if !h.is_empty() => hop_path(pts, h),
@@ -445,4 +449,105 @@ fn flexible_arc(pts: &[Pt2]) -> Path {
     let sat = |v: i128| Nm(i64::try_from(v).unwrap_or(if v < 0 { i64::MIN } else { i64::MAX }));
     let control = Pt2::new(sat(mid(a.x.0, b.x.0) - dy / 4), sat(mid(a.y.0, b.y.0) + dx / 4));
     Path::builder().move_to(*a).quad_to(control, *b).build()
+}
+
+/// One cardinal arm of a bevel junction: `(unit_direction, arm_length)`.
+type BevelArm = ((i64, i64), i64);
+
+/// The two cardinal arm vectors of a bevel junction symbol in `orient`.
+fn bevel_arms(def: &SymbolDef, orient: Orient2) -> Option<(BevelArm, BevelArm)> {
+    let (a, b) = def.graphics.iter().find_map(|p| match p {
+        ew_schema::Primitive::Line(l) => Some((l.from, l.to)),
+        ew_schema::Primitive::Polyline(pl) if pl.points.len() == 2 => Some((pl.points[0], pl.points[1])),
+        _ => None,
+    })?;
+    let arm = |pt: Pt2| -> Option<((i64, i64), i64)> {
+        let p = orient.apply(pt);
+        let (dx, dy) = (p.x.0, p.y.0);
+        if (dx == 0) == (dy == 0) {
+            return None;
+        }
+        Some(((dx.signum(), dy.signum()), dx.abs() + dy.abs()))
+    };
+    let (a1, a2) = (arm(a)?, arm(b)?);
+    if a1.0.0 * a2.0.0 + a1.0.1 * a2.0.1 != 0 {
+        return None;
+    }
+    Some((a1, a2))
+}
+
+/// Trims wire segments entering each `JunctionStyle::Bevel` junction back by the bevel arm length along the bevel's
+/// axes so the straight line breaks cleanly into the 45° bevel without protruding through `j.at`. When a third arm
+/// enters opposite one bevel axis (a T-junction), only that bevel axis is trimmed so the perpendicular drop still
+/// meets the opposite arm cleanly at `j.at`; when neither opposite arm is present (a 2-arm corner), both bevel axes
+/// are trimmed.
+fn trim_bevel_junctions(view: &PageView, drawn: &[(Id<Connection>, Vec<Pt2>)], lines: &mut [Vec<Pt2>]) {
+    let mut conns: BTreeMap<Id<Connection>, &Connection> = BTreeMap::new();
+    for cv in &view.connections {
+        conns.insert(cv.connection.id, &cv.connection);
+    }
+    let ortho_dir = |from: Pt2, to: Pt2| -> Option<((i64, i64), i64)> {
+        let (dx, dy) = (to.x.0 - from.x.0, to.y.0 - from.y.0);
+        if (dx == 0) == (dy == 0) {
+            return None;
+        }
+        Some(((dx.signum(), dy.signum()), dx.abs() + dy.abs()))
+    };
+    for jv in &view.junctions {
+        let j = &jv.junction;
+        let JunctionStyle::Bevel(b) = &j.style else {
+            continue;
+        };
+        let Some(sym) = &jv.symbol else {
+            continue;
+        };
+        let Some(((d1, len1), (d2, len2))) = bevel_arms(&sym.def, b.orient) else {
+            continue;
+        };
+        // Each drawn wire arm meeting this junction at `j.at`: (line_idx, at_start, dir, seg_len).
+        let mut arms: Vec<(usize, bool, (i64, i64), i64)> = Vec::new();
+        for (k, (cid, _)) in drawn.iter().enumerate() {
+            let Some(c) = conns.get(cid) else { continue };
+            let pts = &lines[k];
+            if pts.len() < 2 {
+                continue;
+            }
+            if c.a == Endpoint::Junction(j.id)
+                && pts[0] == j.at
+                && let Some((dir, seg_len)) = ortho_dir(pts[0], pts[1])
+            {
+                arms.push((k, true, dir, seg_len));
+            }
+            if c.b == Endpoint::Junction(j.id)
+                && pts[pts.len() - 1] == j.at
+                && let Some((dir, seg_len)) = ortho_dir(pts[pts.len() - 1], pts[pts.len() - 2])
+            {
+                arms.push((k, false, dir, seg_len));
+            }
+        }
+        let opp1 = (-d1.0, -d1.1);
+        let opp2 = (-d2.0, -d2.1);
+        let has_opp_1 = arms.iter().any(|(_, _, dir, _)| *dir == opp1);
+        let has_opp_2 = arms.iter().any(|(_, _, dir, _)| *dir == opp2);
+        let trim_1 = !has_opp_2 || has_opp_1;
+        let trim_2 = !has_opp_1;
+        for (k, at_start, dir, seg_len) in arms {
+            let len = if trim_1 && dir == d1 && seg_len >= len1 {
+                len1
+            } else if trim_2 && dir == d2 && seg_len >= len2 {
+                len2
+            } else {
+                continue;
+            };
+            let trimmed = Pt2::new(j.at.x + Nm(dir.0 * len), j.at.y + Nm(dir.1 * len));
+            let line = &mut lines[k];
+            if at_start {
+                line[0] = trimmed;
+            } else {
+                let last = line.len() - 1;
+                line[last] = trimmed;
+            }
+            line.dedup();
+        }
+    }
 }

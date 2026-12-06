@@ -1130,9 +1130,141 @@ pub struct CarrierGeom {
     /// A rail's axis.
     pub axis: Option<RailAxis>,
     /// The outline: per path segment, the rectangle of the carrier's width centred on the segment (a duct's `width`, a
-    /// rail's profile width: 35 mm for TS 35, 32 mm, 15 mm); segments end at the path's points, so a duct's corner is
-    /// covered by its two segments only up to its points. Empty when the width or path is unknown.
+    /// rail's profile width: 35 mm for TS 35, 32 mm, 15 mm); duct segments butt-joint at 90° corners and T-junctions
+    /// on the surface (vertical segments extend to the outer edge of meeting horizontal ducts; horizontal segments
+    /// retract flush to the vertical duct's side wall). Empty when the width or path is unknown.
     pub outline: Vec<Rect>,
+}
+
+/// One axis-parallel segment of a valid duct in surface coordinates (i128 nanometres).
+#[derive(Clone, Copy)]
+struct DuctSeg {
+    horizontal: bool,
+    fixed: i128,
+    lo: i128,
+    hi: i128,
+    half: i128,
+}
+
+impl DuctSeg {
+    fn of_carrier(c: &Carrier) -> Vec<DuctSeg> {
+        if c.kind != CarrierKind::Duct || check_path(&c.kind, &c.path).is_err() {
+            return Vec::new();
+        }
+        let CarrierParams::Duct(d) = &c.params else {
+            return Vec::new();
+        };
+        let half = i128::from(d.width.0) / 2;
+        c.path
+            .windows(2)
+            .map(|s| {
+                let (ax, ay, bx, by) = (
+                    i128::from(s[0].x.0),
+                    i128::from(s[0].y.0),
+                    i128::from(s[1].x.0),
+                    i128::from(s[1].y.0),
+                );
+                if ay == by {
+                    DuctSeg {
+                        horizontal: true,
+                        fixed: ay,
+                        lo: ax.min(bx),
+                        hi: ax.max(bx),
+                        half,
+                    }
+                } else {
+                    DuctSeg {
+                        horizontal: false,
+                        fixed: ax,
+                        lo: ay.min(by),
+                        hi: ay.max(by),
+                        half,
+                    }
+                }
+            })
+            .collect()
+    }
+}
+
+/// Computes the butt-jointed outline rectangles and total cut length of a valid duct `c` among all valid ducts on
+/// `c.surface`. Vertical segments are longest (extending across corners to the outer edge of meeting horizontal
+/// ducts) and horizontal segments are shortest (retracting flush against vertical ducts' side walls); a vertical
+/// branch ending on a continuous horizontal duct stops flush against that horizontal duct's wall.
+fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
+    let segs = DuctSeg::of_carrier(c);
+    let carriers = q.table::<Carrier>();
+    let mut all_segs: Vec<DuctSeg> = Vec::new();
+    for cid in q.idx().carriers_of_surface(c.surface) {
+        if let Some(other) = carriers.get(cid) {
+            all_segs.extend(DuctSeg::of_carrier(other));
+        }
+    }
+    let mut rects = Vec::with_capacity(segs.len());
+    let mut length = 0i128;
+    for seg in segs {
+        let (mut new_lo, mut new_hi) = (seg.lo, seg.hi);
+        if seg.horizontal {
+            for v in all_segs.iter().filter(|o| !o.horizontal) {
+                let meets_y = if seg.half > 0 {
+                    v.lo < seg.fixed + seg.half && seg.fixed - seg.half < v.hi
+                } else {
+                    v.lo <= seg.fixed && seg.fixed <= v.hi
+                };
+                if !meets_y {
+                    continue;
+                }
+                if seg.lo >= v.fixed - v.half && seg.lo <= v.fixed + v.half && seg.hi > v.fixed {
+                    new_lo = new_lo.max(v.fixed + v.half);
+                }
+                if seg.hi >= v.fixed - v.half && seg.hi <= v.fixed + v.half && seg.lo < v.fixed {
+                    new_hi = new_hi.min(v.fixed - v.half);
+                }
+            }
+        } else {
+            for h in all_segs.iter().filter(|o| o.horizontal) {
+                let meets_x = if seg.half > 0 {
+                    h.lo < seg.fixed + seg.half && seg.fixed - seg.half < h.hi
+                } else {
+                    h.lo <= seg.fixed && seg.fixed <= h.hi
+                };
+                if !meets_x {
+                    continue;
+                }
+                let h_spans_across = h.lo < seg.fixed - seg.half && seg.fixed + seg.half < h.hi;
+                if h_spans_across {
+                    if seg.lo >= h.fixed - h.half && seg.lo <= h.fixed + h.half && seg.hi > h.fixed {
+                        new_lo = new_lo.max(h.fixed + h.half);
+                    }
+                    if seg.hi >= h.fixed - h.half && seg.hi <= h.fixed + h.half && seg.lo < h.fixed {
+                        new_hi = new_hi.min(h.fixed - h.half);
+                    }
+                } else {
+                    if seg.lo >= h.fixed - h.half && seg.lo < h.fixed + h.half && seg.hi > h.fixed {
+                        new_lo = new_lo.min(h.fixed - h.half);
+                    }
+                    if seg.hi > h.fixed - h.half && seg.hi <= h.fixed + h.half && seg.lo < h.fixed {
+                        new_hi = new_hi.max(h.fixed + h.half);
+                    }
+                }
+            }
+        }
+        if new_lo >= new_hi {
+            continue;
+        }
+        length = length.saturating_add(new_hi - new_lo);
+        let rect = if seg.horizontal {
+            pt(new_lo, seg.fixed - seg.half)
+                .and_then(|a| pt(new_hi, seg.fixed + seg.half).map(|b| Rect::from_points(a, b)))
+        } else {
+            pt(seg.fixed - seg.half, new_lo)
+                .and_then(|a| pt(seg.fixed + seg.half, new_hi).map(|b| Rect::from_points(a, b)))
+        };
+        let Some(rect) = rect else {
+            return (Vec::new(), length);
+        };
+        rects.push(rect);
+    }
+    (rects, length)
 }
 
 /// `carrier_geometry(carrier)`: the axis check, length, rail axis and outline of a carrier (doc 12 §2.4). `None`
@@ -1158,34 +1290,41 @@ impl Query for CarrierGeometry {
             (CarrierKind::Rail, CarrierParams::Rail(r)) => Profile::of(&r.profile).map(Profile::width),
             _ => None,
         };
-        let outline = match width.filter(|_| valid) {
-            Some(w) => c
-                .path
-                .windows(2)
-                .map(|s| {
-                    let (a, b) = (s[0], s[1]);
-                    let half = w / 2;
-                    let (ax, ay, bx, by) = (
-                        i128::from(a.x.0),
-                        i128::from(a.y.0),
-                        i128::from(b.x.0),
-                        i128::from(b.y.0),
-                    );
-                    if ay == by {
-                        Some(Rect::from_points(pt(ax, ay - half)?, pt(bx, by + half)?))
-                    } else {
-                        Some(Rect::from_points(pt(ax - half, ay)?, pt(bx + half, by)?))
-                    }
-                })
-                .collect::<Option<Vec<_>>>()
-                .unwrap_or_default(),
-            None => Vec::new(),
+        let (outline, length) = match width.filter(|_| valid) {
+            Some(_) if c.kind == CarrierKind::Duct => {
+                let (outline, len) = duct_butt_geometry(q, &c);
+                (outline, Some(len))
+            }
+            Some(w) => {
+                let outline = c
+                    .path
+                    .windows(2)
+                    .map(|s| {
+                        let (a, b) = (s[0], s[1]);
+                        let half = w / 2;
+                        let (ax, ay, bx, by) = (
+                            i128::from(a.x.0),
+                            i128::from(a.y.0),
+                            i128::from(b.x.0),
+                            i128::from(b.y.0),
+                        );
+                        if ay == by {
+                            Some(Rect::from_points(pt(ax, ay - half)?, pt(bx, by + half)?))
+                        } else {
+                            Some(Rect::from_points(pt(ax - half, ay)?, pt(bx + half, by)?))
+                        }
+                    })
+                    .collect::<Option<Vec<_>>>()
+                    .unwrap_or_default();
+                (outline, Some(path_length(&c.path)))
+            }
+            None => (Vec::new(), valid.then(|| path_length(&c.path))),
         };
         Arc::new(Some(CarrierGeom {
             surface: c.surface,
             kind: c.kind.clone(),
             path_error,
-            length: valid.then(|| path_length(&c.path)),
+            length,
             axis: (c.kind == CarrierKind::Rail)
                 .then(|| RailAxis::of(&c.path))
                 .flatten(),

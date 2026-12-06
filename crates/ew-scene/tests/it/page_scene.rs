@@ -1155,3 +1155,185 @@ fn a_widened_black_box_draws_its_stored_outline_under_its_own_geometry_key() {
     assert_eq!(x_extent(&symbols.geometry[&keys[3]]), (0, g(14)));
     assert_eq!(symbols.geometry.len(), 3);
 }
+
+#[test]
+fn bevel_junction_trims_wire_arms_cleanly_without_protruding_through_junction() {
+    type ArmSpec = (u128, u128, (i64, i64), (i64, i64));
+    let t = symbol(TERMINAL);
+    let bevel_ref = symbol(include_str!(
+        "../../../../content/symbols/qet10/ew.gen.junction-bevel@qet10.json"
+    ));
+    let arm = 1_322_917i64;
+    let j_end = json!({ "junction": uuid(0x31) });
+    let xy = |p: Pt2| (p.x.0, p.y.0);
+    let at = xy(pin(40, 20));
+    let left = xy(pin(20, 20));
+    let right = xy(pin(60, 20));
+    let down = xy(pin(40, 40));
+    let up = xy(pin(40, 10));
+    let reps = vec![
+        RepView {
+            rep: rep(0x11, 0xF1, t.id, 20, 21, "r0"),
+            symbol: Some(t.def.clone()),
+            terminal: false,
+            slots: Vec::new(),
+            terminals: Vec::new(),
+            pins: Vec::new(),
+        },
+        RepView {
+            rep: rep(0x12, 0xF2, t.id, 60, 21, "r0"),
+            symbol: Some(t.def.clone()),
+            terminal: false,
+            slots: Vec::new(),
+            terminals: Vec::new(),
+            pins: Vec::new(),
+        },
+        RepView {
+            rep: rep(0x13, 0xF3, t.id, 40, 41, "r0"),
+            symbol: Some(t.def.clone()),
+            terminal: false,
+            slots: Vec::new(),
+            terminals: Vec::new(),
+            pins: Vec::new(),
+        },
+        RepView {
+            rep: rep(0x14, 0xF4, t.id, 40, 11, "r0"),
+            symbol: Some(t.def.clone()),
+            terminal: false,
+            slots: Vec::new(),
+            terminals: Vec::new(),
+            pins: Vec::new(),
+        },
+    ];
+
+    // Helper: build a PageView with a bevel junction of `orient` and routed arms `(conn_id, fn_id, from, to)`.
+    let render = |orient: &str, arms: &[ArmSpec]| {
+        let seq: Vec<String> = arms.iter().map(|(n, _, _, _)| uuid(*n)).collect();
+        let j: Arc<Junction> = Arc::new(
+            serde_json::from_value(json!({
+                "id": uuid(0x31), "page": uuid(PAGE), "at": [at.0, at.1],
+                "style": { "bevel": { "orient": orient } },
+                "sequence": seq,
+            }))
+            .unwrap(),
+        );
+        let connections = arms
+            .iter()
+            .map(|(n, f, a, b)| {
+                let (ea, eb) = if *a == at {
+                    (j_end.clone(), cp(*f, 0))
+                } else {
+                    (cp(*f, 0), j_end.clone())
+                };
+                ConnectionView {
+                    connection: routed(*n, ea, eb, &[*a, *b]),
+                    marker: None,
+                    number: None,
+                }
+            })
+            .collect();
+        let v = PageView {
+            reps: reps.clone(),
+            connections,
+            junctions: vec![JunctionView {
+                junction: j,
+                symbol: Some(bevel_ref.clone()),
+            }],
+            ..blank_page(PAGE)
+        };
+        let wires = page_display_list(&v, Layer::Wires, bundled(), builtin());
+        polylines(&wires.list)
+    };
+
+    // 1. Horizontal T-junction (Left, Right, Down) with R0 bevel ((-arm, 0) -> (0, +arm)):
+    // Left trims back to (at.x - arm, at.y), breaking the top line cleanly into the bevel;
+    // Right and Down meet at `at` so Right connects cleanly to Down.
+    let lines = render(
+        "r0",
+        &[
+            (0x21, 0xF1, left, at),
+            (0x22, 0xF2, at, right),
+            (0x23, 0xF3, at, down),
+        ],
+    );
+    assert_eq!(
+        lines[0].1,
+        vec![
+            Pt2::new(Nm(left.0), Nm(left.1)),
+            Pt2::new(Nm(at.0 - arm), Nm(at.1))
+        ]
+    );
+    assert_eq!(
+        lines[1].1,
+        vec![Pt2::new(Nm(at.0), Nm(at.1)), Pt2::new(Nm(right.0), Nm(right.1))]
+    );
+    assert_eq!(
+        lines[2].1,
+        vec![Pt2::new(Nm(at.0), Nm(at.1)), Pt2::new(Nm(down.0), Nm(down.1))]
+    );
+
+    // 2. Mirrored M0 bevel ((+arm, 0) -> (0, +arm)) on the same T: Right trims back to (at.x + arm, at.y).
+    let lines = render(
+        "m0",
+        &[
+            (0x21, 0xF1, left, at),
+            (0x22, 0xF2, at, right),
+            (0x23, 0xF3, at, down),
+        ],
+    );
+    assert_eq!(
+        lines[0].1,
+        vec![Pt2::new(Nm(left.0), Nm(left.1)), Pt2::new(Nm(at.0), Nm(at.1))]
+    );
+    assert_eq!(
+        lines[1].1,
+        vec![
+            Pt2::new(Nm(at.0 + arm), Nm(at.1)),
+            Pt2::new(Nm(right.0), Nm(right.1))
+        ]
+    );
+    assert_eq!(
+        lines[2].1,
+        vec![Pt2::new(Nm(at.0), Nm(at.1)), Pt2::new(Nm(down.0), Nm(down.1))]
+    );
+
+    // 3. Vertical T-junction (Up, Down, Left) with R90 bevel ((0, -arm) -> (-arm, 0)):
+    // Up trims back to (at.x, at.y - arm) so vertical trunk breaks into the bevel while Left meets Down at `at`.
+    let lines = render(
+        "r90",
+        &[
+            (0x21, 0xF4, up, at),
+            (0x22, 0xF3, at, down),
+            (0x23, 0xF1, left, at),
+        ],
+    );
+    assert_eq!(
+        lines[0].1,
+        vec![Pt2::new(Nm(up.0), Nm(up.1)), Pt2::new(Nm(at.0), Nm(at.1 - arm))]
+    );
+    assert_eq!(
+        lines[1].1,
+        vec![Pt2::new(Nm(at.0), Nm(at.1)), Pt2::new(Nm(down.0), Nm(down.1))]
+    );
+    assert_eq!(
+        lines[2].1,
+        vec![Pt2::new(Nm(left.0), Nm(left.1)), Pt2::new(Nm(at.0), Nm(at.1))]
+    );
+
+    // 4. 2-arm 90° bevel corner (Left, Down) with R0: both arms trim back to the bevel endpoints.
+    let lines = render("r0", &[(0x21, 0xF1, left, at), (0x23, 0xF3, at, down)]);
+    assert_eq!(
+        lines[0].1,
+        vec![
+            Pt2::new(Nm(left.0), Nm(left.1)),
+            Pt2::new(Nm(at.0 - arm), Nm(at.1))
+        ]
+    );
+    assert_eq!(
+        lines[1].1,
+        vec![
+            Pt2::new(Nm(at.0), Nm(at.1 + arm)),
+            Pt2::new(Nm(down.0), Nm(down.1))
+        ]
+    );
+}

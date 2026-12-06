@@ -181,6 +181,7 @@ commands! {
     terminal::AddTerminals,
     terminal::DesignateTerminals,
     terminal::CreateCable,
+    terminal::DeleteCable,
     terminal::AddConductors,
     // The strip editor's insert and move
     terminal::InsertTerminals,

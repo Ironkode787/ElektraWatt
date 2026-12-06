@@ -57,6 +57,7 @@
     - [`bus.place_ports`](reference/commands/bus.place_ports.md)
     - [`bus.place_symbols`](reference/commands/bus.place_symbols.md)
     - [`cable.create`](reference/commands/cable.create.md)
+    - [`cable.delete`](reference/commands/cable.delete.md)
     - [`check.fix_all`](reference/commands/check.fix_all.md)
     - [`check.unwaive`](reference/commands/check.unwaive.md)
     - [`check.waive`](reference/commands/check.waive.md)

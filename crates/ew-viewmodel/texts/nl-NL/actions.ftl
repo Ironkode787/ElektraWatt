@@ -88,6 +88,7 @@ command-box-black = Black box tekenen
 command-box-reshape = Kader van vorm veranderen
 command-box-structure = Structuurkader tekenen
 command-cable-create = Kabel maken
+command-cable-delete = Kabel verwijderen
 command-check-unwaive = Vrijstelling opheffen
 command-check-waive = Bevinding vrijstellen
 command-merge-resolve = Samenvoegconflicten oplossen

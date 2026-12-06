@@ -358,9 +358,105 @@ fn rail_occupancy_and_carrier_geometry() {
     assert_eq!(duct.length, Some(i128::from(mm(700))));
     assert_eq!(
         duct.outline,
-        vec![rect((0, 580), (400, 620)), rect((380, 600), (420, 900))]
+        vec![rect((0, 580), (380, 620)), rect((380, 580), (420, 900))]
     );
     assert!(q.get::<CarrierGeometry>(id(0x9999)).is_none());
+}
+
+#[test]
+fn ducts_butt_joint_with_vertical_longest_and_horizontal_shortest() {
+    let interior_overlap = |a: Rect, b: Rect| {
+        a.min().x < b.max().x && b.min().x < a.max().x && a.min().y < b.max().y && b.min().y < a.max().y
+    };
+    let mut fx = fixture(false);
+    // Corner and T-junction of separate ducts on the same surface (different widths too):
+    // DUCT_V: vertical x=100, y=100..500, width 60 (x in [70, 130])
+    // DUCT_H_CORNER: horizontal y=500, x=100..400, width 40 (y in [480, 520]) -> meets DUCT_V at top corner (100, 500)
+    // DUCT_H_TEE: horizontal y=300, x=100..300, width 40 (y in [280, 320]) -> T-junctions into DUCT_V's right wall
+    // DUCT_U: U-shaped polyline (600, 100)->(600, 400)->(800, 400)->(800, 100), width 40
+    const DUCT_V: u128 = 0x2a;
+    const DUCT_H_CORNER: u128 = 0x2b;
+    const DUCT_H_TEE: u128 = 0x2c;
+    const DUCT_U: u128 = 0x2d;
+    let push_duct = |fx: &mut Fx, n: u128, path: &[(i64, i64)], w: i64| {
+        let path: Vec<Value> = path.iter().map(|(u, v)| json!([mm(*u), mm(*v)])).collect();
+        fx.push(json!({
+            "$k": "carrier", "id": uid(n), "surface": uid(SURFACE), "kind": "duct",
+            "path": path, "params": {"duct": {"width": mm(w), "height": mm(60)}},
+        }));
+    };
+    push_duct(&mut fx, DUCT_V, &[(100, 100), (100, 500)], 60);
+    push_duct(&mut fx, DUCT_H_CORNER, &[(100, 500), (400, 500)], 40);
+    push_duct(&mut fx, DUCT_H_TEE, &[(100, 300), (300, 300)], 40);
+    push_duct(
+        &mut fx,
+        DUCT_U,
+        &[(600, 100), (600, 400), (800, 400), (800, 100)],
+        40,
+    );
+    let m = fx.build();
+    let q = Q::new(&m);
+
+    let v = q.get::<CarrierGeometry>(id(DUCT_V)).as_ref().clone().unwrap();
+    let hc = q
+        .get::<CarrierGeometry>(id(DUCT_H_CORNER))
+        .as_ref()
+        .clone()
+        .unwrap();
+    let ht = q.get::<CarrierGeometry>(id(DUCT_H_TEE)).as_ref().clone().unwrap();
+    // Vertical extends by +half_other_width (+20) to y=520: length 420 mm.
+    assert_eq!(v.outline, vec![rect((70, 100), (130, 520))]);
+    assert_eq!(v.length, Some(i128::from(mm(420))));
+    // Horizontal corner retracts by -half_vertical_width (-30) to x=130: length 270 mm.
+    assert_eq!(hc.outline, vec![rect((130, 480), (400, 520))]);
+    assert_eq!(hc.length, Some(i128::from(mm(270))));
+    // Horizontal T-junction retracts by -half_vertical_width (-30) to x=130: length 170 mm.
+    assert_eq!(ht.outline, vec![rect((130, 280), (300, 320))]);
+    assert_eq!(ht.length, Some(i128::from(mm(170))));
+    assert!(!interior_overlap(v.outline[0], hc.outline[0]));
+    assert!(!interior_overlap(v.outline[0], ht.outline[0]));
+
+    // U-shaped polyline: both verticals extend to y=420 (420-100 = 320), horizontal retracts both ends (620..780).
+    let u = q.get::<CarrierGeometry>(id(DUCT_U)).as_ref().clone().unwrap();
+    assert_eq!(
+        u.outline,
+        vec![
+            rect((580, 100), (620, 420)),
+            rect((620, 380), (780, 420)),
+            rect((780, 100), (820, 420)),
+        ]
+    );
+    assert_eq!(u.length, Some(i128::from(mm(320 + 160 + 320))));
+    assert!(!interior_overlap(u.outline[0], u.outline[1]));
+    assert!(!interior_overlap(u.outline[1], u.outline[2]));
+
+    // Cut list reflects the butt-jointed duct cut lengths.
+    let rows = ew_derive::cut_rows(&q);
+    let duct_cuts: Vec<Option<i128>> = rows
+        .into_iter()
+        .find(|(g, _)| *g == ew_derive::CutGroup::Ducts)
+        .unwrap()
+        .1
+        .into_iter()
+        .filter(|r| {
+            [
+                id::<ew_schema::Carrier>(DUCT_V),
+                id(DUCT_H_CORNER),
+                id(DUCT_H_TEE),
+            ]
+            .iter()
+            .any(|c| r.source == c.cast())
+        })
+        .map(|r| r.length)
+        .collect();
+    assert_eq!(
+        duct_cuts,
+        vec![
+            Some(i128::from(mm(270))),
+            Some(i128::from(mm(170))),
+            Some(i128::from(mm(420))),
+        ]
+    );
 }
 
 /// The footprint of D_MCB placed on RAIL_H at `s_um` µm, flipped by 180° when `half`.

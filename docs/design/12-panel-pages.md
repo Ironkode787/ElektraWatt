@@ -98,6 +98,13 @@ by the texts and lines. A DXF has no paper and writes no ground: there a text st
 drawn whole (no longer cut round the labels), so a placement move rebuilds no `carriers` layer. The caption, the hinge word
 and the datum's "0" are in the project's language at the label style's paper height.
 
+**Ducts butt-joint at corners and T-junctions.** Where horizontal and vertical duct segments meet on a surface—at a
+corner of one polyline duct or where separate ducts meet at a corner or T-junction—the vertical segment runs full length
+across the joint to the outer edge of the meeting horizontal duct, and the horizontal segment retracts flush against the
+vertical duct's side wall so their outlines do not overlap (a vertical branch meeting a continuous horizontal duct stops
+flush against the horizontal duct's wall). `carrier_geometry`'s outline and length (and thus the legend, the BOM and
+the cut list) hold these butt-jointed dimensions.
+
 ### 5.3 Labels
 
 - `layout_label(p)` is the device's displayed tag on the page. With `label_mode = abbreviated`, identifier
