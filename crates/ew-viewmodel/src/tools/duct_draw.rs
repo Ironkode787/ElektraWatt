@@ -20,7 +20,9 @@ use serde_json::{Value, json};
 
 use super::layout::{sheet_of_surface, surface_of_sheet};
 use super::rail_draw::{
-    DrawPart, dominant, drawable, midpoint, point_json, reach_at, snap_lines, snap_point,
+    ArmedMeasureResult, DrawCard, DrawMeasure, DrawPart, SnapSource, apply_armed_measure,
+    apply_drawing_measure, build_draw_card, dominant, drawable, end_along_dir, extension_guides, hud_xy_text,
+    midpoint, point_json, reach_at, snap_lines, snap_point_with_source,
 };
 use super::{
     Anchor, Button, CanvasEvent, Ghost, Mods, Overlay, OverlayItem, Style, Token, Tool, ToolCx, ToolKey,
@@ -35,6 +37,37 @@ pub const DEFAULT_DUCT_SIZE: (i128, i128) = (40_000_000, 60_000_000);
 /// The most vertices a centreline takes (hostile input stays bounded).
 const MAX_VERTICES: usize = 256;
 
+/// Formats the HUD label for a duct segment (`L ... · W × H mm · End X ..., Y ... mm`, with total when >= 2 segments).
+fn duct_drawing_hud(
+    panel: &PanelTables,
+    seg_len: i128,
+    total_len: i128,
+    segments: usize,
+    (w, h): (i128, i128),
+    end_m: (i128, i128),
+) -> String {
+    let comma = panel.decimal_comma;
+    let mm = |v: i128| ew_api::output::mm_words(v, comma);
+    if segments >= 2 {
+        strings::format(
+            key!("draw-hud-duct-total"),
+            &[
+                &mm(seg_len),
+                &mm(total_len),
+                &mm(w),
+                &mm(h),
+                &mm(end_m.0),
+                &mm(end_m.1),
+            ],
+        )
+    } else {
+        strings::format(
+            key!("draw-hud-duct-len"),
+            &[&mm(seg_len), &mm(w), &mm(h), &mm(end_m.0), &mm(end_m.1)],
+        )
+    }
+}
+
 /// The Draw duct tool.
 #[derive(Clone, Debug)]
 pub struct DuctDrawTool {
@@ -43,10 +76,14 @@ pub struct DuctDrawTool {
     option_size: (i128, i128),
     /// The fixed vertices, surface nm.
     points: Vec<(i128, i128)>,
-    /// The snapped pointer, surface nm.
+    /// The snapped (or typed) pointer, surface nm.
     cursor: Option<(i128, i128)>,
+    /// What `cursor` snapped to when armed.
+    snap: Option<SnapSource>,
     /// The last sheet point and modifiers.
     last: Option<((i64, i64), Mods)>,
+    /// Typed precision fields and direction.
+    measure: DrawMeasure,
 }
 
 impl DuctDrawTool {
@@ -57,7 +94,9 @@ impl DuctDrawTool {
             option_size: size,
             points: Vec::new(),
             cursor: None,
+            snap: None,
             last: None,
+            measure: DrawMeasure::default(),
         }
     }
 
@@ -89,9 +128,36 @@ impl DuctDrawTool {
         &self.points
     }
 
-    fn point(&self, at: (i64, i64), mods: Mods, cx: &ToolCx<'_>, panel: &PanelTables) -> (i128, i128) {
+    /// Precision card state for [`ShellModel::draw_card`].
+    pub(crate) fn draw_card_state(
+        &self,
+        parts: Vec<String>,
+        part: Option<String>,
+        size: Option<(String, String)>,
+        panel: Option<&PanelTables>,
+    ) -> DrawCard {
+        build_draw_card(
+            "duct",
+            parts,
+            part,
+            size,
+            self.points.last().copied(),
+            self.cursor,
+            &self.measure,
+            self.points.len() >= 2,
+            panel,
+        )
+    }
+
+    fn point(
+        &self,
+        at: (i64, i64),
+        mods: Mods,
+        cx: &ToolCx<'_>,
+        panel: &PanelTables,
+    ) -> ((i128, i128), Option<SnapSource>) {
         let raw = surface_of_sheet(cx, panel, at);
-        let p = snap_point(
+        let (p, src) = snap_point_with_source(
             raw,
             &snap_lines(panel, Some(self.size().0 / 2)),
             reach_at(cx, panel, at),
@@ -99,43 +165,87 @@ impl DuctDrawTool {
             mods.shift,
         );
         match self.points.last() {
-            Some(s) => dominant(*s, p),
-            None => p,
+            Some(s) => (dominant(*s, p), src),
+            None => (p, src),
         }
     }
 
     fn overlay(&self, cx: &ToolCx<'_>, panel: &PanelTables) -> Overlay {
+        if self.points.is_empty() {
+            let Some(c) = self.cursor else {
+                return Overlay::default();
+            };
+            let b = sheet_of_surface(cx, panel, c);
+            let mut items = vec![OverlayItem::Marker {
+                at: b,
+                kind: super::MarkerKind::Grid,
+            }];
+            if let Some(len) = self.measure.valid_length() {
+                let end = end_along_dir(panel, c, self.measure.direction, len);
+                let b_end = sheet_of_surface(cx, panel, end);
+                items.extend(extension_guides(cx, panel, c, end));
+                items.push(OverlayItem::Line {
+                    a: b,
+                    b: b_end,
+                    style: Style::solid(Token::Ghost),
+                });
+                items.push(OverlayItem::Label {
+                    at: midpoint(b, b_end),
+                    text: duct_drawing_hud(panel, len, len, 1, self.size(), panel.measured(end)),
+                    anchor: Anchor::Beside,
+                });
+            } else {
+                items.push(OverlayItem::Label {
+                    at: b,
+                    text: hud_xy_text(panel, c, self.snap),
+                    anchor: Anchor::Beside,
+                });
+            }
+            return Overlay::new(items);
+        }
+
         let mut pts: Vec<(i128, i128)> = self.points.clone();
         if let Some(c) = self.cursor
             && pts.last() != Some(&c)
         {
             pts.push(c);
         }
-        let Some(&end) = pts.last() else {
-            return Overlay::default();
-        };
+        let end = *pts.last().expect("non-empty points");
         let sheet: Vec<(i64, i64)> = pts.iter().map(|p| sheet_of_surface(cx, panel, *p)).collect();
         let mut items = vec![OverlayItem::Marker {
-            at: sheet_of_surface(cx, panel, end),
+            at: *sheet.last().expect("non-empty sheet"),
             kind: super::MarkerKind::Grid,
         }];
         if sheet.len() > 1 {
+            let prev = pts[pts.len() - 2];
+            items.extend(extension_guides(cx, panel, prev, end));
             items.push(OverlayItem::Polyline {
                 points: sheet.clone(),
                 style: Style::solid(Token::Ghost),
             });
-            let (w, h) = self.size();
+            let seg_len = (end.0 - prev.0).abs() + (end.1 - prev.1).abs();
+            let total_len: i128 = pts
+                .windows(2)
+                .map(|w| (w[1].0 - w[0].0).abs() + (w[1].1 - w[0].1).abs())
+                .sum();
             let a = sheet[sheet.len() - 2];
             let b = sheet[sheet.len() - 1];
             items.push(OverlayItem::Label {
                 at: midpoint(a, b),
-                text: strings::format(
-                    key!("draw-duct-size"),
-                    &[
-                        &ew_api::output::mm_words(w, panel.decimal_comma),
-                        &ew_api::output::mm_words(h, panel.decimal_comma),
-                    ],
+                text: duct_drawing_hud(
+                    panel,
+                    seg_len,
+                    total_len,
+                    pts.len() - 1,
+                    self.size(),
+                    panel.measured(end),
                 ),
+                anchor: Anchor::Beside,
+            });
+        } else {
+            items.push(OverlayItem::Label {
+                at: sheet[0],
+                text: hud_xy_text(panel, end, None),
                 anchor: Anchor::Beside,
             });
         }
@@ -147,7 +257,10 @@ impl DuctDrawTool {
         let Some(panel) = cx.page.panel.as_deref() else {
             return ToolOutput::None;
         };
-        self.cursor = Some(self.point(at, mods, cx, panel));
+        self.measure.clear_typed();
+        let (p, src) = self.point(at, mods, cx, panel);
+        self.cursor = Some(p);
+        self.snap = src;
         ToolOutput::Transient(self.overlay(cx, panel))
     }
 
@@ -157,8 +270,10 @@ impl DuctDrawTool {
             return ToolOutput::Refused(key!("reason-no-panel-page"));
         };
         self.last = Some((at, mods));
-        let p = self.point(at, mods, cx, panel);
+        self.measure.clear_typed();
+        let (p, src) = self.point(at, mods, cx, panel);
         self.cursor = Some(p);
+        self.snap = src;
         if self.points.last() == Some(&p) {
             return if finish_on_repeat {
                 self.finish(panel)
@@ -173,19 +288,22 @@ impl DuctDrawTool {
         ToolOutput::Transient(self.overlay(cx, panel))
     }
 
-    /// Finishes the centreline: `layout.carrier.add` of a duct; refused with fewer than two vertices.
-    fn finish(&mut self, panel: &PanelTables) -> ToolOutput {
-        if self.points.len() < 2 {
+    /// Finishes the centreline `pts`: `layout.carrier.add` of a duct; refused with fewer than two vertices.
+    fn finish_points(&self, panel: &PanelTables, pts: &[(i128, i128)]) -> ToolOutput {
+        if pts.len() < 2 {
             return ToolOutput::Refused(key!("reason-duct-two-points"));
         }
-        if !drawable(&self.points) {
+        if pts.windows(2).all(|w| w[0] == w[1]) {
+            return ToolOutput::Refused(key!("draw-measure-positive"));
+        }
+        if !drawable(pts) {
             return ToolOutput::Refused(key!("reason-point-outside-drawing"));
         }
         let (w, h) = self.size();
         let mut params = json!({
             "surface": panel.surface.to_string(),
             "kind": "duct",
-            "path": self.points.iter().map(|p| point_json(*p)).collect::<Vec<_>>(),
+            "path": pts.iter().map(|p| point_json(*p)).collect::<Vec<_>>(),
             "params": {"duct": {"width": w, "height": h}},
         });
         if let Some(part) = &self.part {
@@ -198,6 +316,75 @@ impl DuctDrawTool {
             name: "layout.carrier.add".into(),
             params,
         }))
+    }
+
+    /// Finishes the active centreline: `layout.carrier.add` of a duct; refused with fewer than two vertices.
+    fn finish(&self, panel: &PanelTables) -> ToolOutput {
+        self.finish_points(panel, &self.points)
+    }
+
+    /// Applies typed coordinates or length from `layout.draw_measure`.
+    pub(crate) fn apply_measure(
+        &mut self,
+        field: &str,
+        text: &str,
+        commit: bool,
+        cx: &ToolCx<'_>,
+        panel: &PanelTables,
+    ) -> ToolOutput {
+        if field == "finish" {
+            return self.finish(panel);
+        }
+        if let Some(&anchor) = self.points.last() {
+            if field == "length" && text.trim().is_empty() && commit && self.points.len() >= 2 {
+                return self.finish(panel);
+            }
+            if field == "place"
+                && commit
+                && self.measure.length.is_none()
+                && self.cursor == Some(anchor)
+                && self.points.len() >= 2
+            {
+                return self.finish(panel);
+            }
+            if let Some(end) = apply_drawing_measure(
+                &mut self.measure,
+                anchor,
+                &mut self.cursor,
+                &mut self.snap,
+                panel,
+                field,
+                text,
+                commit,
+            ) {
+                if self.points.len() >= MAX_VERTICES {
+                    return ToolOutput::Refused(key!("reason-duct-vertices"));
+                }
+                if self.points.last() != Some(&end) {
+                    self.points.push(end);
+                }
+                self.measure.clear_typed();
+                self.cursor = Some(end);
+            }
+            return ToolOutput::Transient(self.overlay(cx, panel));
+        }
+        match apply_armed_measure(
+            &mut self.measure,
+            &mut self.cursor,
+            &mut self.snap,
+            panel,
+            field,
+            text,
+            commit,
+        ) {
+            ArmedMeasureResult::Preview => ToolOutput::Transient(self.overlay(cx, panel)),
+            ArmedMeasureResult::Anchor(x, y) => {
+                self.points.push((x, y));
+                self.cursor = Some((x, y));
+                ToolOutput::Transient(self.overlay(cx, panel))
+            }
+            ArmedMeasureResult::OneShot(start, end) => self.finish_points(panel, &[start, end]),
+        }
     }
 }
 
@@ -225,7 +412,23 @@ impl Tool for DuctDrawTool {
             } => self.click(*at, *mods, cx, false),
             CanvasEvent::Activate => match self.last {
                 Some((at, mods)) => self.click(at, mods, cx, true),
-                None => ToolOutput::None,
+                None => match (self.points.last().copied(), self.cursor, cx.page.panel.as_deref()) {
+                    (Some(last), Some(c), Some(panel)) if c != last => {
+                        if self.points.len() >= MAX_VERTICES {
+                            return ToolOutput::Refused(key!("reason-duct-vertices"));
+                        }
+                        self.points.push(c);
+                        self.measure.clear_typed();
+                        ToolOutput::Transient(self.overlay(cx, panel))
+                    }
+                    (Some(_), _, Some(panel)) if self.points.len() >= 2 => self.finish(panel),
+                    (None, Some(c), Some(panel)) => {
+                        self.points.push(c);
+                        self.measure.clear_typed();
+                        ToolOutput::Transient(self.overlay(cx, panel))
+                    }
+                    _ => ToolOutput::None,
+                },
             },
             CanvasEvent::Key(ToolKey::Finish) => match cx.page.panel.as_deref() {
                 Some(panel) => self.finish(panel),
@@ -233,11 +436,14 @@ impl Tool for DuctDrawTool {
             },
             CanvasEvent::Back if !self.points.is_empty() => {
                 self.points.pop();
+                self.measure.clear_typed();
                 match cx.page.panel.as_deref() {
                     Some(panel) => {
                         // The pointer's point follows the new last vertex's axis.
                         if let Some((at, mods)) = self.last {
-                            self.cursor = Some(self.point(at, mods, cx, panel));
+                            let (p, src) = self.point(at, mods, cx, panel);
+                            self.cursor = Some(p);
+                            self.snap = src;
                         }
                         ToolOutput::Transient(self.overlay(cx, panel))
                     }
@@ -246,6 +452,7 @@ impl Tool for DuctDrawTool {
             }
             CanvasEvent::Escape if !self.points.is_empty() => {
                 self.points.clear();
+                self.measure.clear_typed();
                 ToolOutput::Cancel
             }
             _ => ToolOutput::None,
@@ -283,7 +490,12 @@ impl Tool for DuctDrawTool {
     fn on_commit(&mut self, done: bool) {
         if done {
             self.points.clear();
+            self.measure.clear_typed();
         }
+    }
+
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
     }
 
     fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {

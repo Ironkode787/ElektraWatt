@@ -189,8 +189,13 @@ fn a_rails_rows_name_their_commands_and_read_the_free_length() {
         [
             ("carrier/derived.profile".to_owned(), "TS 35×7.5".to_owned(), None),
             (
-                "carrier/derived.start".to_owned(),
-                format!("{x}, {y} mm"),
+                "carrier/derived.start_x".to_owned(),
+                format!("{x} mm"),
+                edit.clone()
+            ),
+            (
+                "carrier/derived.start_y".to_owned(),
+                format!("{y} mm"),
                 edit.clone()
             ),
             (
@@ -198,6 +203,12 @@ fn a_rails_rows_name_their_commands_and_read_the_free_length() {
                 format!("{length} mm"),
                 edit.clone()
             ),
+            (
+                "carrier/derived.end_x".to_owned(),
+                format!("{} mm", x + length),
+                None
+            ),
+            ("carrier/derived.end_y".to_owned(), format!("{y} mm"), None),
             ("carrier/derived.pe_bond".to_owned(), "false".to_owned(), edit),
         ]
     );
@@ -210,6 +221,115 @@ fn a_rails_rows_name_their_commands_and_read_the_free_length() {
     assert!((0.0..length as f64).contains(&mm_of(&free.1)), "{}", free.1);
     let r2 = carrier(&s, CarrierKind::Rail, 1);
     assert!(mm_of(&text_of(&s, r2, "carrier/derived.free_length")) >= 0.0);
+}
+
+#[test]
+fn rail_and_duct_start_xy_and_length_edit_in_datum_coordinates() {
+    let mut s = common::sample();
+    let r1 = carrier(&s, CarrierKind::Rail, 0);
+    let (rx, ry, rlen) = rail_mm(&s, r1);
+    let cmd = edit(&s, "carrier", r1, "start_x", &(rx + 25).to_string()).unwrap();
+    assert_eq!(cmd.name, "layout.carrier.edit");
+    run(&mut s, &cmd);
+    assert_eq!(
+        text_of(&s, r1, "carrier/derived.start_x"),
+        format!("{} mm", rx + 25)
+    );
+    assert_eq!(
+        text_of(&s, r1, "carrier/derived.end_x"),
+        format!("{} mm", rx + 25 + rlen)
+    );
+    assert_eq!(
+        refusal(edit(&s, "carrier", r1, "end_x", "100")),
+        "This row cannot be changed here."
+    );
+    // Legacy `derived.start` remains accepted for scripts.
+    let cmd = edit(&s, "carrier", r1, "start", &format!("{rx}, {ry}")).unwrap();
+    assert_eq!(cmd.name, "layout.carrier.edit");
+    run(&mut s, &cmd);
+    assert_eq!(text_of(&s, r1, "carrier/derived.start_x"), format!("{rx} mm"));
+
+    // Straight 2-point duct: Start X, Start Y, Length editable + End X, End Y read-only.
+    let surface = plate(&s);
+    run(
+        &mut s,
+        &ew_api::AnyCommand {
+            name: "layout.carrier.add".into(),
+            params: json!({
+                "surface": surface.to_string(),
+                "kind": "duct",
+                "path": [[50_000_000, 100_000_000], [350_000_000, 100_000_000]],
+                "params": {"duct": {"width": 40_000_000, "height": 60_000_000}},
+            }),
+        },
+    );
+    let straight_id = s
+        .query()
+        .table::<Carrier>()
+        .iter()
+        .find(|(_, c)| c.kind == CarrierKind::Duct && c.path.len() == 2 && c.path[0].x.0 == 50_000_000)
+        .map(|(id, _)| id.as_uuid())
+        .expect("straight duct");
+    assert_eq!(text_of(&s, straight_id, "carrier/derived.start_x"), "50 mm");
+    assert_eq!(text_of(&s, straight_id, "carrier/derived.end_x"), "350 mm");
+    assert_eq!(text_of(&s, straight_id, "carrier/derived.length"), "300 mm");
+    let cmd = edit(&s, "carrier", straight_id, "length", "420").unwrap();
+    assert_eq!(cmd.name, "layout.carrier.edit");
+    run(&mut s, &cmd);
+    assert_eq!(text_of(&s, straight_id, "carrier/derived.length"), "420 mm");
+    assert_eq!(text_of(&s, straight_id, "carrier/derived.end_x"), "470 mm");
+    let cmd = edit(&s, "carrier", straight_id, "start_y", "150").unwrap();
+    run(&mut s, &cmd);
+    assert_eq!(text_of(&s, straight_id, "carrier/derived.start_y"), "150 mm");
+    assert_eq!(text_of(&s, straight_id, "carrier/derived.end_y"), "150 mm");
+
+    // Multi-segment duct: Start X / Start Y translate the polyline, Length is read-only.
+    run(
+        &mut s,
+        &ew_api::AnyCommand {
+            name: "layout.carrier.add".into(),
+            params: json!({
+                "surface": surface.to_string(),
+                "kind": "duct",
+                "path": [[80_000_000, 200_000_000], [280_000_000, 200_000_000], [280_000_000, 350_000_000]],
+                "params": {"duct": {"width": 40_000_000, "height": 60_000_000}},
+            }),
+        },
+    );
+    let multi = s
+        .query()
+        .table::<Carrier>()
+        .iter()
+        .find(|(_, c)| c.kind == CarrierKind::Duct && c.path.len() == 3 && c.path[0].x.0 == 80_000_000)
+        .map(|(id, _)| id.as_uuid())
+        .expect("multi-segment duct");
+    let before_path = s
+        .query()
+        .table::<Carrier>()
+        .get(Id::from_uuid(multi))
+        .unwrap()
+        .path
+        .clone();
+    assert_eq!(text_of(&s, multi, "carrier/derived.start_x"), "80 mm");
+    assert_eq!(text_of(&s, multi, "carrier/derived.start_y"), "200 mm");
+    assert_eq!(text_of(&s, multi, "carrier/derived.length"), "350 mm");
+    let cmd = edit(&s, "carrier", multi, "start_x", "100").unwrap();
+    run(&mut s, &cmd);
+    let after_path = s
+        .query()
+        .table::<Carrier>()
+        .get(Id::from_uuid(multi))
+        .unwrap()
+        .path
+        .clone();
+    for (b, a) in before_path.iter().zip(&after_path) {
+        assert_eq!(a.x.0 - b.x.0, 20_000_000);
+        assert_eq!(a.y.0, b.y.0);
+    }
+    assert_eq!(
+        refusal(edit(&s, "carrier", multi, "length", "500")),
+        "This row cannot be changed here."
+    );
 }
 
 #[test]

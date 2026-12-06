@@ -1150,3 +1150,7 @@ library-diff-other = { $count ->
 library-diff-value-none = not given
 library-diff-value-yes = yes
 library-diff-value-no = no
+props-carrier-start-x = Start X
+props-carrier-start-y = Start Y
+props-carrier-end-x = End X
+props-carrier-end-y = End Y

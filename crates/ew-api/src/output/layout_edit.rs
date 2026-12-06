@@ -950,6 +950,31 @@ impl Session {
                             json!({"carrier": cid, "path": [point(start), point((start.0 + du, start.1 + dv))]}),
                         )
                     }
+                    "start_x" | "start_y" => {
+                        let Some(p0) = c.path.first() else {
+                            return invalid(text!("refusal-layout-row-not-here"));
+                        };
+                        let Some(v) = parse_mm(text).and_then(|v| i64::try_from(v).ok()).map(i128::from)
+                        else {
+                            return invalid(length_text());
+                        };
+                        let surface = q.table::<MountingSurface>().get(c.surface);
+                        let cur_p0 = (i128::from(p0.x.0), i128::from(p0.y.0));
+                        let (cur_x, cur_y) = surface
+                            .as_ref()
+                            .map_or(cur_p0, |s| ew_derive::layout::from_datum(&q, s, cur_p0));
+                        let next_datum = if name == "start_x" { (v, cur_y) } else { (cur_x, v) };
+                        let next_p0 = surface
+                            .as_ref()
+                            .map_or(next_datum, |s| ew_derive::layout::from_datum(&q, s, next_datum));
+                        let (dx, dy) = (next_p0.0 - cur_p0.0, next_p0.1 - cur_p0.1);
+                        let path: Vec<Value> = c
+                            .path
+                            .iter()
+                            .map(|pt| point((i128::from(pt.x.0) + dx, i128::from(pt.y.0) + dy)))
+                            .collect();
+                        command("layout.carrier.edit", json!({"carrier": cid, "path": path}))
+                    }
                     "length" => {
                         let Some(a) = axis else {
                             return invalid(text!("refusal-layout-row-not-here"));

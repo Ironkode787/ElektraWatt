@@ -543,12 +543,13 @@ pub(crate) fn layout_fields(ui: &mut Ui, options: tools::LayoutOptions, events: 
 }
 
 /// Draw rail's and Draw duct's options on the tool options card: the part (the project's parts of the kind, then
-/// the installed libraries'), the grid step 5 mm | 1 mm, and a duct's width and height in millimetres when its part
-/// gives none; each change sends `layout.draw_options` (the grid `layout.options`), which the next drawing keeps.
+/// the installed libraries'), the grid step 5 mm | 1 mm, a duct's width and height in millimetres when its part gives
+/// none, and datum-relative Start X/Y, Length, Direction / End X/Y precision fields.
 pub(crate) fn draw_fields(
     ui: &mut Ui,
     card: &tools::DrawCard,
     grid_mm: u8,
+    start: Option<String>,
     events: &mut Vec<crate::app::Event>,
 ) {
     let none = strings::text(key!("draw-options-no-part"));
@@ -581,31 +582,155 @@ pub(crate) fn draw_fields(
             serde_json::json!({ "grid": grids[i].0 }),
         ));
     }
-    let Some((width, height)) = &card.size else {
-        return;
-    };
-    for (name, label, value) in [
-        ("width", key!("draw-options-width"), width),
-        ("height", key!("draw-options-height"), height),
-    ] {
-        let label = strings::text(label);
-        let mut typed = value.clone();
-        if crate::components::committed_text(
-            ui,
-            ("draw-size", name),
-            label,
-            Some(label),
-            &mut typed,
-            48.0,
-            true,
-        ) && typed.trim() != value.as_str()
-        {
-            events.push(crate::app::Event::Action(
-                "layout.draw_options",
-                serde_json::json!({ name: typed.trim() }),
-            ));
+    if let Some((width, height)) = &card.size {
+        for (name, label, value) in [
+            ("width", key!("draw-options-width"), width),
+            ("height", key!("draw-options-height"), height),
+        ] {
+            let label = strings::text(label);
+            let mut typed = value.clone();
+            if crate::components::committed_text(
+                ui,
+                ("draw-size", name),
+                label,
+                Some(label),
+                &mut typed,
+                48.0,
+                true,
+            ) && typed.trim() != value.as_str()
+            {
+                events.push(crate::app::Event::Action(
+                    "layout.draw_options",
+                    serde_json::json!({ name: typed.trim() }),
+                ));
+            }
         }
     }
+
+    let enter = ui.input(|inp| inp.key_pressed(egui::Key::Enter));
+
+    if !card.drawing {
+        let (edit_x, text_x) = draw_coord_field(
+            ui,
+            "start_x",
+            key!("draw-start-x"),
+            &card.start_x,
+            start.as_deref(),
+            events,
+        );
+        if edit_x.lost_focus() && enter {
+            if !card.length.trim().is_empty() {
+                events.push(draw_measure_event("start_x", &text_x, true));
+            } else {
+                ui.memory_mut(|m| m.request_focus(egui::Id::unique(("draw-measure", "start_y"))));
+            }
+        }
+        let (edit_y, text_y) =
+            draw_coord_field(ui, "start_y", key!("draw-start-y"), &card.start_y, None, events);
+        if edit_y.lost_focus() && enter {
+            events.push(draw_measure_event("start_y", &text_y, true));
+            if card.length.trim().is_empty() {
+                ui.memory_mut(|m| m.request_focus(egui::Id::unique(("draw-measure", "length"))));
+            }
+        }
+        let (edit_len, text_len) = draw_coord_field(
+            ui,
+            "length",
+            key!("draw-length-field"),
+            &card.length,
+            None,
+            events,
+        );
+        if edit_len.lost_focus() && enter {
+            events.push(draw_measure_event("length", &text_len, true));
+        }
+        let dirs = [
+            (
+                tools::DrawDir::Horizontal,
+                key!("draw-dir-horizontal"),
+                "horizontal",
+            ),
+            (tools::DrawDir::Vertical, key!("draw-dir-vertical"), "vertical"),
+        ];
+        let dir_labels: Vec<(&str, bool)> = dirs
+            .iter()
+            .map(|(d, k, _)| (strings::text(*k), *d == card.direction))
+            .collect();
+        if let Some(i) = segmented(ui, strings::text(key!("draw-direction")), &dir_labels) {
+            events.push(draw_measure_event("direction", dirs[i].2, false));
+        }
+        if ui.button(strings::text(key!("draw-place-exact"))).clicked() {
+            events.push(draw_measure_event("place", "", true));
+        }
+    } else {
+        let (edit_len, text_len) = draw_coord_field(
+            ui,
+            "length",
+            key!("draw-length-field"),
+            &card.length,
+            start.as_deref(),
+            events,
+        );
+        if edit_len.lost_focus() && enter {
+            events.push(draw_measure_event("length", &text_len, true));
+            if card.kind == "duct" {
+                ui.memory_mut(|m| m.request_focus(egui::Id::unique(("draw-measure", "length"))));
+            }
+        }
+        let (edit_ex, text_ex) = draw_coord_field(ui, "end_x", key!("draw-end-x"), &card.end_x, None, events);
+        if edit_ex.lost_focus() && enter {
+            events.push(draw_measure_event("end_x", &text_ex, true));
+        }
+        let (edit_ey, text_ey) = draw_coord_field(ui, "end_y", key!("draw-end-y"), &card.end_y, None, events);
+        if edit_ey.lost_focus() && enter {
+            events.push(draw_measure_event("end_y", &text_ey, true));
+        }
+        if ui.button(strings::text(key!("draw-place-exact"))).clicked() {
+            events.push(draw_measure_event("place", "", true));
+        }
+        if card.can_finish && ui.button(strings::text(key!("draw-finish-exact"))).clicked() {
+            events.push(draw_measure_event("finish", "", true));
+        }
+    }
+    if let Some(why) = &card.error {
+        ui.label(egui::RichText::new(why).color(ui.visuals().error_fg_color));
+    }
+}
+
+fn draw_measure_event(field: &str, text: &str, commit: bool) -> crate::app::Event {
+    crate::app::Event::Action(
+        "layout.draw_measure",
+        serde_json::json!({ "field": field, "text": text, "commit": commit }),
+    )
+}
+
+fn draw_coord_field(
+    ui: &mut Ui,
+    field: &'static str,
+    label_key: ew_viewmodel::strings::Key<'static>,
+    value: &str,
+    started: Option<&str>,
+    events: &mut Vec<crate::app::Event>,
+) -> (egui::Response, String) {
+    let label = strings::text(label_key);
+    ui.label(label);
+    let mut text = value.to_owned();
+    if let Some(s) = started {
+        s.clone_into(&mut text);
+    }
+    let edit = ui.add(
+        egui::TextEdit::singleline(&mut text)
+            .id(egui::Id::unique(("draw-measure", field)))
+            .desired_width(52.0),
+    );
+    edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
+    if started.is_some() {
+        edit.request_focus();
+        events.push(draw_measure_event(field, &text, false));
+    } else if edit.changed() {
+        events.push(draw_measure_event(field, &text, false));
+    }
+    (edit, text)
 }
 
 /// A segmented control (doc 16a §6.20, the Project entry's look): a sunken track with one segment per choice, the

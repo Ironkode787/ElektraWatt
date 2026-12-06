@@ -105,7 +105,7 @@ pub use picker::{
 };
 pub(crate) use picker::{filter_tokens, part_texts, tokens_hit};
 pub use place::{ORIENT_NAMES, PlaceTarget, PlaceTool, inside_polygon, next_designation};
-pub use rail_draw::{DrawCard, DrawPart, RailDrawTool};
+pub use rail_draw::{DrawCard, DrawDir, DrawPart, RailDrawTool};
 pub use structure_box::StructureBoxTool;
 pub use text::{BINDABLE, TextEditTool, TextTool};
 pub use wire::{WireTarget, WireTool};

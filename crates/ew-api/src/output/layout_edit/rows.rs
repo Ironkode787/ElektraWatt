@@ -804,6 +804,55 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         Some("layout.carrier.edit"),
     )];
     let length = path_length(&c.path);
+    let surface = q.table::<MountingSurface>().get(c.surface);
+    let to_datum = |p: (i128, i128)| {
+        surface
+            .as_ref()
+            .map_or(p, |s| ew_derive::layout::from_datum(q, s, p))
+    };
+    let push_straight_coords = |rows: &mut Vec<PropRow>, a: RailAxis, length_editable: bool| {
+        let start_pt = (i128::from(a.start.x.0), i128::from(a.start.y.0));
+        let (du, dv) = a.dir.rotate((a.length, 0));
+        let end_pt = (start_pt.0 + du, start_pt.1 + dv);
+        let (sx, sy) = to_datum(start_pt);
+        let (ex, ey) = to_datum(end_pt);
+        for (name, v) in [("start_x", sx), ("start_y", sy)] {
+            rows.push(text_row(
+                k,
+                name,
+                mm_with_unit(v, comma(q)),
+                Provenance::Authored,
+                Some("layout.carrier.edit"),
+            ));
+        }
+        rows.push(text_row(
+            k,
+            "length",
+            mm_with_unit(a.length, comma(q)),
+            if length_editable {
+                Provenance::Authored
+            } else {
+                derived_of(text!("via-path"))
+            },
+            length_editable.then_some("layout.carrier.edit"),
+        ));
+        rows.push(text_row(
+            k,
+            "end_x",
+            mm_with_unit(ex, comma(q)),
+            derived_of(text!("via-path")),
+            None,
+        ));
+        let mut end_y = text_row(
+            k,
+            "end_y",
+            mm_with_unit(ey, comma(q)),
+            derived_of(text!("via-path")),
+            None,
+        );
+        end_y.note = surface.as_ref().map(|s| place_note(q, s, None));
+        rows.push(end_y);
+    };
     match (&c.params, RailAxis::of(&c.path)) {
         (CarrierParams::Rail(r), axis) if rail => {
             rows.push(phrase_row(
@@ -813,26 +862,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                 Provenance::Authored,
             ));
             if let Some(a) = axis {
-                let start = format!(
-                    "{}{}{} mm",
-                    mm_text(q, i128::from(a.start.x.0)),
-                    list_sep(q),
-                    mm_text(q, i128::from(a.start.y.0))
-                );
-                rows.push(text_row(
-                    k,
-                    "start",
-                    start,
-                    Provenance::Authored,
-                    Some("layout.carrier.edit"),
-                ));
-                rows.push(text_row(
-                    k,
-                    "length",
-                    mm_with_unit(a.length, comma(q)),
-                    Provenance::Authored,
-                    Some("layout.carrier.edit"),
-                ));
+                push_straight_coords(&mut rows, a, true);
                 let items = rail_items(q, id);
                 let free = free_length(a.length, &items, &brackets(&items));
                 rows.push(text_row(
@@ -844,7 +874,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                 ));
             }
         }
-        (CarrierParams::Duct(d), _) => {
+        (CarrierParams::Duct(d), axis) => {
             rows.push(text_row(
                 k,
                 "width",
@@ -859,13 +889,36 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
                 Provenance::Authored,
                 Some("layout.carrier.edit"),
             ));
-            rows.push(text_row(
-                k,
-                "length",
-                mm_with_unit(length, comma(q)),
-                derived_of(text!("via-path")),
-                None,
-            ));
+            if let Some(a) = axis {
+                push_straight_coords(&mut rows, a, true);
+            } else {
+                if let Some(p0) = c.path.first() {
+                    let (sx, sy) = to_datum((i128::from(p0.x.0), i128::from(p0.y.0)));
+                    rows.push(text_row(
+                        k,
+                        "start_x",
+                        mm_with_unit(sx, comma(q)),
+                        Provenance::Authored,
+                        Some("layout.carrier.edit"),
+                    ));
+                    let mut start_y = text_row(
+                        k,
+                        "start_y",
+                        mm_with_unit(sy, comma(q)),
+                        Provenance::Authored,
+                        Some("layout.carrier.edit"),
+                    );
+                    start_y.note = surface.as_ref().map(|s| place_note(q, s, None));
+                    rows.push(start_y);
+                }
+                rows.push(text_row(
+                    k,
+                    "length",
+                    mm_with_unit(length, comma(q)),
+                    derived_of(text!("via-path")),
+                    None,
+                ));
+            }
             rows.extend(fill_rows(q, id, d));
         }
         _ => {}

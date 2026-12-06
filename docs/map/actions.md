@@ -234,6 +234,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `layout.auto_fill_rail` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_auto_fill_rail` `crates/ew-viewmodel/src/shell/layout/setup.rs` | `action-layout-auto-fill-rail`, `refusal-layout-auto-fill-rail` |
 | `layout.locate_devices` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_locate_devices` `crates/ew-viewmodel/src/shell/layout/setup.rs` | `action-layout-locate-devices` |
 | `layout.draw_options` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_draw_options` `crates/ew-viewmodel/src/shell/layout/setup.rs` | `action-layout-draw-options` |
+| `layout.draw_measure` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_draw_measure` `crates/ew-viewmodel/src/shell/layout/setup.rs` | `action-layout-draw-measure` |
 | `layout.enclosure_new` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_enclosure_new` `crates/ew-viewmodel/src/shell/layout/setup.rs` | `action-layout-enclosure-new` |
 | `tool.connect_on_move` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_tool_connect_on_move` `crates/ew-viewmodel/src/shell.rs` | `action-tool-connect-on-move` |
 | `layout.route` | `crates/ew-viewmodel/src/actions/table/draw.rs` | `act_layout_route` `crates/ew-viewmodel/src/shell/wiring.rs` | `action-layout-route`, `command-layout-route`, `hud-layout-route-next`, `tooltip-layout-route` |

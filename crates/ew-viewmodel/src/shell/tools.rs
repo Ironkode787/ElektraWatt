@@ -525,7 +525,7 @@ impl ShellModel {
     }
 
     /// The page, zoom and pane of the focused canvas.
-    fn focused_canvas(&self) -> Option<(Arc<CanvasPage>, f64, (f64, f64))> {
+    pub(in crate::shell) fn focused_canvas(&self) -> Option<(Arc<CanvasPage>, f64, (f64, f64))> {
         let c = self.canvas()?;
         Some((Arc::clone(c.page()), c.points_per_nm(), c.pane()))
     }

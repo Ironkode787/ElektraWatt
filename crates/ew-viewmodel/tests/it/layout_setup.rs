@@ -1071,7 +1071,7 @@ fn the_draw_tools_texts_read_whole() {
     );
     let p = sheet_mm(&s, 610.0, 740.0);
     done(&mut s, "canvas.pointer", at(p, json!({})));
-    assert_eq!(overlay_labels(&s), ["570 mm"]);
+    assert_eq!(overlay_labels(&s), ["L 570 mm \u{b7} End X 610, Y 740 mm"]);
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "tool.duct_draw", json!({}));
     // How the duct ends, from the first click on (Esc pressed after two points).
@@ -1130,7 +1130,102 @@ fn the_draw_tools_texts_read_whole() {
 }
 
 /// The size chip of Draw duct with the sample's duct part, 40 × 60 mm.
-const DUCT_CHIP: &str = "40 \u{d7} 60 mm";
+const DUCT_CHIP: &str = "L 200 mm \u{b7} 40 \u{d7} 60 mm \u{b7} End X 300, Y 100 mm";
+
+#[test]
+fn precision_draw_hud_and_typed_coordinates_place_exact_carriers() {
+    let tmp = Tmp::new("draw-precision");
+    let mut s = tmp.sample_in(Mode::Headless, true, "902");
+    let before = ids(&s);
+
+    // Armed HUD shows live datum-relative X · Y mm.
+    done(&mut s, "tool.rail_draw", json!({}));
+    let p = sheet_mm(&s, 120.0, 450.0);
+    done(&mut s, "canvas.pointer", at(p, json!({"shift": true})));
+    assert_eq!(overlay_labels(&s), ["X 120 \u{b7} Y 450 mm"]);
+
+    // Typed Start X / Start Y / Length places an exact rail in one shot (in nm).
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "start_x", "text": "115.5"}),
+    );
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "start_y", "text": "455"}),
+    );
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "direction", "text": "horizontal"}),
+    );
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "length", "text": "320", "commit": true}),
+    );
+    let added = new_carriers(&s, &before);
+    assert_eq!(added.len(), 1);
+    assert_eq!(added[0].kind, "rail");
+    assert_eq!(
+        added[0].path,
+        [(115_500_000, 455_000_000), (435_500_000, 455_000_000)]
+    );
+
+    // Two-step duct: anchor start, commit 400 mm horizontal segment (stays drawing), then 250 mm vertical, then finish.
+    let before = ids(&s);
+    done(&mut s, "tool.duct_draw", json!({}));
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "start_x", "text": "100"}),
+    );
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "start_y", "text": "100", "commit": true}),
+    );
+    assert_eq!(s.tool().state(), "drawing");
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "length", "text": "400", "commit": true}),
+    );
+    assert_eq!(s.tool().state(), "drawing", "stays drawing for next corner");
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "end_y", "text": "350"}),
+    );
+    let hud = overlay_labels(&s);
+    assert_eq!(
+        hud,
+        ["L 250 mm (Total 650 mm) \u{b7} 40 \u{d7} 60 mm \u{b7} End X 500, Y 350 mm"]
+    );
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "end_y", "text": "350", "commit": true}),
+    );
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "finish", "commit": true}),
+    );
+    let added = new_carriers(&s, &before);
+    assert_eq!(added.len(), 1);
+    assert_eq!(added[0].kind, "duct");
+    assert_eq!(
+        added[0].path,
+        [
+            (100_000_000, 100_000_000),
+            (500_000_000, 100_000_000),
+            (500_000_000, 350_000_000),
+        ]
+    );
+    s.shutdown();
+}
 
 /// Auto-fill rail with one marked device: the dialog's line for one device and the toast without notices;
 /// a rail that is not on the page is refused in words.

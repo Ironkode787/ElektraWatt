@@ -949,6 +949,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         )),
     ),
     with_params(
+        "field:text, text?:text, commit?:bool",
+        hidden(in_canvas(act(
+            "layout.draw_measure",
+            Command,
+            Menu::Draw,
+            &[],
+            panel_view,
+            None,
+            |s, p| s.act_layout_draw_measure(p),
+        ))),
+    ),
+    with_params(
         "location?:text, part?:text, new_location?:text, new_page?:bool",
         placed_also(
             place(

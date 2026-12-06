@@ -37,16 +37,22 @@ impl App {
             .shell
             .layout_options_shown()
             .then(|| self.shell.layout_card_options());
-        // Where the floating thing stands (a device, a placement, a cable's gland), its measures typed on the card (doc
-        // 12-3d §12.7); a digit, a minus or a decimal sign typed on the page starts the first measure.
+        // Where the floating thing stands (a device, a placement, a cable's gland) or where a rail/duct starts or
+        // ends, its measures typed on the card (doc 12-3d §12.7); a digit, a minus or a decimal sign typed on the page
+        // starts the primary measure.
         let place = self.shell.layout_place_card();
-        let start = place
-            .as_ref()
+        // Draw rail's and Draw duct's part, grid step, duct size, and precision coordinates.
+        let draw = self
+            .shell
+            .draw_card()
+            .map(|card| (card, self.shell.layout_options().grid_mm));
+        let start = (place.is_some() || draw.is_some())
+            .then_some(())
             .filter(|_| {
                 !ctx.text_edit_focused()
                     && matches!(self.shell.focus(), Some(ew_viewmodel::shell::Focus::Canvas(_)))
             })
-            .and_then(|_| {
+            .and_then(|()| {
                 ctx.input_mut(|i| {
                     let at = i.events.iter().position(|e| {
                         matches!(e, egui::Event::Text(t)
@@ -58,11 +64,8 @@ impl App {
                     }
                 })
             });
-        // Draw rail's and Draw duct's part, grid step and duct size.
-        let draw = self
-            .shell
-            .draw_card()
-            .map(|card| (card, self.shell.layout_options().grid_mm));
+        let place_start = place.as_ref().and(start.clone());
+        let draw_start = draw.as_ref().and(start);
         if !(ip || text || marker || structure_box || layout.is_some() || place.is_some() || draw.is_some()) {
             self.options_rect = None;
             self.options_typing = false;
@@ -173,13 +176,19 @@ impl App {
                             );
                         }
                         if let Some(card) = &place {
-                            crate::tool_view::place_fields(ui, card, start.clone(), events);
+                            crate::tool_view::place_fields(ui, card, place_start.clone(), events);
                         }
                         if let Some(options) = layout {
                             crate::tool_view::layout_fields(ui, options, events);
                         }
                         if let Some((draw_card, grid_mm)) = &draw {
-                            crate::tool_view::draw_fields(ui, draw_card, *grid_mm, events);
+                            crate::tool_view::draw_fields(
+                                ui,
+                                draw_card,
+                                *grid_mm,
+                                draw_start.clone(),
+                                events,
+                            );
                         }
                     });
                 });

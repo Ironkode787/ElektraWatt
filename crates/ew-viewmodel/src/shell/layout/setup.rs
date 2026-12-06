@@ -160,7 +160,8 @@ impl ShellModel {
             .map(|o| o.number)
             .collect();
         let part = self.draw_part(kind);
-        let comma = self.panel_tables().is_some_and(|p| p.decimal_comma);
+        let panel = self.panel_tables();
+        let comma = panel.as_ref().is_some_and(|p| p.decimal_comma);
         let size = (kind == "duct" && part.as_ref().and_then(|p| p.size).is_none()).then(|| {
             let (w, h) = self.tools.layout_options.duct_size;
             (
@@ -168,12 +169,14 @@ impl ShellModel {
                 ew_api::output::mm_words(h, comma),
             )
         });
-        Some(crate::tools::DrawCard {
-            kind,
-            parts,
-            part: part.map(|p| p.number),
-            size,
-        })
+        let part_number = part.map(|p| p.number);
+        let any = self.tools.tool.as_any()?;
+        if let Some(t) = any.downcast_ref::<crate::tools::RailDrawTool>() {
+            Some(t.draw_card_state(parts, part_number, panel.as_deref()))
+        } else {
+            any.downcast_ref::<crate::tools::DuctDrawTool>()
+                .map(|t| t.draw_card_state(parts, part_number, size, panel.as_deref()))
+        }
     }
 
     /// `tool.rail_draw` (Draw ▸ Layout ▸ Rail): arms Draw rail with the tool option's rail part.
@@ -238,6 +241,69 @@ impl ShellModel {
             }
         }
         Outcome::Done
+    }
+
+    /// `layout.draw_measure {field, text?, commit?}` (Draw rail / Draw duct options card): types datum-relative
+    /// coordinates or length (`start_x`, `start_y`, `length`, `end_x`, `end_y`), toggles `direction` (`horizontal` |
+    /// `vertical`), or commits (`place` / `finish` / `commit: true`).
+    pub(crate) fn act_layout_draw_measure(&mut self, p: &Map<String, Value>) -> Outcome {
+        let field = match p.get("field").and_then(Value::as_str) {
+            Some(
+                f @ ("start_x" | "start_y" | "length" | "end_x" | "end_y" | "direction" | "place" | "finish"),
+            ) => f,
+            _ => return failed(key!("error-bad-param"), &["field"]),
+        };
+        let text = p
+            .get("text")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        if field == "direction"
+            && !matches!(
+                text.to_ascii_lowercase().as_str(),
+                "horizontal" | "h" | "vertical" | "v"
+            )
+        {
+            return failed(key!("error-bad-param"), &["text"]);
+        }
+        let commit = p.get("commit").and_then(Value::as_bool).unwrap_or(false);
+        if draw_kind(self.tools.tool.name()).is_none() {
+            return Outcome::refused(key!("reason-no-draw-tool"));
+        }
+        let Some((page, points_per_nm, pane)) = self.focused_canvas() else {
+            return Outcome::refused(key!("reason-no-panel-page"));
+        };
+        let Some(panel) = page.panel.as_deref() else {
+            return Outcome::refused(key!("reason-no-panel-page"));
+        };
+        let before = self.tools.tool.status_hint();
+        let out = {
+            let host = &mut self.tools;
+            let cx = crate::tools::ToolCx {
+                page: &page,
+                points_per_nm,
+                pane,
+                snapper: &page.snapper,
+                selection: &host.selection,
+                layout: host.layout_options,
+                connect_on_move: host.connect_on_move,
+            };
+            let Some(any) = host.tool.as_any_mut() else {
+                return Outcome::refused(key!("reason-no-draw-tool"));
+            };
+            if let Some(t) = any.downcast_mut::<crate::tools::RailDrawTool>() {
+                t.apply_measure(field, &text, commit, &cx, panel)
+            } else if let Some(t) = any.downcast_mut::<crate::tools::DuctDrawTool>() {
+                t.apply_measure(field, &text, commit, &cx, panel)
+            } else {
+                return Outcome::refused(key!("reason-no-draw-tool"));
+            }
+        };
+        let after = self.tools.tool.status_hint();
+        if after != before {
+            self.announce_tool();
+        }
+        self.apply_tool_output(out)
     }
 
     /// `layout.enclosure_new {location, part, new_location?}` (Project ▸ Enclosure…):

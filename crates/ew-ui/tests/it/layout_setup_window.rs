@@ -703,3 +703,53 @@ fn create_enclosure_disabled_at_open_focuses_its_first_control() {
         .collect();
     assert_eq!(focused, [(egui::Role::ComboBox, Some("Location".to_owned()))]);
 }
+
+#[test]
+fn draw_card_exposes_precision_fields_and_digit_to_type_focus() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "902");
+    h.set_size(egui::Vec2::new(1440.0, 900.0));
+    dispatch(&mut h, "tool.rail_draw", json!({}));
+    settle(&mut h);
+    for label in ["Start X", "Start Y", "Length"] {
+        assert!(
+            h.get_all_by_role(egui::Role::TextInput)
+                .any(|n| n.accesskit_node().label().as_deref() == Some(label)),
+            "armed card has {label}"
+        );
+    }
+    assert!(
+        h.query_all_by_label("Direction").next().is_some(),
+        "armed card has Direction"
+    );
+    assert!(
+        h.get_all_by_role(egui::Role::Button)
+            .any(|n| n.accesskit_node().label().as_deref() == Some("Place")),
+        "armed card has Place button"
+    );
+    // Digit-to-type focuses Start X when armed.
+    h.input_mut().events.push(egui::Event::Text("2".into()));
+    settle(&mut h);
+    let focused_armed: Vec<Option<String>> = h
+        .root()
+        .children_recursive()
+        .filter(|n| n.accesskit_node().is_focused())
+        .map(|n| n.accesskit_node().label())
+        .collect();
+    assert_eq!(focused_armed, [Some("Start X".to_owned())]);
+
+    // Anchor start point -> Drawing state shows Length, End X, End Y.
+    dispatch(
+        &mut h,
+        "layout.draw_measure",
+        json!({"field": "start_y", "text": "200", "commit": true}),
+    );
+    settle(&mut h);
+    for label in ["Length", "End X", "End Y"] {
+        assert!(
+            h.get_all_by_role(egui::Role::TextInput)
+                .any(|n| n.accesskit_node().label().as_deref() == Some(label)),
+            "drawing card has {label}"
+        );
+    }
+}

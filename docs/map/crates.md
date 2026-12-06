@@ -1468,7 +1468,7 @@ Toolkit-agnostic panel models: navigator trees, table rows with edit-to-command 
 | `src/tools/paste.rs` |  | The paste tool: a parsed fragment floats at the snapped grid point under the pointer or the grid cursor and is pasted with one `edit.paste`. |
 | `src/tools/picker.rs` |  | The device and symbol browser (the picker): one overlay of the tool host for what can be placed on the focused page (`Session::place_catalogue`, fetched once per (revision, folio) while it is open). |
 | `src/tools/place.rs` | large | The Place tool (`place`; FR-SYM-015, FR-UI-017, FR-DEV-038): a symbol floating at the snapped insertion point, committed with `device.place`. |
-| `src/tools/rail_draw.rs` |  | Draw rail (doc 12 §3.2, §12.1): two clicks on a panel page's surface draw a mounting rail with `layout.carrier.add`. |
+| `src/tools/rail_draw.rs` | large | Draw rail (doc 12 §3.2, §12.1): two clicks on a panel page's surface draw a mounting rail with `layout.carrier.add`. |
 | `src/tools/route_edit.rs` |  | Route edit (FR-CON-007): a segment of a connection's route moved perpendicular to itself in grid steps, or a bend moved in both directions, the neighbours stretching, committed as `connection.route`. |
 | `src/tools/select.rs` | large | The Select tool (`select`; doc 06 §4.3). |
 | `src/tools/snap.rs` |  | Snapping (FR-UI-018, doc 06 §5.7): to the connection points drawn on a page within about ten screen points ([`CP_SNAP_PT`](crate::pointer::CP_SNAP_PT)), else to the page's connection grid, always on grid indices (ADR-0005). |

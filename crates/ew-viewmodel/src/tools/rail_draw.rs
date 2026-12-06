@@ -31,6 +31,16 @@ use super::{
 use crate::key;
 use crate::strings;
 
+/// Direction for one-shot or default-axis typed placement.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum DrawDir {
+    /// Along the horizontal axis.
+    #[default]
+    Horizontal,
+    /// Along the vertical axis.
+    Vertical,
+}
+
 /// What the tool options card shows while Draw rail or Draw duct runs.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct DrawCard {
@@ -42,6 +52,133 @@ pub struct DrawCard {
     pub part: Option<String>,
     /// A duct's width and height in millimetres when the part gives none (the fields); `None` otherwise.
     pub size: Option<(String, String)>,
+    /// Whether the first point is already placed (`drawing` vs `armed`).
+    pub drawing: bool,
+    /// Datum-relative Start X in millimetres.
+    pub start_x: String,
+    /// Datum-relative Start Y in millimetres.
+    pub start_y: String,
+    /// Typed or live segment length in millimetres.
+    pub length: String,
+    /// Direction for one-shot placement from the armed state.
+    pub direction: DrawDir,
+    /// Datum-relative End X in millimetres (while drawing).
+    pub end_x: String,
+    /// Datum-relative End Y in millimetres (while drawing).
+    pub end_y: String,
+    /// Which precision field is currently being typed (`start_x`, `start_y`, `length`, `end_x`, `end_y`).
+    pub typing: Option<&'static str>,
+    /// Why a typed measure cannot be taken, if any.
+    pub error: Option<String>,
+    /// Whether the duct already has at least two vertices and can finish immediately.
+    pub can_finish: bool,
+}
+
+/// What a draw tool snapped to on the plate.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum SnapSource {
+    /// Snapped only to the grid.
+    Grid,
+    /// Snapped to a usable plate edge (or inset edge for a duct).
+    PlateEdge,
+    /// Snapped to an existing rail or duct.
+    Carrier,
+}
+
+/// Typed precision state shared between Draw rail and Draw duct.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub(crate) struct DrawMeasure {
+    pub direction: DrawDir,
+    pub start_x: Option<String>,
+    pub start_y: Option<String>,
+    pub length: Option<String>,
+    pub end_x: Option<String>,
+    pub end_y: Option<String>,
+    pub typing: Option<&'static str>,
+    pub error: Option<String>,
+}
+
+impl DrawMeasure {
+    /// Clears typed field overrides and any error, keeping the chosen direction.
+    pub fn clear_typed(&mut self) {
+        self.start_x = None;
+        self.start_y = None;
+        self.length = None;
+        self.end_x = None;
+        self.end_y = None;
+        self.typing = None;
+        self.error = None;
+    }
+}
+
+/// Builds the [`DrawCard`] for either draw tool.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_draw_card(
+    kind: &'static str,
+    parts: Vec<String>,
+    part: Option<String>,
+    size: Option<(String, String)>,
+    anchor: Option<(i128, i128)>,
+    cursor: Option<(i128, i128)>,
+    measure: &DrawMeasure,
+    can_finish: bool,
+    panel: Option<&PanelTables>,
+) -> DrawCard {
+    let comma = panel.is_some_and(|p| p.decimal_comma);
+    let mm = |n: i128| ew_api::output::mm_words(n, comma);
+    let measured = |p: (i128, i128)| panel.map_or(p, |pan| pan.measured(p));
+    let (drawing, start_x, start_y, length, end_x, end_y) = match anchor {
+        Some(a) => {
+            let end = cursor.unwrap_or(a);
+            let seg_len = (end.0 - a.0).abs() + (end.1 - a.1).abs();
+            let am = measured(a);
+            let em = measured(end);
+            (
+                true,
+                mm(am.0),
+                mm(am.1),
+                measure
+                    .length
+                    .clone()
+                    .unwrap_or_else(|| if seg_len > 0 { mm(seg_len) } else { String::new() }),
+                measure.end_x.clone().unwrap_or_else(|| mm(em.0)),
+                measure.end_y.clone().unwrap_or_else(|| mm(em.1)),
+            )
+        }
+        None => {
+            let cm = cursor.map(measured);
+            (
+                false,
+                measure
+                    .start_x
+                    .clone()
+                    .unwrap_or_else(|| cm.map(|m| mm(m.0)).unwrap_or_default()),
+                measure
+                    .start_y
+                    .clone()
+                    .unwrap_or_else(|| cm.map(|m| mm(m.1)).unwrap_or_default()),
+                measure.length.clone().unwrap_or_default(),
+                String::new(),
+                String::new(),
+            )
+        }
+    };
+    DrawCard {
+        kind,
+        parts,
+        part,
+        size,
+        drawing,
+        start_x,
+        start_y,
+        length,
+        direction: measure.direction,
+        end_x,
+        end_y,
+        typing: measure.typing,
+        error: measure.error.clone(),
+        can_finish,
+    }
 }
 
 /// The part a draw tool draws with (the tool option): a project copy, or a library's part with the `copies`
@@ -60,9 +197,9 @@ pub struct DrawPart {
     pub copies: Vec<Value>,
 }
 
-/// One snap line: the coordinate's value, and its class (0 an edge of a duct or the usable area, 1 a rail's end or
-/// axis); the grid is class 2.
-type Line = (i128, u8);
+/// One snap line: the coordinate's value, its class (0 an edge of a duct or the usable area, 1 a rail's end or
+/// axis) and its source; the grid is class 2.
+type Line = (i128, u8, SnapSource);
 
 /// The snap lines of a panel page, per coordinate `(u lines, v lines)` (see the module documentation); `inset` is half
 /// a duct's width, which insets the usable edges for a duct's centreline.
@@ -75,57 +212,450 @@ pub(crate) fn snap_lines(panel: &PanelTables, inset: Option<i128>) -> (Vec<Line>
         panel.usable.iter().map(|p| i128::from(p.1)).min(),
         panel.usable.iter().map(|p| i128::from(p.1)).max(),
     ) {
-        us.extend([(u0, 0), (u1, 0)]);
-        vs.extend([(v0, 0), (v1, 0)]);
+        us.extend([(u0, 0, SnapSource::PlateEdge), (u1, 0, SnapSource::PlateEdge)]);
+        vs.extend([(v0, 0, SnapSource::PlateEdge), (v1, 0, SnapSource::PlateEdge)]);
         if let Some(h) = inset {
-            us.extend([(u0 + h, 0), (u1 - h, 0)]);
-            vs.extend([(v0 + h, 0), (v1 - h, 0)]);
+            us.extend([
+                (u0 + h, 0, SnapSource::PlateEdge),
+                (u1 - h, 0, SnapSource::PlateEdge),
+            ]);
+            vs.extend([
+                (v0 + h, 0, SnapSource::PlateEdge),
+                (v1 - h, 0, SnapSource::PlateEdge),
+            ]);
         }
     }
     for c in &panel.carriers {
         if c.kind == "duct" {
             for r in &c.outline {
-                us.extend([(i128::from(r.min().x.0), 0), (i128::from(r.max().x.0), 0)]);
-                vs.extend([(i128::from(r.min().y.0), 0), (i128::from(r.max().y.0), 0)]);
+                us.extend([
+                    (i128::from(r.min().x.0), 0, SnapSource::Carrier),
+                    (i128::from(r.max().x.0), 0, SnapSource::Carrier),
+                ]);
+                vs.extend([
+                    (i128::from(r.min().y.0), 0, SnapSource::Carrier),
+                    (i128::from(r.max().y.0), 0, SnapSource::Carrier),
+                ]);
             }
         } else {
             for p in &c.path {
-                us.push((i128::from(p.0), 1));
-                vs.push((i128::from(p.1), 1));
+                us.push((i128::from(p.0), 1, SnapSource::Carrier));
+                vs.push((i128::from(p.1), 1, SnapSource::Carrier));
             }
         }
     }
     (us, vs)
 }
 
-/// One coordinate `x` snapped: the nearest line within `reach`, or the nearest grid point; at equal distance the lower
-/// class wins (lines before the grid).
-fn snap_one(x: i128, lines: &[Line], reach: i128, grid: i128) -> i128 {
-    let mut best = ((round_to(x, grid) - x).abs(), 2u8, round_to(x, grid));
-    for (v, class) in lines {
+/// One coordinate `x` snapped: `(value, distance, class, source)`; at equal distance the lower class wins (lines before
+/// the grid).
+fn snap_one_detail(x: i128, lines: &[Line], reach: i128, grid: i128) -> (i128, i128, u8, SnapSource) {
+    let g = round_to(x, grid);
+    let mut best = ((g - x).abs(), 2u8, g, SnapSource::Grid);
+    for (v, class, src) in lines {
         let d = (v - x).abs();
         if d <= reach && (d, *class) < (best.0, best.1) {
-            best = (d, *class, *v);
+            best = (d, *class, *v, *src);
         }
     }
-    best.2
+    (best.2, best.0, best.1, best.3)
 }
 
-/// A surface point snapped by [`snap_one`] in each coordinate; with `free` (Shift) only to the grid.
-pub(crate) fn snap_point(
+/// A surface point snapped in each coordinate and which non-grid target it snapped to, if any; with `free` (Shift)
+/// only to the grid.
+pub(crate) fn snap_point_with_source(
     p: (i128, i128),
     lines: &(Vec<Line>, Vec<Line>),
     reach: i128,
     grid: i128,
     free: bool,
-) -> (i128, i128) {
+) -> ((i128, i128), Option<SnapSource>) {
     let none: Vec<Line> = Vec::new();
     let (us, vs) = if free {
         (&none, &none)
     } else {
         (&lines.0, &lines.1)
     };
-    (snap_one(p.0, us, reach, grid), snap_one(p.1, vs, reach, grid))
+    let (ux, ud, uc, usrc) = snap_one_detail(p.0, us, reach, grid);
+    let (vy, vd, vc, vsrc) = snap_one_detail(p.1, vs, reach, grid);
+    let src = match (usrc != SnapSource::Grid, vsrc != SnapSource::Grid) {
+        (true, true) => Some(if (uc, ud) <= (vc, vd) { usrc } else { vsrc }),
+        (true, false) => Some(usrc),
+        (false, true) => Some(vsrc),
+        (false, false) => None,
+    };
+    ((ux, vy), src)
+}
+
+/// Datum-relative `X ... · Y ... mm` label, with a snap hint when snapped to a plate edge or carrier.
+pub(crate) fn hud_xy_text(panel: &PanelTables, p: (i128, i128), snap: Option<SnapSource>) -> String {
+    let (mx, my) = panel.measured(p);
+    let x = ew_api::output::mm_words(mx, panel.decimal_comma);
+    let y = ew_api::output::mm_words(my, panel.decimal_comma);
+    match snap {
+        Some(SnapSource::PlateEdge) => strings::format(
+            key!("draw-hud-xy-snap"),
+            &[&x, &y, strings::text(key!("draw-snap-edge"))],
+        ),
+        Some(SnapSource::Carrier) => strings::format(
+            key!("draw-hud-xy-snap"),
+            &[&x, &y, strings::text(key!("draw-snap-carrier"))],
+        ),
+        Some(SnapSource::Grid) | None => strings::format(key!("draw-hud-xy"), &[&x, &y]),
+    }
+}
+
+/// Half-length of the perpendicular dimension extension ticks in surface nm (4 mm).
+const GUIDE_HALF_NM: i128 = 4_000_000;
+
+/// Subtle dotted dimension extension guides at both ends of an axis-aligned segment `a -> b`.
+pub(crate) fn extension_guides(
+    cx: &ToolCx<'_>,
+    panel: &PanelTables,
+    a: (i128, i128),
+    b: (i128, i128),
+) -> Vec<OverlayItem> {
+    if a == b {
+        return Vec::new();
+    }
+    let horizontal = (b.0 - a.0).abs() >= (b.1 - a.1).abs();
+    let tick = |p: (i128, i128)| {
+        let (p0, p1) = if horizontal {
+            ((p.0, p.1 - GUIDE_HALF_NM), (p.0, p.1 + GUIDE_HALF_NM))
+        } else {
+            ((p.0 - GUIDE_HALF_NM, p.1), (p.0 + GUIDE_HALF_NM, p.1))
+        };
+        OverlayItem::Line {
+            a: sheet_of_surface(cx, panel, p0),
+            b: sheet_of_surface(cx, panel, p1),
+            style: Style::dotted(Token::Measure),
+        }
+    };
+    vec![tick(a), tick(b)]
+}
+
+/// End point in surface nm `len` nm from `start` along `dir` in datum coordinates.
+pub(crate) fn end_along_dir(
+    panel: &PanelTables,
+    start: (i128, i128),
+    dir: DrawDir,
+    len: i128,
+) -> (i128, i128) {
+    let (sx, sy) = panel.measured(start);
+    let end_m = match dir {
+        DrawDir::Horizontal => (sx + len, sy),
+        DrawDir::Vertical => (sx, sy + len),
+    };
+    panel.from_measured(end_m)
+}
+
+/// End point in surface nm `len` nm from `start` along the cursor's current axis & sign, or `dir` when cursor == start.
+pub(crate) fn end_from_cursor_or_dir(
+    panel: &PanelTables,
+    start: (i128, i128),
+    cursor: Option<(i128, i128)>,
+    dir: DrawDir,
+    len: i128,
+) -> (i128, i128) {
+    if let Some(c) = cursor {
+        let dx = c.0 - start.0;
+        let dy = c.1 - start.1;
+        if dx.abs() >= dy.abs() && dx != 0 {
+            return (start.0 + dx.signum() * len, start.1);
+        }
+        if dy != 0 {
+            return (start.0, start.1 + dy.signum() * len);
+        }
+    }
+    end_along_dir(panel, start, dir, len)
+}
+
+/// Resolves the armed start point from typed `start_x` / `start_y` (defaulting to `cursor`, else `(0, 0)` datum).
+pub(crate) fn resolve_armed_start(
+    panel: &PanelTables,
+    measure: &DrawMeasure,
+    cursor: Option<(i128, i128)>,
+) -> Result<(i128, i128), String> {
+    let (bx, by) = cursor.map(|c| panel.measured(c)).unwrap_or((0, 0));
+    let parse_or = |typed: &Option<String>, fallback: i128| -> Result<i128, String> {
+        match typed {
+            Some(t) => ew_api::output::parse_mm(t)
+                .ok_or_else(|| strings::text(key!("layout-measure-unread")).to_owned()),
+            None => Ok(fallback),
+        }
+    };
+    let mx = parse_or(&measure.start_x, bx)?;
+    let my = parse_or(&measure.start_y, by)?;
+    Ok(panel.from_measured((mx, my)))
+}
+
+/// Parses a positive typed length in millimetres from `text`.
+pub(crate) fn parse_positive_mm(text: &str) -> Result<i128, String> {
+    let Some(nm) = ew_api::output::parse_mm(text) else {
+        return Err(strings::text(key!("layout-measure-unread")).to_owned());
+    };
+    if nm <= 0 {
+        return Err(strings::text(key!("draw-measure-positive")).to_owned());
+    }
+    Ok(nm)
+}
+
+impl DrawMeasure {
+    /// The positive typed length in nm, if `length` holds one.
+    pub fn valid_length(&self) -> Option<i128> {
+        let t = self.length.as_deref()?;
+        ew_api::output::parse_mm(t).filter(|n| *n > 0)
+    }
+
+    /// Updates `direction` from `"horizontal"` or `"vertical"`; returns `false` for another value.
+    pub fn set_direction(&mut self, text: &str) -> bool {
+        match text.to_ascii_lowercase().as_str() {
+            "horizontal" | "h" => {
+                self.direction = DrawDir::Horizontal;
+                true
+            }
+            "vertical" | "v" => {
+                self.direction = DrawDir::Vertical;
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Outcome of handling `layout.draw_measure` in armed state before tool-specific commit.
+pub(crate) enum ArmedMeasureResult {
+    /// Updated preview (`Transient`).
+    Preview,
+    /// Anchor `start` and transition to drawing state.
+    Anchor(i128, i128),
+    /// One-shot commit from `start` to `end`.
+    OneShot((i128, i128), (i128, i128)),
+}
+
+/// Shared armed-state handler for `start_x`, `start_y`, `length`, `direction`, `place` across Rail and Duct tools.
+pub(crate) fn apply_armed_measure(
+    measure: &mut DrawMeasure,
+    cursor: &mut Option<(i128, i128)>,
+    snap: &mut Option<SnapSource>,
+    panel: &PanelTables,
+    field: &str,
+    text: &str,
+    commit: bool,
+) -> ArmedMeasureResult {
+    match field {
+        "direction" => {
+            let _ = measure.set_direction(text);
+            measure.error = None;
+            ArmedMeasureResult::Preview
+        }
+        "start_x" | "start_y" => {
+            measure.typing = Some(if field == "start_x" { "start_x" } else { "start_y" });
+            if field == "start_x" {
+                measure.start_x = (!text.trim().is_empty()).then(|| text.to_owned());
+            } else {
+                measure.start_y = (!text.trim().is_empty()).then(|| text.to_owned());
+            }
+            match resolve_armed_start(panel, measure, *cursor) {
+                Ok(start) => {
+                    *cursor = Some(start);
+                    *snap = None;
+                    if let Some(len_str) = measure.length.clone() {
+                        match parse_positive_mm(&len_str) {
+                            Ok(len) => {
+                                measure.error = None;
+                                if commit {
+                                    let end = end_along_dir(panel, start, measure.direction, len);
+                                    return ArmedMeasureResult::OneShot(start, end);
+                                }
+                            }
+                            Err(why) => {
+                                measure.error = Some(why);
+                            }
+                        }
+                    } else {
+                        measure.error = None;
+                        if commit && field == "start_y" {
+                            measure.clear_typed();
+                            return ArmedMeasureResult::Anchor(start.0, start.1);
+                        }
+                    }
+                    ArmedMeasureResult::Preview
+                }
+                Err(why) => {
+                    measure.error = Some(why);
+                    ArmedMeasureResult::Preview
+                }
+            }
+        }
+        "length" => {
+            measure.typing = Some("length");
+            if text.trim().is_empty() {
+                measure.length = None;
+                measure.error = None;
+                return ArmedMeasureResult::Preview;
+            }
+            measure.length = Some(text.to_owned());
+            match parse_positive_mm(text) {
+                Ok(len) => match resolve_armed_start(panel, measure, *cursor) {
+                    Ok(start) => {
+                        *cursor = Some(start);
+                        *snap = None;
+                        measure.error = None;
+                        if commit {
+                            let end = end_along_dir(panel, start, measure.direction, len);
+                            return ArmedMeasureResult::OneShot(start, end);
+                        }
+                        ArmedMeasureResult::Preview
+                    }
+                    Err(why) => {
+                        measure.error = Some(why);
+                        ArmedMeasureResult::Preview
+                    }
+                },
+                Err(why) => {
+                    measure.error = Some(why);
+                    ArmedMeasureResult::Preview
+                }
+            }
+        }
+        "place" => match resolve_armed_start(panel, measure, *cursor) {
+            Ok(start) => {
+                *cursor = Some(start);
+                *snap = None;
+                if let Some(len_str) = measure.length.clone() {
+                    match parse_positive_mm(&len_str) {
+                        Ok(len) => {
+                            measure.error = None;
+                            let end = end_along_dir(panel, start, measure.direction, len);
+                            ArmedMeasureResult::OneShot(start, end)
+                        }
+                        Err(why) => {
+                            measure.error = Some(why);
+                            ArmedMeasureResult::Preview
+                        }
+                    }
+                } else {
+                    measure.error = None;
+                    measure.clear_typed();
+                    ArmedMeasureResult::Anchor(start.0, start.1)
+                }
+            }
+            Err(why) => {
+                measure.error = Some(why);
+                ArmedMeasureResult::Preview
+            }
+        },
+        _ => ArmedMeasureResult::Preview,
+    }
+}
+
+/// Shared drawing-state handler for `length`, `end_x`, `end_y`, `direction`, `place` across Rail and Duct tools.
+/// Returns `Some(end)` when a segment should be committed (`commit == true` and valid non-zero segment).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_drawing_measure(
+    measure: &mut DrawMeasure,
+    anchor: (i128, i128),
+    cursor: &mut Option<(i128, i128)>,
+    snap: &mut Option<SnapSource>,
+    panel: &PanelTables,
+    field: &str,
+    text: &str,
+    commit: bool,
+) -> Option<(i128, i128)> {
+    match field {
+        "direction" => {
+            let _ = measure.set_direction(text);
+            if let Some(len_str) = measure.length.as_deref()
+                && let Ok(len) = parse_positive_mm(len_str)
+            {
+                *cursor = Some(end_along_dir(panel, anchor, measure.direction, len));
+                *snap = None;
+            }
+            None
+        }
+        "length" => {
+            measure.typing = Some("length");
+            if text.trim().is_empty() {
+                measure.length = None;
+                measure.end_x = None;
+                measure.end_y = None;
+                measure.error = None;
+                if commit {
+                    measure.error = Some(strings::text(key!("draw-measure-positive")).to_owned());
+                }
+                return None;
+            }
+            measure.length = Some(text.to_owned());
+            measure.end_x = None;
+            measure.end_y = None;
+            match parse_positive_mm(text) {
+                Ok(len) => {
+                    let end = end_from_cursor_or_dir(panel, anchor, *cursor, measure.direction, len);
+                    *cursor = Some(end);
+                    *snap = None;
+                    measure.error = None;
+                    commit.then_some(end)
+                }
+                Err(why) => {
+                    measure.error = Some(why);
+                    None
+                }
+            }
+        }
+        "end_x" | "end_y" => {
+            let is_x = field == "end_x";
+            measure.typing = Some(if is_x { "end_x" } else { "end_y" });
+            if is_x {
+                measure.end_x = Some(text.to_owned());
+                measure.end_y = None;
+            } else {
+                measure.end_y = Some(text.to_owned());
+                measure.end_x = None;
+            }
+            measure.length = None;
+            let Some(val) = ew_api::output::parse_mm(text) else {
+                measure.error = Some(strings::text(key!("layout-measure-unread")).to_owned());
+                return None;
+            };
+            let (ax, ay) = panel.measured(anchor);
+            let end = panel.from_measured(if is_x { (val, ay) } else { (ax, val) });
+            *cursor = Some(end);
+            *snap = None;
+            if commit && end == anchor {
+                measure.error = Some(strings::text(key!("draw-measure-positive")).to_owned());
+                return None;
+            }
+            measure.error = None;
+            commit.then_some(end)
+        }
+        "place" => {
+            if let Some(len_str) = measure.length.clone() {
+                match parse_positive_mm(&len_str) {
+                    Ok(len) => {
+                        let end = end_from_cursor_or_dir(panel, anchor, *cursor, measure.direction, len);
+                        *cursor = Some(end);
+                        *snap = None;
+                        measure.error = None;
+                        Some(end)
+                    }
+                    Err(why) => {
+                        measure.error = Some(why);
+                        None
+                    }
+                }
+            } else if let Some(c) = *cursor
+                && c != anchor
+            {
+                measure.error = None;
+                Some(c)
+            } else {
+                measure.error = Some(strings::text(key!("draw-measure-positive")).to_owned());
+                None
+            }
+        }
+        _ => None,
+    }
 }
 
 /// `p` constrained to the dominant axis of its displacement from `from` (ties: horizontal).
@@ -174,10 +704,14 @@ pub struct RailDrawTool {
     part: Option<DrawPart>,
     /// The first point, surface nm.
     start: Option<(i128, i128)>,
-    /// The snapped pointer, surface nm.
+    /// The snapped (or typed) pointer, surface nm.
     cursor: Option<(i128, i128)>,
+    /// What `cursor` snapped to when armed.
+    snap: Option<SnapSource>,
     /// The last sheet point and modifiers.
     last: Option<((i64, i64), Mods)>,
+    /// Typed precision fields and direction.
+    measure: DrawMeasure,
 }
 
 impl RailDrawTool {
@@ -187,7 +721,9 @@ impl RailDrawTool {
             part,
             start: None,
             cursor: None,
+            snap: None,
             last: None,
+            measure: DrawMeasure::default(),
         }
     }
 
@@ -201,10 +737,36 @@ impl RailDrawTool {
         self.part = part;
     }
 
+    /// Precision card state for [`ShellModel::draw_card`].
+    pub(crate) fn draw_card_state(
+        &self,
+        parts: Vec<String>,
+        part: Option<String>,
+        panel: Option<&PanelTables>,
+    ) -> DrawCard {
+        build_draw_card(
+            "rail",
+            parts,
+            part,
+            None,
+            self.start,
+            self.cursor,
+            &self.measure,
+            false,
+            panel,
+        )
+    }
+
     /// The point the pointer at `at` stands for: snapped, and constrained after the first point.
-    fn point(&self, at: (i64, i64), mods: Mods, cx: &ToolCx<'_>, panel: &PanelTables) -> (i128, i128) {
+    fn point(
+        &self,
+        at: (i64, i64),
+        mods: Mods,
+        cx: &ToolCx<'_>,
+        panel: &PanelTables,
+    ) -> ((i128, i128), Option<SnapSource>) {
         let raw = surface_of_sheet(cx, panel, at);
-        let p = snap_point(
+        let (p, src) = snap_point_with_source(
             raw,
             &snap_lines(panel, None),
             reach_at(cx, panel, at),
@@ -212,8 +774,8 @@ impl RailDrawTool {
             mods.shift,
         );
         match self.start {
-            Some(s) => dominant(s, p),
-            None => p,
+            Some(s) => (dominant(s, p), src),
+            None => (p, src),
         }
     }
 
@@ -226,20 +788,41 @@ impl RailDrawTool {
             at: b,
             kind: super::MarkerKind::Grid,
         }];
-        if let Some(s) = self.start {
+        let line_pair = if let Some(s) = self.start {
+            Some((s, c))
+        } else {
+            self.measure
+                .valid_length()
+                .map(|len| (c, end_along_dir(panel, c, self.measure.direction, len)))
+        };
+        if let Some((s, end)) = line_pair {
             let a = sheet_of_surface(cx, panel, s);
+            let b_end = sheet_of_surface(cx, panel, end);
+            items.extend(extension_guides(cx, panel, s, end));
             items.push(OverlayItem::Line {
                 a,
-                b,
+                b: b_end,
                 style: Style::solid(Token::Ghost),
             });
-            let length = (c.0 - s.0).abs() + (c.1 - s.1).abs();
+            let length = (end.0 - s.0).abs() + (end.1 - s.1).abs();
+            let end_m = panel.measured(end);
+            let comma = panel.decimal_comma;
             items.push(OverlayItem::Label {
-                at: midpoint(a, b),
+                at: midpoint(a, b_end),
                 text: strings::format(
-                    key!("draw-length"),
-                    &[&ew_api::output::mm_words(length, panel.decimal_comma)],
+                    key!("draw-hud-rail-drawing"),
+                    &[
+                        &ew_api::output::mm_words(length, comma),
+                        &ew_api::output::mm_words(end_m.0, comma),
+                        &ew_api::output::mm_words(end_m.1, comma),
+                    ],
                 ),
+                anchor: Anchor::Beside,
+            });
+        } else {
+            items.push(OverlayItem::Label {
+                at: b,
+                text: hud_xy_text(panel, c, self.snap),
                 anchor: Anchor::Beside,
             });
         }
@@ -251,38 +834,31 @@ impl RailDrawTool {
         let Some(panel) = cx.page.panel.as_deref() else {
             return ToolOutput::None;
         };
-        self.cursor = Some(self.point(at, mods, cx, panel));
+        self.measure.clear_typed();
+        let (p, src) = self.point(at, mods, cx, panel);
+        self.cursor = Some(p);
+        self.snap = src;
         ToolOutput::Transient(self.overlay(cx, panel))
     }
 
-    fn click(&mut self, at: (i64, i64), mods: Mods, cx: &ToolCx<'_>) -> ToolOutput {
-        let Some(panel) = cx.page.panel.as_deref() else {
-            return ToolOutput::Refused(key!("reason-no-panel-page"));
-        };
+    fn commit_segment(&self, panel: &PanelTables, start: (i128, i128), end: (i128, i128)) -> ToolOutput {
         let Some(part) = self.part.clone() else {
             return ToolOutput::Refused(key!("reason-no-rail-part"));
         };
         let Some(profile) = part.profile.clone() else {
             return ToolOutput::Refused(key!("reason-rail-no-profile"));
         };
-        self.last = Some((at, mods));
-        let p = self.point(at, mods, cx, panel);
-        self.cursor = Some(p);
-        let Some(start) = self.start else {
-            self.start = Some(p);
-            return ToolOutput::Transient(self.overlay(cx, panel));
-        };
-        if p == start {
-            return ToolOutput::Transient(self.overlay(cx, panel));
+        if end == start {
+            return ToolOutput::Refused(key!("draw-measure-positive"));
         }
-        if !drawable(&[start, p]) {
+        if !drawable(&[start, end]) {
             return ToolOutput::Refused(key!("reason-point-outside-drawing"));
         }
         let mut params = json!({
             "surface": panel.surface.to_string(),
             "kind": "rail",
             "part": part.part.to_string(),
-            "path": [point_json(start), point_json(p)],
+            "path": [point_json(start), point_json(end)],
             "params": {"rail": {"profile": profile}},
         });
         if !part.copies.is_empty() {
@@ -292,6 +868,74 @@ impl RailDrawTool {
             name: "layout.carrier.add".into(),
             params,
         }))
+    }
+
+    /// Applies typed coordinates or length from `layout.draw_measure`.
+    pub(crate) fn apply_measure(
+        &mut self,
+        field: &str,
+        text: &str,
+        commit: bool,
+        cx: &ToolCx<'_>,
+        panel: &PanelTables,
+    ) -> ToolOutput {
+        if let Some(start) = self.start {
+            if let Some(end) = apply_drawing_measure(
+                &mut self.measure,
+                start,
+                &mut self.cursor,
+                &mut self.snap,
+                panel,
+                field,
+                text,
+                commit,
+            ) {
+                return self.commit_segment(panel, start, end);
+            }
+            return ToolOutput::Transient(self.overlay(cx, panel));
+        }
+        match apply_armed_measure(
+            &mut self.measure,
+            &mut self.cursor,
+            &mut self.snap,
+            panel,
+            field,
+            text,
+            commit,
+        ) {
+            ArmedMeasureResult::Preview => ToolOutput::Transient(self.overlay(cx, panel)),
+            ArmedMeasureResult::Anchor(x, y) => {
+                self.start = Some((x, y));
+                self.cursor = Some((x, y));
+                ToolOutput::Transient(self.overlay(cx, panel))
+            }
+            ArmedMeasureResult::OneShot(start, end) => self.commit_segment(panel, start, end),
+        }
+    }
+
+    fn click(&mut self, at: (i64, i64), mods: Mods, cx: &ToolCx<'_>) -> ToolOutput {
+        let Some(panel) = cx.page.panel.as_deref() else {
+            return ToolOutput::Refused(key!("reason-no-panel-page"));
+        };
+        if self.part.is_none() {
+            return ToolOutput::Refused(key!("reason-no-rail-part"));
+        }
+        if self.part.as_ref().and_then(|p| p.profile.as_ref()).is_none() {
+            return ToolOutput::Refused(key!("reason-rail-no-profile"));
+        }
+        self.last = Some((at, mods));
+        self.measure.clear_typed();
+        let (p, src) = self.point(at, mods, cx, panel);
+        self.cursor = Some(p);
+        self.snap = src;
+        let Some(start) = self.start else {
+            self.start = Some(p);
+            return ToolOutput::Transient(self.overlay(cx, panel));
+        };
+        if p == start {
+            return ToolOutput::Transient(self.overlay(cx, panel));
+        }
+        self.commit_segment(panel, start, p)
     }
 }
 
@@ -315,10 +959,19 @@ impl Tool for RailDrawTool {
             } => self.click(*at, *mods, cx),
             CanvasEvent::Activate => match self.last {
                 Some((at, mods)) => self.click(at, mods, cx),
-                None => ToolOutput::None,
+                None => match (self.start, self.cursor, cx.page.panel.as_deref()) {
+                    (Some(s), Some(c), Some(panel)) if c != s => self.commit_segment(panel, s, c),
+                    (None, Some(c), Some(panel)) => {
+                        self.start = Some(c);
+                        self.measure.clear_typed();
+                        ToolOutput::Transient(self.overlay(cx, panel))
+                    }
+                    _ => ToolOutput::None,
+                },
             },
             CanvasEvent::Back | CanvasEvent::Escape if self.start.is_some() => {
                 self.start = None;
+                self.measure.clear_typed();
                 match cx.page.panel.as_deref() {
                     Some(panel) if matches!(ev, CanvasEvent::Back) => {
                         ToolOutput::Transient(self.overlay(cx, panel))
@@ -357,7 +1010,12 @@ impl Tool for RailDrawTool {
     fn on_commit(&mut self, done: bool) {
         if done {
             self.start = None;
+            self.measure.clear_typed();
         }
+    }
+
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
     }
 
     fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
@@ -367,7 +1025,7 @@ impl Tool for RailDrawTool {
 
 #[cfg(test)]
 mod tests {
-    use super::{dominant, snap_one};
+    use super::{SnapSource, dominant, snap_one_detail};
 
     const MM: i128 = 1_000_000;
 
@@ -375,16 +1033,23 @@ mod tests {
     /// reach, and at equal distance the line.
     #[test]
     fn a_line_in_reach_beats_the_grid_and_ties_go_to_the_line() {
-        let lines = [(879 * MM, 0u8)];
-        assert_eq!(snap_one(879 * MM + 400_000, &lines, 2 * MM, 5 * MM), 879 * MM);
+        let lines = [(879 * MM, 0u8, SnapSource::PlateEdge)];
         assert_eq!(
-            snap_one(877 * MM, &lines, MM, 5 * MM),
+            snap_one_detail(879 * MM + 400_000, &lines, 2 * MM, 5 * MM).0,
+            879 * MM
+        );
+        assert_eq!(
+            snap_one_detail(877 * MM, &lines, MM, 5 * MM).0,
             875 * MM,
             "out of reach: the grid"
         );
-        let tie = [(880 * MM, 0u8)];
-        assert_eq!(snap_one(881 * MM, &tie, 2 * MM, 5 * MM), 880 * MM);
-        assert_eq!(snap_one(882 * MM, &[], 2 * MM, MM), 882 * MM, "the 1 mm grid");
+        let tie = [(880 * MM, 0u8, SnapSource::PlateEdge)];
+        assert_eq!(snap_one_detail(881 * MM, &tie, 2 * MM, 5 * MM).0, 880 * MM);
+        assert_eq!(
+            snap_one_detail(882 * MM, &[], 2 * MM, MM).0,
+            882 * MM,
+            "the 1 mm grid"
+        );
     }
 
     #[test]
