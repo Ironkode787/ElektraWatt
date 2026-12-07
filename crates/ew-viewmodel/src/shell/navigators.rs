@@ -1274,7 +1274,7 @@ impl ShellModel {
         }
     }
 
-    fn marks(&self, kind: NavKind) -> BTreeSet<String> {
+    pub(super) fn marks(&self, kind: NavKind) -> BTreeSet<String> {
         match kind {
             NavKind::Pages if self.pages_table.is_none() => self.navigator.marked.clone(),
             k => self.generic(k).map(|n| n.marked.clone()).unwrap_or_default(),

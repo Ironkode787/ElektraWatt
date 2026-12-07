@@ -211,6 +211,55 @@ fn marked_pages_of_one_block_delete_it_once_and_a_mixed_marking_is_one_step() {
     assert_eq!(blocks(&s), had);
 }
 
+/// The menu of a row of a marking of several rows names what the marking deletes, by how many pages and report blocks
+/// go, and offers Copy pages… only while every marked row is a page record; with a divider page marked, Delete is greyed
+/// with its reason. The block's name stands only where the row is the whole marking.
+#[test]
+fn the_menu_of_a_marked_row_says_what_the_marking_deletes() {
+    let tmp = Tmp::new("report-place-marking-menu");
+    let mut s = sample_with_a_place(&tmp);
+    // The marking of the rows of `folios`, and the Delete and Copy pages… of the menu of the row of `at`.
+    let menu_of_marking = |s: &mut ShellModel, folios: &[&str], at: &str| {
+        done(s, "navigator.select", json!({"kind": "pages", "keys": []}));
+        for folio in folios {
+            let key = key_of(s, folio);
+            done(s, "pages.row", json!({ "key": key }));
+            done(s, "navigator.mark", json!({"kind": "pages"}));
+        }
+        let key = key_of(s, at);
+        let row = s
+            .shown_rows(NavKind::Pages)
+            .into_iter()
+            .find(|r| r.key == key)
+            .expect("the row on show");
+        let menu = pages_tree_menu(s, &row);
+        let delete = menu
+            .iter()
+            .find(|i| i.id == "navigator.delete")
+            .cloned()
+            .expect("Delete");
+        (delete, menu.iter().any(|i| i.id == "pages.copy"))
+    };
+    let (delete, copy) = menu_of_marking(&mut s, &["103", "960"], "960");
+    assert_eq!(
+        (delete.label.as_str(), delete.enabled, copy),
+        ("Delete 1 page and 1 report block", true, false)
+    );
+    let (delete, _) = menu_of_marking(&mut s, &["901", "960"], "901");
+    assert_eq!(delete.label, "Delete 2 report blocks");
+    let (delete, copy) = menu_of_marking(&mut s, &["102", "103"], "103");
+    assert_eq!((delete.label.as_str(), copy), ("Delete 2 pages", true));
+    let (delete, _) = menu_of_marking(&mut s, &["100", "960"], "960");
+    assert!(!delete.enabled, "a marked divider page greys Delete");
+    assert_eq!(
+        delete.reason.as_deref(),
+        Some("A divider page goes with its section: switch off Divider in the section's Properties")
+    );
+    // The place alone marked: its own name.
+    let (delete, _) = menu_of_marking(&mut s, &["960"], "960");
+    assert_eq!(delete.label, "Delete report block “Safety I/O list” (960)");
+}
+
 /// A block's place is a page of its list at the window: its title block prints its folio and title, and the function
 /// and location a printed list page of its section prints; List columns… and Rows of your own… open their forms on it,
 /// and Export list… writes the empty list: its headings and no row.

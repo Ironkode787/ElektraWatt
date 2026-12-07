@@ -49,7 +49,9 @@ nowhere. **A generated row stands for its block:** its menu offers Open in a new
 and the revision's fields, none of the page's own), Page properties, New page… and Delete report block “<name>”
 (<first folio>–<last folio>), which deletes the block on the host card, as the Report blocks row does, one undo
 bringing it back with its pages; several marked pages of one block delete it once, and drawn pages marked with it go in
-the same step. F2 renames the block's stored title, `{n}` included. Copy pages… is offered on drawn pages only; a
+the same step. On a row of a marking of several rows the entry names what the marking deletes ("Delete 1 page and 1
+report block", the block's name only where the row is the whole marking), Copy pages… stands only while every marked
+row is a drawn page, and a marked divider page greys Delete. F2 renames the block's stored title, `{n}` included. Copy pages… is offered on drawn pages only; a
 reorder or a copy with a generated page marked is refused whole ("A report page takes its number from its report
 block: change First folio in the block's properties."). A section's divider page greys Delete: it goes with its
 section (Divider in the section's Properties). **Node keys** are path strings (`s:<n>`, `s:front`, `f:<text>`,
