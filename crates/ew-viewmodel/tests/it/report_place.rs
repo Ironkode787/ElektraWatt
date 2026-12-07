@@ -401,6 +401,19 @@ fn a_page_the_program_makes_is_refused_by_what_it_is() {
     }
 }
 
+/// Report block… and the lists of the Output tab see a list without rows by its place: the form says the kind is a list
+/// of the set already, at the place's folio.
+#[test]
+fn the_report_form_sees_a_list_without_rows_by_its_place() {
+    let tmp = Tmp::new("report-place-had");
+    let mut s = sample_with_a_place(&tmp);
+    done(&mut s, "report_block.new", json!({}));
+    s.set_form_field("kind", "safety_io_list");
+    let form = common::form(&s);
+    let note = s.form_note(&form, "kind").unwrap_or_default();
+    assert!(note.contains("960"), "{note}");
+}
+
 /// F2 on a generated page renames its report block: the editor opens with the stored title, `{n}` included, and the
 /// typed title keeps it.
 #[test]

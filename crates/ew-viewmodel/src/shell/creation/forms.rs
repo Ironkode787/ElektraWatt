@@ -973,8 +973,8 @@ impl ShellModel {
         list_form_of(&self.project.as_ref()?.session)
     }
 
-    /// The first pages of the lists of report kind `kind` that print on pages of their own, each its folio and its
-    /// page, in page order.
+    /// The first pages of the lists of report kind `kind` that stand on pages of their own, as the Pages list shows
+    /// them (a list without rows by its place), each its folio and its page, in page order.
     pub(in crate::shell) fn list_pages_of(&self, kind: &str) -> Vec<(String, ew_api::output::Uuid)> {
         let Some(project) = &self.project else {
             return Vec::new();
@@ -986,12 +986,8 @@ impl ShellModel {
             .iter()
             .filter(|(_, b)| b.embedded.is_none() && ew_api::output::block_kind(b) == kind)
             .filter_map(|(id, _)| {
-                let first = ew_api::output::report_folios(&q, &id.to_string())
-                    .ok()?
-                    .into_iter()
-                    .next()?;
-                let at = rows.iter().position(|r| r.folio == first)?;
-                Some((at, first, rows[at].id))
+                let at = rows.iter().position(|r| r.block == Some(id.as_uuid()))?;
+                Some((at, rows[at].folio.clone(), rows[at].id))
             })
             .collect();
         out.sort();
