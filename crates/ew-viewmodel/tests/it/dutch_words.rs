@@ -263,6 +263,32 @@ fn a_new_strip_without_a_terminal_reads_in_words() {
     shell.shutdown();
 }
 
+/// A new structure node is named in its toast as a person reads it, in the language on show: its aspect's word and its
+/// designation with the aspect's sign, never the aspect's stored name.
+#[test]
+fn a_new_structure_node_is_named_by_its_aspect_word_and_sign() {
+    let tmp = Tmp::new("structure-toast-words");
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    crate::common::make_project(&mut shell, &tmp.0.join("new.ew"), &[]);
+    let toast = |shell: &ShellModel| shell.toast().map(|t| t.text.clone()).unwrap_or_default();
+    done(
+        &mut shell,
+        "structure.new",
+        json!({"kind": "location", "designation": "CAB2"}),
+    );
+    assert_eq!(toast(&shell), "Created location +CAB2.");
+    assert!(strings::set_locale("nl"));
+    done(
+        &mut shell,
+        "structure.new",
+        json!({"kind": "functional_assignment", "designation": "P1"}),
+    );
+    let dutch = toast(&shell);
+    assert!(strings::set_locale("en"));
+    assert_eq!(dutch, "==P1 gemaakt (functietoewijzing).");
+    shell.shutdown();
+}
+
 /// Dutch puts the action's name mid-sentence through the Fluent function `IN_SENTENCE`;
 /// en-GB keeps the title as it is.
 #[test]

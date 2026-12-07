@@ -298,7 +298,7 @@ fn ip_external_takes_the_printed_location_and_lists_the_labels_when_nothing_matc
         "structure.new",
         json!({"kind": "location", "designation": "+J-E-206"}),
     );
-    assert_eq!(toast(&s), "Created the location node J-E-206.");
+    assert_eq!(toast(&s), "Created location +J-E-206.");
     for c in ["L", "N", "PE"] {
         done(
             &mut s,

@@ -108,9 +108,10 @@ pub(super) fn strip_sign(aspect: &str, text: &str) -> Result<String, String> {
     let code = match SIGNS.iter().find(|e| text.starts_with(e.0)) {
         Some(&(sign, of)) if of == aspect => &text[sign.len()..],
         Some(&(sign, of)) => {
+            let word = |aspect: &str| strings::format(key!("structure-aspect"), &[aspect]);
             return Err(strings::format(
                 key!("error-wrong-sign"),
-                &[text, sign, &of.replace('_', " "), &aspect.replace('_', " ")],
+                &[text, sign, &word(of), &word(aspect)],
             ));
         }
         None => text,

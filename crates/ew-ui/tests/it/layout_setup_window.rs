@@ -180,7 +180,7 @@ fn a_panel_layout_page_from_new_page_to_an_enabled_rail() {
         "the enclosure's toast"
     );
     assert!(
-        h.query_all_by_label_contains("Created the location node")
+        h.query_all_by_label_contains("Created location +")
             .next()
             .is_none(),
         "the location node's toast is replaced"
@@ -235,7 +235,7 @@ fn enclosure_toasts_the_new_enclosure_and_its_undo_takes_it_back() {
         .expect("the enclosure's toast");
     assert!(toast.ends_with(" at +K1."), "{toast}");
     assert!(
-        h.query_all_by_label_contains("Created the location node")
+        h.query_all_by_label_contains("Created location +")
             .next()
             .is_none(),
         "the location node's toast is replaced"

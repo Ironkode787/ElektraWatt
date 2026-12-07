@@ -185,7 +185,7 @@ toast-export-pdf = Exported { $p0 }: { $p1 }, { $p2 } KiB, in { $p3 }.
 
 # P-2: a second export of the same file in this session says so, so the toast visibly changes.
 toast-export-pdf-again = Exported { $p0 } again: { $p1 }, { $p2 } KiB, in { $p3 }.
-toast-structure-new = Created the { $p0 } node { $p1 }.
+toast-structure-new = Created { $p0 } { $p1 }.
 toast-structure-merged = Merged { $p0 } into { $p1 }.
 toast-external-ref-new = Created the external reference { $p0 }; the Interruption point tool links an external point to it by this label.
 toast-ip-deleted-wire = Deleted the interruption point { $p0 } and the wire connected to it.

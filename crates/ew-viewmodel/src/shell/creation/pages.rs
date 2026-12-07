@@ -4,7 +4,7 @@
 //! The creation actions of pages, sections and structure nodes: New page, New section, Edit section and New structure node.
 
 use super::{
-    PAGE_GRIDS, PAGE_NEW, PAGE_TYPES, SECTION_EDIT, SECTION_NEW, STRUCTURE_KINDS, STRUCTURE_NEW,
+    PAGE_GRIDS, PAGE_NEW, PAGE_TYPES, SECTION_EDIT, SECTION_NEW, SIGNS, STRUCTURE_KINDS, STRUCTURE_NEW,
     page_grid_value, page_grid_word, parse_folio, section_of, strip_sign,
 };
 use crate::key;
@@ -582,8 +582,16 @@ impl ShellModel {
         }
         let out = self.host_create("structure.create_node", params);
         if out == Outcome::Done {
+            // The node as a person reads it: its aspect's word and its designation with the aspect's sign.
+            let sign = SIGNS.iter().find(|(_, of)| *of == kind).map_or("", |(s, _)| *s);
             self.notify(
-                strings::format(key!("toast-structure-new"), &[&kind, &designation]),
+                strings::format(
+                    key!("toast-structure-new"),
+                    &[
+                        strings::format(key!("structure-aspect"), &[&kind]).as_str(),
+                        &format!("{sign}{designation}"),
+                    ],
+                ),
                 true,
             );
         }

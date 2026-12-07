@@ -226,7 +226,7 @@ impl ShellModel {
         let mut rows = Vec::new();
         // Where copies keep a node their new section does not give, the node named by its aspect's own word.
         for k in &plan.kept {
-            let aspect = strings::format(key!("page-copy-aspect"), &[k.aspect.as_str()]);
+            let aspect = strings::format(key!("structure-aspect"), &[k.aspect.as_str()]);
             rows.push(match &k.given {
                 Some(given) => strings::format_counted(
                     crate::count_key!("page-copy-kept"),

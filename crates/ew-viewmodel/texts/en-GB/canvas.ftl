@@ -464,14 +464,15 @@ page-copy-texts-left = Texts left as they are, because copied devices shared the
 page-copy-titles = Page titles that change: { $p0 }
 page-copy-bus = Bus devices whose copies need a bus line and an address of their own: { $p0 }
 page-copy-title-renamed = { $p0 } → { $p1 }
-# The word of a structure aspect in a sentence of the copy's card ("as the location to replace").
-page-copy-aspect = { $p0 ->
+# The word of a structure aspect in a sentence ("Created location +K1", "as the location to replace").
+structure-aspect = { $p0 ->
         [function] function
         [location] location
         [functional_assignment] functional assignment
         [installation_site] installation site
         [document_kind] document kind
         [type] type
+        [user_defined] user-defined node
        *[other] node
     }
 page-copy-kept = { $p0 ->

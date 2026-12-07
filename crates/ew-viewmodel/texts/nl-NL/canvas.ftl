@@ -429,14 +429,15 @@ page-copy-texts-left = Teksten die blijven zoals ze zijn, omdat gekopieerde appa
 page-copy-titles = Paginatitels die wijzigen: { $p0 }
 page-copy-bus = Busapparaten waarvan de kopieën een eigen buslijn en adres nodig hebben: { $p0 }
 page-copy-title-renamed = { $p0 } → { $p1 }
-# The word of a structure aspect in a sentence of the copy's card ("as the location to replace").
-page-copy-aspect = { $p0 ->
+# The word of a structure aspect in a sentence ("Created location +K1", "as the location to replace").
+structure-aspect = { $p0 ->
         [function] functie
         [location] locatie
         [functional_assignment] functietoewijzing
         [installation_site] installatieplaats
         [document_kind] documentsoort
         [type] type
+        [user_defined] eigen knooppunt
        *[other] knooppunt
     }
 page-copy-kept = { $p0 ->
