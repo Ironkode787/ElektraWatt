@@ -30,7 +30,7 @@ cargo xtask rules                               # the repository rules alone, in
   change (a command usually shows in `ew-api` and `ew-viewmodel`). Without `-p` it takes the whole workspace,
   about seven minutes: do that before a release, not for every change. While you work on a few tests,
   `cargo xtask check -p <crate> -- <filter>` narrows the tests to nextest's filter (a name substring, or
-  `-E '<expression>'`) and leaves the doctests out; format, lint and rules still run in full, and the summary says
+  an expression such as `'test(wizard) and not test(/snapshots::/)'`) and leaves the doctests out; format, lint and rules still run in full, and the summary says
   the tests were narrowed. The last check of a change runs without a filter.
 
   What a change needs beyond its crates' tests follows from the paths it touches (those of the commits no remote

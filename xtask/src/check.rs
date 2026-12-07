@@ -32,8 +32,9 @@
 //! `check` came back in the next plain build (tried on `ew-drafting`: 11 to 21 s saved in `check`, 5 to 13 s more in
 //! the `cargo build -p ew` after it, and every workspace crate's artefacts on disk twice).
 //!
-//! What follows `--` narrows the tests: it is handed to `cargo nextest run` as its filters (name substrings, or
-//! `-E <expression>`), the doctests do not run, and the summary says so. Format, clippy and the rules run in full.
+//! What follows `--` narrows the tests: it is handed to `cargo nextest run` as its filters (name substrings, or a
+//! filterset expression, which goes with `-E` whether or not it is written), the doctests do not run, and the summary
+//! says so. Format, clippy and the rules run in full.
 
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -90,6 +91,23 @@ fn parse(args: &[String]) -> Result<Args> {
     Ok(out)
 }
 
+/// The arguments `cargo nextest run` takes for the filter after `--`. An argument that reads as a filterset
+/// expression (it holds a predicate such as `test(…)`, and no test name holds a parenthesis) goes with `-E`: nextest
+/// reads a bare argument as a name substring, so `not test(…)` alone selected no test at all. Name substrings,
+/// nextest's own options and an expression already after `-E` pass as they are.
+fn nextest_filter(filter: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut takes_value = false;
+    for arg in filter {
+        if !takes_value && !arg.starts_with('-') && arg.contains('(') {
+            out.push("-E".to_owned());
+        }
+        takes_value = matches!(arg.as_str(), "-E" | "--filterset" | "--filter-expr");
+        out.push(arg.clone());
+    }
+    out
+}
+
 /// `check`.
 pub(crate) fn run(args: &[String], root: &Path) -> Result<bool> {
     let args = parse(args)?;
@@ -121,7 +139,11 @@ pub(crate) fn run(args: &[String], root: &Path) -> Result<bool> {
 
     if args.test {
         println!("==> tests");
-        let tests_scope: Vec<String> = scope.iter().chain(&args.filter).cloned().collect();
+        let tests_scope: Vec<String> = scope
+            .iter()
+            .cloned()
+            .chain(nextest_filter(&args.filter))
+            .collect();
         summary.push((
             "tests",
             cargo(root, &["nextest", "run", "--all-features"], &tests_scope)?,
@@ -565,7 +587,7 @@ fn skipped_modules(parent: &str, text: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse, skipped_modules};
+    use super::{nextest_filter, parse, skipped_modules};
 
     #[test]
     fn modules_under_rustfmt_skip_are_found() {
@@ -603,5 +625,19 @@ mod tests {
         assert_eq!(parsed.filter, ["-E", "test(=a) | test(b)", "-p"]);
         assert!(parse(&args(&["-p", "ew", "--"])).is_err());
         assert!(parse(&args(&["--no-test", "--", "a"])).is_err());
+    }
+
+    /// An expression after `--` reaches nextest as an expression; a name substring and an `-E` given stay as they are.
+    #[test]
+    fn an_expression_after_the_separator_is_handed_with_e() {
+        let args = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        let expression = "not test(/snapshots::|overlays::/)";
+        assert_eq!(nextest_filter(&args(&[expression])), ["-E", expression]);
+        assert_eq!(nextest_filter(&args(&["-E", expression])), ["-E", expression]);
+        assert_eq!(nextest_filter(&args(&["wizard"])), ["wizard"]);
+        assert_eq!(
+            nextest_filter(&args(&["--no-fail-fast", "test(a)", "b"])),
+            ["--no-fail-fast", "-E", "test(a)", "b"]
+        );
     }
 }
