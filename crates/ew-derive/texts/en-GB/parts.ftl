@@ -431,6 +431,17 @@ part-field-tech-voltage = Voltage
 part-field-tech-voltage-in = voltage
 part-field-tech-colour = Colour
 part-field-tech-colour-in = colour
+# The technical values the program knows that no field of the sheet declares, by their key (`part-tech-<key>`, `_` as
+# `-`); a key of one's own reads as it was written.
+part-tech-characteristic = Characteristic
+part-tech-channel-current = Channel current
+part-tech-coil-voltage = Coil voltage
+part-tech-input-voltage = Input voltage
+part-tech-output-current = Output current
+part-tech-output-voltage = Output voltage
+part-tech-rated-power = Rated power
+part-tech-rated-voltage = Rated voltage
+part-tech-setpoint = Setpoint
 
 ## Goes with it
 

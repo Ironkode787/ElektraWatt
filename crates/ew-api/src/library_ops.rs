@@ -1397,7 +1397,7 @@ impl Session {
         fields: &[FieldChange],
         reasons: &[ew_l10n::Text],
     ) -> Vec<ew_l10n::Text> {
-        use ew_derive::part_fields::{field, word, word_in};
+        use ew_derive::part_fields::{word, word_in};
         let (mut before, mut after) = (item_json(held), item_json(lib));
         let mut out = Vec::new();
         let mut said: Vec<String> = Vec::new();
@@ -1521,8 +1521,7 @@ impl Session {
                 for key in a.keys().chain(b.keys()).collect::<BTreeSet<_>>() {
                     let (x, y) = (a.get(key), b.get(key));
                     if x != y {
-                        let named = field(&format!("tech_data.{key}"))
-                            .map_or_else(|| ew_l10n::Text::bare(key.clone()), |f| word(f.word));
+                        let named = ew_derive::part_fields::tech_word(key);
                         let words = |t: Option<&String>| {
                             t.filter(|t| !t.is_empty()).map_or_else(
                                 || text!("library-diff-value-none"),

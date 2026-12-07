@@ -9,7 +9,6 @@ use std::collections::BTreeSet;
 use crate::common::{Tmp, done};
 use ew_viewmodel::properties::{LabelPath as _, PropRow, SheetSection, row_label};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::part_dialog::declared_word;
 use ew_viewmodel::strings;
 use serde_json::json;
 
@@ -20,13 +19,13 @@ struct Rows {
     unworded: BTreeSet<String>,
 }
 
-/// Whether the label of `row` is a text of the program, not its path made into words: a technical value's by its
-/// declared word or a text of its key, a strip's accessory by the accessory's word, a row that names itself (a pin, a
-/// solenoid, a person, a field of one's own) by its own words, any other by the text `field_label` reads.
+/// Whether the label of `row` is a text of the program, not its path made into words: a technical value's by its name
+/// (never the stored key, which only a key of one's own reads as), a strip's accessory by the accessory's word, a row
+/// that names itself (a pin, a solenoid, a person, a field of one's own) by its own words, any other by the text
+/// `field_label` reads.
 fn worded(section: &SheetSection, row: &PropRow) -> bool {
     if let Some(key) = row.key.strip_prefix("device/derived.tech.") {
-        let path = format!("tech_data.{key}");
-        return declared_word(&path).is_some() || strings::field_label_key("part", &path).is_some();
+        return row_label(section, row) != key;
     }
     let path = row.path_for_label();
     path.starts_with("derived.accessory.")

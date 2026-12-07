@@ -403,12 +403,14 @@ as a field under Technical data.
 | Key | Word | Parts that have it | Read by |
 |---|---|---|---|
 | `rated_current` (A) | Rated current | a protective device, a switch, a contactor | the cross-section proposed for the wires a protective device protects, by the project's current table ([08](08-connections-terminals-cables.md) §4.2); the symbol's technical text |
-| `characteristic` | Trip characteristic | a circuit breaker | the symbol's technical text, composed with the rated current ("C10") |
+| `characteristic` | Characteristic | a circuit breaker | the symbol's technical text, composed with the rated current ("C10") |
 | `i_load` (A), `power` (W), `voltage` (V) | Load current, Power, Supply voltage | a device fed by a PLC supply | the load count of a supply ([10](10-plc-and-bus.md)) |
-| `coil_voltage`, `rated_voltage`, `output_voltage`, `output_current`, `input_voltage`, `rated_power`, `channel_current`, `setpoint` | by their names | the kinds they belong to | the symbol's technical text |
+| `coil_voltage`, `rated_voltage`, `output_voltage`, `output_current`, `input_voltage`, `rated_power`, `channel_current`, `setpoint` | their words in the text files (`part-tech-<key>`: Rated voltage, Nominale spanning) | the kinds they belong to | the symbol's technical text |
 | `colour` | Colour | a terminal, a lamp; a variant | the assembly list; a variant's own colour |
 
-Any other value is a free row of a name and a value; it prints at the symbol like the others. A device's Properties
+Any other value is a free row of a name and a value; it prints at the symbol like the others. Every view names a
+technical value by one rule (`ew_derive::part_fields::tech_word`): a declared field's word, else the word of a key the
+program knows, else the name as the person wrote it; a stored key is never shown in its place. A device's Properties
 show its technical data as Parts shows a part's, one row per value with its word and unit (`device/derived.tech.<key>`):
 the values its part's kind declares, set or not, then every other its part or it holds; the part's value until the
 device has its own. A text typed there is the device's own, read by the rule of Parts (a number with its unit, else a

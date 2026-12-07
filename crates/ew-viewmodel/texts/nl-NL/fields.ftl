@@ -1381,14 +1381,6 @@ choice-part-mech-mount-kind-door-cutout = In een deuruitsparing
 choice-part-mech-mount-kind-none = Niet gemonteerd
 field-part-mech-holes-item-hole-kind = Soort
 field-part-mech-holes-item-hole-size = Grootte
-# A part's technical values of the starter parts, by their key (a key of one's own reads as its words).
-field-part-tech-data-characteristic = Karakteristiek
-field-part-tech-data-coil-voltage = Spoelspanning
-field-part-tech-data-input-voltage = Ingangsspanning
-field-part-tech-data-output-current = Uitgangsstroom
-field-part-tech-data-output-voltage = Uitgangsspanning
-field-part-tech-data-rated-power = Nominaal vermogen
-field-part-tech-data-rated-voltage = Nominale spanning
 choice-part-mech-holes-item-hole-kind-round = Gat
 choice-part-mech-holes-item-hole-kind-fixing = Bevestiging
 choice-part-mech-holes-item-hole-kind-cutout = Ronde uitsparing

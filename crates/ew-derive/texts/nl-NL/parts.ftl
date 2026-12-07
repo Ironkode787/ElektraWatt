@@ -429,6 +429,15 @@ part-field-tech-voltage = Spanning
 part-field-tech-voltage-in = spanning
 part-field-tech-colour = Kleur
 part-field-tech-colour-in = kleur
+part-tech-characteristic = Karakteristiek
+part-tech-channel-current = Kanaalstroom
+part-tech-coil-voltage = Spoelspanning
+part-tech-input-voltage = Ingangsspanning
+part-tech-output-current = Uitgangsstroom
+part-tech-output-voltage = Uitgangsspanning
+part-tech-rated-power = Nominaal vermogen
+part-tech-rated-voltage = Nominale spanning
+part-tech-setpoint = Instelwaarde
 
 ## Hoort erbij
 

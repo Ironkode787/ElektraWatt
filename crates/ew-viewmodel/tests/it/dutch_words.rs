@@ -1515,3 +1515,44 @@ fn every_phrase_of_a_properties_chip_reads_in_dutch() {
     done(&mut shell, "view.language", json!({ "value": "en" }));
     shell.shutdown();
 }
+
+/// A technical value reads by its name in the window's language wherever the window shows it, by one rule: every key of
+/// the starter content's parts in both languages, never as stored (the sheet of Parts and a device's properties, and a
+/// part's card); a key of one's own as it was written.
+#[test]
+fn a_technical_value_reads_by_its_name_in_both_languages() {
+    let starter = ew_api::Session::new_project(
+        ew_api::ProjectTemplate::Builtin,
+        ew_api::NewProjectKind::Schematic,
+        ew_api::SessionOptions::default(),
+    )
+    .expect("a project with the starter content");
+    let (copy, mcb) = starter
+        .library_parts()
+        .into_iter()
+        .map(|c| (c.id.as_uuid(), c))
+        .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-MCB-1")
+        .expect("the starter breaker");
+    let keys: BTreeSet<String> = starter
+        .library_parts()
+        .iter()
+        .flat_map(|c| c.item.tech_data.iter().map(|t| t.key.as_str().to_owned()))
+        .collect();
+    let card = starter.part_card(copy).expect("its card");
+    for (locale, current, characteristic) in [
+        ("en", "Rated current", "Characteristic"),
+        ("nl", "Nominale stroom", "Karakteristiek"),
+    ] {
+        strings::set_locale(locale);
+        for k in &keys {
+            let named = ew_viewmodel::shell::part_dialog::field_label(&format!("tech:{k}"));
+            assert!(named != *k && !named.contains('_'), "{locale}: {k} reads {named}");
+        }
+        assert_eq!(ew_viewmodel::shell::part_dialog::field_label("tech:max_temp"), "max_temp");
+        let rows = ew_viewmodel::part_card::card_words(&card).rows;
+        for word in [current, characteristic] {
+            assert!(rows.iter().any(|(l, _)| l == word), "{locale}: {word} in {rows:?} of {mcb:?}");
+        }
+    }
+    strings::set_locale("en");
+}

@@ -499,6 +499,21 @@ pub fn word_in(key: &'static str) -> Text {
     }
 }
 
+/// The name of the technical value `key`, the one rule every view names a technical value by (the sheet of Parts, a
+/// device's properties, a part's card, what a library update changes): a declared field's word (`rated_current` is
+/// "Rated current"), else the word the text files give a key the program knows (`part-tech-<key>`, `_` as `-`:
+/// `rated_voltage` is "Rated voltage", "Nominale spanning"), else the key as the person wrote it.
+pub fn tech_word(key: &str) -> Text {
+    if let Some(f) = field(&format!("tech_data.{key}")) {
+        return word(f.word);
+    }
+    let known = format!("part-tech-{}", key.replace('_', "-"));
+    match crate::KEYS.iter().find(|k| **k == known) {
+        Some(k) => word(k),
+        None => Text::bare(key.to_owned()),
+    }
+}
+
 /// The sentence `says` of a reader, `fields` its argument where its English takes one.
 fn sentence(says: &'static str, fields: TextArg) -> Text {
     let english = crate::text_english(says).unwrap_or("?");

@@ -858,7 +858,12 @@ fn the_update_plan_says_each_changed_member_by_its_declared_word() {
     doc["description"] =
         serde_json::json!({"en": "Feed-through terminal, grey", "nl": "Doorgangsklem, grijs"});
     doc["cp_pattern"][0]["csa_min"] = serde_json::json!("0.5");
-    doc["tech_data"] = serde_json::json!([{"key": "colour", "value": "BU"}]);
+    // A declared value, one the program knows that nothing declares, and one of the maker's own.
+    doc["tech_data"] = serde_json::json!([
+        {"key": "colour", "value": "BU"},
+        {"key": "max_temp", "value": "T85"},
+        {"key": "rated_voltage", "value": {"value": "800", "unit": "V"}}
+    ]);
     doc["meta"]["sources"] = serde_json::json!(["ew.original", "maker"]);
     let doc = LibDocument::from_value(with_hash(doc)).expect("a part document");
     let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
@@ -892,6 +897,10 @@ fn the_update_plan_says_each_changed_member_by_its_declared_word() {
             && nl.iter().any(|l| l.starts_with("Aansluiting 1, neemt vanaf: ")),
         "{nl:#?}"
     );
+    // A technical value by its name in each language, a key of the maker's own as written.
+    assert!(en.iter().any(|l| l.starts_with("Rated voltage: ")), "{en:#?}");
+    assert!(nl.iter().any(|l| l.starts_with("Nominale spanning: ")), "{nl:#?}");
+    assert!(en.iter().any(|l| l.starts_with("max_temp: ")), "{en:#?}");
     for l in &en {
         assert!(
             !l.contains('{') && !l.contains('[') && !l.contains("Cp pattern") && !l.contains("Tech data"),

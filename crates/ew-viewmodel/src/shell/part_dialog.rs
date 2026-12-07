@@ -236,12 +236,12 @@ pub(crate) fn plug_description(draft: &ew_api::PartSheet, plug: BusPart) -> Stri
 }
 
 /// The words of a draft field: a declared field's word (`part_number` is "Part number", `mech.width` "Width", a table's
-/// cell `accessories[0].qty` its column's), a form's member by its form (`bus.1.ports` "Ports"), `tech:<key>` a named
-/// technical value's word, else the key's label as the grid names a field (`characteristic` is "Characteristic").
+/// cell `accessories[0].qty` its column's), a form's member by its form (`bus.1.ports` "Ports"), `tech:<key>` a
+/// technical value's name ([`ew_api::part_fields::tech_word`]: `characteristic` is "Characteristic", a key of one's own
+/// as written).
 pub fn field_label(field: &str) -> String {
     if let Some(key) = field.strip_prefix("tech:") {
-        let path = format!("tech_data.{key}");
-        return declared_word(&path).unwrap_or_else(|| strings::field_label("part", &path));
+        return strings::render(&ew_api::part_fields::tech_word(key));
     }
     if let Some(member) = field.strip_prefix("plc.") {
         return plc_label(member).to_owned();
@@ -259,7 +259,7 @@ pub fn field_label(field: &str) -> String {
 
 /// The word of the declared field `field` (a table's cell by its column: `accessories[0].qty` is
 /// `accessories[].qty`), from the declaration of a part's fields.
-pub fn declared_word(field: &str) -> Option<String> {
+pub(crate) fn declared_word(field: &str) -> Option<String> {
     let mut generic = String::with_capacity(field.len());
     let mut rest = field;
     while let Some((head, tail)) = rest.split_once('[') {

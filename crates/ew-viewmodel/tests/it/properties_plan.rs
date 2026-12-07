@@ -384,8 +384,8 @@ fn a_row_of_a_topic_its_face_lacks_stands_under_more() {
     s.shutdown();
 }
 
-/// A part of one's own with a technical value of a key no starter part has: the device's row of it, named by its key's
-/// words, stands under Technical data, and the closed topic's line shows its value.
+/// A part of one's own with a technical value of a key no starter part has: the device's row of it, named by its key as
+/// it was written, stands under Technical data, and the closed topic's line shows its value.
 #[test]
 fn a_part_of_ones_own_shows_its_new_technical_value() {
     let tmp = Tmp::new("plan-own-tech");
@@ -404,8 +404,8 @@ fn a_part_of_ones_own_shows_its_new_technical_value() {
     let (section, row) = ew_viewmodel::properties::find_row(sheet, "device/derived.tech.trip_class")
         .expect("the new key's row");
     assert_eq!(value_text(row), "Class 7");
-    // A key of one's own reads as its words, as the grid names a field.
-    assert_eq!(ew_viewmodel::properties::row_label(section, row), "Trip class");
+    // A key of one's own reads as it was written.
+    assert_eq!(ew_viewmodel::properties::row_label(section, row), "trip_class");
     assert_eq!(
         ew_viewmodel::properties::place_of(sheet, &row.key),
         Some(ew_viewmodel::properties::Place::Topic(

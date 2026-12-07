@@ -1391,14 +1391,6 @@ choice-part-mech-mount-kind-door-cutout = In a door cut-out
 choice-part-mech-mount-kind-none = Not mounted
 field-part-mech-holes-item-hole-kind = Kind
 field-part-mech-holes-item-hole-size = Size
-# A part's technical values of the starter parts, by their key (a key of one's own reads as its words).
-field-part-tech-data-characteristic = Characteristic
-field-part-tech-data-coil-voltage = Coil voltage
-field-part-tech-data-input-voltage = Input voltage
-field-part-tech-data-output-current = Output current
-field-part-tech-data-output-voltage = Output voltage
-field-part-tech-data-rated-power = Rated power
-field-part-tech-data-rated-voltage = Rated voltage
 choice-part-mech-holes-item-hole-kind-round = Hole
 choice-part-mech-holes-item-hole-kind-fixing = Fixing
 choice-part-mech-holes-item-hole-kind-cutout = Round cut-out

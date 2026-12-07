@@ -60,10 +60,7 @@ pub fn card_words(card: &PartCard) -> CardWords {
         }
     }
     for (k, value) in &card.tech {
-        rows.push((
-            strings::field_label("part", &format!("tech_data.{k}")),
-            value.clone(),
-        ));
+        rows.push((strings::render(&ew_api::part_fields::tech_word(k)), value.clone()));
     }
     let size = card.size.as_ref().map_or_else(String::new, |s| {
         let dims: Vec<String> = [s.width, s.height, s.depth]
