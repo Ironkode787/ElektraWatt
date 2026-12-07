@@ -1298,6 +1298,32 @@ fn the_part_number_stays_whole_and_its_details_link_goes_under_it() {
     assert!(link.top() > number, "under the number: {link:?}, the number at {number}");
 }
 
+/// What the pane says in place of rows (records that share no field) stands at the rows' side inset, not against the
+/// pane's edge.
+#[test]
+fn the_sentence_in_place_of_rows_has_the_side_inset() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    // A channel and a junction share no field.
+    dispatch(
+        &mut h,
+        "select.set",
+        json!({"ids": ["7ee10969-dc73-5e5d-8590-fb7b74e91479", "019b76da-a84c-7000-8000-00000000004c"]}),
+    );
+    settle(&mut h);
+    let pane = h
+        .get_all_by_role(egui::Role::Group)
+        .find(|g| g.accesskit_node().label().as_deref() == Some("Properties"))
+        .expect("the Properties pane")
+        .rect();
+    let sentence = h.get_by_label_contains("No common fields").rect();
+    let inset = ew_ui::theme::current(&h.ctx).space_4;
+    assert!(
+        sentence.left() >= pane.left() + inset - 0.5,
+        "at the side inset: {sentence:?} in {pane:?}"
+    );
+}
+
 /// The texts painted inside the row whose group is named `label`, each with whether it was cut (elided).
 fn texts_in_row(h: &Harness<'_, App>, label: &str) -> Vec<(String, bool)> {
     let rows: Vec<egui::Rect> = h

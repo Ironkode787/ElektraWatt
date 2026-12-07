@@ -243,10 +243,17 @@ impl PropertiesPane {
         if pane.gained_focus() && !ours {
             events.push(Event::Action("ui.focus", json!({"area": "properties"})));
         }
+        // What the pane says in place of rows, at the rows' side inset, wrapped.
+        let sentence = |ui: &mut Ui, text: &str| {
+            let t = crate::theme::current(ui.ctx());
+            egui::Frame::new()
+                .inner_margin(egui::Margin::symmetric(crate::theme::margin_px(t.space_4), 0))
+                .show(ui, |ui| ui.add(egui::Label::new(text).wrap()));
+        };
         ui.scope_builder(egui::UiBuilder::new().accessibility_parent(pane_id), |ui| {
             self.card(ui, shell, events);
             let Some(sheet) = props.sheet() else {
-                ui.label(strings::text(key!("props-empty")));
+                sentence(ui, strings::text(key!("props-empty")));
                 return;
             };
             let face = ew_viewmodel::properties::face_of(sheet);
@@ -262,7 +269,7 @@ impl PropertiesPane {
                     .collect();
             self.header(ui, shell, sheet, face, &links, events);
             if sheet.sections.is_empty() {
-                ui.label(ew_viewmodel::properties::empty_sheet_text(sheet));
+                sentence(ui, &ew_viewmodel::properties::empty_sheet_text(sheet));
                 return;
             }
             let filter = shell.properties_filter().to_owned();
