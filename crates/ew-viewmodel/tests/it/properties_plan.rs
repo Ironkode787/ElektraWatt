@@ -499,6 +499,56 @@ fn the_sets_edited_elsewhere_say_where_and_their_links_answer_the_keyboard() {
     s.shutdown();
 }
 
+/// A closed topic says what it shows: On page a symbol's own cell (-102Q1's contact on 102-D5, though the device's main
+/// location is its coil's 102-E4) and a device's main location where no symbol is picked; Connection points the pins
+/// by the names they print, not their function's kind; a topic whose summary rows are all empty (the sample's Supply)
+/// "not set".
+#[test]
+fn a_closed_topic_says_what_it_shows() {
+    use ew_viewmodel::properties::find_row;
+    let tmp = Tmp::new("plan-summaries");
+    let mut s = tmp.sample_shell("102");
+    let text_of = |s: &ShellModel, key: &str| {
+        let sheet = s.properties().sheet().expect("a sheet");
+        find_row(sheet, key).map(|(_, r)| value_text(r)).unwrap_or_default()
+    };
+    let reps: Vec<String> = s
+        .canvas()
+        .expect("page 102")
+        .page()
+        .tables
+        .reps
+        .iter()
+        .map(|r| r.id.to_string())
+        .collect();
+    let mut elsewhere = 0;
+    for id in reps {
+        done(&mut s, "select.set", json!({ "ids": [id] }));
+        let pos = text_of(&s, "representation/pos");
+        let (cell, _) = pos.split_once(" · ").unwrap_or((&pos, ""));
+        let main = text_of(&s, "device/derived.main_location");
+        if !main.is_empty() && cell != main {
+            elsewhere += 1;
+            assert_eq!(topic_line(&s, "on_page").expect("On page").summary, cell);
+        }
+    }
+    assert!(elsewhere > 0, "a symbol away from its device's main location");
+    done(&mut s, "select.set", json!({"refs": ["tag:-102Q1"]}));
+    assert_eq!(
+        topic_line(&s, "on_page").expect("On page").summary,
+        text_of(&s, "device/derived.main_location")
+    );
+    let points = topic_line(&s, "connection_points").expect("Connection points").summary;
+    assert!(
+        points.contains("A1") && !points.contains("contact"),
+        "the pins by their names: {points}"
+    );
+    assert_eq!(text_of(&s, "device/derived.cp[0]"), points.split(" · ").next().unwrap_or_default());
+    done(&mut s, "props.project", json!({}));
+    assert_eq!(topic_line(&s, "supply").expect("Supply").summary, "not set");
+    s.shutdown();
+}
+
 /// A device's stored structure (the assignment of its own, which its derived Location and Function show as they apply)
 /// waits under More, as the design lists it.
 #[test]

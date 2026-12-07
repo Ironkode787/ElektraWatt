@@ -59,6 +59,8 @@ pub struct Line {
     pub tier: Tier,
     /// Their values are their topic's summary.
     pub summary: bool,
+    /// Only a value's first phrase (before " · ") is in the summary: a symbol's cell, not its coordinates.
+    pub first_phrase: bool,
     /// What an empty Key row says, in `color.text.tertiary`: its act ("Assign part…").
     pub empty: Option<Key<'static>>,
     /// The line holds only while the sheet has no section of this kind (a device's connection points stand under
@@ -73,6 +75,7 @@ impl Line {
             at,
             tier: Tier::Key,
             summary: false,
+            first_phrase: false,
             empty: None,
             unless: None,
         }
@@ -84,6 +87,7 @@ impl Line {
             at,
             tier: Tier::Topic(topic),
             summary: false,
+            first_phrase: false,
             empty: None,
             unless: None,
         }
@@ -104,6 +108,7 @@ impl Line {
             at,
             tier: Tier::More,
             summary: false,
+            first_phrase: false,
             empty: None,
             unless: None,
         }
@@ -121,6 +126,14 @@ impl Line {
     const fn unless(self, kind: &'static str) -> Line {
         Line {
             unless: Some(kind),
+            ..self
+        }
+    }
+
+    /// The summary line with only its values' first phrase in the summary.
+    const fn first_phrase(self) -> Line {
+        Line {
+            first_phrase: true,
             ..self
         }
     }
@@ -300,12 +313,15 @@ pub static DEVICE: Face = Face {
         Line::summary("technical", At::Row("device/derived.tech")),
         // The structure that applies; the stored assignment it comes from waits in More.
         Line::summary("structure", At::Row("device/derived.structure")),
-        Line::summary("on_page", At::Row("representation/page")),
-        Line::topic("on_page", At::Row("representation/pos")),
+        // A symbol's own cell ("102-D5", its coordinates after it in the row); a device in a navigator its main
+        // location.
+        Line::topic("on_page", At::Row("representation/page")),
+        Line::summary("on_page", At::Row("representation/pos")).first_phrase(),
         Line::topic("on_page", At::Row("representation/orient")),
         Line::topic("on_page", At::Row("representation/locked")),
         Line::topic("on_page", At::Row("representation/derived.xref")),
-        Line::summary("on_page", At::Row("device/derived.main_location")),
+        Line::summary("on_page", At::Row("device/derived.main_location")).unless("representation"),
+        Line::topic("on_page", At::Row("device/derived.main_location")),
         Line::summary("signal", At::Category(Category::Signal)),
         Line::summary("potential", At::Only("potential_def/ptype")),
         Line::summary("potential", At::Only("potential_def/voltage")),
@@ -775,6 +791,8 @@ struct Placed<'s> {
     alone: bool,
     /// Its line's values make its topic's summary.
     summary: bool,
+    /// Only its value's first phrase is in the summary.
+    first_phrase: bool,
 }
 
 /// A topic of the face in a sheet, before its rows are known.
@@ -949,22 +967,21 @@ fn place_rows<'s>(sheet: &'s PropertySheet, face: &Face) -> Vec<Placed<'s>> {
                     rank: usize::MAX,
                     alone: false,
                     summary: false,
+                    first_phrase: false,
                 });
                 continue;
             }
-            let (tier, rank, alone, summary) = if face.id == GENERIC.id {
-                (generic_tier(row.category), 0, false, false)
-            } else {
-                let key = generic_key(&row.key);
-                match face
-                    .lines
-                    .iter()
-                    .enumerate()
-                    .find(|(_, l)| names(l, sheet, row, &key))
-                {
-                    Some((i, l)) => (l.tier, i, matches!(l.at, At::Only(_)), l.summary),
-                    None => (Tier::More, usize::MAX, false, false),
-                }
+            let key = generic_key(&row.key);
+            // The generic face has no lines: its rows stand by their category, in sheet order.
+            let line = face
+                .lines
+                .iter()
+                .enumerate()
+                .find(|(_, l)| names(l, sheet, row, &key));
+            let tier = match line {
+                Some((_, l)) => l.tier,
+                None if face.id == GENERIC.id => generic_tier(row.category),
+                None => Tier::More,
             };
             let place = match (tier, &section.port) {
                 (Tier::Key, _) if face.id == GENERIC.id => Place::Key,
@@ -985,9 +1002,10 @@ fn place_rows<'s>(sheet: &'s PropertySheet, face: &Face) -> Vec<Placed<'s>> {
             out.push(Placed {
                 row: vis,
                 place,
-                rank,
-                alone,
-                summary,
+                rank: line.map_or(usize::MAX, |(i, _)| i),
+                alone: line.is_some_and(|(_, l)| matches!(l.at, At::Only(_))),
+                summary: line.is_some_and(|(_, l)| l.summary),
+                first_phrase: line.is_some_and(|(_, l)| l.first_phrase),
             });
         }
     }
@@ -1031,27 +1049,39 @@ fn base_of(rows: &[VisibleRow<'_>]) -> u8 {
     rows.iter().map(|r| r.row.depth).min().unwrap_or(0)
 }
 
-/// The summary of a closed topic: the values of its summary rows in order, empty ones left out, joined by " · ";
-/// a value that differs over the targets once, last ("‹varies› (2)"); with no summary row, its number of rows.
+/// The summary of a closed topic: the values of its summary rows in order (a value's first phrase alone where its line
+/// says so), empty ones left out, joined by " · "; a value that differs over the targets once, last ("‹varies› (2)");
+/// "not set" where every one is empty; with no summary row, its number of rows.
 fn summary_of(rows: &[&Placed<'_>], ordered: &[VisibleRow<'_>]) -> String {
-    if rows.iter().any(|p| p.summary) {
-        let shown: Vec<&PropRow> = ordered
-            .iter()
-            .filter(|v| rows.iter().any(|p| p.summary && std::ptr::eq(p.row.row, v.row)))
-            .map(|v| v.row)
-            .collect();
-        let varies = |r: &&PropRow| matches!(r.value, super::RowValue::Varies { .. });
-        let mut parts: Vec<String> = shown
-            .iter()
-            .filter(|r| !varies(r))
-            .map(|r| value_text(r))
-            .filter(|t| !t.trim().is_empty())
-            .collect();
-        parts.extend(shown.iter().find(|r| varies(r)).map(|r| value_text(r)));
-        parts.join(" · ")
-    } else {
-        strings::format_count(crate::count_key!("props-topic-rows"), rows.len())
+    if !rows.iter().any(|p| p.summary) {
+        return strings::format_count(crate::count_key!("props-topic-rows"), rows.len());
     }
+    let shown: Vec<&Placed<'_>> = ordered
+        .iter()
+        .filter_map(|v| {
+            rows.iter()
+                .copied()
+                .find(|p| p.summary && std::ptr::eq(p.row.row, v.row))
+        })
+        .collect();
+    let varies = |p: &&Placed<'_>| matches!(p.row.row.value, super::RowValue::Varies { .. });
+    let mut parts: Vec<String> = shown
+        .iter()
+        .filter(|p| !varies(p))
+        .map(|p| {
+            let text = value_text(p.row.row);
+            match text.split_once(" · ") {
+                Some((first, _)) if p.first_phrase => first.to_owned(),
+                _ => text,
+            }
+        })
+        .filter(|t| !t.trim().is_empty())
+        .collect();
+    parts.extend(shown.iter().find(|p| varies(p)).map(|p| value_text(p.row.row)));
+    if parts.is_empty() {
+        return strings::text(key!("props-topic-not-set")).to_owned();
+    }
+    parts.join(" · ")
 }
 
 /// `sheet` laid out by `face`: its Key rows, then each topic with rows (its line, and its rows while open), More last

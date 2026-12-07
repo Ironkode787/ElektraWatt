@@ -80,6 +80,8 @@ props-topic-rows = { $p0 ->
         [one] 1 rij
        *[other] { $p0 } rijen
     }
+# A closed topic whose summary rows are all empty.
+props-topic-not-set = niet ingesteld
 # The header's filter icon and its field, which stands in place of the fact line.
 props-filter-show = Eigenschappen filteren (Ctrl+F)
 # The header's menu of further actions.

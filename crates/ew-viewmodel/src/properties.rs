@@ -1096,10 +1096,11 @@ pub fn command_choice_text(path: &str, option: &str) -> String {
 }
 
 /// Writes every row whose value the program words (`PropRow::words`) in the UI language: its phrases rendered and
-/// joined by " · ". A value that differs over the targets keeps its texts.
+/// joined by " · ". A value that differs over the targets keeps its texts, and a device's connection point its pin's
+/// name: its words are its function's kind, which its label names ([`row_label`]).
 pub fn words_in_language(sheet: &mut PropertySheet) {
     for row in sheet.sections.iter_mut().flat_map(|s| s.rows.iter_mut()) {
-        if row.words.is_empty() {
+        if row.words.is_empty() || row.key.starts_with("device/derived.cp[") {
             continue;
         }
         if let RowValue::One { text, .. } = &mut row.value {

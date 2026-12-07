@@ -179,7 +179,8 @@ row alone, a category, the fields of one's own) and the tier they stand in; the 
   device's tag, function text, part and location; a wire's number, potential, cross-section and colour; a page's
   number, section, title and description; the project's title-block fields).
 - **Topic**: one line, open or closed by the face's default; a closed one shows the values of its rows the plan marks
-  for its summary ("Technical data 16 A · C"), else its number of rows.
+  for its summary ("Technical data 16 A · C"; On page a symbol's own cell, a device's main location where no symbol
+  is picked; Connection points the pins as printed), "not set" where all of them are empty, else its number of rows.
 - **More**: the last topic, closed: what a rare case needs. A row no line names stands here, so a new member or a
   part's new technical key shows with no edit to the program, and one plan line promotes it.
 - **Advanced**: the internal members (ID, source reference, counters, a page's own form, a grid's fraction, a
