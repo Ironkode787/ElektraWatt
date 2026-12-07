@@ -329,7 +329,7 @@ drawing set carries them is its customer's rule, not the company's, so the setti
 and New project asks for it with one tick, Wire numbers under On the pages, unticked every time. Afterwards a person
 meets the switch where he looks for it, each place the one action `project.wire_numbers`, with a toast that says what
 it now is for the whole project: Draw ▸ Connect ▸ Wire numbers ▸ Show on the pages (checked while on); View ▸ Wire
-numbers, beside Grid; the menus of a wire and of an empty spot; the checkbox in the Main group of the project's
+numbers, beside Grid; the menus of a wire and of an empty spot; the checkbox under Drawing in the project's
 Properties; and the line under a wire's Wire number row in Properties, which says while they are off that the number
 is not shown on the pages, with Show wire numbers beside it. The transaction that makes a project's first wire while
 they are off says so once, in a toast with the same action; nothing is stored for it, and no dialog asks. It is an additive member of

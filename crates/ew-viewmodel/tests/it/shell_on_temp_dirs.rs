@@ -2032,7 +2032,7 @@ fn no_uuid_reaches_the_describe_text_and_a_selection_prints_an_alias() {
     done(
         &mut sample,
         "props.category",
-        json!({"category": "part", "expanded": false}),
+        json!({"category": "on_page", "expanded": false}),
     );
     done(
         &mut sample,

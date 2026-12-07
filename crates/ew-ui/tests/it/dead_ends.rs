@@ -223,11 +223,9 @@ fn a_symbols_properties_name_its_symbol_and_definition_in_words() {
     let _ = d.shell_mut().dispatch("select.set", &json!({"refs": []}));
     d.input(&click(pixel(ew_viewmodel::canvas::rect_centre(rect))));
     d.settle();
-    // The definition row waits in the function's closed More, and symbol in representation's Other: open both.
-    let more = json!({"category": "more", "kind": "function", "expanded": true});
+    // The definition row and the symbol wait in the closed More: open it.
+    let more = json!({"category": "more", "expanded": true});
     let _ = d.shell_mut().dispatch("props.category", &more);
-    let rep_other = json!({"category": "other", "kind": "representation", "expanded": true});
-    let _ = d.shell_mut().dispatch("props.category", &rep_other);
     let text = ew_viewmodel::describe::describe(d.shell_mut());
     let rows: Vec<&str> = text
         .lines()

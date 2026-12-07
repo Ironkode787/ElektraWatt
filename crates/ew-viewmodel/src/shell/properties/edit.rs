@@ -7,7 +7,7 @@ use super::{SURFACE_ROW, form_choices, grid_choices};
 use crate::key;
 use crate::properties::{
     ChoiceKind, Choices, EditBuffer, PropRow, RowAction, RowMenuItem, RowValue, SheetSection, find_row,
-    is_derived, visible_rows,
+    is_derived,
 };
 use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::navigation::{Focus, bump};
@@ -442,14 +442,7 @@ impl ShellModel {
     /// field: one that can be edited now, not a checkbox and not a form's button. `None` at the sheet's end.
     pub(super) fn typed_row_after(&self, key: &str, step: i64) -> Option<String> {
         let sheet = self.props.sheet.clone()?;
-        let collapsed = self.properties_collapsed();
-        let filter = self.properties_filter().to_owned();
-        let rows = visible_rows(
-            &sheet,
-            &collapsed,
-            self.settings.properties_show_advanced,
-            &filter,
-        );
+        let rows = self.properties_rows();
         let here = rows.iter().position(|r| r.row.key == key)?;
         let typed = |i: usize| {
             let row = rows[i].row;

@@ -75,6 +75,12 @@ pub(in crate::output) fn record_title(q: &Q, id: Uuid, source: Option<&str>) -> 
                 _ => kind.name().to_owned(),
             }
         }
+        // A report block as the Report blocks list names it ("Parts list", not its title format "Parts list {n}").
+        Kind::ReportBlock => crate::output::navigators::block_name(
+            q,
+            q.report_blocks().get(Id::from_uuid(id))?,
+            source.unwrap_or("en-GB"),
+        ),
         // G-PP triage row 12: a page item is named by its kind in words (`wire marker`, `free text`), not `page_item`.
         Kind::PageItem => json
             .get("kind")
@@ -294,6 +300,13 @@ impl Session {
         } else {
             None
         };
+        // One report block, picked or its place picked, that prints no page yet.
+        let unprinted = match (picked, sections) {
+            ([_], [s]) if s.kind == "report_block" && s.targets.len() == 1 => {
+                crate::output::navigators::unprinted_kind(q, Id::from_uuid(s.targets[0])).map(str::to_owned)
+            }
+            _ => None,
+        };
         SheetHeader {
             title,
             items,
@@ -309,6 +322,7 @@ impl Session {
             thing: None,
             part_summary,
             structure_summary,
+            unprinted,
         }
     }
 }

@@ -113,6 +113,9 @@ pub struct SheetHeader {
     pub part_summary: Option<String>,
     /// Compact resolved structure designation (`=P01+UC1`) for one selected device or page.
     pub structure_summary: Option<String>,
+    /// The word of the kind (`parts_list`) of the one report block shown, itself or its place picked, while it prints no
+    /// page: "not printed", and the kind's sentence of what gives it rows (`crate::report_fills`).
+    pub unprinted: Option<String>,
 }
 
 /// What the one selected device is, for the header's line under the title ("Compressed-air supply point ·
@@ -1112,6 +1115,13 @@ impl Session {
                 continue;
             }
             sections.push(self.section(&q, &cx, kind, targets, generated_block.as_deref()));
+        }
+        // A symbol's points are its function's: the device's, which list every function's, are not repeated beside them.
+        if sections.iter().any(|s| s.kind == "function") {
+            for s in sections.iter_mut().filter(|s| s.kind == "device") {
+                s.rows
+                    .retain(|r| r.path != "derived.cp" && !r.path.starts_with("derived.cp["));
+            }
         }
         // One generated page's Title row is the title it prints ("Legend of layout 920"), not its block's format with
         // the placeholders; pages picked together, each printing its own, show the format they share.

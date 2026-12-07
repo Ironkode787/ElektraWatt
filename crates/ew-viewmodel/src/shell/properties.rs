@@ -6,7 +6,7 @@
 //!
 //! **The sheet** is fetched at the end of a dispatch when the pane is in the layout and its key (project session,
 //! revision, the records) changed: a selection change, a focused-page change with an empty selection, or a new
-//! revision makes exactly one `Session::property_sheet` call; row moves, category toggles, typing, choices and popups
+//! revision makes exactly one `Session::property_sheet` call; row moves, topic toggles, typing, choices and popups
 //! make none. With the pane closed there is no sheet and no call.
 //!
 //! **The commit path**: an edit compiles into exactly one command (`fields.set` or `project.settings.set`),
@@ -28,8 +28,9 @@ use super::{Outcome, ShellModel, failed, string_param};
 use crate::key;
 use crate::navigators::NavKind;
 use crate::properties::{
-    CardOrigin, PropRow, PropertiesState, PropertySheet, RowAction, RowValue, SheetKey, SheetSection,
-    filter_shown, find_row, group_key, group_of, is_advanced, is_derived, visible_rows,
+    Block, CardOrigin, Face, Place, PropRow, PropertiesState, PropertySheet, RowAction, RowValue, SheetKey,
+    SheetSection, TopicLine, VisibleRow, face_of, find_row, is_advanced, is_derived, lay_out, place_of,
+    rows_on_show,
 };
 use crate::strings;
 use crate::strings::Key;
@@ -250,70 +251,65 @@ impl ShellModel {
                 .contains(&crate::layout::PaneKind::Properties)
     }
 
-    /// Whether `key` is collapsed by default for the current sheet (Tier 2, `More`/`Extra`, `device/connection_points`
-    /// when a `function` section is also present, and `project/own_fields` when no custom fields exist).
-    fn is_group_default_collapsed(&self, key: &str) -> bool {
-        if key == "device/connection_points"
-            && self
-                .props
-                .sheet
-                .as_ref()
-                .is_some_and(|s| s.sections.iter().any(|sec| sec.kind == "function"))
-        {
-            return true;
-        }
-        if key == "project/own_fields" {
-            let has_custom = self
-                .props
-                .sheet
-                .as_ref()
-                .and_then(|s| s.sections.iter().find(|sec| sec.kind == "project"))
-                .is_some_and(|sec| {
-                    sec.rows.iter().any(|r| {
-                        crate::shell::own_fields::is_own_row(r)
-                            && r.key != crate::shell::own_fields::OWN_NEW_ROW
-                    })
-                });
-            return !has_custom;
-        }
-        crate::properties::is_default_collapsed(key)
+    /// The face of the sheet on show (doc 16 §6.1); `None` without a sheet.
+    pub fn properties_face(&self) -> Option<&'static Face> {
+        self.props.sheet().map(face_of)
     }
 
-    /// The collapsed categories (`device/identity`), from the settings file (`properties.collapsed`). Default-collapsed
-    /// groups are closed until a person opens them: their key in the settings means they are open.
-    pub fn properties_collapsed(&self) -> BTreeSet<String> {
-        let stored = &self.settings.properties_collapsed;
-        let mut out: BTreeSet<String> = stored
-            .iter()
-            .filter(|k| !self.is_group_default_collapsed(k))
-            .cloned()
-            .collect();
-        for s in self.props.sheet.iter().flat_map(|sheet| &sheet.sections) {
-            let skey = s.key();
-            for (group, _) in crate::properties::groups(s, self.settings.properties_show_advanced) {
-                let gk = crate::properties::group_key(&skey, group);
-                if self.is_group_default_collapsed(&gk) && !stored.contains(&gk) {
-                    out.insert(gk);
-                }
-            }
-        }
-        out
+    /// The Properties topics a person opened or closed against their faces' defaults (`[properties] toggled`).
+    pub fn properties_toggled(&self) -> BTreeSet<String> {
+        self.settings.properties_toggled.iter().cloned().collect()
     }
 
-    /// Opens or closes the group `key` in the settings (a default-collapsed group's key is stored while it is open);
+    /// The sheet on show laid out by its face ([`lay_out`]): Key rows, topics, More, Advanced while it is on, the
+    /// filter in force; empty without a sheet.
+    pub fn properties_layout(&self) -> Vec<Block<'_>> {
+        let Some(sheet) = self.props.sheet() else {
+            return Vec::new();
+        };
+        lay_out(
+            sheet,
+            face_of(sheet),
+            &self.properties_toggled(),
+            self.settings.properties_show_advanced,
+            self.properties_filter(),
+        )
+    }
+
+    /// The rows on show, top to bottom: what the row cursor moves through.
+    pub fn properties_rows(&self) -> Vec<VisibleRow<'_>> {
+        rows_on_show(&self.properties_layout())
+    }
+
+    /// The topics of the sheet on show, whatever the filter hides.
+    fn properties_topics(&self) -> Vec<TopicLine> {
+        let Some(sheet) = self.props.sheet() else {
+            return Vec::new();
+        };
+        lay_out(sheet, face_of(sheet), &self.properties_toggled(), false, "")
+            .into_iter()
+            .filter_map(|b| match b {
+                Block::Topic(t) => Some(t),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Opens or closes `topic` in the settings, where its key is stored while it differs from its face's default;
     /// whether that changed them.
-    fn set_group_open(&mut self, key: String, open: bool) -> bool {
-        let default_collapsed = self.is_group_default_collapsed(&key);
-        let stored = &mut self.settings.properties_collapsed;
-        let keep = open == default_collapsed;
-        if stored.contains(&key) == keep {
+    fn set_topic_open(&mut self, topic: &TopicLine, open: bool) -> bool {
+        if topic.open == open {
             return false;
         }
-        if keep {
-            stored.push(key);
-            stored.sort();
-        } else {
-            stored.retain(|k| *k != key);
+        let stored = &mut self.settings.properties_toggled;
+        match stored.iter().position(|k| *k == topic.key) {
+            Some(i) => {
+                stored.remove(i);
+            }
+            None => {
+                stored.push(topic.key.clone());
+                stored.sort();
+            }
         }
         true
     }
@@ -339,30 +335,13 @@ impl ShellModel {
         Outcome::Done
     }
 
-    /// Doc 16a §6.8: whether the grid shows its filter field, the open categories holding more than twelve
-    /// rows.
-    pub fn properties_filter_shown(&self) -> bool {
-        self.props.sheet().is_some_and(|sheet| {
-            filter_shown(
-                sheet,
-                &self.properties_collapsed(),
-                self.settings.properties_show_advanced,
-            )
-        })
-    }
-
-    /// The filter in force: the field's text while the field is on show, else empty (a filter whose field is not on
-    /// show hides nothing).
+    /// The filter in force: the text of the header's filter field.
     pub fn properties_filter(&self) -> &str {
-        if self.properties_filter_shown() {
-            self.props.filter.trim()
-        } else {
-            ""
-        }
+        self.props.filter.trim()
     }
 
-    /// `props.filter {text}`: sets the text of the grid's filter field; the rows on show are those whose label
-    /// or value contains it, case-folded, while the field is on show.
+    /// `props.filter {text}`: sets the text of the header's filter field; the rows on show are those whose label or
+    /// value contains it, case-folded, in every topic, a closed one too.
     pub(crate) fn act_props_filter(&mut self, p: &Map<String, Value>) -> Outcome {
         let text = match string_param(p, "text") {
             Err(e) => return e,
@@ -376,14 +355,7 @@ impl ShellModel {
 
     /// The focused row: the row the cursor was moved to while it is on show, else the first row on show.
     pub fn properties_row(&self) -> Option<String> {
-        let sheet = self.props.sheet()?;
-        let collapsed = self.properties_collapsed();
-        let rows = visible_rows(
-            sheet,
-            &collapsed,
-            self.settings.properties_show_advanced,
-            self.properties_filter(),
-        );
+        let rows = self.properties_rows();
         if let Some(moved) = self.props.moved_row()
             && rows.iter().any(|r| r.row.key == moved)
         {
@@ -393,7 +365,7 @@ impl ShellModel {
     }
 
     /// The records the sheet is for: the project in `props.project` mode, else the selection made on the page on show,
-    /// else the focused page. A page change leaves the selection in the shell (it survives tabs and pages), but the pane
+    /// else the focused page, else (no page on show) the project. A page change leaves the selection in the shell (it survives tabs and pages), but the pane
     /// shows its own sheet again until the selection is made on the new page (window check, item 6).
     fn sheet_ids(&self) -> Vec<EntityRef> {
         let Some(p) = &self.project else {
@@ -413,7 +385,8 @@ impl ShellModel {
         }
         match self.current_page().map(|id| id.0) {
             Some(Destination::Page(u)) => vec![EntityRef(u)],
-            _ => Vec::new(),
+            // No page on show: the project's sheet, not an empty pane (doc 16 §6.1).
+            _ => vec![EntityRef(p.session.query().project().id.as_uuid())],
         }
     }
 
@@ -881,22 +854,26 @@ impl ShellModel {
         }
     }
 
-    /// Ensures `key` is visible on the sheet by expanding its collapsed group (and enabling Advanced when
+    /// Ensures `key` is visible on the sheet by opening its closed topic (and turning Advanced on when
     /// `open_advanced` is true and the row is advanced).
     pub(in crate::shell) fn ensure_row_visible(&mut self, key: &str, open_advanced: bool) {
         let Some(sheet) = self.props.sheet.clone() else {
             return;
         };
-        let Some((section, row)) = find_row(&sheet, key) else {
+        let Some((_, row)) = find_row(&sheet, key) else {
             return;
         };
         if open_advanced && !self.settings.properties_show_advanced && is_advanced(row) {
             self.settings.properties_show_advanced = true;
             self.save_settings();
         }
-        let gkey = group_key(&section.key(), group_of(section, row));
-        if self.properties_collapsed().contains(&gkey) {
-            self.set_group_open(gkey, true);
+        let Some(Place::Topic(topic)) = place_of(&sheet, key) else {
+            return;
+        };
+        if let Some(line) = self.properties_topics().into_iter().find(|t| t.key == topic)
+            && self.set_topic_open(&line, true)
+        {
+            self.save_settings();
         }
     }
 
@@ -908,23 +885,16 @@ impl ShellModel {
         {
             self.ensure_row_visible(key, true);
         }
-        let Some(sheet) = self.props.sheet.clone() else {
+        if self.props.sheet.is_none() {
             return Outcome::refused(key!("reason-no-sheet"));
-        };
-        let collapsed = self.properties_collapsed();
-        let filter = self.properties_filter().to_owned();
-        let rows = visible_rows(
-            &sheet,
-            &collapsed,
-            self.settings.properties_show_advanced,
-            &filter,
-        );
+        }
+        let rows: Vec<String> = self.properties_rows().iter().map(|r| r.row.key.clone()).collect();
         if rows.is_empty() {
             return Outcome::refused(key!("reason-no-row"));
         }
         let here = self
             .properties_row()
-            .and_then(|k| rows.iter().position(|r| r.row.key == k))
+            .and_then(|k| rows.iter().position(|r| *r == k))
             .unwrap_or(0);
         let at = if let Some(step) = p.get("step") {
             let Some(step) = step.as_i64() else {
@@ -936,60 +906,63 @@ impl ShellModel {
                 Err(e) => return e,
                 Ok(Some("first")) => 0,
                 Ok(Some("last")) => rows.len() - 1,
-                Ok(Some(key)) => match rows.iter().position(|r| r.row.key == key) {
+                Ok(Some(key)) => match rows.iter().position(|r| r == key) {
                     Some(i) => i,
                     None => return failed(key!("error-no-row"), &[key]),
                 },
                 Ok(None) => return failed(key!("error-missing-param"), &["step"]),
             }
         };
-        self.props.row = Some(rows[at].row.key.clone());
+        self.props.row = Some(rows[at].clone());
         self.props.popup = None;
         Outcome::Done
     }
 
-    /// `props.category`: `category` (its word) of the section of record kind `kind` (else of the focused row's
-    /// section; else the focused row's category) and `expanded` (else it toggles). Collapse states persist per (kind,
-    /// category) in the settings file. A click on a category's header names its section: a selected symbol shows a
-    /// device's, a function's and a representation's section, and the header clicked is not the focused row's.
+    /// `props.category`: the topic `category` (its id: `structure`, `more`) of the sheet's face, of the section `kind`
+    /// where the id alone does not name it (a category of the generic face, a network port), else the focused row's
+    /// topic, opened with `expanded` true and closed with false (else it toggles). What a person toggled is remembered
+    /// per `<face>/<topic>` in the settings file. A focused Key row has no topic: nothing folds.
     pub(crate) fn act_props_category(&mut self, p: &Map<String, Value>) -> Outcome {
         let Some(sheet) = self.props.sheet.clone() else {
             return Outcome::refused(key!("reason-no-sheet"));
         };
-        let focused = self.properties_row();
-        let (section, row) = match focused.as_deref().and_then(|k| find_row(&sheet, k)) {
-            Some(x) => x,
-            None => match sheet
-                .sections
-                .first()
-                .and_then(|s| s.rows.first().map(|r| (s, r)))
-            {
-                Some(x) => x,
-                None => {
-                    return Outcome::refused(key!("reason-no-row"));
-                }
-            },
-        };
-        let section = match string_param(p, "kind") {
+        let topics = self.properties_topics();
+        let kind = match string_param(p, "kind") {
             Err(e) => return e,
-            Ok(None) => section,
-            Ok(Some(kind)) => match sheet.sections.iter().find(|s| s.key() == kind || s.kind == kind) {
-                Some(s) => s,
-                None => return failed(key!("error-bad-param"), &["kind"]),
-            },
+            Ok(kind) => kind.map(str::to_owned),
         };
-        let group = match string_param(p, "category") {
+        if let Some(kind) = &kind
+            && !sheet.sections.iter().any(|s| s.kind == *kind || s.key() == *kind)
+        {
+            return failed(key!("error-bad-param"), &["kind"]);
+        }
+        let in_kind = |t: &TopicLine| match (&kind, &t.section) {
+            (Some(kind), Some(section)) => {
+                section == kind || section.split('@').next() == Some(kind.as_str())
+            }
+            _ => true,
+        };
+        let topic = match string_param(p, "category") {
             Err(e) => return e,
-            Ok(Some(word)) => match crate::properties::RowGroup::from_word(word) {
-                Some(g) => g,
+            Ok(Some(id)) => match topics.iter().find(|t| t.id == id && in_kind(t)) {
+                Some(t) => t.clone(),
                 None => return failed(key!("error-bad-param"), &["category"]),
             },
-            Ok(None) => crate::properties::group_of(section, row),
+            Ok(None) => {
+                let Some(focused) = self.properties_row() else {
+                    return Outcome::refused(key!("reason-no-row"));
+                };
+                let Some(Place::Topic(key)) = place_of(&sheet, &focused) else {
+                    return Outcome::Done;
+                };
+                match topics.into_iter().find(|t| t.key == key) {
+                    Some(t) => t,
+                    None => return Outcome::Done,
+                }
+            }
         };
-        let key = crate::properties::group_key(&section.key(), group);
-        let collapsed = self.properties_collapsed().contains(&key);
-        let expand = p.get("expanded").and_then(Value::as_bool).unwrap_or(collapsed);
-        if self.set_group_open(key, expand) {
+        let expand = p.get("expanded").and_then(Value::as_bool).unwrap_or(!topic.open);
+        if self.set_topic_open(&topic, expand) {
             self.save_settings();
         }
         Outcome::Done

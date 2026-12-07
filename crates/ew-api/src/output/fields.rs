@@ -165,10 +165,6 @@ pub enum Category {
     Place,
     /// Tags, names, numbers, states.
     Identity,
-    /// Project standards and profiles (colour, size, numbering, cross-references, checks, fluid).
-    Standards,
-    /// Project parties, dates, and revision labelling.
-    PartiesRevision,
     /// Part uses and technical data.
     Part,
     /// Electrical properties and overrides.
@@ -185,12 +181,6 @@ pub enum Category {
     Structure,
     /// Page placement and geometry.
     Placement,
-    /// Project drawing, frames, typeface, text styles, formatting, and languages.
-    DrawingFormatting,
-    /// Workshop and manufacturing rules.
-    Workshop,
-    /// Workshop stock parts.
-    StockParts,
     /// A panel page's surface view: its surface, label mode and datum.
     SurfaceView,
     /// A hole's or a gland's own rows: its kind, its size, what it is for and how it was made.
@@ -215,11 +205,9 @@ pub enum Category {
 
 impl Category {
     /// Every category in display order.
-    pub const ALL: [Category; 25] = [
+    pub const ALL: [Category; 20] = [
         Category::Place,
         Category::Identity,
-        Category::Standards,
-        Category::PartiesRevision,
         Category::Part,
         Category::Electrical,
         Category::FromEnd,
@@ -228,9 +216,6 @@ impl Category {
         Category::Texts,
         Category::Structure,
         Category::Placement,
-        Category::DrawingFormatting,
-        Category::Workshop,
-        Category::StockParts,
         Category::SurfaceView,
         Category::Hole,
         Category::Terminal,
@@ -248,8 +233,6 @@ impl Category {
         match self {
             Category::Place => "place",
             Category::Identity => "identity",
-            Category::Standards => "standards",
-            Category::PartiesRevision => "parties_revision",
             Category::Part => "part",
             Category::Electrical => "electrical",
             Category::FromEnd => "from_end",
@@ -258,9 +241,6 @@ impl Category {
             Category::Texts => "texts",
             Category::Structure => "structure",
             Category::Placement => "placement",
-            Category::DrawingFormatting => "drawing_formatting",
-            Category::Workshop => "workshop",
-            Category::StockParts => "stock_parts",
             Category::SurfaceView => "surface_view",
             Category::Hole => "hole",
             Category::Terminal => "terminal",
@@ -271,75 +251,6 @@ impl Category {
             Category::BusSymbol => "bus_symbol",
             Category::Other => "other",
             Category::Extra => "extra",
-        }
-    }
-
-    /// The category of a `project` field path (`master.project_ref`, `settings.workshop.stock[0]`).
-    pub fn of_project_path(path: &str) -> Category {
-        let under = |prefix: &str| {
-            path == prefix
-                || path
-                    .strip_prefix(prefix)
-                    .is_some_and(|rest| rest.starts_with('.') || rest.starts_with('['))
-        };
-        if path == "id"
-            || matches!(
-                path,
-                "kind"
-                    | "master"
-                    | "master.document_title"
-                    | "master.project_ref"
-                    | "master.drawing_id"
-                    | "master.object_id"
-                    | "master.description"
-                    | "source_ref"
-            )
-            || under("basic_project")
-            || under("parties")
-            || under("user_prop_defs")
-            || under("user_props")
-        {
-            Category::Identity
-        } else if matches!(path, "master.long_description" | "[ew.company].notice") {
-            Category::Texts
-        } else if matches!(
-            path,
-            "master.created" | "master.edited" | "master.manufacturing_year"
-        ) || under("settings.revision_label")
-            || under("people")
-        {
-            Category::PartiesRevision
-        } else if under("supply") || matches!(path, "control_voltage" | "rated_consumption") {
-            Category::Electrical
-        } else if under("settings.workshop.stock") {
-            Category::StockParts
-        } else if under("settings.workshop") {
-            Category::Workshop
-        } else if under("settings.drawing")
-            || under("settings.frames")
-            || path == "lists.form"
-            || under("settings.typeface")
-            || under("settings.text_styles")
-            || under("settings.formatting")
-            || under("languages")
-        {
-            Category::DrawingFormatting
-        } else if path == "settings"
-            || under("settings.colour_profile")
-            || under("settings.size_profile")
-            || under("settings.numbering")
-            || under("settings.xref_format")
-            || under("settings.identifier_set")
-            || under("settings.ip_pairing")
-            || path == "settings.process_tag_scheme"
-            || under("settings.checks")
-            || under("settings.fluid")
-            || under("settings.wire_default")
-            || path == "derivation_profile"
-        {
-            Category::Standards
-        } else {
-            Category::Extra
         }
     }
 

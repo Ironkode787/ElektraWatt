@@ -558,7 +558,7 @@ fn make_variable_is_in_the_row_menu() {
     done(
         &mut shell,
         "props.category",
-        json!({"category": "texts", "expanded": true}),
+        json!({"category": "more", "expanded": true}),
     );
     done(&mut shell, "props.row", json!({"to": "device/process_tag"}));
     let menu = shell.row_menu("device/process_tag");

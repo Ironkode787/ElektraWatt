@@ -75,33 +75,30 @@ fn the_designer_is_a_plain_row_that_the_author_cell_prints() {
     );
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.project", json!({}));
-    let labels = |s: &ShellModel, group: ew_viewmodel::properties::RowGroup| -> Vec<String> {
-        let sheet = s.properties().sheet().expect("the project's sheet");
-        let section = &sheet.sections[0];
-        ew_viewmodel::properties::groups(section, false)
-            .into_iter()
-            .find(|(g, _)| *g == group)
-            .map(|(_, rows)| {
-                rows.iter()
-                    .map(|r| ew_viewmodel::properties::row_label(section, r))
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
-    let parties_rev = labels(
-        &s,
-        ew_viewmodel::properties::RowGroup::Category(ew_viewmodel::properties::Category::PartiesRevision),
-    );
-    for person in ["Author", "Checker", "Customer", "End user"] {
-        assert!(
-            parties_rev.iter().any(|l| l == person),
-            "{person}: {parties_rev:?}"
+    // The people stand under People and dates (opened here), and the raw list waits under More, closed.
+    for topic in ["people", "drawing"] {
+        done(
+            &mut s,
+            "props.category",
+            json!({"category": topic, "expanded": true}),
         );
     }
-    let main = labels(&s, ew_viewmodel::properties::RowGroup::Main);
+    let labels = |s: &ShellModel, topic: Option<&str>| -> Vec<String> {
+        let sheet = s.properties().sheet().expect("the project's sheet");
+        crate::common::topic_keys(s, topic)
+            .iter()
+            .filter_map(|k| ew_viewmodel::properties::find_row(sheet, k))
+            .map(|(section, r)| ew_viewmodel::properties::row_label(section, r))
+            .collect()
+    };
+    let people = labels(&s, Some("project/people"));
+    for person in ["Author", "Checker", "Customer", "End user"] {
+        assert!(people.iter().any(|l| l == person), "{person}: {people:?}");
+    }
+    let shown: Vec<String> = [labels(&s, None), people, labels(&s, Some("project/drawing"))].concat();
     assert!(
-        !main.iter().any(|l| l == "Parties"),
-        "the raw list waits under More: {main:?}"
+        !shown.iter().any(|l| l == "Parties"),
+        "the raw list waits under More: {shown:?}"
     );
     done(
         &mut s,

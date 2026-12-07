@@ -33,7 +33,7 @@ props-action-cp-used = Mark used
 props-cp-unused = { $p0 } · not used
 props-cp-pin = Pin { $p0 }
 props-cp-pin-of = { $p0 } · pin { $p1 }
-props-hero-assign-part = Assign part…
+props-part-row-empty = Assign part…
 props-cp-rename-title = Rename connection point { $p0 }
 props-cp-rename-field = Designation
 props-cp-rename-hint = Leave empty to reset to the default designation.
@@ -53,6 +53,40 @@ props-none = No common fields: the selection holds { $p0 }
 props-header-many = { $p0 } { $p1 }
 # The section of one network port of a bus symbol: its interface ("X1").
 props-section-network-port = Network port { $p0 }
+# The topics of the Properties faces (doc 16 §6.1): each one line, open or closed; closed, it shows its values.
+props-topic-network-port = Network port
+props-topic-parts = Part uses
+props-topic-technical = Technical data
+props-topic-on-page = On page
+# The potential a wire or an interruption point lies on, by its name ("Potential L1").
+props-topic-potential = Potential { $p0 }
+props-topic-ends = Ends
+props-topic-wire-type = Wire type
+props-topic-way = Way
+props-topic-sheet = Sheet
+props-topic-sorting = Sorting and grouping
+props-topic-added-rows = Rows of your own
+props-topic-people = People and dates
+props-topic-drawing = Drawing
+props-topic-standards = Standards
+props-topic-supply = Supply
+props-topic-workshop = Workshop
+props-topic-fill = Fill
+props-topic-fixing-holes = Fixing holes
+props-topic-holes = Holes
+props-topic-ways = Ways
+props-topic-advanced = Advanced
+# A closed topic that names no values for its line: how many rows it holds.
+props-topic-rows = { $p0 ->
+        [one] 1 row
+       *[other] { $p0 } rows
+    }
+# A closed topic whose summary rows are all empty.
+props-topic-not-set = not set
+# The header's filter icon and its field, which stands in place of the fact line.
+props-filter-show = Filter properties (Ctrl+F)
+# The header's menu of further actions.
+props-header-menu = More actions
 props-empty = Nothing to show
 props-member-varies = The member differs between the selected records; set the whole value first
 props-cannot-compose = This value cannot be set here
@@ -173,7 +207,6 @@ text-styles-note-reset = { $p0 } is back to what a new project has.
 text-styles-note-reset-all = Every style is back to what a new project has.
 text-styles-note-standard = Every height is a new project's again; the typefaces and bold stay.
 props-template-not-listed = a company standard that is not in your list
-props-sections = Sections:
 props-designer = Author
 titleblock-prints-in = Prints in the cell "{ $p0 }".
 props-frames-default = Default: { $p0 }

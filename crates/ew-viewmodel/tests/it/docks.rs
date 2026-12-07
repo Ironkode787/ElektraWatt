@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Through the shell on copies of the sample: the property grid's groups, the status bar's fields,
+//! Through the shell on copies of the sample: the property grid's labels and Advanced rows, the status bar's fields,
 //! the default workspace and an older workspace file, the rail model and `rail.show`,
 //! `props.show_advanced`, and the History focus.
 
@@ -12,14 +12,14 @@ use std::collections::BTreeSet;
 use common::{Tmp, done, refused};
 use ew_viewmodel::layout::{Layout, LayoutNode, PaneKind, SplitDir};
 use ew_viewmodel::navigators::NavKind;
-use ew_viewmodel::properties::{RowGroup, groups, is_advanced, row_label};
+use ew_viewmodel::properties::{Block, face_of, is_advanced, lay_out, row_label, rows_on_show};
 use ew_viewmodel::rail::{RailTarget, rail};
 use ew_viewmodel::shell::{Focus, Mode, ShellModel};
 use ew_viewmodel::status::{StatusKind, Tone, bar};
 use serde_json::json;
 
-/// DK3: for a page, a device, a terminal and a connection, no two rows of a section share a label; Main is the first
-/// group; the Advanced rows stay out until `props.show_advanced {on: true}` (the window's half, no chip on an
+/// DK3: for a page, a device, a terminal and a connection, no two rows of a section share a label; the Key rows come
+/// first; the Advanced rows stay out until `props.show_advanced {on: true}` (the window's half, no chip on an
 /// authored row and no edit button, is `ew-ui`'s `docks` test).
 #[test]
 fn the_groups_labels_and_advanced_rows() {
@@ -47,25 +47,19 @@ fn the_groups_labels_and_advanced_rows() {
                     section.kind
                 );
             }
-            let hidden = groups(section, false);
-            assert!(
-                hidden
-                    .iter()
-                    .all(|(_, rows)| rows.iter().all(|r| !is_advanced(r))),
-                "{select}: an Advanced row without show_advanced"
-            );
-            let shown = groups(section, true);
-            seen_advanced += shown
-                .iter()
-                .flat_map(|(_, rows)| rows.iter())
-                .filter(|r| is_advanced(r))
-                .count();
-            if let Some((first, rows)) = hidden.first()
-                && !rows.is_empty()
-            {
-                assert_eq!(*first, RowGroup::Main, "{select}: Main first");
-            }
         }
+        let face = face_of(sheet);
+        let hidden = lay_out(sheet, face, &BTreeSet::new(), false, "");
+        assert!(
+            rows_on_show(&hidden).iter().all(|v| !is_advanced(v.row)),
+            "{select}: an Advanced row without show_advanced"
+        );
+        let shown = lay_out(sheet, face, &BTreeSet::new(), true, "");
+        seen_advanced += rows_on_show(&shown).iter().filter(|v| is_advanced(v.row)).count();
+        assert!(
+            matches!(hidden.first(), Some(Block::Rows { topic: None, .. })),
+            "{select}: the Key rows first"
+        );
     }
     assert!(seen_advanced > 0, "the sample has Advanced rows");
     // The toggle is a setting and a menu check.
@@ -256,58 +250,32 @@ fn the_history_focus() {
     assert_eq!(shell.focus(), Some(Focus::History));
 }
 
-/// Doc 16a §6.8: the filter field stands while the open categories hold more than twelve rows; `props.filter`
-/// keeps the rows whose label or value contains its text (case-folded), the row cursor moves among them, and a filter
-/// whose field is not on show hides nothing.
+/// Doc 16a §6.8: `props.filter` keeps the rows whose label or value contains its text (case-folded), with the rows
+/// over and under them, in every topic, a closed one too; the row cursor moves among them; an empty filter gives the
+/// rows on show back.
 #[test]
-fn props_filter_keeps_the_matching_rows_while_its_field_is_on_show() {
-    use ew_viewmodel::properties::{groups, row_matches, visible_rows};
+fn props_filter_keeps_the_matching_rows_in_closed_topics_too() {
+    use ew_viewmodel::properties::row_matches;
     let tmp = Tmp::new("docks-ft541");
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
-    let open = |shell: &ShellModel| {
-        let sheet = shell.properties().sheet().unwrap();
-        visible_rows(sheet, &shell.properties_collapsed(), false, "").len()
+    let keys = |shell: &ShellModel| -> Vec<String> {
+        shell
+            .properties_rows()
+            .iter()
+            .map(|v| v.row.key.clone())
+            .collect()
     };
-    let n = open(&shell);
-    let sheet = shell.properties().sheet().unwrap().clone();
-    // Measure the full unfiltered non-advanced row count (with all non-More groups expanded) before restoring defaults.
-    for (group, _) in groups(&sheet.sections[0], false)
-        .into_iter()
-        .filter(|(g, _)| *g != ew_viewmodel::properties::RowGroup::More)
-    {
-        done(
-            &mut shell,
-            "props.category",
-            json!({"category": group.word(), "expanded": true}),
-        );
-    }
-    let unfiltered = open(&shell);
-    for (group, _) in groups(&sheet.sections[0], false) {
-        let key = ew_viewmodel::properties::group_key("device", group);
-        let want_open = !ew_viewmodel::properties::is_default_collapsed(&key);
-        done(
-            &mut shell,
-            "props.category",
-            json!({"category": group.word(), "expanded": want_open}),
-        );
-    }
-    assert!(
-        shell.properties_filter_shown(),
-        "-101F1 shows filter for all non-advanced rows"
-    );
+    let before = keys(&shell);
+    // The tag's numbering waits under More, closed.
+    assert!(!before.iter().any(|k| k == "device/tag.letter"), "{before:?}");
     done(&mut shell, "props.filter", json!({"text": "TAG"}));
     assert_eq!(shell.properties_filter(), "TAG");
-    let kept = visible_rows(&sheet, &shell.properties_collapsed(), false, "TAG");
-    assert!(
-        !kept.is_empty() && kept.len() < unfiltered,
-        "{} of {unfiltered} rows kept",
-        kept.len()
-    );
+    let kept = shell.properties_rows();
     let kept_paths: Vec<&str> = kept.iter().map(|r| r.row.path.as_str()).collect();
     assert!(
         kept_paths.contains(&"tag") && kept_paths.contains(&"tag.letter"),
-        "matching Tag rows kept: {kept_paths:?}"
+        "matching Tag rows kept, from the closed More too: {kept_paths:?}"
     );
     assert!(
         !kept_paths.contains(&"function_text") && !kept_paths.contains(&"description"),
@@ -330,44 +298,11 @@ fn props_filter_keeps_the_matching_rows_while_its_field_is_on_show() {
         );
     }
     // The cursor moves among the kept rows only.
+    let last = kept.last().unwrap().row.key.clone();
     done(&mut shell, "props.row", json!({"to": "last"}));
-    assert_eq!(
-        shell.properties_row().as_deref(),
-        Some(kept.last().unwrap().row.key.as_str())
-    );
-    // Even with every category collapsed, filter_shown remains true so collapsed Tier-2 rows remain searchable.
-    for (group, _) in groups(&sheet.sections[0], false) {
-        done(
-            &mut shell,
-            "props.category",
-            json!({"category": group.word(), "expanded": false}),
-        );
-    }
-    assert!(shell.properties_filter_shown());
-    assert_eq!(shell.properties_filter(), "TAG");
-    // On a small sheet (<= FILTER_ROWS total non-advanced rows, e.g. mixed-kind selection), the filter hides and preserves its text.
-    done(
-        &mut shell,
-        "select.set",
-        json!({"refs": ["tag:-101F1", "folio:101"]}),
-    );
-    done(&mut shell, "props.filter", json!({"text": "TAG"}));
-    assert!(!shell.properties_filter_shown());
-    assert_eq!(shell.properties_filter(), "");
-    assert_eq!(shell.properties().filter(), "TAG", "the field keeps its text");
-    // Back on -101F1, restore the initial open categories.
-    done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
-    for (group, _) in groups(&sheet.sections[0], false) {
-        let key = ew_viewmodel::properties::group_key("device", group);
-        let want_open = !ew_viewmodel::properties::is_default_collapsed(&key);
-        done(
-            &mut shell,
-            "props.category",
-            json!({"category": group.word(), "expanded": want_open}),
-        );
-    }
+    assert_eq!(shell.properties_row(), Some(last));
     done(&mut shell, "props.filter", json!({"text": ""}));
-    assert_eq!(open(&shell), n);
+    assert_eq!(keys(&shell), before);
 }
 
 /// The canvas's (zoom, centre).

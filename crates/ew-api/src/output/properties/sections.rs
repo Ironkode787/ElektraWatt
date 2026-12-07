@@ -127,13 +127,17 @@ impl SectionCx<'_, '_> {
             return;
         }
         // What the thing is not has no row. An empty aspect of a device (a strip, a terminal, a cable, an
-        // assembly), its place in a parent it does not have, and a function's empty bus port and interruption point
-        // belong to another kind of thing.
+        // assembly), its place in a parent it does not have, a function's empty bus port and interruption point, and a
+        // page item's other variants (a free text is no graphic) and a graphic's other shapes belong to another kind of
+        // thing.
         let not_this = value == RowValue::Absent
             && match (self.kind, rpath) {
                 ("device", "position") => values_at(self.jsons, "parent").iter().all(Option::is_none),
                 ("device", _) => depth == 0 && ew_commands::commands::ASPECTS.contains(&rpath),
                 ("function", "bus_port" | "kind.ip") => true,
+                ("page_item", _) => ["kind.", "kind.graphic.shape."]
+                    .iter()
+                    .any(|v| rpath.strip_prefix(v).is_some_and(|rest| !rest.contains('.'))),
                 _ => false,
             };
         if not_this {
@@ -280,9 +284,7 @@ impl SectionCx<'_, '_> {
                         kind: self.kind.to_owned(),
                         path: path.clone(),
                         ty: FieldType::Json,
-                        category: if self.kind == "project" && !rpath.is_empty() {
-                            Category::of_project_path(&path)
-                        } else if rpath.is_empty() {
+                        category: if rpath.is_empty() {
                             Category::Extra
                         } else {
                             category
@@ -293,6 +295,60 @@ impl SectionCx<'_, '_> {
                 }
             };
             self.emit(&spec, &path, depth, out);
+        }
+    }
+}
+
+/// The project's sets edited in a place of their own stand as one read-only row each with a link there, its refusal
+/// naming that place (doc 16 §6.1): the workshop stock as its number of parts with Open in Parts (Parts ▸ Workshop
+/// stock edits it), its parts no rows; the text styles with Text styles… (whose dialog holds the typeface too, which is
+/// no row).
+fn sets_edited_elsewhere(built: &mut Vec<Built>) {
+    /// The row edited in a place of its own: read-only, the place in its reason.
+    fn elsewhere(row: &mut PropRow, command: &str, place: &str) {
+        row.route = EditRoute::ReadOnly(FieldReadOnly::Command {
+            command: command.to_owned(),
+            action: Some(place.to_owned()),
+        });
+        row.actions
+            .retain(|a| !matches!(a, RowAction::Edit | RowAction::Clear));
+    }
+    const STOCK: &str = "settings.workshop.stock";
+    built.retain(|b| {
+        !(b.row
+            .path
+            .strip_prefix(STOCK)
+            .is_some_and(|tail| tail.starts_with('['))
+            || b.row.path == "settings.typeface"
+            || b.row.path.starts_with("settings.typeface."))
+    });
+    for b in built.iter_mut() {
+        if b.row.path == STOCK {
+            let parts = match &b.row.value {
+                RowValue::One { json, .. } => json.as_array().map_or(0, Vec::len),
+                _ => 0,
+            };
+            b.row.words = vec![crate::package::counted("props-stock-parts", parts)];
+            b.row.link = Some(super::RowLink {
+                label: text!("action-edit-stock-link"),
+                actions: vec![("parts.stock", Value::Null)],
+            });
+            elsewhere(
+                &mut b.row,
+                "workshop.stock",
+                "Workshop stock in Parts (Project ▸ Edit stock…)",
+            );
+        } else if b.row.path == "settings.text_styles" {
+            elsewhere(
+                &mut b.row,
+                "project.settings.set",
+                "Text styles… (Project ▸ Setup)",
+            );
+            b.row.words = Vec::new();
+            b.row.link = Some(super::RowLink {
+                label: text!("action-text-styles-link"),
+                actions: vec![("text_styles.open", Value::Null)],
+            });
         }
     }
 }
@@ -802,15 +858,7 @@ impl Session {
             label_file_row(q, &mut built);
             company_notice_row(q, cx, &mut built);
             company_name_row(q, cx, &mut built);
-            if let Some(stock) = built
-                .iter_mut()
-                .find(|b| b.row.key == "project/settings.workshop.stock")
-            {
-                stock.row.link = Some(super::RowLink {
-                    label: text!("action-edit-stock-link"),
-                    actions: vec![("parts.stock", Value::Null)],
-                });
-            }
+            sets_edited_elsewhere(&mut built);
         }
         // A valve's position is its derived row, not the stored member a second time; an aspect's structure row (with
         // Override and Reset) stands for its stored member likewise, so two rows never share a label.

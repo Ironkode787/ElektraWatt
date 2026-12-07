@@ -614,7 +614,7 @@ of its own takes the frame defaults, and such a page's row names the frame those
 project's Frames row names the defaults the same way, "Default: …; Table of contents: …", and so does the
 Pages navigator's Frame column, for every page the frame it prints on.
 
-**Frame of the lists.** The project's Properties have the row Frame of the lists in Main: the form every list (every
+**Frame of the lists.** The project's Properties have the row Frame of the lists under Drawing: the form every list (every
 page-oriented block) prints on, by name, or each named where the lists differ. A form chosen there is set as the Form of
 every list's block in one `fields.set` (one undo step), and a toast says so; the rule above still applies (a set of
 another paper size prints its lists on the set's frame). A generated page's Form row is read-only, as every row of a

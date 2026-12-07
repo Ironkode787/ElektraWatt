@@ -20,7 +20,7 @@ use serde_json::{Map, Value, json};
 const NEXT_FREE_ADDRESS_ROW: &str = "bus_port.address";
 
 impl ShellModel {
-    /// The entries of the actions menu of the row `key`: the row's actions, then Make variable
+    /// The entries of the actions menu of the row `key`: the row's actions and the link beside its value, then Make variable
     /// when the row can be a macro variable (a row of one record with an action, not a derived value), then on a
     /// Parts row Choose part…, Type not known yet…, Add part… and Edit part…; then Go to source on a row whose value has a source to go to,
     /// Define potential… on the Potential row of a potential no definition names, and Mark not used or Mark used on a
@@ -48,7 +48,13 @@ impl ShellModel {
                 _ => RowMenuItem::Action(*a),
             })
             .collect();
-        if !out.is_empty() && section.targets.len() == 1 && !row.path.starts_with("derived.") {
+        // A row edited elsewhere has its link and no action: no macro variable stands for its value.
+        let acts = !out.is_empty();
+        // The link beside the value, for a person at the keyboard too.
+        if let Some(&(action, _)) = row.link.as_ref().and_then(|l| l.actions.first()) {
+            out.push(RowMenuItem::Link { action });
+        }
+        if acts && section.targets.len() == 1 && !row.path.starts_with("derived.") {
             out.push(RowMenuItem::MakeVariable);
         }
         // An editable Parts row (a part-uses row) adds Choose part… (Replace part… where the device has a part of its
@@ -164,7 +170,7 @@ impl ShellModel {
     }
 
     /// Go to source: the row that holds the source of row `key`'s value, with the cursor on it; the sheet
-    /// shows the record or the project first when it does not show the row, and the row's category unfolds.
+    /// shows the record or the project first when it does not show the row, and the row's topic opens.
     pub(in crate::shell) fn props_go_to_source(&mut self, key: &str) -> Outcome {
         let Some((_, row)) = self.props_find(key) else {
             return failed(key!("error-no-row"), &[key]);
@@ -201,13 +207,10 @@ impl ShellModel {
         let Some(sheet) = self.props.sheet.clone() else {
             return Outcome::refused(key!("reason-no-sheet"));
         };
-        let Some((section, found)) = find_row(&sheet, &to) else {
+        if find_row(&sheet, &to).is_none() {
             return failed(key!("error-no-row"), &[&to]);
-        };
-        let group = crate::properties::group_key(&section.key(), crate::properties::group_of(section, found));
-        if self.set_group_open(group, true) {
-            self.save_settings();
         }
+        self.ensure_row_visible(&to, false);
         self.props.row = Some(to);
         self.props.popup = None;
         self.focus = Some(Focus::Properties);

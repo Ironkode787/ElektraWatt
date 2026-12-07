@@ -4,21 +4,19 @@
 //! The property grid's panel model: the sheet the shell fetched, the focused
 //! row, the edit buffer, the choices and popups, the inline preview card and the toast, and the pure rules over them —
 //! the edit policy of FR-UI-044 ([`policy`]), the composition of a leaf into its settable member (`ew_api::output::table_edit::compose`), the
-//! read-only reasons ([`read_only_reason`]) and the rows on show ([`visible_rows`]).
+//! read-only reasons ([`read_only_reason`]) and where each row stands ([`plan`]).
 //!
 //! Only the shell (`ShellModel`'s `props.*` actions) calls the `Session`: once per sheet key for the sheet
 //! (`Session::property_sheet`), once per edit for its preview (`Session::preview_with`), then the commit. The card is
 //! the stand-in of the Preview tab; the toast of a commit with several targets is a notification of the
 //! shell (`crate::notifications`).
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ew_api::Cost;
 use ew_dl::EntityRef;
 
 use crate::canvas::PageId;
-use crate::shell::frame_edit::{FRAME_KIND, FRAME_SECTIONS};
 use crate::strings::Key;
 use crate::{count_key, key};
 pub use ew_api::output::{
@@ -31,8 +29,13 @@ use crate::strings;
 use crate::tools::PreviewState;
 
 mod card;
+pub mod plan;
 
 pub use card::*;
+pub use plan::{
+    Block, Face, FactPart, Place, TopicLine, empty_act, face_of, fact_line, is_advanced, lay_out, place_of,
+    rows_on_show,
+};
 
 /// What the edit policy decides on a preview.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -348,335 +351,6 @@ pub fn categories(section: &SheetSection) -> Vec<(Category, Vec<&PropRow>)> {
     out
 }
 
-// Main and Advanced (doc 16a §6.8).
-/// A group of rows in the grid: **Main** (the kind's primary fields, first and open), one of the sheet's categories, or
-/// **More** (the rows only a rare case needs, last and closed).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum RowGroup {
-    /// The primary fields of the kind ([`is_primary`]).
-    Main,
-    /// A category of the field catalogue, less the Main and More rows.
-    Category(Category),
-    /// The fields of the project's own (doc 09 §2.10), before More.
-    OwnFields,
-    /// The rows only a rare case needs ([`is_more`]).
-    More,
-    /// A group of the frame's rows ([`FRAME_SECTIONS`], by its word), after Main.
-    Frame(&'static str),
-}
-
-impl RowGroup {
-    /// The word of the group (`main`, a category's word): the `category` parameter of `props.category`.
-    pub fn word(self) -> &'static str {
-        match self {
-            RowGroup::Main => "main",
-            RowGroup::Category(c) => c.word(),
-            RowGroup::OwnFields => "own_fields",
-            RowGroup::More => "more",
-            RowGroup::Frame(word) => word,
-        }
-    }
-
-    /// The group of `word`.
-    pub fn from_word(word: &str) -> Option<RowGroup> {
-        if word == "main" {
-            return Some(RowGroup::Main);
-        }
-        if word == "more" {
-            return Some(RowGroup::More);
-        }
-        if word == "own_fields" {
-            return Some(RowGroup::OwnFields);
-        }
-        if let Some((w, _)) = FRAME_SECTIONS.iter().find(|(w, _)| *w == word) {
-            return Some(RowGroup::Frame(w));
-        }
-        Category::ALL
-            .iter()
-            .find(|c| c.word() == word)
-            .map(|c| RowGroup::Category(*c))
-    }
-
-    /// The group's title (`Main`, `Identity`).
-    pub fn title(self) -> &'static str {
-        match self {
-            RowGroup::Main => strings::text(key!("category-main")),
-            RowGroup::Category(c) => strings::text(Key::run_time(&format!("category-{}", c.word()))),
-            RowGroup::OwnFields => strings::text(key!("category-own-fields")),
-            RowGroup::More => strings::text(key!("category-more")),
-            RowGroup::Frame(word) => FRAME_SECTIONS.iter().find(|(w, _)| *w == word).map_or_else(
-                || strings::text(key!("category-other")),
-                |(_, k)| strings::text(*k),
-            ),
-        }
-    }
-}
-
-/// The collapse key of a section's group (`device/main`, `device/identity`).
-pub fn group_key(kind: &str, group: RowGroup) -> String {
-    format!("{kind}/{}", group.word())
-}
-
-/// The primary fields of a kind, by the row key after `<kind>/`: a row is primary when its key is one of them or a
-/// member of one (`parts[0].part` of `parts`), and Main shows them in this order. A kind without a list has no Main
-/// group.
-const PRIMARY: &[(&str, &[&str])] = &[
-    (
-        "page",
-        &["folio.number", "folio.section", "title", "derived.description"],
-    ),
-    (
-        "device",
-        &[
-            "derived.tag",
-            "function_text",
-            "parts",
-            // The variant of its part, beside the part (doc 07 §2.5).
-            "derived.variant",
-            // The PLC a bus device belongs to, or Add to PLC.
-            "derived.plc",
-            "derived.structure.location",
-            // A fluid source's medium.
-            "derived.medium",
-            // Any other fluid device's ports with the medium each carries.
-            "derived.port",
-            // A valve's solenoids and its position on its valve terminal, and a valve terminal's positions with the
-            // valve in each (not to be found only through the filter).
-            "derived.solenoid",
-            "derived.position",
-            "derived.valve_positions",
-        ],
-    ),
-    (
-        "connection",
-        &[
-            "derived.number",
-            "derived.potential",
-            "derived.csa",
-            "derived.colour",
-            // Whether the wire prints its marker, beside the cross-section and the colour it prints.
-            "overrides.show_marker",
-            // The length the fitter cuts it to (doc 13 §3.3).
-            "derived.length",
-            // A bus line's cable and plugs.
-            "derived.bus_cable",
-            "derived.bus_plugs",
-            // A fluid tube's line kind, part, length and medium.
-            "line_kind",
-            "tube_part",
-            "tube_length",
-            "derived.medium",
-        ],
-    ),
-    // A bus port's address: the device name and IP, the station address.
-    // A marked supply point's place and device ("the comes from cannot be changed in the properties").
-    (
-        "function",
-        &[
-            "bus_port.address",
-            "derived.supply_place",
-            "derived.supply_device",
-            "derived.potential",
-            "kind.ip",
-        ],
-    ),
-    // A wire's and an interruption point's potential: its name, the kind of signal and the voltage.
-    ("potential_def", &["name", "ptype", "voltage"]),
-    // What a drafter fills first and the title block prints: the company name, document title, project/drawing/object
-    // numbers, description, and notice.
-    (
-        "project",
-        &[
-            "derived.company_name",
-            "master.document_title",
-            "master.project_ref",
-            "master.drawing_id",
-            "master.object_id",
-            "master.description",
-            "[ew.company].notice",
-        ],
-    ),
-];
-
-/// The rows only a rare case needs, under the closed group More at the end of their section, by the row
-/// key after `<kind>/` as [`PRIMARY`]: the device's kind (its state is a drafter's row: Spare), its tag's numbering, its parent and the stored
-/// structure members a derived row does not show; a function's kind, definition, device, role, part function and
-/// connection-point overrides; a symbol's own members besides its page, place, turn and symbol. A raw value (shown as
-/// data, not words) is one too.
-const MORE: &[(&str, &[&str])] = &[
-    ("device", &["kind", "tag", "parent", "position", "structure"]),
-    // Rare/identity metadata of the project.
-    (
-        "project",
-        &["parties", "kind", "basic_project", "derivation_profile"],
-    ),
-    (
-        "function",
-        &["kind", "def", "device", "role", "template_entry", "cp_overrides"],
-    ),
-    (
-        "representation",
-        &[
-            "text_slots",
-            "arrangement",
-            "anchor",
-            "box",
-            "functions",
-            "pin_map",
-            "rep_type",
-            "variant",
-        ],
-    ),
-];
-
-/// Whether `row` is one of the rows only a rare case needs (the group More): a [`MORE`] row of its kind or a member the
-/// schema does not list (a raw value).
-pub fn is_more(kind: &str, row: &PropRow) -> bool {
-    let rest = row.key.split_once('/').map_or(row.key.as_str(), |(_, r)| r);
-    // An interruption point's own rows and a device's tag letter are a drafter's, though their parents wait in More.
-    if under(rest, "kind.ip") || under(rest, "tag.letter") {
-        return false;
-    }
-    row.category == Category::Extra
-        || MORE
-            .iter()
-            .find(|(k, _)| *k == kind)
-            .is_some_and(|(_, paths)| paths.iter().any(|p| under(rest, p)))
-}
-
-/// Whether a group's collapse key is collapsed by default (Tier 2 or `More`/`Extra`), which the settings store
-/// while it is open.
-pub fn is_default_collapsed(key: &str) -> bool {
-    let Some((section, group)) = key.split_once('/') else {
-        return false;
-    };
-    let kind = section.split('@').next().unwrap_or(section);
-    if matches!(group, "more" | "extra") {
-        return true;
-    }
-    if group == "main" {
-        return false;
-    }
-    match kind {
-        "device" => !matches!(
-            group,
-            "electrical" | "terminal" | "cable" | "plc" | "connection_points"
-        ),
-        "function" => group != "connection_points",
-        "representation" => group != "bus_symbol",
-        "connection" => !matches!(group, "electrical" | "fluid"),
-        "potential_def" => group != "electrical",
-        "page" => group != "surface_view",
-        "project" => group != "standards",
-        _ => false,
-    }
-}
-
-/// The internal members shown only under Advanced, by the row's path: the ID, the source reference
-/// with its key and lineage, the tag counter, a page's form (empty unless the page has one of its own; a report block's
-/// form, which it always has, is a choice of the project's forms in the open, doc 09 §3.8), the members of a page's connection
-/// grid, a fraction of nanometres (`num`, `den`) with no meaning to the user, whose row itself is a choice, a connection's route, drawn on the canvas, and its mark that the program routed it.
-const ADVANCED: &[&str] = &[
-    "id",
-    "source_ref",
-    "tag.counter",
-    "form",
-    "grid.num",
-    "grid.den",
-    "route",
-    "computed",
-];
-
-/// Whether `rest` is `base` or one of its members (`parts[0].qty` of `parts`).
-fn under(rest: &str, base: &str) -> bool {
-    rest == base
-        || rest
-            .strip_prefix(base)
-            .is_some_and(|tail| tail.starts_with('.') || tail.starts_with('['))
-}
-
-/// Whether `row` is one of its kind's primary fields (the Main group).
-pub fn is_primary(kind: &str, row: &PropRow) -> bool {
-    primary_rank(kind, row).is_some() && !is_more(kind, row)
-}
-
-/// The place of `row`'s primary field in its kind's [`PRIMARY`] list; `None` for another row.
-fn primary_rank(kind: &str, row: &PropRow) -> Option<usize> {
-    let rest = row.key.split_once('/').map_or(row.key.as_str(), |(_, r)| r);
-    PRIMARY.iter().find(|(k, _)| *k == kind).and_then(|(_, paths)| {
-        paths.iter().position(|p| {
-            if kind == "device" && *p == "parts" {
-                rest == "parts"
-            } else {
-                under(rest, p)
-            }
-        })
-    })
-}
-
-/// Whether `row` is an internal member, shown only while Advanced is on.
-pub fn is_advanced(row: &PropRow) -> bool {
-    !is_derived(row) && row.key != "report_block/form" && ADVANCED.iter().any(|p| under(&row.path, p))
-}
-
-/// The groups of a section in display order with their rows: Main first when the kind has primary rows, then each
-/// category with its other rows, then More; the Advanced rows are left out unless `advanced`. A group without rows is
-/// left out.
-pub fn groups(section: &SheetSection, advanced: bool) -> Vec<(RowGroup, Vec<&PropRow>)> {
-    let shown = |r: &&PropRow| advanced || !is_advanced(r);
-    let mut main: Vec<&PropRow> = section
-        .rows
-        .iter()
-        .filter(shown)
-        .filter(|r| is_primary(&section.kind, r))
-        .collect();
-    // In the order of the kind's primary fields (a connection's marker beside the colour it prints), a field's own
-    // rows in sheet order.
-    main.sort_by_key(|r| primary_rank(&section.kind, r));
-    let mut out = Vec::new();
-    if !main.is_empty() {
-        out.push((RowGroup::Main, main));
-    }
-    for (word, _) in FRAME_SECTIONS {
-        let rows: Vec<&PropRow> = section
-            .rows
-            .iter()
-            .filter(|r| group_of(section, r) == RowGroup::Frame(word))
-            .collect();
-        if !rows.is_empty() {
-            out.push((RowGroup::Frame(word), rows));
-        }
-    }
-    for (c, rows) in categories(section) {
-        let rows: Vec<&PropRow> = rows
-            .into_iter()
-            .filter(shown)
-            .filter(|r| group_of(section, r) == RowGroup::Category(c))
-            .collect();
-        if !rows.is_empty() {
-            out.push((RowGroup::Category(c), rows));
-        }
-    }
-    let own: Vec<&PropRow> = section
-        .rows
-        .iter()
-        .filter(|r| group_of(section, r) == RowGroup::OwnFields)
-        .collect();
-    if !own.is_empty() {
-        out.push((RowGroup::OwnFields, own));
-    }
-    let more: Vec<&PropRow> = section
-        .rows
-        .iter()
-        .filter(shown)
-        .filter(|r| group_of(section, r) == RowGroup::More)
-        .collect();
-    if !more.is_empty() {
-        out.push((RowGroup::More, more));
-    }
-    out
-}
-
 /// The number of Advanced rows of `sheet` that the Properties filter `filter` leaves (the "Show advanced (n)" link,
 /// which goes at 0: under a filter the link toggled to "Hide advanced (2)" and no row came).
 pub fn advanced_count(sheet: &PropertySheet, filter: &str) -> usize {
@@ -686,55 +360,6 @@ pub fn advanced_count(sheet: &PropertySheet, filter: &str) -> usize {
         .flat_map(|s| s.rows.iter().map(move |r| (s, r)))
         .filter(|(s, r)| is_advanced(r) && row_matches(s, r, filter))
         .count()
-}
-
-/// The group `row` is shown in.
-pub fn group_of(section: &SheetSection, row: &PropRow) -> RowGroup {
-    let first = row.path.split('.').next().unwrap_or_default();
-    if section.kind == FRAME_KIND
-        && let Some((word, _)) = FRAME_SECTIONS.iter().find(|(w, _)| *w == first)
-    {
-        RowGroup::Frame(word)
-    } else if crate::shell::own_fields::is_own_row(row) {
-        RowGroup::OwnFields
-    } else if is_primary(&section.kind, row) {
-        RowGroup::Main
-    } else if is_more(&section.kind, row) {
-        RowGroup::More
-    } else {
-        RowGroup::Category(row.category)
-    }
-}
-
-/// The rows on show: every row of every expanded group, in display order ([`groups`]); the Advanced rows only while
-/// `advanced` is on; with a non-empty `filter`, only the rows it matches and their parents ([`filtered`]), in every group,
-/// a closed one too (the filter finds a row that waits in the closed More).
-pub fn visible_rows<'s>(
-    sheet: &'s PropertySheet,
-    collapsed: &BTreeSet<String>,
-    advanced: bool,
-    filter: &str,
-) -> Vec<VisibleRow<'s>> {
-    let mut out = Vec::new();
-    for s in &sheet.sections {
-        for (g, rows) in groups(s, advanced) {
-            if group_shut(collapsed, &s.key(), g, filter) {
-                continue;
-            }
-            out.extend(
-                filtered(s, rows, filter)
-                    .into_iter()
-                    .map(|row| VisibleRow { section: s, row }),
-            );
-        }
-    }
-    out
-}
-
-/// Whether the group `group` of a section of `kind` shows no rows: it is collapsed and no filter is typed (a filter
-/// searches a closed group too).
-pub fn group_shut(collapsed: &BTreeSet<String>, kind: &str, group: RowGroup, filter: &str) -> bool {
-    filter.trim().is_empty() && collapsed.contains(&group_key(kind, group))
 }
 
 /// The rows of one group that the Properties filter `filter` keeps: those it matches ([`row_matches`]) and, among
@@ -760,26 +385,6 @@ pub fn filtered<'r>(section: &SheetSection, rows: Vec<&'r PropRow>, filter: &str
                     .any(|m| parent_of(&r.path, m) || parent_of(m, &r.path))
         })
         .collect()
-}
-
-/// Doc 16a §6.8: the filter field "Filter properties" appears only when the open categories hold more than
-/// this many rows.
-pub const FILTER_ROWS: usize = 12;
-
-/// Total non-advanced (or all, when `advanced`) rows across every section of `sheet`, regardless of collapse state.
-pub fn groups_row_count(sheet: &PropertySheet, advanced: bool) -> usize {
-    sheet
-        .sections
-        .iter()
-        .flat_map(|s| groups(s, advanced))
-        .map(|(_, rows)| rows.len())
-        .sum()
-}
-
-/// Whether the Properties filter field is on show: the non-advanced rows across all sections, unfiltered, are
-/// more than [`FILTER_ROWS`] (even when Tier-2 categories are collapsed, so collapsed rows stay searchable).
-pub fn filter_shown(sheet: &PropertySheet, _collapsed: &BTreeSet<String>, advanced: bool) -> bool {
-    groups_row_count(sheet, advanced) > FILTER_ROWS
 }
 
 /// Whether `row` matches the Properties filter `filter`: an empty filter matches every row, else the row's label or
@@ -1491,10 +1096,11 @@ pub fn command_choice_text(path: &str, option: &str) -> String {
 }
 
 /// Writes every row whose value the program words (`PropRow::words`) in the UI language: its phrases rendered and
-/// joined by " · ". A value that differs over the targets keeps its texts.
+/// joined by " · ". A value that differs over the targets keeps its texts, and a device's connection point its pin's
+/// name: its words are its function's kind, which its label names ([`row_label`]).
 pub fn words_in_language(sheet: &mut PropertySheet) {
     for row in sheet.sections.iter_mut().flat_map(|s| s.rows.iter_mut()) {
-        if row.words.is_empty() {
+        if row.words.is_empty() || row.key.starts_with("device/derived.cp[") {
             continue;
         }
         if let RowValue::One { text, .. } = &mut row.value {
@@ -2021,6 +1627,12 @@ pub enum RowMenuItem {
     TakeOutOfBridge,
     /// Renumber wires… on a wire's Wire number row (doc 08 §5.4): `wires.renumber`, its card on the selected wires.
     RenumberWires,
+    /// The link beside the row's value (the workshop stock's Open in Parts, a duct's Select them), named by its first
+    /// action: what F and a click on the link run (`props.follow`).
+    Link {
+        /// The link's first action.
+        action: &'static str,
+    },
 }
 
 /// What an entry of the row's actions menu does, its tooltip, where its label does not say it (Make variable read as the
@@ -2056,6 +1668,7 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
         RowMenuItem::BridgeTerminals => strings::text(key!("action-strip-bridge")),
         RowMenuItem::TakeOutOfBridge => strings::text(key!("action-strip-unbridge")),
         RowMenuItem::RenumberWires => strings::text(key!("action-wires-renumber")),
+        RowMenuItem::Link { action } => crate::actions::find(action).map_or(action, |a| a.label()),
     }
 }
 

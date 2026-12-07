@@ -353,11 +353,8 @@ fn a_running_projects_sections_are_made_renamed_and_ranged() {
         h.state().shell().project_sections(),
         [(3, "Cabinet layout".to_owned())]
     );
-    // Project properties link the section, and its Edit section… shows the new range.
-    crate::support::dispatch(&mut h, "props.show", json!({"on": true}));
-    crate::support::dispatch(&mut h, "props.project", json!({}));
-    settle(&mut h);
-    h.get_by_label("3 Cabinet layout").click();
+    // Its Edit section… shows the new range.
+    crate::support::dispatch(&mut h, "section.edit", json!({"number": 3}));
     settle(&mut h);
     assert!(fields(&h).contains(&("last".to_owned(), "349".to_owned())));
     h.state_mut().shell_mut().shutdown();

@@ -715,21 +715,13 @@ fn properties_lines(model: &ShellModel, lines: &mut Vec<String>) {
         user(&sheet.header.title),
         sheet.header.items
     ));
-    if let Some(what) = &sheet.header.what {
-        lines.push(format!(
-            "properties what \"{}\"",
-            user(&crate::properties::what_words(what))
-        ));
-    }
-    match (&sheet.header.subtitle, &sheet.header.location) {
-        (Some(s), Some(l)) => lines.push(format!(
-            "properties subtitle \"{}\" location \"{}\"",
-            user(s),
-            user(l)
-        )),
-        (Some(s), None) => lines.push(format!("properties subtitle \"{}\"", user(s))),
-        (None, Some(l)) => lines.push(format!("properties location \"{}\"", user(l))),
-        (None, None) => {}
+    // The fact line under the title, as the window draws it.
+    let facts: Vec<String> = crate::properties::fact_line(sheet, crate::properties::face_of(sheet))
+        .into_iter()
+        .map(|f| f.text)
+        .collect();
+    if !facts.is_empty() {
+        lines.push(format!("properties facts \"{}\"", user(&facts.join(" \u{b7} "))));
     }
     for f in &sheet.header.findings {
         lines.push(format!(
@@ -749,27 +741,30 @@ fn properties_lines(model: &ShellModel, lines: &mut Vec<String>) {
         let reason = crate::properties::empty_sheet_text(sheet);
         lines.push(format!("properties none \"{}\"", user(&reason)));
     }
-    let collapsed = model.properties_collapsed();
-    for section in &sheet.sections {
-        lines.push(format!(
-            "  section {} targets {}",
-            section.kind,
-            section.targets.len()
-        ));
-        // Main first, the Advanced rows only while they are shown.
-        for (group, rows) in crate::properties::groups(section, model.properties_show_advanced()) {
-            let key = crate::properties::group_key(&section.kind, group);
-            let shut = collapsed.contains(&key);
-            lines.push(format!(
-                "  category \"{}\" {}",
-                group.title(),
-                if shut { "collapsed" } else { "expanded" }
-            ));
-            if shut {
-                continue;
+    // The sheet as its face lays it out (doc 16 §6.1): the Key rows, each topic's line (a closed one with its summary)
+    // and its rows while it is open, More, the Advanced rows only while they are shown; under a filter the rows found,
+    // each topic's under its caption.
+    lines.push(format!("  face {}", crate::properties::face_of(sheet).id));
+    for block in model.properties_layout() {
+        match block {
+            crate::properties::Block::Divider(title) => {
+                lines.push(format!("  section \"{}\"", user(&title)));
             }
-            for row in rows {
-                lines.push(row_line(sheet, section, row));
+            crate::properties::Block::Topic(t) if t.open => {
+                lines.push(format!("  topic \"{}\" open", user(&t.title)));
+            }
+            crate::properties::Block::Topic(t) => lines.push(format!(
+                "  topic \"{}\" closed \"{}\"",
+                user(&t.title),
+                user(&t.summary)
+            )),
+            crate::properties::Block::Caption(title) => {
+                lines.push(format!("  caption \"{}\"", user(&title)));
+            }
+            crate::properties::Block::Rows { rows, .. } => {
+                for v in rows {
+                    lines.push(row_line(sheet, v.section, v.row));
+                }
             }
         }
     }

@@ -524,51 +524,13 @@ pub fn field_label(kind: &str, path: &str) -> String {
         };
         return render(&text);
     }
-    let mut generic = String::with_capacity(path.len());
-    let mut chars = path.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '[' && chars.peek().is_some_and(char::is_ascii_digit) {
-            for d in chars.by_ref() {
-                if d == ']' {
-                    break;
-                }
-            }
-            generic.push_str("[]");
-        } else {
-            generic.push(c);
-        }
-    }
+    let (generic, item) = label_path(path);
     // A list item carries its position (`Connection point 2`), so the items of a list differ.
-    let item = path
-        .strip_suffix(']')
-        .and_then(|p| p.rsplit_once('['))
-        .and_then(|(_, n)| n.parse::<usize>().ok())
-        .map(|n| format!(" {}", n + 1))
-        .unwrap_or_default();
-    let own = format!(
-        "field-{}-{}",
-        kind.replace('_', "-"),
-        generic.replace("[]", "-item").replace(['.', '_'], "-")
-    );
-    if let Some(label) = lookup(&own) {
+    let item = item.map(|n| format!(" {}", n + 1)).unwrap_or_default();
+    if let Some(label) = label_key(kind, &generic, !item.is_empty()).and_then(|k| lookup(&k)) {
         return format!("{label}{item}");
     }
     let last = last_member(&generic);
-    let member = last.replace('_', "-");
-    let word = format!("field-word-{member}");
-    // A list's item by its singular where the list has one ("Connection point 2").
-    let singular = (!item.is_empty())
-        .then(|| lookup(&format!("{word}-item")))
-        .flatten();
-    // One word is kept under one key: a member named as a choice or a column reads in that key's words.
-    let named = || {
-        lookup(&word)
-            .or_else(|| lookup(&format!("choice-{member}")))
-            .or_else(|| lookup(&format!("column-{member}")))
-    };
-    if let Some(label) = singular.or_else(named) {
-        return format!("{label}{item}");
-    }
     let words: Vec<String> = last
         .split('_')
         .filter(|w| !w.is_empty())
@@ -592,6 +554,61 @@ pub fn field_label(kind: &str, path: &str) -> String {
     }
     out.push_str(&item);
     out
+}
+
+/// The generic form of a field path (list indices as `[]`) and the index of the list item it ends on, if it does.
+fn label_path(path: &str) -> (String, Option<usize>) {
+    let mut generic = String::with_capacity(path.len());
+    let mut chars = path.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '[' && chars.peek().is_some_and(char::is_ascii_digit) {
+            for d in chars.by_ref() {
+                if d == ']' {
+                    break;
+                }
+            }
+            generic.push_str("[]");
+        } else {
+            generic.push(c);
+        }
+    }
+    let item = path
+        .strip_suffix(']')
+        .and_then(|p| p.rsplit_once('['))
+        .and_then(|(_, n)| n.parse::<usize>().ok());
+    (generic, item)
+}
+
+/// The key of the text that names the field of generic path `generic` of `kind` ([`field_label`]'s order): its own,
+/// a list item's singular, its member's word, a choice's or a column's of that name; `None` for none.
+fn label_key(kind: &str, generic: &str, item: bool) -> Option<String> {
+    let own = format!(
+        "field-{}-{}",
+        kind.replace('_', "-"),
+        generic.replace("[]", "-item").replace(['.', '_'], "-")
+    );
+    let member = last_member(generic).replace('_', "-");
+    let word = format!("field-word-{member}");
+    // A list's item by its singular where the list has one ("Connection point 2"); one word is kept under one key: a
+    // member named as a choice or a column reads in that key's words.
+    [
+        Some(own),
+        item.then(|| format!("{word}-item")),
+        Some(word),
+        Some(format!("choice-{member}")),
+        Some(format!("column-{member}")),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|k| lookup(k).is_some())
+}
+
+/// The key of the text [`field_label`] names the field `path` of `kind` by; `None` where it makes the label from the
+/// path (an open set's key, a part's technical value of a key of one's own), or names it by other words (a strip's
+/// accessory).
+pub fn field_label_key(kind: &str, path: &str) -> Option<String> {
+    let (generic, item) = label_path(path);
+    label_key(kind, &generic, item.is_some())
 }
 
 /// The last member of a generic field path (`parts[].qty` gives `qty`, `levels[]` gives `levels`).

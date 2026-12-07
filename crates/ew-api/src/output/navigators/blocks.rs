@@ -46,6 +46,7 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
                 *printed && matches!(e.page, PageRef::Generated { block, .. } if block == id)
             })
             .count();
+        let no_rows = not_printed(&shown, id);
         let host = block.embedded.as_ref().and_then(|e| {
             shown
                 .iter()
@@ -88,7 +89,7 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             id.as_uuid(),
             open,
             section,
-            !generated.is_empty() && printed == 0,
+            no_rows,
         ));
     }
     rows.sort_by_key(|r| r.0);
@@ -148,24 +149,47 @@ fn kind_word(source: &ew_schema::ReportSource) -> &'static str {
     }
 }
 
+/// Whether the report block `id` has its place among the pages the window shows (`shown`) and prints none of them: a
+/// list with no rows yet, "not printed" (doc 09 §3.1).
+fn not_printed(shown: &[(&ew_derive::PageEntry, bool)], id: Id<ew_schema::ReportBlock>) -> bool {
+    let mut places = shown
+        .iter()
+        .filter(|(e, _)| matches!(e.page, PageRef::Generated { block, .. } if block == id))
+        .peekable();
+    places.peek().is_some() && places.all(|(_, printed)| !printed)
+}
+
+/// The word of the kind of the report block `id` (`parts_list`, `sql`) while the block is not printed ([`not_printed`]):
+/// the sentence of what gives it rows is the kind's; `None` for a block that prints or no such block.
+pub(in crate::output) fn unprinted_kind(q: &Q, id: Id<ew_schema::ReportBlock>) -> Option<&'static str> {
+    let block = q.report_blocks().get(id)?;
+    not_printed(&q.get::<PageOrder>(()).shown_entries(), id).then(|| kind_word(&block.source))
+}
+
 /// The title a report block's row of the Report blocks list reads: its stored title in its neutral text without the page
 /// placeholders (a legend's `{layout}` filled in); empty for a block without a title, which its kind's name stands for.
 fn listed_title(q: &Q, block: &ew_schema::ReportBlock) -> String {
     display_title_of(q, block, &crate::output::view::neutral(&block.title))
 }
 
+/// The name of `block` as its row of the Report blocks list reads it ([`listed_title`]), its kind's name in the language
+/// `tag` (en-GB where it has none) for a block without a title: the block's name in the window wherever it is named.
+pub(in crate::output) fn block_name(q: &Q, block: &ew_schema::ReportBlock, tag: &str) -> String {
+    let title = listed_title(q, block);
+    if !title.is_empty() {
+        return title;
+    }
+    let kind = kind_word(&block.source);
+    crate::report_kind_name(kind, tag).unwrap_or_else(|| kind.to_owned())
+}
+
 impl crate::Session {
-    /// The name of the report block `block` as its row of the Report blocks list reads it ([`listed_title`]), its kind's
-    /// name in the shipped language `tag` for a block without a title; `None` for no such block.
+    /// The name of the report block `block` ([`block_name`]) in the shipped language `tag`; `None` for no such block.
     pub fn report_block_name(&self, block: Uuid, tag: &str) -> Option<String> {
         let q = self.query();
-        let b = q.report_blocks().get(Id::from_uuid(block))?;
-        let title = listed_title(&q, b);
-        if !title.is_empty() {
-            return Some(title);
-        }
-        let kind = kind_word(&b.source);
-        Some(crate::report_kind_name(kind, tag).unwrap_or_else(|| kind.to_owned()))
+        q.report_blocks()
+            .get(Id::from_uuid(block))
+            .map(|b| block_name(&q, b, tag))
     }
 }
 

@@ -1,21 +1,21 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The property grid pane: the shell's sheet drawn as the inline preview card, the header
-//! and one block per section with collapsible groups; each row its label, its value or editor, the provenance chip
-//! (an icon glyph and words, never colour alone) and its actions. The toast of a commit with several targets is one of
-//! the window's toasts (`crate::notifications`).
+//! The property grid pane: the shell's sheet drawn as the inline preview card, the header and the sheet as its face
+//! lays it out (doc 16 §6.1): the Key rows, then each topic as one line (closed, the summary of its values; open, its
+//! rows), More last; each row its label, its value or editor, the provenance chip (an icon glyph and words, never
+//! colour alone) and its actions. The toast of a commit with several targets is one of the window's toasts
+//! (`crate::notifications`).
 //!
-//! Doc 16a §6.8: the header's title in `type.title` and its subtitle in `type.small`; the Main
-//! group (the kind's primary fields) first, then the categories; the Advanced rows (ids, source references) only
-//! after "Show advanced (n)" at the foot. A value cell edits in place (a click, with a hover border); an empty value
+//! Doc 16a §6.8: the header flat, its title in `type.title` and its fact line in `type.small`; the Advanced rows (ids,
+//! source references) only after "Show advanced (n)" at the foot. A value cell edits in place (a click, with a hover border); an empty value
 //! shows an em dash; the provenance chip only for a value that is not authored, its whole text in the tooltip. The
 //! row's actions are one "…" button (the actions menu, `props.row_menu`), shown on the cursor row, on hover and on
 //! focus: no edit buttons.
 //!
 //! **Input.** Every gesture is a registry action (`props.*`, `preview.*`); the pane builds no command.
 //! While the grid has the shell's focus and no field is being edited: Up, Down, Home and End move the row cursor,
-//! Left and Right collapse and expand the focused category, Enter or F2 edits, typing a character starts the edit with
+//! Left and Right close and open the focused row's topic, Ctrl+F opens the filter, Enter or F2 edits, typing a character starts the edit with
 //! it, Insert, Delete, Alt+Up and Alt+Down change a list. In the field: Enter or Tab commit (as does leaving it),
 //! Escape reverts, Shift+Enter opens the multi-language popup.
 //!
@@ -26,9 +26,9 @@
 use egui::{Key, Modifiers, RichText, Sense, TextEdit, Ui, Vec2};
 use ew_viewmodel::key;
 use ew_viewmodel::properties::{
-    ChoiceKind, FieldType, LabelPath as _, Popup, PropRow, PropertySheet, Provenance, ProvenanceTone,
-    RowAction, RowValue, SheetSection, ValueChooser, advanced_count, chip_text, chip_word, filtered,
-    group_key, groups, is_header, provenance_tone, read_only_reason, row_label, value_text,
+    Block, ChoiceKind, FieldType, LabelPath as _, Popup, PropRow, PropertySheet, Provenance, ProvenanceTone,
+    RowAction, RowValue, SheetSection, TopicLine, ValueChooser, advanced_count, chip_text, chip_word,
+    is_header, provenance_tone, read_only_reason, row_label, rows_on_show, value_text,
 };
 use ew_viewmodel::shell::{Focus, ShellModel};
 use ew_viewmodel::strings;
@@ -41,6 +41,9 @@ mod header;
 
 /// A text longer than this many characters is ellipsised in the middle (the whole text in the tooltip).
 const MAX_SHOWN: usize = 48;
+
+/// A device's Part row, whose Details opens the part's card under it.
+const PART_ROW: &str = "device/parts";
 
 /// The grid pane's state between frames.
 #[derive(Default)]
@@ -64,6 +67,18 @@ pub struct PropertiesPane {
     value_needs: Vec<(f32, f32)>,
     /// The filter field's text (the shell's filter is set from it).
     filter: String,
+    /// The filter field stands in place of the fact line (its icon or Ctrl+F opened it).
+    filter_open: bool,
+    /// The filter field takes the keyboard focus in this frame.
+    filter_focus: bool,
+    /// Whether the filter field had the keyboard focus in this frame, and in the last one: Escape is then the field's
+    /// (egui drops a field's focus on Escape before the frame starts).
+    filter_now: bool,
+    filter_last: bool,
+    /// The face the filter field was opened on: another face closes it.
+    filter_face: Option<&'static str>,
+    /// The memory key of the open state of the one device's part card, while it has one.
+    part_details: Option<egui::Id>,
     /// The cursor row last brought into view: a row the cursor moves to (Up, Down, Home, End) scrolls into
     /// view once, and the pane's scrolling is the user's again after that.
     cursor_shown: Option<String>,
@@ -84,8 +99,8 @@ pub struct PropertiesPane {
     tabbed: Option<bool>,
     /// The row error last brought into view, (row key, message): a new error scrolls its line into view once.
     error_shown: Option<(String, String)>,
-    /// The categories' headers drawn in the last frame: while one of them has the keyboard focus the pane leaves it
-    /// there, so that Enter or Space folds the category.
+    /// The topics' lines drawn in the last frame: while one of them has the keyboard focus the pane leaves it there,
+    /// so that Enter or Space opens or closes the topic.
     headings: Vec<egui::Id>,
 }
 
@@ -133,6 +148,12 @@ struct RowParts<'a> {
     prose: Option<&'a Prose>,
     /// The label runs on across the empty value cell.
     label_across: bool,
+    /// What the empty value of a Key row says in place of the em dash: its act ("Assign part…").
+    empty_act: Option<&'static str>,
+    /// The memory key of the open state of the part card the row's Details link opens (the Part row's).
+    details: Option<egui::Id>,
+    /// The Details link stands on a line of its own under the value, which it would cut beside it.
+    details_below: bool,
 }
 
 impl PropertiesPane {
@@ -144,7 +165,13 @@ impl PropertiesPane {
     /// Starts a frame (before the keys are routed): the last frame's drawn rows and editor are forgotten.
     pub(crate) fn begin_frame(&mut self) {
         self.field_last = std::mem::take(&mut self.field_now);
+        self.filter_last = std::mem::take(&mut self.filter_now);
         self.drawn.clear();
+    }
+
+    /// Whether the last frame's filter field had the keyboard focus, whose Escape clears and closes it.
+    pub(crate) fn filter_typing(&self) -> bool {
+        self.filter_last
     }
 
     /// Whether the last frame drew an open editor field, whose Escape cancels the edit (`props.cancel`).
@@ -185,6 +212,7 @@ impl PropertiesPane {
         let want_focus = ours
             && !editing
             && !heading_focused
+            && !self.filter_last
             && !egui::Popup::is_any_open(ui.ctx())
             && !ui.ctx().text_edit_focused()
             && shell.dialog().is_none();
@@ -215,53 +243,42 @@ impl PropertiesPane {
         if pane.gained_focus() && !ours {
             events.push(Event::Action("ui.focus", json!({"area": "properties"})));
         }
+        // What the pane says in place of rows, at the rows' side inset, wrapped.
+        let sentence = |ui: &mut Ui, text: &str| {
+            let t = crate::theme::current(ui.ctx());
+            egui::Frame::new()
+                .inner_margin(egui::Margin::symmetric(crate::theme::margin_px(t.space_4), 0))
+                .show(ui, |ui| ui.add(egui::Label::new(text).wrap()));
+        };
         ui.scope_builder(egui::UiBuilder::new().accessibility_parent(pane_id), |ui| {
             self.card(ui, shell, events);
             let Some(sheet) = props.sheet() else {
-                ui.label(strings::text(key!("props-empty")));
+                sentence(ui, strings::text(key!("props-empty")));
                 return;
             };
-            let one_device = sheet
-                .sections
-                .iter()
-                .find(|s| s.kind == "device")
-                .and_then(|s| match s.targets.as_slice() {
-                    [one] => Some(*one),
-                    _ => None,
-                });
-            let part_card = one_device.and_then(|d| shell.device_part_card(d).map(|v| (d, v)));
-            let part_actions = one_device.map(|d| (d, shell.device_has_part(d)));
-            Self::header(
-                ui,
-                sheet,
-                header::HeaderContext {
-                    editing: shell.editing_folio().as_deref(),
-                    link: shell.supply_in_item(),
-                    style: shell.text_style_link(),
-                    part_card: part_card.as_ref().map(|(d, v)| (*d, v)),
-                    part_actions,
-                    project_sections: shell.project_sections(),
-                },
-                events,
-            );
-            // Doc 16a §6.8: "Filter properties" under the header while the open categories hold more than
-            // twelve rows.
-            let filter = shell.properties_filter().to_owned();
-            if shell.properties_filter_shown() {
-                self.filter_field(ui, shell, events);
+            let face = ew_viewmodel::properties::face_of(sheet);
+            // Another face closes the filter field (the shell clears its text).
+            if self.filter_face != Some(face.id) {
+                self.filter_face = Some(face.id);
+                self.filter_open = false;
             }
+            let links: Vec<ew_viewmodel::actions::ActionItem> =
+                [shell.supply_in_item(), shell.text_style_link()]
+                    .into_iter()
+                    .flatten()
+                    .collect();
+            self.header(ui, shell, sheet, face, &links, events);
             if sheet.sections.is_empty() {
-                ui.label(ew_viewmodel::properties::empty_sheet_text(sheet));
+                sentence(ui, &ew_viewmodel::properties::empty_sheet_text(sheet));
                 return;
             }
+            let filter = shell.properties_filter().to_owned();
+            let blocks = shell.properties_layout();
             let focused = shell.properties_row();
-            let collapsed = shell.properties_collapsed();
             let advanced = shell.properties_show_advanced();
             let t = crate::theme::current(ui.ctx());
             // A filter that hides every row says so, with Clear filter (doc 16a §6.17).
-            if !filter.is_empty()
-                && ew_viewmodel::properties::visible_rows(sheet, &collapsed, advanced, &filter).is_empty()
-            {
+            if !filter.is_empty() && rows_on_show(&blocks).is_empty() {
                 let line = strings::format(key!("empty-nav-filter"), &[&filter]);
                 let clear = crate::components::empty_state(
                     ui,
@@ -282,190 +299,121 @@ impl PropertiesPane {
             self.label_need = {
                 let font = crate::theme::font(&t.type_small);
                 let mut need = 0.0_f32;
-                for section in &sheet.sections {
-                    for (group, rows) in groups(section, advanced) {
-                        if ew_viewmodel::properties::group_shut(&collapsed, &section.key(), group, &filter) {
-                            continue;
-                        }
-                        let rows: Vec<&PropRow> = filtered(section, rows, &filter);
-                        let base = if matches!(group, ew_viewmodel::properties::RowGroup::Main) {
-                            u8::MAX
-                        } else {
-                            rows.iter().map(|r| r.depth).min().unwrap_or(0)
-                        };
-                        for row in rows {
-                            let depth = t.space_3 * f32::from(row.depth.saturating_sub(base)).min(6.0);
-                            let label = row_label(section, row);
-                            let width = |text: String| {
-                                ui.painter()
-                                    .layout_no_wrap(text, font.clone(), crate::theme::NONE)
-                                    .size()
-                                    .x
-                            };
-                            need = need.max(depth + width(label.clone()));
-                            let menu = !row.actions.is_empty() || !shell.row_menu(&row.key).is_empty();
-                            self.value_needs.push(value_need(ui, &t, section, row, menu));
-                        }
+                for block in &blocks {
+                    let Block::Rows { rows, base, .. } = block else {
+                        continue;
+                    };
+                    for v in rows {
+                        let depth = t.space_3 * f32::from(v.row.depth.saturating_sub(*base)).min(6.0);
+                        let label = row_label(v.section, v.row);
+                        let width = ui
+                            .painter()
+                            .layout_no_wrap(label, font.clone(), crate::theme::NONE)
+                            .size()
+                            .x;
+                        need = need.max(depth + width);
+                        let menu = !v.row.actions.is_empty() || !shell.row_menu(&v.row.key).is_empty();
+                        self.value_needs.push(value_need(ui, &t, v.section, v.row, menu));
                     }
                 }
                 need
             };
+            // The one device's part card, which the Part row's Details opens under that row.
+            let part_card = sheet
+                .sections
+                .iter()
+                .find(|s| s.kind == "device")
+                .and_then(|s| match s.targets.as_slice() {
+                    [one] => Some(*one),
+                    _ => None,
+                })
+                .and_then(|d| {
+                    shell
+                        .device_part_card(d)
+                        .map(|v| (egui::Id::unique(("part-details-open", d)), v))
+                });
+            self.part_details = part_card.as_ref().map(|(id, _)| *id);
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    // Inline part card toggled by the Hero Card's Part pill scrolls with the rows below it.
-                    if let Some((dev_id, view)) = &part_card {
-                        let open_id = egui::Id::unique(("part-details-open", *dev_id));
-                        if ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(false)) {
-                            egui::Frame::new()
-                                .outer_margin(egui::Margin::symmetric(
-                                    crate::theme::margin_px(t.space_3),
-                                    crate::theme::margin_px(t.space_1),
-                                ))
-                                .inner_margin(egui::Margin::same(crate::theme::margin_px(t.space_3)))
-                                .fill(t.surface_panel.color32())
-                                .stroke(crate::theme::stroke(t.border_width, t.border_subtle))
-                                .corner_radius(crate::theme::radius(t.radius_md))
-                                .show(ui, |ui| {
-                                    crate::part_card::body(ui, &t, view, true, events);
-                                });
-                            ui.add_space(t.space_1);
-                        }
-                    }
                     // Rows of `size.row`, as the trees beside them have: no gap between rows (the grid stood at
                     // 32 points a row where the navigators stand at 28).
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    for section in &sheet.sections {
-                        let visible_groups: Vec<_> = groups(section, advanced)
-                            .into_iter()
-                            .filter_map(|(group, rows)| {
-                                let key = group_key(&section.key(), group);
-                                let shut = ew_viewmodel::properties::group_shut(
-                                    &collapsed,
-                                    &section.key(),
-                                    group,
-                                    &filter,
-                                );
-                                let badge_count = if key.ends_with("/stock_parts")
-                                    && rows.iter().any(|r| r.path == "settings.workshop.stock")
-                                {
-                                    rows.len().saturating_sub(1)
-                                } else {
-                                    rows.len()
-                                };
-                                let rows: Vec<&PropRow> = filtered(section, rows, &filter);
-                                if !shut && rows.is_empty() {
-                                    return None;
+                    for block in &blocks {
+                        match block {
+                            Block::Divider(title) => section_divider(ui, &t, title),
+                            Block::Topic(topic) => {
+                                let line = topic_line(ui, &t, topic);
+                                self.headings.push(line.id);
+                                if line.clicked() {
+                                    let mut p = json!({"category": topic.id, "expanded": !topic.open});
+                                    if let Some(section) = &topic.section {
+                                        p["kind"] = json!(section);
+                                    }
+                                    events.push(Event::Action("ui.focus", json!({"area": "properties"})));
+                                    events.push(Event::Action("props.category", p));
                                 }
-                                Some((group, key, shut, badge_count, rows))
-                            })
-                            .collect();
-                        if visible_groups.is_empty() {
-                            continue;
-                        }
-                        if sheet.sections.len() > 1 {
-                            section_divider(
-                                ui,
-                                &t,
-                                &ew_viewmodel::properties::section_title(sheet, section),
-                            );
-                        }
-                        let mut first_group = true;
-                        for (group, key, shut, badge_count, rows) in visible_groups {
-                            if !first_group {
-                                ui.add_space(t.space_1);
                             }
-                            first_group = false;
-                            let show_count = shut || key.ends_with("/stock_parts");
-                            let heading = group_heading(
-                                ui,
-                                &t,
-                                group.title(),
-                                &key,
-                                shut,
-                                show_count.then_some(badge_count),
-                            );
-                            self.headings.push(heading.id);
-                            if heading.clicked() {
-                                events.push(Event::Action("ui.focus", json!({"area": "properties"})));
-                                events.push(Event::Action(
-                                    "props.category",
-                                    json!({"category": group.word(), "kind": section.key(), "expanded": shut}),
-                                ));
-                            }
-                            if shut {
-                                continue;
-                            }
-                            // A category's shallowest rows are its first level: the label indent counts from them.
-                            // Main gathers fields from several levels without their parent rows, so it indents none.
-                            self.base_depth = if matches!(group, ew_viewmodel::properties::RowGroup::Main) {
-                                u8::MAX
-                            } else {
-                                rows.iter().map(|r| r.depth).min().unwrap_or(0)
-                            };
-                            for row in rows {
-                                self.row(ui, shell, sheet, section, row, focused.as_deref(), events);
+                            Block::Caption(title) => caption(ui, &t, title),
+                            Block::Rows { rows, base, .. } => {
+                                // A topic's shallowest rows are its first level: the label indent counts from them.
+                                // Key rows gather fields from several levels without their parent rows: none indents.
+                                self.base_depth = *base;
+                                for v in rows {
+                                    self.row(ui, shell, sheet, v.section, v.row, focused.as_deref(), events);
+                                    if let Some((open_id, view)) = &part_card
+                                        && v.row.key == PART_ROW
+                                        && ui.ctx().data(|d| d.get_temp::<bool>(*open_id).unwrap_or(false))
+                                    {
+                                        egui::Frame::new()
+                                            .outer_margin(egui::Margin::symmetric(
+                                                crate::theme::margin_px(t.space_4),
+                                                crate::theme::margin_px(t.space_1),
+                                            ))
+                                            .inner_margin(egui::Margin::same(crate::theme::margin_px(
+                                                t.space_3,
+                                            )))
+                                            .fill(t.surface_panel.color32())
+                                            .stroke(crate::theme::stroke(t.border_width, t.border_subtle))
+                                            .corner_radius(crate::theme::radius(t.radius_md))
+                                            .show(ui, |ui| {
+                                                crate::part_card::body(ui, &t, view, true, events);
+                                            });
+                                    }
+                                }
                             }
                         }
                     }
-                    // The foot: "Show advanced (n)" or "Hide advanced (n)".
+                    // The foot: "Show advanced (n)" or "Hide advanced (n)", one line under the last topic, inset as the
+                    // rows are.
                     let n = advanced_count(sheet, shell.properties_filter());
                     if n > 0 {
-                        ui.add_space(t.space_2);
                         let key = if advanced {
                             key!("props-hide-advanced")
                         } else {
                             key!("props-show-advanced")
                         };
                         let text = strings::format(key, &[&n.to_string()]);
-                        let link = ui.add(
-                            egui::Button::new(
-                                RichText::new(text)
-                                    .color(t.accent.color32())
-                                    .font(crate::theme::font(&t.type_small)),
-                            )
-                            .frame(false),
-                        );
+                        let link = ui
+                            .horizontal(|ui| {
+                                // A frameless button has no padding: its text starts where the rows' labels do.
+                                ui.add_space(t.space_4);
+                                ui.add(
+                                    egui::Button::new(
+                                        RichText::new(text)
+                                            .color(t.accent.color32())
+                                            .font(crate::theme::font(&t.type_small)),
+                                    )
+                                    .frame(false),
+                                )
+                            })
+                            .inner;
                         if link.clicked() {
                             events.push(Event::Action("props.show_advanced", json!({ "on": !advanced })));
                         }
                     }
                 });
         });
-    }
-
-    /// The filter field (doc 16a §6.5, §6.8): "Filter properties", inset `space.4` from the pane's sides and
-    /// `size.control` high, as the navigator's filter; a change is `props.filter`.
-    fn filter_field(&mut self, ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
-        let t = crate::theme::current(ui.ctx());
-        let wanted = shell.properties().filter();
-        if wanted != self.filter_seen || (self.filter != wanted && !ui.ctx().text_edit_focused()) {
-            self.filter = wanted.to_owned();
-            self.filter_seen = wanted.to_owned();
-        }
-        let line = {
-            let free = ui.available_rect_before_wrap();
-            egui::Rect::from_min_size(free.min, Vec2::new(free.width(), t.size_control))
-                .shrink2(Vec2::new(t.space_4, 0.0))
-        };
-        let hint = strings::text(key!("props-filter-hint"));
-        let field = ui
-            .scope_builder(
-                egui::UiBuilder::new()
-                    .max_rect(line)
-                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                |ui| {
-                    ui.set_min_size(line.size());
-                    crate::components::filter_field(ui, &mut self.filter, hint)
-                },
-            )
-            .inner;
-        field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, hint));
-        ui.add_space(t.space_2);
-        if field.changed() {
-            self.filter_seen = self.filter.clone();
-            events.push(Event::Action("props.filter", json!({ "text": self.filter })));
-        }
     }
 
     /// The grid's keys while it has the focus and no field is edited.
@@ -551,6 +499,9 @@ impl PropertiesPane {
             events.push(Event::Action("props.row", json!({"to": "first"})));
         } else if pressed(Modifiers::NONE, Key::End) {
             events.push(Event::Action("props.row", json!({"to": "last"})));
+        } else if pressed(Modifiers::COMMAND, Key::F) {
+            self.filter_open = true;
+            self.filter_focus = true;
         } else if pressed(Modifiers::NONE, Key::ArrowLeft) {
             events.push(Event::Action("props.category", json!({"expanded": false})));
         } else if pressed(Modifiers::NONE, Key::ArrowRight) {
@@ -720,7 +671,25 @@ impl PropertiesPane {
                 )
             })
             .flatten();
-        let value_height = prose.as_ref().map_or(0.0, |p| p.height + 2.0 * t.space_1);
+        // The Part row's Part details stands after the part number, and under it where both do not fit on one line:
+        // the number is never cut for the link.
+        let details = (row.key == PART_ROW).then_some(self.part_details).flatten();
+        let details_below = details.is_some() && {
+            let font = crate::theme::font(&t.type_body);
+            let w = |s: &str| {
+                ui.painter()
+                    .layout_no_wrap(s.to_owned(), font.clone(), crate::theme::NONE)
+                    .size()
+                    .x
+            };
+            let room = width - 2.0 * t.space_4 - label_width - t.space_3 - reserve - 2.0 * t.space_icon;
+            w(&value) + t.space_2 + w(strings::text(key!("action-part-details"))) > room
+        };
+        let value_height = if details_below {
+            2.0 * t.size_control_inline + 2.0 * t.space_1
+        } else {
+            prose.as_ref().map_or(0.0, |p| p.height + 2.0 * t.space_1)
+        };
         let row_height = t
             .size_row
             .max(galley.size().y + 2.0 * t.space_1)
@@ -774,6 +743,9 @@ impl PropertiesPane {
             prose: prose.as_ref(),
             // Where the label has run across the cell, the empty value's dash would overlap it.
             label_across: valueless && label_width > label_column_width,
+            empty_act: ew_viewmodel::properties::empty_act(sheet, row),
+            details,
+            details_below,
         };
         let mut child = ui.new_child(
             egui::UiBuilder::new()
@@ -954,19 +926,23 @@ impl PropertiesPane {
         events: &mut Vec<Event>,
     ) {
         let t = p.t;
+        // Beside a value with a line under it, the label stands at the value's line.
+        let lines = if p.details_below { 2.0 } else { 1.0 };
         let (label_rect, label_button) = child.allocate_exact_size(
-            Vec2::new(label_width, t.size_control_inline.max(galley.size().y)),
+            Vec2::new(label_width, (lines * t.size_control_inline).max(galley.size().y)),
             Sense::click(),
         );
         let label_name = middle(p.label);
         label_button
             .widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, p.selected, &label_name));
         let elided = galley.elided;
+        let line_y = if p.details_below {
+            label_rect.top() + t.size_control_inline / 2.0
+        } else {
+            label_rect.center().y
+        };
         child.painter().galley(
-            egui::pos2(
-                label_rect.left() + depth,
-                label_rect.center().y - galley.size().y / 2.0,
-            ),
+            egui::pos2(label_rect.left() + depth, line_y - galley.size().y / 2.0),
             galley,
             t.text_secondary.color32(),
         );
@@ -982,6 +958,7 @@ impl PropertiesPane {
             Some(tip) => label_button.tip(&tip),
             None => label_button,
         };
+        Self::follow_focus(&label_button, p, events);
         if label_button.clicked() {
             events.push(Event::Action("ui.focus", json!({"area": "properties"})));
             events.push(Event::Action("props.row", json!({"to": p.row.key})));
@@ -989,6 +966,14 @@ impl PropertiesPane {
         // A double click on an editable row's label edits it, as a click on its value does (it chose the row only).
         if label_button.double_clicked() && p.row.actions.contains(&RowAction::Edit) {
             events.push(Event::Action("props.edit", json!({})));
+        }
+    }
+
+    /// A part of a row the keyboard focused (Tab to its label, value, link, chip or "…") puts the row cursor on the row,
+    /// so that the row's keys and what is typed next go there.
+    fn follow_focus(response: &egui::Response, p: &RowParts<'_>, events: &mut Vec<Event>) {
+        if response.gained_focus() && !p.selected {
+            events.push(Event::Action("props.row", json!({"to": p.row.key})));
         }
     }
 
@@ -1043,6 +1028,7 @@ impl PropertiesPane {
         child.advance_cursor_after_rect(area);
         let name = p.label.to_owned();
         response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, was, &name));
+        Self::follow_focus(&response, p, events);
         if on != was {
             events.push(Event::Action("ui.focus", json!({"area": "properties"})));
             events.push(Event::Action(
@@ -1097,11 +1083,13 @@ impl PropertiesPane {
         // A click on a read-only value moves the row cursor there (no focus stop of its own): what is typed next goes to
         // that row and is refused with its reason, never into the row before (a text must not land in the date
         // row above).
+        let height = if p.details_below {
+            2.0 * t.size_control_inline
+        } else {
+            t.size_control_inline.max(prose.map_or(0.0, |p| p.height))
+        };
         let (cell, response) = child.allocate_exact_size(
-            Vec2::new(
-                value_w,
-                t.size_control_inline.max(prose.map_or(0.0, |p| p.height)),
-            ),
+            Vec2::new(value_w, height),
             if editable || link || cable || defines {
                 Sense::click()
             } else if header {
@@ -1110,8 +1098,16 @@ impl PropertiesPane {
                 Sense::CLICK
             },
         );
+        // The middle of the value's line: the cell's, or its first line's over a link under it.
+        let line_y = if p.details_below {
+            cell.top() + t.size_control_inline / 2.0
+        } else {
+            cell.center().y
+        };
         let shown = if value.is_empty() && !header {
-            strings::text(key!("props-empty-value")).to_owned()
+            p.empty_act
+                .unwrap_or_else(|| strings::text(key!("props-empty-value")))
+                .to_owned()
         } else if prose.is_some() {
             value.to_owned()
         } else {
@@ -1136,6 +1132,7 @@ impl PropertiesPane {
             egui::Role::Label
         };
         response.widget_info(|| egui::WidgetInfo::labeled(role, true, &cell_name));
+        Self::follow_focus(&response, p, events);
         if role == egui::Role::ComboBox {
             // Its list opens with the editor, which stands in the cell's place.
             child
@@ -1154,7 +1151,7 @@ impl PropertiesPane {
         match chooser {
             Some(ValueChooser::List) => {
                 let icon = egui::Rect::from_min_size(
-                    egui::pos2(text_right - t.icon_sm, cell.center().y - t.icon_sm / 2.0),
+                    egui::pos2(text_right - t.icon_sm, line_y - t.icon_sm / 2.0),
                     Vec2::splat(t.icon_sm),
                 );
                 crate::command_bar::paint_icon(
@@ -1168,7 +1165,7 @@ impl PropertiesPane {
             }
             Some(ValueChooser::Picker) if reserve == 0.0 => {
                 let icon = egui::Rect::from_min_size(
-                    egui::pos2(text_right - t.icon_sm, cell.center().y - t.icon_sm / 2.0),
+                    egui::pos2(text_right - t.icon_sm, line_y - t.icon_sm / 2.0),
                     Vec2::splat(t.icon_sm),
                 );
                 crate::command_bar::paint_icon(
@@ -1183,27 +1180,67 @@ impl PropertiesPane {
             _ => {}
         }
         let mut on_chip = false;
+        // The chip of an overridden or frozen value is a button that resets it (doc 16a §6.8): a Tab stop named by
+        // what it does, which Enter and Space press as a click does.
+        let resets = match row.provenance {
+            Provenance::Overridden { .. } if row.actions.contains(&RowAction::Reset) => {
+                Some((RowAction::Reset, "reset"))
+            }
+            Provenance::Frozen { .. } if row.actions.contains(&RowAction::Unfreeze) => {
+                Some((RowAction::Unfreeze, "unfreeze"))
+            }
+            _ => None,
+        };
         if p.show_chip {
             // Under a wrapped prose value the chip stands on its own line at the cell's right end.
             let at = match prose {
                 Some(_) => egui::pos2(cell.right() - t.space_icon, cell.bottom() - t.size_chip / 2.0),
-                None => egui::pos2(text_right, cell.center().y),
+                None => egui::pos2(text_right, line_y),
             };
             let chip_rect = crate::components::paint_provenance_chip(child, t, p.word, p.tone, at);
             if prose.is_none() {
                 text_right = chip_rect.left() - t.space_2;
             }
-            on_chip = response.hover_pos().is_some_and(|p| chip_rect.contains(p));
+            match resets {
+                Some((action, word)) => {
+                    let chip = child.interact(chip_rect, p.group_id.with("reset-chip"), Sense::click());
+                    let name = ew_viewmodel::properties::action_label(action);
+                    chip.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+                    Self::follow_focus(&chip, p, events);
+                    crate::components::focus_ring(child, &chip, t.radius_sm);
+                    if chip.hovered() {
+                        child.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                    }
+                    if chip.tip(p.chip).clicked() {
+                        events.push(Event::Action("ui.focus", json!({"area": "properties"})));
+                        events.push(Event::Action("props.row", json!({"to": row.key})));
+                        events.push(Event::Action(
+                            "props.action",
+                            json!({ "row": row.key, "action": word }),
+                        ));
+                    }
+                }
+                None => on_chip = response.hover_pos().is_some_and(|p| chip_rect.contains(p)),
+            }
         }
+        // Read against set (doc 16a §6.8): a value a click sets in `color.text.primary`, a read-only one in
+        // `color.text.secondary`, a link in the accent; a derived or inherited one in italics beside its chip.
         let colour = if value.is_empty() {
             p.tertiary
         } else if link {
             t.accent
-        } else {
+        } else if editable || cable || defines || overridable {
             t.text_primary
+        } else {
+            t.text_secondary
         };
         // The value ellipsised at the chip (or the cell's end), the whole value in the tooltip.
         let mut format = egui::TextFormat::simple(crate::theme::font(&t.type_body), colour.color32());
+        format.italics = !value.is_empty()
+            && matches!(
+                row.provenance,
+                Provenance::Derived { .. } | Provenance::Inherited { .. }
+            );
         if link && response.hovered() {
             format.underline = crate::theme::stroke(t.border_width, t.accent);
             child.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -1214,7 +1251,15 @@ impl PropertiesPane {
         } else {
             shown.clone()
         };
-        // A link the row offers beside its value ("Select them", "Show on 902"), in the accent, after the value.
+        // A link the row offers beside its value ("Select them", "Show on 902", the Part row's Part details), in the
+        // accent, after the value.
+        let details = p.details.map(|id| {
+            (
+                id,
+                strings::text(key!("action-part-details")).to_owned(),
+                child.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false)),
+            )
+        });
         let row_link = (!header).then_some(row.link.as_ref()).flatten().map(|l| {
             let words = strings::render(&l.label);
             let galley = child.painter().layout_no_wrap(
@@ -1227,6 +1272,17 @@ impl PropertiesPane {
         if let Some((_, _, g)) = &row_link {
             text_right -= g.size().x + t.space_2;
         }
+        let details = details.map(|(id, words, open)| {
+            let g = child.painter().layout_no_wrap(
+                words.clone(),
+                crate::theme::font(&t.type_body),
+                t.accent.color32(),
+            );
+            if !p.details_below {
+                text_right -= g.size().x + t.space_2;
+            }
+            (id, words, open, g)
+        });
         let mut job = egui::text::LayoutJob::single_section(painted, format);
         let text_width = (text_right - cell.left() - t.space_icon).max(0.0);
         job.wrap = match prose {
@@ -1237,7 +1293,7 @@ impl PropertiesPane {
         let cut = galley.elided;
         let top = match prose {
             Some(_) => cell.top(),
-            None => cell.center().y - galley.size().y / 2.0,
+            None => line_y - galley.size().y / 2.0,
         };
         let value_end = cell.left() + t.space_icon + galley.size().x;
         child.painter().galley(
@@ -1246,10 +1302,11 @@ impl PropertiesPane {
             colour.color32(),
         );
         if let Some((l, words, g)) = row_link {
-            let at = egui::pos2(value_end + t.space_2, cell.center().y - g.size().y / 2.0);
+            let at = egui::pos2(value_end + t.space_2, line_y - g.size().y / 2.0);
             let rect = egui::Rect::from_min_size(at, g.size());
             let link = child.interact(rect, p.group_id.with("row-link"), Sense::click());
             link.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &words));
+            Self::follow_focus(&link, p, events);
             if link.hovered() {
                 child.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 child.painter().hline(
@@ -1263,6 +1320,33 @@ impl PropertiesPane {
                 for (action, params) in &l.actions {
                     events.push(Event::Action(action, params.clone()));
                 }
+            }
+        }
+        if let Some((id, words, open, g)) = details {
+            // Under the value, at its start, where beside it the value would be cut.
+            let at = if p.details_below {
+                egui::pos2(
+                    cell.left() + t.space_icon,
+                    cell.top() + 1.5 * t.size_control_inline - g.size().y / 2.0,
+                )
+            } else {
+                egui::pos2(value_end + t.space_2, line_y - g.size().y / 2.0)
+            };
+            let rect = egui::Rect::from_min_size(at, g.size());
+            let link = child.interact(rect, p.group_id.with("part-details"), Sense::click());
+            link.widget_info(|| egui::WidgetInfo::selected(egui::Role::Link, true, open, &words));
+            Self::follow_focus(&link, p, events);
+            if link.hovered() {
+                child.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                child.painter().hline(
+                    rect.x_range(),
+                    rect.bottom(),
+                    crate::theme::stroke(t.border_width, t.accent),
+                );
+            }
+            child.painter().galley(at, g, t.accent.color32());
+            if link.clicked() {
+                child.ctx().data_mut(|d| d.insert_temp(id, !open));
             }
         }
         // The tooltip: the chip's whole text over the chip, else a long value's whole text, a read-only value's reason
@@ -1332,6 +1416,7 @@ impl PropertiesPane {
                 sense: Sense::click(),
             },
         );
+        Self::follow_focus(&response, p, events);
         if actions_on || response.has_focus() {
             crate::command_bar::state_overlay(child, t, &response, true, t.radius_sm);
             let icon = egui::Rect::from_center_size(r.center(), Vec2::splat(t.icon_sm));
@@ -1786,13 +1871,13 @@ fn is_link(row: &PropRow) -> bool {
         && matches!(&row.value, RowValue::One { json, .. } if json.is_string())
 }
 
-/// Whether the row `key` of the shell's sheet is a link the grid follows ([`is_link`]).
+/// Whether the row `key` of the shell's sheet is a link the grid follows ([`is_link`]) or offers one beside its value.
 fn link_row(shell: &ShellModel, key: &str) -> bool {
     shell
         .properties()
         .sheet()
         .and_then(|sheet| ew_viewmodel::properties::find_row(sheet, key))
-        .is_some_and(|(_, row)| is_link(row))
+        .is_some_and(|(_, row)| is_link(row) || row.link.is_some())
 }
 
 /// The focused row's key and value when it is an editable boolean (Space toggles it).
@@ -1806,9 +1891,12 @@ fn bool_row(shell: &ShellModel, key: &str) -> Option<(String, bool)> {
     Some((row.key.clone(), on))
 }
 
-/// Whether `s` is one of the grid's own keys (the arrows, Home, End, Enter, Insert, Delete), which a global chord must
-/// not take while the grid has the focus.
+/// Whether `s` is one of the grid's own keys (the arrows, Home, End, Enter, Insert, Delete, Ctrl+F for its filter),
+/// which a global chord must not take while the grid has the focus.
 pub fn is_grid_key(s: &egui::KeyboardShortcut) -> bool {
+    if s.modifiers == Modifiers::COMMAND && s.logical_key == Key::F {
+        return true;
+    }
     let plain = s.modifiers == Modifiers::NONE;
     let alt_arrow = s.modifiers == Modifiers::ALT && matches!(s.logical_key, Key::ArrowUp | Key::ArrowDown);
     let grid = matches!(
@@ -1883,7 +1971,8 @@ fn actions_menu(
     }
 }
 
-/// Multi-section divider: top margin, 1-px `color.border.subtle` top rule, and uppercase `type.label` heading.
+/// A section's divider of the generic face over several kinds: top margin, 1-px `color.border.subtle` top rule, and
+/// uppercase `type.label` heading.
 fn section_divider(ui: &mut Ui, t: &crate::theme::Tokens, title: &str) {
     ui.add_space(t.space_3);
     let y = ui.cursor().top();
@@ -1909,35 +1998,34 @@ fn section_divider(ui: &mut Ui, t: &crate::theme::Tokens, title: &str) {
     );
 }
 
-/// A group's heading (doc 16a §6.8, the mockup's `.psec`): `size.row` high with `space.4` side padding, a chevron,
-/// the title in `type.small` SemiBold, and a right-aligned tabular count badge when collapsed or for `Stock parts`.
-fn group_heading(
-    ui: &mut Ui,
-    t: &crate::theme::Tokens,
-    title: &str,
-    key: &str,
-    shut: bool,
-    count: Option<usize>,
-) -> egui::Response {
+/// A topic's line (doc 16a §6.8, the mockup's `.psec`): `size.row` high with `space.4` side padding, a chevron, the
+/// title in `type.small` SemiBold and, while it is closed, the summary of its values in `color.text.secondary` after
+/// it, cut with an ellipsis (whole in the tooltip). A click anywhere on it opens or closes it, as Enter and Space do.
+fn topic_line(ui: &mut Ui, t: &crate::theme::Tokens, topic: &TopicLine) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), t.size_row), Sense::hover());
-    let id = ui.scope_id().with(("prop-group", key));
+    let id = ui.scope_id().with(("prop-topic", &topic.key));
     let response = ui.interact(rect, id, Sense::click());
-    let name = title.to_owned();
-    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, !shut, &name));
-    if !shut || response.hovered() {
+    let name = topic.title.clone();
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, topic.open, &name));
+    if !topic.open && !topic.summary.is_empty() {
+        let summary = topic.summary.clone();
+        ui.ctx()
+            .accesskit_node_builder(id, |n| n.set_description(summary));
+    }
+    if topic.open || response.hovered() {
         ui.painter()
             .rect_filled(rect, crate::theme::SQUARE, t.surface_chrome.color32());
-        ui.painter().hline(
-            rect.x_range(),
-            rect.top(),
-            crate::theme::stroke(t.border_width, t.border_subtle),
-        );
     }
+    ui.painter().hline(
+        rect.x_range(),
+        rect.top(),
+        crate::theme::stroke(t.border_width, t.border_subtle),
+    );
     crate::command_bar::state_overlay(ui, t, &response, true, t.radius_sm);
-    let chevron = if shut {
-        crate::icons::IconId::chevron_right
-    } else {
+    let chevron = if topic.open {
         crate::icons::IconId::chevron_down
+    } else {
+        crate::icons::IconId::chevron_right
     };
     let icon = egui::Rect::from_min_size(
         egui::pos2(rect.left() + t.space_4, rect.center().y - t.icon_sm / 2.0),
@@ -1954,22 +2042,36 @@ fn group_heading(
         semibold: true,
         ..t.type_small
     });
-    let text_colour = if shut { t.text_secondary } else { t.text_primary };
-    ui.painter().text(
-        egui::pos2(icon.right() + t.space_icon, rect.center().y),
-        egui::Align2::LEFT_CENTER,
-        title,
-        font,
-        text_colour.color32(),
+    let title = ui
+        .painter()
+        .layout_no_wrap(topic.title.clone(), font, t.text_primary.color32());
+    let title_at = egui::pos2(
+        icon.right() + t.space_icon,
+        rect.center().y - title.size().y / 2.0,
     );
-    if let Some(n) = count {
-        ui.painter().text(
-            egui::pos2(rect.right() - t.space_4, rect.center().y),
-            egui::Align2::RIGHT_CENTER,
-            n.to_string(),
-            crate::theme::font(&t.type_caption),
-            t.text_tertiary.color32(),
+    let summary_left = title_at.x + title.size().x + t.space_3;
+    ui.painter().galley(title_at, title, t.text_primary.color32());
+    if !topic.open && !topic.summary.is_empty() {
+        let mut job = egui::text::LayoutJob::single_section(
+            topic.summary.clone(),
+            egui::TextFormat::simple(crate::theme::font(&t.type_small), t.text_secondary.color32()),
         );
+        job.wrap =
+            egui::text::TextWrapping::truncate_at_width((rect.right() - t.space_4 - summary_left).max(0.0));
+        let galley = ui.painter().layout_job(job);
+        let cut = galley.elided;
+        ui.painter().galley(
+            egui::pos2(summary_left, rect.center().y - galley.size().y / 2.0),
+            galley,
+            t.text_secondary.color32(),
+        );
+        if cut && response.hovered() {
+            crate::components::show_tip(
+                ui.ctx(),
+                egui::containers::Tooltip::for_widget(&response),
+                &topic.summary,
+            );
+        }
     }
     if response.has_focus() {
         ui.painter().rect_stroke(
@@ -1980,6 +2082,22 @@ fn group_heading(
         );
     }
     response
+}
+
+/// A caption over the rows the filter found in a topic, or over the Advanced rows: its title in `type.small` SemiBold
+/// and `color.text.secondary`, `size.row` high with `space.4` side padding.
+fn caption(ui: &mut Ui, t: &crate::theme::Tokens, title: &str) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), t.size_row), Sense::hover());
+    ui.painter().text(
+        egui::pos2(rect.left() + t.space_4, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        title,
+        crate::theme::font(&crate::theme::TypeToken {
+            semibold: true,
+            ..t.type_small
+        }),
+        t.text_secondary.color32(),
+    );
 }
 
 /// The Properties label column's width in a row `row` wide whose widest label on show needs `need` and whose values

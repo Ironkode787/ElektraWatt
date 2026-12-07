@@ -150,7 +150,7 @@ fn f1_on_a_row_of_properties_opens_its_anchor() {
     done(
         &mut shell,
         "props.category",
-        json!({"category": "texts", "expanded": true}),
+        json!({"category": "more", "expanded": true}),
     );
     done(&mut shell, "props.row", json!({"to": "device/process_tag"}));
     assert_eq!(f1(&mut shell), "reference/properties.html#device-process-tag");

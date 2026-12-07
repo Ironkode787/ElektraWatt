@@ -510,8 +510,9 @@ impl ShellModel {
     /// The row key of Show wire numbers on the pages in the project's Properties ([`ShellModel::wire_numbers_in_row`]).
     pub(super) const WIRE_NUMBERS_ROW: &'static str = "project/settings.drawing.wire_numbers";
 
-    /// The project's sheet gets Show wire numbers on the pages as a checkbox of Main (the switch looked
-    /// for there and under the filter "wire"); ticking it runs `project.wire_numbers` ([`ShellModel::commit_text`]).
+    /// The project's sheet gets Show wire numbers on the pages as a checkbox, which the project's face puts under
+    /// Drawing, open (the switch looked for there and under the filter "wire"); ticking it runs `project.wire_numbers`
+    /// ([`ShellModel::commit_text`]).
     pub(super) fn wire_numbers_in_row(&self, sheet: &mut PropertySheet) {
         let on = self.wire_numbers_on();
         for section in sheet.sections.iter_mut().filter(|s| s.kind == "project") {
@@ -521,7 +522,7 @@ impl ShellModel {
             section.rows.push(PropRow {
                 key: Self::WIRE_NUMBERS_ROW.to_owned(),
                 path: "settings.drawing.wire_numbers".to_owned(),
-                category: crate::properties::Category::DrawingFormatting,
+                category: crate::properties::Category::Other,
                 depth: 0,
                 ty: crate::properties::FieldType::Bool,
                 value: RowValue::One {

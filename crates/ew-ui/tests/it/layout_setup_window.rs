@@ -597,20 +597,27 @@ fn the_editors_text_is_padded_from_the_fields_edge() {
     assert!((at.x - rect.left()).abs() < 1.0, "{at:?} in {rect:?}");
 }
 
-/// A panel page's Surface, Label mode and Datum rows sit under their own heading, "Surface view".
+/// A panel page's Surface, Label mode and Datum rows stand among its Key rows, on show above its topics (the Sheet
+/// topic keeps the page's scale and its grid).
 #[test]
-fn the_surface_view_rows_have_their_own_heading() {
+fn the_surface_view_rows_stand_among_the_key_rows() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "902");
     dispatch(&mut h, "select.set", json!({"ids": []}));
     settle(&mut h);
-    let headings: Vec<String> = h
-        .get_all_by_role(egui::Role::Button)
-        .filter_map(|n| n.accesskit_node().label())
-        .filter(|l| l == "Surface view" || l == "Placement")
-        .collect();
-    // Placement keeps the page's own placement fields (its scale, its form); the view's rows follow under theirs.
-    assert_eq!(headings, ["Placement", "Surface view"]);
+    let row = |label: &str| {
+        h.get_all_by_role(egui::Role::Group)
+            .find(|n| n.accesskit_node().label().as_deref() == Some(label))
+            .unwrap_or_else(|| panic!("the row {label}"))
+            .rect()
+    };
+    let sheet = h.get_by_role_and_label(egui::Role::Button, "Sheet").rect();
+    for label in ["Surface", "Label mode", "Measured from"] {
+        assert!(
+            row(label).bottom() <= sheet.top() + 0.5,
+            "{label} above the topics"
+        );
+    }
 }
 
 /// F2 (`props.edit`) on a row below the pane's fold scrolls the row into view, so its editor shows inside
@@ -622,6 +629,12 @@ fn an_editor_opened_out_of_view_scrolls_into_view() {
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
     settle(&mut h);
     dispatch(&mut h, "select.set", json!({"refs": ["tag:-102F1"]}));
+    // More open: its rows run below the fold.
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "more", "expanded": true}),
+    );
     settle(&mut h);
     let pane_name = ew_viewmodel::strings::text(ew_viewmodel::key!("pane-properties"));
     let pane = h
@@ -629,20 +642,19 @@ fn an_editor_opened_out_of_view_scrolls_into_view() {
         .find(|n| n.accesskit_node().label().as_deref() == Some(pane_name))
         .expect("the Properties pane")
         .rect();
-    // The last editable row on show, in the order the pane draws them (Main first, the closed More not at all).
+    // The last editable row on show, in the order the pane draws them (Key rows first, More last).
     let shell = h.state().shell();
-    let collapsed = shell.properties_collapsed();
-    let last =
-        ew_viewmodel::properties::visible_rows(shell.properties().sheet().unwrap(), &collapsed, false, "")
-            .into_iter()
-            .map(|v| v.row)
-            .rev()
-            .find(|r| {
-                r.actions.contains(&ew_viewmodel::ew_api::output::RowAction::Edit)
-                    && !matches!(r.ty.inner(), ew_viewmodel::properties::FieldType::Bool)
-            })
-            .map(|r| r.key.clone())
-            .expect("an editable row");
+    let last = shell
+        .properties_rows()
+        .into_iter()
+        .map(|v| v.row)
+        .rev()
+        .find(|r| {
+            r.actions.contains(&ew_viewmodel::ew_api::output::RowAction::Edit)
+                && !matches!(r.ty.inner(), ew_viewmodel::properties::FieldType::Bool)
+        })
+        .map(|r| r.key.clone())
+        .expect("an editable row");
     let row_name = {
         let sheet = h.state().shell().properties().sheet().unwrap();
         let (section, row) = ew_viewmodel::properties::find_row(sheet, &last).unwrap();

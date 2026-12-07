@@ -18,8 +18,13 @@ highlights**.
 
 ### Properties
 
-The property grid: the members of the selection, by category, each editable in place. A click on a category's header,
-or Enter on it, folds the category. The pointer resting on a row's label explains the row. A derived value's chip
+The property grid: the members of the selection, each editable in place. Its header names what is picked, with a line
+of facts under it (what it is, where it is drawn, its structure) and a filter icon; Ctrl+F opens the filter there too,
+and it finds a row in a closed topic. The rows looked for and edited most come first, such as a device's tag, function
+text, part and location, or a wire's number, potential, cross-section and colour. Below them each topic is one line:
+closed, it shows its values, such as Technical data 16 A · C; a click, or Enter on it, opens it, and the pane
+remembers what you opened or closed. More, last, holds what a rare case needs. A read-only value is grey and a set one
+black; a value that comes from elsewhere is in italics. The pointer resting on a row's label explains the row. A derived value's chip
 names where it comes from, such as the profile or the potential. A row's menu holds the actions of that member, such
 as Choose part on the Parts row, Go to source on a derived value, and Mark not used on a device's connection point. A
 wire and an interruption point show their potential's definition, where its type and voltage are set, or Define

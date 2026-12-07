@@ -18,7 +18,12 @@ use support::{Tmp, dispatch, on_sample, settle};
 
 /// The right edge of the left column: the Pages pane's widgets stand left of it.
 fn left_column(h: &Harness<'_, App>) -> f32 {
-    h.get_by_label("Filter properties").rect().right() + 1.0
+    h.get_all_by_role(egui::Role::Group)
+        .find(|n| n.accesskit_node().label().as_deref() == Some("Properties"))
+        .expect("the Properties pane")
+        .rect()
+        .right()
+        + 1.0
 }
 
 #[test]

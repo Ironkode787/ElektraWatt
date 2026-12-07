@@ -1148,9 +1148,4 @@ impl ShellModel {
     pub fn device_part(&self, device: ew_api::output::Uuid) -> Option<ew_api::output::Uuid> {
         self.project.as_ref()?.session.device_part(device)
     }
-
-    /// Whether `device` has a part of its own.
-    pub fn device_has_part(&self, device: ew_api::output::Uuid) -> bool {
-        self.device_part(device).is_some()
-    }
 }

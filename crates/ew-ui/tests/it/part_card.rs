@@ -72,34 +72,14 @@ fn the_device_browser_shows_a_parts_data_and_a_placed_device_links_them() {
         d.shell_mut().dispatch("select.set", &json!({"ids": [rep]})),
         Outcome::Done
     );
-    for (kind, cat) in [
-        ("device", "part"),
-        ("device", "identity"),
-        ("device", "placement"),
-        ("device", "texts"),
-        ("device", "more"),
-        ("device", "connection_points"),
-        ("function", "general"),
-        ("function", "more"),
-        ("function", "texts"),
-        ("representation", "placement"),
-        ("representation", "texts"),
-        ("representation", "other"),
-        ("representation", "more"),
-    ] {
-        let _ = d.shell_mut().dispatch(
-            "props.category",
-            &json!({"category": cat, "kind": kind, "expanded": true}),
-        );
-    }
     d.input(&Input::Wait { ms: 100 });
     let pill = d
         .labels()
         .into_iter()
-        .find(|(l, _)| l == "EW-GEN-CON-1")
-        .expect("the device's Hero card Part pill")
+        .find(|(l, _)| l == "Part details")
+        .expect("the Part row's Part details")
         .1;
-    // Opened, the inline part card toggles open inside the Hero card and the rows below still scroll.
+    // Opened, the part card stands under the Part row and the rows still scroll.
     d.input(&Input::Click {
         at: pill,
         button: egui::PointerButton::Primary,
@@ -109,7 +89,7 @@ fn the_device_browser_shows_a_parts_data_and_a_placed_device_links_them() {
     let texts = d.texts();
     assert!(
         texts.iter().any(|t| t == "Size") && texts.iter().any(|t| t == "Gives"),
-        "the inline part card opened under the Hero card"
+        "the part card opened under the Part row"
     );
     let row_y = |d: &mut ew_ui::visual::Driver| {
         d.labels()
@@ -117,7 +97,7 @@ fn the_device_browser_shows_a_parts_data_and_a_placed_device_links_them() {
             .find(|(l, _)| l == "Function text")
             .map(|(_, at)| at.1)
     };
-    let before = row_y(&mut d).expect("the Function text row below the card");
+    let before = row_y(&mut d).expect("the Function text row");
     d.input(&Input::Scroll {
         at: (pill.0, pill.1 + 120),
         dx: 0,

@@ -1,422 +1,81 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Properties pane's Hero Identity Card: bounded header with kind glyph, title, severity chips,
-//! quick-glance metadata strip, function text + clickable Part pill (inline `part_card`), and contextual footer.
+//! The Properties pane's header (doc 16a §6.8): flat, at most three lines. The face's icon, the title, the finding
+//! chips and the filter icon; the face's fact line, or the filter field in its place; the read-only banner; the
+//! action line, its buttons and "⋯", only where the face or the selection has actions.
 
 use super::*;
+use ew_viewmodel::actions::ActionItem;
+use ew_viewmodel::properties::{Face, FactPart};
 
-#[derive(Default)]
-pub(super) struct HeaderContext<'a> {
-    pub editing: Option<&'a str>,
-    pub link: Option<ew_viewmodel::actions::ActionItem>,
-    pub style: Option<ew_viewmodel::actions::ActionItem>,
-    pub part_card: Option<(
-        ew_viewmodel::ew_api::output::Uuid,
-        &'a ew_viewmodel::part_card::PartCardView,
-    )>,
-    pub part_actions: Option<(ew_viewmodel::ew_api::output::Uuid, bool)>,
-    pub project_sections: &'a [(u16, String)],
-}
-
-fn kind_icon(sheet: &PropertySheet) -> crate::icons::IconId {
-    use crate::icons::IconId;
-    let kind = sheet
-        .header
-        .kinds
-        .first()
-        .map(|(k, _)| k.as_str())
-        .or_else(|| sheet.sections.first().map(|s| s.kind.as_str()))
-        .unwrap_or_default();
-    match kind {
-        "device" => IconId::circuit_switch_open,
-        "function" => IconId::cpu,
-        "representation" => IconId::circles,
-        "connection" => IconId::ew_cable,
-        "potential_def" => IconId::ew_potential,
-        "page" => IconId::file,
-        "project" => IconId::file_settings,
-        "report_block" => IconId::clipboard_list,
-        "placement" | "carrier" | "mounting_surface" | "enclosure" | "layout_space" => {
-            IconId::ew_mounting_plate
-        }
-        "surface_feature" => IconId::crosshair,
-        "structure_box" | "structure_node" => IconId::ew_structure_box,
-        _ => IconId::category,
-    }
-}
-
-fn sheet_row_text(sheet: &PropertySheet, key: &str) -> Option<String> {
-    let (_, row) = ew_viewmodel::properties::find_row(sheet, key)?;
-    let s = value_text(row);
-    (!s.is_empty()).then_some(s)
-}
-
-fn meta_strip(sheet: &PropertySheet) -> Vec<String> {
-    let mut parts = Vec::new();
-    if let Some(what) = &sheet.header.what {
-        parts.push(ew_viewmodel::properties::what_words(what));
-        if let Some(loc) = sheet.header.location.as_deref().filter(|s| !s.is_empty()) {
-            parts.push(loc.to_owned());
-        }
-        if let Some(st) = sheet
-            .header
-            .structure_summary
-            .as_deref()
-            .filter(|s| !s.is_empty())
-        {
-            parts.push(st.to_owned());
-        }
-    } else if sheet.header.kinds.as_slice() == [("connection".to_owned(), 1)]
-        || (sheet.header.items == 1 && sheet.sections.first().is_some_and(|s| s.kind == "connection"))
-    {
-        if let Some(pot) = sheet_row_text(sheet, "connection/derived.potential") {
-            parts.push(pot);
-        } else if let Some(k) =
-            sheet_row_text(sheet, "connection/line_kind").or_else(|| sheet_row_text(sheet, "connection/kind"))
-        {
-            parts.push(ew_viewmodel::strings::choice_text(&k));
-        }
-        if let (Some(a), Some(b)) = (
-            sheet_row_text(sheet, "connection/a"),
-            sheet_row_text(sheet, "connection/b"),
-        ) {
-            parts.push(format!("{a} \u{2192} {b}"));
-        }
-    } else if sheet.header.kinds.as_slice() == [("page".to_owned(), 1)] {
-        if let Some(k) = sheet_row_text(sheet, "page/kind").or_else(|| sheet_row_text(sheet, "page/type")) {
-            parts.push(ew_viewmodel::strings::choice_text(&k));
-        }
-        if let Some(st) = sheet
-            .header
-            .structure_summary
-            .as_deref()
-            .filter(|s| !s.is_empty())
-        {
-            parts.push(st.to_owned());
-        }
-    } else if sheet.header.kinds.as_slice() == [("project".to_owned(), 1)] {
-        if let Some(r) = sheet_row_text(sheet, "project/master.project_ref") {
-            parts.push(r);
-        }
-        if let Some(d) = sheet_row_text(sheet, "project/master.drawing_id") {
-            parts.push(d);
-        }
-    } else if let Some(s) = &sheet.header.subtitle {
-        parts.push(s.clone());
-    }
-    parts
+/// One action of the header: its words, the window's action and its parameters.
+struct HeaderAction {
+    label: String,
+    action: &'static str,
+    params: serde_json::Value,
 }
 
 impl PropertiesPane {
-    /// Bounded Hero Identity Card at the top of the Properties pane.
+    /// The header of `sheet` by its `face`: the title line, the fact line or the filter field, the read-only banner and
+    /// the action line with the face's actions and `links` (the selection's: Supply comes in here…, its text's
+    /// style), at most two buttons and the rest in "⋯"; with no button, "⋯" stands on the title line and there is no
+    /// action line.
     pub(super) fn header(
+        &mut self,
         ui: &mut Ui,
+        shell: &ShellModel,
         sheet: &PropertySheet,
-        ctx: HeaderContext<'_>,
+        face: &Face,
+        links: &[ActionItem],
         events: &mut Vec<Event>,
     ) {
         let t = crate::theme::current(ui.ctx());
-        let findings = &sheet.header.findings;
-        let groups = severity_groups(findings, ctx.editing);
-        let fill = if t.border_raised_width > 0.0 {
-            t.surface_panel
-        } else {
-            t.surface_sunken
+        let groups = severity_groups(&sheet.header.findings, shell.editing_folio().as_deref());
+        let inset = |ui: &mut Ui, add: &mut dyn FnMut(&mut Ui)| {
+            let free = ui.available_rect_before_wrap();
+            let line = egui::Rect::from_min_size(free.min, Vec2::new(free.width(), t.size_control))
+                .shrink2(Vec2::new(t.space_4, 0.0));
+            ui.scope_builder(
+                egui::UiBuilder::new()
+                    .max_rect(line)
+                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                |ui| {
+                    ui.set_min_size(line.size());
+                    add(ui);
+                },
+            );
         };
-        let border = if t.border_raised_width > 0.0 {
-            t.border_default
-        } else {
-            t.border_subtle
-        };
-        egui::Frame::new()
-            .outer_margin(egui::Margin::symmetric(
-                crate::theme::margin_px(t.space_3),
-                crate::theme::margin_px(t.space_2),
-            ))
-            .inner_margin(egui::Margin::same(crate::theme::margin_px(t.space_3)))
-            .fill(fill.color32())
-            .stroke(crate::theme::stroke(t.border_width, border))
-            .corner_radius(crate::theme::radius(t.radius_md))
-            .show(ui, |ui| {
-                let compact = {
-                    let measure = |text: String, font: &crate::theme::TypeToken| {
-                        ui.painter()
-                            .layout_no_wrap(text, crate::theme::font(font), t.text_primary.color32())
-                            .size()
-                            .x
-                    };
-                    let chip = |word: String| {
-                        t.space_2
-                            + t.type_caption.size
-                            + t.space_1
-                            + t.space_1
-                            + measure(word, &t.type_caption)
-                            + t.space_2
-                    };
-                    let chips: f32 = groups
-                        .iter()
-                        .map(|(severity, of)| chip(crate::messages::count_words(*severity, of.len())))
-                        .sum();
-                    let shared = ew_viewmodel::properties::shared_provenance(sheet).map_or(0.0, |p| {
-                        crate::components::caption_chip_layout(ui, &t, chip_word(p)).1.x + t.space_1
-                    });
-                    let gaps = t.space_1 * groups.len().saturating_sub(1) as f32 + shared;
-                    let shortest: String = sheet
-                        .header
-                        .title
-                        .chars()
-                        .take(3)
-                        .chain(std::iter::once('\u{2026}'))
-                        .collect();
-                    let title = measure(shortest, &t.type_title);
-                    !findings.is_empty()
-                        && t.icon_sm + t.space_icon + title + t.space_2 + chips + gaps > ui.available_width()
-                };
-                Self::header_lines(ui, sheet, &groups, compact, &ctx, events);
-            });
-    }
-
-    /// The Hero Identity Card's inner lines: title + findings, metadata strip, function text + Part pill, and footer.
-    pub(super) fn header_lines(
-        ui: &mut Ui,
-        sheet: &PropertySheet,
-        groups: &[(crate::messages::Severity, Vec<(&str, &str)>)],
-        compact: bool,
-        ctx: &HeaderContext<'_>,
-        events: &mut Vec<Event>,
-    ) {
-        let t = crate::theme::current(ui.ctx());
-        ui.horizontal(|ui| {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.x = t.space_1;
-                for (severity, of) in groups.iter().rev() {
-                    let chip = if compact {
-                        glyph_chip(ui, *severity, of)
-                    } else {
-                        crate::messages::severity_count_chip(ui, *severity, of)
-                    };
-                    if chip.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                        events.extend(findings_events(&sheet.header));
-                    }
-                }
-                if let Some(p) = ew_viewmodel::properties::shared_provenance(sheet) {
-                    crate::components::caption_chip(ui, chip_word(p)).tip(chip_text(p));
-                }
-                ui.add_space(t.space_2);
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(t.icon_sm), Sense::hover());
-                    crate::icons::paint(
-                        ui.painter(),
-                        kind_icon(sheet),
-                        icon_rect,
-                        t.text_secondary.color32(),
-                        t.icon_stroke,
-                    );
-                    let title = ui.add(
-                        egui::Label::new(
-                            RichText::new(&sheet.header.title)
-                                .font(crate::theme::font(&t.type_title))
-                                .color(t.text_primary.color32()),
-                        )
-                        .truncate(),
-                    );
-                    title.on_hover_text(&sheet.header.title);
-                });
-            });
+        let actions = Self::actions(sheet, face, links);
+        let buttons = actions.iter().any(|(_, menu)| !menu);
+        let menu: Vec<&HeaderAction> = actions.iter().filter(|(_, m)| *m).map(|(a, _)| a).collect();
+        ui.add_space(t.space_2);
+        let mut filter_clicked = false;
+        inset(ui, &mut |ui| {
+            let on_title = if buttons { &[][..] } else { &menu[..] };
+            let compact = Self::compact(ui, sheet, &groups, !on_title.is_empty());
+            filter_clicked = Self::title_line(ui, sheet, face, &groups, compact, on_title, events);
         });
-
-        let meta = meta_strip(sheet);
-        if !meta.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                for (idx, part) in meta.iter().enumerate() {
-                    if idx > 0 {
-                        ui.label(crate::components::styled(
-                            " \u{00b7} ",
-                            &t.type_small,
-                            t.text_secondary,
-                        ));
-                    }
-                    ui.label(crate::components::styled(part, &t.type_small, t.text_secondary));
-                }
-            });
-        }
-
-        // Line 3: Function text + clickable Part pill (single device/symbol only).
-        if sheet.header.what.is_some() {
-            if let Some(sub) = &sheet.header.subtitle {
-                ui.add_space(t.space_1);
-                let mut job = egui::text::LayoutJob::single_section(
-                    sub.clone(),
-                    egui::TextFormat::simple(crate::theme::font(&t.type_body), t.text_primary.color32()),
-                );
-                job.wrap = egui::text::TextWrapping {
-                    max_width: ui.available_width().max(0.0),
-                    max_rows: 2,
-                    break_anywhere: false,
-                    overflow_character: Some('\u{2026}'),
-                };
-                let galley = ui.painter().layout_job(job);
-                let elided = galley.elided;
-                let resp = ui.add(egui::Label::new(galley).selectable(false));
-                if elided {
-                    resp.on_hover_text(sub);
-                }
-            }
-            if let Some(part_num) = &sheet.header.part_summary {
-                ui.add_space(t.space_1);
-                let mut open_id_opt = None;
-                let mut open = false;
-                if let Some((dev_id, _)) = &ctx.part_card {
-                    let id = egui::Id::unique(("part-details-open", *dev_id));
-                    open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
-                    open_id_opt = Some(id);
-                }
-                let galley = ui.painter().layout_no_wrap(
-                    part_num.clone(),
-                    crate::theme::font(&t.type_small),
-                    t.text_primary.color32(),
-                );
-                let pill_size = Vec2::new(
-                    (galley.size().x + 2.0 * t.space_2).min(ui.available_width().max(t.space_4)),
-                    t.size_control_inline,
-                );
-                let (pill_rect, pill) = ui.allocate_exact_size(pill_size, Sense::click());
-                let tip_label = strings::text(key!("action-part-details"));
-                pill.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, open, part_num));
-                let fill = if pill.hovered() || open {
-                    t.surface_chrome
-                } else {
-                    t.surface_panel
-                };
-                ui.painter()
-                    .rect_filled(pill_rect, crate::theme::radius(t.radius_sm), fill.color32());
-                ui.painter().rect_stroke(
-                    pill_rect,
-                    crate::theme::radius(t.radius_sm),
-                    crate::theme::stroke(t.border_width, t.border_subtle),
-                    egui::StrokeKind::Inside,
-                );
-                ui.painter().galley(
-                    egui::pos2(
-                        pill_rect.left() + t.space_2,
-                        pill_rect.center().y - galley.size().y / 2.0,
-                    ),
-                    galley,
-                    t.text_primary.color32(),
-                );
-                let pill = pill.on_hover_cursor(egui::CursorIcon::PointingHand);
-                if let (Some(open_id), Some((_, view))) = (open_id_opt, &ctx.part_card) {
-                    if pill.clicked() {
-                        open = !open;
-                        ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
-                    }
-                    if !open {
-                        crate::part_card::hover(pill, || (None, Some((*view).clone())));
-                    }
-                } else {
-                    pill.on_hover_text(tip_label);
-                }
-            } else if sheet.read_only.is_none() && ctx.part_actions.is_some() {
-                ui.add_space(t.space_1);
-                let link = egui::Link::new(crate::components::styled(
-                    strings::text(key!("props-hero-assign-part")),
-                    &t.type_small,
-                    t.accent,
-                ));
-                if ui.add(link).clicked() {
-                    events.push(Event::Action("part.choose", json!({})));
-                }
+        if filter_clicked {
+            self.filter_open = !self.filter_open || !shell.properties_filter().is_empty();
+            self.filter_focus = self.filter_open;
+            if !self.filter_open {
+                self.filter.clear();
+                events.push(Event::Action("props.filter", json!({ "text": "" })));
             }
         }
-
-        // Card Footer: contextual links and/or read-only reason.
-        let is_page = sheet.read_only.is_none() && sheet.header.kinds.as_slice() == [("page".to_owned(), 1)];
-        let is_project =
-            sheet.read_only.is_none() && sheet.header.kinds.as_slice() == [("project".to_owned(), 1)];
-        let active_links: Vec<&ew_viewmodel::actions::ActionItem> = [ctx.link.as_ref(), ctx.style.as_ref()]
-            .into_iter()
-            .flatten()
-            .filter(|i| sheet.read_only.is_none() && i.enabled)
-            .collect();
-        let part_links = sheet
-            .read_only
-            .is_none()
-            .then_some(ctx.part_actions)
-            .flatten()
-            .filter(|(_, has_part)| *has_part);
-        let has_footer = is_page
-            || is_project
-            || !active_links.is_empty()
-            || part_links.is_some()
-            || sheet.read_only.is_some();
-        if has_footer {
-            ui.add_space(t.space_2);
-            let y = ui.cursor().top();
-            let x_range = ui.available_rect_before_wrap().x_range();
-            ui.painter()
-                .hline(x_range, y, crate::theme::stroke(t.border_width, t.border_subtle));
-            ui.add_space(t.space_2);
-
-            if is_page || is_project || !active_links.is_empty() || part_links.is_some() {
-                let small_link = |s: &str, colour: crate::theme::Rgba| {
-                    RichText::new(s)
-                        .font(crate::theme::font(&t.type_small))
-                        .color(colour.color32())
-                };
-                ui.horizontal_wrapped(|ui| {
-                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                    if is_page {
-                        let link = egui::Link::new(small_link(
-                            strings::text(key!("action-page-title-block")),
-                            t.accent,
-                        ));
-                        if ui.add(link).clicked() {
-                            events.push(Event::Action("page.title_block", json!({})));
-                        }
-                    }
-                    for item in &active_links {
-                        let link = egui::Link::new(small_link(&item.label, t.accent));
-                        if ui.add(link).clicked() {
-                            events.push(Event::Action(item.id, item.params.clone()));
-                        }
-                    }
-                    if part_links.is_some()
-                        && ui
-                            .add(egui::Link::new(small_link(
-                                strings::text(key!("action-part-replace")),
-                                t.accent,
-                            )))
-                            .clicked()
-                    {
-                        // The device's own part, wherever its use stands among its added parts.
-                        events.push(Event::Action("part.choose", json!({})));
-                    }
-                    if is_project {
-                        ui.label(small_link(
-                            strings::text(key!("props-sections")),
-                            t.text_secondary,
-                        ));
-                        for (number, title) in ctx.project_sections {
-                            let label = format!("{number} {title}");
-                            if ui.add(egui::Link::new(small_link(&label, t.accent))).clicked() {
-                                events.push(Event::Action("section.edit", json!({ "number": number })));
-                            }
-                        }
-                        if ui
-                            .add(egui::Link::new(small_link(
-                                strings::text(key!("action-section-new")),
-                                t.accent,
-                            )))
-                            .clicked()
-                        {
-                            events.push(Event::Action("section.new", serde_json::Value::Null));
-                        }
-                    }
-                });
+        // The filter field stands in place of the fact line, so it costs no height.
+        if self.filter_open || !shell.properties().filter().is_empty() {
+            inset(ui, &mut |ui| self.filter_field(ui, shell, events));
+        } else {
+            let facts = ew_viewmodel::properties::fact_line(sheet, face);
+            if !facts.is_empty() {
+                inset(ui, &mut |ui| fact_line(ui, &t, &facts, events));
             }
-            if let Some(r) = &sheet.read_only {
+        }
+        if let Some(r) = &sheet.read_only {
+            ui.horizontal(|ui| {
+                ui.add_space(t.space_4);
                 egui::Frame::new()
                     .fill(t.warning_subtle.color32())
                     .corner_radius(crate::theme::radius(t.radius_sm))
@@ -425,13 +84,318 @@ impl PropertiesPane {
                         crate::theme::margin_px(t.space_1),
                     ))
                     .show(ui, |ui| {
+                        ui.set_max_width(ui.available_width() - t.space_4);
                         ui.add(
                             egui::Label::new(crate::components::styled(r, &t.type_small, t.warning)).wrap(),
                         );
                     });
+            });
+            ui.add_space(t.space_1);
+        }
+        if buttons {
+            ui.add_space(t.space_1);
+            inset(ui, &mut |ui| action_line(ui, &t, &actions, &menu, events));
+        }
+        ui.add_space(t.space_2);
+        let y = ui.cursor().top();
+        ui.painter().hline(
+            ui.available_rect_before_wrap().x_range(),
+            y,
+            crate::theme::stroke(t.border_width, t.border_subtle),
+        );
+    }
+
+    /// The header's actions: the face's, then the selection's `links`; none while the sheet is read-only.
+    fn actions(sheet: &PropertySheet, face: &Face, links: &[ActionItem]) -> Vec<(HeaderAction, bool)> {
+        if sheet.read_only.is_some() {
+            return Vec::new();
+        }
+        let mut out: Vec<(HeaderAction, bool)> = face
+            .actions
+            .iter()
+            .map(|a| {
+                (
+                    HeaderAction {
+                        label: strings::text(a.label).to_owned(),
+                        action: a.action,
+                        params: json!({}),
+                    },
+                    a.menu,
+                )
+            })
+            .collect();
+        out.extend(links.iter().filter(|i| i.enabled).map(|i| {
+            (
+                HeaderAction {
+                    label: i.label.clone(),
+                    action: i.id,
+                    params: i.params.clone(),
+                },
+                false,
+            )
+        }));
+        // At most two buttons: the rest goes into "⋯".
+        let mut buttons = 0;
+        for (_, menu) in &mut out {
+            if !*menu {
+                buttons += 1;
+                *menu = buttons > 2;
             }
         }
+        out
     }
+
+    /// Whether the title line shows the finding chips as their glyphs: the title's shortest form and the worded chips
+    /// (with the chip that says where every value is from, the filter icon and, with `menu`, "⋯") do not fit.
+    fn compact(
+        ui: &Ui,
+        sheet: &PropertySheet,
+        groups: &[(crate::messages::Severity, Vec<(&str, &str)>)],
+        menu: bool,
+    ) -> bool {
+        let t = crate::theme::current(ui.ctx());
+        if groups.is_empty() {
+            return false;
+        }
+        let measure = |text: String, font: &crate::theme::TypeToken| {
+            ui.painter()
+                .layout_no_wrap(text, crate::theme::font(font), t.text_primary.color32())
+                .size()
+                .x
+        };
+        let chip = |word: String| {
+            t.space_2
+                + t.type_caption.size
+                + t.space_1
+                + t.space_1
+                + measure(word, &t.type_caption)
+                + t.space_2
+        };
+        let chips: f32 = groups
+            .iter()
+            .map(|(severity, of)| chip(crate::messages::count_words(*severity, of.len())))
+            .sum();
+        let shared = ew_viewmodel::properties::shared_provenance(sheet).map_or(0.0, |p| {
+            crate::components::caption_chip_layout(ui, &t, chip_word(p)).1.x + t.space_1
+        });
+        let gaps = t.space_1 * groups.len().saturating_sub(1) as f32 + shared;
+        let shortest: String = sheet
+            .header
+            .title
+            .chars()
+            .take(3)
+            .chain(std::iter::once('\u{2026}'))
+            .collect();
+        let title = measure(shortest, &t.type_title);
+        let filter = (t.space_1 + t.size_control_inline) * if menu { 2.0 } else { 1.0 };
+        t.icon_sm + t.space_icon + title + t.space_2 + chips + gaps + filter > ui.available_width()
+    }
+
+    /// The title line: the face's icon, the title (cut, whole in its tooltip), the chip that says where every value is
+    /// from, the finding chips (a click opens Messages at them), the filter icon and, given `menu`, "⋯" with it; whether
+    /// the filter icon was clicked.
+    fn title_line(
+        ui: &mut Ui,
+        sheet: &PropertySheet,
+        face: &Face,
+        groups: &[(crate::messages::Severity, Vec<(&str, &str)>)],
+        compact: bool,
+        menu: &[&HeaderAction],
+        events: &mut Vec<Event>,
+    ) -> bool {
+        let t = crate::theme::current(ui.ctx());
+        let mut filter = false;
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = t.space_1;
+            menu_button(ui, &t, menu, events);
+            let name = strings::text(key!("props-filter-show"));
+            filter = crate::components::icon_button(ui, crate::icons::IconId::filter, name).clicked();
+            for (severity, of) in groups.iter().rev() {
+                let chip = if compact {
+                    glyph_chip(ui, *severity, of)
+                } else {
+                    crate::messages::severity_count_chip(ui, *severity, of)
+                };
+                if chip.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    events.extend(findings_events(&sheet.header));
+                }
+            }
+            if let Some(p) = ew_viewmodel::properties::shared_provenance(sheet) {
+                crate::components::caption_chip(ui, chip_word(p)).tip(chip_text(p));
+            }
+            ui.add_space(t.space_2);
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = t.space_icon;
+                let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(t.icon_sm), Sense::hover());
+                crate::icons::paint(
+                    ui.painter(),
+                    crate::icons::IconId::from_key(face.icon).unwrap_or(crate::icons::IconId::category),
+                    icon_rect,
+                    t.text_secondary.color32(),
+                    t.icon_stroke,
+                );
+                let title = ui.add(
+                    egui::Label::new(
+                        RichText::new(&sheet.header.title)
+                            .font(crate::theme::font(&t.type_title))
+                            .color(t.text_primary.color32()),
+                    )
+                    .truncate(),
+                );
+                title.on_hover_text(&sheet.header.title);
+            });
+        });
+        filter
+    }
+
+    /// The filter field (doc 16a §6.5, §6.8): "Filter properties" in place of the fact line, as the navigator's
+    /// filter; a change is `props.filter`, Escape clears and closes it.
+    fn filter_field(&mut self, ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
+        let wanted = shell.properties().filter();
+        if wanted != self.filter_seen || (self.filter != wanted && !ui.ctx().text_edit_focused()) {
+            self.filter = wanted.to_owned();
+            self.filter_seen = wanted.to_owned();
+        }
+        let hint = strings::text(key!("props-filter-hint"));
+        let field = crate::components::filter_field(ui, &mut self.filter, hint);
+        field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, hint));
+        // Asked for (its icon, Ctrl+F): the field takes the focus, which the pane then leaves it.
+        let asked = std::mem::take(&mut self.filter_focus);
+        if asked {
+            field.request_focus();
+        }
+        self.filter_now = asked || field.has_focus() || field.lost_focus();
+        // egui drops a field's focus on Escape before the frame's widgets run: a lost focus with Escape is it.
+        if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
+            self.filter.clear();
+            self.filter_open = false;
+            self.filter_seen.clear();
+            events.push(Event::Action("props.filter", json!({ "text": "" })));
+            events.push(Event::Action("ui.focus", json!({"area": "properties"})));
+            return;
+        }
+        if field.changed() {
+            self.filter_seen = self.filter.clone();
+            events.push(Event::Action("props.filter", json!({ "text": self.filter })));
+        }
+    }
+}
+
+/// The fact line: each fact in `type.small` and `color.text.secondary`, " · " between them, on one line: the fact that
+/// does not fit is cut with an ellipsis (the whole line in its tooltip) and none follows it; a place is a link in the
+/// accent that goes there (`nav.goto`).
+fn fact_line(ui: &mut Ui, t: &crate::theme::Tokens, facts: &[FactPart], events: &mut Vec<Event>) {
+    let font = crate::theme::font(&t.type_small);
+    let whole = facts
+        .iter()
+        .map(|f| f.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" \u{00b7} ");
+    ui.spacing_mut().item_spacing.x = 0.0;
+    for (i, fact) in facts.iter().enumerate() {
+        if i > 0 {
+            ui.label(crate::components::styled(
+                " \u{00b7} ",
+                &t.type_small,
+                t.text_secondary,
+            ));
+        }
+        let colour = if fact.go.is_some() {
+            t.accent
+        } else {
+            t.text_secondary
+        };
+        let mut job = egui::text::LayoutJob::single_section(
+            fact.text.clone(),
+            egui::TextFormat::simple(font.clone(), colour.color32()),
+        );
+        job.wrap = egui::text::TextWrapping::truncate_at_width(ui.available_width().max(0.0));
+        let galley = ui.painter().layout_job(job);
+        let cut = galley.elided;
+        let sense = if fact.go.is_some() {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let (rect, response) = ui.allocate_exact_size(galley.size(), sense);
+        let role = if fact.go.is_some() {
+            egui::Role::Link
+        } else {
+            egui::Role::Label
+        };
+        response.widget_info(|| egui::WidgetInfo::labeled(role, true, &fact.text));
+        ui.painter().galley(rect.min, galley, colour.color32());
+        let response = if cut {
+            response.on_hover_text(&whole)
+        } else {
+            response
+        };
+        if let Some(place) = &fact.go {
+            if response.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if response.clicked() {
+                events.push(Event::Action("nav.goto", json!({ "text": place })));
+            }
+        }
+        if cut {
+            break;
+        }
+    }
+}
+
+/// The action line: the buttons, then "⋯" with the `menu`'s actions.
+fn action_line(
+    ui: &mut Ui,
+    t: &crate::theme::Tokens,
+    actions: &[(HeaderAction, bool)],
+    menu: &[&HeaderAction],
+    events: &mut Vec<Event>,
+) {
+    ui.spacing_mut().item_spacing.x = t.space_2;
+    for (a, _) in actions.iter().filter(|(_, menu)| !menu) {
+        if crate::components::button(ui, crate::components::Kind::Secondary, &a.label, None, 0.0).clicked() {
+            events.push(Event::Action(a.action, a.params.clone()));
+        }
+    }
+    menu_button(ui, t, menu, events);
+}
+
+/// "⋯" (doc 16a §6.13): a popup menu of `menu`'s actions; nothing without one.
+fn menu_button(ui: &mut Ui, t: &crate::theme::Tokens, menu: &[&HeaderAction], events: &mut Vec<Event>) {
+    if menu.is_empty() {
+        return;
+    }
+    let name = strings::text(key!("props-header-menu"));
+    let more = crate::components::icon_button(ui, crate::icons::IconId::dots, name);
+    let config = crate::menu::menu_config(t);
+    egui::Popup::menu(&more)
+        .style(config.style.clone())
+        .accessible_name(name)
+        .width(t.size_chooser_min_width)
+        .show(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for a in menu {
+                let (r, response) =
+                    ui.allocate_exact_size(Vec2::new(ui.available_width(), t.size_row), Sense::click());
+                response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::MenuItem, true, &a.label));
+                if response.hovered() {
+                    ui.painter()
+                        .rect_filled(r, crate::theme::radius(t.radius_sm), t.state_hover.color32());
+                }
+                ui.painter().text(
+                    egui::pos2(r.left() + t.space_2 + t.icon_sm + t.space_2, r.center().y),
+                    egui::Align2::LEFT_CENTER,
+                    &a.label,
+                    crate::theme::font(&t.type_body),
+                    t.text_primary.color32(),
+                );
+                if response.clicked() {
+                    events.push(Event::Action(a.action, a.params.clone()));
+                    ui.close();
+                }
+            }
+        });
 }
 
 /// The header's findings by severity, most severe first (`error`, `warning`, then every other severity as `info`),
@@ -604,8 +568,8 @@ mod tests {
         }
     }
 
-    /// The header drawn `width` wide: its warning chip's width and its word's, the source chip's width and the title's
-    /// shortest form's.
+    /// The header's title line drawn `width` wide: its warning chip's width and its word's, the source chip's width and
+    /// the title's shortest form's.
     fn header_at(width: f32) -> (f32, f32, f32, f32) {
         let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
         let sheet = generated_sheet();
@@ -621,7 +585,10 @@ mod tests {
                     return;
                 }
                 ui.allocate_ui(egui::vec2(width, 100.0), |ui| {
-                    PropertiesPane::header(ui, &sheet, HeaderContext::default(), &mut Vec::new());
+                    let groups = severity_groups(&sheet.header.findings, None);
+                    let compact = PropertiesPane::compact(ui, &sheet, &groups, false);
+                    let face = ew_viewmodel::properties::face_of(&sheet);
+                    PropertiesPane::title_line(ui, &sheet, face, &groups, compact, &[], &mut Vec::new());
                 });
             });
         h.run();
@@ -652,12 +619,28 @@ mod tests {
         let (chip, word, source, title) = header_at(1200.0);
         assert!(chip > word, "wide, the chip keeps its word");
         let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
-        // Wider than the title and the worded chip need, narrower than that with the source chip beside them.
-        let width = 4.0 * t.space_3 + t.icon_sm + t.space_icon + title + t.space_2 + chip + source / 2.0;
+        // Wider than the title, the worded chip and the filter icon need, narrower than that with the source chip
+        // beside them.
+        let filter = t.space_1 + t.size_control_inline;
+        let width = t.icon_sm + t.space_icon + title + t.space_2 + chip + filter + source / 2.0;
         let (chip, word, _, _) = header_at(width);
         assert!(
             chip < word,
             "at {width} the warning chip keeps its word and the title is cut"
         );
+    }
+
+    /// Every face's icon key names an icon of the set: a typo would draw the fallback glyph.
+    #[test]
+    fn every_face_icon_is_an_icon() {
+        use ew_viewmodel::properties::plan::{FACES, GENERIC};
+        for face in FACES.iter().copied().chain([&GENERIC]) {
+            assert!(
+                crate::icons::IconId::from_key(face.icon).is_some(),
+                "{}: {}",
+                face.id,
+                face.icon
+            );
+        }
     }
 }

@@ -1162,5 +1162,12 @@ props-carrier-end-x = Eind X
 props-carrier-end-y = Eind Y
 via-cp-override = overschreven · standaard is { $p0 }
 props-cp-duplicate = Ook gebruikt op een ander symbool van { $p0 } ({ $p1 })
-action-edit-stock-link = Voorraad bewerken…
+# The workshop stock's row of Project properties: its number of parts and the link to where it is edited.
+action-edit-stock-link = Openen in Artikelen
+props-stock-parts = { $count ->
+        [one] 1 artikel
+       *[other] { $n } artikelen
+    }
+# The text styles' row of Project properties: the link to the dialog that edits them.
+action-text-styles-link = Tekststijlen…
 refusal-cp-missing = Dat aansluitpunt bestaat niet meer.

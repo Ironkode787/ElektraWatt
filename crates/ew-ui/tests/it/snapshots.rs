@@ -1498,7 +1498,8 @@ fn the_join_chooser_in_light() {
 
 /// Doc 16a §6.8: the Properties header of a changeover contact of a relay placed from
 /// EW-GEN-RLY-1 on folio 101, whose open findings are more than two: one count chip per severity at the right, the title kept whole at the left,
-/// the filter and the rows under it in place; cropped to the header and the first rows, light Comfortable, gated.
+/// the filter icon beside them and the fact line and the Key rows under them; cropped to the header and the first
+/// rows, light Comfortable, gated.
 #[test]
 fn the_properties_header_with_many_findings_in_light() {
     let dev = device();
@@ -1579,6 +1580,33 @@ fn the_properties_header_with_many_findings_in_light() {
         drop(tmp);
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Doc 16 §6.1, 16a §6.8: Project properties as the project's face lays them out: its Key rows, People and dates and
+/// Drawing open, Standards, Supply and Workshop one line each with their values; cropped to the pane, light
+/// Comfortable, gated.
+#[test]
+fn the_project_properties_in_light() {
+    let dev = device();
+    let (mut h, recorder, _tmp) = main_window("light", "comfortable");
+    act(&mut h, "props.show", json!({"on": true}));
+    act(&mut h, "props.project", json!({}));
+    dismiss_toasts(&mut h);
+    support::settle(&mut h);
+    support::wait_for_page(&mut h);
+    h.run_ok();
+    let image = offscreen::render(&dev, &h.ctx, h.output(), &recorder);
+    let pane = h
+        .get_all_by_role(egui::Role::Group)
+        .find(|n| {
+            use egui_kittest::kittest::NodeT as _;
+            n.accesskit_node().label().as_deref() == Some("Properties")
+        })
+        .map(|n| n.rect())
+        .expect("the Properties pane");
+    let failure = record("props-project-light-comfortable", &crop(&image, pane), true);
+    h.state_mut().shell_mut().shutdown();
+    assert_eq!(failure, None);
 }
 
 /// Doc 16a §6.18: the quick-access Save button's tooltip, cropped to the button and the tooltip under it,

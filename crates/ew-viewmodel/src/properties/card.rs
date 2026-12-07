@@ -576,12 +576,6 @@ impl Card {
             CardOrigin::Wires(_) => strings::text(key!("wires-renumber-title")),
             // A Save of his parts is headed by what it saves ("3 parts"), not by the command under it.
             CardOrigin::Part(p) if !p.saves.is_empty() => &p.title,
-            CardOrigin::Bulk { .. }
-                if self.preview.name == "layout.space.edit"
-                    && self.preview.command.get("location").is_some() =>
-            {
-                strings::text(key!("preview-move-layout-title"))
-            }
             _ => strings::command_title(&self.preview.name),
         }
     }
