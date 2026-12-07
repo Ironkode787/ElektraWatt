@@ -387,6 +387,7 @@ history-changes-title = Wijzigingen van stap { $p0 }
 history-redo = ongedaan gemaakt
 # The text protocol's answer to a step that changed the project: the step's title and its pages.
 history-changed-on = { $p0 } op { $p1 }
+history-pages-more = { $p0 } en nog { $p1 }
 # Wat Ongedaan maken of Opnieuw terugnam of opnieuw deed, en waar.
 history-undone = Ongedaan gemaakt: { $p0 }
 history-redone = Opnieuw gedaan: { $p0 }

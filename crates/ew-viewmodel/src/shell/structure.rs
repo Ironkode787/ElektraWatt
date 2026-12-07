@@ -720,7 +720,7 @@ impl ShellModel {
             if let Some(card) = self.props.card.as_mut() {
                 let (total_devices, rows) = match (&card.preview.result, &self.project) {
                     (Ok(preview), Some(project)) if !preview.diff().changes.is_empty() => {
-                        move_layout_preview_details(&project.session, preview, space_uuid, &page_rows)
+                        move_layout_preview_details(&project.session, preview, &page_rows)
                     }
                     _ => (0, Vec::new()),
                 };
@@ -747,62 +747,18 @@ impl ShellModel {
     }
 }
 
-/// Computes the total moved device count and preview notice rows for `layout.space.move`.
+/// The count of the devices `layout.space.move` moves and the preview's lines, both read from the preview: the
+/// sections, pages and structure boxes it gives the new location, and every device whose location changes with
+/// them, placed on the layout or not ([`ew_api::Session::preview_relocated_devices`]), so the lead's count is the
+/// number of tags the Devices line names.
 fn move_layout_preview_details(
     session: &ew_api::Session,
     preview: &ew_api::Preview,
-    space_uuid: Uuid,
     page_rows: &[ew_api::output::PageRow],
 ) -> (usize, Vec<crate::preview::PreviewNotice>) {
     let entities = session.preview_entities(preview);
-    let old_loc = session
-        .layout_spaces()
-        .into_iter()
-        .find(|(id, _, _)| *id == space_uuid)
-        .and_then(|(_, _, loc)| loc);
-    let old_loc_desig = old_loc.and_then(|old_id| {
-        session
-            .structure_nodes(ew_api::Aspect::Location)
-            .into_iter()
-            .find(|n| n.id == old_id)
-            .map(|n| n.designation)
-    });
-    let old_loc_str = old_loc.map(|id| id.to_string());
+    let relocated = session.preview_relocated_devices(preview);
     let q = session.query();
-
-    let mut moved_devs: BTreeSet<Uuid> = entities
-        .iter()
-        .filter(|e| e.kind == "device")
-        .map(|e| e.id)
-        .collect();
-    if let Some(old_desig) = &old_loc_desig {
-        let excluded: BTreeSet<Uuid> = q
-            .devices()
-            .iter()
-            .filter_map(|(id, d)| {
-                let raw = serde_json::to_value(&d.structure)
-                    .ok()?
-                    .get("location")?
-                    .as_str()
-                    .map(str::to_owned)?;
-                (Some(raw) != old_loc_str).then_some(id.as_uuid())
-            })
-            .collect();
-        for row in page_rows
-            .iter()
-            .filter(|r| r.kind == ew_api::PageType::PanelLayout)
-        {
-            if let Some(panel) = session.panel_tables(&row.folio)
-                && panel.location == *old_desig
-            {
-                for pl in &panel.placements {
-                    if !excluded.contains(&pl.device) {
-                        moved_devs.insert(pl.device);
-                    }
-                }
-            }
-        }
-    }
 
     let notice = |words: String| crate::preview::PreviewNotice {
         words,
@@ -891,17 +847,12 @@ fn move_layout_preview_details(
         }
     }
 
-    let dev_labels: Vec<String> = entities
-        .iter()
-        .filter(|e| e.kind == "device" && !e.label.is_empty())
-        .map(|e| e.label.clone())
-        .collect();
-    if !dev_labels.is_empty() {
+    if !relocated.is_empty() {
         rows.push(notice(strings::format(
             key!("preview-move-layout-devices"),
-            &[&dev_labels.join(", ")],
+            &[&relocated.join(", ")],
         )));
     }
 
-    (moved_devs.len(), rows)
+    (relocated.len(), rows)
 }

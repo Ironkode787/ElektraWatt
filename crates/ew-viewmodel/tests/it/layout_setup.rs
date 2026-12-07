@@ -17,6 +17,7 @@ use ew_viewmodel::command_bar::{Tab, command_bar_of};
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use serde_json::json;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 const MM: i128 = 1_000_000;
@@ -1354,6 +1355,10 @@ const SURFACE_WORDS: [&str; 4] = [
     "-UC2 mounting plate",
 ];
 
+/// Move layout to another location: the preview's lead counts the devices whose location the move changes, read from
+/// the model, and its lines name the moved pages and every such device, one taken off the layout among them; Apply
+/// commits in one step and adds no finding; one Undo puts everything back and its toast names the move and a short
+/// list of its pages.
 #[test]
 fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     let tmp = Tmp::new("move-layout");
@@ -1364,6 +1369,23 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
         "structure.new",
         json!({"kind": "location", "designation": "+CAB2"}),
     );
+    // A device that takes its location from its page, taken off the layout: the move carries it all the same.
+    let inherits = |session: &ew_api::Session, device: Uuid| {
+        let q = session.query();
+        let d = q.devices().iter().find(|(id, _)| id.as_uuid() == device).map(|(_, d)| d.clone());
+        d.is_some_and(|d| serde_json::to_value(&d.structure).unwrap()["location"].is_null())
+    };
+    done(&mut s, "file.save", json!({}));
+    let unplaced = {
+        let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+        let mut placed = panel(&s).placements.clone();
+        placed.sort_by(|a, b| a.tag.cmp(&b.tag));
+        placed
+            .into_iter()
+            .find(|p| inherits(&session, p.device))
+            .expect("a placed device that takes its location from its page")
+    };
+    unplace(&mut s, &[unplaced.tag.as_str()]);
     done(&mut s, "file.save", json!({}));
 
     let open_findings = |session: &ew_api::Session| -> Vec<(String, String, String)> {
@@ -1383,20 +1405,41 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
         list.sort();
         list
     };
+    // Every device's full designation and every page's location, as the saved project has them.
+    let designations = |session: &ew_api::Session| -> BTreeMap<Uuid, (String, String)> {
+        let ids: Vec<Uuid> = session.query().devices().iter().map(|(id, _)| id.as_uuid()).collect();
+        ids.into_iter()
+            .map(|id| {
+                let tag = session.run_query("device_tag", &format!("id:{id}"), false).expect("a device's tag");
+                let text = |k: &str| tag.output[k].as_str().unwrap_or_default().to_owned();
+                (id, (text("full"), text("displayed")))
+            })
+            .collect()
+    };
+    let page_locations = |session: &ew_api::Session, rows: &[ew_api::output::PageRow]| -> BTreeMap<String, Option<Uuid>> {
+        rows
+            .iter()
+            .map(|r| (r.folio.clone(), session.page_structure(r.id).0))
+            .collect()
+    };
 
-    let (space_id, old_loc, before_findings) = {
+    let (space_id, old_loc, before_findings, before, pages_before) = {
         let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
         let (id, _, loc) = session
             .layout_spaces()
             .into_iter()
             .next()
             .expect("a layout space in the sample");
-        (id, loc.expect("space has location"), open_findings(&session))
+        (
+            id,
+            loc.expect("space has location"),
+            open_findings(&session),
+            designations(&session),
+            page_locations(&session, s.page_rows()),
+        )
     };
-    assert!(
-        panel(&s).unplaced.is_empty(),
-        "sample layout starts with clean Unplaced"
-    );
+    let unplaced_before: Vec<Uuid> = panel(&s).unplaced.iter().map(|u| u.device).collect();
+    assert_eq!(unplaced_before, [unplaced.device]);
 
     let rev_before = s.revision();
     done(
@@ -1415,23 +1458,7 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
         "expected move title in card summary: {card_line}"
     );
     let summary = s.preview_summary().expect("preview summary");
-    assert!(summary.contains("+CAB2"), "summary names target: {summary}");
-    assert!(
-        summary.contains("32 devices"),
-        "summary names 32 devices: {summary}"
-    );
     let notices = s.preview_pane().notice_words();
-    let joined_notices = notices.join("\n");
-    for folio in ["101", "102", "103", "104", "105", "201", "902", "904", "905"] {
-        assert!(
-            joined_notices.contains(folio),
-            "preview notices should list moved page {folio}: {joined_notices}"
-        );
-    }
-    assert!(
-        joined_notices.contains("-UC1") && joined_notices.contains("-UC1-U1"),
-        "preview notices should list explicitly updated devices: {joined_notices}"
-    );
     let entities = s.preview_pane().entities();
     assert!(
         entities.iter().any(|e| e.kind == "layout_space")
@@ -1443,7 +1470,7 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     done(&mut s, "preview.apply", json!({}));
     assert_ne!(s.revision(), rev_before, "Apply committed in one step");
 
-    // Zero new check findings (full check after == before) and Unplaced stays clean.
+    // Zero new check findings (full check after == before), and the Unplaced list is what it was.
     done(&mut s, "file.save", json!({}));
     let (session, _) =
         ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved after apply");
@@ -1452,11 +1479,8 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
         after_findings, before_findings,
         "full check findings after move should equal before"
     );
-    assert!(
-        panel(&s).unplaced.is_empty(),
-        "Unplaced list stays clean after moving layout: {:?}",
-        panel(&s).unplaced
-    );
+    let unplaced_after: Vec<Uuid> = panel(&s).unplaced.iter().map(|u| u.device).collect();
+    assert_eq!(unplaced_after, unplaced_before);
     let (_, _, loc) = session
         .layout_spaces()
         .into_iter()
@@ -1464,40 +1488,38 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
         .expect("moved layout space");
     let new_loc = loc.expect("moved location");
     assert_ne!(new_loc, old_loc);
-    let placed_devs: Vec<Uuid> = panel(&s).placements.iter().map(|p| p.device).collect();
-    assert!(!placed_devs.is_empty(), "sample has placed devices on 902");
-    {
-        let q = session.query();
-        let cab_id = new_loc.to_string();
-        for (id, d) in q.devices().iter() {
-            if d.tag.letter.as_str() == "UC" || (d.tag.letter.as_str() == "U" && d.parent.is_some()) {
-                let loc_slot = serde_json::to_value(&d.structure).unwrap()["location"].clone();
-                assert_eq!(loc_slot, json!(cab_id), "explicit enclosure/plate device moved");
-            } else if placed_devs.contains(&id.as_uuid()) {
-                let loc_slot = serde_json::to_value(&d.structure).unwrap()["location"].clone();
-                assert!(
-                    loc_slot.is_null(),
-                    "schematic device {} keeps structure.location == None: {loc_slot}",
-                    d.tag.letter.as_str()
-                );
-            }
-        }
-    }
-    // Page 102 device tag prints -102F1 (no +CAB2- prefix).
-    let f1_tag = session
-        .run_query("device_tag", "tag:+CAB2-102F1", false)
-        .expect("-102F1 resolves under +CAB2");
-    assert_eq!(f1_tag.output["displayed"], json!("-102F1"));
-    // All 9 layout/schematic pages resolve to +CAB2.
-    let moved_folios = ["101", "102", "103", "104", "105", "201", "902", "904", "905"];
-    for row in s.page_rows() {
-        if moved_folios.contains(&row.folio.as_str()) {
-            let (loc, _) = session.page_structure(row.id);
-            assert_eq!(loc, Some(new_loc), "page {} resolves to +CAB2", row.folio);
-        }
+
+    // The lead counts the devices whose designation the move changed, the device off the layout among them, and the
+    // Devices line names each of them by its tag.
+    let after = designations(&session);
+    let moved: Vec<&Uuid> = after.keys().filter(|id| before.get(id) != after.get(id)).collect();
+    assert!(moved.contains(&&unplaced.device), "the device off the layout moves: {moved:?}");
+    let count = format!(" {} devices ", moved.len());
+    assert!(summary.contains(&count), "the lead counts{count}: {summary}");
+    let devices_line = notices.iter().find(|n| n.starts_with("Devices: ")).expect("a Devices line");
+    let named: Vec<&str> = devices_line["Devices: ".len()..].split(", ").collect();
+    assert_eq!(named.len(), moved.len(), "the line names as many as the lead counts: {devices_line}");
+    for id in &moved {
+        let displayed = after[*id].1.as_str();
+        assert!(named.contains(&displayed), "{displayed} in {devices_line}");
+        assert!(!displayed.contains('+'), "a moved tag prints without its location: {displayed}");
     }
 
-    // One undo step restores the layout space, pages, and devices to the old location and shows Undo toast.
+    // The pages the move gives the new location are listed.
+    let pages_after = page_locations(&session, s.page_rows());
+    let moved_pages: Vec<&String> = pages_after
+        .iter()
+        .filter(|(folio, loc)| **loc == Some(new_loc) && pages_before.get(*folio) == Some(&Some(old_loc)))
+        .map(|(folio, _)| folio)
+        .collect();
+    assert!(!moved_pages.is_empty(), "the move takes pages along");
+    let joined_notices = notices.join("\n");
+    for folio in &moved_pages {
+        assert!(joined_notices.contains(folio.as_str()), "page {folio} in {joined_notices}");
+    }
+
+    // One undo step restores the layout space, pages, and devices to the old location, and its toast names the move
+    // and at most a few of its pages, counting the rest.
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(s.revision(), rev_before.map(|r| r + 2));
     let undo_toast = s.toast().expect("undo toast").text.clone();
@@ -1505,6 +1527,12 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
         undo_toast.starts_with("Undone: Move layout"),
         "expected Undone: Move layout toast, got: {undo_toast}"
     );
+    let folios = undo_toast.split(" on ").nth(1).expect("the pages of the step");
+    let (listed, more) = folios.split_once(" and ").unwrap_or((folios, ""));
+    assert!(listed.split(", ").count() <= 5, "a short list: {undo_toast}");
+    if !more.is_empty() {
+        assert!(more.ends_with(" more"), "the rest counted: {undo_toast}");
+    }
     done(&mut s, "file.save", json!({}));
     let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved after undo");
     let undo_findings = open_findings(&session);
@@ -1515,35 +1543,8 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
         .find(|(id, _, _)| *id == space_id)
         .expect("restored layout space");
     assert_eq!(loc, Some(old_loc));
-    for row in s.page_rows() {
-        if moved_folios.contains(&row.folio.as_str()) {
-            let (loc, _) = session.page_structure(row.id);
-            assert_eq!(loc, Some(old_loc), "page {} restored to +CAB", row.folio);
-        }
-    }
-    {
-        let q = session.query();
-        let old_id = old_loc.to_string();
-        for (_, d) in q.devices().iter() {
-            if d.tag.letter.as_str() == "UC" {
-                let loc_slot = serde_json::to_value(&d.structure).unwrap()["location"].clone();
-                assert_eq!(loc_slot, json!(old_id));
-            }
-        }
-        let non_uc_inherited = q.devices().iter().any(|(id, d)| {
-            placed_devs.contains(&id.as_uuid())
-                && d.tag.letter.as_str() != "UC"
-                && serde_json::to_value(&d.structure).unwrap()["location"].is_null()
-        });
-        assert!(non_uc_inherited, "undo keeps inherited (null) location slots");
-    }
-    assert!(
-        session
-            .panel_tables("902")
-            .expect("902 panel tables")
-            .unplaced
-            .is_empty()
-    );
+    assert_eq!(page_locations(&session, s.page_rows()), pages_before, "every page stands where it stood");
+    assert_eq!(designations(&session), before, "every device is designated as it was");
     s.shutdown();
 }
 

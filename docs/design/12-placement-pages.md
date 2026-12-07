@@ -110,6 +110,14 @@ order; a carrier's fixings counted from the start of its path) moved by `offset`
 left out. A member a build does not know, a kind of a newer format and a carrier of another kind are kept verbatim as
 read.
 
+**Moving a layout space.** Move layout to another location… (`layout.space.move`) gives a space a location node that
+holds no other space. It sets the new node where the old one was given, never on a device that inherits it: on each
+section, page and structure box that gives the space's devices and layout pages the old node (where one gives it to
+another space's devices as well, the page or the device itself is set instead), and on each device that holds the old
+node itself. Every device that takes its location from these moves with them, placed on the layout or not. The preview
+counts and names those devices and lists the sections, pages and boxes it changes; Apply is one step, and one Undo
+puts everything back.
+
 ### 2.3 Placement
 
 ```json

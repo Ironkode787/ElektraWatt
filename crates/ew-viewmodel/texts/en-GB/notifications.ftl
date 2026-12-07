@@ -436,6 +436,8 @@ history-changes-title = Changes of step { $p0 }
 history-redo = undone
 # The text protocol's answer to a step that changed the project: the step's title and its pages.
 history-changed-on = { $p0 } on { $p1 }
+# The pages of an undone or redone step, shortened: {0} the pages named, {1} how many more there are.
+history-pages-more = { $p0 } and { $p1 } more
 # What an Undo or a Redo took back or did again, and where.
 history-undone = Undone: { $p0 }
 history-redone = Redone: { $p0 }

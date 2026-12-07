@@ -229,6 +229,23 @@ impl Session {
             .collect()
     }
 
+    /// The devices whose location `preview` changes, by their tags in natural order: a device it gives a location to,
+    /// and every device that takes its location from a page, a section, a structure box or a parent device the
+    /// preview moves, placed on a layout or not (`ew_derive::StructureOf` in the current and the candidate model).
+    pub fn preview_relocated_devices(&self, preview: &Preview) -> Vec<String> {
+        let (current, candidate) = (self.query(), self.query_over(preview.candidate()));
+        let location = |q: &Q, d| q.get::<ew_derive::StructureOf>(d).node(ew_rds::Aspect::Location);
+        let source = source_language(&current);
+        let mut tags: Vec<String> = candidate
+            .devices()
+            .iter()
+            .filter(|(id, _)| location(&current, *id) != location(&candidate, *id))
+            .filter_map(|(id, _)| record_title(&candidate, id.as_uuid(), source.as_deref()))
+            .collect();
+        tags.sort_by(|a, b| natural_cmp(a, b).then_with(|| a.cmp(b)));
+        tags
+    }
+
     /// The sheet display list of the page labelled `folio` as `preview` would leave it, read from its candidate model:
     /// the page Arrange and route shows before anything changes (docs/design/06a-drafting.md §7.3). `None` for a
     /// folio the candidate does not have.
