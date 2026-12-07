@@ -626,7 +626,7 @@ impl ShellModel {
             Ok(None) => return failed(key!("error-missing-param"), &["space"]),
             Ok(Some(s)) => s.trim(),
         };
-        let (space_id, space_label, loc_options) = {
+        let (space_uuid, space_label, loc_options) = {
             let project = or_return!(gated(&self.project));
             let space_uuid: Uuid = match raw_space.parse() {
                 Ok(u) => u,
@@ -643,8 +643,9 @@ impl ShellModel {
                 .filter_map(|(_, _, loc)| *loc)
                 .collect();
             let opts = structure_node_options(&project.session, "location", &used, false);
-            (space_uuid.to_string(), space_label, opts)
+            (space_uuid, space_label, opts)
         };
+        let space_id = space_uuid.to_string();
         let raw_location = match string_param(p, "location") {
             Err(e) => return e,
             Ok(v) => v.map(str::trim).unwrap_or(""),
@@ -691,17 +692,22 @@ impl ShellModel {
             Ok(id) => id,
             Err(message) => return self.form_failed(MOVE_LAYOUT_ACTION, message),
         };
-        let target_label = loc_options
-            .iter()
-            .find(|(id, _)| *id == loc_id)
-            .map(|(_, l)| l.split(" — ").next().unwrap_or(l).to_owned())
-            .unwrap_or_else(|| raw_location.to_owned());
+        let target_label = {
+            let project = or_return!(gated(&self.project));
+            project
+                .session
+                .structure_nodes(ew_api::Aspect::Location)
+                .into_iter()
+                .find(|n| n.id.to_string() == loc_id)
+                .map(|n| n.designation)
+                .unwrap_or_else(|| raw_location.to_owned())
+        };
         let params = json!({
             "space": space_id,
             "location": loc_id,
         });
         let out = self.preview_host_card_as(
-            "layout.space.edit",
+            "layout.space.move",
             params,
             key!("reason-move-preview"),
             crate::properties::CardOrigin::Bulk {
@@ -710,26 +716,26 @@ impl ShellModel {
                 title: Some(key!("preview-move-layout-title")),
             },
         );
-        if out == Outcome::Done
-            && let Some(card) = self.props.card.as_mut()
-        {
-            let devices = card.preview.result.as_ref().map_or(0, |p| {
-                p.diff()
-                    .changes
-                    .iter()
-                    .filter(|c| c.key().0.name() == "device")
-                    .count()
-            });
-            let lead = strings::format_counted(
-                crate::count_key!("preview-move-layout-lead"),
-                devices,
-                &[&space_label, &target_label],
-            );
-            card.origin = crate::properties::CardOrigin::Bulk {
-                rows: Vec::new(),
-                lead: Some(lead),
-                title: Some(key!("preview-move-layout-title")),
-            };
+        if out == Outcome::Done {
+            let page_rows = self.page_rows().to_vec();
+            if let Some(card) = self.props.card.as_mut() {
+                let (total_devices, rows) = match (&card.preview.result, &self.project) {
+                    (Ok(preview), Some(project)) if !preview.diff().changes.is_empty() => {
+                        move_layout_preview_details(&project.session, preview, space_uuid, &page_rows)
+                    }
+                    _ => (0, Vec::new()),
+                };
+                let lead = strings::format_counted(
+                    crate::count_key!("preview-move-layout-lead"),
+                    total_devices,
+                    &[&space_label, &target_label],
+                );
+                card.origin = crate::properties::CardOrigin::Bulk {
+                    rows,
+                    lead: Some(lead),
+                    title: Some(key!("preview-move-layout-title")),
+                };
+            }
         }
         self.form_done(MOVE_LAYOUT_ACTION, out)
     }
@@ -741,4 +747,163 @@ impl ShellModel {
             failed(key!("error-missing-param"), &[name])
         }
     }
+}
+
+/// Computes the total moved device count and preview notice rows for `layout.space.move`.
+fn move_layout_preview_details(
+    session: &ew_api::Session,
+    preview: &ew_api::Preview,
+    space_uuid: Uuid,
+    page_rows: &[ew_api::output::PageRow],
+) -> (usize, Vec<crate::preview::PreviewNotice>) {
+    let entities = session.preview_entities(preview);
+    let old_loc = session
+        .layout_spaces()
+        .into_iter()
+        .find(|(id, _, _)| *id == space_uuid)
+        .and_then(|(_, _, loc)| loc);
+    let old_loc_desig = old_loc.and_then(|old_id| {
+        session
+            .structure_nodes(ew_api::Aspect::Location)
+            .into_iter()
+            .find(|n| n.id == old_id)
+            .map(|n| n.designation)
+    });
+    let old_loc_str = old_loc.map(|id| id.to_string());
+    let q = session.query();
+
+    let mut moved_devs: BTreeSet<Uuid> = entities
+        .iter()
+        .filter(|e| e.kind == "device")
+        .map(|e| e.id)
+        .collect();
+    if let Some(old_desig) = &old_loc_desig {
+        let excluded: BTreeSet<Uuid> = q
+            .devices()
+            .iter()
+            .filter_map(|(id, d)| {
+                let raw = serde_json::to_value(&d.structure)
+                    .ok()?
+                    .get("location")?
+                    .as_str()
+                    .map(str::to_owned)?;
+                (Some(raw) != old_loc_str).then_some(id.as_uuid())
+            })
+            .collect();
+        for row in page_rows
+            .iter()
+            .filter(|r| r.kind == ew_api::PageType::PanelLayout)
+        {
+            if let Some(panel) = session.panel_tables(&row.folio)
+                && panel.location == *old_desig
+            {
+                for pl in &panel.placements {
+                    if !excluded.contains(&pl.device) {
+                        moved_devs.insert(pl.device);
+                    }
+                }
+            }
+        }
+    }
+
+    let notice = |words: String| crate::preview::PreviewNotice {
+        words,
+        change: None,
+        under: false,
+    };
+    let mut rows = Vec::new();
+
+    let section_entities: std::collections::BTreeMap<Uuid, &str> = entities
+        .iter()
+        .filter(|e| e.kind == "section")
+        .map(|e| (e.id, e.label.as_str()))
+        .collect();
+    if !section_entities.is_empty() {
+        let mut sections: Vec<(u16, String)> = q
+            .sections()
+            .iter()
+            .filter_map(|(id, s)| {
+                let label = section_entities.get(&id.as_uuid())?;
+                let text = if label.is_empty() || *label == "section" {
+                    s.number.to_string()
+                } else {
+                    format!("{} {label}", s.number)
+                };
+                Some((s.number, text))
+            })
+            .collect();
+        sections.sort_by_key(|(n, _)| *n);
+        let list: Vec<String> = sections.into_iter().map(|(_, t)| t).collect();
+        if !list.is_empty() {
+            rows.push(notice(strings::format(
+                key!("preview-move-layout-sections"),
+                &[&list.join(", ")],
+            )));
+        }
+    }
+
+    let page_ids: BTreeSet<Uuid> = entities
+        .iter()
+        .filter(|e| e.kind == "page")
+        .map(|e| e.id)
+        .collect();
+    if !page_ids.is_empty() {
+        let folios: Vec<String> = page_rows
+            .iter()
+            .filter(|r| page_ids.contains(&r.id))
+            .map(|r| r.folio.clone())
+            .collect();
+        if !folios.is_empty() {
+            rows.push(notice(strings::format(
+                key!("preview-move-layout-pages"),
+                &[&folios.join(", ")],
+            )));
+        }
+    }
+
+    let box_entities: std::collections::BTreeMap<Uuid, &str> = entities
+        .iter()
+        .filter(|e| e.kind == "structure_box")
+        .map(|e| (e.id, e.label.as_str()))
+        .collect();
+    if !box_entities.is_empty() {
+        let mut boxes: Vec<String> = Vec::new();
+        for (id, b) in q.structure_boxes().iter() {
+            let Some(label) = box_entities.get(&id.as_uuid()) else {
+                continue;
+            };
+            let folio = page_rows
+                .iter()
+                .find(|r| r.id == b.page.as_uuid())
+                .map(|r| r.folio.as_str())
+                .unwrap_or("");
+            let desc = match (folio.is_empty(), label.is_empty() || *label == "structure_box") {
+                (false, false) => format!("{folio} ({label})"),
+                (false, true) => folio.to_owned(),
+                (true, false) => (*label).to_owned(),
+                (true, true) => "structure_box".to_owned(),
+            };
+            boxes.push(desc);
+        }
+        if !boxes.is_empty() {
+            rows.push(notice(strings::format(
+                key!("preview-move-layout-boxes"),
+                &[&boxes.join(", ")],
+            )));
+        }
+    }
+
+    let dev_labels: Vec<String> = entities
+        .iter()
+        .filter(|e| e.kind == "device" && !e.label.is_empty())
+        .map(|e| e.label.clone())
+        .collect();
+    if !dev_labels.is_empty() {
+        rows.push(notice(strings::format(
+            key!("preview-move-layout-devices"),
+            &[&dev_labels.join(", ")],
+        )));
+    }
+
+    (moved_devs.len(), rows)
 }

@@ -20,173 +20,7 @@ use std::sync::Arc;
 /// Computes the embedded wire colour & size table rectangle (page coordinates, nm) inside the cover page's
 /// drawing area while avoiding cover title boxes and graphics.
 fn cover_wire_table_rect(session: &ew_api::Session, cover_id: ew_api::output::Uuid) -> [[i64; 2]; 2] {
-    let fallback = [[120_381_321, 38_366_287], [268_553_867, 165_368_429]];
-    let Some(folio) = session
-        .page_rows()
-        .into_iter()
-        .find(|r| r.id == cover_id)
-        .map(|r| r.folio)
-    else {
-        return fallback;
-    };
-    let Some(facts) = session.frame_facts(&folio) else {
-        return fallback;
-    };
-    cover_rect_from_frame(&facts.frame_item, facts.drawing_area).unwrap_or(fallback)
-}
-
-fn cover_rect_from_frame(frame: &Value, sheet_drawing_area: Option<[i64; 4]>) -> Option<[[i64; 2]; 2]> {
-    let pts = frame.get("page_to_sheet");
-    let scale_ppb = pts
-        .and_then(|v| v.get("scale_ppb"))
-        .and_then(Value::as_u64)
-        .and_then(|n| u32::try_from(n).ok())
-        .unwrap_or(1_000_000_000);
-    let ox = pts
-        .and_then(|v| v.get("offset"))
-        .and_then(|o| o.get(0))
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
-    let oy = pts
-        .and_then(|v| v.get("offset"))
-        .and_then(|o| o.get(1))
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
-    let map = ew_api::output::SheetMap {
-        scale_ppb,
-        offset: ew_units::Pt2::new(ew_units::Nm(ox), ew_units::Nm(oy)),
-    };
-    let da: [i64; 4] = if let Some([sx0, sy0, sx1, sy1]) = sheet_drawing_area {
-        let min = map.unapply(ew_units::Pt2::new(ew_units::Nm(sx0), ew_units::Nm(sy0)));
-        let max = map.unapply(ew_units::Pt2::new(ew_units::Nm(sx1), ew_units::Nm(sy1)));
-        [
-            min.x.0.min(max.x.0),
-            min.y.0.min(max.y.0),
-            min.x.0.max(max.x.0),
-            min.y.0.max(max.y.0),
-        ]
-    } else {
-        let sheet = frame.get("sheet")?;
-        let w = sheet.get("width")?.as_i64()?;
-        let h = sheet.get("height")?.as_i64()?;
-        let min = map.unapply(ew_units::Pt2::new(ew_units::Nm(0), ew_units::Nm(0)));
-        let max = map.unapply(ew_units::Pt2::new(ew_units::Nm(w), ew_units::Nm(h)));
-        [
-            min.x.0.min(max.x.0),
-            min.y.0.min(max.y.0),
-            min.x.0.max(max.x.0),
-            min.y.0.max(max.y.0),
-        ]
-    };
-    let da_w = da[2] - da[0];
-    let da_h = da[3] - da[1];
-    if da_w <= 0 || da_h <= 0 {
-        return None;
-    }
-    let pad = (da_w.min(da_h) / 40)
-        .clamp(1_000_000, 5_000_000)
-        .min(da_w / 10)
-        .min(da_h / 10);
-    // Reserve one table row (1/24 of table height) at the bottom so the cover note fits inside `da`.
-    let bottom_pad = (da_h / 24).max(pad).min(da_h / 5);
-    let avail = [da[0] + pad, da[1] + pad, da[2] - pad, da[3] - bottom_pad];
-    let avail_w = avail[2] - avail[0];
-    let avail_h = avail[3] - avail[1];
-    if avail_w <= 0 || avail_h <= 0 {
-        return None;
-    }
-    let gap = (da_w.min(da_h) / 60).clamp(500_000, 3_000_000);
-    let mut obstacles: Vec<[i64; 4]> = Vec::new();
-    let mut push_rect = |r: &Value| {
-        let Some(p0) = r.get(0) else { return };
-        let Some(p1) = r.get(1) else { return };
-        let (Some(x0), Some(y0), Some(x1), Some(y1)) = (
-            p0.get(0).and_then(Value::as_i64),
-            p0.get(1).and_then(Value::as_i64),
-            p1.get(0).and_then(Value::as_i64),
-            p1.get(1).and_then(Value::as_i64),
-        ) else {
-            return;
-        };
-        let rx0 = (x0.min(x1) - gap).max(avail[0]);
-        let ry0 = (y0.min(y1) - gap).max(avail[1]);
-        let rx1 = (x0.max(x1) + gap).min(avail[2]);
-        let ry1 = (y0.max(y1) + gap).min(avail[3]);
-        if rx0 < rx1 && ry0 < ry1 {
-            obstacles.push([rx0, ry0, rx1, ry1]);
-        }
-    };
-    for cell in frame.get("cells").and_then(Value::as_array).into_iter().flatten() {
-        if let Some(r) = cell.get("rect") {
-            push_rect(r);
-        }
-    }
-    for g in frame
-        .get("graphics")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
-        if let Some(r) = g.get("rect").and_then(|r| r.get("rect")) {
-            push_rect(r);
-        }
-    }
-    let best = largest_empty_rect(avail, &obstacles)
-        .filter(|[x0, y0, x1, y1]| (x1 - x0) >= avail_w / 4 && (y1 - y0) >= avail_h / 4)
-        .unwrap_or(avail);
-    Some([[best[0], best[1]], [best[2], best[3]]])
-}
-
-fn largest_empty_rect(avail: [i64; 4], obstacles: &[[i64; 4]]) -> Option<[i64; 4]> {
-    let mut xs = vec![avail[0], avail[2]];
-    let mut ys = vec![avail[1], avail[3]];
-    for [x0, y0, x1, y1] in obstacles {
-        xs.push(*x0);
-        xs.push(*x1);
-        ys.push(*y0);
-        ys.push(*y1);
-    }
-    xs.sort_unstable();
-    xs.dedup();
-    ys.sort_unstable();
-    ys.dedup();
-    let nx = xs.len().saturating_sub(1);
-    let ny = ys.len().saturating_sub(1);
-    if nx == 0 || ny == 0 {
-        return None;
-    }
-    let mut best_area: i128 = 0;
-    let mut best_rect: Option<[i64; 4]> = None;
-    let mut top_row = vec![0usize; nx];
-    for iy in 0..ny {
-        let ym = ys[iy] + (ys[iy + 1] - ys[iy]) / 2;
-        for ix in 0..nx {
-            let xm = xs[ix] + (xs[ix + 1] - xs[ix]) / 2;
-            let blocked = obstacles
-                .iter()
-                .any(|[ox0, oy0, ox1, oy1]| xm >= *ox0 && xm <= *ox1 && ym >= *oy0 && ym <= *oy1);
-            if blocked {
-                top_row[ix] = iy + 1;
-            }
-        }
-        for start_x in 0..nx {
-            let mut min_top = top_row[start_x];
-            for end_x in start_x..nx {
-                min_top = min_top.max(top_row[end_x]);
-                if min_top > iy {
-                    break;
-                }
-                let w = i128::from(xs[end_x + 1] - xs[start_x]);
-                let h = i128::from(ys[iy + 1] - ys[min_top]);
-                let area = w * h;
-                if area > best_area {
-                    best_area = area;
-                    best_rect = Some([xs[start_x], ys[min_top], xs[end_x + 1], ys[iy + 1]]);
-                }
-            }
-        }
-    }
-    best_rect
+    ew_api::output::cover_table_rect(&session.query(), ew_api::output::Id::from_uuid(cover_id))
 }
 
 fn cover_wire_table_params(
@@ -1321,6 +1155,12 @@ impl ShellModel {
         };
         if place.trim().is_empty() {
             if self.mode == Mode::Gui && !self.in_form_of(WIRE_STANDARD.action) {
+                let has_free_cover = self.project.as_ref().is_some_and(|project| {
+                    matches!(
+                        ew_api::output::cover_page_info(&project.session.query()),
+                        Some((_, false))
+                    )
+                });
                 let next = self
                     .page_labels()
                     .iter()
@@ -1333,18 +1173,23 @@ impl ShellModel {
                 }
                 let mut dialog = WIRE_STANDARD.dialog(&filled);
                 if let Some(f) = dialog.fields.iter_mut().find(|f| f.name == "place") {
-                    f.options = vec![
-                        (
+                    f.options.clear();
+                    if has_free_cover {
+                        f.options.push((
                             "cover".to_owned(),
                             strings::text(key!("choice-wire-standard-cover")).to_owned(),
-                        ),
-                        (
-                            "page".to_owned(),
-                            strings::text(key!("choice-wire-standard-page")).to_owned(),
-                        ),
-                    ];
-                    if f.value.is_empty() {
-                        "cover".clone_into(&mut f.value);
+                        ));
+                    }
+                    f.options.push((
+                        "page".to_owned(),
+                        strings::text(key!("choice-wire-standard-page")).to_owned(),
+                    ));
+                    if has_free_cover {
+                        if f.value.is_empty() {
+                            "cover".clone_into(&mut f.value);
+                        }
+                    } else {
+                        "page".clone_into(&mut f.value);
                     }
                 }
                 return self.open_dialog(Dialog::Form(dialog));

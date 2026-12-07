@@ -135,11 +135,15 @@ pub(crate) use editing::{
 pub use enclosure_part::EnclosurePartPlan;
 pub use ew_derive::ValvePort;
 /// The one text of a length in millimetres (`ew_derive::text`), which the shell's lengths read.
-pub use ew_derive::text::{iec_colour_key, mm_with_unit, mm_words};
+pub use ew_derive::text::{iec_colour_key, in_languages, mm_with_unit, mm_words, profile_colour_words};
 pub use ew_export::{
     DXF_SET_EXTENSIONS, DxfFile, DxfLayers, Parallelism, PdfDate, PdfReport, SvgFile, dxf_file_name,
     svg_file_name,
 };
+pub use ew_ids::Id;
+pub use ew_mltext::LangTag;
+pub use ew_scene::embedded::COVER_ROWS;
+pub use ew_schema::Page;
 pub use fields::{
     Category, EditRoute, FieldReadOnly, FieldType, InputError, ParsedInput, catalogue_kinds, field_catalogue,
     field_catalogue_for, format_field_value,
@@ -244,11 +248,109 @@ pub use view::{
 pub(crate) use panel::{LegendOfferOf, PageSurfaceView, ShapedText};
 pub(crate) use properties::folio_of;
 pub(crate) use view::{
-    CpTargetsByPage, PageBindingsOf, PageCpTargetsOf, PageGridOf, PageRepsOf, bus_part_words, cut_in_style,
-    new_page_map,
+    CpTargetsByPage, GeneratedCoverOf, PageBindingsOf, PageCpTargetsOf, PageGridOf, PageRepsOf,
+    bus_part_words, cut_in_style, new_page_map,
 };
 
 use crate::Session;
+
+/// Computes the embedded wire colour & size table rectangle (page coordinates, nm) inside `cover_id`'s
+/// drawing area, choosing the largest clear rectangle beside/below static cells and rectangles and reserving
+/// `h / (COVER_ROWS + 1)` at the bottom for the cover note.
+pub fn cover_table_rect(q: &ew_derive::Q, cover_id: Id<Page>) -> [[i64; 2]; 2] {
+    let fallback = [[120_381_321, 38_366_287], [268_553_867, 165_368_429]];
+    let frame = q.get::<PageFrameOf>(ew_derive::PageRef::Drawn(cover_id));
+    let Some(f) = frame.as_ref().as_ref() else {
+        return fallback;
+    };
+    let da = ew_scene::forms::FrameGeometry::of(&f.form, f.title_block.as_deref()).map_or_else(
+        || {
+            let map = ew_scene::forms::SheetMap::of(&f.form);
+            let tb_h = f.title_block.as_ref().map_or(0, |tb| tb.sheet.height.0);
+            ew_units::Rect::from_points(
+                map.unapply(ew_units::Pt2::ORIGIN),
+                map.unapply(ew_units::Pt2::new(
+                    f.form.sheet.width,
+                    ew_units::Nm((f.form.sheet.height.0 - tb_h).max(0)),
+                )),
+            )
+        },
+        |g| g.drawing_area,
+    );
+    let (w, h) = (da.width().0, da.height().0);
+    if w <= 0 || h <= 0 {
+        return fallback;
+    }
+    let pad = (w.min(h) / 40)
+        .clamp(1_000_000, 5_000_000)
+        .min(w / 10)
+        .min(h / 10);
+    let bottom_pad = (h / (COVER_ROWS + 1)).max(pad).min(h / 5);
+    let avail = [
+        da.min().x.0 + pad,
+        da.min().y.0 + pad,
+        da.max().x.0 - pad,
+        da.max().y.0 - bottom_pad,
+    ];
+    let (aw, ah) = (avail[2] - avail[0], avail[3] - avail[1]);
+    if aw <= 0 || ah <= 0 {
+        return fallback;
+    }
+    let gap = (w.min(h) / 60).clamp(500_000, 3_000_000);
+    let rect_bounds = f.form.graphics.iter().filter_map(|p| match p {
+        ew_schema::Primitive::Rect(r) => Some(r.rect.0),
+        _ => None,
+    });
+    let mut candidates = vec![avail];
+    for ob in f.form.cells.iter().map(|c| c.rect.0).chain(rect_bounds) {
+        let o = [
+            (ob.min().x.0 - gap).max(avail[0]),
+            (ob.min().y.0 - gap).max(avail[1]),
+            (ob.max().x.0 + gap).min(avail[2]),
+            (ob.max().y.0 + gap).min(avail[3]),
+        ];
+        if o[0] >= o[2] || o[1] >= o[3] {
+            continue;
+        }
+        let mut next = Vec::new();
+        for c in candidates {
+            if o[2] <= c[0] || o[0] >= c[2] || o[3] <= c[1] || o[1] >= c[3] {
+                next.push(c);
+            } else {
+                for piece in [
+                    [c[0], c[1], o[0], c[3]],
+                    [o[2], c[1], c[2], c[3]],
+                    [c[0], c[1], c[2], o[1]],
+                    [c[0], o[3], c[2], c[3]],
+                ] {
+                    if piece[2] - piece[0] >= aw / 4 && piece[3] - piece[1] >= ah / 4 {
+                        next.push(piece);
+                    }
+                }
+            }
+        }
+        candidates = next
+            .iter()
+            .enumerate()
+            .filter(|&(i, a)| {
+                !next.iter().enumerate().any(|(j, b)| {
+                    i != j
+                        && b[0] <= a[0]
+                        && b[1] <= a[1]
+                        && b[2] >= a[2]
+                        && b[3] >= a[3]
+                        && (a != b || j < i)
+                })
+            })
+            .map(|(_, a)| *a)
+            .collect();
+    }
+    let best = candidates
+        .into_iter()
+        .max_by_key(|r| i128::from(r[2] - r[0]) * i128::from(r[3] - r[1]))
+        .unwrap_or(avail);
+    [[best[0], best[1]], [best[2], best[3]]]
+}
 
 /// Why an export did not complete.
 #[derive(Clone, PartialEq, Eq, Debug)]

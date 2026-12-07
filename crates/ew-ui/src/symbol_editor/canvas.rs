@@ -16,6 +16,7 @@ use crate::theme;
 use egui::{Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use ew_viewmodel::ew_api::symbols;
 use ew_viewmodel::key;
+use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::symbol_editor::{Item, SymbolEditor, grips};
 use ew_viewmodel::strings;
 use serde_json::json;
@@ -126,6 +127,19 @@ impl View {
     }
 }
 
+/// The piece's pin names when drawing a part's piece: reads the live part sheet first, else the drawing's snapshot.
+pub(super) fn editor_pin_names<'a>(shell: &'a ShellModel, editor: &'a SymbolEditor) -> Option<&'a [String]> {
+    match &editor.purpose {
+        ew_viewmodel::shell::symbol_editor::Drawing::Piece(p) => shell
+            .parts_place()
+            .and_then(|place| place.sheet.as_ref())
+            .and_then(|open| open.sheet.pieces.get(p.index))
+            .map(|row| row.pins.as_slice())
+            .or(Some(p.pins.as_slice())),
+        _ => None,
+    }
+}
+
 impl EditorView {
     /// Drops what a tool holds half done: a first point, a path's corners, a text being typed, a drag.
     pub(super) fn drop_gesture(&mut self) {
@@ -150,6 +164,7 @@ impl EditorView {
         &mut self,
         ui: &mut Ui,
         rect: Rect,
+        shell: &ShellModel,
         editor: &SymbolEditor,
         styles: &symbols::TextStyleTable,
         events: &mut Vec<Event>,
@@ -226,10 +241,7 @@ impl EditorView {
         for d in [Vec2::new(t.space_3, 0.0), Vec2::new(0.0, t.space_3)] {
             painter.line_segment([view.origin - d, view.origin + d], cross);
         }
-        let pin_names = match &editor.purpose {
-            ew_viewmodel::shell::symbol_editor::Drawing::Piece(p) => Some(p.pins.as_slice()),
-            _ => None,
-        };
+        let pin_names = editor_pin_names(shell, editor);
         paint(
             &painter,
             draft,

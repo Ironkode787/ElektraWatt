@@ -380,6 +380,7 @@ impl EditorView {
                             editor.draft.symbol.anchor,
                             ew_viewmodel::ew_api::symbols::schema::AnchorPolicy::GraphicCentre
                         ),
+                        icon: Some("current-location"),
                         topic: None,
                     });
                     egui::Popup::menu(&menu).show(|ui| crate::menu::items(ui, &items, events));
@@ -627,7 +628,7 @@ impl EditorView {
             Pos2::new(rect.left(), top),
             Pos2::new(rect.right(), strip.top() - t.border_width),
         );
-        self.canvas(ui, canvas, editor, styles, events);
+        self.canvas(ui, canvas, shell, editor, styles, events);
         self.tool_card(ui, canvas, editor);
         // Fit drawing, in the drawing's corner.
         let fit = Rect::from_min_size(
@@ -650,7 +651,7 @@ impl EditorView {
         ui.painter().rect_filled(strip, 0.0, t.surface_panel.color32());
         ui.scope_builder(
             UiBuilder::new().max_rect(strip.shrink2(Vec2::new(t.space_4, t.space_2))),
-            |ui| self.variants(ui, editor, styles, events),
+            |ui| self.variants(ui, shell, editor, styles, events),
         );
     }
 
@@ -658,6 +659,7 @@ impl EditorView {
     fn variants(
         &mut self,
         ui: &mut Ui,
+        shell: &ShellModel,
         editor: &SymbolEditor,
         styles: &symbols::TextStyleTable,
         events: &mut Vec<Event>,
@@ -669,6 +671,7 @@ impl EditorView {
             &t,
             label(key!("symbol-variants")),
         ));
+        let pin_names = canvas::editor_pin_names(shell, editor);
         let pins: Vec<String> = draft
             .symbol
             .cps
@@ -677,8 +680,19 @@ impl EditorView {
                 draft
                     .function
                     .cps
-                    .get(&cp.fn_cp)
-                    .map_or_else(|| cp.idx.to_string(), |p| p.designation.to_string())
+                    .iter()
+                    .position(|c| c.idx == cp.fn_cp)
+                    .and_then(|pos| pin_names.and_then(|names| names.get(pos)))
+                    .map(|s| s.trim())
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| {
+                        draft
+                            .function
+                            .cps
+                            .get(&cp.fn_cp)
+                            .map_or_else(|| cp.idx.to_string(), |p| p.designation.to_string())
+                    })
             })
             .collect();
         let height = (ui.available_height() - t.space_1).max(t.size_row);
@@ -740,7 +754,7 @@ impl EditorView {
                             scale,
                             texts: false,
                             styles,
-                            pin_names: None,
+                            pin_names,
                         },
                     );
                 }
@@ -1012,6 +1026,7 @@ impl EditorView {
                         enabled: true,
                         reason: None,
                         checked: false,
+                        icon: Some("layout-align-left"),
                         topic: None,
                     });
                     egui::Popup::menu(&line_up).show(|ui| crate::menu::items(ui, &items, events));
@@ -1083,7 +1098,7 @@ fn own_rows(
         rows,
         &name,
         "symbol.prop",
-        Some(panels::WhatSelector {
+        Some(panels::SymbolWhatField {
             filter: &editor.what_filter,
             choices: &choices,
         }),
@@ -1234,7 +1249,7 @@ fn piece_head(
         .collect();
     let heads = [
         key!("parts-piece-what"),
-        key!("parts-piece-pins"),
+        key!("symbol-piece-pins"),
         key!("parts-piece-symbol"),
     ];
     // Each column as wide as its widest cell; where What it is and Symbol do not both fit beside Pins, the wider of
@@ -1344,7 +1359,7 @@ fn tool_items(
     words
         .iter()
         .filter_map(|word| TOOLS.iter().find(|(w, ..)| w == word))
-        .map(|(word, caption, _, _)| ew_viewmodel::actions::ActionItem {
+        .map(|(word, caption, _, icon)| ew_viewmodel::actions::ActionItem {
             id: "symbol.tool",
             params: json!({ "tool": word }),
             label: label(*caption).to_owned(),
@@ -1357,6 +1372,7 @@ fn tool_items(
             enabled: true,
             reason: None,
             checked: editor.tool == *word,
+            icon: Some(icon),
             topic: None,
         })
         .collect()

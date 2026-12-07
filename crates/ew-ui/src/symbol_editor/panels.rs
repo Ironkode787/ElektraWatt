@@ -204,7 +204,7 @@ fn varies() -> &'static str {
 }
 
 /// Optional state for rendering a searchable "What it is" selector on `r.key == "what"`.
-pub(super) struct WhatSelector<'a> {
+pub(super) struct SymbolWhatField<'a> {
     pub filter: &'a str,
     pub choices: &'a dyn Fn() -> Vec<ew_viewmodel::shell::what_picker::WhatChoice>,
 }
@@ -216,7 +216,7 @@ fn sheet_row(
     r: &SheetRow,
     label_w: f32,
     owner: &str,
-    what: Option<&WhatSelector<'_>>,
+    what: Option<&SymbolWhatField<'_>>,
     events: &mut Vec<Event>,
 ) -> Option<Value> {
     let t = theme::current(ui.ctx());
@@ -441,7 +441,7 @@ pub(super) fn sheet_rows_with(
     rows: &[SheetRow],
     owner: &str,
     set: &'static str,
-    what: Option<WhatSelector<'_>>,
+    what: Option<SymbolWhatField<'_>>,
     events: &mut Vec<Event>,
     after_main: impl FnOnce(&mut Ui, &mut Vec<Event>),
 ) {

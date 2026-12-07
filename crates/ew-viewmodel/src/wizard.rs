@@ -858,15 +858,24 @@ impl Draft {
             obj.remove("standards");
             obj.remove("basis_note");
         }
-        let updated_declared = company_colours_of(profile);
-        let names_en: Vec<String> = codes
-            .iter()
-            .map(|c| shipped_colour_name(c, &updated_declared, "en-GB"))
-            .collect();
-        let names_nl: Vec<String> = codes
-            .iter()
-            .map(|c| shipped_colour_name(c, &updated_declared, "nl-NL"))
-            .collect();
+        let colour_name = serde_json::from_value::<ew_api::symbols::schema::ColourSpec>(json!(codes))
+            .ok()
+            .and_then(|spec| ew_api::output::profile_colour_words(Some(profile), &spec, " / "))
+            .map(|t| ew_api::output::in_languages(&t));
+        let lang_name = |tag: &str, fallback: &str| -> String {
+            colour_name
+                .as_ref()
+                .and_then(|ml| {
+                    tag.parse::<ew_api::output::LangTag>()
+                        .ok()
+                        .and_then(|t| ml.text_for(&t))
+                })
+                .map(title_colour_words)
+                .unwrap_or_else(|| fallback.to_owned())
+        };
+        let fallback = codes.join(" / ");
+        let en_name = lang_name("en-GB", &fallback);
+        let nl_name = lang_name("nl-NL", &fallback);
         let Some(row) = profile
             .get_mut("rows")
             .and_then(Value::as_array_mut)
@@ -876,8 +885,8 @@ impl Draft {
         };
         row["colour"] = json!(codes);
         row["colour_name"] = json!({
-            "en": names_en.join(" / "),
-            "nl": names_nl.join(" / "),
+            "en": en_name,
+            "nl": nl_name,
         });
         Ok(())
     }
@@ -910,9 +919,9 @@ impl Draft {
                     .filter_map(|c| crate::wire_colours::colour_of(c, &company))
                     .collect();
                 CustomColourRow {
-                    group: en(&row["group"]).to_owned(),
-                    function: en(&row["function"]).to_owned(),
-                    potential_type: en(&row["potential_type"]).to_owned(),
+                    group: profile_field_text(&row["group"], sample_group_key),
+                    function: profile_field_text(&row["function"], sample_function_key),
+                    potential_type: profile_ml(&row["potential_type"]).to_owned(),
                     code: codes.join("/"),
                     swatches,
                 }
@@ -1407,29 +1416,19 @@ impl Draft {
     fn colour_example(&self) -> Vec<String> {
         let preselected = Draft::default()
             .colour_value()
-            .map(|v| en(&v["name"]).to_owned())
+            .map(|v| profile_ml(&v["name"]).to_owned())
             .unwrap_or_default();
         let mut out = Vec::new();
         match self.colour_value() {
             None => out.push(strings::text(key!("wizard-example-colour-none")).to_owned()),
             Some(profile) => {
                 // One line per group, its functions and colours in the profile's order, each pair once.
-                let company = company_colours_of(&profile);
                 let mut groups: Vec<(String, Vec<String>)> = Vec::new();
                 for row in profile["rows"].as_array().into_iter().flatten() {
-                    let colour = row["colour"]
-                        .as_array()
-                        .map(|arr| {
-                            arr.iter()
-                                .filter_map(Value::as_str)
-                                .map(|c| colour_word_current(c, &company))
-                                .collect::<Vec<_>>()
-                                .join(" / ")
-                        })
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or_else(|| en(&row["colour_name"]).to_lowercase());
-                    let pair = format!("{} {}", en(&row["function"]), colour);
-                    let group = en(&row["group"]).to_owned();
+                    let colour = profile_colour_text(&profile, row);
+                    let function = profile_field_text(&row["function"], sample_function_key);
+                    let pair = format!("{function} {colour}");
+                    let group = profile_field_text(&row["group"], sample_group_key);
                     match groups.iter_mut().find(|(g, _)| *g == group) {
                         Some((_, pairs)) if pairs.contains(&pair) => {}
                         Some((_, pairs)) => pairs.push(pair),
@@ -1442,7 +1441,7 @@ impl Draft {
                         &[&group, &pairs.join(", ")],
                     ));
                 }
-                let standards = en(&profile["standards"]);
+                let standards = profile_ml(&profile["standards"]);
                 out.push(if standards.is_empty() {
                     strings::text(key!("wizard-example-colour-company")).to_owned()
                 } else if profile["verified"] == json!(true) {
@@ -1823,6 +1822,40 @@ fn build_preview(dir: &Path, app_version: &str, draft: &Draft) -> Result<Session
         }
     }
     run_commands(&mut session, "wizard-preview", &cmds)?;
+    if (draft.colour_value().is_some() || draft.size_value().is_some())
+        && let Some((cover_id, false)) = ew_api::output::cover_page_info(&session.query())
+    {
+        let form = session
+            .new_list_form()
+            .map(|id| Value::String(id.to_string()))
+            .or_else(|| shipped_form_id(NOGRID_FRAME));
+        if let Some(form) = form {
+            let rect =
+                ew_api::output::cover_table_rect(&session.query(), ew_api::output::Id::from_uuid(cover_id));
+            let title = Value::Object(
+                ew_api::report_kind_names("profile_tables")
+                    .into_iter()
+                    .map(|(tag, text)| (tag.to_owned(), Value::String(text)))
+                    .collect(),
+            );
+            run_commands(
+                &mut session,
+                "wizard-preview",
+                &[(
+                    "report_block.create",
+                    json!({
+                        "source": { "kind": "profile_tables" },
+                        "form": form,
+                        "embedded": {
+                            "page": cover_id.to_string(),
+                            "rect": rect,
+                        },
+                        "title": title,
+                    }),
+                )],
+            )?;
+        }
+    }
     Ok(session)
 }
 
@@ -1884,56 +1917,92 @@ fn parse_colour_codes(input: &str, declared: &[crate::wire_colours::CompanyColou
     Some(codes)
 }
 
-fn colour_word_current(code: &str, declared: &[crate::wire_colours::CompanyColour]) -> String {
-    if let Some(k) = ew_api::output::iec_colour_key(code) {
-        return strings::text(Key::run_time(k)).to_owned();
+fn ml_in_locale<'a>(value: &'a Value, locale: &str) -> Option<&'a str> {
+    if locale == "nl" {
+        value
+            .get("nl-NL")
+            .or_else(|| value.get("nl"))
+            .and_then(Value::as_str)
+    } else {
+        value
+            .get("en-GB")
+            .or_else(|| value.get("en"))
+            .and_then(Value::as_str)
     }
-    if let Some(c) = declared.iter().find(|c| c.code == code)
-        && let Some(k) = ew_api::output::iec_colour_key(&c.base)
-    {
-        let base = strings::text(Key::run_time(k));
-        return match c.shade.as_deref() {
-            Some("dark") => strings::format(key!("colour-dark"), &[base]),
-            Some("light") => strings::format(key!("colour-light"), &[base]),
-            _ => base.to_owned(),
-        };
-    }
-    code.to_owned()
 }
 
-fn shipped_colour_name(
-    code: &str,
-    declared: &[crate::wire_colours::CompanyColour],
-    lang_tag: &str,
-) -> String {
-    let text_for = |k: &str| {
-        strings::shipped_texts(k)
-            .into_iter()
-            .find(|(tag, _)| *tag == lang_tag)
-            .map(|(_, s)| s)
-    };
-    let word =
-        if let Some(k) = ew_api::output::iec_colour_key(code) {
-            text_for(k).unwrap_or(code).to_owned()
-        } else if let Some(c) = declared.iter().find(|c| c.code == code)
-            && let Some(k) = ew_api::output::iec_colour_key(&c.base)
-        {
-            let base = text_for(k).unwrap_or(&c.base);
-            match c.shade.as_deref() {
-                Some("dark") => text_for("colour-dark")
-                    .map_or_else(|| base.to_owned(), |pat| pat.replace("{ $p0 }", base)),
-                Some("light") => text_for("colour-light")
-                    .map_or_else(|| base.to_owned(), |pat| pat.replace("{ $p0 }", base)),
-                _ => base.to_owned(),
-            }
-        } else {
-            code.to_owned()
-        };
-    let mut chars = word.chars();
-    match chars.next() {
-        Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
-        None => word,
+fn profile_ml(value: &Value) -> &str {
+    ml_in_locale(value, strings::locale()).unwrap_or_else(|| en(value))
+}
+
+fn sample_group_key(en: &str) -> Option<Key<'static>> {
+    Some(match en {
+        "24 VDC" => key!("wizard-colour-group-24vdc"),
+        "230 VAC" => key!("wizard-colour-group-230vac"),
+        "400 VAC" => key!("wizard-colour-group-400vac"),
+        "Analogue Signals" => key!("wizard-colour-group-analogue"),
+        _ => return None,
+    })
+}
+
+fn sample_function_key(en: &str) -> Option<Key<'static>> {
+    Some(match en {
+        "Positive" => key!("wizard-colour-fn-positive"),
+        "Signal" => key!("wizard-colour-fn-signal"),
+        "0V" => key!("wizard-colour-fn-0v"),
+        "Live" => key!("wizard-colour-fn-live"),
+        "Neutral" => key!("wizard-colour-fn-neutral"),
+        "Earth" => key!("wizard-colour-fn-earth"),
+        "Phase 1" => key!("wizard-colour-fn-phase1"),
+        "Phase 2" => key!("wizard-colour-fn-phase2"),
+        "Phase 3" => key!("wizard-colour-fn-phase3"),
+        "Negative" => key!("wizard-colour-fn-negative"),
+        _ => return None,
+    })
+}
+
+fn profile_field_text(value: &Value, sample_map: fn(&str) -> Option<Key<'static>>) -> String {
+    let locale = strings::locale();
+    if let Some(s) = ml_in_locale(value, locale) {
+        return s.to_owned();
     }
+    let fallback = en(value);
+    if locale == "nl"
+        && let Some(k) = sample_map(fallback)
+    {
+        return strings::text(k).to_owned();
+    }
+    fallback.to_owned()
+}
+
+fn profile_colour_text(profile: &Value, row: &Value) -> String {
+    let locale = strings::locale();
+    if let Some(s) = ml_in_locale(&row["colour_name"], locale) {
+        return s.to_lowercase();
+    }
+    if let Ok(spec) = serde_json::from_value::<ew_api::symbols::schema::ColourSpec>(row["colour"].clone())
+        && let Some(text) = ew_api::output::profile_colour_words(Some(profile), &spec, " / ")
+        && let Ok(tag) = strings::rule_language().parse::<ew_api::output::LangTag>()
+    {
+        let ml = ew_api::output::in_languages(&text);
+        if let Some(s) = ml.text_for(&tag) {
+            return s.to_lowercase();
+        }
+    }
+    en(&row["colour_name"]).to_lowercase()
+}
+
+fn title_colour_words(text: &str) -> String {
+    text.split(" / ")
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" / ")
 }
 
 /// Runs model commands on `session` as one command log, one undo step each, origin `CmdLog`.
@@ -2682,6 +2751,125 @@ mod tests {
         assert_eq!(
             session.open_revision_info().map(|(_, label)| label),
             Some("V2.0".to_owned())
+        );
+    }
+
+    #[test]
+    fn iec60445_pen_keeps_free_text_and_dutch_examples_have_no_english_words() {
+        struct Restore;
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                strings::set_locale("en");
+            }
+        }
+        let _restore = Restore;
+
+        // English IEC 60445: PEN retains its free text and differs from PE.
+        assert!(strings::set_locale("en"));
+        let mut d = Draft::default();
+        d.set("colour", "iec60445-installation").unwrap();
+        let en_iec = d.example(Step::Colour).join("\n");
+        assert!(
+            en_iec.contains("PEN green / yellow, blue marking"),
+            "PEN must print free text: {en_iec}"
+        );
+        assert!(
+            en_iec.contains("Protective earth green / yellow,"),
+            "PE stays plain: {en_iec}"
+        );
+
+        // Dutch across all 3 shipped profiles and custom: zero English group/function/colour names.
+        assert!(strings::set_locale("nl"));
+        let en_iec_nl = {
+            d.set("colour", "iec60445-installation").unwrap();
+            d.example(Step::Colour).join("\n")
+        };
+        assert!(
+            en_iec_nl.contains("PEN groen / geel, blauwe markering"),
+            "Dutch PEN must print free text: {en_iec_nl}"
+        );
+        assert!(
+            en_iec_nl.contains("Beschermingsaarde groen / geel,"),
+            "Dutch PE stays plain: {en_iec_nl}"
+        );
+
+        let forbidden = [
+            "Analogue Signals",
+            "Positive",
+            "Negative",
+            "Neutral",
+            "Protective earth",
+            "Functional earth",
+            "AC power",
+            "AC control",
+            "DC control",
+            "Phase 1",
+            "Phase 2",
+            "Phase 3",
+            "Dark Blue",
+            "dark blue",
+            "Light Blue",
+            "light blue",
+            "Yellow / Green",
+            "Green / Yellow",
+            "blue marking",
+            "Black",
+            "Brown",
+            "Grey",
+            "Pink",
+            "White",
+            "Red",
+        ];
+
+        for choice in ["sample", "en60204-machine", "iec60445-installation"] {
+            d.set("colour", choice).unwrap();
+            let text = d.example(Step::Colour).join("\n");
+            for word in forbidden {
+                assert!(
+                    !text.contains(word),
+                    "Dutch colour example for `{choice}` leaked English `{word}`:\n{text}"
+                );
+            }
+        }
+        d.set("colour", "sample").unwrap();
+        let rows_nl = d.custom_colour_rows();
+        assert!(
+            rows_nl
+                .iter()
+                .any(|r| r.group == "Analoge signalen" && r.function == "Positief"),
+            "sample custom rows in Dutch: {rows_nl:?}"
+        );
+        d.set("colour", "custom").unwrap();
+        d.set_colour_row(0, "GN/YE").unwrap();
+        let custom_nl = d.example(Step::Colour).join("\n");
+        for word in forbidden {
+            assert!(
+                !custom_nl.contains(word),
+                "Dutch colour example for `custom` leaked English `{word}`:\n{custom_nl}"
+            );
+        }
+    }
+
+    #[test]
+    fn preview_embeds_live_wire_tables_on_cover_when_profile_selected() {
+        let d = Draft::default();
+        let session =
+            build_preview(Path::new(ew_testdir::SAMPLE), "0.0.0-test", &d).expect("preview builds cleanly");
+        let cover_info = ew_api::output::cover_page_info(&session.query());
+        assert!(
+            matches!(cover_info, Some((_, true))),
+            "default preview must embed profile_tables on cover: {cover_info:?}"
+        );
+
+        let mut none = Draft::default();
+        none.set("colour", "default").unwrap();
+        none.set("size", "default").unwrap();
+        let session_none = build_preview(Path::new(ew_testdir::SAMPLE), "0.0.0-test", &none)
+            .expect("none preview builds cleanly");
+        let cover_none = ew_api::output::cover_page_info(&session_none.query());
+        assert!(
+            matches!(cover_none, Some((_, false))),
+            "default/none profiles must omit cover table: {cover_none:?}"
         );
     }
 }

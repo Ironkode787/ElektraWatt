@@ -211,7 +211,7 @@ impl ShellModel {
             Err(e) => return e,
         };
         let Some(block) = block_param.or_else(|| self.list_on_show(false).map(|l| l.block)) else {
-            return Outcome::refused(key!("reason-no-list"));
+            return Outcome::refused(key!("reason-no-list-page"));
         };
         let path = match string_param(p, "path") {
             Err(e) => return e,

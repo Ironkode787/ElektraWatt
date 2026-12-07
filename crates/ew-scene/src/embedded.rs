@@ -66,6 +66,12 @@ use crate::table::{
 /// The grid line width, printed.
 pub const GRID_WIDTH: Nm = Nm(418_000);
 
+/// Row count of a standard embedded cover layout.
+pub const COVER_ROWS: i64 = 24;
+
+/// Minimum printed row-unit height (4.5 mm) for rendering [`CoverTables`] on a standalone page.
+pub const MIN_COVER_UNIT_HEIGHT: Nm = Nm(4_500_000);
+
 /// The style of a table title.
 pub const TITLE_STYLE: &str = "cover.table";
 
@@ -116,8 +122,68 @@ pub struct CoverTables {
     pub control: RegionTable,
     /// The standard sizes of the mains class: colour, size.
     pub mains: RegionTable,
-    /// The note under the size tables, in the row below the block's rectangle (style `data.small`).
+    /// The note under the size tables (style `data.small`).
     pub note: Option<String>,
+    /// Whether the note sits inside the block's rectangle as its last row (standalone page) rather than below it.
+    pub show_note: bool,
+}
+
+/// Row units needed by a [`CoverTables`] layout (in units of `height / units`, minimum [`COVER_ROWS`] when `!show_note`).
+pub fn cover_row_units(
+    has_colours: bool,
+    has_header: bool,
+    colour_rows: usize,
+    has_caption: bool,
+    has_sizes: bool,
+    size_rows: usize,
+    show_note: bool,
+) -> i64 {
+    let (_, _, _, total_half) = cover_half_rows(
+        has_colours,
+        has_header,
+        colour_rows,
+        has_caption,
+        has_sizes,
+        size_rows,
+        show_note,
+    );
+    let units = (total_half + 1) / 2;
+    if show_note {
+        units.max(1)
+    } else {
+        units.max(COVER_ROWS)
+    }
+}
+
+/// Whether a [`CoverTables`] layout of `units` fits cleanly inside `height` at >= [`MIN_COVER_UNIT_HEIGHT`] per unit.
+pub fn cover_fits_height(units: i64, height: Nm) -> bool {
+    units > 0 && height.0 >= units.saturating_mul(MIN_COVER_UNIT_HEIGHT.0)
+}
+
+fn cover_half_rows(
+    has_colours: bool,
+    has_header: bool,
+    colour_rows: usize,
+    has_caption: bool,
+    has_sizes: bool,
+    size_rows: usize,
+    show_note: bool,
+) -> (i64, i64, i64, i64) {
+    let colours = if has_colours {
+        3 + 2 * i64::from(has_header)
+            + 2 * i64::try_from(colour_rows).unwrap_or(0)
+            + 2 * i64::from(has_caption)
+    } else {
+        0
+    };
+    let gap = if has_colours && has_sizes { 2 } else { 0 };
+    let sizes = if has_sizes {
+        3 + 2 * i64::try_from(size_rows).unwrap_or(0)
+    } else {
+        0
+    };
+    let note = if show_note { 2 } else { 0 };
+    (colours, gap, sizes, colours + gap + sizes + note)
 }
 
 /// A boxed report table: an embedded block of any kind but the cover.
@@ -730,9 +796,25 @@ fn lower_cover(
 ) -> LoweredTable {
     let (x0, y0) = (rect.min().x, rect.min().y);
     let (w, h) = (rect.width(), rect.height());
-    // Columns in 560ths of the width; rows in units of a 24th of the height.
+    // Columns in 560ths of the width; rows in dynamic units of the height.
     let x = |n: i64| at(x0, w, n, 560);
-    let row = Nm(h.0 / 24);
+    let has_colours = !cover.colours.title.is_empty() || !cover.colours.rows.is_empty();
+    let has_sizes = !cover.control.title.is_empty()
+        || !cover.control.rows.is_empty()
+        || !cover.mains.title.is_empty()
+        || !cover.mains.rows.is_empty();
+    let size_rows = cover.control.rows.len().max(cover.mains.rows.len());
+    let (colours_h, gap_h, sizes_h, total_h) = cover_half_rows(
+        has_colours,
+        !cover.colours.header.is_empty(),
+        cover.colours.rows.len(),
+        cover.colours.caption.is_some(),
+        has_sizes,
+        size_rows,
+        cover.show_note && cover.note.is_some(),
+    );
+    let units = ((total_h + 1) / 2).max(if cover.show_note { 1 } else { COVER_ROWS });
+    let row = Nm(h.0 / units);
     let mut p = Painter {
         fonts,
         styles,
@@ -740,13 +822,20 @@ fn lower_cover(
         row,
         out: LoweredTable::default(),
     };
-    p.table(&cover.colours, &[x(0), x(160), x(340), x(470), x(560)], y0);
-    // 19.5 rows down.
-    let sizes_top = Nm(y0.0 + row.0 * 39 / 2);
-    p.table(&cover.control, &[x(0), x(170), x(270)], sizes_top);
-    p.table(&cover.mains, &[x(290), x(460), x(560)], sizes_top);
+    if has_colours {
+        p.table(&cover.colours, &[x(0), x(160), x(340), x(470), x(560)], y0);
+    }
+    let sizes_top = Nm(y0.0 + row.0 * (colours_h + gap_h) / 2);
+    if has_sizes {
+        p.table(&cover.control, &[x(0), x(170), x(270)], sizes_top);
+        p.table(&cover.mains, &[x(290), x(460), x(560)], sizes_top);
+    }
     if let Some(note) = &cover.note {
-        let top = rect.max().y;
+        let top = if cover.show_note {
+            Nm(y0.0 + row.0 * (colours_h + gap_h + sizes_h) / 2)
+        } else {
+            rect.max().y
+        };
         p.text(
             note,
             crate::page::DATA_SMALL_STYLE,
@@ -888,6 +977,7 @@ mod tests {
             control: t("CONTROL", &[&["Dark Blue", "0.75 mm²"], &["White", "0.75 mm²"]]),
             mains: t("MAINS", &[&["Black", "1.5 mm²"]]),
             note: None,
+            show_note: false,
         }
     }
 

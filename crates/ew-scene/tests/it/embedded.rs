@@ -71,6 +71,7 @@ fn cover() -> EmbeddedView {
             ),
             mains: table("STANDARD SIZES MAINS", &[], &[&["Black", "1.5 mm²"]], None),
             note: Some("If size or sign is not indicated in diagram.".to_owned()),
+            show_note: false,
         })),
     }
 }

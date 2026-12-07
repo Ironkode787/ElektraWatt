@@ -334,6 +334,22 @@ pub const STALE_WAY: RuleMeta = RuleMeta {
 #[derive(Clone, Copy, Debug)]
 pub struct StaleWay;
 
+fn end_changed_form(
+    q: &Q,
+    from: (Id<ew_schema::Function>, u16),
+    to: (Id<ew_schema::Function>, u16),
+) -> (&'static str, String, String) {
+    let pin = |(f, i)| ew_derive::cp_label(q, ew_derive::CpRef::new(f, i));
+    let (from_s, to_s) = (pin(from), pin(to));
+    let form = match (from_s.is_empty(), to_s.is_empty(), from_s == to_s) {
+        (false, false, false) => "end",
+        (true, false, _) | (false, false, true) => "end_to",
+        (false, true, _) => "end_from",
+        (true, true, _) => "end_changed",
+    };
+    (form, from_s, to_s)
+}
+
 impl Rule for StaleWay {
     fn meta(&self) -> &'static RuleMeta {
         &STALE_WAY
@@ -378,9 +394,10 @@ impl Rule for StaleWay {
                         "gone",
                         ew_derive::text::stale_why(q, why).into(),
                     ),
-                    StaleWhy::EndChanged { .. } => {
+                    StaleWhy::EndChanged { from, to } => {
+                        let (form, _, _) = end_changed_form(q, from, to);
                         let (w, text) = wires[0].clone();
-                        (Target::new(Kind::Connection, w), "end", text.into())
+                        (Target::new(Kind::Connection, w), form, text.into())
                     }
                     StaleWhy::PinMoved(cp) => match q.functions().get(cp.0).and_then(|f| f.device) {
                         Some(d) => (
@@ -423,8 +440,13 @@ impl Rule for StaleWay {
                 .arg("at", subject)
                 .with_fix(route_fix(space));
                 if let StaleWhy::EndChanged { from, to } = why {
-                    let pin = |(f, i)| ew_derive::cp_label(q, ew_derive::CpRef::new(f, i));
-                    f = f.arg("from", pin(from)).arg("to", pin(to));
+                    let (_, from_s, to_s) = end_changed_form(q, from, to);
+                    if !from_s.is_empty() {
+                        f = f.arg("from", from_s);
+                    }
+                    if !to_s.is_empty() {
+                        f = f.arg("to", to_s);
+                    }
                 }
                 out.push(f);
             }
@@ -491,5 +513,101 @@ impl Rule for NoLength {
             out.push(f);
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn ew_lay_011_end_changed_avoids_double_space_when_from_is_missing_or_equal() {
+        let uid = |n: u128| ew_ids::Uuid::from_u128(n).to_string();
+        let id = |n: u128| Id::from_uuid(ew_ids::Uuid::from_u128(n));
+        let f1: Id<ew_schema::Function> = id(0x501);
+        let f_gone: Id<ew_schema::Function> = id(0x599);
+        let fndef_doc: ew_schema::LibDocument = serde_json::from_value(json!({
+            "$k": "fndef",
+            "id": uid(0x50),
+            "library_id": uid(0x2),
+            "item_id": uid(0x1_0050),
+            "version": "1.0.0",
+            "sha256": format!("sha256:{}", "00".repeat(32)),
+            "meta": {},
+            "category": ["Protection", "Overcurrent", "CircuitBreaker"],
+            "contact_kind": "pole",
+            "cps": [{"idx": 0, "designation": "1"}, {"idx": 1, "designation": "2"}]
+        }))
+        .unwrap();
+        let records = vec![
+            json!({"$k": "structure_node", "id": uid(0x10), "aspect": "location", "code": "CAB"}),
+            json!({"$k": "page", "id": uid(0x20), "kind": "multi_line", "folio": {"number": 101}, "grid": {"num": 5_000_000, "den": 1}}),
+            json!({"$k": "layout_space", "id": uid(0x30), "location": uid(0x10)}),
+            json!({"$k": "device", "id": uid(0x40), "tag": {"letter": "K", "counter": 1}}),
+            json!({"$k": "function", "id": uid(0x501), "device": uid(0x40), "def": uid(0x50), "role": "main", "cps": [{"idx": 0}, {"idx": 1}]}),
+        ];
+        let project: ew_schema::Project = serde_json::from_value(json!({
+            "id": uid(1),
+            "master": {"project_ref": "P", "drawing_id": "D"},
+            "settings": {},
+            "derivation_profile": "2027.1"
+        }))
+        .unwrap();
+        let recs: Vec<ew_schema::Record> = records
+            .into_iter()
+            .map(|v| serde_json::from_value(v).unwrap())
+            .collect();
+        let model = ew_model::Model::from_records(project, recs, vec![fndef_doc]).unwrap();
+        let q = Q::new(&model);
+
+        let build_finding = |why: StaleWhy| {
+            let StaleWhy::EndChanged { from, to } = why else {
+                unreachable!()
+            };
+            let (form, from_s, to_s) = end_changed_form(&q, from, to);
+            let mut f = Finding::new(
+                &STALE_WAY,
+                [Target::new(Kind::Connection, id(0x90))],
+                "end",
+                "101.1",
+            )
+            .arg("form", form)
+            .arg("count", TextArg::Number(1))
+            .arg("at", "101.1");
+            if !from_s.is_empty() {
+                f = f.arg("from", from_s);
+            }
+            if !to_s.is_empty() {
+                f = f.arg("to", to_s);
+            }
+            f
+        };
+
+        for why in [
+            StaleWhy::EndChanged {
+                from: (f_gone, 0),
+                to: (f1, 1),
+            },
+            StaleWhy::EndChanged {
+                from: (f1, 0),
+                to: (f1, 0),
+            },
+            StaleWhy::EndChanged {
+                from: (f1, 0),
+                to: (f_gone, 1),
+            },
+            StaleWhy::EndChanged {
+                from: (f_gone, 0),
+                to: (f_gone, 1),
+            },
+        ] {
+            let f = build_finding(why);
+            for lang in ["en-GB", "nl-NL"] {
+                let msg = crate::messages::render(&f, lang);
+                assert!(!msg.contains("from  to"), "{lang}: {msg}");
+                assert!(!msg.contains("  "), "{lang}: {msg}");
+            }
+        }
     }
 }

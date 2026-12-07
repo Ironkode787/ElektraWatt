@@ -303,7 +303,7 @@ fn wire_standard_cover_table_fits_a4_portrait_cover_drawing_area() {
     let y0 = r.min().y.0;
     let x1 = r.max().x.0;
     let y1 = r.max().y.0;
-    let note_bottom = y1 + (y1 - y0) / 24;
+    let note_bottom = y1 + (y1 - y0) / ew_viewmodel::ew_api::output::COVER_ROWS;
     assert!(
         x0 >= da[0] && x1 <= da[2],
         "x {x0}..{x1} outside drawing area {:?}",
@@ -371,4 +371,86 @@ fn report_kind_hover_tooltips_exist_in_english_and_dutch() {
             );
         }
     }
+}
+
+#[test]
+fn wire_standard_dialog_offers_cover_only_when_free_cover_exists_and_page_fits_on_one_folio() {
+    let tmp = Tmp::new("wire-std-dialog-options");
+    let dir = tmp.0.join("proj.ew");
+    let mut s = tmp.empty_shell(Mode::Gui);
+    done(&mut s, "file.new", json!({ "dir": dir, "template": "builtin" }));
+    let colour_profile: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../content/profiles/colour/company.dbu-wh-24v.json"
+    ))
+    .unwrap();
+    done(
+        &mut s,
+        "command.run",
+        json!({
+            "cmd": "project.settings.set",
+            "params": { "member": "colour_profile", "value": colour_profile }
+        }),
+    );
+    // Without any cover page, only "page" is offered and selected by default.
+    done(&mut s, "report_block.wire_standard", json!({}));
+    let dlg = form(&s);
+    let place = dlg
+        .fields
+        .iter()
+        .find(|f| f.name == "place")
+        .expect("place field");
+    assert_eq!(
+        place.options.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
+        ["page"]
+    );
+    assert_eq!(place.value, "page");
+    done(&mut s, "ui.dismiss", json!({}));
+
+    // Add a standalone wire table at folio 950 -> single page 950, no 950.1.
+    done(
+        &mut s,
+        "report_block.wire_standard",
+        json!({ "place": "page", "folio": "950" }),
+    );
+    let labels = s.page_labels();
+    assert!(labels.iter().any(|l| l == "950"), "{labels:?}");
+    assert!(!labels.iter().any(|l| l == "950.1"), "{labels:?}");
+
+    // Add a cover page -> now "cover" and "page" are offered, defaulting to "cover".
+    done(
+        &mut s,
+        "command.run",
+        json!({
+            "cmd": "page.create",
+            "params": { "number": 2, "kind": "title_page", "title": "Cover" }
+        }),
+    );
+    done(&mut s, "report_block.wire_standard", json!({}));
+    let dlg = form(&s);
+    let place = dlg
+        .fields
+        .iter()
+        .find(|f| f.name == "place")
+        .expect("place field");
+    assert_eq!(
+        place.options.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
+        ["cover", "page"]
+    );
+    assert_eq!(place.value, "cover");
+    done(&mut s, "ui.dismiss", json!({}));
+
+    // Once placed on the cover, the dialog drops "cover" and offers only "page".
+    done(&mut s, "report_block.wire_standard", json!({ "place": "cover" }));
+    done(&mut s, "report_block.wire_standard", json!({}));
+    let dlg = form(&s);
+    let place = dlg
+        .fields
+        .iter()
+        .find(|f| f.name == "place")
+        .expect("place field");
+    assert_eq!(
+        place.options.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
+        ["page"]
+    );
+    assert_eq!(place.value, "page");
 }

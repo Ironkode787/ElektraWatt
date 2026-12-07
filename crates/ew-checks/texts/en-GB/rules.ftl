@@ -654,6 +654,9 @@ rule-ew-lay-011 = { $form ->
             [one] The way of 1 wire through { $at } into { $door } no longer holds: the duct or the door changed. Route gives it a new one.
            *[other] The ways of { $count } wires through { $at } into { $door } no longer hold: the duct or the door changed. Route gives them new ones.
         }
+        [end_to] The way of { $at } no longer holds: its end moved to { $to }. Route gives it a new one.
+        [end_from] The way of { $at } no longer holds: its end moved from { $from }. Route gives it a new one.
+        [end_changed] The way of { $at } no longer holds: its end changed. Route gives it a new one.
        *[end] The way of { $at } no longer holds: its end moved from { $from } to { $to }. Route gives it a new one.
     }
     .title = Stale way

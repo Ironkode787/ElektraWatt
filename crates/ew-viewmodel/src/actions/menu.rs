@@ -86,6 +86,8 @@ pub struct ActionItem {
     pub reason: Option<String>,
     /// Whether the item shows a check mark (the current UI scale or workspace).
     pub checked: bool,
+    /// The icon key when the item shows an icon of its own (`None` falls back to [`ActionMeta::icon`]).
+    pub icon: Option<&'static str>,
     /// The documentation topic of the action ([`crate::help`]): its tooltip ends with "F1: help".
     pub topic: Option<&'static str>,
 }
@@ -184,6 +186,7 @@ pub(crate) fn item_of(meta: &ActionMeta, model: &ShellModel) -> ActionItem {
         // A tool's action `tool.<name>` lights while the tool `<name>` is active (Place lights Symbol in the bar).
         checked: switch_on(model, meta.id)
             .unwrap_or_else(|| meta.id.strip_prefix("tool.") == Some(model.tool().name())),
+        icon: meta.icon,
         topic: crate::help::action_topic(meta.id),
     }
 }

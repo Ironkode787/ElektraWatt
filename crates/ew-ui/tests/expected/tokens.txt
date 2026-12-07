@@ -95,6 +95,8 @@ size.panel.left 280px
 size.panel.left_max 640px
 size.dock.bottom 184px
 size.dock.bottom_min 300px
+size.messages.detail_min 220px
+size.messages.detail_max 260px
 size.property_label 96px
 size.tree_indent 20px
 size.table_header 24px
@@ -238,6 +240,8 @@ size.panel.left 280px
 size.panel.left_max 640px
 size.dock.bottom 184px
 size.dock.bottom_min 300px
+size.messages.detail_min 220px
+size.messages.detail_max 260px
 size.property_label 96px
 size.tree_indent 20px
 size.table_header 24px
@@ -381,6 +385,8 @@ size.panel.left 280px
 size.panel.left_max 640px
 size.dock.bottom 184px
 size.dock.bottom_min 300px
+size.messages.detail_min 220px
+size.messages.detail_max 260px
 size.property_label 96px
 size.tree_indent 20px
 size.table_header 24px
@@ -524,6 +530,8 @@ size.panel.left 280px
 size.panel.left_max 640px
 size.dock.bottom 184px
 size.dock.bottom_min 300px
+size.messages.detail_min 220px
+size.messages.detail_max 260px
 size.property_label 96px
 size.tree_indent 20px
 size.table_header 24px
@@ -667,6 +675,8 @@ size.panel.left 280px
 size.panel.left_max 640px
 size.dock.bottom 184px
 size.dock.bottom_min 300px
+size.messages.detail_min 220px
+size.messages.detail_max 260px
 size.property_label 96px
 size.tree_indent 20px
 size.table_header 24px
@@ -810,6 +820,8 @@ size.panel.left 280px
 size.panel.left_max 640px
 size.dock.bottom 184px
 size.dock.bottom_min 300px
+size.messages.detail_min 220px
+size.messages.detail_max 260px
 size.property_label 96px
 size.tree_indent 20px
 size.table_header 24px
@@ -953,6 +965,8 @@ size.panel.left 280px
 size.panel.left_max 640px
 size.dock.bottom 184px
 size.dock.bottom_min 300px
+size.messages.detail_min 220px
+size.messages.detail_max 260px
 size.property_label 96px
 size.tree_indent 20px
 size.table_header 24px
@@ -1096,6 +1110,8 @@ size.panel.left 280px
 size.panel.left_max 640px
 size.dock.bottom 184px
 size.dock.bottom_min 300px
+size.messages.detail_min 220px
+size.messages.detail_max 260px
 size.property_label 96px
 size.tree_indent 20px
 size.table_header 24px

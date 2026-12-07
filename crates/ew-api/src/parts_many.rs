@@ -268,11 +268,19 @@ impl Session {
                 .map(|(l, i)| crate::part_offers::lib_ref(l, i))
                 .collect()
         };
-        for r in refs {
-            if let Ok(LibDocument::Part(_)) = self.libraries().resolve(&r)
-                && let Ok(more) = self.closure_docs(std::slice::from_ref(&r))
-            {
-                docs.extend(more);
+        let mut seen: std::collections::BTreeSet<(Kind, Uuid)> = docs
+            .iter()
+            .filter_map(|d| Some((d.kind()?, d.copy_meta()?.id)))
+            .collect();
+        if let Ok(more) = self.closure_docs(&refs) {
+            for doc in more {
+                if doc
+                    .kind()
+                    .zip(doc.copy_meta())
+                    .is_some_and(|(k, c)| seen.insert((k, c.id)))
+                {
+                    docs.push(doc);
+                }
             }
         }
         let lib = mine.unwrap_or_default();

@@ -152,6 +152,7 @@ command-layout-auto_fill = Auto-fill rail
 command-layout-enclosure-create_from_part = Create enclosure from part
 command-layout-enclosure-set_part = Give an enclosure another cabinet part
 command-layout-space-edit = Rename layout space
+command-layout-space-move = Move layout
 command-layout-enclosure-edit = Move enclosure
 command-layout-surface-edit = Edit surface
 command-layout-route = Route the cabinet

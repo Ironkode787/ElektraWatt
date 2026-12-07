@@ -11,7 +11,7 @@
 //! | [`SymbolsLayer`] | [`Layer::Symbols`] | `page_reps`, `page_cp_targets`, `assembly_break_marks`, `page_grid` (the pen of the break marks and graphics), the page items and structure boxes without texts |
 //! | [`WiresLayer`] | [`Layer::Wires`] | `page_reps`, `page_connections`, `page_junctions`, `page_grid`, `page_frame` (the page rectangle), `page_knockouts` (the texts its lines are cut round, [`PageKnockoutsOf`]), the bridges of the strips its terminals belong to (`page_bridges`) |
 //! | [`LabelsLayer`] | [`Layer::Labels`] | `page_reps`, `page_slots`, `page_connections`, `page_junctions`, `page_grid` (the step of a black box's caption), `page_frame`, the page items with texts, the structure boxes with captions the strip tags of terminals drawn alone (`page_strip_tags`), the valve cells, the plug notes and the strips' bridges (for the layout's page, `ew_scene::page::LayerList::draft`); on a panel-layout page also the placement labels, the glands' tags and the ducts' sizes, each on its ground (`panel.rs`) |
-//! | [`TablesLayer`] | [`Layer::Tables`] | `page_frame` (the sheet map), `page_table` or `page_embedded` |
+//! | [`TablesLayer`] | [`Layer::Tables`] | `page_frame` (the sheet map), `page_table`, `generated_cover` or `page_embedded` |
 //! | [`SurfaceLayer`] | [`Layer::Surface`] | the surface outlines of the page's surface view (`panel.rs`) |
 //! | [`CarriersLayer`] | [`Layer::Carriers`] | the carriers of the page's surface view (`panel.rs`) |
 //! | [`PlacementsLayer`] | [`Layer::Placements`] | the placements of the page's surface view (`panel.rs`) |
@@ -40,9 +40,9 @@ use ew_units::Pt2;
 
 use super::panel::{Parts, panel_view};
 use super::view::{
-    PageBindingsOf, PageConnectionsOf, PageCpTargetsOf, PageEmbeddedOf, PageFrameOf, PageJunctionsOf,
-    PageRepsOf, PageSlotsOf, PageTableOf, page_boxes, page_break_marks, page_bridges, page_grid, page_items,
-    page_plug_notes, page_strip_tags, page_uuid, page_valve_cells, page_valve_glyphs,
+    GeneratedCoverOf, PageBindingsOf, PageConnectionsOf, PageCpTargetsOf, PageEmbeddedOf, PageFrameOf,
+    PageJunctionsOf, PageRepsOf, PageSlotsOf, PageTableOf, page_boxes, page_break_marks, page_bridges,
+    page_grid, page_items, page_plug_notes, page_strip_tags, page_uuid, page_valve_cells, page_valve_glyphs,
 };
 
 /// One layer of one page: the display list in page coordinates, the symbol geometry its instances name and the
@@ -358,7 +358,12 @@ fn view_of(q: &Q, page: PageRef, parts: ViewParts) -> Option<PageView> {
     if parts.tables {
         match drawn {
             Some(p) => v.embedded = (*q.get::<PageEmbeddedOf>(p)).clone(),
-            None => v.table = (*q.get::<PageTableOf>(page)).clone(),
+            None => {
+                v.table = (*q.get::<PageTableOf>(page)).clone();
+                if let Some(cover) = (*q.get::<GeneratedCoverOf>(page)).clone() {
+                    v.embedded = vec![cover];
+                }
+            }
         }
     }
     let Some(p) = drawn else {

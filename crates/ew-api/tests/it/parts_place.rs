@@ -992,3 +992,59 @@ fn a_terminal_made_from_another_keeps_its_functions_and_clamps() {
         item.function_template
     );
 }
+
+#[test]
+fn changing_a_piece_from_contact_no_to_contact_nc_embeds_contact_nc_on_save() {
+    let tmp = ew_testdir::Tmp::new("parts-place-no-to-nc");
+    let mut s = project(&tmp.0);
+    let mut sheet = s.new_part_draft().expect("a new part");
+    sheet.to_library = true;
+    for (f, v) in [
+        ("manufacturer", "Example"),
+        ("part_number", "AUX-NO-TO-NC"),
+        ("kind", "device"),
+    ] {
+        s.set_draft_field(&mut sheet, f, v).expect(f);
+    }
+    sheet.add_piece();
+    s.set_draft_field(&mut sheet, "pieces[0].what", "ew.fn.contact-no")
+        .expect("contact-no");
+    s.set_draft_field(&mut sheet, "pieces[0].pins", "13, 14")
+        .expect("pins");
+    let made = s.new_part_command(&sheet).expect("the new part's command");
+    run(&mut s, &made.command);
+    let has_nc = |s: &Session| {
+        s.query().fndefs().iter().any(|(_, c)| {
+            c.item
+                .meta
+                .key
+                .as_ref()
+                .is_some_and(|k| k.as_str() == "ew.fn.contact-nc")
+        })
+    };
+    assert!(!has_nc(&s), "project starts without ew.fn.contact-nc");
+
+    let copy = copy_of(&s, "AUX-NO-TO-NC");
+    let mut edit = s.part_draft(copy).expect("project draft");
+    s.set_draft_field(&mut edit, "pieces[0].what", "ew.fn.contact-nc")
+        .expect("change to contact-nc");
+    let save = s.own_parts_save(&[&edit]).expect("save plans cleanly");
+    let plan = save.plan.as_ref().expect("update plan");
+    assert!(plan.refused.is_none(), "not refused: {:?}", plan.refused);
+    s.write_own_save(&save).expect("write My parts");
+    run(&mut s, &plan.command);
+    assert!(has_nc(&s), "ew.fn.contact-nc embedded with the update");
+    let updated = held(&s, "AUX-NO-TO-NC");
+    let q = s.query();
+    let fndef = q
+        .fndefs()
+        .get(ew_ids::v5::lib_copy_id(
+            updated.function_template[0].fndef.library.as_uuid(),
+            updated.function_template[0].fndef.item.as_uuid(),
+        ))
+        .expect("embedded fndef");
+    assert_eq!(
+        fndef.item.meta.key.as_ref().map(|k| k.as_str()),
+        Some("ew.fn.contact-nc")
+    );
+}

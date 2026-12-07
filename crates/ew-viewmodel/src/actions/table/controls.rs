@@ -465,16 +465,19 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )))),
     keeps_banner(with_params(
         "row?:text, value?:text, choice?:uint",
-        hidden(with_aliases(
-            &[("value", ParamForm::IdRef)],
-            act(
-                "props.set",
-                Command,
-                Menu::Edit,
-                &[],
-                grid_writable,
-                None,
-                |s, p| s.act_props_set(p),
+        hidden(with_icon(
+            "adjustments",
+            with_aliases(
+                &[("value", ParamForm::IdRef)],
+                act(
+                    "props.set",
+                    Command,
+                    Menu::Edit,
+                    &[],
+                    grid_writable,
+                    None,
+                    |s, p| s.act_props_set(p),
+                ),
             ),
         )),
     )),
@@ -564,26 +567,20 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // over it on the page.
     with_params(
         "function:text, idx:uint, on?:bool",
-        hidden(act(
-            "cp.unused",
-            Command,
-            Menu::Edit,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_cp_unused(p),
+        hidden(with_icon(
+            "circle-x",
+            act("cp.unused", Command, Menu::Edit, &[], writable, None, |s, p| {
+                s.act_cp_unused(p)
+            }),
         )),
     ),
     with_params(
         "function:text, idx:uint, designation?:text",
-        hidden(act(
-            "cp.rename",
-            Command,
-            Menu::Edit,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_cp_rename(p),
+        hidden(with_icon(
+            "pencil",
+            act("cp.rename", Command, Menu::Edit, &[], writable, None, |s, p| {
+                s.act_cp_rename(p)
+            }),
         )),
     ),
     keeps_banner(hidden(act(
@@ -944,17 +941,20 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // The part selection dialog and Parts.
     with_params(
         "target?:enum(parts|bridge_part|accessory_part), use?:uint, add?:bool, strip?:text, cable?:text, bridge?:text",
-        enabled_when_named(
-            &["strip"],
-            strip_parts_named,
-            act(
-                "part.choose",
-                View,
-                Menu::Edit,
-                &[],
-                writable,
-                slot(Menu::Edit),
-                |s, p| s.act_part_choose(p),
+        with_icon(
+            "package",
+            enabled_when_named(
+                &["strip"],
+                strip_parts_named,
+                act(
+                    "part.choose",
+                    View,
+                    Menu::Edit,
+                    &[],
+                    writable,
+                    slot(Menu::Edit),
+                    |s, p| s.act_part_choose(p),
+                ),
             ),
         ),
     ),
@@ -962,25 +962,31 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // what follows before a part is chosen.
     with_params(
         "part?:text",
-        act(
-            "part.replace",
-            View,
-            Menu::Edit,
-            &[],
-            part_replaceable,
-            slot(Menu::Edit),
-            |s, p| s.act_part_replace(p),
+        with_icon(
+            "refresh",
+            act(
+                "part.replace",
+                View,
+                Menu::Edit,
+                &[],
+                part_replaceable,
+                slot(Menu::Edit),
+                |s, p| s.act_part_replace(p),
+            ),
         ),
     ),
     // Add to a device… on a part of Parts (doc 07 §5.11): the chooser of the project's devices; Enter adds the part.
-    act(
-        "part.add_to",
-        View,
-        Menu::Edit,
-        &[],
-        part_addable,
-        None,
-        |s, _| s.act_part_add_to(),
+    with_icon(
+        "plus",
+        act(
+            "part.add_to",
+            View,
+            Menu::Edit,
+            &[],
+            part_addable,
+            None,
+            |s, _| s.act_part_add_to(),
+        ),
     ),
     with_params(
         "text?:text, kind?:text, category?:text, fits?:bool, view?:enum(all|project|favourites|recent), inactive?:bool, on_rail?:enum(push|unplace)",
@@ -1068,14 +1074,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // station…'s split on the PLC tab (each names its start).
     with_params(
         "start?:text, like?:bool, symbol?:text, bus?:text, field?:text, for_field?:text, card?:enum(apply|cancel)",
-        act(
-            "parts.new",
-            View,
-            Menu::Edit,
-            &[],
-            parts_writable,
-            slot(Menu::Edit),
-            |s, p| s.act_parts_new(p),
+        with_icon(
+            "plus",
+            act(
+                "parts.new",
+                View,
+                Menu::Edit,
+                &[],
+                parts_writable,
+                slot(Menu::Edit),
+                |s, p| s.act_parts_new(p),
+            ),
         ),
     ),
     with_params(
@@ -1166,47 +1175,47 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         None,
         |s, _| s.act_parts_discard(),
     )),
-    hidden(act(
-        "parts.own",
-        View,
-        Menu::Edit,
-        &[],
-        part_not_mine,
-        None,
-        |s, _| s.act_parts_own(),
+    hidden(with_icon(
+        "user-check",
+        act("parts.own", View, Menu::Edit, &[], part_not_mine, None, |s, _| {
+            s.act_parts_own()
+        }),
     )),
-    hidden(act(
-        "parts.keep",
-        Command,
-        Menu::Edit,
-        &[],
-        part_only_here,
-        None,
-        |s, _| s.act_parts_keep(),
+    hidden(with_icon(
+        "device-floppy",
+        act(
+            "parts.keep",
+            Command,
+            Menu::Edit,
+            &[],
+            part_only_here,
+            None,
+            |s, _| s.act_parts_keep(),
+        ),
     )),
     // Remove…: a part of My parts taken out of it, confirmed; a part only in this project taken out of it.
     with_params(
         "confirm?:bool",
-        act(
-            "parts.remove",
-            Command,
-            Menu::Edit,
-            &[],
-            part_removable,
-            slot(Menu::Edit),
-            |s, p| s.act_parts_remove(p),
+        with_icon(
+            "trash",
+            act(
+                "parts.remove",
+                Command,
+                Menu::Edit,
+                &[],
+                part_removable,
+                slot(Menu::Edit),
+                |s, p| s.act_parts_remove(p),
+            ),
         ),
     ),
     with_params(
         "save?:bool, discard?:bool, show?:text",
-        hidden(act(
-            "parts.back",
-            View,
-            Menu::Edit,
-            &[],
-            parts_shown,
-            None,
-            |s, p| s.act_parts_back(p),
+        hidden(with_icon(
+            "arrow-left",
+            act("parts.back", View, Menu::Edit, &[], parts_shown, None, |s, p| {
+                s.act_parts_back(p)
+            }),
         )),
     ),
     // The box of a part (doc 07 §2.5), arranged in Parts (`parts.draw {what: box}`): its pins, its size and what is
@@ -1349,14 +1358,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Drawing tab), or back to the Part tab (`done`).
     with_params(
         "what?:enum(symbol|box|bus_symbol), part?:text, piece?:uint, from?:enum(new|change), done?:bool, discard?:bool",
-        hidden(act(
-            "parts.draw",
-            View,
-            Menu::Edit,
-            &[],
-            parts_drawing,
-            None,
-            |s, p| s.act_parts_draw(p),
+        hidden(with_icon(
+            "pencil",
+            act(
+                "parts.draw",
+                View,
+                Menu::Edit,
+                &[],
+                parts_drawing,
+                None,
+                |s, p| s.act_parts_draw(p),
+            ),
         )),
     ),
     // Use it for every part with this piece…, on the strip of a piece's drawing: its card, then Apply or Cancel.
@@ -1464,14 +1476,11 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     with_params(
         "to:enum(left|centre|right|top|middle|bottom)",
-        hidden(act(
-            "symbol.align",
-            View,
-            Menu::Edit,
-            &[],
-            always,
-            None,
-            |s, p| s.act_symbol("align", p),
+        hidden(with_icon(
+            "layout-align-left",
+            act("symbol.align", View, Menu::Edit, &[], always, None, |s, p| {
+                s.act_symbol("align", p)
+            }),
         )),
     ),
     with_params(
@@ -1537,9 +1546,12 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     with_params(
         "tool:enum(line|rectangle|circle|ellipse|arc|text|anchor), x:mm, y:mm, x2?:mm, y2?:mm, text?:text, start?:int, sweep?:int, centre?:bool",
-        hidden(act("symbol.draw", View, Menu::Edit, &[], always, None, |s, p| {
-            s.act_symbol("draw", p)
-        })),
+        hidden(with_icon(
+            "pencil",
+            act("symbol.draw", View, Menu::Edit, &[], always, None, |s, p| {
+                s.act_symbol("draw", p)
+            }),
+        )),
     ),
     with_params(
         "x:mm, y:mm, idx?:uint, fn_cp?:uint, designation?:text, direction?:enum(up|right|down|left)",

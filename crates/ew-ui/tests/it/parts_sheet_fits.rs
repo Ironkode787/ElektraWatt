@@ -122,3 +122,30 @@ fn every_table_stays_in_its_column_at_2560() {
     }
     assert!(outside.is_empty(), "{outside:#?}");
 }
+
+#[test]
+fn clicking_a_late_contents_link_scrolls_its_group_to_the_top() {
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    d.input(&key("Shift+I"));
+    d.settle();
+    press(&mut d, "New part…");
+    press(&mut d, "Device with symbols");
+    let (_, sheet_top) = d
+        .labels()
+        .into_iter()
+        .find(|(l, _)| l == "On the schematic")
+        .expect("first group heading visible at sheet top");
+    press(&mut d, "About section");
+    d.settle();
+    let (_, about_y) = d
+        .labels()
+        .into_iter()
+        .rfind(|(l, _)| l == "About")
+        .expect("About heading visible after clicking Contents link");
+    assert!(
+        about_y.1 <= sheet_top.1 + 48,
+        "About heading should scroll to the top of the sheet: about_y={about_y:?}, sheet_top={sheet_top:?}"
+    );
+    d.shell_mut().shutdown();
+}

@@ -70,114 +70,144 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // law 3).
     with_params(
         "part:text",
-        hidden(act(
-            "plc.module_replace",
+        hidden(with_icon(
+            "refresh",
+            act(
+                "plc.module_replace",
+                Command,
+                Menu::Plc,
+                &[],
+                station_module,
+                None,
+                |s, p| s.act_plc_module(p, "replace"),
+            ),
+        )),
+    ),
+    hidden(with_icon(
+        "trash",
+        act(
+            "plc.module_remove",
             Command,
             Menu::Plc,
             &[],
             station_module,
             None,
-            |s, p| s.act_plc_module(p, "replace"),
-        )),
-    ),
-    hidden(act(
-        "plc.module_remove",
-        Command,
-        Menu::Plc,
-        &[],
-        station_module,
-        None,
-        |s, p| s.act_plc_module(p, "empty"),
+            |s, p| s.act_plc_module(p, "empty"),
+        ),
     )),
     with_params(
         "folio:page",
-        hidden(act(
-            "plc.module_draw",
-            Command,
-            Menu::Plc,
-            &[],
-            station_module_undrawn,
-            None,
-            |s, p| s.act_plc_module(p, "draw"),
+        hidden(with_icon(
+            "pencil",
+            act(
+                "plc.module_draw",
+                Command,
+                Menu::Plc,
+                &[],
+                station_module_undrawn,
+                None,
+                |s, p| s.act_plc_module(p, "draw"),
+            ),
         )),
     ),
     // A drawn module's box put on another schematic page.
     with_params(
         "folio:page",
-        hidden(act(
-            "plc.module_move",
-            Command,
-            Menu::Plc,
-            &[],
-            station_module_movable,
-            None,
-            |s, p| s.act_plc_module_move(p),
+        hidden(with_icon(
+            "file-arrow-right",
+            act(
+                "plc.module_move",
+                Command,
+                Menu::Plc,
+                &[],
+                station_module_movable,
+                None,
+                |s, p| s.act_plc_module_move(p),
+            ),
         )),
     ),
     // Place here: the part's box, bus ports or positions on the pointer on the page the view stands on; a
     // PLC navigator's row names its part, which the action words its refusal for.
     with_params(
         "device?:ref",
-        hidden(enabled_when_named(
-            &["device"],
-            |m, _| writable(m),
-            act(
-                "plc.module_place",
-                Command,
-                Menu::Plc,
-                &[],
-                station_module_placeable,
-                None,
-                |s, p| s.act_plc_module_place(p),
+        hidden(with_icon(
+            "plus",
+            enabled_when_named(
+                &["device"],
+                |m, _| writable(m),
+                act(
+                    "plc.module_place",
+                    Command,
+                    Menu::Plc,
+                    &[],
+                    station_module_placeable,
+                    None,
+                    |s, p| s.act_plc_module_place(p),
+                ),
             ),
         )),
     ),
     // A card of the older two-row form drawn again in one row in its place; the box's menu offers it.
-    hidden(act(
-        "plc.card_redraw",
-        Command,
-        Menu::Plc,
-        &[],
-        older_card,
-        None,
-        |s, _| s.act_card_redraw(),
+    hidden(with_icon(
+        "refresh",
+        act(
+            "plc.card_redraw",
+            Command,
+            Menu::Plc,
+            &[],
+            older_card,
+            None,
+            |s, _| s.act_card_redraw(),
+        ),
     )),
     // The terminals wired to a card take its wire on the pin that faces it; the box's menu offers it.
-    hidden(act(
-        "plc.card_terminals_face",
-        Command,
-        Menu::Plc,
-        &[],
-        card_box,
-        None,
-        |s, _| s.act_card_terminals_face(),
+    hidden(with_icon(
+        "plug-connected",
+        act(
+            "plc.card_terminals_face",
+            Command,
+            Menu::Plc,
+            &[],
+            card_box,
+            None,
+            |s, _| s.act_card_terminals_face(),
+        ),
     )),
-    hidden(act(
-        "plc.module_goto",
-        View,
-        Menu::Plc,
-        &[],
-        station_module_drawn,
-        None,
-        |s, _| s.act_plc_module_goto(),
+    hidden(with_icon(
+        "current-location",
+        act(
+            "plc.module_goto",
+            View,
+            Menu::Plc,
+            &[],
+            station_module_drawn,
+            None,
+            |s, _| s.act_plc_module_goto(),
+        ),
     )),
-    hidden(act(
-        "plc.module_left",
-        Command,
-        Menu::Plc,
-        &[],
-        station_module_slot,
-        None,
-        |s, p| s.act_plc_module(p, "up"),
+    hidden(with_icon(
+        "arrow-left",
+        act(
+            "plc.module_left",
+            Command,
+            Menu::Plc,
+            &[],
+            station_module_slot,
+            None,
+            |s, p| s.act_plc_module(p, "up"),
+        ),
     )),
-    hidden(act(
-        "plc.module_right",
-        Command,
-        Menu::Plc,
-        &[],
-        station_module_slot,
-        None,
-        |s, p| s.act_plc_module(p, "down"),
+    hidden(with_icon(
+        "arrow-right",
+        act(
+            "plc.module_right",
+            Command,
+            Menu::Plc,
+            &[],
+            station_module_slot,
+            None,
+            |s, p| s.act_plc_module(p, "down"),
+        ),
     )),
     with_params(
         "part:text, slot?:uint, rack?:uint, module?:ref, position?:uint",
@@ -320,26 +350,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "module:ref, f_source?:text, f_dest?:text, f_wd_ms?:text",
-        in_navigator(act(
-            "plc.module_safety",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_plc_module_safety(p),
+        in_navigator(with_icon(
+            "settings-2",
+            act(
+                "plc.module_safety",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_plc_module_safety(p),
+            ),
         )),
     ),
     with_params(
         "channel:ref, mode?:text, evaluation?:text, requirement?:text",
-        in_navigator(act(
-            "plc.channel_settings",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_plc_channel_settings(p),
+        in_navigator(with_icon(
+            "adjustments",
+            act(
+                "plc.channel_settings",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_plc_channel_settings(p),
+            ),
         )),
     ),
     // PLC ▸ Addresses: Process-tag scheme… and Channel addresses at terminals; Fluid ▸ Media: Fluid settings….
@@ -422,17 +458,20 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // A valve terminal's Add valve at position n (doc 11 §7): the valve child, then its symbol on the pointer.
     with_params(
         "module:ref, position:uint",
-        hidden(enabled_when_named(
-            &["module"],
-            valve_part_named,
-            act(
-                "fluid.valve_add",
-                Command,
-                Menu::Project,
-                &[],
-                writable,
-                None,
-                |s, p| s.act_fluid_valve_add(p),
+        hidden(with_icon(
+            "plus",
+            enabled_when_named(
+                &["module"],
+                valve_part_named,
+                act(
+                    "fluid.valve_add",
+                    Command,
+                    Menu::Project,
+                    &[],
+                    writable,
+                    None,
+                    |s, p| s.act_fluid_valve_add(p),
+                ),
             ),
         )),
     ),
@@ -440,67 +479,82 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // browser narrowed to valves for a terminal; the valve chosen (or `part`) is placed in that cell.
     with_params(
         "terminal:ref, module:ref, position:uint, replace?:bool, part?:ref",
-        hidden(act(
-            "fluid.cell_fill",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_fluid_cell_fill(p),
+        hidden(with_icon(
+            "droplet-plus",
+            act(
+                "fluid.cell_fill",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_fluid_cell_fill(p),
+            ),
         )),
     ),
     // A terminal valve's Go to output: the channel that drives its solenoid, in the PLC list.
     with_params(
         "channel?:ref",
-        hidden(act(
-            "fluid.go_output",
-            Command,
-            Menu::Project,
-            &[],
-            project_open,
-            None,
-            |s, p| s.act_fluid_go_output(p),
+        hidden(with_icon(
+            "current-location",
+            act(
+                "fluid.go_output",
+                Command,
+                Menu::Project,
+                &[],
+                project_open,
+                None,
+                |s, p| s.act_fluid_go_output(p),
+            ),
         )),
     ),
     // A valve terminal drawn before as a free box: Draw as slots, previewed.
     with_params(
         "rep:ref",
-        hidden(act(
-            "fluid.draw_slots",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_fluid_draw_slots(p),
+        hidden(with_icon(
+            "columns-3",
+            act(
+                "fluid.draw_slots",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_fluid_draw_slots(p),
+            ),
         )),
     ),
     // Draw its valves in the terminal: valves put on its positions without a symbol stand in its cells.
     with_params(
         "terminal:ref",
-        hidden(act(
-            "fluid.draw_valves",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_fluid_draw_valves(p),
+        hidden(with_icon(
+            "droplet-half-2",
+            act(
+                "fluid.draw_valves",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_fluid_draw_valves(p),
+            ),
         )),
     ),
     // A stand-alone valve's Draw solenoid 14 on this page… or on an electrical page…: the coil's symbol on the
     // pointer on the electrical page in front, `page` (a folio or `new`), else the page the window asks for.
     with_params(
         "function:ref, page?:text",
-        hidden(act(
-            "fluid.draw_solenoid",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_fluid_draw_solenoid(p),
+        hidden(with_icon(
+            "bolt",
+            act(
+                "fluid.draw_solenoid",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_fluid_draw_solenoid(p),
+            ),
         )),
     ),
     // A multipin valve terminal's Draw the plug on an electrical page…: from any page, its menu, its Properties
@@ -549,38 +603,47 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Go to a thing by its drawing: a valve's solenoid and the coil's valve, the symbol selected and named.
     with_params(
         "record:text, words?:text",
-        hidden(enabled_when_named(
-            &["record"],
-            drawn_named,
-            act("nav.show", View, Menu::Page, &[], has_pages, None, |s, p| {
-                s.act_nav_show(p)
-            }),
+        hidden(with_icon(
+            "current-location",
+            enabled_when_named(
+                &["record"],
+                drawn_named,
+                act("nav.show", View, Menu::Page, &[], has_pages, None, |s, p| {
+                    s.act_nav_show(p)
+                }),
+            ),
         )),
     ),
     // A valve terminal made as a station, drawn on a fluid page as its positions: its PLC row, its rack dialog.
     with_params(
         "terminal:ref",
-        hidden(act(
-            "fluid.draw_terminal",
-            Command,
-            Menu::Project,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_fluid_draw_terminal(p),
+        hidden(with_icon(
+            "columns-3",
+            act(
+                "fluid.draw_terminal",
+                Command,
+                Menu::Project,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_fluid_draw_terminal(p),
+            ),
         )),
     ),
     // A fluid line's medium (its context menu) and New medium… (doc 11 §7, FR-FLU-008/-009).
     with_params(
         "line:ref, medium:ref",
-        in_canvas(act(
-            "fluid.set_medium",
-            Command,
-            Menu::Draw,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_fluid_set_medium(p),
+        in_canvas(with_icon(
+            "droplet",
+            act(
+                "fluid.set_medium",
+                Command,
+                Menu::Draw,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_fluid_set_medium(p),
+            ),
         )),
     ),
     with_params(
@@ -706,17 +769,20 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "device:ref, config?:ref",
-        in_canvas(enabled_when_named(
-            &["device"],
-            plc_device_named,
-            act(
-                "plc.add_to_plc",
-                Command,
-                Menu::Project,
-                &[],
-                writable,
-                None,
-                |s, p| s.act_plc_add_to_plc(p),
+        in_canvas(with_icon(
+            "cpu",
+            enabled_when_named(
+                &["device"],
+                plc_device_named,
+                act(
+                    "plc.add_to_plc",
+                    Command,
+                    Menu::Project,
+                    &[],
+                    writable,
+                    None,
+                    |s, p| s.act_plc_add_to_plc(p),
+                ),
             ),
         )),
     ),

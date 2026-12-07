@@ -558,44 +558,41 @@ fn profile_tables_also_renders_as_a_standalone_page_oriented_block() {
         .filter(|e| matches!(e.page, PageRef::Generated { block, .. } if block == block_id))
         .cloned()
         .collect();
-    assert!(!entries.is_empty(), "profile_tables generated at least one page");
-    assert_eq!(entries[0].folio, "920");
-    let tables: Vec<_> = entries
-        .iter()
-        .map(|e| page_view(&q, e).table.expect("table view on generated page"))
-        .collect();
     assert_eq!(
-        tables[0]
-            .columns
-            .iter()
-            .map(|c| c.header.as_str())
-            .collect::<Vec<_>>(),
-        [
-            "Voltage class",
-            "Function",
-            "Potential type",
-            "Colour",
-            "Code",
-            "Size"
-        ],
-        "internal `table` column is not printed on the generated page"
+        entries.len(),
+        1,
+        "profile_tables fits on one page on A4 landscape"
     );
-    let first_cells: Vec<&str> = tables
-        .iter()
-        .flat_map(|t| t.rows.iter())
-        .filter_map(|r| r.cells.first().map(String::as_str))
-        .collect();
+    assert_eq!(entries[0].folio, "920");
+    let view = page_view(&q, &entries[0]);
     assert!(
-        first_cells.contains(&"CABLE COLOUR DEFINITIONS"),
-        "{first_cells:?}"
+        view.table.is_none(),
+        "compact cover layout renders instead of TableView"
     );
-    assert!(first_cells.contains(&"STANDARD SIZES CONTROL"), "{first_cells:?}");
-    assert!(first_cells.contains(&"STANDARD SIZES MAINS"), "{first_cells:?}");
+    let [embed] = view.embedded.as_slice() else {
+        panic!(
+            "expected single embedded view on generated page: {:?}",
+            view.embedded
+        );
+    };
+    let EmbeddedContent::Cover(cover) = &embed.content else {
+        panic!("expected Cover embedded content: {:?}", embed.content);
+    };
     assert!(
-        tables
+        cover.show_note,
+        "standalone cover layout places the note inside ListArea"
+    );
+    assert_eq!(cover.colours.title, "CABLE COLOUR DEFINITIONS");
+    assert_eq!(cover.control.title, "STANDARD SIZES CONTROL");
+    assert_eq!(cover.mains.title, "STANDARD SIZES MAINS");
+    assert!(cover.note.is_some());
+    assert!(
+        cover
+            .control
+            .rows
             .iter()
-            .flat_map(|t| t.rows.iter())
-            .any(|r| r.cells.len() >= 6 && r.cells[4] == "DBU" && r.cells[5] == "0.75 mm²"),
-        "control size row rendered cleanly"
+            .any(|r| r.len() >= 2 && r[0] == "Dark Blue" && r[1] == "0.75 mm²"),
+        "control size row rendered cleanly: {:?}",
+        cover.control.rows
     );
 }

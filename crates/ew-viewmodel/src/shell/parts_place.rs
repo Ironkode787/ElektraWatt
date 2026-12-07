@@ -755,11 +755,17 @@ impl ShellModel {
     pub fn part_menu(&self) -> Option<PartMenu> {
         let open = self.parts.as_deref()?.sheet.as_ref()?;
         let mut items: Vec<crate::actions::ActionItem> = Vec::new();
-        items.extend(self.aimed(
-            "parts.new",
-            serde_json::json!({ "like": true }),
-            strings::text(key!("parts-like-this")).to_owned(),
-        ));
+        items.extend(
+            self.aimed(
+                "parts.new",
+                serde_json::json!({ "like": true }),
+                strings::text(key!("parts-like-this")).to_owned(),
+            )
+            .map(|mut i| {
+                i.icon = Some("copy");
+                i
+            }),
+        );
         items.extend(self.menu_item("parts.own"));
         // With no project nothing is kept from one, as the toolbar has no Keep in my parts there.
         if !self.parts_without_project() {
@@ -783,6 +789,10 @@ impl ShellModel {
                     serde_json::json!({ "show": device.to_string() }),
                     tag.clone(),
                 )
+                .map(|mut i| {
+                    i.icon = Some("current-location");
+                    i
+                })
             })
             .collect();
         let unused = used_by
