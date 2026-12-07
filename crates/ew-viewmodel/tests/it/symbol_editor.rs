@@ -1660,9 +1660,10 @@ fn the_describe_text_prints_the_bar_the_window_shows_over_the_drawing() {
     shell.shutdown();
 }
 
-/// Editing a CP's designation on a standalone symbol using a starter function auto-forks `function_ref` to an
-/// owned `FnDef` preserving `contact_kind` and `category`, and "Reset to standard pins" (`symbol.reset_pins`) restores
-/// the starter function and standard pin designations.
+/// A symbol of its own on a starter function: typing a pin name gives it pin numbers of its own on a copy of the
+/// function that keeps its kind, its category and its internal links, and a line under What it is says so ("NO contact,
+/// with pin numbers of its own (1, 14)"); its link Use 13, 14 again (`symbol.reset_pins`) restores the starter
+/// function and its pins (doc 07 §5.6).
 #[test]
 fn editing_cp_designation_on_standalone_symbol_autoforks_and_resets() {
     let tmp = Tmp::new("symbol-cp-autofork-reset");
@@ -1687,9 +1688,14 @@ fn editing_cp_designation_on_standalone_symbol_autoforks_and_resets() {
     let name_row = sheet.rows.iter().find(|r| r.key == "name").unwrap();
     assert!(name_row.locked.is_none(), "{:?}", name_row.locked);
 
-    // Edit 13 -> 1: auto-forks function_ref while preserving ContactKind::No and category.
+    let internal = shell.symbol_editor().unwrap().draft.function.internal.clone();
+    // Edit 13 -> 1: a copy of the function, its kind and its category kept.
     done(&mut shell, "symbol.prop", json!({ "key": "name", "value": "1" }));
     let ed = shell.symbol_editor().unwrap();
+    assert_eq!(ed.draft.function.internal, internal, "the internal links stay");
+    let (line, back) = ed.own_pins_line().expect("the line under What it is");
+    assert!(line.contains("with pin numbers of its own (1, 14)"), "{line}");
+    assert_eq!(back, "Use 13, 14 again");
     let cp0_fn_cp = ed.draft.symbol.cps.iter().next().unwrap().fn_cp;
     assert!(ed.draft.function_ref.is_none(), "auto-forked to owned FnDef");
     assert_eq!(
@@ -1724,8 +1730,9 @@ fn editing_cp_designation_on_standalone_symbol_autoforks_and_resets() {
         "13"
     );
     assert!(!ed.can_reset_pins());
+    assert!(ed.own_pins_line().is_none());
 
-    // Placing a CP with an explicit differing designation while `function_ref` is set also auto-forks.
+    // Placing a CP with an explicit differing designation while `function_ref` is set also makes the copy.
     done(&mut shell, "symbol.select", json!({ "items": ["cp:0"] }));
     done(&mut shell, "symbol.delete", json!({}));
     done(
