@@ -254,15 +254,14 @@ pub(crate) use view::{
 
 use crate::Session;
 
-/// Computes the embedded wire colour & size table rectangle (page coordinates, nm) inside `cover_id`'s
-/// drawing area, choosing the largest clear rectangle beside/below static cells and rectangles and reserving
-/// `h / (COVER_ROWS + 1)` at the bottom for the cover note.
-pub fn cover_table_rect(q: &ew_derive::Q, cover_id: Id<Page>) -> [[i64; 2]; 2] {
-    let fallback = [[120_381_321, 38_366_287], [268_553_867, 165_368_429]];
+/// The rectangle (page coordinates, nm) of the wire colour and size table on the cover page `cover_id`: the largest
+/// clear rectangle of the form's drawing area beside and below the form's cells and rectangles, `h / (COVER_ROWS + 1)`
+/// kept free at the bottom for the cover note. A cover form is a person's own as well as the shipped one, its cells
+/// anywhere, so the clear room is searched for rather than assumed. `None` when the page has no form or the form
+/// leaves no room: the table then goes on a page of its own.
+pub fn cover_table_rect(q: &ew_derive::Q, cover_id: Id<Page>) -> Option<[[i64; 2]; 2]> {
     let frame = q.get::<PageFrameOf>(ew_derive::PageRef::Drawn(cover_id));
-    let Some(f) = frame.as_ref().as_ref() else {
-        return fallback;
-    };
+    let f = frame.as_ref().as_ref()?;
     let da = ew_scene::forms::FrameGeometry::of(&f.form, f.title_block.as_deref()).map_or_else(
         || {
             let map = ew_scene::forms::SheetMap::of(&f.form);
@@ -279,7 +278,7 @@ pub fn cover_table_rect(q: &ew_derive::Q, cover_id: Id<Page>) -> [[i64; 2]; 2] {
     );
     let (w, h) = (da.width().0, da.height().0);
     if w <= 0 || h <= 0 {
-        return fallback;
+        return None;
     }
     let pad = (w.min(h) / 40)
         .clamp(1_000_000, 5_000_000)
@@ -294,7 +293,7 @@ pub fn cover_table_rect(q: &ew_derive::Q, cover_id: Id<Page>) -> [[i64; 2]; 2] {
     ];
     let (aw, ah) = (avail[2] - avail[0], avail[3] - avail[1]);
     if aw <= 0 || ah <= 0 {
-        return fallback;
+        return None;
     }
     let gap = (w.min(h) / 60).clamp(500_000, 3_000_000);
     let rect_bounds = f.form.graphics.iter().filter_map(|p| match p {
@@ -347,9 +346,8 @@ pub fn cover_table_rect(q: &ew_derive::Q, cover_id: Id<Page>) -> [[i64; 2]; 2] {
     }
     let best = candidates
         .into_iter()
-        .max_by_key(|r| i128::from(r[2] - r[0]) * i128::from(r[3] - r[1]))
-        .unwrap_or(avail);
-    [[best[0], best[1]], [best[2], best[3]]]
+        .max_by_key(|r| i128::from(r[2] - r[0]) * i128::from(r[3] - r[1]))?;
+    Some([[best[0], best[1]], [best[2], best[3]]])
 }
 
 /// Why an export did not complete.

@@ -679,3 +679,46 @@ fn the_generated_cover_follows_its_profile_its_form_and_its_content() {
     let after_legend = generated_cover(&s, block);
     assert_ne!(after_legend.rect, after_form.rect, "a legend under the table takes room from it");
 }
+
+/// The wire colour and size table goes on the cover page clear of every cell of the cover's form (the sample's cover);
+/// a cover whose form fills its drawing area, as a person's own form may, leaves no room, so the cover is not offered
+/// and the table goes on a page of its own.
+#[test]
+fn the_cover_table_stands_clear_of_the_covers_cells_and_a_full_cover_has_no_room() {
+    let (project, records, mut lib) = common::sample_records();
+    let cover_of = |s: &Session| {
+        let q = s.query();
+        let (cover, _) = ew_api::output::cover_page_info(&q).expect("the sample's cover page");
+        let cover = Id::from_uuid(cover);
+        let form = ew_derive::page_frame_form(&q, &PageRef::Drawn(cover)).expect("the cover's form");
+        let cells: Vec<Rect> = q
+            .forms()
+            .get(form)
+            .expect("the cover's form copy")
+            .item
+            .cells
+            .iter()
+            .map(|c| c.rect.0)
+            .collect();
+        (form, ew_api::output::cover_table_rect(&q, cover), cells)
+    };
+    let (form, rect, cells) = cover_of(&common::session_of(project.clone(), records.clone(), lib.clone()));
+    let [[x0, y0], [x1, y1]] = rect.expect("room on the sample's cover");
+    assert!(!cells.is_empty(), "the sample's cover form has cells");
+    for cell in &cells {
+        let apart = x1 <= cell.min().x.0 || cell.max().x.0 <= x0 || y1 <= cell.min().y.0 || cell.max().y.0 <= y0;
+        assert!(apart, "the table {rect:?} stands clear of the cell {cell:?}");
+    }
+
+    for doc in &mut lib {
+        if let ew_schema::LibDocument::Form(copy) = doc
+            && copy.id == form
+        {
+            let mut full = copy.item.cells[0].clone();
+            full.rect.0 = Rect::from_points(Pt2::new(Nm(0), Nm(0)), Pt2::new(Nm(1_000_000_000), Nm(1_000_000_000)));
+            copy.item.cells.push(full);
+        }
+    }
+    let (_, rect, _) = cover_of(&common::session_of(project, records, lib));
+    assert_eq!(rect, None, "a cover form that fills its drawing area leaves no room");
+}

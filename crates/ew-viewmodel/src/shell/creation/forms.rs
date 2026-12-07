@@ -17,31 +17,32 @@ use crate::strings::Key;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
-/// Computes the embedded wire colour & size table rectangle (page coordinates, nm) inside the cover page's
-/// drawing area while avoiding cover title boxes and graphics.
-fn cover_wire_table_rect(session: &ew_api::Session, cover_id: ew_api::output::Uuid) -> [[i64; 2]; 2] {
+/// The rectangle of the wire colour and size table on the cover page `cover_id` (`ew_api::output::cover_table_rect`);
+/// `None` when the cover's form leaves no room for it.
+fn cover_wire_table_rect(session: &ew_api::Session, cover_id: ew_api::output::Uuid) -> Option<[[i64; 2]; 2]> {
     ew_api::output::cover_table_rect(&session.query(), ew_api::output::Id::from_uuid(cover_id))
 }
 
+/// The `report_block.create` parameters of the table on the cover page; `None` when the cover leaves no room for it.
 fn cover_wire_table_params(
     session: &ew_api::Session,
     cover_id: ew_api::output::Uuid,
     form: Value,
     copies: Option<Value>,
-) -> Value {
+) -> Option<Value> {
     let mut params = json!({
         "source": { "kind": "profile_tables" },
         "form": form,
         "embedded": {
             "page": cover_id.to_string(),
-            "rect": cover_wire_table_rect(session, cover_id),
+            "rect": cover_wire_table_rect(session, cover_id)?,
         },
         "title": report_kind_title("profile_tables"),
     });
     if let Some(copies) = copies {
         params["form_copies"] = copies;
     }
-    params
+    Some(params)
 }
 
 impl ShellModel {
@@ -1156,10 +1157,9 @@ impl ShellModel {
         if place.trim().is_empty() {
             if self.mode == Mode::Gui && !self.in_form_of(WIRE_STANDARD.action) {
                 let has_free_cover = self.project.as_ref().is_some_and(|project| {
-                    matches!(
-                        ew_api::output::cover_page_info(&project.session.query()),
-                        Some((_, false))
-                    )
+                    ew_api::output::cover_page_info(&project.session.query()).is_some_and(|(cover, already)| {
+                        !already && cover_wire_table_rect(&project.session, cover).is_some()
+                    })
                 });
                 let next = self
                     .page_labels()
@@ -1224,6 +1224,14 @@ impl ShellModel {
                 let params = {
                     let project = or_return!(crate::shell::gated(&self.project));
                     cover_wire_table_params(&project.session, cover_id, form, copies)
+                };
+                let Some(params) = params else {
+                    let msg = strings::text(key!("reason-cover-no-room")).to_owned();
+                    return if self.in_form_of(WIRE_STANDARD.action) {
+                        self.form_failed(WIRE_STANDARD.action, msg)
+                    } else {
+                        Outcome::refused(key!("reason-cover-no-room"))
+                    };
                 };
                 let out = self.host_create("report_block.create", params);
                 if out == Outcome::Done {
@@ -1341,7 +1349,7 @@ impl ShellModel {
             let mut tmp = base.clone_detached();
             if !has_table {
                 let (form, copies) = list_form_of(&tmp)?;
-                let params = cover_wire_table_params(&tmp, cover_id, form, copies);
+                let params = cover_wire_table_params(&tmp, cover_id, form, copies)?;
                 let log = crate::wizard::Draft::cmdlog("report-preview", &[("report_block.create", params)]);
                 let parsed = ew_api::CmdLog::parse(&log).ok()?;
                 tmp.run_script(&parsed, "report-preview").ok()?;

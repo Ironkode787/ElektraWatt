@@ -181,6 +181,7 @@ reason-no-list = The project has no { $p0 } yet: Report… on the Output tab mak
 reason-no-wire-profile = This project has no wire colour or size profile yet: set one in Project properties.
 reason-no-cover-page = This project has no cover page yet: add a Title page or choose Separate report page.
 reason-wire-standard-on-cover = The cover page already shows the wire colour and size table.
+reason-cover-no-room = The cover page has no free room for the wire colour and size table: choose Separate report page.
 reason-no-cable-selected = Select a cable or a wire of a cable first
 reason-rework-closed = Rework list… is not open
 reason-labels-closed = Labels… is not open
