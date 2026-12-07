@@ -145,7 +145,10 @@ fn the_part_editor_by_keyboard() {
     dispatch(&mut h, "parts.own", json!({}));
     settle(&mut h);
     settle(&mut h);
-    assert!(h.query_by_label(&functions).is_some(), "the copy's functions: {functions}");
+    assert!(
+        h.query_by_label(&functions).is_some(),
+        "the copy's functions: {functions}"
+    );
     // Every field is named by its label.
     for label in ["Maker", "Part number", "Description"] {
         let _ = field(&h, label);

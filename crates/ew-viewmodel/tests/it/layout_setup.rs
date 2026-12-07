@@ -1574,7 +1574,11 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
             0
         }
     };
-    assert_eq!(listed + more, planned_pages, "the pages the preview planned: {undo_toast}");
+    assert_eq!(
+        listed + more,
+        planned_pages,
+        "the pages the preview planned: {undo_toast}"
+    );
     done(&mut s, "file.save", json!({}));
     let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved after undo");
     let undo_findings = open_findings(&session);

@@ -139,7 +139,9 @@ fn clicking_a_late_contents_link_scrolls_its_group_to_the_top() {
         .find(|(l, _)| l == "On the schematic")
         .expect("first group heading visible at sheet top");
     assert!(
-        !d.labels().iter().any(|(l, _)| l == "About section" || l == "About"),
+        !d.labels()
+            .iter()
+            .any(|(l, _)| l == "About section" || l == "About"),
         "a new part has no About"
     );
     press(&mut d, "Goes with it section");

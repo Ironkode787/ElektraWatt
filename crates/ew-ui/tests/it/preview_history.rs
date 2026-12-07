@@ -512,7 +512,11 @@ fn the_moved_devices_line_names_whole_tags_and_opens_to_every_one() {
         .strip_suffix(" more")
         .and_then(|n| n.parse().ok())
         .unwrap_or_else(|| panic!("how many more: {shown}"));
-    assert_eq!(named, devices.items[..named.len()], "whole tags, in order: {shown}");
+    assert_eq!(
+        named,
+        devices.items[..named.len()],
+        "whole tags, in order: {shown}"
+    );
     assert_eq!(named.len() + more, devices.items.len(), "{shown}");
     h.get_by_label(&shown).click();
     settle(&mut h);
@@ -522,14 +526,11 @@ fn the_moved_devices_line_names_whole_tags_and_opens_to_every_one() {
     settle(&mut h);
     settle(&mut h);
     assert_eq!(row(&h), shown, "shortened again");
-    assert!(h.query_by_label_contains("Details (").is_none(), "no count of their own");
-    let changes = h
-        .state()
-        .shell()
-        .properties()
-        .card()
-        .expect("the card")
-        .changes;
+    assert!(
+        h.query_by_label_contains("Details (").is_none(),
+        "no count of their own"
+    );
+    let changes = h.state().shell().properties().card().expect("the card").changes;
     assert!(
         h.query_by_label(&format!("Changes ({changes})")).is_some(),
         "the Changes count the waiting changes"

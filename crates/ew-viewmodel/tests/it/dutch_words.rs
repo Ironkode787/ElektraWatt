@@ -1548,10 +1548,16 @@ fn a_technical_value_reads_by_its_name_in_both_languages() {
             let named = ew_viewmodel::shell::part_dialog::field_label(&format!("tech:{k}"));
             assert!(named != *k && !named.contains('_'), "{locale}: {k} reads {named}");
         }
-        assert_eq!(ew_viewmodel::shell::part_dialog::field_label("tech:max_temp"), "max_temp");
+        assert_eq!(
+            ew_viewmodel::shell::part_dialog::field_label("tech:max_temp"),
+            "max_temp"
+        );
         let rows = ew_viewmodel::part_card::card_words(&card).rows;
         for word in [current, characteristic] {
-            assert!(rows.iter().any(|(l, _)| l == word), "{locale}: {word} in {rows:?} of {mcb:?}");
+            assert!(
+                rows.iter().any(|(l, _)| l == word),
+                "{locale}: {word} in {rows:?} of {mcb:?}"
+            );
         }
     }
     strings::set_locale("en");
