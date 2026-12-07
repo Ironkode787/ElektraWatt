@@ -499,6 +499,33 @@ fn the_sets_edited_elsewhere_say_where_and_their_links_answer_the_keyboard() {
     s.shutdown();
 }
 
+/// A device's stored structure (the assignment of its own, which its derived Location and Function show as they apply)
+/// waits under More, as the design lists it.
+#[test]
+fn a_devices_stored_structure_waits_under_more() {
+    use ew_viewmodel::properties::{Place, place_of};
+    let tmp = Tmp::new("plan-structure");
+    let mut s = tmp.sample_shell("101");
+    done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
+    let sheet = s.properties().sheet().expect("a sheet");
+    let stored: Vec<&str> = sheet
+        .sections
+        .iter()
+        .flat_map(|x| &x.rows)
+        .map(|r| r.key.as_str())
+        .filter(|k| under(k, "device/structure"))
+        .collect();
+    assert!(!stored.is_empty(), "the stored structure's rows");
+    for key in stored {
+        assert_eq!(
+            place_of(sheet, key),
+            Some(Place::Topic("device/more".to_owned())),
+            "{key}"
+        );
+    }
+    s.shutdown();
+}
+
 /// A closed Structure topic of a page shows its location; after the location is set it shows the new one.
 #[test]
 fn a_closed_topic_shows_its_values() {
@@ -518,7 +545,7 @@ fn a_closed_topic_shows_its_values() {
 }
 
 /// What a person toggled is remembered in the window's settings: a topic closed that is open by default (a terminal's
-/// Terminal) and one opened that is closed by default (its Structure) stay so in a new window; a settings file of 0.4.0
+/// Terminal) and one opened that is closed by default (its On page) stay so in a new window; a settings file of 0.4.0
 /// with its closed groups opens every topic at its default.
 #[test]
 fn toggled_topics_survive_a_new_window_and_old_groups_change_nothing() {
@@ -529,18 +556,18 @@ fn toggled_topics_survive_a_new_window_and_old_groups_change_nothing() {
         s
     };
     let mut s = terminal(&tmp);
-    assert!(topic_line(&s, "terminal").unwrap().open && !topic_line(&s, "structure").unwrap().open);
+    assert!(topic_line(&s, "terminal").unwrap().open && !topic_line(&s, "on_page").unwrap().open);
     done(&mut s, "props.category", json!({"category": "terminal"}));
     done(
         &mut s,
         "props.category",
-        json!({"category": "structure", "expanded": true}),
+        json!({"category": "on_page", "expanded": true}),
     );
     s.shutdown();
     drop(s);
     let mut s = terminal(&tmp);
     assert!(!topic_line(&s, "terminal").unwrap().open, "Terminal stays closed");
-    assert!(topic_line(&s, "structure").unwrap().open, "Structure stays open");
+    assert!(topic_line(&s, "on_page").unwrap().open, "On page stays open");
     s.shutdown();
     drop(s);
     let file = tmp.0.join("config").join(ew_viewmodel::settings::FILE_NAME);
@@ -551,7 +578,7 @@ fn toggled_topics_survive_a_new_window_and_old_groups_change_nothing() {
     .unwrap();
     let mut s = terminal(&tmp);
     assert!(s.properties_toggled().is_empty());
-    assert!(topic_line(&s, "terminal").unwrap().open && !topic_line(&s, "structure").unwrap().open);
+    assert!(topic_line(&s, "terminal").unwrap().open && !topic_line(&s, "on_page").unwrap().open);
     s.shutdown();
 }
 

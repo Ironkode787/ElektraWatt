@@ -282,6 +282,7 @@ pub static DEVICE: Face = Face {
         Line::topic("terminal", At::Category(Category::Terminal)),
         Line::topic("cable", At::Row("device/cable")),
         Line::topic("cable", At::Row("device/derived.gland")),
+        Line::topic("cable", At::Only("device/derived.gland_hole")),
         Line::topic("plc", At::Category(Category::Plc)),
         Line::topic("assembly", At::Category(Category::Assembly)),
         Line::topic("network_port", At::Row("function/bus_port")),
@@ -297,8 +298,8 @@ pub static DEVICE: Face = Face {
         Line::summary("connection_points", At::Row("device/derived.cp")).unless("function"),
         Line::more(At::Row("device/derived.cp")),
         Line::summary("technical", At::Row("device/derived.tech")),
+        // The structure that applies; the stored assignment it comes from waits in More.
         Line::summary("structure", At::Row("device/derived.structure")),
-        Line::summary("structure", At::Row("device/structure")),
         Line::summary("on_page", At::Row("representation/page")),
         Line::topic("on_page", At::Row("representation/pos")),
         Line::topic("on_page", At::Row("representation/orient")),

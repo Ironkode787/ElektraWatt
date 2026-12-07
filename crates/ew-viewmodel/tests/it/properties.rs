@@ -523,12 +523,12 @@ fn exact_counts_of_the_grid() {
     done(
         &mut shell,
         "props.category",
-        json!({"category": "structure", "expanded": false}),
+        json!({"category": "on_page", "expanded": false}),
     );
     done(
         &mut shell,
         "props.category",
-        json!({"category": "structure", "expanded": true}),
+        json!({"category": "on_page", "expanded": true}),
     );
     done(&mut shell, "props.edit", json!({"row": "device/function_text"}));
     done(&mut shell, "props.input", json!({"text": "a"}));

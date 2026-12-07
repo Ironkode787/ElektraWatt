@@ -149,6 +149,13 @@ fn unplaced_lists_the_glands_a_drop_places_them_and_the_cable_names_its_gland() 
         "one Gland row: the stored reference stands behind it"
     );
     let (hole, _) = row_value(&s, "device/derived.gland_hole");
+    // The hole stands with its gland, under Cable.
+    let place = |key: &str| ew_viewmodel::properties::place_of(sheet, key);
+    assert_eq!(
+        place("device/derived.gland_hole"),
+        Some(ew_viewmodel::properties::Place::Topic("device/cable".to_owned()))
+    );
+    assert_eq!(place("device/derived.gland_hole"), place("device/derived.gland"));
     done(&mut s, "select.set", json!({"refs": ["tag:-101W1"]}));
     let (first, _) = row_value(&s, "device/derived.gland_hole");
     let number = |h: &str| h.strip_prefix('H').and_then(|n| n.parse::<u32>().ok());
