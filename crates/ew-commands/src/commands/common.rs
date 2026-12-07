@@ -323,7 +323,11 @@ fn own_cps(
         }
     }
     if matches!(func.kind, FunctionKind::BlackBox) {
-        if let Some((_, _, part)) = parts.iter().find(|(_, _, p)| !p.item.cp_pattern.is_empty()) {
+        // A box takes its pins from its device's own parts, never from an added part.
+        if let Some((_, _, part)) = parts
+            .iter()
+            .find(|(_, added, p)| added.is_none() && !p.item.cp_pattern.is_empty())
+        {
             return part
                 .item
                 .cp_pattern

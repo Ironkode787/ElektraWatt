@@ -220,7 +220,7 @@ impl Command for BindChannel {
             if !has {
                 let source = if device.as_ref().is_some_and(|d| {
                     matches!(f.kind, ew_schema::FunctionKind::BlackBox)
-                        && d.parts.iter().any(|u| {
+                        && d.parts.iter().filter(|u| u.added.is_none()).any(|u| {
                             tx.get::<LibCopy<Part>>(u.part.copy)
                                 .is_some_and(|p| !p.item.cp_pattern.is_empty())
                         })

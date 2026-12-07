@@ -1408,7 +1408,8 @@ fn port_class_in(m: &Model, f: Id<Function>, idx: u16) -> FluidPortClass {
 }
 
 /// Whether a black box takes its CPs from its device's part pattern: no template entry of its device's parts names
-/// its FnDef copy and a part use has a CP pattern (the rule of `function_cps`).
+/// its FnDef copy and one of the device's own part uses (without an added-part number) has a CP pattern (the rule of
+/// `function_cps`).
 fn black_box_from_pattern(function: &Function, parts: &[(Option<u16>, &ew_schema::Part)]) -> bool {
     let names_def = |t: &ew_schema::TemplateFn| {
         let copy: Id<FnDef> = ew_ids::v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid());
@@ -1416,7 +1417,9 @@ fn black_box_from_pattern(function: &Function, parts: &[(Option<u16>, &ew_schema
     };
     let uses = parts.iter().map(|(added, p)| ((), *added, *p));
     template_entry_of_function(uses, function.added, function.template_entry, names_def).is_none()
-        && parts.iter().any(|(_, p)| !p.cp_pattern.is_empty())
+        && parts
+            .iter()
+            .any(|(added, p)| added.is_none() && !p.cp_pattern.is_empty())
 }
 
 /// EW-INV-024: the touched connections, the connections at the CPs of touched functions and of the

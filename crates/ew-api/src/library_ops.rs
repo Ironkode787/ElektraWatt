@@ -94,6 +94,9 @@ pub enum AssignMode {
         /// The copy ID of the part to replace.
         from: Uuid,
     },
+    /// Gives each device its own part (Choose part…, `part.assign` mode `replace` without `from`): its own part use
+    /// replaced in its place, or one given to a device without one; its added parts stay.
+    Own,
 }
 
 /// A CP mapping of one copy for [`Session::update_from_library`]: pairs `(old_idx, new_idx)`.
@@ -811,6 +814,7 @@ impl Session {
             AssignMode::Append => (AssignModeParam::Append, None),
             AssignMode::ReplaceAll => (AssignModeParam::ReplaceAll, None),
             AssignMode::Replace { from } => (AssignModeParam::Replace, Some(Id::from_uuid(from))),
+            AssignMode::Own => (AssignModeParam::Replace, None),
         };
         let cmd = AssignPart {
             devices: devices.iter().map(|d| Id::from_uuid(*d)).collect(),

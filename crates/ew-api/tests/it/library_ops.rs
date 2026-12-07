@@ -316,11 +316,6 @@ fn every_rejection_of_part_assign_names_its_pointer() {
             "neither held",
         ),
         (
-            json!({"devices": [f55], "part": held_part, "mode": "replace"}),
-            "/from",
-            "needs `from`",
-        ),
-        (
             json!({"devices": [f55], "part": held_part, "from": held_part}),
             "/from",
             "mode `replace` only",

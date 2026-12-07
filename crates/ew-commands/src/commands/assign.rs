@@ -35,7 +35,8 @@ pub enum AssignModeParam {
     /// Replaces every part use of the device by the one part use, the device's own.
     ReplaceAll,
     /// Replaces each part use of the copy `from` by the part, which keeps the use's added-part number (a device that
-    /// does not use `from` is refused).
+    /// does not use `from` is refused); without `from`, the device's own part (Choose part…): its own part use
+    /// replaced in its place, or one given to a device without one, its added parts kept.
     Replace,
 }
 
@@ -72,7 +73,10 @@ fn is_push(o: &OnRail) -> bool {
 ///   that leave go with them where neither drawn nor wired (else the step is refused);
 /// - `replace`: every part use of the copy `from` becomes `{part, qty}` (without `qty`: the replaced use's
 ///   quantity), keeping its added-part number; the variant is dropped. A device without a part use of `from` is
-///   refused.
+///   refused. Without `from` it is the device's own part (Choose part…, doc 07 §5.11): its own part use
+///   (`Device::own_part`) becomes `{part, qty}` in its place, and a device without one takes the part as its own, a
+///   use without a number; its added parts stay, and its functions without an added-part number follow the new part
+///   (the normaliser `part_functions`).
 ///
 /// A placement of a device whose part copy leaves the device follows the one copy the change adds, and a placement on
 /// a rail keeps its edge towards the rail's start, a wider part pushing the items after it: the normaliser
@@ -90,7 +94,7 @@ fn is_push(o: &OnRail) -> bool {
 /// `part_functions`, doc 07 §5.11); a replacement by a part of the same definition that lacks a pin something is on is
 /// refused, as it would leave it on no pin. Rejected, with the pointer: an empty device list (`/devices`), a device listed twice or that does
 /// not exist (`/devices/i`), `part` neither held nor in `copies` (`/part`), a copy listed twice or held at another
-/// version (`/copies/i`), `replace` without `from` and `from` with another mode (`/from`), a device that does not
+/// version (`/copies/i`), `from` with another mode than `replace` (`/from`), a device that does not
 /// use `from` (`/devices/i`), `qty` ≤ 0 (`/qty`), a variant the part does not hold (`/variant`). Cost: `Interactive` below 50 devices, `Bulk` from 50
 /// ([`ASSIGN_BULK_FROM`]). Outcome: the first device.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -109,7 +113,7 @@ pub struct AssignPart {
     /// How the part uses change; default `append`.
     #[serde(default, skip_serializing_if = "is_append")]
     pub mode: AssignModeParam,
-    /// The copy ID of the part to replace; with mode `replace` only.
+    /// The copy ID of the part to replace; with mode `replace` only (without it: the device's own part).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub from: Option<Id<Part>>,
@@ -231,22 +235,12 @@ impl Command for AssignPart {
                 ));
             }
         }
-        match (self.mode, self.from) {
-            (AssignModeParam::Replace, None) => {
-                return Err(CmdError::invalid_params(
-                    name,
-                    "/from",
-                    text!("refusal-assign-replace-needs-from"),
-                ));
-            }
-            (AssignModeParam::Append | AssignModeParam::ReplaceAll, Some(_)) => {
-                return Err(CmdError::invalid_params(
-                    name,
-                    "/from",
-                    text!("refusal-assign-from-without-replace"),
-                ));
-            }
-            _ => {}
+        if self.from.is_some() && self.mode != AssignModeParam::Replace {
+            return Err(CmdError::invalid_params(
+                name,
+                "/from",
+                text!("refusal-assign-from-without-replace"),
+            ));
         }
         if let Some(from) = self.from {
             for (i, d) in self.devices.iter().enumerate() {
@@ -314,16 +308,22 @@ impl Command for AssignPart {
                 AssignModeParam::ReplaceAll => {
                     tx.update::<Device>(*d, |dev| dev.parts = vec![new_use(qty, None)])?
                 }
-                AssignModeParam::Replace => {
-                    let from = self.from.expect("checked above");
-                    tx.update::<Device>(*d, |dev| {
+                AssignModeParam::Replace => match self.from {
+                    Some(from) => tx.update::<Device>(*d, |dev| {
                         for u in &mut dev.parts {
                             if u.part.copy == from {
                                 *u = new_use(self.qty.unwrap_or(u.qty), u.added);
                             }
                         }
-                    })?;
-                }
+                    })?,
+                    // The device's own part: its own use replaced in its place, or one given; its added parts stay.
+                    None => tx.update::<Device>(*d, |dev| {
+                        match dev.parts.iter_mut().find(|u| u.added.is_none()) {
+                            Some(u) => *u = new_use(self.qty.unwrap_or(u.qty), None),
+                            None => dev.parts.push(new_use(qty, None)),
+                        }
+                    })?,
+                },
             }
             // A cable takes its cores from a cable part.
             crate::commands::terminal::cores_from_part(tx, *d, self.part)?;

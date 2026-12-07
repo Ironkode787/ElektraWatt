@@ -46,8 +46,12 @@ pub struct DrawnChange {
 const RAIL_NOTICE: &str = "notice-part-rail-";
 
 /// The keys of `part.assign`'s notices of a part added to a device: that it is the device's now, and how its pins are
-/// named.
-const ADD_NOTICES: [&str; 2] = ["notice-part-added", "notice-pins-named"];
+/// named (one pin or several).
+const ADD_NOTICES: [&str; 3] = [
+    "notice-part-added",
+    "notice-pins-named-one",
+    "notice-pins-named-many",
+];
 
 /// What a choice of another part changes ([`Session::replace_plan`]).
 #[derive(Clone, Debug)]
@@ -148,7 +152,7 @@ impl Session {
             })
             .collect();
         let notices = (preview.outcome().notices.iter())
-            .filter(|n| n.key() == ADD_NOTICES[1])
+            .filter(|n| ADD_NOTICES[1..].contains(&n.key()))
             .cloned()
             .collect();
         Some(AddPlan {

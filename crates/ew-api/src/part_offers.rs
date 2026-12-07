@@ -821,6 +821,7 @@ impl Session {
             AssignMode::Append => (AssignModeParam::Append, None),
             AssignMode::ReplaceAll => (AssignModeParam::ReplaceAll, None),
             AssignMode::Replace { from } => (AssignModeParam::Replace, Some(Id::from_uuid(from))),
+            AssignMode::Own => (AssignModeParam::Replace, None),
         };
         let cmd = AssignPlaceholder {
             devices: devices.iter().map(|d| Id::from_uuid(*d)).collect(),
@@ -870,6 +871,7 @@ impl Session {
                     AssignMode::Append => (AssignModeParam::Append, None),
                     AssignMode::ReplaceAll => (AssignModeParam::ReplaceAll, None),
                     AssignMode::Replace { from } => (AssignModeParam::Replace, Some(Id::from_uuid(*from))),
+                    AssignMode::Own => (AssignModeParam::Replace, None),
                 };
                 // A part that takes another's place may draw its devices anew, with symbols the project may lack.
                 let copies = match mode {

@@ -448,11 +448,12 @@ fn box_pin_cps(q: &Q, f: Id<Function>, cps: &mut Vec<Cp>) {
     cps.sort_by_key(|c| c.idx);
 }
 
-/// The CPs of the first part pattern of the function's device (black boxes).
+/// The CPs of the first part pattern among the device's own parts (black boxes): an added part (`PartUse.added`, an
+/// auxiliary block) never gives a box its pins.
 fn pattern_cps(q: &Q, function: &Function) -> Option<Vec<Cp>> {
     let device = q.devices().get(function.device?)?;
     let parts = q.parts();
-    device.parts.iter().find_map(|u| {
+    device.parts.iter().filter(|u| u.added.is_none()).find_map(|u| {
         let part = parts.get(u.part.copy)?;
         let pattern = &part.item.cp_pattern;
         (!pattern.is_empty()).then(|| {

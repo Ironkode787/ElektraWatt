@@ -178,12 +178,13 @@ fn drop_left_added(tx: &mut TxBuilder<'_>, before: &Device, dev: &Device) -> Res
             continue;
         };
         let number = words::part(tx, part);
-        let pins = || -> String {
+        // The function's pins as its symbol prints them (`1.1-1.2`), and whether they are one pin or more.
+        let (pins, one) = {
             let q = ew_derive::Q::new(tx.base_model());
-            (q.get::<ew_derive::FunctionCps>(f).iter())
+            let names: Vec<String> = (q.get::<ew_derive::FunctionCps>(f).iter())
                 .map(|c| c.designation.to_string())
-                .collect::<Vec<_>>()
-                .join("-")
+                .collect();
+            (names.join("-"), names.len() == 1)
         };
         if let Some(rep) = tx.reps_of_function(f).first().copied() {
             let place = {
@@ -198,7 +199,11 @@ fn drop_left_added(tx: &mut TxBuilder<'_>, before: &Device, dev: &Device) -> Res
                     (None, _) => String::new(),
                 }
             };
-            return tx.reject(text!("refusal-added-part-drawn", number, pins(), place));
+            return tx.reject(if one {
+                text!("refusal-added-part-drawn-one", number, pins, place)
+            } else {
+                text!("refusal-added-part-drawn-many", number, pins, place)
+            });
         }
         let cps: Vec<u16> = {
             let q = ew_derive::Q::new(tx.base_model());
@@ -208,7 +213,11 @@ fn drop_left_added(tx: &mut TxBuilder<'_>, before: &Device, dev: &Device) -> Res
             .iter()
             .find_map(|idx| attached(tx, f, *idx).into_iter().next())
         {
-            return tx.reject(text!("refusal-added-part-wired", number, pins(), what));
+            return tx.reject(if one {
+                text!("refusal-added-part-wired-one", number, pins, what)
+            } else {
+                text!("refusal-added-part-wired-many", number, pins, what)
+            });
         }
         tx.delete((Kind::Function, f.cast()))?;
         gone = true;

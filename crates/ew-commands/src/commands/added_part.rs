@@ -226,14 +226,20 @@ pub(crate) fn name_pins(
     };
     let old: Vec<String> = names.iter().map(|s| (*s).to_owned()).collect();
     let mut colliding = colliding;
+    colliding.sort();
     colliding.dedup();
-    Ok(Some(text!(
-        "notice-pins-named",
-        words(&old),
-        words(&new),
-        crate::words::device(tx, device),
-        words(&colliding)
-    )))
+    // "1 is taken there", "1 and 2 are taken there": the clause agrees with the names it lists.
+    let taken = if colliding.len() == 1 {
+        text!("notice-pins-taken-one", words(&colliding))
+    } else {
+        text!("notice-pins-taken-many", words(&colliding))
+    };
+    let (old, new, on) = (words(&old), words(&new), crate::words::device(tx, device));
+    Ok(Some(if names.len() == 1 {
+        text!("notice-pins-named-one", old, new, on, taken)
+    } else {
+        text!("notice-pins-named-many", old, new, on, taken)
+    }))
 }
 
 /// The names of `names` (all contact numbers of two digits) moved to the lowest free tens on a device that prints

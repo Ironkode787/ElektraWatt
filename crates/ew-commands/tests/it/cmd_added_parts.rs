@@ -19,9 +19,11 @@ use ew_ids::{Id, Uuid};
 use ew_model::Model;
 use ew_model::fixture::*;
 use ew_schema::{
-    ContactKind, CpData, CpOverride, Device, Extra, FnDef, FnRole, Function, KeyedList, LibDocument, Part,
-    PartRef, PartUse, Record, Representation, SymbolDef, TemplateFn,
+    AccessoryChoice, BoxCp, BoxSpec, ContactKind, CpData, CpOverride, Device, Dir4, Extra, FnDef, FnRole,
+    Function, FunctionKind, KeyedList, LibDocument, Part, PartRef, PartUse, Record, Representation, SymbolDef,
+    TemplateFn,
 };
+use serde_json::json;
 
 // ---------------------------------------------------------------------------------------------------------
 // The fixture: parts of one's own
@@ -32,6 +34,8 @@ const ITEM_NC: Uuid = Uuid::from_u128(0x9a03);
 const ITEM_POLE: Uuid = Uuid::from_u128(0x9a04);
 const ITEM_BOX: Uuid = Uuid::from_u128(0x9a05);
 const ITEM_IO: Uuid = Uuid::from_u128(0x9a06);
+/// MY-ACC: an accessory both blocks and the contactor offer (optional), by its library item.
+const ITEM_ACC: Uuid = Uuid::from_u128(0x9a07);
 
 /// MY-K: a contactor, its coil the main entry and a NO contact 13-14.
 const PART_K: Id<Part> = id(0x5a01);
@@ -43,6 +47,8 @@ const PART_AUX20: Id<Part> = id(0x5a03);
 const PART_SW: Id<Part> = id(0x5a04);
 /// AUX-N: a block of one NO contact named 1-2.
 const PART_AUXN: Id<Part> = id(0x5a05);
+/// MY-BOX: a part whose pins A, B and C a black box takes, without a template.
+const PART_BOXP: Id<Part> = id(0x5a06);
 
 /// -K1: MY-K, its coil drawn, its NO contact unplaced.
 const DEV_K1: Id<Device> = id(0x1a01);
@@ -84,6 +90,11 @@ fn def(item: Uuid) -> Id<FnDef> {
     ew_ids::v5::lib_copy_id(LIBRARY_X, item)
 }
 
+/// The copy ID of the accessory MY-ACC, as a part's declaration names it.
+fn acc() -> Id<Part> {
+    ew_ids::v5::lib_copy_id(LIBRARY_X, ITEM_ACC)
+}
+
 fn fndef_of(item: Uuid, cps: &[&str], kind: ContactKind) -> LibDocument {
     let mut copy = fndef_copy_for(LIBRARY_X, item, cps);
     copy.item.contact_kind = kind;
@@ -122,7 +133,7 @@ fn the_library() -> Vec<LibDocument> {
     lib.push(fndef_of(ITEM_NO, &["13", "14"], ContactKind::No));
     lib.push(fndef_of(ITEM_NC, &["21", "22"], ContactKind::Nc));
     lib.push(fndef_of(ITEM_POLE, &["1", "2"], ContactKind::Pole));
-    lib.push(fndef_of(ITEM_BOX, &["X1", "X2"], ContactKind::Coil));
+    lib.push(fndef_of(ITEM_BOX, &["X1", "X2"], ContactKind::BlackBox));
     lib.push(fndef_of(ITEM_IO, &["I0", "M"], ContactKind::PlcIo));
     lib.push(own_part(
         PART_K,
@@ -163,6 +174,22 @@ fn the_library() -> Vec<LibDocument> {
         &["1", "2"],
         vec![entry(ITEM_NO, true, vec![0, 1])],
     ));
+    lib.push(own_part(PART_BOXP, "MY-BOX", &["A", "B", "C"], vec![]));
+    lib.push(LibDocument::Part(part(acc(), "MY-ACC")));
+    // The contactor and the block offer the accessory MY-ACC, which a device may take or decline.
+    for doc in &mut lib {
+        if let LibDocument::Part(p) = doc
+            && (p.id == PART_K || p.id == PART_AUX)
+        {
+            p.item.accessories = serde_json::from_value(json!([{
+                "part": lib_ref_to(LIBRARY_X, ITEM_ACC),
+                "qty": "1",
+                "per": "unit",
+                "optional": true
+            }]))
+            .expect("an accessory");
+        }
+    }
     lib.push(LibDocument::Symbol(symbol_using(SYM_NC, LIBRARY_X, ITEM_NC)));
     lib.push(LibDocument::Symbol(symbol_using(SYM_NO, LIBRARY_X, ITEM_NO)));
     lib
@@ -196,6 +223,16 @@ fn with_part(d: Id<Device>, letter: &str, n: u32, part: Id<Part>) -> Record {
 }
 
 fn the_model() -> Model {
+    model_with(|_| {})
+}
+
+/// [`the_model`] with its records changed by `change` first.
+fn model_with(change: impl FnOnce(&mut Vec<Record>)) -> Model {
+    model_from(change, |_| {})
+}
+
+/// [`the_model`] with its records changed by `change` and its library by `change_lib` first.
+fn model_from(change: impl FnOnce(&mut Vec<Record>), change_lib: impl FnOnce(&mut Vec<LibDocument>)) -> Model {
     let (project, mut records, _) = mini_project_parts();
     records.extend([
         with_part(DEV_K1, "K", 11, PART_K),
@@ -223,7 +260,32 @@ fn the_model() -> Model {
         drawn(REP_K3_NO, FN_K3_NO, 7),
         Record::Connection(connection(CON_S2, Some(PAGE_102), cp(FN_S2_NC, 0), cp(FN_T1, 2))),
     ]);
-    Model::from_records(project, records, the_library()).expect("valid model")
+    change(&mut records);
+    let mut lib = the_library();
+    change_lib(&mut lib);
+    Model::from_records(project, records, lib).expect("valid model")
+}
+
+/// `part.assign` mode `replace` without `from`: Choose part…, the device's own part.
+fn own(device: Id<Device>, part: Id<Part>) -> AssignPart {
+    AssignPart {
+        mode: AssignModeParam::Replace,
+        from: None,
+        ..add(device, part)
+    }
+}
+
+/// A rename of pin `idx` to `name`, as a `cp_overrides` entry.
+fn rename(idx: u16, name: &str) -> CpOverride {
+    CpOverride {
+        idx,
+        designation: Some(ident(name)),
+        alias: None,
+        description: None,
+        unused: false,
+        closure: None,
+        extra: Extra::new(),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -325,7 +387,14 @@ fn a_contact_without_a_part_joins_any_device_but_a_terminal_a_strip_or_a_cable()
         records.extend([
             Record::Device(device(target, "K", 40)),
             Record::Device(device(source, "S", 41)),
-            Record::Function(function(f, target, def(item), FnRole::Main)),
+            Record::Function(Function {
+                kind: if item == ITEM_BOX {
+                    FunctionKind::BlackBox
+                } else {
+                    FunctionKind::Normal
+                },
+                ..function(f, target, def(item), FnRole::Main)
+            }),
             Record::Function(function(g, source, def(ITEM_NO), FnRole::Main)),
             drawn(r, g, 2),
             // The target's main function drawn: no slot, a new auxiliary function.
@@ -411,7 +480,13 @@ fn a_spare_contact_joins_alone_and_is_refused_while_its_coil_is_drawn() {
         vec![(PART_SW, None)],
         "no part use reaches -Q1"
     );
-    assert!(notices(&r).contains("part"), "{}", notices(&r));
+    assert!(get::<Device>(&e, DEV_K3).is_none(), "the second contactor goes");
+    assert!(
+        get::<Function>(&e, FN_K3_COIL).is_none(),
+        "its coil goes with it"
+    );
+    let said = notices(&r);
+    assert!(said.contains("K13 went with its part MY-K"), "{said}");
     let f = get::<Function>(&e, FN_K3_NO).expect("the contact");
     assert_eq!((f.device, f.added, f.template_entry), (Some(DEV_Q1), None, None));
     refused_with(
@@ -604,15 +679,6 @@ fn a_replacement_follows_its_own_group_only() {
 /// a rename on a pin the new part lacks goes with a notice.
 #[test]
 fn a_renamed_pin_follows_its_pin_and_goes_only_with_it() {
-    let rename = |idx: u16, name: &str| CpOverride {
-        idx,
-        designation: Some(ident(name)),
-        alias: None,
-        description: None,
-        unused: false,
-        closure: None,
-        extra: Extra::new(),
-    };
     let mut e = engine(the_model());
     e.execute(&set_fields(
         KindName::Function,
@@ -717,4 +783,262 @@ fn placing_a_parts_entry_onto_a_device_adds_the_part() {
     );
     e.undo(&Origin::Gui).expect("undo");
     assert_eq!(lines(e.model()), before, "one undo step");
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The device's own part, the slots, black boxes, accessories, older projects and library updates
+
+/// Choose part… gives a device its own part: a switch drawn from its symbol and given a block (the imported switch)
+/// takes the switch's part as its own beside the block, without a second function; a device with no part at all takes
+/// it as its own; a device without a function (made in the Devices list) too.
+#[test]
+fn choose_part_gives_the_device_its_own_part_and_keeps_its_added_parts() {
+    let (switch, pole): (Id<Device>, Id<Function>) = (id(0x1d10), id(0x2d10));
+    let (bare, coil): (Id<Device>, Id<Function>) = (id(0x1d11), id(0x2d11));
+    let empty: Id<Device> = id(0x1d12);
+    let mut e = engine(model_with(|r| {
+        r.extend([
+            Record::Device(device(switch, "Q", 70)),
+            Record::Function(function(pole, switch, def(ITEM_POLE), FnRole::Main)),
+            Record::Device(device(bare, "K", 70)),
+            Record::Function(function(coil, bare, def(ITEM_COIL), FnRole::Main)),
+            Record::Device(device(empty, "S", 70)),
+        ]);
+    }));
+    e.execute(&add(switch, PART_AUXN)).expect("the block added");
+    let before = functions_of(&e, switch).len();
+    e.execute(&own(switch, PART_SW)).expect("Choose part…");
+    checked(&e);
+    assert_eq!(uses_of(&e, switch), vec![(PART_AUXN, Some(1)), (PART_SW, None)]);
+    assert_eq!(
+        get::<Device>(&e, switch)
+            .and_then(|d| d.own_part().map(|u| u.part.copy)),
+        Some(PART_SW)
+    );
+    assert_eq!(functions_of(&e, switch).len(), before, "no second switch function");
+    assert_eq!(get::<Function>(&e, pole).map(|f| (f.role, f.added)), Some((FnRole::Main, None)));
+    // A device with no part at all, and one of auxiliary functions only.
+    e.execute(&own(bare, PART_K)).expect("Choose part… on a device without a part");
+    assert_eq!(uses_of(&e, bare), vec![(PART_K, None)]);
+    assert_eq!(pins(&e, coil), ["A1", "A2"], "the coil follows its part");
+    e.execute(&own(empty, PART_AUXN)).expect("Choose part… on a device without a function");
+    assert_eq!(uses_of(&e, empty), vec![(PART_AUXN, None)]);
+    checked(&e);
+}
+
+/// A contactor with a free contact of its own (13-14, its part's entry 1) and one of an added block (53-54, the block's
+/// entry 0): a contact without a part joined to it fills the contactor's own, which the window names first.
+#[test]
+fn a_join_fills_the_devices_own_free_contact_before_an_added_ones() {
+    let (source, contact, rep): (Id<Device>, Id<Function>, Id<Representation>) =
+        (id(0x1d20), id(0x2d20), id(0x3d20));
+    let mut e = engine(model_with(|r| {
+        r.extend([
+            Record::Device(device(source, "S", 80)),
+            Record::Function(function(contact, source, def(ITEM_NO), FnRole::Main)),
+            drawn(rep, contact, 9),
+        ]);
+    }));
+    e.execute(&add(DEV_K1, PART_AUX)).expect("the block added");
+    e.execute(&join(rep, DEV_K1)).expect("rep.join_device");
+    let drawn: Vec<Id<Function>> = get::<Representation>(&e, rep).expect("the symbol").functions;
+    assert_eq!(drawn, [FN_K1_NO], "the contactor's own 13-14");
+    assert_eq!(pins(&e, FN_K1_NO), ["13", "14"]);
+}
+
+/// A box drawn without a part keeps its own pins when a part is added to its device; a box with a part of its own
+/// takes that part's pins, never an added part's standing before it.
+#[test]
+fn a_black_box_takes_its_pins_from_its_own_part_never_an_added_one() {
+    let (boxed, f, r): (Id<Device>, Id<Function>, Id<Representation>) = (id(0x1d30), id(0x2d30), id(0x3d30));
+    let (with_part, g): (Id<Device>, Id<Function>) = (id(0x1d31), id(0x2d31));
+    let pin = |idx: u16, x: i64, name: &str| BoxCp {
+        idx,
+        pos: pt(x * G, 0),
+        dir: Dir4::Up,
+        name: Some(ident(name)),
+        extra: Extra::new(),
+    };
+    let mut e = engine(model_with(|records| {
+        let mut rep = rep(r, PAGE_102, vec![f]);
+        rep.pos = pt(40 * G, 40 * G);
+        rep.box_ = Some(BoxSpec {
+            outline: vec![pt(0, 0), pt(8 * G, 0), pt(8 * G, 4 * G), pt(0, 4 * G)],
+            cps: vec![pin(2, 2, "IN"), pin(3, 6, "OUT")],
+            inner: vec![],
+            slots: None,
+            extra: Extra::new(),
+        });
+        let mut dev = device(with_part, "A", 71);
+        dev.parts = vec![
+            PartUse {
+                part: PartRef::new(PART_AUX),
+                qty: dec3("1"),
+                added: Some(1),
+                extra: Extra::new(),
+            },
+            one_use(PART_BOXP).remove(0),
+        ];
+        records.extend([
+            Record::Device(device(boxed, "A", 70)),
+            Record::Function(Function {
+                kind: FunctionKind::BlackBox,
+                ..function(f, boxed, def(ITEM_BOX), FnRole::Main)
+            }),
+            Record::Representation(rep),
+            Record::Device(dev),
+            Record::Function(Function {
+                kind: FunctionKind::BlackBox,
+                ..function(g, with_part, def(ITEM_BOX), FnRole::Main)
+            }),
+        ]);
+    }));
+    let before = pins(&e, f);
+    assert!(before.contains(&"IN".to_owned()), "{before:?}");
+    e.execute(&add(boxed, PART_AUX)).expect("a part added to the box's device");
+    assert_eq!(pins(&e, f), before, "the box keeps its own pins");
+    assert_eq!(pins(&e, g), ["A", "B", "C"], "the box takes its own part's pins");
+}
+
+/// A block joined whole onto a device that chose otherwise for an accessory they both offer: the device keeps its
+/// choice, and a notice names the block's that went.
+#[test]
+fn an_accessory_choice_the_join_drops_is_named() {
+    let choice = |part: Option<PartRef>| AccessoryChoice {
+        of: acc(),
+        part,
+        extra: Extra::new(),
+    };
+    let mut e = engine(model_with(|records| {
+        for r in records.iter_mut() {
+            if let Record::Device(d) = r {
+                if d.id == DEV_K1 {
+                    d.accessory_choices = vec![choice(Some(PartRef::new(acc())))];
+                } else if d.id == DEV_S2 {
+                    d.accessory_choices = vec![choice(None)];
+                }
+            }
+        }
+    }));
+    let r = e.execute(&join(REP_S2, DEV_K1)).expect("rep.join_device");
+    assert_eq!(
+        get::<Device>(&e, DEV_K1).map(|d| d.accessory_choices),
+        Some(vec![choice(Some(PartRef::new(acc())))]),
+        "the device keeps its own choice"
+    );
+    let said = notices(&r);
+    assert!(said.contains("choice for the accessory MY-ACC went"), "{said}");
+}
+
+/// A device as 0.4.0 stored it, two part uses without numbers and functions on both, read from its stored text: every
+/// function prints the pins it printed then, and the device is written back without a number.
+#[test]
+fn a_device_as_0_4_0_stored_it_prints_the_pins_it_printed() {
+    let dev: Id<Device> = id(0x1d40);
+    let fns: [Id<Function>; 4] = [id(0x2d40), id(0x2d41), id(0x2d42), id(0x2d43)];
+    let line = |s: String| Record::from_json(&s).unwrap_or_else(|e| panic!("{e}: {s}"));
+    let function = |f: Id<Function>, item: Uuid, role: &str, entry: u16| {
+        line(format!(
+            r#"{{"$k":"function","id":"{f}","device":"{dev}","def":"{}","role":"{role}","template_entry":{entry}}}"#,
+            def(item)
+        ))
+    };
+    let (project, mut records, _) = mini_project_parts();
+    records.extend([
+        line(format!(
+            r#"{{"$k":"device","id":"{dev}","tag":{{"letter":"K","counter":90}},"parts":[{{"part":{{"copy":"{PART_K}"}},"qty":"1"}},{{"part":{{"copy":"{PART_AUX}"}},"qty":"1"}}]}}"#
+        )),
+        function(fns[0], ITEM_COIL, "main", 0),
+        function(fns[1], ITEM_NO, "aux", 1),
+        function(fns[2], ITEM_NO, "aux", 0),
+        function(fns[3], ITEM_NC, "aux", 1),
+    ]);
+    let e = engine(Model::from_records(project, records, the_library()).expect("valid model"));
+    let printed: Vec<Vec<String>> = fns.iter().map(|f| pins(&e, *f)).collect();
+    assert_eq!(
+        printed,
+        [
+            vec!["A1", "A2"],
+            vec!["13", "14"],
+            vec!["53", "54"],
+            vec!["61", "62"]
+        ]
+    );
+    let stored = serde_json::to_value(get::<Device>(&e, dev).expect("the device")).expect("its JSON");
+    assert!(
+        stored["parts"]
+            .as_array()
+            .is_some_and(|l| l.iter().all(|u| u.get("added").is_none())),
+        "{stored}"
+    );
+}
+
+/// `sha256:<hex>` of a library document's item, as `library.update` checks it.
+fn sha_text(v: &serde_json::Value) -> String {
+    let doc = LibDocument::from_value(v.clone()).expect("a library document");
+    let hash = ew_format::library_copy_hash(&doc).expect("a known kind");
+    let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
+    format!("sha256:{hex}")
+}
+
+/// A renamed pin belongs to its pin through a library update: the block joined to the contactor has its NC wired at
+/// 61 and both pins renamed; a new version of the block whose second entry is a NO contact draws the function as that
+/// NO, its wire and both names on the same pins.
+#[test]
+fn a_library_update_keeps_a_rename_on_its_pin() {
+    // The block as a library's copy: its copy ID is its library's and item's (`lib_copy`: library 0x9000, item 0x9003).
+    let aux: Id<Part> = ew_ids::v5::lib_copy_id(Uuid::from_u128(0x9000), Uuid::from_u128(0x9003));
+    let mut e = engine(model_from(
+        |records| {
+            for r in records.iter_mut() {
+                if let Record::Device(d) = r
+                    && d.id == DEV_S2
+                {
+                    d.parts = one_use(aux);
+                }
+            }
+        },
+        |lib| {
+            for doc in lib.iter_mut() {
+                if let LibDocument::Part(p) = doc
+                    && p.id == PART_AUX
+                {
+                    p.id = aux;
+                }
+            }
+        },
+    ));
+    e.execute(&join(REP_S2, DEV_K1)).expect("rep.join_device");
+    e.execute(&set_fields(
+        KindName::Function,
+        FN_S2_NC.cast(),
+        "cp_overrides",
+        json!([rename(0, "X61"), rename(1, "X62")]),
+    ))
+    .expect("the renames");
+    let held = the_library()
+        .into_iter()
+        .find_map(|d| match d {
+            LibDocument::Part(mut p) if p.id == PART_AUX => {
+                p.id = aux;
+                Some(p)
+            }
+            _ => None,
+        })
+        .expect("MY-AUX");
+    let mut v = serde_json::to_value(LibDocument::Part(held)).expect("a library document");
+    v["version"] = json!("1.1.0");
+    v["function_template"][1]["fndef"] = serde_json::to_value(lib_ref_to(LIBRARY_X, ITEM_NO)).expect("a reference");
+    v["sha256"] = json!(sha_text(&v));
+    let update = ew_commands::AnyCommand {
+        name: "library.update".into(),
+        params: json!({ "copies": [v] }),
+    };
+    let preview = e.preview(&update).expect("library.update previews");
+    e.commit(preview).expect("library.update");
+    checked(&e);
+    assert_eq!(get::<Function>(&e, FN_S2_NC).map(|f| f.def), Some(def(ITEM_NO)));
+    assert_eq!(pins(&e, FN_S2_NC), ["X61", "X62"]);
+    let wire = get::<ew_schema::Connection>(&e, CON_S2).expect("the wire stays");
+    assert_eq!(wire.a, cp(FN_S2_NC, 0));
 }

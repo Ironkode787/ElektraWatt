@@ -469,14 +469,20 @@ impl Command for JoinDevice {
         // The emptied source device goes (in the slot case with the old function, which nothing names now); the
         // notices name what goes with them.
         let mut outcome = Outcome::primary((Kind::Representation, self.rep.cast()));
-        outcome.notices = dropped_notices(
-            &source_device,
-            &target,
-            &f,
-            !others.is_empty(),
-            slot.is_some(),
-            false,
-        );
+        outcome.notices = dropped_notices(&source_device, &target, &f, !others.is_empty(), slot.is_some());
+        // The source's parts go with it (a contactor whose spare contact moved alone): said by its tag and their numbers.
+        if !source_device.parts.is_empty() {
+            let parts: Vec<ew_l10n::TextArg> = (source_device.parts.iter())
+                .map(|u| crate::words::part(tx, u.part.copy))
+                .collect();
+            let many = parts.len() > 1;
+            let (who, list) = (crate::words::device(tx, source), crate::words::and_list(parts));
+            outcome.notices.push(if many {
+                text!("notice-join-part-gone-many", who, list)
+            } else {
+                text!("notice-join-part-gone-one", who, list)
+            });
+        }
         outcome.notices.extend(notices);
         tx.delete((Kind::Device, source.cast()))?;
         Ok(outcome)
@@ -634,10 +640,14 @@ impl JoinDevice {
         after.added = groups.iter().find(|(_, v)| v.contains(&f.id)).map(|(n, _)| *n);
         self.check_attached_cps_stay(tx, f, source_device, &after, &target_after)?;
         let parts = target_after.parts.clone();
+        // A device holds one choice per accessory: the target's stays where both chose otherwise, which a notice says.
         let mut choices = target.accessory_choices.clone();
+        let mut overruled = Vec::new();
         for c in &source_device.accessory_choices {
-            if !choices.iter().any(|x| x.of == c.of) {
-                choices.push(c.clone());
+            match choices.iter().find(|x| x.of == c.of) {
+                None => choices.push(c.clone()),
+                Some(kept) if kept.part != c.part => overruled.push(c.of),
+                Some(_) => {}
             }
         }
         tx.update::<Device>(self.device, |d| {
@@ -658,7 +668,15 @@ impl JoinDevice {
             })?;
         }
         let mut outcome = Outcome::primary((Kind::Representation, self.rep.cast()));
-        outcome.notices = dropped_notices(source_device, target, f, false, false, true);
+        outcome.notices = dropped_notices(source_device, target, f, false, false);
+        for of in overruled {
+            outcome.notices.push(text!(
+                "notice-join-accessory-choice",
+                crate::words::device(tx, source_device.id),
+                crate::words::part(tx, of),
+                crate::words::device(tx, self.device)
+            ));
+        }
         for u in &source_device.parts {
             outcome.notices.push(text!(
                 "notice-part-added",
@@ -725,21 +743,17 @@ impl JoinDevice {
     }
 }
 
-/// The notices that name what goes with the emptied source device (its members, its part use, its unplaced
-/// functions) and, in the slot case, with the old function.
+/// The notices that name what goes with the emptied source device (its members, its unplaced functions) and, in the
+/// slot case, with the old function; its parts are said by number where they go ([`JoinDevice::run`]).
 fn dropped_notices(
     source_device: &Device,
     target: &Device,
     f: &Function,
     others: bool,
     slot: bool,
-    transferred_parts: bool,
 ) -> Vec<Text> {
     let mut notices = Vec::new();
     let mut device_members = dropped_device_members(source_device, target);
-    if !source_device.parts.is_empty() && !transferred_parts {
-        device_members.push(text!("notice-member-part"));
-    }
     if others {
         device_members.push(text!("notice-member-unplaced-functions"));
     }

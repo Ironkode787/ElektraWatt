@@ -479,8 +479,10 @@ fn affected_functions(tx: &TxBuilder<'_>, doc: &LibDocument) -> Vec<Id<Function>
                     let Some(func) = tx.get::<Function>(f) else {
                         continue;
                     };
-                    let pattern =
-                        matches!(func.kind, FunctionKind::BlackBox) && !c.item.cp_pattern.is_empty();
+                    // A box takes a part's pattern only from its device's own part.
+                    let pattern = matches!(func.kind, FunctionKind::BlackBox)
+                        && !c.item.cp_pattern.is_empty()
+                        && d.parts.iter().any(|u| u.part.copy == id && u.added.is_none());
                     if template.contains(&func.def) || pattern {
                         out.insert(f);
                     }

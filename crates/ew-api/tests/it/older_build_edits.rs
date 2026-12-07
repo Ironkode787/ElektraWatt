@@ -51,31 +51,6 @@ fn pins_of(s: &ew_api::Session) -> Vec<(Id<ew_schema::Function>, Vec<String>)> {
     out
 }
 
-/// A project of 0.4.0 has no added parts (`PartUse.added`, `Function.added`): every part use is the device's own and
-/// every function follows the search it followed then. The sample read without its numbers opens, and every function
-/// prints the pins it prints with them, the main switch of two part uses (its handle) among them.
-#[test]
-fn a_project_without_added_parts_reads_as_before() {
-    let (project, records, lib) = common::sample_records();
-    assert!(
-        records
-            .iter()
-            .any(|r| matches!(r, Record::Device(d) if d.parts.len() > 1)),
-        "a device of two part uses"
-    );
-    let now = common::session_of(project.clone(), records.clone(), lib.clone());
-    let mut old = records;
-    for r in &mut old {
-        match r {
-            Record::Device(d) => d.parts.iter_mut().for_each(|u| u.added = None),
-            Record::Function(f) => f.added = None,
-            _ => {}
-        }
-    }
-    let before = common::session_of(project, old, lib);
-    assert_eq!(pins_of(&before), pins_of(&now));
-}
-
 /// A project a build after 0.4.0 wrote may hold `function.part_use`, a position in `Device.parts` this build no longer
 /// types: it opens, the member stays verbatim and is written back, and every function derives as without it.
 #[test]

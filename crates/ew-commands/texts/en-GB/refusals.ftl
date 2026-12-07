@@ -479,12 +479,13 @@ refusal-assign-held-other-hash = the project holds { $p0 } at version { $p1 } wi
 refusal-assign-part-unused = { $p0 } does not use the part to replace
 refusal-assign-part-missing = part copy { $p0 } is neither held by the project nor in `copies`
 refusal-assign-from-without-replace = `from` goes with mode `replace` only
-refusal-assign-replace-needs-from = mode `replace` needs `from`, the part to replace
 refusal-assign-quantity = the quantity must be greater than 0
 refusal-assign-variant = { $p0 } has no variant { $p1 }
 refusal-assign-pin-wired = { $p0 } has no pin { $p1 }, and { $p3 } is on pin { $p1 } of { $p2 }: choose a part that has it, or take off what is on the pin first
-refusal-added-part-drawn = { $p0 }'s pins { $p1 } are drawn at { $p2 }. Delete that symbol first, then remove the part
-refusal-added-part-wired = { $p0 }'s pins { $p1 } have { $p2 } on them. Take that off first, then remove the part
+refusal-added-part-drawn-one = { $p0 }'s pin { $p1 } is drawn at { $p2 }. Delete that symbol first, then remove the part
+refusal-added-part-drawn-many = { $p0 }'s pins { $p1 } are drawn at { $p2 }. Delete that symbol first, then remove the part
+refusal-added-part-wired-one = { $p0 }'s pin { $p1 } has { $p2 } on it. Take that off first, then remove the part
+refusal-added-part-wired-many = { $p0 }'s pins { $p1 } have { $p2 } on them. Take that off first, then remove the part
 refusal-placeholder-no-description = say in a few words what the part is, so that the parts list can name it
 # rep.move and rep.transform.
 refusal-rep-move-surface-view = the surface view on { $p0 } does not move with a selection; leave it out of the selection, or change it with Set panel view

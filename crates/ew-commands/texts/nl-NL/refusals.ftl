@@ -480,12 +480,13 @@ refusal-assign-held-other-hash = het project bevat { $p0 } in versie { $p1 } met
 refusal-assign-part-unused = { $p0 } gebruikt het te vervangen artikel niet
 refusal-assign-part-missing = artikelkopie { $p0 } staat niet in het project en niet in `copies`
 refusal-assign-from-without-replace = `from` hoort alleen bij modus `replace`
-refusal-assign-replace-needs-from = modus `replace` heeft `from` nodig, het artikel dat wordt vervangen
 refusal-assign-quantity = het aantal moet groter dan 0 zijn
 refusal-assign-variant = { $p0 } heeft geen variant { $p1 }
 refusal-assign-pin-wired = { $p0 } heeft geen pin { $p1 }, en { $p3 } zit op pin { $p1 } van { $p2 }: kies een artikel dat hem heeft, of haal eerst weg wat op de pin zit
-refusal-added-part-drawn = pinnen { $p1 } van { $p0 } zijn getekend op { $p2 }. Verwijder eerst dat symbool en verwijder dan het artikel
-refusal-added-part-wired = op pinnen { $p1 } van { $p0 } zit { $p2 }. Haal dat er eerst af en verwijder dan het artikel
+refusal-added-part-drawn-one = pin { $p1 } van { $p0 } is getekend op { $p2 }. Verwijder eerst dat symbool en verwijder dan het artikel
+refusal-added-part-drawn-many = pinnen { $p1 } van { $p0 } zijn getekend op { $p2 }. Verwijder eerst dat symbool en verwijder dan het artikel
+refusal-added-part-wired-one = op pin { $p1 } van { $p0 } zit { $p2 }. Haal dat er eerst af en verwijder dan het artikel
+refusal-added-part-wired-many = op pinnen { $p1 } van { $p0 } zit { $p2 }. Haal dat er eerst af en verwijder dan het artikel
 refusal-placeholder-no-description = zeg in een paar woorden wat het artikel is, zodat de stuklijst het kan noemen
 # rep.move and rep.transform.
 refusal-rep-move-surface-view = het paneelaanzicht op { $p0 } beweegt niet mee met een selectie; laat het buiten de selectie, of wijzig het met Paneelaanzicht instellen

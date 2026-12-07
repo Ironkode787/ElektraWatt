@@ -156,6 +156,7 @@ impl ShellModel {
             .find(|r| r.ty.is_part_uses())
             .map(|r| &r.value);
         // The use replaced: the one named, else the device's own part (its first use without an added-part number).
+        // Choose part… always means the device's own part: a device without one is given one, its added parts kept.
         let copy_at = |i: Option<usize>| -> Option<Option<Uuid>> {
             match uses {
                 Some(ew_api::output::RowValue::One { json, .. }) => {
@@ -179,17 +180,9 @@ impl ShellModel {
             AssignMode::Append
         } else {
             match (use_, copy_at(use_)) {
-                (_, None) => AssignMode::ReplaceAll,
+                (None, None | Some(None)) => AssignMode::Own,
+                (Some(_), None) => AssignMode::Own,
                 (Some(_), Some(None)) => return Err(failed(key!("error-bad-param"), &["use"])),
-                // A device without a part of its own takes the part as its own; one that has added parts only adds it.
-                (None, Some(None)) => match uses {
-                    Some(ew_api::output::RowValue::One { json, .. })
-                        if json.as_array().is_some_and(|l| !l.is_empty()) =>
-                    {
-                        AssignMode::Append
-                    }
-                    _ => AssignMode::ReplaceAll,
-                },
                 (_, Some(Some(from))) => AssignMode::Replace { from },
             }
         };
@@ -250,7 +243,7 @@ impl ShellModel {
             text: tag.clone(),
             target: PartTarget::Devices {
                 devices: vec![device],
-                mode: copy.map_or(AssignMode::Append, |from| AssignMode::Replace { from }),
+                mode: copy.map_or(AssignMode::Own, |from| AssignMode::Replace { from }),
             },
             tag: Some(tag),
             function: session.main_function(device).map(|f| f.0),
