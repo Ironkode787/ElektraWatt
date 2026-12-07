@@ -237,10 +237,11 @@ pub(crate) fn plug_description(draft: &ew_api::PartSheet, plug: BusPart) -> Stri
 
 /// The words of a draft field: a declared field's word (`part_number` is "Part number", `mech.width` "Width", a table's
 /// cell `accessories[0].qty` its column's), a form's member by its form (`bus.1.ports` "Ports"), `tech:<key>` a named
-/// technical value's word, else the key.
+/// technical value's word, else the key's label as the grid names a field (`characteristic` is "Characteristic").
 pub fn field_label(field: &str) -> String {
     if let Some(key) = field.strip_prefix("tech:") {
-        return declared_word(&format!("tech_data.{key}")).unwrap_or_else(|| key.to_owned());
+        let path = format!("tech_data.{key}");
+        return declared_word(&path).unwrap_or_else(|| strings::field_label("part", &path));
     }
     if let Some(member) = field.strip_prefix("plc.") {
         return plc_label(member).to_owned();
