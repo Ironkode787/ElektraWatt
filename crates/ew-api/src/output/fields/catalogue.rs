@@ -264,62 +264,51 @@ const NARROWED: &[(&str, &str, bool, &str)] = &[
     ("structure_box", "page", false, PAGE),
 ];
 
+/// Where a person does what another command owns, by its text: one function per place, so that the table names it.
+type Place = Option<fn() -> crate::Text>;
+
+/// The canvas.
+const CANVAS: Place = Some(|| text!("where-edited-canvas"));
+
+/// The company standard's wizard.
+const WIZARD: Place = Some(|| text!("where-edited-company-standard"));
+
 /// The members other commands own: kind, path (`*`: every member), command, where a person does it.
-const OTHER_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
+const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
     (
         "project",
         "settings.checks",
         "project.checks.set",
-        Some("Check level… (Project ▸ Setup)"),
+        Some(|| text!("where-edited-check-level")),
     ),
-    (
-        "project",
-        "[ew.company]",
-        "project.company.set",
-        Some("the template wizard (Project ▸ New template…)"),
-    ),
-    (
-        "project",
-        "settings.frames",
-        "project.settings.set",
-        Some("the template wizard (Project ▸ New template…)"),
-    ),
+    ("project", "[ew.company]", "project.company.set", WIZARD),
+    ("project", "settings.frames", "project.settings.set", WIZARD),
     // The font file comes in with its command, which checks it (doc 09 §4.8).
     (
         "project",
         "settings.typeface",
         "project.typeface.set",
-        Some("Text styles… (Project ▸ Setup)"),
+        Some(|| text!("where-edited-text-styles")),
     ),
-    (
-        "project",
-        "languages",
-        "project.settings.set",
-        Some("the template wizard (Project ▸ New template…)"),
-    ),
-    (
-        "project",
-        "settings.formatting",
-        "project.settings.set",
-        Some("the template wizard (Project ▸ New template…)"),
-    ),
+    ("project", "languages", "project.settings.set", WIZARD),
+    ("project", "settings.formatting", "project.settings.set", WIZARD),
     // No menu edits the crossings setting yet (doc 16 §3.2: the Project menu's "Drawing" item needs that menu first), so
     // the reason names the command (note).
     ("project", "settings.drawing", "project.settings.set", None),
-    ("representation", "pos", "rep.move", Some("the canvas")),
-    ("representation", "orient", "rep.transform", Some("the canvas")),
-    ("representation", "page", "rep.move", Some("the canvas")),
-    ("connection", "a", "connection.draw", Some("the canvas")),
-    ("connection", "b", "connection.draw", Some("the canvas")),
-    ("connection", "route", "connection.route", Some("the canvas")),
+    ("representation", "pos", "rep.move", CANVAS),
+    ("representation", "orient", "rep.transform", CANVAS),
+    ("representation", "page", "rep.move", CANVAS),
+    ("connection", "a", "connection.draw", CANVAS),
+    ("connection", "b", "connection.draw", CANVAS),
+    ("connection", "route", "connection.route", CANVAS),
     // The program's mark on a route: Route sets it, the route editor clears it (docs/design/06a-drafting.md §2.4).
     (
         "connection",
         "computed",
         "layout.apply",
-        Some("Route (Draw ▸ Connect)"),
+        Some(|| text!("where-edited-route")),
     ),
-    ("junction", "*", "junction.edit", Some("the canvas")),
+    ("junction", "*", "junction.edit", CANVAS),
     ("page", "folio", "page.renumber", None),
     ("device", "parent", "assembly.attach", None),
     // A channel is bound by dragging its row onto a pin (the PLC panel), which runs `plc.bind_channel`.
@@ -332,7 +321,7 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "function",
         "kind.ip.external",
         "ip.supply_in",
-        Some("Supply comes in here… on the point"),
+        Some(|| text!("where-edited-supply-in")),
     ),
 ];
 
@@ -459,16 +448,18 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
             },
         );
     }
-    if let Some((_, _, command, action)) = OTHER_COMMANDS
+    if let Some((_, _, command, place)) = OTHER_COMMANDS
         .iter()
         .find(|(k, p, _, _)| *k == kind && (*p == "*" || under(path, p)))
     {
+        let place = place.map(|p| p());
+        let step = place.as_ref().map(ToString::to_string);
         return through(
             command,
-            *action,
+            step.as_deref(),
             EditRoute::ReadOnly(FieldReadOnly::Command {
                 command: (*command).to_owned(),
-                action: action.map(str::to_owned),
+                action: place,
             }),
         );
     }

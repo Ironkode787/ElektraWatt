@@ -1489,3 +1489,32 @@ fn every_phrase_of_a_properties_chip_reads_in_dutch() {
     done(&mut shell, "view.language", json!({ "value": "en" }));
     shell.shutdown();
 }
+
+/// A row another command changes names where a person changes it in the window's language: in Dutch the workshop stock
+/// in Artikelen, the text styles in Tekststijlen…, a junction on the drawing area, never the English place.
+#[test]
+fn the_place_a_row_is_changed_in_reads_in_dutch() {
+    use ew_viewmodel::properties::{find_row, refusal_text};
+    let tmp = Tmp::new("where-edited-nl");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut shell, "view.language", json!({ "value": "nl" }));
+    let refusal = |s: &ShellModel, key: &str| {
+        let sheet = s.properties().sheet().expect("a sheet");
+        let (section, row) = find_row(sheet, key).expect("the row");
+        refusal_text(sheet, section, row).expect("read-only")
+    };
+    done(&mut shell, "props.project", json!({}));
+    let stock = refusal(&shell, "project/settings.workshop.stock");
+    assert!(stock.contains("in Artikelen") && !stock.contains("Parts"), "{stock}");
+    let styles = refusal(&shell, "project/settings.text_styles");
+    assert!(styles.contains("Tekststijlen…"), "{styles}");
+    done(
+        &mut shell,
+        "select.set",
+        json!({"ids": ["019b76da-a84c-7000-8000-00000000004c"]}),
+    );
+    let junction = refusal(&shell, "junction/at");
+    assert!(junction.contains("het tekenvlak"), "{junction}");
+    done(&mut shell, "view.language", json!({ "value": "en" }));
+    shell.shutdown();
+}

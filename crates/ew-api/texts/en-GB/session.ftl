@@ -1190,3 +1190,12 @@ props-stock-parts = { $count ->
 # The text styles' row of Project properties: the link to the dialog that edits them.
 action-text-styles-link = Text styles…
 refusal-cp-missing = That connection point no longer exists.
+# Where a person changes a row another command owns, as Properties names it ("This row is changed with …").
+where-edited-canvas = the canvas
+where-edited-company-standard = New company standard… (Project)
+where-edited-check-level = Check level… (Project ▸ Setup)
+where-edited-text-styles = Text styles… (Project ▸ Setup)
+where-edited-route = Route (Draw ▸ Connect)
+where-edited-supply-in = Supply comes in here… on the point
+where-edited-stock = Workshop stock in Parts (Project ▸ Edit stock…)
+where-edited-label-file = Label file… (Output)

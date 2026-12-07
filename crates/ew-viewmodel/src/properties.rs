@@ -705,7 +705,7 @@ pub fn refusal_text(sheet: &PropertySheet, section: &SheetSection, row: &PropRow
             FieldReadOnly::Identity => strings::text(key!("props-refused-identity")).to_owned(),
             FieldReadOnly::Command {
                 action: Some(action), ..
-            } => strings::format(key!("props-refused-action"), &[action]),
+            } => strings::format(key!("props-refused-action"), &[&strings::render(action)]),
             FieldReadOnly::Command { command, .. } => {
                 strings::format(key!("props-refused-command"), &[strings::command_title(command)])
             }
@@ -723,7 +723,7 @@ pub fn reason_text(reason: &FieldReadOnly) -> String {
         FieldReadOnly::Narrowed { why } => why.clone(),
         FieldReadOnly::Command {
             action: Some(action), ..
-        } => strings::format(key!("props-ro-action"), &[action]),
+        } => strings::format(key!("props-ro-action"), &[&strings::render(action)]),
         // The command by its title ("Renumber pages"), never its ID.
         FieldReadOnly::Command { command, .. } => {
             strings::format(key!("props-ro-command"), &[strings::command_title(command)])

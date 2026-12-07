@@ -305,10 +305,10 @@ impl SectionCx<'_, '_> {
 /// no row).
 fn sets_edited_elsewhere(built: &mut Vec<Built>) {
     /// The row edited in a place of its own: read-only, the place in its reason.
-    fn elsewhere(row: &mut PropRow, command: &str, place: &str) {
+    fn elsewhere(row: &mut PropRow, command: &str, place: crate::Text) {
         row.route = EditRoute::ReadOnly(FieldReadOnly::Command {
             command: command.to_owned(),
-            action: Some(place.to_owned()),
+            action: Some(place),
         });
         row.actions
             .retain(|a| !matches!(a, RowAction::Edit | RowAction::Clear));
@@ -333,16 +333,12 @@ fn sets_edited_elsewhere(built: &mut Vec<Built>) {
                 label: text!("action-edit-stock-link"),
                 actions: vec![("parts.stock", Value::Null)],
             });
-            elsewhere(
-                &mut b.row,
-                "workshop.stock",
-                "Workshop stock in Parts (Project ▸ Edit stock…)",
-            );
+            elsewhere(&mut b.row, "workshop.stock", text!("where-edited-stock"));
         } else if b.row.path == "settings.text_styles" {
             elsewhere(
                 &mut b.row,
                 "project.settings.set",
-                "Text styles… (Project ▸ Setup)",
+                text!("where-edited-text-styles"),
             );
             b.row.words = Vec::new();
             b.row.link = Some(super::RowLink {
@@ -481,7 +477,7 @@ fn label_file_row(q: &Q, built: &mut Vec<Built>) {
             PATH,
             EditRoute::ReadOnly(FieldReadOnly::Command {
                 command: "project.settings.set".to_owned(),
-                action: Some("labels.columns".to_owned()),
+                action: Some(text!("where-edited-label-file")),
             }),
             false,
         )),

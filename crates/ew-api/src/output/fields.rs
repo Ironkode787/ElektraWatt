@@ -379,8 +379,8 @@ pub enum FieldReadOnly {
     Command {
         /// The command.
         command: String,
-        /// Where a person does it (the canvas, a menu, the wizard), if anywhere.
-        action: Option<String>,
+        /// Where a person does it (the canvas, a menu, the wizard), if anywhere, in the reader's language.
+        action: Option<crate::Text>,
     },
     /// Only a `HumanOnly` command edits it; the grid never builds one.
     HumanOnly {

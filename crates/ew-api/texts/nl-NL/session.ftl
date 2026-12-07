@@ -1172,3 +1172,12 @@ props-stock-parts = { $count ->
 # The text styles' row of Project properties: the link to the dialog that edits them.
 action-text-styles-link = Tekststijlen…
 refusal-cp-missing = Dat aansluitpunt bestaat niet meer.
+# Where a person changes a row another command owns, as Properties names it ("This row is changed with …").
+where-edited-canvas = het tekenvlak
+where-edited-company-standard = Nieuwe bedrijfsstandaard… (Project)
+where-edited-check-level = Controleniveau… (Project ▸ Inrichting)
+where-edited-text-styles = Tekststijlen… (Project ▸ Inrichting)
+where-edited-route = Routeren (Tekenen ▸ Verbinden)
+where-edited-supply-in = Voeding komt hier binnen… op het punt
+where-edited-stock = Werkplaatsvoorraad in Artikelen (Project ▸ Voorraad bewerken…)
+where-edited-label-file = Labelbestand… (Uitvoer)
