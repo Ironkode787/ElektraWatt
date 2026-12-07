@@ -283,9 +283,10 @@ impl Session {
     }
 }
 
-/// The rows of `PageCopyPlan::kept`: per copied page and aspect, a node the copy holds (its own or its section's, after
-/// the swaps `structure`) that the section the copy goes to does not give. A section made for the copies takes the
-/// source section's structure with the swaps, and a copy outside every section keeps what it holds: neither gives a row.
+/// The rows of `PageCopyPlan::kept`: per copied page and aspect, a node the page's section gives it (after the swaps
+/// `structure`) that the section the copy goes to does not give. A node a page stores itself its copy keeps as the page
+/// does (in its own section too): no row. A section made for the copies takes the source section's structure with the
+/// swaps, and a copy outside every section keeps what it holds: neither gives a row.
 fn kept_nodes(
     q: &Q,
     pages: &[Id<Page>],
@@ -332,6 +333,10 @@ fn kept_nodes(
         };
         let carried = ew_derive::page_assignment(q, page.id);
         for aspect in ew_derive::PAGE_ASPECTS {
+            // Only a node the page takes from its section: one it stores itself is no news on the card.
+            if page.structure.slot(aspect).is_some() {
+                continue;
+            }
             let Some(ew_schema::Slot::Node(held)) = carried.slot(aspect) else {
                 continue;
             };

@@ -457,6 +457,29 @@ fn copies_in_their_own_section_hold_no_slot() {
     assert_eq!(copies_print(&p.s, &copies), want);
 }
 
+/// Row 1 with a page that holds a node of its own: its copy in the same section keeps it as the page does, and the card
+/// names nothing (it names only a node a page took from its section).
+#[test]
+fn a_copy_in_its_own_section_of_a_page_with_its_own_node_adds_no_card_row() {
+    let mut p = common::structure_project(4518, None);
+    common::run_cmd(
+        &mut p.s,
+        "fields.set",
+        serde_json::json!({"kind": "page", "targets": [p.pages[1].to_string()], "path": "structure.location",
+            "value": p.nodes["+FIELD"].to_string()}),
+    );
+    let want = originals(&p);
+    assert_eq!(want, ["=PUMP1+CAB1", "=PUMP1+FIELD"]);
+    let after = CopyFolios::After(p.pages[1]);
+    let (plan, copies) = copy_structure(&mut p, after, Vec::new());
+    assert!(plan.kept.is_empty(), "{:?}", plan.kept);
+    assert_eq!(
+        stored(&p.s, copies[1]).location,
+        Some(ew_schema::Slot::Node(Id::from_uuid(p.nodes["+FIELD"])))
+    );
+    assert_eq!(copies_print(&p.s, &copies), want);
+}
+
 /// Row 2: copies in another section that gives the same nodes hold no slot.
 #[test]
 fn copies_in_a_section_that_gives_the_same_nodes_hold_no_slot() {
