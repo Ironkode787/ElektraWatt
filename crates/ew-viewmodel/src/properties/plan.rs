@@ -1053,6 +1053,12 @@ fn in_plan_order<'s>(rows: Vec<&Placed<'s>>) -> Vec<VisibleRow<'s>> {
     ranked.into_iter().map(|(_, _, v)| v).collect()
 }
 
+/// Whether `v` is a group's heading (a row of members and no value of its own) whose label is `title`.
+fn repeats_title(v: &VisibleRow<'_>, title: &str) -> bool {
+    super::is_header(v.section, v.row)
+        && super::row_label(v.section, v.row).to_lowercase() == title.to_lowercase()
+}
+
 /// The level the labels of `rows` indent from: their shallowest.
 fn base_of(rows: &[VisibleRow<'_>]) -> u8 {
     rows.iter().map(|r| r.row.depth).min().unwrap_or(0)
@@ -1148,9 +1154,11 @@ pub fn lay_out<'s>(
     };
     let push_topics = |out: &mut Vec<Block<'s>>, defs: &[&TopicDef]| {
         for def in defs {
+            // A group whose heading repeats its topic's title (Cable under Cable) is not drawn: its members stand
+            // in the topic directly.
             let mine: Vec<&Placed<'s>> = placed
                 .iter()
-                .filter(|p| p.place == Place::Topic(def.key.clone()))
+                .filter(|p| p.place == Place::Topic(def.key.clone()) && !repeats_title(&p.row, &def.title))
                 .collect();
             if mine.is_empty() {
                 continue;

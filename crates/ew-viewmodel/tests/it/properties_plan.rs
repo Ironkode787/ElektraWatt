@@ -12,7 +12,7 @@ use crate::common;
 
 use common::{Tmp, done, every_topic_open, topic_keys};
 use ew_viewmodel::properties::plan::{At, FACES, generic_key, under};
-use ew_viewmodel::properties::{Block, face_of, lay_out, rows_on_show, value_text};
+use ew_viewmodel::properties::{Block, face_of, is_header, lay_out, row_label, rows_on_show, value_text};
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
@@ -67,16 +67,23 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
         );
         let blocks = every_topic_open(sheet, true);
         let mut laid: Vec<&str> = rows_on_show(&blocks).iter().map(|v| v.row.key.as_str()).collect();
-        let mut all: Vec<&str> = sheet
-            .sections
+        // A group whose heading repeats its topic's title is not drawn; its members are.
+        let titles: Vec<String> = blocks
             .iter()
-            .flat_map(|x| &x.rows)
-            .map(|r| r.key.as_str())
+            .filter_map(|b| match b {
+                Block::Topic(t) => Some(t.title.to_lowercase()),
+                _ => None,
+            })
+            .collect();
+        let rows = || sheet.sections.iter().flat_map(|x| x.rows.iter().map(move |r| (x, r)));
+        let mut all: Vec<&str> = rows()
+            .filter(|(x, r)| !(is_header(x, r) && titles.contains(&row_label(x, r).to_lowercase())))
+            .map(|(_, r)| r.key.as_str())
             .collect();
         laid.sort_unstable();
         all.sort_unstable();
         assert_eq!(laid, all, "{what}: each row laid out once");
-        seen.extend(all.iter().map(|k| generic_key(k)));
+        seen.extend(rows().map(|(_, r)| generic_key(&r.key)));
     };
     let select = |s: &mut ShellModel, refs: &[&str]| done(s, "select.set", json!({ "refs": refs }));
     let rep = |s: &ShellModel, key: &str| {
@@ -908,5 +915,36 @@ fn a_device_with_no_function_node_keeps_its_structure_topic() {
             "{device}: its function row"
         );
     }
+    s.shutdown();
+}
+
+/// A cable's mark picked says where it stands, as a symbol does: On page and the fact line name its folio and cell.
+/// Its Cable topic holds the cable's rows directly, with no "Cable" heading over them.
+#[test]
+fn a_cable_mark_says_where_it_stands_and_its_cable_topic_has_no_second_heading() {
+    use ew_viewmodel::properties::fact_line;
+    let tmp = Tmp::new("plan-mark");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut s, "select.set", json!({ "ids": [MARK_101W1] }));
+    let on_page = topic_line(&s, "on_page").expect("On page").summary;
+    assert!(on_page.starts_with("101-"), "{on_page}");
+    let sheet = s.properties().sheet().expect("a sheet");
+    let facts: Vec<String> = fact_line(sheet, face_of(sheet)).into_iter().map(|f| f.text).collect();
+    assert!(facts.contains(&on_page), "{facts:?}");
+    let cable: Vec<&str> = every_topic_open(sheet, false)
+        .iter()
+        .find_map(|b| match b {
+            Block::Rows {
+                rows,
+                topic: Some(t),
+                ..
+            } if t == "device/cable" => Some(rows.iter().map(|v| v.row.key.as_str()).collect()),
+            _ => None,
+        })
+        .expect("the Cable topic's rows");
+    assert!(
+        !cable.contains(&"device/cable") && cable.contains(&"device/cable.length"),
+        "{cable:?}"
+    );
     s.shutdown();
 }
