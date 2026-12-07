@@ -211,6 +211,14 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
     let first = s.frame_facts().expect("the frame").cells[0].index;
     done(&mut s, "frame.choose", json!({ "cells": [first] }));
     check(&s, "a cell of the frame");
+    // A row the program makes (`derived.`) is in no catalogue: it is a row a sheet above shows, or one the program
+    // explains by its own text (a fluid source's Medium, a bus line's Cable), as it explains every row it shows
+    // (`props_explain`); a list's items by their item's text.
+    let explained = |kind: &str, path: &str| {
+        [path.to_owned(), format!("{path}[0]")].iter().any(|p| {
+            ew_viewmodel::strings::field_help_key(kind, p).is_some_and(|k| !k.starts_with("field-help-word-"))
+        })
+    };
     for face in FACES {
         for line in face.lines {
             let (At::Row(key) | At::Only(key)) = line.at else {
@@ -220,14 +228,19 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
             let Some((kind, path)) = key.split_once('/') else {
                 continue;
             };
+            let shown = seen.iter().any(|k| under(k, key));
             if path.starts_with("derived.") {
+                assert!(
+                    shown || explained(kind, path),
+                    "{}: {key} is no row the program makes",
+                    face.id
+                );
                 continue;
             }
             let catalogue = ew_api::output::field_catalogue(kind).is_some_and(|c| {
                 c.iter()
                     .any(|spec| under(&spec.path, path) || under(path, &spec.path))
             });
-            let shown = seen.iter().any(|k| under(k, key));
             assert!(catalogue || shown, "{}: {key} names no field", face.id);
         }
     }
