@@ -80,10 +80,10 @@ pub use rowset::{
     Cell, CellType, ColumnDef, GridCell, GroupRange, LinkRef, LinkTarget, MissingReason, NotDerived, QtyUnit,
     Row, RowId, RowIdParseError, RowKey, RowKind, RowSet, RowSetStatus, column_of,
 };
-pub use words::fills;
 pub use typeface::{
     ProjectFonts, ProjectFontsQ, TypefaceState, fonts, new_project_text_style_table, text_style_table,
 };
+pub use words::fills;
 
 #[cfg(test)]
 mod tests {

@@ -398,6 +398,11 @@ fn resolve_folios(order: &PageOrderV, items: &[String]) -> Result<Vec<usize>, Ou
                     "the range `{item}` runs backwards in the page order"
                 )));
             }
+            [] if order.places.iter().any(|e| e.folio == *item) => {
+                return Err(OutputError::Selection(format!(
+                    "{item} is not printed: its report has no rows yet"
+                )));
+            }
             [] => {
                 return Err(OutputError::Selection(format!(
                     "`{item}` is no folio label and no range of two folio labels"
@@ -995,14 +1000,29 @@ pub(crate) fn export_pages_hooked(
     ctl: Option<&ew_jobs::JobCtl>,
 ) -> Result<ExportPages, Halt> {
     let order = q.get::<PageOrder>(());
-    let picked = options.pages.resolve(&order, q.sections())?;
+    // The window shows a report block's place as the one page of its folio; no output prints it.
+    let place = match (&options.pages, options.screen) {
+        (PageSelection::Folios(items), true) if items.len() == 1 && order.by_folio(&items[0]).is_none() => {
+            order.places.iter().find(|e| e.folio == items[0])
+        }
+        _ => None,
+    };
+    let picked: Vec<PageEntry> = match place {
+        Some(e) => vec![e.clone()],
+        None => options
+            .pages
+            .resolve(&order, q.sections())?
+            .into_iter()
+            .map(|i| order.entries[i].clone())
+            .collect(),
+    };
     if picked.is_empty() {
         return Err(OutputError::Selection("the export has no pages".to_owned()).into());
     }
     let total = u32::try_from(picked.len()).unwrap_or(u32::MAX);
     // Phase 1, on this thread through `q`: the memoised layers of every selected page.
     let mut phase1: Vec<Phase1> = Vec::with_capacity(picked.len());
-    for (done, &i) in (0u32..).zip(picked.iter()) {
+    for (done, entry) in (0u32..).zip(picked) {
         if let Some(ctl) = ctl {
             ctl.report(ew_jobs::Progress {
                 done,
@@ -1010,7 +1030,6 @@ pub(crate) fn export_pages_hooked(
                 phase: "building",
             });
         }
-        let entry = order.entries[i].clone();
         let scene = page_scene(q, &entry);
         let underlay = match entry.page {
             ew_derive::PageRef::Drawn(page) if options.underlays => scene
@@ -1219,7 +1238,7 @@ impl Session {
     pub fn page_grid(&self, folio: &str) -> Option<PageGrid> {
         let q = self.query();
         let order = q.get::<PageOrder>(());
-        let entry = order.by_folio(folio)?;
+        let entry = order.shown_by_folio(folio)?;
         let grid = *q.get::<PageGridOf>(entry.page);
         let frame = q.get::<PageFrameOf>(entry.page);
         let map = frame

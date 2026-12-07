@@ -376,6 +376,8 @@ pub struct PageOrderV {
     pub fixpoint_reached: bool,
     index: BTreeMap<PageRef, usize>,
     generated: BTreeMap<PageRef, GeneratedPage>,
+    /// For each place, the position in `entries` it stands before by its key.
+    place_at: Vec<usize>,
 }
 
 impl PageOrderV {
@@ -387,6 +389,10 @@ impl PageOrderV {
         fixpoint_reached: bool,
         generated: BTreeMap<PageRef, GeneratedPage>,
     ) -> PageOrderV {
+        let place_at = places
+            .iter()
+            .map(|(key, _)| sorted.partition_point(|(k, _)| k < key))
+            .collect();
         let entries: Vec<PageEntry> = sorted.into_iter().map(|(_, e)| e).collect();
         let index = entries.iter().enumerate().map(|(i, e)| (e.page, i)).collect();
         PageOrderV {
@@ -396,14 +402,37 @@ impl PageOrderV {
             fixpoint_reached,
             index,
             generated,
+            place_at,
         }
     }
 
     /// The page the window shows for `page`: its entry in the order, else its place. Only the window's lookups read
-    /// it; everything that prints or counts reads `entries`.
+    /// it (and [`PageOrderV::shown_by_folio`], [`PageOrderV::shown_entries`]); everything that prints or counts reads
+    /// `entries`.
     pub fn shown(&self, page: PageRef) -> Option<&PageEntry> {
         self.entry(page)
             .or_else(|| self.places.iter().find(|e| e.page == page))
+    }
+
+    /// The page the window shows at the printed folio label `folio`: the entry, else the place.
+    pub fn shown_by_folio(&self, folio: &str) -> Option<&PageEntry> {
+        self.by_folio(folio)
+            .or_else(|| self.places.iter().find(|e| e.folio == folio))
+    }
+
+    /// Every page the window shows, in key order: the entries with the places among them, each with whether it
+    /// prints.
+    pub fn shown_entries(&self) -> Vec<(&PageEntry, bool)> {
+        let mut out = Vec::with_capacity(self.entries.len() + self.places.len());
+        let mut places = self.places.iter().zip(&self.place_at).peekable();
+        for (i, e) in self.entries.iter().enumerate() {
+            while let Some((place, _)) = places.next_if(|(_, at)| **at <= i) {
+                out.push((place, false));
+            }
+            out.push((e, true));
+        }
+        out.extend(places.map(|(place, _)| (place, false)));
+        out
     }
 
     /// The position of a page (0-based).

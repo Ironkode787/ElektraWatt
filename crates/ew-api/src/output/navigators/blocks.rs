@@ -17,13 +17,16 @@ use crate::{Text, TextArg};
 pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
     use ew_schema::{ReportBlock, ReportSource, Section};
     let order = q.get::<PageOrder>(());
-    // (sort key: section number, first page position, ID), cells, ID, open page, section.
+    // The pages the window shows: a block without rows has its place among them.
+    let shown = order.shown_entries();
+    // (sort key: section number, first page position, ID), cells, ID, open page, section, whether it has no rows.
     type BlockRow = (
         (Option<u16>, usize, Uuid),
         Vec<Text>,
         Uuid,
         Option<Uuid>,
         Option<Id<Section>>,
+        bool,
     );
     let mut rows: Vec<BlockRow> = Vec::new();
     for id in q.report_blocks().ids() {
@@ -31,18 +34,24 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             continue;
         };
         let block: &ReportBlock = block;
-        let generated: Vec<(usize, &ew_derive::PageEntry)> = order
-            .entries
+        let generated: Vec<(usize, &ew_derive::PageEntry)> = shown
             .iter()
             .enumerate()
-            .filter(|(_, e)| matches!(e.page, PageRef::Generated { block, .. } if block == id))
+            .filter(|(_, (e, _))| matches!(e.page, PageRef::Generated { block, .. } if block == id))
+            .map(|(i, (e, _))| (i, *e))
             .collect();
+        let printed = shown
+            .iter()
+            .filter(|(e, printed)| {
+                *printed && matches!(e.page, PageRef::Generated { block, .. } if block == id)
+            })
+            .count();
         let host = block.embedded.as_ref().and_then(|e| {
-            order
-                .entries
+            shown
                 .iter()
                 .enumerate()
-                .find(|(_, e2)| e2.page == PageRef::Drawn(e.page))
+                .find(|(_, (e2, _))| e2.page == PageRef::Drawn(e.page))
+                .map(|(i, (e2, _))| (i, *e2))
         });
         let first = generated.first().copied().or(host);
         let section = first.map_or(block.section, |(_, e)| e.section);
@@ -74,7 +83,7 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             kind,
             plain(first.map(|(_, e)| e.folio.clone()).unwrap_or_default()),
             plain(number.map(|n| n.to_string()).unwrap_or_default()),
-            plain(generated.len().to_string()),
+            plain(printed.to_string()),
         ];
         let open = generated.first().map(|(_, e)| crate::output::page_uuid(e.page));
         rows.push((
@@ -83,11 +92,12 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             id.as_uuid(),
             open,
             section,
+            !generated.is_empty() && printed == 0,
         ));
     }
     rows.sort_by_key(|r| r.0);
     let mut sections: BTreeMap<Option<u16>, u32> = BTreeMap::new();
-    for ((number, _, _), cells, id, open, section) in rows {
+    for ((number, _, _), cells, id, open, section, no_rows) in rows {
         let snode = match sections.get(&number) {
             Some(n) => *n,
             None => {
@@ -113,7 +123,11 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             NavRole::ReportBlock,
             &format!("report_block:{id}"),
             cells[0].clone(),
-            Vec::new(),
+            if no_rows {
+                vec!["no rows yet".to_owned()]
+            } else {
+                Vec::new()
+            },
             vec![id],
             Vec::new(),
             Some(cells),
