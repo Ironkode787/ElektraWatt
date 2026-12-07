@@ -267,10 +267,7 @@ fn pins(e: &Engine, f: Id<Function>) -> Vec<String> {
 type Seen = (Id<FnDef>, FnRole, Option<u16>, Option<u16>, Vec<String>);
 
 /// The functions of `d`, each as what it is without its ID ([`Seen`]).
-fn functions_of(
-    e: &Engine,
-    d: Id<Device>,
-) -> Vec<Seen> {
+fn functions_of(e: &Engine, d: Id<Device>) -> Vec<Seen> {
     let mut out: Vec<_> = rows::<Function>(e)
         .into_iter()
         .filter(|f| f.device == Some(d))

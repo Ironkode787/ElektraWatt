@@ -1357,10 +1357,8 @@ impl ShellModel {
         // links; the line under What it is says so and leads back.
         if needs_fork {
             d["function_ref"] = Value::Null;
-            if let Some(function) = d["function"].as_object_mut() {
-                if let Some(meta) = function.get_mut("meta").and_then(Value::as_object_mut) {
-                    meta.remove("key");
-                }
+            if let Some(meta) = d["function"].get_mut("meta").and_then(Value::as_object_mut) {
+                meta.remove("key");
             }
         }
         if d["function_ref"].is_null() {

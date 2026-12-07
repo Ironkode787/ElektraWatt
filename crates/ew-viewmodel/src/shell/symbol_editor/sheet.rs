@@ -1113,10 +1113,8 @@ impl SymbolEditor {
                 // internal links (doc 07 §5.6); the line under What it is says so and leads back.
                 if s != current_des && !own_function {
                     doc["function_ref"] = Value::Null;
-                    if let Some(function) = doc["function"].as_object_mut() {
-                        if let Some(meta) = function.get_mut("meta").and_then(Value::as_object_mut) {
-                            meta.remove("key");
-                        }
+                    if let Some(meta) = doc["function"].get_mut("meta").and_then(Value::as_object_mut) {
+                        meta.remove("key");
                     }
                 }
                 let Some(pin) = doc["function"]["cps"]
