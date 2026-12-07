@@ -252,8 +252,8 @@ pub fn page_assignment(q: &Q, page: Id<Page>) -> StructureAssignment {
 /// structure panel, the structure overview, the pickers of the window), each with its depth (0 for a root). The trees
 /// in [`PAGE_ASPECTS`] order (`==`, `=`, `++`, `+`, `&`, `#`, `%`), a node of an aspect this reader does not know last;
 /// each tree depth first, siblings by their `order`, then their code in natural order, then their ID. A node whose
-/// parent is missing or of another aspect is a root. A node on a parent cycle (a corrupt snapshot) comes after the
-/// trees, as a root.
+/// parent is missing or of another aspect is a root. The nodes of a parent cycle (a corrupt snapshot, EW-INV-008) come
+/// after the trees: the first of them in the sibling order as a root, the others under it as its descendants.
 pub fn structure_order(q: &Q) -> Vec<(Id<StructureNode>, usize)> {
     let nodes = q.structure_nodes();
     let rank = |aspect: &Open<Aspect>| match aspect {
