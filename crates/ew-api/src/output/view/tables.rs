@@ -34,8 +34,83 @@ impl Query for PageTableOf {
             PageRef::Generated { .. } => {}
         }
         let order = q.get::<PageOrder>(());
-        Arc::new(order.generated(*key).map(|g| table_view(q, g, *key)))
+        Arc::new(order.generated(*key).and_then(|g| {
+            if generated_cover(q, *key).is_some() {
+                return None;
+            }
+            Some(table_view(q, g, *key))
+        }))
     }
+}
+
+/// The compact cover-style `EmbeddedView` for a standalone `profile_tables` page when it fits inside the
+/// frame's list area on a single page; `None` for any other page or when it falls back to paginated rows.
+pub(crate) fn generated_cover(q: &Q, page: PageRef) -> Option<EmbeddedView> {
+    let PageRef::Generated { .. } = page else {
+        return None;
+    };
+    let order = q.get::<PageOrder>(());
+    let g = order.generated(page)?;
+    let block = q.report_blocks().get(g.block)?;
+    if block.embedded.is_some()
+        || !matches!(block.source, ReportSource::Kind(ReportKind::ProfileTables))
+        || !block.added_rows.is_empty()
+        || !block.columns.is_empty()
+    {
+        return None;
+    }
+    let set = q.get::<BlockRows>(g.block);
+    if !set.is_derived() || set.data_rows() == 0 {
+        return None;
+    }
+    let cover = cover_tables(q, block, true);
+    let has_colours = !cover.colours.title.is_empty() || !cover.colours.rows.is_empty();
+    let has_sizes = !cover.control.title.is_empty()
+        || !cover.control.rows.is_empty()
+        || !cover.mains.title.is_empty()
+        || !cover.mains.rows.is_empty();
+    let units = ew_scene::embedded::cover_row_units(
+        has_colours,
+        !cover.colours.header.is_empty(),
+        cover.colours.rows.len(),
+        cover.colours.caption.is_some(),
+        has_sizes,
+        cover.control.rows.len().max(cover.mains.rows.len()),
+        cover.note.is_some(),
+    );
+    let (sheet, area) = frame_sheet_and_area(q, page, !block.caption.is_empty(), !block.legend.is_empty());
+    let height = Nm(area.row_top(area.rows).0 - area.top.0);
+    if !ew_scene::embedded::cover_fits_height(units, height) {
+        return None;
+    }
+    let rect = ew_units::Rect::from_points(
+        sheet.unapply(ew_units::Pt2::new(area.left, area.top)),
+        sheet.unapply(ew_units::Pt2::new(area.right, area.row_top(area.rows))),
+    );
+    Some(EmbeddedView {
+        rect,
+        content: EmbeddedContent::Cover(Box::new(cover)),
+    })
+}
+
+fn frame_sheet_and_area(
+    q: &Q,
+    page: PageRef,
+    caption: bool,
+    legend: bool,
+) -> (ew_scene::forms::SheetMap, ew_schema::ListArea) {
+    let frame = q.get::<PageFrameOf>(page);
+    let sheet = frame
+        .as_ref()
+        .as_ref()
+        .map_or(ew_scene::forms::SheetMap::IDENTITY, |f| {
+            ew_scene::forms::SheetMap::of(&f.form)
+        });
+    let area = frame.as_ref().as_ref().map_or_else(
+        || ew_schema::ListArea::house(caption, legend),
+        |f| f.form.list_area(f.title_block.as_deref(), caption, legend),
+    );
+    (sheet, area)
 }
 
 /// `page_embedded(page)`: the embedded blocks of a drawn page, each drawn by the scene into its rectangle (see the
@@ -57,7 +132,7 @@ impl Query for PageEmbeddedOf {
             .filter_map(|(_, b)| {
                 let embed = b.embedded.as_ref().filter(|e| e.page == page)?;
                 let content = if matches!(b.source, ReportSource::Kind(ReportKind::ProfileTables)) {
-                    EmbeddedContent::Cover(Box::new(cover_tables(q, b)))
+                    EmbeddedContent::Cover(Box::new(cover_tables(q, b, false)))
                 } else {
                     EmbeddedContent::Table(boxed_table(q, b, page))
                 };
@@ -72,7 +147,7 @@ impl Query for PageEmbeddedOf {
 }
 
 /// The three tables of a `profile_tables` block as printed texts.
-fn cover_tables(q: &Q, block: &ReportBlock) -> CoverTables {
+fn cover_tables(q: &Q, block: &ReportBlock, show_note: bool) -> CoverTables {
     let set = q.get::<BlockRows>(block.id);
     let opts = RenderOptions {
         lang: ew_derive::print_language(q),
@@ -90,7 +165,10 @@ fn cover_tables(q: &Q, block: &ReportBlock) -> CoverTables {
             .unwrap_or_default()
     };
     let colour_keys = ["voltage_class", "function", "potential_type", "colour"];
-    let mut cover = CoverTables::default();
+    let mut cover = CoverTables {
+        show_note,
+        ..CoverTables::default()
+    };
     cover.colours.header = colour_keys.map(label).to_vec();
     for row in &set.rows {
         let text = cell(row, "voltage_class");
@@ -375,20 +453,7 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
             late_cells.push(late_cell);
         }
     }
-    let frame = q.get::<PageFrameOf>(page);
-    let sheet = frame
-        .as_ref()
-        .as_ref()
-        .map_or(ew_scene::forms::SheetMap::IDENTITY, |f| {
-            ew_scene::forms::SheetMap::of(&f.form)
-        });
-    let area = frame.as_ref().as_ref().map_or_else(
-        || ew_schema::ListArea::house(caption.is_some(), legend.is_some()),
-        |f| {
-            f.form
-                .list_area(f.title_block.as_deref(), caption.is_some(), legend.is_some())
-        },
-    );
+    let (sheet, area) = frame_sheet_and_area(q, page, caption.is_some(), legend.is_some());
     let (mut rows, edges) = measure.table.page(&leads, start..end, &links, &area, sheet);
     // Each printed line is one row of the broken table and its continuations after it.
     let mut late_cells = late_cells.into_iter();

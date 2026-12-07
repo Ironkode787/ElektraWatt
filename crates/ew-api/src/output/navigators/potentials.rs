@@ -335,13 +335,15 @@ mod tests {
                     .to_string()
             })
             .collect();
+        let g1_l3 = ew_derive::cp_text(&q, CpRef::new(Id::from_uuid(Uuid::from_u128(41)), 0));
+        let q1_2 = ew_derive::cp_text(&q, CpRef::new(Id::from_uuid(Uuid::from_u128(40)), 1));
         assert_ne!(metas[0], metas[1], "meta must distinguish the two L3 potentials");
         assert!(
-            metas.iter().any(|m| m.contains("-101G1:L3") && m.contains("101")),
+            metas.iter().any(|m| m.contains(&g1_l3) && m.contains("101")),
             "upstream L3 meta: {metas:?}"
         );
         assert!(
-            metas.iter().any(|m| m.contains("-101Q1:2") && m.contains("101")),
+            metas.iter().any(|m| m.contains(&q1_2) && m.contains("101")),
             "downstream L3 meta: {metas:?}"
         );
         let v24 = b

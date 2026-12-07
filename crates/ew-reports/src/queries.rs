@@ -182,7 +182,16 @@ fn paginate_block(
     rows: &RowSet,
     layouts: &Layouts,
 ) -> Vec<GeneratedPage> {
-    let slices = if rows.is_derived() && rows.data_rows() > 0 {
+    let slices = if profile_tables_fit_one_page(q, block, rows, layouts) {
+        vec![Slice {
+            rows: 0..u32::try_from(rows.rows.len()).unwrap_or(u32::MAX),
+            group: None,
+            folio: 0,
+            sub: 0,
+            note: None,
+            printed: true,
+        }]
+    } else if rows.is_derived() && rows.data_rows() > 0 {
         let measure = q.get::<crate::lines::ListMeasureQ>(block.id);
         slice(rows, &spec, layouts, &|sub, range| {
             measure.page_lines(rows, sub, range)
@@ -204,6 +213,66 @@ fn paginate_block(
         spec.first_sub = legend_first_sub(spec.first_folio, &folio_label(layout), &held, count);
     }
     number(&slices, rows, &spec, layouts)
+}
+
+/// Whether a page-oriented `profile_tables` block fits cleanly on one page as a compact cover-style layout.
+fn profile_tables_fit_one_page(q: &Q, block: &ReportBlock, rows: &RowSet, layouts: &Layouts) -> bool {
+    if block.embedded.is_some()
+        || !matches!(block.source, ReportSource::Kind(ReportKind::ProfileTables))
+        || !block.added_rows.is_empty()
+        || !block.columns.is_empty()
+        || !rows.is_derived()
+        || rows.data_rows() == 0
+    {
+        return false;
+    }
+    let table_col = rows.column("table");
+    let mut colour_rows = 0usize;
+    let mut control_rows = 0usize;
+    let mut mains_rows = 0usize;
+    let mut has_colour_header = false;
+    let mut has_colour_caption = false;
+    let mut has_size_header = false;
+    let mut has_note = false;
+    for r in &rows.rows {
+        let table = match table_col.and_then(|c| r.cells.get(c)) {
+            Some(Cell::Ident(s)) => s.as_str(),
+            _ => "",
+        };
+        match (table, r.kind) {
+            ("colours", crate::rowset::RowKind::GroupHeader) => has_colour_header = true,
+            ("colours", crate::rowset::RowKind::GroupFooter) => has_colour_caption = true,
+            ("colours", crate::rowset::RowKind::Data) => colour_rows += 1,
+            ("control", crate::rowset::RowKind::GroupHeader)
+            | ("mains", crate::rowset::RowKind::GroupHeader) => has_size_header = true,
+            ("control", crate::rowset::RowKind::Data) => control_rows += 1,
+            ("mains", crate::rowset::RowKind::Data) => mains_rows += 1,
+            ("note", crate::rowset::RowKind::GroupFooter) => has_note = true,
+            _ => {}
+        }
+    }
+    let has_colours = has_colour_header || colour_rows > 0;
+    let size_rows = control_rows.max(mains_rows);
+    let has_sizes = has_size_header || size_rows > 0;
+    let units = ew_scene::embedded::cover_row_units(
+        has_colours,
+        has_colours,
+        colour_rows,
+        has_colour_caption,
+        has_sizes,
+        size_rows,
+        has_note,
+    );
+    let (caption, legend) = (!block.caption.is_empty(), !block.legend.is_empty());
+    let area = q.forms().get(layouts.first().form).map_or_else(
+        || ew_schema::ListArea::house(caption, legend),
+        |f| {
+            let tb = f.item.title_block.and_then(|t| q.forms().get(t));
+            f.item.list_area(tb.as_ref().map(|t| &t.item), caption, legend)
+        },
+    );
+    let height = ew_units::Nm(area.row_top(area.rows).0 - area.top.0);
+    ew_scene::embedded::cover_fits_height(units, height)
 }
 
 /// The page-title format with `{strip}`, `{device}` and `{layout}` resolved: the short tag of the first device of the

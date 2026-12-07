@@ -6,70 +6,71 @@
   "codes": [],
   "key": "ew.en60204-1-machine",
   "name": {
-    "en": "EN 60204-1 machine"
+    "en": "EN 60204-1 machine",
+    "nl": "EN 60204-1 machine"
   },
   "rows": [
     {
       "colour": ["BK"],
-      "colour_name": {"en": "Black"},
-      "function": {"en": "Line"},
-      "group": {"en": "AC power"},
+      "colour_name": {"en": "Black", "nl": "Zwart"},
+      "function": {"en": "Line", "nl": "Lijn"},
+      "group": {"en": "AC power", "nl": "AC-voeding"},
       "potential_type": {"en": "L, L1, L2, L3"},
       "select": {"ac_dc": "ac", "ptype": ["l", "l1", "l2", "l3"]}
     },
     {
       "colour": ["BU"],
-      "colour_name": {"en": "Light Blue"},
-      "function": {"en": "Neutral"},
-      "group": {"en": "AC power"},
+      "colour_name": {"en": "Light Blue", "nl": "Lichtblauw"},
+      "function": {"en": "Neutral", "nl": "Neutraal"},
+      "group": {"en": "AC power", "nl": "AC-voeding"},
       "potential_type": {"en": "N"},
       "select": {"ptype": ["n"]}
     },
     {
       "colour": ["GN", "YE"],
-      "colour_name": {"en": "Green / Yellow"},
-      "function": {"en": "Protective earth"},
-      "group": {"en": "Earth"},
+      "colour_name": {"en": "Green / Yellow", "nl": "Groen / Geel"},
+      "function": {"en": "Protective earth", "nl": "Beschermingsaarde"},
+      "group": {"en": "Earth", "nl": "Aarde"},
       "potential_type": {"en": "PE"},
       "select": {"ptype": ["pe"]}
     },
     {
       "colour": ["RD"],
-      "colour_name": {"en": "Red"},
-      "function": {"en": "Control"},
-      "group": {"en": "AC control"},
+      "colour_name": {"en": "Red", "nl": "Rood"},
+      "function": {"en": "Control", "nl": "Stuurstroom"},
+      "group": {"en": "AC control", "nl": "AC-stuurstroom"},
       "potential_type": {"en": "signal, AC"},
       "select": {"ac_dc": "ac", "ptype": ["signal"]}
     },
     {
       "colour": ["BU"],
-      "colour_name": {"en": "Blue"},
-      "function": {"en": "Positive"},
-      "group": {"en": "DC control"},
+      "colour_name": {"en": "Blue", "nl": "Blauw"},
+      "function": {"en": "Positive", "nl": "Positief"},
+      "group": {"en": "DC control", "nl": "DC-stuurstroom"},
       "potential_type": {"en": "L+"},
       "select": {"ac_dc": "dc", "ptype": ["l_plus"]}
     },
     {
       "colour": ["BU"],
-      "colour_name": {"en": "Blue"},
-      "function": {"en": "0 V"},
-      "group": {"en": "DC control"},
+      "colour_name": {"en": "Blue", "nl": "Blauw"},
+      "function": {"en": "0 V", "nl": "0 V"},
+      "group": {"en": "DC control", "nl": "DC-stuurstroom"},
       "potential_type": {"en": "M"},
       "select": {"ac_dc": "dc", "ptype": ["m"]}
     },
     {
       "colour": ["BU"],
-      "colour_name": {"en": "Blue"},
-      "function": {"en": "Negative"},
-      "group": {"en": "DC control"},
+      "colour_name": {"en": "Blue", "nl": "Blauw"},
+      "function": {"en": "Negative", "nl": "Negatief"},
+      "group": {"en": "DC control", "nl": "DC-stuurstroom"},
       "potential_type": {"en": "L-"},
       "select": {"ac_dc": "dc", "ptype": ["l_minus"]}
     },
     {
       "colour": ["BU"],
-      "colour_name": {"en": "Blue"},
-      "function": {"en": "Signal"},
-      "group": {"en": "DC control"},
+      "colour_name": {"en": "Blue", "nl": "Blauw"},
+      "function": {"en": "Signal", "nl": "Signaal"},
+      "group": {"en": "DC control", "nl": "DC-stuurstroom"},
       "potential_type": {"en": "signal, DC"},
       "select": {"ac_dc": "dc", "ptype": ["signal"]}
     }

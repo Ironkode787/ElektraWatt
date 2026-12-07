@@ -358,7 +358,12 @@ fn view_of(q: &Q, page: PageRef, parts: ViewParts) -> Option<PageView> {
     if parts.tables {
         match drawn {
             Some(p) => v.embedded = (*q.get::<PageEmbeddedOf>(p)).clone(),
-            None => v.table = (*q.get::<PageTableOf>(page)).clone(),
+            None => {
+                v.table = (*q.get::<PageTableOf>(page)).clone();
+                if let Some(cover) = super::view::generated_cover(q, page) {
+                    v.embedded = vec![cover];
+                }
+            }
         }
     }
     let Some(p) = drawn else {

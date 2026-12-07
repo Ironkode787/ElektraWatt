@@ -914,8 +914,15 @@ fn export_list_writes_the_list_on_show() {
     let xlsx = out.join("wires.xlsx");
     assert_eq!(
         refused(&mut shell, "lists.export", json!({"path": text(&xlsx)})),
-        "reason-no-list"
+        "reason-no-list-page"
     );
+    let ew_viewmodel::shell::Outcome::Refused { reason } =
+        shell.dispatch("lists.export", &json!({"path": text(&xlsx)}))
+    else {
+        panic!("expected refusal on non-list page");
+    };
+    let rendered = ew_viewmodel::strings::render(&reason);
+    assert!(!rendered.contains('{'), "rendered refusal must not contain placeholders: {rendered}");
     done(&mut shell, "lists.wires", json!({}));
     let menu =
         ew_viewmodel::command_bar::canvas_menu(&shell, ew_viewmodel::command_bar::MenuSpot::Sheet, None);

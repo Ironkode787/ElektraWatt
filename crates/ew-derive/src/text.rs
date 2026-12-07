@@ -111,7 +111,11 @@ type Declared = (ew_schema::IecColour, Option<String>);
 /// one) as written beside the others; `None` when no code of the colour has a word, so that the key does not print the
 /// code twice.
 pub fn colour_words(q: &crate::Q, c: &ColourSpec) -> Option<Text> {
-    let profile = q.project().settings.extra.get("colour_profile");
+    profile_colour_words(q.project().settings.extra.get("colour_profile"), c, "-")
+}
+
+/// [`colour_words`] against `profile` using `sep` between codes (`"-"` or `" / "`).
+pub fn profile_colour_words(profile: Option<&serde_json::Value>, c: &ColourSpec, sep: &str) -> Option<Text> {
     let declared = |code: &str| -> Option<Declared> {
         let profile = profile?;
         let (_, base) = crate::company_codes(profile)
@@ -135,11 +139,16 @@ pub fn colour_words(q: &crate::Q, c: &ColourSpec) -> Option<Text> {
         ColourCode::Company(k) => declared(k.as_str()).is_some(),
         ColourCode::Foreign(_) | ColourCode::Unknown(_) => false,
     });
-    worded.then(|| colour_words_by(c, &declared))
+    worded.then(|| colour_words_sep(c, &declared, sep))
 }
 
-/// [`colour_words`] with the company codes `declared` gives (its base and shade).
+/// [`colour_words`] with the company codes `declared` gives (its base and shade), joined by `"-"`.
 fn colour_words_by(c: &ColourSpec, declared: &dyn Fn(&str) -> Option<Declared>) -> Text {
+    colour_words_sep(c, declared, "-")
+}
+
+/// [`colour_words`] with the company codes `declared` gives (its base and shade), joined by `sep`.
+fn colour_words_sep(c: &ColourSpec, declared: &dyn Fn(&str) -> Option<Declared>, sep: &str) -> Text {
     let word = |code: &ColourCode| -> TextArg {
         match code {
             ColourCode::Iec(c) => iec_colour_word(*c).into(),
@@ -156,11 +165,11 @@ fn colour_words_by(c: &ColourSpec, declared: &dyn Fn(&str) -> Option<Declared>) 
             ColourCode::Foreign(_) | ColourCode::Unknown(_) => colour_code_text(code).into(),
         }
     };
-    let dash = || Text::bare(TextArg::Plain("-".to_owned()));
+    let sep_text = || Text::bare(TextArg::Plain(sep.to_owned()));
     Text::bare(ew_l10n::List::new(
         c.codes().iter().map(word).collect(),
-        dash(),
-        dash(),
+        sep_text(),
+        sep_text(),
     ))
 }
 

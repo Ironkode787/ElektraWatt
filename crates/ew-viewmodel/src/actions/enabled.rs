@@ -85,7 +85,7 @@ pub(super) fn list_shown(m: &ShellModel) -> Result<(), Text> {
     if m.shows_list() {
         Ok(())
     } else {
-        Err(key!("reason-no-list").into())
+        Err(key!("reason-no-list-page").into())
     }
 }
 

@@ -6,86 +6,87 @@
   "codes": [],
   "key": "ew.iec60445-installation",
   "name": {
-    "en": "IEC 60445 installation"
+    "en": "IEC 60445 installation",
+    "nl": "IEC 60445 installatie"
   },
   "rows": [
     {
       "colour": ["BN"],
-      "colour_name": {"en": "Brown"},
-      "function": {"en": "Phase 1"},
-      "group": {"en": "AC"},
+      "colour_name": {"en": "Brown", "nl": "Bruin"},
+      "function": {"en": "Phase 1", "nl": "Fase 1"},
+      "group": {"en": "AC", "nl": "AC"},
       "potential_type": {"en": "L1"},
       "select": {"ac_dc": "ac", "ptype": ["l1"]}
     },
     {
       "colour": ["BK"],
-      "colour_name": {"en": "Black"},
-      "function": {"en": "Phase 2"},
-      "group": {"en": "AC"},
+      "colour_name": {"en": "Black", "nl": "Zwart"},
+      "function": {"en": "Phase 2", "nl": "Fase 2"},
+      "group": {"en": "AC", "nl": "AC"},
       "potential_type": {"en": "L2"},
       "select": {"ac_dc": "ac", "ptype": ["l2"]}
     },
     {
       "colour": ["GY"],
-      "colour_name": {"en": "Grey"},
-      "function": {"en": "Phase 3"},
-      "group": {"en": "AC"},
+      "colour_name": {"en": "Grey", "nl": "Grijs"},
+      "function": {"en": "Phase 3", "nl": "Fase 3"},
+      "group": {"en": "AC", "nl": "AC"},
       "potential_type": {"en": "L3"},
       "select": {"ac_dc": "ac", "ptype": ["l3"]}
     },
     {
       "colour": ["BN"],
-      "colour_name": {"en": "Brown"},
-      "function": {"en": "Line"},
-      "group": {"en": "AC"},
+      "colour_name": {"en": "Brown", "nl": "Bruin"},
+      "function": {"en": "Line", "nl": "Lijn"},
+      "group": {"en": "AC", "nl": "AC"},
       "potential_type": {"en": "L, signal AC"},
       "select": {"ac_dc": "ac", "ptype": ["l", "signal"]}
     },
     {
       "colour": ["BU"],
-      "colour_name": {"en": "Blue"},
-      "function": {"en": "Neutral"},
-      "group": {"en": "AC"},
+      "colour_name": {"en": "Blue", "nl": "Blauw"},
+      "function": {"en": "Neutral", "nl": "Neutraal"},
+      "group": {"en": "AC", "nl": "AC"},
       "potential_type": {"en": "N"},
       "select": {"ptype": ["n"]}
     },
     {
       "colour": ["GN", "YE"],
-      "colour_name": {"en": "Green / Yellow"},
-      "function": {"en": "Protective earth"},
-      "group": {"en": "Earth"},
+      "colour_name": {"en": "Green / Yellow", "nl": "Groen / Geel"},
+      "function": {"en": "Protective earth", "nl": "Beschermingsaarde"},
+      "group": {"en": "Earth", "nl": "Aarde"},
       "potential_type": {"en": "PE"},
       "select": {"ptype": ["pe"]}
     },
     {
       "colour": ["GN", "YE"],
-      "colour_name": {"en": "Green / Yellow, blue marking"},
-      "function": {"en": "PEN"},
-      "group": {"en": "Earth"},
+      "colour_name": {"en": "Green / Yellow, blue marking", "nl": "Groen / Geel, blauwe markering"},
+      "function": {"en": "PEN", "nl": "PEN"},
+      "group": {"en": "Earth", "nl": "Aarde"},
       "potential_type": {"en": "PEN"},
       "select": {"ptype": ["pen"]}
     },
     {
       "colour": ["PK"],
-      "colour_name": {"en": "Pink"},
-      "function": {"en": "Functional earth"},
-      "group": {"en": "Earth"},
+      "colour_name": {"en": "Pink", "nl": "Roze"},
+      "function": {"en": "Functional earth", "nl": "Functionele aarde"},
+      "group": {"en": "Earth", "nl": "Aarde"},
       "potential_type": {"en": "FE"},
       "select": {"ptype": ["fe"]}
     },
     {
       "colour": ["RD"],
-      "colour_name": {"en": "Red"},
-      "function": {"en": "Positive"},
-      "group": {"en": "DC"},
+      "colour_name": {"en": "Red", "nl": "Rood"},
+      "function": {"en": "Positive", "nl": "Positief"},
+      "group": {"en": "DC", "nl": "DC"},
       "potential_type": {"en": "L+, signal DC"},
       "select": {"ac_dc": "dc", "ptype": ["l_plus", "signal"]}
     },
     {
       "colour": ["WH"],
-      "colour_name": {"en": "White"},
-      "function": {"en": "Negative, 0 V"},
-      "group": {"en": "DC"},
+      "colour_name": {"en": "White", "nl": "Wit"},
+      "function": {"en": "Negative, 0 V", "nl": "Negatief, 0 V"},
+      "group": {"en": "DC", "nl": "DC"},
       "potential_type": {"en": "L-, M"},
       "select": {"ac_dc": "dc", "ptype": ["l_minus", "m"]}
     }
