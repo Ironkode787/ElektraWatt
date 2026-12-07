@@ -410,8 +410,24 @@ page-copy-texts-left = Teksten die blijven zoals ze zijn, omdat gekopieerde appa
 page-copy-titles = Paginatitels die wijzigen: { $p0 }
 page-copy-bus = Busapparaten waarvan de kopieën een eigen buslijn en adres nodig hebben: { $p0 }
 page-copy-title-renamed = { $p0 } → { $p1 }
-page-copy-kept = De kopieën houden { $p0 }; sectie { $p1 } geeft { $p2 }. Kies { $p0 } als te vervangen functie of locatie om ze in een ander knooppunt te zetten.
-page-copy-kept-no-node = De kopieën houden { $p0 }; sectie { $p1 } geeft er geen. Kies { $p0 } als te vervangen functie of locatie om ze in een ander knooppunt te zetten.
+# The word of a structure aspect in a sentence of the copy's card ("as the location to replace").
+page-copy-aspect = { $p0 ->
+        [function] functie
+        [location] locatie
+        [functional_assignment] functietoewijzing
+        [installation_site] installatieplaats
+        [document_kind] documentsoort
+        [type] type
+       *[other] knooppunt
+    }
+page-copy-kept = { $p0 ->
+        [one] De kopie houdt { $p1 }; sectie { $p2 } geeft { $p3 }. Kies { $p1 } als te vervangen { $p4 } om die in een ander knooppunt te zetten.
+       *[other] De kopieën houden { $p1 }; sectie { $p2 } geeft { $p3 }. Kies { $p1 } als te vervangen { $p4 } om ze in een ander knooppunt te zetten.
+    }
+page-copy-kept-no-node = { $p0 ->
+        [one] De kopie houdt { $p1 }; sectie { $p2 } geeft er geen. Kies { $p1 } als te vervangen { $p3 } om die in een ander knooppunt te zetten.
+       *[other] De kopieën houden { $p1 }; sectie { $p2 } geeft er geen. Kies { $p1 } als te vervangen { $p3 } om ze in een ander knooppunt te zetten.
+    }
 page-copy-refused = Pagina's kopiëren: { $p0 }
 tool-macro = Macro
 hint-macro = Klik of { $p0 } om de macro in te voegen; { $p1 } stopt

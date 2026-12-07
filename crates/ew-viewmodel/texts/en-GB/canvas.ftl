@@ -443,8 +443,24 @@ page-copy-texts-left = Texts left as they are, because copied devices shared the
 page-copy-titles = Page titles that change: { $p0 }
 page-copy-bus = Bus devices whose copies need a bus line and an address of their own: { $p0 }
 page-copy-title-renamed = { $p0 } → { $p1 }
-page-copy-kept = The copies keep { $p0 }; section { $p1 } gives { $p2 }. To put them in another node, choose { $p0 } as the function or location to replace.
-page-copy-kept-no-node = The copies keep { $p0 }; section { $p1 } gives none. To put them in another node, choose { $p0 } as the function or location to replace.
+# The word of a structure aspect in a sentence of the copy's card ("as the location to replace").
+page-copy-aspect = { $p0 ->
+        [function] function
+        [location] location
+        [functional_assignment] functional assignment
+        [installation_site] installation site
+        [document_kind] document kind
+        [type] type
+       *[other] node
+    }
+page-copy-kept = { $p0 ->
+        [one] The copy keeps { $p1 }; section { $p2 } gives { $p3 }. To put it in another node, choose { $p1 } as the { $p4 } to replace.
+       *[other] The copies keep { $p1 }; section { $p2 } gives { $p3 }. To put them in another node, choose { $p1 } as the { $p4 } to replace.
+    }
+page-copy-kept-no-node = { $p0 ->
+        [one] The copy keeps { $p1 }; section { $p2 } gives none. To put it in another node, choose { $p1 } as the { $p3 } to replace.
+       *[other] The copies keep { $p1 }; section { $p2 } gives none. To put them in another node, choose { $p1 } as the { $p3 } to replace.
+    }
 page-copy-refused = Copy pages: { $p0 }
 tool-macro = Macro
 hint-macro = Click or { $p0 } to insert the macro; { $p1 } ends

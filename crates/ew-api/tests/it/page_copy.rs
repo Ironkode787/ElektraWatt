@@ -506,12 +506,33 @@ fn copies_in_a_section_that_gives_the_same_nodes_hold_no_slot() {
 fn copies_in_a_section_that_gives_other_nodes_keep_their_own_and_the_card_says_so() {
     let mut p = common::structure_project(4513, None);
     let want = originals(&p);
+    let kept = |node: &str, aspect, given: Option<&str>, copies| ew_api::KeptNode {
+        node: node.to_owned(),
+        aspect,
+        section: "42".to_owned(),
+        given: given.map(str::to_owned),
+        copies,
+    };
+    // One page: one copy keeps each node.
+    let one = PageCopySpec {
+        pages: vec![p.pages[0]],
+        folios: CopyFolios::Offset(100),
+        structure: Vec::new(),
+        rename: Vec::new(),
+    };
+    assert_eq!(
+        p.s.copy_pages(&one).expect("the copy composes").kept,
+        [
+            kept("=PUMP1", ew_api::Aspect::Function, None, 1),
+            kept("+CAB1", ew_api::Aspect::Location, Some("+CAB2"), 1),
+        ]
+    );
     let (plan, copies) = copy_structure(&mut p, CopyFolios::Offset(100), Vec::new());
     assert_eq!(
         plan.kept,
         [
-            ("=PUMP1".to_owned(), "42".to_owned(), None),
-            ("+CAB1".to_owned(), "42".to_owned(), Some("+CAB2".to_owned())),
+            kept("=PUMP1", ew_api::Aspect::Function, None, 2),
+            kept("+CAB1", ew_api::Aspect::Location, Some("+CAB2"), 2),
         ]
     );
     let node = |d: &str| ew_schema::Slot::Node(Id::from_uuid(p.nodes[d]));

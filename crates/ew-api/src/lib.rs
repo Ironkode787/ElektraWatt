@@ -175,7 +175,7 @@ pub use library_ops::{
     ApiError, AssignMode, CopyState, CpMap, UpdatePlan, VersionConflict, unreadable_profiles,
 };
 pub use macros::{InsertAt, MacroConflict, MacroError, MacroScope, MacroSpec, MacroValues, SavedMacro};
-pub use page_copy::{CopyFolios, PageCopyPlan, PageCopySpec};
+pub use page_copy::{CopyFolios, KeptNode, PageCopyPlan, PageCopySpec};
 pub use part_cable::{CABLE_MARKINGS, CABLE_MEMBERS, CableRows};
 pub use part_editor::{
     BusRow, MAX_PORTS, OwnSymbolGap, PartDraftError, PartSheet, PinChange, RedrawnBox, RedrawnSymbol,

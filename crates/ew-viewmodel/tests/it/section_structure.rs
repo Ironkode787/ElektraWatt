@@ -326,8 +326,28 @@ fn the_copy_card_says_where_the_copies_keep_their_nodes() {
     );
     let words = s.preview_pane().notice_words().join("\n");
     assert!(
-        words.contains("The copies keep =PUMP1; section 9 gives none.")
-            && words.contains("The copies keep +CAB1; section 9 gives +CAB2."),
+        words.contains(
+            "The copies keep =PUMP1; section 9 gives none. To put them in another node, choose =PUMP1 as the \
+             function to replace."
+        ) && words.contains(
+            "The copies keep +CAB1; section 9 gives +CAB2. To put them in another node, choose +CAB1 as the \
+             location to replace."
+        ),
+        "{words}"
+    );
+    done(&mut s, "preview.cancel", json!({}));
+    // One page: the copy.
+    done(
+        &mut s,
+        "pages.copy",
+        json!({"pages": ["701"], "offset": 200}),
+    );
+    let words = s.preview_pane().notice_words().join("\n");
+    assert!(
+        words.contains(
+            "The copy keeps +CAB1; section 9 gives +CAB2. To put it in another node, choose +CAB1 as the location \
+             to replace."
+        ),
         "{words}"
     );
     s.shutdown();

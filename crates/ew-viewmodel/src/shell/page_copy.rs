@@ -224,11 +224,20 @@ impl ShellModel {
             Err(e) => return copy_refused(super::tools::command_failed(&e, &Value::Null)),
         };
         let mut rows = Vec::new();
-        // Where the copies keep a function or location their new section does not give.
-        for (node, section, given) in &plan.kept {
-            rows.push(match given {
-                Some(given) => strings::format(key!("page-copy-kept"), &[node, section, given]),
-                None => strings::format(key!("page-copy-kept-no-node"), &[node, section]),
+        // Where copies keep a node their new section does not give, the node named by its aspect's own word.
+        for k in &plan.kept {
+            let aspect = strings::format(key!("page-copy-aspect"), &[k.aspect.as_str()]);
+            rows.push(match &k.given {
+                Some(given) => strings::format_counted(
+                    crate::count_key!("page-copy-kept"),
+                    k.copies,
+                    &[&k.node, &k.section, given, &aspect],
+                ),
+                None => strings::format_counted(
+                    crate::count_key!("page-copy-kept-no-node"),
+                    k.copies,
+                    &[&k.node, &k.section, &aspect],
+                ),
             });
         }
         if !plan.drawn_elsewhere.is_empty() {

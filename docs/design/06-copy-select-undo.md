@@ -90,7 +90,7 @@ pasted by `edit.paste`'s engine with the pages' positions kept: no second machin
   |---|---|
   | The same section (After) | No slot; they follow the section, as their originals do |
   | Another section that gives the same node | No slot |
-  | Another section that gives another node, or none | Their own node; no tag changes. The card says so for a node the pages took from their section: "The copies keep +CAB1; section 9 gives +CAB2 …", one row per node and section. A node a page holds itself its copy keeps as the page does, with no row |
+  | Another section that gives another node, or none | Their own node; no tag changes. The card says so for a node the pages took from their section, one row per node and section, the node named by its aspect's word: "The copies keep +CAB1; section 9 gives +CAB2. To put them in another node, choose +CAB1 as the location to replace." ("The copy keeps" for one). A node a page holds itself its copy keeps as the page does, with no row |
   | A section the copy makes | No slot: the made section takes the source section's structure with the swaps applied, as it takes its title |
   | No section | Their own node |
   | Another project, through a page macro | The node by its path, found by path or alias; where the target has none the slot is empty, the paste's notice names it (`+FIELD`), and the page follows its section there. A paste creates no nodes |

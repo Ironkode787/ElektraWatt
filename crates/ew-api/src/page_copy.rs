@@ -68,10 +68,24 @@ pub struct PageCopyPlan {
     /// The bus devices of the copy (a valve terminal's bus node, a PLC station), by their tags in natural order: their
     /// copies join no bus and take no address of their own until a person gives them one.
     pub bus_devices: Vec<String>,
-    /// Where the copies keep a function or location their new section does not give: the node they keep (`=PUMP1`),
-    /// the section's number, and the node it gives in that aspect (`None`: it gives none). The copies' tags stay as
-    /// their originals'; the swap is the way to put them in another node.
-    pub kept: Vec<(String, String, Option<String>)>,
+    /// Where copies keep a node their section gave their originals and their new section does not give; their tags
+    /// stay as their originals', and the swap is the way to put them in another node.
+    pub kept: Vec<KeptNode>,
+}
+
+/// A node copies keep in a section that does not give it ([`PageCopyPlan::kept`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct KeptNode {
+    /// The node the copies keep, by its designation (`=PUMP1`).
+    pub node: String,
+    /// Its aspect.
+    pub aspect: ew_rds::Aspect,
+    /// The number of the section the copies go to.
+    pub section: String,
+    /// The node that section gives in the aspect (`+CAB2`); `None` where it gives none.
+    pub given: Option<String>,
+    /// How many copies keep the node there.
+    pub copies: usize,
 }
 
 /// The refusal of `page.copy` at `at`.
@@ -284,15 +298,11 @@ impl Session {
 }
 
 /// The rows of `PageCopyPlan::kept`: per copied page and aspect, a node the page's section gives it (after the swaps
-/// `structure`) that the section the copy goes to does not give. A node a page stores itself its copy keeps as the page
-/// does (in its own section too): no row. A section made for the copies takes the source section's structure with the
-/// swaps, and a copy outside every section keeps what it holds: neither gives a row.
-fn kept_nodes(
-    q: &Q,
-    pages: &[Id<Page>],
-    folios: CopyFolios,
-    structure: &[NodeSwap],
-) -> Vec<(String, String, Option<String>)> {
+/// `structure`) that the section the copy goes to does not give, with the number of copies that keep it there. A node a
+/// page stores itself its copy keeps as the page does (in its own section too): no row. A section made for the copies
+/// takes the source section's structure with the swaps, and a copy outside every section keeps what it holds: neither
+/// gives a row.
+fn kept_nodes(q: &Q, pages: &[Id<Page>], folios: CopyFolios, structure: &[NodeSwap]) -> Vec<KeptNode> {
     let designation = |n: Id<StructureNode>| q.get::<ew_derive::StructurePath>(n).designation();
     // The copy's node for a node the copy holds: the swap's node of the copy's code beside it (the one the project holds,
     // else the one `page.copy` makes, which has no ID yet), else the node itself.
@@ -315,7 +325,7 @@ fn kept_nodes(
         CopyFolios::After(p) => Some(q.pages().get(Id::from_uuid(p)).and_then(|p| p.folio.section)),
         CopyFolios::Offset(_) => None,
     };
-    let mut out: Vec<(String, String, Option<String>)> = Vec::new();
+    let mut out: Vec<KeptNode> = Vec::new();
     for page in pages.iter().filter_map(|p| q.pages().get(*p)) {
         let target = match (folios, after_section) {
             (_, Some(section)) => section,
@@ -348,9 +358,19 @@ fn kept_nodes(
             if copy.is_some() && copy == given {
                 continue;
             }
-            let row = (kept, section.number.to_string(), given.map(designation));
-            if !out.contains(&row) {
-                out.push(row);
+            let (number, given) = (section.number.to_string(), given.map(designation));
+            match out
+                .iter_mut()
+                .find(|k| k.node == kept && k.section == number && k.given == given)
+            {
+                Some(row) => row.copies += 1,
+                None => out.push(KeptNode {
+                    node: kept,
+                    aspect,
+                    section: number,
+                    given,
+                    copies: 1,
+                }),
             }
         }
     }
