@@ -977,14 +977,17 @@ impl Session {
                     if let [one] = targets
                         && let Some((place, device)) = self.supply_source(&[*one])
                     {
-                        let mut places: Vec<String> = q
-                            .structure_nodes()
-                            .iter()
-                            .filter(|(_, n)| n.aspect == ew_schema::Open::Known(ew_rds::Aspect::Location))
-                            .map(|(_, n)| n.code.as_str().to_owned())
-                            .collect();
-                        places.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
-                        places.dedup();
+                        // The locations' codes in the one order of the structure, the Project structure panel's; a
+                        // code two locations share stands once.
+                        let mut places: Vec<String> = Vec::new();
+                        for row in self.structure_nodes(ew_rds::Aspect::Location) {
+                            let Some(node) = q.structure_nodes().get(Id::from_uuid(row.id)) else {
+                                continue;
+                            };
+                            if !places.iter().any(|p| p == node.code.as_str()) {
+                                places.push(node.code.as_str().to_owned());
+                            }
+                        }
                         for (name, text, ty) in [
                             ("supply_place", place, FieldType::Enum { options: places }),
                             ("supply_device", device, FieldType::Text),
