@@ -612,16 +612,15 @@ impl LayoutLive {
     }
 }
 
-/// The FnDef copy a template entry names.
-fn entry_def(t: &ew_schema::TemplateFn) -> ew_ids::Id<ew_schema::FnDef> {
-    ew_ids::v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid())
-}
-
-/// `rep.join_device`'s sources and targets, by the command's own rules.
+/// `rep.join_device`'s sources and targets, by the command's own rules (doc 06 §3.3): a source without a part joins
+/// a slot of its FnDef, else any device but a terminal, a strip or a cable as a new auxiliary function; a source with
+/// a part that joins whole (its main symbol, or contacts only) becomes an added part of any such device, every
+/// function with it. A source with a part whose symbol draws a spare function is left to the command's refusals.
 fn join_infos(q: &Q) -> (Vec<JoinInfo>, Vec<Value>) {
-    use ew_schema::{ContactKind, FnRole};
+    use ew_commands::commands::{JoinClass, JoinWay, takes_no_function};
     let idx = q.idx();
     let terminal_or_strip = |d: &ew_schema::Device| d.aspects.terminal.is_some() || d.aspects.strip.is_some();
+    let fndef = |d: ew_ids::Id<ew_schema::FnDef>| q.fndefs().get(d).map(|c| c.item.clone());
     let mut joins = Vec::new();
     let mut blocked = Vec::new();
     for (rid, r) in q.reps().iter() {
@@ -637,6 +636,28 @@ fn join_infos(q: &Q) -> (Vec<JoinInfo>, Vec<Value>) {
             continue;
         }
         let fns: Vec<_> = idx.functions_of_device(source).collect();
+        let all: Vec<&ew_schema::Function> = fns.iter().filter_map(|g| q.functions().get(*g).map(AsRef::as_ref)).collect();
+        let way = JoinWay::of(sd, func, all, fndef);
+        let linked = q
+            .table::<ew_schema::DeviceLink>()
+            .iter()
+            .any(|(_, l)| l.from == source || l.to == source);
+        if way == JoinWay::Whole {
+            if linked {
+                continue;
+            }
+            let targets = (q.devices().iter())
+                .filter(|(did, d)| *did != source && !takes_no_function(d))
+                .map(|(did, _)| (id_json(did), false))
+                .collect();
+            joins.push(JoinInfo {
+                rep: id_json(rid),
+                device: id_json(source),
+                targets,
+                refused: Vec::new(),
+            });
+            continue;
+        }
         if fns.len() > 1 {
             blocked.push(id_json(rid));
             continue;
@@ -644,23 +665,13 @@ fn join_infos(q: &Q) -> (Vec<JoinInfo>, Vec<Value>) {
         if !sd.parts.is_empty() || idx.reps_of_function(*f).count() != 1 {
             continue;
         }
-        let contact = q.fndefs().get(func.def).is_some_and(|d| {
-            matches!(
-                d.item.contact_kind,
-                ContactKind::No | ContactKind::Nc | ContactKind::Co
-            )
-        });
+        let takes_any = fndef(func.def).is_some_and(|d| matches!(JoinClass::of(&d), JoinClass::Contact | JoinClass::Own));
         let mut targets = Vec::new();
         let mut refused = Vec::new();
         for (did, d) in q.devices().iter() {
             if did == source {
                 continue;
             }
-            let names_def = d.parts.iter().any(|u| {
-                q.parts()
-                    .get(u.part.copy)
-                    .is_some_and(|p| p.item.function_template.iter().any(|t| entry_def(t) == func.def))
-            });
             let slot = idx.functions_of_device(did).any(|s| {
                 q.functions().get(s).is_some_and(|x| {
                     x.def == func.def
@@ -668,15 +679,7 @@ fn join_infos(q: &Q) -> (Vec<JoinInfo>, Vec<Value>) {
                         && idx.reps_of_function(s).next().is_none()
                 })
             });
-            let coil = idx.functions_of_device(did).any(|m| {
-                q.functions().get(m).is_some_and(|m| {
-                    m.role == FnRole::Main
-                        && q.fndefs()
-                            .get(m.def)
-                            .is_some_and(|x| x.item.contact_kind == ContactKind::Coil)
-                })
-            });
-            if slot || (contact && !terminal_or_strip(d) && (coil || names_def)) {
+            if slot || (takes_any && !takes_no_function(d)) {
                 targets.push((id_json(did), slot));
             } else {
                 refused.push(id_json(did));
