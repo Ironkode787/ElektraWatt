@@ -164,7 +164,7 @@ impl ShellModel {
     }
 
     /// Go to source: the row that holds the source of row `key`'s value, with the cursor on it; the sheet
-    /// shows the record or the project first when it does not show the row, and the row's category unfolds.
+    /// shows the record or the project first when it does not show the row, and the row's topic opens.
     pub(in crate::shell) fn props_go_to_source(&mut self, key: &str) -> Outcome {
         let Some((_, row)) = self.props_find(key) else {
             return failed(key!("error-no-row"), &[key]);

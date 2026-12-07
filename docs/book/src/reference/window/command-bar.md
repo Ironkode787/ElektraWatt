@@ -9,8 +9,10 @@ dialog of its own opens that dialog's section.
 
 ### Project properties
 
-Shows the project's own rows in Properties: the document title, the drawing number, the parties and the settings the
-title blocks print. See [Properties](panels.md#properties).
+Shows the project in Properties: the title-block fields first (company name, document title, project and drawing
+numbers, description, notice), then People and dates and Drawing open, and Standards, Supply and Workshop one line each
+with their values. The workshop stock is one row, Open in Parts, where its parts are edited. With no page on show,
+Properties shows the project. See [Properties](panels.md#properties).
 
 ### Project structure
 

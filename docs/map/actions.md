@@ -458,7 +458,7 @@ Every key stands in a file of the `texts/en-GB/` folder of the crate that says i
 | `text_styles.typeface_clear` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_text_styles_typeface_clear` `crates/ew-viewmodel/src/shell/text_styles.rs` | `action-text-styles-typeface-clear`, `text-styles-typeface-clear` |
 | `select.set` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_select_set` `crates/ew-viewmodel/src/shell/properties.rs` | `action-select-set` |
 | `props.row` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_props_row` `crates/ew-viewmodel/src/shell/properties.rs` | `action-props-row` |
-| `props.filter` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_props_filter` `crates/ew-viewmodel/src/shell/properties.rs` | `action-props-filter`, `props-filter-hint` |
+| `props.filter` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_props_filter` `crates/ew-viewmodel/src/shell/properties.rs` | `action-props-filter`, `props-filter-hint`, `props-filter-show` |
 | `props.category` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_props_category` `crates/ew-viewmodel/src/shell/properties.rs` | `action-props-category` |
 | `props.edit` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_props_edit` `crates/ew-viewmodel/src/shell/properties/edit.rs` | `action-props-edit` |
 | `props.input` | `crates/ew-viewmodel/src/actions/table/controls.rs` | `act_props_input` `crates/ew-viewmodel/src/shell/properties/edit.rs` | `action-props-input` |

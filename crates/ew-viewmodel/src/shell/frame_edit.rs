@@ -21,18 +21,9 @@ use crate::properties::{
 use crate::strings;
 use crate::tools::frame::{FrameChoice, FrameTool};
 
-/// The kind of the Properties section of the frame (its row keys are `frame/<section>.<row>`).
+/// The kind of the Properties section of the frame (its row keys are `frame/<section>.<row>`; its face's topics,
+/// `crate::properties::plan::FRAME`, are the sections).
 pub const FRAME_KIND: &str = "frame";
-
-/// The groups of the frame's Properties in display order, by the first word of a row's path (doc 09 §3.9): a chosen
-/// cell's rows, the columns', the rows', what both have (Drawn, the title block's height) and the frame's own.
-pub const FRAME_SECTIONS: &[(&str, crate::strings::Key<'static>)] = &[
-    ("cell", key!("frame-section-cell")),
-    ("columns", key!("frame-section-columns")),
-    ("rows", key!("frame-section-rows")),
-    ("both", key!("frame-section-both")),
-    ("frame", key!("frame-section-frame")),
-];
 
 /// A chosen cell's Text row: its label.
 pub const TEXT_ROW: &str = "frame/cell.text";

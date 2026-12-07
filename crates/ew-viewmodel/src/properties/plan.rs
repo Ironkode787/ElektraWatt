@@ -593,7 +593,7 @@ pub static POTENTIAL: Face = Face {
 pub static FRAME: Face = Face {
     id: "frame",
     picks: &[crate::shell::frame_edit::FRAME_KIND],
-    icon: "layout",
+    icon: "frame",
     facts: &[],
     actions: &[],
     topics: &[

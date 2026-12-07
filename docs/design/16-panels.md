@@ -165,16 +165,57 @@ selection generation; a page switch puts the Pages cursor on the current page.
 
 ### 6.1 Layout
 
-- **Header:** kind icon, derived tag (full designation in its tooltip), function text, main location as page-cell
-  ("102-B6" for -102G1), finding chips.
-- **Categories:** Identity, Part, Electrical, Connection points, Texts, Structure, Placement, PLC, Manufacturing,
-  user properties, Extra (unknown fields, read-only). They come from `ew-schema` metadata (type, unit, enum options,
-  Fluent label key; FR-UI-009). Collapse states persist per entity kind. A record's own bookkeeping, the members
-  whose name starts with `$` (its kind `$k`, its schema version `$v`), is no row.
+The **Properties** pane (View ▸ Properties; Edit ▸ Properties of selection moves the focus to it) shows the
+selection, or the page on show when nothing is selected or when the selection was made on another page (the
+selection survives page switches, §4.6; the pane shows it again on returning to its page), or the project when no
+page is on show. Project properties (`props.project`; on a page's sheet also in its "⋯") shows the project.
 
-The **Properties** pane (View ▸ Properties; Edit ▸ Properties of selection moves the focus to it) shows the selection, or the page on show when nothing is selected or when the selection was made on another page (the selection survives page switches, §4.6; the pane shows it again on returning to its page). The header carries the title (a record's tag, wire number, folio and title or name; for several records `<n> <kinds>`), the device's function text, the main location as folio and cell, and the finding chips of the drafting scheme on the shown records (rule, severity, message). Below it, one **section per record kind** (a representation reaches its representation, its functions and their devices), each with collapsible categories by the specification's table: Identity, Part, Electrical, Connection points, Texts, Structure, Placement, Terminal, Cable, PLC, Assembly, Other and Extra; Manufacturing and user properties have no members. Labels are in the UI language (`ew_viewmodel::strings::field_label`: the field's own `field-<kind>-<path>` text, else its member's `field-word-<member>` text, else the words of the choice or the column of that name, one word under one key, else the member humanised). Collapse states persist per kind and category. Rows are named AccessKit groups (label, then value, chip, read-only reason and error as the description), and a long value is ellipsised in the middle with the whole text in its tooltip.
+**One face per kind picked.** What the pane shows is laid out by a **face** of the kind of thing picked, declared in
+one place, `crates/ew-viewmodel/src/properties/plan.rs`: the header's icon, its fact line and its actions, the
+face's topics and its ordered lines. A line names rows (a row key `<kind>/<path>` with the members under it, or that
+row alone, a category, the fields of one's own) and the tier they stand in; the first line that names a row wins:
 
-A click on a category's header folds that section's category, whichever row has the cursor; a focused header folds on Enter and Space. The tooltip of a row's label explains the row (what it is, what changing it does, where a derived value comes from): one text per field, `field-help-<kind>-<path>`, else the member's `field-help-word-<member>`, in both languages, and a test walks every row the sample's records show. A wire and an interruption point reach the definitions of their potential, so their sheet shows a Potential definition section (name, type, voltage, supply, circuit class, wire properties), edited in place with undo; an interruption point's function shows its Potential row as a wire does.
+- **Key**: always on show at the head, with no heading, in the plan's order: what is looked for and edited most (a
+  device's tag, function text, part and location; a wire's number, potential, cross-section and colour; a page's
+  number, section, title and description; the project's title-block fields).
+- **Topic**: one line, open or closed by the face's default; a closed one shows the values of its rows the plan marks
+  for its summary ("Technical data 16 A · C"), else its number of rows.
+- **More**: the last topic, closed: what a rare case needs. A row no line names stands here, so a new member or a
+  part's new technical key shows with no edit to the program, and one plan line promotes it.
+- **Advanced**: the internal members (ID, source reference, counters, a page's own form, a grid's fraction, a
+  connection's route), in every face, only while Show advanced is on, under their caption at the foot.
+
+The face is chosen by the kinds picked: a symbol, a device in a navigator and every nature of one (terminal, strip,
+cable or its mark, PLC, valve, interruption point, bus symbol) take the device face, whose device, function and
+representation rows form one list; a wire, a bus line and a tube the connection face; a page; a generated page and a
+report block; a section; the project; a rail or a duct; a placement, a surface, an enclosure, a layout space, a hole
+or a gland; a potential definition; the Edit frame tool's sheet. Several records of one face take that face, and an
+edit of a Key row sets them all in one step. Any other kind, and several kinds together, take the **generic face**: per
+section, Identity, Texts and Other rows are Key, every other category an open topic under its title, Extra More; only
+there do sections keep their dividers. A bus symbol's port sections are each an open topic "Network port X1". Absent
+rows drop out, so one face serves every nature of its kind.
+
+A set edited in a place of its own is one row with a link there: the workshop stock ("34 parts · Open in Parts",
+`parts.stock`), the text styles (Text styles…, whose dialog holds the typeface). The project's sections are not listed
+in the header (the Pages panel edits them); New section… is in its "⋯".
+
+What a person toggled is remembered per `<face>/<topic>` in the window's settings (`[properties] toggled`: the topics
+whose state differs from their face's default); 0.4.0's `collapsed` list is read and dropped, so every topic starts at
+its default once. `props.category` takes a topic's id (`structure`, `more`) and, where the id alone does not name it,
+the section (`kind`). A record's own bookkeeping, the members whose name starts with `$` (its kind `$k`, its schema
+version `$v`), is no row. Labels are in the UI language (`ew_viewmodel::strings::field_label`: the field's own
+`field-<kind>-<path>` text, else its member's `field-word-<member>` text, else the words of the choice or the column
+of that name, one word under one key, else the member humanised). Rows are named AccessKit groups (label, then value,
+chip, read-only reason and error as the description), and a long value is ellipsised in the middle with the whole
+text in its tooltip.
+
+A click on a topic's line opens or closes it, whichever row has the cursor; a focused line does so on Enter and Space,
+Left and Right on a row of the topic. The tooltip of a row's label explains the row (what it is, what changing it
+does, where a derived value comes from): one text per field, `field-help-<kind>-<path>`, else the member's
+`field-help-word-<member>`, in both languages, and a test walks every row the sample's records show. A wire and an
+interruption point reach the definitions of their potential, so their sheet has a topic "Potential L1" (name, type,
+voltage, supply, circuit class, wire properties), edited in place with undo; an interruption point's function shows
+its Potential row as a wire does.
 
 Non-settable page-item/structure-box rows give specific reasons: changing a variant or marker group requires delete/place; geometry uses the canvas routes. The PageItem/StructureBox lookup kinds exist, so a selected text, graphic, box or marker shows populated narrowed Properties.
 

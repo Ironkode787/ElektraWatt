@@ -129,53 +129,73 @@ focus ring.
 
 ### 6.8 Property rows and the Properties header
 
-**Header** (under the panel header, `space.4` side padding, 4 px above and `space.3` below): the object's printed
-name in `type.title` ("-K1", "103 Power supply 3"), one line in `type.small` and `color.text.secondary` (kind and
-rating, then the page: "Contactor, 3 NO + 1 NO aux · page 3"), and at the right the findings badge if any. For a
-multi-selection: "3 devices" and the mixed-selection rule of doc 16 §17. A filter field ("Filter properties")
-appears under it only when the open categories hold more than twelve rows. The filter keeps the rows whose label or
-value holds its text, the rows they stand under and the rows under them: a group's head never stands without its
-rows ("Rail fixing" keeps its Screw, Holes at most … apart and From each end).
+**Header** (doc 16 §6.1's face; flat, under the panel header, `space.4` side padding, `space.2` above and below, a
+1-px `color.border.subtle` rule under it), at most three lines:
 
-**Categories**: 28-px collapsible headers in `type.small` SemiBold, `color.text.secondary`, with a chevron; **Main**
-(the fields of the kind marked primary in the field catalogue: tag, function text, part, location, page title,
-number) and the other categories open by default, a collapse the user makes kept in the settings per kind. **Advanced** (the record's internal members: `$v`, ID, key,
-source reference, lineage, form UUIDs, counters) is hidden; a link "Show advanced (n)" in `type.small` and
-`color.accent` at the panel's foot shows it, and the choice is remembered (Settings ▸ Show advanced properties). Under
-a filter, n counts the advanced rows the filter leaves and the link goes at 0.
+1. The face's icon (`icon.sm`, `color.text.secondary`), the title in `type.title` ("-K1", "103 Power supply 3"; for
+   several records "3 devices"), cut with its whole text as tooltip; at the right the chip that says where every value
+   is from when they all share one source, one count chip per severity ("1 Warning", "2 Warnings"; glyphs replace the
+   words when the title does not fit beside them; a click opens Messages at them) and the filter icon; with no
+   action button, "⋯" beside it.
+2. The **fact line** in `type.small` and `color.text.secondary`, " · " between its facts, as the face declares them:
+   what the one device is in trade words from its natures ("Compressed-air supply point · pneumatic", "5/2 valve,
+   solenoid and spring · pneumatic, 1 solenoid", "Valve terminal · PLC station on PROFIBUS DP"), its main location as
+   a link in `color.accent` that goes there ("101-D9"), its structure ("=P01+CAB"); a wire's ends; a page's kind and
+   structure; a thing on a face's place. A fact that is a Key row of the face is not repeated (the function text, the
+   part, the project and drawing numbers stand as rows). The fact that does not fit is cut with an ellipsis. The
+   read-only banner stands under it.
+3. The **action line**: at most two buttons (Secondary) of the face and the selection (Title block fields…, Supply
+   comes in here…, a text's style), then "⋯" with the rest (Project properties on a page, New section… on the
+   project); none where there is no button.
+
+**Filter.** The filter icon, or Ctrl+F while the pane has the focus, puts the field "Filter properties" in place of the
+fact line, so it costs no height while unused; it has no row threshold. It keeps the rows whose label or value holds
+its text, the rows they stand under and the rows under them (a group's head never stands without its rows: "Rail
+fixing" keeps its Screw, Holes at most … apart and From each end), in the Key rows, every topic, a closed one too, and
+More; Advanced's only while it is shown. The rows found stand under their topic's title as a caption. Escape clears
+and closes it; another face clears it.
+
+**Key rows and topics.** The Key rows follow the header at once, in the plan's order, not indented. A Key row with no
+value shows its act in `color.text.tertiary` ("Assign part…", "Define potential…"); a topic's row shows the em dash.
+A **topic** is one `size.row` line: `space.4` side padding, a 1-px `color.border.subtle` rule above, a chevron, its
+title in `type.small` SemiBold and, while it is closed, its summary in `type.small` and `color.text.secondary`: the
+values of its summary rows in order, empty ones left out, a value that differs over the targets once, joined by " · "
+and cut with an ellipsis (whole in the tooltip); with no summary row, its number of rows. An open topic's line has the
+`color.surface.chrome` fill. A click anywhere on the line, or Enter or Space on it, opens or closes it in place, and
+the state is remembered per face and topic. **More** is the last topic, closed. **Advanced** (the record's internal
+members: ID, key, source reference, lineage, form UUIDs, counters) is hidden; a link "Show advanced (n)" in
+`type.small` and `color.accent` at the panel's foot shows its rows under the caption Advanced, and the choice is
+remembered (Settings ▸ Show advanced properties). Under a filter, n counts the advanced rows the filter leaves and the
+link goes at 0.
 
 **Rows** (`size.row`, `space.4` side padding, `space.3` gap): the label in `type.small` and `color.text.secondary` in
 the `size.property_label` column with ellipsis and tooltip; the value in a `size.control.inline` cell (`radius.sm`,
-`space.icon` padding, a transparent 1-px border that turns `color.border.control` on hover; while editing, the one cell
-editor of every grid, §6.21: inset 2 px, a 1-px accent border and ring, its text where the value stood at rest, `space.icon` in) in `color.text.primary`; unit as suffix; at the cell's right end a **provenance chip
-only when the value is not authored**: a pill in `type.caption` and `color.text.tertiary` with a 1-px
-`color.border.default` naming the source in one word, "inherited", "varies", "page", "derived", "override", "frozen",
-"library" or "generated", with doc 16 §6.2's full chip text as tooltip and accessible description. Where every value row of the sheet shares one such source (a report page's rows, all generated), the header shows that chip once after the title and the rows show none.
-An authored value shows nothing, so the eye finds the exceptions. An empty authored value shows an em dash in
-`color.text.tertiary`. A value chosen from a list (an enumeration, a colour, a structure
-node, the connection grid) shows a 16-px `chevron-down` in `color.text.secondary` at the cell's right end, always,
-and its node is a combo box; a value chosen in the part picker shows a 16-px `dots` icon there while the row's "…"
-actions button is not on show. A navigator table's cell is typed, never a list, so it shows neither. **Editing is in place:** a click or Enter on an editable value turns it into its editor;
-Enter commits, Escape cancels; a read-only value shows no editor and its reason as tooltip (a cut one its whole text
-first, the reason under it), and a click on it moves
-the row cursor there, so what is typed next is refused with that reason. There are no "edit"
-buttons. The row's actions (Reset to derived, Freeze, Why this value?) are in its context menu and in a "…" icon
-button that appears on hover and focus. Two rows never share a label: the field catalogue gives each a distinct name.
+`space.icon` padding; while editing, the one cell editor of every grid, §6.21: inset 2 px, a 1-px accent border and
+ring, its text where the value stood at rest, `space.icon` in). **Read against set:** a value a click sets is in
+`color.text.primary` with a transparent 1-px border that turns `color.border.control` on hover; a read-only value is
+in `color.text.secondary` with no border and no chevron; a link is in `color.accent`; a derived or inherited value is
+in italics. Unit as suffix. At the cell's right end a **provenance chip only when the value is not authored**: a pill
+in `type.caption` and `color.text.tertiary` with a 1-px `color.border.default` naming the source in one word,
+"inherited", "varies", "page", "derived", "override", "frozen", "library" or "generated", with doc 16 §6.2's full chip
+text as tooltip and accessible description; the chip of an overridden or frozen value is a button that resets it.
+Where every value row of the sheet shares one such source (a report page's rows, all generated), the header shows that
+chip once after the title and the rows show none. An authored value shows nothing, so the eye finds the exceptions.
+An empty authored value shows an em dash in `color.text.tertiary`. A value chosen from a list (an enumeration, a
+colour, a structure node, the connection grid) shows a 16-px `chevron-down` in `color.text.secondary` at the cell's
+right end, always, and its node is a combo box; a value chosen in the part picker shows a 16-px `dots` icon there
+while the row's "…" actions button is not on show. A navigator table's cell is typed, never a list, so it shows
+neither. A row may offer a link after its value in `color.accent` (a duct's Wires row "Select them", the stock's "Open
+in Parts"); a device's Part row offers Part details, which opens the part's card under that row. **Editing is in
+place:** a click or Enter on an editable value turns it into its editor; Enter commits, Escape cancels; a read-only
+value shows no editor and its reason as tooltip (a cut one its whole text first, the reason under it), and a click on
+it moves the row cursor there, so what is typed next is refused with that reason. There are no "edit" buttons. The
+row's actions (Reset to derived, Freeze, Why this value?) are in its context menu and in a "…" icon button that
+appears on hover and focus. Two rows never share a label: the field catalogue gives each a distinct name.
 
-No chip says "part": the model has no part source of its own for a property value. The header's finding chips and actions popup are not built; a filter for more than twelve rows is not built.
-
-**The header says what the device is and the rows follow it.** Under the title of one device
-a line in `type.small` names it in trade words from its natures (the disciplines of its points, a bus port, a PLC
-station or module, a terminal, a strip, a cable; `Session::device_natures`): its symbol's name, then its natures
-("Compressed-air supply point · pneumatic", "5/2 valve, solenoid and spring · pneumatic, 1 solenoid"), or the nature
-itself ("PLC station · CPU", "Valve terminal · PLC station on PROFIBUS DP", "Terminal"). A row of another trade is
-not listed (an empty strip, terminal, cable or assembly aspect, an empty bus port or interruption point, an empty
-cross-reference of a symbol without an electrical point). Main holds the kind's primary fields in their list's order;
-a device's are tag, function text, part, location, a source's medium, any other fluid device's ports with the medium
-each carries, a valve's solenoids and position. The rows only a rare case needs stand in a last group **More** per
-section, closed until opened (its open state is remembered); the filter searches closed groups too.
-
-The header shows one count chip per severity, also for one finding ("1 Warning", "2 Warnings"); glyphs replace the words when the title does not fit beside them and the chip that says where every value is from. An edit field opened on its stored value starts with the whole text selected, so typing replaces it.
+No chip says "part": the model has no part source of its own for a property value. A row of another trade is not
+listed (an empty strip, terminal, cable or assembly aspect, an empty bus port or interruption point, an empty
+cross-reference of a symbol without an electrical point). An edit field opened on its stored value starts with the
+whole text selected, so typing replaces it.
 
 **The label column fits its labels,
 then gives way to a value.** It is as wide as the widest label of the rows on show, from `size.property_label` up to

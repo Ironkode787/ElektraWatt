@@ -521,7 +521,7 @@ impl Session {
             }));
         }
         // A valve's position on its valve terminal (`assembly.attach` owns the member, so the
-        // schema's own row under Structure is read-only): one row in Main for valves and the children of a module with valve positions, typed into to move
+        // schema's own row under Structure is read-only): one Key row for valves and the children of a module with valve positions, typed into to move
         // one valve to another position (`assembly.attach` through `Session::layout_edit`).
         // Per device: its module with valve positions (if any) and its position there; `None` for no valve.
         type Seat = (Option<Id<Device>>, Option<u32>);

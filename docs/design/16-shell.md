@@ -535,6 +535,5 @@ holds.
 | Status bar | The state and the revision ("V1.0 released 20-11-2026") at the left; findings, job, selection, cursor, grid, zoom, save state ("Saved", "Unsaved changes", "Read-only"), renderer and notifications at the right (16a §5.8). |
 
 F6 cycles command bar, navigator, canvas and Properties (and History while it is shown). The headless describe output
-has the `commandbar` section and the `hud` line; the dock tabs' restyle and the Properties filter for more
-than twelve rows are not built.
+has the `commandbar` section and the `hud` line; the dock tabs' restyle is not built.
 

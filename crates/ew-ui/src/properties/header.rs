@@ -629,4 +629,18 @@ mod tests {
             "at {width} the warning chip keeps its word and the title is cut"
         );
     }
+
+    /// Every face's icon key names an icon of the set: a typo would draw the fallback glyph.
+    #[test]
+    fn every_face_icon_is_an_icon() {
+        use ew_viewmodel::properties::plan::{FACES, GENERIC};
+        for face in FACES.iter().copied().chain([&GENERIC]) {
+            assert!(
+                crate::icons::IconId::from_key(face.icon).is_some(),
+                "{}: {}",
+                face.id,
+                face.icon
+            );
+        }
+    }
 }

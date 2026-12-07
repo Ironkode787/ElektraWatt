@@ -344,7 +344,7 @@ The Medium row's list ends in **New medium…**; the medium its form makes is se
 on the row's tubes. While the project has no medium, the list (and the tube's and the source's menus) offers New
 medium…'s usual media first ("Compressed air, 6 bar"): one is made and set on the row's ports in one undo step
 (`fluid.medium.edit {set, at}`). A row whose only action is Edit opens its editor from its "…" at once. **A source's Properties** (a device with a function on
-a FnDef of category `Source`, the air-supply point) show the same Medium row in Main: the medium its port's net carries
+a FnDef of category `Source`, the air-supply point) show the same Medium row among their Key rows: the medium its port's net carries
 and where it is defined, set at its port.
 
 **One word.** The window calls a drawn fluid line a **tube** (Dutch *slang*): Draw ▸

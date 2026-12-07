@@ -59,7 +59,8 @@ them. A wire takes the first wire part of its size and colour, a wire end the fi
 first marker made for it, a cable that leaves the cabinet the first gland that seals it; the workshop lists count them
 from the wires.
 
-Open it with **Project ▸ Edit stock…**, with the Edit stock… link under the project's Properties, or in Parts with
+Open it with **Project ▸ Edit stock…**, with Open in Parts on the Stock row of the project's Properties (under
+Workshop), or in Parts with
 **Workshop stock** beside the scopes: the list shows the stock as it is, every kind in its order under a heading that
 says the rule ("Ferrules · the first that fits"), whatever the list showed before. The stock is changed there:
 

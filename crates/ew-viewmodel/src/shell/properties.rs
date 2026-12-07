@@ -6,7 +6,7 @@
 //!
 //! **The sheet** is fetched at the end of a dispatch when the pane is in the layout and its key (project session,
 //! revision, the records) changed: a selection change, a focused-page change with an empty selection, or a new
-//! revision makes exactly one `Session::property_sheet` call; row moves, category toggles, typing, choices and popups
+//! revision makes exactly one `Session::property_sheet` call; row moves, topic toggles, typing, choices and popups
 //! make none. With the pane closed there is no sheet and no call.
 //!
 //! **The commit path**: an edit compiles into exactly one command (`fields.set` or `project.settings.set`),
