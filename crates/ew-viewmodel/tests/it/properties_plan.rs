@@ -10,9 +10,9 @@ use std::collections::BTreeSet;
 
 use crate::common;
 
-use common::{Tmp, done, topic_keys};
-use ew_viewmodel::properties::plan::{At, FACES};
-use ew_viewmodel::properties::{Block, PropertySheet, face_of, lay_out, rows_on_show, value_text};
+use common::{Tmp, done, every_topic_open, topic_keys};
+use ew_viewmodel::properties::plan::{At, FACES, generic_key, under};
+use ew_viewmodel::properties::{Block, face_of, lay_out, rows_on_show, value_text};
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
@@ -21,49 +21,6 @@ const MARK_101W1: &str = "019b76da-a86a-7000-8000-00000000006a";
 
 /// The bus symbol of the PLC station -104A1 on folio 105.
 const BUS_SYMBOL_105: &str = "019b76da-a93d-7000-8000-00000000013d";
-
-/// `sheet` laid out by its face with every topic open and Advanced on.
-fn every_topic_open(sheet: &PropertySheet) -> Vec<Block<'_>> {
-    let face = face_of(sheet);
-    let closed: BTreeSet<String> = lay_out(sheet, face, &BTreeSet::new(), false, "")
-        .into_iter()
-        .filter_map(|b| match b {
-            Block::Topic(t) if !t.open => Some(t.key),
-            _ => None,
-        })
-        .collect();
-    lay_out(sheet, face, &closed, true, "")
-}
-
-/// A row key as plan lines name it: a bus port's section by its kind and list indices as `[]`.
-fn generic(key: &str) -> String {
-    let (section, rest) = key.split_once('/').unwrap_or((key, ""));
-    let kind = section.split('@').next().unwrap_or(section);
-    let mut out = format!("{kind}/");
-    let mut tail = rest;
-    // A list index is `[` digits `]`; a bracketed name (`[ew.company]`) is kept as it is.
-    while let Some(open) = tail.find('[') {
-        out.push_str(&tail[..=open]);
-        let after = &tail[open + 1..];
-        match after.find(']') {
-            Some(close) if close > 0 && after[..close].bytes().all(|b| b.is_ascii_digit()) => {
-                out.push(']');
-                tail = &after[close + 1..];
-            }
-            _ => tail = after,
-        }
-    }
-    out.push_str(tail);
-    out
-}
-
-/// Whether `key` is `base` or a member under it.
-fn under(key: &str, base: &str) -> bool {
-    key == base
-        || key
-            .strip_prefix(base)
-            .is_some_and(|tail| tail.starts_with(['.', '[']))
-}
 
 /// The topic `id`'s line of the sheet on show, open or closed.
 fn topic_line(s: &ShellModel, id: &str) -> Option<ew_viewmodel::properties::TopicLine> {
@@ -96,7 +53,7 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
             .properties()
             .sheet()
             .unwrap_or_else(|| panic!("{what}: a sheet"));
-        let blocks = every_topic_open(sheet);
+        let blocks = every_topic_open(sheet, true);
         let mut laid: Vec<&str> = rows_on_show(&blocks).iter().map(|v| v.row.key.as_str()).collect();
         let mut all: Vec<&str> = sheet
             .sections
@@ -107,7 +64,7 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
         laid.sort_unstable();
         all.sort_unstable();
         assert_eq!(laid, all, "{what}: each row laid out once");
-        seen.extend(all.iter().map(|k| generic(k)));
+        seen.extend(all.iter().map(|k| generic_key(k)));
     };
     let select = |s: &mut ShellModel, refs: &[&str]| done(s, "select.set", json!({ "refs": refs }));
     let rep = |s: &ShellModel, key: &str| {
@@ -366,7 +323,7 @@ fn a_symbols_points_stand_once() {
             .sections
             .iter()
             .flat_map(|x| &x.rows)
-            .filter(|r| under(&generic(&r.key), base))
+            .filter(|r| under(&generic_key(&r.key), base))
             .count()
     };
     assert!(points("function/derived.cp") > 0, "the function's points");

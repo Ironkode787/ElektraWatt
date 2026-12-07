@@ -807,7 +807,7 @@ struct TopicDef {
 
 /// A row key as plan lines name it: a bus port's section by its kind (`function@X1/…` as `function/…`) and list
 /// indices as `[]` (`device/parts[0].part` as `device/parts[].part`).
-fn generic_key(key: &str) -> String {
+pub fn generic_key(key: &str) -> String {
     let (section, rest) = key.split_once('/').unwrap_or((key, ""));
     let kind = section.split('@').next().unwrap_or(section);
     let mut out = format!("{kind}/");
@@ -829,7 +829,7 @@ fn generic_key(key: &str) -> String {
 }
 
 /// Whether `key` (a generic key) is `base` or a member under it.
-fn under(key: &str, base: &str) -> bool {
+pub fn under(key: &str, base: &str) -> bool {
     key == base
         || key
             .strip_prefix(base)

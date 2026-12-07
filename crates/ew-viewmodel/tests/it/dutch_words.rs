@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::common::{Tmp, done};
+use crate::common::{Tmp, done, every_topic_open};
 use ew_api::checks::RuleKind;
 use ew_viewmodel::actions;
 use ew_viewmodel::navigators::NavKind;
@@ -1490,19 +1490,3 @@ fn every_phrase_of_a_properties_chip_reads_in_dutch() {
     shell.shutdown();
 }
 
-/// `sheet` laid out by its face with every topic open, Advanced `advanced`.
-fn every_topic_open(
-    sheet: &ew_viewmodel::properties::PropertySheet,
-    advanced: bool,
-) -> Vec<ew_viewmodel::properties::Block<'_>> {
-    use ew_viewmodel::properties::{Block, face_of, lay_out};
-    let face = face_of(sheet);
-    let closed: BTreeSet<String> = lay_out(sheet, face, &BTreeSet::new(), false, "")
-        .into_iter()
-        .filter_map(|b| match b {
-            Block::Topic(t) if !t.open => Some(t.key),
-            _ => None,
-        })
-        .collect();
-    lay_out(sheet, face, &closed, advanced, "")
-}
