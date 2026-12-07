@@ -142,7 +142,8 @@ focus ring.
    solenoid and spring · pneumatic, 1 solenoid", "Valve terminal · PLC station on PROFIBUS DP"), its main location as
    a link in `color.accent` that goes there ("101-D9"), its structure ("=P01+CAB"); a wire's ends; a page's kind and
    structure; a thing on a face's place. A fact that is a Key row of the face is not repeated (the function text, the
-   part, the project and drawing numbers stand as rows). The fact that does not fit is cut with an ellipsis. The
+   part, the project and drawing numbers stand as rows). The facts that do not fit are left out whole from the end, the
+   whole line in the tooltip of those shown; only a first fact wider than the line is cut with an ellipsis. The
    read-only banner stands under it.
 3. The **action line**: at most two buttons (Secondary) of the face and the selection (Title block fields…, Supply
    comes in here…, a text's style), then "⋯" with the rest (Project properties on a page, New section… on the

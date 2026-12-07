@@ -281,9 +281,9 @@ impl PropertiesPane {
     }
 }
 
-/// The fact line: each fact in `type.small` and `color.text.secondary`, " · " between them, on one line: the fact that
-/// does not fit is cut with an ellipsis (the whole line in its tooltip) and none follows it; a place is a link in the
-/// accent that goes there (`nav.goto`).
+/// The fact line: each fact in `type.small` and `color.text.secondary`, " · " between them, on one line. The facts that
+/// do not fit are left out whole from the end, the whole line in the tooltip of those shown; only a first fact wider
+/// than the line is cut with an ellipsis. A place is a link in the accent that goes there (`nav.goto`).
 fn fact_line(ui: &mut Ui, t: &crate::theme::Tokens, facts: &[FactPart], events: &mut Vec<Event>) {
     let font = crate::theme::font(&t.type_small);
     let whole = facts
@@ -291,8 +291,34 @@ fn fact_line(ui: &mut Ui, t: &crate::theme::Tokens, facts: &[FactPart], events: 
         .map(|f| f.text.as_str())
         .collect::<Vec<_>>()
         .join(" \u{00b7} ");
+    let colour_of = |fact: &FactPart| {
+        if fact.go.is_some() {
+            t.accent
+        } else {
+            t.text_secondary
+        }
+    };
+    // The facts that fit whole, the first always.
+    let width = |text: &str, colour: egui::Color32| {
+        ui.painter()
+            .layout_no_wrap(text.to_owned(), font.clone(), colour)
+            .size()
+            .x
+    };
+    let separator = width(" \u{00b7} ", t.text_secondary.color32());
+    let mut room = ui.available_width();
+    let mut shown = 0;
+    for fact in facts {
+        let need = width(&fact.text, colour_of(fact).color32()) + if shown > 0 { separator } else { 0.0 };
+        if shown > 0 && need > room {
+            break;
+        }
+        room -= need;
+        shown += 1;
+    }
+    let left_out = shown < facts.len();
     ui.spacing_mut().item_spacing.x = 0.0;
-    for (i, fact) in facts.iter().enumerate() {
+    for (i, fact) in facts[..shown].iter().enumerate() {
         if i > 0 {
             ui.label(crate::components::styled(
                 " \u{00b7} ",
@@ -300,11 +326,7 @@ fn fact_line(ui: &mut Ui, t: &crate::theme::Tokens, facts: &[FactPart], events: 
                 t.text_secondary,
             ));
         }
-        let colour = if fact.go.is_some() {
-            t.accent
-        } else {
-            t.text_secondary
-        };
+        let colour = colour_of(fact);
         let mut job = egui::text::LayoutJob::single_section(
             fact.text.clone(),
             egui::TextFormat::simple(font.clone(), colour.color32()),
@@ -325,7 +347,7 @@ fn fact_line(ui: &mut Ui, t: &crate::theme::Tokens, facts: &[FactPart], events: 
         };
         response.widget_info(|| egui::WidgetInfo::labeled(role, true, &fact.text));
         ui.painter().galley(rect.min, galley, colour.color32());
-        let response = if cut {
+        let response = if cut || left_out {
             response.on_hover_text(&whole)
         } else {
             response
