@@ -84,9 +84,12 @@ fn tab_walks_the_pane_in_reading_order_and_the_cursor_follows() {
             break;
         }
         assert!(stops.len() < 60, "Tab comes back to the grid: {stops:?}");
-        // A row's "…" names its row; its value and its label stand in it.
+        // A row's "…" names its row; its value and its label stand in it. A topic's line is no row, though its
+        // sheet may hold a heading row of its name (Structure's, which the topic does not draw twice).
         let row = stop.1.strip_prefix("Actions of ").unwrap_or(&stop.1).to_owned();
-        if let Some(key) = row_key(&h, &row).filter(|_| stop.0 != egui::Role::Link) {
+        if let Some(key) =
+            row_key(&h, &row).filter(|_| stop.0 != egui::Role::Link && !topics.contains(&stop.1))
+        {
             assert_eq!(
                 h.state().shell().properties_row().as_deref(),
                 Some(key.as_str()),
