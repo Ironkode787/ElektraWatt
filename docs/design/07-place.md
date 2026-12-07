@@ -388,12 +388,18 @@ what. Done returns to the sheet; nothing is saved until the part is.
   (`TemplateFn.symbol`, §2.5); the symbol it came from stays as it is. What the symbol is, where it is listed and
   which function it stands for follow from the piece and are not asked. Done saves the symbol with his parts at once
   and gives the piece its address; the part that names it waits for its own Save. Use it for every part with this
-  piece… on the strip makes it the symbol of that kind of piece for his parts.
+  piece… on the strip makes it the symbol of that kind of piece for his parts. A connection point's Name on such a
+  drawing is the part's pin, the same value as Pins on the Part tab (`parts.field pieces[i].pins`): typing it there
+  names the pin of the part, and the drawing's function stays the starter's.
 - **A symbol that belongs to no part** (a symbol of a standard, a symbol placed before a part is chosen) is opened
   from the Symbols shelf, or made with New symbol. It has a short sheet (Name, What it is, Listed under, its pins)
   and the drawing. What it is asks in a panel builder's words and sets what the program needs under it. Its sheet
   lists Parts drawn with it and offers New part drawn with it… once it is saved. A symbol that is not
-  his is not changed: Make my own from it. Save answers with the first thing To do lists, above the drawing.
+  his is not changed: Make my own from it. Save answers with the first thing To do lists, above the drawing. A pin
+  name typed on such a symbol of a starter function (an auxiliary contact named 1 and 2 instead of 13 and 14) gives it
+  pin numbers of its own, on a copy of the function that keeps its internal links, and says so in a line under What
+  it is: "NO contact, with pin numbers of its own (1, 2). A part's NO contact is not drawn with this symbol.", with the
+  link **Use 13, 14 again** (`symbol.reset_pins`).
 - **A new symbol, in the middle of a page.** Drawing a symbol of one's own is a thing a person does often, so it is
   one click from a page and its way back finishes the errand. New symbol (the Draw tab, Ctrl+I, the picker's foot)
   opens Parts on a new drawing at once, with no question first; the strip says "A new symbol for page 102 Control
@@ -584,6 +590,21 @@ device that uses a part. Nothing else changes a device's part in the window.
 The Parts row of Properties is not typed into: its value opens the dialog. A part's quantity and its variant stay
 rows of their own.
 
+**Adding a part to a device** (an auxiliary block on a main switch, a second block on a contactor) is the same dialog
+headed "Add a part to -Q1", and the one entry for it: **Add part…** in a device's context menu on a page and in the
+Devices navigator, and on the Parts row of Properties; **Add to a device…** in a part's menu in Parts, which opens the
+chooser list ([16a](16a-components-more.md) §6.22) of the project's devices, Enter adds it. Each sends `part.assign`
+mode `append`: the part becomes the device's **added part** with a number ([07-behaviour-libraries](07-behaviour-libraries.md)
+rule 6), its functions are made unplaced, and the device keeps its main function, its own part and its tag. The right
+side says it for the row under the cursor ("-Q1 keeps EW-GEN-SW-3. AUX-N is added; its NO contact waits to be placed.
+Pins 1 and 2 are named 1.1 and 1.2."), read from the command's own preview; the toast says the part is the device's
+now, with **Place contact**, which arms a contact of that added part, never one of the device's own part, and Undo. The
+join of a placed block ([06](06-commands-connecting.md) §3.3) and a part's entry placed onto a device by J reach the
+same device and functions. **Remove part** on an added part's Part row in Properties takes the part use away
+(`fields.set` of `parts`); its functions that are neither drawn nor wired go with it, and one that is drawn or wired
+refuses the step in words ("AUX-N's pins 1.1-1.2 are drawn at 101-C4. Delete that symbol first, then remove the part"),
+as every other way of taking an added part off does (`replace_all`, a typed Parts row).
+
 **The dialog** has the search at its head, the list on its left and **what follows** on its right, always in view;
 1,320 px wide at 1920 × 1080, the right side 430 px.
 
@@ -622,7 +643,14 @@ recently used parts are scopes beside All, In this project and My parts.
    says why; Replace by a part of the same definition, whose pins follow the part by themselves, is refused in words
    with the pin and the wire, as it would leave the wire on no pin; Save and Update, one step over every device that
    uses the part, are refused in words with the device, the pin and the wire, as a pin that goes is. A function that
-   follows another part of its device (two parts that share a definition) does not follow this one.
+   follows another part of its device (two parts that share a definition) does not follow this one: a replacement of
+   the device's own part follows its own functions only, one of an added part only that part's functions, entry by
+   entry whatever an entry's main flag. **A renamed pin** belongs to the pin, never to the name it replaced: Replace,
+   Save and Update find a pin by the name its part gives it, so a rename never blocks the change and stays on its pin
+   through it; it goes only with its pin, which the outcome then says.
+   **A part of another kind** for a device's own part keeps its reason, and the right side offers **Add it to -Q1
+   instead** (the same `part.assign` mode `append`): an auxiliary block is added, never put in the main switch's
+   place by mistake.
 2. **On the layout,** for each placement of the devices: that nothing moves ("It stands where -102F1 stands"), or
    what does. A part of another width keeps the edge towards the rail's start; a wider one moves the items after
    it along the rail by the difference, as a growing strip does ([12](12-placement-pages.md) §3.5), and the line

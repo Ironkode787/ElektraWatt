@@ -157,10 +157,14 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    belongs to, appended after the released members: its link cascades and is load-tolerant for the same case. An
    older build keeps it in `extra` and may delete the layout page and leave the block; a newer build then opens the
    project, and the list, whose layout page is gone, has no pages.
-   Applied again in 0.4.5 to the optional members `Section.structure` (`section.structure`, default structure
+   Applied again in 0.4.5 to the optional member `Section.structure` (`section.structure`, default structure
    assignment inherited by pages in the section, [project pages](../design/03-project-pages.md); load-tolerant under
-   EW-INV-026) and `Function.part_use` (`function.part_use`, 0-based index into `Device.parts` of the part use owning
-   the function; no cascade semantics), both optional, default-omitted, and preserved in `extra` by older builds.
+   EW-INV-026), optional, default-omitted, and preserved in `extra` by older builds.
+   Applied again in 0.4.5 (doc 07 §5.11) to the optional members `PartUse.added` and `Function.added`, an added part
+   of a device and the functions that belong to it, appended after the released members and written only when used: a
+   project of 0.4.0 has neither and reads exactly as before. `Function.part_use`, a position in `Device.parts` that a
+   build after 0.4.0 wrote and never released, leaves the typed members: a newer build keeps it verbatim as an unknown
+   member and reads it as nothing, so such a function follows the device's own parts as at 0.4.0.
 5. **The project fragment widens within v1 for macros** (2026-10-30, WP-S1.19 part 5, cycle 36; lead programmer,
    delegated; [architecture](../design/04-architecture.md) §5.5, [project format](../design/05-project-format-and-persistence.md)
    §12, [symbols, parts and macros](../design/07-symbols-parts-macros.md) §2.7). WP-S1.19 D12 makes a macro variant a

@@ -24,6 +24,8 @@ pages, start with a tutorial.
   junction or terminal.
 - [Choose parts](choose-parts.md): a device's part from the property grid or the part selection, a device placed
   from its part, and where the parts are listed.
+- [Add an auxiliary block to a device](add-auxiliary-block.md): Add part… on a device, the join of a placed contact,
+  Add to a device… in Parts, the names the block's pins take, and taking a block off.
 - [Draw a panel layout](panel-layout.md): a panel layout page, its enclosure and mounting plate, rails and ducts,
   and the devices placed on them.
 - [Place devices in the door, and make holes and cable glands](cabinet-surfaces.md): the door and the other surfaces

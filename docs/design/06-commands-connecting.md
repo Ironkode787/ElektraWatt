@@ -167,21 +167,34 @@ Rules:
 
 **Joining an existing device.** Both paths are `device.place`: with `existing_function` while the device has an unplaced
 function of the symbol's FnDef (a template slot, filled first), else with `join_device {device, role: aux}`; one undo
-step per placement. **Before placing (D2):** while the armed symbol can be an auxiliary function, the Place
-tool's HUD offers "J Join device…"; J opens the Join chooser ([16a](16a-design-language.md) §6.22): "New device", then
-the slots ("slot 13-14"), then the devices whose family takes auxiliary functions, in natural tag order with
-type-ahead. Enter arms the target (ghost label `join -K1`), which stays sticky; Escape keeps it; "New device" restores
-the default. The text interface takes `place.pick device=<tag>` and `function=<tag>[:<slot>]`. **After placing (D3):**
-`rep.join_device` moves a placed symbol's one function to another device, its wires kept, when its own device has that
-function alone, no part and no other symbol. J on one selected symbol, or Join device… in the page's right-click menu,
+step per placement. **Which devices:** any device takes a further function but a terminal or a strip (a terminal still
+joins another terminal as its next level, [08](08-connectivity-wires.md) §6.3) and a cable; a bus port only a device
+with a free port; a terminal, an interruption point, a graphic or an external reference joins no device. There is no
+family rule: a contact joins a coil, a main switch, another contact or a lamp alike. **Before placing (D2):** while the
+armed symbol can be an auxiliary function, the Place tool's HUD offers "J Join device…"; J opens the Join chooser
+([16a](16a-design-language.md) §6.22): "New device", then the slots of the function ("slot 13-14"), then every other
+device in natural tag order with type-ahead. Enter arms the target (ghost label `join -K1`), which stays sticky; Escape
+keeps it; "New device" restores the default. A part's entry armed (part-first placement) onto a device without a free
+function of it adds the part to that device (`from_part` with `device`, the part's added part, [07](07-place.md)
+§5.11) and places the entry, one undo step: never a bare function without its part. The text interface takes
+`place.pick device=<tag>` and `function=<tag>[:<slot>]`. **After placing (D3):** `rep.join_device` joins a placed
+symbol to another device, its wires kept. J on one selected symbol, or Join device… in the page's right-click menu,
 opens the Join chooser of the devices it can join, one row per device (its first slot, else "auxiliary"); typing an
-existing device's tag into the Tag row proposes the same join. **A second symbol of a device's own:** a
-symbol of another kind than a contact (a lamp, a supply drawn once for its input and once for its outputs, an element
-brought in from another program) joins any device but a terminal or a strip as an auxiliary function, by J, by
-`place.pick device=<tag>` and by `rep.join_device` (the Tag row proposes a contact's join only, as the row means
-another thing for a valve's solenoid or a taken tag); a contact keeps D2's family rule, and a terminal, an
-interruption point and a graphic join no device. A library symbol's address `library:<library>:<item>` names it before
-and after its first placement. **A part's function that a device of the part has
+existing device's tag into the Tag row proposes a contact's join (the row means another thing for a valve's solenoid or
+a taken tag). What goes along is said in the chooser's note before it runs, and the source device goes in every way:
+
+| The symbol's device | What goes along |
+|---|---|
+| has no part | A free slot of the target first; else its function moves as a new auxiliary function. Its other functions, neither drawn nor wired, go with the device. Note: "-S2 becomes part of the device you choose." |
+| has a part and joins whole: the symbol draws its main function, or the device has only contacts (an add-on block by any contact, an add-on pole or a second contactor by its main symbol) | Each part use becomes an added part of the target with a new number; all its functions move with it as auxiliary functions, drawn and wired ones too, records and wires kept; its layout placements and accessory choices move with the use. No slot is filled. Note: "-S2 and its part AUX-N become part of the device you choose." |
+| has a part, the symbol draws a spare function (a contactor's contact) | As the first row; the device and its part go. Refused if anything else of it is drawn or wired: "-K2 has other symbols or wires. Join it by its main symbol to move it whole, or remove those first." Note: "Only this NO contact moves. -K2 goes with its part LC1D09." |
+
+The target's main function, its own part and its tag never change, so the wrong direction loses nothing: a main switch
+joined by its main symbol onto a contact's device becomes that device's added part. Where an arriving function prints a
+pin name the target prints already, the arriving group is named in the same step (13-14 becomes 23-24, 1 and 2 become
+1.1 and 1.2, [03](03-devices-tags.md) §7); a slot fill renames nothing. The toast says the join, the part that is now
+the target's and the names its pins took, with Undo. A library symbol's address `library:<library>:<item>` names it
+before and after its first placement. **A part's function that a device of the part has
 unplaced fills that device**: the browser's function row names it ("join -K1"), the Place tool arms that
 join with the part's new device as its "New device", and once the device has no more of that function the next
 placement is a new device of the part. **From a part:** the picker and the part dialog list the generic starter parts of a system library after the

@@ -154,18 +154,21 @@ palette. `color.surface.raised`, `elevation.1`, `radius.md`, `space.2` padding, 
 word in `type.small` `color.text.tertiary`; the active row has the hover overlay (as menus, §6.13, never the accent)
 and, when the candidates are canvas objects, its object shows the hover outline of §7.1 while it is active. It opens
 8 px from the pointer by the placement rule of §7.4 (the HUD and the statistics panel are obstacles) and never covers
-the pointer's 16-px box. A last line in `type.caption` `color.text.tertiary` shows the keys as key chips ("↑ ↓",
-"Enter", "Esc"). Keys: Up and Down (wrapping), Home, End, type-ahead on the name, Enter picks, Escape closes and leaves
+the pointer's 16-px box. Where choosing a row does more than its name says, one **note** line above the key chips, in
+`type.small` `color.text.secondary`, wrapping inside the list's width, says it before it runs (the join of a placed
+symbol: "-S2 and its part AUX-N become part of the device you choose."). A last line in `type.caption`
+`color.text.tertiary` shows the keys as key chips ("↑ ↓", "Enter", "Esc"). Keys: Up and Down (wrapping), Home, End, type-ahead on the name, Enter picks, Escape closes and leaves
 everything as it was. AccessKit: a `ListBox` named by the question ("Objects here"), its rows `ListBoxOption`s with
 position and set size; the active row is announced. **Density** changes the row height only.
 
 The pick stack is walked by repeated clicks (§6.25); a chooser for it is not built. The component is fixed here so
 that any "which one?" choice gets this look and not a new one.
 
-**Two uses.** The first is the strip editor's accessory
-part choice when several parts fit. The second is the Place tool's **Join chooser** (D2, J;
-doc 16 §4.4): "New device" first, then the device's unplaced slots with the kind word "slot 13-14", then the devices
-whose family takes auxiliary functions, in natural tag order, type-ahead on the tag; Enter arms the target (the ghost
+**Its uses.** The strip editor's accessory part choice when several parts fit; a part's **Add to a device…** in Parts
+(the project's devices in natural tag order, doc 07 §5.11); and the Place tool's **Join chooser** (D2, J;
+doc 16 §4.4): "New device" first, then the device's unplaced slots with the kind word "slot 13-14", then every other
+device that takes a further function, in natural tag order, type-ahead on the tag; J on a placed symbol opens it with
+the note of what goes along (doc 06 §3.3); Enter arms the target (the ghost
 label reads `join -K1`), Escape closes it and keeps the target. Its active row's device shows the hover outline of
 §7.1 (`ShellModel::chooser_object`), and it is in the pixel gate as `join-chooser-light-comfortable`. The
 chooser's rows and keys are registry actions (`chooser.row`, `chooser.type`, `chooser.choose`), so the headless mode

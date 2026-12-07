@@ -26,7 +26,12 @@ subclasses cannot express a device that is a PLC station, a bus node and an asse
 
 1. **Device.**
    `Device { tag: TagSpec, kind, parent: Option<Id<Device>>, parts: SmallVec<PartUse{part, qty}>, function_text: MlText, process_tag, tech_data, state, aspects: DeviceAspects, extra }`.
-   **Parts attach only to devices**, with several part uses per device.
+   **Parts attach only to devices**, with several part uses per device. A device has parts of its own and **added
+   parts** (0.4.5, doc 07 §5.11): an auxiliary block on a main switch is an added part of the switch, a part use with a
+   number (`PartUse.added`), whose functions are auxiliary functions of the same device carrying that number
+   (`Function.added`). Adding a part, by Add part… or by joining a block's symbol, never changes the device's main
+   function, its own part (the first use without a number) or its tag; once added, the block is part of the switch:
+   the parts list counts it on the switch and the pages print the switch's tag on its contacts.
 2. **Typed aspects instead of subtypes:**
    ```rust
    pub struct DeviceAspects {

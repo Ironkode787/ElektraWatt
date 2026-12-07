@@ -24,6 +24,7 @@
   - [Use the command line on the sample project](how-to/headless-workflow.md)
   - [Define a supply potential](how-to/define-supply-potential.md)
   - [Choose parts](how-to/choose-parts.md)
+  - [Add an auxiliary block to a device](how-to/add-auxiliary-block.md)
   - [Draw a panel layout](how-to/panel-layout.md)
   - [Place devices in the door, and make holes and cable glands](how-to/cabinet-surfaces.md)
   - [Route the cabinet's wires and give them their lengths](how-to/route-wires.md)

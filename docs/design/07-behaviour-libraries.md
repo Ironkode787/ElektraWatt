@@ -187,8 +187,13 @@ preview shows:
    description default refresh in the same commit (FR-DEV-016). The device's own `tech_data` wins over the part's.
 5. **Quantity** is in the part's order unit: the sample's cable -101W1 uses EW-GEN-CBL-17 in metres. A cable's conductors are
    generated from the part's cable-core section (FR-CBL-004).
-6. **Several part uses per device** are allowed (a valve terminal and its bus node). Each use is matched separately.
-   The first use that provides the main function is the device's main part.
+6. **Several part uses per device** are allowed (a valve terminal and its bus node). A device has parts of its own
+   and **added parts**. A use without a number (`PartUse.added` absent) is one of the device's own; the device's own
+   part (`Device::own_part`) is the first of them, wherever it stands, since the order of `parts` is the order of
+   adding. An added part (an auxiliary block on a main switch, a second block on a contactor) is a use with a number
+   `n ≥ 1`, unique in its device, the lowest free one when it is added; its functions are auxiliary functions that
+   carry the same number (`Function.added`). Adding never changes the device's main function, its own part or its
+   tag.
 7. **Variant.** `part.assign` takes `variant`, a key the part holds (another is refused in words), and writes it
    into the part use's reference (`PartRef.variant`). Properties ▸ Parts ▸ Variant and the strip editor's Variant
    cell change it alone, with `fields.set` of the device's `parts`; the device keeps its functions and connections.
@@ -205,17 +210,25 @@ what follows does not depend on the way taken: the accessory choices that the ne
 products** (FR-PRT-006) assign like parts; their components feed the component-mode BOM (FR-REP-005).
 
 The command is **`part.assign`** `{devices, part,
-copies?, mode?, from?, qty?, on_rail?}` with `mode` `append` (the default: a further part use), `replace_all` (the part becomes
-the devices' only use) or `replace` with `from` (each use of `from` swapped, its quantity kept), and `on_rail`, what
+copies?, mode?, from?, qty?, on_rail?}` with `mode` `append` (the default, Add part…: the part added to the device with a
+number, every entry of its template made an unplaced auxiliary function carrying it, none for a part without a template;
+a device without a main function, made without a symbol, takes it as its own), `replace_all` (the part becomes the
+devices' only use, their own; the added parts that leave take their functions along where neither is drawn nor wired,
+else the step is refused) or `replace` with `from` (each use of `from` swapped, its quantity and its number kept), and
+`on_rail`, what
 a placement on a rail does where the new part is wider: `push` (the default: the items after it make room) or
 `unplace` (the device leaves the rail and waits in Unplaced devices); it is Interactive below
 50 devices and `Bulk` from 50. It carries the library documents it needs in `copies` and never reads a library, so it
 replays without one; it embeds what the project lacks, reuses a held copy of the same hash and refuses a held copy of another version ("update
-from library first"). A device's main part is the part use whose template provides the main function (rule 6). The Parts row of Properties is not typed into: it opens the part
+from library first"). A device's own part is its first use without a number (rule 6). The Parts row of Properties is not typed into: it opens the part
 dialog (§5.11), whose Replace sends the `part.assign`. Rules 2 and 3's matching is not changed by the
 command. A function made from a template records its entry index (`Function.template_entry`, an
-optional member appended within 0.1 under ADR-0011 amendment 1), and the CP derivation reads that entry, falling back
-to the first entry of the function's FnDef when the member is absent or names no such entry; an entry whose `cps` list
+optional member appended within 0.1 under ADR-0011 amendment 1). **One resolver** (`template_entry_of_function` in
+`ew-schema`) says which entry a function follows, for the CP derivation, the normalisers, `library.update`, the place
+catalogue and the invariants: a function with a number that a use of its device carries follows that use only (the
+entry at its index where it names the FnDef, else that use's first entry naming it), so two identical blocks on one
+device stay apart; any other function follows the device's own uses, at its index in the first whose template has
+there an entry naming its FnDef, else the first entry naming it, as a file written before added parts reads. An entry whose `cps` list
 as many pattern CPs as its FnDef has CPs pairs them by position, so each function keeps the FnDef's CP indices (a
 symbol's `fn_cp`, the FnDef's internal links) and prints the pattern's designations. A part may therefore template
 several functions of one FnDef: the generic relay and contactor template their contacts.

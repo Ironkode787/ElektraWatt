@@ -16,7 +16,8 @@ places a device with its part from the start ([Tools](tools.md#symbol)). A right
 coil offers **Add contact**.
 
 To change one: select it and change its rows in Properties: its tag, its part (**Choose part…**), what it does. A
-right click offers Rotate, Mirror, **Edit symbol** and **Join device…**. Its rows are explained under
+right click offers Rotate, Mirror, **Edit symbol**, **Join device…** and **Add part…** (an auxiliary block on a main
+switch: [Add an auxiliary block to a device](../../how-to/add-auxiliary-block.md)). Its rows are explained under
 [Device](../properties.md#device), [Function](../properties.md#function) and
 [Representation](../properties.md#representation).
 

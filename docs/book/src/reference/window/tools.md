@@ -28,8 +28,9 @@ selection.
   of that kind), Choose part for its terminals without one, and Edit strip.
 - On a relay's coil: Add contact, one entry per free contact of the relay by name; it floats the contact's symbol for
   a click. On a contact: Go to coil.
-- On a symbol of a device: Join device… (only where another device can take it, such as a contact another relay
-  has free), Choose part…, Edit symbol and Copy and edit.
+- On a symbol of a device: Join device… (any device but a terminal, a strip or a cable takes it; the list says first
+  what goes along), Choose part… or Replace part…, Add part… (an auxiliary block added to the device, its own part
+  kept: [Add an auxiliary block to a device](../../how-to/add-auxiliary-block.md)), Edit symbol and Copy and edit.
 - On an interruption point: Supply comes in here…, Go to partner, Direction: Source or Target, and Continue on page….
   Supply comes in here… says that the supply enters here from another drawing set (L1, L2, L3, N, PE from another
   drawing): its form proposes where the supply comes from and the device there, and one Apply marks every selected
