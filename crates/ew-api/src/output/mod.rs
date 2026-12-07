@@ -350,6 +350,13 @@ pub fn cover_table_rect(q: &ew_derive::Q, cover_id: Id<Page>) -> Option<[[i64; 2
     Some([[best[0], best[1]], [best[2], best[3]]])
 }
 
+/// A multi-language member of a colour or size profile (`{"en": "…", "nl": "…"}`) in the language `lang`, read as the
+/// wire colour and size table prints it ([`ew_derive::text_in`]); empty when it is absent or malformed.
+pub fn profile_text(value: &serde_json::Value, lang: Option<&LangTag>) -> String {
+    let text: ew_mltext::MlText = serde_json::from_value(value.clone()).unwrap_or_default();
+    ew_derive::text_in(&text, lang).to_owned()
+}
+
 /// Why an export did not complete.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum OutputError {

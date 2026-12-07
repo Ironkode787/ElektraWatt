@@ -920,9 +920,9 @@ impl Draft {
                     .filter_map(|c| crate::wire_colours::colour_of(c, &company))
                     .collect();
                 CustomColourRow {
-                    group: profile_field_text(&row["group"], sample_group_key),
-                    function: profile_field_text(&row["function"], sample_function_key),
-                    potential_type: profile_ml(&row["potential_type"]).to_owned(),
+                    group: profile_ml(&row["group"]),
+                    function: profile_ml(&row["function"]),
+                    potential_type: profile_ml(&row["potential_type"]),
                     code: codes.join("/"),
                     swatches,
                 }
@@ -1361,11 +1361,6 @@ fn fill(format: &str, values: &[(&str, &str)]) -> String {
     })
 }
 
-/// The English text of a multi-language member of profile data (`{"en": …}`), else "".
-fn en(value: &Value) -> &str {
-    value.get("en").and_then(Value::as_str).unwrap_or("")
-}
-
 impl Draft {
     /// The worked example of `step`: what its settings make, line by line, from the draft's values (the step's
     /// "Result"). The review step has none.
@@ -1417,7 +1412,7 @@ impl Draft {
     fn colour_example(&self) -> Vec<String> {
         let preselected = Draft::default()
             .colour_value()
-            .map(|v| profile_ml(&v["name"]).to_owned())
+            .map(|v| profile_ml(&v["name"]))
             .unwrap_or_default();
         let mut out = Vec::new();
         match self.colour_value() {
@@ -1427,9 +1422,9 @@ impl Draft {
                 let mut groups: Vec<(String, Vec<String>)> = Vec::new();
                 for row in profile["rows"].as_array().into_iter().flatten() {
                     let colour = profile_colour_text(&profile, row);
-                    let function = profile_field_text(&row["function"], sample_function_key);
+                    let function = profile_ml(&row["function"]);
                     let pair = format!("{function} {colour}");
-                    let group = profile_field_text(&row["group"], sample_group_key);
+                    let group = profile_ml(&row["group"]);
                     match groups.iter_mut().find(|(g, _)| *g == group) {
                         Some((_, pairs)) if pairs.contains(&pair) => {}
                         Some((_, pairs)) => pairs.push(pair),
@@ -1446,9 +1441,9 @@ impl Draft {
                 out.push(if standards.is_empty() {
                     strings::text(key!("wizard-example-colour-company")).to_owned()
                 } else if profile["verified"] == json!(true) {
-                    strings::format(key!("wizard-example-colour-basis"), &[standards])
+                    strings::format(key!("wizard-example-colour-basis"), &[&standards])
                 } else {
-                    strings::format(key!("wizard-example-colour-unverified"), &[standards])
+                    strings::format(key!("wizard-example-colour-unverified"), &[&standards])
                 });
                 out.push(strings::text(key!("wizard-example-on-cover")).to_owned());
             }
@@ -1884,79 +1879,32 @@ fn parse_colour_codes(input: &str, declared: &[crate::wire_colours::CompanyColou
     Some(codes)
 }
 
-fn ml_in_locale<'a>(value: &'a Value, locale: &str) -> Option<&'a str> {
-    if locale == "nl" {
-        value
-            .get("nl-NL")
-            .or_else(|| value.get("nl"))
-            .and_then(Value::as_str)
-    } else {
-        value
-            .get("en-GB")
-            .or_else(|| value.get("en"))
-            .and_then(Value::as_str)
-    }
+/// The window's language, the one the wizard's example is written in.
+fn window_language() -> Option<ew_api::output::LangTag> {
+    strings::rule_language().parse().ok()
 }
 
-fn profile_ml(value: &Value) -> &str {
-    ml_in_locale(value, strings::locale()).unwrap_or_else(|| en(value))
+/// A multi-language member of profile data in the window's language, read as the printed table reads it.
+fn profile_ml(value: &Value) -> String {
+    ew_api::output::profile_text(value, window_language().as_ref())
 }
 
-fn sample_group_key(en: &str) -> Option<Key<'static>> {
-    Some(match en {
-        "24 VDC" => key!("wizard-colour-group-24vdc"),
-        "230 VAC" => key!("wizard-colour-group-230vac"),
-        "400 VAC" => key!("wizard-colour-group-400vac"),
-        "Analogue Signals" => key!("wizard-colour-group-analogue"),
-        _ => return None,
-    })
-}
-
-fn sample_function_key(en: &str) -> Option<Key<'static>> {
-    Some(match en {
-        "Positive" => key!("wizard-colour-fn-positive"),
-        "Signal" => key!("wizard-colour-fn-signal"),
-        "0V" => key!("wizard-colour-fn-0v"),
-        "Live" => key!("wizard-colour-fn-live"),
-        "Neutral" => key!("wizard-colour-fn-neutral"),
-        "Earth" => key!("wizard-colour-fn-earth"),
-        "Phase 1" => key!("wizard-colour-fn-phase1"),
-        "Phase 2" => key!("wizard-colour-fn-phase2"),
-        "Phase 3" => key!("wizard-colour-fn-phase3"),
-        "Negative" => key!("wizard-colour-fn-negative"),
-        _ => return None,
-    })
-}
-
-fn profile_field_text(value: &Value, sample_map: fn(&str) -> Option<Key<'static>>) -> String {
-    let locale = strings::locale();
-    if let Some(s) = ml_in_locale(value, locale) {
-        return s.to_owned();
-    }
-    let fallback = en(value);
-    if locale == "nl"
-        && let Some(k) = sample_map(fallback)
-    {
-        return strings::text(k).to_owned();
-    }
-    fallback.to_owned()
-}
-
+/// A row's colour in the window's language, lower case: its name as the printed table prints it, else the words of
+/// its codes.
 fn profile_colour_text(profile: &Value, row: &Value) -> String {
-    let locale = strings::locale();
-    if let Some(s) = ml_in_locale(&row["colour_name"], locale) {
-        return s.to_lowercase();
+    let name = profile_ml(&row["colour_name"]);
+    if !name.is_empty() {
+        return name.to_lowercase();
     }
-    if let Ok(spec) = serde_json::from_value::<ew_api::symbols::schema::ColourSpec>(row["colour"].clone())
-        && let Some(text) = ew_api::output::profile_colour_words(Some(profile), &spec, " / ")
-        && let Ok(tag) = strings::rule_language().parse::<ew_api::output::LangTag>()
-    {
-        let ml = ew_api::output::in_languages(&text);
-        if let Some(s) = ml.text_for(&tag) {
-            return s.to_lowercase();
-        }
-    }
-    en(&row["colour_name"]).to_lowercase()
+    serde_json::from_value::<ew_api::symbols::schema::ColourSpec>(row["colour"].clone())
+        .ok()
+        .and_then(|spec| ew_api::output::profile_colour_words(Some(profile), &spec, " / "))
+        .and_then(|text| {
+            ew_api::output::in_languages(&text)
+                .text_for(&window_language()?)
+                .map(str::to_lowercase)
+        })
+        .unwrap_or_default()
 }
 
 fn title_colour_words(text: &str) -> String {

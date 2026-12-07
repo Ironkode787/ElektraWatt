@@ -680,6 +680,31 @@ fn the_generated_cover_follows_its_profile_its_form_and_its_content() {
     assert_ne!(after_legend.rect, after_form.rect, "a legend under the table takes room from it");
 }
 
+/// A project that prints in Dutch prints the company colour profile's groups, functions and colour names in Dutch:
+/// the profile carries them, and the wizard's example reads the same words from it.
+#[test]
+fn a_dutch_project_prints_the_company_profiles_rows_in_dutch() {
+    let (project, records, lib) = common::sample_records();
+    let mut s = common::session_of(project, records, lib);
+    common::run_cmd(
+        &mut s,
+        "project.settings.set",
+        json!({"member": "languages", "value": {"source": "nl-NL", "date": "iso8601"}}),
+    );
+    let block = wire_table_page(&mut s);
+    let view = generated_cover(&s, block);
+    let EmbeddedContent::Cover(rows) = &view.content else {
+        panic!("a cover: {:?}", view.content);
+    };
+    let cells: Vec<&str> = rows.colours.rows.iter().flatten().map(String::as_str).collect();
+    for dutch in ["Analoge signalen", "Positief", "Neutraal", "Donkerblauw", "Geel / Groen"] {
+        assert!(cells.contains(&dutch), "{dutch} in {cells:?}");
+    }
+    for english in ["Analogue Signals", "Positive", "Neutral", "Dark Blue", "Yellow / Green"] {
+        assert!(!cells.contains(&english), "{english} in {cells:?}");
+    }
+}
+
 /// The wire colour and size table goes on the cover page clear of every cell of the cover's form (the sample's cover);
 /// a cover whose form fills its drawing area, as a person's own form may, leaves no room, so the cover is not offered
 /// and the table goes on a page of its own.
