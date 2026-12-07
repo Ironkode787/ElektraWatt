@@ -29,10 +29,10 @@ fn a_new_point_s_number_stands_inside_the_box_at_the_point_turned_by_its_edge() 
     );
     // (point, designation, direction) → (its number's place in mm, its angle in degrees, its alignment).
     let points = [
-        ((4, 12), "+V", "down", ((4.0, 11.0), 90, Align::MiddleLeft)),
-        ((4, 0), "L", "up", ((4.0, 1.0), 90, Align::MiddleRight)),
-        ((0, 8), "PE", "left", ((1.0, 8.0), 0, Align::MiddleLeft)),
-        ((16, 8), "FG", "right", ((15.0, 8.0), 0, Align::MiddleRight)),
+        ((4, 12), "+V", "down", ((5.0, 11.0), 0, Align::MiddleLeft)),
+        ((4, 0), "L", "up", ((5.0, 1.0), 0, Align::MiddleLeft)),
+        ((0, 8), "PE", "left", ((1.0, 7.0), 0, Align::BottomLeft)),
+        ((16, 8), "FG", "right", ((15.0, 7.0), 0, Align::BottomRight)),
     ];
     for ((x, y), name, direction, _) in &points {
         done(

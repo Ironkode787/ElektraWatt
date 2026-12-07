@@ -739,11 +739,9 @@ fn report_form_preview(
     );
     let inner = pane.shrink(t.space_3);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
-    match &result {
+    match result.as_ref() {
         Ok(_) if !folio.is_empty() => {
-            preview.show_source(&mut child, rev, &folio, &|_| {
-                shell.report_preview_for(kind, cover).2
-            });
+            preview.show_source(&mut child, rev, &folio, &|_| result.as_ref().clone());
         }
         _ => {
             child.centered_and_justified(|ui| {

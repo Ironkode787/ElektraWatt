@@ -517,24 +517,42 @@ fn command_button(ui: &Ui, t: &Tokens, b: &CommandButton, rect: Rect) -> (Respon
     (response, chevron)
 }
 
-/// A command in a contextual toolbar, with the main ribbon's sizing, painting and accessible name.
-pub(crate) fn inline_command(ui: &mut Ui, b: &CommandButton) -> Response {
+/// A command in a contextual toolbar, allocated to at least `min_width`.
+fn inline_command_min(ui: &mut Ui, b: &CommandButton, min_width: f32) -> Response {
     let t = theme::current(ui.ctx());
-    let (rect, _) = ui.allocate_exact_size(button_size(ui, &t, b), Sense::hover());
+    let mut size = button_size(ui, &t, b);
+    size.x = size.x.max(min_width);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     command_button(ui, &t, b, rect).0
 }
 
-/// Two small commands of a contextual command bar, one over the other, as the main ribbon stacks them.
-pub(crate) fn stacked_commands(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+/// A command in a contextual toolbar, with the main ribbon's sizing, painting and accessible name.
+pub(crate) fn inline_command(ui: &mut Ui, b: &CommandButton) -> Response {
+    inline_command_min(ui, b, 0.0)
+}
+
+/// Two small commands of a contextual command bar, one over the other at the wider button's width,
+/// matching [`layout_group`]. Pass `bottom: None` to align a single small command with the top row.
+pub(crate) fn stacked_pair(
+    ui: &mut Ui,
+    top: &CommandButton,
+    bottom: Option<&CommandButton>,
+) -> (Response, Option<Response>) {
     let t = theme::current(ui.ctx());
+    let w = button_size(ui, &t, top)
+        .x
+        .max(bottom.map_or(0.0, |b| button_size(ui, &t, b).x));
     ui.allocate_ui_with_layout(
-        Vec2::new(0.0, 2.0 * t.size_command_small + t.space_1),
+        Vec2::new(w, 2.0 * t.size_command_small + t.space_1),
         egui::Layout::top_down(egui::Align::Min),
         |ui| {
             ui.spacing_mut().item_spacing.y = t.space_1;
-            add(ui);
+            let r_top = inline_command_min(ui, top, w);
+            let r_bottom = bottom.map(|b| inline_command_min(ui, b, w));
+            (r_top, r_bottom)
         },
-    );
+    )
+    .inner
 }
 
 /// The vertical divider between two groups of a contextual command bar.

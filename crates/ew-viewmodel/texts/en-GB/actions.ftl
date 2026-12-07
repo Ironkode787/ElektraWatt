@@ -75,6 +75,7 @@ command-page-renumber = Renumber pages
 command-page-reorder = Reorder pages
 command-page-copy = Copy pages
 command-part-assign = Assign part
+command-part-attach_aux = Attach auxiliary part
 command-part-placeholder = Assign a part of unknown type
 command-parts-import = Import parts
 command-plc-bind_channel = Bind PLC channel

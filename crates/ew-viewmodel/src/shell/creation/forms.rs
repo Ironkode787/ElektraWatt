@@ -15,6 +15,26 @@ use crate::shell::{Dialog, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
 use serde_json::{Map, Value, json};
+use std::sync::Arc;
+
+/// Embedded wire colour & size table rectangle on the A3 cover page (nanometres).
+const COVER_WIRE_TABLE_RECT: [[i64; 2]; 2] = [[120_381_321, 38_366_287], [268_553_867, 165_368_429]];
+
+fn cover_wire_table_params(cover_id: ew_api::output::Uuid, form: Value, copies: Option<Value>) -> Value {
+    let mut params = json!({
+        "source": { "kind": "profile_tables" },
+        "form": form,
+        "embedded": {
+            "page": cover_id.to_string(),
+            "rect": COVER_WIRE_TABLE_RECT,
+        },
+        "title": report_kind_title("profile_tables"),
+    });
+    if let Some(copies) = copies {
+        params["form_copies"] = copies;
+    }
+    params
+}
 
 impl ShellModel {
     /// `plc.export {format?, stations?, date?, path?}` (doc 10 §6): without a format the window opens the export form
@@ -1187,18 +1207,7 @@ impl ShellModel {
                 let Some((form, copies)) = self.list_form() else {
                     return Outcome::refused(key!("reason-no-project"));
                 };
-                let mut params = json!({
-                    "source": { "kind": "profile_tables" },
-                    "form": form,
-                    "embedded": {
-                        "page": cover_id.to_string(),
-                        "rect": [[120_381_321_i64, 38_366_287_i64], [268_553_867_i64, 165_368_429_i64]],
-                    },
-                    "title": report_kind_title("profile_tables"),
-                });
-                if let Some(copies) = copies {
-                    params["form_copies"] = copies;
-                }
+                let params = cover_wire_table_params(cover_id, form, copies);
                 let out = self.host_create("report_block.create", params);
                 if out == Outcome::Done {
                     self.notify(strings::text(key!("toast-wire-standard-cover")).to_owned(), true);
@@ -1250,7 +1259,7 @@ impl ShellModel {
         &self,
         kind: &str,
         cover: bool,
-    ) -> (u64, String, Result<ew_api::output::ExportPages, String>) {
+    ) -> (u64, String, Arc<Result<ew_api::output::ExportPages, String>>) {
         let epoch = self.project_epoch().zip(self.revision());
         let cache_key = (epoch, kind.to_owned(), cover);
         {
@@ -1266,7 +1275,7 @@ impl ShellModel {
         }
         cache.0 += 1;
         let rev = cache.0;
-        let entry = (rev, computed.0, computed.1);
+        let entry = (rev, computed.0, Arc::new(computed.1));
         cache.1.insert(cache_key, entry.clone());
         entry
     }
@@ -1314,18 +1323,7 @@ impl ShellModel {
             let mut tmp = base.clone_detached();
             if !has_table {
                 let (form, copies) = list_form_of(&tmp)?;
-                let mut params = json!({
-                    "source": { "kind": "profile_tables" },
-                    "form": form,
-                    "embedded": {
-                        "page": cover_id.to_string(),
-                        "rect": [[120_381_321_i64, 38_366_287_i64], [268_553_867_i64, 165_368_429_i64]],
-                    },
-                    "title": report_kind_title("profile_tables"),
-                });
-                if let Some(copies) = copies {
-                    params["form_copies"] = copies;
-                }
+                let params = cover_wire_table_params(cover_id, form, copies);
                 let log = crate::wizard::Draft::cmdlog("report-preview", &[("report_block.create", params)]);
                 let parsed = ew_api::CmdLog::parse(&log).ok()?;
                 tmp.run_script(&parsed, "report-preview").ok()?;

@@ -306,13 +306,16 @@ fn pages_mode_toggle_and_structure_toolbar_work() {
     );
 
     // Open Project structure pane and test toolbar buttons.
-    h.get_by_role_and_label(egui::Role::Button, "Project structure").click();
+    h.get_by_role_and_label(egui::Role::Button, "Project structure")
+        .click();
     settle(&mut h);
     assert!(!h.state().shell().structure_show_all_aspects());
-    h.get_by_role_and_label(egui::Role::Button, "More aspects").click();
+    h.get_by_role_and_label(egui::Role::Button, "More aspects")
+        .click();
     settle(&mut h);
     assert!(h.state().shell().structure_show_all_aspects());
-    h.get_by_role_and_label(egui::Role::Button, "+ Function (=)").click();
+    h.get_by_role_and_label(egui::Role::Button, "+ Function (=)")
+        .click();
     settle(&mut h);
     assert!(matches!(
         h.state().shell().dialog(),

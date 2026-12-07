@@ -972,7 +972,11 @@ pub struct ShellModel {
         u64,
         std::collections::BTreeMap<
             (Option<(u64, u64)>, String, bool),
-            (u64, String, Result<ew_api::output::ExportPages, String>),
+            (
+                u64,
+                String,
+                std::sync::Arc<Result<ew_api::output::ExportPages, String>>,
+            ),
         >,
     )>,
     /// The station a module was last given to (a rack opened, a module attached): the default of the station chooser.

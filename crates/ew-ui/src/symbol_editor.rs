@@ -143,42 +143,81 @@ const TOOLS: [(&str, strings::Key<'static>, strings::Key<'static>, &str); 13] = 
     ("link", key!("symbol-link"), key!("symbol-tip-link"), "link"),
 ];
 
-/// A command of the editor's bar, with the main bar's sizing, painting and accessible name: `id` the action it runs (a
-/// tool and a menu, which no action names alone, by the key of its caption), greyed with `refusal`, the shell's reason;
-/// `how` is one line on what it does, under its name in the tooltip.
-fn bar_command(
-    ui: &mut Ui,
+/// Builds a [`CommandButton`] for the editor's bar with the main bar's sizing, painting and accessible name.
+fn bar_button(
     (id, key, icon): (&'static str, strings::Key<'static>, &'static str),
     size: CommandSize,
     [checked, menu]: [bool; 2],
     refusal: Option<String>,
     shortcut: String,
     how: Option<&str>,
-) -> egui::Response {
+) -> CommandButton {
     let name = label(key);
-    crate::command_bar::inline_command(
-        ui,
-        &CommandButton {
-            id,
-            label: how.map_or_else(|| name.to_owned(), |how| format!("{name}\n{how}")),
-            bar_label: name.to_owned(),
-            icon,
-            size,
-            shortcut,
-            enabled: refusal.is_none(),
-            reason: refusal,
-            checked,
-            topic: Some("symbol-editor"),
-            kind: if menu {
-                ButtonKind::Menu(Vec::new())
-            } else {
-                ButtonKind::Plain
-            },
+    CommandButton {
+        id,
+        label: how.map_or_else(|| name.to_owned(), |how| format!("{name}\n{how}")),
+        bar_label: name.to_owned(),
+        icon,
+        size,
+        shortcut,
+        enabled: refusal.is_none(),
+        reason: refusal,
+        checked,
+        topic: Some("symbol-editor"),
+        kind: if menu {
+            ButtonKind::Menu(Vec::new())
+        } else {
+            ButtonKind::Plain
         },
-    )
+    }
 }
 
-// Layout helpers stacked_commands and bar_divider live in crate::command_bar.
+/// A command of the editor's bar, with the main bar's sizing, painting and accessible name: `id` the action it runs (a
+/// tool and a menu, which no action names alone, by the key of its caption), greyed with `refusal`, the shell's reason;
+/// `how` is one line on what it does, under its name in the tooltip.
+fn bar_command(
+    ui: &mut Ui,
+    spec: (&'static str, strings::Key<'static>, &'static str),
+    size: CommandSize,
+    flags: [bool; 2],
+    refusal: Option<String>,
+    shortcut: String,
+    how: Option<&str>,
+) -> egui::Response {
+    crate::command_bar::inline_command(ui, &bar_button(spec, size, flags, refusal, shortcut, how))
+}
+
+// Layout helpers stacked_pair and bar_divider live in crate::command_bar.
+
+/// The next free connection point designation for `editor`: the first unplaced pin of a starter
+/// function (skipping `skip`, e.g. the designation just placed on this frame), else one past the
+/// highest numeric designation.
+pub(super) fn next_cp_designation(editor: &SymbolEditor, skip: Option<&str>) -> String {
+    if editor.draft.function_ref.is_some() {
+        let placed: std::collections::BTreeSet<u16> =
+            editor.draft.symbol.cps.iter().map(|c| c.fn_cp).collect();
+        if let Some(next) = editor
+            .draft
+            .function
+            .cps
+            .iter()
+            .find(|p| !placed.contains(&p.idx) && skip != Some(p.designation.as_str()))
+        {
+            return next.designation.to_string();
+        }
+    }
+    let last = editor
+        .draft
+        .function
+        .cps
+        .iter()
+        .filter_map(|p| p.designation.as_str().parse::<u32>().ok())
+        .chain(skip.and_then(|s| s.trim().parse::<u32>().ok()))
+        .max();
+    last.unwrap_or(editor.draft.symbol.cps.len() as u32)
+        .saturating_add(1)
+        .to_string()
+}
 
 impl EditorView {
     fn sync(&mut self, shell: &ShellModel) {
@@ -197,21 +236,36 @@ impl EditorView {
         if self.seen_tool != editor.tool {
             self.seen_tool = editor.tool;
             self.drop_gesture();
-            // The Connection point tool starts at the next free number.
+            // The Connection point tool starts at the next free designation.
             if editor.tool == "cp" {
-                let last = editor
-                    .draft
-                    .function
-                    .cps
-                    .iter()
-                    .filter_map(|p| p.designation.as_str().parse::<u32>().ok())
-                    .max();
-                self.designation = last
-                    .unwrap_or(editor.draft.symbol.cps.len() as u32)
-                    .saturating_add(1)
-                    .to_string();
+                self.designation = next_cp_designation(editor, None);
             }
         }
+    }
+
+    fn tool_cmd(
+        &self,
+        shell: &ShellModel,
+        editor: &SymbolEditor,
+        word: &str,
+        size: CommandSize,
+    ) -> Option<CommandButton> {
+        let (word, caption, tip, icon) = TOOLS.iter().find(|(w, ..)| *w == word).copied()?;
+        // The tooltip names the key of the keymap that chooses the tool.
+        let key = TOOL_KEYS
+            .iter()
+            .find(|(tool, _)| *tool == word)
+            .and_then(|(_, action)| ew_viewmodel::actions::find(action))
+            .map(|m| shell.shortcut_text(m))
+            .unwrap_or_default();
+        Some(bar_button(
+            (caption.as_str(), caption, icon),
+            size,
+            [editor.tool == word, false],
+            None,
+            key,
+            Some(label(tip)),
+        ))
     }
 
     fn tool_button(
@@ -223,28 +277,10 @@ impl EditorView {
         size: CommandSize,
         events: &mut Vec<Event>,
     ) -> bool {
-        let Some((word, caption, tip, icon)) = TOOLS.iter().find(|(w, ..)| *w == word).copied() else {
+        let Some(cmd) = self.tool_cmd(shell, editor, word, size) else {
             return false;
         };
-        // The tooltip names the key of the keymap that chooses the tool.
-        let key = TOOL_KEYS
-            .iter()
-            .find(|(tool, _)| *tool == word)
-            .and_then(|(_, action)| ew_viewmodel::actions::find(action))
-            .map(|m| shell.shortcut_text(m))
-            .unwrap_or_default();
-        // What the tool does and how, under its name.
-        let how = label(tip);
-        let clicked = bar_command(
-            ui,
-            (caption.as_str(), caption, icon),
-            size,
-            [editor.tool == word, false],
-            None,
-            key,
-            Some(how),
-        )
-        .clicked();
+        let clicked = crate::command_bar::inline_command(ui, &cmd).clicked();
         if clicked {
             action(events, "symbol.tool", json!({ "tool": word }));
         }
@@ -268,15 +304,21 @@ impl EditorView {
             back_command(ui, editor, events);
             crate::command_bar::bar_divider(ui);
             self.tool_button(ui, shell, editor, "select", CommandSize::Large, events);
-            crate::command_bar::stacked_commands(ui, |ui| {
-                self.tool_button(ui, shell, editor, "line", CommandSize::Small, events);
-                self.tool_button(ui, shell, editor, "rectangle", CommandSize::Small, events);
-            });
-            crate::command_bar::stacked_commands(ui, |ui| {
-                self.tool_button(ui, shell, editor, "circle", CommandSize::Small, events);
+            if let (Some(top), Some(bottom)) = (
+                self.tool_cmd(shell, editor, "line", CommandSize::Small),
+                self.tool_cmd(shell, editor, "rectangle", CommandSize::Small),
+            ) {
+                let (r_top, r_bottom) = crate::command_bar::stacked_pair(ui, &top, Some(&bottom));
+                if r_top.clicked() {
+                    action(events, "symbol.tool", json!({ "tool": "line" }));
+                }
+                if r_bottom.is_some_and(|r| r.clicked()) {
+                    action(events, "symbol.tool", json!({ "tool": "rectangle" }));
+                }
+            }
+            if let Some(top) = self.tool_cmd(shell, editor, "circle", CommandSize::Small) {
                 let more = ["ellipse", "arc", "polyline", "polygon"];
-                let menu = bar_command(
-                    ui,
+                let bottom = bar_button(
                     (
                         key!("symbol-more-shapes").as_str(),
                         key!("symbol-more-shapes"),
@@ -288,20 +330,27 @@ impl EditorView {
                     String::new(),
                     None,
                 );
-                let items = tool_items(shell, editor, &more);
-                egui::Popup::menu(&menu).show(|ui| crate::menu::items(ui, &items, events));
-            });
-            crate::command_bar::stacked_commands(ui, |ui| {
-                self.tool_button(ui, shell, editor, "text", CommandSize::Small, events);
-            });
+                let (r_top, r_bottom) = crate::command_bar::stacked_pair(ui, &top, Some(&bottom));
+                if r_top.clicked() {
+                    action(events, "symbol.tool", json!({ "tool": "circle" }));
+                }
+                if let Some(menu) = r_bottom {
+                    let items = tool_items(shell, editor, &more);
+                    egui::Popup::menu(&menu).show(|ui| crate::menu::items(ui, &items, events));
+                }
+            }
+            if let Some(top) = self.tool_cmd(shell, editor, "text", CommandSize::Small) {
+                let (r_top, _) = crate::command_bar::stacked_pair(ui, &top, None);
+                if r_top.clicked() {
+                    action(events, "symbol.tool", json!({ "tool": "text" }));
+                }
+            }
             crate::command_bar::bar_divider(ui);
             self.tool_button(ui, shell, editor, "cp", CommandSize::Large, events);
-            crate::command_bar::stacked_commands(ui, |ui| {
-                self.tool_button(ui, shell, editor, "slot", CommandSize::Small, events);
+            if let Some(top) = self.tool_cmd(shell, editor, "slot", CommandSize::Small) {
                 // The marks a rare symbol needs: its cross-reference point, a mechanical link point.
                 let more = ["anchor", "link"];
-                let menu = bar_command(
-                    ui,
+                let bottom = bar_button(
                     (
                         key!("symbol-more-marks").as_str(),
                         key!("symbol-more-marks"),
@@ -313,57 +362,57 @@ impl EditorView {
                     String::new(),
                     None,
                 );
-                let mut items = tool_items(shell, editor, &more);
-                // The cross-reference point at the drawing's centre, wherever its graphics go.
-                items.push(ew_viewmodel::actions::ActionItem {
-                    id: "symbol.draw",
-                    params: json!({ "tool": "anchor", "x": 0, "y": 0, "centre": true }),
-                    label: label(key!("symbol-anchor-centre")).to_owned(),
-                    shortcut: String::new(),
-                    enabled: editor.locked.is_none(),
-                    reason: editor.locked.clone(),
-                    checked: matches!(
-                        editor.draft.symbol.anchor,
-                        ew_viewmodel::ew_api::symbols::schema::AnchorPolicy::GraphicCentre
-                    ),
-                    topic: None,
-                });
-                egui::Popup::menu(&menu).show(|ui| crate::menu::items(ui, &items, events));
-            });
+                let (r_top, r_bottom) = crate::command_bar::stacked_pair(ui, &top, Some(&bottom));
+                if r_top.clicked() {
+                    action(events, "symbol.tool", json!({ "tool": "slot" }));
+                }
+                if let Some(menu) = r_bottom {
+                    let mut items = tool_items(shell, editor, &more);
+                    // The cross-reference point at the drawing's centre, wherever its graphics go.
+                    items.push(ew_viewmodel::actions::ActionItem {
+                        id: "symbol.draw",
+                        params: json!({ "tool": "anchor", "x": 0, "y": 0, "centre": true }),
+                        label: label(key!("symbol-anchor-centre")).to_owned(),
+                        shortcut: String::new(),
+                        enabled: editor.locked.is_none(),
+                        reason: editor.locked.clone(),
+                        checked: matches!(
+                            editor.draft.symbol.anchor,
+                            ew_viewmodel::ew_api::symbols::schema::AnchorPolicy::GraphicCentre
+                        ),
+                        topic: None,
+                    });
+                    egui::Popup::menu(&menu).show(|ui| crate::menu::items(ui, &items, events));
+                }
+            }
             crate::command_bar::bar_divider(ui);
             grid_controls(ui, editor, events);
             crate::command_bar::bar_divider(ui);
             let scratch = refusal(shell, "symbol.scratch");
             let can_scratch = scratch.is_none();
-            crate::command_bar::stacked_commands(ui, |ui| {
-                if bar_command(
-                    ui,
-                    ("symbol.scratch", key!("symbol-scratch"), "flask"),
-                    CommandSize::Small,
-                    [false, false],
-                    scratch,
-                    String::new(),
-                    Some(label(key!("symbol-scratch-how"))),
-                )
-                .clicked()
-                    && can_scratch
-                {
-                    action(events, "symbol.scratch", json!({}));
-                }
-                if bar_command(
-                    ui,
-                    ("symbol.export", key!("symbol-export"), "file-arrow-right"),
-                    CommandSize::Small,
-                    [false, false],
-                    None,
-                    String::new(),
-                    None,
-                )
-                .clicked()
-                {
-                    action(events, "symbol.export", json!({}));
-                }
-            });
+            let scratch_btn = bar_button(
+                ("symbol.scratch", key!("symbol-scratch"), "flask"),
+                CommandSize::Small,
+                [false, false],
+                scratch,
+                String::new(),
+                Some(label(key!("symbol-scratch-how"))),
+            );
+            let export_btn = bar_button(
+                ("symbol.export", key!("symbol-export"), "file-arrow-right"),
+                CommandSize::Small,
+                [false, false],
+                None,
+                String::new(),
+                None,
+            );
+            let (r_scratch, r_export) = crate::command_bar::stacked_pair(ui, &scratch_btn, Some(&export_btn));
+            if r_scratch.clicked() && can_scratch {
+                action(events, "symbol.scratch", json!({}));
+            }
+            if r_export.is_some_and(|r| r.clicked()) {
+                action(events, "symbol.export", json!({}));
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 next_step(ui, shell, editor.save_label(), events);
             });

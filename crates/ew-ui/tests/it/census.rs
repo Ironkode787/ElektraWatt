@@ -1338,7 +1338,7 @@ fn the_symbol_editors_refusal_answers_above_the_drawing_and_in_to_do() {
             "symbol.draw",
             json!({"tool": "line", "x": 0, "y": 0, "x2": 0, "y2": 4}),
         ),
-        ("symbol.cp", json!({"x": 4.5, "y": 0, "designation": "1"})),
+        ("symbol.cp", json!({"x": 4.5, "y": 0})),
         ("symbol.select", json!({"items": []})),
     ] {
         dispatch(&mut h, action, params);

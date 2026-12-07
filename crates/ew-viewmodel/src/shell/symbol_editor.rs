@@ -1293,9 +1293,13 @@ impl ShellModel {
         let needs_fork = if editor.draft.function_ref.is_some()
             && !matches!(editor.purpose, Drawing::Piece(_) | Drawing::BusSymbol(_))
         {
+            let desig = text(p, "designation");
             d["function"]["cps"]
                 .as_array()
-                .is_none_or(|a| !a.iter().any(|v| v["idx"] == fn_cp))
+                .is_none_or(|a| match a.iter().find(|v| v["idx"] == fn_cp) {
+                    None => true,
+                    Some(existing) => !desig.is_empty() && existing["designation"].as_str() != Some(desig),
+                })
         } else {
             false
         };

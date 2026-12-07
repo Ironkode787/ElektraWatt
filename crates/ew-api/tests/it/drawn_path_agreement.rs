@@ -11,7 +11,9 @@
 
 use crate::common;
 
-use ew_api::output::{NavKind, NavRole, PageLayer, TableCp, page_layer};
+use ew_api::output::{
+    NavKind, NavRole, PageLayer, TableConnection, TableCp, TableEnd, TableJunction, page_layer,
+};
 use ew_api::{AnyCommand, Session};
 use ew_derive::{PageOrder, drawn_path};
 use ew_dl::{ItemKind, Layer, PathEl};
@@ -30,19 +32,57 @@ fn pt(p: (i64, i64)) -> Pt2 {
     Pt2::new(Nm(p.0), Nm(p.1))
 }
 
-/// Whether the scene's line `scene` is the path `path` as the scene draws it: the same, or with one corner cut by the
-/// bevel where two wires of one pin part (docs/design/06a-drafting.md §3.4): the corner replaced by a point on the
-/// stretch before it and one on the stretch after it, as far from it each (the first left out where it is the point
-/// before the corner).
-pub(crate) fn drawn_as(path: &[(i64, i64)], scene: &[(i64, i64)]) -> bool {
-    if path == scene {
-        return true;
-    }
+/// Which ends of `row` land on a `bevel` junction.
+pub(crate) fn bevel_ends(row: &TableConnection, junctions: &[TableJunction]) -> (bool, bool) {
+    let is_bevel = |end: TableEnd| match end {
+        TableEnd::Junction { id } => junctions.iter().any(|j| j.id == id && j.style == "bevel"),
+        TableEnd::Cp { .. } => false,
+    };
+    (is_bevel(row.a), is_bevel(row.b))
+}
+
+/// Whether the scene's line `scene` is the path `path` as the scene draws it: the same, or with trimmed bevel
+/// junction endpoints (`bevel_ends`), or with one corner cut by the bevel where two wires of one pin part
+/// (docs/design/06a-drafting.md §3.4): the corner replaced by a point on the stretch before it and one on the stretch
+/// after it, as far from it each (the first left out where it is the point before the corner).
+pub(crate) fn drawn_as(path: &[(i64, i64)], scene: &[(i64, i64)], bevel_ends: (bool, bool)) -> bool {
     let on = |p: (i64, i64), a: (i64, i64), b: (i64, i64)| {
         (p.0 == a.0 && a.0 == b.0 && (a.1.min(b.1)..=a.1.max(b.1)).contains(&p.1))
             || (p.1 == a.1 && a.1 == b.1 && (a.0.min(b.0)..=a.0.max(b.0)).contains(&p.0))
     };
     let far = |a: (i64, i64), b: (i64, i64)| (a.0 - b.0).abs() + (a.1 - b.1).abs();
+    let mut norm = scene.to_vec();
+    if bevel_ends.0
+        && path.len() >= 2
+        && !norm.is_empty()
+        && norm[0] != path[0]
+        && on(norm[0], path[0], path[1])
+        && far(norm[0], path[0]) <= 1_322_917
+    {
+        if norm[0] == path[1] {
+            norm.insert(0, path[0]);
+        } else {
+            norm[0] = path[0];
+        }
+    }
+    if bevel_ends.1 && path.len() >= 2 && !norm.is_empty() {
+        let last_p = path.len() - 1;
+        let last_n = norm.len() - 1;
+        if norm[last_n] != path[last_p]
+            && on(norm[last_n], path[last_p], path[last_p - 1])
+            && far(norm[last_n], path[last_p]) <= 1_322_917
+        {
+            if norm[last_n] == path[last_p - 1] {
+                norm.push(path[last_p]);
+            } else {
+                norm[last_n] = path[last_p];
+            }
+        }
+    }
+    let scene = norm.as_slice();
+    if path == scene {
+        return true;
+    }
     (1..path.len().saturating_sub(1)).any(|k| {
         let (head, x, rest) = (&path[..k], path[k], &path[k + 1..]);
         if scene.len() < head.len() + rest.len() + 1
@@ -108,14 +148,20 @@ fn the_sample_s_wires_are_drawn_along_the_one_path() {
             assert!(!c.route.is_empty(), "{} {}: unrouted", entry.folio, row.id);
             let path = drawn_path(&q, &c, page).expect("a routed wire is drawn");
             let scene = wire_of(&wires, row.id);
+            let bevel = bevel_ends(row, &t.junctions);
             assert!(
-                drawn_as(&pts(&path), &scene),
+                drawn_as(&pts(&path), &scene, bevel),
                 "{} {}: {:?} {scene:?}",
                 entry.folio,
                 row.id,
                 pts(&path)
             );
-            assert!(drawn_as(&row.polyline, &scene), "{} {}", entry.folio, row.id);
+            assert!(
+                drawn_as(&row.polyline, &scene, bevel),
+                "{} {}",
+                entry.folio,
+                row.id
+            );
             drawn += 1;
         }
     }

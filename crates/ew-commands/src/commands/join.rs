@@ -409,6 +409,7 @@ impl Command for JoinDevice {
         }
         // The function the representation draws afterwards, as it will be.
         let transfer_parts = slot.is_none() && !source_device.parts.is_empty();
+        let part_base = u16::try_from(target.parts.len()).unwrap_or(u16::MAX);
         let after = match slot {
             Some(s) => (*tx.require::<Function>(s)?).clone(),
             None => {
@@ -416,8 +417,7 @@ impl Command for JoinDevice {
                 moved.device = Some(self.device);
                 moved.role = FnRole::Aux;
                 if transfer_parts {
-                    let base = u16::try_from(target.parts.len()).unwrap_or(u16::MAX);
-                    moved.part_use = Some(base.saturating_add(f.part_use.unwrap_or(0)));
+                    moved.part_use = Some(part_base.saturating_add(f.part_use.unwrap_or(0)));
                 } else {
                     moved.template_entry = None;
                     moved.part_use = None;
@@ -461,6 +461,15 @@ impl Command for JoinDevice {
                     tx.update::<Device>(self.device, |d| {
                         d.parts.extend(source_device.parts.iter().cloned());
                     })?;
+                    for g in &others {
+                        let other = tx.require::<Function>(*g)?;
+                        let shifted = part_base.saturating_add(other.part_use.unwrap_or(0));
+                        tx.update::<Function>(*g, |func| {
+                            func.device = Some(self.device);
+                            func.role = FnRole::Aux;
+                            func.part_use = Some(shifted);
+                        })?;
+                    }
                 }
             }
         }
@@ -471,7 +480,7 @@ impl Command for JoinDevice {
             &source_device,
             &target,
             &f,
-            !others.is_empty(),
+            !others.is_empty() && !transfer_parts,
             slot.is_some(),
             transfer_parts,
         );

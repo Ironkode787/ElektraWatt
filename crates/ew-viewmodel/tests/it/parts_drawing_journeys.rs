@@ -57,8 +57,8 @@ fn draw_contact(s: &mut ShellModel) {
         "symbol.draw",
         json!({"tool": "circle", "x": 0, "y": 4, "x2": 2, "y2": 4}),
     );
-    for (y, d) in [(0, "1"), (8, "2")] {
-        done(s, "symbol.cp", json!({"x": 0, "y": y, "designation": d}));
+    for y in [0, 8] {
+        done(s, "symbol.cp", json!({"x": 0, "y": y}));
     }
 }
 

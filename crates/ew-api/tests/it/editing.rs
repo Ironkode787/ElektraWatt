@@ -393,7 +393,11 @@ fn the_page_tables_of_folios_101_to_103_match_the_drawing_and_the_scene() {
                 })
                 .unwrap_or_else(|| panic!("no wire for {}", c.id));
             assert!(
-                crate::drawn_path_agreement::drawn_as(&c.polyline, &drawn),
+                crate::drawn_path_agreement::drawn_as(
+                    &c.polyline,
+                    &drawn,
+                    crate::drawn_path_agreement::bevel_ends(c, &t.junctions),
+                ),
                 "{folio} {}: {:?} {drawn:?}",
                 c.id,
                 c.polyline

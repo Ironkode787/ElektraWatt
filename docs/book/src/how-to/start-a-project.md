@@ -114,14 +114,14 @@ standard wire tables directly from those profiles so you never type the rows by 
 - **Standard wire sizes**: the default cross-sections (in mm²) for **control** and **mains** circuits, with the
   standard note below them.
 
-To print these tables automatically using the `profile_tables` report block
-([`report_block.create`](../reference/commands/report_block.create.md)):
+Choose **Output ▸ Reports ▸ Wire colour & size table…** (or right-click the cover page and choose **Wire colour & size
+table…**) to place the tables in the project:
 
-- **On the cover page**: embed a `profile_tables` report block on the cover page (`title_page`) by setting `embedded`
-  to that page and rectangle; EW draws the three formatted tables and note inside that area on the front page.
-- **On a dedicated report page**: create a page-oriented `profile_tables` report block with a `first_folio` (and no
-  `embedded`) so the colour and size rows appear on their own generated report page (or export the rows directly with
-  `ew export report --kind profile_tables`).
+- **On the cover page**: choose **Cover page** and press **Create**; EW draws the three formatted tables and note on
+  the front page.
+- **On a dedicated report page**: choose **Separate report page**, enter the starting folio number, and press
+  **Create** so the colour and size rows appear on their own generated report page (or export the rows from the command
+  line with `ew export report --kind profile_tables`).
 
 Because the block reads the project's **Colour profile** and **Size profile**, any change to either profile updates
 the printed tables automatically.

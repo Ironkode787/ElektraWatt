@@ -1284,11 +1284,7 @@ fn with_things(tmp: &Tmp) -> ShellModel {
         "symbol.draw",
         json!({"tool":"line","x":0,"y":4,"x2":4,"y2":4}),
     );
-    done(
-        &mut shell,
-        "symbol.cp",
-        json!({"x":0,"y":4,"designation":"1","direction":"left"}),
-    );
+    done(&mut shell, "symbol.cp", json!({"x":0,"y":4,"direction":"left"}));
     shell
 }
 
@@ -1448,11 +1444,7 @@ fn the_rows_of_properties_follow_the_selection_and_set_every_selected_thing() {
     use ew_viewmodel::shell::symbol_editor::RowValue;
     let tmp = Tmp::new("symbol-sheet");
     let mut shell = with_things(&tmp);
-    done(
-        &mut shell,
-        "symbol.cp",
-        json!({"x":0,"y":8,"designation":"2","direction":"left"}),
-    );
+    done(&mut shell, "symbol.cp", json!({"x":0,"y":8,"direction":"left"}));
     done(&mut shell, "symbol.select", json!({"items": []}));
     let sheet = shell.symbol_sheet().unwrap();
     assert!(sheet.rows.is_empty(), "nothing selected: {:?}", sheet.rows);
@@ -1732,6 +1724,31 @@ fn editing_cp_designation_on_standalone_symbol_autoforks_and_resets() {
         "13"
     );
     assert!(!ed.can_reset_pins());
+
+    // Placing a CP with an explicit differing designation while `function_ref` is set also auto-forks (NIT-7a).
+    done(&mut shell, "symbol.select", json!({ "items": ["cp:0"] }));
+    done(&mut shell, "symbol.delete", json!({}));
+    done(
+        &mut shell,
+        "symbol.cp",
+        json!({ "x": 0, "y": -4, "designation": "1", "direction": "up" }),
+    );
+    let ed = shell.symbol_editor().unwrap();
+    assert!(
+        ed.draft.function_ref.is_none(),
+        "symbol.cp designation forks function_ref"
+    );
+    let new_fn_cp = ed.draft.symbol.cps.iter().max_by_key(|c| c.idx).unwrap().fn_cp;
+    assert_eq!(
+        ed.draft
+            .function
+            .cps
+            .get(&new_fn_cp)
+            .unwrap()
+            .designation
+            .as_str(),
+        "1"
+    );
     shell.shutdown();
 }
 

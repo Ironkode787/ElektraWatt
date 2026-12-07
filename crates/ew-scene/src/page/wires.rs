@@ -529,7 +529,7 @@ fn trim_bevel_junctions(view: &PageView, drawn: &[(Id<Connection>, Vec<Pt2>)], l
         let opp2 = (-d2.0, -d2.1);
         let has_opp_1 = arms.iter().any(|(_, _, dir, _)| *dir == opp1);
         let has_opp_2 = arms.iter().any(|(_, _, dir, _)| *dir == opp2);
-        let trim_1 = !has_opp_2 || has_opp_1;
+        let trim_1 = !has_opp_2;
         let trim_2 = !has_opp_1;
         for (k, at_start, dir, seg_len) in arms {
             let len = if trim_1 && dir == d1 && seg_len >= len1 {

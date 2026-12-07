@@ -833,7 +833,10 @@ impl ShellModel {
                 Err(e) => return e,
             },
         };
-        if !devices.iter().all(|d| session.device_can_attach_aux(*d).1) {
+        if !devices
+            .iter()
+            .all(|d| session.device_can_attach_aux(*d) == (true, true))
+        {
             return Outcome::refused(key!("reason-part-attach-aux-target"));
         }
         let tag = self.tag_of(devices[0]);

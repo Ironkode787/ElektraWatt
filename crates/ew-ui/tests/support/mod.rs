@@ -994,11 +994,12 @@ pub fn view_tabs<'t>(harness: &'t Harness<'_, App>) -> Vec<egui_kittest::Node<'t
     harness
         .get_all_by_role(egui::accesskit::Role::Tab)
         .filter(|n| !in_chrome(n))
-        // The Project entry's segmented control is no view tab.
+        // The Project entry's and Pages mode's segmented controls are no view tabs.
         .filter(|n| {
-            !ancestors(n)
-                .iter()
-                .any(|(role, label)| *role == egui::accesskit::Role::TabList && label == "Pages or devices")
+            !ancestors(n).iter().any(|(role, label)| {
+                *role == egui::accesskit::Role::TabList
+                    && matches!(label.as_str(), "Pages or devices" | "Page navigator view")
+            })
         })
         .collect()
 }

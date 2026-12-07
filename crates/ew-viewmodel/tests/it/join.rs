@@ -610,6 +610,12 @@ fn join_blocks_inverted_main_onto_pure_contact_and_preserves_aux_part() {
     let coil_dev = coil.device.expect("coil device");
     let contact_dev = contact.device.expect("contact device");
 
+    // `part.attach_aux` is refused when the parent device has no primary part yet (NIT-14).
+    assert!(matches!(
+        s.dispatch("part.attach_aux", &json!({ "device": coil_dev.to_string() })),
+        ew_viewmodel::shell::Outcome::Refused { .. }
+    ));
+
     // Give the standalone contact a part (a placeholder part).
     done(&mut s, "select.set", json!({ "ids": [contact.id.to_string()] }));
     done(&mut s, "part.choose", json!({}));

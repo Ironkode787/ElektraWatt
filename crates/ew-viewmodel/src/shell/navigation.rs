@@ -1839,6 +1839,7 @@ impl ShellModel {
                         self.navigator.set_row(&row.key);
                         i
                     }
+                    RowKind::Node { .. } if !flag(p, "new_tab") => return self.act_pages_toggle(p),
                     RowKind::Node { .. } => return failed(key!("error-bad-param"), &["key"]),
                 },
             }

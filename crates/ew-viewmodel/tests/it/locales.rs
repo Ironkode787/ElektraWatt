@@ -133,7 +133,7 @@ fn shipped_file(locale: &str) -> String {
 /// by name: the toasts' button and label words, and the fragments composed into another toast's sentence.
 #[test]
 fn every_toast_ends_with_its_full_stop() {
-    const LABELS: [&str; 11] = [
+    const LABELS: [&str; 12] = [
         "toast-show-folder",
         "toast-open-file",
         "toast-undo",
@@ -145,6 +145,7 @@ fn every_toast_ends_with_its_full_stop() {
         "toast-show-block",
         "toast-show-changes",
         "toast-back-to-editor",
+        "toast-place-contact",
     ];
     const FRAGMENTS: [&str; 5] = [
         "toast-external-git",

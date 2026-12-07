@@ -53,7 +53,8 @@ fn a_points_number_text_moves_and_turns_with_it() {
         "the text stands again for the new edge"
     );
     assert_eq!(
-        up_text.0, up_cp.0,
-        "a pin on the top edge has its text in line below it"
+        (up_text.0 - up_cp.0, up_text.1 - up_cp.1),
+        (1_000_000, 1_000_000),
+        "a pin on the top edge has its text clear of the wire axis below the edge"
     );
 }

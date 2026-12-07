@@ -792,6 +792,8 @@ impl Draft {
             obj.insert("key".to_owned(), Value::from("company.custom"));
             obj.insert("name".to_owned(), json!({ "en": "Custom", "nl": "Aangepast" }));
             obj.insert("basis".to_owned(), Value::from("company_convention"));
+            obj.remove("basis_note");
+            obj.insert("verified".to_owned(), Value::from(true));
         }
         self.custom_colour = Some(profile);
     }

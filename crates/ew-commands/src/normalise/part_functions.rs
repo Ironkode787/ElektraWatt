@@ -310,6 +310,7 @@ fn follow(
     };
     if func.kind != FunctionKind::Normal
         || (func.role == FnRole::Main
+            && matches!(change, Change::Replaced(..))
             && base_parts.first().map(|u| u.part.copy) == dev.parts.first().map(|u| u.part.copy))
         || followed(tx, &base_parts, &base, instead).map(|(p, _)| p) != Some(was)
     {

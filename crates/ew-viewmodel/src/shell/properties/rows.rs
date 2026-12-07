@@ -55,7 +55,16 @@ impl ShellModel {
         // row names a part), Add part… and, when it names a part, Edit part….
         if row.ty.is_part_uses() && row.actions.contains(&RowAction::Edit) {
             let has_part = matches!(&row.value, RowValue::One { json, .. } if json.as_array().is_some_and(|a| !a.is_empty()));
-            if has_part {
+            if has_part
+                && section.kind == "device"
+                && !section.targets.is_empty()
+                && self.project.as_ref().is_some_and(|p| {
+                    section
+                        .targets
+                        .iter()
+                        .all(|d| p.session.device_can_attach_aux(*d) == (true, true))
+                })
+            {
                 out.push(RowMenuItem::AttachAuxPart);
             }
             out.push(RowMenuItem::ChoosePart { first_use: has_part });

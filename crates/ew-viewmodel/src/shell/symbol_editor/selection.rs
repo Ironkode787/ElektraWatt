@@ -175,7 +175,11 @@ pub(super) fn cp_texts_follow(doc: &mut Value, before: &Value, selection: &[Item
         }
         let is_default = if let Some((def_off, def_rot, def_align)) = &before_default {
             let slot_pos = pos(slot);
-            let slot_rot = serde_json::from_value::<ew_api::symbols::units::Angle2>(slot["rot"].clone()).ok();
+            let slot_rot = slot
+                .get("rot")
+                .map_or(Some(ew_api::symbols::units::Angle2::ZERO), |v| {
+                    serde_json::from_value::<ew_api::symbols::units::Angle2>(v.clone()).ok()
+                });
             let slot_align =
                 serde_json::from_value::<ew_api::symbols::schema::Align>(slot["align"].clone()).ok();
             slot_pos == Some((from.0 + def_off.x.0, from.1 + def_off.y.0))
