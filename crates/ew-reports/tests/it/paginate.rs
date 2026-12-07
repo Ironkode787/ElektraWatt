@@ -33,7 +33,7 @@ fn spec(first_folio: u32) -> BlockSpec {
         continuation: Continuation::SubPage,
         title: MlText::neutral("Partlist {n}"),
         empty: None,
-        fills: MlText::neutral("No rows yet"),
+        no_rows_note: MlText::neutral("No rows yet"),
         group_break: Break::None,
         first_sub: 0,
     }
@@ -323,8 +323,8 @@ fn empty_set_cases() {
 }
 
 /// A block of every kind the window offers, and an SQL block, keeps one page when it has no rows: under `omit_pages` its
-/// place, not printed, with the sentence of what gives its list rows in en-GB and nl-NL (not the general "No rows to
-/// list"); under `one_page` a printed page with the given text.
+/// place, not printed, whose note says "No rows yet." and the kind's own sentence of what gives the list its rows, in
+/// en-GB and nl-NL; under `one_page` a printed page with the given text.
 #[test]
 fn an_empty_block_of_every_kind_keeps_its_place_or_prints_its_one_page() {
     let block_of = |source: ew_schema::ReportSource, empty: ew_schema::EmptyPolicy| ew_schema::ReportBlock {
@@ -349,9 +349,9 @@ fn an_empty_block_of_every_kind_keeps_its_place_or_prints_its_one_page() {
         added_rows: Vec::new(),
         layout_page: None,
     };
+    use ew_reports::words::fills_in;
     let (en, nl): (ew_mltext::LangTag, ew_mltext::LangTag) =
         ("en-GB".parse().unwrap(), "nl-NL".parse().unwrap());
-    let general = ew_reports::words::in_languages(&ew_reports::text!("list-empty"));
     let registry = ew_reports::Registry::builtin();
     let mut sources: Vec<(String, ew_schema::ReportSource)> = registry
         .names()
@@ -380,14 +380,20 @@ fn an_empty_block_of_every_kind_keeps_its_place_or_prints_its_one_page() {
             ("912", false),
             "{name}"
         );
-        let note = pages[0].note.as_ref().expect("the place's sentence");
-        for lang in [&en, &nl] {
-            let said = note.get(lang).unwrap_or_default();
-            assert!(
-                !said.is_empty() && Some(said) != general.get(lang),
-                "{name} in {lang:?}: {said:?}"
-            );
-        }
+        // "No rows yet." before the kind's own sentence, which the kind's hint says whether the list has rows or not.
+        let note = pages[0].note.as_ref().expect("the place's note");
+        let (fills_en, fills_nl) = (fills_in(&name, "en-GB"), fills_in(&name, "nl-NL"));
+        assert_ne!(fills_en, fills_nl, "{name} has its Dutch sentence");
+        assert!(!fills_en.contains("No rows"), "{name}: {fills_en}");
+        let (said_en, said_nl) = (
+            format!("No rows yet. {fills_en}"),
+            format!("Nog geen rijen. {fills_nl}"),
+        );
+        assert_eq!(
+            (note.get(&en), note.get(&nl)),
+            (Some(said_en.as_str()), Some(said_nl.as_str())),
+            "{name}"
+        );
         let text = MlText::neutral("Nothing on order");
         let one = BlockSpec::of_block(
             block(),

@@ -83,7 +83,6 @@ pub use rowset::{
 pub use typeface::{
     ProjectFonts, ProjectFontsQ, TypefaceState, fonts, new_project_text_style_table, text_style_table,
 };
-pub use words::fills;
 
 #[cfg(test)]
 mod tests {

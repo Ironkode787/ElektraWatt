@@ -454,7 +454,10 @@ fn an_empty_report_block_is_a_place_that_the_window_shows_and_no_output_prints()
     assert!(table.rows.is_empty());
     assert_eq!(
         table.note,
-        Some(ew_reports::words::fills_in("parts_list", "en-GB"))
+        Some(format!(
+            "No rows yet. {}",
+            ew_reports::words::fills_in("parts_list", "en-GB")
+        ))
     );
 
     let pages = s.navigator_table(NavKind::Pages);

@@ -1642,8 +1642,8 @@ fn round3_a_report_block_with_nothing_to_list_says_so() {
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
     assert_eq!(
         toast,
-        "Added the report block Valve-terminal configuration at 913. No rows yet: a valve terminal gives this list its \
-         rows; place one from Device ▸ Valve terminals. It is not printed until it has rows."
+        "Added the report block Valve-terminal configuration at 913. A valve terminal gives this list its rows; place \
+         one from Device ▸ Valve terminals. It is not printed until it has rows."
     );
     let rows: Vec<String> = d
         .shell_mut()

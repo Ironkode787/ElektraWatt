@@ -347,9 +347,10 @@ page_order(q):
   the same key. Everything that prints or counts reads the entries (the PDF, print, the contents, Prev/Next, the
   revision digests, the checks), so a project prints as it did before; the window's lookups alone
   (`PageOrderV::shown`, `shown_by_folio`, `shown_entries`) read the places as well: the Pages list shows the place
-  ("912 Parts list", generated, not printed) and opens it, its page shows the frame and the sentence of what gives the
-  list its rows, and an export or a print that names its folio is refused ("912 is not printed: its report has no
-  rows yet"). The place holds its folio as the block's pages do (`page.create` refuses it). When the block gets rows,
+  ("912 Parts list", generated, not printed) and opens it, its page shows the frame, its title block and the note
+  "No rows yet." before the sentence of what gives a list of its kind its rows, and an export or a print that names
+  its folio is refused ("912 is not printed: its report has no rows yet"). That sentence is true of the kind whether
+  a list has rows or not ("A wire gives this list its rows."), so Report block… also shows it as the kind's hint. The place holds its folio as the block's pages do (`page.create` refuses it). When the block gets rows,
   the place leaves `places` and its pages enter the order under the same IDs, so an open tab stays; without rows again
   the place returns. With sub-pages nothing behind moves; with next-folio continuation the pages take 913 … and a
   clash is EW-CORE-022, as for any block. `empty: one_page(text)` prints its one page with that text, as before.
@@ -374,8 +375,9 @@ report_pages(block):
   out.push(page)
   a run's last page under 3 data rows: the page before ends as many rows earlier (it keeps 3)
   no data rows: one page without rows, whatever block.empty: with one_page(text) it prints that text; with
-    omit_pages it is the block's place (§3.1), printed false, with the kind's sentence (`ew_reports::fills`,
-    `list-fills-<kind>`: "No rows yet: a wire gives this list its rows")
+    omit_pages it is the block's place (§3.1), printed false, with the note "No rows yet." before the kind's
+    sentence (`ew_reports::words::no_rows_note`, `list-no-rows-yet` and `list-fills-<kind>`: "No rows yet. A wire
+    gives this list its rows.")
   number pages: first_folio, then SubPage (first_folio.1, .2 …) or NextFolio
   title(page n) = block.title with {n}, {count}, {group}   # "Partlist 1", "Partlist 2" (FR-PAG-011)
   a page after the first of its folio run, whose title has no {n} or {count}: title + " (continued)"

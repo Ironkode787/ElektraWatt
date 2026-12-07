@@ -15,8 +15,8 @@
 //!         close the page; open the next (continuation form)
 //!       place(row)
 //!   a run's last page under LAST_PAGE_ROWS data rows: the page before ends as many rows earlier, where it keeps as many
-//!   no data rows: one page with a note: OnePage(text) → that text, printed; OmitPages → what fills the list, the
-//!     block's place, not printed
+//!   no data rows: one page with a note: OnePage(text) → that text, printed; OmitPages → "No rows yet." and what gives
+//!     the list its rows, the block's place, not printed
 //!   source not derived yet → one placeholder page with the reason as its note
 //!   number: first_folio, then SubPage (907.1, 907.2 …) or NextFolio (908, 909 …)
 //!   title(page) = block.title with {n}, {count}, {group}
@@ -75,10 +75,10 @@ pub struct BlockSpec {
     /// The page-title format ("Wire List {n}").
     pub title: MlText,
     /// The text of the one page a block without data rows prints; `None` omits the pages, the one page is then the
-    /// block's place: it shows `fills` and does not print.
+    /// block's place: it shows `no_rows_note` and does not print.
     pub empty: Option<MlText>,
-    /// The sentence of what gives the block's list its rows ([`crate::fills`]), on its place.
-    pub fills: MlText,
+    /// The note of the block's place: "No rows yet." and what gives the list its rows ([`crate::words::no_rows_note`]).
+    pub no_rows_note: MlText,
     /// The group break.
     pub group_break: Break,
     /// The sub-page of the first page: 0 numbers it `first_folio` itself; a legend list starts after its layout page
@@ -109,7 +109,7 @@ impl BlockSpec {
                 EmptyPolicy::OnePage(text) => Some(text.clone()),
                 EmptyPolicy::OmitPages | EmptyPolicy::Unknown(_) => None,
             },
-            fills: crate::fills(match &block.source {
+            no_rows_note: crate::words::no_rows_note(match &block.source {
                 ReportSource::Kind(kind) => kind.name().unwrap_or_default(),
                 ReportSource::SqlQuery(_) => "sql",
                 ReportSource::Unknown(_) => "",
@@ -199,7 +199,7 @@ pub fn slice(set: &RowSet, spec: &BlockSpec, layouts: &Layouts, measure: &Measur
         // A block always keeps its first page: printed with its `OnePage` text, else as its place.
         return vec![match &spec.empty {
             Some(text) => note_slice(text.clone(), true),
-            None => note_slice(spec.fills.clone(), false),
+            None => note_slice(spec.no_rows_note.clone(), false),
         }];
     }
     let data = |s: &Slice| {
