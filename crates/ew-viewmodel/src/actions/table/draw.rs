@@ -426,7 +426,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ))),
     keeps_banner(in_canvas(placed(
         place(Group::Arrange, 2, CommandSize::Small, Some(key!("bar-mirror"))),
-        "flip-vertical",
+        "flip-horizontal",
         act(
             "tool.mirror_x",
             Command,
@@ -829,7 +829,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ))),
     hidden(in_canvas(with_icon(
-        "flip-vertical",
+        "flip-horizontal",
         act(
             "layout.flip",
             Command,
@@ -1742,7 +1742,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ))),
     // Take out of the bridge: the canvas's terminals, the strip editor's rows (doc 08 §6.5).
     with_icon(
-        "x",
+        "link-off",
         act(
             "strip.unbridge",
             Command,

@@ -11,7 +11,7 @@
 use super::Seg::{self, C, L, M, Q, Z};
 
 /// The number of icons in the table.
-pub const COUNT: usize = 164;
+pub const COUNT: usize = 166;
 
 /// One icon of the table, named by its key in `snake_case` (`ew_` for the project's own glyphs).
 #[allow(non_camel_case_types, missing_docs)]
@@ -99,6 +99,7 @@ pub enum IconId {
     files,
     filter,
     flask,
+    flip_horizontal,
     flip_vertical,
     folder,
     folder_plus,
@@ -121,6 +122,7 @@ pub enum IconId {
     layout_sidebar_right,
     letter_case,
     link,
+    link_off,
     list,
     list_check,
     list_details,
@@ -268,6 +270,7 @@ impl IconId {
         IconId::files,
         IconId::filter,
         IconId::flask,
+        IconId::flip_horizontal,
         IconId::flip_vertical,
         IconId::folder,
         IconId::folder_plus,
@@ -290,6 +293,7 @@ impl IconId {
         IconId::layout_sidebar_right,
         IconId::letter_case,
         IconId::link,
+        IconId::link_off,
         IconId::list,
         IconId::list_check,
         IconId::list_details,
@@ -437,6 +441,7 @@ pub const KEYS: [&str; COUNT] = [
     "files",
     "filter",
     "flask",
+    "flip-horizontal",
     "flip-vertical",
     "folder",
     "folder-plus",
@@ -459,6 +464,7 @@ pub const KEYS: [&str; COUNT] = [
     "layout-sidebar-right",
     "letter-case",
     "link",
+    "link-off",
     "list",
     "list-check",
     "list-details",
@@ -1929,6 +1935,19 @@ pub(super) static PATHS: [&[Seg]; COUNT] = [
         L(14.0, 9.0),
         L(14.0, 3.0),
     ],
+    // flip-horizontal
+    &[
+        M(12.0, 3.0),
+        L(12.0, 21.0),
+        M(16.0, 7.0),
+        L(16.0, 17.0),
+        L(21.0, 17.0),
+        L(16.0, 7.0),
+        M(8.0, 7.0),
+        L(8.0, 17.0),
+        L(3.0, 17.0),
+        L(8.0, 7.0),
+    ],
     // flip-vertical
     &[
         M(3.0, 12.0),
@@ -2337,6 +2356,26 @@ pub(super) static PATHS: [&[Seg]; COUNT] = [
         C(13.416, 3.511, 16.582, 3.512, 18.535, 5.465),
         C(20.487, 7.417, 20.487, 10.583, 18.534, 12.536),
         L(18.0, 13.0),
+        M(13.0, 18.0),
+        L(12.603, 18.534),
+        C(10.629, 20.487, 7.45, 20.487, 5.476, 18.534),
+        C(4.531, 17.6, 4.0, 16.327, 4.0, 14.999),
+        C(4.0, 13.67, 4.531, 12.397, 5.476, 11.463),
+        L(6.0, 11.0),
+    ],
+    // link-off
+    &[
+        M(9.0, 15.0),
+        L(12.0, 12.0),
+        M(14.0, 10.0),
+        L(15.0, 9.0),
+        M(11.0, 6.0),
+        L(11.463, 5.464),
+        C(13.416, 3.511, 16.582, 3.512, 18.535, 5.465),
+        C(20.487, 7.417, 20.487, 10.583, 18.534, 12.536),
+        L(18.0, 13.0),
+        M(3.0, 3.0),
+        L(21.0, 21.0),
         M(13.0, 18.0),
         L(12.603, 18.534),
         C(10.629, 20.487, 7.45, 20.487, 5.476, 18.534),
