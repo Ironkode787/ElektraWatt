@@ -1004,10 +1004,7 @@ pub fn card_summary(shell: &ShellModel) -> Option<String> {
         | CardOrigin::PageCopy { .. } => format!(
             "{} · {}",
             shell.table_gesture().map_or_else(
-                || strings::format(
-                    key!("preview-title"),
-                    &[strings::command_title(&card.preview.name)]
-                ),
+                || strings::format(key!("preview-title"), &[card.command()]),
                 |g| g.title()
             ),
             shell.preview_summary().unwrap_or_default()

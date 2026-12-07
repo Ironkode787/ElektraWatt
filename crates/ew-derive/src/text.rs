@@ -96,6 +96,12 @@ pub fn iec_colour_word(c: ew_schema::IecColour) -> Text {
     }
 }
 
+/// The localisation key of an IEC 60757 colour code (`"BK"` → `"colour-bk"`), or `None` for any other code.
+pub fn iec_colour_key(code: &str) -> Option<&'static str> {
+    let c: ew_schema::IecColour = code.parse().ok()?;
+    Some(iec_colour_word(c).key())
+}
+
 /// A company colour code's declaration: its IEC 60757 base and its shade (`dark`, `light`).
 type Declared = (ew_schema::IecColour, Option<String>);
 

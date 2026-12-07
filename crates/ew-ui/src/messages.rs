@@ -536,9 +536,10 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, filter: &mut String, even
                         json!({ "kind": "messages", "view": next_view }),
                     ));
                 }
+                const WIDE_WINDOW_MIN: f32 = 2400.0;
                 let window_w = ui.ctx().content_rect().width();
-                let max_w = if window_w >= 2400.0 {
-                    t.size_tooltip_max + t.size_panel_header + t.size_row
+                let max_w = if window_w >= WIDE_WINDOW_MIN {
+                    t.size_chooser_max_width
                 } else {
                     t.size_tooltip_max
                 };
@@ -548,7 +549,7 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, filter: &mut String, even
                 } else {
                     avail
                 };
-                if field_w >= 48.0 {
+                if field_w >= 2.0 * t.size_control_inline {
                     let resp = ui
                         .allocate_ui_with_layout(
                             Vec2::new(field_w, t.size_control),

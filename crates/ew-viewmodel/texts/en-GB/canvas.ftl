@@ -400,6 +400,7 @@ preview-move-stays = { $p0 ->
         [one] 1 selected text or box stays on page { $p1 }
        *[other] { $p0 } selected texts and boxes stay on page { $p1 }
     }
+preview-move-layout-title = Move layout to another location
 preview-move-layout-lead = { $p0 ->
         [0] Moves layout { $p1 } to { $p2 }
         [one] Moves layout { $p1 } and 1 device to { $p2 }

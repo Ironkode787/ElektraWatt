@@ -325,7 +325,7 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
     );
     ui.add_space(t.space_2);
     ui.add(egui::Label::new(components::body_secondary(&t, strings::text(step.hint_key()))).wrap());
-    ui.add_space(t.space_6);
+    ui.add_space(t.space_5);
     if step == Step::Review {
         review(ui, shell, wizard, events);
         return;
@@ -366,13 +366,12 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
         ui.add_space(t.space_4);
     }
     // The Result under the fields, over a hairline.
-    ui.add_space(t.space_3);
     let rule = ui.available_rect_before_wrap();
     ui.painter().line_segment(
         [rule.left_top(), rule.right_top()],
         theme::stroke(t.border_width, t.border_subtle),
     );
-    ui.add_space(t.space_5);
+    ui.add_space(t.space_4);
     ui.label(components::group_label(
         &t,
         strings::text(key!("wizard-example-heading")),
@@ -381,8 +380,9 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
     for line in wizard.example(typed.as_ref().map(|(f, text)| (*f, text.as_str()))) {
         ui.add(egui::Label::new(line).wrap());
     }
-    ui.add_space(t.space_5);
+    ui.add_space(t.space_4);
     ui.add(egui::Label::new(components::small_tertiary(&t, strings::text(step.later_key()))).wrap());
+    ui.add_space(t.space_4);
 }
 
 /// The bar at the foot of the step: Close and Start over as quiet buttons at the left, Back and the step's Primary
