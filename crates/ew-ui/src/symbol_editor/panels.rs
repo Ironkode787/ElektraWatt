@@ -206,7 +206,7 @@ fn varies() -> &'static str {
 /// Optional state for rendering a searchable "What it is" selector on `r.key == "what"`.
 pub(super) struct WhatSelector<'a> {
     pub filter: &'a str,
-    pub choices: &'a [ew_viewmodel::shell::what_picker::WhatChoice],
+    pub choices: &'a dyn Fn() -> Vec<ew_viewmodel::shell::what_picker::WhatChoice>,
 }
 
 /// One row of Properties: its label in the label column and its value's editor; returns the value an edit gave.
@@ -320,11 +320,13 @@ fn sheet_row(
                     let (_, picked) = crate::what_selector::what_selector(
                         ui,
                         ("sheet", r.key),
-                        width,
-                        shown,
-                        current,
-                        &name,
-                        w.filter,
+                        crate::what_selector::WhatSelector {
+                            width,
+                            selected_text: shown,
+                            current_key: current,
+                            accessible_name: &name,
+                            filter_text: w.filter,
+                        },
                         w.choices,
                         |text| Event::Action("symbol.what_filter", json!({ "text": text })),
                         events,

@@ -270,15 +270,49 @@ fn props_filter_keeps_the_matching_rows_while_its_field_is_on_show() {
         visible_rows(sheet, &shell.properties_collapsed(), false, "").len()
     };
     let n = open(&shell);
+    let sheet = shell.properties().sheet().unwrap().clone();
+    // Measure the full unfiltered non-advanced row count (with all non-More groups expanded) before restoring defaults.
+    for (group, _) in groups(&sheet.sections[0], false)
+        .into_iter()
+        .filter(|(g, _)| *g != ew_viewmodel::properties::RowGroup::More)
+    {
+        done(
+            &mut shell,
+            "props.category",
+            json!({"category": group.word(), "expanded": true}),
+        );
+    }
+    let unfiltered = open(&shell);
+    for (group, _) in groups(&sheet.sections[0], false) {
+        let key = ew_viewmodel::properties::group_key("device", group);
+        let want_open = !ew_viewmodel::properties::is_default_collapsed(&key);
+        done(
+            &mut shell,
+            "props.category",
+            json!({"category": group.word(), "expanded": want_open}),
+        );
+    }
     assert!(
         shell.properties_filter_shown(),
         "-101F1 shows filter for all non-advanced rows"
     );
     done(&mut shell, "props.filter", json!({"text": "TAG"}));
     assert_eq!(shell.properties_filter(), "TAG");
-    let sheet = shell.properties().sheet().unwrap().clone();
     let kept = visible_rows(&sheet, &shell.properties_collapsed(), false, "TAG");
-    assert!(!kept.is_empty(), "{} rows kept", kept.len());
+    assert!(
+        !kept.is_empty() && kept.len() < unfiltered,
+        "{} of {unfiltered} rows kept",
+        kept.len()
+    );
+    let kept_paths: Vec<&str> = kept.iter().map(|r| r.row.path.as_str()).collect();
+    assert!(
+        kept_paths.contains(&"tag") && kept_paths.contains(&"tag.letter"),
+        "matching Tag rows kept: {kept_paths:?}"
+    );
+    assert!(
+        !kept_paths.contains(&"function_text") && !kept_paths.contains(&"description"),
+        "non-matching rows hidden by filter: {kept_paths:?}"
+    );
     // A kept row matches, case-folded, or stands over or under a row that does (a group's head keeps its rows).
     let matching: Vec<&str> = kept
         .iter()

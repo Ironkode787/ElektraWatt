@@ -367,11 +367,7 @@ fn collect_subtree_bottom_up(tx: &TxBuilder<'_>, root: Id<StructureNode>, out: &
     }
 }
 
-fn replace_slots(
-    a: &mut StructureAssignment,
-    from: Id<StructureNode>,
-    to: Option<Id<StructureNode>>,
-) -> bool {
+fn rewrite_slots(a: &mut StructureAssignment, mut f: impl FnMut(&mut Option<Slot>) -> bool) -> bool {
     let mut changed = false;
     for slot in [
         &mut a.functional_assignment,
@@ -382,68 +378,93 @@ fn replace_slots(
         &mut a.user_defined,
         &mut a.type_,
     ] {
-        if matches!(slot, Some(Slot::Node(n)) if *n == from) {
-            *slot = to.map(Slot::Node);
+        if f(slot) {
             changed = true;
         }
     }
     changed
 }
 
-fn clear_slot_refs(
+fn rewrite_structure_refs(
     tx: &mut TxBuilder<'_>,
-    deleted: &std::collections::BTreeSet<Id<StructureNode>>,
+    mut rewrite_assign: impl FnMut(&mut StructureAssignment) -> bool,
+    mut rewrite_ext_loc: impl FnMut(&mut Option<Id<StructureNode>>) -> bool,
 ) -> Result<(), CmdError> {
-    let clear_in = |a: &mut StructureAssignment| {
-        let mut changed = false;
-        for slot in [
-            &mut a.functional_assignment,
-            &mut a.function,
-            &mut a.installation_site,
-            &mut a.location,
-            &mut a.document_kind,
-            &mut a.user_defined,
-            &mut a.type_,
-        ] {
-            if let Some(Slot::Node(n)) = slot
-                && deleted.contains(n)
-            {
-                *slot = None;
-                changed = true;
-            }
-        }
-        changed
-    };
     for s in tx.iter::<Section>() {
         let mut a = s.structure.clone();
-        if clear_in(&mut a) {
+        if rewrite_assign(&mut a) {
             tx.update::<Section>(s.id, |r| r.structure = a)?;
         }
     }
     for p in tx.iter::<Page>() {
         let mut a = p.structure.clone();
-        if clear_in(&mut a) {
+        if rewrite_assign(&mut a) {
             tx.update::<Page>(p.id, |r| r.structure = a)?;
         }
     }
     for d in tx.iter::<Device>() {
         let mut a = d.structure.clone();
-        if clear_in(&mut a) {
+        if rewrite_assign(&mut a) {
             tx.update::<Device>(d.id, |r| r.structure = a)?;
         }
     }
     for b in tx.iter::<StructureBox>() {
         let mut a = b.assigns.clone();
-        if clear_in(&mut a) {
+        if rewrite_assign(&mut a) {
             tx.update::<StructureBox>(b.id, |r| r.assigns = a)?;
         }
     }
     for e in tx.iter::<ExternalRef>() {
-        if e.location.is_some_and(|l| deleted.contains(&l)) {
-            tx.update::<ExternalRef>(e.id, |r| r.location = None)?;
+        let mut loc = e.location;
+        if rewrite_ext_loc(&mut loc) {
+            tx.update::<ExternalRef>(e.id, |r| r.location = loc)?;
         }
     }
     Ok(())
+}
+
+fn replace_slots(
+    a: &mut StructureAssignment,
+    from: Id<StructureNode>,
+    to: Option<Id<StructureNode>>,
+) -> bool {
+    rewrite_slots(a, |slot| {
+        if matches!(slot, Some(Slot::Node(n)) if *n == from) {
+            *slot = to.map(Slot::Node);
+            true
+        } else {
+            false
+        }
+    })
+}
+
+fn clear_slot_refs(
+    tx: &mut TxBuilder<'_>,
+    deleted: &std::collections::BTreeSet<Id<StructureNode>>,
+) -> Result<(), CmdError> {
+    rewrite_structure_refs(
+        tx,
+        |a| {
+            rewrite_slots(a, |slot| {
+                if let Some(Slot::Node(n)) = slot
+                    && deleted.contains(n)
+                {
+                    *slot = None;
+                    true
+                } else {
+                    false
+                }
+            })
+        },
+        |loc| {
+            if loc.is_some_and(|l| deleted.contains(&l)) {
+                *loc = None;
+                true
+            } else {
+                false
+            }
+        },
+    )
 }
 
 fn rewire_structure_node(
@@ -507,35 +528,18 @@ fn rewire_structure_node(
             c.order = ord;
         })?;
     }
-    for s in tx.iter::<Section>() {
-        let mut a = s.structure.clone();
-        if replace_slots(&mut a, from, Some(into)) {
-            tx.update::<Section>(s.id, |r| r.structure = a)?;
-        }
-    }
-    for p in tx.iter::<Page>() {
-        let mut a = p.structure.clone();
-        if replace_slots(&mut a, from, Some(into)) {
-            tx.update::<Page>(p.id, |r| r.structure = a)?;
-        }
-    }
-    for d in tx.iter::<Device>() {
-        let mut a = d.structure.clone();
-        if replace_slots(&mut a, from, Some(into)) {
-            tx.update::<Device>(d.id, |r| r.structure = a)?;
-        }
-    }
-    for b in tx.iter::<StructureBox>() {
-        let mut a = b.assigns.clone();
-        if replace_slots(&mut a, from, Some(into)) {
-            tx.update::<StructureBox>(b.id, |r| r.assigns = a)?;
-        }
-    }
-    for e in tx.iter::<ExternalRef>() {
-        if e.location == Some(from) {
-            tx.update::<ExternalRef>(e.id, |r| r.location = Some(into))?;
-        }
-    }
+    rewrite_structure_refs(
+        tx,
+        |a| replace_slots(a, from, Some(into)),
+        |loc| {
+            if *loc == Some(from) {
+                *loc = Some(into);
+                true
+            } else {
+                false
+            }
+        },
+    )?;
     if let Some(space) = from_space {
         tx.update::<LayoutSpace>(space.id, |s| s.location = into)?;
     }

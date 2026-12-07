@@ -979,17 +979,6 @@ impl Session {
                             }),
                         }
                     }
-                    "start" => {
-                        let (Some(a), Some(v)) = (axis, parse_mm_list(&q, text, 2)) else {
-                            return invalid(pair_text());
-                        };
-                        let start = (v[0], v[1]);
-                        let (du, dv) = a.dir.rotate((a.length, 0));
-                        command(
-                            "layout.carrier.edit",
-                            json!({"carrier": cid, "path": [point(start), point((start.0 + du, start.1 + dv))]}),
-                        )
-                    }
                     "start_x" | "start_y" => {
                         let Some(p0) = c.path.first() else {
                             return invalid(text!("refusal-layout-row-not-here"));
@@ -1645,6 +1634,24 @@ impl Session {
             .filter(|(_, n)| n.aspect == ew_schema::Open::Known(Aspect::Location))
             .map(|(id, _)| (id.as_uuid(), ew_derive::layout::location_text(&q, id)))
             .filter(|(_, code)| !code.is_empty())
+            .collect();
+        out.sort_by(|a, b| ew_mltext::natural_cmp(&a.1, &b.1).then(a.0.cmp(&b.0)));
+        out
+    }
+
+    /// The project's layout spaces as `(space id, display name, location node id)`, ordered by name then ID.
+    pub fn layout_spaces(&self) -> Vec<(Uuid, String, Option<Uuid>)> {
+        let q = self.query();
+        let mut out: Vec<(Uuid, String, Option<Uuid>)> = q
+            .table::<LayoutSpace>()
+            .iter()
+            .map(|(id, space)| {
+                (
+                    id.as_uuid(),
+                    ew_derive::layout::cabinet_name(&q, id),
+                    Some(space.location.as_uuid()),
+                )
+            })
             .collect();
         out.sort_by(|a, b| ew_mltext::natural_cmp(&a.1, &b.1).then(a.0.cmp(&b.0)));
         out

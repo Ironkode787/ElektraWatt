@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Draw rail (doc 12 §3.2, §12.1): two clicks on a panel page's surface draw a mounting rail
-//! with `layout.carrier.add`. The draw tools' snapping lives here too; the duct tool ([`super::duct_draw`]) shares it.
+//! Draw rail (doc 12 §3.2, §12.1): two clicks on a panel page's surface—or typed datum-relative measures via
+//! `layout.draw_measure` (`Start X`, `Start Y`, `Length`, `Direction`, `Place`, and `End X` / `End Y` while drawing)—draw
+//! a mounting rail with `layout.carrier.add`. Typed values stand across pointer movement until `Escape`, a click, or
+//! `Place`. The draw tools' snapping lives here too; the duct tool ([`super::duct_draw`]) shares it.
 //!
 //! **Snapping** (15 points on screen). Each coordinate of the pointer snaps on its own, in
 //! surface nm: to the nearest snap line within reach (the usable area's edges; for a duct also those edges inset by
@@ -111,19 +113,32 @@ impl DrawMeasure {
     }
 }
 
+/// Inputs for [`build_draw_card`].
+pub(crate) struct DrawCardInput<'a> {
+    pub kind: &'static str,
+    pub parts: Vec<String>,
+    pub part: Option<String>,
+    pub size: Option<(String, String)>,
+    pub anchor: Option<(i128, i128)>,
+    pub cursor: Option<(i128, i128)>,
+    pub measure: &'a DrawMeasure,
+    pub can_finish: bool,
+    pub panel: Option<&'a PanelTables>,
+}
+
 /// Builds the [`DrawCard`] for either draw tool.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn build_draw_card(
-    kind: &'static str,
-    parts: Vec<String>,
-    part: Option<String>,
-    size: Option<(String, String)>,
-    anchor: Option<(i128, i128)>,
-    cursor: Option<(i128, i128)>,
-    measure: &DrawMeasure,
-    can_finish: bool,
-    panel: Option<&PanelTables>,
-) -> DrawCard {
+pub(crate) fn build_draw_card(input: DrawCardInput<'_>) -> DrawCard {
+    let DrawCardInput {
+        kind,
+        parts,
+        part,
+        size,
+        anchor,
+        cursor,
+        measure,
+        can_finish,
+        panel,
+    } = input;
     let comma = panel.is_some_and(|p| p.decimal_comma);
     let mm = |n: i128| ew_api::output::mm_words(n, comma);
     let measured = |p: (i128, i128)| panel.map_or(p, |pan| pan.measured(p));
@@ -550,19 +565,55 @@ pub(crate) fn apply_armed_measure(
     }
 }
 
-/// Shared drawing-state handler for `length`, `end_x`, `end_y`, `direction`, `place` across Rail and Duct tools.
-/// Returns `Some(end)` when a segment should be committed (`commit == true` and valid non-zero segment).
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn apply_drawing_measure(
-    measure: &mut DrawMeasure,
-    anchor: (i128, i128),
+/// Mutable context for [`apply_drawing_measure`] and [`track_with_measure`].
+pub(crate) struct DrawingMeasureCx<'a> {
+    pub measure: &'a mut DrawMeasure,
+    pub anchor: (i128, i128),
+    pub cursor: &'a mut Option<(i128, i128)>,
+    pub snap: &'a mut Option<SnapSource>,
+    pub panel: &'a PanelTables,
+}
+
+/// Updates `cursor` and `snap` on pointer move while preserving any typed `DrawMeasure` coordinates or length.
+pub(crate) fn track_with_measure(
+    panel: &PanelTables,
+    measure: &DrawMeasure,
+    anchor: Option<(i128, i128)>,
     cursor: &mut Option<(i128, i128)>,
     snap: &mut Option<SnapSource>,
-    panel: &PanelTables,
+    pointer: (i128, i128),
+    pointer_snap: Option<SnapSource>,
+) {
+    match anchor {
+        None if measure.start_x.is_some() || measure.start_y.is_some() => {
+            if let Ok(start) = resolve_armed_start(panel, measure, Some(pointer)) {
+                *cursor = Some(start);
+                *snap = None;
+            }
+        }
+        Some(_) if measure.end_x.is_some() || measure.end_y.is_some() || measure.length.is_some() => {}
+        _ => {
+            *cursor = Some(pointer);
+            *snap = pointer_snap;
+        }
+    }
+}
+
+/// Shared drawing-state handler for `length`, `end_x`, `end_y`, `direction`, `place` across Rail and Duct tools.
+/// Returns `Some(end)` when a segment should be committed (`commit == true` and valid non-zero segment).
+pub(crate) fn apply_drawing_measure(
+    cx: DrawingMeasureCx<'_>,
     field: &str,
     text: &str,
     commit: bool,
 ) -> Option<(i128, i128)> {
+    let DrawingMeasureCx {
+        measure,
+        anchor,
+        cursor,
+        snap,
+        panel,
+    } = cx;
     match field {
         "direction" => {
             let _ = measure.set_direction(text);
@@ -744,17 +795,17 @@ impl RailDrawTool {
         part: Option<String>,
         panel: Option<&PanelTables>,
     ) -> DrawCard {
-        build_draw_card(
-            "rail",
+        build_draw_card(DrawCardInput {
+            kind: "rail",
             parts,
             part,
-            None,
-            self.start,
-            self.cursor,
-            &self.measure,
-            false,
+            size: None,
+            anchor: self.start,
+            cursor: self.cursor,
+            measure: &self.measure,
+            can_finish: false,
             panel,
-        )
+        })
     }
 
     /// The point the pointer at `at` stands for: snapped, and constrained after the first point.
@@ -834,10 +885,16 @@ impl RailDrawTool {
         let Some(panel) = cx.page.panel.as_deref() else {
             return ToolOutput::None;
         };
-        self.measure.clear_typed();
         let (p, src) = self.point(at, mods, cx, panel);
-        self.cursor = Some(p);
-        self.snap = src;
+        track_with_measure(
+            panel,
+            &self.measure,
+            self.start,
+            &mut self.cursor,
+            &mut self.snap,
+            p,
+            src,
+        );
         ToolOutput::Transient(self.overlay(cx, panel))
     }
 
@@ -881,11 +938,13 @@ impl RailDrawTool {
     ) -> ToolOutput {
         if let Some(start) = self.start {
             if let Some(end) = apply_drawing_measure(
-                &mut self.measure,
-                start,
-                &mut self.cursor,
-                &mut self.snap,
-                panel,
+                DrawingMeasureCx {
+                    measure: &mut self.measure,
+                    anchor: start,
+                    cursor: &mut self.cursor,
+                    snap: &mut self.snap,
+                    panel,
+                },
                 field,
                 text,
                 commit,

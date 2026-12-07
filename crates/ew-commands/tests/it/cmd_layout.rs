@@ -12,8 +12,8 @@ use common::*;
 use ew_commands::commands::{
     AddCarrier, AssignModeParam, AssignPart, CarrierKindParam, CarrierParamsParam, CarrierThen,
     CreateEnclosure, CreateLayoutSpace, DeleteCarrier, DeleteEnclosure, DeleteLayoutSpace, DeleteSelection,
-    EditCarrier, EditPartCopy, KindName, LockPlacement, MoveLayoutLabel, MovePlacement, PlaceDevice,
-    PlaceOnParam, RemovePlacement, TargetRef,
+    EditCarrier, EditLayoutSpace, EditPartCopy, KindName, LockPlacement, MoveLayoutLabel, MovePlacement,
+    PlaceDevice, PlaceOnParam, RemovePlacement, TargetRef,
 };
 use ew_commands::{CmdError, Command, Engine, Origin};
 use ew_ids::{Id, v5};
@@ -22,7 +22,7 @@ use ew_model::{Model, ModelError};
 use ew_rds::Aspect;
 use ew_schema::{
     Carrier, CarrierRef, Device, Enclosure, Kind, LayoutSpace, LibCopy, LibDocument, MechData, MountKind,
-    MountingSurface, Part, PartRef, PartUse, Placement, Record, StructureNode, SurfaceKind,
+    MountingSurface, Part, PartRef, PartUse, Placement, Record, Slot, StructureNode, SurfaceKind,
 };
 use ew_units::{Dec3, Nm, Pose3, Pt2, Quat9};
 
@@ -1067,4 +1067,67 @@ fn a_part_without_a_width_moves_nothing() {
         Some(PartRef::new(copy_id(ITEM_MCB_UNSIZED)))
     );
     assert_eq!((s_mm(&e, k1), s_mm(&e, k4)), (a, b));
+}
+
+/// Moving a layout space to another location moves its enclosure, plate, and placed devices whose own location is
+/// the old node along in the same transaction, requires preview (`Cost::Bulk`), leaves unplaced devices at the old
+/// node untouched, and restores everything in one undo step.
+#[test]
+fn moving_layout_space_carries_enclosure_and_placed_devices_and_is_undoable() {
+    let Layout {
+        mut e, space, rail, ..
+    } = layout();
+    e.execute(&PlaceDevice {
+        device: DEV_K1,
+        function: None,
+        part: None,
+        carrier: PlaceOnParam::Carrier(rail),
+        pose: Pose3::IDENTITY,
+        mode: None,
+    })
+    .unwrap();
+
+    let cmd = EditLayoutSpace {
+        space,
+        name: None,
+        location: Some(LOC_206),
+    };
+    assert_eq!(cmd.cost(e.model()), ew_commands::Cost::Bulk);
+    assert!(matches!(
+        e.execute(&cmd),
+        Err(CmdError::NeedsPreview { command }) if command == "layout.space.edit"
+    ));
+
+    let preview = e.preview(&cmd).unwrap();
+    e.commit(preview).unwrap();
+    e.model().integrity_check().expect("valid after move");
+
+    assert_eq!(get(&e, space).unwrap().location, LOC_206);
+    assert_eq!(
+        get(&e, DEV_UC1).unwrap().structure.location,
+        Some(Slot::Node(LOC_206))
+    );
+    assert_eq!(
+        get(&e, DEV_PLATE).unwrap().structure.location,
+        Some(Slot::Node(LOC_206))
+    );
+    assert_eq!(
+        get(&e, DEV_K1).unwrap().structure.location,
+        Some(Slot::Node(LOC_206))
+    );
+    // Unplaced device at the old location keeps its old location.
+    assert_eq!(get(&e, DEV_K3).unwrap().structure.location, Some(Slot::Node(LOC)));
+
+    e.undo(&Origin::Gui).unwrap();
+    e.model().integrity_check().expect("valid after undo");
+    assert_eq!(get(&e, space).unwrap().location, LOC);
+    assert_eq!(
+        get(&e, DEV_UC1).unwrap().structure.location,
+        Some(Slot::Node(LOC))
+    );
+    assert_eq!(
+        get(&e, DEV_PLATE).unwrap().structure.location,
+        Some(Slot::Node(LOC))
+    );
+    assert_eq!(get(&e, DEV_K1).unwrap().structure.location, Some(Slot::Node(LOC)));
 }

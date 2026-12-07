@@ -9,7 +9,7 @@
 //! §7.1). The drawing tools draw by a drag or by clicks, each on the drawing grid; a connection point lands on the
 //! connection grid.
 
-use super::paint::{Bounds, paint_with_pins};
+use super::paint::{Bounds, PaintOptions, paint};
 use super::{EditorView, action, label};
 use crate::app::Event;
 use crate::theme;
@@ -230,15 +230,17 @@ impl EditorView {
             ew_viewmodel::shell::symbol_editor::Drawing::Piece(p) => Some(p.pins.as_slice()),
             _ => None,
         };
-        paint_with_pins(
+        paint(
             &painter,
             draft,
-            editor.variant,
-            view.origin,
-            view.zoom,
-            true,
-            styles,
-            pin_names,
+            PaintOptions {
+                variant: editor.variant,
+                origin: view.origin,
+                scale: view.zoom,
+                texts: true,
+                styles,
+                pin_names,
+            },
         );
 
         let editing = editor.variant == 0;

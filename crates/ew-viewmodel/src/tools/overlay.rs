@@ -50,7 +50,7 @@ pub enum Token {
     Measure,
     /// A rubber band.
     RubberBand,
-    /// Selected cell / frame part highlight (NIT-6).
+    /// Selected cell / frame part highlight.
     Selection,
 }
 
@@ -162,7 +162,7 @@ pub enum OverlayItem {
         /// How it is drawn.
         style: Style,
     },
-    /// A hatched rectangle with a solid outline (used for prominent cell selection in Edit frame, NIT-6).
+    /// A hatched rectangle with a solid outline (used for prominent cell selection in Edit frame).
     Hatch {
         /// The rectangle.
         r: Rect,

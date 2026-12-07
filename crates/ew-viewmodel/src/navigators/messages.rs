@@ -30,9 +30,9 @@ const MESSAGE: usize = 2;
 /// The column of a finding row's subject, as printed.
 const SUBJECT: usize = 3;
 /// The column of a finding row's page and cell (`103-B2`).
-const PAGE_CELL: usize = 4;
+pub(crate) const PAGE_CELL: usize = 4;
 /// The column of a finding row's quick-fix label.
-const FIX: usize = 5;
+pub(crate) const FIX: usize = 5;
 /// The column of a finding row's state (`open`, `waived`).
 const STATE: usize = 6;
 /// The table a Check project counted: the scheme's name and whether it was the migration report.

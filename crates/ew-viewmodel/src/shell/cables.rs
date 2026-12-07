@@ -1118,7 +1118,7 @@ impl ShellModel {
         cable
     }
 
-    /// `cable.delete {cable?}` (GAP-3): removes a cable designation from its wires without deleting the wires.
+    /// `cable.delete {cable?}`: removes a cable designation from its wires without deleting the wires.
     pub(crate) fn act_cable_delete(&mut self, p: &Map<String, Value>) -> Outcome {
         let project = or_return!(crate::shell::gated(&self.project));
         let cable = match super::string_param(p, "cable") {

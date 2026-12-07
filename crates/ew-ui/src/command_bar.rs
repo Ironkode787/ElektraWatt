@@ -135,6 +135,39 @@ fn menu_button_size(ui: &Ui, t: &Tokens, label: &str) -> Vec2 {
     )
 }
 
+/// Lays out one button or a pair of small buttons at `(x, cy)`: in Comfortable mode (`!compact(t)`), a pair of
+/// small buttons stacks vertically with zero gap, matched to the wider button's width and centred on `cy`; in Compact
+/// mode (or for a single button), buttons sit on one row centred on `cy`, `space.1` apart horizontally.
+/// Returns `(first_rect, second_rect, next_x)`.
+fn layout_pair(
+    t: &Tokens,
+    x: f32,
+    cy: f32,
+    top_size: Vec2,
+    bottom_size: Option<Vec2>,
+) -> (Rect, Option<Rect>, f32) {
+    if !compact(t)
+        && let Some(below) = bottom_size
+    {
+        let w = top_size.x.max(below.x);
+        let top = cy - top_size.y;
+        return (
+            Rect::from_min_size(pos2(x, top), vec2(w, top_size.y)),
+            Some(Rect::from_min_size(pos2(x, cy), vec2(w, below.y))),
+            x + w,
+        );
+    }
+    let top_rect = Rect::from_min_size(pos2(x, cy - top_size.y / 2.0), top_size);
+    let mut next_x = x + top_size.x;
+    let bottom_rect = bottom_size.map(|below| {
+        next_x += t.space_1;
+        let r = Rect::from_min_size(pos2(next_x, cy - below.y / 2.0), below);
+        next_x += below.x;
+        r
+    });
+    (top_rect, bottom_rect, next_x)
+}
+
 /// The buttons of `g` laid out from `x` on the row's centre line `cy`: large buttons side by side, consecutive small
 /// ones stacked two to a column (Comfortable) or in one row (Compact), `space.1` apart. Returns the placed buttons and
 /// the right edge.
@@ -145,34 +178,28 @@ fn layout_group(ui: &Ui, t: &Tokens, gi: usize, g: &GroupModel, x: f32, cy: f32)
     while i < g.buttons.len() {
         let b = &g.buttons[i];
         let size = button_size(ui, t, b);
-        let stack = !compact(t)
-            && b.size == CommandSize::Small
-            && g.buttons.get(i + 1).is_some_and(|n| n.size == CommandSize::Small);
+        let below = (!compact(t) && b.size == CommandSize::Small)
+            .then(|| g.buttons.get(i + 1).filter(|n| n.size == CommandSize::Small))
+            .flatten()
+            .map(|n| button_size(ui, t, n));
         if i > 0 {
             x += t.space_1;
         }
-        if stack {
-            let below = button_size(ui, t, &g.buttons[i + 1]);
-            let w = size.x.max(below.x);
-            let top = cy - size.y;
-            out.push(Placed {
-                button: Some((gi, i)),
-                rect: Rect::from_min_size(pos2(x, top), vec2(w, size.y)),
-            });
+        let (r_top, r_bottom, next_x) = layout_pair(t, x, cy, size, below);
+        out.push(Placed {
+            button: Some((gi, i)),
+            rect: r_top,
+        });
+        if let Some(r) = r_bottom {
             out.push(Placed {
                 button: Some((gi, i + 1)),
-                rect: Rect::from_min_size(pos2(x, cy), vec2(w, below.y)),
+                rect: r,
             });
-            x += w;
             i += 2;
         } else {
-            out.push(Placed {
-                button: Some((gi, i)),
-                rect: Rect::from_min_size(pos2(x, cy - size.y / 2.0), size),
-            });
-            x += size.x;
             i += 1;
         }
+        x = next_x;
     }
     (out, x)
 }
@@ -517,42 +544,39 @@ fn command_button(ui: &Ui, t: &Tokens, b: &CommandButton, rect: Rect) -> (Respon
     (response, chevron)
 }
 
-/// A command in a contextual toolbar, allocated to at least `min_width`.
-fn inline_command_min(ui: &mut Ui, b: &CommandButton, min_width: f32) -> Response {
+/// A command in a contextual toolbar, with the main ribbon's sizing, painting and accessible name.
+pub(crate) fn inline_command(ui: &mut Ui, b: &CommandButton) -> Response {
     let t = theme::current(ui.ctx());
-    let mut size = button_size(ui, &t, b);
-    size.x = size.x.max(min_width);
+    let size = button_size(ui, &t, b);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     command_button(ui, &t, b, rect).0
 }
 
-/// A command in a contextual toolbar, with the main ribbon's sizing, painting and accessible name.
-pub(crate) fn inline_command(ui: &mut Ui, b: &CommandButton) -> Response {
-    inline_command_min(ui, b, 0.0)
-}
-
-/// Two small commands of a contextual command bar, one over the other at the wider button's width,
-/// matching [`layout_group`]. Pass `bottom: None` to align a single small command with the top row.
+/// One or two small commands of a contextual command bar laid out via [`layout_pair`], matching [`layout_group`]
+/// (stacked vertically with matched width in Comfortable mode, or side by side on one row in Compact mode).
 pub(crate) fn stacked_pair(
     ui: &mut Ui,
     top: &CommandButton,
     bottom: Option<&CommandButton>,
 ) -> (Response, Option<Response>) {
     let t = theme::current(ui.ctx());
-    let w = button_size(ui, &t, top)
-        .x
-        .max(bottom.map_or(0.0, |b| button_size(ui, &t, b).x));
-    ui.allocate_ui_with_layout(
-        Vec2::new(w, 2.0 * t.size_command_small + t.space_1),
-        egui::Layout::top_down(egui::Align::Min),
-        |ui| {
-            ui.spacing_mut().item_spacing.y = t.space_1;
-            let r_top = inline_command_min(ui, top, w);
-            let r_bottom = bottom.map(|b| inline_command_min(ui, b, w));
-            (r_top, r_bottom)
-        },
-    )
-    .inner
+    let top_size = button_size(ui, &t, top);
+    let bottom_size = bottom.map(|b| button_size(ui, &t, b));
+    let height = if !compact(&t)
+        && let Some(below) = bottom_size
+    {
+        top_size.y + below.y
+    } else {
+        top_size.y.max(bottom_size.map_or(0.0, |b| b.y))
+    };
+    let (r_top_rel, r_bottom_rel, width) = layout_pair(&t, 0.0, height / 2.0, top_size, bottom_size);
+    let (area, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+    let offset = area.min.to_vec2();
+    let (r_top, _) = command_button(ui, &t, top, r_top_rel.translate(offset));
+    let r_bottom = bottom
+        .zip(r_bottom_rel)
+        .map(|(b, r)| command_button(ui, &t, b, r.translate(offset)).0);
+    (r_top, r_bottom)
 }
 
 /// The vertical divider between two groups of a contextual command bar.

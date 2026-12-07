@@ -840,13 +840,18 @@ fn the_pot_011_detail_shows_its_title_and_message_whole_at_the_floor_and_at_1920
                 "{w}×{hgt}: {text:?} {rect:?} inside the inspector {detail_rect:?} above the status bar at {foot}"
             );
         }
-        // The list row keeps one line (elided when narrower than the 60% left pane, whole in its tooltip).
+        // The list row keeps one line (elided at 1920 where the 60% left pane is narrower, whole at 2560).
         let cut = painted
             .iter()
             .filter(|(t, r, _)| t == &row.label && r.right() <= list.right() + 0.5)
             .map(|(_, _, elided)| *elided)
             .collect::<Vec<_>>();
-        assert_eq!(cut.len(), 1, "{w}×{hgt}: the row {:?} is painted once", row.label);
+        assert_eq!(
+            cut,
+            [w < 2000.0],
+            "{w}×{hgt}: the row {:?} is painted once (elided at 1920, whole at 2560)",
+            row.label
+        );
         h.state_mut().shell_mut().shutdown();
     }
 }

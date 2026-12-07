@@ -440,7 +440,7 @@ fn the_join_toast_names_what_the_source_device_dropped() {
     );
 }
 
-/// NIT-14: attaching an auxiliary contact block via `part.attach_aux` preserves the parent's main part and `Main`
+/// Attaching an auxiliary contact block via `part.attach_aux` preserves the parent's main part and `Main`
 /// function, instantiates placeable `Aux` contact functions with `part_use` pointing to the appended part, and offers
 /// a "Place contact" toast action.
 #[test]
@@ -596,7 +596,7 @@ fn attaching_aux_part_to_mcb_preserves_main_and_allows_placing_aux_contact() {
     s.shutdown();
 }
 
-/// NIT-14: inverted join (joining a coil/main onto a pure contact) is refused, and `rep.join_device` preserves the
+/// Inverted join (joining a coil/main onto a pure contact) is refused, and `rep.join_device` preserves the
 /// source device's attached part onto `target.parts` with `part_use` set.
 #[test]
 fn join_blocks_inverted_main_onto_pure_contact_and_preserves_aux_part() {
@@ -610,7 +610,7 @@ fn join_blocks_inverted_main_onto_pure_contact_and_preserves_aux_part() {
     let coil_dev = coil.device.expect("coil device");
     let contact_dev = contact.device.expect("contact device");
 
-    // `part.attach_aux` is refused when the parent device has no primary part yet (NIT-14).
+    // `part.attach_aux` is refused when the parent device has no primary part yet.
     assert!(matches!(
         s.dispatch("part.attach_aux", &json!({ "device": coil_dev.to_string() })),
         ew_viewmodel::shell::Outcome::Refused { .. }

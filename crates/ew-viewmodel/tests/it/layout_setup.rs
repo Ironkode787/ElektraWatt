@@ -1353,3 +1353,204 @@ const SURFACE_WORDS: [&str; 4] = [
     "-UC1 bottom",
     "-UC2 mounting plate",
 ];
+
+#[test]
+fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
+    let tmp = Tmp::new("move-layout");
+    let mut s = tmp.sample_in(Mode::Headless, true, "902");
+    done(&mut s, "structure.show", json!({}));
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "+CAB2"}),
+    );
+    done(&mut s, "file.save", json!({}));
+
+    let (space_id, old_loc) = {
+        let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+        let (id, _, loc) = session
+            .layout_spaces()
+            .into_iter()
+            .next()
+            .expect("a layout space in the sample");
+        (id, loc.expect("space has location"))
+    };
+    assert!(
+        panel(&s).unplaced.is_empty(),
+        "sample layout starts with clean Unplaced"
+    );
+
+    let rev_before = s.revision();
+    done(
+        &mut s,
+        "structure.move_layout",
+        json!({"space": space_id.to_string(), "location": "+CAB2"}),
+    );
+    assert_eq!(s.revision(), rev_before, "preview does not commit before Apply");
+    let summary = s.preview_summary().expect("preview summary");
+    assert!(summary.contains("+CAB2"), "summary names target: {summary}");
+    assert!(summary.contains("device"), "summary names devices: {summary}");
+    let entities = s.preview_pane().entities();
+    assert!(
+        entities.iter().any(|e| e.kind == "layout_space") && entities.iter().any(|e| e.kind == "device"),
+        "preview lists layout space and moved devices: {entities:?}"
+    );
+
+    done(&mut s, "preview.apply", json!({}));
+    assert_ne!(s.revision(), rev_before, "Apply committed in one step");
+
+    // Zero location-mismatch findings and Unplaced stays clean.
+    done(&mut s, "file.save", json!({}));
+    let (session, _) =
+        ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved after apply");
+    let report = session.check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online);
+    let mismatches: Vec<_> = report
+        .findings
+        .iter()
+        .filter(|f| f.is_open() && f.rule == "EW-LAY-005")
+        .collect();
+    assert!(
+        mismatches.is_empty(),
+        "expected 0 EW-LAY-005 findings: {mismatches:?}"
+    );
+    assert!(
+        panel(&s).unplaced.is_empty(),
+        "Unplaced list stays clean after moving layout: {:?}",
+        panel(&s).unplaced
+    );
+    let (_, _, loc) = session
+        .layout_spaces()
+        .into_iter()
+        .find(|(id, _, _)| *id == space_id)
+        .expect("moved layout space");
+    let new_loc = loc.expect("moved location");
+    assert_ne!(new_loc, old_loc);
+    {
+        let q = session.query();
+        let cab_id = new_loc.to_string();
+        for (_, d) in q.devices().iter() {
+            if d.tag.letter.as_str() == "UC" {
+                let loc_slot = serde_json::to_value(&d.structure).unwrap()["location"].clone();
+                assert_eq!(loc_slot, json!(cab_id));
+            }
+        }
+    }
+
+    // One undo step restores the layout space and all devices to the old location.
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(s.revision(), rev_before.map(|r| r + 2));
+    done(&mut s, "file.save", json!({}));
+    let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved after undo");
+    let (_, _, loc) = session
+        .layout_spaces()
+        .into_iter()
+        .find(|(id, _, _)| *id == space_id)
+        .expect("restored layout space");
+    assert_eq!(loc, Some(old_loc));
+    {
+        let q = session.query();
+        let old_id = old_loc.to_string();
+        for (_, d) in q.devices().iter() {
+            if d.tag.letter.as_str() == "UC" {
+                let loc_slot = serde_json::to_value(&d.structure).unwrap()["location"].clone();
+                assert_eq!(loc_slot, json!(old_id));
+            }
+        }
+    }
+    assert!(panel(&s).unplaced.is_empty());
+    s.shutdown();
+}
+
+/// Typed coordinates and lengths in Draw rail and Draw duct stand across pointer movement until Escape, click, or
+/// Place.
+#[test]
+fn typed_draw_measures_survive_pointer_movement() {
+    let tmp = Tmp::new("draw-measure-move");
+    let mut s = tmp.sample_in(Mode::Headless, true, "902");
+
+    // 1. Rail: type Start X, move pointer across the page, then type Start Y + Length, move pointer again, then Place.
+    let before = ids(&s);
+    let number = part_number_of(&s, "rail", "Rail 1");
+    done(&mut s, "tool.rail_draw", json!({}));
+    done(&mut s, "layout.draw_options", json!({"part": number}));
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "start_x", "text": "60"}),
+    );
+    let p_move = sheet_mm(&s, 300.0, 250.0);
+    done(&mut s, "canvas.pointer", at(p_move, json!({})));
+    let card = s.draw_card().expect("rail draw card");
+    assert_eq!(card.start_x, "60");
+
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "start_y", "text": "200"}),
+    );
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "length", "text": "150"}),
+    );
+    let p_move2 = sheet_mm(&s, 450.0, 450.0);
+    done(&mut s, "canvas.pointer", at(p_move2, json!({})));
+    let card = s.draw_card().expect("rail draw card after second move");
+    assert_eq!(
+        (card.start_x.as_str(), card.start_y.as_str(), card.length.as_str()),
+        ("60", "200", "150")
+    );
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "place", "commit": true}),
+    );
+    let added = new_carriers(&s, &before);
+    assert_eq!(added.len(), 1);
+    assert_eq!(mm_path(&added[0]), [(60, 200), (210, 200)]);
+
+    // 2. Duct: type Start X/Y, Place to anchor, type End X, move pointer across page, then Place and Finish.
+    let before_duct = ids(&s);
+    done(&mut s, "tool.duct_draw", json!({}));
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "start_x", "text": "80"}),
+    );
+    done(&mut s, "canvas.pointer", at(p_move, json!({})));
+    assert_eq!(s.draw_card().unwrap().start_x, "80");
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "start_y", "text": "320"}),
+    );
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "place", "commit": true}),
+    );
+    assert_eq!(s.tool().state(), "drawing");
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "end_x", "text": "280"}),
+    );
+    done(&mut s, "canvas.pointer", at(p_move2, json!({})));
+    let card = s.draw_card().expect("duct draw card after pointer move");
+    assert_eq!(card.end_x, "280");
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "place", "commit": true}),
+    );
+    done(
+        &mut s,
+        "layout.draw_measure",
+        json!({"field": "finish", "commit": true}),
+    );
+    let added_duct = new_carriers(&s, &before_duct);
+    assert_eq!(added_duct.len(), 1);
+    assert_eq!(mm_path(&added_duct[0]), [(80, 320), (280, 320)]);
+
+    s.shutdown();
+}

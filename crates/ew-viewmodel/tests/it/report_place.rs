@@ -361,20 +361,6 @@ fn a_place_prints_its_title_block_and_takes_the_list_commands() {
     assert_eq!(lines.len(), 1, "the headings alone: {lines:?}");
 }
 
-/// Each kind of Report block… says as its hint what gives a list of the kind its rows, which holds whether the project
-/// has such rows or not: the sample's wires give a wire list rows.
-#[test]
-fn a_kinds_hint_says_what_gives_a_list_of_it_rows() {
-    let tmp = Tmp::new("report-place-hint");
-    let mut s = sample_with_a_place(&tmp);
-    done(&mut s, "report_block.new", json!({}));
-    let form = common::form(&s);
-    assert_eq!(
-        s.form_choice_tip(&form, "kind", "wire_list").as_deref(),
-        Some("A wire gives this list its rows.")
-    );
-}
-
 /// A reorder, a copy or Save as macro… of a page the program makes says why by what the page is: a report page takes
 /// its number from its report block, a divider page stands at its section's first folio, and Save as macro… takes drawn
 /// pages.

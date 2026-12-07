@@ -195,6 +195,7 @@ title-legend = LEGEND
 title-part-data = PART DATA
 title-plc-overview = PLC OVERVIEW
 title-colour-definitions = CABLE COLOUR DEFINITIONS
+cell-colours-company = Company's own colour convention (no external standard).
 title-sizes-control = STANDARD SIZES CONTROL
 title-sizes-mains = STANDARD SIZES MAINS
 cell-sizes-note = If size or sign is not indicated in diagram, standard size or sign is to be used.

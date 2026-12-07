@@ -106,6 +106,15 @@ enum Stamp {
     Other(Box<NavStamp>, Option<String>),
 }
 
+/// Arguments for [`NavigatorPane::show_list`].
+struct ListView<'a> {
+    pages: bool,
+    in_table: bool,
+    table_nav: Option<&'a ew_viewmodel::navigators::Navigator>,
+    visible: &'a [ShownRow],
+    cursor: Option<&'a str>,
+}
+
 /// A navigator pane's state between frames.
 pub struct NavigatorPane {
     /// Which navigator.
@@ -377,11 +386,13 @@ impl NavigatorPane {
                     self.show_list(
                         ui,
                         shell,
-                        pages,
-                        in_table,
-                        table_nav,
-                        &visible,
-                        cursor.as_deref(),
+                        ListView {
+                            pages,
+                            in_table,
+                            table_nav,
+                            visible: &visible,
+                            cursor: cursor.as_deref(),
+                        },
                         events,
                     );
                 });
@@ -396,11 +407,13 @@ impl NavigatorPane {
                 let list_rect = self.show_list(
                     ui,
                     shell,
-                    pages,
-                    in_table,
-                    table_nav,
-                    &visible,
-                    cursor.as_deref(),
+                    ListView {
+                        pages,
+                        in_table,
+                        table_nav,
+                        visible: &visible,
+                        cursor: cursor.as_deref(),
+                    },
                     events,
                 );
                 let below = (pane_bottom - list_rect.bottom()).max(0.0);
@@ -416,28 +429,32 @@ impl NavigatorPane {
         self.show_list(
             ui,
             shell,
-            pages,
-            in_table,
-            table_nav,
-            &visible,
-            cursor.as_deref(),
+            ListView {
+                pages,
+                in_table,
+                table_nav,
+                visible: &visible,
+                cursor: cursor.as_deref(),
+            },
             events,
         );
     }
 
     /// Renders the navigator's tree/table list (and empty state) into `ui`, returning the list's rectangle.
-    #[allow(clippy::too_many_arguments)]
     fn show_list(
         &mut self,
         ui: &mut Ui,
         shell: &ShellModel,
-        pages: bool,
-        in_table: bool,
-        table_nav: Option<&ew_viewmodel::navigators::Navigator>,
-        visible: &[ShownRow],
-        cursor: Option<&str>,
+        view: ListView<'_>,
         events: &mut Vec<Event>,
     ) -> egui::Rect {
+        let ListView {
+            pages,
+            in_table,
+            table_nav,
+            visible,
+            cursor,
+        } = view;
         // The list itself: one focusable node with the role `Tree` (`Table` in table mode).
         let list_rect = ui.available_rect_before_wrap().intersect(ui.cursor());
         let list_id = ui.scope_id().with(("navigator", self.kind_word()));

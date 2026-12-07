@@ -1660,7 +1660,7 @@ fn the_describe_text_prints_the_bar_the_window_shows_over_the_drawing() {
     shell.shutdown();
 }
 
-/// NIT-7a: editing a CP's designation on a standalone symbol using a starter function auto-forks `function_ref` to an
+/// Editing a CP's designation on a standalone symbol using a starter function auto-forks `function_ref` to an
 /// owned `FnDef` preserving `contact_kind` and `category`, and "Reset to standard pins" (`symbol.reset_pins`) restores
 /// the starter function and standard pin designations.
 #[test]
@@ -1725,7 +1725,7 @@ fn editing_cp_designation_on_standalone_symbol_autoforks_and_resets() {
     );
     assert!(!ed.can_reset_pins());
 
-    // Placing a CP with an explicit differing designation while `function_ref` is set also auto-forks (NIT-7a).
+    // Placing a CP with an explicit differing designation while `function_ref` is set also auto-forks.
     done(&mut shell, "symbol.select", json!({ "items": ["cp:0"] }));
     done(&mut shell, "symbol.delete", json!({}));
     done(
@@ -1752,7 +1752,7 @@ fn editing_cp_designation_on_standalone_symbol_autoforks_and_resets() {
     shell.shutdown();
 }
 
-/// NIT-7b: `symbol_pin_text_place` clears the wire horizontally for all four directions, and changing a CP's
+/// `symbol_pin_text_place` clears the wire horizontally for all four directions, and changing a CP's
 /// direction preserves a user-customized label offset.
 #[test]
 fn symbol_pin_text_place_clears_wire_and_preserves_custom_offset() {
@@ -1799,5 +1799,176 @@ fn symbol_pin_text_place_clears_wire_and_preserves_custom_offset() {
         slot.pos.x.0, 4_000_000,
         "custom X offset preserved across dir change"
     );
+    shell.shutdown();
+}
+
+/// Wizard company standard -> new project -> Parts place -> draw and save custom symbols for own parts (an
+/// auxiliary contact and a power supply) while the open session holds `library-index-v1.sqlite` open.
+#[test]
+fn wizard_company_standard_project_saves_custom_symbols_for_own_parts_while_index_is_open() {
+    let tmp = Tmp::new("wizard-own-part-symbols");
+    let company = tmp.0.join("company.ew");
+    let project = tmp.0.join("project.ew");
+    let tiers = crate::common::library_tiers(&tmp.0);
+    let mut shell = ShellModel::new(Mode::Headless, tmp.config().with_libraries(Some(tiers)));
+
+    // Create a company standard with the wizard, then start a new project from it.
+    done(&mut shell, "tools.company_standard", json!({}));
+    done(&mut shell, "wizard.goto", json!({ "step": 9 }));
+    done(&mut shell, "wizard.finish", json!({ "dir": company }));
+    done(&mut shell, "wizard.cancel", json!({}));
+    done(
+        &mut shell,
+        "file.new",
+        json!({ "dir": project, "template": company }),
+    );
+    done(&mut shell, "parts.open", json!({}));
+
+    // 1) Own auxiliary contact part with a custom symbol drawn from its piece row.
+    done(&mut shell, "parts.new", json!({ "start": "device" }));
+    for (field, value) in [
+        ("manufacturer", "Acme"),
+        ("part_number", "AUX-NO-1"),
+        ("description", "Auxiliary contact block"),
+    ] {
+        done(
+            &mut shell,
+            "parts.field",
+            json!({ "field": field, "value": value }),
+        );
+    }
+    done(&mut shell, "parts.row", json!({ "table": "pieces" }));
+    done(
+        &mut shell,
+        "parts.field",
+        json!({ "field": "pieces[0].what", "value": "ew.fn.contact-no" }),
+    );
+    done(
+        &mut shell,
+        "parts.field",
+        json!({ "field": "pieces[0].pins", "value": "13, 14" }),
+    );
+    done(&mut shell, "parts.draw", json!({ "piece": 0, "from": "new" }));
+    done(
+        &mut shell,
+        "parts.field",
+        json!({ "field": "symbol.name", "value": "Custom aux contact" }),
+    );
+    done(
+        &mut shell,
+        "symbol.draw",
+        json!({ "tool": "line", "x": 0, "y": -4, "x2": 0, "y2": 4 }),
+    );
+    done(&mut shell, "parts.save", json!({}));
+    let aux_addr = shell
+        .kept_symbol_editor()
+        .and_then(|e| e.published().map(str::to_owned))
+        .expect("auxiliary contact symbol saved while session holds index open");
+    assert!(aux_addr.starts_with("library:"), "{aux_addr}");
+    assert_eq!(
+        shell
+            .parts_place()
+            .and_then(|p| p.sheet.as_ref())
+            .map(|s| s.sheet.pieces[0].symbol.as_str()),
+        Some(aux_addr.as_str()),
+        "piece row points to newly saved custom symbol"
+    );
+    done(&mut shell, "parts.save", json!({}));
+
+    // 2) Power supply symbol drawn in Parts place and saved while the session holds the index open.
+    done(&mut shell, "parts.new_symbol", json!({}));
+    for (field, value) in [
+        ("symbol.what", "ew.fn.psu-ac-dc"),
+        ("symbol.name", "Custom power supply"),
+    ] {
+        done(
+            &mut shell,
+            "parts.field",
+            json!({ "field": field, "value": value }),
+        );
+    }
+    done(
+        &mut shell,
+        "symbol.draw",
+        json!({ "tool": "rectangle", "x": -4, "y": -4, "x2": 20, "y2": 24 }),
+    );
+    for (fn_cp, (x, y, direction)) in [
+        (0, 0, "up"),
+        (8, 0, "up"),
+        (16, 0, "up"),
+        (0, 32, "down"),
+        (4, 32, "down"),
+        (12, 32, "down"),
+        (16, 32, "down"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        done(
+            &mut shell,
+            "symbol.cp",
+            json!({ "x": x, "y": y, "direction": direction, "fn_cp": fn_cp }),
+        );
+    }
+    done(&mut shell, "parts.save", json!({}));
+    let psu_addr = shell
+        .symbol_editor()
+        .and_then(|e| e.published().map(str::to_owned))
+        .expect("power supply symbol saved while session holds index open");
+    assert!(psu_addr.starts_with("library:"), "{psu_addr}");
+    assert_ne!(aux_addr, psu_addr);
+
+    // Reopen the saved custom symbol via the Parts place and confirm it re-saves cleanly.
+    done(&mut shell, "parts.open", json!({ "symbol": psu_addr }));
+    done(
+        &mut shell,
+        "symbol.draw",
+        json!({ "tool": "line", "x": -2, "y": 0, "x2": 18, "y2": 0 }),
+    );
+    done(&mut shell, "parts.save", json!({}));
+    shell.shutdown();
+}
+
+/// Unrecoverable library/index errors during symbol save surface helpful, localised sentences in both en-GB and nl-NL,
+/// never raw `"library index: ..."` messages.
+#[test]
+fn symbol_save_shows_localised_errors_in_en_gb_and_nl_nl_on_index_failure() {
+    let tmp = Tmp::new("symbol-save-localised-error");
+    // Point the cache tier at an existing file so opening or rebuilding the SQLite index fails.
+    let cache_file = tmp.0.join("cache-is-a-file");
+    std::fs::write(&cache_file, b"not a directory").expect("write blocking file");
+    let tiers = ew_viewmodel::ew_api::library::LibraryTiers::under(
+        &tmp.0.join("data"),
+        &cache_file,
+        Vec::new(),
+        Vec::new(),
+    );
+    let mut shell = ShellModel::new(Mode::Headless, tmp.config().with_libraries(Some(tiers)));
+    drawn(&mut shell, "Blocked save");
+
+    assert!(ew_viewmodel::strings::set_locale("en"));
+    let en_err = failed(&mut shell, "parts.save", json!({}));
+    assert!(
+        !en_err.contains("library index:") && !en_err.contains("library I/O:"),
+        "must not leak raw internal error prefix: {en_err}"
+    );
+    assert!(
+        en_err.contains("try again") || en_err.contains("Check"),
+        "en-GB guidance expected: {en_err}"
+    );
+
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    let nl_err = failed(&mut shell, "parts.save", json!({}));
+    assert!(
+        !nl_err.contains("library index:") && !nl_err.contains("library I/O:"),
+        "must not leak raw internal error prefix in nl-NL: {nl_err}"
+    );
+    assert_ne!(nl_err, en_err, "nl-NL error must be translated");
+    assert!(
+        nl_err.contains("probeer het opnieuw"),
+        "nl-NL guidance expected: {nl_err}"
+    );
+
+    assert!(ew_viewmodel::strings::set_locale("en"));
     shell.shutdown();
 }

@@ -368,7 +368,7 @@ fn the_project_shows_what_a_drafter_fills_first_under_main() {
     s.shutdown();
 }
 
-/// NIT-2 & NIT-3: the Project sheet has 0 rows in Category::Other, and `settings.workshop.stock*` lives exclusively
+/// The Project sheet has 0 rows in Category::Other, and `settings.workshop.stock*` lives exclusively
 /// in Category::StockParts, which starts collapsed by default.
 #[test]
 fn project_sheet_has_no_other_rows_and_collapses_stock_parts() {
@@ -416,7 +416,7 @@ fn project_sheet_has_no_other_rows_and_collapses_stock_parts() {
     s.shutdown();
 }
 
-/// NF-6: `filter_shown` counts all non-advanced rows across sections even when Tier-2 categories are collapsed.
+/// `filter_shown` counts all non-advanced rows across sections even when Tier-2 categories are collapsed.
 #[test]
 fn filter_shown_stays_true_with_tier2_categories_collapsed() {
     use ew_viewmodel::properties::{FILTER_ROWS, filter_shown, visible_rows};

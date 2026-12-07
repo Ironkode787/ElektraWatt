@@ -966,7 +966,7 @@ pub struct ShellModel {
     /// What the selection shows on a panel page (the ways of its wires, a duct's fullest piece), kept for the revision,
     /// the page and the selection it was worked out for: once per change, not once per frame.
     marks_cache: std::cell::RefCell<Option<(cabinet::MarksKey, std::sync::Arc<cabinet::SelectionMarks>)>>,
-    /// Cached demo/project previews of report kinds for the New report block & Wire colour/size table dialogs (NF-2).
+    /// Cached demo/project previews of report kinds for the New report block & Wire colour/size table dialogs.
     #[allow(clippy::type_complexity)]
     report_previews: std::cell::RefCell<(
         u64,

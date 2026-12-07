@@ -157,6 +157,10 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    belongs to, appended after the released members: its link cascades and is load-tolerant for the same case. An
    older build keeps it in `extra` and may delete the layout page and leave the block; a newer build then opens the
    project, and the list, whose layout page is gone, has no pages.
+   Applied again in 0.4.5 to the optional members `Section.structure` (`section.structure`, default structure
+   assignment inherited by pages in the section, [project pages](../design/03-project-pages.md); load-tolerant under
+   EW-INV-026) and `Function.part_use` (`function.part_use`, 0-based index into `Device.parts` of the part use owning
+   the function; no cascade semantics), both optional, default-omitted, and preserved in `extra` by older builds.
 5. **The project fragment widens within v1 for macros** (2026-10-30, WP-S1.19 part 5, cycle 36; lead programmer,
    delegated; [architecture](../design/04-architecture.md) §5.5, [project format](../design/05-project-format-and-persistence.md)
    §12, [symbols, parts and macros](../design/07-symbols-parts-macros.md) §2.7). WP-S1.19 D12 makes a macro variant a

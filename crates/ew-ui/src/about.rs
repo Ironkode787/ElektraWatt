@@ -693,7 +693,7 @@ fn form_fields(
     submit
 }
 
-/// Live sample/project report preview column for `report_block.new` and `report_block.wire_standard` (NF-2).
+/// Live sample/project report preview column for `report_block.new` and `report_block.wire_standard`.
 fn report_form_preview(
     ui: &mut Ui,
     shell: &ShellModel,

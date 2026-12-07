@@ -2218,9 +2218,62 @@ impl Command for SetEnclosurePart {
     }
 }
 
+/// Devices in `space` (its enclosures' devices, surfaces' plate devices, and placed devices on its surfaces or
+/// carriers) whose own `structure.location` is `Slot::Node(old_loc)`, in ID order.
+fn space_devices_at(model: &Model, space: Id<LayoutSpace>, old_loc: Id<StructureNode>) -> Vec<Id<Device>> {
+    let enc_ids: BTreeSet<Id<Enclosure>> = model
+        .table::<Enclosure>()
+        .iter()
+        .filter(|(_, e)| e.space == space)
+        .map(|(id, _)| *id)
+        .collect();
+    let mut candidates: BTreeSet<Id<Device>> = model
+        .table::<Enclosure>()
+        .iter()
+        .filter(|(id, _)| enc_ids.contains(id))
+        .map(|(_, e)| e.device)
+        .collect();
+    let mut surface_ids = BTreeSet::new();
+    for (sid, s) in model.table::<MountingSurface>().iter() {
+        if enc_ids.contains(&s.enclosure) {
+            surface_ids.insert(*sid);
+            if let Some(dev) = s.device {
+                candidates.insert(dev);
+            }
+        }
+    }
+    let carrier_ids: BTreeSet<Id<Carrier>> = model
+        .table::<Carrier>()
+        .iter()
+        .filter(|(_, c)| surface_ids.contains(&c.surface))
+        .map(|(id, _)| *id)
+        .collect();
+    for (_, p) in model.table::<Placement>().iter() {
+        let on_space = match p.carrier {
+            CarrierRef::Surface(s) => surface_ids.contains(&s),
+            CarrierRef::Carrier(c) => carrier_ids.contains(&c),
+            CarrierRef::Unknown(_) => false,
+        };
+        if on_space {
+            candidates.insert(p.device);
+        }
+    }
+    let devices = model.table::<Device>();
+    candidates
+        .into_iter()
+        .filter(|id| {
+            devices
+                .get(id)
+                .is_some_and(|d| d.structure.location == Some(Slot::Node(old_loc)))
+        })
+        .collect()
+}
+
 /// `layout.space.edit` (`EditLayoutSpace`): renames a layout space (`name: null` clears its name) and/or moves it
-/// to another location node (`location`). Rejected: a space that does not exist (`/space`); neither `name` nor
-/// `location` given (`/name`); a target location that is not a location node or already owns a layout space.
+/// to another location node (`location`), carrying every enclosure device, surface device, and placed device in the
+/// space whose own location is the old node along in the same transaction. `Bulk` when moving devices, otherwise
+/// `Interactive`. Rejected: a space that does not exist (`/space`); neither `name` nor `location` given (`/name`); a
+/// target location that is not a location node or already owns a layout space.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EditLayoutSpace {
@@ -2248,14 +2301,25 @@ impl Command for EditLayoutSpace {
         CommandMeta::edit(Self::NAME)
     }
 
+    fn cost(&self, model: &Model) -> Cost {
+        if let Some(new_loc) = self.location
+            && let Some(space) = model.table::<LayoutSpace>().get(&self.space)
+            && space.location != new_loc
+            && !space_devices_at(model, self.space, space.location).is_empty()
+        {
+            return Cost::Bulk;
+        }
+        Cost::Interactive
+    }
+
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
-        if !tx.exists::<LayoutSpace>(self.space) {
+        let Some(old_loc) = tx.get::<LayoutSpace>(self.space).map(|s| s.location) else {
             return Err(CmdError::invalid_params(
                 Self::NAME,
                 "/space",
                 text!("refusal-params-space-gone"),
             ));
-        }
+        };
         if self.name.is_none() && self.location.is_none() {
             return Err(CmdError::invalid_params(
                 Self::NAME,
@@ -2275,6 +2339,15 @@ impl Command for EditLayoutSpace {
                     Some(n) => text!("refusal-layout-space-named-exists", code, n.as_str()),
                     None => text!("refusal-layout-space-exists", code),
                 });
+            }
+        }
+        if let Some(new_loc) = self.location
+            && new_loc != old_loc
+        {
+            for dev_id in space_devices_at(tx.base_model(), self.space, old_loc) {
+                tx.update::<Device>(dev_id, |d| {
+                    d.structure.location = Some(Slot::Node(new_loc));
+                })?;
             }
         }
         tx.update::<LayoutSpace>(self.space, |s| {

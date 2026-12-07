@@ -372,7 +372,7 @@ fn the_navigator_on_the_sample() {
         (shell.area().unwrap().tab_count(), shell.current_folio()),
         (2, Some("103"))
     );
-    // `pages.open` on a section node toggles it (BUG-1), unless `new_tab` is set.
+    // `pages.open` on a section node toggles it, unless `new_tab` is set.
     done(&mut shell, "pages.open", json!({"key": "s:1"}));
     done(&mut shell, "pages.open", json!({"key": "s:1"}));
     assert!(matches!(

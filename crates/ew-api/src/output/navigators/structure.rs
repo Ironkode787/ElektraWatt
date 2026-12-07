@@ -97,13 +97,6 @@ struct Cx<'a> {
 }
 
 impl Cx<'_> {
-    fn node_aspect(&self, id: Id<StructureNode>) -> Option<Aspect> {
-        match self.q.structure_nodes().get(id).map(|n| &n.aspect) {
-            Some(Open::Known(a)) => Some(*a),
-            _ => None,
-        }
-    }
-
     fn section_title(&self, s: &Section) -> String {
         text_in(&s.title, self.lang.as_ref()).to_owned()
     }
@@ -552,6 +545,4 @@ pub(super) fn structure_table(q: &Q, b: &mut Builder, show_all_aspects: bool) {
             cx.push_unassigned(b, anode, a, word, sign);
         }
     }
-    // Satisfy unused helper method check if needed
-    let _ = Cx::node_aspect;
 }

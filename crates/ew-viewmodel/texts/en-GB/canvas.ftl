@@ -400,6 +400,11 @@ preview-move-stays = { $p0 ->
         [one] 1 selected text or box stays on page { $p1 }
        *[other] { $p0 } selected texts and boxes stay on page { $p1 }
     }
+preview-move-layout-lead = { $p0 ->
+        [0] Moves layout { $p1 } to { $p2 }
+        [one] Moves layout { $p1 } and 1 device to { $p2 }
+       *[other] Moves layout { $p1 } and { $p0 } devices to { $p2 }
+    }
 preview-tags-count = { $p0 ->
         [one] 1 tag
        *[other] { $p0 } tags

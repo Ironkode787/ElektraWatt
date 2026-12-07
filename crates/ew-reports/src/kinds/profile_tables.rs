@@ -15,7 +15,7 @@
 //!
 //! | `table` | Rows |
 //! |---|---|
-//! | `colours` | the title "CABLE COLOUR DEFINITIONS", one data row per profile row (voltage class, function, potential type, colour name, colour code), then the profile's standards text as a caption (the basis text stays metadata) |
+//! | `colours` | the title "CABLE COLOUR DEFINITIONS", one data row per profile row (voltage class, function, potential type, colour name, colour code), then the profile's standards text as a caption — or the company-convention caption when an edited custom table names no standard (the basis text stays metadata) |
 //! | `control`, `mains` | the title, then one data row per colour code that has the class's standard size, in the order of the size profile: colour name, colour code, size |
 //! | `note` | the note "If size or sign is not indicated in diagram, standard size or sign is to be used." (doc 08 §4.2) |
 //!
@@ -46,11 +46,6 @@ pub const GROUPS: [&str; 4] = ["colours", "control", "mains", "note"];
 impl ReportKindDef for ProfileTables {
     fn kind(&self) -> ReportKind {
         ReportKind::ProfileTables
-    }
-
-    /// Works both embedded on a cover/drawn page and as a standalone page-oriented report block.
-    fn page_oriented(&self) -> bool {
-        true
     }
 
     fn printed(&self) -> Option<&'static [&'static str]> {
@@ -189,9 +184,16 @@ fn colours(profile: &Value, set: &mut RowSet, names: &mut BTreeMap<String, (MlTe
     ));
     set.rows.extend(rows);
     let standards = ml(profile.get("standards"));
-    if !standards.is_empty() {
+    let caption = if !standards.is_empty() {
+        Some(standards)
+    } else if profile.get("basis").and_then(Value::as_str) == Some("company_convention") {
+        Some(crate::words::in_languages(&text!("cell-colours-company")))
+    } else {
+        None
+    };
+    if let Some(caption) = caption {
         set.rows
-            .push(text_row("colours", RowKind::GroupFooter, "standards", standards));
+            .push(text_row("colours", RowKind::GroupFooter, "standards", caption));
     }
 }
 
@@ -263,24 +265,90 @@ fn sizes(profile: &Value, set: &mut RowSet, names: &BTreeMap<String, (MlText, Co
 mod tests {
     use super::ProfileTables;
     use crate::kind::ReportKindDef;
+    use crate::rowset::{Cell, RowKind};
+    use ew_derive::Q;
+    use ew_ids::Uuid;
+    use ew_schema::{Project, ReportBlock};
+    use serde_json::json;
+
+    fn run_profile_tables(settings: serde_json::Value) -> crate::rowset::RowSet {
+        let project: Project = serde_json::from_value(json!({
+            "id": Uuid::from_u128(1).hyphenated().to_string(),
+            "derivation_profile": "2027.1",
+            "settings": settings,
+        }))
+        .unwrap();
+        let m = ew_model::Model::from_records(project, [], []).unwrap();
+        let q = Q::new(&m);
+        let block: ReportBlock = serde_json::from_value(json!({
+            "$k": "report_block",
+            "id": Uuid::from_u128(2).hyphenated().to_string(),
+            "source": { "kind": "profile_tables" },
+            "form": Uuid::from_u128(3).hyphenated().to_string(),
+            "first_folio": 1,
+        }))
+        .unwrap();
+        ProfileTables.rows(&q, &block)
+    }
 
     #[test]
-    fn profile_tables_supports_page_oriented_and_cover_modes() {
-        assert!(ProfileTables.page_oriented());
-        assert!(ProfileTables.offered());
-        assert_eq!(
-            ProfileTables.printed(),
-            Some(
-                &[
-                    "voltage_class",
-                    "function",
-                    "potential_type",
-                    "colour",
-                    "code",
-                    "size"
-                ][..]
-            )
-        );
-        assert_eq!(ProfileTables.filed(), &["table"]);
+    fn colours_caption_keeps_standards_for_unedited_preset_and_uses_company_own_when_edited() {
+        let with_standard = run_profile_tables(json!({
+            "colour_profile": {
+                "key": "company.custom",
+                "basis": "standard",
+                "standards": { "en": "EN 60204-1 13.2 / IEC 60757" },
+                "verified": false,
+                "rows": [{
+                    "group": { "en": "AC power" },
+                    "function": { "en": "Line" },
+                    "potential_type": { "en": "L1" },
+                    "colour": ["BK"],
+                    "colour_name": { "en": "Black" }
+                }]
+            }
+        }));
+        let footer = with_standard
+            .rows
+            .iter()
+            .find(|r| {
+                r.kind == RowKind::GroupFooter && matches!(&r.cells[6], Cell::Ident(g) if g == "colours")
+            })
+            .expect("colours caption");
+        let Cell::Text(ml) = &footer.cells[0] else {
+            panic!("text cell");
+        };
+        assert_eq!(ml.neutral_or_first(), Some("EN 60204-1 13.2 / IEC 60757"));
+
+        let edited_company = run_profile_tables(json!({
+            "colour_profile": {
+                "key": "company.custom",
+                "basis": "company_convention",
+                "verified": false,
+                "rows": [{
+                    "group": { "en": "AC power" },
+                    "function": { "en": "Line" },
+                    "potential_type": { "en": "L1" },
+                    "colour": ["RD"],
+                    "colour_name": { "en": "Red", "nl": "Rood" }
+                }]
+            }
+        }));
+        let footer = edited_company
+            .rows
+            .iter()
+            .find(|r| {
+                r.kind == RowKind::GroupFooter && matches!(&r.cells[6], Cell::Ident(g) if g == "colours")
+            })
+            .expect("company colours caption");
+        let Cell::Text(ml) = &footer.cells[0] else {
+            panic!("text cell");
+        };
+        let en = ml.text_for(&"en-GB".parse().unwrap()).unwrap();
+        let nl = ml.text_for(&"nl-NL".parse().unwrap()).unwrap();
+        assert!(en.contains("Company's own"), "en: {en}");
+        assert!(nl.contains("Eigen kleurconventie"), "nl: {nl}");
+        assert!(!en.contains("60204") && !en.contains("60445") && !en.contains("60757"));
+        assert!(!nl.contains("60204") && !nl.contains("60445") && !nl.contains("60757"));
     }
 }

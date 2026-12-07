@@ -488,6 +488,26 @@ fn structure_unified_attach_merge_delete_and_page_form() {
         "structure.merge",
         json!({ "from": "+PANEL2", "into": "+PANEL1" }),
     );
+    done(&mut shell, "file.save", json!({}));
+    {
+        let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+        let q = session.query();
+        let nodes = q.structure_nodes();
+        assert!(
+            !nodes.iter().any(|(_, n)| n.code.as_str() == "PANEL2"),
+            "merged node PANEL2 should be deleted"
+        );
+        let panel1 = nodes
+            .iter()
+            .find(|(_, n)| n.code.as_str() == "PANEL1")
+            .map(|(_, n)| n)
+            .expect("PANEL1 remains");
+        assert!(
+            panel1.aliases.iter().any(|a| a.as_str() == "PANEL2"),
+            "PANEL1 keeps PANEL2 as alias: {:?}",
+            panel1.aliases
+        );
+    }
 
     // 4. structure.delete on used +PANEL1 opens impact dialog when resolution is omitted, then reassigns to +CAB.
     done(&mut shell, "structure.delete", json!({ "node": "+PANEL1" }));
@@ -499,6 +519,41 @@ fn structure_unified_attach_merge_delete_and_page_form() {
         &mut shell,
         "structure.delete",
         json!({ "node": "+PANEL1", "resolution": "reassign_to", "target": "+CAB" }),
+    );
+    done(&mut shell, "file.save", json!({}));
+    {
+        let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+        let q = session.query();
+        assert!(
+            !q.structure_nodes()
+                .iter()
+                .any(|(_, n)| n.code.as_str() == "PANEL1"),
+            "deleted node PANEL1 should be gone"
+        );
+        let cab_id = q
+            .structure_nodes()
+            .iter()
+            .find(|(_, n)| n.code.as_str() == "CAB")
+            .map(|(id, _)| id)
+            .expect("+CAB node");
+        let sec4 = q
+            .sections()
+            .iter()
+            .find(|(_, s)| s.number == 4)
+            .map(|(_, s)| s)
+            .expect("section 4");
+        assert_eq!(
+            serde_json::to_value(&sec4.structure).unwrap()["location"],
+            cab_id.as_uuid().to_string(),
+            "section 4 location reassigned to +CAB"
+        );
+    }
+    let rows_after = shell.shown_rows(NavKind::Structure);
+    assert!(
+        rows_after
+            .iter()
+            .any(|r| r.label.starts_with("401") && r.key.starts_with("aspect:location/")),
+        "page 401 remains visible under Locations after reassigning to +CAB: {rows_after:?}"
     );
     shell.shutdown();
 }
@@ -525,7 +580,7 @@ fn ids(menu: &[(String, serde_json::Value)]) -> Vec<&str> {
     menu.iter().map(|(id, _)| id.as_str()).collect()
 }
 
-/// NF-4: every row of the Project structure navigator (hierarchical keys `aspect:<w>/structure_node:<id>/...`) offers
+/// Every row of the Project structure navigator (hierarchical keys `aspect:<w>/structure_node:<id>/...`) offers
 /// its own context menu: an aspect root New node, a node New child / Rename / Merge / Delete, a section Edit section and
 /// Remove, an inherited page Open in new tab and Block inheritance, a layout Move layout, and an `Unassigned` child
 /// its entries without Remove; the `Unassigned` bucket itself offers nothing.
@@ -617,16 +672,122 @@ fn every_structure_row_offers_its_own_context_menu() {
     let bucket = structure_menu(&shell, |n| n.key == "aspect:function/unassigned:function");
     assert!(bucket.is_empty(), "{bucket:?}");
 
-    // A panel layout space under its Location node: Move layout.
-    let t = shell.nav(NavKind::Structure).and_then(|n| n.table()).unwrap();
-    if t.nodes.iter().any(|n| n.role == NavRole::LayoutSpace) {
-        let layout = structure_menu(&shell, |n| n.role == NavRole::LayoutSpace);
-        assert!(ids(&layout).contains(&"structure.move_layout"), "{layout:?}");
-    }
+    // A panel layout space under its Location node: Move layout (create one on +PANEL2 so coverage always runs).
+    done(
+        &mut shell,
+        "structure.new",
+        json!({ "kind": "location", "designation": "+PANEL2" }),
+    );
+    let panel2_id = shell
+        .nav(NavKind::Structure)
+        .and_then(|n| n.table())
+        .and_then(|t| {
+            t.nodes
+                .iter()
+                .find(|n| n.role == NavRole::StructureNode && n.label.starts_with("+PANEL2"))
+                .and_then(|n| n.records.first().copied())
+        })
+        .expect("+PANEL2 node")
+        .to_string();
+    done(
+        &mut shell,
+        "command.run",
+        json!({ "cmd": "layout.space.create", "params": { "location": panel2_id } }),
+    );
+    let _ = shell.shown_rows(NavKind::Structure);
+    let layout = structure_menu(&shell, |n| n.role == NavRole::LayoutSpace);
+    assert!(ids(&layout).contains(&"structure.move_layout"), "{layout:?}");
     shell.shutdown();
 }
 
-/// NF-4: a page given the node its section already gives goes back to inheriting it, a page put in `Unassigned`
+/// Double-clicking or opening a leaf node, a section without inheriting pages, or `Unassigned` in Project structure
+/// toggles expandable rows and otherwise does nothing (never "It is not drawn on a page yet").
+#[test]
+fn opening_structure_rows_without_page_toggles_or_is_noop() {
+    let tmp = Tmp::new("nav2-struct-open");
+    let mut shell = tmp.sample_in(Mode::Gui, true, "101");
+    done(&mut shell, "structure.show", json!({}));
+    done(
+        &mut shell,
+        "structure.new",
+        json!({ "kind": "location", "designation": "+LEAF" }),
+    );
+    done(
+        &mut shell,
+        "structure.new",
+        json!({ "kind": "location", "designation": "+EMPTYSEC" }),
+    );
+    done(
+        &mut shell,
+        "section.new",
+        json!({ "number": 4, "title": "Empty section", "first": 400, "last": 499, "location": "+EMPTYSEC" }),
+    );
+    let rows = shell.shown_rows(NavKind::Structure);
+    let leaf_key = rows
+        .iter()
+        .find(|r| r.role == "structure_node" && r.label.starts_with("+LEAF"))
+        .map(|r| r.key.clone())
+        .expect("leaf node row");
+    done(
+        &mut shell,
+        "navigator.open",
+        json!({ "kind": "structure", "key": leaf_key }),
+    );
+
+    let empty_sec_row = rows
+        .iter()
+        .find(|r| r.role == "structure_node" && r.label.starts_with("+EMPTYSEC"))
+        .expect("emptysec node");
+    let empty_sec_parent = empty_sec_row.key.clone();
+    if empty_sec_row.expanded == Some(false) {
+        done(
+            &mut shell,
+            "navigator.toggle",
+            json!({ "kind": "structure", "key": empty_sec_parent }),
+        );
+    }
+    let rows = shell.shown_rows(NavKind::Structure);
+    let sec_key = rows
+        .iter()
+        .find(|r| r.role == "section" && r.parent.as_deref() == Some(empty_sec_parent.as_str()))
+        .map(|r| r.key.clone())
+        .unwrap_or_else(|| {
+            let summary: Vec<_> = rows
+                .iter()
+                .map(|r| (&r.role, &r.key, &r.parent, &r.label))
+                .collect();
+            panic!("section row without inheriting pages; rows={summary:?}");
+        });
+    done(
+        &mut shell,
+        "navigator.open",
+        json!({ "kind": "structure", "key": sec_key }),
+    );
+
+    // Expanding/collapsing an expandable bucket via navigator.open toggles its expansion state.
+    let unassigned_key = "aspect:location/unassigned:location";
+    let was_expanded = shell
+        .shown_rows(NavKind::Structure)
+        .iter()
+        .find(|r| r.key == unassigned_key)
+        .and_then(|r| r.expanded)
+        .expect("unassigned bucket row");
+    done(
+        &mut shell,
+        "navigator.open",
+        json!({ "kind": "structure", "key": unassigned_key }),
+    );
+    let now_expanded = shell
+        .shown_rows(NavKind::Structure)
+        .iter()
+        .find(|r| r.key == unassigned_key)
+        .and_then(|r| r.expanded)
+        .expect("unassigned bucket row after toggle");
+    assert_ne!(was_expanded, now_expanded);
+    shell.shutdown();
+}
+
+/// A page given the node its section already gives goes back to inheriting it, a page put in `Unassigned`
 /// whose section gives no node stores nothing (no explicit none), and a page dropped onto a nested group of the Pages
 /// tree's Structure mode (`=P01.S1`, the rendered full path) finds the node.
 #[test]

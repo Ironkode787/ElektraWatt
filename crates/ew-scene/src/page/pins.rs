@@ -214,7 +214,7 @@ pub(crate) fn pin_texts(view: &PageView) -> Vec<PlacedPin> {
 /// Where the text beside a plug's pin stands (module documentation of [`Builder::plug_notes`]): its anchor, angle
 /// and alignment.
 pub(crate) fn plug_note_place(n: &PlugNoteView) -> (Pt2, Angle2, Align) {
-    let gap = Nm(1_000_000);
+    let gap = PIN_TEXT_GAP;
     let side = Nm(700_000);
     let out = if n.forward { gap } else { Nm(-gap.0) };
     match (n.vertical, n.forward) {

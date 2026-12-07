@@ -1519,7 +1519,7 @@ fn every_thing_a_page_offers_to_select_has_its_sheet() {
     s.shutdown();
 }
 
-/// GAP-2: renaming an auxiliary contact's connection points (`1` -> `1.1` via `function/derived.cp[0]` and `2` ->
+/// Renaming an auxiliary contact's connection points (`1` -> `1.1` via `function/derived.cp[0]` and `2` ->
 /// `1-1` via `cp.rename`) updates `Function.cp_overrides`, preserves `unused`, clears duplicate pin notes, resets cleanly
 /// via `RowAction::Reset`, and undoes in one step.
 #[test]

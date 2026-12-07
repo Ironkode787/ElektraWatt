@@ -537,9 +537,17 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, filter: &mut String, even
                     ));
                 }
                 let window_w = ui.ctx().content_rect().width();
-                let max_w = if window_w >= 2400.0 { 380.0 } else { 320.0 };
+                let max_w = if window_w >= 2400.0 {
+                    t.size_tooltip_max + t.size_panel_header + t.size_row
+                } else {
+                    t.size_tooltip_max
+                };
                 let avail = ui.available_width().max(0.0);
-                let field_w = if avail >= 160.0 { avail.min(max_w) } else { avail };
+                let field_w = if avail >= t.size_dialog_label {
+                    avail.min(max_w)
+                } else {
+                    avail
+                };
                 if field_w >= 48.0 {
                     let resp = ui
                         .allocate_ui_with_layout(
@@ -570,9 +578,9 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, filter: &mut String, even
 pub(crate) fn split_layout(ui: &mut Ui, rect: egui::Rect) -> (egui::Rect, egui::Rect) {
     use crate::theme::shares::{MESSAGES_DETAIL_MAX, MESSAGES_DETAIL_MIN, MESSAGES_DETAIL_SHARE};
     let t = theme::current(ui.ctx());
-    let splitter_w = 4.0_f32;
-    let min_list_w = 240.0_f32;
-    let min_w = MESSAGES_DETAIL_MIN.min((rect.width() - min_list_w - splitter_w).max(160.0));
+    let splitter_w = t.space_2;
+    let min_list_w = t.size_chooser_min_width;
+    let min_w = MESSAGES_DETAIL_MIN.min((rect.width() - min_list_w - splitter_w).max(t.size_dialog_label));
     let max_w = MESSAGES_DETAIL_MAX.min((rect.width() - min_list_w - splitter_w).max(min_w));
     let default_w = (rect.width() * MESSAGES_DETAIL_SHARE).clamp(min_w, max_w);
     let width_id = egui::Id::unique("messages-detail-width");
@@ -872,11 +880,12 @@ pub(crate) fn inspector(ui: &mut Ui, rect: egui::Rect, shell: &ShellModel, event
         || shell.messages_rule_detail().is_some()
         || has_quick_fix_card(shell)
     {
-        220.0
+        t.size_dock_bottom + t.size_row + t.space_3
     } else {
-        140.0
+        5.0 * t.size_row
     };
-    (measured + 2.0 * t.space_2).clamp(floor, 260.0)
+    let cap = t.size_dock_bottom_min - t.size_panel_header - t.space_3;
+    (measured + 2.0 * t.space_2).clamp(floor, cap)
 }
 
 /// Narrow-pane (< 680 px) vertical fallback: renders the inspector in a bottom panel so narrow side docks remain usable.
@@ -1276,9 +1285,6 @@ fn inspector_contents(ui: &mut Ui, t: &Tokens, shell: &ShellModel, events: &mut 
         ))
         .wrap(),
     );
-    ui.horizontal_wrapped(|ui| {
-        components::action_button(ui, shell, "messages.check", Some(Kind::Secondary), events);
-    });
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = t.space_2;
         components::key_chip(ui, "F8");

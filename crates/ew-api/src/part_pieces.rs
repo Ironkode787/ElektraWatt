@@ -140,24 +140,43 @@ pub const MAIN_POLE: &str = ew_schema::starter::FN_CONTACT_NO;
 /// The most levels a terminal is made with here.
 pub const MOST_LEVELS: usize = 3;
 
+/// Cached result of [`piece_kinds_ref`].
+static PIECE_KINDS: std::sync::OnceLock<Vec<PieceKind>> = std::sync::OnceLock::new();
+/// Cached result of [`symbol_kinds_ref`].
+static SYMBOL_KINDS: std::sync::OnceLock<Vec<PieceKind>> = std::sync::OnceLock::new();
+
+/// Borrowed cached slice of [`piece_kinds`], built once on first call.
+pub fn piece_kinds_ref() -> &'static [PieceKind] {
+    PIECE_KINDS.get_or_init(|| {
+        crate::output::starter_piece_fndefs()
+            .filter_map(kind_of)
+            .collect()
+    })
+}
+
+/// Borrowed cached slice of [`symbol_kinds`], built once on first call.
+pub fn symbol_kinds_ref() -> &'static [PieceKind] {
+    SYMBOL_KINDS.get_or_init(|| {
+        crate::output::starter_pinned_fndefs()
+            .filter_map(kind_of)
+            .collect()
+    })
+}
+
 /// What a piece of a part can be: every starter function a piece is drawn with, in the starter's order, each by what a
 /// person calls it: the name of the starter symbol that draws the function, in each language ("Check valve",
 /// "Terugslagklep"), else the word its function has without pins ("Coil"). A word in the table never carries another
 /// piece's pins. Where the starter draws two pieces with one function (a main and an auxiliary contact), that
 /// function's one word: their pins tell them apart.
 pub fn piece_kinds() -> Vec<PieceKind> {
-    crate::output::starter_piece_fndefs()
-        .filter_map(kind_of)
-        .collect()
+    piece_kinds_ref().to_vec()
 }
 
 /// What a symbol can stand for (its What it is, doc 07 §5.6): every starter function with pins, the pieces' and also
 /// the power supply, the terminals, the bus ports and the other functions that are not pieces, in the words of
 /// [`piece_kinds`].
 pub fn symbol_kinds() -> Vec<PieceKind> {
-    crate::output::starter_pinned_fndefs()
-        .filter_map(kind_of)
-        .collect()
+    symbol_kinds_ref().to_vec()
 }
 
 /// Starter function `c` of key `key` in a person's words ([`piece_kinds`]).
@@ -591,7 +610,7 @@ impl Session {
                 return Some(result);
             }
             match member {
-                "what" if t.is_empty() || piece_kinds().iter().any(|k| k.key == t) => {
+                "what" if t.is_empty() || piece_kinds_ref().iter().any(|k| k.key == t) => {
                     // Another kind of piece is drawn by a symbol of its own function, with its pins.
                     if row.what != t {
                         row.symbol.clear();

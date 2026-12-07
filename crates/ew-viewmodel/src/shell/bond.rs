@@ -308,7 +308,7 @@ impl ShellModel {
     }
 
     /// The parameter form of `potential.draw` in the palette, its name required; pre-fills existing potential
-    /// fields when `at` already belongs to one (NIT-10).
+    /// fields when `at` already belongs to one.
     fn open_potential_form_with(&mut self, at: Option<TableEnd>) -> Outcome {
         self.potential_at = None;
         let Some(meta) = crate::actions::find("potential.draw") else {

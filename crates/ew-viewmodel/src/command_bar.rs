@@ -1248,7 +1248,7 @@ pub fn navigator_row_menu(
             })
             .into_iter()
             .collect(),
-        // A Report blocks row: Open, Rename…, Edit columns…, Export list…, Delete, Properties… (NIT-12b).
+        // A Report blocks row: Open, Rename…, Edit columns…, Export list…, Delete, Properties….
         (NavKind::Blocks, NavRole::ReportBlock, Some(block)) => {
             let mut out = Vec::new();
             if node.open.is_some() {

@@ -174,8 +174,8 @@ impl FormDialog {
 }
 
 impl ShellModel {
-    /// The hover tooltip of the option `choice` of a form's field: what a page type of New page… holds, and what gives a
-    /// list of a kind of Report block… its rows; `None` for another field.
+    /// Descriptive hover tooltip for one option `choice` of a form field (`page.new` types and
+    /// `report_block.new` kinds).
     pub fn form_choice_tip(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
         match (form.action, field) {
             ("page.new", "type") => {
@@ -183,7 +183,9 @@ impl ShellModel {
                     .or_else(|| Some(strings::text(key!("form-page-type-note"))))
                     .map(str::to_owned)
             }
-            ("report_block.new", "kind") => Some(ew_api::report_fills(choice, strings::rule_language())),
+            ("report_block.new", "kind") => {
+                strings::lookup(&format!("report-kind-tip-{}", choice.replace('_', "-"))).map(str::to_owned)
+            }
             _ => None,
         }
     }
