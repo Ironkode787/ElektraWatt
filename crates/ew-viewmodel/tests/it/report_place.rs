@@ -55,6 +55,20 @@ fn sample_with_a_place(tmp: &Tmp) -> ShellModel {
     s
 }
 
+/// The folios of the pages of the report block that the page `folio` is of, in page order.
+fn block_folios(s: &ShellModel, folio: &str) -> Vec<String> {
+    let rows = s.page_rows();
+    let block = rows
+        .iter()
+        .find(|r| r.folio == folio)
+        .and_then(|r| r.block)
+        .unwrap_or_else(|| panic!("{folio} is a page of a report block"));
+    rows.iter()
+        .filter(|r| r.block == Some(block))
+        .map(|r| r.folio.clone())
+        .collect()
+}
+
 /// The report blocks the Pages list shows a page or a place of.
 fn blocks(s: &ShellModel) -> usize {
     s.page_rows()
@@ -117,7 +131,11 @@ fn every_enabled_entry_of_a_page_row_runs_on_every_kind_of_row() {
             assert_eq!(delete.label, "Delete report block “Safety I/O list” (960)");
         }
         if folio == "901" {
-            assert!(delete.label.ends_with("” (901–901.1)"), "{}", delete.label);
+            // The list's first and last folio.
+            let folios = block_folios(&s, "901");
+            let span = format!("{}–{}", folios[0], folios[folios.len() - 1]);
+            assert!(folios.len() > 1, "{folios:?}");
+            assert!(delete.label.ends_with(&format!("” ({span})")), "{}", delete.label);
         }
         for item in menu.iter().filter(|i| i.enabled) {
             right_click(&mut s, folio);
@@ -156,7 +174,10 @@ fn every_enabled_entry_of_a_page_row_runs_on_every_kind_of_row() {
 fn delete_on_a_generated_page_deletes_its_report_block_and_one_undo_restores_it() {
     let tmp = Tmp::new("report-place-delete");
     let mut s = sample_with_a_place(&tmp);
-    for folio in ["960", "901.1", "2.1"] {
+    // The last page of the parts list and of the contents.
+    let last = |s: &ShellModel, first: &str| block_folios(s, first).last().cloned().expect("a page");
+    let (parts, contents) = (last(&s, "901"), last(&s, "2"));
+    for folio in ["960", parts.as_str(), contents.as_str()] {
         let had = blocks(&s);
         let labels = s.page_labels().to_vec();
         let key = key_of(&s, folio);
@@ -179,7 +200,9 @@ fn marked_pages_of_one_block_delete_it_once_and_a_mixed_marking_is_one_step() {
     let mut s = sample_with_a_place(&tmp);
     let had = blocks(&s);
     let labels = s.page_labels().to_vec();
-    for folio in ["901", "901.1"] {
+    let parts = block_folios(&s, "901");
+    assert!(parts.len() > 1, "the parts list has two pages: {parts:?}");
+    for folio in &parts[..2] {
         let key = key_of(&s, folio);
         done(&mut s, "pages.row", json!({ "key": key }));
         done(&mut s, "navigator.mark", json!({"kind": "pages"}));
@@ -258,6 +281,23 @@ fn the_menu_of_a_marked_row_says_what_the_marking_deletes() {
     // The place alone marked: its own name.
     let (delete, _) = menu_of_marking(&mut s, &["960"], "960");
     assert_eq!(delete.label, "Delete report block “Safety I/O list” (960)");
+
+    // A block is named as its row of the Report blocks list reads it, in a Dutch window too.
+    done(&mut s, "navigator.show", json!({"kind": "blocks"}));
+    let listed: Vec<String> = s
+        .shown_rows(NavKind::Blocks)
+        .into_iter()
+        .map(|r| r.label)
+        .collect();
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    let (delete, _) = menu_of_marking(&mut s, &["901"], "901");
+    done(&mut s, "view.language", json!({ "value": "en" }));
+    let name = delete
+        .label
+        .strip_prefix("Rapportblok “")
+        .and_then(|l| l.split('”').next())
+        .unwrap_or_else(|| panic!("{}", delete.label));
+    assert!(listed.iter().any(|l| l == name), "{name} among {listed:?}");
 }
 
 /// Report block…'s preview of a kind that has rows neither in the project nor in the sample shows the list's place, as
@@ -376,12 +416,19 @@ fn rename_on_a_generated_page_renames_its_block_and_keeps_n() {
         "navigator.rename",
         json!({"kind": "pages", "text": "Bill of parts {n}"}),
     );
-    let titles: Vec<String> = s
-        .page_rows()
-        .iter()
-        .filter(|r| r.folio.starts_with("901"))
-        .map(|r| r.title.clone())
-        .collect();
-    assert_eq!(titles[0], "Bill of parts 1");
-    assert!(titles[1].starts_with("Bill of parts 2"), "{titles:?}");
+    // Each page of the list is titled with its own number.
+    let folios = block_folios(&s, "901");
+    assert!(folios.len() > 1, "{folios:?}");
+    for (n, folio) in (1..).zip(&folios) {
+        let title = s
+            .page_rows()
+            .iter()
+            .find(|r| r.folio == *folio)
+            .map(|r| r.title.clone())
+            .unwrap_or_default();
+        assert!(
+            title.starts_with(&format!("Bill of parts {n}")),
+            "{folio}: {title}"
+        );
+    }
 }

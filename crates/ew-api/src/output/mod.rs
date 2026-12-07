@@ -429,6 +429,9 @@ pub struct ExportOptions {
     /// prints underlays.
     pub underlays: bool,
     /// Draw the screen-only layer too (the window's canvas): on a door's page the plate faint behind it (doc 12 §3.8).
+    /// A selection of the one folio of a report block's place then draws the place, as the window shows it. Only the
+    /// window sets it (its canvas, the preview of Arrange and route, the preview of Report block…); an export or a print
+    /// never does, so none holds a place.
     pub screen: bool,
 }
 
@@ -1000,7 +1003,8 @@ pub(crate) fn export_pages_hooked(
     ctl: Option<&ew_jobs::JobCtl>,
 ) -> Result<ExportPages, Halt> {
     let order = q.get::<PageOrder>(());
-    // The window shows a report block's place as the one page of its folio; no output prints it.
+    // The window (`screen`, which only the window sets) shows a report block's place as the one page of its folio; no
+    // export or print takes it.
     let place = match (&options.pages, options.screen) {
         (PageSelection::Folios(items), true) if items.len() == 1 && order.by_folio(&items[0]).is_none() => {
             order.places.iter().find(|e| e.folio == items[0])

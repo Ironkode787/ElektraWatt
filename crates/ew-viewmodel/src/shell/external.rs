@@ -468,10 +468,8 @@ impl ShellModel {
     /// A read-only window after its session reloaded: the page, the zoom and the selection stay where their
     /// records exist; the views follow the new generation.
     fn reloaded(&mut self) {
-        // The session's model moved on by one revision: the canvases replace their pages and keep their views.
-        if let Some(p) = self.project.as_mut() {
-            p.labels = p.session.page_rows().into_iter().map(|r| r.folio).collect();
-        }
+        // The session's model moved on by one revision: the canvases replace their pages and keep their views, and the
+        // page rows and their folios are read again (`refresh_rows`).
         let exists = |s: &ew_api::Session, e: &ew_dl::EntityRef| s.record_exists(e.0);
         if let Some(p) = self.project.as_ref() {
             self.tools.selection.items.retain(|e| exists(&p.session, e));

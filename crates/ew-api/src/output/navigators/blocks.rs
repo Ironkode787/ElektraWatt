@@ -68,7 +68,7 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
                 .filter_map(|(tag, name)| Some((tag.parse().ok()?, name)));
             Text::bare(TextArg::Ml(ew_mltext::MlText::from_langs(in_each)))
         };
-        let title = display_title(&crate::output::view::neutral(&block.title));
+        let title = listed_title(block);
         let title = if title.is_empty() {
             kind.clone()
         } else {
@@ -148,14 +148,19 @@ fn kind_word(source: &ew_schema::ReportSource) -> &'static str {
     }
 }
 
+/// The title a report block's row of the Report blocks list reads: its stored title in its neutral text without the page
+/// placeholders; empty for a block without a title, which its kind's name stands for.
+fn listed_title(block: &ew_schema::ReportBlock) -> String {
+    display_title(&crate::output::view::neutral(&block.title))
+}
+
 impl crate::Session {
-    /// The name of the report block `block` in the shipped language `tag`, as the Report blocks list names it: its title
-    /// without the page placeholders, else its kind's name; `None` for no such block.
+    /// The name of the report block `block` as its row of the Report blocks list reads it ([`listed_title`]), its kind's
+    /// name in the shipped language `tag` for a block without a title; `None` for no such block.
     pub fn report_block_name(&self, block: Uuid, tag: &str) -> Option<String> {
         let q = self.query();
         let b = q.report_blocks().get(Id::from_uuid(block))?;
-        let lang = tag.parse().ok();
-        let title = display_title(ew_derive::text_in(&b.title, lang.as_ref()));
+        let title = listed_title(b);
         if !title.is_empty() {
             return Some(title);
         }
