@@ -863,7 +863,7 @@ refusal-page-reorder-unchanged = the pages are already in this order
 refusal-library-embed-held = the project holds { $p0 } already; take another version of it with update from library
 refusal-library-update-cp-twice = two updated copies map CP { $p0 } of function { $p1 } differently ({ $p2 } and { $p3 })
 refusal-library-update-blocked = the update takes away pins that something is connected to; keep those pins in the part, or remove what is connected first: { $p0 }
-refusal-library-update-missing = the new versions name items the project does not hold; include them in the update: { $p0 }
+refusal-library-update-missing = no library holds what the new versions name: { $p0 }; make it in Parts (New part… or New symbol), then try again
 refusal-library-update-overrides = the mapping moves two CP overrides of function { $p0 } onto CP { $p1 }; change the overrides first
 refusal-library-copy-id = the copy ID is { $p0 }, not the copy identity { $p1 } = v5(NS_LIBCOPY, library_id ‖ item_id)
 refusal-library-copy-hash = { $p0 } is not the hash of the item's members (EW-CORE-014); the copy is not consistent with the hash it claims

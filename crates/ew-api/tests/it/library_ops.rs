@@ -546,8 +546,8 @@ fn an_update_embeds_the_new_versions_missing_closure_or_is_refused() {
     match s.preview(&bare).unwrap_err() {
         CmdError::Rejected { text, .. } => assert_eq!(
             text.to_string(),
-            "the new versions name items the project does not hold; include them in the update: a manufacturer, named \
-             by EW-GEN-PSU-1 at version 1.1.0"
+            "no library holds what the new versions name: a manufacturer, named by EW-GEN-PSU-1 at version 1.1.0; make \
+             it in Parts (New part… or New symbol), then try again"
         ),
         other => panic!("expected the missing closure refused, got {other:?}"),
     }

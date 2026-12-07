@@ -993,6 +993,9 @@ fn a_terminal_made_from_another_keeps_its_functions_and_clamps() {
     );
 }
 
+/// A piece changed from a normally open to a normally closed contact brings the NC contact's definition along on Save,
+/// even where another item the part names is in no library any more (here its maker, taken out of My parts after the
+/// part was made): each item's closure comes on its own.
 #[test]
 fn changing_a_piece_from_contact_no_to_contact_nc_embeds_contact_nc_on_save() {
     let tmp = ew_testdir::Tmp::new("parts-place-no-to-nc");
@@ -1023,6 +1026,14 @@ fn changing_a_piece_from_contact_no_to_contact_nc_embeds_contact_nc_on_save() {
         })
     };
     assert!(!has_nc(&s), "project starts without ew.fn.contact-nc");
+    let maker = held(&s, "AUX-NO-TO-NC").manufacturer;
+    s.libraries_mut()
+        .remove(
+            maker.library.as_uuid(),
+            ew_schema::Kind::Manufacturer,
+            &[maker.item.as_uuid()],
+        )
+        .expect("the maker taken out of My parts");
 
     let copy = copy_of(&s, "AUX-NO-TO-NC");
     let mut edit = s.part_draft(copy).expect("project draft");

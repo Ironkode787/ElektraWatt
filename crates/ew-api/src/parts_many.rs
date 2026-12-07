@@ -272,7 +272,12 @@ impl Session {
             .iter()
             .filter_map(|d| Some((d.kind()?, d.copy_meta()?.id)))
             .collect();
-        if let Ok(more) = self.closure_docs(&refs) {
+        // Each reference's closure on its own: one the libraries cannot give (an item no library holds any more, a
+        // copy held at another version) keeps none of the others out, and the update names what is still missing.
+        for r in &refs {
+            let Ok(more) = self.closure_docs(std::slice::from_ref(r)) else {
+                continue;
+            };
             for doc in more {
                 if doc
                     .kind()
