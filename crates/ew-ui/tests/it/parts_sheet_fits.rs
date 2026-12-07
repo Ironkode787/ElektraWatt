@@ -123,6 +123,8 @@ fn every_table_stays_in_its_column_at_2560() {
     assert!(outside.is_empty(), "{outside:#?}");
 }
 
+/// The last group of a new part's sheet scrolls to the top when its Contents link is clicked. A new part comes from
+/// nowhere yet and has no functions: it has no About, neither its link nor its empty heading.
 #[test]
 fn clicking_a_late_contents_link_scrolls_its_group_to_the_top() {
     let tmp = Tmp::new();
@@ -136,16 +138,20 @@ fn clicking_a_late_contents_link_scrolls_its_group_to_the_top() {
         .into_iter()
         .find(|(l, _)| l == "On the schematic")
         .expect("first group heading visible at sheet top");
-    press(&mut d, "About section");
+    assert!(
+        !d.labels().iter().any(|(l, _)| l == "About section" || l == "About"),
+        "a new part has no About"
+    );
+    press(&mut d, "Goes with it section");
     d.settle();
-    let (_, about_y) = d
+    let (_, last_y) = d
         .labels()
         .into_iter()
-        .rfind(|(l, _)| l == "About")
-        .expect("About heading visible after clicking Contents link");
+        .rfind(|(l, _)| l == "Goes with it")
+        .expect("the last heading visible after clicking its Contents link");
     assert!(
-        about_y.1 <= sheet_top.1 + 48,
-        "About heading should scroll to the top of the sheet: about_y={about_y:?}, sheet_top={sheet_top:?}"
+        last_y.1 <= sheet_top.1 + 48,
+        "the last heading should scroll to the top of the sheet: last_y={last_y:?}, sheet_top={sheet_top:?}"
     );
     d.shell_mut().shutdown();
 }

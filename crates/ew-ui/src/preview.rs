@@ -84,7 +84,11 @@ fn list(ui: &mut Ui, title: &str, rows: &[Row], open: bool) -> f32 {
 fn job_of(t: &Tokens, r: &Row) -> LayoutJob {
     let mut job = LayoutJob::default();
     for (s, c) in r {
-        job.append(s, 0.0, egui::TextFormat::simple(theme::font(&t.type_small), c.color32()));
+        job.append(
+            s,
+            0.0,
+            egui::TextFormat::simple(theme::font(&t.type_small), c.color32()),
+        );
     }
     job
 }
@@ -106,25 +110,29 @@ fn notices(ui: &mut Ui, title: &str, notices: &[PreviewNotice]) -> f32 {
     ui.spacing_mut().item_spacing.y = 0.0;
     for (i, n) in notices.iter().enumerate() {
         let width = ui.available_width();
-        ui.allocate_ui_with_layout(egui::vec2(width, t.size_row), Layout::left_to_right(Align::Center), |ui| {
-            ui.set_min_height(t.size_row);
-            ui.add_space(t.space_4 + if n.under { t.space_5 } else { 0.0 });
-            let row: Row = match &n.change {
-                Some((a, b)) => vec![
-                    (a.clone(), t.text_secondary),
-                    (" → ".to_owned(), t.text_tertiary),
-                    (b.clone(), t.text_primary),
-                ],
-                None if n.items.is_empty() => vec![(n.words.clone(), t.text_primary)],
-                None => {
-                    list_notice(ui, &t, id.with(("open", i)), n);
-                    return;
-                }
-            };
-            let text = row_text(&row);
-            let response = ui.add(egui::Label::new(job_of(&t, &row)).truncate());
-            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
-        });
+        ui.allocate_ui_with_layout(
+            egui::vec2(width, t.size_row),
+            Layout::left_to_right(Align::Center),
+            |ui| {
+                ui.set_min_height(t.size_row);
+                ui.add_space(t.space_4 + if n.under { t.space_5 } else { 0.0 });
+                let row: Row = match &n.change {
+                    Some((a, b)) => vec![
+                        (a.clone(), t.text_secondary),
+                        (" → ".to_owned(), t.text_tertiary),
+                        (b.clone(), t.text_primary),
+                    ],
+                    None if n.items.is_empty() => vec![(n.words.clone(), t.text_primary)],
+                    None => {
+                        list_notice(ui, &t, id.with(("open", i)), n);
+                        return;
+                    }
+                };
+                let text = row_text(&row);
+                let response = ui.add(egui::Label::new(job_of(&t, &row)).truncate());
+                response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+            },
+        );
     }
     0.0
 }
@@ -174,7 +182,8 @@ fn list_notice(ui: &mut Ui, t: &Tokens, id: egui::Id, n: &PreviewNotice) {
         ui.data_mut(|d| d.insert_temp(id, !open));
     }
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &text));
-    ui.ctx().accesskit_node_builder(response.id, |b| b.set_expanded(open));
+    ui.ctx()
+        .accesskit_node_builder(response.id, |b| b.set_expanded(open));
 }
 
 /// The rows of the five lists: entities, tags, cross-reference texts, wire numbers, pages.

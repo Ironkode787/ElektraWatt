@@ -267,7 +267,9 @@ letter a device or a station takes from its part. What reads the typed value its
 table export and the catalogue import, which carry what was written. **Goes with it** holds what the part brings (Comes with)
 and the forms it is also sold in (Also sold as), §2.5; a part of kind wire, ferrule or marker is refused there as
 something another part comes with: the consumables count it. **About** shows where the part came from, when it was last
-changed, where it is listed, and Also stored: what a file brought that the program does not ask for.
+changed, where it is listed, and Also stored: what a file brought that the program does not ask for; a new part that
+comes from nowhere yet and has none of these (not made from another part) has no About, neither its heading nor its
+Contents link.
 
 **Save is one step.** Save is refused only for what makes no part: no maker, no part number, or a part of that maker
 and number that exists, each said at its field with the way on ("Example CON-18-24 is in My parts already. Open

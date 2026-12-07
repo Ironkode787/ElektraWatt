@@ -609,10 +609,12 @@ fn spans_both_columns(open: &OpenSheet, group: Group) -> bool {
             .any(|x| x.group == group && (x.key.is_some() || x.path == "accessories") && d.shows(x.path))
 }
 
-/// The groups of the open part's sheet, in its order, About last.
+/// The groups of the open part's sheet, in its order, About last when it holds something ([`about_facts`]).
 fn sheet_groups(open: &OpenSheet) -> Vec<Group> {
     let mut groups = open.sheet.sections();
-    groups.push(Group::About);
+    if !about_facts(&open.sheet).is_empty() {
+        groups.push(Group::About);
+    }
     groups
 }
 
@@ -2002,28 +2004,20 @@ fn size_marks(ui: &mut Ui, shown: egui::Rect, d: &ew_viewmodel::ew_api::PartShee
     ui.add(egui::Label::new(components::small_secondary(&t, line)).wrap());
 }
 
-/// The read-only facts under the identity: the functions and where the part comes from. A new part comes from nowhere
-/// yet, and has functions only when it was made from another part (Make my own, New part like this).
-fn read_only_facts(ui: &mut Ui, e: &OpenSheet) {
-    let d = &e.sheet;
-    if d.new && d.functions.is_empty() {
-        return;
+/// What About shows of the open part, each a label and its value: its functions and where it comes from, then what it
+/// holds that nothing asks for (a GTIN), shown and written back as it is. A new part comes from nowhere yet, and has
+/// functions only when it was made from another part (Make my own, New part like this): a new part of none of these
+/// has no About ([`sheet_groups`]).
+fn about_facts(d: &ew_viewmodel::ew_api::PartSheet) -> Vec<(&'static str, String)> {
+    let mut out = Vec::new();
+    if !d.new || !d.functions.is_empty() {
+        let functions = if d.functions.is_empty() {
+            strings::text(key!("part-none")).to_owned()
+        } else {
+            d.functions.join(", ")
+        };
+        out.push((strings::text(key!("part-field-functions")), functions));
     }
-    let t = theme::current(ui.ctx());
-    ui.add_space(t.space_3);
-    // A long value (every function of a contactor) wraps inside the card.
-    let read_only = |ui: &mut Ui, label: &str, value: String| {
-        crate::components::form_row(ui, label, |ui, _| {
-            ui.add(egui::Label::new(RichText::new(value).color(t.text_secondary.color32())).wrap());
-        });
-    };
-    let none = strings::text(key!("part-none"));
-    let functions = if d.functions.is_empty() {
-        none.to_owned()
-    } else {
-        d.functions.join(", ")
-    };
-    read_only(ui, strings::text(key!("part-field-functions")), functions);
     if !d.new {
         let source = match &d.library {
             Some(name) => format!("{name} \u{b7} {}", d.version),
@@ -2033,11 +2027,23 @@ fn read_only_facts(ui: &mut Ui, e: &OpenSheet) {
                 d.version
             ),
         };
-        read_only(ui, strings::text(key!("part-field-source")), source);
+        out.push((strings::text(key!("part-field-source")), source));
     }
-    // Also stored: what the part holds that nothing asks for (a GTIN), shown and written back as it is.
     for (word, value) in d.also_stored() {
-        read_only(ui, strings::text(strings::Key::run_time(word)), value);
+        out.push((strings::text(strings::Key::run_time(word)), value));
+    }
+    out
+}
+
+/// The read-only facts of About ([`about_facts`]), a long value (every function of a contactor) wrapped inside the
+/// card.
+fn read_only_facts(ui: &mut Ui, e: &OpenSheet) {
+    let t = theme::current(ui.ctx());
+    ui.add_space(t.space_3);
+    for (label, value) in about_facts(&e.sheet) {
+        crate::components::form_row(ui, label, |ui, _| {
+            ui.add(egui::Label::new(RichText::new(value).color(t.text_secondary.color32())).wrap());
+        });
     }
 }
 
