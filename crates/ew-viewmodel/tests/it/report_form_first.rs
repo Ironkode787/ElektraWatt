@@ -399,7 +399,10 @@ fn wire_standard_dialog_offers_cover_only_when_free_cover_exists_and_page_fits_o
         .iter()
         .find(|f| f.name == "place")
         .expect("place field");
-    assert_eq!(place.options.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(), ["page"]);
+    assert_eq!(
+        place.options.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
+        ["page"]
+    );
     assert_eq!(place.value, "page");
     done(&mut s, "ui.dismiss", json!({}));
 
@@ -445,6 +448,9 @@ fn wire_standard_dialog_offers_cover_only_when_free_cover_exists_and_page_fits_o
         .iter()
         .find(|f| f.name == "place")
         .expect("place field");
-    assert_eq!(place.options.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(), ["page"]);
+    assert_eq!(
+        place.options.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
+        ["page"]
+    );
     assert_eq!(place.value, "page");
 }

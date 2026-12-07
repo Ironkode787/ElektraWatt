@@ -19,6 +19,7 @@
 //! | [`PageJunctionsOf`] (page) | Cold | the junctions with their symbols | wires, labels |
 //! | [`PageCpTargetsOf`] (page) | Memo | the CPs a report row links to, the page's part of [`CpTargetsByPage`] (`()`, Memo) | symbols |
 //! | [`PageTableOf`] (`PageRef`) | Memo | the printed table of a generated page | tables |
+//! | [`GeneratedCoverOf`] (`PageRef`) | Memo | the compact cover view of a standalone `profile_tables` generated page | tables |
 //! | [`PageEmbeddedOf`] (page) | Memo | the embedded report blocks of a drawn page | tables |
 //!
 //! # The rules (formerly the test glue of `tests/page_output/view.rs`)

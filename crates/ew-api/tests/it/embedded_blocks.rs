@@ -558,17 +558,30 @@ fn profile_tables_also_renders_as_a_standalone_page_oriented_block() {
         .filter(|e| matches!(e.page, PageRef::Generated { block, .. } if block == block_id))
         .cloned()
         .collect();
-    assert_eq!(entries.len(), 1, "profile_tables fits on one page on A4 landscape");
+    assert_eq!(
+        entries.len(),
+        1,
+        "profile_tables fits on one page on A4 landscape"
+    );
     assert_eq!(entries[0].folio, "920");
     let view = page_view(&q, &entries[0]);
-    assert!(view.table.is_none(), "compact cover layout renders instead of TableView");
+    assert!(
+        view.table.is_none(),
+        "compact cover layout renders instead of TableView"
+    );
     let [embed] = view.embedded.as_slice() else {
-        panic!("expected single embedded view on generated page: {:?}", view.embedded);
+        panic!(
+            "expected single embedded view on generated page: {:?}",
+            view.embedded
+        );
     };
     let EmbeddedContent::Cover(cover) = &embed.content else {
         panic!("expected Cover embedded content: {:?}", embed.content);
     };
-    assert!(cover.show_note, "standalone cover layout places the note inside ListArea");
+    assert!(
+        cover.show_note,
+        "standalone cover layout places the note inside ListArea"
+    );
     assert_eq!(cover.colours.title, "CABLE COLOUR DEFINITIONS");
     assert_eq!(cover.control.title, "STANDARD SIZES CONTROL");
     assert_eq!(cover.mains.title, "STANDARD SIZES MAINS");

@@ -626,8 +626,14 @@ fn stale_why_end_changed_avoids_empty_endpoints() {
         let t = stale_why(&q, why);
         let en_text = ew_derive::catalogue().text_for(&t, Some(&en));
         let nl_text = ew_derive::catalogue().text_for(&t, Some(&nl));
-        assert!(!en_text.contains("from  to") && !en_text.contains("  "), "{en_text}");
-        assert!(!nl_text.contains("van  naar") && !nl_text.contains("  "), "{nl_text}");
+        assert!(
+            !en_text.contains("from  to") && !en_text.contains("  "),
+            "{en_text}"
+        );
+        assert!(
+            !nl_text.contains("van  naar") && !nl_text.contains("  "),
+            "{nl_text}"
+        );
     }
 }
 

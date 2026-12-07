@@ -1014,10 +1014,13 @@ fn changing_a_piece_from_contact_no_to_contact_nc_embeds_contact_nc_on_save() {
     let made = s.new_part_command(&sheet).expect("the new part's command");
     run(&mut s, &made.command);
     let has_nc = |s: &Session| {
-        s.query()
-            .fndefs()
-            .iter()
-            .any(|(_, c)| c.item.meta.key.as_ref().is_some_and(|k| k.as_str() == "ew.fn.contact-nc"))
+        s.query().fndefs().iter().any(|(_, c)| {
+            c.item
+                .meta
+                .key
+                .as_ref()
+                .is_some_and(|k| k.as_str() == "ew.fn.contact-nc")
+        })
     };
     assert!(!has_nc(&s), "project starts without ew.fn.contact-nc");
 

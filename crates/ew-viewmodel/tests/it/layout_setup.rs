@@ -1470,9 +1470,7 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
         let q = session.query();
         let cab_id = new_loc.to_string();
         for (id, d) in q.devices().iter() {
-            if d.tag.letter.as_str() == "UC"
-                || (d.tag.letter.as_str() == "U" && d.parent.is_some())
-            {
+            if d.tag.letter.as_str() == "UC" || (d.tag.letter.as_str() == "U" && d.parent.is_some()) {
                 let loc_slot = serde_json::to_value(&d.structure).unwrap()["location"].clone();
                 assert_eq!(loc_slot, json!(cab_id), "explicit enclosure/plate device moved");
             } else if placed_devs.contains(&id.as_uuid()) {
@@ -1495,12 +1493,7 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     for row in s.page_rows() {
         if moved_folios.contains(&row.folio.as_str()) {
             let (loc, _) = session.page_structure(row.id);
-            assert_eq!(
-                loc,
-                Some(new_loc),
-                "page {} resolves to +CAB2",
-                row.folio
-            );
+            assert_eq!(loc, Some(new_loc), "page {} resolves to +CAB2", row.folio);
         }
     }
 
@@ -1525,12 +1518,7 @@ fn move_layout_to_another_location_previews_carries_devices_and_undoes() {
     for row in s.page_rows() {
         if moved_folios.contains(&row.folio.as_str()) {
             let (loc, _) = session.page_structure(row.id);
-            assert_eq!(
-                loc,
-                Some(old_loc),
-                "page {} restored to +CAB",
-                row.folio
-            );
+            assert_eq!(loc, Some(old_loc), "page {} restored to +CAB", row.folio);
         }
     }
     {

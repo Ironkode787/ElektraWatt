@@ -248,8 +248,8 @@ pub use view::{
 pub(crate) use panel::{LegendOfferOf, PageSurfaceView, ShapedText};
 pub(crate) use properties::folio_of;
 pub(crate) use view::{
-    CpTargetsByPage, PageBindingsOf, PageCpTargetsOf, PageGridOf, PageRepsOf, bus_part_words, cut_in_style,
-    new_page_map,
+    CpTargetsByPage, GeneratedCoverOf, PageBindingsOf, PageCpTargetsOf, PageGridOf, PageRepsOf,
+    bus_part_words, cut_in_style, new_page_map,
 };
 
 use crate::Session;

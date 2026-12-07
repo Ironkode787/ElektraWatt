@@ -16,11 +16,11 @@ use ew_commands::commands::{
     MoveLayoutSpace, MovePlacement, PlaceDevice, PlaceOnParam, RemovePlacement, TargetRef,
 };
 use ew_commands::{CmdError, Command, Engine, Origin};
+use ew_derive::{PageStructure, Q, StructureOf};
 use ew_ids::{Id, v5};
 use ew_model::fixture::*;
 use ew_model::{Model, ModelError};
 use ew_rds::Aspect;
-use ew_derive::{PageStructure, Q, StructureOf};
 use ew_schema::{
     BoxStyle, Carrier, CarrierRef, Device, Enclosure, Kind, LayoutSpace, LibCopy, LibDocument, MechData,
     MountKind, MountingSurface, Page, PageType, Part, PartRef, PartUse, Placement, Record, Scale, Slot,
@@ -1111,10 +1111,7 @@ fn moving_layout_space_carries_enclosure_and_placed_devices_and_is_undoable() {
     .unwrap();
 
     // No-op move to the current location is Interactive.
-    let noop = MoveLayoutSpace {
-        space,
-        location: LOC,
-    };
+    let noop = MoveLayoutSpace { space, location: LOC };
     assert_eq!(noop.cost(e.model()), ew_commands::Cost::Interactive);
 
     let cmd = MoveLayoutSpace {
@@ -1342,7 +1339,10 @@ fn moving_layout_space_carries_page_and_section_inherited_devices_and_undoes() {
     e.model().integrity_check().expect("valid after move");
 
     assert_eq!(get(&e, space).unwrap().location, LOC_206);
-    assert_eq!(get(&e, SEC1).unwrap().structure.location, Some(Slot::Node(LOC_206)));
+    assert_eq!(
+        get(&e, SEC1).unwrap().structure.location,
+        Some(Slot::Node(LOC_206))
+    );
     // Redundant page slots trimmed when SEC1 moved to the same location.
     assert_eq!(get(&e, PAGE_101).unwrap().structure.location, None);
     assert_eq!(get(&e, panel_page).unwrap().structure.location, None);
@@ -1357,7 +1357,10 @@ fn moving_layout_space_carries_page_and_section_inherited_devices_and_undoes() {
     assert_eq!(get(&e, DEV_K3).unwrap().structure.location, Some(Slot::Node(LOC)));
 
     let q = Q::new(e.model());
-    assert_eq!(q.get::<PageStructure>(panel_page).node(Aspect::Location), Some(LOC_206));
+    assert_eq!(
+        q.get::<PageStructure>(panel_page).node(Aspect::Location),
+        Some(LOC_206)
+    );
     assert_eq!(q.get::<StructureOf>(DEV_K1).node(Aspect::Location), Some(LOC_206));
     assert_eq!(q.get::<StructureOf>(DEV_K4).node(Aspect::Location), Some(LOC_206));
     assert_eq!(q.get::<StructureOf>(DEV_K2).node(Aspect::Location), Some(LOC_206));

@@ -35,7 +35,7 @@ impl Query for PageTableOf {
         }
         let order = q.get::<PageOrder>(());
         Arc::new(order.generated(*key).and_then(|g| {
-            if generated_cover(q, *key).is_some() {
+            if q.get::<GeneratedCoverOf>(*key).is_some() {
                 return None;
             }
             Some(table_view(q, g, *key))
@@ -43,26 +43,53 @@ impl Query for PageTableOf {
     }
 }
 
-/// The compact cover-style `EmbeddedView` for a standalone `profile_tables` page when it fits inside the
-/// frame's list area on a single page; `None` for any other page or when it falls back to paginated rows.
-pub(crate) fn generated_cover(q: &Q, page: PageRef) -> Option<EmbeddedView> {
-    let PageRef::Generated { .. } = page else {
-        return None;
+/// `generated_cover(page)`: the compact cover-style `EmbeddedView` for a standalone `profile_tables` generated
+/// page when it fits inside the frame's list area on a single page; `None` for any other page or when it falls
+/// back to paginated rows. Its own memo: it short-circuits on the block before reading `page_order`, and cuts
+/// off when a page-order or frame change keeps the cover view unchanged.
+#[derive(Debug)]
+pub struct GeneratedCoverOf;
+
+impl Query for GeneratedCoverOf {
+    type Key = PageRef;
+    type Value = Option<EmbeddedView>;
+    const FAMILY: &'static str = "generated_cover";
+    const POLICY: Policy = Policy::Memo;
+
+    fn run(q: &Q, key: &PageRef) -> Arc<Option<EmbeddedView>> {
+        Arc::new(generated_cover(q, *key))
+    }
+}
+
+/// Computes the compact cover-style `EmbeddedView` for a standalone `profile_tables` page when it fits inside
+/// the frame's list area on a single page; `None` for any other page or when it falls back to paginated rows.
+fn generated_cover(q: &Q, page: PageRef) -> Option<EmbeddedView> {
+    let (block_id, index) = match page {
+        PageRef::Drawn(p) => {
+            let _ = q.pages().get(p);
+            return None;
+        }
+        PageRef::Divider(s) => {
+            let _ = q.sections().get(s);
+            return None;
+        }
+        PageRef::Generated { block, index } => (block, index),
     };
-    let order = q.get::<PageOrder>(());
-    let g = order.generated(page)?;
-    let block = q.report_blocks().get(g.block)?;
-    if block.embedded.is_some()
+    let block = q.report_blocks().get(block_id)?;
+    if index != 0
+        || block.embedded.is_some()
         || !matches!(block.source, ReportSource::Kind(ReportKind::ProfileTables))
         || !block.added_rows.is_empty()
         || !block.columns.is_empty()
     {
         return None;
     }
-    let set = q.get::<BlockRows>(g.block);
+    let set = q.get::<BlockRows>(block_id);
     if !set.is_derived() || set.data_rows() == 0 {
         return None;
     }
+    let order = q.get::<PageOrder>(());
+    let _ = order.generated(page)?;
     let cover = cover_tables(q, block, true);
     let has_colours = !cover.colours.title.is_empty() || !cover.colours.rows.is_empty();
     let has_sizes = !cover.control.title.is_empty()

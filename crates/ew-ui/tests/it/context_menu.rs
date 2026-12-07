@@ -759,10 +759,10 @@ fn every_context_menu_entry_has_a_valid_icon() {
 
     // 1. Every NavKind row menu (+ Pages tree menu).
     for kind in NavKind::ALL {
-        let _ = h.state_mut().shell_mut().dispatch(
-            "navigator.show",
-            &json!({ "kind": kind.word(), "on": true }),
-        );
+        let _ = h
+            .state_mut()
+            .shell_mut()
+            .dispatch("navigator.show", &json!({ "kind": kind.word(), "on": true }));
         let nodes = h
             .state()
             .shell()
@@ -821,7 +821,10 @@ fn every_context_menu_entry_has_a_valid_icon() {
     for g in bar.groups.iter().filter(|g| SELECTION_GROUPS.contains(&g.group)) {
         for b in &g.buttons {
             assert!(
-                (!b.icon.is_empty()).then_some(b.icon).and_then(IconId::from_key).is_some(),
+                (!b.icon.is_empty())
+                    .then_some(b.icon)
+                    .and_then(IconId::from_key)
+                    .is_some(),
                 "SELECTION_GROUPS button `{}` has no valid IconId ({:?})",
                 b.id,
                 b.icon,
@@ -832,9 +835,7 @@ fn every_context_menu_entry_has_a_valid_icon() {
         }
     }
     for id in PASTE {
-        let item = find(id)
-            .and_then(|m| m.icon)
-            .and_then(IconId::from_key);
+        let item = find(id).and_then(|m| m.icon).and_then(IconId::from_key);
         assert!(item.is_some(), "PASTE action `{id}` has no valid IconId");
     }
 
