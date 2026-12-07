@@ -1181,3 +1181,12 @@ where-edited-route = Routeren (Tekenen ▸ Verbinden)
 where-edited-supply-in = Voeding komt hier binnen… op het punt
 where-edited-stock = Werkplaatsvoorraad in Artikelen (Project ▸ Voorraad bewerken…)
 where-edited-label-file = Labelbestand… (Uitvoer)
+# Why Properties shows a row read-only that a command could set (the narrowing table), and where a human-only
+# command's confirmed step is when nothing names it.
+narrowed-sign-off = bepaalt de aftekening volgens de vier-ogenregel (FR-REV-007, D-34)
+narrowed-item-kind = de soort van een pagina-element wijzigt niet ter plekke; verwijder het element en plaats een ander
+narrowed-marker-wires = de draden van een markering wijzigen door de markering te verwijderen en een andere te plaatsen
+narrowed-panel-view = het aanzicht van een paneelpagina wijzigt met Paneelaanzicht instellen
+narrowed-own-page = blijft op zijn pagina; verwijder het en plaats het op de andere pagina
+narrowed-released = vrijgegeven in { $p0 }; wijzigingen gaan naar de open revisie
+human-only-step = zijn eigen bevestigde stap

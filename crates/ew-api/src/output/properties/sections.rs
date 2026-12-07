@@ -82,7 +82,7 @@ struct SectionCx<'a, 'q> {
     jsons: &'a [Value],
     generated: Option<&'a str>,
     /// The narrowing of a released or withdrawn revision.
-    closed: Option<String>,
+    closed: Option<crate::Text>,
 }
 
 impl SectionCx<'_, '_> {
@@ -759,10 +759,8 @@ impl Session {
                         .is_some_and(|s| s != "open")
                 })
                 .map(|j| {
-                    format!(
-                        "released in {}; edits go to the open revision",
-                        j.get("label").and_then(Value::as_str).unwrap_or("")
-                    )
+                    let label = j.get("label").and_then(Value::as_str).unwrap_or("");
+                    text!("narrowed-released", label.to_owned())
                 })
         } else {
             None

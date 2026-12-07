@@ -720,7 +720,7 @@ pub fn refusal_text(sheet: &PropertySheet, section: &SheetSection, row: &PropRow
 pub fn reason_text(reason: &FieldReadOnly) -> String {
     match reason {
         FieldReadOnly::Identity => strings::text(key!("props-ro-identity")).to_owned(),
-        FieldReadOnly::Narrowed { why } => why.clone(),
+        FieldReadOnly::Narrowed { why } => strings::render(why),
         FieldReadOnly::Command {
             action: Some(action), ..
         } => strings::format(key!("props-ro-action"), &[&strings::render(action)]),
@@ -728,7 +728,9 @@ pub fn reason_text(reason: &FieldReadOnly) -> String {
         FieldReadOnly::Command { command, .. } => {
             strings::format(key!("props-ro-command"), &[strings::command_title(command)])
         }
-        FieldReadOnly::HumanOnly { step, .. } => strings::format(key!("props-ro-human-only"), &[step]),
+        FieldReadOnly::HumanOnly { step, .. } => {
+            strings::format(key!("props-ro-human-only"), &[&strings::render(step)])
+        }
         FieldReadOnly::NoCommand => strings::text(key!("props-ro-no-command")).to_owned(),
         FieldReadOnly::OnSave => strings::text(key!("props-ro-on-save")).to_owned(),
     }

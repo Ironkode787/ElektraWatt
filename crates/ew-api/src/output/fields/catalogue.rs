@@ -222,34 +222,30 @@ const IDENTIFIERS: &[(&str, &str)] = &[
     ("structure_node", "code"),
 ];
 
+/// Why a row is narrowed, by its text: one function per reason, so that the table names it.
+type Why = fn() -> crate::Text;
+
+/// Why a revision's author and checker are narrowed.
+const SIGN_OFF: Why = || text!("narrowed-sign-off");
+
 /// Why a page item's kind is narrowed.
-const KIND: &str = "a page item's kind is not changed in place; delete the item and place another";
+const KIND: Why = || text!("narrowed-item-kind");
 
 /// Why a wire marker's wires are narrowed.
-const GROUP: &str = "a marker's wires are changed by deleting the marker and placing another";
+const GROUP: Why = || text!("narrowed-marker-wires");
 
 /// Why a surface view is narrowed: a panel page has one view, set by its own command.
-const VIEW: &str = "a panel page's view is changed with Set panel view";
+const VIEW: Why = || text!("narrowed-panel-view");
 
 /// Why a page item or a structure box does not move across pages.
-const PAGE: &str = "stays on its page; delete it and place it on the other page";
+const PAGE: Why = || text!("narrowed-own-page");
 
 /// The narrowing table: settable paths the grid shows read-only. `below` matches the path and its
 /// members and list items; without it only the path itself matches (its settable members keep their `fields.set`
 /// route).
-const NARROWED: &[(&str, &str, bool, &str)] = &[
-    (
-        "revision",
-        "author",
-        true,
-        "decides the four-eyes sign-off (FR-REV-007, D-34)",
-    ),
-    (
-        "revision",
-        "checker",
-        true,
-        "decides the four-eyes sign-off (FR-REV-007, D-34)",
-    ),
+const NARROWED: &[(&str, &str, bool, Why)] = &[
+    ("revision", "author", true, SIGN_OFF),
+    ("revision", "checker", true, SIGN_OFF),
     ("page_item", "kind", false, KIND),
     ("page_item", "kind.graphic", false, KIND),
     ("page_item", "kind.free_text", false, KIND),
@@ -325,8 +321,6 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
     ),
 ];
 
-/// The confirmed step of a `HumanOnly` command that the table does not name.
-const HUMAN_STEP: &str = "its own confirmed step";
 
 /// Whether `path` is `prefix` or lies below it.
 fn under(path: &str, prefix: &str) -> bool {
@@ -344,17 +338,15 @@ fn settable_form(path: &str) -> String {
 /// The edit route of the node at `path` of `kind`; `exposure` reads a command's exposure (`None`:
 /// unregistered).
 pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option<Exposure>) -> EditRoute {
-    let human = |command: &str, step: &str| {
-        EditRoute::ReadOnly(FieldReadOnly::HumanOnly {
-            command: command.to_owned(),
-            step: step.to_owned(),
-        })
-    };
-    // A route through `command`: no command when unregistered, read-only when `HumanOnly`.
-    let through = |command: &str, step: Option<&str>, route: EditRoute| match exposure(command) {
+    // A route through `command`: no command when unregistered, read-only when `HumanOnly`, its confirmed step
+    // `step` or, where the table names none, its own.
+    let through = |command: &str, step: Place, route: EditRoute| match exposure(command) {
         None => EditRoute::ReadOnly(FieldReadOnly::NoCommand),
         Some(Exposure::Edit) => route,
-        Some(Exposure::HumanOnly) => human(command, step.unwrap_or(HUMAN_STEP)),
+        Some(Exposure::HumanOnly) => EditRoute::ReadOnly(FieldReadOnly::HumanOnly {
+            command: command.to_owned(),
+            step: step.map_or_else(|| text!("human-only-step"), |p| p()),
+        }),
         Some(_) => EditRoute::ReadOnly(FieldReadOnly::NoCommand),
     };
     // 1. Identity.
@@ -370,9 +362,7 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
                 settable_form(path) == *p
             }
     }) {
-        return EditRoute::ReadOnly(FieldReadOnly::Narrowed {
-            why: (*why).to_owned(),
-        });
+        return EditRoute::ReadOnly(FieldReadOnly::Narrowed { why: why() });
     }
     // The project's edited date is the save's.
     if (kind, path) == ("project", "master.edited") {
@@ -452,14 +442,12 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
         .iter()
         .find(|(k, p, _, _)| *k == kind && (*p == "*" || under(path, p)))
     {
-        let place = place.map(|p| p());
-        let step = place.as_ref().map(ToString::to_string);
         return through(
             command,
-            step.as_deref(),
+            *place,
             EditRoute::ReadOnly(FieldReadOnly::Command {
                 command: (*command).to_owned(),
-                action: place,
+                action: place.map(|p| p()),
             }),
         );
     }

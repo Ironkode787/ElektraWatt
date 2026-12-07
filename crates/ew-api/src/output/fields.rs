@@ -372,8 +372,8 @@ pub enum FieldReadOnly {
     Identity,
     /// A settable path the grid shows read-only (the narrowing table).
     Narrowed {
-        /// Why.
-        why: String,
+        /// Why, in the reader's language.
+        why: crate::Text,
     },
     /// Another command edits it.
     Command {
@@ -386,8 +386,8 @@ pub enum FieldReadOnly {
     HumanOnly {
         /// The command.
         command: String,
-        /// Where the confirmed step is.
-        step: String,
+        /// Where the confirmed step is, in the reader's language.
+        step: crate::Text,
     },
     /// No command edits it yet.
     NoCommand,

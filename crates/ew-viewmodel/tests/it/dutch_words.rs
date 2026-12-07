@@ -1521,3 +1521,40 @@ fn the_place_a_row_is_changed_in_reads_in_dutch() {
     done(&mut shell, "view.language", json!({ "value": "en" }));
     shell.shutdown();
 }
+
+/// A row Properties holds read-only on purpose (a page item's page) says why in the window's language.
+#[test]
+fn why_a_narrowed_row_is_read_only_reads_in_dutch() {
+    use ew_viewmodel::properties::{find_row, refusal_text};
+    let tmp = Tmp::new("narrowed-nl");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    let page = shell.canvas().unwrap().page().tables.page.to_string();
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "item.place", "params": {
+            "page": page, "kind": {"free_text": {"text": "40x60", "at": [100_000_000, 100_000_000]}}
+        }}),
+    );
+    let id = shell
+        .canvas()
+        .unwrap()
+        .page()
+        .tables
+        .items
+        .iter()
+        .find(|i| i.text.as_deref() == Some("40x60"))
+        .unwrap()
+        .id;
+    done(&mut shell, "select.set", json!({"ids": [id.to_string()]}));
+    done(&mut shell, "view.language", json!({ "value": "nl" }));
+    let sheet = shell.properties().sheet().expect("a sheet");
+    let (section, row) = find_row(sheet, "page_item/page").expect("the row");
+    let why = refusal_text(sheet, section, row).expect("read-only");
+    assert!(
+        why.contains("blijft op zijn pagina") && !why.contains("stays"),
+        "{why}"
+    );
+    done(&mut shell, "view.language", json!({ "value": "en" }));
+    shell.shutdown();
+}

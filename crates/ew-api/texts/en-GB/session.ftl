@@ -1199,3 +1199,12 @@ where-edited-route = Route (Draw ▸ Connect)
 where-edited-supply-in = Supply comes in here… on the point
 where-edited-stock = Workshop stock in Parts (Project ▸ Edit stock…)
 where-edited-label-file = Label file… (Output)
+# Why Properties shows a row read-only that a command could set (the narrowing table), and where a human-only
+# command's confirmed step is when nothing names it.
+narrowed-sign-off = decides the four-eyes sign-off (FR-REV-007, D-34)
+narrowed-item-kind = a page item's kind is not changed in place; delete the item and place another
+narrowed-marker-wires = a marker's wires are changed by deleting the marker and placing another
+narrowed-panel-view = a panel page's view is changed with Set panel view
+narrowed-own-page = stays on its page; delete it and place it on the other page
+narrowed-released = released in { $p0 }; edits go to the open revision
+human-only-step = its own confirmed step

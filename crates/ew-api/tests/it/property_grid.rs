@@ -150,7 +150,7 @@ fn every_settable_path_maps_to_a_node_with_its_own_route() {
     for path in ["author", "checker"] {
         let node = revision.iter().find(|f| f.path == path).unwrap();
         assert!(
-            matches!(&node.route, EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) if why.contains("four-eyes")),
+            matches!(&node.route, EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) if why.to_string().contains("four-eyes")),
             "{path}: {:?}",
             node.route
         );
@@ -860,7 +860,7 @@ fn page_item_and_structure_box_members_read_their_reasons() {
             .clone()
     };
     let why = |route: &EditRoute| match route {
-        EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => why.clone(),
+        EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => why.to_string(),
         other => panic!("not narrowed: {other:?}"),
     };
     for path in [
@@ -955,12 +955,9 @@ fn page_items_and_structure_boxes_have_property_sheets() {
         assert_eq!(sheet.sections[0].targets, [id]);
         assert!(!sheet.sections[0].rows.is_empty());
     }
-    let narrowed = |sheet: &PropertySheet, key: &str, expected: &str| {
-        assert_eq!(
-            row(sheet, key).route,
-            EditRoute::ReadOnly(FieldReadOnly::Narrowed { why: expected.into() }),
-            "{key}"
-        );
+    let narrowed = |sheet: &PropertySheet, key: &str, expected: &str| match &row(sheet, key).route {
+        EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => assert_eq!(why.to_string(), expected, "{key}"),
+        other => panic!("{key} not narrowed: {other:?}"),
     };
     let editable = |sheet: &PropertySheet, kind: &str, path: &str| {
         let r = row(sheet, &format!("{kind}/{path}"));
