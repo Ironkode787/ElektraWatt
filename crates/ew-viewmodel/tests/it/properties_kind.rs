@@ -67,7 +67,7 @@ fn the_header_says_what_a_device_is() {
     );
     let what = what_of(&mut s, &air);
     assert!(what.ends_with(" · pneumatic"), "{what}");
-    let line = describe_line(&s, "properties what").expect("the describe line");
+    let line = describe_line(&s, "properties facts").expect("the describe line");
     assert!(line.contains(&what), "{line}");
     let valve = place(&mut s, json!({"part": "EW-GEN-VLV-1", "template": 0}), (30, 10));
     let what = what_of(&mut s, &valve);

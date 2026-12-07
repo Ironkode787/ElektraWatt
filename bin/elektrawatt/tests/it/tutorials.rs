@@ -894,9 +894,9 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
         <[String; 6]>::try_from(describes(&transcript)).unwrap();
     // Step 10: the supply point and its medium.
     assert_eq!(
-        lines_of(&medium, &["properties what", "row \"device/derived.medium\""]),
+        lines_of(&medium, &["properties facts", "row \"device/derived.medium\""]),
         [
-            "properties what \"Compressed-air supply point · pneumatic\"",
+            "properties facts \"Compressed-air supply point · pneumatic · 2\"",
             "row \"device/derived.medium\" \"Medium\" \"Compressed air, 6 bar\" authored actions edit",
         ]
     );

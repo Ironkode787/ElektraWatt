@@ -715,21 +715,13 @@ fn properties_lines(model: &ShellModel, lines: &mut Vec<String>) {
         user(&sheet.header.title),
         sheet.header.items
     ));
-    if let Some(what) = &sheet.header.what {
-        lines.push(format!(
-            "properties what \"{}\"",
-            user(&crate::properties::what_words(what))
-        ));
-    }
-    match (&sheet.header.subtitle, &sheet.header.location) {
-        (Some(s), Some(l)) => lines.push(format!(
-            "properties subtitle \"{}\" location \"{}\"",
-            user(s),
-            user(l)
-        )),
-        (Some(s), None) => lines.push(format!("properties subtitle \"{}\"", user(s))),
-        (None, Some(l)) => lines.push(format!("properties location \"{}\"", user(l))),
-        (None, None) => {}
+    // The fact line under the title, as the window draws it.
+    let facts: Vec<String> = crate::properties::fact_line(sheet, crate::properties::face_of(sheet))
+        .into_iter()
+        .map(|f| f.text)
+        .collect();
+    if !facts.is_empty() {
+        lines.push(format!("properties facts \"{}\"", user(&facts.join(" \u{b7} "))));
     }
     for f in &sheet.header.findings {
         lines.push(format!(
