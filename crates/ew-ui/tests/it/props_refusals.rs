@@ -400,7 +400,11 @@ fn a_focused_pin_row_scrolls_into_view_with_its_clash_line() {
     dispatch(&mut h, "page.goto", json!({"folio": "102"}));
     dispatch(&mut h, "props.show", json!({"on": true}));
     // The coil's symbol (the sample's -102Q1 coil on 102).
-    dispatch(&mut h, "select.set", json!({"ids": ["019b76da-a895-7000-8000-000000000095"]}));
+    dispatch(
+        &mut h,
+        "select.set",
+        json!({"ids": ["019b76da-a895-7000-8000-000000000095"]}),
+    );
     settle(&mut h);
     // The row of a pin, by what it prints (its rows stand in the order of their names).
     let row_of = |h: &Harness<'_, App>, name: &str| -> String {
@@ -432,7 +436,11 @@ fn a_focused_pin_row_scrolls_into_view_with_its_clash_line() {
         let shell = h.state().shell();
         let sheet = shell.properties().sheet().expect("a sheet");
         let (_, row) = ew_viewmodel::properties::find_row(sheet, &pin).expect("the pin row");
-        strings::render(row.note.as_ref().expect("the line that says where the name is printed twice"))
+        strings::render(
+            row.note
+                .as_ref()
+                .expect("the line that says where the name is printed twice"),
+        )
     };
     let texts = painted_texts(&h);
     let (_, text, pane) = texts

@@ -20,8 +20,8 @@ use ew_model::Model;
 use ew_model::fixture::*;
 use ew_schema::{
     AccessoryChoice, BoxCp, BoxSpec, ContactKind, CpData, CpOverride, Device, Dir4, Extra, FnDef, FnRole,
-    Function, FunctionKind, KeyedList, LibDocument, Part, PartRef, PartUse, Record, Representation, SymbolDef,
-    TemplateFn,
+    Function, FunctionKind, KeyedList, LibDocument, Part, PartRef, PartUse, Record, Representation,
+    SymbolDef, TemplateFn,
 };
 use serde_json::json;
 
@@ -232,7 +232,10 @@ fn model_with(change: impl FnOnce(&mut Vec<Record>)) -> Model {
 }
 
 /// [`the_model`] with its records changed by `change` and its library by `change_lib` first.
-fn model_from(change: impl FnOnce(&mut Vec<Record>), change_lib: impl FnOnce(&mut Vec<LibDocument>)) -> Model {
+fn model_from(
+    change: impl FnOnce(&mut Vec<Record>),
+    change_lib: impl FnOnce(&mut Vec<LibDocument>),
+) -> Model {
     let (project, mut records, _) = mini_project_parts();
     records.extend([
         with_part(DEV_K1, "K", 11, PART_K),
@@ -481,10 +484,7 @@ fn a_spare_contact_joins_alone_and_is_refused_while_its_coil_is_drawn() {
         "no part use reaches -Q1"
     );
     assert!(get::<Device>(&e, DEV_K3).is_none(), "the second contactor goes");
-    assert!(
-        get::<Function>(&e, FN_K3_COIL).is_none(),
-        "its coil goes with it"
-    );
+    assert!(get::<Function>(&e, FN_K3_COIL).is_none(), "its coil goes with it");
     let said = notices(&r);
     assert!(said.contains("K13 went with its part MY-K"), "{said}");
     let f = get::<Function>(&e, FN_K3_NO).expect("the contact");
@@ -811,17 +811,25 @@ fn choose_part_gives_the_device_its_own_part_and_keeps_its_added_parts() {
     checked(&e);
     assert_eq!(uses_of(&e, switch), vec![(PART_AUXN, Some(1)), (PART_SW, None)]);
     assert_eq!(
-        get::<Device>(&e, switch)
-            .and_then(|d| d.own_part().map(|u| u.part.copy)),
+        get::<Device>(&e, switch).and_then(|d| d.own_part().map(|u| u.part.copy)),
         Some(PART_SW)
     );
-    assert_eq!(functions_of(&e, switch).len(), before, "no second switch function");
-    assert_eq!(get::<Function>(&e, pole).map(|f| (f.role, f.added)), Some((FnRole::Main, None)));
+    assert_eq!(
+        functions_of(&e, switch).len(),
+        before,
+        "no second switch function"
+    );
+    assert_eq!(
+        get::<Function>(&e, pole).map(|f| (f.role, f.added)),
+        Some((FnRole::Main, None))
+    );
     // A device with no part at all, and one of auxiliary functions only.
-    e.execute(&own(bare, PART_K)).expect("Choose part… on a device without a part");
+    e.execute(&own(bare, PART_K))
+        .expect("Choose part… on a device without a part");
     assert_eq!(uses_of(&e, bare), vec![(PART_K, None)]);
     assert_eq!(pins(&e, coil), ["A1", "A2"], "the coil follows its part");
-    e.execute(&own(empty, PART_AUXN)).expect("Choose part… on a device without a function");
+    e.execute(&own(empty, PART_AUXN))
+        .expect("Choose part… on a device without a function");
     assert_eq!(uses_of(&e, empty), vec![(PART_AUXN, None)]);
     checked(&e);
 }
@@ -895,7 +903,8 @@ fn a_black_box_takes_its_pins_from_its_own_part_never_an_added_one() {
     }));
     let before = pins(&e, f);
     assert!(before.contains(&"IN".to_owned()), "{before:?}");
-    e.execute(&add(boxed, PART_AUX)).expect("a part added to the box's device");
+    e.execute(&add(boxed, PART_AUX))
+        .expect("a part added to the box's device");
     assert_eq!(pins(&e, f), before, "the box keeps its own pins");
     assert_eq!(pins(&e, g), ["A", "B", "C"], "the box takes its own part's pins");
 }
@@ -1028,7 +1037,8 @@ fn a_library_update_keeps_a_rename_on_its_pin() {
         .expect("MY-AUX");
     let mut v = serde_json::to_value(LibDocument::Part(held)).expect("a library document");
     v["version"] = json!("1.1.0");
-    v["function_template"][1]["fndef"] = serde_json::to_value(lib_ref_to(LIBRARY_X, ITEM_NO)).expect("a reference");
+    v["function_template"][1]["fndef"] =
+        serde_json::to_value(lib_ref_to(LIBRARY_X, ITEM_NO)).expect("a reference");
     v["sha256"] = json!(sha_text(&v));
     let update = ew_commands::AnyCommand {
         name: "library.update".into(),

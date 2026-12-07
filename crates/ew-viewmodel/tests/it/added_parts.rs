@@ -158,8 +158,13 @@ fn a_block_of_ones_own_joined_to_the_main_switch_is_said_before_and_after() {
         .expect("Replace part… on the contact");
     assert_eq!(replace.params, json!({"use": 2}), "the block's use");
     done(&mut s, "parts.open", json!({}));
-    let opened = (s.parts_place().and_then(|p| p.sheet.as_ref()))
-        .and_then(|o| o.sheet.fields.iter().find(|(k, _)| *k == "part_number").map(|(_, v)| v.clone()));
+    let opened = (s.parts_place().and_then(|p| p.sheet.as_ref())).and_then(|o| {
+        o.sheet
+            .fields
+            .iter()
+            .find(|(k, _)| *k == "part_number")
+            .map(|(_, v)| v.clone())
+    });
     assert_eq!(opened.as_deref(), Some("AUX-N"));
     done(&mut s, "parts.back", json!({}));
     let uses = uses_of(&mut s, &after);
@@ -404,7 +409,11 @@ fn choose_part_on_a_device_with_only_an_added_part_gives_it_its_own() {
     let mut s = shell(&tmp);
     own_part(&mut s, "AUX-N", &[("ew.fn.contact-no", "1, 2")]);
     done(&mut s, "select.set", json!({"ids": []}));
-    done(&mut s, "place.pick", json!({"symbol": "ew.iec.switch-3p-manual@qet10"}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"symbol": "ew.iec.switch-3p-manual@qet10"}),
+    );
     place_at(&mut s, (60, 30));
     done(&mut s, "ui.dismiss", json!({}));
     let switch = rep_at(&s, (60, 30)).expect("the switch");
@@ -423,7 +432,11 @@ fn choose_part_on_a_device_with_only_an_added_part_gives_it_its_own() {
         }
         other => panic!("the part dialog: {other:?}"),
     }
-    done(&mut s, "part.search", json!({"text": "EW-GEN-SW-3", "fits": false}));
+    done(
+        &mut s,
+        "part.search",
+        json!({"text": "EW-GEN-SW-3", "fits": false}),
+    );
     let idx = offer(&s, "EW-GEN-SW-3");
     done(&mut s, "part.pick", json!({"index": idx + 1}));
     let uses = uses_of(&mut s, &switch);
@@ -443,7 +456,11 @@ fn add_part_is_offered_where_a_device_takes_one() {
     own_part(&mut s, "AUX-N", &[("ew.fn.contact-no", "1, 2")]);
     done(&mut s, "navigator.show", json!({"kind": "devices"}));
     let menu_of = |s: &ShellModel, label: &str| {
-        let table = s.nav(NavKind::Devices).and_then(|n| n.table()).expect("the Devices table").clone();
+        let table = s
+            .nav(NavKind::Devices)
+            .and_then(|n| n.table())
+            .expect("the Devices table")
+            .clone();
         let node = (table.nodes.iter())
             .find(|n| n.role == NavRole::Device && n.label == label)
             .unwrap_or_else(|| panic!("no row {label}"))
@@ -456,10 +473,14 @@ fn add_part_is_offered_where_a_device_takes_one() {
     done(&mut s, "parts.open", json!({"part": "AUX-N"}));
     done(&mut s, "part.add_to", json!({}));
     let rows = s.chooser().expect("the devices").rows.clone();
-    let switch = rows.iter().find(|r| r.name == SWITCH).expect("the switch is listed");
+    let switch = rows
+        .iter()
+        .find(|r| r.name == SWITCH)
+        .expect("the switch is listed");
     assert_eq!(switch.kind, "Switch, 3 poles, manual actuator");
     assert!(
-        rows.iter().all(|r| r.name != "-101W1" && !r.name.starts_with("-X")),
+        rows.iter()
+            .all(|r| r.name != "-101W1" && !r.name.starts_with("-X")),
         "no cable, strip or terminal: {:?}",
         rows.iter().map(|r| &r.name).collect::<Vec<_>>()
     );
@@ -483,7 +504,10 @@ fn save_in_parts_keeps_a_rename_on_its_pin() {
     match s.dialog() {
         Some(d) => {
             let spec = ew_viewmodel::dialogs::spec(d, &s);
-            assert!(spec.buttons().iter().any(|b| b.label == "Add"), "the button reads Add");
+            assert!(
+                spec.buttons().iter().any(|b| b.label == "Add"),
+                "the button reads Add"
+            );
         }
         None => panic!("the Add dialog"),
     }
@@ -493,20 +517,35 @@ fn save_in_parts_keeps_a_rename_on_its_pin() {
     done(&mut s, "ui.dismiss", json!({}));
     let contact = rep_at(&s, (66, 30)).expect("the block's contact");
     done(&mut s, "select.set", json!({"ids": [contact.id.to_string()]}));
-    done(&mut s, "props.set", json!({"row": "function/derived.cp[1]", "value": "X2"}));
-    assert_eq!(labels(&s, &contact), [format!("{SWITCH}:1.1"), format!("{SWITCH}:X2")]);
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "function/derived.cp[1]", "value": "X2"}),
+    );
+    assert_eq!(
+        labels(&s, &contact),
+        [format!("{SWITCH}:1.1"), format!("{SWITCH}:X2")]
+    );
     done(&mut s, "parts.open", json!({"part": "AUX-N"}));
-    done(&mut s, "parts.field", json!({"field": "pieces[0].what", "value": "ew.fn.contact-nc"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "pieces[0].what", "value": "ew.fn.contact-nc"}),
+    );
     done(&mut s, "parts.save", json!({"confirm": true}));
     done(&mut s, "parts.back", json!({}));
-    assert_eq!(labels(&s, &contact), [format!("{SWITCH}:1.1"), format!("{SWITCH}:X2")]);
+    assert_eq!(
+        labels(&s, &contact),
+        [format!("{SWITCH}:1.1"), format!("{SWITCH}:X2")]
+    );
     // The contact follows its part's entry, now a normally closed contact.
     done(&mut s, "select.set", json!({"ids": [contact.id.to_string()]}));
     let sheet = s.properties().sheet().expect("a sheet");
-    let follows = match ew_viewmodel::properties::find_row(sheet, "function/template_entry").map(|(_, r)| &r.value) {
-        Some(ew_api::output::RowValue::One { text, .. }) => text.clone(),
-        other => panic!("the Part function row: {other:?}"),
-    };
+    let follows =
+        match ew_viewmodel::properties::find_row(sheet, "function/template_entry").map(|(_, r)| &r.value) {
+            Some(ew_api::output::RowValue::One { text, .. }) => text.clone(),
+            other => panic!("the Part function row: {other:?}"),
+        };
     assert!(follows.starts_with("NC contact"), "{follows}");
     s.shutdown();
 }
