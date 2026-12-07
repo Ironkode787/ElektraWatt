@@ -358,7 +358,6 @@ impl ShellModel {
         let origin = CardOrigin::Bulk {
             rows: Vec::new(),
             lead: None,
-            title: None,
         };
         self.preview_host_card_as(name, params, reason, origin)
     }

@@ -713,7 +713,6 @@ impl ShellModel {
             crate::properties::CardOrigin::Bulk {
                 rows: Vec::new(),
                 lead: None,
-                title: Some(key!("preview-move-layout-title")),
             },
         );
         if out == Outcome::Done {
@@ -733,7 +732,6 @@ impl ShellModel {
                 card.origin = crate::properties::CardOrigin::Bulk {
                     rows,
                     lead: Some(lead),
-                    title: Some(key!("preview-move-layout-title")),
                 };
             }
         }

@@ -371,7 +371,6 @@ preview-move-stays = { $p0 ->
         [one] 1 geselecteerde tekst of kader blijft op pagina { $p1 }
        *[other] { $p0 } geselecteerde teksten en kaders blijven op pagina { $p1 }
     }
-preview-move-layout-title = Layout naar andere locatie verplaatsen
 preview-move-layout-lead = { $p0 ->
         [0] Verplaatst layout { $p1 } naar { $p2 }
         [one] Verplaatst layout { $p1 } en 1 apparaat naar { $p2 }
