@@ -611,7 +611,7 @@ to Parts act on that part. **Choose part…** is always the device's own part: o
 (a switch drawn from its symbol, then given a block) it gives the device its own part beside them (`part.assign` mode
 `replace` without `from`), and its functions without a number follow it. Two identical blocks on one device are two
 added parts, but a placement names the part it realises by its copy, so the cabinet places only one of them by itself
-(backlog FT-2513).
+(backlog FT-2514).
 
 **The dialog** has the search at its head, the list on its left and **what follows** on its right, always in view;
 1,320 px wide at 1920 × 1080, the right side 430 px.
