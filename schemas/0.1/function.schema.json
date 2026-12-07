@@ -666,7 +666,7 @@
       "description": "The added part of the device this function belongs to: the `PartUse.added` number of that part use, whose\ntemplate entries the function follows alone (doc 07 §5.11). Absent for a function of the device's own parts.\nAppended, since 0.1: an optional member without cascade semantics (ADR-0011).",
       "format": "uint16",
       "maximum": 65535,
-      "minimum": 0,
+      "minimum": 1,
       "type": [
         "integer",
         "null"
