@@ -71,8 +71,17 @@ fn blocks(s: &ShellModel) -> usize {
 fn every_enabled_entry_of_a_page_row_runs_on_every_kind_of_row() {
     let tmp = Tmp::new("report-place-menu");
     let mut s = sample_with_a_place(&tmp);
-    let row = |s: &ShellModel, f: &str| s.page_rows().iter().find(|r| r.folio == f).cloned().expect("a row");
-    assert!(!row(&s, "960").printed && row(&s, "960").generated, "960 is a place");
+    let row = |s: &ShellModel, f: &str| {
+        s.page_rows()
+            .iter()
+            .find(|r| r.folio == f)
+            .cloned()
+            .expect("a row")
+    };
+    assert!(
+        !row(&s, "960").printed && row(&s, "960").generated,
+        "960 is a place"
+    );
     assert!(row(&s, "901").printed, "901 lists rows");
 
     for folio in ["103", "901", "960", "100"] {
@@ -87,12 +96,21 @@ fn every_enabled_entry_of_a_page_row_runs_on_every_kind_of_row() {
                 assert!(!delete.enabled, "a divider's Delete is greyed");
                 assert_eq!(
                     delete.reason.as_deref(),
-                    Some("A divider page goes with its section: switch off Divider in the section's Properties")
+                    Some(
+                        "A divider page goes with its section: switch off Divider in the section's Properties"
+                    )
                 );
             }
             _ => {
-                assert!(!menu.iter().any(|i| i.id == "pages.copy"), "no Copy pages on {folio}");
-                assert!(delete.label.starts_with("Delete report block “"), "{}", delete.label);
+                assert!(
+                    !menu.iter().any(|i| i.id == "pages.copy"),
+                    "no Copy pages on {folio}"
+                );
+                assert!(
+                    delete.label.starts_with("Delete report block “"),
+                    "{}",
+                    delete.label
+                );
             }
         }
         if folio == "960" {
@@ -111,8 +129,14 @@ fn every_enabled_entry_of_a_page_row_runs_on_every_kind_of_row() {
             );
             // A generated page's title block has no field of the page's own (its title), as a drawn page has.
             if item.id == "page.title_block" && folio != "100" {
-                let names: Vec<String> = common::form(&s).fields.iter().map(|f| f.name.to_string()).collect();
-                let own = names.iter().any(|n| n == "page.title" || n.starts_with("page.prop."));
+                let names: Vec<String> = common::form(&s)
+                    .fields
+                    .iter()
+                    .map(|f| f.name.to_string())
+                    .collect();
+                let own = names
+                    .iter()
+                    .any(|n| n == "page.title" || n.starts_with("page.prop."));
                 assert_eq!(own, folio == "103", "{folio}: {names:?}");
             }
             // What an entry opened is closed again: a dialog, the delete's card.
@@ -179,7 +203,11 @@ fn marked_pages_of_one_block_delete_it_once_and_a_mixed_marking_is_one_step() {
     assert!(!s.page_labels().iter().any(|l| l == "103" || l == "960"));
     assert_eq!(blocks(&s), had - 1);
     done(&mut s, "edit.undo", json!({}));
-    assert_eq!(s.page_labels(), labels, "one undo brings back the page and the block");
+    assert_eq!(
+        s.page_labels(),
+        labels,
+        "one undo brings back the page and the block"
+    );
     assert_eq!(blocks(&s), had);
 }
 

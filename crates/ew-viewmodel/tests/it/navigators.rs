@@ -476,7 +476,10 @@ fn pages_are_marked_and_reordered_through_one_previewed_command() {
         "pages.reorder",
         json!({"pages": ["2"], "before": "1"}),
     );
-    assert_eq!(m, "A report page takes its number from its report block: change First folio in the block's properties.");
+    assert_eq!(
+        m,
+        "A report page takes its number from its report block: change First folio in the block's properties."
+    );
     // The drag of 106 before 103: the card.
     done(
         &mut shell,

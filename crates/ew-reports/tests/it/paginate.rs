@@ -349,7 +349,8 @@ fn an_empty_block_of_every_kind_keeps_its_place_or_prints_its_one_page() {
         added_rows: Vec::new(),
         layout_page: None,
     };
-    let (en, nl): (ew_mltext::LangTag, ew_mltext::LangTag) = ("en-GB".parse().unwrap(), "nl-NL".parse().unwrap());
+    let (en, nl): (ew_mltext::LangTag, ew_mltext::LangTag) =
+        ("en-GB".parse().unwrap(), "nl-NL".parse().unwrap());
     let general = ew_reports::words::in_languages(&ew_reports::text!("list-empty"));
     let registry = ew_reports::Registry::builtin();
     let mut sources: Vec<(String, ew_schema::ReportSource)> = registry
@@ -361,19 +362,31 @@ fn an_empty_block_of_every_kind_keeps_its_place_or_prints_its_one_page() {
         })
         .collect();
     assert!(sources.iter().any(|(n, _)| n == "parts_list"), "{sources:?}");
-    let sql: ew_schema::ReportSource =
-        serde_json::from_value(serde_json::json!({"sql_query": {"api": "v1", "file": "00000000-0000-4000-8000-000000000001"}})).expect("an SQL source");
+    let sql: ew_schema::ReportSource = serde_json::from_value(
+        serde_json::json!({"sql_query": {"api": "v1", "file": "00000000-0000-4000-8000-000000000001"}}),
+    )
+    .expect("an SQL source");
     sources.push(("sql".to_owned(), sql));
     for (name, source) in sources {
-        let omit = BlockSpec::of_block(block(), &block_of(source.clone(), ew_schema::EmptyPolicy::OmitPages))
-            .expect("a page-oriented block");
+        let omit = BlockSpec::of_block(
+            block(),
+            &block_of(source.clone(), ew_schema::EmptyPolicy::OmitPages),
+        )
+        .expect("a page-oriented block");
         let pages = paged(&data_set(0), &omit, &house());
         assert_eq!(pages.len(), 1, "{name}");
-        assert_eq!((pages[0].label.as_str(), pages[0].printed), ("912", false), "{name}");
+        assert_eq!(
+            (pages[0].label.as_str(), pages[0].printed),
+            ("912", false),
+            "{name}"
+        );
         let note = pages[0].note.as_ref().expect("the place's sentence");
         for lang in [&en, &nl] {
             let said = note.get(lang).unwrap_or_default();
-            assert!(!said.is_empty() && Some(said) != general.get(lang), "{name} in {lang:?}: {said:?}");
+            assert!(
+                !said.is_empty() && Some(said) != general.get(lang),
+                "{name} in {lang:?}: {said:?}"
+            );
         }
         let text = MlText::neutral("Nothing on order");
         let one = BlockSpec::of_block(

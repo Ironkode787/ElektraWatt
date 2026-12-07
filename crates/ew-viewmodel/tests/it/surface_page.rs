@@ -51,8 +51,15 @@ fn a_face_gets_its_page_and_legend_in_one_undo_step() {
         pages + 2,
         "the empty side's layout page and its legend's place"
     );
-    let legend = s.page_rows().iter().find(|r| r.generated && r.folio.starts_with(&format!("{folio}.")));
-    assert_eq!(legend.map(|r| r.printed), Some(false), "the legend row is not printed");
+    let legend = s
+        .page_rows()
+        .iter()
+        .find(|r| r.generated && r.folio.starts_with(&format!("{folio}.")));
+    assert_eq!(
+        legend.map(|r| r.printed),
+        Some(false),
+        "the legend row is not printed"
+    );
     // Surface… of the door goes to its page.
     done(&mut s, "layout.surface_page", json!({"surface": "door"}));
     assert_eq!(s.current_folio(), Some("904"));

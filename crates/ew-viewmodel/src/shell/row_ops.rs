@@ -419,7 +419,9 @@ impl ShellModel {
             .then(|| {
                 let rows = self.page_rows();
                 let row = match &node {
-                    Some(n) if !legacy_pages => rows.iter().find(|r| Some(r.id) == n.open.as_ref().map(|o| o.page)),
+                    Some(n) if !legacy_pages => rows
+                        .iter()
+                        .find(|r| Some(r.id) == n.open.as_ref().map(|o| o.page)),
                     _ => crate::navigator::PageNavigator::page_of(&key, rows).map(|i| &rows[i]),
                 };
                 row.and_then(|r| r.block)
@@ -427,7 +429,9 @@ impl ShellModel {
             .flatten();
         let (targets, label) = if let Some(block) = block {
             (route_kind, path) = ("report_block", "title");
-            let stored = self.field_text(&[block], "report_block/title").unwrap_or_default();
+            let stored = self
+                .field_text(&[block], "report_block/title")
+                .unwrap_or_default();
             (vec![block], stored)
         } else if legacy_pages {
             let rows = self.page_rows();

@@ -12,11 +12,11 @@ use crate::common;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use ew_api::AnyCommand;
 use ew_derive::{
     BomMode, BomRows, DrawnPageOrder, GeneratedPage, Origin, PageOrder, PageOrderV, PageRef,
     PageRefStructure, PageTitle, Q, RecordingTracker, ReportPagesProvider, TbValue, TitleBlockValues,
 };
-use ew_api::AnyCommand;
 use ew_ids::Id;
 use ew_ids::v5;
 use ew_mltext::MlText;
@@ -426,9 +426,19 @@ fn an_empty_report_block_is_a_place_that_the_window_shows_and_no_output_prints()
     let place = PageRef::Generated { block, index: 0 };
     assert_eq!(order.entries, before.entries, "the printed order is the same");
     assert_eq!(order.by_folio("912"), None);
-    assert_eq!(order.places.iter().map(|e| (e.page, e.folio.as_str())).collect::<Vec<_>>(), [(place, "912")]);
+    assert_eq!(
+        order
+            .places
+            .iter()
+            .map(|e| (e.page, e.folio.as_str()))
+            .collect::<Vec<_>>(),
+        [(place, "912")]
+    );
     assert_eq!(order.shown(place).map(|e| e.folio.as_str()), Some("912"));
-    assert_eq!(labels(&s, false, PageSelection::All).as_ref(), Ok(&printed_before));
+    assert_eq!(
+        labels(&s, false, PageSelection::All).as_ref(),
+        Ok(&printed_before)
+    );
     assert_eq!(toc_rows(&s), toc_before, "the contents list the same pages");
     assert_eq!(
         labels(&s, false, PageSelection::Folios(vec!["912".into()])),
@@ -442,7 +452,10 @@ fn an_empty_report_block_is_a_place_that_the_window_shows_and_no_output_prints()
     let entry = order.shown(place).expect("the place").clone();
     let table = page_view(&q, &entry).table.expect("the place's table");
     assert!(table.rows.is_empty());
-    assert_eq!(table.note, Some(ew_reports::words::fills_in("parts_list", "en-GB")));
+    assert_eq!(
+        table.note,
+        Some(ew_reports::words::fills_in("parts_list", "en-GB"))
+    );
 
     let pages = s.navigator_table(NavKind::Pages);
     let row = pages
@@ -471,7 +484,8 @@ fn an_empty_report_block_is_a_place_that_the_window_shows_and_no_output_prints()
         "edit.delete",
         json!({"targets": [{"kind": "report_block", "id": block.as_uuid().to_string()}]}),
     );
-    s.execute(&page_at_912).expect("912 is free once the block is gone");
+    s.execute(&page_at_912)
+        .expect("912 is free once the block is gone");
 }
 
 /// The block fills: a device gives a device list its rows, and its place becomes its first printed page under the same
@@ -485,7 +499,10 @@ fn a_place_that_fills_is_printed_under_the_same_page_and_returns_when_it_empties
     let place = PageRef::Generated { block, index: 0 };
     let held = |s: &ew_api::Session| {
         let order = s.query().get::<PageOrder>(());
-        (order.entry(place).is_some(), order.places.iter().any(|e| e.page == place))
+        (
+            order.entry(place).is_some(),
+            order.places.iter().any(|e| e.page == place),
+        )
     };
     assert_eq!(held(&s), (false, true));
     common::run_cmd(&mut s, "device.create", json!({"letter": "X", "strip": {}}));
@@ -512,9 +529,14 @@ fn an_earlier_projects_empty_list_stays_out_of_its_print() {
         }
         let mut store = ew_api::StoreOptions::new("0.0.0-test");
         store.state_dir = Some(tmp.path(&format!("{name}-state")));
-        ew_api::Session::open(&dir, store, ew_api::SessionOptions::default(), ew_api::Recovery::Keep)
-            .expect("it opens")
-            .0
+        ew_api::Session::open(
+            &dir,
+            store,
+            ew_api::SessionOptions::default(),
+            ew_api::Recovery::Keep,
+        )
+        .expect("it opens")
+        .0
     };
     let without = open("without.ew", None);
     let with = open(
@@ -525,7 +547,10 @@ fn an_earlier_projects_empty_list_stays_out_of_its_print() {
     );
     assert_eq!(with.page_labels(), without.page_labels(), "the same pages print");
     let order = with.query().get::<PageOrder>(());
-    assert_eq!(order.places.iter().map(|e| e.folio.as_str()).collect::<Vec<_>>(), ["912"]);
+    assert_eq!(
+        order.places.iter().map(|e| e.folio.as_str()).collect::<Vec<_>>(),
+        ["912"]
+    );
 }
 
 /// A new project from the built-in template.
