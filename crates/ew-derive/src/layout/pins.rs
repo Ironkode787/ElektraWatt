@@ -12,6 +12,12 @@
 //! rail's height plus half its device's depth (the rail's alone where the depth is not known). A pin in a door stands
 //! at its device's centre, half what the device reaches behind the door (`behind_door`) away from it, with no way out
 //! of an edge.
+//!
+//! A placement carries the pins of the part it places ([`placement_functions`]): the device's own part's placement
+//! those of the functions of its own parts, an added part's placement of its own (an auxiliary block placed by
+//! itself, `PartUse.added`) those of that part's functions. The functions of an added part without a placement of its
+//! own stand at the centre of the own part's placement, with no way out of an edge, so that adding a part to a device
+//! moves none of its pins.
 
 use std::sync::Arc;
 
@@ -152,6 +158,56 @@ struct Pin {
     order: (u16, Id<Function>, u16),
 }
 
+/// The functions whose pins placement `pl` of `device` carries, as (those that share its edges, those that stand at its
+/// centre): the one function it places alone; else, where the part it realises (`realised`) is an added part of the
+/// device placed by itself, that part's functions; else the functions of the device's own parts, and at the centre
+/// those of an added part without a placement of its own.
+fn placement_functions(
+    q: &Q,
+    pl: &Placement,
+    device: &Device,
+    realised: Option<&PartRef>,
+) -> (Vec<Id<Function>>, Vec<Id<Function>>) {
+    if let Some(f) = pl.function {
+        return (vec![f], Vec::new());
+    }
+    let own: Vec<Id<ew_schema::Part>> = (device.parts.iter())
+        .filter(|u| u.added.is_none())
+        .map(|u| u.part.copy)
+        .collect();
+    // An added part stands by itself where a placement of the device realises its part, a part none of the device's own.
+    let placed_alone = |copy: Id<ew_schema::Part>| {
+        !own.contains(&copy)
+            && q.idx().placements_of_device(device.id).any(|p| {
+                q.table::<Placement>()
+                    .get(p)
+                    .is_some_and(|x| x.function.is_none() && x.part.as_ref().is_some_and(|r| r.copy == copy))
+            })
+    };
+    // The added part use a function belongs to (`Function.added`); `None` for a function of the device's own parts.
+    let use_of = |f: Id<Function>| {
+        let n = q.functions().get(f)?.added?;
+        device.parts.iter().find(|u| u.added == Some(n))
+    };
+    let functions: Vec<Id<Function>> = q.idx().functions_of_device(device.id).collect();
+    if let Some(copy) = realised.map(|r| r.copy).filter(|c| placed_alone(*c)) {
+        let alone = functions
+            .into_iter()
+            .filter(|f| use_of(*f).is_some_and(|u| u.part.copy == copy))
+            .collect();
+        return (alone, Vec::new());
+    }
+    let (mut edges, mut centre) = (Vec::new(), Vec::new());
+    for f in functions {
+        match use_of(f) {
+            None => edges.push(f),
+            Some(u) if placed_alone(u.part.copy) => {}
+            Some(_) => centre.push(f),
+        }
+    }
+    (edges, centre)
+}
+
 /// The wireable pins of the functions `functions`: every physical CP, or on a terminal (`sides`) those with a side.
 fn pins_of(q: &Q, functions: impl IntoIterator<Item = Id<Function>>, sides: bool) -> Vec<Pin> {
     let mut out: Vec<Pin> = Vec::new();
@@ -230,18 +286,16 @@ fn spots(q: &Q, key: Id<Placement>) -> Option<PinSpotsV> {
     let (w, h) = if turn.k() % 2 == 1 { (fh, fw) } else { (fw, fh) };
     let rail = rail_height(q, &pl);
     // A pin in a door stands at its device's centre, half what the device reaches behind the door (doc 12 §8.1).
+    let (functions, at_centre) = placement_functions(q, &pl, &device, geom.part.as_ref());
+    let centre = Pt2::new(
+        Nm(fp.min().x.0 + fp.width().0 / 2),
+        Nm(fp.min().y.0 + fp.height().0 / 2),
+    );
     if q.table::<MountingSurface>()
         .get(geom.surface)
         .is_some_and(|s| s.kind == SurfaceKind::Door)
     {
-        let functions: Vec<Id<Function>> = match pl.function {
-            Some(f) => vec![f],
-            None => q.idx().functions_of_device(device.id).collect(),
-        };
-        let centre = Pt2::new(
-            Nm(fp.min().x.0 + fp.width().0 / 2),
-            Nm(fp.min().y.0 + fp.height().0 / 2),
-        );
+        let functions: Vec<Id<Function>> = functions.into_iter().chain(at_centre).collect();
         let h = Nm(super::behind_door(q, key).map_or(0, |d| d.0.max(0) / 2));
         let spots = pins_of(q, functions, false)
             .into_iter()
@@ -280,10 +334,6 @@ fn spots(q: &Q, key: Id<Placement>) -> Option<PinSpotsV> {
             );
         }
     } else {
-        let functions: Vec<Id<Function>> = match pl.function {
-            Some(f) => vec![f],
-            None => q.idx().functions_of_device(device.id).collect(),
-        };
         let depth = depth_of(q, geom.part.as_ref());
         depth_by_fn.extend(functions.iter().map(|f| (*f, depth)));
         spread_both(pins_of(q, functions, false), 0, w, h, &mut placed);
@@ -300,6 +350,17 @@ fn spots(q: &Q, key: Id<Placement>) -> Option<PinSpotsV> {
             Nm(i64::try_from(oy + dv).ok()?),
         ))
     };
+    // An added part without a placement of its own: its pins at the centre, the device's own pins where they are.
+    let centre_depth = depth_of(q, geom.part.as_ref());
+    let centred = pins_of(q, at_centre, false).into_iter().map(|pin| PinSpot {
+        cp: pin.cp,
+        at: centre,
+        out: (0, 0),
+        h: height(rail, centre_depth),
+        face: pin.face,
+        drawn: pin.drawn,
+        flipped: centre,
+    });
     let spots = placed
         .into_iter()
         .filter_map(|(pin, xy, other)| {
@@ -321,6 +382,7 @@ fn spots(q: &Q, key: Id<Placement>) -> Option<PinSpotsV> {
                 flipped,
             })
         })
+        .chain(centred)
         .collect();
     Some(PinSpotsV {
         surface: geom.surface,
@@ -339,9 +401,10 @@ pub fn in_door(q: &Q, function: Id<Function>) -> bool {
 }
 
 /// The placement that stands for the device of the function `function` on the layout: a placement of that function
-/// on its own, else one of its whole device; among them that of its primary part first ([`primary_part`]: a main
-/// switch's on the plate, not its door coupling handle's in the door), then one without a part, then the others in the
-/// order of the device's part uses. No two placements of a device share a part and a function (`layout.place` refuses
+/// on its own, else one of the added part it belongs to placed by itself (an auxiliary block, [`placement_functions`]),
+/// else one of its whole device; among them that of its primary part first ([`primary_part`]: a main switch's on the
+/// plate, not its door coupling handle's in the door), then one without a part, then the others in the order of the
+/// device's part uses. No two placements of a device share a part and a function (`layout.place` refuses
 /// it), so no ID decides; the ID orders only records the commands never write. Else, for a terminal, its strip's.
 pub fn placement_of_function(q: &Q, function: Id<Function>) -> Option<Id<Placement>> {
     let device = q.functions().get(function)?.device?;
@@ -366,8 +429,23 @@ pub fn placement_of_function(q: &Q, function: Id<Function>) -> Option<Id<Placeme
             .filter_map(|p| placements.get(p).map(|pl| (p, &**pl)))
             .collect();
         own.sort_by_key(|(id, pl)| (rank(pl), *id));
+        // The part of the added part use the function belongs to, where that part is none of the device's own.
+        let added = q
+            .functions()
+            .get(function)
+            .and_then(|f| f.added)
+            .and_then(|n| dev.parts.iter().find(|u| u.added == Some(n)))
+            .map(|u| u.part.copy)
+            .filter(|c| !dev.parts.iter().any(|u| u.added.is_none() && u.part.copy == *c));
         own.iter()
             .find(|(_, pl)| pl.function == Some(function))
+            .or_else(|| {
+                added.and_then(|c| {
+                    own.iter().find(|(_, pl)| {
+                        pl.function.is_none() && pl.part.as_ref().is_some_and(|r| r.copy == c)
+                    })
+                })
+            })
             .or_else(|| own.iter().find(|(_, pl)| pl.function.is_none()))
             .map(|(id, _)| *id)
     };

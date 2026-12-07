@@ -1107,3 +1107,52 @@ fn a_device_s_pins_take_its_primary_part_s_placement_whatever_the_ids() {
         );
     }
 }
+
+/// A part added to the sample's routed main switch -101Q1 (its body on a rail, its handle in the door) moves none of
+/// its pins: the ways Route laid for its wires still hold, and the added part's functions stand at the body's centre.
+#[test]
+fn a_part_added_to_a_routed_device_moves_none_of_its_pins() {
+    let (project, records, lib) = common::sample_records();
+    let mut s = common::session_of(project, records, lib);
+    let switch = Uuid::parse_str("019b76da-a825-7000-8000-000000000025").expect("the switch's ID");
+    let status_at_switch = |s: &Session| -> Vec<ew_derive::layout::RouteStatus> {
+        let q = s.query();
+        let mut out = Vec::new();
+        for r in q.get::<ew_derive::WireRecordSet>(()).iter() {
+            let at_switch = r.wire.ends.iter().any(|e| {
+                q.functions()
+                    .get(e.cp.function)
+                    .is_some_and(|f| f.device.map(|d| d.as_uuid()) == Some(switch))
+            });
+            if at_switch {
+                out.push(ew_derive::layout::route_status(&q, &r.wire));
+            }
+        }
+        out
+    };
+    let before = status_at_switch(&s);
+    assert!(
+        !before.is_empty()
+            && before
+                .iter()
+                .all(|r| matches!(r, ew_derive::layout::RouteStatus::Holds { .. })),
+        "{before:?}"
+    );
+    // A part with functions of its own: the sample's relay part.
+    let relay = {
+        let q = s.query();
+        q.parts()
+            .iter()
+            .filter(|(_, c)| c.item.function_template.len() > 1)
+            .map(|(id, _)| id.as_uuid())
+            .min()
+            .expect("a part with a template")
+    };
+    run(
+        &mut s,
+        "part.assign",
+        json!({"devices": [switch.to_string()], "part": relay.to_string()}),
+    )
+    .expect("Add part…");
+    assert_eq!(status_at_switch(&s), before, "every way still holds");
+}

@@ -167,7 +167,10 @@ turned with the part:
   of it.
 
 The pins of one edge share it evenly in the order of the part's pins (of the device's function CPs where it has no
-part): the k-th of n stands at (k + ½)/n of the edge. A terminal's pins stand on its own width within its strip
+part): the k-th of n stands at (k + ½)/n of the edge. A placement carries the pins of the part it places: the device's
+own part's placement those of its own functions, an added part placed by itself (an auxiliary block,
+[07](07-behaviour-libraries.md) rule 6) those of that part's functions; an added part without a placement of its own
+has its pins at the centre of the own part's placement, so that adding a part moves none of the device's pins. A terminal's pins stand on its own width within its strip
 (§3.4): side 1 and side 2 on the edges its drawing gives them, so a strip turned on its rail turns its sides with it.
 A pin's **height** above the plate is the rail's height plus half its device's depth (the rail's alone where the
 depth is not known).
