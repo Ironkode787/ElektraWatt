@@ -2424,12 +2424,10 @@ fn plan_move_layout_space(
                     plan.pages.insert(page_id);
                 }
             }
-            Some(PageLocationSource::Page(pid)) => {
-                if !mixed_pages.contains(&pid) {
-                    plan.pages.insert(pid);
-                }
+            Some(PageLocationSource::Page(pid)) if !mixed_pages.contains(&pid) => {
+                plan.pages.insert(pid);
             }
-            None => {}
+            Some(PageLocationSource::Page(_)) | None => {}
         }
     }
     for dev in &mine.devices {
