@@ -152,6 +152,8 @@ struct RowParts<'a> {
     empty_act: Option<&'static str>,
     /// The memory key of the open state of the part card the row's Details link opens (the Part row's).
     details: Option<egui::Id>,
+    /// The Details link stands on a line of its own under the value, which it would cut beside it.
+    details_below: bool,
 }
 
 impl PropertiesPane {
@@ -662,7 +664,25 @@ impl PropertiesPane {
                 )
             })
             .flatten();
-        let value_height = prose.as_ref().map_or(0.0, |p| p.height + 2.0 * t.space_1);
+        // The Part row's Part details stands after the part number, and under it where both do not fit on one line:
+        // the number is never cut for the link.
+        let details = (row.key == PART_ROW).then_some(self.part_details).flatten();
+        let details_below = details.is_some() && {
+            let font = crate::theme::font(&t.type_body);
+            let w = |s: &str| {
+                ui.painter()
+                    .layout_no_wrap(s.to_owned(), font.clone(), crate::theme::NONE)
+                    .size()
+                    .x
+            };
+            let room = width - 2.0 * t.space_4 - label_width - t.space_3 - reserve - 2.0 * t.space_icon;
+            w(&value) + t.space_2 + w(strings::text(key!("action-part-details"))) > room
+        };
+        let value_height = if details_below {
+            2.0 * t.size_control_inline + 2.0 * t.space_1
+        } else {
+            prose.as_ref().map_or(0.0, |p| p.height + 2.0 * t.space_1)
+        };
         let row_height = t
             .size_row
             .max(galley.size().y + 2.0 * t.space_1)
@@ -717,7 +737,8 @@ impl PropertiesPane {
             // Where the label has run across the cell, the empty value's dash would overlap it.
             label_across: valueless && label_width > label_column_width,
             empty_act: ew_viewmodel::properties::empty_act(sheet, row),
-            details: (row.key == PART_ROW).then_some(self.part_details).flatten(),
+            details,
+            details_below,
         };
         let mut child = ui.new_child(
             egui::UiBuilder::new()
@@ -898,19 +919,23 @@ impl PropertiesPane {
         events: &mut Vec<Event>,
     ) {
         let t = p.t;
+        // Beside a value with a line under it, the label stands at the value's line.
+        let lines = if p.details_below { 2.0 } else { 1.0 };
         let (label_rect, label_button) = child.allocate_exact_size(
-            Vec2::new(label_width, t.size_control_inline.max(galley.size().y)),
+            Vec2::new(label_width, (lines * t.size_control_inline).max(galley.size().y)),
             Sense::click(),
         );
         let label_name = middle(p.label);
         label_button
             .widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, p.selected, &label_name));
         let elided = galley.elided;
+        let line_y = if p.details_below {
+            label_rect.top() + t.size_control_inline / 2.0
+        } else {
+            label_rect.center().y
+        };
         child.painter().galley(
-            egui::pos2(
-                label_rect.left() + depth,
-                label_rect.center().y - galley.size().y / 2.0,
-            ),
+            egui::pos2(label_rect.left() + depth, line_y - galley.size().y / 2.0),
             galley,
             t.text_secondary.color32(),
         );
@@ -1041,11 +1066,13 @@ impl PropertiesPane {
         // A click on a read-only value moves the row cursor there (no focus stop of its own): what is typed next goes to
         // that row and is refused with its reason, never into the row before (a text must not land in the date
         // row above).
+        let height = if p.details_below {
+            2.0 * t.size_control_inline
+        } else {
+            t.size_control_inline.max(prose.map_or(0.0, |p| p.height))
+        };
         let (cell, response) = child.allocate_exact_size(
-            Vec2::new(
-                value_w,
-                t.size_control_inline.max(prose.map_or(0.0, |p| p.height)),
-            ),
+            Vec2::new(value_w, height),
             if editable || link || cable || defines {
                 Sense::click()
             } else if header {
@@ -1054,6 +1081,12 @@ impl PropertiesPane {
                 Sense::CLICK
             },
         );
+        // The middle of the value's line: the cell's, or its first line's over a link under it.
+        let line_y = if p.details_below {
+            cell.top() + t.size_control_inline / 2.0
+        } else {
+            cell.center().y
+        };
         let shown = if value.is_empty() && !header {
             p.empty_act
                 .unwrap_or_else(|| strings::text(key!("props-empty-value")))
@@ -1100,7 +1133,7 @@ impl PropertiesPane {
         match chooser {
             Some(ValueChooser::List) => {
                 let icon = egui::Rect::from_min_size(
-                    egui::pos2(text_right - t.icon_sm, cell.center().y - t.icon_sm / 2.0),
+                    egui::pos2(text_right - t.icon_sm, line_y - t.icon_sm / 2.0),
                     Vec2::splat(t.icon_sm),
                 );
                 crate::command_bar::paint_icon(
@@ -1114,7 +1147,7 @@ impl PropertiesPane {
             }
             Some(ValueChooser::Picker) if reserve == 0.0 => {
                 let icon = egui::Rect::from_min_size(
-                    egui::pos2(text_right - t.icon_sm, cell.center().y - t.icon_sm / 2.0),
+                    egui::pos2(text_right - t.icon_sm, line_y - t.icon_sm / 2.0),
                     Vec2::splat(t.icon_sm),
                 );
                 crate::command_bar::paint_icon(
@@ -1139,7 +1172,7 @@ impl PropertiesPane {
             // Under a wrapped prose value the chip stands on its own line at the cell's right end.
             let at = match prose {
                 Some(_) => egui::pos2(cell.right() - t.space_icon, cell.bottom() - t.size_chip / 2.0),
-                None => egui::pos2(text_right, cell.center().y),
+                None => egui::pos2(text_right, line_y),
             };
             let chip_rect = crate::components::paint_provenance_chip(child, t, p.word, p.tone, at);
             if prose.is_none() {
@@ -1205,7 +1238,9 @@ impl PropertiesPane {
                 crate::theme::font(&t.type_body),
                 t.accent.color32(),
             );
-            text_right -= g.size().x + t.space_2;
+            if !p.details_below {
+                text_right -= g.size().x + t.space_2;
+            }
             (id, words, open, g)
         });
         let mut job = egui::text::LayoutJob::single_section(painted, format);
@@ -1218,7 +1253,7 @@ impl PropertiesPane {
         let cut = galley.elided;
         let top = match prose {
             Some(_) => cell.top(),
-            None => cell.center().y - galley.size().y / 2.0,
+            None => line_y - galley.size().y / 2.0,
         };
         let value_end = cell.left() + t.space_icon + galley.size().x;
         child.painter().galley(
@@ -1227,7 +1262,7 @@ impl PropertiesPane {
             colour.color32(),
         );
         if let Some((l, words, g)) = row_link {
-            let at = egui::pos2(value_end + t.space_2, cell.center().y - g.size().y / 2.0);
+            let at = egui::pos2(value_end + t.space_2, line_y - g.size().y / 2.0);
             let rect = egui::Rect::from_min_size(at, g.size());
             let link = child.interact(rect, p.group_id.with("row-link"), Sense::click());
             link.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &words));
@@ -1247,7 +1282,15 @@ impl PropertiesPane {
             }
         }
         if let Some((id, words, open, g)) = details {
-            let at = egui::pos2(value_end + t.space_2, cell.center().y - g.size().y / 2.0);
+            // Under the value, at its start, where beside it the value would be cut.
+            let at = if p.details_below {
+                egui::pos2(
+                    cell.left() + t.space_icon,
+                    cell.top() + 1.5 * t.size_control_inline - g.size().y / 2.0,
+                )
+            } else {
+                egui::pos2(value_end + t.space_2, line_y - g.size().y / 2.0)
+            };
             let rect = egui::Rect::from_min_size(at, g.size());
             let link = child.interact(rect, p.group_id.with("part-details"), Sense::click());
             link.widget_info(|| egui::WidgetInfo::selected(egui::Role::Link, true, open, &words));

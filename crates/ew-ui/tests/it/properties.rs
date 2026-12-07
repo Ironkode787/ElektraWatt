@@ -1263,6 +1263,41 @@ fn the_reaches_row_wraps_whole() {
     assert!(painted.contains("from the plate"), "{painted}");
 }
 
+/// In a narrow window (1280 × 800, the left column at `size.panel.left`) the Part row's part number stays whole: its
+/// Part details link stands under it, in the row.
+#[test]
+fn the_part_number_stays_whole_and_its_details_link_goes_under_it() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    h.set_size(egui::Vec2::new(1280.0, 800.0));
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    settle(&mut h);
+    settle(&mut h);
+    let texts = texts_in_row(&h, "Parts");
+    assert!(
+        texts
+            .iter()
+            .any(|(t, cut)| t.starts_with("EW-GEN-MCB-4") && !cut),
+        "the part number whole: {texts:?}"
+    );
+    let row = h
+        .get_all_by_role(egui::Role::Group)
+        .find(|g| g.accesskit_node().label().as_deref() == Some("Parts"))
+        .expect("the Parts row")
+        .rect();
+    let number = support::texts(&h)
+        .into_iter()
+        .find(|t| row.contains(t.pos) && t.galley.text().starts_with("EW-GEN-MCB-4"))
+        .map(|t| t.pos.y)
+        .expect("the part number");
+    let link = h
+        .get_all_by_role(egui::Role::Link)
+        .find(|n| n.accesskit_node().label().as_deref() == Some("Part details"))
+        .expect("the Part details link")
+        .rect();
+    assert!(link.top() > number, "under the number: {link:?}, the number at {number}");
+}
+
 /// The texts painted inside the row whose group is named `label`, each with whether it was cut (elided).
 fn texts_in_row(h: &Harness<'_, App>, label: &str) -> Vec<(String, bool)> {
     let rows: Vec<egui::Rect> = h
