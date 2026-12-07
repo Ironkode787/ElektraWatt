@@ -429,8 +429,16 @@ impl ShellModel {
             }
             JoinWay::Whole => strings::format(key!("chooser-note-whole"), &[&note.tag, &parts]),
             JoinWay::Spare => strings::format(
-                key!("chooser-note-spare"),
-                &[&strings::render(&note.kind), &note.tag, &parts],
+                if note.parts.len() > 1 {
+                    key!("chooser-note-spare-many")
+                } else {
+                    key!("chooser-note-spare")
+                },
+                &[
+                    &strings::in_sentence(&strings::render(&note.kind)),
+                    &note.tag,
+                    &parts,
+                ],
             ),
             JoinWay::Function => strings::format(key!("chooser-note-function"), &[&note.tag]),
         })

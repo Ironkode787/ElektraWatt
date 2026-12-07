@@ -95,7 +95,7 @@ pub(crate) fn function_kind_or_key(q: &Q, f: &Function) -> Option<Text> {
 /// `NO contact 13-14`) and the one before it follows, lower-cased. Each entry reads in its segment's words
 /// (`kind-segment-<entry>`), two of them joined by `kind-generic` (a Dutch segment carries its own joint:
 /// "NO-contact", "Wisselcontact"); an entry without words reads as written, and so does a leading entry whose words
-/// end in their joint where no second words follow ("3P manualswitch", not "3P- manualswitch"). The kind leads with
+/// end in their joint where no second words follow ("4P manual switch", not "4P- manual switch"). The kind leads with
 /// a capital. The FnDef keeps its category.
 pub(crate) fn kind_text(def: &FnDef, cps: &[String]) -> Option<Text> {
     let (a, b, c) = &def.category;
@@ -216,6 +216,7 @@ const KIND_WORDS: &[(&str, &str, &str, bool)] = &[
     ("MCB", "1P+N", key!("kind-words-1p-n-mcb"), true),
     ("ManualSwitch", "1P", key!("kind-words-1p-manual-switch"), true),
     ("ManualSwitch", "2P", key!("kind-words-2p-manual-switch"), true),
+    ("ManualSwitch", "3P", key!("kind-words-3p-manual-switch"), true),
     (
         "PositionSwitch",
         "NO",

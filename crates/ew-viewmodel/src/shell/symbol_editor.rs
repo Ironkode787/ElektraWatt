@@ -307,7 +307,10 @@ impl SymbolEditor {
         }
         let kind = self.what_words();
         Some((
-            strings::format(key!("symbol-own-pins-line"), &[&kind, &own.join(", ")]),
+            strings::format(
+                key!("symbol-own-pins-line"),
+                &[&kind, &own.join(", "), &strings::in_sentence(&kind)],
+            ),
             strings::format(key!("symbol-use-pins-again"), &[&standard.join(", ")]),
         ))
     }

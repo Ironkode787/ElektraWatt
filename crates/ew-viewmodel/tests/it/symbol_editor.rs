@@ -1695,6 +1695,10 @@ fn editing_cp_designation_on_standalone_symbol_autoforks_and_resets() {
     assert_eq!(ed.draft.function.internal, internal, "the internal links stay");
     let (line, back) = ed.own_pins_line().expect("the line under What it is");
     assert!(line.contains("with pin numbers of its own (1, 14)"), "{line}");
+    assert!(
+        line.contains("A part's normally open contact is not drawn"),
+        "the kind inside the sentence in sentence case: {line}"
+    );
     assert_eq!(back, "Use 13, 14 again");
     let cp0_fn_cp = ed.draft.symbol.cps.iter().next().unwrap().fn_cp;
     assert!(ed.draft.function_ref.is_none(), "auto-forked to owned FnDef");

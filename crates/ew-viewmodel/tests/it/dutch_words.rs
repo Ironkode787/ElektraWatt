@@ -336,7 +336,7 @@ fn every_navigator_column_and_badge_reads_in_both_locales() {
     let kinds = [
         ("1P MCB ", "1P-installatieautomaat "),
         ("2P mcb ", "2P-installatieautomaat "),
-        ("3P manualswitch ", "3P-handschakelaar "),
+        ("3P manual switch ", "3P-handschakelaar "),
         ("3P mcb ", "3P-installatieautomaat "),
         ("3P motor ", "3P-motor "),
         ("5/2 valve ", "5/2-ventiel "),

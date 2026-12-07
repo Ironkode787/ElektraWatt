@@ -70,9 +70,10 @@ fn a_refused_letter_edit_offers_the_next_free_counter_in_one_step() {
     };
     assert!(message.contains("use 2, the next free counter"), "{message}");
     assert!(
-        message.ends_with(". Use -102F2 to accept it: props.accept_tag_proposal takes it."),
-        "the script's failure names the action: {message}"
+        message.ends_with(". Use -102F2 to accept it."),
+        "the failure says what the person can do: {message}"
     );
+    assert!(!message.contains("props."), "never a command's name: {message}");
     // The window's text under the field names the tag, never the action ID.
     let (_, shown) = s.properties().error().expect("the refusal under the field");
     assert!(shown.ends_with(". Use -102F2 to accept it."), "{shown}");

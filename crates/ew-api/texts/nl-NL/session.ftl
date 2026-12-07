@@ -534,6 +534,7 @@ kind-words-1p-mcb = 1P-installatieautomaat
 kind-words-1p-n-mcb = 1P+N-installatieautomaat
 kind-words-1p-manual-switch = 1P-handschakelaar
 kind-words-2p-manual-switch = 2P-handschakelaar
+kind-words-3p-manual-switch = 3P-handschakelaar
 kind-words-no-position-switch = NO-positieschakelaar
 kind-words-no-selector-switch = NO-keuzeschakelaar
 kind-words-enclosure-heater = Kastverwarming

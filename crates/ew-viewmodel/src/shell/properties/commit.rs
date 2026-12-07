@@ -12,7 +12,7 @@ use crate::properties::{
 use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::navigation::bump;
 use crate::shell::tools::Kept;
-use crate::shell::{Mode, Outcome, ShellModel, failed};
+use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::PreviewState;
@@ -679,18 +679,12 @@ impl ShellModel {
         match (decision, result) {
             (Decision::Error, Err(e)) => {
                 let mut message = self.refusal(&e, section.as_ref());
-                let mut shown = message.clone();
+                // A proposal says what the person can do instead: the "Use …" button under the row.
                 if let Some(proposal) = self.tag_proposal_for(&edit) {
-                    shown = strings::format(key!("props-tag-proposal"), &[&message, &proposal.tag]);
-                    // The window offers the "Use …" button; a script or blind transcript is told the action instead.
-                    message = if self.mode == Mode::Headless {
-                        strings::format(key!("props-tag-proposal-script"), &[&message, &proposal.tag])
-                    } else {
-                        shown.clone()
-                    };
+                    message = strings::format(key!("props-tag-proposal"), &[&message, &proposal.tag]);
                     self.props.tag_proposal = Some(proposal);
                 }
-                self.error_under_row(row, shown);
+                self.error_under_row(row, message.clone());
                 self.props.card = None;
                 Outcome::Failed { message }
             }
@@ -866,14 +860,9 @@ impl ShellModel {
             Some(slot) => strings::format(key!("props-join-slot-proposal"), &[&proposal.tag, slot]),
             None => strings::format(key!("props-join-proposal"), &[&proposal.tag]),
         };
-        // The window offers the "Join …" button; a script or blind transcript is told the action instead.
-        let message = if self.mode == Mode::Headless {
-            strings::format(key!("props-join-proposal-script"), &[&shown])
-        } else {
-            shown.clone()
-        };
+        // The message says what the person can do: the "Join …" button under the row.
         self.props.choices = None;
-        self.error_under_row(key.to_owned(), shown);
+        self.error_under_row(key.to_owned(), shown.clone());
         self.props.tag_proposal = Some(crate::properties::TagProposal {
             row: key.to_owned(),
             tag: proposal.tag,
@@ -882,7 +871,7 @@ impl ShellModel {
             base_rev,
             join: true,
         });
-        Some(Outcome::Failed { message })
+        Some(Outcome::Failed { message: shown })
     }
 
     /// `props.accept_tag_proposal` (the "Use -102F2" button under a refused tag-letter edit): commits the proposal
