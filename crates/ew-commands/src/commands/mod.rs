@@ -96,7 +96,7 @@ pub use items::{
     AlignParam, AnchorParam, DashParam, FreeTextParam, GraphicParam, ImageParam, ItemKindParam, ShapeParam,
     StrokeParam,
 };
-pub use join::{JoinClass, JoinWay, takes_no_function};
+pub use join::{JoinClass, JoinWay, slot_order, takes_no_function};
 pub use layout::{
     CarrierKindParam, CarrierParamsParam, CarrierThen, FaceParam, FillOrder, PlaceMode, PlaceOnParam,
 };

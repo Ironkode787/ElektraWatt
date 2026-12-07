@@ -11,8 +11,8 @@
 
 use std::cmp::Ordering;
 
-use ew_commands::commands::{JoinClass, JoinWay, takes_no_function};
-use ew_derive::{FunctionCps, PageOrder, PageRef, Q, RepAnchorCell, short_tag};
+use ew_commands::commands::{JoinClass, JoinWay, slot_order, takes_no_function};
+use ew_derive::{FunctionCps, MainRep, PageOrder, PageRef, Q, RepAnchorCell, short_tag};
 use ew_ids::{Id, Uuid, v5};
 use ew_schema::{ContactKind, Device, FnDef, Function, FunctionKind, LibRef, Representation};
 
@@ -35,8 +35,8 @@ pub struct JoinCandidates {
     /// Whether the FnDef can be an auxiliary function: a contact (contact kind NO, NC or change-over), or a function a
     /// device takes as its own whatever its family. The chooser is offered only then.
     pub auxiliary: bool,
-    /// The rows: every unplaced function of the FnDef (a slot), by its device's tag in natural order and then by
-    /// its slot; then every other device that takes a further function (every device but terminals, strips and
+    /// The rows: every unplaced function of the FnDef (a slot), by its device's tag in natural order and then in the
+    /// order the join fills a device's slots (`ew_commands::commands::slot_order`); then every other device that takes a further function (every device but terminals, strips and
     /// cables), in natural tag order.
     pub rows: Vec<JoinCandidate>,
 }
@@ -227,7 +227,7 @@ impl Session {
         }
         let def = q.functions().get(f)?.def;
         let fndef = def.as_uuid();
-        // The slot the command fills first (its lowest template entry), in words.
+        // The slot the command fills first ([`slot_order`]), in words.
         let slot = self.unplaced_slots(target, fndef).into_iter().find_map(|(s, _)| {
             q.functions()
                 .get(Id::from_uuid(s))
@@ -307,25 +307,29 @@ impl Session {
         };
         let auxiliary = matches!(JoinClass::of(&item), JoinClass::Contact | JoinClass::Own);
         let idx = q.idx();
-        let mut slots: Vec<JoinCandidate> = Vec::new();
+        // Each slot with its place in the order the join fills a device's slots in ([`slot_order`]).
+        let mut keyed: Vec<(_, JoinCandidate)> = Vec::new();
         for (id, f) in q.functions().iter() {
             let Some(device) = f.device else { continue };
             if f.def != def || f.kind != FunctionKind::Normal || idx.reps_of_function(id).next().is_some() {
                 continue;
             }
-            slots.push(JoinCandidate {
-                device: device.as_uuid(),
-                tag: short_tag(&q, device),
-                function: Some(id.as_uuid()),
-                slot: slot_of(&q, id),
-            });
+            keyed.push((
+                slot_order(f),
+                JoinCandidate {
+                    device: device.as_uuid(),
+                    tag: short_tag(&q, device),
+                    function: Some(id.as_uuid()),
+                    slot: slot_of(&q, id),
+                },
+            ));
         }
-        slots.sort_by(|a, b| {
+        keyed.sort_by(|(ka, a), (kb, b)| {
             natural_cmp(&a.tag, &b.tag)
                 .then_with(|| a.device.cmp(&b.device))
-                .then_with(|| natural_cmp(&a.slot, &b.slot))
-                .then_with(|| a.function.cmp(&b.function))
+                .then_with(|| ka.cmp(kb))
         });
+        let mut slots: Vec<JoinCandidate> = keyed.into_iter().map(|(_, c)| c).collect();
         let mut devices: Vec<JoinCandidate> = Vec::new();
         if auxiliary {
             for (id, d) in q.devices().iter() {
@@ -348,24 +352,23 @@ impl Session {
         }
     }
 
-    /// The unplaced functions of FnDef copy `fndef` on `device` as `(function, slot)`, in slot
-    /// order: what `device.place`'s `existing_function` fills before `join_device` makes a new auxiliary function.
+    /// The unplaced functions of FnDef copy `fndef` on `device` as `(function, slot)`, in the order the join fills them
+    /// ([`slot_order`]): what `device.place`'s `existing_function` fills before `join_device` makes a new auxiliary
+    /// function.
     pub fn unplaced_slots(&self, device: Uuid, fndef: Uuid) -> Vec<(Uuid, String)> {
         let q = self.query();
         let def: Id<FnDef> = Id::from_uuid(fndef);
         let idx = q.idx();
-        let mut out: Vec<(Uuid, String)> = idx
+        let mut out: Vec<_> = idx
             .functions_of_device(Id::from_uuid(device))
-            .filter(|f| {
-                q.functions()
-                    .get(*f)
-                    .is_some_and(|r| r.def == def && r.kind == FunctionKind::Normal)
-                    && idx.reps_of_function(*f).next().is_none()
+            .filter_map(|f| q.functions().get(f))
+            .filter(|r| {
+                r.def == def && r.kind == FunctionKind::Normal && idx.reps_of_function(r.id).next().is_none()
             })
-            .map(|f| (f.as_uuid(), slot_of(&q, f)))
+            .map(|r| (slot_order(r), (r.id.as_uuid(), slot_of(&q, r.id))))
             .collect();
-        out.sort_by(|a, b| natural_cmp(&a.1, &b.1).then_with(|| a.0.cmp(&b.0)));
-        out
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out.into_iter().map(|(_, s)| s).collect()
     }
 
     /// Whether `function` is a coil (`Some(true)`) or a contact, NO, NC or change-over (`Some(false)`), by its FnDef's
@@ -380,28 +383,29 @@ impl Session {
         }
     }
 
-    /// The unplaced contacts of `device` as `(function, slot)`, in slot order: its normal functions without a
-    /// representation whose FnDef is a NO, NC or change-over contact (a relay's free contacts).
+    /// The unplaced contacts of `device` as `(function, slot)`, in the order the join fills slots ([`slot_order`]): its
+    /// normal functions without a representation whose FnDef is a NO, NC or change-over contact (a relay's free
+    /// contacts).
     pub fn unplaced_contacts(&self, device: Uuid) -> Vec<(Uuid, String)> {
         let q = self.query();
         let idx = q.idx();
-        let mut out: Vec<(Uuid, String)> = idx
+        let mut out: Vec<_> = idx
             .functions_of_device(Id::from_uuid(device))
-            .filter(|f| {
-                q.functions().get(*f).is_some_and(|r| {
-                    r.kind == FunctionKind::Normal
-                        && q.fndefs().get(r.def).is_some_and(|d| {
-                            matches!(
-                                d.item.contact_kind,
-                                ContactKind::No | ContactKind::Nc | ContactKind::Co
-                            )
-                        })
-                }) && idx.reps_of_function(*f).next().is_none()
+            .filter_map(|f| q.functions().get(f))
+            .filter(|r| {
+                r.kind == FunctionKind::Normal
+                    && q.fndefs().get(r.def).is_some_and(|d| {
+                        matches!(
+                            d.item.contact_kind,
+                            ContactKind::No | ContactKind::Nc | ContactKind::Co
+                        )
+                    })
+                    && idx.reps_of_function(r.id).next().is_none()
             })
-            .map(|f| (f.as_uuid(), slot_of(&q, f)))
+            .map(|r| (slot_order(r), (r.id.as_uuid(), slot_of(&q, r.id))))
             .collect();
-        out.sort_by(|a, b| natural_cmp(&a.1, &b.1).then_with(|| a.0.cmp(&b.0)));
-        out
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out.into_iter().map(|(_, s)| s).collect()
     }
 
     /// What goes along when the placed symbol `rep` joins another device, said before it runs (the Join chooser's

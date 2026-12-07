@@ -146,6 +146,17 @@ impl JoinWay {
     }
 }
 
+/// The order a device's free slots (its unplaced normal functions of one FnDef) are filled in, one key for the join and
+/// for the window that names the slot before it runs (doc 06 §3.3): the device's own functions first, then by
+/// added-part number, template entry and ID.
+pub fn slot_order(function: &Function) -> (Option<u16>, u16, Id<Function>) {
+    (
+        function.added,
+        function.template_entry.unwrap_or(u16::MAX),
+        function.id,
+    )
+}
+
 /// `rep.join_device` (`JoinDevice`): the placed representation `rep` joins `device` in one
 /// transaction, at the same page, position and orientation, its wires kept (doc 06 §3.3).
 ///
@@ -153,11 +164,11 @@ impl JoinWay {
 /// terminal with it (doc 08 §6.3; `join_level`). Otherwise the representation's device (the source) goes along by
 /// [`JoinWay`]:
 ///
-/// - **Without a part.** When `device` has an unplaced normal function of the representation's FnDef (a slot; the one
-///   of the lowest template entry, then the lowest ID), the representation draws that function, which keeps its role,
-///   template entry and added part; every connection, potential definition, bond and channel binding or target at the
-///   old function moves to it, CP for CP, and the representation's pin map follows. Else the function moves to
-///   `device` as an auxiliary function (no template entry, no added part); its record, its CP overrides and everything
+/// - **Without a part.** When `device` has an unplaced normal function of the representation's FnDef (a slot; the first
+///   by [`slot_order`]: the device's own before an added part's), the representation draws that function, which keeps
+///   its role, template entry and added part; every connection, potential definition, bond and channel binding or
+///   target at the old function moves to it, CP for CP, and the representation's pin map follows. Else the function
+///   moves to `device` as an auxiliary function (no template entry, no added part); its record, its CP overrides and everything
 ///   attached to it stay.
 /// - **Whole** (a part, and the symbol draws the main function or the device has only contacts: an add-on block by
 ///   any contact, an add-on pole or a second contactor by its main symbol). Each part use of the source becomes an
@@ -400,18 +411,17 @@ impl Command for JoinDevice {
         if way == JoinWay::Whole {
             return self.join_whole(tx, &source_device, &target, &f, &others);
         }
-        // A slot of the FnDef first, the lowest template entry, then the lowest ID.
-        let mut slots: Vec<(u16, Id<Function>)> = tx
+        // A slot of the FnDef first, in the order the window names them ([`slot_order`]).
+        let slot = tx
             .functions_of_device(self.device)
             .into_iter()
-            .filter_map(|s| tx.get::<Function>(s).map(|r| (s, r)))
-            .filter(|(s, r)| {
-                r.def == f.def && r.kind == FunctionKind::Normal && tx.reps_of_function(*s).is_empty()
+            .filter_map(|s| tx.get::<Function>(s))
+            .filter(|r| {
+                r.def == f.def && r.kind == FunctionKind::Normal && tx.reps_of_function(r.id).is_empty()
             })
-            .map(|(s, r)| (r.template_entry.unwrap_or(u16::MAX), s))
-            .collect();
-        slots.sort();
-        let slot = slots.first().map(|(_, s)| *s);
+            .map(|r| slot_order(&r))
+            .min()
+            .map(|(.., s)| s);
         if slot.is_none() {
             self.check_takes_fndef(tx, &f, &target)?;
         }
