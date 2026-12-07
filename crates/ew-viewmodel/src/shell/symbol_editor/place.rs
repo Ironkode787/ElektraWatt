@@ -368,9 +368,12 @@ impl ShellModel {
     /// chosen now.
     pub fn new_symbol_starts(&self) -> Vec<(&'static str, String, Option<String>)> {
         let last = self.settings.symbols_recent.first().and_then(|address| {
-            let registry = self.symbol_registry().ok()?;
-            let draft = SymbolDraft::from_library(&registry, address, "user.symbol").ok()?;
-            Some(name_words(&draft.symbol.name))
+            self.with_symbol_registry(|registry| {
+                let draft =
+                    SymbolDraft::from_library(registry, address, "user.symbol").map_err(symbol_error)?;
+                Ok(name_words(&draft.symbol.name))
+            })
+            .ok()
         });
         let hand = self
             .symbol_editor
@@ -433,20 +436,36 @@ impl ShellModel {
     fn copy_draft(&self, source: &str) -> Result<SymbolDraft, String> {
         let key = "user.symbol";
         let mut draft = match self.parts_session() {
-            Some(session) => session.symbol_draft(source, key),
-            None => SymbolDraft::from_library(&self.symbol_registry()?, source, key),
-        }
-        .map_err(symbol_error)?;
+            Some(session) => session.symbol_draft(source, key).map_err(symbol_error)?,
+            None => self.with_symbol_registry(|reg| {
+                SymbolDraft::from_library(reg, source, key).map_err(symbol_error)
+            })?,
+        };
         draft.identity = None;
         draft.key = super::key_of_name(&name_words(&draft.symbol.name));
         Ok(draft)
     }
 
-    /// The libraries a drawing reads and saves through: the configured tiers', else the settings folder's.
-    fn symbol_registry(&self) -> Result<ew_api::library::Registry, String> {
-        match self.symbol_tiers() {
-            Some(tiers) => ew_api::library::Registry::open(&tiers).map_err(|e| e.to_string()),
-            None => Ok(ew_api::library::Registry::starter_only()),
+    /// Runs `f` against the open session's registry when it matches [`Self::symbol_tiers`], else opens the
+    /// configured tiers (or the compiled-in starter) without competing with an open session index handle.
+    fn with_symbol_registry<T>(
+        &self,
+        f: impl FnOnce(&ew_api::library::Registry) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let tiers = self.symbol_tiers();
+        if let Some(session) = self.parts_session()
+            && session.library_error().is_none()
+            && tiers.as_ref().is_some_and(|t| t == session.libraries().tiers())
+        {
+            return f(session.libraries());
+        }
+        match tiers {
+            Some(tiers) => {
+                let registry =
+                    ew_api::library::Registry::open(&tiers).map_err(|e| super::library_error(&e))?;
+                f(&registry)
+            }
+            None => f(&ew_api::library::Registry::starter_only()),
         }
     }
 
@@ -545,75 +564,71 @@ impl ShellModel {
     /// where it lives; another reads as it is, with Make my own from it. A symbol a library holds opens as that library
     /// holds it now, whatever version the project embeds; the project's copy only where no library has it.
     pub(crate) fn open_symbol(&mut self, address: &str) -> Outcome {
-        let registry = match self.symbol_registry() {
-            Ok(r) => r,
+        let prepared = self.with_symbol_registry(|registry| {
+            let current = self.library_symbol_address(address, registry);
+            let address = current.as_deref().unwrap_or(address);
+            let source = address.strip_prefix("id:").unwrap_or(address);
+            // The library it lives in, named by its address; none for a copy only the project holds.
+            let home = address
+                .strip_prefix("library:")
+                .and_then(|r| r.split_once(':'))
+                .and_then(|(l, _)| l.parse::<Uuid>().ok());
+            let found = home.and_then(|l| registry.libraries().into_iter().find(|i| i.id == l));
+            // It keeps its own key: the library's document's, the project's copy's, else the key it was named by.
+            let key_of = |s: &schema::SymbolDef| s.meta.key.as_ref().map(|k| k.as_str().to_owned());
+            let own_key = address
+                .strip_prefix("library:")
+                .and_then(|r| r.split_once(':'))
+                .and_then(|(l, i)| {
+                    let (l, i) = (l.parse::<Uuid>().ok()?, i.parse::<Uuid>().ok()?);
+                    registry
+                        .documents(l, schema::Kind::Symbol)
+                        .into_iter()
+                        .find_map(|d| match d {
+                            schema::LibDocument::Symbol(s) if s.item_id.as_uuid() == i => key_of(&s.item),
+                            _ => None,
+                        })
+                })
+                .or_else(|| {
+                    let session = self.parts_session()?;
+                    let q = session.query();
+                    let held = q
+                        .symbols()
+                        .iter()
+                        .find(|(id, _)| id.as_uuid().to_string() == source)?;
+                    key_of(&held.1.item)
+                })
+                .unwrap_or_else(|| source.to_owned());
+            let draft = match self.parts_session() {
+                Some(session) => session.symbol_draft(source, &own_key),
+                None => SymbolDraft::from_library(registry, source, &own_key),
+            };
+            let mut draft = draft.map_err(symbol_error)?;
+            let (home, locked) = match found {
+                Some(l) if l.writable => (Some(l.id), None),
+                Some(l) => (
+                    None,
+                    Some(if l.id == schema::starter::LIBRARY {
+                        words(key!("parts-symbol-lock-starter"))
+                    } else {
+                        strings::format(key!("parts-symbol-lock-library"), &[&l.name])
+                    }),
+                ),
+                None => (None, Some(words(key!("parts-symbol-lock-project")))),
+            };
+            if home.is_none() {
+                draft.identity = None;
+            }
+            Ok((draft, home, locked, address.to_owned()))
+        });
+        let (draft, home, locked, address) = match prepared {
+            Ok(v) => v,
             Err(message) => return Outcome::Failed { message },
         };
-        let current = self.library_symbol_address(address, &registry);
-        let address = current.as_deref().unwrap_or(address);
-        let source = address.strip_prefix("id:").unwrap_or(address);
-        // The library it lives in, named by its address; none for a copy only the project holds.
-        let home = address
-            .strip_prefix("library:")
-            .and_then(|r| r.split_once(':'))
-            .and_then(|(l, _)| l.parse::<Uuid>().ok());
-        let found = home.and_then(|l| registry.libraries().into_iter().find(|i| i.id == l));
-        // It keeps its own key: the library's document's, the project's copy's, else the key it was named by.
-        let key_of = |s: &schema::SymbolDef| s.meta.key.as_ref().map(|k| k.as_str().to_owned());
-        let own_key = address
-            .strip_prefix("library:")
-            .and_then(|r| r.split_once(':'))
-            .and_then(|(l, i)| {
-                let (l, i) = (l.parse::<Uuid>().ok()?, i.parse::<Uuid>().ok()?);
-                registry
-                    .documents(l, schema::Kind::Symbol)
-                    .into_iter()
-                    .find_map(|d| match d {
-                        schema::LibDocument::Symbol(s) if s.item_id.as_uuid() == i => key_of(&s.item),
-                        _ => None,
-                    })
-            })
-            .or_else(|| {
-                let session = self.parts_session()?;
-                let q = session.query();
-                let held = q
-                    .symbols()
-                    .iter()
-                    .find(|(id, _)| id.as_uuid().to_string() == source)?;
-                key_of(&held.1.item)
-            })
-            .unwrap_or_else(|| source.to_owned());
-        let draft = match self.parts_session() {
-            Some(session) => session.symbol_draft(source, &own_key),
-            None => SymbolDraft::from_library(&registry, source, &own_key),
-        };
-        let mut draft = match draft {
-            Ok(d) => d,
-            Err(e) => {
-                return Outcome::Failed {
-                    message: symbol_error(e),
-                };
-            }
-        };
-        let (home, locked) = match found {
-            Some(l) if l.writable => (Some(l.id), None),
-            Some(l) => (
-                None,
-                Some(if l.id == schema::starter::LIBRARY {
-                    words(key!("parts-symbol-lock-starter"))
-                } else {
-                    strings::format(key!("parts-symbol-lock-library"), &[&l.name])
-                }),
-            ),
-            None => (None, Some(words(key!("parts-symbol-lock-project")))),
-        };
-        if home.is_none() {
-            draft.identity = None;
-        }
         self.open_drawing(draft, Drawing::Symbol, home, locked);
         if let Some(editor) = &mut self.symbol_editor {
             editor.stored = home.is_some();
-            editor.opened_from = Some(address.to_owned());
+            editor.opened_from = Some(address);
         }
         Outcome::Done
     }

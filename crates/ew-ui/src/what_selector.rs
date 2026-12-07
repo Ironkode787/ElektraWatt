@@ -12,17 +12,22 @@ use ew_viewmodel::key;
 use ew_viewmodel::shell::what_picker::WhatChoice;
 use ew_viewmodel::strings;
 
+/// Inputs for rendering a searchable "What it is" combo box ([`what_selector`]).
+pub(crate) struct WhatSelector<'a> {
+    pub width: f32,
+    pub selected_text: &'a str,
+    pub current_key: &'a str,
+    pub accessible_name: &'a str,
+    pub filter_text: &'a str,
+}
+
 /// Renders a searchable "What it is" combo box and returns `(combo_response, picked_key)`.
-#[allow(clippy::too_many_arguments)]
+/// `choices` is evaluated lazily only while the combo box popup is open.
 pub(crate) fn what_selector(
     ui: &mut Ui,
     id_salt: impl std::hash::Hash + std::fmt::Debug,
-    width: f32,
-    selected_text: &str,
-    current_key: &str,
-    accessible_name: &str,
-    filter_text: &str,
-    choices: &[WhatChoice],
+    spec: WhatSelector<'_>,
+    choices: impl FnOnce() -> Vec<WhatChoice>,
     on_filter: impl Fn(&str) -> Event,
     events: &mut Vec<Event>,
 ) -> (Response, Option<String>) {
@@ -35,12 +40,13 @@ pub(crate) fn what_selector(
     let shown = components::choice(
         ui,
         egui::ComboBox::from_id_salt(id_salt)
-            .selected_text(selected_text)
+            .selected_text(spec.selected_text)
             .truncate()
-            .width(width)
+            .width(spec.width)
             .height(list_height + 3.0 * t.size_row),
         |ui| {
-            let mut typed = filter_text.to_owned();
+            let choices = choices();
+            let mut typed = spec.filter_text.to_owned();
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut typed)
                     .hint_text(strings::text(key!("parts-piece-what-type"))),
@@ -57,13 +63,13 @@ pub(crate) fn what_selector(
                 .id_salt("what-selector-list")
                 .max_height(list_height)
                 .show(ui, |ui| {
-                    for c in choices {
+                    for c in &choices {
                         // A choice found by another word than its name says which.
                         let text = match &c.found_by {
                             Some(w) => strings::format(key!("parts-piece-found-by"), &[&c.words, w]),
                             None => c.words.clone(),
                         };
-                        if crate::components::choice_row(ui, c.key == current_key, text).clicked() {
+                        if crate::components::choice_row(ui, c.key == spec.current_key, text).clicked() {
                             picked = Some(c.key.clone());
                         }
                     }
@@ -80,8 +86,8 @@ pub(crate) fn what_selector(
                                 .wrap(),
                             );
                         });
-                        let no_words = ew_viewmodel::ew_api::part_pieces::piece_kinds()
-                            .into_iter()
+                        let no_words = ew_viewmodel::ew_api::part_pieces::piece_kinds_ref()
+                            .iter()
                             .find(|k| k.key == main_pole_key)
                             .map(|k| strings::render(&k.words))
                             .unwrap_or_else(|| main_pole_key.to_owned());
@@ -100,11 +106,11 @@ pub(crate) fn what_selector(
             }
         },
     );
-    if !filter_text.is_empty() && !egui::ComboBox::is_open(ui.ctx(), shown.response.id) {
+    if !spec.filter_text.is_empty() && !egui::ComboBox::is_open(ui.ctx(), shown.response.id) {
         events.push(on_filter(""));
     }
     shown
         .response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, accessible_name));
+        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, spec.accessible_name));
     (shown.response, picked)
 }

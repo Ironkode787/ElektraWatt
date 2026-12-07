@@ -314,10 +314,10 @@ pub(super) fn connections_table(
 /// What a row of Connection points belongs to, in words: a piece's what it is, a level, a PLC card's channels or its
 /// supply; `None` for a pin of a box.
 fn group_words(of: &ew_viewmodel::ew_api::part_pieces::ConnOf) -> Option<String> {
-    use ew_viewmodel::ew_api::part_pieces::{ConnOf, piece_kinds};
+    use ew_viewmodel::ew_api::part_pieces::{ConnOf, piece_kinds_ref};
     match of {
-        ConnOf::Piece(key) => piece_kinds()
-            .into_iter()
+        ConnOf::Piece(key) => piece_kinds_ref()
+            .iter()
             .find(|k| k.key == key)
             .map(|k| strings::render(&k.words)),
         ConnOf::Level(n) => Some(strings::format(

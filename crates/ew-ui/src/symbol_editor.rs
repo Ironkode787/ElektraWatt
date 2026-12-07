@@ -731,7 +731,18 @@ impl EditorView {
                 );
                 if let Some(b) = paint::drawn_bounds(draft, variant, styles) {
                     let (origin, scale) = paint::variant_view(b, area);
-                    paint::paint(&painter, draft, variant, origin, scale, false, styles);
+                    paint::paint(
+                        &painter,
+                        draft,
+                        paint::PaintOptions {
+                            variant,
+                            origin,
+                            scale,
+                            texts: false,
+                            styles,
+                            pin_names: None,
+                        },
+                    );
                 }
                 if response.clicked() {
                     action(events, "symbol.variant", json!({ "variant": variant }));
@@ -1063,7 +1074,7 @@ fn own_rows(
 ) {
     let mut own = Vec::new();
     let name = ew_viewmodel::shell::symbol_editor::display_name(&editor.draft);
-    let choices = editor.what_choices();
+    let choices = || editor.what_choices();
     panels::sheet_rows_with(
         ui,
         rows,
@@ -1192,7 +1203,7 @@ fn piece_head(
     ui.label(crate::components::small_secondary(&t, about.join(" \u{b7} ")));
     ui.add_space(t.space_2);
     ui.label(egui::RichText::new(label(key!("parts-drawn-as-head"))).strong());
-    let kinds = ew_viewmodel::ew_api::part_pieces::piece_kinds();
+    let kinds = ew_viewmodel::ew_api::part_pieces::piece_kinds_ref();
     let cells: Vec<[String; 3]> = d
         .pieces
         .iter()

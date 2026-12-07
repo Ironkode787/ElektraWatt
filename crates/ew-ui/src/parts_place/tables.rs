@@ -207,11 +207,8 @@ pub(super) fn declared_table(
             } else {
                 texts += 1;
                 if editable
-                    && table
-                        .rows
-                        .iter()
-                        .enumerate()
-                        .any(|(i, _)| !open.offers(&format!("{}[{i}].{member}", table.path)).is_empty())
+                    && !table.rows.is_empty()
+                    && !open.offers(&format!("{}[].{member}", table.path)).is_empty()
                 {
                     fixed += picker_w;
                 }

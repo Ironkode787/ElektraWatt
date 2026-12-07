@@ -542,7 +542,34 @@ fn symbol_error(e: symbols::Error) -> String {
             },
             &[&key],
         ),
+        symbols::Error::Library(e) => library_error(&e),
         e => e.to_string(),
+    }
+}
+
+/// A library error in helpful, localised sentences saying what failed and what to do.
+pub(super) fn library_error(e: &ew_api::library::LibraryError) -> String {
+    use ew_api::library::LibraryError;
+    match e {
+        LibraryError::ReadOnly => words(key!("symbol-library-read-only")),
+        LibraryError::NotFound => words(key!("symbol-library-not-found")),
+        LibraryError::Locked { holder, host, .. } => {
+            strings::format(key!("symbol-library-locked"), &[holder, host])
+        }
+        LibraryError::Stale { holder, host, .. } => {
+            strings::format(key!("symbol-library-stale"), &[holder, host])
+        }
+        LibraryError::Immutable { version, .. } => strings::format(
+            key!("symbol-version-taken"),
+            &[&words(key!("symbol-the-symbol")), version],
+        ),
+        LibraryError::Downgrade { version, held, .. } => strings::format(
+            key!("symbol-version-older"),
+            &[&words(key!("symbol-the-symbol")), version, held],
+        ),
+        LibraryError::Format(_) => words(key!("symbol-library-format")),
+        LibraryError::Index(_) => words(key!("symbol-library-index")),
+        LibraryError::Io(_) => words(key!("symbol-library-io")),
     }
 }
 
@@ -1435,6 +1462,9 @@ impl ShellModel {
         let tiers = self
             .symbol_tiers()
             .ok_or_else(|| strings::text(key!("error-part-no-my-parts")).to_owned())?;
+        let use_session = self
+            .parts_session()
+            .is_some_and(|s| s.library_error().is_none() && s.libraries().tiers() == &tiers);
         let editor = self
             .symbol_editor
             .as_mut()
@@ -1444,14 +1474,27 @@ impl ShellModel {
         if !issues.is_empty() {
             return Err(symbol_error(symbols::Error::Invalid(issues)));
         }
-        let mut registry = ew_api::library::Registry::open(&tiers).map_err(|e| e.to_string())?;
-        draft.check_function(&registry).map_err(symbol_error)?;
+        let mut opened = if use_session {
+            None
+        } else {
+            Some(ew_api::library::Registry::open(&tiers).map_err(|e| library_error(&e))?)
+        };
+        let registry = if let Some(reg) = opened.as_mut() {
+            reg
+        } else if let Some(alone) = &mut self.parts_alone {
+            alone.libraries_mut()
+        } else if let Some(project) = &mut self.project {
+            project.session.libraries_mut()
+        } else {
+            unreachable!("use_session checked parts_session()");
+        };
+        draft.check_function(registry).map_err(symbol_error)?;
         let home = editor
             .home
             .filter(|h| registry.libraries().iter().any(|l| l.id == *h && l.writable));
         let target = match home {
             Some(h) => h,
-            None => ew_api::eplan::user_parts_library(&mut registry)
+            None => ew_api::eplan::user_parts_library(registry)
                 .map_err(|_| strings::text(key!("error-part-no-my-parts")).to_owned())?,
         };
         let before = draft.identity.clone();
@@ -1474,7 +1517,7 @@ impl ShellModel {
         let (mut number, mut tries) = (1_u32, 0_u32);
         let published = loop {
             tries += 1;
-            match draft.publish(&mut registry, target) {
+            match draft.publish(registry, target) {
                 Err(symbols::Error::KeyTaken { .. }) if from_name && tries < 1000 => {
                     number += 1;
                     draft.key = format!("{base}-{number}");
@@ -1509,10 +1552,12 @@ impl ShellModel {
         self.config.libraries = Some(tiers);
         // The libraries the place reads, the project's or (no project) its own over the libraries alone, are those it
         // was saved into: a piece takes it, the Symbols shelf lists it.
-        if let Some(project) = &mut self.project {
-            *project.session.libraries_mut() = registry;
-        } else if let Some(alone) = &mut self.parts_alone {
-            *alone.libraries_mut() = registry;
+        if let Some(registry) = opened {
+            if let Some(project) = &mut self.project {
+                *project.session.libraries_mut() = registry;
+            } else if let Some(alone) = &mut self.parts_alone {
+                *alone.libraries_mut() = registry;
+            }
         }
         // The draft's history publishes the same items from now on, under the key the library took.
         let history = editor.undo.iter_mut().chain(editor.redo.iter_mut());
@@ -1685,7 +1730,7 @@ impl ShellModel {
                     .session
                     .libraries()
                     .closure(r)
-                    .map_err(|e| e.to_string())?,
+                    .map_err(|e| library_error(&e))?,
             );
         }
         let symbol = docs

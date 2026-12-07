@@ -191,7 +191,7 @@ fn create_schema(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))
 }
 
-fn remove_index_files(path: &Path) {
+pub(crate) fn remove_index_files(path: &Path) {
     for suffix in ["", "-journal", "-wal", "-shm"] {
         let mut p = path.as_os_str().to_owned();
         p.push(suffix);
@@ -202,12 +202,20 @@ fn remove_index_files(path: &Path) {
 impl Index {
     /// The index file `path`: opened and checked, else deleted and created empty (never trusted). The second value is
     /// true when the file was created from scratch.
+    #[cfg(test)]
     pub fn open_file(path: &Path) -> Result<(Index, bool), LibraryError> {
+        Self::open_file_with(path, false)
+    }
+
+    /// Opens `path`, rebuilding the schema unconditionally when `force_rebuild` is true (used on retry after
+    /// `reindex_all` fails and another handle in this process keeps the file open on Windows so `remove_file` cannot
+    /// unlink it).
+    pub(crate) fn open_file_with(path: &Path, force_rebuild: bool) -> Result<(Index, bool), LibraryError> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
         let existed = path.exists();
-        if existed {
+        if existed && !force_rebuild {
             let attempt = Connection::open_with_flags(
                 path,
                 OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -228,7 +236,9 @@ impl Index {
             }
             // Drop any open SQLite handle before deleting the file on Windows.
             drop(attempt);
-            // Corrupt, truncated, foreign or of another schema: deleted and rebuilt.
+        }
+        if existed {
+            // Corrupt, truncated, foreign, another schema, or forced rebuild: delete and rebuild.
             remove_index_files(path);
         }
         let still_existed = existed && path.exists();
@@ -1224,5 +1234,30 @@ mod tests {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .expect("read user_version after schema rebuild");
         assert_eq!(version, SCHEMA_VERSION);
+
+        // Case 3: force_rebuild = true rebuilds a schema-valid index even while another handle holds it open.
+        let held = Connection::open_with_flags(
+            &path,
+            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .expect("hold handle for force_rebuild");
+        held.execute_batch(
+            "CREATE TRIGGER fail_insert BEFORE INSERT ON library BEGIN SELECT RAISE(ABORT, 'broken'); END;",
+        )
+        .expect("install trigger");
+        let (idx, created) =
+            Index::open_file_with(&path, true).expect("force_rebuild while another handle is open");
+        assert!(created);
+        let trigger_count: i64 = idx
+            .conn
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'fail_insert'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("check triggers");
+        assert_eq!(trigger_count, 0, "force_rebuild drops stale schema objects");
+        drop(idx);
+        drop(held);
     }
 }

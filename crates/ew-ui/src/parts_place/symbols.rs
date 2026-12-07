@@ -77,17 +77,13 @@ pub(super) fn symbol_row(ui: &mut Ui, s: &ew_viewmodel::shell::parts_place::Symb
 /// Pins and the Symbol that draws it (the starter's for that function), and Add a piece. The pieces make the part's
 /// pins and, on Save, its template.
 pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, events: &mut Vec<Event>) {
-    use ew_viewmodel::ew_api::part_pieces::piece_kinds;
+    use ew_viewmodel::ew_api::part_pieces::piece_kinds_ref;
     let d = &open.sheet;
     let t = theme::current(ui.ctx());
-    let kinds: Vec<(String, String)> = piece_kinds()
-        .into_iter()
-        .map(|k| (k.key.to_owned(), strings::render(&k.words)))
-        .collect();
     let words = |key: &str| {
-        kinds.iter().find(|(k, _)| k == key).map_or_else(
+        piece_kinds_ref().iter().find(|k| k.key == key).map_or_else(
             || strings::text(key!("parts-piece-choose")).to_owned(),
-            |(_, w)| w.clone(),
+            |k| strings::render(&k.words),
         )
     };
     if d.pieces.is_empty() {
@@ -110,16 +106,18 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                         let filtered = (open.piece_filter.as_ref())
                             .filter(|(p, _)| *p == i)
                             .map_or("", |(_, t)| t.as_str());
-                        let choices = open.piece_choices(i);
+                        let selected = words(&row.what);
                         let (response, picked) = crate::what_selector::what_selector(
                             ui,
                             ("part-piece-what", i),
-                            t.size_control * 7.0,
-                            &words(&row.what),
-                            &row.what,
-                            &name,
-                            filtered,
-                            &choices,
+                            crate::what_selector::WhatSelector {
+                                width: t.size_control * 7.0,
+                                selected_text: &selected,
+                                current_key: &row.what,
+                                accessible_name: &name,
+                                filter_text: filtered,
+                            },
+                            || open.piece_choices(i),
                             |text| {
                                 Event::Action("parts.piece_filter", json!({ "piece": i + 1, "text": text }))
                             },

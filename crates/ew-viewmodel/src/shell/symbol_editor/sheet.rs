@@ -740,7 +740,7 @@ impl SymbolEditor {
                 } else {
                     (0, 0, "0".to_owned())
                 };
-                let g = ew_api::symbols::units::Nm(1_000_000).0;
+                let g = symbols::PIN_TEXT_GAP.0;
                 let auto_off = symbols::symbol_pin_text_place(&cp.dir).map(|(o, _, _)| (o.x.0, o.y.0));
                 let side_key = if auto_off == Some((dx_nm, dy_nm)) {
                     "auto"
@@ -1222,7 +1222,7 @@ impl SymbolEditor {
             let slot = &mut slots[slot_idx];
             match (key, value) {
                 ("label_side", Value::String(s)) => {
-                    let g: i64 = 1_000_000;
+                    let g = symbols::PIN_TEXT_GAP.0;
                     match s.as_str() {
                         "auto" => {
                             let Some((off, rot, align)) = symbols::symbol_pin_text_place(&dir) else {

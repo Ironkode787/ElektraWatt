@@ -908,15 +908,17 @@ fn the_properties_filter_for_more_than_twelve_rows() {
             .find(|n| n.accesskit_node().label().as_deref() == Some("Filter properties"))
             .map(|n| n.rect())
     };
-    // The page's sheet: the filter field stands whenever total non-advanced rows exceed FILTER_ROWS (even when
-    // Tier-2 categories start collapsed).
-    let n = {
-        let shell = h.state().shell();
-        let sheet = shell.properties().sheet().expect("a sheet");
-        ew_viewmodel::properties::groups_row_count(sheet, shell.properties_show_advanced())
-    };
-    let _ = open_rows(&h);
-    assert_eq!(field(&h).is_some(), n > FILTER_ROWS, "{n} non-advanced rows");
+    // On a small mixed selection (<= 12 non-advanced rows), the filter field is hidden.
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1", "folio:101"]}));
+    settle(&mut h);
+    assert!(field(&h).is_none(), "a small mixed sheet hides the filter field");
+    // On a device (-101F1, > 12 non-advanced rows), the filter field is shown even while Tier-2 groups are collapsed.
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    settle(&mut h);
+    assert!(
+        field(&h).is_some(),
+        "the device sheet shows the filter field while Tier-2 groups are collapsed"
+    );
     // The project's sheet holds more than twelve rows.
     dispatch(&mut h, "props.project", json!({}));
     settle(&mut h);

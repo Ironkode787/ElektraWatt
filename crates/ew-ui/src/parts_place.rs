@@ -425,12 +425,9 @@ impl PlaceView {
                     },
                 );
                 ui.add_space(t.space_4);
-                // The group chosen in the contents list stays at the top while the sheet above it grows or shrinks, until the
-                // person scrolls.
-                if ui.input(|i| i.smooth_scroll_delta != egui::Vec2::ZERO) {
-                    self.scroll_to = None;
-                }
-                let scroll_to = self.scroll_to;
+                // Scroll once to the group chosen in the contents list (or opened at), then clear so a group near the
+                // bottom that cannot reach the top edge does not keep requesting repaints every frame.
+                let scroll_to = self.scroll_to.take();
                 // The field that has the focus names itself again as it is drawn (Ready for lights its features).
                 crate::parts_sheet::forget_focus(ui.ctx());
                 let sent = events.len();
@@ -501,8 +498,8 @@ impl PlaceView {
                                     whole: m,
                                 });
                             crate::parts_sheet::message_line(ui, foot.as_ref());
-                            // Room past the end, so that a group chosen in the contents stands at the top whatever
-                            // follows it, and a message under a field below moves nothing above.
+                            // Breathing room past the foot message so the bottom of the sheet is not flush against
+                            // the scroll edge.
                             ui.add_space(2.0 * t.size_row);
                             keep_in_place(ui, sent, events);
                         })

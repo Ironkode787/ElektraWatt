@@ -494,19 +494,15 @@ impl Registry {
     pub fn open(tiers: &LibraryTiers) -> Result<Registry, LibraryError> {
         let path = tiers.cache.join(INDEX_FILE);
         let mut last = None;
-        for _ in 0..2 {
-            let (index, _) = Index::open_file(&path)?;
+        for attempt in 0..2 {
+            let (index, _) = Index::open_file_with(&path, attempt > 0)?;
             let mut reg = Registry::with_index(tiers.clone(), index);
             match reg.reindex_all(false) {
                 Ok(()) => return Ok(reg),
                 Err(e) => {
                     // A failing index is never trusted: deleted and built once more from scratch.
                     drop(reg);
-                    for suffix in ["", "-journal", "-wal", "-shm"] {
-                        let mut p = path.as_os_str().to_owned();
-                        p.push(suffix);
-                        let _ = std::fs::remove_file(PathBuf::from(p));
-                    }
+                    crate::index::remove_index_files(&path);
                     last = Some(e);
                 }
             }
@@ -1517,5 +1513,44 @@ mod tests {
         let id = Uuid::from_u128(5);
         assert_eq!(kept_line_id(&format!("{{\"id\":\"{id}\"}}")), id);
         assert_eq!(kept_line_id("not json"), Uuid::max());
+    }
+
+    #[test]
+    fn open_rebuilds_corrupt_index_while_another_handle_holds_it_open() {
+        let root = ew_testdir::Tmp::new("reg-open-rebuild");
+        let tiers = LibraryTiers {
+            system: vec![root.join("system")],
+            community: root.join("data").join("packs"),
+            company: vec![root.join("company")],
+            user: root.join("data").join("libraries"),
+            cache: root.join("cache"),
+        };
+        let mut reg = Registry::open(&tiers).expect("initial open");
+        let lib_dir = tiers.user.join("user-parts.ewlib");
+        reg.create(&lib_dir, "user.parts", "My parts", "NOASSERTION")
+            .expect("create user library");
+        drop(reg);
+
+        // Hold an open handle on the SQLite index (simulating an open Session on Windows that prevents
+        // std::fs::remove_file) and inject a trigger that breaks reindex_all on a schema-valid v3 file.
+        let index_path = tiers.cache.join(INDEX_FILE);
+        let held = rusqlite::Connection::open_with_flags(
+            &index_path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .expect("hold open index handle");
+        held.execute_batch(
+            "DELETE FROM library;
+             CREATE TRIGGER fail_insert BEFORE INSERT ON library BEGIN SELECT RAISE(ABORT, 'corrupt'); END;",
+        )
+        .expect("poison index");
+
+        let reopened = Registry::open(&tiers).expect("retry force-rebuilds even while held open");
+        assert!(
+            reopened.libraries().iter().any(|l| l.key == "user.parts"),
+            "user library reindexed after forced rebuild"
+        );
+        drop(reopened);
+        drop(held);
     }
 }

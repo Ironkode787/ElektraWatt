@@ -29,29 +29,25 @@ fn label(key: strings::Key<'_>) -> &'static str {
     strings::text(key)
 }
 
-pub(super) fn paint(
-    painter: &egui::Painter,
-    draft: &SymbolDraft,
-    variant: u8,
-    origin: Pos2,
-    scale: f32,
-    texts: bool,
-    styles: &symbols::TextStyleTable,
-) {
-    paint_with_pins(painter, draft, variant, origin, scale, texts, styles, None);
+/// Options controlling how [`paint`] renders a [`SymbolDraft`].
+pub(super) struct PaintOptions<'a> {
+    pub variant: u8,
+    pub origin: Pos2,
+    pub scale: f32,
+    pub texts: bool,
+    pub styles: &'a symbols::TextStyleTable,
+    pub pin_names: Option<&'a [String]>,
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn paint_with_pins(
-    painter: &egui::Painter,
-    draft: &SymbolDraft,
-    variant: u8,
-    origin: Pos2,
-    scale: f32,
-    texts: bool,
-    styles: &symbols::TextStyleTable,
-    pin_names: Option<&[String]>,
-) {
+pub(super) fn paint(painter: &egui::Painter, draft: &SymbolDraft, opts: PaintOptions<'_>) {
+    let PaintOptions {
+        variant,
+        origin,
+        scale,
+        texts,
+        styles,
+        pin_names,
+    } = opts;
     let t = theme::current(painter.ctx());
     let Ok(g) = draft.preview(variant) else {
         return;
