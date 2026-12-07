@@ -202,6 +202,16 @@ pub fn template_function_id<D, F>(device: Id<D>, template_index: u32) -> Id<F> {
     v5(device.as_uuid(), &template_index.to_string())
 }
 
+/// The ID of the function created from template `template_index` of the part added to `device` as its added part
+/// `added` (doc 07 §5.11): `v5(device, "added", added, template_index)`, so that a command log that adds a part
+/// replays to the same records.
+pub fn added_function_id<D, F>(device: Id<D>, added: u16, template_index: u32) -> Id<F> {
+    v5(
+        device.as_uuid(),
+        &format!("added{SEP}{added}{SEP}{template_index}"),
+    )
+}
+
 /// The ID of PLC channel `number` of `module`: `v5(module, "channel", number)` (ADR-0004 amendment 2).
 /// Stored, because a channel carries authored data; two branches that add the same module mint the same
 /// channel IDs.

@@ -266,7 +266,9 @@ fn own_cps(
         })
         .unwrap_or_default();
     let def: Vec<u16> = def_cps.iter().map(|(i, _, _)| *i).collect();
-    let parts: Vec<(Id<Part>, Option<u16>, std::sync::Arc<LibCopy<Part>>)> = device
+    // Each part use: its copy's ID, its added-part number and the copy.
+    type Use = (Id<Part>, Option<u16>, std::sync::Arc<LibCopy<Part>>);
+    let parts: Vec<Use> = device
         .parts
         .iter()
         .filter_map(|u| {

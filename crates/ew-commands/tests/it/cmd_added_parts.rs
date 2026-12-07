@@ -11,7 +11,9 @@
 use crate::common;
 
 use common::*;
-use ew_commands::commands::{AssignModeParam, AssignPart, JoinDevice, KindName, OnRail, PlaceSymbol, PlaceTarget};
+use ew_commands::commands::{
+    AssignModeParam, AssignPart, JoinDevice, KindName, OnRail, PlaceSymbol, PlaceTarget,
+};
 use ew_commands::{CmdError, Engine, Origin};
 use ew_ids::{Id, Uuid};
 use ew_model::Model;
@@ -104,7 +106,8 @@ fn own_part(id: Id<Part>, number: &str, pins: &[&str], entries: Vec<TemplateFn>)
     p.item.cp_pattern = KeyedList::from_vec(
         (pins.iter().enumerate())
             .map(|(i, d)| {
-                serde_json::from_value::<CpData>(serde_json::json!({"idx": i, "designation": d})).expect("a CP")
+                serde_json::from_value::<CpData>(serde_json::json!({"idx": i, "designation": d}))
+                    .expect("a CP")
             })
             .collect(),
     )
@@ -125,19 +128,28 @@ fn the_library() -> Vec<LibDocument> {
         PART_K,
         "MY-K",
         &["A1", "A2", "13", "14"],
-        vec![entry(ITEM_COIL, true, vec![0, 1]), entry(ITEM_NO, false, vec![2, 3])],
+        vec![
+            entry(ITEM_COIL, true, vec![0, 1]),
+            entry(ITEM_NO, false, vec![2, 3]),
+        ],
     ));
     lib.push(own_part(
         PART_AUX,
         "MY-AUX",
         &["53", "54", "61", "62"],
-        vec![entry(ITEM_NO, true, vec![0, 1]), entry(ITEM_NC, false, vec![2, 3])],
+        vec![
+            entry(ITEM_NO, true, vec![0, 1]),
+            entry(ITEM_NC, false, vec![2, 3]),
+        ],
     ));
     lib.push(own_part(
         PART_AUX20,
         "MY-AUX-20",
         &["53", "54", "63", "64"],
-        vec![entry(ITEM_NO, true, vec![0, 1]), entry(ITEM_NO, false, vec![2, 3])],
+        vec![
+            entry(ITEM_NO, true, vec![0, 1]),
+            entry(ITEM_NO, false, vec![2, 3]),
+        ],
     ));
     lib.push(own_part(
         PART_SW,
@@ -251,8 +263,14 @@ fn pins(e: &Engine, f: Id<Function>) -> Vec<String> {
         .collect()
 }
 
-/// The functions of `d`, each as what it is without its ID: (FnDef, role, added part, template entry, pins).
-fn functions_of(e: &Engine, d: Id<Device>) -> Vec<(Id<FnDef>, FnRole, Option<u16>, Option<u16>, Vec<String>)> {
+/// A function as what it is without its ID: (FnDef, role, added part, template entry, pins).
+type Seen = (Id<FnDef>, FnRole, Option<u16>, Option<u16>, Vec<String>);
+
+/// The functions of `d`, each as what it is without its ID ([`Seen`]).
+fn functions_of(
+    e: &Engine,
+    d: Id<Device>,
+) -> Vec<Seen> {
     let mut out: Vec<_> = rows::<Function>(e)
         .into_iter()
         .filter(|f| f.device == Some(d))
@@ -319,14 +337,27 @@ fn a_contact_without_a_part_joins_any_device_but_a_terminal_a_strip_or_a_cable()
         let mut e = engine(Model::from_records(project, records, the_library()).expect("valid model"));
         e.execute(&join(r, target)).expect("rep.join_device");
         let moved = get::<Function>(&e, g).expect("the function");
-        assert_eq!((moved.device, moved.role, moved.added), (Some(target), FnRole::Aux, None), "{k}");
+        assert_eq!(
+            (moved.device, moved.role, moved.added),
+            (Some(target), FnRole::Aux, None),
+            "{k}"
+        );
         checked(&e);
     }
     let mut e = engine(the_model());
     let rev = e.model().rev();
-    refused_with(e.execute(&join(REP_S3, DEV_T1)), "is a terminal: it takes no further function");
-    refused_with(e.execute(&join(REP_S3, DEV_X1031)), "is a terminal strip: it takes no further function");
-    refused_with(e.execute(&join(REP_S3, DEV_3W1)), "is a cable: it takes no further function");
+    refused_with(
+        e.execute(&join(REP_S3, DEV_T1)),
+        "is a terminal: it takes no further function",
+    );
+    refused_with(
+        e.execute(&join(REP_S3, DEV_X1031)),
+        "is a terminal strip: it takes no further function",
+    );
+    refused_with(
+        e.execute(&join(REP_S3, DEV_3W1)),
+        "is a cable: it takes no further function",
+    );
     assert_eq!(e.model().rev(), rev, "nothing written");
 }
 
@@ -346,15 +377,25 @@ fn a_block_joins_whole_and_the_contactor_stays_what_it_was() {
     assert_eq!(k1.tag, k1_before.tag, "the tag stays");
     assert_eq!(k1.own_part().map(|u| u.part.copy), Some(PART_K));
     let coil = get::<Function>(&e, FN_K1_COIL).expect("the coil");
-    assert_eq!((coil.role, coil.added), (FnRole::Main, None), "the main function stays");
+    assert_eq!(
+        (coil.role, coil.added),
+        (FnRole::Main, None),
+        "the main function stays"
+    );
     for f in [FN_S2_NO, FN_S2_NC] {
         let g = get::<Function>(&e, f).expect("a moved function");
         assert_eq!((g.device, g.role, g.added), (Some(DEV_K1), FnRole::Aux, Some(1)));
         assert!(g.cp_overrides.is_empty(), "nothing renamed");
     }
     assert_eq!(pins(&e, FN_S2_NO), ["53", "54"]);
-    assert!(get::<Function>(&e, FN_K1_NO).is_some(), "-K1's own slot is not filled");
-    assert!(get::<ew_schema::Connection>(&e, CON_S2).is_some(), "the wire stays");
+    assert!(
+        get::<Function>(&e, FN_K1_NO).is_some(),
+        "-K1's own slot is not filled"
+    );
+    assert!(
+        get::<ew_schema::Connection>(&e, CON_S2).is_some(),
+        "the wire stays"
+    );
     assert!(get::<Device>(&e, DEV_S2).is_none(), "the block's device goes");
     e.undo(&Origin::Gui).expect("undo");
     checked(&e);
@@ -368,7 +409,11 @@ fn a_spare_contact_joins_alone_and_is_refused_while_its_coil_is_drawn() {
     let mut e = engine(the_model());
     let r = e.execute(&join(REP_K3_NO, DEV_Q1)).expect("rep.join_device");
     checked(&e);
-    assert_eq!(uses_of(&e, DEV_Q1), vec![(PART_SW, None)], "no part use reaches -Q1");
+    assert_eq!(
+        uses_of(&e, DEV_Q1),
+        vec![(PART_SW, None)],
+        "no part use reaches -Q1"
+    );
     assert!(notices(&r).contains("part"), "{}", notices(&r));
     let f = get::<Function>(&e, FN_K3_NO).expect("the contact");
     assert_eq!((f.device, f.added, f.template_entry), (Some(DEV_Q1), None, None));
@@ -420,7 +465,11 @@ fn add_part_makes_the_functions_with_distinct_numbers() {
     for n in [1, 2] {
         let mut made = added(n);
         made.sort_by_key(|(_, t)| *t);
-        assert_eq!(made, [(FnRole::Aux, Some(0)), (FnRole::Aux, Some(1))], "block {n}");
+        assert_eq!(
+            made,
+            [(FnRole::Aux, Some(0)), (FnRole::Aux, Some(1))],
+            "block {n}"
+        );
     }
     // A device without a part: its main function stays, the block's functions are made.
     let (project, mut records, _) = mini_project_parts();
@@ -433,7 +482,11 @@ fn add_part_makes_the_functions_with_distinct_numbers() {
     e.execute(&add(bare, PART_AUX)).expect("part.assign append");
     checked(&e);
     assert_eq!(uses_of(&e, bare), vec![(PART_AUX, Some(1))]);
-    assert_eq!(functions_of(&e, bare).len(), 3, "the coil and the block's two contacts");
+    assert_eq!(
+        functions_of(&e, bare).len(),
+        3,
+        "the coil and the block's two contacts"
+    );
     // A device made without a symbol has no main function: the part is its own, as always.
     let empty: Id<Device> = id(0x1d01);
     let (project, mut records, _) = mini_project_parts();
@@ -447,7 +500,9 @@ fn add_part_makes_the_functions_with_distinct_numbers() {
 #[test]
 fn add_part_and_the_join_reach_the_same_device() {
     let mut by_add = engine(the_model());
-    by_add.execute(&add(DEV_K1, PART_AUX)).expect("part.assign append");
+    by_add
+        .execute(&add(DEV_K1, PART_AUX))
+        .expect("part.assign append");
     let mut by_join = engine(the_model());
     by_join.execute(&join(REP_S2, DEV_K1)).expect("rep.join_device");
     assert_eq!(uses_of(&by_add, DEV_K1), uses_of(&by_join, DEV_K1));
@@ -510,8 +565,17 @@ fn a_replacement_follows_its_own_group_only() {
     checked(&e);
     assert_eq!(uses_of(&e, DEV_K1), vec![(PART_K, None), (PART_AUX20, Some(1))]);
     let coil = get::<Function>(&e, FN_K1_COIL).expect("the coil");
-    assert_eq!((coil.def, coil.role), (def(ITEM_COIL), FnRole::Main), "the main function stays");
-    assert_eq!(get::<Function>(&e, FN_S2_NC).map(|f| f.def), Some(def(ITEM_NC)), "{}", notices(&r));
+    assert_eq!(
+        (coil.def, coil.role),
+        (def(ITEM_COIL), FnRole::Main),
+        "the main function stays"
+    );
+    assert_eq!(
+        get::<Function>(&e, FN_S2_NC).map(|f| f.def),
+        Some(def(ITEM_NC)),
+        "{}",
+        notices(&r)
+    );
     assert!(get::<ew_schema::Connection>(&e, CON_S2).is_some());
     // Without the wire the NC follows the second NO entry.
     e.undo(&Origin::Gui).expect("undo");
@@ -522,12 +586,16 @@ fn a_replacement_follows_its_own_group_only() {
     e.execute(&replace(DEV_K1, PART_AUX, PART_AUX20))
         .expect("part.assign replace");
     let nc = get::<Function>(&e, FN_S2_NC).expect("the contact");
-    assert_eq!((nc.def, nc.template_entry, nc.added), (def(ITEM_NO), Some(1), Some(1)));
+    assert_eq!(
+        (nc.def, nc.template_entry, nc.added),
+        (def(ITEM_NO), Some(1), Some(1))
+    );
     assert_eq!(pins(&e, FN_S2_NC), ["63", "64"]);
     // Replace of the own part leaves the block's functions as they were.
     let mut e = engine(the_model());
     e.execute(&join(REP_S2, DEV_K1)).expect("rep.join_device");
-    e.execute(&replace(DEV_K1, PART_K, PART_SW)).expect("the own part replaced");
+    e.execute(&replace(DEV_K1, PART_K, PART_SW))
+        .expect("the own part replaced");
     assert_eq!(
         (get::<Function>(&e, FN_S2_NO), get::<Function>(&e, FN_S2_NC)),
         added_before,
@@ -596,7 +664,9 @@ fn removing_an_added_part_takes_its_free_functions_and_refuses_a_drawn_one() {
     .expect("the block removed");
     checked(&e);
     assert!(
-        rows::<Function>(&e).iter().all(|f| f.device != Some(DEV_K1) || f.added.is_none()),
+        rows::<Function>(&e)
+            .iter()
+            .all(|f| f.device != Some(DEV_K1) || f.added.is_none()),
         "the block's functions went"
     );
     let mut e = engine(the_model());
@@ -644,7 +714,10 @@ fn placing_a_parts_entry_onto_a_device_adds_the_part() {
     assert_eq!(uses_of(&e, DEV_K1), vec![(PART_K, None), (PART_AUX, Some(1))]);
     let rep = get::<Representation>(&e, primary(&r)).expect("the representation");
     let f = get::<Function>(&e, rep.functions[0]).expect("the placed function");
-    assert_eq!((f.device, f.added, f.template_entry), (Some(DEV_K1), Some(1), Some(1)));
+    assert_eq!(
+        (f.device, f.added, f.template_entry),
+        (Some(DEV_K1), Some(1), Some(1))
+    );
     e.undo(&Origin::Gui).expect("undo");
     assert_eq!(lines(e.model()), before, "one undo step");
 }

@@ -253,6 +253,7 @@ guide-text-interface = Draw a page from the text interface
 guide-headless-workflow = Use the command line on the sample project
 guide-define-supply-potential = Define a supply potential
 guide-choose-parts = Choose parts
+guide-add-auxiliary-block = Add an auxiliary block to a device
 guide-panel-layout = Draw a panel layout
 guide-cabinet-surfaces = Place devices in the door, and make holes and cable glands
 guide-route-wires = Route the cabinet's wires and give them their lengths

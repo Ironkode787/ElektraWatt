@@ -59,8 +59,8 @@ pub(crate) fn free_number(device: &Device) -> u16 {
 }
 
 /// Makes every template entry of `part` an unplaced auxiliary function of `device` carrying the added-part number `n`
-/// and its entry's index (a black box where the entry's FnDef is one, as a part-first placement makes them); the
-/// functions in entry order. A part without a function template makes none (a handle). Refused, naming the part: an
+/// and its entry's index, its ID `v5(device, "added", n, index)` (a black box where the entry's FnDef is one, as a
+/// part-first placement makes them); the functions in entry order. A part without a function template makes none (a handle). Refused, naming the part: an
 /// entry whose FnDef the project does not hold.
 pub(crate) fn make_functions(
     tx: &mut TxBuilder<'_>,
@@ -89,7 +89,7 @@ pub(crate) fn make_functions(
     }
     let mut made = Vec::new();
     for (i, (def, kind)) in defs.into_iter().enumerate() {
-        let id: Id<Function> = tx.mint();
+        let id: Id<Function> = ew_ids::v5::added_function_id(device, n, u32::try_from(i).unwrap_or(u32::MAX));
         tx.insert(Function {
             id,
             v: 1,

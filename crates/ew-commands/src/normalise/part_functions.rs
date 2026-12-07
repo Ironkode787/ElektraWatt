@@ -246,7 +246,9 @@ fn followed(
     func: &Function,
     instead: Option<(Id<Part>, &Part)>,
 ) -> Option<(Id<Part>, usize)> {
-    let held: Vec<(Id<Part>, Option<u16>, Arc<LibCopy<Part>>)> = parts
+    // Each part use: its copy's ID, its added-part number and the copy.
+    type Use = (Id<Part>, Option<u16>, Arc<LibCopy<Part>>);
+    let held: Vec<Use> = parts
         .iter()
         .filter_map(|u| {
             tx.get::<LibCopy<Part>>(u.part.copy)

@@ -247,6 +247,7 @@ guide-text-interface = Een pagina tekenen vanuit de tekstinterface
 guide-headless-workflow = De opdrachtregel gebruiken op het voorbeeldproject
 guide-define-supply-potential = Een voedingspotentiaal vastleggen
 guide-choose-parts = Artikelen kiezen
+guide-add-auxiliary-block = Een hulpcontactblok aan een apparaat toevoegen
 guide-panel-layout = Een paneellayout tekenen
 guide-cabinet-surfaces = Apparaten in de deur plaatsen, en gaten en kabelwartels maken
 guide-route-wires = De draden van de kast routeren en hun lengte geven

@@ -98,7 +98,11 @@ fn a_function_with_the_retired_part_use_member_opens_keeps_it_and_derives_as_wit
         .expect("a function");
     let read: ew_schema::Function = serde_json::from_value(line.clone()).expect("the line reads");
     assert_eq!(read.extra.get("part_use"), Some(&serde_json::json!(1)));
-    assert_eq!(serde_json::to_value(&read).expect("written back"), line, "kept verbatim");
+    assert_eq!(
+        serde_json::to_value(&read).expect("written back"),
+        line,
+        "kept verbatim"
+    );
     let s = common::session_of(project, marked, lib);
     assert_eq!(pins_of(&s), pins_of(&plain));
 }

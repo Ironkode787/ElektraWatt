@@ -30,8 +30,16 @@ fn own_part(s: &mut ShellModel, number: &str, pieces: &[(&str, &str)]) {
     }
     for (i, (what, pins)) in pieces.iter().enumerate() {
         done(s, "parts.row", json!({"table": "pieces"}));
-        done(s, "parts.field", json!({"field": format!("pieces[{i}].what"), "value": what}));
-        done(s, "parts.field", json!({"field": format!("pieces[{i}].pins"), "value": pins}));
+        done(
+            s,
+            "parts.field",
+            json!({"field": format!("pieces[{i}].what"), "value": what}),
+        );
+        done(
+            s,
+            "parts.field",
+            json!({"field": format!("pieces[{i}].pins"), "value": pins}),
+        );
     }
     done(s, "parts.save", json!({}));
     done(s, "parts.back", json!({}));
@@ -119,16 +127,32 @@ fn a_block_of_ones_own_joined_to_the_main_switch_is_said_before_and_after() {
         ch.note.as_deref(),
         Some(format!("{own} and its part AUX-N become part of the device you choose.").as_str())
     );
-    let row = ch.rows.iter().position(|r| r.name == SWITCH).expect("the switch is listed");
+    let row = ch
+        .rows
+        .iter()
+        .position(|r| r.name == SWITCH)
+        .expect("the switch is listed");
     done(&mut s, "chooser.choose", json!({"row": row}));
     let after = rep_at(&s, (60, 30)).expect("the contact stays where it was");
-    assert_eq!(labels(&s, &after), [format!("{SWITCH}:1.1"), format!("{SWITCH}:1.2")]);
+    assert_eq!(
+        labels(&s, &after),
+        [format!("{SWITCH}:1.1"), format!("{SWITCH}:1.2")]
+    );
     let toast = state(&s)["toast"]["text"].as_str().unwrap_or_default().to_owned();
-    assert!(toast.contains(&format!("AUX-N is now a part of {SWITCH}")), "{toast}");
+    assert!(
+        toast.contains(&format!("AUX-N is now a part of {SWITCH}")),
+        "{toast}"
+    );
     assert!(toast.contains("are named 1.1 and 1.2"), "{toast}");
     let uses = uses_of(&mut s, &after);
-    assert!(holds(&uses, "EW-GEN-SW-3", true), "the switch keeps its own part: {uses:?}");
-    assert!(holds(&uses, "AUX-N", false), "the block is an added part: {uses:?}");
+    assert!(
+        holds(&uses, "EW-GEN-SW-3", true),
+        "the switch keeps its own part: {uses:?}"
+    );
+    assert!(
+        holds(&uses, "AUX-N", false),
+        "the block is an added part: {uses:?}"
+    );
     s.shutdown();
 }
 
@@ -140,8 +164,16 @@ fn a_block_of_ones_own_joined_to_the_main_switch_is_said_before_and_after() {
 fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() {
     let tmp = Tmp::new("added-add");
     let mut s = shell(&tmp);
-    own_part(&mut s, "MY-K", &[("ew.fn.coil", "A1, A2"), ("ew.fn.contact-no", "13, 14")]);
-    own_part(&mut s, "MY-AUX", &[("ew.fn.contact-no", "53, 54"), ("ew.fn.contact-nc", "61, 62")]);
+    own_part(
+        &mut s,
+        "MY-K",
+        &[("ew.fn.coil", "A1, A2"), ("ew.fn.contact-no", "13, 14")],
+    );
+    own_part(
+        &mut s,
+        "MY-AUX",
+        &[("ew.fn.contact-no", "53, 54"), ("ew.fn.contact-nc", "61, 62")],
+    );
     let coil = place_part(&mut s, "MY-K", (60, 30));
     let tag = tag_of(&s, &coil);
     done(&mut s, "select.set", json!({"ids": [coil.id.to_string()]}));
@@ -163,7 +195,10 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
     done(&mut s, "part.search", json!({"text": "MY-AUX", "fits": false}));
     let idx = offer(&s, "MY-AUX");
     let adds = s.part_replace_words(idx).expect("what adding does").stands.1;
-    assert!(adds.starts_with(&format!("{tag} keeps MY-K. MY-AUX is added;")), "{adds}");
+    assert!(
+        adds.starts_with(&format!("{tag} keeps MY-K. MY-AUX is added;")),
+        "{adds}"
+    );
     done(&mut s, "part.pick", json!({"index": idx + 1}));
     assert!(s.describe().contains("place_contact"), "{}", s.describe());
     done(&mut s, "notifications.run", json!({"action": "place_contact"}));
@@ -172,11 +207,15 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
     let placed = rep_at(&s, (66, 30)).expect("the placed contact");
     let pins = labels(&s, &placed);
     assert!(
-        pins == [format!("{tag}:53"), format!("{tag}:54")] || pins == [format!("{tag}:61"), format!("{tag}:62")],
+        pins == [format!("{tag}:53"), format!("{tag}:54")]
+            || pins == [format!("{tag}:61"), format!("{tag}:62")],
         "a contact of the block, not 13-14: {pins:?}"
     );
     let uses = uses_of(&mut s, &coil);
-    assert!(holds(&uses, "MY-K", true) && holds(&uses, "MY-AUX", false), "{uses:?}");
+    assert!(
+        holds(&uses, "MY-K", true) && holds(&uses, "MY-AUX", false),
+        "{uses:?}"
+    );
     assert_eq!(uses.len(), 2, "{uses:?}");
     s.shutdown();
 }
@@ -199,8 +238,16 @@ fn offer(s: &ShellModel, number: &str) -> usize {
 fn remove_part_takes_a_block_off_and_refuses_while_its_contact_is_drawn() {
     let tmp = Tmp::new("added-remove");
     let mut s = shell(&tmp);
-    own_part(&mut s, "MY-K", &[("ew.fn.coil", "A1, A2"), ("ew.fn.contact-no", "13, 14")]);
-    own_part(&mut s, "MY-AUX", &[("ew.fn.contact-no", "53, 54"), ("ew.fn.contact-nc", "61, 62")]);
+    own_part(
+        &mut s,
+        "MY-K",
+        &[("ew.fn.coil", "A1, A2"), ("ew.fn.contact-no", "13, 14")],
+    );
+    own_part(
+        &mut s,
+        "MY-AUX",
+        &[("ew.fn.contact-no", "53, 54"), ("ew.fn.contact-nc", "61, 62")],
+    );
     let coil = place_part(&mut s, "MY-K", (60, 30));
     done(&mut s, "select.set", json!({"ids": [coil.id.to_string()]}));
     done(&mut s, "part.choose", json!({"add": true}));
@@ -215,7 +262,8 @@ fn remove_part_takes_a_block_off_and_refuses_while_its_contact_is_drawn() {
         done(s, "select.set", json!({"ids": [coil.id.to_string()]}));
         let key = {
             let sheet = s.properties().sheet().expect("a sheet");
-            let (_, row) = ew_viewmodel::properties::find_row(sheet, "device/parts[1].part").expect("the block's row");
+            let (_, row) =
+                ew_viewmodel::properties::find_row(sheet, "device/parts[1].part").expect("the block's row");
             row.key.clone()
         };
         let items = s.row_menu(&key);
@@ -252,17 +300,31 @@ fn a_pieces_pin_named_in_its_drawing_names_the_parts_pin() {
     for (field, value) in [("manufacturer", "Example"), ("part_number", "MY-AUX")] {
         done(&mut s, "parts.field", json!({"field": field, "value": value}));
     }
-    for (i, what, pins) in [(0, "ew.fn.contact-no", "53, 54"), (1, "ew.fn.contact-nc", "61, 62")] {
+    for (i, what, pins) in [
+        (0, "ew.fn.contact-no", "53, 54"),
+        (1, "ew.fn.contact-nc", "61, 62"),
+    ] {
         done(&mut s, "parts.row", json!({"table": "pieces"}));
-        done(&mut s, "parts.field", json!({"field": format!("pieces[{i}].what"), "value": what}));
-        done(&mut s, "parts.field", json!({"field": format!("pieces[{i}].pins"), "value": pins}));
+        done(
+            &mut s,
+            "parts.field",
+            json!({"field": format!("pieces[{i}].what"), "value": what}),
+        );
+        done(
+            &mut s,
+            "parts.field",
+            json!({"field": format!("pieces[{i}].pins"), "value": pins}),
+        );
     }
     done(&mut s, "parts.draw", json!({"piece": 1, "from": "new"}));
     let function = s.symbol_editor().expect("the drawing").draft.function.clone();
     done(&mut s, "symbol.select", json!({"items": ["cp:0"]}));
     done(&mut s, "symbol.prop", json!({"key": "name", "value": "71"}));
     let editor = s.symbol_editor().expect("the drawing");
-    assert_eq!(editor.draft.function, function, "the function stays the starter's");
+    assert_eq!(
+        editor.draft.function, function,
+        "the function stays the starter's"
+    );
     assert!(editor.draft.function_ref.is_some());
     let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
     assert_eq!(open.sheet.pieces[1].pins, ["71", "62"]);

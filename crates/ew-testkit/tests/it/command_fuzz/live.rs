@@ -636,7 +636,10 @@ fn join_infos(q: &Q) -> (Vec<JoinInfo>, Vec<Value>) {
             continue;
         }
         let fns: Vec<_> = idx.functions_of_device(source).collect();
-        let all: Vec<&ew_schema::Function> = fns.iter().filter_map(|g| q.functions().get(*g).map(AsRef::as_ref)).collect();
+        let all: Vec<&ew_schema::Function> = fns
+            .iter()
+            .filter_map(|g| q.functions().get(*g).map(AsRef::as_ref))
+            .collect();
         let way = JoinWay::of(sd, func, all, fndef);
         let linked = q
             .table::<ew_schema::DeviceLink>()
@@ -665,7 +668,8 @@ fn join_infos(q: &Q) -> (Vec<JoinInfo>, Vec<Value>) {
         if !sd.parts.is_empty() || idx.reps_of_function(*f).count() != 1 {
             continue;
         }
-        let takes_any = fndef(func.def).is_some_and(|d| matches!(JoinClass::of(&d), JoinClass::Contact | JoinClass::Own));
+        let takes_any =
+            fndef(func.def).is_some_and(|d| matches!(JoinClass::of(&d), JoinClass::Contact | JoinClass::Own));
         let mut targets = Vec::new();
         let mut refused = Vec::new();
         for (did, d) in q.devices().iter() {
