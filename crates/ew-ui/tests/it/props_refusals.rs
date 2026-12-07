@@ -4,7 +4,8 @@
 //! Properties refusals (kittest, no rendering), on a writable copy of the sample: a Properties refusal shows
 //! under its row only, never again as a banner, and the next refusal names its own point (F1); a banner the window
 //! raised for a failure gives way to the next failure, a banner of the shell's own does not; a new row error scrolls
-//! into view at 1920 × 1080 (F2); Escape in an editor holding an error cancels the edit (i3).
+//! into view at 1920 × 1080 (F2), and so does a focused pin row with the line under it; Escape in an editor holding an
+//! error cancels the edit (i3).
 
 use crate::support;
 
@@ -381,5 +382,66 @@ fn a_placed_toasts_undo_is_reached_with_a_tool_armed() {
     settle(&mut h);
     assert!(h.state().shell().can_redo(), "Undo ran");
     assert_eq!(reps(&h), before, "Undo took the placing back");
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// A pin row that takes the focus scrolls into view with the line under it: at 1920 × 1080, the coil of the contactor
+/// -102Q1 selected, its pin A1 is named 1, a name one of its contacts prints too, and its row in the coil's section at
+/// the pane's foot takes the focus; the line that says where the name is printed twice is drawn inside the pane's
+/// visible rectangle.
+#[test]
+fn a_focused_pin_row_scrolls_into_view_with_its_clash_line() {
+    let tmp = Tmp::new();
+    let dir = tmp.sample("s.ew");
+    let mut h = harness(&tmp, Scripted::default(), Some(dir));
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    settle(&mut h);
+    wait_for_page(&mut h);
+    dispatch(&mut h, "page.goto", json!({"folio": "102"}));
+    dispatch(&mut h, "props.show", json!({"on": true}));
+    // The coil's symbol (the sample's -102Q1 coil on 102).
+    dispatch(&mut h, "select.set", json!({"ids": ["019b76da-a895-7000-8000-000000000095"]}));
+    settle(&mut h);
+    // The row of a pin, by what it prints (its rows stand in the order of their names).
+    let row_of = |h: &Harness<'_, App>, name: &str| -> String {
+        let shell = h.state().shell();
+        let sheet = shell.properties().sheet().expect("a sheet");
+        (0..40)
+            .map(|n| format!("function/derived.cp[{n}]"))
+            .find(|key| {
+                ew_viewmodel::properties::find_row(sheet, key).is_some_and(|(_, r)| {
+                    matches!(&r.value, ew_viewmodel::ew_api::output::RowValue::One { json, .. }
+                        if json["designation"] == name && json["overridden"] == (name == "1"))
+                })
+            })
+            .unwrap_or_else(|| panic!("the pin {name}"))
+    };
+    let a1 = row_of(&h, "A1");
+    assert_eq!(
+        h.state_mut()
+            .shell_mut()
+            .dispatch("props.set", &json!({"row": a1, "value": "1"})),
+        ew_viewmodel::shell::Outcome::Done
+    );
+    settle(&mut h);
+    let pin = row_of(&h, "1");
+    dispatch(&mut h, "props.row", json!({"to": pin}));
+    settle(&mut h);
+    settle(&mut h);
+    let note = {
+        let shell = h.state().shell();
+        let sheet = shell.properties().sheet().expect("a sheet");
+        let (_, row) = ew_viewmodel::properties::find_row(sheet, &pin).expect("the pin row");
+        strings::render(row.note.as_ref().expect("the line that says where the name is printed twice"))
+    };
+    let texts = painted_texts(&h);
+    let (_, text, pane) = texts
+        .iter()
+        .find(|(t, _, _)| *t == note)
+        .unwrap_or_else(|| panic!("the line {note:?} is painted"));
+    assert!(
+        pane.contains_rect(*text),
+        "the line {text:?} lies inside the pane's visible rectangle {pane:?}"
+    );
     h.state_mut().shell_mut().shutdown();
 }

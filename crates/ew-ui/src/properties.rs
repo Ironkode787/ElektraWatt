@@ -728,9 +728,10 @@ impl PropertiesPane {
         let (rect, _) = ui.allocate_exact_size(Vec2::new(width, row_height), Sense::hover());
         let group_id = Self::row_node(ui, row, menu, rect, &label, description, events);
         let selected = focused == Some(row.key.as_str());
-        // The cursor row moved to (an arrow, Home, End) scrolls into view.
-        if selected && self.cursor_shown.as_deref() != Some(row.key.as_str()) {
-            ui.scroll_to_rect(rect, None);
+        // The cursor row moved to (an arrow, Home, End, a row that takes the focus) scrolls into view, with the line
+        // under it (a pin's name printed twice says where), once that line is laid out.
+        let bring_into_view = selected && self.cursor_shown.as_deref() != Some(row.key.as_str());
+        if bring_into_view {
             self.cursor_shown = Some(row.key.clone());
         }
         if selected {
@@ -792,8 +793,9 @@ impl PropertiesPane {
         }
         // Below the row: the line that says how its value is made (doc 12-3d §9), under the value cell in the secondary
         // colour, wrapped.
+        let mut in_view = rect;
         if let Some(note) = row.note.as_ref().filter(|_| !header) {
-            ui.horizontal_top(|ui| {
+            let line = ui.horizontal_top(|ui| {
                 ui.add_space(value_left - rect.left() + t.space_icon);
                 ui.add(
                     egui::Label::new(crate::components::styled(
@@ -804,6 +806,10 @@ impl PropertiesPane {
                     .wrap(),
                 );
             });
+            in_view = in_view.union(line.response.rect);
+        }
+        if bring_into_view {
+            ui.scroll_to_rect(in_view, None);
         }
         // Below the row: its error (doc 16a §6.1: the icon and the message in `color.error`, `type.small`), its choices, the
         // notes of the last commit, the popups.
