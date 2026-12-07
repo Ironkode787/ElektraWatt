@@ -1521,6 +1521,63 @@ fn enter_ends_each_edit_and_the_next_row_takes_what_is_typed() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// At the main resolution the project's whole face stands in the pane with no scrolling: every row it lays out, every
+/// topic line and Show advanced lie inside the pane.
+#[test]
+fn the_project_face_fits_the_pane_at_the_main_resolution() {
+    use ew_viewmodel::properties::Block;
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    dispatch(&mut h, "props.project", json!({}));
+    settle(&mut h);
+    settle(&mut h);
+    let pane = h
+        .get_all_by_role(egui::Role::Group)
+        .find(|n| n.accesskit_node().label().as_deref() == Some("Properties"))
+        .expect("the Properties pane")
+        .rect();
+    let mut names: Vec<(egui::Role, String)> = Vec::new();
+    for block in h.state().shell().properties_layout() {
+        match block {
+            Block::Rows { rows, .. } => names.extend(rows.iter().map(|v| {
+                (
+                    egui::Role::Group,
+                    ew_viewmodel::properties::row_label(v.section, v.row),
+                )
+            })),
+            Block::Topic(t) => names.push((egui::Role::Button, t.title.clone())),
+            _ => {}
+        }
+    }
+    assert!(!names.is_empty());
+    // The pane's own node of that name (the command bar has a Supply too).
+    let in_column = |r: egui::Rect| r.left() >= pane.left() - 1.0 && r.right() <= pane.right() + 1.0;
+    for (role, name) in &names {
+        let at = h
+            .get_all_by_role(*role)
+            .filter(|n| n.accesskit_node().label().as_deref() == Some(name.as_str()))
+            .map(|n| n.rect())
+            .find(|r| in_column(*r))
+            .unwrap_or_else(|| panic!("{name} drawn"));
+        assert!(
+            pane.expand(1.0).contains_rect(at),
+            "{name} {at:?} inside {pane:?}"
+        );
+    }
+    let advanced = h
+        .get_all_by_role(egui::Role::Button)
+        .find(|n| {
+            n.accesskit_node()
+                .label()
+                .is_some_and(|l| l.starts_with("Show advanced"))
+        })
+        .expect("Show advanced")
+        .rect();
+    assert!(pane.expand(1.0).contains_rect(advanced), "{advanced:?} inside {pane:?}");
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// At the main resolution a symbol's sheet needs no scrolling: its last Key row and every topic line lie inside the
 /// pane. A read-only value cell draws no hover border, where an editable one does.
 #[test]

@@ -291,23 +291,50 @@ fn a_part_of_ones_own_shows_its_new_technical_value() {
     s.shutdown();
 }
 
-/// The project: with untouched settings the notice, the people, Created, Show wire numbers and Frame of the lists are
-/// on show; the workshop stock is one row whose link opens it in Parts, and none of its parts is a row.
+/// The project: its notice is a Key row; its people and Created stand under People and dates, closed with the author
+/// and the date in its line; Drawing holds the design's four rows, Show wire numbers first, its line naming the frame
+/// of the lists, and the formatting and the frames wait under More; the workshop stock is one row whose link opens it
+/// in Parts, and none of its parts is a row.
 #[test]
 fn the_project_shows_its_people_and_its_stock_as_one_link_row() {
     let tmp = Tmp::new("plan-project");
     let mut s = tmp.sample_shell("101");
     done(&mut s, "props.project", json!({}));
-    let shown: Vec<String> = s.properties_rows().iter().map(|v| v.row.key.clone()).collect();
-    for key in [
-        // A row key with a bracketed name, not a list index.
-        "project/[ew.company].notice",
-        "project/people.author",
-        "project/master.created",
-        "project/settings.drawing.wire_numbers",
-        "project/lists.form",
-    ] {
-        assert!(shown.iter().any(|k| k == key), "{key} on show: {shown:?}");
+    // A row key with a bracketed name, not a list index.
+    assert!(topic_keys(&s, None).iter().any(|k| k == "project/[ew.company].notice"));
+    let people = topic_line(&s, "people").expect("People and dates");
+    assert!(!people.open);
+    assert!(people.summary.starts_with("Sample Designer"), "{}", people.summary);
+    let drawing = topic_line(&s, "drawing").expect("Drawing");
+    assert!(drawing.summary.contains("Frame QET A4"), "{}", drawing.summary);
+    for topic in ["people", "drawing"] {
+        done(&mut s, "props.category", json!({"category": topic, "expanded": true}));
+    }
+    let people = topic_keys(&s, Some("project/people"));
+    for key in ["project/people.author", "project/master.created"] {
+        assert!(people.iter().any(|k| k == key), "{key} under People and dates: {people:?}");
+    }
+    // The design's four rows (the languages with their members), Show wire numbers first.
+    let drawing: Vec<String> = topic_keys(&s, Some("project/drawing"))
+        .into_iter()
+        .filter(|k| !k.starts_with("project/languages."))
+        .collect();
+    assert_eq!(
+        drawing,
+        [
+            "project/settings.drawing.wire_numbers",
+            "project/lists.form",
+            "project/languages",
+            "project/settings.text_styles",
+        ]
+    );
+    let sheet = s.properties().sheet().expect("a sheet");
+    for key in ["project/settings.formatting", "project/settings.frames"] {
+        assert_eq!(
+            ew_viewmodel::properties::place_of(sheet, key),
+            Some(ew_viewmodel::properties::Place::Topic("project/more".to_owned())),
+            "{key}"
+        );
     }
     let sheet = s.properties().sheet().expect("a sheet");
     let rows: Vec<&ew_viewmodel::properties::PropRow> = sheet.sections.iter().flat_map(|x| &x.rows).collect();
@@ -352,42 +379,41 @@ fn a_closed_topic_shows_its_values() {
     s.shutdown();
 }
 
-/// What a person toggled is remembered in the window's settings: a topic closed that is open by default and one
-/// opened that is closed by default stay so in a new window; a settings file of 0.4.0 with its closed groups opens
-/// every topic at its default.
+/// What a person toggled is remembered in the window's settings: a topic closed that is open by default (a terminal's
+/// Terminal) and one opened that is closed by default (its Structure) stay so in a new window; a settings file of 0.4.0
+/// with its closed groups opens every topic at its default.
 #[test]
 fn toggled_topics_survive_a_new_window_and_old_groups_change_nothing() {
     let tmp = Tmp::new("plan-memory");
-    let mut s = tmp.sample_in(Mode::Headless, true, "101");
-    done(&mut s, "props.project", json!({}));
-    assert!(topic_line(&s, "people").unwrap().open && !topic_line(&s, "standards").unwrap().open);
-    done(&mut s, "props.category", json!({"category": "people"}));
+    let terminal = |tmp: &Tmp| {
+        let mut s = tmp.sample_in(Mode::Headless, true, "102");
+        done(&mut s, "select.set", json!({"refs": ["tag:-X1021:1"]}));
+        s
+    };
+    let mut s = terminal(&tmp);
+    assert!(topic_line(&s, "terminal").unwrap().open && !topic_line(&s, "structure").unwrap().open);
+    done(&mut s, "props.category", json!({"category": "terminal"}));
     done(
         &mut s,
         "props.category",
-        json!({"category": "standards", "expanded": true}),
+        json!({"category": "structure", "expanded": true}),
     );
     s.shutdown();
     drop(s);
-    let mut s = tmp.sample_in(Mode::Headless, true, "101");
-    done(&mut s, "props.project", json!({}));
-    assert!(
-        !topic_line(&s, "people").unwrap().open,
-        "People and dates stays closed"
-    );
-    assert!(topic_line(&s, "standards").unwrap().open, "Standards stays open");
+    let mut s = terminal(&tmp);
+    assert!(!topic_line(&s, "terminal").unwrap().open, "Terminal stays closed");
+    assert!(topic_line(&s, "structure").unwrap().open, "Structure stays open");
     s.shutdown();
     drop(s);
     let file = tmp.0.join("config").join(ew_viewmodel::settings::FILE_NAME);
     std::fs::write(
         &file,
-        "version = 1\n[properties]\ncollapsed = [\"project/people\", \"project/main\"]\n",
+        "version = 1\n[properties]\ncollapsed = [\"device/terminal\", \"device/main\"]\n",
     )
     .unwrap();
-    let mut s = tmp.sample_in(Mode::Headless, true, "101");
-    done(&mut s, "props.project", json!({}));
+    let mut s = terminal(&tmp);
     assert!(s.properties_toggled().is_empty());
-    assert!(topic_line(&s, "people").unwrap().open && !topic_line(&s, "standards").unwrap().open);
+    assert!(topic_line(&s, "terminal").unwrap().open && !topic_line(&s, "structure").unwrap().open);
     s.shutdown();
 }
 

@@ -75,7 +75,14 @@ fn the_designer_is_a_plain_row_that_the_author_cell_prints() {
     );
     done(&mut s, "props.show", json!({"on": true}));
     done(&mut s, "props.project", json!({}));
-    // The people stand under People and dates, open; the raw list waits under More, closed.
+    // The people stand under People and dates (opened here), and the raw list waits under More, closed.
+    for topic in ["people", "drawing"] {
+        done(
+            &mut s,
+            "props.category",
+            json!({"category": topic, "expanded": true}),
+        );
+    }
     let labels = |s: &ShellModel, topic: Option<&str>| -> Vec<String> {
         let sheet = s.properties().sheet().expect("the project's sheet");
         crate::common::topic_keys(s, topic)

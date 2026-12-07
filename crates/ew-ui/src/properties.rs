@@ -375,24 +375,30 @@ impl PropertiesPane {
                             }
                         }
                     }
-                    // The foot: "Show advanced (n)" or "Hide advanced (n)".
+                    // The foot: "Show advanced (n)" or "Hide advanced (n)", one line under the last topic, inset as the
+                    // rows are.
                     let n = advanced_count(sheet, shell.properties_filter());
                     if n > 0 {
-                        ui.add_space(t.space_2);
                         let key = if advanced {
                             key!("props-hide-advanced")
                         } else {
                             key!("props-show-advanced")
                         };
                         let text = strings::format(key, &[&n.to_string()]);
-                        let link = ui.add(
-                            egui::Button::new(
-                                RichText::new(text)
-                                    .color(t.accent.color32())
-                                    .font(crate::theme::font(&t.type_small)),
-                            )
-                            .frame(false),
-                        );
+                        let link = ui
+                            .horizontal(|ui| {
+                                // A frameless button has no padding: its text starts where the rows' labels do.
+                                ui.add_space(t.space_4);
+                                ui.add(
+                                    egui::Button::new(
+                                        RichText::new(text)
+                                            .color(t.accent.color32())
+                                            .font(crate::theme::font(&t.type_small)),
+                                    )
+                                    .frame(false),
+                                )
+                            })
+                            .inner;
                         if link.clicked() {
                             events.push(Event::Action("props.show_advanced", json!({ "on": !advanced })));
                         }

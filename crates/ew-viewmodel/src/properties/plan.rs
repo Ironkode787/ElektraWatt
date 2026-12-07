@@ -457,14 +457,22 @@ pub static PROJECT: Face = Face {
         Fact::Row(&["project/master.drawing_id"]),
         Fact::Row(&["project/settings.revision_label"]),
     ],
-    actions: &[FaceAction {
-        label: key!("action-section-new"),
-        action: "section.new",
-        menu: true,
-    }],
+    actions: &[
+        FaceAction {
+            label: key!("action-section-new"),
+            action: "section.new",
+            menu: true,
+        },
+        FaceAction {
+            label: key!("action-field-new"),
+            action: "field.new",
+            menu: true,
+        },
+    ],
+    // Closed, each topic is one line with its values, so the whole face stands in the pane at 1920 × 1080.
     topics: &[
-        Topic::open("people", key!("props-topic-people")),
-        Topic::open("drawing", key!("props-topic-drawing")),
+        Topic::closed("people", key!("props-topic-people")),
+        Topic::closed("drawing", key!("props-topic-drawing")),
         Topic::closed("standards", key!("props-topic-standards")),
         Topic::closed("supply", key!("props-topic-supply")),
         Topic::closed("workshop", key!("props-topic-workshop")),
@@ -478,18 +486,18 @@ pub static PROJECT: Face = Face {
         Line::key(At::Only("project/master.object_id")),
         Line::key(At::Only("project/master.description")),
         Line::key(At::Only("project/[ew.company].notice")),
+        // The author first, the person a title block names most.
+        Line::summary("people", At::Only("project/people.author")),
         Line::topic("people", At::Row("project/people")),
-        Line::topic("people", At::Only("project/master.created")),
+        Line::summary("people", At::Only("project/master.created")),
         Line::topic("people", At::Only("project/master.edited")),
         Line::topic("people", At::Only("project/master.manufacturing_year")),
         Line::topic("people", At::Row("project/settings.revision_label")),
+        // The design's four rows; the formatting, the frames and the drawing settings' own group wait in More.
         Line::topic("drawing", At::Only("project/settings.drawing.wire_numbers")),
-        Line::topic("drawing", At::Only("project/lists.form")),
+        Line::summary("drawing", At::Only("project/lists.form")),
         Line::topic("drawing", At::Row("project/languages")),
         Line::topic("drawing", At::Only("project/settings.text_styles")),
-        Line::topic("drawing", At::Row("project/settings.formatting")),
-        Line::topic("drawing", At::Row("project/settings.frames")),
-        Line::topic("drawing", At::Row("project/settings.drawing")),
         Line::summary("standards", At::Row("project/settings.colour_profile")),
         Line::summary("standards", At::Row("project/settings.size_profile")),
         Line::summary("standards", At::Row("project/settings.numbering")),
@@ -509,6 +517,9 @@ pub static PROJECT: Face = Face {
         Line::summary("workshop", At::Only("project/settings.workshop.ferrules")),
         Line::summary("workshop", At::Only("project/settings.workshop.two_wires")),
         Line::topic("workshop", At::Row("project/settings.workshop")),
+        // New field of your own… is in "⋯" and the Project menu; its row waits in More, so the topic stands only while
+        // the project has fields of its own.
+        Line::more(At::Only(crate::shell::own_fields::OWN_NEW_ROW)),
         Line::topic("own_fields", At::Own),
     ],
 };
@@ -701,6 +712,9 @@ struct Placed<'s> {
     place: Place,
     /// The index of the line that placed it (rows no line names: after every line).
     rank: usize,
+    /// Its line names it alone (`At::Only`): it keeps its line's place among its topic's rows, wherever its parent
+    /// stands.
+    alone: bool,
     /// Its line's values make its topic's summary.
     summary: bool,
 }
@@ -875,12 +889,13 @@ fn place_rows<'s>(sheet: &'s PropertySheet, face: &Face) -> Vec<Placed<'s>> {
                     row: vis,
                     place: Place::Advanced,
                     rank: usize::MAX,
+                    alone: false,
                     summary: false,
                 });
                 continue;
             }
-            let (tier, rank, summary) = if face.id == GENERIC.id {
-                (generic_tier(row.category), 0, false)
+            let (tier, rank, alone, summary) = if face.id == GENERIC.id {
+                (generic_tier(row.category), 0, false, false)
             } else {
                 let key = generic_key(&row.key);
                 match face
@@ -889,8 +904,8 @@ fn place_rows<'s>(sheet: &'s PropertySheet, face: &Face) -> Vec<Placed<'s>> {
                     .enumerate()
                     .find(|(_, l)| names(l, sheet, row, &key))
                 {
-                    Some((i, l)) => (l.tier, i, l.summary),
-                    None => (Tier::More, usize::MAX, false),
+                    Some((i, l)) => (l.tier, i, matches!(l.at, At::Only(_)), l.summary),
+                    None => (Tier::More, usize::MAX, false, false),
                 }
             };
             let place = match (tier, &section.port) {
@@ -913,6 +928,7 @@ fn place_rows<'s>(sheet: &'s PropertySheet, face: &Face) -> Vec<Placed<'s>> {
                 row: vis,
                 place,
                 rank,
+                alone,
                 summary,
             });
         }
@@ -929,7 +945,8 @@ pub fn place_of(sheet: &PropertySheet, key: &str) -> Option<Place> {
 }
 
 /// `rows` in plan order: by the rank of their line, a row's members after it (they stand in sheet order, a parent
-/// before its members, and take its rank).
+/// before its members, and take its rank), but a row its line names alone keeps that line's place (Show wire numbers
+/// first under Drawing, though its parent's line comes later).
 fn in_plan_order<'s>(rows: Vec<&Placed<'s>>) -> Vec<VisibleRow<'s>> {
     let is_member = |parent: &str, child: &str| {
         child.len() > parent.len()
@@ -943,6 +960,7 @@ fn in_plan_order<'s>(rows: Vec<&Placed<'s>>) -> Vec<VisibleRow<'s>> {
             .find(|(_, _, v)| {
                 std::ptr::eq(v.section, p.row.section) && is_member(&v.row.path, &p.row.row.path)
             })
+            .filter(|_| !p.alone)
             .map_or(p.rank, |(r, _, _)| *r);
         ranked.push((rank, seq, p.row));
     }
