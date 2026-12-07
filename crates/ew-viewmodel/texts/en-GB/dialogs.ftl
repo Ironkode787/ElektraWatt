@@ -66,6 +66,7 @@ dialog-part-choose-title = A part for { $p0 }
 dialog-part-choose-title-another = Another part for { $p0 }
 dialog-part-choose-title-project = Replace { $p0 } in this project
 dialog-part-add-title = Add a part to { $p0 }
+dialog-part-add-button = Add
 
 # The lane's own additions beside §9.5 (proposed): the dialogs' targets and buttons, the kind, category and
 # value messages, the detail line and the favourite of a project-local part.

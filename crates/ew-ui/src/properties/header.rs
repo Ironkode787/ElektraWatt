@@ -390,7 +390,8 @@ impl PropertiesPane {
                             )))
                             .clicked()
                     {
-                        events.push(Event::Action("part.choose", json!({ "use": 0 })));
+                        // The device's own part, wherever its use stands among its added parts.
+                        events.push(Event::Action("part.choose", json!({})));
                     }
                     if is_project {
                         ui.label(small_link(

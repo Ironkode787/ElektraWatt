@@ -1948,7 +1948,7 @@ fn the_realised_part_row_offers_replace_part() {
         .expect("the Realised part row");
     let menu = shell.row_menu(&key);
     assert!(
-        menu.contains(&ew_viewmodel::properties::RowMenuItem::ChoosePart { first_use: true }),
+        menu.contains(&ew_viewmodel::properties::RowMenuItem::ChoosePart { own: true }),
         "{menu:?}"
     );
     // What the entry runs: the part dialog of the device the placement places.

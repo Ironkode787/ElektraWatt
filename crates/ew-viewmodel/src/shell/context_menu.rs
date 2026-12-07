@@ -616,19 +616,34 @@ impl ShellModel {
         if joinable {
             out.extend(self.menu_item("place.join"));
         }
-        let has_part = session.and_then(|s| s.device_part(thing.device)).is_some();
-        out.extend(self.menu_item("part.choose").map(|mut i| {
-            if has_part {
-                i.label = strings::text(key!("action-part-replace")).to_owned();
+        // Replace part… on the symbol of an added part's function (an auxiliary block's contact) replaces that part;
+        // else Choose part… or Replace part… is the device's own part (doc 07 §5.11).
+        let added = session.zip(thing.function).and_then(|(s, f)| s.added_use_of(f));
+        match added {
+            Some((index, _)) => out.extend(self.aimed(
+                "part.choose",
+                json!({ "use": index }),
+                strings::text(key!("action-part-replace")).to_owned(),
+            )),
+            None => {
+                let has_part = session.and_then(|s| s.device_part(thing.device)).is_some();
+                out.extend(self.menu_item("part.choose").map(|mut i| {
+                    if has_part {
+                        i.label = strings::text(key!("action-part-replace")).to_owned();
+                    }
+                    i
+                }));
             }
-            i
-        }));
-        // Add part… (doc 07 §5.11): a part added to the device, its own part kept.
-        out.extend(self.aimed(
-            "part.choose",
-            json!({ "add": true }),
-            strings::text(key!("action-part-add")).to_owned(),
-        ));
+        }
+        // Add part… (doc 07 §5.11): a part added to the device, its own part kept; never on a terminal, a strip or a
+        // cable, which take no further function.
+        if session.is_some_and(|s| s.takes_added_part(thing.device)) {
+            out.extend(self.aimed(
+                "part.choose",
+                json!({ "add": true }),
+                strings::text(key!("action-part-add")).to_owned(),
+            ));
+        }
         // A device drawn as a box: its part's pins and where they stand on the box, arranged in Parts; a box drawn
         // without a part has pins of its own, added with Add pin beside it (the entry answered with a toast there).
         if thing

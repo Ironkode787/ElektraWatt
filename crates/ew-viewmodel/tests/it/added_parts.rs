@@ -10,7 +10,8 @@ use crate::common;
 
 use common::{Tmp, at, done, state, tables};
 use ew_api::output::TableRep;
-use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
+use ew_viewmodel::command_bar::{MenuSpot, canvas_menu, navigator_row_menu};
+use ew_viewmodel::navigators::{NavKind, NavRole};
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use serde_json::json;
 
@@ -144,6 +145,23 @@ fn a_block_of_ones_own_joined_to_the_main_switch_is_said_before_and_after() {
         "{toast}"
     );
     assert!(toast.contains("are named 1.1 and 1.2"), "{toast}");
+    assert!(
+        toast.contains("(NO contact 1.1-1.2)"),
+        "the pins as the page prints them: {toast}"
+    );
+    // On the block's contact, Replace part… and the way to Parts act on the block, never the switch's part.
+    done(&mut s, "select.set", json!({"ids": [after.id.to_string()]}));
+    let menu = canvas_menu(&s, MenuSpot::Object, None);
+    let replace = menu
+        .iter()
+        .find(|i| i.label == "Replace part…")
+        .expect("Replace part… on the contact");
+    assert_eq!(replace.params, json!({"use": 2}), "the block's use");
+    done(&mut s, "parts.open", json!({}));
+    let opened = (s.parts_place().and_then(|p| p.sheet.as_ref()))
+        .and_then(|o| o.sheet.fields.iter().find(|(k, _)| *k == "part_number").map(|(_, v)| v.clone()));
+    assert_eq!(opened.as_deref(), Some("AUX-N"));
+    done(&mut s, "parts.back", json!({}));
     let uses = uses_of(&mut s, &after);
     assert!(
         holds(&uses, "EW-GEN-SW-3", true),
@@ -153,6 +171,11 @@ fn a_block_of_ones_own_joined_to_the_main_switch_is_said_before_and_after() {
         holds(&uses, "AUX-N", false),
         "the block is an added part: {uses:?}"
     );
+    // The added part's number is shown, never typed.
+    let sheet = s.properties().sheet().expect("a sheet");
+    let (_, number) =
+        ew_viewmodel::properties::find_row(sheet, "device/parts[2].added").expect("the block's number");
+    assert!(number.actions.is_empty(), "{:?}", number.actions);
     s.shutdown();
 }
 
@@ -328,5 +351,162 @@ fn a_pieces_pin_named_in_its_drawing_names_the_parts_pin() {
     assert!(editor.draft.function_ref.is_some());
     let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
     assert_eq!(open.sheet.pieces[1].pins, ["71", "62"]);
+    s.shutdown();
+}
+
+/// The Join chooser names the slot the join fills: a contactor of one's own with a free contact of its own (13-14, its
+/// part's second entry) and one of an added block (53-54, the block's first): a contact without a part joined to it
+/// takes 13-14, the slot its row names. A device's row says what the device is.
+#[test]
+fn the_join_chooser_names_the_slot_the_join_fills_and_what_a_device_is() {
+    let tmp = Tmp::new("added-slot");
+    let mut s = shell(&tmp);
+    own_part(
+        &mut s,
+        "MY-K",
+        &[("ew.fn.coil", "A1, A2"), ("ew.fn.contact-no", "13, 14")],
+    );
+    own_part(
+        &mut s,
+        "MY-AUX",
+        &[("ew.fn.contact-no", "53, 54"), ("ew.fn.contact-nc", "61, 62")],
+    );
+    let coil = place_part(&mut s, "MY-K", (60, 30));
+    let tag = tag_of(&s, &coil);
+    done(&mut s, "select.set", json!({"ids": [coil.id.to_string()]}));
+    done(&mut s, "part.choose", json!({"add": true}));
+    done(&mut s, "part.search", json!({"text": "MY-AUX", "fits": false}));
+    let idx = offer(&s, "MY-AUX");
+    done(&mut s, "part.pick", json!({"index": idx + 1}));
+    done(&mut s, "select.set", json!({"ids": []}));
+    done(&mut s, "place.pick", json!({"symbol": "ew.iec.contact-no@qet10"}));
+    place_at(&mut s, (66, 30));
+    done(&mut s, "ui.dismiss", json!({}));
+    let contact = rep_at(&s, (66, 30)).expect("the contact");
+    done(&mut s, "select.set", json!({"ids": [contact.id.to_string()]}));
+    done(&mut s, "place.join", json!({}));
+    let ch = s.chooser().expect("the Join chooser").clone();
+    let row = ch.rows.iter().position(|r| r.name == tag).expect("the contactor");
+    assert_eq!(ch.rows[row].kind, "slot 13-14");
+    let switch = ch.rows.iter().find(|r| r.name == SWITCH).expect("the switch");
+    assert_eq!(switch.kind, "Switch, 3 poles, manual actuator");
+    done(&mut s, "chooser.choose", json!({"row": row}));
+    let joined = rep_at(&s, (66, 30)).expect("the contact");
+    assert_eq!(labels(&s, &joined), [format!("{tag}:13"), format!("{tag}:14")]);
+    s.shutdown();
+}
+
+/// Choose part… on a switch drawn from its symbol and given a block (as an imported drawing has it) is the switch's own
+/// part: the dialog is no "Add a part to …", and the switch takes its part beside the block.
+#[test]
+fn choose_part_on_a_device_with_only_an_added_part_gives_it_its_own() {
+    let tmp = Tmp::new("added-own");
+    let mut s = shell(&tmp);
+    own_part(&mut s, "AUX-N", &[("ew.fn.contact-no", "1, 2")]);
+    done(&mut s, "select.set", json!({"ids": []}));
+    done(&mut s, "place.pick", json!({"symbol": "ew.iec.switch-3p-manual@qet10"}));
+    place_at(&mut s, (60, 30));
+    done(&mut s, "ui.dismiss", json!({}));
+    let switch = rep_at(&s, (60, 30)).expect("the switch");
+    let tag = tag_of(&s, &switch);
+    done(&mut s, "select.set", json!({"ids": [switch.id.to_string()]}));
+    done(&mut s, "part.choose", json!({"add": true}));
+    done(&mut s, "part.search", json!({"text": "AUX-N", "fits": false}));
+    let idx = offer(&s, "AUX-N");
+    done(&mut s, "part.pick", json!({"index": idx + 1}));
+    done(&mut s, "select.set", json!({"ids": [switch.id.to_string()]}));
+    done(&mut s, "part.choose", json!({}));
+    match s.dialog() {
+        Some(Dialog::PartChoose(c)) => {
+            assert!(!c.adds(), "Choose part… gives the device its own part");
+            assert_eq!(c.title(), format!("A part for {tag}"));
+        }
+        other => panic!("the part dialog: {other:?}"),
+    }
+    done(&mut s, "part.search", json!({"text": "EW-GEN-SW-3", "fits": false}));
+    let idx = offer(&s, "EW-GEN-SW-3");
+    done(&mut s, "part.pick", json!({"index": idx + 1}));
+    let uses = uses_of(&mut s, &switch);
+    assert!(
+        holds(&uses, "EW-GEN-SW-3", true) && holds(&uses, "AUX-N", false) && uses.len() == 2,
+        "{uses:?}"
+    );
+    s.shutdown();
+}
+
+/// Add part… stands in the Devices navigator's row menu of a device, as on the page, and on no cable's row; Add to a
+/// device… lists the devices that take a part, never a cable, a strip or a terminal, each with what it is.
+#[test]
+fn add_part_is_offered_where_a_device_takes_one() {
+    let tmp = Tmp::new("added-where");
+    let mut s = shell(&tmp);
+    own_part(&mut s, "AUX-N", &[("ew.fn.contact-no", "1, 2")]);
+    done(&mut s, "navigator.show", json!({"kind": "devices"}));
+    let menu_of = |s: &ShellModel, label: &str| {
+        let table = s.nav(NavKind::Devices).and_then(|n| n.table()).expect("the Devices table").clone();
+        let node = (table.nodes.iter())
+            .find(|n| n.role == NavRole::Device && n.label == label)
+            .unwrap_or_else(|| panic!("no row {label}"))
+            .clone();
+        navigator_row_menu(s, NavKind::Devices, &node)
+    };
+    let add = |items: &[ew_viewmodel::actions::ActionItem]| items.iter().any(|i| i.label == "Add part…");
+    assert!(add(&menu_of(&s, SWITCH)), "on the switch's row");
+    assert!(!add(&menu_of(&s, "-101W1")), "never on a cable's row");
+    done(&mut s, "parts.open", json!({"part": "AUX-N"}));
+    done(&mut s, "part.add_to", json!({}));
+    let rows = s.chooser().expect("the devices").rows.clone();
+    let switch = rows.iter().find(|r| r.name == SWITCH).expect("the switch is listed");
+    assert_eq!(switch.kind, "Switch, 3 poles, manual actuator");
+    assert!(
+        rows.iter().all(|r| r.name != "-101W1" && !r.name.starts_with("-X")),
+        "no cable, strip or terminal: {:?}",
+        rows.iter().map(|r| &r.name).collect::<Vec<_>>()
+    );
+    s.shutdown();
+}
+
+/// A rename belongs to its pin through Save in Parts: the block's contact joined to the switch, its pins named 1.1 and
+/// 1.2 and the second renamed X2; the block saved as a normally closed contact draws the contact anew, both names on
+/// the same pins. The Add dialog's button reads Add.
+#[test]
+fn save_in_parts_keeps_a_rename_on_its_pin() {
+    let tmp = Tmp::new("added-save");
+    let mut s = shell(&tmp);
+    own_part(&mut s, "AUX-N", &[("ew.fn.contact-no", "1, 2")]);
+    // A part of a normally closed contact brings that function into the project, which the block's next version names.
+    own_part(&mut s, "MY-NC", &[("ew.fn.contact-nc", "1, 2")]);
+    done(&mut s, "select.set", json!({"refs": ["tag:-101Q1"]}));
+    done(&mut s, "part.choose", json!({"add": true}));
+    done(&mut s, "part.search", json!({"text": "AUX-N", "fits": false}));
+    let idx = offer(&s, "AUX-N");
+    match s.dialog() {
+        Some(d) => {
+            let spec = ew_viewmodel::dialogs::spec(d, &s);
+            assert!(spec.buttons().iter().any(|b| b.label == "Add"), "the button reads Add");
+        }
+        None => panic!("the Add dialog"),
+    }
+    done(&mut s, "part.pick", json!({"index": idx + 1}));
+    done(&mut s, "notifications.run", json!({"action": "place_contact"}));
+    place_at(&mut s, (66, 30));
+    done(&mut s, "ui.dismiss", json!({}));
+    let contact = rep_at(&s, (66, 30)).expect("the block's contact");
+    done(&mut s, "select.set", json!({"ids": [contact.id.to_string()]}));
+    done(&mut s, "props.set", json!({"row": "function/derived.cp[1]", "value": "X2"}));
+    assert_eq!(labels(&s, &contact), [format!("{SWITCH}:1.1"), format!("{SWITCH}:X2")]);
+    done(&mut s, "parts.open", json!({"part": "AUX-N"}));
+    done(&mut s, "parts.field", json!({"field": "pieces[0].what", "value": "ew.fn.contact-nc"}));
+    done(&mut s, "parts.save", json!({"confirm": true}));
+    done(&mut s, "parts.back", json!({}));
+    assert_eq!(labels(&s, &contact), [format!("{SWITCH}:1.1"), format!("{SWITCH}:X2")]);
+    // The contact follows its part's entry, now a normally closed contact.
+    done(&mut s, "select.set", json!({"ids": [contact.id.to_string()]}));
+    let sheet = s.properties().sheet().expect("a sheet");
+    let follows = match ew_viewmodel::properties::find_row(sheet, "function/template_entry").map(|(_, r)| &r.value) {
+        Some(ew_api::output::RowValue::One { text, .. }) => text.clone(),
+        other => panic!("the Part function row: {other:?}"),
+    };
+    assert!(follows.starts_with("NC contact"), "{follows}");
     s.shutdown();
 }

@@ -1133,14 +1133,9 @@ impl ShellModel {
                     params.insert("row".to_owned(), Value::String(row));
                     self.act_props_make_variable(&params)
                 }
-                // The Parts row's Choose part…, Add part… and Edit part….
-                RowMenuItem::ChoosePart { first_use } => {
-                    let mut params = Map::new();
-                    if first_use {
-                        params.insert("use".to_owned(), json!(0));
-                    }
-                    self.act_part_choose(&params)
-                }
+                // The Parts row's Choose part… (the device's own part, wherever its use stands), Add part… and Edit
+                // part….
+                RowMenuItem::ChoosePart { .. } => self.act_part_choose(&Map::new()),
                 RowMenuItem::ReplacePart { index } => {
                     let mut params = Map::new();
                     params.insert("use".to_owned(), json!(index));

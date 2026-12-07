@@ -51,14 +51,24 @@ impl ShellModel {
         if !out.is_empty() && section.targets.len() == 1 && !row.path.starts_with("derived.") {
             out.push(RowMenuItem::MakeVariable);
         }
-        // An editable Parts row (a part-uses row) adds Choose part… (the first use when the
-        // row names a part), Add part… and, when it names a part, Edit part….
+        // An editable Parts row (a part-uses row) adds Choose part… (Replace part… where the device has a part of its
+        // own), Add part… on a device that takes one (not a terminal, a strip or a cable) and, when it names a part,
+        // Edit part….
         if row.ty.is_part_uses() && row.actions.contains(&RowAction::Edit) {
-            let has_part = matches!(&row.value, RowValue::One { json, .. } if json.as_array().is_some_and(|a| !a.is_empty()));
-            out.push(RowMenuItem::ChoosePart { first_use: has_part });
+            let list = match &row.value {
+                RowValue::One { json, .. } => json.as_array().map(Vec::as_slice).unwrap_or_default(),
+                _ => &[],
+            };
+            let own = list.iter().any(|u| u.get("added").is_none());
+            out.push(RowMenuItem::ChoosePart { own });
             out.push(RowMenuItem::Placeholder);
-            out.push(RowMenuItem::AddPart);
-            if has_part {
+            let takes = self.project_session().is_some_and(|s| {
+                !section.targets.is_empty() && section.targets.iter().all(|d| s.takes_added_part(*d))
+            });
+            if takes {
+                out.push(RowMenuItem::AddPart);
+            }
+            if !list.is_empty() {
                 out.push(RowMenuItem::EditPart);
             }
         }
@@ -76,7 +86,7 @@ impl ShellModel {
         // the cabinet's picture where the person stands (doc 07 §5.11).
         let writable = self.is_writable() && self.props.sheet().is_some_and(|s| s.read_only.is_none());
         if writable && section.kind == "placement" && row.key.ends_with("realised_part") {
-            out.push(RowMenuItem::ChoosePart { first_use: true });
+            out.push(RowMenuItem::ChoosePart { own: true });
         }
         // A derived or inherited value's source.
         if row.source.is_some() {

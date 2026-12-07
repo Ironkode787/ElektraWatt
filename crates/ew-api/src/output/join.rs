@@ -246,8 +246,9 @@ impl Session {
     }
 
     /// The words of the toast after `rep` joined a device: the device's tag, the kind of the function
-    /// the representation draws (its FnDef's last category entries and CP designations, `NO contact 13-14`) and the
-    /// representation's place (`102-C4`). `None` for a representation that draws no function of a device.
+    /// the representation draws with its pins as the page prints them (`NO contact 1.1-1.2`, the names the join gave
+    /// them) and the representation's place (`102-C4`). `None` for a representation that draws no function of a
+    /// device.
     pub fn joined_text(&self, rep: Uuid) -> Option<JoinedText> {
         let q = self.query();
         let r = q.reps().get(Id::from_uuid(rep))?;
@@ -265,7 +266,7 @@ impl Session {
         };
         Some(JoinedText {
             tag: short_tag(&q, device),
-            kind: super::navigators::function_kind_text(&q, f),
+            kind: super::navigators::function_kind_printed(&q, f),
             place,
         })
     }
@@ -277,6 +278,27 @@ impl Session {
     pub fn auxiliary_fndef(&self, fndef: Uuid) -> bool {
         held_or_starter(&self.query(), Id::from_uuid(fndef))
             .is_some_and(|d| JoinClass::of(&d) != JoinClass::None)
+    }
+
+    /// Whether `device` takes a further function or an added part: every device but a terminal, a strip or a cable
+    /// (`ew_commands::commands::takes_no_function`, the join's target rule), which Add part… and Add to a device…
+    /// offer by too. `false` for a missing device.
+    pub fn takes_added_part(&self, device: Uuid) -> bool {
+        self.query()
+            .devices()
+            .get(Id::from_uuid(device))
+            .is_some_and(|d| !takes_no_function(d))
+    }
+
+    /// What `device` is, in the words a chooser's row shows beside its tag: the name of its main representation's symbol
+    /// in every language it has ("Switch, 3 poles, manual actuator"); `None` for a device not drawn.
+    pub fn device_what(&self, device: Uuid) -> Option<ew_mltext::MlText> {
+        let q = self.query();
+        (*q.get::<MainRep>(Id::from_uuid(device)))
+            .and_then(|r| q.reps().get(r))
+            .and_then(|r| q.symbols().get(r.symbol))
+            .map(|c| c.item.name.clone())
+            .filter(|n| !n.is_empty())
     }
 
     /// The tag a report prints for `device` (`-101K1`; `Tag::short`); `None` for a missing device.

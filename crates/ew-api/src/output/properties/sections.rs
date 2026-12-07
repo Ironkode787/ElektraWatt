@@ -20,8 +20,8 @@ use super::connection_rows::{ip_ends, potential_row, route_in_cells};
 use super::context::SheetCx;
 use super::fluid_rows::fluid_line_rows;
 use super::{
-    DerivedRow, PropRow, Provenance, RowAction, RowValue, SheetSection, definition_point_in_words, json_at,
-    lookup, ml_text, part_function_row, profile_chooser, terminal_rows,
+    DerivedRow, PropRow, Provenance, RowAction, RowValue, SheetSection, added_numbers_read_only,
+    definition_point_in_words, json_at, lookup, ml_text, part_function_row, profile_chooser, terminal_rows,
 };
 use crate::Session;
 use crate::output::fields::{
@@ -770,6 +770,9 @@ impl Session {
         if kind == Kind::Function {
             part_function_row(q, cx, &targets, &mut built);
             bus_address_in_words(&mut built);
+        }
+        if matches!(kind, Kind::Device | Kind::Function) {
+            added_numbers_read_only(&mut built);
         }
         if kind == Kind::Channel || kind == Kind::LogicalNet {
             binding_in_words(q, &mut built);

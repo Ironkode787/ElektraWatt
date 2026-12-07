@@ -41,6 +41,21 @@ pub(crate) fn function_kind_text(q: &Q, f: &Function) -> Text {
     function_kind_or_key(q, f).unwrap_or_else(|| super::plain(fndef_name(q, f)))
 }
 
+/// [`function_kind_text`] with the CP designations as the pages print them, a rename on the device applied (`NO contact
+/// 1.1-1.2` where the join named the pins): the toast after a join names the pins the symbol shows.
+pub(crate) fn function_kind_printed(q: &Q, f: &Function) -> Text {
+    let fndefs = q.fndefs();
+    let def = fndefs
+        .get(f.def)
+        .map(|c| &c.item)
+        .or_else(|| crate::output::editing::starter_fndef(f.def).map(|c| &c.item));
+    let printed: Vec<String> = (q.get::<ew_derive::FunctionCps>(f.id).iter())
+        .map(|c| c.designation.to_string())
+        .collect();
+    def.and_then(|d| kind_text(d, &printed))
+        .unwrap_or_else(|| function_kind_text(q, f))
+}
+
 /// The localized kind words of a function without its CP designations (`"NO contact"` / `"NO-contact"`).
 pub(crate) fn function_kind_short(q: &Q, f: &Function) -> Option<Text> {
     let fndefs = q.fndefs();

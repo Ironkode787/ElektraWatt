@@ -847,10 +847,12 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-project"));
         };
         let q = session.query();
+        // Every device that takes a part (not a terminal, a strip or a cable), by its tag and what it is.
         let mut rows: Vec<ChooserRow> = (q.devices().iter())
+            .filter(|(id, _)| session.takes_added_part(id.as_uuid()))
             .map(|(id, _)| ChooserRow {
                 name: session.device_tag(id.as_uuid()).unwrap_or_default(),
-                kind: String::new(),
+                kind: self.device_row_what(id.as_uuid()),
                 value: ChooserValue::AddPart {
                     device: id.to_string(),
                 },

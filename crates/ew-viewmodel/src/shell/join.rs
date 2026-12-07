@@ -289,7 +289,7 @@ impl ShellModel {
             kind: if c.function.is_some() {
                 strings::format(key!("chooser-kind-slot"), &[&c.slot])
             } else {
-                strings::text(key!("chooser-kind-auxiliary")).to_owned()
+                self.device_row_what(c.device)
             },
             value: ChooserValue::Join {
                 device: c.device.to_string(),
@@ -375,7 +375,7 @@ impl ShellModel {
                 kind: if c.function.is_some() {
                     strings::format(key!("chooser-kind-slot"), &[&c.slot])
                 } else {
-                    strings::text(key!("chooser-kind-auxiliary")).to_owned()
+                    self.device_row_what(c.device)
                 },
                 value: ChooserValue::JoinRep {
                     rep: rep.to_string(),
@@ -406,6 +406,15 @@ impl ShellModel {
         chooser.note = self.join_note_words(rep);
         self.tools.chooser = Some(chooser);
         Outcome::Done
+    }
+
+    /// What device `device` is, beside its tag in a chooser's row: its main symbol's name in the window's language
+    /// ("Switch, 3 poles, manual actuator"); empty for a device not drawn.
+    pub(super) fn device_row_what(&self, device: Uuid) -> String {
+        (self.project.as_ref())
+            .and_then(|p| p.session.device_what(device))
+            .map(|n| crate::shell::symbol_editor::name_words(&n))
+            .unwrap_or_default()
     }
 
     /// What goes along when the placed symbol `rep` joins another device, said in the Join chooser before it runs

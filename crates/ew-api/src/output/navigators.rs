@@ -68,8 +68,8 @@ use connections::connections_table;
 use devices::devices_table;
 use fluid::{fluid_table, media_table, tubes_table};
 pub(crate) use function_kind::{
-    fndef_name, function_kind_or_key, function_kind_short, function_kind_text, function_kind_words,
-    kind_text, part_function_text,
+    fndef_name, function_kind_or_key, function_kind_printed, function_kind_short, function_kind_text,
+    function_kind_words, kind_text, part_function_text,
 };
 pub use highlight::HighlightTarget;
 use ips::ips_table;

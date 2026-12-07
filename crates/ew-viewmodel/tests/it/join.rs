@@ -275,7 +275,8 @@ fn the_join_chooser_lists_slots_then_relays_and_arms_the_join() {
     );
     let names: Vec<&str> = ch.rows.iter().map(|r| r.name.as_str()).collect();
     let k1_row = names.iter().position(|n| *n == t1).expect("K1 is listed");
-    assert_eq!(ch.rows[k1_row].kind, "auxiliary");
+    // A device's row says what the device is: its main symbol's name.
+    assert_eq!(ch.rows[k1_row].kind, "Coil, rectangular");
     assert!(
         names.contains(&tl.as_str()),
         "a lamp takes a contact as any device does: {names:?}"
@@ -363,9 +364,10 @@ fn the_tag_field_proposes_join_for_an_existing_tag_and_commits_it() {
     let row = "device/derived.tag";
     let rev = s.revision();
     let message = failed(&mut s, "props.set", json!({"row": row, "value": relay}));
+    // A script reads what the person can do (the Join button under the row), never a command's name.
     assert_eq!(
         message,
-        format!("{relay} exists. Join it as an auxiliary contact? props.accept_tag_proposal joins it.")
+        format!("{relay} exists. Join it as an auxiliary contact?")
     );
     assert_eq!(s.revision(), rev, "the rename is refused");
     let (error_row, shown) = s.properties().error().expect("the error line");

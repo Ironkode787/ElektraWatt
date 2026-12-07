@@ -178,6 +178,18 @@ impl Session {
         self.query().functions().get(Id::from_uuid(function))?.added
     }
 
+    /// The added part use the function belongs to (an auxiliary block's contact), as its index in `Device.parts` and its
+    /// part copy; `None` for a function of its device's own parts, one whose number no use carries, or a missing
+    /// function.
+    pub fn added_use_of(&self, function: ew_ids::Uuid) -> Option<(usize, ew_ids::Uuid)> {
+        let q = self.query();
+        let f = q.functions().get(Id::from_uuid(function))?;
+        let n = f.added?;
+        let d = q.devices().get(f.device?)?;
+        let i = d.parts.iter().position(|u| u.added == Some(n))?;
+        Some((i, d.parts[i].part.copy.as_uuid()))
+    }
+
     /// The device a placement places and the part copy it realises (its `part`, else the device's primary part,
     /// [`ew_derive::layout::primary_part`]): what Replace part… acts on where a placement is selected on a layout page
     /// (doc 07 §5.11). `None` for an ID that is no placement.

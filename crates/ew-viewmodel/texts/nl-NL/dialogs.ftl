@@ -63,6 +63,7 @@ dialog-part-choose-title = Een artikel voor { $p0 }
 dialog-part-choose-title-another = Een ander artikel voor { $p0 }
 dialog-part-choose-title-project = { $p0 } in dit project vervangen
 dialog-part-add-title = Een artikel toevoegen aan { $p0 }
+dialog-part-add-button = Toevoegen
 dialog-part-choose-button = Kiezen
 dialog-part-replace-button = Vervangen
 confirm-part-remove-title = { $p0 } uit uw artikelbibliotheek verwijderen?

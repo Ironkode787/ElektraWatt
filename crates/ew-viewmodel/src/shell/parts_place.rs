@@ -830,8 +830,9 @@ impl ShellModel {
     }
 
     /// The part `parts.open`'s `part` names: `id:<copy>`, `lib:<library>/<item>`, or a part number the project holds;
-    /// without it, the Libraries navigator's part row when it has the focus, else the property grid's device's first
-    /// part use, else that navigator's cursor row.
+    /// without it, the Libraries navigator's part row when it has the focus, else the part of the property grid's one
+    /// function where it belongs to an added part (an auxiliary block's contact), else the grid's device's own part,
+    /// else that navigator's cursor row.
     pub(super) fn named_part(&self, p: &Map<String, Value>) -> Result<Option<Named>, Outcome> {
         let Some(session) = self.parts_session() else {
             return Ok(None);
@@ -884,17 +885,28 @@ impl ShellModel {
             return Ok(Some(Named::Held(c)));
         }
         let grid = self.props.sheet().and_then(|sheet| {
-            let section = sheet.sections.iter().find(|s| s.kind == "device")?;
-            match &section.rows.iter().find(|r| r.ty.is_part_uses())?.value {
-                ew_api::output::RowValue::One { json, .. } => json
-                    .get(0)?
-                    .get("part")?
-                    .get("copy")?
-                    .as_str()?
-                    .parse::<Uuid>()
-                    .ok(),
-                _ => None,
-            }
+            let added = (sheet.sections.iter())
+                .find(|s| s.kind == "function")
+                .and_then(|s| match s.targets.as_slice() {
+                    [f] => self.project_session()?.added_use_of(*f),
+                    _ => None,
+                })
+                .map(|(_, copy)| copy);
+            added.or_else(|| {
+                let section = sheet.sections.iter().find(|s| s.kind == "device")?;
+                match &section.rows.iter().find(|r| r.ty.is_part_uses())?.value {
+                    ew_api::output::RowValue::One { json, .. } => json
+                        .as_array()?
+                        .iter()
+                        .find(|u| u.get("added").is_none())?
+                        .get("part")?
+                        .get("copy")?
+                        .as_str()?
+                        .parse::<Uuid>()
+                        .ok(),
+                    _ => None,
+                }
+            })
         });
         Ok(grid.or_else(lib_row).map(Named::Held))
     }

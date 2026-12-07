@@ -838,6 +838,23 @@ fn part_function_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut Vec<
     row.actions = Vec::new();
 }
 
+/// The added-part number of a part use (`parts[i].added`) and of a function (`added`): shown, never typed. Add part…
+/// and the join give it, Remove part takes it off; a number typed by hand could give two part uses one number, which
+/// would make two blocks one.
+fn added_numbers_read_only(built: &mut [Built]) {
+    let added = |path: &str| {
+        path == "added"
+            || path
+                .strip_prefix("parts[")
+                .and_then(|r| r.strip_suffix("].added"))
+                .is_some_and(|i| i.parse::<usize>().is_ok())
+    };
+    for b in built.iter_mut().filter(|b| added(&b.row.path)) {
+        b.row.route = EditRoute::ReadOnly(FieldReadOnly::NoCommand);
+        b.row.actions = Vec::new();
+    }
+}
+
 /// The Defined at row of one potential definition: its point as pages print it (`S51:1`), never its JSON; a
 /// junction keeps its text.
 fn definition_point_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {

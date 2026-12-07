@@ -1970,11 +1970,11 @@ pub enum RowMenuItem {
     Action(RowAction),
     /// Make variable (`props.make_variable`).
     MakeVariable,
-    /// Choose part… on a Parts row: `part.choose`, replacing the first use when the row
-    /// names a part (`use` 0).
+    /// Choose part… on a Parts row: `part.choose` for the device's own part (doc 07 §5.11), labelled Replace part…
+    /// where the device has one.
     ChoosePart {
-        /// Whether the row names a part (then the choice replaces its first use).
-        first_use: bool,
+        /// Whether the device has a part of its own (a use without an added-part number), which the choice replaces.
+        own: bool,
     },
     /// Replace part… on a part use's Part row (its row action Edit, named for what it does): `part.choose` for use
     /// `index`, the part dialog headed "Another part for …" (doc 07 §5.11).
@@ -2038,8 +2038,8 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
         RowMenuItem::Action(a) => action_label(a),
         RowMenuItem::MakeVariable => strings::text(key!("props-action-make-variable")),
         // Choose part… where the row names no part, Replace part… where it does (doc 07 §5.11).
-        RowMenuItem::ChoosePart { first_use: false } => strings::text(key!("action-part-choose")),
-        RowMenuItem::ChoosePart { first_use: true } => strings::text(key!("action-part-replace")),
+        RowMenuItem::ChoosePart { own: false } => strings::text(key!("action-part-choose")),
+        RowMenuItem::ChoosePart { own: true } => strings::text(key!("action-part-replace")),
         RowMenuItem::ReplacePart { .. } => strings::text(key!("action-part-replace")),
         RowMenuItem::AddPart => strings::text(key!("action-part-add")),
         RowMenuItem::RemovePart { .. } => strings::text(key!("action-part-remove")),
