@@ -21,7 +21,7 @@ ew-format = { path = "../ew-format" }
 # crates allowed to enable `raw-read` (ci/dep-rules.toml).
 ew-model = { path = "../ew-model", features = ["raw-read"] }
 # The lock record and the journal lines (doc 05 §7.1, §8.1); rows as JSON for the journal's field diffs.
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # The asset purge hashes asset files while it streams them (already in the graph through
 # ew-format).
 sha2 = { workspace = true }

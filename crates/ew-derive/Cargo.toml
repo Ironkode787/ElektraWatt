@@ -34,7 +34,7 @@ ew-rds = { path = "../ew-rds" }
 imbl = "7.0.2"
 serde.workspace = true
 # Settings members still kept in `ProjectSettings.extra` (doc 03 §5.1) and reserved records.
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # The shipped derivation profiles are TOML data (ADR-0003, ARCH §6.6).
 toml.workspace = true
 # The process-tag scheme of FR-PLC-049 is a regular expression with named groups (doc 10 §3.4), as ew-api's.

@@ -40,7 +40,7 @@ ew-l10n = { path = "../ew-l10n" }
 serde.workspace = true
 # Command parameters as JSON (`AnyCommand`, the journal form of a transaction), the field paths of
 # `fields.set` and of `diff_model`.
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # The JSON Schema of every command's parameters (FR-EXT-015, doc 17 §2.1).
 schemars = "1.2.3"
 # `library.embed` checks a copy's lineage hash (doc 05 §13.2, the rule of EW-CORE-014).

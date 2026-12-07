@@ -23,7 +23,7 @@ ew-rds = { path = "../ew-rds" }
 serde.workspace = true
 # `serde_json::Value` holds the `extra` members and the `Unknown` variants of persisted enums (ADR-0011
 # amendment 1). Never with `preserve_order`: unknown objects re-emit in byte-wise key order.
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # JSON Schemas of every kind and library document (ADR-0011 decision 4, doc 05 §10.4); MSRV 1.74, MIT.
 schemars = "1.2.3"
 

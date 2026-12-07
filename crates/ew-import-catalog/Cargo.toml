@@ -21,7 +21,7 @@ ew-interop-api = { path = "../ew-interop-api" }
 miniz_oxide.workspace = true
 quick-xml.workspace = true
 # Parts are built as their JSON form and read back through `ew_schema`'s strict readers; the item hash.
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 sha2.workspace = true
 # The column map file (`<config dir>/imports/<source key>.toml`).
 serde.workspace = true

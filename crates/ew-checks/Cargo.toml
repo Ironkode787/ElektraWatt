@@ -22,7 +22,7 @@ ew-plc = { path = "../ew-plc" }
 # Finding fingerprints: the first 128 bits of SHA-256 (doc 15 §2.5, FR-CHK-044).
 sha2.workspace = true
 # Quick-fix parameters (command JSON) and the reserved waiver records.
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # The typed JSON result `ew.check-result/1` and its published schema; both already in the graph.
 serde.workspace = true
 schemars = "1.2.3"

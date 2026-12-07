@@ -51,7 +51,7 @@ ew-render-cpu = { path = "../ew-render-cpu" }
 # The record types of `Session::from_records`.
 ew-schema = { path = "../ew-schema" }
 # The command log parser (`Session::run_script`, doc 17 §3.5).
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # The typed JSON results of the `ew` subcommands and their published schemas (`cli_results`); both
 # already in the graph.
 serde.workspace = true

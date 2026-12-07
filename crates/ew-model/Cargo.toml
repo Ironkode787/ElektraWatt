@@ -35,7 +35,7 @@ imbl = "7.0.2"
 # A kind-erased row serialises as its record (the store's canonical lines, the commands' row JSON).
 serde.workspace = true
 # `extra` members of the project settings (the strictness read-through) and the order of unknown records.
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 ew-hack = { version = "0.4.5", path = "../ew-hack" }
 
 [dev-dependencies]

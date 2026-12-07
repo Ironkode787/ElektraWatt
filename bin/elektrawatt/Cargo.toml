@@ -49,7 +49,7 @@ smithay-clipboard = "=0.7.2"
 automod.workspace = true
 # The fresh temporary directory of the tests (dev-only edge, `[allowed_dev_edges]`).
 ew-testdir = { path = "../../crates/ew-testdir" }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # tests/it/headless.rs: the 150 dpi snapshot against `ew render`'s PNG of the sample, read back as pixels.
 png = "0.18.1"
 # tests/it/app_icon.rs: the application icon's PNG rendered from its SVG: the SVG path of

@@ -23,7 +23,7 @@ ew-scene = { path = "../ew-scene" }
 ew-text = { path = "../ew-text" }
 # `profile_tables` reads the provisional `colour_profile` and `size_profile` members of the project settings
 # (`ProjectSettings.extra`, doc 03 §5.1) as JSON values.
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # The XLSX writer's container: the own deterministic ZIP, no ZIP or XLSX crate.
 ew-zip = { path = "../ew-zip" }
 # The words of the lists by key (`texts/`, `ew_reports::words`), rendered by the one renderer.
