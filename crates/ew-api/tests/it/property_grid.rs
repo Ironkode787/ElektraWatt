@@ -956,7 +956,9 @@ fn page_items_and_structure_boxes_have_property_sheets() {
         assert!(!sheet.sections[0].rows.is_empty());
     }
     let narrowed = |sheet: &PropertySheet, key: &str, expected: &str| match &row(sheet, key).route {
-        EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => assert_eq!(why.to_string(), expected, "{key}"),
+        EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => {
+            assert_eq!(why.to_string(), expected, "{key}")
+        }
         other => panic!("{key} not narrowed: {other:?}"),
     };
     let editable = |sheet: &PropertySheet, kind: &str, path: &str| {

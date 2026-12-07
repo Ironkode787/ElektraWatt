@@ -507,7 +507,10 @@ fn a_pane_dragged_by_its_heading_stands_in_a_column_of_its_own() {
     // Hovered, the heading says that it moves the pane.
     h.event(egui::Event::PointerMoved(heading));
     h.run_steps(40);
-    assert!(h.query_by_label("Drag to move this pane").is_some(), "the heading's tooltip");
+    assert!(
+        h.query_by_label("Drag to move this pane").is_some(),
+        "the heading's tooltip"
+    );
     drag(&mut h, heading, egui::pos2(1850.0, 540.0));
     assert_eq!(
         last_column(&h).map(|(_, n)| n),
@@ -577,18 +580,19 @@ fn a_tab_drags_by_its_tab_and_a_bottom_pane_by_its_heading() {
     let layout = h.state().shell().layout().clone();
     let column = match &layout.root {
         LayoutNode::Split { children, .. } => match children.first() {
-            Some((_, LayoutNode::Split { dir: SplitDir::Vertical, children })) => Some(children.clone()),
+            Some((
+                _,
+                LayoutNode::Split {
+                    dir: SplitDir::Vertical,
+                    children,
+                },
+            )) => Some(children.clone()),
             _ => None,
         },
         _ => None,
     }
     .unwrap_or_else(|| panic!("a left column: {layout:?}"));
-    let share = |pane| {
-        column
-            .iter()
-            .find(|(_, n)| n.holds(pane))
-            .map_or(0, |(s, _)| *s)
-    };
+    let share = |pane| column.iter().find(|(_, n)| n.holds(pane)).map_or(0, |(s, _)| *s);
     assert!(
         share(PaneKind::History) >= 150 && share(PaneKind::Pages) > share(PaneKind::History),
         "{column:?}"

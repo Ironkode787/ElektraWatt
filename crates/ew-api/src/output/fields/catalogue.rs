@@ -321,7 +321,6 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
     ),
 ];
 
-
 /// Whether `path` is `prefix` or lies below it.
 fn under(path: &str, prefix: &str) -> bool {
     path == prefix

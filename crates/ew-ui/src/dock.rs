@@ -619,7 +619,10 @@ impl Dock {
         // A pane too tight for either gets what a drag leaves a pane, from the page view if it is there.
         let least = (crate::splitter::MIN_SIZE - from_page - from_beside).max(0.0);
         let taken = [
-            (page.or(beside), from_page + if page.is_some() { least } else { 0.0 }),
+            (
+                page.or(beside),
+                from_page + if page.is_some() { least } else { 0.0 },
+            ),
             (beside, from_beside + if page.is_some() { 0.0 } else { least }),
         ];
         let total: f32 = others.iter().map(|c| linear.shares[*c].max(0.0)).sum();
