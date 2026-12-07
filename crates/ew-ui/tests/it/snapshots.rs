@@ -1456,7 +1456,15 @@ fn the_join_chooser_in_light() {
         let ch = h.state().shell().chooser().expect("the chooser").clone();
         assert_eq!(ch.rows[0].name, "New device");
         assert_eq!((ch.row, ch.rows[1].kind.as_str()), (1, "slot 13-14"));
-        assert!(ch.rows.iter().any(|r| r.kind == "auxiliary"), "{:?}", ch.rows);
+        // A device's row says what the device is (its main symbol's name), never "auxiliary".
+        assert!(
+            ch.rows
+                .iter()
+                .any(|r| r.name == "-101Q1" && r.kind == "Switch, 3 poles, manual actuator"),
+            "{:?}",
+            ch.rows
+        );
+        assert!(ch.rows.iter().all(|r| r.kind != "auxiliary"), "{:?}", ch.rows);
         // The active row's object, -K2's coil, has the hover outline (doc 16a §6.22, §7.1).
         let (coil, _) = rep_at(&h, (90, 40));
         let shell = h.state().shell();
