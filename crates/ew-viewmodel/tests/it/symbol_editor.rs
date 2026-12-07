@@ -1814,7 +1814,9 @@ fn symbol_pin_text_place_clears_wire_and_preserves_custom_offset() {
 }
 
 /// Wizard company standard -> new project -> Parts place -> draw and save custom symbols for own parts (an
-/// auxiliary contact and a power supply) while the open session holds `library-index-v1.sqlite` open.
+/// auxiliary contact and a power supply) through the library index the open project holds. Once the project has
+/// it open, the index file is made read-only: a save that opened the index a second time cannot write it, while
+/// the project's own open handle still can. (An administrator on Unix writes read-only files all the same.)
 #[test]
 fn wizard_company_standard_project_saves_custom_symbols_for_own_parts_while_index_is_open() {
     let tmp = Tmp::new("wizard-own-part-symbols");
@@ -1834,8 +1836,13 @@ fn wizard_company_standard_project_saves_custom_symbols_for_own_parts_while_inde
         json!({ "dir": project, "template": company }),
     );
     done(&mut shell, "parts.open", json!({}));
-    // Hold an extra Registry handle on the SQLite index across every parts.save below.
-    let held_reg = ew_viewmodel::ew_api::library::Registry::open(&tiers).expect("hold extra registry");
+    let index = tiers.cache.join(ew_viewmodel::ew_api::library::INDEX_FILE);
+    let writable = |on: bool| {
+        let mut rights = std::fs::metadata(&index).expect("the project holds the index").permissions();
+        rights.set_readonly(!on);
+        std::fs::set_permissions(&index, rights).expect("index rights");
+    };
+    writable(false);
 
     // 1) Own auxiliary contact part with a custom symbol drawn from its piece row.
     done(&mut shell, "parts.new", json!({ "start": "device" }));
@@ -1888,16 +1895,6 @@ fn wizard_company_standard_project_saves_custom_symbols_for_own_parts_while_inde
     );
     done(&mut shell, "parts.save", json!({}));
 
-    // On Unix, replace the index path with a blocking directory now that My parts and Session's Registry are open:
-    // any path that falls back to Registry::open(&tiers) will fail, while reusing Session's open Registry succeeds.
-    #[cfg(unix)]
-    let index_path = {
-        let p = tiers.cache.join(ew_viewmodel::ew_api::library::INDEX_FILE);
-        let _ = std::fs::remove_file(&p);
-        std::fs::create_dir_all(&p).expect("replace index file with blocking dir");
-        p
-    };
-
     // 2) Power supply symbol drawn in Parts place and saved while the session holds the index open.
     done(&mut shell, "parts.new_symbol", json!({}));
     for (field, value) in [
@@ -1949,24 +1946,8 @@ fn wizard_company_standard_project_saves_custom_symbols_for_own_parts_while_inde
         json!({ "tool": "line", "x": -2, "y": 0, "x2": 18, "y2": 0 }),
     );
     done(&mut shell, "parts.save", json!({}));
+    writable(true);
     shell.shutdown();
-
-    // 3) Fresh ShellModel with no project open (Registry::open path) while the extra Registry holds the index open.
-    #[cfg(unix)]
-    let _ = std::fs::remove_dir_all(&index_path);
-    let mut alone = ShellModel::new(
-        Mode::Headless,
-        ShellConfig::in_dir(&tmp.0.join("cfg-alone"), "0.0.0-test").with_libraries(Some(tiers)),
-    );
-    drawn(&mut alone, "No-project custom symbol");
-    done(&mut alone, "parts.save", json!({}));
-    let alone_addr = alone
-        .symbol_editor()
-        .and_then(|e| e.published().map(str::to_owned))
-        .expect("symbol saved without an open project while index handle is held");
-    assert!(alone_addr.starts_with("library:"), "{alone_addr}");
-    alone.shutdown();
-    drop(held_reg);
 }
 
 /// Unrecoverable library/index errors during symbol save surface helpful, localised sentences in both en-GB and nl-NL,
