@@ -53,6 +53,8 @@ print-writing = Writing the print set…
 print-failed = The print set could not be built: { $p0 }
 # The refusal of the Pages text, under the field.
 print-pages-error = The pages could not be read. Type folio labels or ranges, separated by commas.
+# The Pages text names a report block's place: $p0 its folio.
+print-pages-place = { $p0 } is not printed: its report has no rows yet.
 print-unavailable = Printing is not available in this window. Export a PDF and print it from your PDF viewer.
 plc-export-title = Export to PLC software
 plc-count-stations = { $p0 ->

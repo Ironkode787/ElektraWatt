@@ -326,6 +326,7 @@ reason-no-print-dialog = Open the print dialog first
 reason-no-export-pdf-dialog = Choose Export PDF first
 reason-print-not-built = The print set is still being built
 reason-print-no-pages = No pages are chosen
+reason-print-no-current = No page that prints is on show
 reason-print-not-a-range = "{ $p0 }" is not a page range of this project
 reason-print-failed = The print set could not be built
 reason-no-startup = No start-up prompt is open

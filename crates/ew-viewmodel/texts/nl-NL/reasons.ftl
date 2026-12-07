@@ -304,6 +304,7 @@ reason-no-print-dialog = Open eerst de afdrukdialoog
 reason-no-export-pdf-dialog = Kies eerst PDF exporteren
 reason-print-not-built = De afdrukset wordt nog opgebouwd
 reason-print-no-pages = Er zijn geen pagina's gekozen
+reason-print-no-current = Er staat geen pagina open die wordt afgedrukt
 reason-print-not-a-range = "{ $p0 }" is geen paginabereik van dit project
 reason-print-failed = De afdrukset kon niet worden opgebouwd
 reason-no-startup = Er staat geen startmelding open

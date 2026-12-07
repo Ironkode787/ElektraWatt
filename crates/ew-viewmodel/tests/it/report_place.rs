@@ -401,6 +401,38 @@ fn a_page_the_program_makes_is_refused_by_what_it_is() {
     }
 }
 
+/// Print… and Export PDF on a block's place: the current page is no choice while the page on show does not print, and a
+/// Pages text that names the place says that it is not printed, before anything is built.
+#[test]
+fn the_page_choice_says_that_a_place_does_not_print() {
+    let tmp = Tmp::new("report-place-print");
+    let mut s = sample_with_a_place(&tmp);
+    done(&mut s, "page.goto", json!({ "folio": "960" }));
+    assert_eq!(
+        common::refused(&mut s, "file.print", json!({"range": "current"})),
+        "reason-print-no-current"
+    );
+    done(&mut s, "ui.dismiss", json!({}));
+    done(
+        &mut s,
+        "file.print",
+        json!({"range": "pages", "pages": "103, 960"}),
+    );
+    let choice = &s.print_dialog().expect("the print dialog").choice;
+    assert!(
+        !choice
+            .ranges()
+            .contains(&ew_viewmodel::shell::print::PrintRange::Current),
+        "{:?}",
+        choice.ranges()
+    );
+    assert_eq!(
+        (choice.pages_error.as_deref(), choice.selection()),
+        (Some("960 is not printed: its report has no rows yet."), None)
+    );
+    done(&mut s, "ui.dismiss", json!({}));
+}
+
 /// Report block… and the lists of the Output tab see a list without rows by its place: the form says the kind is a list
 /// of the set already, at the place's folio.
 #[test]
