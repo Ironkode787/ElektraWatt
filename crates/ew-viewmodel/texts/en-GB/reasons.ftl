@@ -125,6 +125,8 @@ reason-unbridge-none = No bridge joins the selected terminals
 error-accessory-part-ambiguous = Several parts fit: { $p0 }; give part
 reason-not-cables = Open the Cables navigator first
 reason-nav-not-deletable = These rows stand for nothing that can be deleted
+# Delete on a section's divider page in the Pages list.
+reason-divider-delete = A divider page goes with its section: switch off Divider in the section's Properties
 reason-nav-not-renamable = This row has no name to rename
 reason-nav-delete = Deleting also removes what depends on the rows
 reason-bond-selection = Select the one wire between the two potentials: the bond joins its two ends
@@ -438,7 +440,7 @@ error-nav-key = No row { $p0 } is on show in the { $p1 } navigator.
 error-unknown-strip = No terminal strip { $p0 } in the project; its strips are { $p1 }. A new strip's tag (-X??) takes its counter with its first terminal
 error-nav-no-table = The { $p0 } pane has no table mode; its rows are findings.
 error-nav-value = Unknown { $p0 } { $p1 }; use one of { $p2 }.
-error-generated-page-order = A generated page has no folio of its own.
+error-generated-page-order = A report page takes its number from its report block: change First folio in the block's properties.
 error-pages-sections = The marked pages are in different sections; move pages between sections by changing their section first.
 reason-no-pages-marked = No page record is marked
 reason-page-at-start = The page is the first of its section

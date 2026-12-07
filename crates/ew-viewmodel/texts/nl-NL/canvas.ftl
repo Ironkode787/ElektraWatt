@@ -248,6 +248,7 @@ canvas-go-coil = Naar spoel { $p0 }
 canvas-page-properties = Pagina-eigenschappen
 canvas-go-to = Naar { $p0 }
 canvas-device-delete = Verwijderen
+canvas-report-block-delete = Rapportblok “{ $p0 }” ({ $p1 }) verwijderen
 canvas-go-to-none = Naar
 tip-wire-unrouted = Deze draad heeft geen route en is daarom als dunne gestreepte lijn getekend: verplaats wat in de weg staat en kies Routeren.
 retag-pair = { $p0 } heet nu { $p1 }

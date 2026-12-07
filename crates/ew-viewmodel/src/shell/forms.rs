@@ -183,9 +183,7 @@ impl ShellModel {
                     .or_else(|| Some(strings::text(key!("form-page-type-note"))))
                     .map(str::to_owned)
             }
-            ("report_block.new", "kind") => {
-                strings::lookup(&format!("report-rows-{}", choice.replace('_', "-"))).map(str::to_owned)
-            }
+            ("report_block.new", "kind") => Some(ew_api::report_fills(choice, strings::rule_language())),
             _ => None,
         }
     }

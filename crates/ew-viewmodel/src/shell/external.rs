@@ -470,7 +470,7 @@ impl ShellModel {
     fn reloaded(&mut self) {
         // The session's model moved on by one revision: the canvases replace their pages and keep their views.
         if let Some(p) = self.project.as_mut() {
-            p.labels = p.session.page_labels();
+            p.labels = p.session.page_rows().into_iter().map(|r| r.folio).collect();
         }
         let exists = |s: &ew_api::Session, e: &ew_dl::EntityRef| s.record_exists(e.0);
         if let Some(p) = self.project.as_ref() {

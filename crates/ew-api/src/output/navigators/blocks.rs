@@ -15,7 +15,7 @@ use super::{Builder, NavOpen, NavRole, group};
 use crate::{Text, TextArg};
 
 pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
-    use ew_schema::{ReportBlock, ReportSource, Section};
+    use ew_schema::{ReportBlock, Section};
     let order = q.get::<PageOrder>(());
     // The pages the window shows: a block without rows has its place among them.
     let shown = order.shown_entries();
@@ -56,11 +56,7 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
         let first = generated.first().copied().or(host);
         let section = first.map_or(block.section, |(_, e)| e.section);
         let number = section.and_then(|s| q.sections().get(s)).map(|s| s.number);
-        let kind = match &block.source {
-            ReportSource::Kind(k) => k.name().unwrap_or("unknown").to_owned(),
-            ReportSource::SqlQuery(_) => "sql".to_owned(),
-            _ => "unknown".to_owned(),
-        };
+        let kind = kind_word(&block.source).to_owned();
         // The kind by the list's name of it in every language of the list texts, else its word; a block without a
         // title by its kind.
         let names = crate::report_kind_names(&kind);
@@ -139,6 +135,31 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             select: vec![id],
             pin: None,
         });
+    }
+}
+
+/// The word of a block's row source: its kind's (`parts_list`), `sql`, else `unknown`.
+fn kind_word(source: &ew_schema::ReportSource) -> &'static str {
+    match source {
+        ew_schema::ReportSource::Kind(k) => k.name().unwrap_or("unknown"),
+        ew_schema::ReportSource::SqlQuery(_) => "sql",
+        ew_schema::ReportSource::Unknown(_) => "unknown",
+    }
+}
+
+impl crate::Session {
+    /// The name of the report block `block` in the shipped language `tag`, as the Report blocks list names it: its title
+    /// without the page placeholders, else its kind's name; `None` for no such block.
+    pub fn report_block_name(&self, block: Uuid, tag: &str) -> Option<String> {
+        let q = self.query();
+        let b = q.report_blocks().get(Id::from_uuid(block))?;
+        let lang = tag.parse().ok();
+        let title = display_title(ew_derive::text_in(&b.title, lang.as_ref()));
+        if !title.is_empty() {
+            return Some(title);
+        }
+        let kind = kind_word(&b.source);
+        Some(crate::report_kind_name(kind, tag).unwrap_or_else(|| kind.to_owned()))
     }
 }
 

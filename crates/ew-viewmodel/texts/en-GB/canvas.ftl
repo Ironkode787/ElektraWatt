@@ -277,6 +277,8 @@ canvas-go-coil = Go to coil { $p0 }
 canvas-page-properties = Page properties
 canvas-go-to = Go to { $p0 }
 canvas-device-delete = Delete
+# Delete on a generated page of the Pages list: $p0 the block's name, $p1 its folios (912, 912–912.3).
+canvas-report-block-delete = Delete report block “{ $p0 }” ({ $p1 })
 canvas-go-to-none = Go to
 tip-wire-unrouted = This wire has no route, so it is drawn as a thin dashed line: move what is in its way and choose Route.
 retag-pair = { $p0 } is now { $p1 }

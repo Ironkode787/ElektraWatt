@@ -45,12 +45,14 @@ fn a_face_gets_its_page_and_legend_in_one_undo_step() {
         "a new page: {folio}"
     );
     assert_eq!(s.legend_offer(), ew_api::output::LegendOffer::Paged, "its legend");
-    // BUG-3: an empty report block with OmitPages prints one quiet empty-state page so its folio is visible.
+    // The empty side's legend lists nothing yet: the Pages list shows its place, which does not print.
     assert_eq!(
         s.page_rows().len(),
         pages + 2,
-        "the empty side's layout page and empty-state legend page"
+        "the empty side's layout page and its legend's place"
     );
+    let legend = s.page_rows().iter().find(|r| r.generated && r.folio.starts_with(&format!("{folio}.")));
+    assert_eq!(legend.map(|r| r.printed), Some(false), "the legend row is not printed");
     // Surface… of the door goes to its page.
     done(&mut s, "layout.surface_page", json!({"surface": "door"}));
     assert_eq!(s.current_folio(), Some("904"));

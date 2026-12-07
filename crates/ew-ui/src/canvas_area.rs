@@ -262,7 +262,7 @@ impl AreaBehavior<'_> {
             .map(|(g, i, _)| (g, i))
     }
 
-    /// A tab's title (`<folio> <title>`), its badges ("QET grid", "generated") and its folio.
+    /// A tab's title (`<folio> <title>`), its badges ("QET grid", "generated", "not printed") and its folio.
     fn title(&self, id: u32) -> (String, Vec<&'static str>, String) {
         let Some(tab) = self.area.tabs().find(|(_, _, t)| t.id == id).map(|(_, _, t)| t) else {
             return (String::new(), Vec::new(), String::new());
@@ -281,6 +281,9 @@ impl AreaBehavior<'_> {
         }
         if row.generated {
             badges.push(strings::text(key!("badge-generated")));
+        }
+        if !row.printed {
+            badges.push(strings::text(key!("badge-not-printed")));
         }
         (self.shell.tab_title(tab), badges, row.folio.clone())
     }

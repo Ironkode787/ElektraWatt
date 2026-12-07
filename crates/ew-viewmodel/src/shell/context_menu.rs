@@ -1513,8 +1513,12 @@ impl ShellModel {
     }
 
     /// A page row's entries, as the Page tab offers them: Open page in a new tab, Title block fields…, Page
-    /// properties, New page…, Delete page.
+    /// properties, New page…, then by the row: on a drawn page Copy pages… and Delete page; on a generated page Delete
+    /// report block “<name>” (<folios>), which deletes the block its page is of; on a section's divider page Delete
+    /// greyed with the reason (it goes with its section).
     pub(crate) fn page_row_fits(&self, key: &str, out: &mut Vec<ActionItem>) {
+        let rows = self.page_rows();
+        let row = crate::navigator::PageNavigator::page_of(key, rows).map(|i| &rows[i]);
         let open = json!({ "kind": NavKind::Pages.word(), "key": key, "new_tab": true });
         out.extend(self.aimed(
             "navigator.open",
@@ -1532,13 +1536,40 @@ impl ShellModel {
             i.params = json!({ "at": key });
             i
         }));
-        // Copy pages… of the marked pages (the right-click marks or selects the row first).
-        out.extend(self.menu_item("pages.copy"));
-        out.extend(self.aimed(
-            "navigator.delete",
-            json!({ "kind": NavKind::Pages.word() }),
-            strings::text(key!("command-page-delete")).to_owned(),
-        ));
+        let delete = json!({ "kind": NavKind::Pages.word() });
+        match row {
+            Some(r) if r.kind == ew_api::PageType::SectionDivider => {
+                let label = strings::text(key!("command-page-delete")).to_owned();
+                out.extend(self.aimed("navigator.delete", delete, label).map(|mut i| {
+                    i.enabled = false;
+                    i.reason = Some(strings::text(key!("reason-divider-delete")).to_owned());
+                    i
+                }));
+            }
+            Some(r) if let Some(block) = r.block => {
+                let folios: Vec<&str> = rows
+                    .iter()
+                    .filter(|x| x.block == Some(block))
+                    .map(|x| x.folio.as_str())
+                    .collect();
+                let span = match (folios.first(), folios.last()) {
+                    (Some(a), Some(b)) if a != b => format!("{a}–{b}"),
+                    _ => r.folio.clone(),
+                };
+                let name = self
+                    .project_session()
+                    .and_then(|s| s.report_block_name(block, strings::rule_language()))
+                    .unwrap_or_default();
+                let label = strings::format(key!("canvas-report-block-delete"), &[&name, &span]);
+                out.extend(self.aimed("navigator.delete", delete, label));
+            }
+            _ => {
+                // Copy pages… of the marked pages (the right-click marks or selects the row first).
+                out.extend(self.menu_item("pages.copy"));
+                let label = strings::text(key!("command-page-delete")).to_owned();
+                out.extend(self.aimed("navigator.delete", delete, label));
+            }
+        }
     }
 
     /// Go to `<place>`: `navigator.open` on the row `target` of `kind`, labelled with where its first drawable sits (or

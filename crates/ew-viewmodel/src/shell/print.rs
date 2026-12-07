@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use ew_api::ew_jobs::{Job, JobEnd, JobOptions, Progress};
 use ew_api::output::print::{Fit, Paper, PrintOptions, PrintSet};
-use ew_api::output::{OutputError, PageSelection};
+use ew_api::output::{OutputError, PageRow, PageSelection};
 use serde_json::{Map, Value};
 
 use super::jobs::bool_param;
@@ -507,17 +507,21 @@ impl ShellModel {
                 ticked: false,
             })
             .collect();
-        // The marked rows of the Pages navigator, in page order.
+        // The marked rows of the Pages navigator, in page order; a report block's place prints nothing.
         let rows = self.page_rows();
         let mut marked: Vec<usize> = self
             .navigator
             .marked
             .iter()
             .filter_map(|k| crate::navigator::PageNavigator::page_of(k, rows))
+            .filter(|i| rows[*i].printed)
             .collect();
         marked.sort_unstable();
         marked.dedup();
-        let current = self.current_folio().map(str::to_owned);
+        let current = self
+            .current_folio()
+            .filter(|f| PageRow::by_folio(rows, f).is_none_or(|r| r.printed))
+            .map(str::to_owned);
         let mut selected: Vec<String> = marked.into_iter().map(|i| rows[i].folio.clone()).collect();
         // The page on show alone, marked as the list keeps its row, is the Current page's choice, not a second one.
         if selected.len() == 1 && selected.first() == current.as_ref() {

@@ -369,10 +369,11 @@ impl ShellModel {
                 },
             ))
         };
+        // A divider's and a generated page's title block has no page field of its own.
         let own_pages = facts
             .own_fields
             .iter()
-            .filter(|o| o.page && facts.section.is_none())
+            .filter(|o| o.page && facts.section.is_none() && !facts.generated)
             .filter_map(|o| own_field(&o.path).map(|(_, f)| f));
         let rest = facts.fields.iter().filter_map(|(path, text)| {
             if let Some((page, field)) = own_field(path) {
@@ -380,6 +381,7 @@ impl ShellModel {
             }
             let (name, label_key, source) = FIELDS.iter().find(|(p, _, _)| p == path)?;
             let writable = match source {
+                Source::PageText(_) if facts.generated => false,
                 Source::PageText(member) if facts.section.is_some() => *member == "title",
                 Source::RevisionLabel => facts.open_revision.is_some() || !facts.has_revisions,
                 // A released revision's author is history: its party's name only, while it names one. An open

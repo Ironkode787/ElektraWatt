@@ -1111,15 +1111,14 @@ impl ShellModel {
             return self.form_done(REPORT_NEW.action, out);
         }
         if out == Outcome::Done {
-            // A block with nothing to list shows an empty note on its page: the toast says so and what gives it rows.
+            // A block with nothing to list is not printed yet: the toast says so and what gives it rows.
             let empty = self
                 .project_session()
                 .is_some_and(|s| ew_api::output::report_block_has_no_rows(&s.query(), &number.to_string()));
             let words = report_kind_words(&kind);
             let text = if empty {
-                let rows =
-                    strings::lookup(&format!("report-rows-{}", kind.replace('_', "-"))).unwrap_or_default();
-                strings::format(key!("toast-report-block-empty"), &[&words, &folio, rows])
+                let rows = ew_api::report_fills(&kind, strings::rule_language());
+                strings::format(key!("toast-report-block-empty"), &[&words, &folio, &rows])
             } else {
                 strings::format(key!("toast-report-block-new"), &[&words, &folio])
             };
