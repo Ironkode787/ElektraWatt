@@ -337,11 +337,7 @@ fn the_copy_card_says_where_the_copies_keep_their_nodes() {
     );
     done(&mut s, "preview.cancel", json!({}));
     // One page: the copy.
-    done(
-        &mut s,
-        "pages.copy",
-        json!({"pages": ["701"], "offset": 200}),
-    );
+    done(&mut s, "pages.copy", json!({"pages": ["701"], "offset": 200}));
     let words = s.preview_pane().notice_words().join("\n");
     assert!(
         words.contains(
