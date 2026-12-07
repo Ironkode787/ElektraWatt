@@ -539,6 +539,8 @@ toast-cable-deleted = Deleted cable { $p0 } (kept its wires).
 toast-report-block-new = Added the report block { $p0 } from folio { $p1 }.
 toast-report-block-empty = Added the report block { $p0 } at { $p1 }. { $p2 } It is not printed until it has rows.
 toast-wire-standard-cover = Added the wire colour and size table on the cover page.
+toast-wire-standard-held-cover = The wire colour and size table is on the cover page.
+toast-wire-standard-held-page = The wire colour and size table is on page { $p0 }.
 toast-report-block-had = Added the report block { $p0 } from folio { $p1 }. The set already had one on page { $p2 }: go to it, or undo this one.
 toast-parts-unlisted = { $p0 ->
         [one] 1 device has no part and is not in the parts list. Select it, then Edit ▸ Choose part… gives it one, or Type not known yet… lists it by a description until it is known

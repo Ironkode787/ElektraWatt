@@ -219,7 +219,7 @@ pub use route_measures::{
     LayoutThrough, LayoutTouch, PageLayout,
 };
 pub use rows::{
-    ListFormat, RowExport, RowsCsv, RowsError, RowsFormat, RowsOutput, block_kind, cover_page_info,
+    ListFormat, RowExport, RowsCsv, RowsError, RowsFormat, RowsOutput, block_kind, cover_page_info, profile_table_place,
     find_block, kind_has_rows, list_output, page_report_kinds, report_block_has_no_rows, report_folios,
     report_kinds, row_export, row_output, sql_table, unlisted_devices, with_base_digest, workbook_dump,
 };

@@ -165,7 +165,6 @@ reason-no-parts-list = Het project heeft geen stuklijst: daarvoor is een rapport
 reason-no-list = Het project heeft nog geen { $p0 }: Rapport… op het tabblad Uitvoer maakt er een
 reason-no-wire-profile = Dit project heeft nog geen aderkleur- of aderdoorsnedeprofiel: stel er een in bij Projecteigenschappen.
 reason-no-cover-page = Dit project heeft nog geen voorpagina: voeg een Titelblad toe of kies Aparte rapportpagina.
-reason-wire-standard-on-cover = De voorpagina toont al de tabel met aderkleuren en -doorsneden.
 reason-cover-no-room = De voorpagina heeft geen vrije ruimte voor de tabel met aderkleuren en -doorsneden: kies Aparte rapportpagina.
 reason-no-cable-selected = Selecteer eerst een kabel of een draad van een kabel
 reason-rework-closed = Wijzigingslijst… is niet geopend

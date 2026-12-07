@@ -83,18 +83,19 @@ fn wizard_reports_divider_and_context_menus() {
     let tree_menu = ew_viewmodel::command_bar::pages_tree_menu(&s, &front_row);
     assert!(tree_menu.iter().any(|i| i.id == "props.project"));
 
-    // Wire colour & size table… embeds on Cover page and refuses duplicate on Cover.
+    // Wire colour & size table… embeds on the cover page; asked again, for any place, it makes no second table but
+    // goes to the one there is and says where it is.
     done(&mut s, "report_block.wire_standard", json!({ "place": "cover" }));
-    assert!(matches!(
-        s.dispatch("report_block.wire_standard", &json!({ "place": "cover" })),
-        ew_viewmodel::shell::Outcome::Refused { .. }
-    ));
     done(
         &mut s,
         "report_block.wire_standard",
         json!({ "place": "page", "folio": "955" }),
     );
-    assert!(s.page_labels().iter().any(|l| l == "955"));
+    assert_eq!(
+        common::toast(&s),
+        "The wire colour and size table is on the cover page."
+    );
+    assert!(!s.page_labels().iter().any(|l| l == "955"));
 
     // Report blocks navigator row context menu offers Open, Rename…, Edit columns…, Export list…, Delete, Properties.
     done(&mut s, "navigator.show", json!({ "kind": "blocks" }));
@@ -374,7 +375,7 @@ fn report_kind_hover_tooltips_exist_in_english_and_dutch() {
 }
 
 #[test]
-fn wire_standard_dialog_offers_cover_only_when_free_cover_exists_and_page_fits_on_one_folio() {
+fn wire_standard_offers_the_cover_only_where_there_is_one_and_the_project_holds_one_table() {
     let tmp = Tmp::new("wire-std-dialog-options");
     let dir = tmp.0.join("proj.ew");
     let mut s = tmp.empty_shell(Mode::Gui);
@@ -406,16 +407,6 @@ fn wire_standard_dialog_offers_cover_only_when_free_cover_exists_and_page_fits_o
     assert_eq!(place.value, "page");
     done(&mut s, "ui.dismiss", json!({}));
 
-    // Add a standalone wire table at folio 950 -> single page 950, no 950.1.
-    done(
-        &mut s,
-        "report_block.wire_standard",
-        json!({ "place": "page", "folio": "950" }),
-    );
-    let labels = s.page_labels();
-    assert!(labels.iter().any(|l| l == "950"), "{labels:?}");
-    assert!(!labels.iter().any(|l| l == "950.1"), "{labels:?}");
-
     // Add a cover page -> now "cover" and "page" are offered, defaulting to "cover".
     done(
         &mut s,
@@ -439,18 +430,22 @@ fn wire_standard_dialog_offers_cover_only_when_free_cover_exists_and_page_fits_o
     assert_eq!(place.value, "cover");
     done(&mut s, "ui.dismiss", json!({}));
 
-    // Once placed on the cover, the dialog drops "cover" and offers only "page".
-    done(&mut s, "report_block.wire_standard", json!({ "place": "cover" }));
-    done(&mut s, "report_block.wire_standard", json!({}));
-    let dlg = form(&s);
-    let place = dlg
-        .fields
-        .iter()
-        .find(|f| f.name == "place")
-        .expect("place field");
-    assert_eq!(
-        place.options.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
-        ["page"]
+    // The table on a page of its own at folio 950 -> a single page 950, no 950.1.
+    done(
+        &mut s,
+        "report_block.wire_standard",
+        json!({ "place": "page", "folio": "950" }),
     );
-    assert_eq!(place.value, "page");
+    let labels = s.page_labels();
+    assert!(labels.iter().any(|l| l == "950"), "{labels:?}");
+    assert!(!labels.iter().any(|l| l == "950.1"), "{labels:?}");
+
+    // Asked again, the action opens no dialog for a second table: it goes to page 950 and says so.
+    done(&mut s, "page.goto", json!({ "folio": "1" }));
+    done(&mut s, "report_block.wire_standard", json!({}));
+    assert_eq!(s.current_folio(), Some("950"));
+    assert_eq!(
+        common::toast(&s),
+        "The wire colour and size table is on page 950."
+    );
 }

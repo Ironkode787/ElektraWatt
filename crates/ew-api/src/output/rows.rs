@@ -1123,6 +1123,31 @@ pub fn cover_page_info(q: &Q) -> Option<(ew_ids::Uuid, bool)> {
     Some((cover.as_uuid(), has_table))
 }
 
+/// Where the project's wire colour and size table (its `profile_tables` block) prints: the folio of the page that
+/// embeds it (`true`, the cover) or of the first of its own pages (`false`); `None` when the project holds none.
+pub fn profile_table_place(q: &Q) -> Option<(String, bool)> {
+    let order = q.get::<PageOrder>(());
+    q.report_blocks()
+        .iter()
+        .filter(|(_, b)| {
+            matches!(
+                b.source,
+                ew_schema::ReportSource::Kind(ew_schema::ReportKind::ProfileTables)
+            )
+        })
+        .find_map(|(id, b)| {
+            let at = b
+                .embedded
+                .as_ref()
+                .map_or(PageRef::Generated { block: id, index: 0 }, |e| PageRef::Drawn(e.page));
+            order
+                .entries
+                .iter()
+                .find(|e| e.page == at)
+                .map(|e| (e.folio.clone(), b.embedded.is_some()))
+        })
+}
+
 /// The devices the parts list leaves out because they have no part (those EW-CORE-041 names), in natural order of
 /// their full tags: what the window counts and selects when it shows the parts list.
 pub fn unlisted_devices(q: &Q) -> Vec<Id<Device>> {

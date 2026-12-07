@@ -1137,12 +1137,27 @@ impl ShellModel {
 
     /// `report_block.wire_standard {place?, folio?}` (Output ▸ Reports ▸ Wire colour & size table…, Cover context menu):
     /// embeds `profile_tables` on the cover page or creates it as a separate report page, guarded when the project has
-    /// no colour or size profile rows.
+    /// no colour or size profile rows. A project holds one such table: where it has one, the action goes to its page
+    /// and says where it is instead of making a second.
     pub(crate) fn act_report_block_wire_standard(&mut self, p: &Map<String, Value>) -> Outcome {
-        let has_rows = {
+        let (has_rows, held) = {
             let project = or_return!(crate::shell::gated(&self.project));
-            ew_api::output::kind_has_rows(&project.session.query(), "profile_tables")
+            let q = project.session.query();
+            (
+                ew_api::output::kind_has_rows(&q, "profile_tables"),
+                ew_api::output::profile_table_place(&q),
+            )
         };
+        if let Some((folio, on_cover)) = held {
+            let _ = self.dispatch("page.goto", &json!({ "folio": folio }));
+            let text = if on_cover {
+                strings::text(key!("toast-wire-standard-held-cover")).to_owned()
+            } else {
+                strings::format(key!("toast-wire-standard-held-page"), &[&folio])
+            };
+            self.notify(text, false);
+            return Outcome::Done;
+        }
         if !has_rows {
             return Outcome::refused(key!("reason-no-wire-profile"));
         }
@@ -1157,9 +1172,8 @@ impl ShellModel {
         if place.trim().is_empty() {
             if self.mode == Mode::Gui && !self.in_form_of(WIRE_STANDARD.action) {
                 let has_free_cover = self.project.as_ref().is_some_and(|project| {
-                    ew_api::output::cover_page_info(&project.session.query()).is_some_and(|(cover, already)| {
-                        !already && cover_wire_table_rect(&project.session, cover).is_some()
-                    })
+                    ew_api::output::cover_page_info(&project.session.query())
+                        .is_some_and(|(cover, _)| cover_wire_table_rect(&project.session, cover).is_some())
                 });
                 let next = self
                     .page_labels()
@@ -1202,7 +1216,7 @@ impl ShellModel {
                     let project = or_return!(crate::shell::gated(&self.project));
                     ew_api::output::cover_page_info(&project.session.query())
                 };
-                let Some((cover_id, already)) = cover else {
+                let Some((cover_id, _)) = cover else {
                     let msg = strings::text(key!("reason-no-cover-page")).to_owned();
                     return if self.in_form_of(WIRE_STANDARD.action) {
                         self.form_failed(WIRE_STANDARD.action, msg)
@@ -1210,14 +1224,6 @@ impl ShellModel {
                         Outcome::refused(key!("reason-no-cover-page"))
                     };
                 };
-                if already {
-                    let msg = strings::text(key!("reason-wire-standard-on-cover")).to_owned();
-                    return if self.in_form_of(WIRE_STANDARD.action) {
-                        self.form_failed(WIRE_STANDARD.action, msg)
-                    } else {
-                        Outcome::refused(key!("reason-wire-standard-on-cover"))
-                    };
-                }
                 let Some((form, copies)) = self.list_form() else {
                     return Outcome::refused(key!("reason-no-project"));
                 };
