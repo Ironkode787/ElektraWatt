@@ -34,8 +34,11 @@ impl PropertiesPane {
         let groups = severity_groups(&sheet.header.findings, shell.editing_folio().as_deref());
         let inset = |ui: &mut Ui, add: &mut dyn FnMut(&mut Ui)| {
             let free = ui.available_rect_before_wrap();
-            let line = egui::Rect::from_min_size(free.min, Vec2::new(free.width(), t.size_control))
-                .shrink2(Vec2::new(t.space_4, 0.0));
+            // A pane narrower than the two insets (a column a drop made) gets a line of no width, not a negative one.
+            let line = egui::Rect::from_min_size(
+                free.min + Vec2::new(t.space_4, 0.0),
+                Vec2::new((free.width() - 2.0 * t.space_4).max(0.0), t.size_control),
+            );
             ui.scope_builder(
                 egui::UiBuilder::new()
                     .max_rect(line)

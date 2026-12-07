@@ -151,6 +151,37 @@ fn the_table_tool_line_is_one_row() {
     );
 }
 
+/// Properties in a column of its own narrower than its header's insets (what a drop at the page view's right edge
+/// makes) draws its header with a device picked; it stopped on a line of negative width.
+#[test]
+fn properties_draws_in_a_column_narrower_than_its_insets() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp);
+    let dir = tmp
+        .config()
+        .config_dir
+        .expect("a settings directory")
+        .join("workspaces");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = json!({"$schema": "ew.workspace/1", "name": "Right", "root": {"split": "horizontal", "children": [
+        {"share": 274, "node": {"pane": "pages"}},
+        {"share": 725, "node": {"pane": "page-view"}},
+        {"share": 1, "node": {"pane": "properties"}},
+    ]}});
+    std::fs::write(dir.join("Right.json"), file.to_string()).unwrap();
+    dispatch(&mut h, "view.workspace_load", json!({"name": "Right"}));
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    settle(&mut h);
+    settle(&mut h);
+    assert!(
+        h.state()
+            .dock_panes()
+            .contains(&ew_viewmodel::layout::PaneKind::Properties),
+        "{:?}",
+        h.state().dock_panes()
+    );
+}
+
 /// Item 8: the renderer field names what it means in its tooltip (amber is doc 16a §5.8's CPU fallback warning).
 #[test]
 fn the_renderer_field_says_why_in_its_tooltip() {
