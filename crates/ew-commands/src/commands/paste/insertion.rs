@@ -619,7 +619,7 @@ impl Insertion<'_> {
                 .map(|t| t.id.as_uuid());
             // The node's designation with its aspect's sign (`+X`), as every list prints it.
             let printed = ew_derive::NodePath {
-                aspect: serde_json::from_value(Value::from(n.aspect.as_str())).ok(),
+                aspect: n.aspect.parse().ok(),
                 nodes: Vec::new(),
                 codes: n.path.clone(),
             }

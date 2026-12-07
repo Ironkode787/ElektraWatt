@@ -67,7 +67,7 @@ pub(super) fn structure_node_options(
     exclude: &BTreeSet<Uuid>,
     use_designation_as_value: bool,
 ) -> Vec<(String, String)> {
-    let Ok(of) = serde_json::from_value::<ew_api::Aspect>(Value::from(aspect)) else {
+    let Ok(of) = aspect.parse::<ew_api::Aspect>() else {
         return Vec::new();
     };
     let sign = aspect_sign(aspect);

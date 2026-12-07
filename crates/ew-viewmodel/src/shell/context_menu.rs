@@ -836,7 +836,7 @@ impl ShellModel {
         let Some(session) = self.project_session() else {
             return (0, 0);
         };
-        let Ok(of) = serde_json::from_value::<ew_api::Aspect>(Value::from(aspect)) else {
+        let Ok(of) = aspect.parse::<ew_api::Aspect>() else {
             return (0, 0);
         };
         let q = session.query();
