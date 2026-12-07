@@ -48,11 +48,13 @@ impl ShellModel {
                 _ => RowMenuItem::Action(*a),
             })
             .collect();
+        // A row edited elsewhere has its link and no action: no macro variable stands for its value.
+        let acts = !out.is_empty();
         // The link beside the value, for a person at the keyboard too.
         if let Some(&(action, _)) = row.link.as_ref().and_then(|l| l.actions.first()) {
             out.push(RowMenuItem::Link { action });
         }
-        if !out.is_empty() && section.targets.len() == 1 && !row.path.starts_with("derived.") {
+        if acts && section.targets.len() == 1 && !row.path.starts_with("derived.") {
             out.push(RowMenuItem::MakeVariable);
         }
         // An editable Parts row (a part-uses row) adds Choose part… (Replace part… where the device has a part of its

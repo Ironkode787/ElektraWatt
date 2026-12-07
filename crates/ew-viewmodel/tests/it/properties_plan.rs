@@ -526,12 +526,18 @@ fn the_sets_edited_elsewhere_say_where_and_their_links_answer_the_keyboard() {
         );
         let refusal = refusal_text(sheet, section, row).expect("read-only");
         assert!(refusal.contains(place), "{key}: {refusal}");
-        let link = s
-            .row_menu(key)
-            .into_iter()
+        let entries = s.row_menu(key);
+        let link = entries
+            .iter()
+            .copied()
             .find(|m| matches!(m, RowMenuItem::Link { .. }))
             .expect("the link in the row's menu");
         assert_eq!(menu_label(link), menu, "{key}");
+        // What the row cannot be set to here, no macro variable sets either.
+        assert!(
+            !entries.iter().any(|m| matches!(m, RowMenuItem::MakeVariable)),
+            "{key}: {entries:?}"
+        );
         done(&mut s, "props.follow", json!({"row": key}));
         if key.ends_with("text_styles") {
             assert!(
