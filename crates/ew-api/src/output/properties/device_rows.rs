@@ -446,7 +446,9 @@ impl Session {
         let structures: Vec<std::sync::Arc<ResolvedStructure>> =
             devices.iter().map(|d| q.get::<StructureOf>(*d)).collect();
         let mut aspects: BTreeSet<Aspect> = structures.iter().flat_map(|s| s.slots.keys().copied()).collect();
-        // The location is what a drafter sets first, so its row is there on every device, set or not.
+        // Function and location, as on every section and page, are there on every device, set or not: the location
+        // stands in the face's Key rows, so the function is what keeps the Structure topic on show where no node is.
+        aspects.insert(Aspect::Function);
         aspects.insert(Aspect::Location);
         for aspect in aspects {
             let member = member_of_aspect(aspect);

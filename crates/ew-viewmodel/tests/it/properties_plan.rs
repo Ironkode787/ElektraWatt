@@ -891,3 +891,22 @@ fn an_empty_report_says_it_is_not_printed() {
     assert_eq!(facts(&s), Vec::<String>::new(), "a list that prints");
     s.shutdown();
 }
+
+/// A device shows where it stands in the structure whether a node is set on it or not: a device with no function node
+/// (the sample's) still has its Structure topic, its function row in it.
+#[test]
+fn a_device_with_no_function_node_keeps_its_structure_topic() {
+    let tmp = Tmp::new("plan-device-structure");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    for device in ["tag:-101F1", "tag:-101W1"] {
+        done(&mut s, "select.set", json!({ "refs": [device] }));
+        let structure = topic_line(&s, "structure").unwrap_or_else(|| panic!("{device}: Structure"));
+        assert!(!structure.summary.is_empty(), "{device}");
+        let sheet = s.properties().sheet().expect("a sheet");
+        assert!(
+            ew_viewmodel::properties::find_row(sheet, "device/derived.structure.function").is_some(),
+            "{device}: its function row"
+        );
+    }
+    s.shutdown();
+}
