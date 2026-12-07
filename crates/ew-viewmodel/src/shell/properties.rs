@@ -931,6 +931,11 @@ impl ShellModel {
             Err(e) => return e,
             Ok(kind) => kind.map(str::to_owned),
         };
+        if let Some(kind) = &kind
+            && !sheet.sections.iter().any(|s| s.kind == *kind || s.key() == *kind)
+        {
+            return failed(key!("error-bad-param"), &["kind"]);
+        }
         let in_kind = |t: &TopicLine| match (&kind, &t.section) {
             (Some(kind), Some(section)) => {
                 section == kind || section.split('@').next() == Some(kind.as_str())

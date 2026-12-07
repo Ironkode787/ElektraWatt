@@ -682,6 +682,31 @@ fn toggled_topics_survive_a_new_window_and_old_groups_change_nothing() {
     s.shutdown();
 }
 
+/// `props.category` folds a topic of the face on show, of a section the sheet has; a topic or a kind it has not is
+/// refused, never taken for another.
+#[test]
+fn props_category_refuses_a_topic_or_a_kind_the_sheet_has_not() {
+    let tmp = Tmp::new("plan-category");
+    let mut s = tmp.sample_shell("101");
+    done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
+    let message = common::failed(&mut s, "props.category", json!({"category": "nowhere"}));
+    assert!(message.contains("category"), "{message}");
+    let message = common::failed(
+        &mut s,
+        "props.category",
+        json!({"category": "more", "kind": "nowhere"}),
+    );
+    assert!(message.contains("kind"), "{message}");
+    assert!(!topic_line(&s, "more").expect("More").open, "More stays closed");
+    done(
+        &mut s,
+        "props.category",
+        json!({"category": "more", "kind": "device"}),
+    );
+    assert!(topic_line(&s, "more").expect("More").open);
+    s.shutdown();
+}
+
 /// The filter: with every topic closed, a More row's label typed into it shows that row under More's caption; an
 /// empty filter gives the topics back; another face clears its text.
 #[test]
