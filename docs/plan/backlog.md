@@ -15,6 +15,7 @@ added here.
 #### The window's finish
 
 - FT-2333 `ew-derive`: A wire's length is a member of the one wire record set, so every edit of a layout builds every wire record again (not measured). The length as a query of its own per wire, which the lists, Properties and the checks read.
+- FT-2513 `ew-api, ew-viewmodel`: A report block's title typed anew loses its other languages: F2 on a page of the list in Pages or on its row of Report blocks, and the Title row of its Properties, open on the title in the project's source language and write the typed text as one neutral text (`parse_field_input` of a multi-language text), so a block the window made, titled in every shipped language ("Parts list" and "Stuklijst"), prints the typed English title in a Dutch project too. A rename that writes the language it opened on and keeps the others.
 
 #### The page's drawing
 
