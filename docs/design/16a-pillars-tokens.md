@@ -63,6 +63,7 @@ least value in a small window.
 | Print pre-dialog | 1248 | 1664 | 0.65 of the window from `size.dialog.preview` (1040); the preview takes the gain |
 | Command palette | 768 | 1024 | 0.4 of the window from `size.palette` (560) |
 | Toast | 422 | 563 | 0.22 of the window from `size.toast` (300) |
+| Messages detail beside its rows (bottom dock) | about 480 | about 660 | 0.38 of the Messages pane from 340 while not dragged; only the rows' least width (`size.chooser_min_width`) bounds it |
 | Start page block (doc 16 §3.7) | 1296 | 1936 | A list column, 848 at 1920 and wider by 0.3 of each point beyond, and a side column of 392 with 56 between; from 2400 a third column of 392 joins with the tutorials by name, so the wider window shows more and stretches nothing; under 1100 the side column stands under the list |
 
 The navigator table re-fills its capped columns on a resize. **Exceptions, fixed on purpose:** the junction editor

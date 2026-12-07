@@ -577,12 +577,13 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, filter: &mut String, even
 
 /// Computes the left list and right inspector rectangles across `rect` and handles the draggable vertical splitter.
 pub(crate) fn split_layout(ui: &mut Ui, rect: egui::Rect) -> (egui::Rect, egui::Rect) {
-    use crate::theme::shares::{MESSAGES_DETAIL_MAX, MESSAGES_DETAIL_MIN, MESSAGES_DETAIL_SHARE};
+    use crate::theme::shares::{MESSAGES_DETAIL_MIN, MESSAGES_DETAIL_SHARE};
     let t = theme::current(ui.ctx());
     let splitter_w = t.space_2;
     let min_list_w = t.size_chooser_min_width;
+    // Its share of the pane from its least width, as the window grows (doc 16a §2); only the list's least width bounds it.
     let min_w = MESSAGES_DETAIL_MIN.min((rect.width() - min_list_w - splitter_w).max(t.size_dialog_label));
-    let max_w = MESSAGES_DETAIL_MAX.min((rect.width() - min_list_w - splitter_w).max(min_w));
+    let max_w = (rect.width() - min_list_w - splitter_w).max(min_w);
     let default_w = (rect.width() * MESSAGES_DETAIL_SHARE).clamp(min_w, max_w);
     let width_id = egui::Id::unique("messages-detail-width");
     let mut detail_w = ui

@@ -116,14 +116,12 @@ pub const TEXT_SHARE: f32 = 0.15;
 /// The share a text column takes at most when its longest word needs more than [`crate::theme::shares::TEXT_SHARE`].
 pub const TEXT_SHARE_MAX: f32 = 0.25;
 
-/// The share of the Messages pane's width the right detail and fix-options inspector takes.
+/// The share of the Messages pane's width the right detail and fix-options inspector takes, from
+/// [`MESSAGES_DETAIL_MIN`], growing with the pane as the window grows.
 pub(crate) const MESSAGES_DETAIL_SHARE: f32 = 0.38;
 
 /// The narrowest width of the Messages detail inspector in side-by-side mode.
 pub(crate) const MESSAGES_DETAIL_MIN: f32 = 340.0;
-
-/// The widest width of the Messages detail inspector in side-by-side mode.
-pub(crate) const MESSAGES_DETAIL_MAX: f32 = 560.0;
 
 /// The minimum Messages pane width that shows the side-by-side split rather than vertical stacking.
 pub(crate) const MESSAGES_SPLIT_MIN_WIDTH: f32 = 680.0;

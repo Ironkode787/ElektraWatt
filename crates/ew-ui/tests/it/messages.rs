@@ -431,6 +431,44 @@ fn the_selected_row_and_its_detail_are_both_on_show() {
     );
 }
 
+/// The detail beside the rows takes the same share of the pane at 2560 × 1440 as at 1920 × 1080 (doc 16a §2: the
+/// larger window uses its room), no widest width stopping it at the larger window.
+#[test]
+fn the_detail_keeps_its_share_of_the_pane_at_2560() {
+    let share = |size: egui::Vec2| {
+        let tmp = Tmp::new();
+        let mut h = on_sample(&tmp, Scripted::default());
+        a_cable_without_length(&mut h);
+        h.set_size(size);
+        settle(&mut h);
+        support::open_menu(&mut h, &["Check"]);
+        settle(&mut h);
+        support::menu_node(&h, "Messages").click();
+        settle(&mut h);
+        let key = h
+            .state()
+            .shell()
+            .shown_rows(NavKind::Messages)
+            .iter()
+            .find(|r| r.role == "finding")
+            .map(|r| r.key.clone())
+            .expect("a finding");
+        dispatch(&mut h, "navigator.row", json!({"kind": "messages", "key": key}));
+        settle(&mut h);
+        settle(&mut h);
+        let list = h.get_by_label("Messages navigator").rect();
+        let splitter = h.get_by_label("Resize message details").rect();
+        let detail = h.get_by_label("Message details").rect();
+        (detail.right() - splitter.right()) / (detail.right() - list.left())
+    };
+    let main = share(egui::Vec2::new(1920.0, 1080.0));
+    let extension = share(egui::Vec2::new(2560.0, 1440.0));
+    assert!(
+        (main - extension).abs() < 0.01,
+        "the detail's share of the pane: {main} at 1920, {extension} at 2560"
+    );
+}
+
 /// `navigator.row` to a finding under a collapsed group expands the path and scrolls the cursor row into view;
 /// a finding out of view is scrolled to as well (the sample with every device unplaced, the window 1920 by 1080; the dock
 /// leaves the page view half the window, so a 640-high window shows too few rows).
