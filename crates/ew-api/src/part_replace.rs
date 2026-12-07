@@ -45,6 +45,10 @@ pub struct DrawnChange {
 /// The keys of `part.assign`'s notices that say why the rail cannot make room for a wider part (its end, a locked item).
 const RAIL_NOTICE: &str = "notice-part-rail-";
 
+/// The keys of `part.assign`'s notices of a part added to a device: that it is the device's now, and how its pins are
+/// named.
+const ADD_NOTICES: [&str; 2] = ["notice-part-added", "notice-pins-named"];
+
 /// What a choice of another part changes ([`Session::replace_plan`]).
 #[derive(Clone, Debug)]
 pub struct ReplacePlan {
@@ -89,7 +93,7 @@ pub struct AddPlan {
     pub number: String,
     /// The kinds of the added part's functions that wait to be placed on the first device (`NO contact`).
     pub waiting: Vec<crate::Text>,
-    /// The command's other notices: how the new pins are named where their names are taken.
+    /// How the new pins are named where their names are taken (the command's notice).
     pub notices: Vec<crate::Text>,
 }
 
@@ -144,7 +148,7 @@ impl Session {
             })
             .collect();
         let notices = (preview.outcome().notices.iter())
-            .filter(|n| n.key() != "notice-part-added")
+            .filter(|n| n.key() == ADD_NOTICES[1])
             .cloned()
             .collect();
         Some(AddPlan {
@@ -256,8 +260,10 @@ impl Session {
         let drawn = self.drawn_change(&q, &after, first);
         let (moves, leaving, layout) = layout_changes(&q, &after, devices);
         let crowded = !moves.is_empty();
-        // Where the rail cannot make room, the command's own notice says by how much and why.
+        // Where the rail cannot make room, the command's own notice says by how much and why. A part added and the names
+        // its pins take are said by the add plan ([`Session::add_plan`]), not among the wires.
         let (rail, mut wires): (Vec<crate::Text>, Vec<crate::Text>) = (preview.outcome().notices.iter())
+            .filter(|n| !ADD_NOTICES.contains(&n.key()))
             .cloned()
             .partition(|n| n.key().starts_with(RAIL_NOTICE));
         // Where the rail cannot make room, the device itself overlaps or passes its end: never "nothing moves".

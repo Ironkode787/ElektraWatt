@@ -162,7 +162,7 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
     }
     done(&mut s, "part.search", json!({"text": "MY-AUX", "fits": false}));
     let idx = offer(&s, "MY-AUX");
-    let adds = s.part_replace_words(idx).and_then(|w| w.adds).expect("what adding does");
+    let adds = s.part_replace_words(idx).expect("what adding does").stands.1;
     assert!(adds.starts_with(&format!("{tag} keeps MY-K. MY-AUX is added;")), "{adds}");
     done(&mut s, "part.pick", json!({"index": idx + 1}));
     assert!(s.describe().contains("place_contact"), "{}", s.describe());

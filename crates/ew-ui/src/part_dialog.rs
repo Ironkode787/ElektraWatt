@@ -591,6 +591,7 @@ fn what_follows(
                 c.offers.len(),
                 c.query.text.clone(),
                 c.unplace,
+                c.adds(),
             ));
             let words: Option<ReplaceWords> = match ui.data(|d| d.get_temp::<Option<ReplaceWords>>(key)) {
                 Some(w) => w,
@@ -624,11 +625,6 @@ fn what_follows(
                 }
                 ui.add(egui::Label::new(RichText::new(said).font(theme::font(&t.type_small))).wrap());
             });
-            // Add part…: what the device keeps and what the added part brings (doc 07 §5.11).
-            if let Some(adds) = &w.adds {
-                ui.add_space(t.space_2);
-                ui.add(egui::Label::new(RichText::new(adds).font(theme::font(&t.type_small))).wrap());
-            }
             // A part of another kind for the device's own part: added to the device instead, one link.
             if let Some(instead) = &w.add_instead {
                 ui.add_space(t.space_1);

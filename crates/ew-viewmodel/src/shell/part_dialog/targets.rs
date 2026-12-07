@@ -204,10 +204,10 @@ impl ShellModel {
             _ => section.targets.clone(),
         };
         let tag = self.tag_of(devices[0]);
-        let function = self
-            .project
-            .as_ref()
-            .and_then(|p| p.session.main_function(devices[0]))
+        // A part added to the device stands beside its function, not in its place: no fit to it (doc 07 §5.11).
+        let function = (!add)
+            .then(|| self.project.as_ref()?.session.main_function(devices[0]))
+            .flatten()
             .map(|f| f.0);
         // A cable is offered cable parts only (every part was offered).
         let cables = self

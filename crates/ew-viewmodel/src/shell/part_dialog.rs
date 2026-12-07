@@ -164,7 +164,9 @@ impl PartChooser {
 /// the row under the cursor ([`ShellModel::part_replace_words`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ReplaceWords {
-    /// Whether it can stand there, and the sentence that says so or why not.
+    /// Whether it can stand there, and the sentence that says so or why not; in the dialog that adds (Add part…), what
+    /// adding it does: "-Q1 keeps EW-GEN-SW-3. AUX-N is added; its NO contact waits to be placed. Pins 1 and 2 are named
+    /// 1.1 and 1.2.".
     pub stands: (bool, String),
     /// The values that differ: (what, now, then), Data, Width and Mounts on.
     pub values: Vec<(String, String, String)>,
@@ -180,9 +182,6 @@ pub struct ReplaceWords {
     pub wires: Vec<String>,
     /// The parts list's lines that change.
     pub lists: Vec<String>,
-    /// What adding the part does instead of replacing (Add part…): "-Q1 keeps EW-GEN-SW-3. AUX-N is added; its NO
-    /// contact waits to be placed. Pins 1 and 2 are named 1.1 and 1.2.", in the dialog that adds.
-    pub adds: Option<String>,
     /// The link that adds an offer of another kind to the device instead of replacing its part ("Add it to -Q1
     /// instead", doc 07 §5.11), in the dialog that replaces the part of one device.
     pub add_instead: Option<String>,
@@ -447,7 +446,13 @@ impl ShellModel {
         let session = self.project_session()?;
         let plan = session.replace_plan(&c.target, &offer.pick, c.unplace)?;
         let tag = c.tag.clone().unwrap_or_default();
+        // Adding (Add part…): what the device keeps and what the part brings, said in the place of whether it stands.
+        let added = c
+            .adds()
+            .then(|| self.add_words(&c.target, &offer.pick, &tag))
+            .flatten();
         let stands = match c.misfits.get(i).cloned().flatten() {
+            _ if let Some(words) = added => (true, words),
             Some(why) if !offer.stands => (false, strings::format(key!("part-replace-cannot"), &[&why])),
             _ => (
                 true,
@@ -506,10 +511,6 @@ impl ShellModel {
             && offer.fit == Fit::Other
             && matches!(&c.target, PartTarget::Devices { devices, .. } if devices.len() == 1))
         .then(|| strings::format(key!("part-add-instead"), &[&tag]));
-        let adds = c
-            .adds()
-            .then(|| self.add_words(&c.target, &offer.pick, &tag))
-            .flatten();
         Some(ReplaceWords {
             stands,
             values,
@@ -525,7 +526,6 @@ impl ShellModel {
             crowded: plan.crowded || c.unplace,
             wires: plan.wires.iter().map(strings::render).collect(),
             lists,
-            adds,
             add_instead,
         })
     }
