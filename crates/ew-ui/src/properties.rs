@@ -1180,10 +1180,15 @@ impl PropertiesPane {
             _ => {}
         }
         let mut on_chip = false;
-        // The chip of an overridden or frozen value is a button that resets it (doc 16a §6.8).
+        // The chip of an overridden or frozen value is a button that resets it (doc 16a §6.8): a Tab stop named by
+        // what it does, which Enter and Space press as a click does.
         let resets = match row.provenance {
-            Provenance::Overridden { .. } if row.actions.contains(&RowAction::Reset) => Some("reset"),
-            Provenance::Frozen { .. } if row.actions.contains(&RowAction::Unfreeze) => Some("unfreeze"),
+            Provenance::Overridden { .. } if row.actions.contains(&RowAction::Reset) => {
+                Some((RowAction::Reset, "reset"))
+            }
+            Provenance::Frozen { .. } if row.actions.contains(&RowAction::Unfreeze) => {
+                Some((RowAction::Unfreeze, "unfreeze"))
+            }
             _ => None,
         };
         if p.show_chip {
@@ -1196,9 +1201,26 @@ impl PropertiesPane {
             if prose.is_none() {
                 text_right = chip_rect.left() - t.space_2;
             }
-            on_chip = response.hover_pos().is_some_and(|p| chip_rect.contains(p));
-            if on_chip && resets.is_some() {
-                child.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            match resets {
+                Some((action, word)) => {
+                    let chip = child.interact(chip_rect, p.group_id.with("reset-chip"), Sense::click());
+                    let name = ew_viewmodel::properties::action_label(action);
+                    chip.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+                    Self::follow_focus(&chip, p, events);
+                    crate::components::focus_ring(child, &chip, t.radius_sm);
+                    if chip.hovered() {
+                        child.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                    }
+                    if chip.tip(p.chip).clicked() {
+                        events.push(Event::Action("ui.focus", json!({"area": "properties"})));
+                        events.push(Event::Action("props.row", json!({"to": row.key})));
+                        events.push(Event::Action(
+                            "props.action",
+                            json!({ "row": row.key, "action": word }),
+                        ));
+                    }
+                }
+                None => on_chip = response.hover_pos().is_some_and(|p| chip_rect.contains(p)),
             }
         }
         // Read against set (doc 16a §6.8): a value a click sets in `color.text.primary`, a read-only one in
@@ -1354,12 +1376,7 @@ impl PropertiesPane {
         if response.clicked() {
             events.push(Event::Action("ui.focus", json!({"area": "properties"})));
             events.push(Event::Action("props.row", json!({"to": row.key})));
-            if let Some(action) = resets.filter(|_| on_chip) {
-                events.push(Event::Action(
-                    "props.action",
-                    json!({ "row": row.key, "action": action }),
-                ));
-            } else if link {
+            if link {
                 events.push(Event::Action("props.follow", json!({"row": row.key})));
             } else if editable || cable || defines || overridable {
                 events.push(Event::Action("props.edit", json!({})));

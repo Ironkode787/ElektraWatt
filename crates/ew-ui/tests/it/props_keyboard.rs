@@ -3,7 +3,7 @@
 
 //! Properties by the keyboard alone (kittest, no rendering), on a writable copy of the sample: Tab walks the header,
 //! the Key rows and the topic lines in reading order with the row cursor on the row it is in; after a commit or a cancel
-//! the focus is back on the grid at the row.
+//! the focus is back on the grid at the row; a reset chip is reached by Tab and pressed by Enter.
 
 use crate::support;
 
@@ -11,7 +11,7 @@ use egui::Key;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{By, NodeT as _, Queryable as _};
 use ew_ui::app::App;
-use ew_viewmodel::properties::{Block, row_label};
+use ew_viewmodel::properties::{Block, Provenance, row_label};
 use ew_viewmodel::shell::Focus;
 use serde_json::json;
 use support::{Tmp, dispatch, settle};
@@ -155,4 +155,48 @@ fn the_focus_is_back_on_the_grid_at_the_row_after_a_commit_or_a_cancel() {
     assert_eq!(focused(&h).0, egui::Role::TextInput, "Enter on the value edits it");
     press(&mut h, Key::Escape);
     on_the_grid(&h, "Escape on a value Tab reached");
+}
+
+/// An overridden value's chip ("Reset to derived") is a Tab stop, and Enter on it resets the value: a wire's
+/// Cross-section typed over its derived value comes back derived.
+#[test]
+fn the_reset_chip_is_reached_and_pressed_by_the_keyboard() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    dispatch(
+        &mut h,
+        "select.set",
+        json!({"refs": ["wire:-X1011:L1/a -> -101Q1:1"]}),
+    );
+    dispatch(&mut h, "props.row", json!({"to": "connection/derived.csa"}));
+    dispatch(&mut h, "props.edit", json!({}));
+    dispatch(&mut h, "props.input", json!({"text": "2.5"}));
+    dispatch(&mut h, "props.commit", json!({}));
+    settle(&mut h);
+    let provenance = |h: &Harness<'_, App>| {
+        let sheet = h.state().shell().properties().sheet().expect("a sheet");
+        ew_viewmodel::properties::find_row(sheet, "connection/derived.csa")
+            .map(|(_, r)| r.provenance.clone())
+            .expect("the Cross-section row")
+    };
+    assert!(matches!(provenance(&h), Provenance::Overridden { .. }), "overridden");
+    to_properties(&mut h);
+    for _ in 0..60 {
+        if focused(&h).1 == "Reset to derived" {
+            break;
+        }
+        press(&mut h, Key::Tab);
+    }
+    assert_eq!(
+        focused(&h).1,
+        "Reset to derived",
+        "Tab reaches the reset chip"
+    );
+    press(&mut h, Key::Enter);
+    assert!(
+        !matches!(provenance(&h), Provenance::Overridden { .. }),
+        "Enter reset it: {:?}",
+        provenance(&h)
+    );
 }
