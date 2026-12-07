@@ -1305,16 +1305,16 @@ pub fn not_one_of_text(kind: &str, path: &str, typed: &str, options: &[String]) 
     strings::format(key!("error-not-one-of"), &[typed, &words.join(", ")])
 }
 
-/// Writes a report block's row source in words on a generated page's sheet: a built-in
-/// kind as its name (`ew-reports`' "Table of contents"), a user SQL report with its file, never the JSON. The
-/// JSON value is unchanged; the generated page's rows are read-only.
+/// Writes a report block's row source in words, the block picked or its page: a built-in kind as its name
+/// (`ew-reports`' "Table of contents"), a user SQL report with its file, never the JSON. The JSON value is unchanged;
+/// the row is read-only.
 pub fn report_source_in_words(sheet: &mut PropertySheet) {
     for row in sheet
         .sections
         .iter_mut()
         .filter(|s| s.kind == "report_block")
         .flat_map(|s| s.rows.iter_mut())
-        .filter(|r| r.path == "source" && matches!(r.provenance, Provenance::Generated { .. }))
+        .filter(|r| r.path == "source")
     {
         if let RowValue::One { json, text } = &mut row.value {
             if let Some(kind) = json.get("kind").and_then(Value::as_str) {
@@ -1365,7 +1365,9 @@ fn value_in_words(row: &mut PropRow, project: bool, yes_no: &dyn Fn(&mut String)
         {
             *text = strings::format_count(crate::count_key!("props-items"), items.len());
         }
-        (FieldType::Json, RowValue::One { json, text }) if project && text.starts_with(['{', '[']) => {
+        (FieldType::Json, RowValue::One { json, text })
+            if project && (json.is_object() || json.is_array()) =>
+        {
             *text = json_words(json);
         }
         (

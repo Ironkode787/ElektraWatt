@@ -51,6 +51,30 @@ fn rect_input(text: &str) -> Option<Result<Value, InputError>> {
     })
 }
 
+/// A point typed in the words [`point_text`] shows: its two coordinates separated by a comma and a space, each in
+/// millimetres or with its unit, `mm` after both allowed (`20, 15 mm`).
+fn point_input(text: &str) -> Result<Value, InputError> {
+    let t = text.trim();
+    let place = t.strip_suffix("mm").unwrap_or(t);
+    let nm = |s: &str| parse_nm(s).ok().and_then(|v| v.as_i64());
+    place
+        .split_once(", ")
+        .and_then(|(x, y)| Some(serde_json::json!([nm(x)?, nm(y)?])))
+        .ok_or_else(|| invalid(text!("refusal-input-point", t)))
+}
+
+/// A JSON value typed in the words `json_words` shows, where it is no JSON: a range of whole numbers (`100–199`,
+/// `100-199`) and one word (`child`); `None` for any other text.
+fn json_words_input(text: &str) -> Option<Value> {
+    let t = text.trim();
+    if let Some((a, b)) = t.split_once(['–', '-'])
+        && let (Ok(a), Ok(b)) = (a.trim().parse::<u64>(), b.trim().parse::<u64>())
+    {
+        return Some(serde_json::json!([a, b]));
+    }
+    (!t.is_empty() && t.chars().all(|c| c.is_alphanumeric() || c == '_')).then(|| Value::String(t.to_owned()))
+}
+
 /// A parsed editor input.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ParsedInput {
@@ -365,6 +389,7 @@ pub(crate) fn parse_input(
             value,
             notes: Vec::new(),
         }),
+        FieldType::Point => point_input(text).and_then(plain),
         FieldType::Date => parse_date(cx, text),
         FieldType::Colour => parse_colour(text, &cx.company_codes()).map(|value| ParsedInput {
             value,
@@ -381,12 +406,14 @@ pub(crate) fn parse_input(
         FieldType::List(_) if ty.is_part_uses() && !text.trim_start().starts_with('[') => {
             parse_part_uses(cx, text)
         }
-        FieldType::List(_) | FieldType::Group(_) | FieldType::Json => ew_schema::parse_value(text)
-            .map(|value| ParsedInput {
-                value,
-                notes: Vec::new(),
-            })
-            .map_err(|e| invalid(text!("refusal-input-json", crate::schema_error_text(&e)))),
+        FieldType::List(_) | FieldType::Group(_) | FieldType::Json => match ew_schema::parse_value(text) {
+            Ok(value) => plain(value),
+            // A value shown in words is typed in them.
+            Err(e) => match json_words_input(text).filter(|_| matches!(ty, FieldType::Json)) {
+                Some(value) => plain(value),
+                None => Err(invalid(text!("refusal-input-json", crate::schema_error_text(&e)))),
+            },
+        },
     }
 }
 

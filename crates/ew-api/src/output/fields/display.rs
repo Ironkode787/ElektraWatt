@@ -111,6 +111,13 @@ pub(crate) fn format_with(cx: &dyn DisplayCx, ty: &FieldType, value: &Value) -> 
             || compact_json(value),
             |nm| ew_derive::text::mm_with_unit(i128::from(nm), cx.decimal_comma()),
         ),
+        FieldType::Point => match value.as_array().map(Vec::as_slice) {
+            Some([x, y]) => x
+                .as_i64()
+                .zip(y.as_i64())
+                .map_or_else(|| compact_json(value), |(x, y)| point_text(x, y)),
+            _ => compact_json(value),
+        },
         FieldType::Date => match value.as_str().map(str::parse::<ew_schema::Date>) {
             Some(Ok(d)) => cx.date_format().format(d),
             _ => value.as_str().map_or_else(|| compact_json(value), str::to_owned),
@@ -171,8 +178,40 @@ pub(crate) fn format_with(cx: &dyn DisplayCx, ty: &FieldType, value: &Value) -> 
             // A connection that is a cable's core by its cable and core (`-1W1 BN`), as the strip editor
             // names it.
             .or_else(|| cx.record_label(value.get("core")?.as_str()?))
-            .unwrap_or_else(|| compact_json(value)),
+            .unwrap_or_else(|| json_words(value)),
     }
+}
+
+/// A JSON value no typed field names in words, never as its JSON: a word as it is (`child`, `dot`), two whole numbers
+/// as their range (`100–199`), a tagged value by its tag and what it holds (`bevel`, `bevel orient r90`), another
+/// object by its members, a list by its items, or their count when they are not plain values. `input::json_words_input`
+/// reads a word and a range back.
+fn json_words(value: &Value) -> String {
+    match value {
+        Value::String(s) => s.clone(),
+        Value::Array(items) => match items.as_slice() {
+            [Value::Number(a), Value::Number(b)] if a.is_u64() && b.is_u64() => format!("{a}–{b}"),
+            _ if items.iter().all(|i| !i.is_object() && !i.is_array()) => {
+                items.iter().map(json_words).collect::<Vec<_>>().join(", ")
+            }
+            [_] => "1 item".into(),
+            _ => format!("{} items", items.len()),
+        },
+        Value::Object(m) => m
+            .iter()
+            .map(|(k, v)| match v {
+                Value::Object(inner) if inner.is_empty() => k.clone(),
+                _ => format!("{k} {}", json_words(v)),
+            })
+            .collect::<Vec<_>>()
+            .join(" · "),
+        other => other.to_string(),
+    }
+}
+
+/// A point (`[x, y]` in nanometres) in millimetres, as its editor reads it back: `20.000, 15.000 mm`.
+fn point_text(x: i64, y: i64) -> String {
+    format!("{}, {} mm", ew_derive::mm_padded(x), ew_derive::mm_padded(y))
 }
 
 /// A page's drawing scale in the words its title block prints and its editor reads back:
@@ -230,9 +269,8 @@ fn rect_text(value: &Value) -> Option<String> {
         return None;
     }
     Some(format!(
-        "{}, {} mm · {} × {} mm",
-        ew_derive::mm_padded(x1),
-        ew_derive::mm_padded(y1),
+        "{} · {} × {} mm",
+        point_text(x1, y1),
         ew_derive::mm_padded(x2.checked_sub(x1)?),
         ew_derive::mm_padded(y2.checked_sub(y1)?)
     ))

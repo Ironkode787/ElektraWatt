@@ -37,8 +37,9 @@ fn topic_line(s: &ShellModel, id: &str) -> Option<ew_viewmodel::properties::Topi
 /// starter part, a device with a part of one's own, a terminal, a cable, a bus symbol of two ports, an interruption
 /// point, a wire, a tube, every page item (a cable's mark, which is laid out as its cable, a free text, a panel page's
 /// view), a page, a panel page, a generated page, a section, the project, a rail, a duct, a placement, a channel, a
-/// junction, two devices, and a device with a wire. And no line of a face names a field the program does not have: a stored path is one of
-/// its kind's field catalogue, or a row the sheets above show.
+/// junction, two devices, a device with a wire and a report block picked; no row of them prints a stored value as its
+/// JSON. And no line of a face names a field the program does not have: a stored path is one of its kind's field
+/// catalogue, or a row the sheets above show.
 #[test]
 fn every_row_has_one_place_and_every_line_names_a_real_field() {
     let tmp = Tmp::new("plan-places");
@@ -48,11 +49,22 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
     done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
     common::give_part(&mut s, "MY-MCB-1");
     let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut raw: BTreeSet<String> = BTreeSet::new();
     let mut check = |s: &ShellModel, what: &str| {
         let sheet = s
             .properties()
             .sheet()
             .unwrap_or_else(|| panic!("{what}: a sheet"));
+        // A stored value reads in words, never as its JSON.
+        raw.extend(
+            sheet
+                .sections
+                .iter()
+                .flat_map(|x| &x.rows)
+                .map(|r| (r, value_text(r)))
+                .filter(|(_, t)| t.starts_with(['{', '[', '"']))
+                .map(|(r, t)| format!("{what}: {} = {t}", r.key)),
+        );
         let blocks = every_topic_open(sheet, true);
         let mut laid: Vec<&str> = rows_on_show(&blocks).iter().map(|v| v.row.key.as_str()).collect();
         let mut all: Vec<&str> = sheet
@@ -158,6 +170,13 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
         done(&mut s, "select.set", json!({"ids": []}));
         check(&s, folio);
     }
+    // The report block itself, picked as its list picks it.
+    let block = (s.properties().sheet().expect("907").sections.iter())
+        .find(|x| x.kind == "report_block")
+        .map(|x| x.targets[0].to_string())
+        .expect("907's block");
+    done(&mut s, "select.set", json!({ "ids": [block] }));
+    check(&s, "a report block");
     done(&mut s, "props.project", json!({}));
     check(&s, "the project");
     done(&mut s, "page.goto", json!({"folio": "101"}));
@@ -168,6 +187,7 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
     let first = s.frame_facts().expect("the frame").cells[0].index;
     done(&mut s, "frame.choose", json!({ "cells": [first] }));
     check(&s, "a cell of the frame");
+    assert!(raw.is_empty(), "rows that print their JSON:\n{}", Vec::from_iter(raw).join("\n"));
     // A row the program makes (`derived.`) is in no catalogue: it is a row a sheet above shows, or one the program
     // explains by its own text (a fluid source's Medium, a bus line's Cable), as it explains every row it shows
     // (`props_explain`); a list's items by their item's text.

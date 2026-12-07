@@ -65,6 +65,8 @@ pub enum FieldType {
     Csa,
     /// A length in nanometres, edited in millimetres.
     Nm,
+    /// A point or an offset in nanometres (`[x, y]`), shown and typed in millimetres (`20.000, 15.000 mm`).
+    Point,
     /// A calendar date, stored `YYYY-MM-DD`, shown and typed in the project's date format.
     Date,
     /// One or two colour codes.
@@ -132,6 +134,7 @@ impl FieldType {
             FieldType::Quantity => "quantity".into(),
             FieldType::Csa => "csa".into(),
             FieldType::Nm => "nm".into(),
+            FieldType::Point => "point".into(),
             FieldType::Date => "date".into(),
             FieldType::Colour => "colour".into(),
             FieldType::Enum { options } => format!("enum({})", options.join("|")),
@@ -863,6 +866,7 @@ mod tests {
             (FieldType::Nm, json!(12_500_000)),
             (FieldType::Nm, json!(2_645_833)),
             (FieldType::Nm, json!(-1_000_000)),
+            (FieldType::Point, json!([20_000_000, -15_500_000])),
             (FieldType::Colour, json!(["BU"])),
             (FieldType::Colour, json!(["GN", "YE"])),
             (FieldType::Colour, json!(["DBU"])),
@@ -898,6 +902,28 @@ mod tests {
         }
         // An optional value's empty text is absent.
         assert_eq!(parse(opt(FieldType::Ident), "").unwrap(), Value::Null);
+    }
+
+    /// A JSON value of no typed field shows in words, never as its JSON; a word and a range read back.
+    #[test]
+    fn a_json_value_shows_in_words() {
+        let shown = |v: Value| format_with(&Cx, &FieldType::Json, &v);
+        for (value, words) in [
+            (json!("child"), "child"),
+            (json!([100, 199]), "100–199"),
+            (json!({"bevel": {}}), "bevel"),
+            (json!({"bevel": {"orient": "r90"}}), "bevel orient r90"),
+        ] {
+            assert_eq!(shown(value.clone()), words);
+            if !value.is_object() {
+                assert_eq!(parse(FieldType::Json, words).unwrap(), value, "{words}");
+            }
+        }
+        assert_eq!(parse(FieldType::Json, "100-199").unwrap(), json!([100, 199]));
+        assert_eq!(
+            format_with(&Cx, &FieldType::Point, &json!([137_583_333, 0])),
+            "137.583333, 0.000 mm"
+        );
     }
 
     #[test]

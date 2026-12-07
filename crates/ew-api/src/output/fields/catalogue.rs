@@ -55,7 +55,7 @@ fn ref_name(node: &Value) -> Option<&str> {
 /// The enums whose unit variants the grid leaves out so that the payload variants open as a group: a
 /// function's `kind` (`normal` and `black_box` have no member, an interruption point's `ip` has its name, direction,
 /// sort and star). Data, as the narrowing table: the other enums of that shape (a PLC slot, a channel address, a
-/// junction style) keep their JSON editor.
+/// junction style) keep their JSON editor, their value shown in words.
 const UNIT_VARIANT_GROUPS: &[&str] = &["FunctionKind"];
 
 /// The variants of an externally tagged enum whose every variant carries an object payload (`{"graphic":
@@ -108,6 +108,7 @@ fn node_type(root: &Value, node: &Value, depth: usize) -> FieldType {
             "Csa" => FieldType::Csa,
             "ColourSpec" => FieldType::Colour,
             "Nm" => FieldType::Nm,
+            "Pt2" | "SurfacePt2" | "Vec2Nm" => FieldType::Point,
             "Date" => FieldType::Date,
             "PartRef" => FieldType::Link { kind: "part".into() },
             "Slot" => FieldType::Slot,
