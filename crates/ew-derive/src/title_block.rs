@@ -316,18 +316,22 @@ fn party_scope(out: &mut Out, project: &Project) {
 
 fn page_scope(out: &mut Out, q: &Q, project: &Project, page: PageRef) {
     let order = q.get::<PageOrder>(());
-    let (Some(entry), Some(position)) = (order.entry(page), order.position(page)) else {
+    // The page as the window shows it, a report block's place too: it prints its folio, title and structure as its
+    // first page will. Its neighbours, its position and the count are those of the printed order, which holds no place.
+    let Some(entry) = order.shown(page) else {
         return;
     };
     out.text("page.folio", &entry.folio);
-    if let Some(p) = order.prev(page) {
-        out.text("page.prev", &p.folio);
+    if let Some(position) = order.position(page) {
+        if let Some(p) = order.prev(page) {
+            out.text("page.prev", &p.folio);
+        }
+        if let Some(n) = order.next(page) {
+            out.text("page.next", &n.folio);
+        }
+        out.text("doc.page_index", &(position + 1).to_string());
+        out.text("doc.page_count", &order.len().to_string());
     }
-    if let Some(n) = order.next(page) {
-        out.text("page.next", &n.folio);
-    }
-    out.text("doc.page_index", &(position + 1).to_string());
-    out.text("doc.page_count", &order.len().to_string());
     let drawn: Option<&Arc<Page>> = match page {
         PageRef::Drawn(id) => q.pages().get(id),
         PageRef::Divider(_) | PageRef::Generated { .. } => None,

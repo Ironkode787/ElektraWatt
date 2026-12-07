@@ -211,6 +211,54 @@ fn marked_pages_of_one_block_delete_it_once_and_a_mixed_marking_is_one_step() {
     assert_eq!(blocks(&s), had);
 }
 
+/// A block's place is a page of its list at the window: its title block prints its folio and title, and the function
+/// and location a printed list page of its section prints; List columns… and Rows of your own… open their forms on it,
+/// and Export list… writes the empty list: its headings and no row.
+#[test]
+fn a_place_prints_its_title_block_and_takes_the_list_commands() {
+    let tmp = Tmp::new("report-place-window");
+    let mut s = sample_with_a_place(&tmp);
+    // What the title block of the page of `folio` prints in the cell of each path.
+    let title_block = |s: &mut ShellModel, folio: &str| -> Vec<String> {
+        done(s, "page.goto", json!({ "folio": folio }));
+        let facts = s.frame_facts().expect("the frame of the page on show");
+        ["page.folio", "page.title", "page.function", "page.location"]
+            .iter()
+            .map(|path| {
+                facts
+                    .cells
+                    .iter()
+                    .find(|c| c.value.as_deref().is_some_and(|v| v.contains(&format!("{{{path}"))))
+                    .map(|c| c.printed.clone())
+                    .unwrap_or_else(|| panic!("a cell of {path}"))
+            })
+            .collect()
+    };
+    let place = title_block(&mut s, "960");
+    // The parts list of the same section, which prints.
+    let printed = title_block(&mut s, "901");
+    assert!(place[0].contains("960"), "{place:?}");
+    assert!(place[1].contains("Safety I/O list"), "{place:?}");
+    assert!(printed[3].contains('+'), "the section's location: {printed:?}");
+    assert_eq!(place[2..], printed[2..], "function and location");
+
+    done(&mut s, "page.goto", json!({ "folio": "960" }));
+    for action in ["report_block.columns", "report_block.rows"] {
+        done(&mut s, action, json!({}));
+        assert!(s.dialog().is_some(), "{action} opens its form on the place");
+        done(&mut s, "ui.dismiss", json!({}));
+    }
+    let file = tmp.path("safety.csv");
+    done(
+        &mut s,
+        "lists.export",
+        json!({ "path": file.to_string_lossy() }),
+    );
+    let text = std::fs::read_to_string(&file).expect("the list's file");
+    let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+    assert_eq!(lines.len(), 1, "the headings alone: {lines:?}");
+}
+
 /// F2 on a generated page renames its report block: the editor opens with the stored title, `{n}` included, and the
 /// typed title keeps it.
 #[test]
