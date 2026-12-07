@@ -493,7 +493,7 @@ fn a_tool_a_reorder_or_a_move_refused_on_a_generated_page_offers_tip_3() {
     let tmp = Tmp::new("gt3-reorder");
     let mut s = shell_with(&tmp, FROM_QET, "102");
     let failed = Outcome::Failed {
-        message: "A generated page has no folio of its own.".to_owned(),
+        message: "A report page takes its number from its report block: change First folio in the block's properties.".to_owned(),
     };
     assert_eq!(
         s.dispatch("pages.reorder", &json!({"pages": [folio], "end": true})),

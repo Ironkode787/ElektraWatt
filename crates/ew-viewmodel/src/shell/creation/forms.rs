@@ -1147,8 +1147,8 @@ impl ShellModel {
         list_form_of(&self.project.as_ref()?.session)
     }
 
-    /// The first pages of the lists of report kind `kind` that print on pages of their own, each its folio and its
-    /// page, in page order.
+    /// The first pages of the lists of report kind `kind` that stand on pages of their own, as the Pages list shows
+    /// them (a list without rows by its place), each its folio and its page, in page order.
     pub(in crate::shell) fn list_pages_of(&self, kind: &str) -> Vec<(String, ew_api::output::Uuid)> {
         let Some(project) = &self.project else {
             return Vec::new();
@@ -1160,12 +1160,8 @@ impl ShellModel {
             .iter()
             .filter(|(_, b)| b.embedded.is_none() && ew_api::output::block_kind(b) == kind)
             .filter_map(|(id, _)| {
-                let first = ew_api::output::report_folios(&q, &id.to_string())
-                    .ok()?
-                    .into_iter()
-                    .next()?;
-                let at = rows.iter().position(|r| r.folio == first)?;
-                Some((at, first, rows[at].id))
+                let at = rows.iter().position(|r| r.block == Some(id.as_uuid()))?;
+                Some((at, rows[at].folio.clone(), rows[at].id))
             })
             .collect();
         out.sort();
@@ -1285,15 +1281,14 @@ impl ShellModel {
             return self.form_done(REPORT_NEW.action, out);
         }
         if out == Outcome::Done {
-            // A block with nothing to list shows an empty note on its page: the toast says so and what gives it rows.
+            // A block with nothing to list is not printed yet: the toast says so and what gives it rows.
             let empty = self
                 .project_session()
                 .is_some_and(|s| ew_api::output::report_block_has_no_rows(&s.query(), &number.to_string()));
             let words = report_kind_words(&kind);
             let text = if empty {
-                let rows =
-                    strings::lookup(&format!("report-rows-{}", kind.replace('_', "-"))).unwrap_or_default();
-                strings::format(key!("toast-report-block-empty"), &[&words, &folio, rows])
+                let rows = ew_api::report_fills(&kind, strings::rule_language());
+                strings::format(key!("toast-report-block-empty"), &[&words, &folio, &rows])
             } else {
                 strings::format(key!("toast-report-block-new"), &[&words, &folio])
             };
@@ -1430,8 +1425,9 @@ impl ShellModel {
         }
     }
 
-    /// Cached single-page preview for `kind` (using the open project when it has rows for `kind`, else `sample.ew`)
-    /// so `report_block.new` and `report_block.wire_standard` can show a live `PageView` preview.
+    /// The first page of a list of `kind` (the open project's when it has rows for `kind`, else the sample's), cached by
+    /// project revision: the page the forms of `report_block.new` and `report_block.wire_standard` show beside their
+    /// fields, so a person sees what the list will look like before it is made.
     pub fn report_preview_for(
         &self,
         kind: &str,
@@ -1558,17 +1554,19 @@ impl ShellModel {
         let log = crate::wizard::Draft::cmdlog("report-preview", &[("report_block.create", params)]);
         let parsed = ew_api::CmdLog::parse(&log).ok()?;
         tmp.run_script(&parsed, "report-preview").ok()?;
-        let folio = ew_api::output::report_folios(&tmp.query(), &preview_folio.to_string())
-            .ok()?
+        // Its first page as the window shows it: a list of rows, else the block's place, which the window draws.
+        let first = tmp
+            .page_rows()
             .into_iter()
-            .next()?;
+            .find(|r| r.generated && r.folio == preview_folio.to_string())?;
         let pages = tmp
             .export_pages(&ExportOptions {
-                pages: PageSelection::Folios(vec![folio.clone()]),
+                pages: PageSelection::Folios(vec![first.folio.clone()]),
+                screen: !first.printed,
                 ..ExportOptions::default()
             })
             .map_err(|e| e.to_string());
-        Some((folio, pages))
+        Some((first.folio, pages))
     }
 }
 

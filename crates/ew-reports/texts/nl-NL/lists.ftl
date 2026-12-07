@@ -252,6 +252,45 @@ list-heading-continued = { $p0 } (vervolg)
 not-derived-unsupported = Niet afgeleid: deze versie maakt deze lijst niet
 not-derived-cycle = Niet afgeleid: de lijst hangt af van haar eigen pagina's
 list-empty = Geen rijen om weer te geven
+list-no-rows-yet = Nog geen rijen. { $p0 }
+# What gives a list of each kind its rows: the kind's hint in Report block…, and after `list-no-rows-yet` the note of
+# the page of a list while it has no rows.
+list-fills-toc = De pagina's van het project geven deze lijst haar rijen.
+list-fills-structure-overview = Een structuuraanduiding of een apparaatkenmerk geeft deze lijst haar rijen.
+list-fills-parts-summary = Een apparaat met een artikel geeft deze lijst haar rijen.
+list-fills-parts-list = Een apparaat met een artikel geeft deze lijst haar rijen.
+list-fills-device-list = Een apparaat geeft deze lijst haar rijen.
+list-fills-terminal-diagram = Een klemmenstrook met klemmen geeft deze lijst haar rijen.
+list-fills-terminal-overview = Een klemmenstrook geeft deze lijst haar rijen.
+list-fills-cable-overview-diagrams = Een kabel geeft deze lijst haar rijen.
+list-fills-wire-list = Een draad geeft deze lijst haar rijen.
+list-fills-plc-overview = Een PLC-kaart met kanalen geeft deze lijst haar rijen.
+list-fills-io-list = Een PLC-kanaal geeft deze lijst haar rijen.
+list-fills-plc-card-list = Een PLC-kaart geeft deze lijst haar rijen.
+list-fills-network-address-list = Een buspoort met een adres geeft deze lijst haar rijen.
+list-fills-bus-overview = Een busstation op een net geeft deze lijst haar rijen.
+list-fills-bus-cable-list = Een buskabel geeft deze lijst haar rijen.
+list-fills-iolink-port-list = Een poort van een IO-Link-master geeft deze lijst haar rijen.
+list-fills-safety-io-list = Een veiligheidskanaal geeft deze lijst haar rijen.
+list-fills-potential-overview = Een potentiaal geeft deze lijst haar rijen.
+list-fills-revision-overview = Een revisie geeft deze lijst haar rijen.
+list-fills-open-items = Een openstaand punt van de controle, zoals een waarde die nog moet worden bepaald, geeft deze lijst haar rijen.
+list-fills-numbering-report = Een vastgezet kenmerk of een vastgezet draadnummer geeft deze lijst haar rijen.
+list-fills-enclosure-legend = Een apparaat op een montagevlak geeft deze lijst haar rijen.
+list-fills-check-report = Een bevinding van de controle geeft deze lijst haar rijen.
+list-fills-tube-list = Een slang geeft deze lijst haar rijen.
+list-fills-tube-cut-list = Een slang geeft deze lijst haar rijen.
+list-fills-tube-labels = Een slang geeft deze lijst haar rijen.
+list-fills-valve-terminal-config = Een ventieleiland geeft deze lijst haar rijen; plaats er een via Apparaat ▸ Ventieleilanden.
+list-fills-medium-overview = Een medium op een slang geeft deze lijst haar rijen.
+list-fills-labels = Een label van de werkplaats geeft deze lijst haar rijen.
+list-fills-assembly-list = Een klemmenstrook geeft deze lijst haar rijen.
+list-fills-cut-list = Een rail, een kabelgoot, een kabel, een draad of een slang geeft deze lijst haar rijen.
+list-fills-consumables = Een draad of een label van de werkplaats geeft deze lijst haar rijen.
+list-fills-hole-table = Een gat van een vlak geeft deze lijst haar rijen.
+list-fills-order-list = Een artikel van het werk, een draad of een label van de werkplaats geeft deze lijst haar rijen.
+list-fills-profile-tables = Een aderkleur- of aderdoorsnederegel in Projecteigenschappen geeft deze lijst haar rijen.
+list-fills-sql = De SQL-query van het blok geeft deze lijst haar rijen.
 
 ## A value in words, and a value still to be decided or missing
 

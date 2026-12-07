@@ -252,6 +252,46 @@ list-heading-continued = { $p0 } (continued)
 not-derived-unsupported = Not derived: this build does not make this list
 not-derived-cycle = Not derived: the list depends on its own pages
 list-empty = No rows to list
+# The note of the page of a list without rows: $p0 the sentence of what gives it rows (`list-fills-<kind>`).
+list-no-rows-yet = No rows yet. { $p0 }
+# What gives a list of each kind its rows: the kind's hint in Report block…, and after `list-no-rows-yet` the note of
+# the page of a list while it has no rows.
+list-fills-toc = The pages of the project give this list its rows.
+list-fills-structure-overview = A structure identifier or a device tag gives this list its rows.
+list-fills-parts-summary = A device with a part gives this list its rows.
+list-fills-parts-list = A device with a part gives this list its rows.
+list-fills-device-list = A device gives this list its rows.
+list-fills-terminal-diagram = A terminal strip with terminals gives this list its rows.
+list-fills-terminal-overview = A terminal strip gives this list its rows.
+list-fills-cable-overview-diagrams = A cable gives this list its rows.
+list-fills-wire-list = A wire gives this list its rows.
+list-fills-plc-overview = A PLC card with channels gives this list its rows.
+list-fills-io-list = A PLC channel gives this list its rows.
+list-fills-plc-card-list = A PLC card gives this list its rows.
+list-fills-network-address-list = A bus port with an address gives this list its rows.
+list-fills-bus-overview = A bus station on a net gives this list its rows.
+list-fills-bus-cable-list = A bus cable gives this list its rows.
+list-fills-iolink-port-list = A port of an IO-Link master gives this list its rows.
+list-fills-safety-io-list = A safety channel gives this list its rows.
+list-fills-potential-overview = A potential gives this list its rows.
+list-fills-revision-overview = A revision gives this list its rows.
+list-fills-open-items = An open item of the check, such as a value still to be decided, gives this list its rows.
+list-fills-numbering-report = A frozen tag or a frozen wire number gives this list its rows.
+list-fills-enclosure-legend = A device mounted on a mounting surface gives this list its rows.
+list-fills-check-report = A finding of the check gives this list its rows.
+list-fills-tube-list = A tube gives this list its rows.
+list-fills-tube-cut-list = A tube gives this list its rows.
+list-fills-tube-labels = A tube gives this list its rows.
+list-fills-valve-terminal-config = A valve terminal gives this list its rows; place one from Device ▸ Valve terminals.
+list-fills-medium-overview = A medium on a tube gives this list its rows.
+list-fills-labels = A label of the workshop gives this list its rows.
+list-fills-assembly-list = A terminal strip gives this list its rows.
+list-fills-cut-list = A rail, a duct, a cable, a wire or a tube gives this list its rows.
+list-fills-consumables = A wire or a label of the workshop gives this list its rows.
+list-fills-hole-table = A hole of a surface gives this list its rows.
+list-fills-order-list = A part of the job, a wire or a label of the workshop gives this list its rows.
+list-fills-profile-tables = A wire colour or size rule in Project properties gives this list its rows.
+list-fills-sql = The SQL query of the block gives this list its rows.
 
 ## A value in words, and a value still to be decided or missing
 

@@ -77,7 +77,8 @@ impl ShellModel {
         self.project.as_ref().is_some_and(|p| p.session.is_dirty())
     }
 
-    /// The printed folio labels of the open project's pages, in page order; empty without a project.
+    /// The folio labels of the pages the window shows, in page order: the printed pages and the places of report blocks
+    /// without rows, which do not print (`PageRow::printed`); empty without a project.
     pub fn page_labels(&self) -> &[String] {
         self.project.as_ref().map_or(&[], |p| p.labels.as_slice())
     }

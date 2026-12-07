@@ -9,9 +9,12 @@
 //! - **Delete**: one `edit.delete` of the acted rows' own records (the marked rows, else the cursor row),
 //!   always previewed on the host card, which lists what the cascade removes. A row stands for its own record: a page,
 //!   a device (strip, terminal, cable, station, module), a function, a representation, a connection, a conductor (a
-//!   core row's second record), a defined potential, a structure node or a report block; a group row, an accessory,
-//!   a channel, an undefined potential and the other rows refuse `reason-nav-not-deletable`.
-//! - **Rename**: the authored label of a Pages row (the page title) or a Potentials row (a defined
+//!   core row's second record), a defined potential, a structure node or a report block; a generated page of the
+//!   Pages list stands for its report block (once for several of its pages), and a section's divider page refuses
+//!   `reason-divider-delete`; a group row, an accessory, a channel, an undefined potential and the other rows refuse
+//!   `reason-nav-not-deletable`.
+//! - **Rename**: the authored label of a Pages row (the page title; on a generated page its report block's stored
+//!   title, placeholders included) or a Potentials row (a defined
 //!   potential's name), through the row's editable route (`fields.set`, the text parsed by `parse_field_input`). Without
 //!   `text` it opens the row's inline editor on the current label; with `text` it commits; `cancel` closes the editor.
 //!   It also takes a structure node's code (the same `fields.set` route the Properties grid edits it by) and a device's
@@ -25,7 +28,7 @@
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
-use ew_api::output::{InputError, NavKind, NavNode, NavRole, NavTable, Uuid};
+use ew_api::output::{InputError, NavKind, NavNode, NavRole, NavTable, PageRow, Uuid};
 use serde_json::{Map, Value, json};
 
 use super::{Mode, Outcome, ShellModel, failed, flag, string_param};
@@ -95,6 +98,25 @@ fn delete_target(node: &NavNode) -> Option<Value> {
         _ => return None,
     };
     record.map(|r| json!({"kind": kind, "id": r.to_string()}))
+}
+
+/// What Delete removes for the Pages rows `rows`, each once: a drawn page itself, a generated page its report block (a
+/// page of a list cannot go alone); a section's divider page refuses, as it goes with its section.
+pub(super) fn page_delete_targets(rows: &[PageRow]) -> Result<Vec<Value>, Outcome> {
+    let mut out: Vec<Value> = Vec::new();
+    for r in rows {
+        let target = match r.block {
+            _ if r.kind == ew_api::PageType::SectionDivider => {
+                return Err(Outcome::refused(key!("reason-divider-delete")));
+            }
+            Some(block) => json!({"kind": "report_block", "id": block.to_string()}),
+            None => json!({"kind": "page", "id": r.id.to_string()}),
+        };
+        if !out.contains(&target) {
+            out.push(target);
+        }
+    }
+    Ok(out)
 }
 
 impl ShellModel {
@@ -313,21 +335,30 @@ impl ShellModel {
             return Outcome::refused(key!("reason-read-only"));
         }
         let targets: Vec<Value> = if kind == NavKind::Pages && self.generic(NavKind::Pages).is_none() {
-            match self.marked_pages() {
-                Ok(rows) => rows
-                    .iter()
-                    .map(|r| json!({"kind": "page", "id": r.id.to_string()}))
-                    .collect(),
-                Err(e) => return e,
-            }
+            let rows = or_return!(self.marked_rows());
+            or_return!(page_delete_targets(&rows))
         } else {
             let (table, rows) = or_return!(self.acted_rows(kind));
             let mut targets = Vec::new();
             for i in rows {
-                match delete_target(&table.nodes[i]) {
-                    Some(t) => targets.push(t),
-                    None => {
-                        return Outcome::refused(key!("reason-nav-not-deletable"));
+                let node = &table.nodes[i];
+                // A row of the Pages table goes by its page row: a generated page stands for its block.
+                let page = (kind == NavKind::Pages && node.role == NavRole::Page)
+                    .then(|| {
+                        let open = node.open.as_ref()?;
+                        self.page_rows().iter().find(|r| r.id == open.page).cloned()
+                    })
+                    .flatten();
+                let found = match page {
+                    Some(row) => or_return!(page_delete_targets(&[row])),
+                    None => delete_target(node).into_iter().collect(),
+                };
+                if found.is_empty() {
+                    return Outcome::refused(key!("reason-nav-not-deletable"));
+                }
+                for t in found {
+                    if !targets.contains(&t) {
+                        targets.push(t);
                     }
                 }
             }
@@ -379,11 +410,30 @@ impl ShellModel {
             return Outcome::refused(key!("reason-no-nav-row"));
         };
         // A device's tag goes through the Properties Tag field's own path.
-        let (route_kind, path) = match route {
+        let (mut route_kind, mut path) = match route {
             RenameRoute::Field(k, p) => (k, p),
             RenameRoute::Tag(device) => return self.rename_tag(kind, key, device, text),
         };
-        let (targets, label) = if legacy_pages {
+        // A generated page of the Pages list renames its report block: the stored title, its `{n}` kept.
+        let block = (kind == NavKind::Pages)
+            .then(|| {
+                let rows = self.page_rows();
+                let row = match &node {
+                    Some(n) if !legacy_pages => rows
+                        .iter()
+                        .find(|r| Some(r.id) == n.open.as_ref().map(|o| o.page)),
+                    _ => crate::navigator::PageNavigator::page_of(&key, rows).map(|i| &rows[i]),
+                };
+                row.and_then(|r| r.block)
+            })
+            .flatten();
+        let (targets, label) = if let Some(block) = block {
+            (route_kind, path) = ("report_block", "title");
+            let stored = self
+                .field_text(&[block], "report_block/title")
+                .unwrap_or_default();
+            (vec![block], stored)
+        } else if legacy_pages {
             let rows = self.page_rows();
             match crate::navigator::PageNavigator::page_of(&key, rows) {
                 Some(i) if !rows[i].generated => (vec![rows[i].id], rows[i].title.clone()),

@@ -142,6 +142,7 @@ impl Query for BlockPages {
                     folio: 0,
                     sub: k,
                     note: None,
+                    printed: true,
                 })
                 .collect();
             return Arc::new(number(&slices, &RowSet::new(Vec::new()), &spec, &layouts));
@@ -187,7 +188,7 @@ fn paginate_block(
             measure.page_lines(rows, sub, range)
         })
     } else {
-        // A note or no page: nothing is measured.
+        // A note: nothing is measured.
         slice(rows, &spec, layouts, &|_, range| {
             i64::from(range.end - range.start)
         })

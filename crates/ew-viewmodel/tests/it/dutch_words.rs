@@ -1046,14 +1046,6 @@ fn every_report_kind_has_its_words_in_both_locales() {
         let tags: Vec<&str> = ew_api::report_kind_names(k).iter().map(|(tag, _)| *tag).collect();
         assert_eq!(tags, ["en-GB", "nl-NL"], "the name of {k}");
     }
-    let mut wanted: BTreeSet<String> = BTreeSet::new();
-    // What gives a block of a page kind its rows, said when it makes no page yet.
-    wanted.extend(
-        ew_api::output::page_report_kinds()
-            .iter()
-            .map(|k| format!("report-rows-{}", k.replace('_', "-"))),
-    );
-    assert_eq!(missing(&wanted), Vec::<String>::new());
 }
 
 /// View ▸ Language takes the toasts on show off the screen, so none mixes the languages; the log

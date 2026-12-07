@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use ew_api::ew_jobs::{Job, JobEnd, JobOptions, Progress};
 use ew_api::output::print::{Fit, Paper, PrintOptions, PrintSet};
-use ew_api::output::{OutputError, PageSelection};
+use ew_api::output::{OutputError, PageRow, PageSelection};
 use serde_json::{Map, Value};
 
 use super::jobs::bool_param;
@@ -124,15 +124,27 @@ pub struct PageChoice {
     pub current: Option<String>,
     /// The folios of the pages selected in the Pages navigator when the dialog opened, in page order.
     pub selected: Vec<String>,
+    /// The folios of the places of report blocks without rows, which the window shows and nothing prints.
+    pub places: Vec<String>,
 }
 
 impl PageChoice {
-    /// The ranges the radio group offers: the selected pages only while some are.
+    /// The ranges the radio group offers: the current page only while a page that prints is on show, the selected
+    /// pages only while some are.
     pub fn ranges(&self) -> Vec<PrintRange> {
         PrintRange::ALL
             .into_iter()
+            .filter(|r| *r != PrintRange::Current || self.current.is_some())
             .filter(|r| *r != PrintRange::Selected || !self.selected.is_empty())
             .collect()
+    }
+
+    /// The first item of the Pages text that names a report block's place, which prints nothing.
+    fn place_named(&self) -> Option<&str> {
+        self.pages
+            .split(',')
+            .map(str::trim)
+            .find(|item| self.places.iter().any(|p| p == item))
     }
 
     /// Why the sections' ticks are greyed: the Range is not Sections; `None` while it is.
@@ -165,17 +177,22 @@ impl PageChoice {
                     .collect();
                 (!ticked.is_empty()).then_some(PageSelection::Sections(ticked))
             }
-            PrintRange::Pages if self.pages.trim().is_empty() => None,
+            PrintRange::Pages if self.pages.trim().is_empty() || self.place_named().is_some() => None,
             PrintRange::Pages => PageSelection::parse(&self.pages).ok(),
         }
     }
 
-    /// The refusal of a Pages text that does not read, in words; `None` for any other.
+    /// The refusal of a Pages text in words: one that does not read, one that names a report block's place, which
+    /// prints nothing; `None` for any other.
     fn parse_error(&self) -> Option<String> {
-        (self.range == PrintRange::Pages && !self.pages.trim().is_empty())
-            .then(|| PageSelection::parse(&self.pages).err())
-            .flatten()
-            .map(|_| strings::text(key!("print-pages-error")).to_owned())
+        if self.range != PrintRange::Pages || self.pages.trim().is_empty() {
+            return None;
+        }
+        if PageSelection::parse(&self.pages).is_err() {
+            return Some(strings::text(key!("print-pages-error")).to_owned());
+        }
+        self.place_named()
+            .map(|folio| strings::format(key!("print-pages-place"), &[folio]))
     }
 
     /// The parameters that give this choice to `file.export_pdf` (`range`, `sections`, `pages`): the selected pages
@@ -199,11 +216,15 @@ impl PageChoice {
     }
 
     /// Takes `range`, `sections` (the ticked numbers separated by `,`, an empty text ticks none) and `pages` of `p`;
-    /// refused in words: an unknown range, a range of selected pages while none is selected, an unknown section.
+    /// refused in words: an unknown range, the current page while no page that prints is on show, a range of selected
+    /// pages while none is selected, an unknown section.
     pub(super) fn set(&mut self, p: &Map<String, Value>) -> Result<(), Outcome> {
         let range = match string_param(p, "range")? {
             None => None,
             Some(w) => match PrintRange::parse(w) {
+                Some(PrintRange::Current) if self.current.is_none() => {
+                    return Err(Outcome::refused(key!("reason-print-no-current")));
+                }
                 Some(PrintRange::Selected) if self.selected.is_empty() => {
                     return Err(Outcome::refused(key!("reason-no-pages-marked")));
                 }
@@ -507,22 +528,32 @@ impl ShellModel {
                 ticked: false,
             })
             .collect();
-        // The marked rows of the Pages navigator, in page order.
+        // The marked rows of the Pages navigator, in page order; a report block's place prints nothing.
         let rows = self.page_rows();
         let mut marked: Vec<usize> = self
             .navigator
             .marked
             .iter()
             .filter_map(|k| crate::navigator::PageNavigator::page_of(k, rows))
+            .filter(|i| rows[*i].printed)
             .collect();
         marked.sort_unstable();
         marked.dedup();
-        let current = self.current_folio().map(str::to_owned);
+        let current = self
+            .current_folio()
+            .filter(|f| PageRow::by_folio(rows, f).is_none_or(|r| r.printed))
+            .map(str::to_owned);
         let mut selected: Vec<String> = marked.into_iter().map(|i| rows[i].folio.clone()).collect();
         // The page on show alone, marked as the list keeps its row, is the Current page's choice, not a second one.
         if selected.len() == 1 && selected.first() == current.as_ref() {
             selected.clear();
         }
+        // The folios only a report block's place holds, which the Pages text may name and nothing prints.
+        let places = rows
+            .iter()
+            .filter(|r| !r.printed && !rows.iter().any(|o| o.printed && o.folio == r.folio))
+            .map(|r| r.folio.clone())
+            .collect();
         Some(PageChoice {
             range: PrintRange::All,
             sections,
@@ -530,6 +561,7 @@ impl ShellModel {
             pages_error: None,
             current,
             selected,
+            places,
         })
     }
 

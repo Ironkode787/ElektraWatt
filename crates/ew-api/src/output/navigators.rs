@@ -386,7 +386,8 @@ pub struct NavNode<W = String> {
     pub role: NavRole,
     /// The printed label.
     pub label: W,
-    /// The fixed badge words (`unplaced`, `frozen`, `spare`, `generated`, `QET grid`, `main`, `aux`, `external`).
+    /// The fixed badge words (`unplaced`, `frozen`, `spare`, `generated`, `not printed`, `no rows yet`, `QET grid`,
+    /// `main`, `aux`, `external`).
     pub badges: Vec<String>,
     /// The records the row stands for.
     pub records: Vec<Uuid>,

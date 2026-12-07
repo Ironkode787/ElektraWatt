@@ -341,6 +341,20 @@ page_order(q):
 - **Folio collisions** between a generated page and a drawn page, or two blocks, are the error EW-CORE-022
   (FR-REP-041, FR-CHK-038). The `origin` key places the generated page after the drawn page with the same folio, so
   output never loses a page and the order does not depend on random UUID bits.
+- **A block's place.** The page order is exactly what prints. A page-oriented block always has a place: when it has
+  no data rows and its `empty` is `omit_pages` (the default), its one page (§3.2, the same v5 ID its first page will
+  have) is not printed (`GeneratedPage.printed` false) and stands beside the order in `PageOrderV::places`, sorted by
+  the same key. Everything that prints or counts reads the entries (the PDF, print, the contents, Prev/Next, the
+  revision digests, the checks), so a project prints as it did before; EW-CORE-022 alone counts a place as holding its
+  folio, so a place on a folio another page prints is said while the block is still empty; the window's lookups alone
+  (`PageOrderV::shown`, `shown_by_folio`, `shown_entries`) read the places as well: the Pages list shows the place
+  ("912 Parts list", generated, not printed) and opens it, its page shows the frame, its title block and the note
+  "No rows yet." before the sentence of what gives a list of its kind its rows, and an export or a print that names
+  its folio is refused ("912 is not printed: its report has no rows yet"). That sentence is true of the kind whether
+  a list has rows or not ("A wire gives this list its rows."), so Report block… also shows it as the kind's hint. The place holds its folio as the block's pages do (`page.create` refuses it). When the block gets rows,
+  the place leaves `places` and its pages enter the order under the same IDs, so an open tab stays; without rows again
+  the place returns. With sub-pages nothing behind moves; with next-folio continuation the pages take 913 … and a
+  clash is EW-CORE-022, as for any block. `empty: one_page(text)` prints its one page with that text, as before.
 
 ### 3.2 Pagination
 
@@ -361,7 +375,10 @@ report_pages(block):
       place(row)
   out.push(page)
   a run's last page under 3 data rows: the page before ends as many rows earlier (it keeps 3)
-  apply block.empty when there are no data rows
+  no data rows: one page without rows, whatever block.empty: with one_page(text) it prints that text; with
+    omit_pages it is the block's place (§3.1), printed false, with the note "No rows yet." before the kind's
+    sentence (`ew_reports::words::no_rows_note`, `list-no-rows-yet` and `list-fills-<kind>`: "No rows yet. A wire
+    gives this list its rows.")
   number pages: first_folio, then SubPage (first_folio.1, .2 …) or NextFolio
   title(page n) = block.title with {n}, {count}, {group}   # "Partlist 1", "Partlist 2" (FR-PAG-011)
   a page after the first of its folio run, whose title has no {n} or {count}: title + " (continued)"
@@ -410,8 +427,8 @@ whatever row the page starts with, so that its tab and the contents read it.
   A legend whose layout page is gone has no pages (the link cascades, so only a file edited by hand holds one).
 - **Page counts.** `{block.page_count}` is filled after the block is paginated, since row heights do not depend on
   it. Only the TOC's row count depends on its own page count; that fixpoint is settled inside `page_order` (§3.1).
-- Generated pages are `GeneratedPage { id: v5(block, index), block, folio, title, rows: Range, group, form }`. They
-  are read-only on the canvas (FR-PAG-002).
+- Generated pages are `GeneratedPage { id: v5(block, index), block, folio, title, rows: Range, group, form, note,
+  printed }`. They are read-only on the canvas (FR-PAG-002).
 - **Placeholders, layouts and form chains**. A
   report kind that is not derivable yet (its row query or its record shape does not exist, or the schema names a
   kind that no engine registers yet) paginates to one placeholder page whose note gives the reason, whatever its

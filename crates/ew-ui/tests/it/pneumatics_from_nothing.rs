@@ -1629,8 +1629,9 @@ fn browser_parts(d: &mut Driver) -> (Vec<(String, String)>, Vec<String>) {
 }
 
 /// Output ▸ Report ▸ Valve-terminal configuration on a project without a valve
-/// terminal said "Added the report block … from folio 913", and no page 913 came. The toast says that the block has
-/// nothing to list yet and what gives it rows; a block that lists something says as before that it was added.
+/// terminal said "Added the report block … from folio 913", and no page 913 came. The toast says what gives the list
+/// its rows and that it does not print until then, and the Pages list shows 913; a block that lists something says as
+/// before that it was added.
 #[test]
 fn round3_a_report_block_with_nothing_to_list_says_so() {
     let tmp = Tmp::new();
@@ -1641,8 +1642,8 @@ fn round3_a_report_block_with_nothing_to_list_says_so() {
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
     assert_eq!(
         toast,
-        "Added the report block Valve-terminal configuration from folio 913; it has nothing to list yet, so the page \
-         shows an empty note. A valve terminal gives it rows: place one from Device ▸ Valve terminals."
+        "Added the report block Valve-terminal configuration at 913. A valve terminal gives this list its rows; place \
+         one from Device ▸ Valve terminals. It is not printed until it has rows."
     );
     let rows: Vec<String> = d
         .shell_mut()

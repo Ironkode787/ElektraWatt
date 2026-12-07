@@ -15,6 +15,7 @@ added here.
 #### The window's finish
 
 - FT-2333 `ew-derive`: A wire's length is a member of the one wire record set, so every edit of a layout builds every wire record again (not measured). The length as a query of its own per wire, which the lists, Properties and the checks read.
+- FT-2513 `ew-api, ew-viewmodel`: A report block's title typed anew loses its other languages: F2 on a page of the list in Pages or on its row of Report blocks, and the Title row of its Properties, open on the title in the project's source language and write the typed text as one neutral text (`parse_field_input` of a multi-language text), so a block the window made, titled in every shipped language ("Parts list" and "Stuklijst"), prints the typed English title in a Dutch project too. A rename that writes the language it opened on and keeps the others.
 
 #### The page's drawing
 
@@ -102,7 +103,7 @@ answers is deleted with a line in its report.
 
 Rows scheduled for M6 (1.0 feature complete / Alpha exit).
 
-- FT-2510 `crates/*/texts, docs/book`: Alpha-exit wording overhaul across all `.ftl` strings (`en-GB`, `nl-NL`) and the user guide (`docs/book/src/`): rewrite copy for end-user engineers, removing meta/decision phrasing (such as "The customer's drawing rules decide"), developer jargon, and internal design notes in favour of direct, natural engineering prose (per [16a wording rules](../design/16a-overlays-wording.md#8-wording-and-capitalisation)).
+- FT-2513 `crates/*/texts, docs/book`: Alpha-exit wording overhaul across all `.ftl` strings (`en-GB`, `nl-NL`) and the user guide (`docs/book/src/`): rewrite copy for end-user engineers, removing meta/decision phrasing (such as "The customer's drawing rules decide"), developer jargon, and internal design notes in favour of direct, natural engineering prose (per [16a wording rules](../design/16a-overlays-wording.md#8-wording-and-capitalisation)).
 
 ## Later
 

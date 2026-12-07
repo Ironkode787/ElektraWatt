@@ -575,8 +575,10 @@ blocks, cover and report forms are data files of the program's content.
    diagram until a block is added. The coverage rule EW-CORE-026 reports strips, cables and stations without a block
    of their family (FR-REP-047, [15](15-checks-revisions-collaboration.md) §4.2). EW-CORE-024 and EW-EN60204-015
    check the documentation set against declared standards at block-kind level only.
-4. **Empty blocks.** Per-entity kinds omit their pages; list kinds such as open items print one "No entries" page,
-   so the release documentation proves the list was empty.
+4. **Empty blocks.** A block without rows under `omit_pages` (the default) prints no page; the window shows its place
+   in Pages, marked not printed, with the sentence of what gives the list its rows ([09](09-reports-forms.md) §3.1).
+   A block under `one_page(text)`, such as an open items list for the release, prints one page with that text, so the
+   release documentation proves the list was empty.
 5. **Text that does not fit.** Fixed-height cells shrink to the minimum cap height and then ellipsise with a
    warning (EW-CORE-062 from 1.0); never silent clipping (FR-REP-039). A report table's cell ellipsises at the floor
    (two lines at the floor exceed its 6.52 mm row), so it never prints over its neighbour. Before that, a column whose

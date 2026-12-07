@@ -377,7 +377,7 @@ impl PageNavigator {
     }
 
     /// The accessible name of a row: a page `"<folio> <title>, page, <badges>"` (the badges
-    /// `generated`, `QET grid` and `current`, comma-separated), a node `"<label>, section"`. The
+    /// `generated`, `not printed`, `QET grid` and `current`, comma-separated), a node `"<label>, section"`. The
     /// level, the position in its set, the set size and the expanded state are AccessKit properties, not words.
     pub fn accessible_name(row: &NavRow, rows: &[PageRow], current: Option<PageId>) -> String {
         match &row.kind {
@@ -389,6 +389,9 @@ impl PageNavigator {
                 let mut badges = String::new();
                 if r.generated {
                     badges.push_str(&format!(", {}", strings::text(key!("badge-generated"))));
+                }
+                if !r.printed {
+                    badges.push_str(&format!(", {}", strings::text(key!("badge-not-printed"))));
                 }
                 if r.qet_grid {
                     badges.push_str(&format!(", {}", strings::text(key!("badge-qet-grid"))));
@@ -450,6 +453,8 @@ mod tests {
             kind: ew_api::PageType::MultiLine,
             kind_rank,
             generated: false,
+            block: None,
+            printed: true,
             section: section.map(|s| (s, format!("S{s}"))),
             qet_grid: true,
             changed_in: None,

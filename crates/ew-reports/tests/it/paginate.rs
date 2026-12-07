@@ -33,6 +33,7 @@ fn spec(first_folio: u32) -> BlockSpec {
         continuation: Continuation::SubPage,
         title: MlText::neutral("Partlist {n}"),
         empty: None,
+        no_rows_note: MlText::neutral("No rows yet"),
         group_break: Break::None,
         first_sub: 0,
     }
@@ -306,26 +307,30 @@ fn empty_set_cases() {
         let mut s = spec(901);
         s.empty = empty.map(MlText::neutral);
         let pages = paged(&set, &s, &house());
-        let Some(text) = empty else {
-            assert!(pages.is_empty(), "case {name}: {pages:?}");
-            continue;
-        };
-        // One note page.
+        // One note page: the block's text, printed; else the block's place, which shows what fills it.
         assert_eq!(pages.len(), 1, "case {name}");
         assert_eq!(pages[0].rows, 0..0, "case {name}");
-        assert_eq!(pages[0].note, Some(MlText::neutral(text)), "case {name}");
+        assert_eq!(
+            pages[0].note,
+            Some(MlText::neutral(empty.unwrap_or("No rows yet"))),
+            "case {name}"
+        );
+        assert_eq!(pages[0].printed, empty.is_some(), "case {name}");
         assert_eq!(pages[0].label, "901", "case {name}");
         assert_eq!(pages[0].page_count, 1, "case {name}");
         assert_eq!(title(&pages[0]), "Partlist 1", "case {name}");
     }
 }
 
+/// A block of every kind the window offers, and an SQL block, keeps one page when it has no rows: under `omit_pages` its
+/// place, not printed, whose note says "No rows yet." and the kind's own sentence of what gives the list its rows, in
+/// en-GB and nl-NL; under `one_page` a printed page with the given text.
 #[test]
-fn block_spec_of_block_with_omit_pages_gives_one_empty_state_page() {
-    let blk = ew_schema::ReportBlock {
+fn an_empty_block_of_every_kind_keeps_its_place_or_prints_its_one_page() {
+    let block_of = |source: ew_schema::ReportSource, empty: ew_schema::EmptyPolicy| ew_schema::ReportBlock {
         id: block(),
         v: 1,
-        source: ew_schema::ReportSource::Kind(ew_schema::ReportKind::PartsList),
+        source,
         manual: Default::default(),
         sort: Vec::new(),
         group: None,
@@ -334,7 +339,7 @@ fn block_spec_of_block_with_omit_pages_gives_one_empty_state_page() {
         first_folio: Some(912),
         continuation: ew_schema::ContinuationPolicy::SubPage,
         title: MlText::neutral("Parts list {n}"),
-        empty: ew_schema::EmptyPolicy::OmitPages,
+        empty,
         embedded: None,
         source_ref: None,
         extra: Default::default(),
@@ -344,16 +349,62 @@ fn block_spec_of_block_with_omit_pages_gives_one_empty_state_page() {
         added_rows: Vec::new(),
         layout_page: None,
     };
-    let spec = BlockSpec::of_block(block(), &blk).expect("page-oriented block spec");
-    let pages = paged(&data_set(0), &spec, &house());
-    assert_eq!(pages.len(), 1);
-    assert_eq!(pages[0].label, "912");
-    assert_eq!(pages[0].rows, 0..0);
-    let note = pages[0].note.as_ref().expect("quiet empty-state note");
-    let en: ew_mltext::LangTag = "en-GB".parse().unwrap();
-    let nl: ew_mltext::LangTag = "nl-NL".parse().unwrap();
-    assert_eq!(note.get(&en), Some("No rows to list"));
-    assert_eq!(note.get(&nl), Some("Geen rijen om weer te geven"));
+    use ew_reports::words::fills_in;
+    let (en, nl): (ew_mltext::LangTag, ew_mltext::LangTag) =
+        ("en-GB".parse().unwrap(), "nl-NL".parse().unwrap());
+    let registry = ew_reports::Registry::builtin();
+    let mut sources: Vec<(String, ew_schema::ReportSource)> = registry
+        .names()
+        .filter(|n| registry.by_name(n).is_some_and(|k| k.offered()))
+        .map(|n| {
+            let kind = ew_schema::ReportKind::from_name(n).expect("a kind of the format");
+            (n.to_owned(), ew_schema::ReportSource::Kind(kind))
+        })
+        .collect();
+    assert!(sources.iter().any(|(n, _)| n == "parts_list"), "{sources:?}");
+    let sql: ew_schema::ReportSource = serde_json::from_value(
+        serde_json::json!({"sql_query": {"api": "v1", "file": "00000000-0000-4000-8000-000000000001"}}),
+    )
+    .expect("an SQL source");
+    sources.push(("sql".to_owned(), sql));
+    for (name, source) in sources {
+        let omit = BlockSpec::of_block(
+            block(),
+            &block_of(source.clone(), ew_schema::EmptyPolicy::OmitPages),
+        )
+        .expect("a page-oriented block");
+        let pages = paged(&data_set(0), &omit, &house());
+        assert_eq!(pages.len(), 1, "{name}");
+        assert_eq!(
+            (pages[0].label.as_str(), pages[0].printed),
+            ("912", false),
+            "{name}"
+        );
+        // "No rows yet." before the kind's own sentence, which the kind's hint says whether the list has rows or not.
+        let note = pages[0].note.as_ref().expect("the place's note");
+        let (fills_en, fills_nl) = (fills_in(&name, "en-GB"), fills_in(&name, "nl-NL"));
+        assert_ne!(fills_en, fills_nl, "{name} has its Dutch sentence");
+        assert!(!fills_en.contains("No rows"), "{name}: {fills_en}");
+        let (said_en, said_nl) = (
+            format!("No rows yet. {fills_en}"),
+            format!("Nog geen rijen. {fills_nl}"),
+        );
+        assert_eq!(
+            (note.get(&en), note.get(&nl)),
+            (Some(said_en.as_str()), Some(said_nl.as_str())),
+            "{name}"
+        );
+        let text = MlText::neutral("Nothing on order");
+        let one = BlockSpec::of_block(
+            block(),
+            &block_of(source, ew_schema::EmptyPolicy::OnePage(text.clone())),
+        )
+        .expect("a page-oriented block");
+        let pages = paged(&data_set(0), &one, &house());
+        assert_eq!(pages.len(), 1, "{name}");
+        assert!(pages[0].printed, "{name}");
+        assert_eq!(pages[0].note.as_ref(), Some(&text), "{name}");
+    }
 }
 
 #[test]
@@ -581,7 +632,9 @@ mod properties {
             let len = u32::try_from(set.rows.len()).unwrap();
 
             if set.data_rows() == 0 {
-                prop_assert!(pages.is_empty());
+                // The block's place: one page without rows that does not print.
+                prop_assert_eq!(pages.len(), 1);
+                prop_assert!(!pages[0].printed && pages[0].rows.is_empty());
                 return Ok(());
             }
             // (a) the ranges partition 0..len in order.

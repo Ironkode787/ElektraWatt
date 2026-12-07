@@ -2219,7 +2219,7 @@ impl Command for SetEnclosurePart {
 }
 
 /// Devices in `space` (its enclosures' devices, surfaces' plate devices, and placed devices on its surfaces or
-/// carriers) whose own `structure.location` is `Slot::Node(old_loc)`, in ID order.
+/// carriers) whose resolved location (`StructureOf`) is `old_loc`, in ID order.
 fn space_devices_at(model: &Model, space: Id<LayoutSpace>, old_loc: Id<StructureNode>) -> Vec<Id<Device>> {
     let enc_ids: BTreeSet<Id<Enclosure>> = model
         .table::<Enclosure>()
@@ -2258,20 +2258,21 @@ fn space_devices_at(model: &Model, space: Id<LayoutSpace>, old_loc: Id<Structure
             candidates.insert(p.device);
         }
     }
-    let devices = model.table::<Device>();
+    let q = Q::new(model);
     candidates
         .into_iter()
         .filter(|id| {
-            devices
-                .get(id)
-                .is_some_and(|d| d.structure.location == Some(Slot::Node(old_loc)))
+            q.try_get::<StructureOf>(*id)
+                .ok()
+                .and_then(|s| s.node(Aspect::Location))
+                == Some(old_loc)
         })
         .collect()
 }
 
 /// `layout.space.edit` (`EditLayoutSpace`): renames a layout space (`name: null` clears its name) and/or moves it
 /// to another location node (`location`), carrying every enclosure device, surface device, and placed device in the
-/// space whose own location is the old node along in the same transaction. `Bulk` when moving devices, otherwise
+/// space whose resolved location is the old node along in the same transaction. `Bulk` when moving devices, otherwise
 /// `Interactive`. Rejected: a space that does not exist (`/space`); neither `name` nor `location` given (`/name`); a
 /// target location that is not a location node or already owns a layout space.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]

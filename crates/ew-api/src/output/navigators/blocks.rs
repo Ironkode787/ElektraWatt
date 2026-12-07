@@ -15,15 +15,18 @@ use super::{Builder, NavOpen, NavRole, group};
 use crate::{Text, TextArg};
 
 pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
-    use ew_schema::{ReportBlock, ReportSource, Section};
+    use ew_schema::{ReportBlock, Section};
     let order = q.get::<PageOrder>(());
-    // (sort key: section number, first page position, ID), cells, ID, open page, section.
+    // The pages the window shows: a block without rows has its place among them.
+    let shown = order.shown_entries();
+    // (sort key: section number, first page position, ID), cells, ID, open page, section, whether it has no rows.
     type BlockRow = (
         (Option<u16>, usize, Uuid),
         Vec<Text>,
         Uuid,
         Option<Uuid>,
         Option<Id<Section>>,
+        bool,
     );
     let mut rows: Vec<BlockRow> = Vec::new();
     for id in q.report_blocks().ids() {
@@ -31,27 +34,29 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             continue;
         };
         let block: &ReportBlock = block;
-        let generated: Vec<(usize, &ew_derive::PageEntry)> = order
-            .entries
+        let generated: Vec<(usize, &ew_derive::PageEntry)> = shown
             .iter()
             .enumerate()
-            .filter(|(_, e)| matches!(e.page, PageRef::Generated { block, .. } if block == id))
+            .filter(|(_, (e, _))| matches!(e.page, PageRef::Generated { block, .. } if block == id))
+            .map(|(i, (e, _))| (i, *e))
             .collect();
+        let printed = shown
+            .iter()
+            .filter(|(e, printed)| {
+                *printed && matches!(e.page, PageRef::Generated { block, .. } if block == id)
+            })
+            .count();
         let host = block.embedded.as_ref().and_then(|e| {
-            order
-                .entries
+            shown
                 .iter()
                 .enumerate()
-                .find(|(_, e2)| e2.page == PageRef::Drawn(e.page))
+                .find(|(_, (e2, _))| e2.page == PageRef::Drawn(e.page))
+                .map(|(i, (e2, _))| (i, *e2))
         });
         let first = generated.first().copied().or(host);
         let section = first.map_or(block.section, |(_, e)| e.section);
         let number = section.and_then(|s| q.sections().get(s)).map(|s| s.number);
-        let kind = match &block.source {
-            ReportSource::Kind(k) => k.name().unwrap_or("unknown").to_owned(),
-            ReportSource::SqlQuery(_) => "sql".to_owned(),
-            _ => "unknown".to_owned(),
-        };
+        let kind = kind_word(&block.source).to_owned();
         // The kind by the list's name of it in every language of the list texts, else its word; a block without a
         // title by its kind.
         let names = crate::report_kind_names(&kind);
@@ -63,7 +68,7 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
                 .filter_map(|(tag, name)| Some((tag.parse().ok()?, name)));
             Text::bare(TextArg::Ml(ew_mltext::MlText::from_langs(in_each)))
         };
-        let title = display_title_of(q, block, &crate::output::view::neutral(&block.title));
+        let title = listed_title(q, block);
         let title = if title.is_empty() {
             kind.clone()
         } else {
@@ -74,7 +79,7 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             kind,
             plain(first.map(|(_, e)| e.folio.clone()).unwrap_or_default()),
             plain(number.map(|n| n.to_string()).unwrap_or_default()),
-            plain(generated.len().to_string()),
+            plain(printed.to_string()),
         ];
         let open = generated.first().map(|(_, e)| crate::output::page_uuid(e.page));
         rows.push((
@@ -83,11 +88,12 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             id.as_uuid(),
             open,
             section,
+            !generated.is_empty() && printed == 0,
         ));
     }
     rows.sort_by_key(|r| r.0);
     let mut sections: BTreeMap<Option<u16>, u32> = BTreeMap::new();
-    for ((number, _, _), cells, id, open, section) in rows {
+    for ((number, _, _), cells, id, open, section, no_rows) in rows {
         let snode = match sections.get(&number) {
             Some(n) => *n,
             None => {
@@ -113,18 +119,53 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
             NavRole::ReportBlock,
             &format!("report_block:{id}"),
             cells[0].clone(),
-            Vec::new(),
+            if no_rows {
+                vec!["no rows yet".to_owned()]
+            } else {
+                Vec::new()
+            },
             vec![id],
             Vec::new(),
             Some(cells),
             facets,
         );
-        // A paged block opens its first generated page with the block selected (R30 F9).
+        // A paged block opens its first generated page (its place while it has no rows) with the block selected, so
+        // Properties shows the block.
         b.nodes[n as usize].open = open.map(|p| NavOpen {
             page: p,
             select: vec![id],
             pin: None,
         });
+    }
+}
+
+/// The word of a block's row source: its kind's (`parts_list`), `sql`, else `unknown`.
+fn kind_word(source: &ew_schema::ReportSource) -> &'static str {
+    match source {
+        ew_schema::ReportSource::Kind(k) => k.name().unwrap_or("unknown"),
+        ew_schema::ReportSource::SqlQuery(_) => "sql",
+        ew_schema::ReportSource::Unknown(_) => "unknown",
+    }
+}
+
+/// The title a report block's row of the Report blocks list reads: its stored title in its neutral text without the page
+/// placeholders (a legend's `{layout}` filled in); empty for a block without a title, which its kind's name stands for.
+fn listed_title(q: &Q, block: &ew_schema::ReportBlock) -> String {
+    display_title_of(q, block, &crate::output::view::neutral(&block.title))
+}
+
+impl crate::Session {
+    /// The name of the report block `block` as its row of the Report blocks list reads it ([`listed_title`]), its kind's
+    /// name in the shipped language `tag` for a block without a title; `None` for no such block.
+    pub fn report_block_name(&self, block: Uuid, tag: &str) -> Option<String> {
+        let q = self.query();
+        let b = q.report_blocks().get(Id::from_uuid(block))?;
+        let title = listed_title(&q, b);
+        if !title.is_empty() {
+            return Some(title);
+        }
+        let kind = kind_word(&b.source);
+        Some(crate::report_kind_name(kind, tag).unwrap_or_else(|| kind.to_owned()))
     }
 }
 

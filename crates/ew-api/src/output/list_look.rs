@@ -120,10 +120,14 @@ impl Session {
     /// (`nl-NL`); `None` for another page and a list without a report kind of this build (a user SQL report).
     pub fn list_look(&self, page: Uuid, lang: &str) -> Option<ListLook> {
         let order = self.query().get::<PageOrder>(());
-        let block = order.entries.iter().find_map(|e| match e.page {
-            PageRef::Generated { block, .. } if page_uuid(e.page) == page => Some(block),
-            _ => None,
-        })?;
+        // A report block's place is a page of its list too.
+        let block = order
+            .shown_entries()
+            .into_iter()
+            .find_map(|(e, _)| match e.page {
+                PageRef::Generated { block, .. } if page_uuid(e.page) == page => Some(block),
+                _ => None,
+            })?;
         self.block_look(block.as_uuid(), lang)
     }
 

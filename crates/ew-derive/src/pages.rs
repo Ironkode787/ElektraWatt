@@ -261,9 +261,13 @@ pub struct GeneratedPage {
     pub form: Id<FormDef>,
     /// The number of pages of the block (`{block.page_count}`), filled after pagination.
     pub page_count: u32,
-    /// A text the page prints instead of rows: the block's `OnePage` text when it has no rows, or the
-    /// placeholder of a row source that is not derived yet. `None` on ordinary pages.
+    /// A text the page shows instead of rows: the block's `OnePage` text when it has no rows, the sentence of
+    /// what gives the list its rows on a block's place, or the placeholder of a row source that is not derived
+    /// yet. `None` on ordinary pages.
     pub note: Option<MlText>,
+    /// Whether the page prints. False only on the place of a block without rows whose `empty` omits its pages:
+    /// the window shows the page, the page order leaves it out ([`PageOrderV::places`]).
+    pub printed: bool,
 }
 
 /// The report engine as `page_order` sees it: the generated pages of one block, and how a table of contents pages the
@@ -347,33 +351,74 @@ pub struct PageEntry {
 /// The derived page order: the single source of Prev/Next, the TOC, the PDF outline and `/PageLabels`.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct PageOrderV {
-    /// The pages in order.
+    /// The pages in order: exactly what prints.
     pub entries: Vec<PageEntry>,
+    /// The places of report blocks without rows whose pages are omitted (doc 09 §3.1, "A block's place"): one page
+    /// each, sorted by the same key as `entries`, shown in the window ([`PageOrderV::shown`]) and never printed.
+    pub places: Vec<PageEntry>,
     /// The number of table-of-contents pages the fixpoint settled on.
     pub toc_pages: u32,
     /// Whether the TOC page count settled (else EW-CORE-025; see [`PageOrder`]).
     pub fixpoint_reached: bool,
     index: BTreeMap<PageRef, usize>,
     generated: BTreeMap<PageRef, GeneratedPage>,
+    /// For each place, the position in `entries` it stands before by its key.
+    place_at: Vec<usize>,
 }
 
 impl PageOrderV {
-    /// The order of sorted `(key, entry)` pairs.
+    /// The order of sorted `(key, entry)` pairs, beside the sorted places.
     fn new(
         sorted: Vec<(PageKey, PageEntry)>,
+        places: Vec<(PageKey, PageEntry)>,
         toc_pages: u32,
         fixpoint_reached: bool,
         generated: BTreeMap<PageRef, GeneratedPage>,
     ) -> PageOrderV {
+        let place_at = places
+            .iter()
+            .map(|(key, _)| sorted.partition_point(|(k, _)| k < key))
+            .collect();
         let entries: Vec<PageEntry> = sorted.into_iter().map(|(_, e)| e).collect();
         let index = entries.iter().enumerate().map(|(i, e)| (e.page, i)).collect();
         PageOrderV {
             entries,
+            places: places.into_iter().map(|(_, e)| e).collect(),
             toc_pages,
             fixpoint_reached,
             index,
             generated,
+            place_at,
         }
+    }
+
+    /// The page the window shows for `page`: its entry in the order, else its place. Only the window's lookups read
+    /// it (and [`PageOrderV::shown_by_folio`], [`PageOrderV::shown_entries`]); everything that prints or counts reads
+    /// `entries`.
+    pub fn shown(&self, page: PageRef) -> Option<&PageEntry> {
+        self.entry(page)
+            .or_else(|| self.places.iter().find(|e| e.page == page))
+    }
+
+    /// The page the window shows at the printed folio label `folio`: the entry, else the place.
+    pub fn shown_by_folio(&self, folio: &str) -> Option<&PageEntry> {
+        self.by_folio(folio)
+            .or_else(|| self.places.iter().find(|e| e.folio == folio))
+    }
+
+    /// Every page the window shows, in key order: the entries with the places among them, each with whether it
+    /// prints.
+    pub fn shown_entries(&self) -> Vec<(&PageEntry, bool)> {
+        let mut out = Vec::with_capacity(self.entries.len() + self.places.len());
+        let mut places = self.places.iter().zip(&self.place_at).peekable();
+        for (i, e) in self.entries.iter().enumerate() {
+            while let Some((place, _)) = places.next_if(|(_, at)| **at <= i) {
+                out.push((place, false));
+            }
+            out.push((e, true));
+        }
+        out.extend(places.map(|(place, _)| (place, false)));
+        out
     }
 
     /// The position of a page (0-based).
@@ -418,7 +463,7 @@ impl PageOrderV {
         self.entries.iter().map(|e| e.folio.as_str()).collect()
     }
 
-    /// The generated page behind a [`PageRef::Generated`] entry: title, rows, group, form.
+    /// The generated page behind a [`PageRef::Generated`] entry or place: title, rows, group, form.
     pub fn generated(&self, page: PageRef) -> Option<&GeneratedPage> {
         self.generated.get(&page)
     }
@@ -432,7 +477,7 @@ pub type PageKey = (u32, u32, NaturalKey, Origin, PageRef);
 ///
 /// Merges the drawn pages, the dividers of sections with `divider` set (at the first folio of the
 /// section's range) and the generated pages of the report blocks, and sorts them numerically, never
-/// textually.
+/// textually. A generated page that does not print (a block's place) goes into [`PageOrderV::places`] instead.
 ///
 /// # The TOC page count
 ///
@@ -473,18 +518,25 @@ impl Query for PageOrder {
         }
 
         // The pages that do not depend on the TOC page count, counted once.
+        // A page that does not print is a block's place, beside the order.
         let mut fixed = base.fixed.clone();
+        let mut places = Vec::new();
         let mut generated = BTreeMap::new();
         for block in &other_blocks {
             for g in report_pages(q, *block, 0) {
-                fixed.push(base.generated_entry(&g));
+                if g.printed {
+                    fixed.push(base.generated_entry(&g));
+                } else {
+                    places.push(base.generated_entry(&g));
+                }
                 generated.insert(generated_ref(&g), g);
             }
         }
+        places.sort_by(|a, b| a.0.cmp(&b.0));
 
         if toc_blocks.is_empty() {
             fixed.sort_by(|a, b| a.0.cmp(&b.0));
-            return Arc::new(PageOrderV::new(fixed, 1, true, generated));
+            return Arc::new(PageOrderV::new(fixed, places, 1, true, generated));
         }
 
         let mut counts = vec![1u32; toc_blocks.len()];
@@ -514,7 +566,7 @@ impl Query for PageOrder {
         round.fit_rows(&toc_blocks);
         let toc_pages = counts.iter().copied().max().unwrap_or(1);
         generated.extend(round.generated);
-        Arc::new(PageOrderV::new(round.all, toc_pages, reached, generated))
+        Arc::new(PageOrderV::new(round.all, places, toc_pages, reached, generated))
     }
 }
 
@@ -759,7 +811,7 @@ impl Query for DrawnPageOrder {
     fn run(q: &Q, _key: &()) -> Arc<PageOrderV> {
         let mut fixed = Base::new(q).fixed;
         fixed.sort_by(|a, b| a.0.cmp(&b.0));
-        Arc::new(PageOrderV::new(fixed, 0, true, BTreeMap::new()))
+        Arc::new(PageOrderV::new(fixed, Vec::new(), 0, true, BTreeMap::new()))
     }
 }
 

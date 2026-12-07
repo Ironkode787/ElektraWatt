@@ -42,8 +42,19 @@ matter first, then its pages); the pages by function and location are the Projec
 the structure, and `pages.mode {mode: "structure"}` is refused as any unknown view is. **Sort:** by folio (page order, the default) or by
 type (the page type's declaration order, then page order). **Filter:** a text field; a row matches when the typed text,
 case-folded, is a substring of its folio or its title, and the parents of a match stay shown and expand; the facets of
-§5.3 are not built. **Rows:** a page row reads `<folio> <title>` with the badges `generated`, `QET grid` and `current`
-(the focused tab's page); every node starts expanded. **Node keys** are path strings (`s:<n>`, `s:front`, and `<parent key>/p:<page uuid>`
+§5.3 are not built. **Rows:** a page row reads `<folio> <title>` with the badges `generated`, `not printed`, `QET grid`
+and `current` (the focused tab's page); every node starts expanded. A report block without rows has its place among the
+rows ("912 Parts list", generated, not printed; [09](09-reports-forms.md) §3.1), which opens like any page and prints
+nowhere. **A generated row stands for its block:** its menu offers Open in a new tab, Title block fields… (the project's
+and the revision's fields, none of the page's own), Page properties, New page… and Delete report block “<name>”
+(<first folio>–<last folio>), which deletes the block on the host card, as the Report blocks row does, one undo
+bringing it back with its pages; several marked pages of one block delete it once, and drawn pages marked with it go in
+the same step. On a row of a marking of several rows the entry names what the marking deletes ("Delete 1 page and 1
+report block", the block's name only where the row is the whole marking), Copy pages… stands only while every marked
+row is a drawn page, and a marked divider page greys Delete. F2 renames the block's stored title, `{n}` included. Copy pages… is offered on drawn pages only; a
+reorder or a copy with a generated page marked is refused whole ("A report page takes its number from its report
+block: change First folio in the block's properties."). A section's divider page greys Delete: it goes with its
+section (Divider in the section's Properties). **Node keys** are path strings (`s:<n>`, `s:front`, and `<parent key>/p:<page uuid>`
 for a page, `p:<page uuid>` in the flat view), so a key is unique in every view. **Keys:** Up and Down move the row cursor, Left
 collapses (or moves to the parent), Right expands, Home and End go to the first and last row, Enter opens the page in
 the focused tab as a jump, Ctrl+Enter in a new tab; a click opens, a middle click opens in a new tab. A page opened
@@ -82,7 +93,8 @@ directly. A node's row menu has New child node…, **Move up** and **Move down**
 section form with the node filled in), Rename, Move to root, `Merge into…` and `Delete…`; a layout row has `Move layout
 to another location…`; Properties has `Override`/`Reset`. **PLC:** a channel's label is its address, else its number; it opens at its pin on its
 card, ringed ([16](16-ux-ui.md) §3.5). **Report blocks:** an embedded block shows its host page as first folio, a page count of 0
-and no open target; a block's section is that of its first page.
+and no open target; a block's section is that of its first page. A block without rows shows its place's folio, a page
+count of 0 (the printed pages) and the badge `no rows yet`, and opens its place.
 
 **Unplaced devices (`NavKind::Unplaced`) — unified tree and table mode.** Lists every mountable unplaced part use of
 each cabinet location (`NavRole::Device`, including secondary cut-out part uses such as a door-coupling handle) and

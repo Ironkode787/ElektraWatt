@@ -25,7 +25,7 @@ impl Session {
         // The frames' names, numbered as the Form row's choices are (doc 09 §3.8).
         let frames = super::libraries::frame_forms(&q);
         let mut sections: BTreeMap<String, u32> = BTreeMap::new();
-        for (row, entry) in rows.iter().zip(order.entries.iter()) {
+        for (row, (entry, _)) in rows.iter().zip(order.shown_entries()) {
             let (skey, slabel) = match &row.section {
                 None => ("s:front".to_owned(), text!("nav-front-matter")),
                 Some((n, title)) => (
@@ -54,6 +54,9 @@ impl Session {
             let mut badges = Vec::new();
             if row.generated {
                 badges.push("generated".to_owned());
+            }
+            if !row.printed {
+                badges.push("not printed".to_owned());
             }
             if row.qet_grid {
                 badges.push("QET grid".to_owned());

@@ -930,9 +930,9 @@ impl Session {
         // The heading is the page's folio and derived title ("901 Partlist 1"), not the block's title format.
         let order = q.get::<PageOrder>(());
         let generated: BTreeMap<Uuid, (Uuid, String, String)> = order
-            .entries
-            .iter()
-            .filter_map(|e| match e.page {
+            .shown_entries()
+            .into_iter()
+            .filter_map(|(e, _)| match e.page {
                 PageRef::Generated { block, .. } => {
                     let b = q.report_blocks().get(block)?;
                     let page_title = order

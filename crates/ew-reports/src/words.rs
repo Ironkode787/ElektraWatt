@@ -71,6 +71,34 @@ pub fn kind_names(kind: &str) -> Vec<(&'static str, String)> {
     })
 }
 
+/// The sentence of what gives a list of kind `kind` (its word, `wire_list`; `sql` for an SQL block) its rows, by its key
+/// `list-fills-<kind>` ("A wire gives this list its rows."), true whether the list has rows or not; `None` for a kind
+/// without one.
+fn fills_text(kind: &str) -> Option<Text> {
+    let key = format!("list-fills-{}", kind.replace('_', "-"));
+    let (key, english) = crate::TEXTS.iter().find(|(k, _)| *k == key)?;
+    Some(Text::checked_by_macro(
+        key,
+        english,
+        Some(crate::catalogue),
+        Vec::new(),
+    ))
+}
+
+/// The note of the page of an empty list of kind `kind`, a report block's place (doc 09 §3.1), in every language of
+/// this crate's text files, as the page prints it in the project's language: "No rows yet." before the sentence of what
+/// gives the list its rows ([`fills_in`]); "No rows to list" for a kind without one.
+pub fn no_rows_note(kind: &str) -> MlText {
+    in_languages(&fills_text(kind).map_or_else(|| text!("list-empty"), |t| text!("list-no-rows-yet", t)))
+}
+
+/// The sentence of what gives a list of kind `kind` its rows in the shipped language `tag` (en-GB where it has none),
+/// as the window says it: the kind's hint in Report block… and the toast of a block added without rows; "No rows to
+/// list" for a kind without one.
+pub fn fills_in(kind: &str, tag: &str) -> String {
+    crate::catalogue().text_or_english(&fills_text(kind).unwrap_or_else(|| text!("list-empty")), tag)
+}
+
 /// The text of the key `key` whose pattern selects on its arguments (a message of several lines, which `text!` does
 /// not build), its arguments to be given by name ([`Text::with`]).
 pub(crate) fn selecting(key: &'static str) -> Text {

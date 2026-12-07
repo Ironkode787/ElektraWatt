@@ -377,6 +377,9 @@ fn navigator_lines(model: &ShellModel, lines: &mut Vec<String>) {
                 if r.generated {
                     line.push_str(" generated");
                 }
+                if !r.printed {
+                    line.push_str(" not-printed");
+                }
                 if r.qet_grid {
                     line.push_str(&format!(" badge \"{}\"", strings::text(key!("badge-qet-grid"))));
                 }

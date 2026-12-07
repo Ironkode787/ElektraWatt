@@ -277,6 +277,18 @@ canvas-go-coil = Go to coil { $p0 }
 canvas-page-properties = Page properties
 canvas-go-to = Go to { $p0 }
 canvas-device-delete = Delete
+# Delete on a generated page of the Pages list: $p0 the block's name, $p1 its folios (912, 912–912.3).
+canvas-report-block-delete = Delete report block “{ $p0 }” ({ $p1 })
+# Delete on a row of a marking of several rows of the Pages list: $p0 what goes ("1 page and 2 report blocks").
+canvas-marking-delete = Delete { $p0 }
+canvas-marking-pages = { $p0 ->
+        [one] 1 page
+       *[other] { $p0 } pages
+    }
+canvas-marking-blocks = { $p0 ->
+        [one] 1 report block
+       *[other] { $p0 } report blocks
+    }
 canvas-go-to-none = Go to
 tip-wire-unrouted = This wire has no route, so it is drawn as a thin dashed line: move what is in its way and choose Route.
 retag-pair = { $p0 } is now { $p1 }
@@ -388,6 +400,7 @@ preview-move-stays = { $p0 ->
         [one] 1 selected text or box stays on page { $p1 }
        *[other] { $p0 } selected texts and boxes stay on page { $p1 }
     }
+preview-move-layout-title = Move layout to another location
 preview-move-layout-lead = { $p0 ->
         [0] Moves layout { $p1 } to { $p2 }
         [one] Moves layout { $p1 } and 1 device to { $p2 }

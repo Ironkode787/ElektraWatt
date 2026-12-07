@@ -191,8 +191,18 @@ pub struct FindingLook {
 }
 
 /// Whether a page row is a page record (not a generated page, not a section's divider).
-fn is_record(r: &PageRow) -> bool {
+pub(super) fn is_record(r: &PageRow) -> bool {
     !r.generated && r.kind != ew_api::PageType::SectionDivider
+}
+
+/// Why a reorder, a move or a copy does not take the page row `r`, which is no page record: a divider page stands at
+/// its section's first folio, a report page takes its number from its report block.
+pub(super) fn not_a_record(r: &PageRow) -> strings::Key<'static> {
+    if r.kind == ew_api::PageType::SectionDivider {
+        key!("error-divider-page-order")
+    } else {
+        key!("error-generated-page-order")
+    }
 }
 
 impl ShellModel {
@@ -550,6 +560,9 @@ impl ShellModel {
                                 let p = &rows[*i];
                                 if p.generated {
                                     badges.push(strings::text(key!("badge-generated")).to_owned());
+                                }
+                                if !p.printed {
+                                    badges.push(strings::text(key!("badge-not-printed")).to_owned());
                                 }
                                 if p.qet_grid {
                                     badges.push(strings::text(key!("badge-qet-grid")).to_owned());
@@ -1267,7 +1280,7 @@ impl ShellModel {
         }
     }
 
-    fn marks(&self, kind: NavKind) -> BTreeSet<String> {
+    pub(super) fn marks(&self, kind: NavKind) -> BTreeSet<String> {
         match kind {
             NavKind::Pages if self.pages_table.is_none() => self.navigator.marked.clone(),
             k => self.generic(k).map(|n| n.marked.clone()).unwrap_or_default(),
@@ -2038,13 +2051,24 @@ impl ShellModel {
     fn record_row(&self, folio: &str) -> Result<PageRow, Outcome> {
         match PageRow::by_folio(self.page_rows(), folio) {
             None => Err(failed(key!("error-no-folio"), &[folio])),
-            Some(r) if !is_record(r) => Err(failed(key!("error-generated-page-order"), &[])),
+            Some(r) if !is_record(r) => Err(failed(not_a_record(r), &[])),
             Some(r) => Ok(r.clone()),
         }
     }
 
-    /// The marked page records of the Pages navigator, in page order (the cursor row's page when none is marked).
+    /// The marked page records of the Pages navigator, in page order (the cursor row's page when none is marked); a
+    /// generated page or a divider among them refuses the whole marking, by the first of them ([`not_a_record`]).
     pub(super) fn marked_pages(&self) -> Result<Vec<PageRow>, Outcome> {
+        let rows = self.marked_rows()?;
+        if let Some(r) = rows.iter().find(|r| !is_record(r)) {
+            return Err(failed(not_a_record(r), &[]));
+        }
+        Ok(rows)
+    }
+
+    /// The marked rows of the Pages navigator, in page order (the cursor row when none is marked): drawn, generated and
+    /// divider pages alike.
+    pub(super) fn marked_rows(&self) -> Result<Vec<PageRow>, Outcome> {
         let rows = self.page_rows();
         let marks = &self.navigator.marked;
         let mut keys: Vec<&String> = marks.iter().collect();
@@ -2054,15 +2078,10 @@ impl ShellModel {
         {
             keys.push(c);
         }
-        let mut out: Vec<usize> = Vec::new();
-        for k in keys {
-            if let Some(i) = crate::navigator::PageNavigator::page_of(k, rows) {
-                if !is_record(&rows[i]) {
-                    return Err(failed(key!("error-generated-page-order"), &[]));
-                }
-                out.push(i);
-            }
-        }
+        let mut out: Vec<usize> = keys
+            .into_iter()
+            .filter_map(|k| crate::navigator::PageNavigator::page_of(k, rows))
+            .collect();
         out.sort_unstable();
         out.dedup();
         if out.is_empty() {

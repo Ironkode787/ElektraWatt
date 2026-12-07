@@ -15,7 +15,8 @@
 //!         close the page; open the next (continuation form)
 //!       place(row)
 //!   a run's last page under LAST_PAGE_ROWS data rows: the page before ends as many rows earlier, where it keeps as many
-//!   no data rows: OmitPages → no pages, OnePage(text) → one page with that note
+//!   no data rows: one page with a note: OnePage(text) → that text, printed; OmitPages → "No rows yet." and what gives
+//!     the list its rows, the block's place, not printed
 //!   source not derived yet → one placeholder page with the reason as its note
 //!   number: first_folio, then SubPage (907.1, 907.2 …) or NextFolio (908, 909 …)
 //!   title(page) = block.title with {n}, {count}, {group}
@@ -73,8 +74,11 @@ pub struct BlockSpec {
     pub continuation: Continuation,
     /// The page-title format ("Wire List {n}").
     pub title: MlText,
-    /// The text of the one page a block without data rows prints; `None` omits the pages.
+    /// The text of the one page a block without data rows prints; `None` omits the pages, the one page is then the
+    /// block's place: it shows `no_rows_note` and does not print.
     pub empty: Option<MlText>,
+    /// The note of the block's place: "No rows yet." and what gives the list its rows ([`crate::words::no_rows_note`]).
+    pub no_rows_note: MlText,
     /// The group break.
     pub group_break: Break,
     /// The sub-page of the first page: 0 numbers it `first_folio` itself; a legend list starts after its layout page
@@ -84,10 +88,8 @@ pub struct BlockSpec {
 
 impl BlockSpec {
     /// The pagination parameters of a page-oriented block; `None` for an embedded block or one without a
-    /// first folio (the model's rule EW-INV-014 rules the latter out), which have no pages. A block with
-    /// `EmptyPolicy::OmitPages` still receives one page with a quiet empty-state note so its reserved
-    /// folio stays visible, navigable and removable in Pages. A value of a newer format falls back to
-    /// the default (sub-pages, empty-state page, no break).
+    /// first folio (the model's rule EW-INV-014 rules the latter out), which have no pages. A value of a
+    /// newer format falls back to the default (sub-pages, omit when empty, no break).
     pub fn of_block(id: Id<ReportBlock>, block: &ReportBlock) -> Option<BlockSpec> {
         if block.embedded.is_some() {
             return None;
@@ -105,10 +107,13 @@ impl BlockSpec {
             title: block.title.clone(),
             empty: match &block.empty {
                 EmptyPolicy::OnePage(text) => Some(text.clone()),
-                EmptyPolicy::OmitPages | EmptyPolicy::Unknown(_) => {
-                    Some(crate::words::in_languages(&text!("list-empty")))
-                }
+                EmptyPolicy::OmitPages | EmptyPolicy::Unknown(_) => None,
             },
+            no_rows_note: crate::words::no_rows_note(match &block.source {
+                ReportSource::Kind(kind) => kind.name().unwrap_or_default(),
+                ReportSource::SqlQuery(_) => "sql",
+                ReportSource::Unknown(_) => "",
+            }),
             group_break: match block.group.as_ref().map(|g| &g.break_) {
                 Some(GroupBreak::NewPage) => Break::NewPage,
                 Some(GroupBreak::NewFolio) => Break::NewFolio,
@@ -151,8 +156,11 @@ pub struct Slice {
     pub folio: u32,
     /// The page within its folio run (0 = the folio's first page); also its position in the form chain.
     pub sub: u32,
-    /// The note printed instead of rows (an empty block's `OnePage` text, a not-derived placeholder).
+    /// The note printed instead of rows (an empty block's `OnePage` text or its place's sentence, a not-derived
+    /// placeholder).
     pub note: Option<MlText>,
+    /// Whether the page prints: false only on an empty block's place.
+    pub printed: bool,
 }
 
 /// What the rows of a page take: `measure(sub, rows)` is the list-area rows the block's rows `rows` take on the `sub`-th
@@ -185,13 +193,14 @@ pub const LAST_PAGE_ROWS: usize = 3;
 /// stays the same.
 pub fn slice(set: &RowSet, spec: &BlockSpec, layouts: &Layouts, measure: &Measure<'_>) -> Vec<Slice> {
     if let RowSetStatus::NotDerived(reason) = &set.status {
-        return vec![note_slice(reason.words())];
+        return vec![note_slice(reason.words(), true)];
     }
     if set.data_rows() == 0 {
-        return match &spec.empty {
-            Some(text) => vec![note_slice(text.clone())],
-            None => Vec::new(),
-        };
+        // A block always keeps its first page: printed with its `OnePage` text, else as its place.
+        return vec![match &spec.empty {
+            Some(text) => note_slice(text.clone(), true),
+            None => note_slice(spec.no_rows_note.clone(), false),
+        }];
     }
     let data = |s: &Slice| {
         set.rows[idx(s.rows.start)..idx(s.rows.end)]
@@ -361,6 +370,7 @@ pub fn number(slices: &[Slice], set: &RowSet, spec: &BlockSpec, layouts: &Layout
                 form: layouts.page(idx(s.sub)).form,
                 page_count: count,
                 note: s.note.clone(),
+                printed: s.printed,
             }
         })
         .collect()
@@ -402,6 +412,7 @@ impl Open {
             folio: self.folio,
             sub: self.sub,
             note: None,
+            printed: true,
         }
     }
 
@@ -427,13 +438,14 @@ enum Next {
     Folio,
 }
 
-fn note_slice(note: MlText) -> Slice {
+fn note_slice(note: MlText, printed: bool) -> Slice {
     Slice {
         rows: 0..0,
         group: None,
         folio: 0,
         sub: 0,
         note: Some(note),
+        printed,
     }
 }
 

@@ -45,8 +45,10 @@ drawn: EW generates them from the schematic, so they follow every change.
 - A report block generates report pages from the project: a parts list, terminal diagrams, a cable list and more.
   **Output ▸ Report block…** (the Output tab's **Report**) adds one, from the first folio you give: every list, a
   tube list or a PLC card list too, is made this way; a list is no page type of **New page**. Without a title of your
-  own, its pages take the report's name ("916 Tube list"). A block with nothing to list yet still creates one report
-  page showing a short note explaining what gives it rows, such as a valve terminal for the valve-terminal configuration.
+  own, its pages take the report's name ("916 Tube list"). A block with nothing to list yet shows its page in
+  **Pages**, marked *not printed*, with a sentence that says what fills it, such as a valve terminal for the
+  valve-terminal configuration; it prints once it has rows. To remove a block, right-click one of its pages in
+  **Pages** and choose **Delete report block**.
 - Report pages follow the drawing: change a device, a terminal or a cable, and its report pages change with it.
 - Wire colour and standard wire size tables come directly from the project's **Colour profile** and **Size profile**.
   Choose **Output ▸ Wire colour & size table…** (or right-click the cover page and choose **Wire colour & size

@@ -167,7 +167,8 @@ impl Session {
     pub fn frame_facts(&self, folio: &str) -> Option<FrameFacts> {
         let q = self.query();
         let order = q.get::<PageOrder>(());
-        let entry = order.entries.iter().find(|e| e.folio == folio)?;
+        // The page the window shows at the folio, a report block's place too.
+        let entry = order.shown_by_folio(folio)?;
         let key = entry.page;
         let frame_id = page_frame_form(&q, &key)?;
         let frame = q.forms().get(frame_id)?;

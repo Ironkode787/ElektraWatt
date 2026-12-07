@@ -22,15 +22,15 @@
 //! navigator's row offers what the same thing offers on the page from the same functions
 //! ([`ShellModel::row_fits`]).
 
-use ew_api::output::{Drawable, NavKind, NavNode, NavRole, TableRep, Uuid};
+use ew_api::output::{Drawable, NavKind, NavNode, NavRole, PageRow, TableRep, Uuid};
 use serde_json::{Value, json};
 
-use super::ShellModel;
+use super::{Outcome, ShellModel};
 use crate::actions::{self, ActionItem};
-use crate::key;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
+use crate::{count_key, key};
 
 /// How far beyond a symbol's body a cross-reference of its own prints (nm): a contact's reference to its coil and an
 /// interruption point's to its partner stand beside it.
@@ -1570,8 +1570,13 @@ impl ShellModel {
     }
 
     /// A page row's entries, as the Page tab offers them: Open page in a new tab, Title block fields…, Page
-    /// properties, New page…, Delete page.
+    /// properties, New page…, then by the row: on a drawn page Copy pages… and Delete page; on a generated page Delete
+    /// report block “<name>” (<folios>), which deletes the block its page is of; on a section's divider page Delete
+    /// greyed with the reason (it goes with its section). On a row of a marking of several rows, the marking's entries
+    /// instead ([`ShellModel::marking_fits`]).
     pub(crate) fn page_row_fits(&self, key: &str, out: &mut Vec<ActionItem>) {
+        let rows = self.page_rows();
+        let row = crate::navigator::PageNavigator::page_of(key, rows).map(|i| &rows[i]);
         let open = json!({ "kind": NavKind::Pages.word(), "key": key, "new_tab": true });
         out.extend(self.aimed(
             "navigator.open",
@@ -1589,13 +1594,85 @@ impl ShellModel {
             i.params = json!({ "at": key });
             i
         }));
-        // Copy pages… of the marked pages (the right-click marks or selects the row first).
-        out.extend(self.menu_item("pages.copy"));
-        out.extend(self.aimed(
-            "navigator.delete",
-            json!({ "kind": NavKind::Pages.word() }),
-            strings::text(key!("command-page-delete")).to_owned(),
-        ));
+        let delete = json!({ "kind": NavKind::Pages.word() });
+        // A row of a marking of several rows: Copy pages… and Delete act on the whole marking.
+        let mut marked: Vec<usize> = self
+            .marks(NavKind::Pages)
+            .iter()
+            .filter_map(|k| crate::navigator::PageNavigator::page_of(k, rows))
+            .collect();
+        marked.sort_unstable();
+        marked.dedup();
+        let marked: Vec<PageRow> = marked.into_iter().map(|i| rows[i].clone()).collect();
+        if marked.len() > 1 && row.is_some_and(|r| marked.iter().any(|m| m.id == r.id)) {
+            self.marking_fits(&marked, delete, out);
+            return;
+        }
+        match row {
+            Some(r) if r.kind == ew_api::PageType::SectionDivider => {
+                let label = strings::text(key!("command-page-delete")).to_owned();
+                out.extend(self.aimed("navigator.delete", delete, label).map(|mut i| {
+                    i.enabled = false;
+                    i.reason = Some(strings::text(key!("reason-divider-delete")).to_owned());
+                    i
+                }));
+            }
+            Some(r) if let Some(block) = r.block => {
+                let folios: Vec<&str> = rows
+                    .iter()
+                    .filter(|x| x.block == Some(block))
+                    .map(|x| x.folio.as_str())
+                    .collect();
+                let span = match (folios.first(), folios.last()) {
+                    (Some(a), Some(b)) if a != b => format!("{a}–{b}"),
+                    _ => r.folio.clone(),
+                };
+                let name = self
+                    .project_session()
+                    .and_then(|s| s.report_block_name(block, strings::rule_language()))
+                    .unwrap_or_default();
+                let label = strings::format(key!("canvas-report-block-delete"), &[&name, &span]);
+                out.extend(self.aimed("navigator.delete", delete, label));
+            }
+            _ => {
+                // Copy pages… of the marked pages (the right-click marks or selects the row first).
+                out.extend(self.menu_item("pages.copy"));
+                let label = strings::text(key!("command-page-delete")).to_owned();
+                out.extend(self.aimed("navigator.delete", delete, label));
+            }
+        }
+    }
+
+    /// The entries of a row of the Pages list's marking `marked` (several rows): Copy pages… while every marked row is a
+    /// page record, and Delete named by how many pages and report blocks go ("Delete 1 page and 1 report block"),
+    /// greyed with the reason where a section's divider page is marked.
+    fn marking_fits(&self, marked: &[PageRow], delete: Value, out: &mut Vec<ActionItem>) {
+        if marked.iter().all(super::navigators::is_record) {
+            out.extend(self.menu_item("pages.copy"));
+        }
+        let goes = super::row_ops::page_delete_targets(marked);
+        let label = match &goes {
+            Ok(targets) => {
+                let count = |kind: &str| targets.iter().filter(|t| t["kind"] == kind).count();
+                let (pages, blocks) = (count("page"), count("report_block"));
+                let mut parts = Vec::new();
+                if pages > 0 {
+                    parts.push(strings::format_count(count_key!("canvas-marking-pages"), pages));
+                }
+                if blocks > 0 {
+                    parts.push(strings::format_count(count_key!("canvas-marking-blocks"), blocks));
+                }
+                strings::format(key!("canvas-marking-delete"), &[&strings::and_list(&parts)])
+            }
+            Err(_) => strings::text(key!("command-page-delete")).to_owned(),
+        };
+        out.extend(self.aimed("navigator.delete", delete, label).map(|mut i| {
+            if let Err(Outcome::Refused { reason }) = goes {
+                i.enabled = false;
+                i.reason = Some(strings::render(&reason));
+            }
+            i
+        }));
     }
 
     /// Go to `<place>`: `navigator.open` on the row `target` of `kind`, labelled with where its first drawable sits (or

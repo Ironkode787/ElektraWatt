@@ -145,11 +145,12 @@ fn origin_text(origin: Origin) -> Named {
 }
 
 /// The folio collisions of the page order: per printed folio label used by two or more pages, the label and its
-/// pages' records and origins, in natural order of the label.
+/// pages' records and origins, in natural order of the label. A report block's place counts as holding its folio
+/// (`PageOrderV::shown_entries`), so a clash is said while the block is still empty, before its first page prints.
 fn collisions(q: &Q) -> Vec<(String, Vec<(Target, Origin)>)> {
     let order = q.get::<PageOrder>(());
     let mut by_label: BTreeMap<&str, Vec<(Target, Origin)>> = BTreeMap::new();
-    for e in &order.entries {
+    for (e, _) in order.shown_entries() {
         by_label
             .entry(e.folio.as_str())
             .or_default()
@@ -190,7 +191,8 @@ fn collision_finding(label: &str, pages: &[(Target, Origin)]) -> Finding {
 }
 
 /// EW-CORE-022: two pages of the page order print the same folio label: drawn pages, section dividers and the
-/// generated pages of report blocks (sub-pages `901.1` included) (FR-CHK-038, FR-REP-041; doc 09 §3.1, §7 item 2).
+/// generated pages of report blocks (sub-pages `901.1` included), a report block's place too, which holds the folio its
+/// first page will print (FR-CHK-038, FR-REP-041; doc 09 §3.1, §7 item 2).
 /// One finding per colliding label: targets the drawn pages, the sections of the dividers and the report blocks of
 /// the generated pages, discriminator `folio`, shown on the first drawn page. The order keeps every page
 /// (`origin` breaks the tie), so output loses nothing; the finding asks for the decision.

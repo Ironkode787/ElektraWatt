@@ -54,6 +54,9 @@ pub struct TitleBlockFacts {
     /// When the shown page is a section divider (`PageRef::Divider`), its section's ID and title; `None` for a drawn
     /// page.
     pub section: Option<(Uuid, String)>,
+    /// Whether the shown page is a generated report page (or a report block's place): it has no field of its own,
+    /// only the project's and the revision's.
+    pub generated: bool,
 }
 
 /// A field of the project's own that a title block prints (doc 09 §2.10).
@@ -85,19 +88,26 @@ impl Session {
         open_revision(&q).map(|r| (r.id.as_uuid(), r.label.to_string()))
     }
 
-    /// The title block's facts of the drawn page or section divider `page` (see [`TitleBlockFacts`]); `None` for a
-    /// page that is not in the project.
+    /// The title block's facts of the drawn page, section divider or generated page `page` (see [`TitleBlockFacts`]);
+    /// `None` for a page that is not in the project.
     pub fn title_block_facts(&self, page: Uuid) -> Option<TitleBlockFacts> {
         let q = self.query();
         let id: Id<Page> = Id::from_uuid(page);
         let record = q.pages().get(id);
+        let sec_id: Id<ew_schema::Section> = Id::from_uuid(page);
         let (key, section) = if record.is_some() {
             (PageRef::Drawn(id), None)
-        } else {
-            let sec_id: Id<ew_schema::Section> = Id::from_uuid(page);
-            let sec = q.sections().get(sec_id).filter(|s| s.divider)?;
+        } else if let Some(sec) = q.sections().get(sec_id).filter(|s| s.divider) {
             (PageRef::Divider(sec_id), Some((page, neutral(&sec.title))))
+        } else {
+            // A generated page, a block's place included, by its v5 ID.
+            let order = q.get::<ew_derive::PageOrder>(());
+            let found = order.shown_entries().into_iter().find(|(e, _)| {
+                matches!(e.page, PageRef::Generated { .. }) && super::page_uuid(e.page) == page
+            });
+            (found?.0.page, None)
         };
+        let generated = matches!(key, PageRef::Generated { .. });
         let mut paths = Vec::new();
         let mut fixed_texts = false;
         let mut cells: Vec<(String, String)> = Vec::new();
@@ -177,6 +187,7 @@ impl Session {
             }),
             project_props: serde_json::to_value(&project.user_props).unwrap_or(Value::Null),
             section,
+            generated,
             fields,
             cells,
             project: project.id.as_uuid(),

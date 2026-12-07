@@ -248,6 +248,16 @@ canvas-go-coil = Naar spoel { $p0 }
 canvas-page-properties = Pagina-eigenschappen
 canvas-go-to = Naar { $p0 }
 canvas-device-delete = Verwijderen
+canvas-report-block-delete = Rapportblok “{ $p0 }” ({ $p1 }) verwijderen
+canvas-marking-delete = { $p0 } verwijderen
+canvas-marking-pages = { $p0 ->
+        [one] 1 pagina
+       *[other] { $p0 } pagina's
+    }
+canvas-marking-blocks = { $p0 ->
+        [one] 1 rapportblok
+       *[other] { $p0 } rapportblokken
+    }
 canvas-go-to-none = Naar
 tip-wire-unrouted = Deze draad heeft geen route en is daarom als dunne gestreepte lijn getekend: verplaats wat in de weg staat en kies Routeren.
 retag-pair = { $p0 } heet nu { $p1 }
@@ -356,6 +366,7 @@ preview-move-stays = { $p0 ->
         [one] 1 geselecteerde tekst of kader blijft op pagina { $p1 }
        *[other] { $p0 } geselecteerde teksten en kaders blijven op pagina { $p1 }
     }
+preview-move-layout-title = Layout naar andere locatie verplaatsen
 preview-move-layout-lead = { $p0 ->
         [0] Verplaatst layout { $p1 } naar { $p2 }
         [one] Verplaatst layout { $p1 } en 1 apparaat naar { $p2 }
