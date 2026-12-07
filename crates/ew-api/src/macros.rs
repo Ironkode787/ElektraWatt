@@ -207,6 +207,15 @@ fn page_relative(s: &mut StructureAssignment, page: &StructureAssignment) {
     }
 }
 
+/// A page as a macro or a copy of pages carries it: with the nodes it stands in, its section's included
+/// (`ew_derive::page_assignment`), so its records stay page-relative to what the page shows and its copy keeps its
+/// function and location outside its section.
+fn carried_page(q: &Q, page: Id<Page>) -> Option<Page> {
+    let mut p = (**q.pages().get(page)?).clone();
+    p.structure = ew_derive::page_assignment(q, page);
+    Some(p)
+}
+
 fn record_value(r: Record) -> Value {
     serde_json::to_value(r).expect("a record has a JSON form")
 }
@@ -244,7 +253,7 @@ impl Session {
                     .iter()
                     .find_map(|r| r.get("page").and_then(Value::as_str))
                     .and_then(|p| p.parse::<Uuid>().ok())
-                    .and_then(|p| q.pages().get(Id::from_uuid(p)).map(|p| (**p).clone()));
+                    .and_then(|p| carried_page(&q, Id::from_uuid(p)));
                 (f, page.into_iter().collect())
             }
             MacroScope::Pages(ids) => {
@@ -255,10 +264,7 @@ impl Session {
                 let mut merged: Option<Fragment> = None;
                 let mut seen: BTreeSet<Uuid> = BTreeSet::new();
                 for id in ids {
-                    let page = q
-                        .pages()
-                        .get(Id::from_uuid(*id))
-                        .map(|p| (**p).clone())
+                    let page = carried_page(&q, Id::from_uuid(*id))
                         .ok_or_else(|| MacroError::Pages(format!("no drawn page {id}")))?;
                     if pages.iter().any(|p| p.id == page.id) {
                         return Err(MacroError::Pages(format!("page {id} is named twice")));

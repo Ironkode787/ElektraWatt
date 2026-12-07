@@ -965,3 +965,57 @@ fn structure_navigator_shows_attachments_empty_nodes_and_aspect_toggle() {
         matches!(fn_row.source, Some(ew_api::output::SourceLink::Record { id, .. }) if id == sec_id.as_uuid())
     );
 }
+
+/// The Project structure panel is the one tree of the structure: its node rows stand in the one order (functions before
+/// locations, each by `order`, so +FIELD moved first leads its aspect); a section's pages without a node nest under it
+/// in Unassigned; an aspect without nodes has no Unassigned group.
+#[test]
+fn the_structure_panel_lists_the_nodes_in_the_one_order_and_nests_unassigned_pages() {
+    let mut p = common::structure_project(4531, None);
+    common::run_cmd(
+        &mut p.s,
+        "structure.move_node",
+        serde_json::json!({"node": p.nodes["+FIELD"].to_string(), "parent": null, "order": 0}),
+    );
+    let page = common::made(&common::run_cmd(
+        &mut p.s,
+        "page.create",
+        serde_json::json!({"section": p.sections[1].to_string(), "number": 4201}),
+    ));
+    let t = p.s.navigator_table(NavKind::Structure);
+    assert_tree_contract(&t);
+    let rows: Vec<Uuid> = t
+        .nodes
+        .iter()
+        .filter(|n| n.role == NavRole::StructureNode && n.table_row)
+        .filter_map(|n| n.records.first().copied())
+        .collect();
+    let order: Vec<Uuid> = ew_derive::structure_order(&p.s.query())
+        .into_iter()
+        .map(|(n, _)| n.as_uuid())
+        .collect();
+    assert_eq!(rows, order);
+    let designations: Vec<&str> = ["=PUMP1", "=PUMP2", "+FIELD", "+CAB1", "+CAB2"].to_vec();
+    assert_eq!(
+        rows,
+        designations.iter().map(|d| p.nodes[d]).collect::<Vec<_>>(),
+        "{designations:?}"
+    );
+    // Page 4201 of section 42 (which gives no function) under its section in Unassigned (=).
+    let at = |i: Option<u32>| i.and_then(|i| t.nodes.get(i as usize));
+    let row = t
+        .nodes
+        .iter()
+        .find(|n| n.role == NavRole::Page && n.records == [page] && n.key.contains("unassigned:function"))
+        .expect("4201 under Unassigned (=)");
+    let section = at(row.parent).expect("its parent");
+    assert_eq!(section.records, [p.sections[1]], "under its section");
+    assert!(at(section.parent).is_some_and(|b| b.key.ends_with("unassigned:function")));
+
+    let s = common::new_project(4532);
+    let t = s.navigator_table(NavKind::Structure);
+    assert!(
+        !t.nodes.iter().any(|n| n.key.contains("unassigned:")),
+        "no Unassigned group without nodes"
+    );
+}

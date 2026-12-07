@@ -1625,18 +1625,15 @@ impl Session {
         ew_derive::would_print_location(&self.query(), Id::from_uuid(device), Id::from_uuid(location))
     }
 
-    /// The project's locations (the structure nodes of the location aspect) as `(node, +code path)`, by path.
+    /// The project's locations (the structure nodes of the location aspect) as `(node, +code path)`, in the one order
+    /// of the structure ([`Self::structure_nodes`]).
     pub fn layout_locations(&self) -> Vec<(Uuid, String)> {
         let q = self.query();
-        let mut out: Vec<(Uuid, String)> = q
-            .structure_nodes()
-            .iter()
-            .filter(|(_, n)| n.aspect == ew_schema::Open::Known(Aspect::Location))
-            .map(|(id, _)| (id.as_uuid(), ew_derive::layout::location_text(&q, id)))
+        self.structure_nodes(Aspect::Location)
+            .into_iter()
+            .map(|n| (n.id, ew_derive::layout::location_text(&q, Id::from_uuid(n.id))))
             .filter(|(_, code)| !code.is_empty())
-            .collect();
-        out.sort_by(|a, b| ew_mltext::natural_cmp(&a.1, &b.1).then(a.0.cmp(&b.0)));
-        out
+            .collect()
     }
 
     /// The project's layout spaces as `(space id, display name, location node id)`, ordered by name then ID.
@@ -1689,11 +1686,14 @@ impl Session {
     }
 
     /// The command that gives the page `to` the structure of the page `from` (a surface's new page takes its plate's
-    /// page's location, doc 12 §3.8); `None` where `from` names no slot or a page is missing.
+    /// page's location, doc 12 §3.8): the nodes `from` stands in, its section's included (`ew_derive::page_assignment`);
+    /// normaliser `page_slots` drops what `to`'s section gives. `None` where `from` stands in no node or a page is
+    /// missing.
     pub fn page_structure_from(&self, from: Uuid, to: Uuid) -> Option<AnyCommand> {
         let q = self.query();
-        let structure = &q.pages().get(Id::from_uuid(from))?.structure;
+        q.pages().get(Id::from_uuid(from))?;
         q.pages().get(Id::from_uuid(to))?;
+        let structure = &ew_derive::page_assignment(&q, Id::from_uuid(from));
         if structure.is_empty() {
             return None;
         }
@@ -1704,18 +1704,12 @@ impl Session {
         })
     }
 
-    /// The location and function nodes the page `page` names (its structure's explicit slots), for the Create
-    /// enclosure dialog's defaults and the enclosure device's function ("the focused page's function").
+    /// The location and function nodes the page `page` stands in (its own or its section's, `ew_derive::PageStructure`),
+    /// for the Create enclosure dialog's defaults and the enclosure device's function ("the focused page's function").
     pub fn page_structure(&self, page: Uuid) -> (Option<Uuid>, Option<Uuid>) {
-        let q = self.query();
-        let Some(p) = q.pages().get(Id::from_uuid(page)) else {
-            return (None, None);
-        };
-        let node = |s: &Option<ew_schema::Slot>| match s {
-            Some(ew_schema::Slot::Node(n)) => Some(n.as_uuid()),
-            _ => None,
-        };
-        (node(&p.structure.location), node(&p.structure.function))
+        let s = self.query().get::<ew_derive::PageStructure>(Id::from_uuid(page));
+        let node = |a: Aspect| s.node(a).map(|n| n.as_uuid());
+        (node(Aspect::Location), node(Aspect::Function))
     }
 
     /// The datum `page.surface_view.set` takes to show `surface` centred on the panel page `page`:

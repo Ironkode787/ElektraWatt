@@ -7,9 +7,9 @@
 //! Not here: the rows themselves (`sections.rs` and the `*_rows.rs` files beside this one); the field types and
 //! their texts (`output/fields.rs`).
 
-use ew_derive::{Q, ResolvedSlot, ResolvedStructure, SlotSource, StructurePath};
+use ew_derive::{Q, StructurePath};
 use ew_ids::{Id, Uuid};
-use ew_rds::{Aspect, RdsSyntax};
+use ew_rds::Aspect;
 use ew_schema::{Kind, StructureNode};
 
 use super::header::record_title;
@@ -36,17 +36,8 @@ pub(crate) fn source_language(q: &Q) -> Option<String> {
 /// The printed code path of a structure node (`+J-E-2416`).
 pub(crate) fn node_path(q: &Q, node: Id<StructureNode>) -> Option<String> {
     let path = q.get::<StructurePath>(node);
-    let aspect = path.aspect?;
-    let mut s = ResolvedStructure::default();
-    s.slots.insert(
-        aspect,
-        ResolvedSlot {
-            node,
-            codes: path.codes.clone(),
-            source: SlotSource::Explicit,
-        },
-    );
-    Some(s.render_aspect(aspect, &RdsSyntax::default()))
+    path.aspect?;
+    Some(path.designation())
 }
 
 impl<'q> SheetCx<'q> {
@@ -235,21 +226,11 @@ impl ParseCx for SheetCx<'_> {
         let Some(aspect) = aspect_of_member(member) else {
             return Vec::new();
         };
-        self.q
-            .structure_nodes()
-            .iter()
-            .filter(|(id, _)| self.q.get::<StructurePath>(*id).aspect == Some(aspect))
-            .filter_map(|(id, n)| {
-                let path = self.node_path(id)?;
-                let aliases = serde_json::to_value(&n.aliases)
-                    .ok()
-                    .and_then(|v| v.as_array().cloned())
-                    .unwrap_or_default()
-                    .iter()
-                    .filter_map(|a| a.as_str().map(str::to_owned))
-                    .collect();
-                Some((id.as_uuid().hyphenated().to_string(), path, aliases))
-            })
+        // In the one order of the structure, as the Project structure panel lists them.
+        self.session
+            .structure_nodes(aspect)
+            .into_iter()
+            .map(|n| (n.id.hyphenated().to_string(), n.designation, n.aliases))
             .collect()
     }
 }

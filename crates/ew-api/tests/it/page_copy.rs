@@ -388,3 +388,197 @@ fn a_copied_page_prints_the_counters_of_its_original() {
     assert_eq!(counters(&s, page(&s, "112")), original);
     assert_eq!(counters(&s, p102), original, "the original's stay");
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// A copy keeps the function and location its pages stand in (doc 06 §3.6, "Structure"), on a project of the person's
+// own: section 41 gives =PUMP1 +CAB1 to its pages 4101 and 4102, section 42 gives +CAB2.
+
+/// Copies `p`'s two pages to `folios` by the swaps `structure`, committed: the plan and the copies, in page order.
+fn copy_structure(
+    p: &mut common::StructureProject,
+    folios: CopyFolios,
+    structure: Vec<(Uuid, String)>,
+) -> (ew_api::PageCopyPlan, Vec<Id<Page>>) {
+    let before: BTreeSet<Id<Page>> = p.s.query().pages().ids().collect();
+    let spec = PageCopySpec {
+        pages: p.pages.to_vec(),
+        folios,
+        structure,
+        rename: Vec::new(),
+    };
+    let plan = p.s.copy_pages(&spec).expect("the copy composes");
+    run(&mut p.s, &plan.command).expect("the copy commits");
+    let q = p.s.query();
+    let mut copies: Vec<Id<Page>> = q.pages().ids().filter(|id| !before.contains(id)).collect();
+    copies.sort_by_key(|id| q.pages().get(*id).map(|p| p.folio.number));
+    (plan, copies)
+}
+
+/// What page `page` stores as its own structure.
+fn stored(s: &Session, page: Id<Page>) -> ew_schema::StructureAssignment {
+    s.query().pages().get(page).expect("the page").structure.clone()
+}
+
+/// The function and location the device drawn on `page` prints (`=PUMP1+CAB1`).
+fn device_structure(s: &Session, page: Id<Page>) -> String {
+    let q = s.query();
+    let device = drawn(&q, page).into_values().next().expect("a device on the page");
+    q.get::<ew_derive::StructureOf>(device).render(&Default::default())
+}
+
+/// The function and location the originals' devices print: the copies' must equal them.
+fn originals(p: &common::StructureProject) -> Vec<String> {
+    p.pages.iter().map(|id| device_structure(&p.s, Id::from_uuid(*id))).collect()
+}
+
+fn copies_print(s: &Session, copies: &[Id<Page>]) -> Vec<String> {
+    copies.iter().map(|c| device_structure(s, *c)).collect()
+}
+
+/// Row 1: copies after a page of their own section hold no slot; they follow the section, as their originals do.
+#[test]
+fn copies_in_their_own_section_hold_no_slot() {
+    let mut p = common::structure_project(4511, None);
+    let want = originals(&p);
+    assert_eq!(want, ["=PUMP1+CAB1", "=PUMP1+CAB1"]);
+    let after = CopyFolios::After(p.pages[1]);
+    let (plan, copies) = copy_structure(&mut p, after, Vec::new());
+    assert!(plan.kept.is_empty(), "{:?}", plan.kept);
+    for c in &copies {
+        assert!(stored(&p.s, *c).is_empty(), "{:?}", stored(&p.s, *c));
+    }
+    assert_eq!(copies_print(&p.s, &copies), want);
+}
+
+/// Row 2: copies in another section that gives the same nodes hold no slot.
+#[test]
+fn copies_in_a_section_that_gives_the_same_nodes_hold_no_slot() {
+    let mut p = common::structure_project(4512, None);
+    let want = originals(&p);
+    for (path, node) in [("structure.function", "=PUMP1"), ("structure.location", "+CAB1")] {
+        common::run_cmd(
+            &mut p.s,
+            "fields.set",
+            serde_json::json!({"kind": "section", "targets": [p.sections[1].to_string()], "path": path,
+                "value": p.nodes[node].to_string()}),
+        );
+    }
+    let (plan, copies) = copy_structure(&mut p, CopyFolios::Offset(100), Vec::new());
+    assert!(plan.kept.is_empty(), "{:?}", plan.kept);
+    for c in &copies {
+        assert!(stored(&p.s, *c).is_empty());
+    }
+    assert_eq!(copies_print(&p.s, &copies), want);
+}
+
+/// Row 3: copies in a section that gives another node, or none, keep their own; no tag changes, and the card says so.
+#[test]
+fn copies_in_a_section_that_gives_other_nodes_keep_their_own_and_the_card_says_so() {
+    let mut p = common::structure_project(4513, None);
+    let want = originals(&p);
+    let (plan, copies) = copy_structure(&mut p, CopyFolios::Offset(100), Vec::new());
+    assert_eq!(
+        plan.kept,
+        [
+            ("=PUMP1".to_owned(), "42".to_owned(), None),
+            ("+CAB1".to_owned(), "42".to_owned(), Some("+CAB2".to_owned())),
+        ]
+    );
+    let node = |d: &str| ew_schema::Slot::Node(Id::from_uuid(p.nodes[d]));
+    for c in &copies {
+        let s = stored(&p.s, *c);
+        assert_eq!((s.function, s.location), (Some(node("=PUMP1")), Some(node("+CAB1"))));
+    }
+    assert_eq!(copies_print(&p.s, &copies), want);
+}
+
+/// Row 4: a section the copy makes takes the source section's structure, so the copies hold no slot; with a swap of a
+/// node only the section gives, the made section gives the copy's node, the copies stand in it and a frozen tag stays.
+#[test]
+fn a_section_the_copy_makes_gives_the_source_sections_nodes_with_the_swap() {
+    let mut p = common::structure_project(4514, None);
+    let (plan, copies) = copy_structure(&mut p, CopyFolios::Offset(1000), Vec::new());
+    assert!(plan.kept.is_empty(), "{:?}", plan.kept);
+    for c in &copies {
+        assert!(stored(&p.s, *c).is_empty());
+    }
+    assert_eq!(copies_print(&p.s, &copies), originals(&p));
+
+    let mut p = common::structure_project(4515, None);
+    common::run_cmd(
+        &mut p.s,
+        "fields.set",
+        serde_json::json!({"kind": "device", "targets": [p.breakers[0].to_string()], "path": "tag.frozen",
+            "value": {"text": "Q51"}}),
+    );
+    let swap = vec![(p.nodes["=PUMP1"], "PUMP2".to_owned())];
+    let (_, copies) = copy_structure(&mut p, CopyFolios::Offset(1000), swap);
+    let q = p.s.query();
+    let section = q
+        .pages()
+        .get(copies[0])
+        .and_then(|c| c.folio.section)
+        .and_then(|s| q.sections().get(s))
+        .expect("the made section");
+    assert_eq!(
+        section.structure.function,
+        Some(ew_schema::Slot::Node(Id::from_uuid(p.nodes["=PUMP2"])))
+    );
+    drop(q);
+    for c in &copies {
+        assert!(stored(&p.s, *c).is_empty());
+    }
+    assert_eq!(copies_print(&p.s, &copies), ["=PUMP2+CAB1", "=PUMP2+CAB1"]);
+    let q = p.s.query();
+    let frozen = drawn(&q, copies[0])
+        .into_values()
+        .filter_map(|d| q.devices().get(d)?.tag.frozen.clone())
+        .map(|f| f.text.as_str().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(frozen, ["Q51"], "the frozen tag stays in a node of the copy's own");
+}
+
+/// Row 5: copies outside every section hold their own nodes.
+#[test]
+fn copies_outside_every_section_hold_their_own_nodes() {
+    let mut p = common::structure_project(4516, None);
+    let want = originals(&p);
+    let loose = common::made(&common::run_cmd(
+        &mut p.s,
+        "page.create",
+        serde_json::json!({"number": 9001, "title": "Loose"}),
+    ));
+    let (plan, copies) = copy_structure(&mut p, CopyFolios::After(loose), Vec::new());
+    assert!(plan.kept.is_empty(), "{:?}", plan.kept);
+    let node = |d: &str| ew_schema::Slot::Node(Id::from_uuid(p.nodes[d]));
+    for c in &copies {
+        let s = stored(&p.s, *c);
+        assert_eq!((s.function, s.location), (Some(node("=PUMP1")), Some(node("+CAB1"))));
+    }
+    assert_eq!(copies_print(&p.s, &copies), want);
+}
+
+/// The copy offers the nodes its pages stand in, in the one order (functions first), and refuses a swap of another
+/// node in words that name it and the nodes offered.
+#[test]
+fn a_copy_offers_the_nodes_its_pages_stand_in_and_refuses_another() {
+    let mut p = common::structure_project(4517, None);
+    let offered: Vec<String> = p.s.copied_page_nodes(&p.pages).into_iter().map(|(_, d)| d).collect();
+    assert_eq!(offered, ["=PUMP1", "+CAB1"]);
+    let spec = PageCopySpec {
+        pages: p.pages.to_vec(),
+        folios: CopyFolios::Offset(1000),
+        structure: vec![(p.nodes["=PUMP2"], "PUMP3".to_owned())],
+        rename: Vec::new(),
+    };
+    let plan = p.s.copy_pages(&spec).expect("composed: the swap is the command's");
+    match run(&mut p.s, &plan.command) {
+        Err(CmdError::InvalidParams { path, text, .. }) => {
+            assert_eq!(path, "/structure/0");
+            assert_eq!(text.key(), "refusal-page-copy-node-not-named");
+            let words = text.to_string();
+            assert!(words.contains("=PUMP2") && words.contains("=PUMP1, +CAB1"), "{words}");
+        }
+        other => panic!("refused: {other:?}"),
+    }
+}

@@ -804,3 +804,190 @@ fn a_macro_inserted_twice_numbers_each_wire_once() {
     );
     assert_eq!(common::wire_numbers_twice_or_missing(&s), (Vec::new(), 0));
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// A macro carries the function and location its page stands in, its section's included (doc 07 §3.5), on projects of
+// the person's own: section 41 gives =PUMP1 +CAB1 to its pages 4101 and 4102, each drawing his own breaker.
+
+/// The nodes a device's own slots name that `s` does not hold.
+fn stale_nodes(s: &Session, device: Uuid) -> Vec<String> {
+    let q = s.query();
+    let d = q.devices().get(ew_ids::Id::from_uuid(device)).expect("the device");
+    d.structure
+        .slots()
+        .into_iter()
+        .filter_map(|(_, name, slot)| match slot {
+            Some(ew_schema::Slot::Node(n)) if q.structure_nodes().get(*n).is_none() => Some(name.to_owned()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Page 4101, holding +FIELD itself in a section that gives =PUMP1, saved as a page macro and inserted after 4102 of a
+/// second project of his own: where that project has =PUMP1 and +FIELD, the copy holds +FIELD and follows its section's
+/// =PUMP1 with no slot; where it has no +FIELD, the notice names it, the slot is left empty and the page follows its
+/// section there; the device's tag names no node of the first project.
+#[test]
+fn a_page_macro_carries_its_sections_function_into_another_project() {
+    let (_root, t, lib) = user_library("ew-api-mc-section");
+    let mut first = common::structure_project(4521, Some(t.clone()));
+    common::run_cmd(
+        &mut first.s,
+        "fields.set",
+        json!({"kind": "page", "targets": [first.pages[0].to_string()], "path": "structure.location",
+            "value": first.nodes["+FIELD"].to_string()}),
+    );
+    let spec = MacroSpec {
+        key: "pump-page".into(),
+        name: MlText::neutral("Pump page"),
+        description: MlText::neutral(""),
+        scope: MacroScope::Pages(vec![first.pages[0]]),
+        ..psu_spec_empty()
+    };
+    let saved = first.s.save_macro(lib, &spec).unwrap();
+    for has_field in [true, false] {
+        let mut second = common::structure_project(4522, Some(t.clone()));
+        if !has_field {
+            common::run_cmd(
+                &mut second.s,
+                "structure.delete_node",
+                json!({"node": second.nodes["+FIELD"].to_string(), "mode": "fail_if_used"}),
+            );
+        }
+        let before: std::collections::BTreeSet<Uuid> =
+            second.s.query().pages().ids().map(|p| p.as_uuid()).collect();
+        let cmd = second
+            .s
+            .insert_macro(
+                &saved.reference,
+                &InsertAt {
+                    page: second.pages[1],
+                    at: None,
+                    orient: ew_units::Orient2::R0,
+                },
+                &MacroValues::default(),
+                INSTANCE,
+            )
+            .unwrap();
+        let preview = second.s.preview(&cmd).unwrap();
+        let notices: Vec<String> = preview.outcome().notices.iter().map(ToString::to_string).collect();
+        second.s.commit(preview).unwrap();
+        let q = second.s.query();
+        let page = q
+            .pages()
+            .ids()
+            .find(|p| !before.contains(&p.as_uuid()))
+            .expect("the inserted page");
+        let stored = q.pages().get(page).unwrap().structure.clone();
+        assert_eq!(stored.function, None, "=PUMP1 is its section's: {stored:?}");
+        let device = q
+            .idx()
+            .reps_by_page(page)
+            .filter_map(|r| q.reps().get(r))
+            .find_map(|r| r.functions.iter().find_map(|f| q.functions().get(*f)?.device))
+            .expect("his breaker on the page");
+        let printed = q.get::<ew_derive::StructureOf>(device).render(&Default::default());
+        drop(q);
+        if has_field {
+            assert_eq!(
+                stored.location,
+                Some(ew_schema::Slot::Node(ew_ids::Id::from_uuid(second.nodes["+FIELD"])))
+            );
+            assert_eq!(printed, "=PUMP1+FIELD");
+        } else {
+            assert_eq!(stored.location, None, "no node of the first project");
+            assert!(
+                notices.iter().any(|n| n.contains("+FIELD")),
+                "the notice names +FIELD: {notices:?}"
+            );
+            assert_eq!(printed, "=PUMP1+CAB1", "the page follows its section");
+        }
+        assert_eq!(stale_nodes(&second.s, device.as_uuid()), Vec::<String>::new());
+        if has_field {
+            // After a page of section 42, which gives no function, the copy holds =PUMP1 itself.
+            let p4201 = common::made(&common::run_cmd(
+                &mut second.s,
+                "page.create",
+                json!({"section": second.sections[1].to_string(), "number": 4201}),
+            ));
+            let before: std::collections::BTreeSet<Uuid> =
+                second.s.query().pages().ids().map(|p| p.as_uuid()).collect();
+            let at = InsertAt {
+                page: p4201,
+                at: None,
+                orient: ew_units::Orient2::R0,
+            };
+            let instance = Uuid::from_u128(INSTANCE.as_u128() + 1);
+            let cmd = second
+                .s
+                .insert_macro(&saved.reference, &at, &MacroValues::default(), instance)
+                .unwrap();
+            commit(&mut second.s, &cmd);
+            let q = second.s.query();
+            let page = q
+                .pages()
+                .ids()
+                .find(|p| !before.contains(&p.as_uuid()))
+                .expect("the inserted page");
+            assert_eq!(
+                q.pages().get(page).unwrap().structure.function,
+                Some(ew_schema::Slot::Node(ew_ids::Id::from_uuid(second.nodes["=PUMP1"]))),
+                "the function its section gave travels with the page"
+            );
+        }
+    }
+}
+
+/// A window macro of a device whose own function is the one its page's section gives carries no node: inserted, it
+/// stands where its new page stands.
+#[test]
+fn a_window_macro_of_a_device_in_its_pages_section_node_carries_no_node() {
+    let (_root, t, lib) = user_library("ew-api-mc-window-section");
+    let mut p = common::structure_project(4523, Some(t));
+    common::run_cmd(
+        &mut p.s,
+        "fields.set",
+        json!({"kind": "device", "targets": [p.breakers[0].to_string()], "path": "structure.function",
+            "value": p.nodes["=PUMP1"].to_string()}),
+    );
+    let reps: Vec<Uuid> = p.s.page_tables("4101").expect("page 4101").reps.iter().map(|r| r.id).collect();
+    let spec = MacroSpec {
+        key: "breaker".into(),
+        name: MlText::neutral("Breaker"),
+        description: MlText::neutral(""),
+        scope: MacroScope::Window(reps),
+        ..psu_spec_empty()
+    };
+    let saved = p.s.save_macro(lib, &spec).unwrap();
+    let doc = p.s.libraries().resolve(&saved.reference).unwrap();
+    let LibDocument::Macro(m) = &doc else {
+        panic!("a macro document")
+    };
+    let fragment = &m.item.variants[0].fragment;
+    let device = fragment["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["$k"] == "device")
+        .expect("the breaker");
+    assert!(device.get("structure").is_none_or(|s| s.get("function").is_none()), "{device}");
+    assert!(
+        fragment.get("nodes").is_none_or(|n| n.as_array().is_some_and(Vec::is_empty)),
+        "no node travels: {fragment}"
+    );
+}
+
+/// A macro spec with no scope of its own: the tests above set it.
+fn psu_spec_empty() -> MacroSpec {
+    MacroSpec {
+        key: String::new(),
+        name: MlText::neutral(""),
+        description: MlText::neutral(""),
+        scope: MacroScope::Window(Vec::new()),
+        origin: None,
+        keep_tags: Vec::new(),
+        variables: Vec::new(),
+        groups: Vec::new(),
+        value_sets: Vec::new(),
+    }
+}

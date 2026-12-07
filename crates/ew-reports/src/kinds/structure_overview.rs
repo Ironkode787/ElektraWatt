@@ -4,12 +4,10 @@
 //! `structure_overview`: the structure-identifier and device-tag overview (FR-REP-017; folio 910 of the
 //! standard layout).
 
-use ew_derive::{
-    DevicePartLines, DeviceTag, Q, ResolvedSlot, ResolvedStructure, SlotSource, StructureOf, StructurePath,
-};
+use ew_derive::{DevicePartLines, DeviceTag, Q, StructureOf, StructurePath, structure_order};
 use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
-use ew_schema::{Device, ReportBlock, ReportKind, StructureNode};
+use ew_schema::{Device, ReportBlock, ReportKind};
 
 use super::conn::{is_listed_device, words_cell};
 use crate::kind::ReportKindDef;
@@ -17,7 +15,8 @@ use crate::rowset::{Cell, CellType, ColumnDef, LinkRef, LinkTarget, Row, RowId, 
 
 /// The structure-identifier and device-tag overview.
 ///
-/// One row per structure node, then one per device that is not a terminal (terminals are listed by the
+/// One row per structure node, in the one order of the structure (`ew_derive::structure_order`: functions before
+/// locations, each tree depth first), then one per device that is not a terminal, by tag (terminals are listed by the
 /// terminal reports).
 #[derive(Clone, Copy, Debug)]
 pub struct StructureOverview;
@@ -40,25 +39,9 @@ impl ReportKindDef for StructureOverview {
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
 
-        let mut nodes: Vec<((NaturalKey, Id<StructureNode>), Row)> = Vec::new();
-        for id in q.structure_nodes().ids() {
-            let path = q.get::<StructurePath>(id);
-            let designation = match path.aspect {
-                Some(aspect) => {
-                    // Reuse the structure renderer: a one-slot structure prints the path with its sign.
-                    let mut st = ResolvedStructure::default();
-                    st.slots.insert(
-                        aspect,
-                        ResolvedSlot {
-                            node: id,
-                            codes: path.codes.clone(),
-                            source: SlotSource::Explicit,
-                        },
-                    );
-                    st.render(&Default::default())
-                }
-                None => path.codes.join("/"),
-            };
+        // The nodes in the one order of the structure, as the Project structure panel lists them.
+        for (id, _) in structure_order(q) {
+            let designation = q.get::<StructurePath>(id).designation();
             let mut r = Row::data(
                 RowId::entity(id),
                 vec![
@@ -70,10 +53,8 @@ impl ReportKindDef for StructureOverview {
                 ],
             );
             r.sources = vec![id.cast()];
-            nodes.push(((natural_key(&designation), id), r));
+            set.rows.push(r);
         }
-        nodes.sort_by(|a, b| a.0.cmp(&b.0));
-        set.rows.extend(nodes.into_iter().map(|(_, r)| r));
 
         let mut devices: Vec<((NaturalKey, Id<Device>), Row)> = Vec::new();
         for id in q.devices().ids() {

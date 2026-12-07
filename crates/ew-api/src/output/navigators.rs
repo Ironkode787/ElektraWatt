@@ -80,6 +80,7 @@ use parts::parts_table;
 use plc::plc_table;
 use potentials::potentials_table;
 use strips::strips_table;
+pub use structure::StructureNodeRow;
 use structure::structure_table;
 use unplaced::unplaced_table;
 

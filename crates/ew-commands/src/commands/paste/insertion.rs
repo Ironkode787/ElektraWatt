@@ -613,7 +613,13 @@ impl Insertion<'_> {
                     }
                 })
                 .map(|t| t.id.as_uuid());
-            let printed = format!("{} {}", n.aspect, n.path.join("."));
+            // The node's designation with its aspect's sign (`+X`), as every list prints it.
+            let printed = ew_derive::NodePath {
+                aspect: serde_json::from_value(Value::from(n.aspect.as_str())).ok(),
+                nodes: Vec::new(),
+                codes: n.path.clone(),
+            }
+            .designation();
             if out.insert(n.id.as_uuid(), (target, printed)).is_some() {
                 return Err(self.invalid(at, text!("refusal-params-node-twice")));
             }

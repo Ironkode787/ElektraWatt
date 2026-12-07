@@ -879,7 +879,7 @@ fn structure_rebinds_by_path_and_alias_or_clears() {
             .outcome
             .notices
             .iter()
-            .any(|n| n == "structure location FLD is not in this project: inherits the page"),
+            .any(|n| n == "structure +FLD is not in this project: inherits the page"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1302,7 +1302,7 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
             .outcome
             .notices
             .iter()
-            .any(|n| n == "structure location UP is not in this project: inherits the page"),
+            .any(|n| n == "structure +UP is not in this project: inherits the page"),
         "{:?}",
         receipt.outcome.notices
     );

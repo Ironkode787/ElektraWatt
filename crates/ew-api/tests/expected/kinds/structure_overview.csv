@@ -1,8 +1,8 @@
 row,Designation,Kind,Function text,Part,Location (+)
-data,+CAB,Structure,,,
-data,+FLD,Structure,,,
-data,+UP,Structure,,,
 data,=P01,Structure,,,
+data,+UP,Structure,,,
+data,+FLD,Structure,,,
+data,+CAB,Structure,,,
 data,-101W1,Device,,EW-GEN-CBL-17,
 data,-103W1,Device,,EW-GEN-CBL-25,
 data,-104W1,Device,,EW-GEN-CBL-6,

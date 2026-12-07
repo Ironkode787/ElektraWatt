@@ -68,6 +68,10 @@ pub struct PageCopyPlan {
     /// The bus devices of the copy (a valve terminal's bus node, a PLC station), by their tags in natural order: their
     /// copies join no bus and take no address of their own until a person gives them one.
     pub bus_devices: Vec<String>,
+    /// Where the copies keep a function or location their new section does not give: the node they keep (`=PUMP1`),
+    /// the section's number, and the node it gives in that aspect (`None`: it gives none). The copies' tags stay as
+    /// their originals'; the swap is the way to put them in another node.
+    pub kept: Vec<(String, String, Option<String>)>,
 }
 
 /// The refusal of `page.copy` at `at`.
@@ -238,6 +242,7 @@ impl Session {
                 .filter(|t| !t.is_empty())
                 .collect(),
         );
+        let kept = kept_nodes(&q, &pages, spec.folios, &structure);
         let (offset, after) = match spec.folios {
             CopyFolios::Offset(n) => (Some(n), None),
             CopyFolios::After(p) => (None, Some(Id::from_uuid(p))),
@@ -258,8 +263,92 @@ impl Session {
             texts_left: sorted(texts_left),
             titles,
             bus_devices,
+            kept,
         })
     }
+
+    /// The structure nodes the pages `pages` and their devices and boxes stand in, which a copy of them can replace
+    /// (`PageCopySpec::structure`): each node's ID and full designation (`=PLANT.P01`), in the one order of the
+    /// structure (`ew_derive::structure_order`). Empty for pages that do not copy.
+    pub fn copied_page_nodes(&self, pages: &[Uuid]) -> Vec<(Uuid, String)> {
+        let Ok((fragment, _)) = self.macro_fragment(&MacroScope::Pages(pages.to_vec())) else {
+            return Vec::new();
+        };
+        let q = self.query();
+        ew_derive::structure_order(&q)
+            .into_iter()
+            .filter(|(n, _)| fragment.nodes.iter().any(|f| f.id == *n))
+            .map(|(n, _)| (n.as_uuid(), q.get::<ew_derive::StructurePath>(n).designation()))
+            .collect()
+    }
+}
+
+/// The rows of `PageCopyPlan::kept`: per copied page and aspect, a node the copy holds (its own or its section's, after
+/// the swaps `structure`) that the section the copy goes to does not give. A section made for the copies takes the
+/// source section's structure with the swaps, and a copy outside every section keeps what it holds: neither gives a row.
+fn kept_nodes(
+    q: &Q,
+    pages: &[Id<Page>],
+    folios: CopyFolios,
+    structure: &[NodeSwap],
+) -> Vec<(String, String, Option<String>)> {
+    let designation = |n: Id<StructureNode>| q.get::<ew_derive::StructurePath>(n).designation();
+    // The copy's node for a node the copy holds: the swap's node of the copy's code beside it (the one the project holds,
+    // else the one `page.copy` makes, which has no ID yet), else the node itself.
+    let copy_node = |n: Id<StructureNode>| {
+        let (Some(swap), Some(from)) = (structure.iter().find(|s| s.from == n), q.structure_nodes().get(n)) else {
+            return (Some(n), designation(n));
+        };
+        let held = q
+            .structure_nodes()
+            .iter()
+            .find(|(_, m)| m.aspect == from.aspect && m.parent == from.parent && m.code == swap.to)
+            .map(|(id, _)| id);
+        let mut path = (*q.get::<ew_derive::StructurePath>(n)).clone();
+        path.codes.pop();
+        path.codes.push(swap.to.as_str().to_owned());
+        (held, path.designation())
+    };
+    let after_section = match folios {
+        CopyFolios::After(p) => Some(q.pages().get(Id::from_uuid(p)).and_then(|p| p.folio.section)),
+        CopyFolios::Offset(_) => None,
+    };
+    let mut out: Vec<(String, String, Option<String>)> = Vec::new();
+    for page in pages.iter().filter_map(|p| q.pages().get(*p)) {
+        let target = match (folios, after_section) {
+            (_, Some(section)) => section,
+            (CopyFolios::Offset(n), None) => page.folio.section.and_then(|_| {
+                let number = page.folio.number.checked_add(n)?;
+                q.sections()
+                    .iter()
+                    .find(|(_, s)| s.folio_range.0 <= number && number <= s.folio_range.1)
+                    .map(|(id, _)| id)
+            }),
+            (CopyFolios::After(_), None) => None,
+        };
+        let Some(section) = target.and_then(|s| q.sections().get(s)) else {
+            continue;
+        };
+        let carried = ew_derive::page_assignment(q, page.id);
+        for aspect in ew_derive::PAGE_ASPECTS {
+            let Some(ew_schema::Slot::Node(held)) = carried.slot(aspect) else {
+                continue;
+            };
+            let given = match section.structure.slot(aspect) {
+                Some(ew_schema::Slot::Node(n)) => Some(*n),
+                _ => None,
+            };
+            let (copy, kept) = copy_node(*held);
+            if copy.is_some() && copy == given {
+                continue;
+            }
+            let row = (kept, section.number.to_string(), given.map(designation));
+            if !out.contains(&row) {
+                out.push(row);
+            }
+        }
+    }
+    out
 }
 
 /// Adds to the page macro's fragment of `pages` what a copy of pages keeps together and a clipboard copy leaves out.

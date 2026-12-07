@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use ew_api::library::LibraryTiers;
 use ew_api::{Session, SessionOptions};
+use ew_ids::Uuid;
 use ew_interop_api::ImportBatch;
 use ew_schema::{LibDocument, Record};
 
@@ -153,6 +154,126 @@ pub fn new_project(seed: u64) -> Session {
         options,
     )
     .unwrap()
+}
+
+/// A project of the person's own for the tests of a section's function and location (doc 03 §5), made in a new project
+/// as the window makes it: functions =PUMP1 and =PUMP2, locations +CAB1, +CAB2 and +FIELD; section 41 (folios
+/// 4100–4199) giving =PUMP1 +CAB1 with pages 4101 and 4102, each drawing a breaker of his own (OWN-MCB-1P); section 42
+/// (folios 4200–4299) giving +CAB2. The libraries are `libraries`, else the built-in ones.
+pub struct StructureProject {
+    /// The session.
+    pub s: Session,
+    /// The nodes by their designation (`=PUMP1`, `+CAB1`).
+    pub nodes: std::collections::BTreeMap<&'static str, ew_ids::Uuid>,
+    /// Sections 41 and 42.
+    pub sections: [ew_ids::Uuid; 2],
+    /// Pages 4101 and 4102.
+    pub pages: [ew_ids::Uuid; 2],
+    /// The breaker drawn on each page.
+    pub breakers: [ew_ids::Uuid; 2],
+}
+
+/// The primary record of a command's outcome.
+pub fn made(r: &ew_api::Receipt) -> ew_ids::Uuid {
+    r.outcome.primary.as_ref().map(|(_, id)| id.as_uuid()).expect("the command's record")
+}
+
+/// [`StructureProject`] over the libraries `libraries`.
+pub fn structure_project(seed: u64, libraries: Option<LibraryTiers>) -> StructureProject {
+    use serde_json::{Value, json};
+    let options = SessionOptions {
+        ids: Some(ew_testids::seeded_ids(seed)),
+        libraries,
+        ..SessionOptions::default()
+    };
+    let mut s = Session::new_project(ew_api::ProjectTemplate::Builtin, ew_api::NewProjectKind::Schematic, options)
+        .expect("a new project");
+    let mut nodes = std::collections::BTreeMap::new();
+    for (designation, aspect, code) in [
+        ("=PUMP1", "function", "PUMP1"),
+        ("=PUMP2", "function", "PUMP2"),
+        ("+CAB1", "location", "CAB1"),
+        ("+CAB2", "location", "CAB2"),
+        ("+FIELD", "location", "FIELD"),
+    ] {
+        let r = run_cmd(&mut s, "structure.create_node", json!({"aspect": aspect, "code": code}));
+        nodes.insert(designation, made(&r));
+    }
+    let section = |s: &mut Session, number: u32, structure: Value| {
+        made(&run_cmd(
+            s,
+            "section.create",
+            json!({"number": number, "folio_range": [number * 100, number * 100 + 99],
+                "title": format!("Pump {number}"), "divider": false, "structure": structure}),
+        ))
+    };
+    let sections = [
+        section(
+            &mut s,
+            41,
+            json!({"function": nodes["=PUMP1"].to_string(), "location": nodes["+CAB1"].to_string()}),
+        ),
+        section(&mut s, 42, json!({"location": nodes["+CAB2"].to_string()})),
+    ];
+    // His breaker: the starter's 1-pole breaker under a number of his own, in a library of his own.
+    let library = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0d01);
+    let item = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0d02);
+    let starter = library_part(&s, "EW-GEN-MCB-1");
+    let key = "ew.iec.mcb-1p@qet10";
+    let closure = s
+        .starter_embed_part(starter, key)
+        .expect("the closure resolves")
+        .unwrap_or_else(|| json!({"copies": []}));
+    let mut own = s
+        .library_parts()
+        .into_iter()
+        .find(|c| c.id.as_uuid() == starter)
+        .map(|c| serde_json::to_value(LibDocument::Part(c)).expect("JSON"))
+        .expect("the starter breaker");
+    let own_id: ew_ids::Id<ew_schema::Part> = ew_ids::v5::lib_copy_id(library, item);
+    own["id"] = json!(own_id.to_string());
+    own["library_id"] = json!(library.to_string());
+    own["item_id"] = json!(item.to_string());
+    own["part_number"] = json!("OWN-MCB-1P");
+    own["meta"]["key"] = json!("OWN-MCB-1P");
+    let parsed = LibDocument::from_value(own.clone()).expect("a part document");
+    own["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    let mut docs: Vec<Value> = closure["copies"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|d| d["$k"] != "part")
+        .collect();
+    docs.push(own);
+    run_cmd(&mut s, "library.embed", json!({ "copies": docs }));
+    let symbol = s.starter_symbol_copy(key).expect("a starter symbol");
+    let mut pages = [Uuid::nil(); 2];
+    let mut breakers = [Uuid::nil(); 2];
+    for (i, number) in [4101u32, 4102].into_iter().enumerate() {
+        pages[i] = made(&run_cmd(
+            &mut s,
+            "page.create",
+            json!({"section": sections[0].to_string(), "number": number, "title": format!("Page {number}")}),
+        ));
+        let before: std::collections::BTreeSet<Uuid> = s.query().devices().iter().map(|(d, _)| d.as_uuid()).collect();
+        run_cmd(
+            &mut s,
+            "device.place",
+            json!({"page": pages[i].to_string(), "symbol": symbol.to_string(), "pos": [79_375_000, 238_125_000],
+                "target": {"from_part": {"part": own_id.to_string(), "template": 0, "letter": "F"}},
+                "copies": closure["copies"]}),
+        );
+        let after: std::collections::BTreeSet<Uuid> = s.query().devices().iter().map(|(d, _)| d.as_uuid()).collect();
+        breakers[i] = *after.difference(&before).next().expect("a new device");
+    }
+    StructureProject {
+        s,
+        nodes,
+        sections,
+        pages,
+        breakers,
+    }
 }
 
 /// The sample project opened read-only in place in the source tree: no copy, no lock, no journal.

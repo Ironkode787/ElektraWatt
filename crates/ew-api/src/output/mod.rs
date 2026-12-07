@@ -187,7 +187,7 @@ pub use ew_scene::panel::LabelShow;
 pub use natures::Natures;
 pub use navigators::{
     Drawable, EARTH_CONNECTION, FIX_ALL, HighlightTarget, LibraryCopyDetail, MacroDetail, MacroThumbnail,
-    MacroVariable, NOT_DRAWN, NaturalKey, NavColumn, NavKind, NavNode, NavRole, NavTable, Uuid,
+    MacroVariable, NOT_DRAWN, NaturalKey, NavColumn, NavKind, NavNode, NavRole, NavTable, StructureNodeRow, Uuid,
     names_subject, nav_natural_key, navigator_columns, tokens as nav_tokens, v5,
 };
 pub use panel::{

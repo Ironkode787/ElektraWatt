@@ -1,31 +1,64 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Project structure navigator: aspect roots (`Functions (=)`, `Locations (+)`, and optional secondary
-//! aspects), `order`-sorted `StructureNode` hierarchies with descriptions and counts, nested `LayoutSpace`,
-//! `Section`, and `Page` attachments (`table_row: false`), and per-aspect `Unassigned` buckets.
+//! The Project structure navigator, the one tree of the structure: aspect roots in the order of
+//! `ew_derive::structure_order` (`Functions (=)` and `Locations (+)` always, the other aspects when they hold something),
+//! the nodes in that order with descriptions and counts, nested `LayoutSpace`, `Section`, and `Page` attachments
+//! (`table_row: false`), and an `Unassigned` bucket for an aspect of function or location that has nodes.
+//! [`crate::Session::structure_nodes`] lists the nodes of one aspect in the same order for the window's pickers.
 
 use std::collections::BTreeMap;
 
 use ew_derive::{
-    DevicesByStructure, DrawnPageOrder, PageRef, PageStructure, Q, SlotSource, print_language, text_in,
+    DevicesByStructure, DrawnPageOrder, PAGE_ASPECTS, PageRef, PageStructure, Q, SlotSource, StructurePath,
+    print_language, structure_order, text_in,
 };
-use ew_ids::Id;
-use ew_mltext::natural_key;
+use ew_ids::{Id, Uuid};
 use ew_rds::Aspect;
 use ew_schema::{LayoutSpace, Open, Page, Section, Slot, StructureNode};
 
 use super::{Builder, NavOpen, NavRole, group, plain, report_cells, row_entity, tokens};
 use crate::Text;
 
+/// The aspects the panel always shows; the others it shows when they hold something.
 const PRIMARY_ASPECTS: [Aspect; 2] = [Aspect::Function, Aspect::Location];
-const SECONDARY_ASPECTS: [Aspect; 5] = [
-    Aspect::FunctionalAssignment,
-    Aspect::InstallationSite,
-    Aspect::DocumentKind,
-    Aspect::UserDefined,
-    Aspect::Type,
-];
+
+/// One structure node as the window's pickers list it ([`crate::Session::structure_nodes`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct StructureNodeRow {
+    /// The node's ID.
+    pub id: Uuid,
+    /// Its full designation with its aspect's sign (`=PLANT.P01`).
+    pub designation: String,
+    /// Its description in the project's language; empty without one.
+    pub description: String,
+    /// Its import spellings.
+    pub aliases: Vec<String>,
+    /// Its depth in its tree: 0 for a root.
+    pub depth: usize,
+}
+
+impl crate::Session {
+    /// The structure nodes of `aspect` in the one order of the structure (`ew_derive::structure_order`, the Project
+    /// structure panel's), each with its designation, description, aliases and depth.
+    pub fn structure_nodes(&self, aspect: Aspect) -> Vec<StructureNodeRow> {
+        let q = self.query();
+        let lang = print_language(&q);
+        structure_order(&q)
+            .into_iter()
+            .filter_map(|(id, depth)| {
+                let node = q.structure_nodes().get(id)?;
+                (node.aspect == Open::Known(aspect)).then(|| StructureNodeRow {
+                    id: id.as_uuid(),
+                    designation: q.get::<StructurePath>(id).designation(),
+                    description: text_in(&node.description, lang.as_ref()).trim().to_owned(),
+                    aliases: node.aliases.iter().map(|a| a.as_str().to_owned()).collect(),
+                    depth,
+                })
+            })
+            .collect()
+    }
+}
 
 fn aspect_heading(aspect: Option<Aspect>) -> (NavRole, &'static str, Text, &'static str) {
     match aspect {
@@ -185,11 +218,17 @@ impl Cx<'_> {
             })
             .unwrap_or_default();
 
+        // The pages that stand in the node by their own slot (those of an attached section follow under it).
         let direct_pages: Vec<&std::sync::Arc<Page>> = aspect
             .map(|a| {
                 self.ordered_pages
                     .iter()
-                    .filter(|p| matches!(p.structure.slot(a), Some(Slot::Node(n)) if *n == id))
+                    .filter(|p| {
+                        self.page_structures
+                            .get(&p.id)
+                            .and_then(|s| s.slots.get(&a))
+                            .is_some_and(|s| s.node == id && s.source == SlotSource::Explicit)
+                    })
                     .collect()
             })
             .unwrap_or_default();
@@ -355,6 +394,10 @@ impl Cx<'_> {
         aspect_word: &str,
         sign: &str,
     ) {
+        // An aspect without nodes has nothing to assign to.
+        if !self.nodes_by_aspect.contains_key(&Some(aspect)) {
+            return;
+        }
         let unassigned_sections: Vec<&std::sync::Arc<Section>> = self
             .sections
             .iter()
@@ -387,10 +430,18 @@ impl Cx<'_> {
                 ("aspect".to_owned(), aspect_word.to_owned()),
             ],
         );
-        for sec in unassigned_sections {
-            self.push_section(b, bucket, sec, aspect_word);
+        // A section's pages without a node nest under their section; the others (outside a section, or a `none` of
+        // their own in a section that gives a node) stand in the bucket itself.
+        for sec in &unassigned_sections {
+            let row = self.push_section(b, bucket, sec, aspect_word);
+            for page in unassigned_pages.iter().filter(|p| p.folio.section == Some(sec.id)) {
+                self.push_page(b, row, page, aspect_word, Vec::new());
+            }
         }
-        for page in unassigned_pages {
+        for page in unassigned_pages
+            .iter()
+            .filter(|p| !p.folio.section.is_some_and(|s| unassigned_sections.iter().any(|u| u.id == s)))
+        {
             self.push_page(b, bucket, page, aspect_word, Vec::new());
         }
     }
@@ -413,8 +464,8 @@ fn join_texts(parts: &[Text]) -> Text {
     }
 }
 
-/// Project structure navigator: aspect roots, order-sorted `StructureNode`s with descriptions and counts,
-/// nested `LayoutSpace`, `Section`, and `Page` attachments (`table_row: false`), and `Unassigned` buckets.
+/// Project structure navigator: aspect roots, the `StructureNode`s in the one order of the structure with descriptions
+/// and counts, nested `LayoutSpace`, `Section`, and `Page` attachments (`table_row: false`), and `Unassigned` buckets.
 pub(super) fn structure_table(q: &Q, b: &mut Builder, show_all_aspects: bool) {
     let Some(set) = ew_reports::project_rows(q, &ew_schema::ReportKind::StructureOverview, None) else {
         return;
@@ -444,35 +495,22 @@ pub(super) fn structure_table(q: &Q, b: &mut Builder, show_all_aspects: bool) {
         node_cells.insert(id, cells);
     }
 
+    // The nodes in the one order of the structure: each list of children is in it, and a node whose parent is missing or
+    // of another aspect is a root of its aspect.
     let mut nodes_by_aspect: BTreeMap<Option<Aspect>, Vec<Id<StructureNode>>> = BTreeMap::new();
     let mut children_by_parent: ChildrenByParent = BTreeMap::new();
-    for (id, node) in q.structure_nodes().iter() {
+    let mut parent_at_depth: Vec<Id<StructureNode>> = Vec::new();
+    for (id, depth) in structure_order(q) {
+        let Some(node) = q.structure_nodes().get(id) else { continue };
         let aspect = match &node.aspect {
             Open::Known(a) => Some(*a),
             Open::Unknown(_) => None,
         };
         nodes_by_aspect.entry(aspect).or_default().push(id);
-        // Only place under parent if parent exists and belongs to the same aspect; otherwise top-level under aspect.
-        let parent = node.parent.filter(|p| {
-            q.structure_nodes()
-                .get(*p)
-                .is_some_and(|pn| match (&pn.aspect, aspect) {
-                    (Open::Known(pa), Some(a)) => *pa == a,
-                    (Open::Unknown(_), None) => true,
-                    _ => false,
-                })
-        });
+        parent_at_depth.truncate(depth);
+        let parent = depth.checked_sub(1).and_then(|d| parent_at_depth.get(d).copied());
+        parent_at_depth.push(id);
         children_by_parent.entry((aspect, parent)).or_default().push(id);
-    }
-    for list in children_by_parent.values_mut() {
-        list.sort_by_key(|id| {
-            let n = q.structure_nodes().get(*id);
-            (
-                n.map_or(0, |n| n.order),
-                natural_key(n.map_or("", |n| n.code.as_str())),
-                *id,
-            )
-        });
     }
 
     let mut layout_by_loc = BTreeMap::new();
@@ -514,12 +552,13 @@ pub(super) fn structure_table(q: &Q, b: &mut Builder, show_all_aspects: bool) {
         page_structures,
     };
 
-    let mut aspects: Vec<Option<Aspect>> = PRIMARY_ASPECTS.into_iter().map(Some).collect();
-    for a in SECONDARY_ASPECTS {
+    // The roots in the aspect order of the structure, the aspects of no function or location where they hold something.
+    let mut aspects: Vec<Option<Aspect>> = Vec::new();
+    for a in PAGE_ASPECTS {
         let populated = cx.nodes_by_aspect.contains_key(&Some(a))
             || cx.sections.iter().any(|s| s.structure.slot(a).is_some())
             || cx.ordered_pages.iter().any(|p| p.structure.slot(a).is_some());
-        if show_all_aspects || populated {
+        if PRIMARY_ASPECTS.contains(&a) || show_all_aspects || populated {
             aspects.push(Some(a));
         }
     }
