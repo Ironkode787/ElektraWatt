@@ -944,12 +944,12 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                     }
                     return;
                 }
-                let blocked = card.preview.result.as_ref().err().map(String::as_str);
+                let blocked = card.refusal_words();
                 components::apply_cancel(
                     ui,
                     components::apply_action(&card.origin),
                     Value::Null,
-                    blocked,
+                    blocked.as_deref(),
                     events,
                 );
             });

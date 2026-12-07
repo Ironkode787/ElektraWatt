@@ -2161,19 +2161,13 @@ impl ShellModel {
             return Outcome::Done;
         };
         bump(calls, |c| c.preview_with += 1);
-        let result = project.session.preview_with(&cmd, submit);
-        let (derived, notices) = match &result {
-            Ok(p) => (
-                project.session.derived_diff(p),
-                super::tools::notices_words(&p.outcome().notices),
-            ),
-            Err(_) => (Default::default(), Vec::new()),
-        };
-        if let Err(e) = &result {
+        let preview = match project.session.preview_with(&cmd, submit) {
+            Ok(p) => p,
             // A refused reorder opens no card: its reason is the outcome, in the window's language.
-            return super::tools::command_failed(e, &cmd.params);
-        }
-        let result = result.map_err(|e| e.to_string());
+            Err(e) => return super::tools::command_failed(&e, &cmd.params),
+        };
+        let derived = project.session.derived_diff(&preview);
+        let notices = super::tools::notices_words(&preview.outcome().notices);
         let edit = PendingEdit {
             kind: "page".to_owned(),
             ..PendingEdit::for_command(REORDER, params.clone())
@@ -2184,7 +2178,7 @@ impl ShellModel {
                 base_rev: rev,
                 command: params,
                 name: REORDER.to_owned(),
-                result,
+                result: Ok(preview),
                 derived,
             },
             edit,
@@ -2202,10 +2196,8 @@ impl ShellModel {
         let Some(rev) = self.revision() else {
             return Outcome::Done;
         };
-        if let Err(message) = &card.preview.result {
-            return Outcome::Failed {
-                message: message.clone(),
-            };
+        if let Some(message) = card.refusal_words() {
+            return Outcome::Failed { message };
         }
         if card.preview.base_rev == rev {
             let Card { preview, edit, .. } = card;

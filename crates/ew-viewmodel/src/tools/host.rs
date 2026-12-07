@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_api::output::{LinkTarget, PageTables, PlaceCatalogue, SymbolShape};
-use ew_api::{DerivedDiff, Preview};
+use ew_api::{CmdError, DerivedDiff, Preview};
 use ew_dl::EntityRef;
 use serde_json::Value;
 
@@ -38,9 +38,60 @@ pub struct PreviewState {
     /// The command's name.
     pub name: String,
     /// The prepared transaction, or why the command was refused.
-    pub result: Result<Preview, String>,
+    pub result: Result<Preview, PreviewRefusal>,
     /// The semantic ghost: the device tags and cross-reference texts the command changes (`Session::derived_diff`).
     pub derived: DerivedDiff,
+}
+
+/// Why a kept preview holds no transaction, as it was made: the words are made where the refusal is shown
+/// ([`PreviewRefusal::words`]), in the language of that moment, so an open refused card follows a language switch.
+#[derive(Debug)]
+pub enum PreviewRefusal {
+    /// The session refused the command; the tool host's, the quick fixes', the macro card's and the table import's
+    /// words (`params`: the command's parameters, which an invalid parameter's path points into).
+    Command {
+        /// The session's refusal.
+        error: CmdError,
+        /// The command's parameters.
+        params: Value,
+    },
+    /// The session refused the command; the property grid's, the tables' and Find's words: an invalid parameter names
+    /// the record it sits on, and a record ID in the sentence reads as that record's words.
+    OnRecords {
+        /// The session's refusal.
+        error: CmdError,
+        /// The words of the record an invalid parameter sits on, where its path names one.
+        on: Option<String>,
+        /// The words of each record ID the sentence holds; `None` for a record the shell cannot name.
+        records: Vec<(String, Option<String>)>,
+    },
+    /// The shell refused before a command ran: a keyed text with its arguments.
+    Shell(ew_api::Text),
+}
+
+impl PreviewRefusal {
+    /// The refusal in the window's language.
+    pub fn words(&self) -> String {
+        use crate::shell::tools;
+        match self {
+            PreviewRefusal::Command { error, params } => tools::command_error_message(error, params),
+            PreviewRefusal::OnRecords { error, on, records } => {
+                tools::on_records_words(error, on.as_deref(), records)
+            }
+            PreviewRefusal::Shell(text) => crate::strings::render(text),
+        }
+    }
+
+    /// The rule that prevented the command, where one did.
+    pub fn rule(&self) -> Option<String> {
+        match self {
+            PreviewRefusal::Command { error, .. } | PreviewRefusal::OnRecords { error, .. } => match error {
+                CmdError::Prevented { rule, .. } => Some(rule.to_string()),
+                _ => None,
+            },
+            PreviewRefusal::Shell(_) => None,
+        }
+    }
 }
 
 /// How a kept preview stands against the current revision.

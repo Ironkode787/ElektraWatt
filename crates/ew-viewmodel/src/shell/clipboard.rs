@@ -22,8 +22,7 @@ use crate::clipboard::{ClipKind, ClipboardState, copy_refusal, fragment_banner};
 use crate::key;
 use crate::properties::{Card, CardOrigin, PasteChoice, PasteConflict, PendingEdit};
 use crate::strings;
-use crate::tools::PreviewState;
-use crate::tools::{PasteTool, SelectionChange, ToolOutput, tool_named};
+use crate::tools::{PasteTool, PreviewRefusal, PreviewState, SelectionChange, ToolOutput, tool_named};
 use ew_api::DerivedDiff;
 use ew_api::output::Uuid;
 
@@ -319,14 +318,14 @@ impl ShellModel {
             .map(|c| c.title.as_str())
             .collect::<Vec<_>>()
             .join(", ");
-        let message = strings::format(key!("reason-paste-versions"), &[&list]);
+        let message = strings::keyed(key!("reason-paste-versions"), vec![ew_api::TextArg::Plain(list)]);
         let edit = PendingEdit::for_command("edit.paste", Value::Null);
         self.props.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
                 command: Value::Null,
                 name: "edit.paste".to_owned(),
-                result: Err(message),
+                result: Err(PreviewRefusal::Shell(message)),
                 derived: DerivedDiff::default(),
             },
             edit,

@@ -38,7 +38,7 @@ use crate::navigators::table::{
 use crate::properties::{Card, CardOrigin, Decision, PendingEdit, policy};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::PreviewState;
+use crate::tools::{PreviewRefusal, PreviewState};
 use ew_api::output::FieldType;
 
 /// A navigator's table as a gesture reads it.
@@ -570,7 +570,10 @@ impl ShellModel {
                 gesture,
                 rev,
                 None,
-                Err(strings::text(key!("table-nothing")).to_owned()),
+                Err(PreviewRefusal::Shell(strings::keyed(
+                    key!("table-nothing"),
+                    Vec::new(),
+                ))),
                 Default::default(),
                 0,
                 key!("reason-table-invalid"),
@@ -622,7 +625,7 @@ impl ShellModel {
         };
         match (decision, result) {
             (Decision::Error, Err(e)) => {
-                let message = self.refusal(&e, None);
+                let message = self.refusal(&e, None).words();
                 if gesture.kind == GestureKind::Edit
                     && let Some(m) = self.mode_mut(gesture.nav)
                 {
@@ -660,7 +663,7 @@ impl ShellModel {
         gesture: Gesture,
         rev: u64,
         compiled: Option<&Compiled>,
-        result: Result<ew_api::Preview, String>,
+        result: Result<ew_api::Preview, PreviewRefusal>,
         derived: ew_api::DerivedDiff,
         changes: usize,
         reason: Key<'static>,
@@ -759,10 +762,8 @@ impl ShellModel {
             return Outcome::Done;
         };
         if card.preview.base_rev == rev {
-            if let Err(message) = &card.preview.result {
-                return Outcome::Failed {
-                    message: message.clone(),
-                };
+            if let Some(message) = card.refusal_words() {
+                return Outcome::Failed { message };
             }
             let Card {
                 preview,

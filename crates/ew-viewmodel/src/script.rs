@@ -973,8 +973,8 @@ pub fn card_summary(shell: &ShellModel) -> Option<String> {
             c.counts_line()
         ));
     }
-    if let Err(message) = &card.preview.result {
-        return Some(strings::format(key!("card-failed"), &[message]));
+    if let Some(message) = card.refusal_words() {
+        return Some(strings::format(key!("card-failed"), &[&message]));
     }
     Some(match &card.origin {
         CardOrigin::Properties => crate::properties::card_line(card),

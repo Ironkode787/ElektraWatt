@@ -34,34 +34,13 @@ use crate::properties::{
 };
 use crate::strings;
 use crate::strings::Key;
+use crate::tools::PreviewRefusal;
 
 mod edit;
 
 mod commit;
 
 mod rows;
-
-/// The message of a command refusal as the grid shows it: a parameter path `/targets/<i>` names the target by
-/// its label (`label(i)`, "on -101F1: …").
-fn refusal_text(e: &CmdError, label: &dyn Fn(usize) -> String) -> String {
-    match e {
-        // The reason in the window's language.
-        CmdError::InvalidParams { path, text, .. } => {
-            let message = super::tools::rejected_words("", Some(&**text));
-            match path
-                .strip_prefix("/targets/")
-                .and_then(|i| i.parse::<usize>().ok())
-            {
-                Some(i) => strings::format(key!("props-refused-on"), &[&label(i), &message]),
-                None => message,
-            }
-        }
-        CmdError::Rejected { text, .. } => super::tools::rejected_words("", Some(&**text)),
-        CmdError::NotFound { .. } => strings::text(key!("props-gone")).to_owned(),
-        // A prevent rule, a model or history error in the window's language.
-        other => super::tools::command_error_words(other),
-    }
-}
 
 /// `text` with every hyphenated UUID replaced by `name(uuid)` (no UUID reaches the transcript).
 pub(super) fn replace_uuids(text: &str, name: &dyn Fn(&str) -> String) -> String {
@@ -155,10 +134,10 @@ fn message_of(result: &Result<AnyCommand, ew_api::output::StripEditError>) -> St
 }
 
 impl ShellModel {
-    /// A command refusal as the grid shows it: [`refusal_text`] with the target named by its label (the header's title
-    /// for one target, else the title of that record's own sheet: one `Session::property_sheet` call, on a refusal
-    /// only), page IDs as folios and other IDs left out.
-    pub(super) fn refusal(&self, e: &CmdError, section: Option<&SheetSection>) -> String {
+    /// A command refusal as the grid shows it ([`PreviewRefusal::OnRecords`]) with the target named by its label (the
+    /// header's title for one target, else the title of that record's own sheet: one `Session::property_sheet` call,
+    /// on a refusal only), page IDs as folios and other IDs left out.
+    pub(super) fn refusal(&self, e: &CmdError, section: Option<&SheetSection>) -> PreviewRefusal {
         let rows = self.page_rows();
         let label = |i: usize| -> String {
             let target = section.and_then(|s| s.targets.get(i).copied());
@@ -175,11 +154,18 @@ impl ShellModel {
                 _ => strings::format(key!("props-target-n"), &[&(i + 1).to_string()]),
             }
         };
-        replace_uuids(&refusal_text(e, &label), &|u| {
-            rows.iter().find(|r| r.id.to_string() == u).map_or_else(
-                || strings::text(key!("props-a-record")).to_owned(),
-                |r| r.folio.clone(),
-            )
+        // A parameter path `/targets/<i>` names the target by its label ("on -101F1: …").
+        let on = match e {
+            CmdError::InvalidParams { path, .. } => path
+                .strip_prefix("/targets/")
+                .and_then(|i| i.parse::<usize>().ok())
+                .map(label),
+            _ => None,
+        };
+        super::tools::on_records(e.clone(), on, &|u| {
+            rows.iter()
+                .find(|r| r.id.to_string() == u)
+                .map(|r| r.folio.clone())
         })
     }
 
@@ -1073,19 +1059,21 @@ pub(super) mod tests {
             })
             .collect();
         assert_eq!(
-            shell.refusal(&err, Some(&section)),
+            shell.refusal(&err, Some(&section)).words(),
             format!("on {}: refused", labels[1])
         );
         assert!(labels.iter().all(|l| l.starts_with('-')), "{labels:?}");
         assert_eq!(
-            refusal_text(
-                &CmdError::invalid_params(
-                    "fields.set",
-                    "/value",
-                    ew_commands::text!("refusal-params-detail", "bad"),
-                ),
-                &|_| String::new()
-            ),
+            shell
+                .refusal(
+                    &CmdError::invalid_params(
+                        "fields.set",
+                        "/value",
+                        ew_commands::text!("refusal-params-detail", "bad"),
+                    ),
+                    None
+                )
+                .words(),
             "bad"
         );
         shell.shutdown();

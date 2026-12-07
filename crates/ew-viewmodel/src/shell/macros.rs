@@ -37,7 +37,7 @@ use crate::navigators::{NavKind, TableRef};
 use crate::properties::{Card, CardOrigin, MacroField, MacroInsert, PendingEdit};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::{MacroTool, PreviewState};
+use crate::tools::{MacroTool, PreviewRefusal, PreviewState};
 
 /// The action of Save as macro… (its dialog dispatches it).
 const SAVE: &str = "macros.save";
@@ -697,13 +697,10 @@ impl ShellModel {
                 _ => super::tools::rejected_words("", Some(&**text)),
             });
         }
-        // The refusal in the window's language; a prevent rule's code leads it, as the card's lead line reads it.
-        let result = raw.map_err(|e| {
-            let words = super::tools::command_error_message(&e, &cmd.params);
-            match &e {
-                ew_api::CmdError::Prevented { rule, .. } => format!("{rule}: {words}"),
-                _ => words,
-            }
+        // The refusal as the session made it: the card's lead line reads a prevent rule's code from it.
+        let result = raw.map_err(|error| PreviewRefusal::Command {
+            error,
+            params: cmd.params.clone(),
         });
         let derived = result
             .as_ref()
@@ -786,8 +783,7 @@ impl ShellModel {
         let Some(rev) = self.revision() else {
             return Outcome::Done;
         };
-        if let Err(message) = &card.preview.result {
-            let message = message.clone();
+        if let Some(message) = card.refusal_words() {
             self.props.card = Some(card);
             return Outcome::Failed { message };
         }

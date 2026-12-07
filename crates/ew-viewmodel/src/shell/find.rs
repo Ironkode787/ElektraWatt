@@ -26,7 +26,7 @@ use crate::key;
 use crate::layout::PaneKind;
 use crate::properties::{Card, CardOrigin, EditRoute, PendingEdit};
 use crate::strings;
-use crate::tools::PreviewState;
+use crate::tools::{PreviewRefusal, PreviewState};
 
 impl ShellModel {
     /// The find pane's state.
@@ -396,7 +396,7 @@ impl ShellModel {
     /// A command refusal of the replace as the pane shows it (the refusal per field): a pointer below
     /// `/edits/<i>` names the entry's record by its subject in the results and the field by its path ("on -201U5-Q1
     /// (function_text): ..."); other IDs as folios or "a record".
-    fn refusal_for_find(&self, e: &ew_api::CmdError, params: &Value) -> String {
+    fn refusal_for_find(&self, e: &ew_api::CmdError, params: &Value) -> PreviewRefusal {
         let subject = |uuid: &str| {
             self.find.results().and_then(|r| {
                 r.hits
@@ -407,18 +407,14 @@ impl ShellModel {
         };
         let rows = self.page_rows();
         let name = |u: &str| {
-            subject(u)
-                .or_else(|| {
-                    rows.iter()
-                        .find(|r| r.id.to_string() == u)
-                        .map(|r| r.folio.clone())
-                })
-                .unwrap_or_else(|| strings::text(key!("props-a-record")).to_owned())
+            subject(u).or_else(|| {
+                rows.iter()
+                    .find(|r| r.id.to_string() == u)
+                    .map(|r| r.folio.clone())
+            })
         };
-        let text = match e {
-            ew_api::CmdError::InvalidParams { path, text, .. } => {
-                // The reason in the window's language.
-                let message = super::tools::rejected_words("", Some(&**text));
+        let on = match e {
+            ew_api::CmdError::InvalidParams { path, .. } => {
                 let mut parts = path.trim_start_matches('/').split('/');
                 match (parts.next(), parts.next().and_then(|i| i.parse::<usize>().ok())) {
                     (Some("edits"), Some(i)) => {
@@ -427,22 +423,21 @@ impl ShellModel {
                             (Some("targets"), Some(k)) => k,
                             _ => 0,
                         };
-                        let target = entry["targets"][k].as_str().map(name).unwrap_or_default();
+                        let target = entry["targets"][k]
+                            .as_str()
+                            .map(|u| {
+                                name(u).unwrap_or_else(|| strings::text(key!("props-a-record")).to_owned())
+                            })
+                            .unwrap_or_default();
                         let field = entry["path"].as_str().unwrap_or_default();
-                        strings::format(
-                            key!("props-refused-on"),
-                            &[&format!("{target} ({field})"), &message],
-                        )
+                        Some(format!("{target} ({field})"))
                     }
-                    _ => message,
+                    _ => None,
                 }
             }
-            ew_api::CmdError::Rejected { text, .. } => super::tools::rejected_words("", Some(&**text)),
-            ew_api::CmdError::NotFound { .. } => strings::text(key!("props-gone")).to_owned(),
-            // A prevent rule, a model or history error in the window's language.
-            other => super::tools::command_error_words(other),
+            _ => None,
         };
-        super::properties::replace_uuids(&text, &name)
+        super::tools::on_records(e.clone(), on, &name)
     }
 
     /// Apply on a replace card: a fresh card commits one transaction; a stale one runs the search again and shows
@@ -457,10 +452,8 @@ impl ShellModel {
         let CardOrigin::Find { query, hits } = card.origin.clone() else {
             return Outcome::Done;
         };
-        if let Err(message) = &card.preview.result {
-            return Outcome::Failed {
-                message: message.clone(),
-            };
+        if let Some(message) = card.refusal_words() {
+            return Outcome::Failed { message };
         }
         if card.preview.base_rev == rev {
             let Card { preview, edit, .. } = card;

@@ -969,11 +969,11 @@ fn card_and_toast_lines(model: &ShellModel, lines: &mut Vec<String>) {
             _ if matches!(card.origin, crate::properties::CardOrigin::TableImport(_)) => {
                 table_import_lines(card, rev, lines);
             }
-            Err(message) => {
+            Err(_) => {
                 lines.push(format!(
                     "card failed \"{}\" \"{}\"",
                     user(&card.preview.name),
-                    user(message)
+                    user(&card.refusal_words().unwrap_or_default())
                 ));
                 // The paste choice card names its origin, its copies and its two choices.
                 if let crate::properties::CardOrigin::PasteVersions(choice) = &card.origin {
@@ -1235,8 +1235,11 @@ fn preview_lines(model: &ShellModel, lines: &mut Vec<String>) {
     let name = user(&card.preview.name);
     let preview = match &card.preview.result {
         Ok(p) => p,
-        Err(message) => {
-            lines.push(format!("preview \"{name}\" failed \"{}\"", user(message)));
+        Err(_) => {
+            lines.push(format!(
+                "preview \"{name}\" failed \"{}\"",
+                user(&card.refusal_words().unwrap_or_default())
+            ));
             return;
         }
     };
@@ -1688,7 +1691,11 @@ fn tool_lines(model: &ShellModel, lines: &mut Vec<String>) {
     }
     match (model.preview_state(), model.preview_status()) {
         (Some(p), Some(status)) => match &p.result {
-            Err(message) => lines.push(format!("canvas preview failed \"{}\" \"{message}\"", p.name)),
+            Err(refusal) => lines.push(format!(
+                "canvas preview failed \"{}\" \"{}\"",
+                p.name,
+                refusal.words()
+            )),
             Ok(_) => lines.push(format!(
                 "canvas preview {} \"{}\" tags {} xrefs {}",
                 status.word(),

@@ -274,6 +274,11 @@ size, the time of a frame); anything a script must be able to do is an action.
   picks the place (one fact in one place, [16a](16a-design-language.md)) is that one function of the shell; the
   window runs every act it dispatches through it, and the headless runner every step of a script. A script's
   transcript and a view-model test therefore show what a person sees.
+- **A refusal crosses as its typed error and is worded where it is shown.** A command's refusal (`CmdError`) reaches
+  a kept preview and its card as it is (`PreviewRefusal`: the session's error, or a keyed text with its arguments
+  where the shell itself refused), never as a finished sentence. The card, the Apply button, the transcript and
+  the toast word it when they show it, through the one function of `PreviewRefusal::words`, so an open refused card
+  follows a language switch and the rule that prevented it is read from the error, not parsed out of its words.
 - **The selection, the active tool and its host, the clipboard's content, the jobs.**
 
 ### 9.2 What a tool owns

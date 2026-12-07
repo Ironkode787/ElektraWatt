@@ -1649,7 +1649,7 @@ pub(crate) fn card_status(shell: &ShellModel) -> CardStatus {
         // A table import with no cell to apply has not failed: its Apply keeps the project's values.
         (Err(_), PreviewStatus::Stale) if nothing_to_apply(card) => CardStatus::Stale,
         (Err(_), _) if nothing_to_apply(card) => CardStatus::Fresh,
-        (Err(m), _) => CardStatus::Failed(m.clone()),
+        (Err(_), _) => CardStatus::Failed(card.refusal_words().unwrap_or_default()),
         (_, PreviewStatus::Stale) => CardStatus::Stale,
         _ => CardStatus::Fresh,
     }
@@ -1727,7 +1727,7 @@ pub(crate) fn apply_blocked(shell: &ShellModel) -> Option<String> {
     if nothing_to_apply(card) {
         return Some(strings::text(key!("reason-table-import-nothing")).to_owned());
     }
-    card.preview.result.as_ref().err().cloned()
+    card.refusal_words()
 }
 
 /// Whether `card` is a table import whose file changes no cell it can apply:
@@ -1887,10 +1887,10 @@ pub(crate) fn card_strip(ui: &mut Ui, shell: &ShellModel, line: &str, events: &m
                 if small(ui, key!("preview-cancel"), false).clicked() {
                     events.push(Event::Action("preview.cancel", json!({})));
                 }
-                let blocked = card.preview.result.as_ref().err();
+                let blocked = card.refusal_words();
                 let apply = ui.add_enabled_ui(blocked.is_none(), |ui| small(ui, key!("preview-apply"), true));
                 let apply = match blocked {
-                    Some(reason) => apply.inner.disabled_tip(reason),
+                    Some(reason) => apply.inner.disabled_tip(&reason),
                     None => apply.inner,
                 };
                 if apply.clicked() {

@@ -678,7 +678,7 @@ impl ShellModel {
         let section = self.props_find(&row).map(|(s, _)| s);
         match (decision, result) {
             (Decision::Error, Err(e)) => {
-                let mut message = self.refusal(&e, section.as_ref());
+                let mut message = self.refusal(&e, section.as_ref()).words();
                 // A proposal says what the person can do instead: the "Use …" button under the row.
                 if let Some(proposal) = self.tag_proposal_for(&edit) {
                     message = strings::format(key!("props-tag-proposal"), &[&message, &proposal.tag]);
@@ -1058,10 +1058,10 @@ impl ShellModel {
         };
         let notices = match &state.result {
             Ok(p) => crate::shell::tools::notices_words(&p.outcome().notices),
-            Err(message) => {
+            Err(refusal) => {
                 return (
                     Outcome::Failed {
-                        message: message.clone(),
+                        message: refusal.words(),
                     },
                     Vec::new(),
                 );

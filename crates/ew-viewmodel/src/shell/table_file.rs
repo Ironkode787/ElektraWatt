@@ -32,7 +32,7 @@ use crate::layout::PaneKind;
 use crate::properties::{Card, CardOrigin, PendingEdit, TableImportCard};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::PreviewState;
+use crate::tools::{PreviewRefusal, PreviewState};
 
 /// The command a round trip commits.
 const COMMAND: &str = "fields.set_many";
@@ -352,12 +352,18 @@ impl ShellModel {
                     Ok(p) => project.session.derived_diff(p),
                     Err(_) => Default::default(),
                 };
-                let result = result.map_err(|e| super::tools::command_error_message(&e, &cmd.params));
+                let result = result.map_err(|error| PreviewRefusal::Command {
+                    error,
+                    params: cmd.params.clone(),
+                });
                 (cmd.params.clone(), result, derived)
             }
             None => (
                 Value::Null,
-                Err(strings::text(key!("table-nothing")).to_owned()),
+                Err(PreviewRefusal::Shell(strings::keyed(
+                    key!("table-nothing"),
+                    Vec::new(),
+                ))),
                 Default::default(),
             ),
         };

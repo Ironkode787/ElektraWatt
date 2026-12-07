@@ -591,7 +591,8 @@ impl Card {
     /// the apply and how many conflicts its list shows (the list is the detail, so the lead never repeats a row); the
     /// other cards keep `card-failed` with the command's message.
     pub fn failed_lead(&self) -> Option<FailedLead> {
-        let message = self.preview.result.as_ref().err()?;
+        let refusal = self.preview.result.as_ref().err()?;
+        let message = refusal.words();
         // The paste choice card leads with what it asks; its rows and choices are the detail.
         if matches!(self.origin, CardOrigin::PasteVersions(_)) {
             return Some(FailedLead {
@@ -601,7 +602,7 @@ impl Card {
         }
         let CardOrigin::Macro(m) = &self.origin else {
             return Some(FailedLead {
-                text: strings::format(key!("card-failed"), &[message]),
+                text: strings::format(key!("card-failed"), &[&message]),
                 rule: None,
             });
         };
@@ -613,14 +614,24 @@ impl Card {
                 rule: None,
             });
         }
-        let (rule, rest) = split_rule_code(message);
         let text = match m.conflicts.len() {
-            0 => strings::format(key!("macro-failed-other"), &[rest]),
+            0 => strings::format(key!("macro-failed-other"), &[&message]),
             n => strings::format_count(crate::count_key!("macro-failed"), n),
         };
         Some(FailedLead {
             text,
-            rule: rule.map(str::to_owned),
+            rule: refusal.rule(),
+        })
+    }
+
+    /// The card's refusal in words, where its preview was refused: what the Apply button's tooltip, the card's status
+    /// and a refused Apply say. A macro card's leads with the prevent rule's code (`EW-CORE-052: …`), as its lead line
+    /// shows the code after the sentence.
+    pub fn refusal_words(&self) -> Option<String> {
+        let refusal = self.preview.result.as_ref().err()?;
+        Some(match (&self.origin, refusal.rule()) {
+            (CardOrigin::Macro(_), Some(rule)) => format!("{rule}: {}", refusal.words()),
+            _ => refusal.words(),
         })
     }
 }
@@ -632,50 +643,4 @@ pub struct FailedLead {
     pub text: String,
     /// The rule code of the refusal (`EW-CORE-052`), shown after the sentence in secondary text; `None` without one.
     pub rule: Option<String>,
-}
-
-/// A refusal's leading rule code and the rest: `EW-CORE-052: interruption point …` gives `(Some("EW-CORE-052"),
-/// "interruption point …")`; a message without one is `(None, message)`. A rule code is `EW-`, upper-case letters,
-/// `-` and digits.
-fn split_rule_code(message: &str) -> (Option<&str>, &str) {
-    let Some((code, rest)) = message.split_once(": ") else {
-        return (None, message);
-    };
-    let mut parts = code.split('-');
-    let shaped = parts.next() == Some("EW")
-        && parts
-            .next()
-            .is_some_and(|a| !a.is_empty() && a.chars().all(|c| c.is_ascii_uppercase()))
-        && parts
-            .next()
-            .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
-        && parts.next().is_none();
-    if shaped {
-        (Some(code), rest)
-    } else {
-        (None, message)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A refusal's leading rule code is split off for the secondary text; any other message stays whole.
-    #[test]
-    fn a_rule_code_is_split_off_the_message() {
-        assert_eq!(
-            split_rule_code("EW-CORE-052: interruption point 0VDC: 2 source points"),
-            (Some("EW-CORE-052"), "interruption point 0VDC: 2 source points")
-        );
-        assert_eq!(split_rule_code("EW-POT-9: x"), (Some("EW-POT-9"), "x"));
-        for whole in [
-            "interruption point 0VDC: 2 source points",
-            "EW-core-052: x",
-            "EW-CORE-: x",
-            "EW-CORE-5a: x",
-        ] {
-            assert_eq!(split_rule_code(whole), (None, whole));
-        }
-    }
 }

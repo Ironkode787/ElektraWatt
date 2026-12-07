@@ -27,7 +27,7 @@ use crate::notifications::NoteTone;
 use crate::properties::{Card, CardOrigin, PendingEdit};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::PreviewState;
+use crate::tools::{PreviewRefusal, PreviewState};
 
 impl ShellModel {
     // -----------------------------------------------------------------------------------------------------------
@@ -1093,7 +1093,10 @@ impl ShellModel {
         self.props.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
-                result: result.map_err(|e| super::tools::command_error_message(&e, &params)),
+                result: result.map_err(|error| PreviewRefusal::Command {
+                    error,
+                    params: params.clone(),
+                }),
                 command: params,
                 name,
                 derived,
@@ -1116,10 +1119,8 @@ impl ShellModel {
         let CardOrigin::QuickFix { rule } = card.origin.clone() else {
             return Outcome::Done;
         };
-        if let Err(message) = &card.preview.result {
-            return Outcome::Failed {
-                message: message.clone(),
-            };
+        if let Some(message) = card.refusal_words() {
+            return Outcome::Failed { message };
         }
         if card.preview.base_rev != rev {
             return self.preview_fix(card.edit.name, card.edit.params, rule, card.targets);
