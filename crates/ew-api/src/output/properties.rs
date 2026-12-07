@@ -1116,6 +1116,13 @@ impl Session {
             }
             sections.push(self.section(&q, &cx, kind, targets, generated_block.as_deref()));
         }
+        // A symbol's points are its function's: the device's, which list every function's, are not repeated beside them.
+        if sections.iter().any(|s| s.kind == "function") {
+            for s in sections.iter_mut().filter(|s| s.kind == "device") {
+                s.rows
+                    .retain(|r| r.path != "derived.cp" && !r.path.starts_with("derived.cp["));
+            }
+        }
         // One generated page's Title row is the title it prints ("Legend of layout 920"), not its block's format with
         // the placeholders; pages picked together, each printing its own, show the format they share.
         if let [

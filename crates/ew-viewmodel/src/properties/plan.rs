@@ -63,8 +63,8 @@ pub struct Line {
     pub first_phrase: bool,
     /// What an empty Key row says, in `color.text.tertiary`: its act ("Assign part…").
     pub empty: Option<Key<'static>>,
-    /// The line holds only while the sheet has no section of this kind (a device's connection points stand under
-    /// the topic only while no function's do).
+    /// The line holds only while the sheet has no section of this kind (a device's main location sums On page up only
+    /// while no symbol's place does).
     pub unless: Option<&'static str>,
 }
 
@@ -307,11 +307,10 @@ pub static DEVICE: Face = Face {
         Line::summary("parts", At::Row("device/parts[].part")),
         Line::topic("parts", At::Row("device/parts")),
         Line::topic("parts", At::Row("device/derived.accessory")),
-        // The points of the function drawn; a device's own only while no function is in the sheet (with one, they
-        // would list the same points twice).
+        // The points of the function drawn; a device's own where no function is in the sheet (with one, the sheet
+        // does not repeat them).
         Line::summary("connection_points", At::Row("function/derived.cp")),
-        Line::summary("connection_points", At::Row("device/derived.cp")).unless("function"),
-        Line::more(At::Row("device/derived.cp")),
+        Line::summary("connection_points", At::Row("device/derived.cp")),
         Line::summary("technical", At::Row("device/derived.tech")),
         // The structure that applies; the stored assignment it comes from waits in More.
         Line::summary("structure", At::Row("device/derived.structure")),

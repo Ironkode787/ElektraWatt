@@ -354,6 +354,26 @@ fn a_row_no_line_names_stands_under_more() {
     s.shutdown();
 }
 
+/// A symbol's sheet lists its points once, its function's: the device's are not repeated under More.
+#[test]
+fn a_symbols_points_stand_once() {
+    let tmp = Tmp::new("plan-points-once");
+    let mut s = tmp.sample_shell("101");
+    done(&mut s, "select.set", json!({"ids": ["019b76da-a82a-7000-8000-00000000002a"]}));
+    let sheet = s.properties().sheet().expect("a sheet");
+    let points = |base: &str| {
+        sheet
+            .sections
+            .iter()
+            .flat_map(|x| &x.rows)
+            .filter(|r| under(&generic(&r.key), base))
+            .count()
+    };
+    assert!(points("function/derived.cp") > 0, "the function's points");
+    assert_eq!(points("device/derived.cp"), 0, "the device's not again");
+    s.shutdown();
+}
+
 /// A line whose topic its face does not have puts its rows under More, never out of the sheet.
 #[test]
 fn a_row_of_a_topic_its_face_lacks_stands_under_more() {
