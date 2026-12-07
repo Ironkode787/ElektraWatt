@@ -242,6 +242,8 @@ pub use ew_memo::Mismatch;
 /// NFC normalisation (the form every `Ident` and text key takes): the shell names it through `ew-api` (no workspace
 /// edge of its own).
 pub use ew_mltext::to_nfc;
+/// A structure aspect (`function`, `location` …): the window lists the nodes of one by `Session::structure_nodes`.
+pub use ew_rds::Aspect;
 /// The format this version writes, and the migration chain a project of an older format runs through at open:
 /// `ew upgrade` names the format, and a test passes its own chain in [`StoreOptions`].
 pub use ew_schema::FORMAT;
@@ -249,8 +251,6 @@ pub use ew_schema::HoleKind;
 /// The project's revision label format (doc 15 §5.2, FR-REV-002): the new-project wizard checks the first label
 /// against it, as `revision.create` does (EW-REL-004).
 pub use ew_schema::LabelFormat;
-/// A structure aspect (`function`, `location` …): the window lists the nodes of one by `Session::structure_nodes`.
-pub use ew_rds::Aspect;
 /// A page's type, as the page rows carry it (`output::PageRow::kind`): the shell asks what a page is by it.
 pub use ew_schema::PageType;
 /// The party roles of a revision's author and checker (doc 03 `Party`): `ew revision approve --as <role>` names one.

@@ -257,7 +257,10 @@ pub fn page_assignment(q: &Q, page: Id<Page>) -> StructureAssignment {
 pub fn structure_order(q: &Q) -> Vec<(Id<StructureNode>, usize)> {
     let nodes = q.structure_nodes();
     let rank = |aspect: &Open<Aspect>| match aspect {
-        Open::Known(a) => PAGE_ASPECTS.iter().position(|p| p == a).unwrap_or(PAGE_ASPECTS.len()),
+        Open::Known(a) => PAGE_ASPECTS
+            .iter()
+            .position(|p| p == a)
+            .unwrap_or(PAGE_ASPECTS.len()),
         Open::Unknown(_) => PAGE_ASPECTS.len(),
     };
     let key = |id: Id<StructureNode>| {

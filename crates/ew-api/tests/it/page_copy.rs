@@ -422,13 +422,20 @@ fn stored(s: &Session, page: Id<Page>) -> ew_schema::StructureAssignment {
 /// The function and location the device drawn on `page` prints (`=PUMP1+CAB1`).
 fn device_structure(s: &Session, page: Id<Page>) -> String {
     let q = s.query();
-    let device = drawn(&q, page).into_values().next().expect("a device on the page");
-    q.get::<ew_derive::StructureOf>(device).render(&Default::default())
+    let device = drawn(&q, page)
+        .into_values()
+        .next()
+        .expect("a device on the page");
+    q.get::<ew_derive::StructureOf>(device)
+        .render(&Default::default())
 }
 
 /// The function and location the originals' devices print: the copies' must equal them.
 fn originals(p: &common::StructureProject) -> Vec<String> {
-    p.pages.iter().map(|id| device_structure(&p.s, Id::from_uuid(*id))).collect()
+    p.pages
+        .iter()
+        .map(|id| device_structure(&p.s, Id::from_uuid(*id)))
+        .collect()
 }
 
 fn copies_print(s: &Session, copies: &[Id<Page>]) -> Vec<String> {
@@ -487,7 +494,10 @@ fn copies_in_a_section_that_gives_other_nodes_keep_their_own_and_the_card_says_s
     let node = |d: &str| ew_schema::Slot::Node(Id::from_uuid(p.nodes[d]));
     for c in &copies {
         let s = stored(&p.s, *c);
-        assert_eq!((s.function, s.location), (Some(node("=PUMP1")), Some(node("+CAB1"))));
+        assert_eq!(
+            (s.function, s.location),
+            (Some(node("=PUMP1")), Some(node("+CAB1")))
+        );
     }
     assert_eq!(copies_print(&p.s, &copies), want);
 }
@@ -535,7 +545,11 @@ fn a_section_the_copy_makes_gives_the_source_sections_nodes_with_the_swap() {
         .filter_map(|d| q.devices().get(d)?.tag.frozen.clone())
         .map(|f| f.text.as_str().to_owned())
         .collect::<Vec<_>>();
-    assert_eq!(frozen, ["Q51"], "the frozen tag stays in a node of the copy's own");
+    assert_eq!(
+        frozen,
+        ["Q51"],
+        "the frozen tag stays in a node of the copy's own"
+    );
 }
 
 /// Row 5: copies outside every section hold their own nodes.
@@ -553,7 +567,10 @@ fn copies_outside_every_section_hold_their_own_nodes() {
     let node = |d: &str| ew_schema::Slot::Node(Id::from_uuid(p.nodes[d]));
     for c in &copies {
         let s = stored(&p.s, *c);
-        assert_eq!((s.function, s.location), (Some(node("=PUMP1")), Some(node("+CAB1"))));
+        assert_eq!(
+            (s.function, s.location),
+            (Some(node("=PUMP1")), Some(node("+CAB1")))
+        );
     }
     assert_eq!(copies_print(&p.s, &copies), want);
 }
@@ -563,7 +580,11 @@ fn copies_outside_every_section_hold_their_own_nodes() {
 #[test]
 fn a_copy_offers_the_nodes_its_pages_stand_in_and_refuses_another() {
     let mut p = common::structure_project(4517, None);
-    let offered: Vec<String> = p.s.copied_page_nodes(&p.pages).into_iter().map(|(_, d)| d).collect();
+    let offered: Vec<String> =
+        p.s.copied_page_nodes(&p.pages)
+            .into_iter()
+            .map(|(_, d)| d)
+            .collect();
     assert_eq!(offered, ["=PUMP1", "+CAB1"]);
     let spec = PageCopySpec {
         pages: p.pages.to_vec(),
@@ -571,13 +592,18 @@ fn a_copy_offers_the_nodes_its_pages_stand_in_and_refuses_another() {
         structure: vec![(p.nodes["=PUMP2"], "PUMP3".to_owned())],
         rename: Vec::new(),
     };
-    let plan = p.s.copy_pages(&spec).expect("composed: the swap is the command's");
+    let plan =
+        p.s.copy_pages(&spec)
+            .expect("composed: the swap is the command's");
     match run(&mut p.s, &plan.command) {
         Err(CmdError::InvalidParams { path, text, .. }) => {
             assert_eq!(path, "/structure/0");
             assert_eq!(text.key(), "refusal-page-copy-node-not-named");
             let words = text.to_string();
-            assert!(words.contains("=PUMP2") && words.contains("=PUMP1, +CAB1"), "{words}");
+            assert!(
+                words.contains("=PUMP2") && words.contains("=PUMP1, +CAB1"),
+                "{words}"
+            );
         }
         other => panic!("refused: {other:?}"),
     }

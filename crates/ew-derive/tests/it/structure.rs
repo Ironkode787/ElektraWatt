@@ -146,8 +146,17 @@ fn two_functions_three_locations() -> Fx {
         .node(L3, "location", "FIELD", None)
         .node(D1, "document_kind", "EFS", None)
         .node(D2, "document_kind", "EFB", None)
-        .fndef(FNDEF, ["ProtectionOvercurrent", "MCB", "1P"], &[(0, "1"), (1, "2")])
-        .symbol(SYM, FNDEF, json!("origin"), &[(0, 0, 0, 0), (1, 1, 0, 16_000_000)]);
+        .fndef(
+            FNDEF,
+            ["ProtectionOvercurrent", "MCB", "1P"],
+            &[(0, "1"), (1, "2")],
+        )
+        .symbol(
+            SYM,
+            FNDEF,
+            json!("origin"),
+            &[(0, 0, 0, 0), (1, 1, 0, 16_000_000)],
+        );
     fx
 }
 
@@ -216,7 +225,11 @@ fn a_page_stands_in_its_own_node_else_its_sections_and_a_device_where_its_page_s
                 assert_eq!(s.slots[&aspect].source, source, "page {page:#x}, {aspect:?}");
             }
             if aspect != Aspect::DocumentKind {
-                assert_eq!(device.node(aspect), want, "the device of page {page:#x}, {aspect:?}");
+                assert_eq!(
+                    device.node(aspect),
+                    want,
+                    "the device of page {page:#x}, {aspect:?}"
+                );
             }
         }
         // The page's nodes travel with it: read without its section, its assignment gives the same nodes.
@@ -226,7 +239,11 @@ fn a_page_stands_in_its_own_node_else_its_sections_and_a_device_where_its_page_s
                 Some(ew_schema::Slot::Node(n)) => Some(*n),
                 _ => None,
             };
-            assert_eq!(own, s.node(aspect), "the carried slot of page {page:#x}, {aspect:?}");
+            assert_eq!(
+                own,
+                s.node(aspect),
+                "the carried slot of page {page:#x}, {aspect:?}"
+            );
         }
     }
 }
@@ -247,11 +264,27 @@ fn generated_pages_print_per_aspect_what_the_drawn_pages_share() {
         json!({"kind": "frame", "sheet": {"width": 420_000_000, "height": 297_000_000}}),
     )
     .section(SEC, 1, (100, 199), "Pump 1", true)
-    .page(P1, 101, Some(SEC), "multi_line", &[("function", F1), ("location", L1)], "Cabinet")
-        .page(P2, 102, Some(SEC), "multi_line", &[("function", F1), ("location", L3)], "Field");
+    .page(
+        P1,
+        101,
+        Some(SEC),
+        "multi_line",
+        &[("function", F1), ("location", L1)],
+        "Cabinet",
+    )
+    .page(
+        P2,
+        102,
+        Some(SEC),
+        "multi_line",
+        &[("function", F1), ("location", L3)],
+        "Field",
+    );
     for (block, section) in [(LIST, Some(SEC)), (CONTENTS, None)] {
-        fx.push(json!({"$k": "report_block", "id": common::uid(block), "source": {"kind": "toc"},
-            "form": common::uid(FORM), "first_folio": 190}));
+        fx.push(
+            json!({"$k": "report_block", "id": common::uid(block), "source": {"kind": "toc"},
+            "form": common::uid(FORM), "first_folio": 190}),
+        );
         if let Some(s) = section {
             fx.with("section", json!(common::uid(s)));
         }
@@ -260,14 +293,23 @@ fn generated_pages_print_per_aspect_what_the_drawn_pages_share() {
     let q = Q::new(&m);
     for page in [
         PageRef::Divider(id(SEC)),
-        PageRef::Generated { block: id(LIST), index: 0 },
-        PageRef::Generated { block: id(CONTENTS), index: 0 },
+        PageRef::Generated {
+            block: id(LIST),
+            index: 0,
+        },
+        PageRef::Generated {
+            block: id(CONTENTS),
+            index: 0,
+        },
     ] {
         let s = q.get::<ew_derive::PageRefStructure>(page);
         assert_eq!(s.node(Aspect::Function), Some(id(F1)), "{page:?}");
         assert_eq!(s.node(Aspect::Location), None, "{page:?}");
     }
-    assert_eq!(q.get::<SectionStructure>(id(SEC)).node(Aspect::Function), Some(id(F1)));
+    assert_eq!(
+        q.get::<SectionStructure>(id(SEC)).node(Aspect::Function),
+        Some(id(F1))
+    );
     let divider = q.get::<PageTitle>(PageRef::Divider(id(SEC)));
     assert!(
         ew_derive::text_in(&divider, None).starts_with("=PUMP1 - "),
@@ -284,14 +326,19 @@ fn a_location_a_section_gives_is_the_projects_own() {
         .with("structure", json!({"location": common::uid(L1)}))
         .page(0x4101, 101, Some(SEC), "multi_line", &[], "Cabinet");
     for (n, location) in [(0x4800, L1), (0x4801, L3)] {
-        fx.push(json!({"$k": "external_ref", "id": common::uid(n), "location": common::uid(location),
-            "device": "N1", "connection": "L"}));
+        fx.push(
+            json!({"$k": "external_ref", "id": common::uid(n), "location": common::uid(location),
+            "device": "N1", "connection": "L"}),
+        );
     }
     let m = fx.build();
     let q = Q::new(&m);
     let own = ew_derive::own_locations(&q);
     assert!(own.contains(&id(L1)), "the section's location: {own:?}");
-    assert!(!own.contains(&id(L3)), "the external reference's location: {own:?}");
+    assert!(
+        !own.contains(&id(L3)),
+        "the external reference's location: {own:?}"
+    );
 }
 
 /// `structure_order`: the trees in aspect order (functions before locations before document kinds), each depth

@@ -238,7 +238,12 @@ pub(super) fn paint_drop_highlight(ui: &Ui, kind: NavKind, shell: &ShellModel, r
 
 /// Handles a drag-and-drop release onto a structure node, aspect root, or unassigned bucket of the Project structure
 /// panel. Returns `true` when handled.
-pub(super) fn handle_drop(kind: NavKind, row: &ShownRow, response: &Response, events: &mut Vec<Event>) -> bool {
+pub(super) fn handle_drop(
+    kind: NavKind,
+    row: &ShownRow,
+    response: &Response,
+    events: &mut Vec<Event>,
+) -> bool {
     let Some(slot) = row_drop_slot(kind, row) else {
         return false;
     };

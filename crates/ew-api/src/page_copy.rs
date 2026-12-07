@@ -296,7 +296,8 @@ fn kept_nodes(
     // The copy's node for a node the copy holds: the swap's node of the copy's code beside it (the one the project holds,
     // else the one `page.copy` makes, which has no ID yet), else the node itself.
     let copy_node = |n: Id<StructureNode>| {
-        let (Some(swap), Some(from)) = (structure.iter().find(|s| s.from == n), q.structure_nodes().get(n)) else {
+        let (Some(swap), Some(from)) = (structure.iter().find(|s| s.from == n), q.structure_nodes().get(n))
+        else {
             return (Some(n), designation(n));
         };
         let held = q

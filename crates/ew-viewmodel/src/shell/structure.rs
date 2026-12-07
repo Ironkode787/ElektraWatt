@@ -89,7 +89,8 @@ pub(super) fn structure_node_options(
                 format!("{} — {}", n.designation, n.description)
             };
             let own = code(n.id);
-            let value = if use_designation_as_value && nodes.iter().filter(|m| code(m.id) == own).count() == 1 {
+            let value = if use_designation_as_value && nodes.iter().filter(|m| code(m.id) == own).count() == 1
+            {
                 format!("{sign}{own}")
             } else {
                 n.id.to_string()

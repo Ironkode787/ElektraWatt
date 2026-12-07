@@ -12,8 +12,8 @@ use crate::common;
 
 use common::{Tmp, done, grid_point};
 use ew_api::output::{NavRole, Uuid};
-use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::ew_api::Session;
+use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
 
@@ -68,7 +68,10 @@ fn panel_nodes(s: &ShellModel, sign: &str) -> Vec<String> {
 
 /// The row menu of the Project structure panel's node row labelled `designation`: action IDs and parameters.
 fn node_menu(s: &ShellModel, designation: &str) -> Vec<(String, Value)> {
-    let t = s.nav(NavKind::Structure).and_then(|n| n.table()).expect("the panel");
+    let t = s
+        .nav(NavKind::Structure)
+        .and_then(|n| n.table())
+        .expect("the panel");
     let node = t
         .nodes
         .iter()
@@ -92,7 +95,10 @@ fn run_menu(s: &mut ShellModel, designation: &str, action: &str, has: &str) {
 
 /// The ID of the node `designation`.
 fn node_id(s: &ShellModel, designation: &str) -> String {
-    let t = s.nav(NavKind::Structure).and_then(|n| n.table()).expect("the panel");
+    let t = s
+        .nav(NavKind::Structure)
+        .and_then(|n| n.table())
+        .expect("the panel");
     t.nodes
         .iter()
         .find(|n| n.role == NavRole::StructureNode && n.label.split_whitespace().next() == Some(designation))
@@ -146,11 +152,17 @@ fn stored(session: &Session, folio: &str) -> (Value, Value) {
         .resolve_reference(&format!("folio:{folio}"))
         .unwrap_or_else(|_| panic!("page {folio}"));
     let q = session.query();
-    let (_, p) = q.pages().iter().find(|(id, _)| id.as_uuid() == page).expect("the page");
-    let section = p
-        .folio
-        .section
-        .and_then(|id| q.sections().iter().find(|(s, _)| *s == id).map(|(_, s)| s.structure.clone()));
+    let (_, p) = q
+        .pages()
+        .iter()
+        .find(|(id, _)| id.as_uuid() == page)
+        .expect("the page");
+    let section = p.folio.section.and_then(|id| {
+        q.sections()
+            .iter()
+            .find(|(s, _)| *s == id)
+            .map(|(_, s)| s.structure.clone())
+    });
     (
         serde_json::to_value(&p.structure).expect("JSON"),
         serde_json::to_value(&section).expect("JSON"),
@@ -175,14 +187,21 @@ fn the_owners_case_lays_out_orders_attaches_and_copies_with_a_swap() {
     assert_eq!(moves(&s, "+CAB1"), 1, "the first has Move down only");
     assert_eq!(moves(&s, "+FIELD"), 2);
     run_menu(&mut s, "+CAB2", "structure.move_node", "order");
-    assert_eq!(panel_nodes(&s, "+"), ["+CAB1", "+CAB2", "+FIELD"], "Move up puts +FIELD last");
+    assert_eq!(
+        panel_nodes(&s, "+"),
+        ["+CAB1", "+CAB2", "+FIELD"],
+        "Move up puts +FIELD last"
+    );
     let down = node_menu(&s, "+CAB2")
         .into_iter()
-        .filter(|(id, p)| id == "structure.move_node" && p.get("order").is_some())
-        .last()
+        .rfind(|(id, p)| id == "structure.move_node" && p.get("order").is_some())
         .expect("Move down");
     done(&mut s, &down.0, down.1);
-    assert_eq!(panel_nodes(&s, "+"), ["+CAB1", "+FIELD", "+CAB2"], "Move down restores");
+    assert_eq!(
+        panel_nodes(&s, "+"),
+        ["+CAB1", "+FIELD", "+CAB2"],
+        "Move down restores"
+    );
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(panel_nodes(&s, "+"), ["+CAB1", "+CAB2", "+FIELD"], "undo");
     // Every picker lists the nodes in the panel's order.
@@ -210,7 +229,11 @@ fn the_owners_case_lays_out_orders_attaches_and_copies_with_a_swap() {
     done(&mut s, "page.goto", json!({"folio": "701"}));
     mark_pages(&mut s, &["701", "702"]);
     done(&mut s, "pages.copy", json!({}));
-    let offered: Vec<String> = form_options(&s, "node").into_iter().map(|(_, l)| l).skip(1).collect();
+    let offered: Vec<String> = form_options(&s, "node")
+        .into_iter()
+        .map(|(_, l)| l)
+        .skip(1)
+        .collect();
     assert_eq!(offered, ["=PUMP1", "+CAB1"], "only the nodes the pages stand in");
     s.set_form_field("offset", "100");
     s.set_form_field("node", &node_id(&s, "=PUMP1"));
@@ -220,7 +243,11 @@ fn the_owners_case_lays_out_orders_attaches_and_copies_with_a_swap() {
     let made = json!({"function": node_id(&s, "=PUMP2"), "location": node_id(&s, "+CAB1")});
     let after = saved(&mut s, &tmp);
     for folio in ["801", "802"] {
-        assert_eq!(stored(&after, folio), (json!({}), made.clone()), "{folio} holds no slot");
+        assert_eq!(
+            stored(&after, folio),
+            (json!({}), made.clone()),
+            "{folio} holds no slot"
+        );
     }
     for tag in ["=PUMP2+CAB1-801K1", "=PUMP2+CAB1-802K1", "=PUMP1+CAB1-701K1"] {
         assert!(prints(&after, tag), "{tag} after the copy");
@@ -246,7 +273,11 @@ fn the_copy_card_says_where_the_copies_keep_their_nodes() {
         "section.new",
         json!({"number": 9, "title": "Field", "first": 900, "last": 999, "location": "+CAB2"}),
     );
-    done(&mut s, "pages.copy", json!({"pages": ["701", "702"], "offset": 200}));
+    done(
+        &mut s,
+        "pages.copy",
+        json!({"pages": ["701", "702"], "offset": 200}),
+    );
     let words = s.preview_pane().notice_words().join("\n");
     assert!(
         words.contains("The copies keep =PUMP1; section 9 gives none.")
@@ -265,7 +296,11 @@ fn new_section_here_opens_with_the_node_filled_in() {
     let Some(Dialog::Form(f)) = s.dialog() else {
         panic!("the section form: {:?}", s.dialog());
     };
-    let function = f.fields.iter().find(|x| x.name == "function").map(|x| x.value.clone());
+    let function = f
+        .fields
+        .iter()
+        .find(|x| x.name == "function")
+        .map(|x| x.value.clone());
     assert_eq!(function, Some(node_id(&s, "=PUMP2")));
     s.shutdown();
 }

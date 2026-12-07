@@ -812,7 +812,10 @@ fn a_macro_inserted_twice_numbers_each_wire_once() {
 /// The nodes a device's own slots name that `s` does not hold.
 fn stale_nodes(s: &Session, device: Uuid) -> Vec<String> {
     let q = s.query();
-    let d = q.devices().get(ew_ids::Id::from_uuid(device)).expect("the device");
+    let d = q
+        .devices()
+        .get(ew_ids::Id::from_uuid(device))
+        .expect("the device");
     d.structure
         .slots()
         .into_iter()
@@ -870,7 +873,12 @@ fn a_page_macro_carries_its_sections_function_into_another_project() {
             )
             .unwrap();
         let preview = second.s.preview(&cmd).unwrap();
-        let notices: Vec<String> = preview.outcome().notices.iter().map(ToString::to_string).collect();
+        let notices: Vec<String> = preview
+            .outcome()
+            .notices
+            .iter()
+            .map(ToString::to_string)
+            .collect();
         second.s.commit(preview).unwrap();
         let q = second.s.query();
         let page = q
@@ -886,12 +894,16 @@ fn a_page_macro_carries_its_sections_function_into_another_project() {
             .filter_map(|r| q.reps().get(r))
             .find_map(|r| r.functions.iter().find_map(|f| q.functions().get(*f)?.device))
             .expect("his breaker on the page");
-        let printed = q.get::<ew_derive::StructureOf>(device).render(&Default::default());
+        let printed = q
+            .get::<ew_derive::StructureOf>(device)
+            .render(&Default::default());
         drop(q);
         if has_field {
             assert_eq!(
                 stored.location,
-                Some(ew_schema::Slot::Node(ew_ids::Id::from_uuid(second.nodes["+FIELD"])))
+                Some(ew_schema::Slot::Node(ew_ids::Id::from_uuid(
+                    second.nodes["+FIELD"]
+                )))
             );
             assert_eq!(printed, "=PUMP1+FIELD");
         } else {
@@ -931,7 +943,9 @@ fn a_page_macro_carries_its_sections_function_into_another_project() {
                 .expect("the inserted page");
             assert_eq!(
                 q.pages().get(page).unwrap().structure.function,
-                Some(ew_schema::Slot::Node(ew_ids::Id::from_uuid(second.nodes["=PUMP1"]))),
+                Some(ew_schema::Slot::Node(ew_ids::Id::from_uuid(
+                    second.nodes["=PUMP1"]
+                ))),
                 "the function its section gave travels with the page"
             );
         }
@@ -950,7 +964,13 @@ fn a_window_macro_of_a_device_in_its_pages_section_node_carries_no_node() {
         json!({"kind": "device", "targets": [p.breakers[0].to_string()], "path": "structure.function",
             "value": p.nodes["=PUMP1"].to_string()}),
     );
-    let reps: Vec<Uuid> = p.s.page_tables("4101").expect("page 4101").reps.iter().map(|r| r.id).collect();
+    let reps: Vec<Uuid> =
+        p.s.page_tables("4101")
+            .expect("page 4101")
+            .reps
+            .iter()
+            .map(|r| r.id)
+            .collect();
     let spec = MacroSpec {
         key: "breaker".into(),
         name: MlText::neutral("Breaker"),
@@ -970,9 +990,16 @@ fn a_window_macro_of_a_device_in_its_pages_section_node_carries_no_node() {
         .iter()
         .find(|r| r["$k"] == "device")
         .expect("the breaker");
-    assert!(device.get("structure").is_none_or(|s| s.get("function").is_none()), "{device}");
     assert!(
-        fragment.get("nodes").is_none_or(|n| n.as_array().is_some_and(Vec::is_empty)),
+        device
+            .get("structure")
+            .is_none_or(|s| s.get("function").is_none()),
+        "{device}"
+    );
+    assert!(
+        fragment
+            .get("nodes")
+            .is_none_or(|n| n.as_array().is_some_and(Vec::is_empty)),
         "no node travels: {fragment}"
     );
 }

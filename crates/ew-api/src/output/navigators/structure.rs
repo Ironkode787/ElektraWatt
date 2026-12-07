@@ -434,14 +434,18 @@ impl Cx<'_> {
         // their own in a section that gives a node) stand in the bucket itself.
         for sec in &unassigned_sections {
             let row = self.push_section(b, bucket, sec, aspect_word);
-            for page in unassigned_pages.iter().filter(|p| p.folio.section == Some(sec.id)) {
+            for page in unassigned_pages
+                .iter()
+                .filter(|p| p.folio.section == Some(sec.id))
+            {
                 self.push_page(b, row, page, aspect_word, Vec::new());
             }
         }
-        for page in unassigned_pages
-            .iter()
-            .filter(|p| !p.folio.section.is_some_and(|s| unassigned_sections.iter().any(|u| u.id == s)))
-        {
+        for page in unassigned_pages.iter().filter(|p| {
+            !p.folio
+                .section
+                .is_some_and(|s| unassigned_sections.iter().any(|u| u.id == s))
+        }) {
             self.push_page(b, bucket, page, aspect_word, Vec::new());
         }
     }
@@ -501,7 +505,9 @@ pub(super) fn structure_table(q: &Q, b: &mut Builder, show_all_aspects: bool) {
     let mut children_by_parent: ChildrenByParent = BTreeMap::new();
     let mut parent_at_depth: Vec<Id<StructureNode>> = Vec::new();
     for (id, depth) in structure_order(q) {
-        let Some(node) = q.structure_nodes().get(id) else { continue };
+        let Some(node) = q.structure_nodes().get(id) else {
+            continue;
+        };
         let aspect = match &node.aspect {
             Open::Known(a) => Some(*a),
             Open::Unknown(_) => None,

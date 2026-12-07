@@ -175,7 +175,11 @@ pub struct StructureProject {
 
 /// The primary record of a command's outcome.
 pub fn made(r: &ew_api::Receipt) -> ew_ids::Uuid {
-    r.outcome.primary.as_ref().map(|(_, id)| id.as_uuid()).expect("the command's record")
+    r.outcome
+        .primary
+        .as_ref()
+        .map(|(_, id)| id.as_uuid())
+        .expect("the command's record")
 }
 
 /// [`StructureProject`] over the libraries `libraries`.
@@ -186,8 +190,12 @@ pub fn structure_project(seed: u64, libraries: Option<LibraryTiers>) -> Structur
         libraries,
         ..SessionOptions::default()
     };
-    let mut s = Session::new_project(ew_api::ProjectTemplate::Builtin, ew_api::NewProjectKind::Schematic, options)
-        .expect("a new project");
+    let mut s = Session::new_project(
+        ew_api::ProjectTemplate::Builtin,
+        ew_api::NewProjectKind::Schematic,
+        options,
+    )
+    .expect("a new project");
     let mut nodes = std::collections::BTreeMap::new();
     for (designation, aspect, code) in [
         ("=PUMP1", "function", "PUMP1"),
@@ -196,7 +204,11 @@ pub fn structure_project(seed: u64, libraries: Option<LibraryTiers>) -> Structur
         ("+CAB2", "location", "CAB2"),
         ("+FIELD", "location", "FIELD"),
     ] {
-        let r = run_cmd(&mut s, "structure.create_node", json!({"aspect": aspect, "code": code}));
+        let r = run_cmd(
+            &mut s,
+            "structure.create_node",
+            json!({"aspect": aspect, "code": code}),
+        );
         nodes.insert(designation, made(&r));
     }
     let section = |s: &mut Session, number: u32, structure: Value| {
@@ -256,7 +268,8 @@ pub fn structure_project(seed: u64, libraries: Option<LibraryTiers>) -> Structur
             "page.create",
             json!({"section": sections[0].to_string(), "number": number, "title": format!("Page {number}")}),
         ));
-        let before: std::collections::BTreeSet<Uuid> = s.query().devices().iter().map(|(d, _)| d.as_uuid()).collect();
+        let before: std::collections::BTreeSet<Uuid> =
+            s.query().devices().iter().map(|(d, _)| d.as_uuid()).collect();
         run_cmd(
             &mut s,
             "device.place",
@@ -264,7 +277,8 @@ pub fn structure_project(seed: u64, libraries: Option<LibraryTiers>) -> Structur
                 "target": {"from_part": {"part": own_id.to_string(), "template": 0, "letter": "F"}},
                 "copies": closure["copies"]}),
         );
-        let after: std::collections::BTreeSet<Uuid> = s.query().devices().iter().map(|(d, _)| d.as_uuid()).collect();
+        let after: std::collections::BTreeSet<Uuid> =
+            s.query().devices().iter().map(|(d, _)| d.as_uuid()).collect();
         breakers[i] = *after.difference(&before).next().expect("a new device");
     }
     StructureProject {

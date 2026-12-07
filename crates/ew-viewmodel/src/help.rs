@@ -132,7 +132,7 @@ pub static ANCHORS: &[Anchor] = &[
     on(PANELS, "nav-media", "medium-table"),
     on(PANELS, "nav-potentials", "potentials"),
     on(PANELS, "nav-ips", "interruption-points"),
-    on(PANELS, "nav-structure", "structure-identifiers"),
+    on(PANELS, "nav-structure", "project-structure"),
     on(PANELS, "nav-parts", "parts"),
     on(PANELS, "nav-blocks", "report-blocks"),
     on(PANELS, "nav-unplaced", "unplaced-devices"),

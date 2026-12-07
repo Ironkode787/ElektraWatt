@@ -852,7 +852,10 @@ impl ShellModel {
             .map(|n| n.id)
             .filter(|n| parent_of(*n) == parent)
             .collect();
-        (siblings.iter().position(|n| *n == id).unwrap_or(0), siblings.len())
+        (
+            siblings.iter().position(|n| *n == id).unwrap_or(0),
+            siblings.len(),
+        )
     }
 
     /// Context menu entries for a row in the Project Structure navigator (`aspect:*`, `StructureNode`,
@@ -905,7 +908,10 @@ impl ShellModel {
                     let parent = parent.map(|p| p.to_string()).unwrap_or_default();
                     for (label, to) in [
                         (key!("action-structure-move-up"), index.checked_sub(1)),
-                        (key!("action-structure-move-down"), Some(index + 1).filter(|i| *i < count)),
+                        (
+                            key!("action-structure-move-down"),
+                            Some(index + 1).filter(|i| *i < count),
+                        ),
                     ] {
                         if let Some(to) = to {
                             out.extend(self.aimed(

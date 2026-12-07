@@ -19,7 +19,8 @@ fn uid(n: u128) -> String {
 #[test]
 fn the_overview_lists_the_nodes_in_the_one_order_of_the_structure() {
     let node = |n: u128, aspect: &str, code: &str, order: u32, parent: Option<u128>| {
-        let mut r = json!({"$k": "structure_node", "id": uid(n), "aspect": aspect, "code": code, "order": order});
+        let mut r =
+            json!({"$k": "structure_node", "id": uid(n), "aspect": aspect, "code": code, "order": order});
         if let Some(p) = parent {
             r["parent"] = json!(uid(p));
         }
@@ -37,9 +38,10 @@ fn the_overview_lists_the_nodes_in_the_one_order_of_the_structure() {
         serde_json::from_value(json!({"id": uid(1), "derivation_profile": "2027.1"})).expect("a project");
     let m = Model::from_records(project, records, Vec::new()).expect("a valid model");
     let q = Q::new(&m);
-    let block: ReportBlock =
-        serde_json::from_value(json!({"id": uid(0x50), "source": {"kind": "structure_overview"}, "form": uid(0x51)}))
-            .expect("a report block");
+    let block: ReportBlock = serde_json::from_value(
+        json!({"id": uid(0x50), "source": {"kind": "structure_overview"}, "form": uid(0x51)}),
+    )
+    .expect("a report block");
     let set = Registry::builtin()
         .by_name("structure_overview")
         .expect("a registered kind")
