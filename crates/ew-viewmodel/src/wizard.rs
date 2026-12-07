@@ -1822,40 +1822,6 @@ fn build_preview(dir: &Path, app_version: &str, draft: &Draft) -> Result<Session
         }
     }
     run_commands(&mut session, "wizard-preview", &cmds)?;
-    if (draft.colour_value().is_some() || draft.size_value().is_some())
-        && let Some((cover_id, false)) = ew_api::output::cover_page_info(&session.query())
-    {
-        let form = session
-            .new_list_form()
-            .map(|id| Value::String(id.to_string()))
-            .or_else(|| shipped_form_id(NOGRID_FRAME));
-        if let Some(form) = form {
-            let rect =
-                ew_api::output::cover_table_rect(&session.query(), ew_api::output::Id::from_uuid(cover_id));
-            let title = Value::Object(
-                ew_api::report_kind_names("profile_tables")
-                    .into_iter()
-                    .map(|(tag, text)| (tag.to_owned(), Value::String(text)))
-                    .collect(),
-            );
-            run_commands(
-                &mut session,
-                "wizard-preview",
-                &[(
-                    "report_block.create",
-                    json!({
-                        "source": { "kind": "profile_tables" },
-                        "form": form,
-                        "embedded": {
-                            "page": cover_id.to_string(),
-                            "rect": rect,
-                        },
-                        "title": title,
-                    }),
-                )],
-            )?;
-        }
-    }
     Ok(session)
 }
 
@@ -2848,28 +2814,5 @@ mod tests {
                 "Dutch colour example for `custom` leaked English `{word}`:\n{custom_nl}"
             );
         }
-    }
-
-    #[test]
-    fn preview_embeds_live_wire_tables_on_cover_when_profile_selected() {
-        let d = Draft::default();
-        let session =
-            build_preview(Path::new(ew_testdir::SAMPLE), "0.0.0-test", &d).expect("preview builds cleanly");
-        let cover_info = ew_api::output::cover_page_info(&session.query());
-        assert!(
-            matches!(cover_info, Some((_, true))),
-            "default preview must embed profile_tables on cover: {cover_info:?}"
-        );
-
-        let mut none = Draft::default();
-        none.set("colour", "default").unwrap();
-        none.set("size", "default").unwrap();
-        let session_none = build_preview(Path::new(ew_testdir::SAMPLE), "0.0.0-test", &none)
-            .expect("none preview builds cleanly");
-        let cover_none = ew_api::output::cover_page_info(&session_none.query());
-        assert!(
-            matches!(cover_none, Some((_, false))),
-            "default/none profiles must omit cover table: {cover_none:?}"
-        );
     }
 }
