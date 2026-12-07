@@ -121,10 +121,13 @@ impl Session {
     pub fn list_look(&self, page: Uuid, lang: &str) -> Option<ListLook> {
         let order = self.query().get::<PageOrder>(());
         // A report block's place is a page of its list too.
-        let block = order.shown_entries().into_iter().find_map(|(e, _)| match e.page {
-            PageRef::Generated { block, .. } if page_uuid(e.page) == page => Some(block),
-            _ => None,
-        })?;
+        let block = order
+            .shown_entries()
+            .into_iter()
+            .find_map(|(e, _)| match e.page {
+                PageRef::Generated { block, .. } if page_uuid(e.page) == page => Some(block),
+                _ => None,
+            })?;
         self.block_look(block.as_uuid(), lang)
     }
 

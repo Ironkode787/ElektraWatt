@@ -27,10 +27,10 @@ use serde_json::{Value, json};
 
 use super::{Outcome, ShellModel};
 use crate::actions::{self, ActionItem};
-use crate::{count_key, key};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
+use crate::{count_key, key};
 
 /// How far beyond a symbol's body a cross-reference of its own prints (nm): a contact's reference to its coil and an
 /// interruption point's to its partner stand beside it.

@@ -330,7 +330,11 @@ fn a_place_prints_its_title_block_and_takes_the_list_commands() {
                 facts
                     .cells
                     .iter()
-                    .find(|c| c.value.as_deref().is_some_and(|v| v.contains(&format!("{{{path}"))))
+                    .find(|c| {
+                        c.value
+                            .as_deref()
+                            .is_some_and(|v| v.contains(&format!("{{{path}")))
+                    })
                     .map(|c| c.printed.clone())
                     .unwrap_or_else(|| panic!("a cell of {path}"))
             })
@@ -351,11 +355,7 @@ fn a_place_prints_its_title_block_and_takes_the_list_commands() {
         done(&mut s, "ui.dismiss", json!({}));
     }
     let file = tmp.path("safety.csv");
-    done(
-        &mut s,
-        "lists.export",
-        json!({ "path": file.to_string_lossy() }),
-    );
+    done(&mut s, "lists.export", json!({ "path": file.to_string_lossy() }));
     let text = std::fs::read_to_string(&file).expect("the list's file");
     let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
     assert_eq!(lines.len(), 1, "the headings alone: {lines:?}");
@@ -383,7 +383,8 @@ fn a_page_the_program_makes_is_refused_by_what_it_is() {
     let tmp = Tmp::new("report-place-refusals");
     let mut s = sample_with_a_place(&tmp);
     let divider = "A divider page stands at the first folio of its section; Edit section… on the section's row moves it.";
-    let report = "A report page takes its number from its report block: change First folio in the block's properties.";
+    let report =
+        "A report page takes its number from its report block: change First folio in the block's properties.";
     let reorder = |folio: &str| json!({"pages": [folio], "end": true});
     assert_eq!(common::failed(&mut s, "pages.reorder", reorder("100")), divider);
     assert_eq!(common::failed(&mut s, "pages.reorder", reorder("960")), report);
