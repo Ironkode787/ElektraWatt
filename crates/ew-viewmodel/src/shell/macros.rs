@@ -861,7 +861,11 @@ impl ShellModel {
                 false,
             ));
         }
-        let origin = crate::properties::CardOrigin::Bulk { rows, lead: None };
+        let origin = crate::properties::CardOrigin::Bulk {
+            rows,
+            lead: None,
+            title: None,
+        };
         self.preview_host_card_as(
             &plan.command.name,
             plan.command.params,

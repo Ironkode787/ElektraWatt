@@ -105,6 +105,7 @@ impl ShellModel {
         let origin = CardOrigin::Bulk {
             rows,
             lead: Some(lead).filter(|l| !l.is_empty()),
+            title: None,
         };
         Some(self.preview_host_card_as(name, params.clone(), reason, origin))
     }

@@ -87,6 +87,9 @@ pub enum CardOrigin {
         rows: Vec<crate::preview::PreviewNotice>,
         /// What the command does, which the summary leads with, then what its count of items is made of.
         lead: Option<String>,
+        /// What the card's title names in place of the command's title ("Move layout space" for the
+        /// `layout.space.edit` that moves a layout space); `None`: the command's.
+        title: Option<Key<'static>>,
     },
     /// A gesture of a navigator's table: the card in the navigator's pane, with the gesture's cells, so that
     /// `table.resolve` and `table.drop` rebuild the command and a stale card retargets its rows.
@@ -576,12 +579,9 @@ impl Card {
             CardOrigin::Wires(_) => strings::text(key!("wires-renumber-title")),
             // A Save of his parts is headed by what it saves ("3 parts"), not by the command under it.
             CardOrigin::Part(p) if !p.saves.is_empty() => &p.title,
-            CardOrigin::Bulk { .. }
-                if self.preview.name == "layout.space.edit"
-                    && self.preview.command.get("location").is_some() =>
-            {
-                strings::text(key!("preview-move-layout-title"))
-            }
+            CardOrigin::Bulk {
+                title: Some(title), ..
+            } => strings::text(*title),
             _ => strings::command_title(&self.preview.name),
         }
     }
