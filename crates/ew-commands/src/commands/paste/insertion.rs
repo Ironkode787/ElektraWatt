@@ -167,8 +167,12 @@ impl Insertion<'_> {
                     Resolved::Nothing(None)
                 }
             }
+            // A node the project lacks leaves the slot empty: a page then follows its section, anything else its page.
             Kind::StructureNode => match plan.nodes.get(&old) {
                 Some((Some(node), _)) => Resolved::To(*node),
+                Some((None, path)) if decl.from == Kind::Page => {
+                    Resolved::Nothing(Some(text!("notice-paste-structure-gone-page", path.to_string())))
+                }
                 Some((None, path)) => {
                     Resolved::Nothing(Some(text!("notice-paste-structure-gone", path.to_string())))
                 }

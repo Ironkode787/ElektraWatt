@@ -62,6 +62,7 @@ notice-paste-image = een afbeelding is weggelaten: een fragment draagt haar best
 notice-paste-surface-view = een paneelaanzicht is weggelaten: een paneelpagina heeft één aanzicht, in te stellen met Paneelaanzicht instellen
 notice-paste-underlay = een onderlegger is weggelaten: die wordt door een import geplaatst
 notice-paste-structure-gone = structuur { $p0 } staat niet in dit project: neemt die van de pagina over
+notice-paste-structure-gone-page = structuur { $p0 } staat niet in dit project: de pagina volgt haar sectie
 notice-paste-reference-cleared = een verwijzing van { $p0 } naar { $p1 } is gewist, omdat het doel ervan niet is gekopieerd
 notice-paste-marker = een draadaanduiding waarvan de draden niet zijn gekopieerd, is weggelaten
 notice-paste-moved-wire-removed = de draad op { $p0 } die op de verplaatste apparaten eindigde, wordt verwijderd

@@ -62,6 +62,7 @@ notice-paste-image = an image was left out: a fragment does not carry its asset
 notice-paste-surface-view = a surface view was left out: a panel page has one view, set with Set panel view
 notice-paste-underlay = an underlay was left out: it is placed by an import
 notice-paste-structure-gone = structure { $p0 } is not in this project: inherits the page
+notice-paste-structure-gone-page = structure { $p0 } is not in this project: the page follows its section
 notice-paste-reference-cleared = a reference from { $p0 } to { $p1 } was cleared, because its target was not copied
 notice-paste-marker = a wire annotation whose wires were not copied was left out
 notice-paste-moved-wire-removed = the wire on { $p0 } that ended at the moved devices is removed
