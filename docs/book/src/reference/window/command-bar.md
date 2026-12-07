@@ -18,7 +18,9 @@ Opens the Project structure navigator; its split menu offers **New Function (=)â
 
 ### Structure nodeâ€¦
 
-Makes a structure node: a function (`=`), a location (`+`, a cabinet such as `+CAB1`) or a product (`-`). A section
+Makes a structure node: a function (`=`), a location (`+`, a cabinet such as `+CAB1`), or a node of another aspect
+(functional assignment `==`, installation site `++`, document kind `&`, user-defined `#`, type `%`). A product (`-`)
+is no node: it is a device's own tag. A section
 gives its pages a function and a location, which they take unless they have their own; devices and pages are given
 their own in Properties or by dragging them onto a node in Project structure. See
 [Project structure](panels.md#project-structure).
