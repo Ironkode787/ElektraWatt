@@ -395,7 +395,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_props_row(p),
         ))),
     )),
-    // Doc 16a §6.8: the filter field of a grid whose open categories hold more than twelve rows.
+    // Doc 16a §6.8: the filter field of the header, which searches every topic, a closed one too.
     keeps_banner(with_params(
         "text:text",
         hidden(in_properties(act(

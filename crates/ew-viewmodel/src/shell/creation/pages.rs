@@ -348,7 +348,7 @@ impl ShellModel {
         self.form_done(SECTION_NEW.action, out)
     }
 
-    /// The project's sections by number with their titles, for the links of the project's Properties.
+    /// The project's sections by number with their titles.
     pub fn project_sections(&self) -> &[(u16, String)] {
         self.project.as_ref().map_or(&[], |p| p.sections.as_slice())
     }

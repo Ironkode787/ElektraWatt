@@ -86,17 +86,12 @@ mltext-keep = Keep it
 category-from_end = From end
 category-place = Place
 category-identity = Identity
-category-standards = Standards & profiles
-category-parties_revision = Parties & revision
 category-part = Part
 category-electrical = Electrical
 category-connection_points = Connection points
 category-texts = Texts
 category-structure = Structure
 category-placement = Placement
-category-drawing_formatting = Drawing & formatting
-category-workshop = Workshop & manufacturing
-category-stock_parts = Stock parts
 category-hole = Hole
 category-terminal = Terminal
 category-cable = Cable
@@ -146,7 +141,6 @@ field-help-representation-derived-bus-symbol = With what a bus page draws the de
 field-function-derived-sockets = Sockets
 field-help-function-derived-sockets = The sockets this network port has on the bus symbol, as its part's network ports give them.
 # The library tiers, access and index words, and the Blocks kinds without words of their own.
-category-main = Main
 
 # Cycle 44, FIX44d (W44.4 F-d): the heading of a panel page's Surface, Label mode and Datum rows.
 category-surface_view = Surface view

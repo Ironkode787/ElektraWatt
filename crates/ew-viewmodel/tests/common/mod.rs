@@ -691,3 +691,38 @@ pub fn give_part(s: &mut ShellModel, number: &str) {
     done(s, "part.choose", json!({}));
     done(s, "part.pick", json!({ "part": number }));
 }
+
+/// The keys of the rows on show of topic `topic` (its key, `<face>/<topic>`: `project/people`), or of the Key rows with
+/// `None`, as the Properties pane lays out its sheet; empty for a closed topic.
+#[allow(dead_code)]
+pub fn topic_keys(s: &ShellModel, topic: Option<&str>) -> Vec<String> {
+    s.properties_layout()
+        .into_iter()
+        .filter_map(|b| match b {
+            ew_viewmodel::properties::Block::Rows { rows, topic: t, .. } if t.as_deref() == topic => {
+                Some(rows)
+            }
+            _ => None,
+        })
+        .flatten()
+        .map(|v| v.row.key.clone())
+        .collect()
+}
+
+/// The rows of the sheet on show laid out with every topic at its face's default and Advanced `advanced`, under the
+/// filter `filter`: (label, value) pairs.
+#[allow(dead_code)]
+pub fn rows_shown(s: &ShellModel, advanced: bool, filter: &str) -> Vec<(String, String)> {
+    use ew_viewmodel::properties::{face_of, lay_out, row_label, rows_on_show, value_text};
+    let sheet = s.properties().sheet().expect("a Properties sheet");
+    rows_on_show(&lay_out(
+        sheet,
+        face_of(sheet),
+        &s.properties_toggled(),
+        advanced,
+        filter,
+    ))
+    .into_iter()
+    .map(|v| (row_label(v.section, v.row), value_text(v.row)))
+    .collect()
+}

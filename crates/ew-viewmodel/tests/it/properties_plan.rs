@@ -1,0 +1,433 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The Properties faces (doc 16 §6.1): every row of a sheet has one place in its face, no plan line names a field the
+//! program does not have, a row no line names stands under More, a part of one's own shows its technical values, the
+//! project's face, a closed topic's summary, what a person toggled is remembered, the filter, no page on show, and
+//! several things picked.
+
+use std::collections::BTreeSet;
+
+use crate::common;
+
+use common::{Tmp, done, topic_keys};
+use ew_viewmodel::properties::plan::{At, FACES};
+use ew_viewmodel::properties::{Block, PropertySheet, face_of, lay_out, rows_on_show, value_text};
+use ew_viewmodel::shell::{Mode, ShellModel};
+use serde_json::json;
+
+/// `sheet` laid out by its face with every topic open and Advanced on.
+fn every_topic_open(sheet: &PropertySheet) -> Vec<Block<'_>> {
+    let face = face_of(sheet);
+    let closed: BTreeSet<String> = lay_out(sheet, face, &BTreeSet::new(), false, "")
+        .into_iter()
+        .filter_map(|b| match b {
+            Block::Topic(t) if !t.open => Some(t.key),
+            _ => None,
+        })
+        .collect();
+    lay_out(sheet, face, &closed, true, "")
+}
+
+/// A row key as plan lines name it: a bus port's section by its kind and list indices as `[]`.
+fn generic(key: &str) -> String {
+    let (section, rest) = key.split_once('/').unwrap_or((key, ""));
+    let kind = section.split('@').next().unwrap_or(section);
+    let mut out = format!("{kind}/");
+    let mut tail = rest;
+    // A list index is `[` digits `]`; a bracketed name (`[ew.company]`) is kept as it is.
+    while let Some(open) = tail.find('[') {
+        out.push_str(&tail[..=open]);
+        let after = &tail[open + 1..];
+        match after.find(']') {
+            Some(close) if close > 0 && after[..close].bytes().all(|b| b.is_ascii_digit()) => {
+                out.push(']');
+                tail = &after[close + 1..];
+            }
+            _ => tail = after,
+        }
+    }
+    out.push_str(tail);
+    out
+}
+
+/// Whether `key` is `base` or a member under it.
+fn under(key: &str, base: &str) -> bool {
+    key == base
+        || key
+            .strip_prefix(base)
+            .is_some_and(|tail| tail.starts_with(['.', '[']))
+}
+
+/// The topic `id`'s line of the sheet on show, open or closed.
+fn topic_line(s: &ShellModel, id: &str) -> Option<ew_viewmodel::properties::TopicLine> {
+    let sheet = s.properties().sheet()?;
+    lay_out(sheet, face_of(sheet), &s.properties_toggled(), false, "")
+        .into_iter()
+        .find_map(|b| match b {
+            Block::Topic(t) if t.id == id => Some(t),
+            _ => None,
+        })
+}
+
+/// Every row of every kind of sheet stands in its face exactly once (every topic open, Advanced on): a symbol with a
+/// starter part, a device with a part of one's own, a terminal, a cable, a bus symbol of two ports, an interruption
+/// point, a wire, a tube, a page, a panel page, a generated page, a section, the project, a rail, a duct, a placement,
+/// two devices, and a device with a wire. And no line of a face names a field the program does not have: a stored
+/// path is one of its kind's field catalogue, or a row the sheets above show.
+#[test]
+fn every_row_has_one_place_and_every_line_names_a_real_field() {
+    let tmp = Tmp::new("plan-places");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    // A part of one's own, on -101F1.
+    common::own_of(&mut s, "EW-GEN-MCB-4", "MY-MCB-1");
+    done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
+    common::give_part(&mut s, "MY-MCB-1");
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut check = |s: &ShellModel, what: &str| {
+        let sheet = s.properties().sheet().unwrap_or_else(|| panic!("{what}: a sheet"));
+        let blocks = every_topic_open(sheet);
+        let mut laid: Vec<&str> = rows_on_show(&blocks).iter().map(|v| v.row.key.as_str()).collect();
+        let mut all: Vec<&str> = sheet
+            .sections
+            .iter()
+            .flat_map(|x| &x.rows)
+            .map(|r| r.key.as_str())
+            .collect();
+        laid.sort_unstable();
+        all.sort_unstable();
+        assert_eq!(laid, all, "{what}: each row laid out once");
+        seen.extend(all.iter().map(|k| generic(k)));
+    };
+    let select = |s: &mut ShellModel, refs: &[&str]| done(s, "select.set", json!({ "refs": refs }));
+    let rep = |s: &ShellModel, key: &str| {
+        s.canvas()
+            .unwrap()
+            .page()
+            .tables
+            .reps
+            .iter()
+            .find(|r| r.symbol_key.contains(key))
+            .map(|r| r.id.to_string())
+            .unwrap_or_else(|| panic!("a symbol {key}"))
+    };
+    for (folio, symbol) in [
+        ("101", "switch-3p"),
+        ("101", "ip-target"),
+        ("105", "bus"),
+        ("104", "blackbox"),
+    ] {
+        done(&mut s, "page.goto", json!({ "folio": folio }));
+        let id = rep(&s, symbol);
+        done(&mut s, "select.set", json!({ "ids": [id] }));
+        check(&s, symbol);
+    }
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    for refs in [
+        &["tag:-101F1"][..],
+        &["tag:-X1021:1"],
+        &["tag:-X1021"],
+        &["tag:-103W1"],
+        &["wire:-X1011:L1/a -> -101Q1:1"],
+        &["tag:-101F1", "tag:-102F1"],
+        &["tag:-101F1", "wire:-X1011:L1/a -> -101Q1:1"],
+    ] {
+        select(&mut s, refs);
+        check(&s, &refs.join(", "));
+    }
+    for id in [
+        "257e10d9-1804-56bd-8fef-c7e27c426295",
+        "019b76da-a993-7000-8000-000000000193",
+        "019b76da-a995-7000-8000-000000000195",
+        "019b76da-a998-7000-8000-000000000198",
+        "019b76da-a990-7000-8000-000000000190",
+    ] {
+        done(&mut s, "select.set", json!({ "ids": [id] }));
+        check(&s, id);
+    }
+    done(&mut s, "page.goto", json!({"folio": "201"}));
+    select(&mut s, &["wire:-201K1-Q1:4 -> -201X4:1"]);
+    check(&s, "a tube");
+    for folio in ["101", "902", "907"] {
+        done(&mut s, "page.goto", json!({ "folio": folio }));
+        done(&mut s, "select.set", json!({"ids": []}));
+        check(&s, folio);
+    }
+    done(&mut s, "props.project", json!({}));
+    check(&s, "the project");
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "frame.edit", json!({}));
+    check(&s, "the frame");
+    done(&mut s, "frame.choose", json!({"rulers": true}));
+    check(&s, "the frame's rulers");
+    let first = s.frame_facts().expect("the frame").cells[0].index;
+    done(&mut s, "frame.choose", json!({ "cells": [first] }));
+    check(&s, "a cell of the frame");
+    for face in FACES {
+        for line in face.lines {
+            let (At::Row(key) | At::Only(key)) = line.at else {
+                continue;
+            };
+            // A line over a whole section (`potential_def`) names its kind.
+            let Some((kind, path)) = key.split_once('/') else {
+                continue;
+            };
+            if path.starts_with("derived.") {
+                continue;
+            }
+            let catalogue = ew_api::output::field_catalogue(kind).is_some_and(|c| {
+                c.iter()
+                    .any(|spec| under(&spec.path, path) || under(path, &spec.path))
+            });
+            let shown = seen.iter().any(|k| under(k, key));
+            assert!(catalogue || shown, "{}: {key} names no field", face.id);
+        }
+    }
+    s.shutdown();
+}
+
+/// A row no line of its face names (a member a later format adds) stands under More, and the filter finds it.
+#[test]
+fn a_row_no_line_names_stands_under_more() {
+    let tmp = Tmp::new("plan-unplaced");
+    let mut s = tmp.sample_shell("101");
+    done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
+    let mut sheet = s.properties().sheet().expect("a sheet").clone();
+    let mut row = sheet.sections[0].rows[0].clone();
+    row.key = "device/brand_new".to_owned();
+    row.path = "brand_new".to_owned();
+    row.label = Some("Brand new".to_owned());
+    sheet.sections[0].rows.push(row);
+    let face = face_of(&sheet);
+    let more: BTreeSet<String> = ["device/more".to_owned()].into();
+    let in_more = lay_out(&sheet, face, &more, false, "")
+        .into_iter()
+        .any(|b| matches!(b, Block::Rows { rows, topic: Some(t), .. }
+            if t == "device/more" && rows.iter().any(|v| v.row.key == "device/brand_new")));
+    assert!(in_more, "the new row under More");
+    let found = lay_out(&sheet, face, &BTreeSet::new(), false, "brand");
+    assert!(
+        matches!(found.as_slice(), [Block::Caption(c), Block::Rows { rows, .. }]
+            if c == "More" && rows.iter().any(|v| v.row.key == "device/brand_new")),
+        "the filter finds it in the closed More, under its caption: {found:?}"
+    );
+    s.shutdown();
+}
+
+/// A part of one's own with a technical value of a key no starter part has: the device's row of it stands under
+/// Technical data, and the closed topic's line shows its value.
+#[test]
+fn a_part_of_ones_own_shows_its_new_technical_value() {
+    let tmp = Tmp::new("plan-own-tech");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    common::own_open(&mut s, "EW-GEN-MCB-4", "MY-MCB-2");
+    done(
+        &mut s,
+        "parts.field",
+        json!({ "field": "tech:trip_class", "value": "Class 7" }),
+    );
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
+    common::give_part(&mut s, "MY-MCB-2");
+    let sheet = s.properties().sheet().expect("a sheet");
+    let (_, row) = ew_viewmodel::properties::find_row(sheet, "device/derived.tech.trip_class")
+        .expect("the new key's row");
+    assert_eq!(value_text(row), "Class 7");
+    assert_eq!(
+        ew_viewmodel::properties::place_of(sheet, &row.key),
+        Some(ew_viewmodel::properties::Place::Topic("device/technical".to_owned()))
+    );
+    let technical = topic_line(&s, "technical").expect("Technical data");
+    assert!(!technical.open, "closed at first");
+    assert!(technical.summary.contains("Class 7"), "{}", technical.summary);
+    s.shutdown();
+}
+
+/// The project: with untouched settings the notice, the people, Created, Show wire numbers and Frame of the lists are
+/// on show; the workshop stock is one row whose link opens it in Parts, and none of its parts is a row.
+#[test]
+fn the_project_shows_its_people_and_its_stock_as_one_link_row() {
+    let tmp = Tmp::new("plan-project");
+    let mut s = tmp.sample_shell("101");
+    done(&mut s, "props.project", json!({}));
+    let shown: Vec<String> = s
+        .properties_rows()
+        .iter()
+        .map(|v| v.row.key.clone())
+        .collect();
+    for key in [
+        // A row key with a bracketed name, not a list index.
+        "project/[ew.company].notice",
+        "project/people.author",
+        "project/master.created",
+        "project/settings.drawing.wire_numbers",
+        "project/lists.form",
+    ] {
+        assert!(shown.iter().any(|k| k == key), "{key} on show: {shown:?}");
+    }
+    let sheet = s.properties().sheet().expect("a sheet");
+    let rows: Vec<&ew_viewmodel::properties::PropRow> = sheet.sections.iter().flat_map(|x| &x.rows).collect();
+    assert!(
+        !rows.iter().any(|r| r.path.starts_with("settings.workshop.stock[")),
+        "no stock part is a row"
+    );
+    let stock = rows
+        .iter()
+        .find(|r| r.path == "settings.workshop.stock")
+        .expect("the stock's row");
+    let link = stock.link.as_ref().expect("its link");
+    assert_eq!(link.actions[0].0, "parts.stock");
+    assert!(value_text(stock).ends_with(" parts"), "{}", value_text(stock));
+    // The Workshop line's summary starts with the stock.
+    let workshop = topic_line(&s, "workshop").expect("Workshop");
+    assert!(workshop.summary.starts_with(&value_text(stock)), "{}", workshop.summary);
+    s.shutdown();
+}
+
+/// A closed Structure topic of a page shows its location; after the location is set it shows the new one.
+#[test]
+fn a_closed_topic_shows_its_values() {
+    let tmp = Tmp::new("plan-summary");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    let structure = topic_line(&s, "structure").expect("Structure");
+    assert!(!structure.open);
+    assert!(structure.summary.contains("+CAB"), "{}", structure.summary);
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "page/structure.location", "value": "+FLD"}),
+    );
+    let structure = topic_line(&s, "structure").expect("Structure");
+    assert!(structure.summary.contains("+FLD"), "{}", structure.summary);
+    s.shutdown();
+}
+
+/// What a person toggled is remembered in the window's settings: a topic closed that is open by default and one
+/// opened that is closed by default stay so in a new window; a settings file of 0.4.0 with its closed groups opens
+/// every topic at its default.
+#[test]
+fn toggled_topics_survive_a_new_window_and_old_groups_change_nothing() {
+    let tmp = Tmp::new("plan-memory");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut s, "props.project", json!({}));
+    assert!(topic_line(&s, "people").unwrap().open && !topic_line(&s, "standards").unwrap().open);
+    done(&mut s, "props.category", json!({"category": "people"}));
+    done(
+        &mut s,
+        "props.category",
+        json!({"category": "standards", "expanded": true}),
+    );
+    s.shutdown();
+    drop(s);
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut s, "props.project", json!({}));
+    assert!(!topic_line(&s, "people").unwrap().open, "People and dates stays closed");
+    assert!(topic_line(&s, "standards").unwrap().open, "Standards stays open");
+    s.shutdown();
+    drop(s);
+    let file = tmp.0.join("config").join(ew_viewmodel::settings::FILE_NAME);
+    std::fs::write(
+        &file,
+        "version = 1\n[properties]\ncollapsed = [\"project/people\", \"project/main\"]\n",
+    )
+    .unwrap();
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut s, "props.project", json!({}));
+    assert!(s.properties_toggled().is_empty());
+    assert!(topic_line(&s, "people").unwrap().open && !topic_line(&s, "standards").unwrap().open);
+    s.shutdown();
+}
+
+/// The filter: with every topic closed, a More row's label typed into it shows that row under More's caption; an
+/// empty filter gives the topics back; another face clears its text.
+#[test]
+fn the_filter_finds_a_row_in_a_closed_topic_and_another_face_clears_it() {
+    let tmp = Tmp::new("plan-filter");
+    let mut s = tmp.sample_shell("101");
+    done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
+    let before = s.properties_layout().len();
+    assert!(
+        s.properties_layout()
+            .iter()
+            .all(|b| !matches!(b, Block::Topic(t) if t.open)),
+        "every topic of -101F1 closed"
+    );
+    done(&mut s, "props.filter", json!({"text": "Process tag"}));
+    let layout = s.properties_layout();
+    let caption = layout
+        .iter()
+        .position(|b| matches!(b, Block::Caption(c) if c == "More"))
+        .expect("More's caption");
+    assert!(
+        matches!(&layout[caption + 1], Block::Rows { rows, .. }
+            if rows.iter().any(|v| v.row.key == "device/process_tag")),
+        "{layout:?}"
+    );
+    drop(layout);
+    done(&mut s, "props.filter", json!({"text": ""}));
+    assert_eq!(s.properties_layout().len(), before);
+    done(&mut s, "props.filter", json!({"text": "Process tag"}));
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": ["wire:-X1011:L1/a -> -101Q1:1"]}),
+    );
+    assert_eq!(s.properties().filter(), "", "a wire after a device clears it");
+    s.shutdown();
+}
+
+/// With no page on show the pane shows the project's face, not an empty sheet.
+#[test]
+fn no_page_on_show_shows_the_project() {
+    let tmp = Tmp::new("plan-no-page");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    common::make_project(&mut s, &tmp.0.join("p.ew"), &[]);
+    done(&mut s, "props.show", json!({"on": true}));
+    // The template's one page deleted: no page is left to show.
+    let page = common::page_id(&s, "1");
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "page.delete", "params": {"pages": [page]}}),
+    );
+    assert!(s.current_page().is_none(), "no page on show");
+    let sheet = s.properties().sheet().expect("a sheet");
+    assert_eq!(face_of(sheet).id, "project", "{:?}", sheet.header);
+    s.shutdown();
+}
+
+/// Two devices picked give the device face, and one Key edit sets both in one undo step.
+#[test]
+fn two_devices_share_the_device_face_and_one_edit() {
+    let tmp = Tmp::new("plan-several");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": ["tag:-101F1", "tag:-102F1"]}),
+    );
+    assert_eq!(face_of(s.properties().sheet().unwrap()).id, "device");
+    assert!(topic_keys(&s, None).iter().any(|k| k == "device/function_text"));
+    let text = |s: &mut ShellModel, tag: &str| {
+        done(s, "select.set", json!({ "refs": [tag] }));
+        let sheet = s.properties().sheet().unwrap();
+        value_text(ew_viewmodel::properties::find_row(sheet, "device/function_text").unwrap().1)
+    };
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "device/function_text", "value": "Feed"}),
+    );
+    assert_eq!(
+        (text(&mut s, "tag:-101F1"), text(&mut s, "tag:-102F1")),
+        ("Feed".to_owned(), "Feed".to_owned())
+    );
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(
+        (text(&mut s, "tag:-101F1"), text(&mut s, "tag:-102F1")),
+        (String::new(), String::new()),
+        "one step"
+    );
+    s.shutdown();
+}

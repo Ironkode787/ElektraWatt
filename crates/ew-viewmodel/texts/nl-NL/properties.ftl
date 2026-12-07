@@ -52,6 +52,38 @@ props-gone-title = Object bestaat niet meer
 props-none = Geen gemeenschappelijke velden: de selectie bevat { $p0 }
 props-header-many = { $p0 } { $p1 }
 props-section-network-port = Netwerkpoort { $p0 }
+# The topics of the Properties faces (doc 16 §6.1): each one line, open or closed; closed, it shows its values.
+props-topic-network-port = Netwerkpoort
+props-topic-parts = Artikelen
+props-topic-technical = Technische gegevens
+props-topic-on-page = Op de pagina
+# The potential a wire or an interruption point lies on, by its name ("Potential L1").
+props-topic-potential = Potentiaal { $p0 }
+props-topic-ends = Uiteinden
+props-topic-wire-type = Draadsoort
+props-topic-way = Loop
+props-topic-sheet = Blad
+props-topic-sorting = Sorteren en groeperen
+props-topic-added-rows = Eigen rijen
+props-topic-people = Personen en data
+props-topic-drawing = Tekening
+props-topic-standards = Normen
+props-topic-supply = Voeding
+props-topic-workshop = Werkplaats
+props-topic-fill = Vulling
+props-topic-fixing-holes = Bevestigingsgaten
+props-topic-holes = Gaten
+props-topic-ways = Lopen
+props-topic-advanced = Geavanceerd
+# A closed topic that names no values for its line: how many rows it holds.
+props-topic-rows = { $p0 ->
+        [one] 1 rij
+       *[other] { $p0 } rijen
+    }
+# The header's filter icon and its field, which stands in place of the fact line.
+props-filter-show = Eigenschappen filteren (Ctrl+F)
+# The header's menu of further actions.
+props-header-menu = Meer acties
 props-empty = Niets te tonen
 props-member-varies = Het veld verschilt tussen de geselecteerde records; stel eerst de hele waarde in
 props-cannot-compose = Deze waarde kan hier niet worden ingesteld
@@ -171,7 +203,6 @@ text-styles-note-reset = { $p0 } staat weer zoals in een nieuw project.
 text-styles-note-reset-all = Elke stijl staat weer zoals in een nieuw project.
 text-styles-note-standard = Elke hoogte is weer die van een nieuw project; de lettertypen en vet blijven.
 props-template-not-listed = een bedrijfsstandaard die niet in uw lijst staat
-props-sections = Secties:
 props-designer = Getekend
 titleblock-prints-in = Komt in het vak "{ $p0 }".
 props-frames-default = Standaard: { $p0 }

@@ -182,14 +182,19 @@ fn columns_and_rows_are_set_in_properties_and_applied_from_their_card() {
 
 /// The groups of the frame's Properties with the labels of their rows, in display order.
 fn frame_groups(s: &ShellModel) -> Vec<(String, Vec<String>)> {
-    let sheet = s.properties().sheet().expect("the frame's sheet");
-    ew_viewmodel::properties::groups(&sheet.sections[0], false)
-        .into_iter()
-        .map(|(g, rows)| {
-            let labels = rows.iter().map(|r| r.label.clone().unwrap_or_default()).collect();
-            (g.title().to_owned(), labels)
-        })
-        .collect()
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    for block in s.properties_layout() {
+        match block {
+            ew_viewmodel::properties::Block::Topic(t) => out.push((t.title, Vec::new())),
+            ew_viewmodel::properties::Block::Rows { rows, .. } => {
+                if let Some((_, labels)) = out.last_mut() {
+                    labels.extend(rows.iter().map(|v| v.row.label.clone().unwrap_or_default()));
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 /// The rulers' rows stand under Columns, along the top, Rows, along the left and Both, each labelled with its short

@@ -144,8 +144,11 @@ impl App {
     fn pane_keys(&mut self, ctx: &egui::Context, palette_open: bool, events: &mut Vec<Event>) -> bool {
         // Escape with a Properties editor open is the editor's (`props.cancel`), whether or not its field
         // still holds the focus: egui drops the focus on Escape before the frame, so `ui.dismiss` took it and the field
-        // then committed on the lost focus (refused: nothing was being edited).
-        if self.properties.field_open() && ctx.input(|i| i.key_pressed(Key::Escape)) {
+        // then committed on the lost focus (refused: nothing was being edited). Escape in the Properties filter is the
+        // filter's: it clears and closes it.
+        if (self.properties.field_open() || self.properties.filter_typing())
+            && ctx.input(|i| i.key_pressed(Key::Escape))
+        {
             return true;
         }
         // So are Enter and Escape with a station view's tag field or channel cell open: they take or leave the text,

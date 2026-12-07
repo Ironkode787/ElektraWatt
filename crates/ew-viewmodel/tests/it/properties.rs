@@ -446,10 +446,9 @@ fn the_transcript_and_describe_members() {
     assert_eq!(st["toast"], Value::Null);
     let d = shell.describe();
     assert!(d.contains("properties \"-101F1\" items 1 kinds device 1"), "{d}");
-    assert!(d.contains("  section device targets 1"), "{d}");
-    assert!(d.contains("  category \"Main\" expanded"), "{d}");
+    assert!(d.contains("  face device"), "{d}");
     // The rows only a rare case needs wait in More, closed.
-    assert!(d.contains("  category \"More\" collapsed"), "{d}");
+    assert!(d.contains("  topic \"More\" closed"), "{d}");
     assert!(
         d.contains("    row \"device/derived.tag\" \"Tag\" \"-101F1\" derived \"numbering scheme 'page-based'\" actions edit freeze"),
         "{d}"
@@ -467,8 +466,8 @@ fn the_transcript_and_describe_members() {
         assert!(!looks_like_uuid(l), "{l}");
     }
     assert!(!looks_like_uuid(&st["properties"].to_string()));
-    // Open and close a category: its rows come and go in the text, the state says expanded or collapsed. More (closed
-    // at first) holds the kind row; the tag is a Main row and stays.
+    // Open and close a topic: its rows come and go in the text, the state says open or closed. More (closed at first)
+    // holds the kind row; the tag is a Key row and stays.
     done(&mut shell, "props.focus", json!({}));
     assert!(!shell.describe().contains("row \"device/kind\""));
     done(
@@ -477,7 +476,7 @@ fn the_transcript_and_describe_members() {
         json!({"category": "more", "expanded": true}),
     );
     let d = shell.describe();
-    assert!(d.contains("  category \"More\" expanded"), "{d}");
+    assert!(d.contains("  topic \"More\" open"), "{d}");
     assert!(d.contains("row \"device/kind\""), "{d}");
     done(
         &mut shell,
@@ -485,7 +484,7 @@ fn the_transcript_and_describe_members() {
         json!({"category": "more", "expanded": false}),
     );
     let d = shell.describe();
-    assert!(d.contains("  category \"More\" collapsed"), "{d}");
+    assert!(d.contains("  topic \"More\" closed"), "{d}");
     assert!(!d.contains("row \"device/kind\""), "{d}");
     assert!(d.contains("row \"device/derived.tag\""), "{d}");
     assert!(d.contains("focus properties"), "{d}");
@@ -524,12 +523,12 @@ fn exact_counts_of_the_grid() {
     done(
         &mut shell,
         "props.category",
-        json!({"category": "texts", "expanded": false}),
+        json!({"category": "structure", "expanded": false}),
     );
     done(
         &mut shell,
         "props.category",
-        json!({"category": "texts", "expanded": true}),
+        json!({"category": "structure", "expanded": true}),
     );
     done(&mut shell, "props.edit", json!({"row": "device/function_text"}));
     done(&mut shell, "props.input", json!({"text": "a"}));
@@ -1005,7 +1004,14 @@ fn a_terminal_lists_its_connection_point_labels() {
         "derived · function definition"
     );
     let d = shell.describe();
-    assert!(d.contains("  category \"Connection points\" expanded"), "{d}");
+    // A device picked in a navigator: its own points, under Connection points, closed at first.
+    assert!(d.contains("  topic \"Connection points\" closed \"1 · 2\""), "{d}");
+    done(
+        &mut shell,
+        "props.category",
+        json!({"category": "connection_points", "expanded": true}),
+    );
+    let d = shell.describe();
     assert!(
         d.contains("    row \"device/derived.cp[0]\" \"Pin 1\" \"1\" derived \"function definition\""),
         "{d}"
@@ -1053,6 +1059,11 @@ fn a_dutch_window_labels_the_connection_points_in_dutch() {
     let mut shell = writable(&tmp, "101");
     done(&mut shell, "view.language", json!({"value": "nl"}));
     done(&mut shell, "select.set", json!({"refs": ["tag:-101F1"]}));
+    done(
+        &mut shell,
+        "props.category",
+        json!({"category": "connection_points", "expanded": true}),
+    );
     let label = |shell: &ShellModel| {
         let d = shell.describe();
         let line = d
@@ -1099,19 +1110,14 @@ fn select_set_takes_a_bare_tag() {
     }
 }
 
-/// A wire's Main rows hold "Wire annotation" (`overrides.show_marker`) right after the cross-section and the
+/// A wire's Key rows hold "Wire annotation" (`overrides.show_marker`) right after the cross-section and the
 /// colour; switching the marker mode to explicit reports how many wires carry an annotation.
 #[test]
 fn wire_marker_beside_colour_and_the_mode_switch_counts_markers() {
-    use ew_viewmodel::properties::{RowGroup, groups};
     let tmp = Tmp::new("props-ft554");
     let mut shell = writable(&tmp, "102");
     done(&mut shell, "select.set", json!({"refs": [W29]}));
-    let sheet = shell.properties().sheet().unwrap();
-    let section = &sheet.sections[0];
-    let (group, rows) = &groups(section, false)[0];
-    assert_eq!(*group, RowGroup::Main);
-    let keys: Vec<&str> = rows.iter().map(|r| r.key.as_str()).collect();
+    let keys = crate::common::topic_keys(&shell, None);
     let colour = keys
         .iter()
         .position(|k| *k == "connection/derived.colour")

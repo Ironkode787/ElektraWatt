@@ -7,7 +7,7 @@
 
 use crate::support;
 
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT as _, Queryable};
 use ew_viewmodel::properties::{ValueChooser, find_row, value_chooser};
 use serde_json::json;
 use support::{Tmp, dispatch, on_sample, settle};
@@ -33,11 +33,15 @@ fn a_row_chosen_from_a_list_is_a_combo_box() {
     );
     let text_row = find_row(&sheet, "device/function_text").map(|(_, r)| value_chooser(r));
     assert_eq!(text_row, Some(None), "function text is typed");
-    // In the window: combo boxes in the property grid, below its filter field.
-    let filter = h.get_by_label("Filter properties").rect();
+    // In the window: combo boxes in the property grid.
+    let pane = h
+        .get_all_by_role(egui::Role::Group)
+        .find(|n| n.accesskit_node().label().as_deref() == Some("Properties"))
+        .expect("the Properties pane")
+        .rect();
     let combos = h
         .get_all_by_role(egui::Role::ComboBox)
-        .filter(|n| n.rect().top() > filter.bottom() && n.rect().right() <= filter.right() + 20.0)
+        .filter(|n| pane.contains_rect(n.rect()))
         .count();
     assert!(combos > 0, "a list row is a combo box");
     h.state_mut().shell_mut().shutdown();

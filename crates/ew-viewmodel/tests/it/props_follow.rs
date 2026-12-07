@@ -6,9 +6,9 @@
 
 use crate::common;
 
-use common::{Tmp, done, refused};
+use common::{Tmp, done, refused, rows_shown};
 use ew_api::output::{PanelTables, RowValue};
-use ew_viewmodel::properties::{row_label, value_text, visible_rows};
+use ew_viewmodel::properties::value_text;
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::json;
 
@@ -18,11 +18,7 @@ fn panel(shell: &ShellModel) -> std::sync::Arc<PanelTables> {
 
 /// The (label, value) pairs of the rows on show, Advanced on or off.
 fn shown(s: &ShellModel, advanced: bool) -> Vec<(String, String)> {
-    let sheet = s.properties().sheet().expect("a Properties sheet");
-    visible_rows(sheet, &s.properties_collapsed(), advanced, "")
-        .into_iter()
-        .map(|v| (row_label(v.section, v.row), value_text(v.row)))
-        .collect()
+    rows_shown(s, advanced, "")
 }
 
 fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -115,7 +111,7 @@ fn the_placement_rows_of_902_read_in_words_and_the_scale_edits_as_it_shows() {
     done(
         &mut s,
         "props.category",
-        json!({"category": "placement", "kind": "page", "expanded": true}),
+        json!({"category": "sheet", "kind": "page", "expanded": true}),
     );
     let of = |rows: Vec<(String, String)>| -> Vec<(String, String)> {
         rows.into_iter()
@@ -125,16 +121,17 @@ fn the_placement_rows_of_902_read_in_words_and_the_scale_edits_as_it_shows() {
     // The Connection grid row is a choice outside Advanced; its fraction stays under it.
     assert_eq!(
         of(shown(&s, false)),
-        pairs(&[("Connection grid", "QET 10 px"), ("Scale", "1:5")])
+        pairs(&[("Scale", "1:5"), ("Connection grid", "QET 10 px")])
     );
+    // Advanced's rows under their caption at the foot.
     assert_eq!(
         of(shown(&s, true)),
         pairs(&[
-            ("Form", "Frame QET A4 landscape grid"),
+            ("Scale", "1:5"),
             ("Connection grid", "QET 10 px"),
+            ("Form", "Frame QET A4 landscape grid"),
             ("Grid step divisor", "3"),
             ("Grid step multiplier", "7.9375 mm"),
-            ("Scale", "1:5"),
         ])
     );
     done(&mut s, "props.edit", json!({"row": "page/scale"}));
@@ -154,11 +151,7 @@ fn the_placement_rows_of_902_read_in_words_and_the_scale_edits_as_it_shows() {
 
 /// The (label, value) pairs of the rows on show under the Properties filter `filter`.
 fn filtered(s: &ShellModel, filter: &str) -> Vec<(String, String)> {
-    let sheet = s.properties().sheet().expect("a Properties sheet");
-    visible_rows(sheet, &s.properties_collapsed(), true, filter)
-        .into_iter()
-        .map(|v| (row_label(v.section, v.row), value_text(v.row)))
-        .collect()
+    rows_shown(s, true, filter)
 }
 
 /// The project's sheet is headed "Project", its yes and no, list
@@ -173,7 +166,12 @@ fn the_project_sheet_reads_in_words_and_a_filter_keeps_the_parents() {
     done(
         &mut s,
         "props.category",
-        json!({"kind": "project", "category": "parties_revision", "expanded": true}),
+        json!({"kind": "project", "category": "people", "expanded": true}),
+    );
+    done(
+        &mut s,
+        "props.category",
+        json!({"kind": "project", "category": "standards", "expanded": true}),
     );
     let values = |s: &ShellModel| {
         let sheet = s.properties().sheet().expect("a sheet");

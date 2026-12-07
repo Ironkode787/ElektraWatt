@@ -370,7 +370,11 @@ fn clicks_right_clicks_typing_and_drags_reach_the_widgets() {
     assert!(done.contains(&"props.row_menu".to_owned()), "{done:?}");
     d.input(&key("escape"));
     // Typing into the properties' filter filters on every character and puts the cursor on the first match.
-    let at = d.find("Filter properties").expect("the properties' filter");
+    // The header's filter icon opens the field.
+    let at = d.find("Filter properties (Ctrl+F)").expect("the properties' filter icon");
+    d.input(&click(at));
+    d.settle();
+    let at = d.find("Filter properties").expect("the field opened");
     d.input(&click(at));
     let _ = actions(&mut d);
     d.input(&Input::Type {
@@ -1305,6 +1309,8 @@ fn choosing_source_for_a_page_arrow_makes_its_partner_the_target_in_one_step() {
     let _ = d.shell_mut().dispatch("select.set", &json!({ "ids": [arrow] }));
     d.settle();
     // Properties: the Direction row, its choices, Source.
+    d.input(&click(d.find("Filter properties (Ctrl+F)").unwrap()));
+    d.settle();
     d.input(&click(d.find("Filter properties").unwrap()));
     d.input(&Input::Type {
         text: "Direction".to_owned(),

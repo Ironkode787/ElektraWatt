@@ -397,10 +397,10 @@ fn every_station_kind_goes_onto_a_bus_page_with_all_its_interfaces() {
 }
 
 /// An empty bus-topology page says its three steps
-/// where the pointer's hint stands, and a CPU's symbol on it shows its addresses in Main, named as its bus names them.
+/// where the pointer's hint stands, and a CPU's symbol on it shows its addresses at once, named as its bus names them.
 #[test]
 fn a_bus_page_says_its_steps_and_a_box_its_addresses() {
-    use ew_viewmodel::properties::{RowGroup, group_of, row_label};
+    use ew_viewmodel::properties::row_label;
     let tmp = Tmp::new();
     let mut h = new_project(&tmp);
     let cpu = station_on_bus_page(&mut h, "cpu", "EW-GEN-CPU-2", 10);
@@ -424,13 +424,13 @@ fn a_bus_page_says_its_steps_and_a_box_its_addresses() {
     dispatch(&mut h, "select.set", json!({"ids": [rep.to_string()]}));
     dispatch(&mut h, "props.show", json!({"on": true}));
     settle(&mut h);
-    let sheet = h.state().shell().properties().sheet().expect("the sheet").clone();
-    let main: Vec<String> = sheet
-        .sections
+    // On show at once: a Key row, or a row of a network port's topic, open.
+    let main: Vec<String> = h
+        .state()
+        .shell()
+        .properties_rows()
         .iter()
-        .flat_map(|s| s.rows.iter().map(move |r| (s, r)))
-        .filter(|(s, r)| group_of(s, r) == RowGroup::Main)
-        .map(|(s, r)| row_label(s, r))
+        .map(|v| row_label(v.section, v.row))
         .collect();
     assert!(
         main.iter()

@@ -232,22 +232,9 @@ impl ShellModel {
             Outcome::Done => {}
             other => return other,
         }
-        // The project's sheet now, then the Workshop rows' group opens, where it is shut.
+        // The project's sheet now, then the Workshop rows' topic opens, where it is closed.
         self.sync_properties();
-        let group = self.props.sheet.as_ref().and_then(|sheet| {
-            let (section, row) = crate::properties::find_row(sheet, WORKSHOP_ROW)?;
-            Some(crate::properties::group_of(section, row).word())
-        });
-        if let Some(word) = group {
-            let mut p = Map::new();
-            p.insert("kind".into(), Value::String("project".into()));
-            p.insert("category".into(), Value::String(word.into()));
-            p.insert("expanded".into(), Value::Bool(true));
-            match self.act_props_category(&p) {
-                Outcome::Done => {}
-                other => return other,
-            }
-        }
+        self.ensure_row_visible(WORKSHOP_ROW, false);
         let mut p = Map::new();
         p.insert("to".into(), Value::String(WORKSHOP_ROW.into()));
         self.act_props_row(&p)

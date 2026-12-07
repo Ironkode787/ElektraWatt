@@ -1180,5 +1180,12 @@ props-carrier-end-x = End X
 props-carrier-end-y = End Y
 via-cp-override = override · default is { $p0 }
 props-cp-duplicate = Also used on another symbol of { $p0 } ({ $p1 })
-action-edit-stock-link = Edit stock…
+# The workshop stock's row of Project properties: its number of parts and the link to where it is edited.
+action-edit-stock-link = Open in Parts
+props-stock-parts = { $count ->
+        [one] 1 part
+       *[other] { $n } parts
+    }
+# The text styles' row of Project properties: the link to the dialog that edits them.
+action-text-styles-link = Text styles…
 refusal-cp-missing = That connection point no longer exists.

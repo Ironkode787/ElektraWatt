@@ -244,9 +244,10 @@ fn people() -> impl Iterator<Item = (&'static str, Key<'static>)> {
 const PEOPLE: &str = "project/people.";
 
 impl ShellModel {
-    /// The project's sheet gets one plain row per person the title block can print (Designer, Checker, Customer…) at
-    /// the head of Main, typed as a name; the list of parties, with addresses and personal data, waits under More (no raw JSON box
-    /// stands where a person looks for the designer).
+    /// The project's sheet gets one plain row per person the title block can print (Designer, Checker, Customer…),
+    /// typed as a name, which the project's face puts under People and dates; the list of parties, with addresses and
+    /// personal data, waits under More (no raw JSON box stands where a person looks for the designer). Where a row
+    /// stands is the plan's (`crate::properties::plan`), so its category is none of its own.
     pub(super) fn people_in_rows(sheet: &mut PropertySheet) {
         for section in sheet.sections.iter_mut().filter(|s| s.kind == "project") {
             let Some(list) = section.rows.iter().find(|r| r.path == "parties").cloned() else {
@@ -273,7 +274,7 @@ impl ShellModel {
                     PropRow {
                         key: format!("{PEOPLE}{role}"),
                         path: format!("people.{role}"),
-                        category: crate::properties::Category::PartiesRevision,
+                        category: crate::properties::Category::Other,
                         depth: 0,
                         ty: crate::properties::FieldType::Text,
                         value: RowValue::One {

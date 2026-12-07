@@ -758,7 +758,7 @@ fn a_fluid_line_sheet_shows_its_ends_in_words_and_its_route_under_advanced() {
     done(&mut shell, "select.set", json!({"refs": [TUBE]}));
     let rows = |s: &ShellModel, advanced: bool| -> Vec<String> {
         let sheet = s.properties().sheet().expect("a sheet");
-        ew_viewmodel::properties::visible_rows(sheet, &BTreeSet::new(), advanced, "")
+        ew_viewmodel::properties::rows_on_show(&every_topic_open(sheet, advanced))
             .iter()
             .map(|v| {
                 format!(
@@ -813,7 +813,7 @@ fn the_scheme_grid_factor_surface_view_and_sizes_read_in_words() {
     let mut shell = tmp.sample_in(Mode::Headless, true, "902");
     let rows = |s: &ShellModel| -> Vec<String> {
         let sheet = s.properties().sheet().expect("a sheet");
-        ew_viewmodel::properties::visible_rows(sheet, &BTreeSet::new(), true, "")
+        ew_viewmodel::properties::rows_on_show(&every_topic_open(sheet, true))
             .iter()
             .filter(|v| ["grid.num", "derived.label_mode", "derived.surface"].contains(&v.row.path.as_str()))
             .map(|v| {
@@ -838,18 +838,18 @@ fn the_scheme_grid_factor_surface_view_and_sizes_read_in_words() {
         [
             (
                 words(&[
-                    "Grid step multiplier: 7.9375 mm",
                     "Surface: -UC1 mounting plate",
-                    "Label mode: Abbreviated"
+                    "Label mode: Abbreviated",
+                    "Grid step multiplier: 7.9375 mm"
                 ]),
                 words(&["Pre-delivery"]),
                 "268.4".to_owned()
             ),
             (
                 words(&[
-                    "Rasterfactor: 7,9375 mm",
                     "Vlak: -UC1 montageplaat",
-                    "Labelmodus: Afgekort"
+                    "Labelmodus: Afgekort",
+                    "Rasterfactor: 7,9375 mm"
                 ]),
                 words(&["Vóór oplevering"]),
                 "268,4".to_owned()
@@ -862,7 +862,7 @@ fn the_scheme_grid_factor_surface_view_and_sizes_read_in_words() {
         "props.set",
         json!({"row": "page/derived.label_mode", "value": "Volledig"}),
     );
-    assert_eq!(rows(&shell)[2], "Labelmodus: Volledig");
+    assert_eq!(rows(&shell)[1], "Labelmodus: Volledig");
     shell.shutdown();
 }
 
@@ -1488,4 +1488,21 @@ fn every_phrase_of_a_properties_chip_reads_in_dutch() {
     );
     done(&mut shell, "view.language", json!({ "value": "en" }));
     shell.shutdown();
+}
+
+/// `sheet` laid out by its face with every topic open, Advanced `advanced`.
+fn every_topic_open(
+    sheet: &ew_viewmodel::properties::PropertySheet,
+    advanced: bool,
+) -> Vec<ew_viewmodel::properties::Block<'_>> {
+    use ew_viewmodel::properties::{Block, face_of, lay_out};
+    let face = face_of(sheet);
+    let closed: BTreeSet<String> = lay_out(sheet, face, &BTreeSet::new(), false, "")
+        .into_iter()
+        .filter_map(|b| match b {
+            Block::Topic(t) if !t.open => Some(t.key),
+            _ => None,
+        })
+        .collect();
+    lay_out(sheet, face, &closed, advanced, "")
 }

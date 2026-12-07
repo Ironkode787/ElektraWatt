@@ -152,7 +152,7 @@ fn the_editors_text_is_centred_as_the_values() {
     dispatch(
         &mut h,
         "props.category",
-        json!({"category": "placement", "kind": "page", "expanded": true}),
+        json!({"category": "sheet", "kind": "page", "expanded": true}),
     );
     settle(&mut h);
     let cell = h
@@ -186,7 +186,7 @@ fn a_choice_list_with_no_match_opens_no_popup() {
     dispatch(
         &mut h,
         "props.category",
-        json!({"category": "placement", "kind": "page", "expanded": true}),
+        json!({"category": "sheet", "kind": "page", "expanded": true}),
     );
     settle(&mut h);
     dispatch(&mut h, "props.edit", json!({"row": "page/derived.label_mode"}));

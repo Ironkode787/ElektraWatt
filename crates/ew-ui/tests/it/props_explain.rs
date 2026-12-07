@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Properties explains itself, through the window: a
-//! category folded by a click on its header and by Enter on it; a row's explanation in the tooltip of its label; a
+//! topic opened and closed by a click on its line and by Enter on it; a row's explanation in the tooltip of its label; a
 //! connection point marked not used from its row and from the page's right-click menu; a wire's potential, its
 //! voltage set from the wire, and the source of a derived colour.
 
@@ -33,11 +33,11 @@ fn symbol_on_101(h: &Harness<'_, App>, symbol: &str) -> String {
         .to_string()
 }
 
-/// A selected symbol shows its device's, its function's and its representation's sections. A click on the
-/// representation's Placement header folds that category (its rows go, its chevron turns), a second click unfolds it,
-/// and Enter on the focused header folds it again; the fold is kept when the selection changes and comes back.
+/// A selected symbol's rows form one list, its topics each one line. A click on the closed On page line opens it (its
+/// rows come, its chevron turns), a second click closes it, and Enter and Space on the focused line do the same; what
+/// was toggled is kept when the selection changes and comes back.
 #[test]
-fn a_click_on_a_category_header_folds_it() {
+fn a_click_on_a_topic_line_opens_and_closes_it() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "101");
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
@@ -45,59 +45,54 @@ fn a_click_on_a_category_header_folds_it() {
     let f1 = symbol_on_101(&h, "ew.iec.mcb-2p@qet10");
     dispatch(&mut h, "select.set", json!({"ids": [f1]}));
     settle(&mut h);
-    let collapsed = |h: &Harness<'_, App>| {
+    let toggled = |h: &Harness<'_, App>| {
         h.state()
             .shell()
-            .properties_collapsed()
+            .properties_toggled()
             .into_iter()
-            // Tier-2 categories start collapsed by default; track Placement explicitly.
-            .filter(|k| k == "representation/placement")
+            .filter(|k| k == "device/on_page")
             .collect::<Vec<_>>()
     };
-    let expand_placement = json!({"category": "placement", "kind": "representation", "expanded": true});
-    dispatch(&mut h, "props.category", expand_placement);
-    dispatch(
-        &mut h,
-        "props.category",
-        json!({"category": "placement", "kind": "device", "expanded": true}),
-    );
+    assert!(toggled(&h).is_empty());
+    assert!(!drawn(&h, "Orientation"), "On page is closed at first");
+    line(&h).scroll_to_me();
     settle(&mut h);
-    let headers = |h: &Harness<'_, App>| {
-        h.get_all_by_role(egui::Role::Button)
-            .filter(|n| n.accesskit_node().label().as_deref() == Some("Placement"))
-            .count()
-    };
-    // The device's section has a Placement category too, above the representation's.
-    assert_eq!(headers(&h), 2);
-    assert!(collapsed(&h).is_empty());
-    last_placement(&h).scroll_to_me();
+    line(&h).click();
     settle(&mut h);
-    last_placement(&h).click();
+    assert_eq!(toggled(&h), ["device/on_page"]);
+    assert!(drawn(&h, "Orientation"), "its rows come");
+    line(&h).click();
     settle(&mut h);
-    assert_eq!(collapsed(&h), ["representation/placement"]);
-    assert!(!drawn(&h, "Orientation"), "the folded rows go");
-    last_placement(&h).click();
-    settle(&mut h);
-    assert!(collapsed(&h).is_empty());
-    assert!(drawn(&h, "Orientation"));
-    // From the keyboard: Enter and Space on the focused header.
-    last_placement(&h).focus();
+    assert!(toggled(&h).is_empty());
+    assert!(!drawn(&h, "Orientation"), "its rows go");
+    // From the keyboard: Enter and Space on the focused line.
+    line(&h).focus();
     settle(&mut h);
     h.key_press(Key::Enter);
     settle(&mut h);
-    assert_eq!(collapsed(&h), ["representation/placement"]);
+    assert_eq!(toggled(&h), ["device/on_page"]);
     h.key_press(Key::Space);
     settle(&mut h);
-    assert!(collapsed(&h).is_empty());
+    assert!(toggled(&h).is_empty());
     h.key_press(Key::Space);
     settle(&mut h);
-    // Another selection and back: the fold stays.
+    // Another selection and back: the topic stays open.
     dispatch(&mut h, "select.set", json!({"ids": []}));
     dispatch(&mut h, "select.set", json!({"ids": [f1]}));
     settle(&mut h);
-    assert_eq!(collapsed(&h), ["representation/placement"]);
-    assert!(!drawn(&h, "Orientation"));
+    assert_eq!(toggled(&h), ["device/on_page"]);
+    assert!(drawn(&h, "Orientation"));
     h.state_mut().shell_mut().shutdown();
+}
+
+/// The one line of the topic On page.
+fn line<'h>(h: &'h Harness<'_, App>) -> egui_kittest::Node<'h> {
+    let mut lines: Vec<_> = h
+        .get_all_by_role(egui::Role::Button)
+        .filter(|n| n.accesskit_node().label().as_deref() == Some("On page"))
+        .collect();
+    assert_eq!(lines.len(), 1, "one On page line");
+    lines.remove(0)
 }
 
 /// The pointer resting on a row's label shows what the row is in its tooltip: the Tag row of -101F1 says how
@@ -156,6 +151,13 @@ fn a_connection_point_is_marked_not_used_from_its_row() {
         json["idx"].as_u64().unwrap() as u16,
     );
     assert!(!h.state().shell().cp_unused(function, idx));
+    // The points stand under Connection points, closed at first.
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "connection_points", "expanded": true}),
+    );
+    settle(&mut h);
     let rev = h.state().shell().revision();
     choose_from_row_menu(&mut h, "Pin 1", "Mark not used");
     assert!(h.state().shell().cp_unused(function, idx), "marked not used");
@@ -291,6 +293,13 @@ fn a_wire_shows_and_sets_its_potential_and_the_source_of_its_colour() {
     h.key_press(Key::E);
     settle(&mut h);
     assert_eq!(h.state().shell().focus(), Some(Focus::Properties));
+    // The potential's rows stand under its topic, closed at first.
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "potential", "expanded": true}),
+    );
+    settle(&mut h);
     row_to(&mut h, "potential_def/voltage");
     h.key_press(Key::Enter);
     settle(&mut h);
@@ -443,14 +452,4 @@ fn row_to(h: &mut Harness<'_, App>, key: &str) {
 fn drawn(h: &Harness<'_, App>, label: &str) -> bool {
     h.get_all_by_role(egui::Role::Group)
         .any(|n| n.accesskit_node().label().as_deref() == Some(label))
-}
-
-/// The last Placement header of the grid in layout order: the representation's.
-fn last_placement<'h>(h: &'h Harness<'_, App>) -> egui_kittest::Node<'h> {
-    let mut all: Vec<_> = h
-        .get_all_by_role(egui::Role::Button)
-        .filter(|n| n.accesskit_node().label().as_deref() == Some("Placement"))
-        .collect();
-    all.sort_by(|a, b| a.rect().top().total_cmp(&b.rect().top()));
-    all.pop().expect("a Placement header")
 }

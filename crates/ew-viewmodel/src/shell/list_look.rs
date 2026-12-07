@@ -586,8 +586,9 @@ impl ShellModel {
             .collect()
     }
 
-    /// The project's sheet gets Frame of the lists in Main: the frame every list prints on (each list's report block
-    /// keeps its own Form, doc 09 §3.8), its value the frame they share by name, or each named where they differ; a
+    /// The project's sheet gets Frame of the lists, which the project's face puts under Drawing: the frame every list
+    /// prints on (each list's report block keeps its own Form, doc 09 §3.8), its value the frame they share by name,
+    /// or each named where they differ; a
     /// choice of the project's forms sets it on every list at once ([`ShellModel::commit_lists_frame`]). A generated
     /// page's read-only Form row points here.
     pub(super) fn lists_frame_in_row(
@@ -631,7 +632,7 @@ impl ShellModel {
             section.rows.push(PropRow {
                 key: LISTS_FRAME_ROW.to_owned(),
                 path: "lists.form".to_owned(),
-                category: Category::DrawingFormatting,
+                category: Category::Other,
                 depth: 0,
                 ty: FieldType::Link {
                     kind: "form".to_owned(),
@@ -675,12 +676,9 @@ impl ShellModel {
         Some(match top {
             "form" => RowOffer {
                 label: strings::text(key!("props-offer-lists-frame")).to_owned(),
+                // Going to the row opens its topic where it is closed.
                 steps: vec![
                     ("props.project", json!({})),
-                    (
-                        "props.category",
-                        json!({ "kind": "project", "category": "drawing_formatting", "expanded": true }),
-                    ),
                     ("props.row", json!({ "to": LISTS_FRAME_ROW })),
                 ],
             },

@@ -796,7 +796,7 @@ fn a_valve_placed_inside_a_valve_terminals_box_is_its_valve() {
     assert_eq!(valves.len(), 2);
     assert_eq!(seat(&mut d, valves[0]), ("1".to_owned(), true));
     assert_eq!(seat(&mut d, valves[1]), ("2".to_owned(), true));
-    // The row stands in Main, without a filter, and moves the valve to a free position.
+    // The row stands among the Key rows, without a filter, and moves the valve to a free position.
     let row = d
         .shell_mut()
         .properties()
@@ -810,8 +810,8 @@ fn a_valve_placed_inside_a_valve_terminals_box_is_its_valve() {
         })
         .expect("the Valve position row");
     assert!(
-        ew_viewmodel::properties::is_primary("device", &row),
-        "Valve position is a Main row"
+        d.shell_mut().properties_rows().iter().any(|v| v.row.key == row.key),
+        "Valve position is on show at once"
     );
     let set = json!({"row": "device/derived.position", "value": "4"});
     assert_eq!(d.shell_mut().dispatch("props.set", &set), Outcome::Done);

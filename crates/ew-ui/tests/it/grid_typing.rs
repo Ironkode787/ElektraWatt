@@ -9,7 +9,7 @@ use crate::support::{Tmp, dispatch, on_sample, settle};
 
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use ew_viewmodel::navigators::{NavKind, NavRole};
-use ew_viewmodel::properties::{RowValue, find_row, row_label, visible_rows};
+use ew_viewmodel::properties::{RowValue, find_row, row_label};
 use serde_json::json;
 
 type Window = egui_kittest::Harness<'static, ew_ui::app::App>;
@@ -137,18 +137,13 @@ fn row_text(h: &Window, key: &str) -> String {
 
 /// The key of the Properties row labelled `label`.
 fn row_key(h: &Window, label: &str) -> String {
-    let shell = h.state().shell();
-    let sheet = shell.properties().sheet().expect("a sheet");
-    visible_rows(
-        sheet,
-        &shell.properties_collapsed(),
-        shell.properties_show_advanced(),
-        shell.properties_filter(),
-    )
-    .iter()
-    .find(|r| row_label(r.section, r.row) == label)
-    .map(|r| r.row.key.clone())
-    .unwrap_or_else(|| panic!("the row {label}"))
+    h.state()
+        .shell()
+        .properties_rows()
+        .iter()
+        .find(|r| row_label(r.section, r.row) == label)
+        .map(|r| r.row.key.clone())
+        .unwrap_or_else(|| panic!("the row {label}"))
 }
 
 /// The row whose editor is open.

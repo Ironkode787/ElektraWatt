@@ -543,38 +543,24 @@ fn property_rows_are_left_aligned_with_one_word_chips() {
         .rect();
     let row_width = number.width();
     // The widest label of the rows on show (scrolled out of view or not), as the sheet lists them, with its indent:
-    // `space.3` per level below the shallowest row of its group (at most six; the Main group is not indented).
+    // `space.3` per level below the shallowest row of its topic (at most six; the Key rows are not indented).
     let need = {
-        use ew_viewmodel::properties::{RowGroup, groups, row_label, visible_rows};
+        use ew_viewmodel::properties::{Block, row_label};
         let shell = h.state().shell();
-        let sheet = shell.properties().sheet().expect("a sheet");
-        let advanced = shell.properties_show_advanced();
-        let rows = visible_rows(
-            sheet,
-            &shell.properties_collapsed(),
-            advanced,
-            shell.properties_filter(),
-        );
-        let on_show = |r: &ew_viewmodel::properties::PropRow| rows.iter().any(|v| std::ptr::eq(v.row, r));
         let font = ew_ui::theme::font(&tokens.type_small);
         let mut need = 0.0_f32;
-        for section in &sheet.sections {
-            for (group, group_rows) in groups(section, advanced) {
-                let shown: Vec<_> = group_rows.into_iter().filter(|r| on_show(r)).collect();
-                let base = if matches!(group, RowGroup::Main) {
-                    u8::MAX
-                } else {
-                    shown.iter().map(|r| r.depth).min().unwrap_or(0)
-                };
-                for row in shown {
-                    let depth = tokens.space_3 * f32::from(row.depth.saturating_sub(base)).min(6.0);
-                    let w = h.ctx.fonts_mut(|f| {
-                        f.layout_no_wrap(row_label(section, row), font.clone(), egui::Color32::WHITE)
-                            .size()
-                            .x
-                    });
-                    need = need.max(depth + w);
-                }
+        for block in shell.properties_layout() {
+            let Block::Rows { rows, base, .. } = block else {
+                continue;
+            };
+            for v in rows {
+                let depth = tokens.space_3 * f32::from(v.row.depth.saturating_sub(base)).min(6.0);
+                let w = h.ctx.fonts_mut(|f| {
+                    f.layout_no_wrap(row_label(v.section, v.row), font.clone(), egui::Color32::WHITE)
+                        .size()
+                        .x
+                });
+                need = need.max(depth + w);
             }
         }
         need
@@ -588,8 +574,8 @@ fn property_rows_are_left_aligned_with_one_word_chips() {
         column.width()
     );
     let painted: Vec<&str> = texts.iter().map(|(t, _)| t.as_str()).collect();
-    assert!(painted.contains(&"Main"), "{painted:?}");
-    assert!(!painted.contains(&"MAIN"), "{painted:?}");
+    assert!(painted.contains(&"Structure"), "a topic's title: {painted:?}");
+    assert!(!painted.contains(&"STRUCTURE"), "{painted:?}");
     let description = h
         .get_all_by_role(egui::Role::Group)
         .find(|n| n.accesskit_node().label().as_deref() == Some("Description"))
@@ -774,10 +760,10 @@ fn header_severity_chips_and_the_actions_menu_on_the_dots_button() {
         .flat_map(|s| s.rows.iter().map(move |r| (s, r)))
         .find(|(s, r)| {
             !r.actions.is_empty()
-                && ew_viewmodel::properties::is_primary(&s.kind, r)
+                && ew_viewmodel::properties::place_of(&sheet, &r.key) == Some(ew_viewmodel::properties::Place::Key)
                 && !ew_viewmodel::properties::is_header(s, r)
         })
-        .expect("a Main row with actions");
+        .expect("a Key row with actions");
     let label = ew_viewmodel::properties::row_label(section, prow);
     dispatch(&mut h, "ui.focus", json!({"area": "properties"}));
     dispatch(&mut h, "props.row", json!({ "to": prow.key }));
@@ -882,74 +868,48 @@ fn header_severity_chips_and_the_actions_menu_on_the_dots_button() {
     }
 }
 
-/// Doc 16a §6.8: "Filter properties" stands under the header only while the open categories hold more than
-/// twelve rows; typing keeps the rows whose label or value contains the text; a filter without hits says so with Clear
-/// filter.
+/// Doc 16a §6.8: the header's filter icon puts "Filter properties" in place of the fact line, so it costs no height
+/// while unused; typing keeps the rows whose label or value contains the text, a closed topic's too, and only those
+/// are painted; Escape clears and closes it; Ctrl+F in the pane opens it again; a filter without hits says so with
+/// Clear filter.
 #[test]
-fn the_properties_filter_for_more_than_twelve_rows() {
-    use ew_viewmodel::properties::{FILTER_ROWS, visible_rows};
+fn the_properties_filter_stands_in_the_header() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "101");
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
     settle(&mut h);
-    let open_rows = |h: &Harness<'_, App>| {
-        let shell = h.state().shell();
-        let sheet = shell.properties().sheet().expect("a sheet");
-        visible_rows(
-            sheet,
-            &shell.properties_collapsed(),
-            shell.properties_show_advanced(),
-            "",
-        )
-        .len()
-    };
     let field = |h: &Harness<'_, App>| {
         h.get_all_by_role(egui::Role::TextInput)
             .find(|n| n.accesskit_node().label().as_deref() == Some("Filter properties"))
             .map(|n| n.rect())
     };
-    // On a small mixed selection (<= 12 non-advanced rows), the filter field is hidden.
-    dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1", "folio:101"]}));
-    settle(&mut h);
-    assert!(field(&h).is_none(), "a small mixed sheet hides the filter field");
-    // On a device (-101F1, > 12 non-advanced rows), the filter field is shown even while Tier-2 groups are collapsed.
-    dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1"]}));
-    settle(&mut h);
-    assert!(
-        field(&h).is_some(),
-        "the device sheet shows the filter field while Tier-2 groups are collapsed"
-    );
-    // The project's sheet holds more than twelve rows.
+    let row_names = |h: &Harness<'_, App>| -> Vec<String> {
+        h.state()
+            .shell()
+            .properties_rows()
+            .iter()
+            .map(|r| ew_viewmodel::properties::row_label(r.section, r.row))
+            .collect()
+    };
     dispatch(&mut h, "props.project", json!({}));
     settle(&mut h);
     settle(&mut h);
-    let n = open_rows(&h);
-    assert!(n > FILTER_ROWS, "the project sheet has {n} open rows");
-    assert!(field(&h).is_some(), "the filter field under the header");
-    let row_names = |h: &Harness<'_, App>| -> Vec<String> {
-        let shell = h.state().shell();
-        let sheet = shell.properties().sheet().unwrap();
-        let keys: Vec<String> = visible_rows(
-            sheet,
-            &shell.properties_collapsed(),
-            shell.properties_show_advanced(),
-            shell.properties_filter(),
-        )
-        .iter()
-        .map(|r| ew_viewmodel::properties::row_label(r.section, r.row))
-        .collect();
-        keys
-    };
+    assert!(field(&h).is_none(), "no field until it is asked for");
     let all = row_names(&h);
-    let probe = all[0].clone();
-    let needle: String = probe.chars().take(4).collect();
-    let filter_node = |h: &Harness<'static, App>| {
+    assert!(!all.iter().any(|l| l == "Size profile"), "Standards is closed");
+    h.get_by_role_and_label(egui::Role::Button, "Filter properties (Ctrl+F)")
+        .click();
+    settle(&mut h);
+    settle(&mut h);
+    let at = field(&h).expect("the field").center();
+    assert!(
         h.get_all_by_role(egui::Role::TextInput)
-            .find(|n| n.accesskit_node().label().as_deref() == Some("Filter properties"))
-            .map(|n| n.rect().center())
+            .find(|n| n.rect().center() == at)
             .unwrap()
-    };
-    let at = filter_node(&h);
+            .accesskit_node()
+            .is_focused(),
+        "the field has the keyboard focus"
+    );
     h.get_all_by_role(egui::Role::TextInput)
         .find(|n| n.rect().center() == at)
         .unwrap()
@@ -958,33 +918,36 @@ fn the_properties_filter_for_more_than_twelve_rows() {
     h.get_all_by_role(egui::Role::TextInput)
         .find(|n| n.rect().center() == at)
         .unwrap()
-        .type_text(&needle);
+        .type_text("Size profile");
     settle(&mut h);
     settle(&mut h);
-    assert_eq!(h.state().shell().properties().filter(), needle);
+    assert_eq!(h.state().shell().properties().filter(), "Size profile");
     let kept = row_names(&h);
-    assert!(kept.contains(&probe), "{probe} kept by {needle}: {kept:?}");
+    assert!(kept.contains(&"Size profile".to_owned()), "found in the closed Standards: {kept:?}");
     assert!(kept.len() < all.len(), "the filter hides rows: {kept:?}");
-    // The painted rows are the kept rows: every row `Group` of the grid matches.
+    // The painted rows are the kept rows.
     let painted_rows: Vec<String> = h
         .get_all_by_role(egui::Role::Group)
         .filter_map(|n| n.accesskit_node().label())
         .filter(|l| all.contains(l))
         .collect();
     for l in &painted_rows {
-        assert!(kept.contains(l), "the painted row {l} matches {needle}");
+        assert!(kept.contains(l), "the painted row {l} matches");
     }
-    // `props.filter` with an empty text, while the field keeps the focus: the field shows what filters.
-    dispatch(&mut h, "props.filter", json!({"text": ""}));
+    // Escape clears and closes it.
+    h.key_press(Key::Escape);
     settle(&mut h);
     settle(&mut h);
-    let shown = h
-        .get_all_by_role(egui::Role::TextInput)
-        .find(|n| n.accesskit_node().label().as_deref() == Some("Filter properties"))
-        .and_then(|n| n.accesskit_node().value())
-        .unwrap_or_default();
-    assert_eq!(shown, "", "the field still shows {needle}");
+    assert_eq!(h.state().shell().properties().filter(), "");
+    assert!(field(&h).is_none(), "the field closed");
     assert_eq!(row_names(&h), all, "every row again");
+    // Ctrl+F in the pane opens it again.
+    dispatch(&mut h, "ui.focus", json!({"area": "properties"}));
+    settle(&mut h);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::F);
+    settle(&mut h);
+    settle(&mut h);
+    assert!(field(&h).is_some(), "Ctrl+F opens the field");
     // A filter without hits: the empty state and Clear filter.
     dispatch(&mut h, "props.filter", json!({"text": "zzzz-no-such-row"}));
     settle(&mut h);
@@ -1128,13 +1091,11 @@ fn the_header_chip_keeps_its_word_and_stays_inside_the_pane() {
     });
     assert!(chip.width() > word, "the chip {chip:?} shows only its icon");
     let filter = h
-        .get_all_by_role(egui::Role::TextInput)
-        .find(|n| n.accesskit_node().label().as_deref() == Some("Filter properties"))
-        .expect("the filter field")
+        .get_by_role_and_label(egui::Role::Button, "Filter properties (Ctrl+F)")
         .rect();
     assert!(
-        chip.right() <= filter.right() + 0.5,
-        "the chip {chip:?} past the gutter of the filter field {filter:?}"
+        chip.right() <= filter.left() + 0.5,
+        "the chip {chip:?} over the filter icon {filter:?}"
     );
 }
 
@@ -1352,11 +1313,11 @@ fn an_identifier_stays_whole_beside_its_chip_in_a_narrow_column() {
             ("-X1031:71".to_owned(), false)
         ]
     );
-    // Expanding Identity makes Tag letter ("Kenmerkletter") visible beside Tag in the narrow column.
+    // Opening More makes Tag letter ("Kenmerkletter") visible beside Tag in the narrow column.
     dispatch(
         &mut h,
         "props.category",
-        json!({"category": "identity", "kind": "device", "expanded": true}),
+        json!({"category": "more", "kind": "device", "expanded": true}),
     );
     settle(&mut h);
     // A label whose word is longer than the column left is cut on one line, its whole text in

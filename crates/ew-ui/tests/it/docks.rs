@@ -246,24 +246,29 @@ fn page_rows_carry_badge_nodes_not_bracketed_words() {
     drop(h);
 }
 
-/// DK3 in the window: the Main group first, no edit buttons, one actions button per row with actions, and the
-/// Advanced rows behind "Show advanced (n)".
+/// DK3 in the window: the Key rows first, More the last topic, no edit buttons, one actions button per row with
+/// actions, and the Advanced rows behind "Show advanced (n)".
 #[test]
-fn properties_main_first_and_advanced_on_demand() {
+fn properties_key_rows_first_and_advanced_on_demand() {
     let tmp = Tmp::new();
     let mut h = window(&tmp);
     dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1"]}));
     assert!(h.query_all_by_label("edit").next().is_none(), "no edit buttons");
-    let main = h.get_by_role_and_label(egui::Role::Button, "Main").rect();
-    // More is the last group.
+    let tag = h.get_by_role_and_label(egui::Role::Group, "Tag").rect();
+    // More is the last topic, under the Key rows.
     let more = h.get_by_role_and_label(egui::Role::Button, "More").rect();
-    assert!(main.top() < more.top(), "Main first");
-    // Expand Identity (Tier-2 collapsed by default) so its advanced Tag counter row shows when Advanced opens.
-    dispatch(
-        &mut h,
-        "props.category",
-        json!({"category": "identity", "kind": "device", "expanded": true}),
-    );
+    assert!(tag.top() < more.top(), "the Key rows first");
+    let last_topic = h
+        .state()
+        .shell()
+        .properties_layout()
+        .into_iter()
+        .filter_map(|b| match b {
+            ew_viewmodel::properties::Block::Topic(t) => Some(t.title),
+            _ => None,
+        })
+        .last();
+    assert_eq!(last_topic.as_deref(), Some("More"), "More is the last topic");
     settle(&mut h);
     let groups = |h: &Harness<'_, App>| h.get_all_by_role(egui::Role::Group).count();
     let shown = groups(&h);

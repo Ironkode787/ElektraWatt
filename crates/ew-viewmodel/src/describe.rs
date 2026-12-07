@@ -749,27 +749,30 @@ fn properties_lines(model: &ShellModel, lines: &mut Vec<String>) {
         let reason = crate::properties::empty_sheet_text(sheet);
         lines.push(format!("properties none \"{}\"", user(&reason)));
     }
-    let collapsed = model.properties_collapsed();
-    for section in &sheet.sections {
-        lines.push(format!(
-            "  section {} targets {}",
-            section.kind,
-            section.targets.len()
-        ));
-        // Main first, the Advanced rows only while they are shown.
-        for (group, rows) in crate::properties::groups(section, model.properties_show_advanced()) {
-            let key = crate::properties::group_key(&section.kind, group);
-            let shut = collapsed.contains(&key);
-            lines.push(format!(
-                "  category \"{}\" {}",
-                group.title(),
-                if shut { "collapsed" } else { "expanded" }
-            ));
-            if shut {
-                continue;
+    // The sheet as its face lays it out (doc 16 §6.1): the Key rows, each topic's line (a closed one with its summary)
+    // and its rows while it is open, More, the Advanced rows only while they are shown; under a filter the rows found,
+    // each topic's under its caption.
+    lines.push(format!("  face {}", crate::properties::face_of(sheet).id));
+    for block in model.properties_layout() {
+        match block {
+            crate::properties::Block::Divider(title) => {
+                lines.push(format!("  section \"{}\"", user(&title)));
             }
-            for row in rows {
-                lines.push(row_line(sheet, section, row));
+            crate::properties::Block::Topic(t) if t.open => {
+                lines.push(format!("  topic \"{}\" open", user(&t.title)));
+            }
+            crate::properties::Block::Topic(t) => lines.push(format!(
+                "  topic \"{}\" closed \"{}\"",
+                user(&t.title),
+                user(&t.summary)
+            )),
+            crate::properties::Block::Caption(title) => {
+                lines.push(format!("  caption \"{}\"", user(&title)));
+            }
+            crate::properties::Block::Rows { rows, .. } => {
+                for v in rows {
+                    lines.push(row_line(sheet, v.section, v.row));
+                }
             }
         }
     }

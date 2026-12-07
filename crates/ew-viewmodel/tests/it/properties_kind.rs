@@ -9,9 +9,7 @@ use crate::common;
 use common::{Tmp, at, describe_line, done, failed, refused};
 use ew_api::output::TableRep;
 use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
-use ew_viewmodel::properties::{
-    PropertySheet, RowGroup, RowValue, chip_text, find_row, groups, visible_rows, what_words,
-};
+use ew_viewmodel::properties::{PropertySheet, RowValue, chip_text, find_row, what_words};
 use ew_viewmodel::shell::{Mode, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::json;
@@ -97,9 +95,9 @@ fn keys(sheet: &PropertySheet) -> Vec<String> {
         .collect()
 }
 
-/// Item 2 (F12): an air supply's sheet lists no row of another trade (no bus port, terminal, strip, cable or assembly,
-/// no cross-reference, no place in a parent it does not have); Main holds what a drafter sets first, in that order; the
-/// rare rows wait in More, closed, and the filter still finds them. A valve's Main lists its ports with what each
+/// An air supply's sheet lists no row of another trade (no bus port, terminal, strip, cable or assembly, no
+/// cross-reference, no place in a parent it does not have); its Key rows hold what a drafter sets first, in that order;
+/// the rare rows wait in More, closed, and the filter still finds them. A valve's Main lists its ports with what each
 /// carries, a port without a medium saying where to set one; a relay's coil keeps its cross-reference.
 #[test]
 fn only_the_rows_that_belong_are_shown() {
@@ -128,14 +126,8 @@ fn only_the_rows_that_belong_are_shown() {
             "{other} on an air supply: {all:?}"
         );
     }
-    let device = &sheet.sections[0];
-    let main: Vec<&str> = groups(device, false)
-        .into_iter()
-        .find(|(g, _)| *g == RowGroup::Main)
-        .map(|(_, rows)| rows.iter().map(|r| r.key.as_str()).collect())
-        .unwrap_or_default();
     assert_eq!(
-        main,
+        crate::common::topic_keys(&s, None),
         [
             "device/derived.tag",
             "device/function_text",
@@ -144,19 +136,20 @@ fn only_the_rows_that_belong_are_shown() {
             "device/derived.medium"
         ]
     );
-    let collapsed = s.properties_collapsed();
-    assert!(collapsed.contains("device/more"), "More is closed: {collapsed:?}");
-    let shown = |filter: &str| -> Vec<String> {
-        visible_rows(&sheet, &collapsed, false, filter)
-            .iter()
-            .map(|v| v.row.key.clone())
-            .collect()
-    };
-    assert!(!shown("").contains(&"device/kind".to_owned()));
     assert!(
-        shown("Kind").contains(&"device/kind".to_owned()),
+        crate::common::topic_keys(&s, Some("device/more")).is_empty(),
+        "More is closed"
+    );
+    let shown = |s: &ShellModel| -> Vec<String> {
+        s.properties_rows().iter().map(|v| v.row.key.clone()).collect()
+    };
+    assert!(!shown(&s).contains(&"device/kind".to_owned()));
+    done(&mut s, "props.filter", json!({"text": "Kind"}));
+    assert!(
+        shown(&s).contains(&"device/kind".to_owned()),
         "the filter finds a row in More"
     );
+    done(&mut s, "props.filter", json!({"text": ""}));
     // A valve's ports in Main, each saying it carries no medium yet and, in its chip, where to choose one.
     let valve = place(&mut s, json!({"part": "EW-GEN-VLV-1", "template": 0}), (30, 10));
     let sheet = sheet_of(&mut s, &valve);
@@ -339,103 +332,21 @@ fn a_symbol_drawn_as_pneumatic_gives_a_pneumatic_device() {
     s.shutdown();
 }
 
-/// The project's Properties put what a drafter fills first under Main, in the
-/// order of a title block: the title, the project and drawing numbers, the description, the parties, the dates.
+/// The project's Properties show what a drafter fills first as its Key rows, in the order of a title block: the
+/// title, the project and drawing numbers, the description.
 #[test]
-fn the_project_shows_what_a_drafter_fills_first_under_main() {
+fn the_project_shows_what_a_drafter_fills_first_as_its_key_rows() {
     let tmp = Tmp::new("props-project-main");
     let mut s = new_project(&tmp);
     done(&mut s, "props.project", json!({}));
-    let sheet = s.properties().sheet().expect("a sheet").clone();
-    let project = sheet
-        .sections
-        .iter()
-        .find(|x| x.kind == "project")
-        .expect("the project's section");
-    let main: Vec<&str> = groups(project, false)
-        .into_iter()
-        .find(|(g, _)| *g == RowGroup::Main)
-        .map(|(_, rows)| rows.iter().map(|r| r.key.as_str()).collect())
-        .unwrap_or_default();
+    let key = crate::common::topic_keys(&s, None);
     let want = [
         "project/master.document_title",
         "project/master.project_ref",
         "project/master.drawing_id",
         "project/master.description",
     ];
-    let first: Vec<&str> = main.iter().copied().filter(|k| want.contains(k)).collect();
-    assert_eq!(first, want, "{main:?}");
-    s.shutdown();
-}
-
-/// The Project sheet has 0 rows in Category::Other, and `settings.workshop.stock*` lives exclusively
-/// in Category::StockParts, which starts collapsed by default.
-#[test]
-fn project_sheet_has_no_other_rows_and_collapses_stock_parts() {
-    use ew_viewmodel::ew_api::output::Category;
-    let tmp = Tmp::new("props-project-nit2-nit3");
-    let mut s = tmp.sample_shell("101");
-    done(&mut s, "props.project", json!({}));
-    let sheet = s.properties().sheet().expect("a project sheet").clone();
-    let project = sheet
-        .sections
-        .iter()
-        .find(|x| x.kind == "project")
-        .expect("project section");
-    let other: Vec<&str> = project
-        .rows
-        .iter()
-        .filter(|r| r.category == Category::Other)
-        .map(|r| r.key.as_str())
-        .collect();
-    assert!(
-        other.is_empty(),
-        "Project sheet should have 0 Other rows, got {other:?}"
-    );
-    let stock_rows: Vec<&str> = project
-        .rows
-        .iter()
-        .filter(|r| r.path.starts_with("settings.workshop.stock"))
-        .map(|r| r.key.as_str())
-        .collect();
-    assert!(!stock_rows.is_empty(), "expected workshop stock rows on sample");
-    for r in &project.rows {
-        let is_stock = r.path.starts_with("settings.workshop.stock");
-        assert_eq!(
-            r.category == Category::StockParts,
-            is_stock,
-            "stock category mismatch for {} ({:?})",
-            r.key,
-            r.category
-        );
-    }
-    assert!(
-        s.properties_collapsed().contains("project/stock_parts"),
-        "project/stock_parts must start collapsed by default"
-    );
-    s.shutdown();
-}
-
-/// `filter_shown` counts all non-advanced rows across sections even when Tier-2 categories are collapsed.
-#[test]
-fn filter_shown_stays_true_with_tier2_categories_collapsed() {
-    use ew_viewmodel::properties::{FILTER_ROWS, filter_shown, visible_rows};
-    let tmp = Tmp::new("props-filter-collapsed");
-    let mut s = tmp.sample_shell("101");
-    done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
-    let sheet = s.properties().sheet().expect("a device sheet").clone();
-    let collapsed = s.properties_collapsed();
-    let open = visible_rows(&sheet, &collapsed, false, "").len();
-    assert!(open > 0);
-    assert!(
-        s.properties_filter_shown() && filter_shown(&sheet, &collapsed, false),
-        "filter must stay shown with Tier-2 categories collapsed (open={open}, threshold={FILTER_ROWS})"
-    );
-    done(&mut s, "props.project", json!({}));
-    let proj_sheet = s.properties().sheet().expect("a project sheet").clone();
-    assert!(
-        filter_shown(&proj_sheet, &s.properties_collapsed(), false),
-        "project filter must stay shown with Tier-2 categories collapsed"
-    );
+    let first: Vec<&str> = key.iter().map(String::as_str).filter(|k| want.contains(k)).collect();
+    assert_eq!(first, want, "{key:?}");
     s.shutdown();
 }

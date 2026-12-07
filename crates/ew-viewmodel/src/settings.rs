@@ -141,10 +141,10 @@ pub struct Settings {
     pub workspace: String,
     /// The canvas renderer, one of [`CANVAS_BACKENDS`].
     pub canvas_backend: String,
-    /// The property grid's collapsed categories, `<kind>/<category>` (`device/identity`), sorted (`[properties]
-    /// collapsed`).
+    /// The Properties topics a person opened or closed against their face's default, `<face>/<topic>`
+    /// (`device/structure`), sorted (`[properties] toggled`).
     #[serde(skip)]
-    pub properties_collapsed: Vec<String>,
+    pub properties_toggled: Vec<String>,
     /// Whether the property grid shows the Advanced rows (`[properties] show_advanced`).
     #[serde(skip)]
     pub properties_show_advanced: bool,
@@ -234,7 +234,7 @@ impl Default for Settings {
             templates: Vec::new(),
             workspace: DEFAULT_WORKSPACE.to_owned(),
             canvas_backend: CANVAS_BACKENDS[0].to_owned(),
-            properties_collapsed: Vec::new(),
+            properties_toggled: Vec::new(),
             properties_show_advanced: false,
             author_name: None,
             dwg_converter: None,
@@ -475,7 +475,8 @@ impl Settings {
     /// wrong type. Other members of those tables are kept.
     fn read_tables(&mut self) -> Option<()> {
         let table = &mut self.extra;
-        // `[properties] collapsed`: a list of texts; other members of the table are kept.
+        // `[properties] toggled`: a list of texts; other members of the table are kept. The `collapsed` list of 0.4.0,
+        // the groups of the sheet before its faces, is read and dropped: the topics start at their faces' defaults.
         if let Some(toml::Value::Table(props)) = table.get_mut("properties") {
             // `[properties] show_advanced`.
             match props.remove("show_advanced") {
@@ -483,12 +484,13 @@ impl Settings {
                 Some(toml::Value::Boolean(on)) => self.properties_show_advanced = on,
                 Some(_) => return None,
             }
-            match props.remove("collapsed") {
+            props.remove("collapsed");
+            match props.remove("toggled") {
                 None => {}
                 Some(toml::Value::Array(items)) => {
                     for v in items {
                         match v {
-                            toml::Value::String(s) => self.properties_collapsed.push(s),
+                            toml::Value::String(s) => self.properties_toggled.push(s),
                             _ => return None,
                         }
                     }
@@ -499,8 +501,8 @@ impl Settings {
                 table.remove("properties");
             }
         }
-        self.properties_collapsed.sort();
-        self.properties_collapsed.dedup();
+        self.properties_toggled.sort();
+        self.properties_toggled.dedup();
         // `[parts] favourites` and `recent`, lists of texts; other members of the table are kept.
         if let Some(toml::Value::Table(parts)) = table.get_mut("parts") {
             for (key, list) in [
@@ -579,18 +581,17 @@ impl Settings {
         // A table of plain values always serialises.
         let mut table = toml::Table::try_from(self).unwrap_or_default();
         table.insert("version".to_owned(), toml::Value::Integer(1));
-        // Written only when a category is collapsed or Advanced is shown, so an untouched settings file keeps its
-        // bytes.
-        if !self.properties_collapsed.is_empty() || self.properties_show_advanced {
+        // Written only when a topic is toggled or Advanced is shown, so an untouched settings file keeps its bytes.
+        if !self.properties_toggled.is_empty() || self.properties_show_advanced {
             let mut props = match table.remove("properties") {
                 Some(toml::Value::Table(t)) => t,
                 _ => toml::Table::new(),
             };
-            if !self.properties_collapsed.is_empty() {
+            if !self.properties_toggled.is_empty() {
                 props.insert(
-                    "collapsed".to_owned(),
+                    "toggled".to_owned(),
                     toml::Value::Array(
-                        self.properties_collapsed
+                        self.properties_toggled
                             .iter()
                             .map(|k| toml::Value::String(k.clone()))
                             .collect(),
@@ -1173,8 +1174,9 @@ mod tests {
     /// A file with members this version does not know (at the top, in a table of its own and inside the known
     /// tables), members missing, and values it cannot take (a choice it does not offer, a size out of range, a
     /// duplicated list entry, an empty template folder) reads leniently and is written back as these bytes: the
-    /// unknown members kept, the missing ones at their defaults, the wrong values at their fallbacks, keys sorted. The
-    /// file written reads back to the same settings and the same bytes.
+    /// unknown members kept, the missing ones at their defaults, the wrong values at their fallbacks, keys sorted, and
+    /// the Properties groups 0.4.0 kept closed (`[properties] collapsed`) dropped. The file written reads back to the
+    /// same settings and the same bytes.
     #[test]
     fn a_file_with_unknown_missing_and_wrong_members_is_read_and_written_as_these_bytes() {
         let file = "version = 1\nzzz = \"later\"\ntheme = \"purple\"\nlanguage = \"nl\"\nui_scale = 1.7\n\
@@ -1182,8 +1184,8 @@ mod tests {
             tips_seen = [\"wheel\", \"wheel\"]\ncomes_from = \"vi\"\nworkspace = \"../x\"\nreduce_motion = true\n\
             [future]\nkey = 3\n[window]\nwidth = 800\nheight = 600\nmonitor = \"left\"\n\
             [parts]\nfavourites = [\"b/2\", \"a/1\", \"a/1\"]\nkeep = 1\n\
-            [properties]\ncollapsed = [\"device/z\", \"device/a\", \"device/z\"]\nnote = \"x\"\n\
-            [[templates]]\ndir = \"\"\nname = \"none\"\n[[templates]]\ndir = \"/w/t.ew\"\n";
+            [properties]\ncollapsed = [\"device/identity\"]\ntoggled = [\"device/z\", \"device/a\", \"device/z\"]\n\
+            note = \"x\"\n[[templates]]\ndir = \"\"\nname = \"none\"\n[[templates]]\ndir = \"/w/t.ew\"\n";
         let read = Settings::parse(file).expect("a lenient read");
         let written = read.to_toml();
         assert_eq!(
@@ -1192,7 +1194,7 @@ mod tests {
             keymap = \"ew\"\nlanguage = \"nl\"\nreduce_motion = true\n\
             theme = \"system\"\ntips_seen = [\"wheel\"]\nui_scale = 1.0\nupdate_check = false\nversion = 1\n\
             workspace = \"Schematic\"\nzzz = \"later\"\n\n[future]\nkey = 3\n\n[parts]\nfavourites = [\"a/1\", \"b/2\"]\n\
-            keep = 1\n\n[properties]\ncollapsed = [\"device/a\", \"device/z\"]\nnote = \"x\"\n\n[[recent]]\n\
+            keep = 1\n\n[properties]\nnote = \"x\"\ntoggled = [\"device/a\", \"device/z\"]\n\n[[recent]]\n\
             path = \"b\"\n\n[[recent]]\npath = \"a\"\n\n[[templates]]\n\
             dir = \"/w/t.ew\"\nname = \"t.ew\"\n\n[window]\nmonitor = \"left\"\n"
         );
@@ -1227,7 +1229,7 @@ mod tests {
             )],
             workspace: "PLC".to_owned(),
             canvas_backend: "cpu".to_owned(),
-            properties_collapsed: vec!["device/identity".to_owned()],
+            properties_toggled: vec!["device/structure".to_owned()],
             properties_show_advanced: true,
             author_name: Some("A. Engineer".to_owned()),
             dwg_converter: Some("/opt/oda".to_owned()),
@@ -1260,7 +1262,7 @@ mod tests {
             symbols_recent = [\"library:l:s\"]\nsymbols_scope = \"mine\"\nterminal_spacing = 4\ntheme = \"dark\"\n\
             tips = false\ntips_seen = [\"wheel\"]\nui_scale = 1.25\nupdate_check = true\nversion = 1\n\
             wheel_scrolls = true\nworkspace = \"PLC\"\n\n[parts]\nfavourites = [\"a/1\"]\nrecent = [\"b/2\"]\n\n\
-            [properties]\ncollapsed = [\"device/identity\"]\nshow_advanced = true\n\n[[recent]]\n\
+            [properties]\nshow_advanced = true\ntoggled = [\"device/structure\"]\n\n[[recent]]\n\
             opened_ms = 1767225600000\npath = \"/w/a.ew\"\n\n[[recent]]\npath = \"/w/b.ew\"\n\n[[templates]]\n\
             dir = \"/w/t.ew\"\nname = \"Company\"\n\n[window]\nheight = 600\nmaximized = false\nwidth = 800\nx = 10\n\
             y = 20\n"

@@ -201,13 +201,10 @@ impl ShellModel {
         let Some(sheet) = self.props.sheet.clone() else {
             return Outcome::refused(key!("reason-no-sheet"));
         };
-        let Some((section, found)) = find_row(&sheet, &to) else {
+        if find_row(&sheet, &to).is_none() {
             return failed(key!("error-no-row"), &[&to]);
-        };
-        let group = crate::properties::group_key(&section.key(), crate::properties::group_of(section, found));
-        if self.set_group_open(group, true) {
-            self.save_settings();
         }
+        self.ensure_row_visible(&to, false);
         self.props.row = Some(to);
         self.props.popup = None;
         self.focus = Some(Focus::Properties);
