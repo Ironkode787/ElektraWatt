@@ -447,11 +447,20 @@ fn the_report_form_sees_a_list_without_rows_by_its_place() {
 }
 
 /// F2 on a generated page renames its report block: the editor opens with the stored title, `{n}` included, and the
-/// typed title keeps it.
+/// typed title keeps it; a title in several languages opens on its text, without the sheet's mark of the others.
 #[test]
 fn rename_on_a_generated_page_renames_its_block_and_keeps_n() {
     let tmp = Tmp::new("report-place-rename");
     let mut s = sample_with_a_place(&tmp);
+    // The place's block, titled in every shipped language by Report block….
+    let key = key_of(&s, "960");
+    done(&mut s, "pages.row", json!({ "key": key }));
+    done(&mut s, "navigator.rename", json!({"kind": "pages"}));
+    assert_eq!(
+        s.nav_rename().map(|r| r.text.as_str()),
+        Some("Safety I/O list")
+    );
+    done(&mut s, "navigator.rename", json!({"kind": "pages", "cancel": true}));
     let key = key_of(&s, "901");
     done(&mut s, "pages.row", json!({ "key": key }));
     done(&mut s, "navigator.rename", json!({"kind": "pages"}));

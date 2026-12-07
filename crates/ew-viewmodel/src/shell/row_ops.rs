@@ -430,7 +430,7 @@ impl ShellModel {
         let (targets, label) = if let Some(block) = block {
             (route_kind, path) = ("report_block", "title");
             let stored = self
-                .field_text(&[block], "report_block/title")
+                .field_source_text(&[block], "report_block/title")
                 .unwrap_or_default();
             (vec![block], stored)
         } else if legacy_pages {
@@ -509,6 +509,28 @@ impl ShellModel {
             self.rename = None;
         }
         outcome
+    }
+
+    /// The stored text of the multi-language sheet row `row` of `records` as an editor opens on it: its text in the
+    /// project's source language, the one the row's display text shows before its ` [+n]` of other languages, else
+    /// its first (one `Session::property_sheet` call).
+    fn field_source_text(&self, records: &[Uuid], row: &str) -> Option<String> {
+        let sheet = self.project.as_ref()?.session.property_sheet(records);
+        let ew_api::output::RowValue::One { json, .. } = &crate::properties::find_row(&sheet, row)?.1.value else {
+            return None;
+        };
+        Some(match json {
+            Value::Object(texts) => sheet
+                .languages
+                .first()
+                .and_then(|tag| texts.get(tag))
+                .or_else(|| texts.values().next())
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            Value::String(text) => text.clone(),
+            _ => String::new(),
+        })
     }
 
     /// The display text of the sheet row `row` of `records` (one `Session::property_sheet` call).
