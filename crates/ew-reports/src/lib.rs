@@ -74,7 +74,9 @@ pub use layout::{Layouts, PageLayout};
 pub use paginate::{BlockSpec, Break, Continuation, Measure, Slice, paginate};
 pub use per_end::{EndColumn, EndLine, per_end};
 pub use printed::{in_file, printed};
-pub use queries::{BlockPages, BlockRows, ReportEngine, arranged, engine, project_rows, rows_of};
+pub use queries::{
+    BlockPages, BlockRows, ReportEngine, arranged, engine, profile_tables_on_one_page, project_rows, rows_of,
+};
 pub use render::TagClassMembers;
 pub use rowset::{
     Cell, CellType, ColumnDef, GridCell, GroupRange, LinkRef, LinkTarget, MissingReason, NotDerived, QtyUnit,

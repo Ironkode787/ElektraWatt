@@ -596,3 +596,86 @@ fn profile_tables_also_renders_as_a_standalone_page_oriented_block() {
         cover.control.rows
     );
 }
+
+/// A content file of the repository as JSON.
+fn content(rel: &str) -> serde_json::Value {
+    serde_json::from_str(&std::fs::read_to_string(common::repo().join(rel)).unwrap()).unwrap()
+}
+
+/// A `profile_tables` block on pages of its own from folio 920, on the no-grid frame (the grid frame held as well).
+fn wire_table_page(s: &mut Session) -> Id<ReportBlock> {
+    let nogrid = content("content/forms/ew.frame.qet-a4-landscape-nogrid.json");
+    let grid = content("content/forms/ew.frame.qet-a4-landscape-grid.json");
+    let title_block = content("content/forms/ew.titleblock.qet-a4.json");
+    let receipt = common::run_cmd(
+        s,
+        "report_block.create",
+        json!({
+            "source": {"kind": "profile_tables"},
+            "form": nogrid["id"],
+            "form_copies": [nogrid, grid, title_block],
+            "first_folio": 920,
+            "title": "Wire colours and sizes",
+        }),
+    );
+    receipt.outcome.primary.expect("block").1.cast()
+}
+
+/// The first page of `block` in the cover's arrangement: its one embedded view.
+fn generated_cover(s: &Session, block: Id<ReportBlock>) -> ew_scene::embedded::EmbeddedView {
+    let page = PageRef::Generated { block, index: 0 };
+    let q = s.query();
+    let order = q.get::<PageOrder>(());
+    let entry = order.entries.iter().find(|e| e.page == page).expect("the block's page");
+    let view = page_view(&q, entry);
+    let [embed] = view.embedded.as_slice() else {
+        panic!("the block prints as one page in the cover's arrangement: {:?}", view.embedded);
+    };
+    embed.clone()
+}
+
+/// The generated cover of a `profile_tables` page is a memo (`GeneratedCoverOf`): a change of the colour profile (its
+/// rows), of the block's form (the list area it fills) and of the page's content (a legend under the table) each give
+/// a new view.
+#[test]
+fn the_generated_cover_follows_its_profile_its_form_and_its_content() {
+    let (project, records, lib) = common::sample_records();
+    let mut s = common::session_of(project, records, lib);
+    let block = wire_table_page(&mut s);
+    let first = generated_cover(&s, block);
+
+    let iec = content("content/profiles/colour/ew.colour.iec60445-installation.json");
+    common::run_cmd(
+        &mut s,
+        "project.settings.set",
+        json!({"member": "colour_profile", "value": iec}),
+    );
+    let after_profile = generated_cover(&s, block);
+    assert_ne!(after_profile, first, "a new colour profile gives new rows");
+    let EmbeddedContent::Cover(rows) = &after_profile.content else {
+        panic!("a cover: {:?}", after_profile.content);
+    };
+    assert!(
+        rows.colours.rows.iter().flatten().any(|c| c == "Brown"),
+        "the IEC 60445 rows: {:?}",
+        rows.colours.rows
+    );
+
+    let target = [block.as_uuid().to_string()];
+    let grid = content("content/forms/ew.frame.qet-a4-landscape-grid.json");
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "report_block", "targets": target, "path": "form", "value": grid["id"]}),
+    );
+    let after_form = generated_cover(&s, block);
+    assert_ne!(after_form.rect, after_profile.rect, "another form gives another list area");
+
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "report_block", "targets": target, "path": "legend", "value": "Our wires"}),
+    );
+    let after_legend = generated_cover(&s, block);
+    assert_ne!(after_legend.rect, after_form.rect, "a legend under the table takes room from it");
+}

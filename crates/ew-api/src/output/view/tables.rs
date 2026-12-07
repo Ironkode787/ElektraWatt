@@ -20,18 +20,10 @@ impl Query for PageTableOf {
     const POLICY: Policy = Policy::Memo;
 
     fn run(q: &Q, key: &PageRef) -> Arc<Option<TableView>> {
-        // A drawn page or a divider has no table. Its record is still read, so that deleting it marks this memo
-        // and the store collects it (memo keys of deleted records must not accumulate).
-        match *key {
-            PageRef::Drawn(p) => {
-                let _ = q.pages().get(p);
-                return Arc::new(None);
-            }
-            PageRef::Divider(s) => {
-                let _ = q.sections().get(s);
-                return Arc::new(None);
-            }
-            PageRef::Generated { .. } => {}
+        // A drawn page or a divider has no table.
+        if !matches!(key, PageRef::Generated { .. }) {
+            read_record(q, *key);
+            return Arc::new(None);
         }
         let order = q.get::<PageOrder>(());
         Arc::new(order.generated(*key).and_then(|g| {
@@ -43,10 +35,11 @@ impl Query for PageTableOf {
     }
 }
 
-/// `generated_cover(page)`: the compact cover-style `EmbeddedView` for a standalone `profile_tables` generated
-/// page when it fits inside the frame's list area on a single page; `None` for any other page or when it falls
-/// back to paginated rows. Its own memo: it short-circuits on the block before reading `page_order`, and cuts
-/// off when a page-order or frame change keeps the cover view unchanged.
+/// `generated_cover(page)`: the cover's arrangement of a `profile_tables` block on the first of its own pages, where
+/// the block prints as one page (`ew_reports::profile_tables_on_one_page`, the rule its pagination asks too); `None`
+/// for any other page. It is stale when the block's rows change (the colour and size profiles and the print
+/// language behind them), when the block or its form changes (the list area it fills) and when the page order
+/// moves the page; the memo store tracks each through the reads of `run`.
 #[derive(Debug)]
 pub struct GeneratedCoverOf;
 
@@ -61,62 +54,40 @@ impl Query for GeneratedCoverOf {
     }
 }
 
-/// Computes the compact cover-style `EmbeddedView` for a standalone `profile_tables` page when it fits inside
-/// the frame's list area on a single page; `None` for any other page or when it falls back to paginated rows.
-fn generated_cover(q: &Q, page: PageRef) -> Option<EmbeddedView> {
-    let (block_id, index) = match page {
+/// Reads the record of a drawn page or a divider for a memo that has nothing to show for it: through the tracked
+/// accessor, so that deleting the record marks the memo and the store collects its key (memo keys of deleted
+/// records must not accumulate).
+fn read_record(q: &Q, key: PageRef) {
+    match key {
         PageRef::Drawn(p) => {
-            let _ = q.pages().get(p);
-            return None;
+            q.pages().get(p);
         }
         PageRef::Divider(s) => {
-            let _ = q.sections().get(s);
-            return None;
+            q.sections().get(s);
         }
-        PageRef::Generated { block, index } => (block, index),
+        PageRef::Generated { .. } => {}
+    }
+}
+
+/// See [`GeneratedCoverOf`].
+fn generated_cover(q: &Q, page: PageRef) -> Option<EmbeddedView> {
+    let PageRef::Generated { block: block_id, index } = page else {
+        read_record(q, page);
+        return None;
     };
+    if index != 0 || !ew_reports::profile_tables_on_one_page(q, block_id) {
+        return None;
+    }
     let block = q.report_blocks().get(block_id)?;
-    if index != 0
-        || block.embedded.is_some()
-        || !matches!(block.source, ReportSource::Kind(ReportKind::ProfileTables))
-        || !block.added_rows.is_empty()
-        || !block.columns.is_empty()
-    {
-        return None;
-    }
-    let set = q.get::<BlockRows>(block_id);
-    if !set.is_derived() || set.data_rows() == 0 {
-        return None;
-    }
-    let order = q.get::<PageOrder>(());
-    let _ = order.generated(page)?;
-    let cover = cover_tables(q, block, true);
-    let has_colours = !cover.colours.title.is_empty() || !cover.colours.rows.is_empty();
-    let has_sizes = !cover.control.title.is_empty()
-        || !cover.control.rows.is_empty()
-        || !cover.mains.title.is_empty()
-        || !cover.mains.rows.is_empty();
-    let units = ew_scene::embedded::cover_row_units(
-        has_colours,
-        !cover.colours.header.is_empty(),
-        cover.colours.rows.len(),
-        cover.colours.caption.is_some(),
-        has_sizes,
-        cover.control.rows.len().max(cover.mains.rows.len()),
-        cover.note.is_some(),
-    );
+    q.get::<PageOrder>(()).generated(page)?;
     let (sheet, area) = frame_sheet_and_area(q, page, !block.caption.is_empty(), !block.legend.is_empty());
-    let height = Nm(area.row_top(area.rows).0 - area.top.0);
-    if !ew_scene::embedded::cover_fits_height(units, height) {
-        return None;
-    }
     let rect = ew_units::Rect::from_points(
         sheet.unapply(ew_units::Pt2::new(area.left, area.top)),
         sheet.unapply(ew_units::Pt2::new(area.right, area.row_top(area.rows))),
     );
     Some(EmbeddedView {
         rect,
-        content: EmbeddedContent::Cover(Box::new(cover)),
+        content: EmbeddedContent::Cover(Box::new(cover_tables(q, block, true))),
     })
 }
 

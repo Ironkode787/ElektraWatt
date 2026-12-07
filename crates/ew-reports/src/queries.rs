@@ -215,6 +215,16 @@ fn paginate_block(
     number(&slices, rows, &spec, layouts)
 }
 
+/// Whether the `profile_tables` block `id`, on pages of its own, prints as one page in the cover's arrangement: the
+/// one rule that the pagination ([`BlockPages`]) and the page's view (`ew-api`'s generated cover) both ask.
+pub fn profile_tables_on_one_page(q: &Q, id: Id<ReportBlock>) -> bool {
+    let Some(block) = q.report_blocks().get(id) else {
+        return false;
+    };
+    let rows = q.get::<BlockRows>(id);
+    profile_tables_fit_one_page(q, block, &rows, &Layouts::of_block(q, block))
+}
+
 /// Whether a page-oriented `profile_tables` block fits cleanly on one page as a compact cover-style layout.
 fn profile_tables_fit_one_page(q: &Q, block: &ReportBlock, rows: &RowSet, layouts: &Layouts) -> bool {
     if block.embedded.is_some()
