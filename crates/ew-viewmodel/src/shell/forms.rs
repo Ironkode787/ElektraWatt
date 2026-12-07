@@ -174,7 +174,7 @@ impl FormDialog {
 }
 
 impl ShellModel {
-    /// Descriptive hover tooltip for one option `choice` of a form field (NIT-4: `page.new` types and
+    /// Descriptive hover tooltip for one option `choice` of a form field (`page.new` types and
     /// `report_block.new` kinds).
     pub fn form_choice_tip(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
         match (form.action, field) {
@@ -184,7 +184,7 @@ impl ShellModel {
                     .map(str::to_owned)
             }
             ("report_block.new", "kind") => {
-                strings::lookup(&format!("report-rows-{}", choice.replace('_', "-"))).map(str::to_owned)
+                strings::lookup(&format!("report-kind-tip-{}", choice.replace('_', "-"))).map(str::to_owned)
             }
             _ => None,
         }

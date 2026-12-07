@@ -63,7 +63,7 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
                 .filter_map(|(tag, name)| Some((tag.parse().ok()?, name)));
             Text::bare(TextArg::Ml(ew_mltext::MlText::from_langs(in_each)))
         };
-        let title = display_title(&crate::output::view::neutral(&block.title));
+        let title = display_title_of(q, block, &crate::output::view::neutral(&block.title));
         let title = if title.is_empty() {
             kind.clone()
         } else {
@@ -128,10 +128,49 @@ pub(super) fn blocks_table(q: &Q, b: &mut Builder) {
     }
 }
 
-/// Strips page-title placeholders (`{n}`, `{count}`, `{group}`) for the navigator row label.
-fn display_title(raw: &str) -> String {
-    let stripped = ew_reports::paginate::fill_title(raw, "", "", "");
-    let cleaned: String = stripped.split_whitespace().collect::<Vec<_>>().join(" ");
+/// Resolves `{layout}` when the block's layout page is known and strips any remaining `{...}` placeholder
+/// (preserving escaped `{{` and `}}`) for the navigator row label.
+fn display_title_of(q: &Q, block: &ew_schema::ReportBlock, raw: &str) -> String {
+    let layout = ew_derive::layout::legend_layout_page(q, block)
+        .and_then(|p| q.pages().get(p))
+        .map(|p| ew_derive::folio_label(p));
+    display_title(raw, layout.as_deref())
+}
+
+fn display_title(raw: &str, layout: Option<&str>) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while let Some(pos) = rest.find(['{', '}']) {
+        out.push_str(&rest[..pos]);
+        let tail = &rest[pos..];
+        if let Some(r) = tail.strip_prefix("{{") {
+            out.push('{');
+            rest = r;
+        } else if let Some(r) = tail.strip_prefix("}}") {
+            out.push('}');
+            rest = r;
+        } else if let Some(after_open) = tail.strip_prefix('{') {
+            if let Some(end) = after_open.find(['}', '{', '\n'])
+                && let Some(after_close) = after_open[end..].strip_prefix('}')
+            {
+                let name = &after_open[..end];
+                if name == "layout"
+                    && let Some(folio) = layout
+                {
+                    out.push_str(folio);
+                }
+                rest = after_close;
+            } else {
+                out.push('{');
+                rest = after_open;
+            }
+        } else {
+            out.push('}');
+            rest = &tail[1..];
+        }
+    }
+    out.push_str(rest);
+    let cleaned: String = out.split_whitespace().collect::<Vec<_>>().join(" ");
     if (raw.contains("{n}/{count}") || raw.contains("{n} / {count}"))
         && let Some(trimmed) = cleaned.strip_suffix(" /").or_else(|| cleaned.strip_suffix('/'))
     {
@@ -145,12 +184,24 @@ mod tests {
     use super::display_title;
 
     #[test]
-    fn display_title_strips_pagination_placeholders() {
-        assert_eq!(display_title("Partlist {n}"), "Partlist");
-        assert_eq!(display_title("Wire List {n}/{count}"), "Wire List");
-        assert_eq!(display_title("List {group} {n} / {count}"), "List");
-        assert_eq!(display_title("I/O List {n}"), "I/O List");
-        assert_eq!(display_title("{{literal}} {n}"), "{literal}");
-        assert_eq!(display_title("{n}"), "");
+    fn display_title_strips_placeholders_and_resolves_layout() {
+        assert_eq!(display_title("Partlist {n}", None), "Partlist");
+        assert_eq!(display_title("Wire List {n}/{count}", None), "Wire List");
+        assert_eq!(display_title("List {group} {n} / {count}", None), "List");
+        assert_eq!(display_title("I/O List {n}", None), "I/O List");
+        assert_eq!(display_title("{{literal}} {n}", None), "{literal}");
+        assert_eq!(display_title("{n}", None), "");
+        assert_eq!(
+            display_title("Legend of layout {layout}", Some("902")),
+            "Legend of layout 902"
+        );
+        assert_eq!(
+            display_title("Legend of layout {layout}", None),
+            "Legend of layout"
+        );
+        assert_eq!(
+            display_title("Terminal Diagram {strip} {device} {custom}", None),
+            "Terminal Diagram"
+        );
     }
 }

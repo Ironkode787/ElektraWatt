@@ -783,7 +783,8 @@ impl Draft {
         Ok(())
     }
 
-    /// Seeds `self.custom_colour` from `preset` (falling back to `"sample"` for `"default"` or unknown presets).
+    /// Seeds `self.custom_colour` from `preset` (falling back to `"sample"` for `"default"` or unknown presets),
+    /// keeping the preset's verification status, basis note, and standard attribution until a row is edited.
     fn seed_custom_colour(&mut self, preset: &str) {
         let mut profile = preset_colour_value(preset)
             .or_else(|| preset_colour_value("sample"))
@@ -791,9 +792,6 @@ impl Draft {
         if let Some(obj) = profile.as_object_mut() {
             obj.insert("key".to_owned(), Value::from("company.custom"));
             obj.insert("name".to_owned(), json!({ "en": "Custom", "nl": "Aangepast" }));
-            obj.insert("basis".to_owned(), Value::from("company_convention"));
-            obj.remove("basis_note");
-            obj.insert("verified".to_owned(), Value::from(true));
         }
         self.custom_colour = Some(profile);
     }
@@ -827,6 +825,13 @@ impl Draft {
         let Some(profile) = self.custom_colour.as_mut() else {
             return Err(key!("wizard-error-colour-row").into());
         };
+        if profile
+            .get("rows")
+            .and_then(Value::as_array)
+            .is_none_or(|rows| row_index >= rows.len())
+        {
+            return Err(key!("wizard-error-colour-row").into());
+        }
         let declared = company_colours_of(profile);
         let codes = parse_colour_codes(input, &declared).ok_or(key!("wizard-error-colour-code"))?;
         if codes.iter().any(|c| c == "DBU") && !declared.iter().any(|c| c.code == "DBU") {
@@ -846,10 +851,21 @@ impl Draft {
                 }]);
             }
         }
+        // Once any colour row is edited, this is the company's own convention with no external standard.
+        if let Some(obj) = profile.as_object_mut() {
+            obj.insert("basis".to_owned(), Value::from("company_convention"));
+            obj.insert("verified".to_owned(), Value::from(false));
+            obj.remove("standards");
+            obj.remove("basis_note");
+        }
         let updated_declared = company_colours_of(profile);
-        let names: Vec<String> = codes
+        let names_en: Vec<String> = codes
             .iter()
-            .map(|c| colour_display_name(c, &updated_declared))
+            .map(|c| shipped_colour_name(c, &updated_declared, "en-GB"))
+            .collect();
+        let names_nl: Vec<String> = codes
+            .iter()
+            .map(|c| shipped_colour_name(c, &updated_declared, "nl-NL"))
             .collect();
         let Some(row) = profile
             .get_mut("rows")
@@ -859,7 +875,10 @@ impl Draft {
             return Err(key!("wizard-error-colour-row").into());
         };
         row["colour"] = json!(codes);
-        row["colour_name"] = json!({ "en": names.join(" / ") });
+        row["colour_name"] = json!({
+            "en": names_en.join(" / "),
+            "nl": names_nl.join(" / "),
+        });
         Ok(())
     }
 
@@ -1318,6 +1337,13 @@ fn xref_format(choice: &str) -> Value {
     }
 }
 
+/// Example cross-reference text for `style` (`"qet"` or `"eplan"`) at page 102, row A, column 1.
+pub fn xref_example(style: &str) -> String {
+    let fmt = xref_format(style);
+    let ip = fmt["ip"].as_str().unwrap_or("");
+    fill(ip, &[("page", "102"), ("row", "A"), ("column", "1")])
+}
+
 /// `format` with each `{token}` of `values` replaced by its value.
 fn fill(format: &str, values: &[(&str, &str)]) -> String {
     values.iter().fold(format.to_owned(), |text, (token, value)| {
@@ -1388,13 +1414,21 @@ impl Draft {
             None => out.push(strings::text(key!("wizard-example-colour-none")).to_owned()),
             Some(profile) => {
                 // One line per group, its functions and colours in the profile's order, each pair once.
+                let company = company_colours_of(&profile);
                 let mut groups: Vec<(String, Vec<String>)> = Vec::new();
                 for row in profile["rows"].as_array().into_iter().flatten() {
-                    let pair = format!(
-                        "{} {}",
-                        en(&row["function"]),
-                        en(&row["colour_name"]).to_lowercase()
-                    );
+                    let colour = row["colour"]
+                        .as_array()
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(Value::as_str)
+                                .map(|c| colour_word_current(c, &company))
+                                .collect::<Vec<_>>()
+                                .join(" / ")
+                        })
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or_else(|| en(&row["colour_name"]).to_lowercase());
+                    let pair = format!("{} {}", en(&row["function"]), colour);
                     let group = en(&row["group"]).to_owned();
                     match groups.iter_mut().find(|(g, _)| *g == group) {
                         Some((_, pairs)) if pairs.contains(&pair) => {}
@@ -1409,7 +1443,9 @@ impl Draft {
                     ));
                 }
                 let standards = en(&profile["standards"]);
-                out.push(if profile["verified"] == json!(true) {
+                out.push(if standards.is_empty() {
+                    strings::text(key!("wizard-example-colour-company")).to_owned()
+                } else if profile["verified"] == json!(true) {
                     strings::format(key!("wizard-example-colour-basis"), &[standards])
                 } else {
                     strings::format(key!("wizard-example-colour-unverified"), &[standards])
@@ -1450,8 +1486,7 @@ impl Draft {
         ));
         if let Some(FieldKind::Choice(styles)) = field_meta("xref").map(|f| f.kind) {
             for style in styles {
-                let ip = xref_format(style)["ip"].as_str().unwrap_or("").to_owned();
-                let place = fill(&ip, &[("page", "102"), ("row", "A"), ("column", "1")]);
+                let place = xref_example(style);
                 let name = strings::text(Key::run_time(&format!("choice-xref-{style}")));
                 out.push(strings::format(key!("wizard-example-xref"), &[name, &place]));
             }
@@ -1849,31 +1884,76 @@ fn parse_colour_codes(input: &str, declared: &[crate::wire_colours::CompanyColou
     Some(codes)
 }
 
-fn colour_display_name(code: &str, declared: &[crate::wire_colours::CompanyColour]) -> String {
-    match code {
-        "BK" => "Black",
-        "BN" => "Brown",
-        "RD" => "Red",
-        "OG" => "Orange",
-        "YE" => "Yellow",
-        "GN" => "Green",
-        "BU" => "Blue",
-        "VT" => "Violet",
-        "GY" => "Grey",
-        "WH" => "White",
-        "PK" => "Pink",
-        "GD" => "Gold",
-        "TQ" => "Turquoise",
-        "SR" => "Silver",
-        "DBU" => "Dark Blue",
-        other => {
-            if let Some(c) = declared.iter().find(|c| c.code == other) {
-                return colour_display_name(&c.base, &[]);
-            }
-            other
-        }
+fn iec_colour_key(code: &str) -> Option<Key<'static>> {
+    Some(match code {
+        "BK" => key!("colour-bk"),
+        "BN" => key!("colour-bn"),
+        "RD" => key!("colour-rd"),
+        "OG" => key!("colour-og"),
+        "YE" => key!("colour-ye"),
+        "GN" => key!("colour-gn"),
+        "BU" => key!("colour-bu"),
+        "VT" => key!("colour-vt"),
+        "GY" => key!("colour-gy"),
+        "WH" => key!("colour-wh"),
+        "PK" => key!("colour-pk"),
+        "GD" => key!("colour-gd"),
+        "TQ" => key!("colour-tq"),
+        "SR" => key!("colour-sr"),
+        _ => return None,
+    })
+}
+
+fn colour_word_current(code: &str, declared: &[crate::wire_colours::CompanyColour]) -> String {
+    if let Some(k) = iec_colour_key(code) {
+        return strings::text(k).to_owned();
     }
-    .to_owned()
+    if let Some(c) = declared.iter().find(|c| c.code == code)
+        && let Some(k) = iec_colour_key(&c.base)
+    {
+        let base = strings::text(k);
+        return match c.shade.as_deref() {
+            Some("dark") => strings::format(key!("colour-dark"), &[base]),
+            Some("light") => strings::format(key!("colour-light"), &[base]),
+            _ => base.to_owned(),
+        };
+    }
+    code.to_owned()
+}
+
+fn shipped_colour_name(
+    code: &str,
+    declared: &[crate::wire_colours::CompanyColour],
+    lang_tag: &str,
+) -> String {
+    let text_for = |k: &str| {
+        strings::shipped_texts(k)
+            .into_iter()
+            .find(|(tag, _)| *tag == lang_tag)
+            .map(|(_, s)| s)
+    };
+    let word =
+        if let Some(k) = iec_colour_key(code) {
+            text_for(k.as_str()).unwrap_or(code).to_owned()
+        } else if let Some(c) = declared.iter().find(|c| c.code == code)
+            && let Some(k) = iec_colour_key(&c.base)
+        {
+            let base = text_for(k.as_str()).unwrap_or(&c.base);
+            match c.shade.as_deref() {
+                Some("dark") => text_for("colour-dark")
+                    .map_or_else(|| base.to_owned(), |pat| pat.replace("{ $p0 }", base)),
+                Some("light") => text_for("colour-light")
+                    .map_or_else(|| base.to_owned(), |pat| pat.replace("{ $p0 }", base)),
+                _ => base.to_owned(),
+            }
+        } else {
+            code.to_owned()
+        };
+    let mut chars = word.chars();
+    match chars.next() {
+        Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+        None => word,
+    }
 }
 
 /// Runs model commands on `session` as one command log, one undo step each, origin `CmdLog`.
@@ -2540,17 +2620,75 @@ mod tests {
         let mut d = Draft::default();
         d.set("colour", "iec60445-installation").unwrap();
         d.set("colour", "custom").unwrap();
+        let unedited = d.colour_value().expect("custom profile");
+        assert_eq!(unedited["verified"], json!(false));
+        assert!(unedited.get("basis_note").is_some(), "unedited keeps basis_note");
+        assert_eq!(unedited["standards"], json!({ "en": "IEC 60445 / IEC 60757" }));
+        let unedited_example = d.example(Step::Colour).join("\n");
+        assert!(unedited_example.contains("IEC 60445"), "{unedited_example}");
+        assert!(unedited_example.contains("not yet checked"), "{unedited_example}");
+
         let before = d.custom_colour_rows();
         assert!(!before.is_empty());
+        assert!(d.set_colour_row(0, "NOTACOLOUR").is_err());
+        // Invalid edit keeps preset metadata intact.
+        assert_eq!(
+            d.colour_value().unwrap()["standards"],
+            json!({ "en": "IEC 60445 / IEC 60757" })
+        );
+
         d.set_colour_row(0, "GN/YE").unwrap();
         assert_eq!(d.custom_colour_rows()[0].code, "GN/YE");
         assert_eq!(d.custom_colour_rows()[0].swatches.len(), 2);
+        let edited = d.colour_value().expect("edited custom profile");
+        assert_eq!(edited["basis"], json!("company_convention"));
+        assert_eq!(edited["verified"], json!(false));
+        assert!(edited.get("standards").is_none(), "edited clears standards");
+        assert!(edited.get("basis_note").is_none(), "edited clears basis_note");
+        assert_eq!(
+            edited["rows"][0]["colour_name"],
+            json!({ "en": "Green / Yellow", "nl": "Groen / Geel" })
+        );
+        let edited_example = d.example(Step::Colour).join("\n");
+        assert!(
+            edited_example.contains("company's own colour convention"),
+            "{edited_example}"
+        );
+        assert!(
+            !edited_example.contains("IEC 60445") && !edited_example.contains("EN 60204"),
+            "{edited_example}"
+        );
+
         let saved = d.to_json(Step::Colour);
         let (loaded, step) = Draft::from_json(&saved).unwrap();
         assert_eq!(step, Step::Colour);
         assert_eq!(loaded.get("colour"), "custom");
         assert_eq!(loaded.custom_colour_rows()[0].code, "GN/YE");
-        assert!(d.set_colour_row(0, "NOTACOLOUR").is_err());
+        assert!(loaded.colour_value().unwrap().get("standards").is_none());
+    }
+
+    #[test]
+    fn dutch_colour_example_uses_dutch_colour_names() {
+        struct Restore;
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                strings::set_locale("en");
+            }
+        }
+        let _restore = Restore;
+        assert!(strings::set_locale("nl"));
+        let mut d = Draft::default();
+        d.set("colour", "sample").unwrap();
+        let sample_nl = d.example(Step::Colour).join("\n");
+        assert!(sample_nl.contains("donkerblauw"), "{sample_nl}");
+        assert!(sample_nl.contains("wit"), "{sample_nl}");
+        assert!(!sample_nl.contains("dark blue"), "{sample_nl}");
+
+        d.set("colour", "custom").unwrap();
+        d.set_colour_row(0, "RD").unwrap();
+        let custom_nl = d.example(Step::Colour).join("\n");
+        assert!(custom_nl.contains("rood"), "{custom_nl}");
+        assert!(custom_nl.contains("eigen kleurconventie"), "{custom_nl}");
     }
 
     #[test]
@@ -2559,5 +2697,11 @@ mod tests {
         let k1 = d.preview_key();
         d.set("first_revision", "V2.0").unwrap();
         assert_ne!(d.preview_key(), k1);
+        let session = build_preview(Path::new(ew_testdir::SAMPLE), "0.0.0-test", &d)
+            .expect("live revision preview builds cleanly");
+        assert_eq!(
+            session.open_revision_info().map(|(_, label)| label),
+            Some("V2.0".to_owned())
+        );
     }
 }

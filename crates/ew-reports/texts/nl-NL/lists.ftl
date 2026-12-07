@@ -195,6 +195,7 @@ title-legend = LEGENDA
 title-part-data = ARTIKELGEGEVENS
 title-plc-overview = PLC-OVERZICHT
 title-colour-definitions = DEFINITIE ADERKLEUREN
+cell-colours-company = Eigen kleurconventie van het bedrijf (geen externe norm).
 title-sizes-control = STANDAARDDOORSNEDEN STURING
 title-sizes-mains = STANDAARDDOORSNEDEN NET
 cell-sizes-note = Staat in het schema geen doorsnede of markering, dan geldt de standaarddoorsnede of -markering.

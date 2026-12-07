@@ -45,7 +45,7 @@ fn a_face_gets_its_page_and_legend_in_one_undo_step() {
         "a new page: {folio}"
     );
     assert_eq!(s.legend_offer(), ew_api::output::LegendOffer::Paged, "its legend");
-    // BUG-3: an empty report block with OmitPages prints one quiet empty-state page so its folio is visible.
+    // An empty report block with OmitPages prints one quiet empty-state page so its folio is visible.
     assert_eq!(
         s.page_rows().len(),
         pages + 2,

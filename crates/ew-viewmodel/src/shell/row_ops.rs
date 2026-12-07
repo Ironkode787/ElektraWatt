@@ -406,6 +406,10 @@ impl ShellModel {
                     })
                     .unwrap_or_default()
                 }
+                // The stored title so placeholders such as {n} survive renaming (the row's label strips them).
+                (_, "report_block") => self
+                    .field_text(&targets, "report_block/title")
+                    .unwrap_or_else(|| node.label.clone()),
                 // The code as the Properties grid shows it (the row's label is the designation).
                 (_, "structure_node") => self
                     .field_text(&targets, "structure_node/code")
@@ -461,10 +465,27 @@ impl ShellModel {
         outcome
     }
 
-    /// The display text of the sheet row `row` of `records` (one `Session::property_sheet` call).
+    /// The editable text of the sheet row `row` of `records` (one `Session::property_sheet` call); for a
+    /// multi-language `MlText` object, returns the project's source-language text without `[+n]`.
     fn field_text(&self, records: &[Uuid], row: &str) -> Option<String> {
         let sheet = self.project.as_ref()?.session.property_sheet(records);
-        match &crate::properties::find_row(&sheet, row)?.1.value {
+        let (_, prop_row) = crate::properties::find_row(&sheet, row)?;
+        match &prop_row.value {
+            ew_api::output::RowValue::One {
+                json: Value::Object(map),
+                ..
+            } if matches!(prop_row.ty.inner(), crate::properties::FieldType::MlText) => {
+                let lang = sheet
+                    .languages
+                    .first()
+                    .map(String::as_str)
+                    .or_else(|| map.keys().next().map(String::as_str))
+                    .unwrap_or("en");
+                map.get(lang)
+                    .or_else(|| map.values().next())
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            }
             ew_api::output::RowValue::One { text, .. } => Some(text.clone()),
             _ => None,
         }

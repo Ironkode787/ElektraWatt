@@ -80,7 +80,7 @@ impl Session {
     }
 
     /// The existing potential's `(name, type, voltage)` at `end` when `end` already belongs to a named potential, for
-    /// pre-filling Define potential… (NIT-10).
+    /// pre-filling Define potential….
     pub fn existing_potential_at(&self, end: crate::output::TableEnd) -> Option<(String, String, String)> {
         let q = self.query();
         let ep = match end {
@@ -137,7 +137,7 @@ impl Session {
         Some((name, ptype, voltage))
     }
 
-    /// The cable device UUID of a connection `conn` (whether `Core` or `Bus` carrying a cable), if any (GAP-3).
+    /// The cable device UUID of a connection `conn` (whether `Core` or `Bus` carrying a cable), if any.
     pub fn connection_cable(&self, conn: Uuid) -> Option<Uuid> {
         let q = self.query();
         let c = q.connections().get(Id::from_uuid(conn))?;

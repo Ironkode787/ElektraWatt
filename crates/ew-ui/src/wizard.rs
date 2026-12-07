@@ -18,7 +18,7 @@ use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::strings;
 use ew_viewmodel::wizard::{
     CHECK_SCHEME_FIELD, FieldKind, FieldMeta, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
-    fields_of, validate_field,
+    fields_of, validate_field, xref_example,
 };
 use serde_json::{Value, json};
 
@@ -626,7 +626,7 @@ fn example(
     });
 }
 
-/// The editable colour profile table shown when `"custom"` is selected in the Colour step (NF-1).
+/// The editable colour profile table shown when `"custom"` is selected in the Colour step.
 fn custom_colour_editor(ui: &mut Ui, wizard: &Wizard, events: &mut Vec<Event>) {
     let t = components::tokens(ui);
     ui.horizontal_wrapped(|ui| {
@@ -733,21 +733,23 @@ fn paint_swatch(painter: &egui::Painter, rect: egui::Rect, swatches: &[(u8, u8, 
     );
 }
 
-/// Side-by-side clickable vector cards comparing QET (`102-A1`) vs EPLAN (`/102.A1`) cross-reference formatting (MCU-1).
+/// Side-by-side clickable vector cards comparing QET vs EPLAN cross-reference formatting.
 fn xref_comparison_cards(ui: &mut Ui, selected: &str, events: &mut Vec<Event>) {
     let t = components::tokens(ui);
     secondary(ui, &t, strings::text(key!("wizard-xref-cards-hint")));
     ui.add_space(t.space_2);
+    let qet_target = xref_example("qet");
+    let eplan_target = xref_example("eplan");
     ui.columns(2, |cols| {
         let specs = [
             (
                 "qet",
-                strings::text(key!("wizard-xref-qet-target")),
+                qet_target.as_str(),
                 strings::text(key!("wizard-xref-qet-note")),
             ),
             (
                 "eplan",
-                strings::text(key!("wizard-xref-eplan-target")),
+                eplan_target.as_str(),
                 strings::text(key!("wizard-xref-eplan-note")),
             ),
         ];
@@ -908,4 +910,58 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, preview: &mut PageView, events: &mu
     step(ui, events, &mut nav_events);
     // Flush field commits from `step_form` (lost_focus) before step navigation (`wizard.next`/`goto`/`finish`).
     events.extend(nav_events);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::{NodeT, Queryable};
+
+    #[test]
+    fn xref_comparison_cards_render_and_switch_selection_on_click() {
+        let qet_note = strings::text(key!("wizard-xref-qet-note"));
+        let eplan_note = strings::text(key!("wizard-xref-eplan-note"));
+        let captured: std::rc::Rc<std::cell::RefCell<Vec<Event>>> =
+            std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let events_ref = std::rc::Rc::clone(&captured);
+        let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
+        let mut ready = false;
+        let mut h = Harness::builder()
+            .with_size(egui::Vec2::new(620.0, 260.0))
+            .build_ui(move |ui| {
+                if !ready {
+                    crate::fonts::install(ui.ctx());
+                    crate::theme::install(ui.ctx(), &t);
+                    ready = true;
+                    return;
+                }
+                let mut events = Vec::new();
+                xref_comparison_cards(ui, "qet", &mut events);
+                events_ref.borrow_mut().extend(events);
+            });
+        h.run();
+        let _ = h.get_by_label_contains(&xref_example("qet"));
+        let _ = h.get_by_label_contains(&xref_example("eplan"));
+        let qet_btn = h.get_by_role_and_label(egui::Role::Button, qet_note);
+        assert_eq!(
+            qet_btn.accesskit_node().toggled(),
+            Some(egui::accesskit::Toggled::True)
+        );
+        let eplan_btn = h.get_by_role_and_label(egui::Role::Button, eplan_note);
+        assert_eq!(
+            eplan_btn.accesskit_node().toggled(),
+            Some(egui::accesskit::Toggled::False)
+        );
+        eplan_btn.click();
+        h.run();
+        let emitted = captured.borrow();
+        assert!(
+            emitted.iter().any(|e| matches!(
+                e,
+                Event::Action("wizard.set", v) if v["field"] == "xref" && v["value"] == "eplan"
+            )),
+            "clicking EPLAN card should emit wizard.set xref=eplan: {emitted:?}"
+        );
+    }
 }

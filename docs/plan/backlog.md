@@ -102,7 +102,7 @@ answers is deleted with a line in its report.
 
 Rows scheduled for M6 (1.0 feature complete / Alpha exit).
 
-- NF-3 `crates/*/texts, docs/book`: Alpha-exit wording overhaul across all `.ftl` strings (`en-GB`, `nl-NL`) and the user guide (`docs/book/src/`): rewrite copy for end-user engineers, removing meta/decision phrasing (such as "The customer's drawing rules decide"), developer jargon, and internal design notes in favour of direct, natural engineering prose (per [16a wording rules](../design/16a-overlays-wording.md#8-wording-and-capitalisation)).
+- FT-2510 `crates/*/texts, docs/book`: Alpha-exit wording overhaul across all `.ftl` strings (`en-GB`, `nl-NL`) and the user guide (`docs/book/src/`): rewrite copy for end-user engineers, removing meta/decision phrasing (such as "The customer's drawing rules decide"), developer jargon, and internal design notes in favour of direct, natural engineering prose (per [16a wording rules](../design/16a-overlays-wording.md#8-wording-and-capitalisation)).
 
 ## Later
 
