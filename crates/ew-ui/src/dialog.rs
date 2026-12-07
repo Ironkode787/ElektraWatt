@@ -177,7 +177,7 @@ pub(crate) fn show_sized(
     clicked
 }
 
-/// The window sets it once ([`FooterPlatform::install`], from [`FooterPlatform::host`] where the window is made);
+/// The desktop platform whose footer order a dialog follows. The window sets it once ([`FooterPlatform::install`], from [`FooterPlatform::host`] where the window is made);
 /// every footer reads it from the context ([`FooterPlatform::of`]), so a test chooses the order of its pictures.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FooterPlatform {
