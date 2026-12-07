@@ -958,24 +958,38 @@ impl ShellModel {
         Outcome::Done
     }
 
-    /// The pages of a page macro: the folios of `pages`, else the marked pages of the Pages navigator
-    /// (else its cursor's page), as page IDs in page order; generated pages refuse.
-    pub(super) fn macro_pages(&self, p: &Map<String, Value>) -> Result<Vec<Uuid>, Outcome> {
+    /// The pages of a page macro (Save as macro…, with `of_macro`) or of Copy pages…: the folios of `pages`, else the
+    /// marked rows of the Pages navigator (else its cursor's row), as page IDs in page order. A report page or a
+    /// divider page among them refuses the whole: Save as macro… takes drawn pages (`error-macro-page`), Copy pages… says
+    /// why that page does not go ([`super::navigators::not_a_record`]).
+    pub(super) fn macro_pages(&self, p: &Map<String, Value>, of_macro: bool) -> Result<Vec<Uuid>, Outcome> {
+        let refused = |r: &PageRow| {
+            let why = if of_macro {
+                key!("error-macro-page")
+            } else {
+                super::navigators::not_a_record(r)
+            };
+            failed(why, &[])
+        };
         let folios = super::table::list_param(p, "pages")?;
-        match folios.filter(|f| !f.is_empty()) {
+        let rows = match folios.filter(|f| !f.is_empty()) {
             Some(folios) => {
-                let rows = self.page_rows();
-                folios
-                    .iter()
-                    .map(|f| match PageRow::by_folio(rows, f) {
-                        Some(r) if !r.generated && r.kind != ew_api::PageType::SectionDivider => Ok(r.id),
-                        Some(_) => Err(failed(key!("error-generated-page-order"), &[])),
-                        None => Err(failed(key!("error-no-folio"), &[f])),
-                    })
-                    .collect()
+                let all = self.page_rows();
+                let mut rows = Vec::new();
+                for f in &folios {
+                    match PageRow::by_folio(all, f) {
+                        Some(r) => rows.push(r.clone()),
+                        None => return Err(failed(key!("error-no-folio"), &[f])),
+                    }
+                }
+                rows
             }
-            None => Ok(self.marked_pages()?.into_iter().map(|r| r.id).collect()),
+            None => self.marked_rows()?,
+        };
+        if let Some(r) = rows.iter().find(|r| !super::navigators::is_record(r)) {
+            return Err(refused(r));
         }
+        Ok(rows.into_iter().map(|r| r.id).collect())
     }
 
     /// The end of Save as macro…: a failure or refusal stays in its dialog with its text, a success closes it. A
@@ -1080,7 +1094,7 @@ impl ShellModel {
             _ => return self.save_done(failed(key!("error-bad-param"), &["kind"])),
         };
         let scope = if page_macro {
-            match self.macro_pages(p) {
+            match self.macro_pages(p, true) {
                 Ok(pages) => MacroScope::Pages(pages),
                 Err(e) => return self.save_done(e),
             }

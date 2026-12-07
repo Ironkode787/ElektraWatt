@@ -273,6 +273,31 @@ fn a_kinds_hint_says_what_gives_a_list_of_it_rows() {
     );
 }
 
+/// A reorder, a copy or Save as macro… of a page the program makes says why by what the page is: a report page takes
+/// its number from its report block, a divider page stands at its section's first folio, and Save as macro… takes drawn
+/// pages.
+#[test]
+fn a_page_the_program_makes_is_refused_by_what_it_is() {
+    let tmp = Tmp::new("report-place-refusals");
+    let mut s = sample_with_a_place(&tmp);
+    let divider = "A divider page stands at the first folio of its section; Edit section… on the section's row moves it.";
+    let report = "A report page takes its number from its report block: change First folio in the block's properties.";
+    let reorder = |folio: &str| json!({"pages": [folio], "end": true});
+    assert_eq!(common::failed(&mut s, "pages.reorder", reorder("100")), divider);
+    assert_eq!(common::failed(&mut s, "pages.reorder", reorder("960")), report);
+    assert_eq!(
+        common::failed(&mut s, "pages.copy", json!({"pages": ["100"], "offset": 1})),
+        divider
+    );
+    for folio in ["960", "100"] {
+        assert_eq!(
+            common::failed(&mut s, "macros.save", json!({"kind": "page", "pages": [folio]})),
+            "Save as macro… takes drawn pages: a report page and a divider page are made by the program.",
+            "{folio}"
+        );
+    }
+}
+
 /// F2 on a generated page renames its report block: the editor opens with the stored title, `{n}` included, and the
 /// typed title keeps it.
 #[test]

@@ -191,8 +191,18 @@ pub struct FindingLook {
 }
 
 /// Whether a page row is a page record (not a generated page, not a section's divider).
-fn is_record(r: &PageRow) -> bool {
+pub(super) fn is_record(r: &PageRow) -> bool {
     !r.generated && r.kind != ew_api::PageType::SectionDivider
+}
+
+/// Why a reorder, a move or a copy does not take the page row `r`, which is no page record: a divider page stands at
+/// its section's first folio, a report page takes its number from its report block.
+pub(super) fn not_a_record(r: &PageRow) -> strings::Key<'static> {
+    if r.kind == ew_api::PageType::SectionDivider {
+        key!("error-divider-page-order")
+    } else {
+        key!("error-generated-page-order")
+    }
 }
 
 impl ShellModel {
@@ -2032,17 +2042,17 @@ impl ShellModel {
     fn record_row(&self, folio: &str) -> Result<PageRow, Outcome> {
         match PageRow::by_folio(self.page_rows(), folio) {
             None => Err(failed(key!("error-no-folio"), &[folio])),
-            Some(r) if !is_record(r) => Err(failed(key!("error-generated-page-order"), &[])),
+            Some(r) if !is_record(r) => Err(failed(not_a_record(r), &[])),
             Some(r) => Ok(r.clone()),
         }
     }
 
     /// The marked page records of the Pages navigator, in page order (the cursor row's page when none is marked); a
-    /// generated page or a divider among them refuses the whole marking.
+    /// generated page or a divider among them refuses the whole marking, by the first of them ([`not_a_record`]).
     pub(super) fn marked_pages(&self) -> Result<Vec<PageRow>, Outcome> {
         let rows = self.marked_rows()?;
-        if !rows.iter().all(is_record) {
-            return Err(failed(key!("error-generated-page-order"), &[]));
+        if let Some(r) = rows.iter().find(|r| !is_record(r)) {
+            return Err(failed(not_a_record(r), &[]));
         }
         Ok(rows)
     }

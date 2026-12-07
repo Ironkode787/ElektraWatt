@@ -120,7 +120,7 @@ impl ShellModel {
     }
 
     fn pages_copy(&mut self, p: &Map<String, Value>) -> Outcome {
-        let pages = or_return!(self.macro_pages(p));
+        let pages = or_return!(self.macro_pages(p, false));
         // The refusals name the form's fields, which a script's parameters are named after, never the parameters.
         let offset = match super::bulk::uint_param(p, "offset") {
             Ok(offset) => offset,
