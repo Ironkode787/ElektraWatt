@@ -276,6 +276,9 @@ fn new_page(tx: &mut TxBuilder<'_>, after: Id<Page>, title: &MlText) -> Result<I
         (PageType::AssemblyOverview, Some(label)) => next_sibling(tx, &before, label.as_str()),
         _ => None,
     };
+    // The nodes `after` stands in, its section's included (it may be a page this command made); normaliser `page_slots`
+    // drops what the new page's section gives.
+    let structure = ew_derive::page_assignment(&ew_derive::Q::new(tx.planning_model()?), after);
     let out = CreatePage {
         section: sibling.as_ref().and(before.folio.section),
         number: sibling.as_ref().map(|_| before.folio.number),
@@ -283,7 +286,7 @@ fn new_page(tx: &mut TxBuilder<'_>, after: Id<Page>, title: &MlText) -> Result<I
         after: Some(after),
         kind: PageType::AssemblyOverview,
         title,
-        structure: before.structure.clone(),
+        structure,
         form: before.form,
         grid: before.grid,
         new_section: None,

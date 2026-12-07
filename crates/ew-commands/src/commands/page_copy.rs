@@ -223,7 +223,9 @@ pub fn text_names(q: &ew_derive::Q, fragment: &Fragment, rename: &[Rename]) -> V
 /// (doc 06 §5.6). `structure` names
 /// for a node of the copied records the code of the copy's node: the node of that code with the same aspect and parent,
 /// created here when there is none; every structure slot of a copied page, device or box that names the node names
-/// the copy's. `rename` replaces texts in the pages' titles and descriptions, every frozen tag and every
+/// the copy's, and a section made for the copies gives the copy's node where its source section gave the node. The
+/// copied pages carry the nodes they stand in, their section's included; normaliser `page_slots` drops the slots their
+/// new section gives. `rename` replaces texts in the pages' titles and descriptions, every frozen tag and every
 /// interruption-point name but an external point's ([`renamed`]); a frozen tag the rule leaves as it was is cleared
 /// where the copy's full designation would be its original's ([`designation_moves`]), so the copy takes its scheme's
 /// tag there and keeps the frozen one in a node of its own.
@@ -243,7 +245,8 @@ pub fn text_names(q: &ew_derive::Q, fragment: &Fragment, rename: &[Rename]) -> V
 /// `/fragment/pages/<i>` a page that takes no symbols, a generated page, or one of another grid; `/offset` both an
 /// offset and `after`, or neither; `/after` a page that does not exist; `/offset` a new folio beyond the folio numbers,
 /// one for which no section number is left to make its section, or one a page, a divider or a report block holds;
-/// `/structure/<i>` a node the copied records do not name, one named twice, a node of an aspect this version does not
+/// `/structure/<i>` a node that is not in the project, one no copied page, device or box stands in (the refusal names
+/// those they stand in), one named twice, a node of an aspect this version does not
 /// know, or a code that is the node's own; `/rename/<i>` an empty or repeated old text, or a frozen tag or name that
 /// the rule leaves empty or malformed; and every refusal of `edit.paste` (`/fragment/…`). Cost: Bulk. Outcome: the first
 /// new page.
@@ -302,11 +305,15 @@ impl CopyPages {
     /// The section a copy of a page of section `from` takes at folio number `number`: the section whose folio range
     /// holds it, else one made over the hundred that holds it, up to its neighbours' ranges, numbered after the highest
     /// and titled as `from` (doc 06 §2.3, "Where a made page goes"), with the notice that says so.
+    ///
+    /// A made section takes `from`'s structure with the copy's nodes `swaps` in place of the nodes they replace, so the
+    /// copies stand in it as their originals stand in `from`.
     fn section_at(
         tx: &mut TxBuilder<'_>,
         from: Id<Section>,
         number: u32,
         printed: &str,
+        swaps: &BTreeMap<Id<StructureNode>, Id<StructureNode>>,
     ) -> Result<(Arc<Section>, Option<Text>), CmdError> {
         let sections = tx.iter::<Section>();
         if let Some(s) = sections
@@ -342,23 +349,33 @@ impl CopyPages {
                 text!("refusal-page-copy-no-section", printed),
             ));
         };
-        let title = tx.require::<Section>(from)?.title.clone();
+        let source = tx.require::<Section>(from)?;
+        let mut structure = source.structure.clone();
+        for aspect in ew_derive::PAGE_ASPECTS {
+            if let Some(Some(ew_schema::Slot::Node(n))) = structure.slot_mut(aspect)
+                && let Some(to) = swaps.get(n)
+            {
+                *n = *to;
+            }
+        }
         let (id, notice) = super::CreateSection {
             number: next,
             folio_range: (first, last),
-            title,
+            title: source.title.clone(),
             divider: false,
-            structure: Default::default(),
+            structure,
         }
         .make(tx)?;
         Ok((tx.require::<Section>(id)?, Some(notice)))
     }
 
-    /// The new folio of every page by its source ID (`offset`), with the notices of the sections made for them.
+    /// The new folio of every page by its source ID (`offset`), with the notices of the sections made for them (which
+    /// take the copy's nodes `swaps`, [`Self::section_at`]).
     fn offset_folios(
         tx: &mut TxBuilder<'_>,
         pages: &[Page],
         offset: u32,
+        swaps: &BTreeMap<Id<StructureNode>, Id<StructureNode>>,
     ) -> Result<(BTreeMap<Uuid, Folio>, Vec<Text>), CmdError> {
         let mut notices = Vec::new();
         let mut out = BTreeMap::new();
@@ -389,7 +406,7 @@ impl CopyPages {
             let section = match p.folio.section {
                 None => None,
                 Some(from) => {
-                    let (section, made) = Self::section_at(tx, from, number, &printed)?;
+                    let (section, made) = Self::section_at(tx, from, number, &printed, swaps)?;
                     notices.extend(made);
                     Some(section)
                 }
@@ -421,14 +438,37 @@ impl CopyPages {
     }
 
     /// The copy's structure nodes: each swap's node found or created; every slot of the fragment's records and pages
-    /// that names a swapped node names the copy's, and the fragment names the copy's node.
-    fn swap_nodes(&self, tx: &mut TxBuilder<'_>, fragment: &mut Fragment) -> Result<(), CmdError> {
+    /// that names a swapped node names the copy's, and the fragment names the copy's node. The fragment's pages carry
+    /// the nodes they stand in, their section's included (`ew_derive::page_assignment`), so a node only the section
+    /// gives is swapped too. Returns each swapped node with the copy's.
+    fn swap_nodes(
+        &self,
+        tx: &mut TxBuilder<'_>,
+        fragment: &mut Fragment,
+    ) -> Result<BTreeMap<Id<StructureNode>, Id<StructureNode>>, CmdError> {
         let mut seen = BTreeSet::new();
+        let mut swaps = BTreeMap::new();
         for (i, swap) in self.structure.iter().enumerate() {
             let at = format!("/structure/{i}");
-            let named = fragment.nodes.iter().find(|n| n.id == swap.from).cloned();
-            let (Some(named), Some(from)) = (named, tx.get::<StructureNode>(swap.from)) else {
-                return Err(Self::invalid(at, text!("refusal-page-copy-node-not-named")));
+            let Some(from) = tx.get::<StructureNode>(swap.from) else {
+                return Err(Self::invalid(at, text!("refusal-params-node-gone")));
+            };
+            let Some(named) = fragment.nodes.iter().find(|n| n.id == swap.from).cloned() else {
+                let q = ew_derive::Q::new(tx.base_model());
+                let designation = |n: Id<StructureNode>| q.get::<ew_derive::StructurePath>(n).designation();
+                let offered: Vec<String> = ew_derive::structure_order(&q)
+                    .into_iter()
+                    .filter(|(n, _)| fragment.nodes.iter().any(|f| f.id == *n))
+                    .map(|(n, _)| designation(n))
+                    .collect();
+                return Err(Self::invalid(
+                    at,
+                    text!(
+                        "refusal-page-copy-node-not-named",
+                        designation(swap.from),
+                        offered.join(", ")
+                    ),
+                ));
             };
             if !seen.insert(swap.from) {
                 return Err(Self::invalid(at, text!("refusal-page-copy-node-twice")));
@@ -489,8 +529,9 @@ impl CopyPages {
                     aliases: Vec::new(),
                 });
             }
+            swaps.insert(swap.from, to);
         }
-        Ok(())
+        Ok(swaps)
     }
 
     /// The rename: the pages' titles and descriptions, every frozen tag and every interruption-point name but an
@@ -642,6 +683,9 @@ impl Command for CopyPages {
         }
         let pages = self.pages()?;
         let mut made = Vec::new();
+        // The copy's nodes first: a section made for the copies takes them.
+        let mut fragment = self.fragment.clone();
+        let swaps = self.swap_nodes(tx, &mut fragment)?;
         let (target, folios) = match (self.offset, self.after) {
             (Some(_), Some(_)) => {
                 return Err(Self::invalid(
@@ -657,13 +701,11 @@ impl Command for CopyPages {
                 (after, None)
             }
             (Some(offset), None) => {
-                let (folios, notices) = Self::offset_folios(tx, &pages, offset)?;
+                let (folios, notices) = Self::offset_folios(tx, &pages, offset, &swaps)?;
                 made = notices;
                 (pages[0].id, Some(folios))
             }
         };
-        let mut fragment = self.fragment.clone();
-        self.swap_nodes(tx, &mut fragment)?;
         self.rename_names(tx, &mut fragment)?;
         // Every device keeps its counter: its tag follows the scheme from its new page; every wire its number's counter,
         // where it is free on its new page (doc 08 §5.3).

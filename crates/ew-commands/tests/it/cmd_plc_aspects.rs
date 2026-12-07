@@ -138,7 +138,12 @@ fn invalid(r: Result<Receipt, CmdError>) -> (String, String) {
 #[test]
 fn is_the_first_row_of_the_registry_before_n1() {
     let order = order();
-    assert_eq!(order[..2], ["valve_functions", "plc_aspects"]);
+    let valves = order.iter().position(|n| *n == "valve_functions");
+    assert_eq!(
+        valves.and_then(|v| order.get(v + 1)),
+        Some(&"plc_aspects"),
+        "{order:?}"
+    );
     let n0 = order.iter().position(|n| *n == "plc_aspects");
     let n1 = order.iter().position(|n| *n == "channel_instantiation");
     assert!(n0 < n1, "{order:?}");

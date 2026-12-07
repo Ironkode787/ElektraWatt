@@ -1151,6 +1151,56 @@ fn report_block_create_refuses_a_form_copy_that_does_not_fit() {
     assert!(reason(e.execute(&with_copy(960, form, &other))).contains("update from library"));
 }
 
+/// Doc 03 §5 rule 5 (normaliser `page_slots`): whichever command changes a page's slot or its section's, a page keeps a
+/// slot only where it differs from what its section gives: `fields.set` on the section drops the pages' equal slot,
+/// `fields.set` on a page drops a node equal to the section's and a `none` where the section gives none and keeps a
+/// `none` where it gives one, `page.create` stores no slot its section gives. Undo restores the stored slots.
+#[test]
+fn a_page_stores_only_what_differs_from_its_section() {
+    use ew_schema::{Slot, StructureAssignment};
+    let mut e = engine(mini_model());
+    let f1: Id<StructureNode> = typed(e.execute(&node(Aspect::Function, "PUMP1", None)).unwrap().outcome.primary.unwrap());
+    let set = |kind: KindName, target: Id<()>, path: &str, value: serde_json::Value| SetFields {
+        kind,
+        targets: vec![target],
+        path: path.into(),
+        value,
+        copies: vec![],
+    };
+    let stored = |e: &Engine, p: Id<Page>| e.model().table::<Page>().get(&p).unwrap().structure.clone();
+    let page = |location: Option<Slot>, function: Option<Slot>| StructureAssignment {
+        location,
+        function,
+        ..Default::default()
+    };
+    // Both pages of the section hold +LOC as their own; the section now gives it.
+    assert_eq!(stored(&e, PAGE_101), page(Some(Slot::Node(LOC)), None));
+    e.execute(&set(KindName::Section, SEC1.cast(), "structure.location", serde_json::json!(LOC.to_string())))
+        .unwrap();
+    assert_eq!(stored(&e, PAGE_101), page(None, None), "the section's node is not stored twice");
+    assert_eq!(stored(&e, PAGE_102), page(None, None));
+    e.undo(&ew_commands::Origin::Gui).unwrap();
+    assert_eq!(stored(&e, PAGE_101), page(Some(Slot::Node(LOC)), None), "undo restores the stored slot");
+    e.execute(&set(KindName::Section, SEC1.cast(), "structure.location", serde_json::json!(LOC.to_string())))
+        .unwrap();
+    // A page's `none` stays where the section gives a node and goes where it gives none; its node equal to the
+    // section's goes.
+    e.execute(&set(KindName::Page, PAGE_101.cast(), "structure.location", serde_json::json!("none"))).unwrap();
+    e.execute(&set(KindName::Page, PAGE_101.cast(), "structure.function", serde_json::json!("none"))).unwrap();
+    assert_eq!(stored(&e, PAGE_101), page(Some(Slot::None), None));
+    e.execute(&set(KindName::Page, PAGE_101.cast(), "structure.location", serde_json::json!(LOC.to_string())))
+        .unwrap();
+    assert_eq!(stored(&e, PAGE_101), page(None, None));
+    e.execute(&set(KindName::Page, PAGE_102.cast(), "structure.function", serde_json::json!(f1.to_string())))
+        .unwrap();
+    assert_eq!(stored(&e, PAGE_102), page(None, Some(Slot::Node(f1))), "a node the section does not give");
+    // A page made in the section with the section's node holds none of its own.
+    let mut create = CreatePage::at(Some(SEC1), 150);
+    create.structure = page(Some(Slot::Node(LOC)), Some(Slot::Node(f1)));
+    let made = new_page(&mut e, &create);
+    assert_eq!(stored(&e, made), page(None, Some(Slot::Node(f1))));
+}
+
 #[test]
 fn structure_move_merge_delete_and_fields_set() {
     use ew_commands::commands::{

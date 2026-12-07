@@ -72,6 +72,7 @@ and accepted only while its refusal is still under the field on the same revisio
 
 | # | Normaliser | Effect | Owner |
 |---|---|---|---|
+| 0a | **A page's stored structure** (`page_slots`) | A page of the transaction, or of a section of it, keeps a structure slot only where it differs from what its section gives: a slot that names the section's node is dropped, and a `none` where the section gives no node or the page has no section. Every command that puts a page in a section or changes a slot passes it (`fields.set` on a page or a section, `page.create`, `page.copy`, a macro insert, a renumber into another section). It changes no node a page stands in, so it runs first | [03](03-project-pages.md) §5 |
 | 1 | **Valve functions from the part** (N-FL-1) | Creates or removes a valve's valve and coil functions per the part's `solenoids` | [11](11-fluid-power.md) §4.2 |
 | 2 | **CP instantiation** | No normaliser: a function's CPs are derived from its FnDef or part pattern (FR-DEV-002, `function_cps`) and only overrides persist, which the commands write themselves | this document; [07](07-symbols-parts-macros.md) §4.2 |
 | 3 | **Channel instantiation** (N1) | Creates a module's channels with v5 IDs from the part's `channels` | [10](10-plc-and-bus.md) §3.3 |
@@ -129,7 +130,7 @@ hint whose ends are not aligned stays unrouted. `rep.move`'s `connect` hint name
 and a black box draws points no symbol CP indexes. Normaliser 7 splits routed connections only; row 18 runs
 after row 16, before the revision normaliser of [15](15-checks-revisions-collaboration.md) §5.3.
 
-Row 1 is N-FL-1, `valve_functions`, first in `ORDER`, and row 16 N-FL-4, `drives_link`, after `bus_ports`
+Row 1 is N-FL-1, `valve_functions`, first in `ORDER` after row 0a, and row 16 N-FL-4, `drives_link`, after `bus_ports`
 (doc 11 §4.2); row 1
 neither replaces nor removes a valve function on a part change (notice T21).
 

@@ -26,7 +26,8 @@ use crate::tx::TxBuilder;
 
 /// `structure.create_node`: one identifier in one aspect tree (doc 03 §5, FR-PRJ-017).
 ///
-/// Creates `StructureNode {aspect, code, aliases (sorted set), parent, description, order: 0}`. Rejected:
+/// Creates `StructureNode {aspect, code, aliases (sorted set), parent, description, order}`, its `order` one past its
+/// last sibling's, so a new node comes last among them (`ew_derive::structure_order`). Rejected:
 /// the product aspect (the device tree is never a structure node); a parent of another aspect
 /// (EW-INV-011, checked here with a message); a sibling (same aspect and parent) with the same code. The
 /// parent must exist. Outcome: the new node.

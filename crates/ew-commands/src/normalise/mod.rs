@@ -8,6 +8,7 @@
 //!
 //! | # | ID | Effect |
 //! |---|---|---|
+//! | 0a | `page_slots` | Doc 03 §5 rule 5: a page of the transaction, or of a section of it, drops a structure slot that names the node its section gives, and a `none` where the section gives no node or the page has no section; no page changes the nodes it stands in |
 //! | 1 | `valve_functions` | N-FL-1: a device that is new or whose parts changed and that has a valve part (a fluid section with solenoids) gets the valve function and one coil function per coil entry of the part's template; a coil function of an old part is removed, its channel unbound; the valve function is never replaced |
 //! | 0 | `plc_aspects` | N0: a device that gains a part with a PLC section and carries neither PLC aspect gets `plc_module` or `plc_station` from the section's role (a station whose part maps solenoids to valve positions is a valve terminal); the first station creates the configuration project `PLC<n>`, a module without a station is attached to the project's only station that is no valve terminal, and so are the modules that waited for one when the first station arrives |
 
@@ -52,6 +53,7 @@ mod junction_cleanup;
 pub(crate) mod module_pin_binding;
 mod online_numbering;
 mod own_values;
+mod page_slots;
 pub(crate) mod part_functions;
 mod part_placements;
 pub(crate) mod plc_aspects;
@@ -77,6 +79,7 @@ pub use junction_cleanup::JunctionCleanup;
 pub use module_pin_binding::ModulePinBinding;
 pub use online_numbering::OnlineNumbering;
 pub use own_values::OwnValues;
+pub use page_slots::PageSlots;
 pub use part_functions::{PartFunctions, drawing_symbol, entry_for};
 pub use part_placements::PartPlacements;
 pub use plc_aspects::PlcAspects;
@@ -112,6 +115,7 @@ pub const MAX_PASSES: usize = 3;
 /// The normalisers in registry order.
 pub fn registry() -> Vec<Box<dyn Normaliser>> {
     vec![
+        Box::new(PageSlots),
         Box::new(ValveFunctions),
         Box::new(PlcAspects),
         Box::new(ChannelInstantiation),

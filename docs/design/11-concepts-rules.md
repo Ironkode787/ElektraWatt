@@ -555,7 +555,7 @@ and a rebinding is `plc.bind_channel` (FR-PLC-051 as reworded). A valve moved ou
 to a channel of the old module, outside that module's subtree; the move is to unbind it. N-FL-2 is not a normaliser
 (§4.3).
 
-**N-FL-1** is `valve_functions`, first in `ORDER`: for a
+**N-FL-1** is `valve_functions`, first in `ORDER` after `page_slots`: for a
 new device or one whose parts changed, with a valve part, it adds the valve function from the part's template when
 missing and each template coil function (ID `v5(device, template_index)`), removes a coil function that the current
 part's template lacks and unbinds its channel (notice T20), and never replaces or removes the valve function (notice
