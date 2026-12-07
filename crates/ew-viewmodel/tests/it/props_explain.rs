@@ -60,7 +60,8 @@ fn rows_on_show(s: &ShellModel, out: &mut Rows) {
             };
             let label = row_label(section, row);
             if !worded(section, row) {
-                out.unworded.insert(format!("{} {generic} ({label})", section.kind));
+                out.unworded
+                    .insert(format!("{} {generic} ({label})", section.kind));
             }
             out.all.insert((section.kind.clone(), generic, label));
         }

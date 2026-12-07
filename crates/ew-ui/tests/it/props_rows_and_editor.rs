@@ -170,7 +170,11 @@ fn f_follows_the_link_beside_a_rows_value() {
         shell.parts_place().map(|p| p.scope),
         Some(ew_viewmodel::ew_api::parts::PartScope::Stock)
     );
-    assert!(shell.properties().edit().is_none(), "{:?}", shell.properties().edit());
+    assert!(
+        shell.properties().edit().is_none(),
+        "{:?}",
+        shell.properties().edit()
+    );
 }
 
 /// "the Properties editor's text is centred in its field as the value's is". The Scale row's text

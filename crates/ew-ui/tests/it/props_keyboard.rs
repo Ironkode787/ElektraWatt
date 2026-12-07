@@ -99,7 +99,11 @@ fn tab_walks_the_pane_in_reading_order_and_the_cursor_follows() {
         let (a, b) = (pair[0].2, pair[1].2);
         let same_line = (a.center().y - b.center().y).abs() < 4.0;
         assert!(
-            if same_line { b.left() > a.left() } else { b.center().y > a.center().y },
+            if same_line {
+                b.left() > a.left()
+            } else {
+                b.center().y > a.center().y
+            },
             "reading order: {:?} then {:?}",
             pair[0],
             pair[1]
@@ -152,7 +156,11 @@ fn the_focus_is_back_on_the_grid_at_the_row_after_a_commit_or_a_cancel() {
     }
     assert_eq!(focused(&h).1, "Feeder", "Tab reaches the value");
     press(&mut h, Key::Enter);
-    assert_eq!(focused(&h).0, egui::Role::TextInput, "Enter on the value edits it");
+    assert_eq!(
+        focused(&h).0,
+        egui::Role::TextInput,
+        "Enter on the value edits it"
+    );
     press(&mut h, Key::Escape);
     on_the_grid(&h, "Escape on a value Tab reached");
 }
@@ -180,7 +188,10 @@ fn the_reset_chip_is_reached_and_pressed_by_the_keyboard() {
             .map(|(_, r)| r.provenance.clone())
             .expect("the Cross-section row")
     };
-    assert!(matches!(provenance(&h), Provenance::Overridden { .. }), "overridden");
+    assert!(
+        matches!(provenance(&h), Provenance::Overridden { .. }),
+        "overridden"
+    );
     to_properties(&mut h);
     for _ in 0..60 {
         if focused(&h).1 == "Reset to derived" {
@@ -188,11 +199,7 @@ fn the_reset_chip_is_reached_and_pressed_by_the_keyboard() {
         }
         press(&mut h, Key::Tab);
     }
-    assert_eq!(
-        focused(&h).1,
-        "Reset to derived",
-        "Tab reaches the reset chip"
-    );
+    assert_eq!(focused(&h).1, "Reset to derived", "Tab reaches the reset chip");
     press(&mut h, Key::Enter);
     assert!(
         !matches!(provenance(&h), Provenance::Overridden { .. }),

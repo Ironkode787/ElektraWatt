@@ -225,10 +225,20 @@ fn a_thing_of_its_own_shows_what_is_edited_first() {
             .unwrap_or_default()
     };
     let keys = |s: &ShellModel| -> Vec<String> { key_rows(s).into_iter().map(|(k, _)| k).collect() };
-    done(&mut s, "select.set", json!({"ids": ["019b76da-a9fb-7000-8000-0000000001fb"]}));
+    done(
+        &mut s,
+        "select.set",
+        json!({"ids": ["019b76da-a9fb-7000-8000-0000000001fb"]}),
+    );
     let text = keys(&s);
-    assert_eq!(text.first().map(String::as_str), Some("page_item/kind.free_text.text"));
-    assert!(text.iter().all(|k| k.starts_with("page_item/kind.free_text.")), "{text:?}");
+    assert_eq!(
+        text.first().map(String::as_str),
+        Some("page_item/kind.free_text.text")
+    );
+    assert!(
+        text.iter().all(|k| k.starts_with("page_item/kind.free_text.")),
+        "{text:?}"
+    );
     let sheet = s.properties().sheet().expect("a sheet");
     assert!(
         ew_viewmodel::properties::find_row(sheet, "page_item/kind.graphic").is_none(),
@@ -255,16 +265,27 @@ fn a_thing_of_its_own_shows_what_is_edited_first() {
         .expect("the graphic");
     done(&mut s, "select.set", json!({ "ids": [graphic] }));
     let shape = keys(&s);
-    assert_eq!(shape.first().map(String::as_str), Some("page_item/kind.graphic.shape"));
+    assert_eq!(
+        shape.first().map(String::as_str),
+        Some("page_item/kind.graphic.shape")
+    );
     let sheet = s.properties().sheet().expect("a sheet");
     assert!(
         ew_viewmodel::properties::find_row(sheet, "page_item/kind.graphic.shape.line").is_none(),
         "a rectangle is no line"
     );
-    done(&mut s, "select.set", json!({"ids": ["7ee10969-dc73-5e5d-8590-fb7b74e91479"]}));
+    done(
+        &mut s,
+        "select.set",
+        json!({"ids": ["7ee10969-dc73-5e5d-8590-fb7b74e91479"]}),
+    );
     assert_eq!(keys(&s)[..2], ["channel/address", "channel/symbol"]);
     done(&mut s, "page.goto", json!({"folio": "101"}));
-    done(&mut s, "select.set", json!({"ids": ["019b76da-a84c-7000-8000-00000000004c"]}));
+    done(
+        &mut s,
+        "select.set",
+        json!({"ids": ["019b76da-a84c-7000-8000-00000000004c"]}),
+    );
     let junction = key_rows(&s);
     let sheet = s.properties().sheet().expect("a sheet");
     assert!(
@@ -316,7 +337,11 @@ fn a_row_no_line_names_stands_under_more() {
 fn a_symbols_points_stand_once() {
     let tmp = Tmp::new("plan-points-once");
     let mut s = tmp.sample_shell("101");
-    done(&mut s, "select.set", json!({"ids": ["019b76da-a82a-7000-8000-00000000002a"]}));
+    done(
+        &mut s,
+        "select.set",
+        json!({"ids": ["019b76da-a82a-7000-8000-00000000002a"]}),
+    );
     let sheet = s.properties().sheet().expect("a sheet");
     let points = |base: &str| {
         sheet
@@ -403,18 +428,33 @@ fn the_project_shows_its_people_and_its_stock_as_one_link_row() {
     let mut s = tmp.sample_shell("101");
     done(&mut s, "props.project", json!({}));
     // A row key with a bracketed name, not a list index.
-    assert!(topic_keys(&s, None).iter().any(|k| k == "project/[ew.company].notice"));
+    assert!(
+        topic_keys(&s, None)
+            .iter()
+            .any(|k| k == "project/[ew.company].notice")
+    );
     let people = topic_line(&s, "people").expect("People and dates");
     assert!(!people.open);
-    assert!(people.summary.starts_with("Sample Designer"), "{}", people.summary);
+    assert!(
+        people.summary.starts_with("Sample Designer"),
+        "{}",
+        people.summary
+    );
     let drawing = topic_line(&s, "drawing").expect("Drawing");
     assert!(drawing.summary.contains("Frame QET A4"), "{}", drawing.summary);
     for topic in ["people", "drawing"] {
-        done(&mut s, "props.category", json!({"category": topic, "expanded": true}));
+        done(
+            &mut s,
+            "props.category",
+            json!({"category": topic, "expanded": true}),
+        );
     }
     let people = topic_keys(&s, Some("project/people"));
     for key in ["project/people.author", "project/master.created"] {
-        assert!(people.iter().any(|k| k == key), "{key} under People and dates: {people:?}");
+        assert!(
+            people.iter().any(|k| k == key),
+            "{key} under People and dates: {people:?}"
+        );
     }
     // The design's four rows (the languages with their members), Show wire numbers first.
     let drawing: Vec<String> = topic_keys(&s, Some("project/drawing"))
@@ -478,7 +518,9 @@ fn the_sets_edited_elsewhere_say_where_and_their_links_answer_the_keyboard() {
         let sheet = s.properties().sheet().expect("a sheet");
         let (section, row) = find_row(sheet, key).expect("the row");
         assert!(
-            !row.actions.iter().any(|a| matches!(a, RowAction::Edit | RowAction::Clear)),
+            !row.actions
+                .iter()
+                .any(|a| matches!(a, RowAction::Edit | RowAction::Clear)),
             "{key}: {:?}",
             row.actions
         );
@@ -517,7 +559,9 @@ fn a_closed_topic_says_what_it_shows() {
     let mut s = tmp.sample_shell("102");
     let text_of = |s: &ShellModel, key: &str| {
         let sheet = s.properties().sheet().expect("a sheet");
-        find_row(sheet, key).map(|(_, r)| value_text(r)).unwrap_or_default()
+        find_row(sheet, key)
+            .map(|(_, r)| value_text(r))
+            .unwrap_or_default()
     };
     let reps: Vec<String> = s
         .canvas()
@@ -545,12 +589,17 @@ fn a_closed_topic_says_what_it_shows() {
         topic_line(&s, "on_page").expect("On page").summary,
         text_of(&s, "device/derived.main_location")
     );
-    let points = topic_line(&s, "connection_points").expect("Connection points").summary;
+    let points = topic_line(&s, "connection_points")
+        .expect("Connection points")
+        .summary;
     assert!(
         points.contains("A1") && !points.contains("contact"),
         "the pins by their names: {points}"
     );
-    assert_eq!(text_of(&s, "device/derived.cp[0]"), points.split(" · ").next().unwrap_or_default());
+    assert_eq!(
+        text_of(&s, "device/derived.cp[0]"),
+        points.split(" · ").next().unwrap_or_default()
+    );
     done(&mut s, "props.project", json!({}));
     assert_eq!(topic_line(&s, "supply").expect("Supply").summary, "not set");
     s.shutdown();
@@ -771,7 +820,10 @@ fn an_empty_report_says_it_is_not_printed() {
     let mut s = tmp.sample_in(Mode::Gui, true, "101");
     let facts = |s: &ShellModel| -> Vec<String> {
         let sheet = s.properties().sheet().expect("a sheet");
-        fact_line(sheet, face_of(sheet)).into_iter().map(|f| f.text).collect()
+        fact_line(sheet, face_of(sheet))
+            .into_iter()
+            .map(|f| f.text)
+            .collect()
     };
     done(&mut s, "report_block.new", json!({}));
     s.set_form_field("kind", "numbering_report");
@@ -801,7 +853,10 @@ fn an_empty_report_says_it_is_not_printed() {
     // A list that prints: the sample's on 907.
     done(&mut s, "page.goto", json!({"folio": "907"}));
     done(&mut s, "select.set", json!({"ids": []}));
-    assert_eq!(face_of(s.properties().sheet().expect("a sheet")).id, "report_block");
+    assert_eq!(
+        face_of(s.properties().sheet().expect("a sheet")).id,
+        "report_block"
+    );
     assert_eq!(facts(&s), Vec::<String>::new(), "a list that prints");
     s.shutdown();
 }

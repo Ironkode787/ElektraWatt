@@ -1489,4 +1489,3 @@ fn every_phrase_of_a_properties_chip_reads_in_dutch() {
     done(&mut shell, "view.language", json!({ "value": "en" }));
     shell.shutdown();
 }
-

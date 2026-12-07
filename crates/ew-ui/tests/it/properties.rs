@@ -1275,9 +1275,7 @@ fn the_part_number_stays_whole_and_its_details_link_goes_under_it() {
     settle(&mut h);
     let texts = texts_in_row(&h, "Parts");
     assert!(
-        texts
-            .iter()
-            .any(|(t, cut)| t.starts_with("EW-GEN-MCB-4") && !cut),
+        texts.iter().any(|(t, cut)| t.starts_with("EW-GEN-MCB-4") && !cut),
         "the part number whole: {texts:?}"
     );
     let row = h
@@ -1295,7 +1293,10 @@ fn the_part_number_stays_whole_and_its_details_link_goes_under_it() {
         .find(|n| n.accesskit_node().label().as_deref() == Some("Part details"))
         .expect("the Part details link")
         .rect();
-    assert!(link.top() > number, "under the number: {link:?}, the number at {number}");
+    assert!(
+        link.top() > number,
+        "under the number: {link:?}, the number at {number}"
+    );
 }
 
 /// What the pane says in place of rows (records that share no field) stands at the rows' side inset, not against the
@@ -1635,7 +1636,10 @@ fn the_project_face_fits_the_pane_at_the_main_resolution() {
         })
         .expect("Show advanced")
         .rect();
-    assert!(pane.expand(1.0).contains_rect(advanced), "{advanced:?} inside {pane:?}");
+    assert!(
+        pane.expand(1.0).contains_rect(advanced),
+        "{advanced:?} inside {pane:?}"
+    );
     h.state_mut().shell_mut().shutdown();
 }
 
