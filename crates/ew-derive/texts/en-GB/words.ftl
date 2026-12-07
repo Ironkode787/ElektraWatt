@@ -186,6 +186,8 @@ way-line-along-end = along it to its end
 way-line-hinge = across the hinge onto the plate
 way-line-hinge-to = across the hinge to { $p0 }
 way-line-to = out to { $p0 }
+# A way's end that names no pin.
+way-end-open = an open end
 way-route = Route
 placement-ways-hold-one = 1 holds
 placement-ways-hold = { $p0 } hold

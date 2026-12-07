@@ -845,7 +845,7 @@ fn way_row(q: &Q, conns: &[Id<Connection>]) -> Option<Built> {
         actions: Vec::new(),
     });
     built.row.link = link;
-    built.row.note = Some(ew_derive::text::way_line(q, &way));
+    built.row.note = Some(ew_derive::text::way_line(q, &way, &r.wire));
     Some(built)
 }
 

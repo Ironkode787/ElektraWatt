@@ -182,6 +182,7 @@ way-line-along-end = erlangs tot het eind
 way-line-hinge = over het scharnier naar de montageplaat
 way-line-hinge-to = over het scharnier naar { $p0 }
 way-line-to = naar { $p0 }
+way-end-open = een open eind
 way-route = Routeren
 placement-ways-hold-one = 1 klopt
 placement-ways-hold = { $p0 } kloppen

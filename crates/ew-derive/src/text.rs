@@ -2023,23 +2023,43 @@ pub fn length_words(q: &crate::Q, length: WireLength) -> Option<Text> {
     }
 }
 
-/// A stored way told along its course (a wire's Way row, under it): "From -104A1-A1:M, into duct 1, along it to its end,
-/// across the hinge to -104E1"; "From -101G1:+#1 straight to -101G1:+#2" for a way over the fronts. Each kind of step is
-/// a text of its own.
-pub fn way_line(q: &crate::Q, way: &ew_schema::CommittedRoute) -> Text {
-    let pin = |e: &ew_schema::RouteEnd| crate::cp_label(q, crate::CpRef::new(e.cp.0, e.cp.1));
-    let device = |e: &ew_schema::RouteEnd| {
-        q.functions()
-            .get(e.cp.0)
+/// A stored way of `wire` told along its course (a wire's Way row, under it): "From -104A1-A1:M, into duct 1, along it
+/// to its end, across the hinge to -104E1"; "From -101G1:+#1 straight to -101G1:+#2" for a way over the fronts. Each kind
+/// of step is a text of its own. An end is named by its pin; one whose pin is gone since Route laid the way (a contact
+/// changed from NO to NC) by the pin the wire ends at now, and one that names nothing as "an open end", never by
+/// nothing.
+pub fn way_line(q: &crate::Q, way: &ew_schema::CommittedRoute, wire: &crate::PhysicalWire) -> Text {
+    let stored = |i: usize| crate::CpRef::new(way.ends[i].cp.0, way.ends[i].cp.1);
+    let held = |c: crate::CpRef| q.functions().get(c.function).is_some();
+    // An end whose pin is gone stands where the wire ends now: its end that is not the way's other end (the wire's end
+    // of the same side when both are gone).
+    let end = |i: usize| {
+        let (at, other) = (stored(i), stored(1 - i));
+        if held(at) {
+            return Some(at);
+        }
+        if !held(other) {
+            return Some(wire.ends[i].cp);
+        }
+        wire.ends.iter().map(|w| w.cp).find(|c| *c != other)
+    };
+    let pin = |i: usize| {
+        end(i)
+            .map(|c| crate::cp_label(q, c))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| text!("way-end-open").to_string())
+    };
+    let device = |i: usize| {
+        end(i)
+            .and_then(|c| q.functions().get(c.function))
             .and_then(|f| f.device)
             .map(|d| crate::short_tag(q, d))
             .unwrap_or_default()
     };
-    let [a, b] = &way.ends;
     if way.way.is_empty() {
-        return text!("way-line-direct", pin(a), pin(b));
+        return text!("way-line-direct", pin(0), pin(1));
     }
-    let mut parts: Vec<String> = vec![text!("way-line-from", pin(a)).to_string()];
+    let mut parts: Vec<String> = vec![text!("way-line-from", pin(0)).to_string()];
     let last = way.way.len() - 1;
     for (i, step) in way.way.iter().enumerate() {
         match step {
@@ -2059,11 +2079,11 @@ pub fn way_line(q: &crate::Q, way: &ew_schema::CommittedRoute) -> Text {
                 );
             }
             ew_schema::WayStep::Door(_) if i == 0 => parts.push(text!("way-line-hinge").to_string()),
-            ew_schema::WayStep::Door(_) => parts.push(text!("way-line-hinge-to", device(b)).to_string()),
+            ew_schema::WayStep::Door(_) => parts.push(text!("way-line-hinge-to", device(1)).to_string()),
             ew_schema::WayStep::Unknown(_) => {}
         }
         if i == last && !matches!(step, ew_schema::WayStep::Door(_)) {
-            parts.push(text!("way-line-to", pin(b)).to_string());
+            parts.push(text!("way-line-to", pin(1)).to_string());
         }
     }
     text!("way-line", parts.join(", "))

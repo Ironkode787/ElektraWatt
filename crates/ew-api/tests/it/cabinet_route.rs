@@ -1050,6 +1050,46 @@ fn a_wire_selected_with_its_every_stretch_reads_as_that_wire() {
     );
 }
 
+/// A way whose end's pin is gone since Route laid it (a contact changed from NO to NC gives the wire another function's
+/// pin) names that end by the pin the wire ends at now in its Way row, never by nothing ("From , across the hinge").
+#[test]
+fn a_way_whose_pin_is_gone_names_the_pin_the_wire_ends_at() {
+    let s = common::sample();
+    let q = s.query();
+    let r = q
+        .get::<ew_derive::WireRecordSet>(())
+        .iter()
+        .find(|r| r.number.as_deref() == Some("104.3"))
+        .cloned()
+        .expect("104.3");
+    drop(q);
+    let (project, mut records, lib) = common::sample_records();
+    let gone: ew_ids::Id<ew_schema::Function> = ew_ids::Id::from_uuid(Uuid::from_u128(0x9e0e));
+    let way = records
+        .iter_mut()
+        .find_map(|rec| match rec {
+            ew_schema::Record::CommittedRoute(w) if w.wire == r.wire.id => Some(w),
+            _ => None,
+        })
+        .expect("104.3's stored way");
+    way.ends[0].cp.0 = gone;
+    let s = common::session_of(project, records, lib);
+    let ids: Vec<Uuid> = r.wire.constituents.iter().map(|c| c.as_uuid()).collect();
+    let sheet = s.property_sheet(&ids);
+    let note = sheet
+        .sections
+        .iter()
+        .flat_map(|sec| &sec.rows)
+        .find(|row| row.key == "connection/derived.way")
+        .and_then(|row| row.note.as_ref())
+        .map(ToString::to_string);
+    assert!(
+        note.as_deref()
+            .is_some_and(|n| n.starts_with("From -104E1:X2, across the hinge onto the plate")),
+        "{note:?}"
+    );
+}
+
 /// A device's pins stand on its primary part's placement whatever the placements' IDs, so a copy of the project lays
 /// the same ways: -101Q1's door coupling handle, placed in the door, given an ID smaller than its switch's on the plate,
 /// and the switch's function still takes the plate's placement, not the door's; so too when the handle's placement
