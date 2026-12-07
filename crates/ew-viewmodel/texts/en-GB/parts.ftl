@@ -332,6 +332,8 @@ parts-done = Done
 parts-save-place = Save and place on { $p0 }
 parts-strip-symbol-page = A new symbol for page { $p0 }. Saved, it is placed there.
 parts-strip-symbol-like = A symbol like { $p0 }'s, for page { $p1 }. Saved, it takes the place of { $p0 }'s.
+# A piece of a part in words: what it is, then its pins ("Coil, rectangular (pins A1, A2)").
+parts-piece-words = { $p0 } (pins { $p1 })
 parts-strip-symbol-piece = You are changing the symbol of the piece { $p0 } of { $p1 }. The symbol it came from stays as it is; yours is kept with your parts and draws this piece only.
 parts-strip-bus-symbol = You are drawing your own bus symbol for { $p0 }. It draws every device of the part on a bus page; parts without one keep the program's.
 parts-strip-box = Arranging the box of { $p0 }. Drag a pin along its edge or onto another edge; drag an edge to size the box.

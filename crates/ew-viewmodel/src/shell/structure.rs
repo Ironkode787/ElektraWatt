@@ -760,7 +760,8 @@ fn move_layout_preview_details(
     let relocated = session.preview_relocated_devices(preview);
     let q = session.query();
 
-    let notice = |label: &str, items: Vec<String>| crate::preview::PreviewNotice::list(label.to_owned(), items);
+    let notice =
+        |label: &str, items: Vec<String>| crate::preview::PreviewNotice::list(label.to_owned(), items);
     let mut rows = Vec::new();
 
     let section_entities: std::collections::BTreeMap<Uuid, &str> = entities
@@ -836,7 +837,10 @@ fn move_layout_preview_details(
 
     let count = relocated.len();
     if !relocated.is_empty() {
-        rows.push(notice(strings::text(key!("preview-move-layout-devices")), relocated));
+        rows.push(notice(
+            strings::text(key!("preview-move-layout-devices")),
+            relocated,
+        ));
     }
 
     (count, rows)

@@ -211,7 +211,10 @@ impl PreviewNotice {
         if self.items.is_empty() {
             self.words.clone()
         } else {
-            strings::format(key!("preview-notice-list"), &[&self.words, &self.items.join(", ")])
+            strings::format(
+                key!("preview-notice-list"),
+                &[&self.words, &self.items.join(", ")],
+            )
         }
     }
 }

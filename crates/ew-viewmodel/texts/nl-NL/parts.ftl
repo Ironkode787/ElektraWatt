@@ -322,6 +322,7 @@ parts-done = Klaar
 parts-save-place = Opslaan en plaatsen op { $p0 }
 parts-strip-symbol-page = Een nieuw symbool voor pagina { $p0 }. Opgeslagen wordt het daar geplaatst.
 parts-strip-symbol-like = Een symbool zoals dat van { $p0 }, voor pagina { $p1 }. Opgeslagen neemt het de plaats in van dat van { $p0 }.
+parts-piece-words = { $p0 } (aansluitingen { $p1 })
 parts-strip-symbol-piece = U wijzigt het symbool van het deel { $p0 } van { $p1 }. Het symbool waar het van komt blijft zoals het is; het uwe wordt bij uw artikelen bewaard en tekent alleen dit deel.
 parts-strip-bus-symbol = U tekent uw eigen bussymbool voor { $p0 }. Het tekent elk apparaat van het artikel op een buspagina; artikelen zonder eigen symbool houden dat van het programma.
 parts-strip-box = De kast van { $p0 } schikken. Sleep een aansluiting langs zijn rand of naar een andere rand; sleep een rand om de kast groter of kleiner te maken.

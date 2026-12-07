@@ -437,16 +437,17 @@ fn a_piece_s_symbol_is_named_by_its_part_and_is_used_for_every_part_with_the_pie
     done(&mut s, "parts.draw", json!({"piece": 0, "from": "new"}));
     let editor = s.symbol_editor().expect("the drawing");
     let name = ew_viewmodel::shell::symbol_editor::display_name(&editor.draft);
-    assert!(name.ends_with(" A1, A2 of MY-CON-9"), "{name}");
+    // The pins stand apart from what the piece is, whose words may hold a comma of their own.
+    assert!(name.ends_with(" (pins A1, A2) of MY-CON-9"), "{name}");
     assert!(
-        editor.draft.key.ends_with("-a1-a2-of-my-con-9"),
+        editor.draft.key.ends_with("-pins-a1-a2-of-my-con-9"),
         "{}",
         editor.draft.key
     );
     let strip = editor.strip().unwrap_or_default();
     assert!(
         strip.starts_with("You are changing the symbol of the piece ")
-            && strip.contains(" A1, A2 of MY-CON-9."),
+            && strip.contains(" (pins A1, A2) of MY-CON-9."),
         "{strip}"
     );
     assert_eq!(s.drawing_sample_tag(), "-K1");

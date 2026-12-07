@@ -46,7 +46,7 @@ pub struct BusDrawing {
 pub struct PieceDrawing {
     /// Its row in the part's Drawn as table.
     pub index: usize,
-    /// The piece in words: what it is and its pins ("Coil, rectangular A1, A2").
+    /// The piece in words: what it is and its pins ("Coil, rectangular (pins A1, A2)").
     pub piece: String,
     /// The part's number.
     pub part: String,
@@ -151,13 +151,17 @@ fn address_ref(address: &str) -> Option<schema::LibRef> {
     serde_json::from_value(json!({"library": library, "item": item, "version_req": "*"})).ok()
 }
 
-/// A piece in words: what it is, as the pieces table names it, and its pins ("Coil, rectangular A1, A2").
+/// A piece in words: what it is, as the pieces table names it, and its pins apart from it ("Coil, rectangular (pins
+/// A1, A2)"), so that a kind's words with a comma and a list of pins do not read as one list.
 fn piece_words(row: &ew_api::part_pieces::PieceRow) -> String {
     let what = ew_api::part_pieces::piece_kinds()
         .into_iter()
         .find(|k| k.key == row.what)
         .map_or_else(|| row.what.clone(), |k| strings::render(&k.words));
-    format!("{what} {}", row.pins_text()).trim_end().to_owned()
+    match row.pins_text() {
+        pins if pins.trim().is_empty() => what,
+        pins => strings::format(key!("parts-piece-words"), &[&what, &pins]),
+    }
 }
 
 /// What it is, by its [`what_kinds`] word, for a drawing of `discipline`: the word given (the symbol drawn last),
@@ -545,7 +549,7 @@ impl ShellModel {
         };
         match made {
             Ok(mut draft) => {
-                // Its name follows from the piece and the part ("Coil, rectangular A1, A2 of MY-CON-9"), its key from
+                // Its name follows from the piece and the part ("Coil, rectangular (pins A1, A2) of MY-CON-9"), its key from
                 // the name: neither is asked.
                 let name = strings::format(key!("parts-piece-symbol-name"), &[&of.piece, &of.part]);
                 if let Ok(named) = SymbolDraft::new("", &name) {
