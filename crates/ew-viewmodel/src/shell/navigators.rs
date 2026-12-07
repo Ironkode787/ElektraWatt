@@ -765,8 +765,14 @@ impl ShellModel {
                         let (location, fix_tip) =
                             if k == NavKind::Messages && node.role == ew_api::output::NavRole::Finding {
                                 (
-                                    node.cells.get(4).filter(|s| !s.is_empty()).cloned(),
-                                    node.cells.get(5).filter(|s| !s.is_empty()).cloned(),
+                                    node.cells
+                                        .get(crate::navigators::messages::PAGE_CELL)
+                                        .filter(|s| !s.is_empty())
+                                        .cloned(),
+                                    node.cells
+                                        .get(crate::navigators::messages::FIX)
+                                        .filter(|s| !s.is_empty())
+                                        .cloned(),
                                 )
                             } else {
                                 (None, None)
@@ -1876,13 +1882,16 @@ impl ShellModel {
                 self.set_cursor(kind, &key);
                 return self.open_finding_elsewhere(&key);
             }
-            // A group shows or hides its rows; a row with nothing to open says that it is drawn nowhere (Enter or a
-            // double click on it was refused as an unknown row).
+            // A group shows or hides its rows; in Project structure a row without a page to open toggles if
+            // expandable and otherwise does nothing; other navigators report that the row is drawn nowhere.
             if !self
                 .shown_rows(kind)
                 .iter()
                 .any(|r| r.key == key && r.expanded.is_some())
             {
+                if kind == NavKind::Structure {
+                    return Outcome::Done;
+                }
                 return Outcome::refused(key!("reason-nav-not-placed"));
             }
             let mut q = Map::new();

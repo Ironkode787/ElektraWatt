@@ -459,6 +459,60 @@ fn ducts_butt_joint_with_vertical_longest_and_horizontal_shortest() {
     );
 }
 
+#[test]
+fn ducts_extend_near_wall_corners_and_split_four_way_crossings() {
+    let interior_overlap = |a: Rect, b: Rect| {
+        a.min().x < b.max().x && b.min().x < a.max().x && a.min().y < b.max().y && b.min().y < a.max().y
+    };
+    let mut fx = fixture(false);
+    // 1. Vertical duct drawn to a horizontal duct's near wall (y=480, not centreline y=500):
+    //    V_NEAR: x=100, y=100..480, width 60 (x in [70, 130])
+    //    H_NEAR: y=500, x=100..400, width 40 (y in [480, 520])
+    //    V_NEAR extends to y=520 (no empty corner gap) and H_NEAR retracts to x=130.
+    // 2. 4-way through-crossing:
+    //    V_CROSS: x=700, y=100..700, width 60 (x in [670, 730])
+    //    H_CROSS: y=400, x=500..900, width 40 (y in [380, 420])
+    //    V_CROSS stays continuous; H_CROSS splits into [500, 670] and [730, 900] with zero overlap.
+    const V_NEAR: u128 = 0x3a;
+    const H_NEAR: u128 = 0x3b;
+    const V_CROSS: u128 = 0x3c;
+    const H_CROSS: u128 = 0x3d;
+    let push_duct = |fx: &mut Fx, n: u128, path: &[(i64, i64)], w: i64| {
+        let path: Vec<Value> = path.iter().map(|(u, v)| json!([mm(*u), mm(*v)])).collect();
+        fx.push(json!({
+            "$k": "carrier", "id": uid(n), "surface": uid(SURFACE), "kind": "duct",
+            "path": path, "params": {"duct": {"width": mm(w), "height": mm(60)}},
+        }));
+    };
+    push_duct(&mut fx, V_NEAR, &[(100, 100), (100, 480)], 60);
+    push_duct(&mut fx, H_NEAR, &[(100, 500), (400, 500)], 40);
+    push_duct(&mut fx, V_CROSS, &[(700, 100), (700, 700)], 60);
+    push_duct(&mut fx, H_CROSS, &[(500, 400), (900, 400)], 40);
+
+    let m = fx.build();
+    let q = Q::new(&m);
+
+    let vn = q.get::<CarrierGeometry>(id(V_NEAR)).as_ref().clone().unwrap();
+    let hn = q.get::<CarrierGeometry>(id(H_NEAR)).as_ref().clone().unwrap();
+    assert_eq!(vn.outline, vec![rect((70, 100), (130, 520))]);
+    assert_eq!(vn.length, Some(i128::from(mm(420))));
+    assert_eq!(hn.outline, vec![rect((130, 480), (400, 520))]);
+    assert_eq!(hn.length, Some(i128::from(mm(270))));
+    assert!(!interior_overlap(vn.outline[0], hn.outline[0]));
+
+    let vc = q.get::<CarrierGeometry>(id(V_CROSS)).as_ref().clone().unwrap();
+    let hc = q.get::<CarrierGeometry>(id(H_CROSS)).as_ref().clone().unwrap();
+    assert_eq!(vc.outline, vec![rect((670, 100), (730, 700))]);
+    assert_eq!(vc.length, Some(i128::from(mm(600))));
+    assert_eq!(
+        hc.outline,
+        vec![rect((500, 380), (670, 420)), rect((730, 380), (900, 420))]
+    );
+    assert_eq!(hc.length, Some(i128::from(mm(170 + 170))));
+    assert!(!interior_overlap(vc.outline[0], hc.outline[0]));
+    assert!(!interior_overlap(vc.outline[0], hc.outline[1]));
+}
+
 /// The footprint of D_MCB placed on RAIL_H at `s_um` µm, flipped by 180° when `half`.
 fn mcb_at(s_um: i64, half: bool) -> Rect {
     let mut fx = fixture(false);

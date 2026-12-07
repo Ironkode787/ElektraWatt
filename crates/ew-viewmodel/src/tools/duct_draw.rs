@@ -3,7 +3,10 @@
 
 //! Draw duct (doc 12 §3.2, §12.1): clicks add the vertices of an orthogonal centreline, each
 //! segment on the dominant axis of its displacement; Backspace removes the last vertex; a double click
-//! (`tool.finish`), or Enter on the last vertex, finishes with `layout.carrier.add`.
+//! (`tool.finish`), or Enter on the last vertex, finishes with `layout.carrier.add`. Typed datum-relative measures
+//! (`Start X`, `Start Y`, `Length`, `Direction`, `Place`, and `End X` / `End Y` while drawing) via
+//! `layout.draw_measure` place a one-shot duct or segment-by-segment vertices and stand across pointer movement until
+//! `Escape`, a click, or `Place`.
 //!
 //! **Snapping** is the rail tool's ([`super::rail_draw`]) with the usable edges also inset by half the duct's width
 //! (so a duct lies flush with the plate edge) and the outlines of the other ducts (T joints).
@@ -20,9 +23,10 @@ use serde_json::{Value, json};
 
 use super::layout::{sheet_of_surface, surface_of_sheet};
 use super::rail_draw::{
-    ArmedMeasureResult, DrawCard, DrawMeasure, DrawPart, SnapSource, apply_armed_measure,
-    apply_drawing_measure, build_draw_card, dominant, drawable, end_along_dir, extension_guides, hud_xy_text,
-    midpoint, point_json, reach_at, snap_lines, snap_point_with_source,
+    ArmedMeasureResult, DrawCard, DrawCardInput, DrawMeasure, DrawPart, DrawingMeasureCx, SnapSource,
+    apply_armed_measure, apply_drawing_measure, build_draw_card, dominant, drawable, end_along_dir,
+    extension_guides, hud_xy_text, midpoint, point_json, reach_at, snap_lines, snap_point_with_source,
+    track_with_measure,
 };
 use super::{
     Anchor, Button, CanvasEvent, Ghost, Mods, Overlay, OverlayItem, Style, Token, Tool, ToolCx, ToolKey,
@@ -136,17 +140,17 @@ impl DuctDrawTool {
         size: Option<(String, String)>,
         panel: Option<&PanelTables>,
     ) -> DrawCard {
-        build_draw_card(
-            "duct",
+        build_draw_card(DrawCardInput {
+            kind: "duct",
             parts,
             part,
             size,
-            self.points.last().copied(),
-            self.cursor,
-            &self.measure,
-            self.points.len() >= 2,
+            anchor: self.points.last().copied(),
+            cursor: self.cursor,
+            measure: &self.measure,
+            can_finish: self.points.len() >= 2,
             panel,
-        )
+        })
     }
 
     fn point(
@@ -257,10 +261,16 @@ impl DuctDrawTool {
         let Some(panel) = cx.page.panel.as_deref() else {
             return ToolOutput::None;
         };
-        self.measure.clear_typed();
         let (p, src) = self.point(at, mods, cx, panel);
-        self.cursor = Some(p);
-        self.snap = src;
+        track_with_measure(
+            panel,
+            &self.measure,
+            self.points.last().copied(),
+            &mut self.cursor,
+            &mut self.snap,
+            p,
+            src,
+        );
         ToolOutput::Transient(self.overlay(cx, panel))
     }
 
@@ -348,11 +358,13 @@ impl DuctDrawTool {
                 return self.finish(panel);
             }
             if let Some(end) = apply_drawing_measure(
-                &mut self.measure,
-                anchor,
-                &mut self.cursor,
-                &mut self.snap,
-                panel,
+                DrawingMeasureCx {
+                    measure: &mut self.measure,
+                    anchor,
+                    cursor: &mut self.cursor,
+                    snap: &mut self.snap,
+                    panel,
+                },
                 field,
                 text,
                 commit,

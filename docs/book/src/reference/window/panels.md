@@ -179,9 +179,21 @@ The potentials with their definitions and members. See
 
 The interruption points grouped by name, with their partners.
 
-### Structure identifiers
+### Project structure
 
-The function and location nodes of the project's structure.
+<a id="structure-identifiers"></a>
+
+The project's structure trees by aspect: **Functions (`=`)** and **Locations (`+`)**, with secondary aspects
+(**More aspects**). Under each node sit its child nodes, any attached panel **Layout** space (under Locations),
+attached **Sections**, pages inheriting from a section (marked **inherited**) or assigned directly (marked
+**override** when overriding the section), and **Unassigned** buckets for sections and pages without an assignment in
+that aspect.
+
+Drag a node onto another node or aspect root to move or reorder it, drag a section or page onto a node to attach it,
+or drag a layout space onto another Location node to move it. Right-click any row for **New Function (=)…** /
+**New Location (+)…**, **New child node…**, **Rename**, **Merge into…** (combining two nodes and keeping the merged
+code as an alias), **Move to root**, **Move layout to another location…**, **Delete…** (reassigning or clearing
+references), or inheritance overrides (**Unassign**, **Unassign on this page**, **Reset to section**).
 
 ### Parts
 

@@ -1187,9 +1187,10 @@ impl DuctSeg {
 }
 
 /// Computes the butt-jointed outline rectangles and total cut length of a valid duct `c` among all valid ducts on
-/// `c.surface`. Vertical segments are longest (extending across corners to the outer edge of meeting horizontal
-/// ducts) and horizontal segments are shortest (retracting flush against vertical ducts' side walls); a vertical
-/// branch ending on a continuous horizontal duct stops flush against that horizontal duct's wall.
+/// `c.surface`. Vertical segments are continuous across 4-way through-crossings and extend across corners to the outer
+/// edge of meeting horizontal ducts (even when drawn to the near wall rather than the centreline). Horizontal segments
+/// retract flush against vertical ducts' side walls and split across 4-way through-crossings; a vertical branch ending
+/// on a continuous horizontal duct stops flush against that horizontal duct's wall.
 fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
     let segs = DuctSeg::of_carrier(c);
     let carriers = q.table::<Carrier>();
@@ -1202,14 +1203,10 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
     let mut rects = Vec::with_capacity(segs.len());
     let mut length = 0i128;
     for seg in segs {
-        let (mut new_lo, mut new_hi) = (seg.lo, seg.hi);
         if seg.horizontal {
+            let (mut new_lo, mut new_hi) = (seg.lo, seg.hi);
             for v in all_segs.iter().filter(|o| !o.horizontal) {
-                let meets_y = if seg.half > 0 {
-                    v.lo < seg.fixed + seg.half && seg.fixed - seg.half < v.hi
-                } else {
-                    v.lo <= seg.fixed && seg.fixed <= v.hi
-                };
+                let meets_y = v.lo <= seg.fixed + seg.half && seg.fixed - seg.half <= v.hi;
                 if !meets_y {
                     continue;
                 }
@@ -1220,7 +1217,42 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
                     new_hi = new_hi.min(v.fixed - v.half);
                 }
             }
+            if new_lo >= new_hi {
+                continue;
+            }
+            // Split across any vertical duct that crosses right through this horizontal segment (4-way crossing).
+            let mut spans = vec![(new_lo, new_hi)];
+            for v in all_segs.iter().filter(|o| !o.horizontal) {
+                let crosses_y = v.lo < seg.fixed - seg.half && seg.fixed + seg.half < v.hi;
+                if !crosses_y {
+                    continue;
+                }
+                let (cut_lo, cut_hi) = (v.fixed - v.half, v.fixed + v.half);
+                let mut next = Vec::with_capacity(spans.len() + 1);
+                for (a, b) in spans {
+                    if a < cut_lo && b > cut_hi {
+                        next.push((a, cut_lo));
+                        next.push((cut_hi, b));
+                    } else {
+                        next.push((a, b));
+                    }
+                }
+                spans = next;
+            }
+            for (a, b) in spans {
+                if a >= b {
+                    continue;
+                }
+                length = length.saturating_add(b - a);
+                let Some(rect) = pt(a, seg.fixed - seg.half)
+                    .and_then(|p0| pt(b, seg.fixed + seg.half).map(|p1| Rect::from_points(p0, p1)))
+                else {
+                    return (Vec::new(), length);
+                };
+                rects.push(rect);
+            }
         } else {
+            let (mut new_lo, mut new_hi) = (seg.lo, seg.hi);
             for h in all_segs.iter().filter(|o| o.horizontal) {
                 let meets_x = if seg.half > 0 {
                     h.lo < seg.fixed + seg.half && seg.fixed - seg.half < h.hi
@@ -1239,30 +1271,25 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
                         new_hi = new_hi.min(h.fixed - h.half);
                     }
                 } else {
-                    if seg.lo >= h.fixed - h.half && seg.lo < h.fixed + h.half && seg.hi > h.fixed {
+                    if seg.lo >= h.fixed - h.half && seg.lo <= h.fixed + h.half && seg.hi > h.fixed {
                         new_lo = new_lo.min(h.fixed - h.half);
                     }
-                    if seg.hi > h.fixed - h.half && seg.hi <= h.fixed + h.half && seg.lo < h.fixed {
+                    if seg.hi >= h.fixed - h.half && seg.hi <= h.fixed + h.half && seg.lo < h.fixed {
                         new_hi = new_hi.max(h.fixed + h.half);
                     }
                 }
             }
+            if new_lo >= new_hi {
+                continue;
+            }
+            length = length.saturating_add(new_hi - new_lo);
+            let Some(rect) = pt(seg.fixed - seg.half, new_lo)
+                .and_then(|p0| pt(seg.fixed + seg.half, new_hi).map(|p1| Rect::from_points(p0, p1)))
+            else {
+                return (Vec::new(), length);
+            };
+            rects.push(rect);
         }
-        if new_lo >= new_hi {
-            continue;
-        }
-        length = length.saturating_add(new_hi - new_lo);
-        let rect = if seg.horizontal {
-            pt(new_lo, seg.fixed - seg.half)
-                .and_then(|a| pt(new_hi, seg.fixed + seg.half).map(|b| Rect::from_points(a, b)))
-        } else {
-            pt(seg.fixed - seg.half, new_lo)
-                .and_then(|a| pt(seg.fixed + seg.half, new_hi).map(|b| Rect::from_points(a, b)))
-        };
-        let Some(rect) = rect else {
-            return (Vec::new(), length);
-        };
-        rects.push(rect);
     }
     (rects, length)
 }

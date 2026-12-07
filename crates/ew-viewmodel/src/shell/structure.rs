@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use ew_api::AnyCommand;
-use ew_api::output::{NavRole, Uuid};
+use ew_api::output::Uuid;
 use serde_json::{Map, Value, json};
 
 use super::bulk::{bool_text_param, uint_param};
@@ -171,24 +171,9 @@ fn subtree_ids(session: &ew_api::Session, root: Uuid) -> BTreeSet<Uuid> {
     set
 }
 
-/// Lists `(space_uuid, space_label, location_uuid)` from the Structure navigator tree.
+/// Lists `(space_uuid, space_label, location_uuid)` from the project's `LayoutSpace` records.
 fn layout_spaces_of(session: &ew_api::Session) -> Vec<(Uuid, String, Option<Uuid>)> {
-    let table = session.navigator_table(NavKind::Structure);
-    table
-        .nodes
-        .iter()
-        .filter_map(|n| {
-            if n.role != NavRole::LayoutSpace {
-                return None;
-            }
-            let space_id = *n.records.first()?;
-            let loc_id = n
-                .parent
-                .and_then(|pi| table.nodes.get(pi as usize))
-                .and_then(|p| p.records.first().copied());
-            Some((space_id, n.label.clone(), loc_id))
-        })
-        .collect()
+    session.layout_spaces()
 }
 
 impl ShellModel {
@@ -349,7 +334,8 @@ impl ShellModel {
 
         let path = format!("structure.{aspect}");
         // A page's override is only stored where it differs from what its section gives: the section's own node goes
-        // back to inheriting it, and an explicit none where the section gives nothing is no override (doc 11 §2.3).
+        // back to inheriting it, and an explicit none where the section gives nothing is no override
+        // (`docs/design/03-project-pages.md`).
         let mut groups: Vec<(Value, Vec<String>)> = Vec::new();
         for target in resolved_targets {
             let mut v = value.clone();
@@ -795,13 +781,44 @@ impl ShellModel {
             Ok(id) => id,
             Err(message) => return self.form_failed(MOVE_LAYOUT_ACTION, message),
         };
-        let out = self.commit_from_host(&AnyCommand {
-            name: "layout.space.edit".into(),
-            params: json!({
-                "space": space_id,
-                "location": loc_id,
-            }),
+        let target_label = loc_options
+            .iter()
+            .find(|(id, _)| *id == loc_id)
+            .map(|(_, l)| l.split(" — ").next().unwrap_or(l).to_owned())
+            .unwrap_or_else(|| raw_location.to_owned());
+        let params = json!({
+            "space": space_id,
+            "location": loc_id,
         });
+        let out = self.preview_host_card_as(
+            "layout.space.edit",
+            params,
+            key!("reason-move-preview"),
+            crate::properties::CardOrigin::Bulk {
+                rows: Vec::new(),
+                lead: None,
+            },
+        );
+        if out == Outcome::Done
+            && let Some(card) = self.props.card.as_mut()
+        {
+            let devices = card.preview.result.as_ref().map_or(0, |p| {
+                p.diff()
+                    .changes
+                    .iter()
+                    .filter(|c| c.key().0.name() == "device")
+                    .count()
+            });
+            let lead = strings::format_counted(
+                crate::count_key!("preview-move-layout-lead"),
+                devices,
+                &[&space_label, &target_label],
+            );
+            card.origin = crate::properties::CardOrigin::Bulk {
+                rows: Vec::new(),
+                lead: Some(lead),
+            };
+        }
         self.form_done(MOVE_LAYOUT_ACTION, out)
     }
 

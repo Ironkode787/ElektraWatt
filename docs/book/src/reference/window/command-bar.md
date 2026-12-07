@@ -14,12 +14,13 @@ title blocks print. See [Properties](panels.md#properties).
 
 ### Project structure
 
-Opens the Project structure navigator; its split menu offers **New Function (=)…**, **New Location (+)…**, **Structure node…**, and **New section…**. See [Structure identifiers](panels.md#structure-identifiers).
+Opens the Project structure navigator; its split menu offers **New Function (=)…**, **New Location (+)…**, **Structure node…**, and **New section…**. See [Project structure](panels.md#project-structure).
 
 ### Structure node…
 
-Makes a structure node: a function (`=`), a location (`+`, a cabinet such as `+CAB1`) or a product (`-`). Devices and
-pages are given their nodes in Properties. See [Structure identifiers](panels.md#structure-identifiers).
+Makes a structure node: a function (`=`), a location (`+`, a cabinet such as `+CAB1`) or a product (`-`). Devices,
+sections and pages are given their nodes in Properties or by dragging and assigning in **Project structure** (pages
+inherit their section's structure unless overridden). See [Project structure](panels.md#project-structure).
 
 ### Enclosure…
 

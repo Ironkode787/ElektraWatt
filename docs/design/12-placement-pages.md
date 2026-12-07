@@ -334,6 +334,13 @@ face: the one measure Properties, the ghost, the hole table and the assembly lis
   meet, a T or a cross. Duct and rail lengths in the parts list and the cut list come from the path: the parts list
   prints it exact to the millimetre, the cut list rounds each piece up to the project's cut increment
   ([13](13-workshop-lists.md) §9.3).
+- **Typed datum-relative placement.** While Draw rail or Draw duct is active, the options card offers **Start X**,
+  **Start Y**, **Length**, **Direction** (Horizontal / Vertical), and **Place**, plus **End X** and **End Y** while
+  drawing (`layout.draw_measure`). Coordinates are measured in millimetres from the surface's datum corner
+  (§5.1 / `WorkshopSettings.datum`). Entering `Start X`, `Start Y`, and `Length` in the armed state places a one-shot
+  segment along `Direction` on **Place** (or Enter); entering only `Start X`/`Start Y` anchors the first point on
+  **Place**, after which `Length` or `End X`/`End Y` places the next segment. Typed values stand across pointer movement
+  over the canvas until `Escape`, a click, or **Place**.
 - **A rail's and a duct's fixing holes** follow the workshop's rail and duct fixing, along the axis and the centreline
   ([12](12-surface-features.md) §10.3). Lengthening a carrier adds holes; a carrier edit that changes how many
   holes it has drops its hole choices, and its preview says so.

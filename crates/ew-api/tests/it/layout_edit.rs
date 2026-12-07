@@ -243,8 +243,12 @@ fn rail_and_duct_start_xy_and_length_edit_in_datum_coordinates() {
         refusal(edit(&s, "carrier", r1, "end_x", "100")),
         "This row cannot be changed here."
     );
-    // Legacy `derived.start` remains accepted for scripts.
-    let cmd = edit(&s, "carrier", r1, "start", &format!("{rx}, {ry}")).unwrap();
+    // The removed combined `start` row is refused.
+    assert_eq!(
+        refusal(edit(&s, "carrier", r1, "start", &format!("{rx}, {ry}"))),
+        "This row cannot be changed here."
+    );
+    let cmd = edit(&s, "carrier", r1, "start_x", &rx.to_string()).unwrap();
     assert_eq!(cmd.name, "layout.carrier.edit");
     run(&mut s, &cmd);
     assert_eq!(text_of(&s, r1, "carrier/derived.start_x"), format!("{rx} mm"));
@@ -359,7 +363,7 @@ fn length_lengthens_the_rail_and_a_bad_text_is_refused_in_words() {
     );
     assert_eq!(
         refusal(edit(&s, "carrier", r1, "start", "40")),
-        "Type two lengths in millimetres, such as 40, 740."
+        "This row cannot be changed here."
     );
     assert_eq!(
         refusal(edit(&s, "carrier", r1, "pe_bond", "maybe")),
