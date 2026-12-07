@@ -2041,7 +2041,7 @@ mod tests {
         assert!(machine.contains("AC control: Control red"), "{machine}");
         assert!(machine.contains("not yet checked"), "{machine}");
         d.set("colour", "default").unwrap();
-        assert!(lines(&d, Step::Colour).contains("the table has no colour part"));
+        assert!(lines(&d, Step::Colour).contains("the table shows no colours"));
         d.set("csa_mains", "2.5").unwrap();
         assert!(lines(&d, Step::Size).contains("0.75 mm² and a mains wire 2.5 mm²"));
         let numbering = lines(&d, Step::Numbering);
