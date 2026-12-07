@@ -522,7 +522,13 @@ fn apply(session: &mut Session, c: &CmdStep, stats: &mut FuzzStats) -> Result<Ap
     let receipt = if bulk {
         session.preview(&cmd).and_then(|p| session.commit(p))
     } else {
-        session.execute(&cmd)
+        // A command whose cost depends on its parameters and the model (`structure.delete_node` that reassigns or
+        // clears a node in use, `edit.delete` of many records) is refused by `execute` as `NeedsPreview` before it
+        // runs: it runs as preview and commit, as the command log runs it.
+        match session.execute(&cmd) {
+            Err(CmdError::NeedsPreview { .. }) => session.preview(&cmd).and_then(|p| session.commit(p)),
+            other => other,
+        }
     };
     let after = session.world();
     match receipt {

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-07T01:28:11+01:00\n"
+"POT-Creation-Date: 2026-12-07T01:48:03Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -850,10 +850,10 @@ msgstr ""
 #: src/tutorials/reports-and-pdf.md:51
 msgid ""
 "Wire colour and standard wire size tables come directly from the project's "
-"**Colour profile** and **Size profile**. Choose **Output ▸ Reports ▸ Wire "
-"colour & size table…** (or right-click the cover page and choose **Wire "
-"colour & size table…**) to place the tables on the cover page or on a "
-"dedicated report page (see [Wire colour and size standard "
+"**Colour profile** and **Size profile**. Choose **Output ▸ Wire colour & "
+"size table…** (or right-click the cover page and choose **Wire colour & size "
+"table…**) to place the tables on the cover page or on a dedicated report "
+"page (see [Wire colour and size standard "
 "tables](../how-to/start-a-project.md#wire-colour-and-size-standard-tables))."
 msgstr ""
 
@@ -2898,9 +2898,8 @@ msgstr ""
 
 #: src/how-to/start-a-project.md:117
 msgid ""
-"Choose **Output ▸ Reports ▸ Wire colour & size table…** (or right-click the "
-"cover page and choose **Wire colour & size table…**) to place the tables in "
-"the project:"
+"Choose **Output ▸ Wire colour & size table…** (or right-click the cover page "
+"and choose **Wire colour & size table…**) to place the tables in the project:"
 msgstr ""
 
 #: src/how-to/start-a-project.md:120

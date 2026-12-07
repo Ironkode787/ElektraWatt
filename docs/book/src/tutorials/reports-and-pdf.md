@@ -49,8 +49,8 @@ drawn: EW generates them from the schematic, so they follow every change.
   page showing a short note explaining what gives it rows, such as a valve terminal for the valve-terminal configuration.
 - Report pages follow the drawing: change a device, a terminal or a cable, and its report pages change with it.
 - Wire colour and standard wire size tables come directly from the project's **Colour profile** and **Size profile**.
-  Choose **Output ▸ Reports ▸ Wire colour & size table…** (or right-click the cover page and choose **Wire colour &
-  size table…**) to place the tables on the cover page or on a dedicated report page (see
+  Choose **Output ▸ Wire colour & size table…** (or right-click the cover page and choose **Wire colour & size
+  table…**) to place the tables on the cover page or on a dedicated report page (see
   [Wire colour and size standard tables](../how-to/start-a-project.md#wire-colour-and-size-standard-tables)).
 - **Output ▸ Export PDF…** writes the pages you choose (every page by default) into one PDF; **Output ▸ Print…**
   shows each page before it prints.

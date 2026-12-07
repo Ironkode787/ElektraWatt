@@ -114,7 +114,7 @@ standard wire tables directly from those profiles so you never type the rows by 
 - **Standard wire sizes**: the default cross-sections (in mm²) for **control** and **mains** circuits, with the
   standard note below them.
 
-Choose **Output ▸ Reports ▸ Wire colour & size table…** (or right-click the cover page and choose **Wire colour & size
+Choose **Output ▸ Wire colour & size table…** (or right-click the cover page and choose **Wire colour & size
 table…**) to place the tables in the project:
 
 - **On the cover page**: choose **Cover page** and press **Create**; EW draws the three formatted tables and note on

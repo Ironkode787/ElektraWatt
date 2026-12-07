@@ -440,10 +440,11 @@ const PRIMARY: &[(&str, &[&str])] = &[
             "derived.medium",
             // Any other fluid device's ports with the medium each carries.
             "derived.port",
-            // A valve's solenoids and its position on its valve terminal (not to be found only
-            // through the filter).
+            // A valve's solenoids and its position on its valve terminal, and a valve terminal's positions with the
+            // valve in each (not to be found only through the filter).
             "derived.solenoid",
             "derived.position",
+            "derived.valve_positions",
         ],
     ),
     (

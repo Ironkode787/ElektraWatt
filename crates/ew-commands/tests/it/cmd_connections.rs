@@ -1169,6 +1169,73 @@ fn a_junction_s_wiring_changed_keeps_each_wire_s_values() {
     );
 }
 
+/// A wire drawn into a chain between two connections other wires share: the chain J1 (`a`, the arm to J2, `d`) feeds
+/// the chain J2 (`b`, `c`), so the wires run a–b, b–c and c–d, and c–d has its colour and a typed length on its own arm
+/// to `d`. A wire drawn from `e` onto J2 joins J2's chain after `c`: the new wire c–e runs through the arm to `c`
+/// (shared with b–c) and the new connection (shared with the wire e–d, which keeps the ID of c–d), none of its own. It
+/// is made from c–d alone and keeps what divides of it, the colour, on the new connection both share, and no typed
+/// length; b–c, which kept its clamps, takes nothing.
+#[test]
+fn a_wire_drawn_into_a_chain_between_shared_connections_keeps_what_divides() {
+    let (p, mut records, _) = mini_project_parts();
+    let (j1, j2): (Id<Junction>, Id<Junction>) = (id(0x4400), id(0x4401));
+    let [to_a, link, to_b, to_c, to_d]: [Id<Connection>; 5] =
+        [id(0x4411), id(0x4412), id(0x4413), id(0x4414), id(0x4415)];
+    let [a, b, c, d, e] = [
+        cp(FN_102F2, 4),
+        cp(FN_102F2, 5),
+        cp(FN_102F2, 8),
+        cp(FN_102F2, 10),
+        cp(FN_102F2, 11),
+    ];
+    for (conn, from, to) in [
+        (to_a, a.clone(), Endpoint::Junction(j1)),
+        (link, Endpoint::Junction(j1), Endpoint::Junction(j2)),
+        (to_b, Endpoint::Junction(j2), b.clone()),
+        (to_c, Endpoint::Junction(j2), c.clone()),
+        (to_d, Endpoint::Junction(j1), d.clone()),
+    ] {
+        records.push(Record::Connection(connection(conn, Some(PAGE_102), from, to)));
+    }
+    for (j, sequence) in [(j1, vec![to_a, link, to_d]), (j2, vec![link, to_b, to_c])] {
+        let mut jr = junction(j, PAGE_102, sequence);
+        jr.style = JunctionStyle::Bevel(Default::default());
+        jr.wiring = None;
+        records.push(Record::Junction(jr));
+    }
+    let model = Model::from_records(p, records, library()).expect("two chains");
+    let model = with_wire_values(&model, (&c, &d), 500, Some("BU"), [None, None]);
+    assert_eq!(wire_seen(&model, &b, &c), Some(BARE));
+    assert_eq!(
+        wire_seen(&model, &c, &d),
+        Some((Some(500), colour("BU"), [None, None]))
+    );
+    let mut eng = engine(model);
+    let r = eng
+        .execute(&draw(
+            cp_param(FN_102F2, 11),
+            EndpointParam::Junction { junction: j2 },
+            Some(PAGE_102),
+        ))
+        .expect("drawn onto the chain");
+    let new: Id<Connection> = typed(r.outcome.primary.expect("the new connection"));
+    assert_eq!(wire_seen(eng.model(), &c, &d), None, "c–d is cut at J2");
+    let divides = Some((None, colour("BU"), [None, None]));
+    assert_eq!(wire_seen(eng.model(), &c, &e), divides, "the new wire");
+    assert_eq!(wire_seen(eng.model(), &e, &d), divides, "the wire beyond it");
+    assert_eq!(wire_seen(eng.model(), &b, &c), Some(BARE));
+    assert_eq!(
+        ew_derive::members(&row(&eng, new).overrides).get("colour"),
+        Some(&serde_json::json!(["BU"])),
+        "on the new connection, which both wires share"
+    );
+    assert_eq!(
+        row(&eng, to_c).overrides,
+        Default::default(),
+        "b–c shares the arm to c"
+    );
+}
+
 /// A wire left open beyond an interruption point keeps its end set by hand at its clamp (doc 13 §2.3): -101F1:1 runs
 /// through the pair L-1 to a chain at -102F2:4 and -102F2:5; the wire on page 101 deleted, the wire to -102F2:4 starts
 /// open at the point, made of the arm from the pair's other point and the chain's arm, neither of which lands on

@@ -28,7 +28,10 @@
 //! (`PhysicalWire::own`), where a single own connection already holding the value keeps it; an end set by hand stands
 //! once, in the slot of a connection of the wire's own that leads to its clamp, and never on a shared connection. A wire
 //! left without a connection of its own (the middle wire of a chain of three at one junction) keeps no value of its
-//! own: the Connections table shows its row read-only. A second run finds every value in place and changes nothing.
+//! own and no end set by hand: the Connections table shows its row read-only. A member it wants stands on a connection
+//! it runs through only where every wire through that connection has the same value (a wire drawn into a chain between
+//! two of its members keeps the colour of the wire it was made from, which runs on through the new connection). A
+//! second run finds every value in place and changes nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -283,6 +286,35 @@ fn store(qa: &Q, wires: &[PhysicalWire], wants: &[Want]) -> Result<Vec<(Id<Conne
         row.members
             .retain(|k, v| ws.iter().all(|n| wants[*n].members.get(k) == Some(&*v)));
         row.ends = [None, None];
+    }
+    // A wire without a connection of its own reads its members from the connections it shares: one it wants stands
+    // on the first of them (its carrier first) where every wire through that connection has the same value, unless
+    // one gives it already. Before the wires with connections of their own, which then find it in place.
+    for (n, w) in wires.iter().enumerate().filter(|(_, w)| w.own.is_empty()) {
+        let order: Vec<Id<Connection>> = std::iter::once(w.id)
+            .filter(|c| w.constituents.contains(c))
+            .chain(w.constituents.iter().copied().filter(|c| *c != w.id))
+            .collect();
+        for (k, v) in &wants[n].members {
+            if order
+                .iter()
+                .any(|c| rows.get(c).and_then(|r| r.members.get(k)) == Some(v))
+            {
+                continue;
+            }
+            let shared_by_all = |c: &Id<Connection>| {
+                through
+                    .get(c)
+                    .is_some_and(|ws| ws.iter().all(|m| wants[*m].members.get(k) == Some(v)))
+            };
+            if let Some(row) = order
+                .iter()
+                .find(|c| shared_by_all(c))
+                .and_then(|c| rows.get_mut(c))
+            {
+                row.members.insert(k.clone(), v.clone());
+            }
+        }
     }
     for (n, w) in wires.iter().enumerate() {
         let Some(&first) = w.own.first() else { continue };
