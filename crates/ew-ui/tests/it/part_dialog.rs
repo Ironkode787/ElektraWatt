@@ -133,10 +133,19 @@ fn the_part_editor_by_keyboard() {
             .and_then(|p| p.sheet.as_ref())
             .is_some()
     );
-    // The starter part is made the person's own, where its fields are typed into.
+    let functions = h
+        .state()
+        .shell()
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .map(|o| o.sheet.functions.join(", "))
+        .expect("the part");
+    assert!(!functions.is_empty(), "the breaker's functions");
+    // The starter part is made the person's own, where its fields are typed into; its functions come with it.
     dispatch(&mut h, "parts.own", json!({}));
     settle(&mut h);
     settle(&mut h);
+    assert!(h.query_by_label(&functions).is_some(), "the copy's functions: {functions}");
     // Every field is named by its label.
     for label in ["Maker", "Part number", "Description"] {
         let _ = field(&h, label);

@@ -2002,10 +2002,11 @@ fn size_marks(ui: &mut Ui, shown: egui::Rect, d: &ew_viewmodel::ew_api::PartShee
     ui.add(egui::Label::new(components::small_secondary(&t, line)).wrap());
 }
 
-/// The read-only facts under the identity: the functions and where the part comes from (a new part has neither yet).
+/// The read-only facts under the identity: the functions and where the part comes from. A new part comes from nowhere
+/// yet, and has functions only when it was made from another part (Make my own, New part like this).
 fn read_only_facts(ui: &mut Ui, e: &OpenSheet) {
     let d = &e.sheet;
-    if d.new {
+    if d.new && d.functions.is_empty() {
         return;
     }
     let t = theme::current(ui.ctx());
@@ -2023,15 +2024,17 @@ fn read_only_facts(ui: &mut Ui, e: &OpenSheet) {
         d.functions.join(", ")
     };
     read_only(ui, strings::text(key!("part-field-functions")), functions);
-    let source = match &d.library {
-        Some(name) => format!("{name} \u{b7} {}", d.version),
-        None => format!(
-            "{} \u{b7} {}",
-            strings::text(key!("part-choose-view-project")),
-            d.version
-        ),
-    };
-    read_only(ui, strings::text(key!("part-field-source")), source);
+    if !d.new {
+        let source = match &d.library {
+            Some(name) => format!("{name} \u{b7} {}", d.version),
+            None => format!(
+                "{} \u{b7} {}",
+                strings::text(key!("part-choose-view-project")),
+                d.version
+            ),
+        };
+        read_only(ui, strings::text(key!("part-field-source")), source);
+    }
     // Also stored: what the part holds that nothing asks for (a GTIN), shown and written back as it is.
     for (word, value) in d.also_stored() {
         read_only(ui, strings::text(strings::Key::run_time(word)), value);

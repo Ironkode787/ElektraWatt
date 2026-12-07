@@ -238,3 +238,55 @@ fn every_way_a_part_is_drawn_is_saved_as_shown_and_placed() {
         }
     }
 }
+
+/// The sheet of the part open in Parts as the text interface describes it, but for who the part is (its number and
+/// maker), where it comes from and where it lives: what Make my own must show of the part it copies.
+fn sheet_lines(s: &ShellModel) -> Vec<String> {
+    let text = ew_viewmodel::describe::describe(s);
+    let lines: Vec<&str> = text.lines().collect();
+    let from = lines
+        .iter()
+        .position(|l| l.starts_with("  open "))
+        .expect("an open part");
+    let to = lines
+        .iter()
+        .position(|l| l.starts_with("  source "))
+        .expect("where it comes from");
+    lines[from + 1..to]
+        .iter()
+        .filter(|l| !l.starts_with("  field \"Part number\"") && !l.starts_with("  field \"Maker\""))
+        .map(|l| (*l).to_owned())
+        .collect()
+}
+
+/// Make my own shows everything the part has (doc 07 §5.4): of every part of the starter content, the sheet of the copy
+/// says what the part's own sheet says (its groups, rows, tables, technical data, sections, functions and pins), but for
+/// who it is and where it comes from; Save keeps it (ew-api's make_my_own_carries_everything_the_part_has).
+#[test]
+fn make_my_own_shows_everything_the_part_has() {
+    let tmp = Tmp::new("parts-own-shows-all");
+    let mut s = project(&tmp);
+    let starter = ew_viewmodel::ew_api::Session::new_project(
+        ew_viewmodel::ew_api::ProjectTemplate::Builtin,
+        ew_viewmodel::ew_api::NewProjectKind::Schematic,
+        ew_viewmodel::ew_api::SessionOptions::default(),
+    )
+    .expect("a project with the starter content");
+    // One part of each kind and each set of members it stores (its functions, pins, technical data, accessories,
+    // symbols…), as its stored form says.
+    let mut shapes = std::collections::BTreeSet::new();
+    for c in starter.library_parts() {
+        let stored = serde_json::to_value(&c.item).expect("a part has a JSON form");
+        let members: Vec<String> = stored.as_object().expect("an object").keys().cloned().collect();
+        if !shapes.insert((stored["kind"].to_string(), members)) {
+            continue;
+        }
+        let number = c.item.part_number.as_str();
+        let part = format!("lib:{}/{}", c.library_id.as_uuid(), c.item_id.as_uuid());
+        done(&mut s, "parts.open", json!({ "part": part }));
+        let shown = sheet_lines(&s);
+        done(&mut s, "parts.own", json!({}));
+        assert_eq!(sheet_lines(&s), shown, "Make my own of {number}");
+        done(&mut s, "parts.discard", json!({}));
+    }
+}

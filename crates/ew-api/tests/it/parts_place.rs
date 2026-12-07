@@ -196,6 +196,43 @@ fn a_part_made_from_another_keeps_its_sources_and_licence() {
     assert!(meta.confidence.is_empty(), "{meta:?}");
 }
 
+/// Make my own carries everything the part has (doc 07 §5.4): of every part of the starter content (each kind, with
+/// its functions, pins, technical data, accessories and symbols), the part its copy saves is the starter part as
+/// stored, member by member, but for who it is (its number and maker) and its facts (`meta`, whose key and status are a
+/// new part's, a_part_made_from_another_keeps_its_sources_and_licence).
+#[test]
+fn make_my_own_carries_everything_the_part_has() {
+    let tmp = ew_testdir::Tmp::new("parts-place-own-all");
+    let mut s = project(&tmp.0);
+    let starters = s.library_parts();
+    let stored = |p: &ew_schema::Part| {
+        let mut v = serde_json::to_value(p).expect("a part has a JSON form");
+        let m = v.as_object_mut().expect("a part is an object");
+        for identity in ["part_number", "manufacturer", "meta"] {
+            m.remove(identity);
+        }
+        v
+    };
+    for (n, starter) in starters.iter().enumerate() {
+        let what = starter.item.part_number.as_str();
+        let sheet = s
+            .library_part_draft(starter.library_id.as_uuid(), starter.item_id.as_uuid())
+            .expect("its sheet");
+        let mut own = s.new_part_draft_copying(&sheet).expect("Make my own");
+        let number = format!("MY-{n}");
+        for (f, v) in [("manufacturer", "Example"), ("part_number", number.as_str())] {
+            s.set_draft_field(&mut own, f, v).expect(f);
+        }
+        let made = s.new_part_command(&own).expect("its command");
+        run(&mut s, &made.command);
+        assert_eq!(
+            stored(&held(&s, &number)),
+            stored(&starter.item),
+            "Make my own of {what}"
+        );
+    }
+}
+
 /// Ready for says what a part lacks only for a feature that reads parts of its kind (doc 07 §5.7), asked of every part
 /// of the starter content: the output load of a PLC module or station alone, the coil of a valve with solenoids alone,
 /// no footprint or rail of an accessory (a plug, a bridge), and no pins of a piece that has none (an air service unit).

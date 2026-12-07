@@ -548,8 +548,8 @@ impl Session {
         Ok(RemovedPart { number, devices })
     }
 
-    /// A new part's draft with the identity, the technical data and the sections of the draft `held` of a part (a held
-    /// copy's, or a library part's that the project does not hold, [`Session::library_part_draft`]): Make my own and
+    /// A new part's draft with everything the draft `held` of a part has (a held copy's, or a library part's that the
+    /// project does not hold, [`Session::library_part_draft`]) but who it is and where it comes from: Make my own and
     /// New part like this; Save makes it a part of his own. Of the other part's facts (`meta`) it keeps where the data
     /// came from and the licence; its key is its own number's and its status a new part's.
     ///
@@ -557,23 +557,7 @@ impl Session {
     ///
     /// As [`Session::new_part_draft`].
     pub fn new_part_draft_copying(&self, held: &PartSheet) -> Result<PartSheet, PartDraftError> {
-        let mut draft = self.new_part_draft()?;
-        draft.fields = held.fields.clone();
-        draft.tech = held.tech.clone();
-        draft.bus = held.bus.clone();
-        draft.plc = held.plc.clone();
-        draft.cable = held.cable.clone();
-        draft.pins = held.pins.clone();
-        draft.box_ = held.box_.clone();
-        draft.outputs = held.outputs.clone();
-        draft.box_part = held.box_part;
-        // The rows and tables as the other part's sheet holds them, each over the item it was opened from.
-        draft.rows = held.rows.clone();
-        draft.tables = held.tables.clone();
-        draft.outline = held.outline.clone();
-        draft.start = held.start;
-        draft.pieces = held.pieces.clone();
-        draft.levels = held.levels.clone();
+        let new = self.new_part_draft()?;
         // The held item keeps what the forms do not show (pins, template, other sections), where its data came from and
         // its licence; it has a new item ID and key, and the status of a new part of one's own. Nothing else of its
         // facts is carried: a fork's source, its confidence and its date are the other part's.
@@ -583,9 +567,23 @@ impl Session {
             sources: held.original.meta.sources.clone(),
             ..Default::default()
         };
-        draft.original = original;
-        draft.manufacturer = held.manufacturer.clone();
-        Ok(draft)
+        Ok(PartSheet {
+            // Who it is and where it comes from are a new part's: a new item and version, from no library, used by no
+            // device yet (so no device draws its pins), saved to My parts.
+            copy: new.copy,
+            version: new.version,
+            fork: new.fork,
+            library: new.library,
+            source: new.source,
+            new: new.new,
+            own: new.own,
+            users: new.users,
+            drawn_faces: new.drawn_faces,
+            to_library: new.to_library,
+            original,
+            // Everything else as the other part's sheet holds it: what a member left out here would be lost.
+            ..held.clone()
+        })
     }
 
     fn project_part(&self, mut part: Part, maker: &str, item: Uuid) -> Result<NewPart, PartDraftError> {
