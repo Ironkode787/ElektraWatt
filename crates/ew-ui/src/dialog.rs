@@ -177,21 +177,36 @@ pub(crate) fn show_sized(
     clicked
 }
 
-/// The desktop platform whose footer order a dialog follows.
+/// The window sets it once ([`FooterPlatform::install`], from [`FooterPlatform::host`] where the window is made);
+/// every footer reads it from the context ([`FooterPlatform::of`]), so a test chooses the order of its pictures.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Platform {
+pub enum FooterPlatform {
+    /// The Primary first, then the others.
     Windows,
+    /// The others, then the Primary.
     Linux,
 }
 
-impl Platform {
-    /// The platform the application runs on (anything but Windows follows the Linux order).
-    pub(crate) fn host() -> Self {
+impl FooterPlatform {
+    /// The platform the application runs on (anything but Windows follows the Linux order). Only the code that
+    /// makes a window asks for it.
+    pub fn host() -> Self {
         if cfg!(target_os = "windows") {
             Self::Windows
         } else {
             Self::Linux
         }
+    }
+
+    /// Makes `ctx`'s window follow this platform's footer order.
+    pub fn install(self, ctx: &egui::Context) {
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("ew-ui-footer-platform"), self));
+    }
+
+    /// The order `ctx`'s window follows; a context nobody installed one in (a test's) follows Windows.
+    pub(crate) fn of(ctx: &egui::Context) -> Self {
+        ctx.data(|d| d.get_temp(egui::Id::unique("ew-ui-footer-platform")))
+            .unwrap_or(Self::Windows)
     }
 }
 
@@ -204,11 +219,11 @@ pub(crate) enum Slot {
 
 /// The reading order (left to right) of the footer's right-hand group on `platform` with `others` other buttons:
 /// Windows puts the Primary first, Linux puts it last.
-pub(crate) fn footer_order(platform: Platform, others: usize) -> Vec<Slot> {
+pub(crate) fn footer_order(platform: FooterPlatform, others: usize) -> Vec<Slot> {
     let rest = (0..others).map(Slot::Other);
     match platform {
-        Platform::Windows => std::iter::once(Slot::Primary).chain(rest).collect(),
-        Platform::Linux => rest.chain(std::iter::once(Slot::Primary)).collect(),
+        FooterPlatform::Windows => std::iter::once(Slot::Primary).chain(rest).collect(),
+        FooterPlatform::Linux => rest.chain(std::iter::once(Slot::Primary)).collect(),
     }
 }
 
@@ -286,7 +301,7 @@ fn footer(ui: &mut Ui, spec: &DialogSpec, focus_primary: bool, foot: Option<&str
             let others = spec.secondary.iter().map(|b| (b, Kind::Secondary, false));
             let mut order: Vec<(&DialogButton, Kind, bool)> = Vec::new();
             let mut others = others;
-            for slot in footer_order(Platform::host(), spec.secondary.len()) {
+            for slot in footer_order(FooterPlatform::of(ui.ctx()), spec.secondary.len()) {
                 match slot {
                     Slot::Primary => order.push(primary),
                     Slot::Other(_) => order.extend(others.next()),
@@ -307,21 +322,21 @@ fn footer(ui: &mut Ui, spec: &DialogSpec, focus_primary: bool, foot: Option<&str
 
 #[cfg(test)]
 mod tests {
-    use super::{Platform, Slot, footer_order};
+    use super::{FooterPlatform, Slot, footer_order};
 
     #[test]
     fn windows_puts_the_primary_first_linux_last_and_a_lone_primary_is_the_whole_group() {
         assert_eq!(
-            footer_order(Platform::Windows, 2),
+            footer_order(FooterPlatform::Windows, 2),
             [Slot::Primary, Slot::Other(0), Slot::Other(1)],
             "windows"
         );
         assert_eq!(
-            footer_order(Platform::Linux, 2),
+            footer_order(FooterPlatform::Linux, 2),
             [Slot::Other(0), Slot::Other(1), Slot::Primary],
             "linux"
         );
-        for p in [Platform::Windows, Platform::Linux] {
+        for p in [FooterPlatform::Windows, FooterPlatform::Linux] {
             assert_eq!(footer_order(p, 0), [Slot::Primary], "{p:?} alone");
         }
     }

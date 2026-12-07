@@ -830,6 +830,7 @@ impl Driver {
         shell.set_dispatch_log(true);
         let ctx = egui::Context::default();
         crate::app::setup(&ctx);
+        crate::FooterPlatform::host().install(&ctx);
         let answer = Rc::new(RefCell::new(None));
         let platform = VisualPlatform {
             base: base.clone(),

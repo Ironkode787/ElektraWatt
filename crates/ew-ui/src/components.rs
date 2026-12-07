@@ -1762,7 +1762,7 @@ pub(crate) fn apply_cancel_blocked(
     ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = t.space_3;
         // Right to left: the last button of the reading order is added first.
-        let order = crate::dialog::footer_order(crate::dialog::Platform::host(), 1);
+        let order = crate::dialog::footer_order(crate::dialog::FooterPlatform::of(ui.ctx()), 1);
         for slot in order.into_iter().rev() {
             if slot == crate::dialog::Slot::Primary {
                 let r = button(ui, Kind::Primary, strings::text(key!("card-apply")), blocked, 0.0);

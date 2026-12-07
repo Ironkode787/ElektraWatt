@@ -32,6 +32,7 @@ mod command_bar;
 // The small components (buttons, badges, chips, empty states, cards) and the dialog frame.
 mod components;
 mod dialog;
+pub use dialog::FooterPlatform;
 pub mod dock;
 pub mod find;
 pub mod first_run;

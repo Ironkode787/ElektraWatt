@@ -323,7 +323,7 @@ fn buttons(ui: &mut egui::Ui, map: &PartsMap, events: &mut Vec<Event>) {
     let size = Vec2::new(ui.available_width(), t.size_control);
     ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = t.space_3;
-        let order = crate::dialog::footer_order(crate::dialog::Platform::host(), 1);
+        let order = crate::dialog::footer_order(crate::dialog::FooterPlatform::of(ui.ctx()), 1);
         for slot in order.into_iter().rev() {
             if slot == crate::dialog::Slot::Primary {
                 let refusal = (!map.can_import()).then(|| map.error_text().unwrap_or_default());
