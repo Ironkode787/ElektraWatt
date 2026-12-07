@@ -115,8 +115,9 @@ impl Step {
         self.index() + 1
     }
 
-    /// Which example page shows what the step changes: the cover page (`true`) prints the colour and size tables,
-    /// the schematic page (`false`) the frame and the device names; `None` keeps the page the reader chose.
+    /// Which example page the step turns to: the cover page (`true`) for the Colour and Size steps, whose table a new
+    /// project does not print by itself (their own example lines show it), the schematic page (`false`) for the frame
+    /// and the device names; `None` keeps the page the reader chose.
     pub fn example_on_cover(self) -> Option<bool> {
         match self {
             Step::Colour | Step::Size => Some(true),
@@ -2092,7 +2093,7 @@ mod tests {
         assert!(machine.contains("AC control: Control red"), "{machine}");
         assert!(machine.contains("not yet checked"), "{machine}");
         d.set("colour", "default").unwrap();
-        assert!(lines(&d, Step::Colour).contains("prints no colour table"));
+        assert!(lines(&d, Step::Colour).contains("the table has no colour part"));
         d.set("csa_mains", "2.5").unwrap();
         assert!(lines(&d, Step::Size).contains("0.75 mm² and a mains wire 2.5 mm²"));
         let numbering = lines(&d, Step::Numbering);

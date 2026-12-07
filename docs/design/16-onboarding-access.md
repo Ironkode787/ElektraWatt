@@ -104,8 +104,12 @@ rows by group, read from its data, with its basis and why DBU/WH 24 V is presele
 numbering tokens with their meaning, the third contactor and the first strip on page 102 and both cross-reference
 styles; the page tree the sections make, with the report pages in them; the revision label; a date and a number in the
 chosen formats; each report page in one line and what each check level finds, with one example finding each. The Colour
-and Size steps turn the example to the cover page, which prints their tables (the schematic page draws no wire colours,
-which is why a colour choice seemed to change nothing); Frame and Numbering turn it to the schematic page. Choices are
+and Size steps turn the example to the cover page; Frame and Numbering turn it to the schematic page. **The wire colour
+and size table** is the one thing the wizard does not put on a page: a new project does not print it by itself, the
+example stays the sample's own cover (so the defaults still reproduce the sample), and the Colour and Size steps show
+the table in their own Result lines. In a project one command, Output ▸ Wire colour & size table…, places it: on a page
+of its own, or on the cover page where the project has one; where the project holds it already, the command goes to
+it. Choices are
 radio groups; a placeholder is an example value, never the label. The step list marks the steps passed with a check. A
 bar at the foot of the step holds Close and Start over as Subtle buttons at the left (their tooltips say the choices are
 kept, or put back) and Back (Secondary) and Next or Create the company standard (Primary) at the right; after Create,
