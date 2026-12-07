@@ -787,9 +787,9 @@ fn opening_structure_rows_without_page_toggles_or_is_noop() {
     shell.shutdown();
 }
 
-/// A page given the node its section already gives goes back to inheriting it, a page put in `Unassigned`
-/// whose section gives no node stores nothing (no explicit none), and a page dropped onto a nested group of the Pages
-/// tree's Structure mode (`=P01.S1`, the rendered full path) finds the node.
+/// `structure.assign` on a page: given the node its section already gives, it goes back to inheriting it; put in
+/// `Unassigned` where its section gives no node, it stores nothing (no explicit none); a nested node named by its full
+/// path (`=P77.S9`) is found.
 #[test]
 fn structure_assign_keeps_inheritance_clean_and_finds_nested_groups() {
     let tmp = Tmp::new("nav2-struct-assign");

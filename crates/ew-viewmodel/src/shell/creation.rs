@@ -990,8 +990,8 @@ impl ShellModel {
                 }
             })
             .collect();
-        // A dotted designation no node has as its own code is a path from the root (`=P01.S1`, as the Pages tree's
-        // Structure mode and the navigators print a nested node).
+        // A dotted designation no node has as its own code is a path from the root (`=P01.S1`, as the Project structure
+        // panel and the pickers print a nested node).
         if hits.is_empty() && !whole_uuid && code.contains('.') {
             hits = all
                 .iter()
