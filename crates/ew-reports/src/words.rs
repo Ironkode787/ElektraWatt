@@ -71,6 +71,26 @@ pub fn kind_names(kind: &str) -> Vec<(&'static str, String)> {
     })
 }
 
+/// The sentence the page of an empty list of kind `kind` (its word, `wire_list`; `sql` for an SQL block) shows: what
+/// gives the list its rows, by its key `list-fills-<kind>`; "No rows to list" for a kind without one.
+fn fills_text(kind: &str) -> Text {
+    let key = format!("list-fills-{}", kind.replace('_', "-"));
+    match crate::TEXTS.iter().find(|(k, _)| *k == key) {
+        Some((key, english)) => Text::checked_by_macro(key, english, Some(crate::catalogue), Vec::new()),
+        None => text!("list-empty"),
+    }
+}
+
+/// [`fills_text`] in every language of this crate's text files: the page prints it in the project's language.
+pub fn fills(kind: &str) -> MlText {
+    in_languages(&fills_text(kind))
+}
+
+/// [`fills_text`] in the shipped language `tag` (en-GB where it has none), as the window says it.
+pub fn fills_in(kind: &str, tag: &str) -> String {
+    crate::catalogue().text_or_english(&fills_text(kind), tag)
+}
+
 /// The text of the key `key` whose pattern selects on its arguments (a message of several lines, which `text!` does
 /// not build), its arguments to be given by name ([`Text::with`]).
 pub(crate) fn selecting(key: &'static str) -> Text {
