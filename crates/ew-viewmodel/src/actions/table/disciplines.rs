@@ -37,17 +37,20 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // station named (a menu's row, a row dropped on the page) is refused by the action in words of its own.
     with_params(
         "station?:text, x_mm?:mm, y_mm?:mm, group?:uint",
-        enabled_when_named(
-            &["station"],
-            |m, _| editable_page(m),
-            act(
-                "bus.put_station",
-                Command,
-                Menu::Plc,
-                &[],
-                put_station_page,
-                sub(Menu::Plc, Submenu::BusPorts, false),
-                |s, p| s.act_bus_put_station(p),
+        with_icon(
+            "server",
+            enabled_when_named(
+                &["station"],
+                |m, _| editable_page(m),
+                act(
+                    "bus.put_station",
+                    Command,
+                    Menu::Plc,
+                    &[],
+                    put_station_page,
+                    sub(Menu::Plc, Submenu::BusPorts, false),
+                    |s, p| s.act_bus_put_station(p),
+                ),
             ),
         ),
     ),

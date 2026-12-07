@@ -12,11 +12,14 @@ use super::super::*;
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "cmd:text, params?:json",
-        with_aliases(
-            &[("params", ParamForm::CommandRefs)],
-            act("command.run", Command, Menu::View, &[], writable, None, |s, p| {
-                s.act_command_run(p)
-            }),
+        with_icon(
+            "settings-2",
+            with_aliases(
+                &[("params", ParamForm::CommandRefs)],
+                act("command.run", Command, Menu::View, &[], writable, None, |s, p| {
+                    s.act_command_run(p)
+                }),
+            ),
         ),
     ),
     keeps_link_preview(keeps_banner(with_params(

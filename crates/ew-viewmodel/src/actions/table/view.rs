@@ -800,52 +800,64 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "key?:text",
-        hidden(in_navigator(act(
-            "messages.fix",
-            Command,
-            Menu::Check,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_messages_fix(p),
+        hidden(in_navigator(with_icon(
+            "wand",
+            act(
+                "messages.fix",
+                Command,
+                Menu::Check,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_messages_fix(p),
+            ),
         ))),
     ),
     // Fix all of a group of findings whose fixes are of one kind: one card, one Apply.
     with_params(
         "key:text",
-        hidden(in_navigator(act(
-            "messages.fix_all",
-            Command,
-            Menu::Check,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_messages_fix_all(p),
+        hidden(in_navigator(with_icon(
+            "wand",
+            act(
+                "messages.fix_all",
+                Command,
+                Menu::Check,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_messages_fix_all(p),
+            ),
         ))),
     ),
     // Waive… and Unwaive in the Messages detail (`check.waive`, `check.unwaive`; window only).
     with_params(
         "key?:text, reason?:text, author?:text, date?:text",
-        hidden(in_navigator(act(
-            "messages.waive",
-            Command,
-            Menu::Check,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_messages_waive(p),
+        hidden(in_navigator(with_icon(
+            "check",
+            act(
+                "messages.waive",
+                Command,
+                Menu::Check,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_messages_waive(p),
+            ),
         ))),
     ),
     with_params(
         "key?:text",
-        hidden(in_navigator(act(
-            "messages.unwaive",
-            Command,
-            Menu::Check,
-            &[],
-            writable,
-            None,
-            |s, p| s.act_messages_unwaive(p),
+        hidden(in_navigator(with_icon(
+            "restore",
+            act(
+                "messages.unwaive",
+                Command,
+                Menu::Check,
+                &[],
+                writable,
+                None,
+                |s, p| s.act_messages_unwaive(p),
+            ),
         ))),
     ),
     with_params(

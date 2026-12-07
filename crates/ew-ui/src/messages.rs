@@ -881,11 +881,11 @@ pub(crate) fn inspector(ui: &mut Ui, rect: egui::Rect, shell: &ShellModel, event
         || shell.messages_rule_detail().is_some()
         || has_quick_fix_card(shell)
     {
-        t.size_dock_bottom + t.size_row + t.space_3
+        t.size_messages_detail_min
     } else {
         5.0 * t.size_row
     };
-    let cap = t.size_dock_bottom_min - t.size_panel_header - t.space_3;
+    let cap = t.size_messages_detail_max;
     (measured + 2.0 * t.space_2).clamp(floor, cap)
 }
 

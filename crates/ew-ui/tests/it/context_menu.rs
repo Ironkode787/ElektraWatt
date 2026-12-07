@@ -720,3 +720,153 @@ fn a_relay_rows_menu_adds_a_contact_and_join_is_offered_where_it_can_join() {
     starting_with(&d, "Join device");
     d.shell_mut().shutdown();
 }
+
+/// Every non-checkable entry in every context menu across navigators, canvas spots, connection points,
+/// `SELECTION_GROUPS`, `PASTE`, `part_menu`, and `station_tools` resolves to a valid `IconId`.
+#[test]
+fn every_context_menu_entry_has_a_valid_icon() {
+    use ew_ui::icons::IconId;
+    use ew_viewmodel::actions::{ActionItem, MenuEntry, find, station_tools};
+    use ew_viewmodel::command_bar::{
+        PASTE, SELECTION_GROUPS, Tab, command_bar_of, cp_menu, navigator_row_menu, pages_tree_menu,
+    };
+
+    let mut missing: Vec<String> = Vec::new();
+    let resolve = |item: &ActionItem| -> Option<IconId> {
+        item.icon
+            .or_else(|| find(item.id).and_then(|m| m.icon))
+            .and_then(IconId::from_key)
+    };
+    let mut check = |where_: &str, items: &[ActionItem]| {
+        for item in items {
+            if item.checked {
+                continue;
+            }
+            if resolve(item).is_none() {
+                missing.push(format!(
+                    "{where_}: action `{}` ({:?}) has no valid IconId (item.icon={:?}, meta.icon={:?})",
+                    item.id,
+                    item.label,
+                    item.icon,
+                    find(item.id).and_then(|m| m.icon),
+                ));
+            }
+        }
+    };
+
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "101");
+
+    // 1. Every NavKind row menu (+ Pages tree menu).
+    for kind in NavKind::ALL {
+        let _ = h.state_mut().shell_mut().dispatch(
+            "navigator.show",
+            &json!({ "kind": kind.word(), "on": true }),
+        );
+        let nodes = h
+            .state()
+            .shell()
+            .nav(kind)
+            .and_then(|n| n.table())
+            .map(|t| t.nodes.clone())
+            .unwrap_or_default();
+        for node in &nodes {
+            let items = navigator_row_menu(h.state().shell(), kind, node);
+            check(&format!("navigator {:?} row {}", kind, node.key), &items);
+        }
+    }
+    let tree_rows = h.state().shell().shown_rows(NavKind::Pages);
+    for row in &tree_rows {
+        let items = pages_tree_menu(h.state().shell(), row);
+        check(&format!("pages_tree_menu {}", row.key), &items);
+    }
+
+    // 2. Canvas spot menus, object menus across all pages, and CP menus.
+    let folios: Vec<String> = h.state().shell().page_labels().to_vec();
+    for folio in &folios {
+        dispatch(&mut h, "page.goto", json!({ "folio": folio }));
+        dispatch(&mut h, "select.set", json!({ "ids": [] }));
+        for spot in [MenuSpot::Sheet, MenuSpot::Frame] {
+            let items = canvas_menu(h.state().shell(), spot, None);
+            check(&format!("canvas {folio} {spot:?}"), &items);
+        }
+        let page = h.state().shell().canvas().unwrap().page().clone();
+        let entity_ids: Vec<(String, Option<(i64, i64)>)> = page
+            .tables
+            .reps
+            .iter()
+            .map(|r| {
+                let pt = page
+                    .snapper
+                    .page_to_sheet(((r.body[0] + r.body[2]) / 2, (r.body[1] + r.body[3]) / 2));
+                (r.id.to_string(), Some(pt))
+            })
+            .chain(page.tables.connections.iter().map(|c| (c.id.to_string(), None)))
+            .chain(page.tables.junctions.iter().map(|j| (j.id.to_string(), None)))
+            .collect();
+        for (id, at) in entity_ids {
+            dispatch(&mut h, "select.set", json!({ "ids": [id] }));
+            let items = canvas_menu(h.state().shell(), MenuSpot::Object, at);
+            check(&format!("canvas {folio} object {id}"), &items);
+        }
+        for cp in &page.tables.cps {
+            let items = cp_menu(h.state().shell(), cp.id);
+            check(&format!("cp_menu {folio} {}", cp.label), &items);
+        }
+        dispatch(&mut h, "select.set", json!({ "ids": [] }));
+    }
+
+    // 3. SELECTION_GROUPS and PASTE.
+    let bar = command_bar_of(h.state().shell(), Tab::Draw);
+    for g in bar.groups.iter().filter(|g| SELECTION_GROUPS.contains(&g.group)) {
+        for b in &g.buttons {
+            assert!(
+                (!b.icon.is_empty()).then_some(b.icon).and_then(IconId::from_key).is_some(),
+                "SELECTION_GROUPS button `{}` has no valid IconId ({:?})",
+                b.id,
+                b.icon,
+            );
+            if let ew_viewmodel::command_bar::ButtonKind::Split(variants) = &b.kind {
+                check(&format!("SELECTION_GROUPS split {}", b.id), variants);
+            }
+        }
+    }
+    for id in PASTE {
+        let item = find(id)
+            .and_then(|m| m.icon)
+            .and_then(IconId::from_key);
+        assert!(item.is_some(), "PASTE action `{id}` has no valid IconId");
+    }
+
+    // 4. station_tools menu.
+    for (short, entry) in station_tools(h.state().shell()) {
+        match entry {
+            MenuEntry::Item(i) => check(&format!("station_tools {short}"), &[i]),
+            MenuEntry::Submenu { items, .. } => check(&format!("station_tools submenu {short}"), &items),
+            _ => {}
+        }
+    }
+
+    // 5. part_menu in Parts place.
+    dispatch(&mut h, "parts.open", json!({}));
+    let first_part = h
+        .state()
+        .shell()
+        .parts_place()
+        .and_then(|p| p.found.first())
+        .map(|r| r.param());
+    assert!(first_part.is_some(), "sample has at least one part in Parts");
+    if let Some(param) = first_part {
+        dispatch(&mut h, "parts.open", json!({ "part": param }));
+        let menu = h.state().shell().part_menu().expect("part_menu");
+        check("part_menu.items", &menu.items);
+        check("part_menu.used_by", &menu.used_by);
+    }
+
+    h.state_mut().shell_mut().shutdown();
+    assert!(
+        missing.is_empty(),
+        "context menu entries without icons:\n{}",
+        missing.join("\n")
+    );
+}

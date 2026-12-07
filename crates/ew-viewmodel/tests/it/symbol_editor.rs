@@ -1821,7 +1821,7 @@ fn wizard_company_standard_project_saves_custom_symbols_for_own_parts_while_inde
     let company = tmp.0.join("company.ew");
     let project = tmp.0.join("project.ew");
     let tiers = crate::common::library_tiers(&tmp.0);
-    let mut shell = ShellModel::new(Mode::Headless, tmp.config().with_libraries(Some(tiers)));
+    let mut shell = ShellModel::new(Mode::Headless, tmp.config().with_libraries(Some(tiers.clone())));
 
     // Create a company standard with the wizard, then start a new project from it.
     done(&mut shell, "tools.company_standard", json!({}));
@@ -1834,6 +1834,8 @@ fn wizard_company_standard_project_saves_custom_symbols_for_own_parts_while_inde
         json!({ "dir": project, "template": company }),
     );
     done(&mut shell, "parts.open", json!({}));
+    // Hold an extra Registry handle on the SQLite index across every parts.save below.
+    let held_reg = ew_viewmodel::ew_api::library::Registry::open(&tiers).expect("hold extra registry");
 
     // 1) Own auxiliary contact part with a custom symbol drawn from its piece row.
     done(&mut shell, "parts.new", json!({ "start": "device" }));
@@ -1885,6 +1887,16 @@ fn wizard_company_standard_project_saves_custom_symbols_for_own_parts_while_inde
         "piece row points to newly saved custom symbol"
     );
     done(&mut shell, "parts.save", json!({}));
+
+    // On Unix, replace the index path with a blocking directory now that My parts and Session's Registry are open:
+    // any path that falls back to Registry::open(&tiers) will fail, while reusing Session's open Registry succeeds.
+    #[cfg(unix)]
+    let index_path = {
+        let p = tiers.cache.join(ew_viewmodel::ew_api::library::INDEX_FILE);
+        let _ = std::fs::remove_file(&p);
+        std::fs::create_dir_all(&p).expect("replace index file with blocking dir");
+        p
+    };
 
     // 2) Power supply symbol drawn in Parts place and saved while the session holds the index open.
     done(&mut shell, "parts.new_symbol", json!({}));
@@ -1938,6 +1950,23 @@ fn wizard_company_standard_project_saves_custom_symbols_for_own_parts_while_inde
     );
     done(&mut shell, "parts.save", json!({}));
     shell.shutdown();
+
+    // 3) Fresh ShellModel with no project open (Registry::open path) while the extra Registry holds the index open.
+    #[cfg(unix)]
+    let _ = std::fs::remove_dir_all(&index_path);
+    let mut alone = ShellModel::new(
+        Mode::Headless,
+        ShellConfig::in_dir(&tmp.0.join("cfg-alone"), "0.0.0-test").with_libraries(Some(tiers)),
+    );
+    drawn(&mut alone, "No-project custom symbol");
+    done(&mut alone, "parts.save", json!({}));
+    let alone_addr = alone
+        .symbol_editor()
+        .and_then(|e| e.published().map(str::to_owned))
+        .expect("symbol saved without an open project while index handle is held");
+    assert!(alone_addr.starts_with("library:"), "{alone_addr}");
+    alone.shutdown();
+    drop(held_reg);
 }
 
 /// Unrecoverable library/index errors during symbol save surface helpful, localised sentences in both en-GB and nl-NL,
@@ -1964,8 +1993,16 @@ fn symbol_save_shows_localised_errors_in_en_gb_and_nl_nl_on_index_failure() {
         "must not leak raw internal error prefix: {en_err}"
     );
     assert!(
-        en_err.contains("try again") || en_err.contains("Check"),
+        en_err.contains("cache") && en_err.contains("try again"),
         "en-GB guidance expected: {en_err}"
+    );
+    let en_stale = ew_viewmodel::strings::format(
+        ew_viewmodel::key!("symbol-library-stale"),
+        &["alice", "workstation"],
+    );
+    assert!(
+        !en_stale.contains("Open Libraries") && en_stale.contains(".lock"),
+        "en-GB stale lock should tell user to remove .lock, not open Libraries: {en_stale}"
     );
 
     assert!(ew_viewmodel::strings::set_locale("nl"));
@@ -1976,8 +2013,16 @@ fn symbol_save_shows_localised_errors_in_en_gb_and_nl_nl_on_index_failure() {
     );
     assert_ne!(nl_err, en_err, "nl-NL error must be translated");
     assert!(
-        nl_err.contains("probeer het opnieuw"),
+        nl_err.contains("cachemap") && nl_err.contains("probeer het opnieuw"),
         "nl-NL guidance expected: {nl_err}"
+    );
+    let nl_stale = ew_viewmodel::strings::format(
+        ew_viewmodel::key!("symbol-library-stale"),
+        &["alice", "workstation"],
+    );
+    assert!(
+        !nl_stale.contains("Open Bibliotheken") && nl_stale.contains(".lock"),
+        "nl-NL stale lock should tell user to remove .lock, not open Bibliotheken: {nl_stale}"
     );
 
     assert!(ew_viewmodel::strings::set_locale("en"));

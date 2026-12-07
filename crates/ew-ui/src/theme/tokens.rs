@@ -360,6 +360,10 @@ pub struct Tokens {
     pub size_dock_bottom: f32,
     /// The bottom dock is never shown lower than this (at least three Messages rows and a detail block).
     pub size_dock_bottom_min: f32,
+    /// Minimum height of the Messages detail inspector when a finding, rule, or quick-fix card is shown.
+    pub size_messages_detail_min: f32,
+    /// Maximum height of the Messages detail inspector before its content scrolls.
+    pub size_messages_detail_max: f32,
     pub size_property_label: f32,
     pub size_tree_indent: f32,
     pub size_table_header: f32,
@@ -684,6 +688,8 @@ impl Tokens {
             ("size.panel.left_max", Px(self.size_panel_left_max)),
             ("size.dock.bottom", Px(self.size_dock_bottom)),
             ("size.dock.bottom_min", Px(self.size_dock_bottom_min)),
+            ("size.messages.detail_min", Px(self.size_messages_detail_min)),
+            ("size.messages.detail_max", Px(self.size_messages_detail_max)),
             ("size.property_label", Px(self.size_property_label)),
             ("size.tree_indent", Px(self.size_tree_indent)),
             ("size.table_header", Px(self.size_table_header)),
@@ -1112,6 +1118,8 @@ pub fn tokens(theme: Theme, density: Density) -> Tokens {
         size_panel_left_max: 640.0,
         size_dock_bottom: 184.0,
         size_dock_bottom_min: 300.0,
+        size_messages_detail_min: 220.0,
+        size_messages_detail_max: 260.0,
         size_property_label: 96.0,
         size_tree_indent: 20.0,
         size_table_header: 24.0,

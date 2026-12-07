@@ -221,8 +221,8 @@ fn item_in(ui: &mut Ui, item: &ActionItem, icons: bool, events: &mut Vec<Event>)
     let icon = if item.checked {
         Some(IconId::check)
     } else if icons {
-        ew_viewmodel::actions::find(item.id)
-            .and_then(|m| m.icon)
+        item.icon
+            .or_else(|| ew_viewmodel::actions::find(item.id).and_then(|m| m.icon))
             .and_then(IconId::from_key)
     } else {
         None
@@ -358,6 +358,7 @@ mod tests {
             enabled: reason.is_none(),
             reason: reason.map(str::to_owned),
             checked: false,
+            icon: None,
             topic: None,
         }
     }
