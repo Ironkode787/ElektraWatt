@@ -1377,13 +1377,10 @@ impl Draft {
             Step::Colour => self.colour_example(),
             Step::Size => match self.get("size") {
                 "default" => vec![strings::text(key!("wizard-example-size-none")).to_owned()],
-                _ => vec![
-                    f(
-                        key!("wizard-example-size"),
-                        &[self.get("csa_control"), self.get("csa_mains")],
-                    ),
-                    strings::text(key!("wizard-example-on-cover")).to_owned(),
-                ],
+                _ => vec![f(
+                    key!("wizard-example-size"),
+                    &[self.get("csa_control"), self.get("csa_mains")],
+                )],
             },
             Step::Numbering => self.numbering_example(),
             Step::Structure => self.structure_example(),
@@ -1445,7 +1442,6 @@ impl Draft {
                 } else {
                     strings::format(key!("wizard-example-colour-unverified"), &[&standards])
                 });
-                out.push(strings::text(key!("wizard-example-on-cover")).to_owned());
             }
         }
         out.push(strings::format(

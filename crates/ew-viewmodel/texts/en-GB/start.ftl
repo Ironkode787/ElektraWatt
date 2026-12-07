@@ -139,7 +139,6 @@ wizard-example-colour-unverified = The table follows { $p0 }, but it is not yet 
 wizard-example-colour-company = The table is the company's own colour convention (no external standard).
 wizard-example-colour-preselected = Preselected is { $p0 }: a panel-builder convention already used on real drawings. The two standard tables are not yet checked against the standards' text.
 wizard-example-colour-none = None: the wire list uses the program's own colours, and the table shows no colours.
-wizard-example-on-cover = In a project, Output ▸ Wire colour & size table… places this table on a page of its own, or on the cover page where the project has one.
 wizard-example-size = A control wire is { $p0 } mm² and a mains wire { $p1 } mm², unless the drawing gives a wire its own size.
 wizard-example-size-none = None: wires get the program's own sizes, and the table shows no sizes.
 wizard-token-page = { "{" }page{ "}" }: the number of the page the device is drawn on, such as 102

@@ -133,7 +133,6 @@ wizard-example-colour-unverified = De tabel volgt { $p0 }, maar is nog niet nage
 wizard-example-colour-company = De tabel is de eigen kleurconventie van het bedrijf (geen externe norm).
 wizard-example-colour-preselected = Vooraf gekozen is { $p0 }: een conventie van paneelbouwers die al op echte tekeningen is gebruikt. De twee normtabellen zijn nog niet nagekeken tegen de tekst van de normen.
 wizard-example-colour-none = Geen: de draadlijst gebruikt de eigen kleuren van het programma, en de tabel toont geen kleuren.
-wizard-example-on-cover = In een project plaatst Uitvoer ▸ Tabel aderkleuren en -doorsneden… deze tabel op een eigen pagina, of op de voorpagina als het project er een heeft.
 wizard-example-size = Een stuurstroomdraad is { $p0 } mm² en een hoofdstroomdraad { $p1 } mm², tenzij de tekening een draad een eigen maat geeft.
 wizard-example-size-none = Geen: draden krijgen de eigen maten van het programma, en de tabel toont geen maten.
 wizard-token-page = { "{" }page{ "}" }: het nummer van de pagina waarop het apparaat staat, zoals 102
