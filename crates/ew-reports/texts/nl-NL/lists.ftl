@@ -375,7 +375,7 @@ cell-order-code = Bestelcode { $p0 }
 
 ## The name of a list kind, and the words it is searched for by
 
-report-kind-profile-tables = Profieltabellen
+report-kind-profile-tables = Draadkleuren en doorsneden
 report-kind-part-data = Artikelgegevens
 report-kind-toc = Inhoudsopgave
 report-kind-structure-overview = Structuuroverzicht

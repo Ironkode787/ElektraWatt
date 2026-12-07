@@ -376,7 +376,7 @@ cell-order-code = Order Code { $p0 }
 
 ## The name of a list kind, and the words it is searched for by
 
-report-kind-profile-tables = Profile tables
+report-kind-profile-tables = Wire colours and sizes
 report-kind-part-data = Part data
 report-kind-toc = Table of contents
 report-kind-structure-overview = Structure overview
