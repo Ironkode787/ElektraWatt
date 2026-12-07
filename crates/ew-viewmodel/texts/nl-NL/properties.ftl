@@ -54,7 +54,7 @@ props-header-many = { $p0 } { $p1 }
 props-section-network-port = Netwerkpoort { $p0 }
 # The topics of the Properties faces (doc 16 §6.1): each one line, open or closed; closed, it shows its values.
 props-topic-network-port = Netwerkpoort
-props-topic-parts = Artikelen
+props-topic-parts = Artikelgebruik
 props-topic-technical = Technische gegevens
 props-topic-on-page = Op de pagina
 # The potential a wire or an interruption point lies on, by its name ("Potential L1").

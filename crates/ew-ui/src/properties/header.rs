@@ -19,7 +19,8 @@ struct HeaderAction {
 impl PropertiesPane {
     /// The header of `sheet` by its `face`: the title line, the fact line or the filter field, the read-only banner and
     /// the action line with the face's actions and `links` (the selection's: Supply comes in here…, its text's
-    /// style), at most two buttons and the rest in "⋯".
+    /// style), at most two buttons and the rest in "⋯"; with no button, "⋯" stands on the title line and there is no
+    /// action line.
     pub(super) fn header(
         &mut self,
         ui: &mut Ui,
@@ -45,11 +46,15 @@ impl PropertiesPane {
                 },
             );
         };
+        let actions = Self::actions(sheet, face, links);
+        let buttons = actions.iter().any(|(_, menu)| !menu);
+        let menu: Vec<&HeaderAction> = actions.iter().filter(|(_, m)| *m).map(|(a, _)| a).collect();
         ui.add_space(t.space_2);
         let mut filter_clicked = false;
         inset(ui, &mut |ui| {
-            let compact = Self::compact(ui, sheet, &groups);
-            filter_clicked = Self::title_line(ui, sheet, face, &groups, compact, events);
+            let on_title = if buttons { &[][..] } else { &menu[..] };
+            let compact = Self::compact(ui, sheet, &groups, !on_title.is_empty());
+            filter_clicked = Self::title_line(ui, sheet, face, &groups, compact, on_title, events);
         });
         if filter_clicked {
             self.filter_open = !self.filter_open || !shell.properties_filter().is_empty();
@@ -87,10 +92,9 @@ impl PropertiesPane {
             });
             ui.add_space(t.space_1);
         }
-        let actions = Self::actions(sheet, face, links);
-        if !actions.is_empty() {
+        if buttons {
             ui.add_space(t.space_1);
-            inset(ui, &mut |ui| action_line(ui, &t, &actions, events));
+            inset(ui, &mut |ui| action_line(ui, &t, &actions, &menu, events));
         }
         ui.add_space(t.space_2);
         let y = ui.cursor().top();
@@ -142,11 +146,12 @@ impl PropertiesPane {
     }
 
     /// Whether the title line shows the finding chips as their glyphs: the title's shortest form and the worded chips
-    /// (with the chip that says where every value is from, and the filter icon) do not fit.
+    /// (with the chip that says where every value is from, the filter icon and, with `menu`, "⋯") do not fit.
     fn compact(
         ui: &Ui,
         sheet: &PropertySheet,
         groups: &[(crate::messages::Severity, Vec<(&str, &str)>)],
+        menu: bool,
     ) -> bool {
         let t = crate::theme::current(ui.ctx());
         if groups.is_empty() {
@@ -182,25 +187,27 @@ impl PropertiesPane {
             .chain(std::iter::once('\u{2026}'))
             .collect();
         let title = measure(shortest, &t.type_title);
-        let filter = t.space_1 + t.size_control_inline;
+        let filter = (t.space_1 + t.size_control_inline) * if menu { 2.0 } else { 1.0 };
         t.icon_sm + t.space_icon + title + t.space_2 + chips + gaps + filter > ui.available_width()
     }
 
     /// The title line: the face's icon, the title (cut, whole in its tooltip), the chip that says where every value is
-    /// from, the finding chips (a click opens Messages at them) and the filter icon; whether the filter icon was
-    /// clicked.
+    /// from, the finding chips (a click opens Messages at them), the filter icon and, given `menu`, "⋯" with it; whether
+    /// the filter icon was clicked.
     fn title_line(
         ui: &mut Ui,
         sheet: &PropertySheet,
         face: &Face,
         groups: &[(crate::messages::Severity, Vec<(&str, &str)>)],
         compact: bool,
+        menu: &[&HeaderAction],
         events: &mut Vec<Event>,
     ) -> bool {
         let t = crate::theme::current(ui.ctx());
         let mut filter = false;
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = t.space_1;
+            menu_button(ui, &t, menu, events);
             let name = strings::text(key!("props-filter-show"));
             filter = crate::components::icon_button(ui, crate::icons::IconId::filter, name).clicked();
             for (severity, of) in groups.iter().rev() {
@@ -337,11 +344,12 @@ fn fact_line(ui: &mut Ui, t: &crate::theme::Tokens, facts: &[FactPart], events: 
     }
 }
 
-/// The action line: the buttons, then "⋯" with the rest in its menu.
+/// The action line: the buttons, then "⋯" with the `menu`'s actions.
 fn action_line(
     ui: &mut Ui,
     t: &crate::theme::Tokens,
     actions: &[(HeaderAction, bool)],
+    menu: &[&HeaderAction],
     events: &mut Vec<Event>,
 ) {
     ui.spacing_mut().item_spacing.x = t.space_2;
@@ -350,7 +358,11 @@ fn action_line(
             events.push(Event::Action(a.action, a.params.clone()));
         }
     }
-    let menu: Vec<&HeaderAction> = actions.iter().filter(|(_, m)| *m).map(|(a, _)| a).collect();
+    menu_button(ui, t, menu, events);
+}
+
+/// "⋯" (doc 16a §6.13): a popup menu of `menu`'s actions; nothing without one.
+fn menu_button(ui: &mut Ui, t: &crate::theme::Tokens, menu: &[&HeaderAction], events: &mut Vec<Event>) {
     if menu.is_empty() {
         return;
     }
@@ -363,7 +375,7 @@ fn action_line(
         .width(t.size_chooser_min_width)
         .show(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            for a in &menu {
+            for a in menu {
                 let (r, response) =
                     ui.allocate_exact_size(Vec2::new(ui.available_width(), t.size_row), Sense::click());
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::MenuItem, true, &a.label));
@@ -574,9 +586,9 @@ mod tests {
                 }
                 ui.allocate_ui(egui::vec2(width, 100.0), |ui| {
                     let groups = severity_groups(&sheet.header.findings, None);
-                    let compact = PropertiesPane::compact(ui, &sheet, &groups);
+                    let compact = PropertiesPane::compact(ui, &sheet, &groups, false);
                     let face = ew_viewmodel::properties::face_of(&sheet);
-                    PropertiesPane::title_line(ui, &sheet, face, &groups, compact, &mut Vec::new());
+                    PropertiesPane::title_line(ui, &sheet, face, &groups, compact, &[], &mut Vec::new());
                 });
             });
         h.run();

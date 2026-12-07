@@ -1516,3 +1516,91 @@ fn enter_ends_each_edit_and_the_next_row_takes_what_is_typed() {
     assert_eq!(row(&h, "project/master.created").0, "18-11-2026");
     h.state_mut().shell_mut().shutdown();
 }
+
+/// At the main resolution a symbol's sheet needs no scrolling: its last Key row and every topic line lie inside the
+/// pane. A read-only value cell draws no hover border, where an editable one does.
+#[test]
+fn a_symbols_key_rows_and_topics_fit_the_pane_and_read_only_values_have_no_border() {
+    use ew_viewmodel::properties::Block;
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    let rep = h
+        .state()
+        .shell()
+        .canvas()
+        .unwrap()
+        .page()
+        .tables
+        .reps
+        .iter()
+        .find(|r| r.symbol_key == "ew.iec.mcb-2p@qet10")
+        .map(|r| r.id.to_string())
+        .expect("-101F1's symbol");
+    dispatch(&mut h, "select.set", json!({ "ids": [rep] }));
+    settle(&mut h);
+    let pane = h
+        .get_all_by_role(egui::Role::Group)
+        .find(|n| n.accesskit_node().label().as_deref() == Some("Properties"))
+        .expect("the Properties pane")
+        .rect();
+    let layout = h.state().shell().properties_layout();
+    let last_key = layout
+        .iter()
+        .find_map(|b| match b {
+            Block::Rows { rows, topic: None, .. } => rows.last().map(|v| {
+                ew_viewmodel::properties::row_label(v.section, v.row)
+            }),
+            _ => None,
+        })
+        .expect("Key rows");
+    let topics: Vec<String> = layout
+        .iter()
+        .filter_map(|b| match b {
+            Block::Topic(t) => Some(t.title.clone()),
+            _ => None,
+        })
+        .collect();
+    drop(layout);
+    assert!(!topics.is_empty());
+    let row = h
+        .get_all_by_role(egui::Role::Group)
+        .find(|n| n.accesskit_node().label().as_deref() == Some(last_key.as_str()))
+        .unwrap_or_else(|| panic!("the row {last_key}"))
+        .rect();
+    assert!(pane.expand(1.0).contains_rect(row), "{last_key} {row:?} inside {pane:?}");
+    for title in &topics {
+        let line = h.get_by_role_and_label(egui::Role::Button, title).rect();
+        assert!(pane.expand(1.0).contains_rect(line), "{title} {line:?} inside {pane:?}");
+    }
+    // A hover border: a stroked rectangle of the value cell's size under the pointer.
+    let bordered = |h: &mut Harness<'_, App>, row: &str| {
+        let group = h
+            .get_all_by_role(egui::Role::Group)
+            .find(|n| n.accesskit_node().label().as_deref() == Some(row))
+            .unwrap_or_else(|| panic!("the row {row}"))
+            .rect();
+        let cell = h
+            .get_all_by_role(egui::Role::Label)
+            .chain(h.get_all_by_role(egui::Role::Button))
+            .map(|n| n.rect())
+            .filter(|r| group.contains_rect(*r) && r.left() > group.left() + 100.0)
+            .max_by(|a, b| a.width().total_cmp(&b.width()))
+            .expect("the value cell");
+        h.hover_at(cell.center());
+        h.run();
+        let t = ew_ui::theme::current(&h.ctx);
+        support::shapes(h).iter().any(|(s, _)| {
+            matches!(s, egui::Shape::Rect(r)
+                if r.stroke.color == t.border_control.color32() && (r.rect.width() - cell.width()).abs() < 1.0)
+        })
+    };
+    assert!(bordered(&mut h, "Function text"), "an editable value takes a hover border");
+    dispatch(
+        &mut h,
+        "props.category",
+        json!({"category": "on_page", "expanded": true}),
+    );
+    settle(&mut h);
+    assert!(!bordered(&mut h, "Page"), "a read-only value has none");
+}
