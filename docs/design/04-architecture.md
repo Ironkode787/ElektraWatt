@@ -328,6 +328,9 @@ its tools are tools of §9.2, as every other tool's; the window holds no tool fr
 | Integrity after every command | In every debug build, every test build among them, the model's structural check (`Model::integrity_check`) runs after each changing command (`ew-commands`, `cfg(debug_assertions)`), so a command that leaves the project failing an invariant fails where it is made; it judges the command, so a project that failed the check before the command (damaged library copies embedded again one by one) does not trip it; a shipped program, a release build, never builds it |
 | Hostile input | Fuzzing of the loader, the migration chain, the merge driver, the importers and the SQL sandbox |
 
+The window's pictures compare on both platforms (Windows and Linux) with one set of blessed files within the
+tolerance; a dialog's footer takes its button order from the window, which a test sets to Windows.
+
 A behaviour is tested at the lowest layer that has it; a layer above tests what it adds. The test strategy in
 full is [18](18-quality-security-release.md) §3.
 

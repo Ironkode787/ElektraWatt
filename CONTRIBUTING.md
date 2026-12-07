@@ -28,7 +28,11 @@ cargo xtask rules                               # the repository rules alone, in
 - **`check`** formats every Rust file, runs clippy with warnings as errors and the tests of the crates you name,
   with all features, and then the repository rules. Name the crates you changed and the crates that show the
   change (a command usually shows in `ew-api` and `ew-viewmodel`). Without `-p` it takes the whole workspace,
-  about seven minutes: do that before a release, not for every change. While you work on a few tests,
+  about 17 minutes on the PC, and the deep run adds about 5; on the build machine (48 threads, Linux) about 6
+  with the test programs built. Where what runs: a lane's check and a package's gate run on the build machine.
+  The whole check runs on the PC at the start and the end of a milestone and before a release candidate: the
+  program people run is the Windows one, and code under `cfg(windows)` (the Windows printing module, the file
+  locks and the tests behind it) and the GPU tests are compiled or run only there. While you work on a few tests,
   `cargo xtask check -p <crate> -- <filter>` narrows the tests to nextest's filter (a name substring, or
   an expression such as `'test(wizard) and not test(/snapshots::/)'`) and leaves the doctests out; format, lint and rules still run in full, and the summary says
   the tests were narrowed. The last check of a change runs without a filter.
@@ -65,6 +69,11 @@ There is no continuous integration until 1.0. `check` is the check.
 - A new integration test goes into its crate's one test binary, `tests/it/<name>.rs`. Touch `tests/it/main.rs`
   once after you add the file, since cargo does not see a new file in that folder until `main.rs` changes.
 - No performance tests and no timing assertions during development.
+- The window's picture tests (`ew-ui`: `snapshots::*`, `overlays::*`) judge on both platforms: they compare with
+  the one set of blessed pictures under `tests/expected/`, on Windows (WARP) and on Linux (Mesa's lavapipe), within
+  the tolerance. A dialog's footer takes its button order from the window (a test's window follows Windows), so
+  one picture is right on both. A picture the two rasterisers draw apart beyond the tolerance gets an override
+  under `tests/expected/snapshots/linux/`; none does today. Bless on Windows.
 - Mutation testing says which lines no test guards (`cargo install cargo-mutants --locked`; nothing of it is in the
   repository). One file: `cargo mutants -p <crate> -f <path> --test-tool nextest -j 2 -o target/mutants -- --fail-fast`.
   The router's never-worse rule hides a wrong route as an unrouted wire, so a router test asks for the route too.
