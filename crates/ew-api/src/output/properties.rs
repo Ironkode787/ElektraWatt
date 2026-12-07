@@ -113,6 +113,9 @@ pub struct SheetHeader {
     pub part_summary: Option<String>,
     /// Compact resolved structure designation (`=P01+UC1`) for one selected device or page.
     pub structure_summary: Option<String>,
+    /// The word of the kind (`parts_list`) of the one report block shown, itself or its place picked, while it prints no
+    /// page: "not printed", and the kind's sentence of what gives it rows (`crate::report_fills`).
+    pub unprinted: Option<String>,
 }
 
 /// What the one selected device is, for the header's line under the title ("Compressed-air supply point ·

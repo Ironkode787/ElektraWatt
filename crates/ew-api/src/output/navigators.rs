@@ -61,6 +61,7 @@ mod strips;
 mod structure;
 mod unplaced;
 use blocks::blocks_table;
+pub(super) use blocks::{block_name, unprinted_kind};
 use bus::bus_table;
 use cables::cables_table;
 use columns::columns_of;

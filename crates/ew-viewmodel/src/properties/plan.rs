@@ -189,6 +189,8 @@ pub enum Fact {
     Ends,
     /// The line under the title of a thing on a face ("hole H1 · on Bottom of -UC1 · page 905").
     Thing,
+    /// A report block that prints no page yet: "not printed", then the sentence of what gives it rows.
+    Unprinted,
 }
 
 /// An action of a face's header: a button, or an entry of its "⋯" menu.
@@ -432,7 +434,7 @@ pub static REPORT_BLOCK: Face = Face {
     id: "report_block",
     picks: &["report_block"],
     icon: "clipboard-list",
-    facts: &[],
+    facts: &[Fact::Unprinted],
     actions: &[],
     topics: &[
         Topic::closed("sorting", key!("props-topic-sorting")),
@@ -1305,6 +1307,10 @@ pub fn fact_line(sheet: &PropertySheet, face: &Face) -> Vec<FactPart> {
                 .as_ref()
                 .map(|(_, line)| plain(strings::render(line)))
                 .filter(|p| !p.text.is_empty()),
+            Fact::Unprinted => sheet.header.unprinted.as_deref().map(|kind| {
+                out.push(plain(strings::text(key!("badge-not-printed")).to_owned()));
+                plain(ew_api::report_fills(kind, strings::rule_language()))
+            }),
         };
         out.extend(part);
     }

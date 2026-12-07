@@ -730,3 +730,48 @@ fn two_devices_share_the_device_face_and_one_edit() {
     );
     s.shutdown();
 }
+
+/// A report with nothing to list yet says so in its fact line, its place picked or the block itself: "not printed" and
+/// what gives it rows; a block that prints says neither. The block is named as the Report blocks list names it, without
+/// the placeholders of its title, and its Title row keeps the title with them.
+#[test]
+fn an_empty_report_says_it_is_not_printed() {
+    use ew_viewmodel::properties::{fact_line, find_row};
+    let tmp = Tmp::new("plan-unprinted");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    let facts = |s: &ShellModel| -> Vec<String> {
+        let sheet = s.properties().sheet().expect("a sheet");
+        fact_line(sheet, face_of(sheet)).into_iter().map(|f| f.text).collect()
+    };
+    done(&mut s, "report_block.new", json!({}));
+    s.set_form_field("kind", "numbering_report");
+    s.set_form_field("folio", "960");
+    s.set_form_field("title", "Frozen {n}");
+    assert_eq!(s.submit_form(), ew_viewmodel::shell::Outcome::Done);
+    let unprinted = [
+        "not printed".to_owned(),
+        ew_api::report_fills("numbering_report", "en-GB"),
+    ];
+    done(&mut s, "page.goto", json!({"folio": "960"}));
+    done(&mut s, "select.set", json!({"ids": []}));
+    assert_eq!(facts(&s), unprinted, "its place");
+    let sheet = s.properties().sheet().expect("a sheet");
+    let block = sheet
+        .sections
+        .iter()
+        .find(|x| x.kind == "report_block")
+        .map(|x| x.targets[0].to_string())
+        .expect("its block");
+    done(&mut s, "select.set", json!({ "ids": [block] }));
+    assert_eq!(facts(&s), unprinted, "the block");
+    let sheet = s.properties().sheet().expect("a sheet");
+    assert_eq!(sheet.header.title, "Frozen");
+    let title = find_row(sheet, "report_block/title").map(|(_, r)| value_text(r));
+    assert_eq!(title.as_deref(), Some("Frozen {n}"));
+    // A list that prints: the sample's on 907.
+    done(&mut s, "page.goto", json!({"folio": "907"}));
+    done(&mut s, "select.set", json!({"ids": []}));
+    assert_eq!(face_of(s.properties().sheet().expect("a sheet")).id, "report_block");
+    assert_eq!(facts(&s), Vec::<String>::new(), "a list that prints");
+    s.shutdown();
+}

@@ -191,7 +191,8 @@ cable's rows, so it takes the device face, alone or beside a bus symbol), else b
 holds its potential's definition too): a symbol, a device in a navigator and every nature of one (terminal, strip,
 cable or its mark, PLC, valve, interruption point, bus symbol) take the device face, whose device, function and
 representation rows form one list; a wire, a bus line and a tube the connection face; a page; a generated page and a
-report block; a section; the project; a rail or a duct; a placement, a surface, an enclosure, a layout space, a hole
+report block (named as the Report blocks list names it, its Title row the title with its placeholders; a block with no
+rows yet, or its place, says "not printed" and what gives it rows in its fact line); a section; the project; a rail or a duct; a placement, a surface, an enclosure, a layout space, a hole
 or a gland; a potential definition; the Edit frame tool's sheet; a page item that stands for itself (a free text its
 Text first, a graphic its shape, an image's or a view's own rows; where it stands on its page under On page); a PLC
 channel (address, symbol, comment, data type and the pin it is bound to; Signal). Several records of one face take that
