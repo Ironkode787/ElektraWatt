@@ -866,6 +866,8 @@ impl DockBehavior<'_> {
         let name = header.title.clone();
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
         crate::help::offer_for(&response, || (header.topic.to_owned(), header.title.clone()));
+        // Nothing else says that the heading moves the pane.
+        let response = response.on_hover_text(strings::text(key!("dock-heading-drag")));
         let text = if t.type_label.upper {
             header.title.to_uppercase()
         } else {

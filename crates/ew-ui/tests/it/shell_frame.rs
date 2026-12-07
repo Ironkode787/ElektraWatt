@@ -493,9 +493,9 @@ fn last_column(h: &egui_kittest::Harness<'_, ew_ui::app::App>) -> Option<(u32, L
     }
 }
 
-/// Properties dragged by its heading to the page view's right edge stands in a column of its own at the window's
-/// right, as wide as a column a person can use (a drop gave it egui_tiles' share of 1 among thousandths, two points);
-/// the workspace file holds that share and the next start shows the same column.
+/// Properties dragged by its heading (whose tooltip says that it moves the pane) to the page view's right edge stands in
+/// a column of its own at the window's right, as wide as a column a person can use (a drop gave it egui_tiles' share of
+/// 1 among thousandths, two points); the workspace file holds that share and the next start shows the same column.
 #[test]
 fn a_pane_dragged_by_its_heading_stands_in_a_column_of_its_own() {
     let tmp = Tmp::new();
@@ -504,6 +504,10 @@ fn a_pane_dragged_by_its_heading_stands_in_a_column_of_its_own() {
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
     settle(&mut h);
     let (_, heading) = pane_and_heading(&h, "Properties");
+    // Hovered, the heading says that it moves the pane.
+    h.event(egui::Event::PointerMoved(heading));
+    h.run_steps(40);
+    assert!(h.query_by_label("Drag to move this pane").is_some(), "the heading's tooltip");
     drag(&mut h, heading, egui::pos2(1850.0, 540.0));
     assert_eq!(
         last_column(&h).map(|(_, n)| n),
